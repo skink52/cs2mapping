@@ -185,7 +185,19 @@ which also checks the whitelist; the preview is `<slug>_front.png`, a clean thre
 subscriber's list isn't flooded. `lol_pack` = 10 champions that had no GMod Workshop player model (Workshop text search, 8 Nov 2026:
 Qiyana, Akshan, Aphelios, Hwei, K'Sante, Orianna, Rakan, Taliyah, Nilah, Locke); the ones already there (Jinx, Akali, Draven,
 Ezreal, Viego, Kayn, Yasuo, Lee Sin, Samira skins) were folded in afterwards at skink52's request: 19 models, 60 MB. **SteamCMD ignored the VDF's `"visibility" "2"`** on new GMod
-items: the first uploads came out public. Set visibility on the item page after uploading.
+items: the first uploads came out public. Set visibility on the item page after uploading. On an *update* it was applied (1 Dec 2026: lol_pack, unlisted at the time, came back hidden).
+
+**First-person hands** (`gmodhands.py`, Dec 2026, asked for by a pack user): GMod bonemerges the hands onto the weapon's view model, which
+sets every arm bone's position as well as its rotation, so hands can't keep their own proportions: the champion's arm mesh is mapped
+piece by piece onto Valve's 43-bone c_arms skeleton (`hands_ref`, a c_arms_citizen recompile). Each segment takes the target bone's length;
+girth is one scale for the arm and one for both hands (median of the finger and palm length ratios), blended along the forearm; knuckles
+land on their joints. Two-joint Riot fingers are split at the target's third joint, Jinx's three fingers on one bone are separated by
+clustering, forearm skin is spread over Forearm/Ulna/Wrist like Valve's, the arm's radius is eased to 3.6 u (upper) / 4.4 u (forearm) and
+everything past the shoulder is cut (capes, spikes and shoulder plates would fill the view). Pictures: `preview/<slug>_hands.png`
+(rest and grip). No studiomdl: `srcmdl_write.py` keeps the reference MDL and appends textures and body part, and writes the VVD and the
+dx90 VTX. Materials are the player model's. `AddValidHands` in the addon's lua names the result. Checked by reading every file back
+(same triangles, bones, weights, checksums); **not yet seen in game** (Garry's Mod was no longer installed on 1 Dec 2026).
+Without GMod's `gmad.exe`, `gmod_publish.py` packs the .gma itself.
 
 ## Rights
 

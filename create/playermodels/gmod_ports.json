@@ -4,6 +4,7 @@
  "out": "C:/source1/gmod_ports",
  "ref_male": "C:/source1/playermodels/extract/3122592785/models/rusty/citizens/male_08.mdl",
  "ref_female": "C:/source1/playermodels/extract/3122592785/models/rusty/citizens/female_01.mdl",
+ "hands_ref": "C:/source1/playermodels/extract/1567760820/models/player/generic01/c_arms_citizen.mdl",
  "models": [
   {
    "slug": "itt_cody",

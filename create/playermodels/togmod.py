@@ -291,6 +291,8 @@ def convert(it, cfg, out, log=print):
     # lua + addon.json
     ld = os.path.join(add, 'lua', 'autorun'); os.makedirs(ld, exist_ok=True)
     hands = 'models/weapons/c_arms_chell.mdl' if sex == 'female' else 'models/weapons/c_arms_citizen.mdl'
+    own_hands = 'models/weapons/c_arms_%s.mdl' % slug                # made by gmodhands.py
+    if os.path.exists(os.path.join(add, own_hands)): hands = own_hands
     open(os.path.join(ld, slug + '_pm.lua'), 'w', newline='\n').write(
         '-- %s (%s): made by togmod.py for private testing\n' % (it['name'], it.get('franchise', '')) +
         'player_manager.AddValidModel("%s", "%s")\n' % (it['name'], mdlname) +
