@@ -1,11 +1,11 @@
 Cleanup report for addon: mg_kohztec_course
-Refs file used: C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\mg_kohztec_course\maps\mg_kohztec_course_refs.txt
+Refs file used: C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\mg_kohztec_course\maps\mg_kohztec_course_vmap_refs.txt
 
 === MODELS - FAILED TO IMPORT (0) ===
 (none)
 
-=== MODELS - FAILED TO COMPILE (1) ===
-models\chicken\chicken.mdl
+=== MODELS - FAILED TO COMPILE (0) ===
+(none)
 
 === TEXTURES - STILL NEED VTF -> PNG CONVERSION (0) ===
 (staged in VTF_STAGING_INPUT; run VTFCmd/VTFEdit manually if VTFCMD_PATH isn't set, or investigate if it is and these still failed)
@@ -13,13 +13,45 @@ models\chicken\chicken.mdl
 
 === TEXTURES - FULLY MISSING, NO SOURCE FOUND ANYWHERE (10) ===
 (these need the manual Crowbar/Blender/ModelDoc pipeline)
-materials/decals/ivy02.vmt
-materials/decals/blood4model.vmt
-materials/de_aztec/carving01_cheap.vmt
-materials/liquids/shack_water.vmt
-materials/de_aztec/carving03b_cheap.vmt
-materials/de_nuke/nukblenddirtgrass.vmt
-materials/liquids/overpasswater.vmt
-materials/de_aztec/hpe_aztec_brokenstone_cheap.vmt
-materials/maps/ryan_dev/white.vmt
 materials/crates/crate_seite6.vmt
+materials/de_aztec/carving01_cheap.vmt
+materials/de_aztec/carving03b_cheap.vmt
+materials/de_aztec/hpe_aztec_brokenstone_cheap.vmt
+materials/de_nuke/nukblenddirtgrass.vmt
+materials/decals/blood4model.vmt
+materials/decals/ivy02.vmt
+materials/liquids/shack_water.vmt
+materials/maps/ryan_dev/white.vmt
+materials/skybox/jungle.vmt
+
+=== WHY MISSING: where each is used, and files with the same name elsewhere ===
+materials/crates/crate_seite6.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: cscontent: materials/crates/crate_seite6.vmt
+materials/de_aztec/carving01_cheap.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap, maps/prefabs/mg_kohztec_course/mg_kohztec_course_gameplay.vmap
+    same name elsewhere: cscontent: materials/de_aztec/carving01_cheap.vmt
+materials/de_aztec/carving03b_cheap.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: cscontent: materials/de_aztec/carving03b_cheap.vmt
+materials/de_aztec/hpe_aztec_brokenstone_cheap.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: cscontent: materials/de_aztec/hpe_aztec_brokenstone_cheap.vmt
+materials/de_nuke/nukblenddirtgrass.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: cscontent: materials/de_nuke/nukblenddirtgrass.vmt
+materials/decals/blood4model.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: none
+materials/decals/ivy02.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: none
+materials/liquids/shack_water.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap
+    same name elsewhere: cscontent: materials/liquids/shack_water.vmt
+materials/maps/ryan_dev/white.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_environment_prefab.vmap, maps/prefabs/mg_kohztec_course/mg_kohztec_course_gameplay.vmap
+    same name elsewhere: cscontent: materials/ADDITIONAL_TEXTURES/WIREFRAMES/WHITE.vmt; cscontent: materials/color/white.vmt; cscontent: materials/color/white.vtf; cscontent: materials/color2/white.vmt
+materials/skybox/jungle.vmt
+    used by: maps/prefabs/mg_kohztec_course/mg_kohztec_course_lighting_prefab.vmap
+    same name elsewhere: none

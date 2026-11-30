@@ -31,7 +31,7 @@ def weapons(m):
     return sorted(out)
 
 def afk_targets(m):
-    """disabled hurts / teleports that cover a spawn point"""
+    """disabled hurts / teleports that cover a spawn point, else the ones with afk in their name"""
     sp = [m.origin(e) for c in ('info_player_terrorist', 'info_player_counterterrorist') for e in m.by_class(c)]
     out = set()
     for c in KILLERS:
@@ -40,6 +40,8 @@ def afk_targets(m):
             try: lo, hi = m.bounds(e)
             except Exception: continue
             if any(all(lo[i] - 8 <= s[i] <= hi[i] + 8 for i in range(3)) for s in sp): out.add(m.name(e).lower())
+    if not out:   # the killer guards the start area players are teleported to, not the spawns (mg_kohztec_course): go by its name
+        out = {m.name(e).lower() for c in KILLERS for e in m.by_class(c) if _disabled(m, e) and 'afk' in m.name(e).lower()}
     return out
 
 def run(m, names=None, lead=5.0):

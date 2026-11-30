@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | In progress (27 Oct 2026) |
-| Imported | 2026-10-16 |
-| Map last changed | 2026-10-24 |
+| Status | Re-ported from scratch 30 Nov 2026 with the current pipeline; compiled (475 compiled, 0 failed, nothing held); the first load crashed on an ADPCM sound, fixed, not yet reloaded |
+| Imported | 2026-11-30 (first: 2026-10-16) |
+| Map last changed | 2026-11-30 |
 | How | cs2port pipeline |
 
 ## History
@@ -16,6 +16,54 @@
 - 2026-10-24: all 61 displacements (terrain, rock walls, the south-west pit floor) were missing from the vmap: none survived the import. Rebuilt from the BSP's dispinfo/dispverts with `tools/disprestore.py` as closed meshes (displaced surface with the CS:GO texture projection, 4-unit toolsnodraw back and sides). Stand-ins for materials with no CS2 copy in the addon: `nature/blendgrassgravel001a` → `grass/hr_grass/grass_b` (10), `de_aztec/road01_cheap` → `de_aztec/hpe_aztec_stone01_dirt` (2). No vertex-paint blending. Backup: `maps\mg_kohztec_course_pre_disp_2026-10-24.vmap.bak`. Every other brush face in the BSP was checked against the vmap and is present; the only other gap is the two toolsblack func_illusionary areaportal-window fade brushes, which CS2 has no use for.
 - 2026-11-03: **respawn window** (`respawnwindow.py`, skink52): players who die before the spawn AFK killer `mg_kohztec_course_afk_trigger` switches on (180 s) respawn; `port_respawn_window` turns `mp_respawn_on_death_t/ct` off 175 s in. Needs a build.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-11-30: **re-ported from scratch** from `mg_kohztec_course.bsp` with autoport (prep to audit 26 min, build 45 min in two attempts). The old addon
+  folders are in `C:\source1\archive\removed_addons_20261130\` (moved, not deleted). New against the old port: real relight from the VMF,
+  split faces, z-fighting and light-wall fixes, texture-scale repair, door sounds and soundscripts, split triggers, probe covers, new disprestore
+  meshes, render mode names, CS:GO momentum pushes, spawn equips, fires, sun Stationary. Credit and Steam description author restored (KohZe & Josh).
+- 2026-11-30: **skink52's Hammer edits (25 Oct) carried over** with `tools/reapply_edits.py`, found by diffing the old vmap with the fresh port: 8
+  cliff_wall004 rocks for 2 rockgranite01a in the west pit, its water and the invisible ramp (func_brush, 4 meshes), 36 wooden spikes, the barricade_spike
+  prop, 2 trigger_hurts and 2 ropes at the plank (-3100, 900, 380), two post_processing_volumes, the invisible ladder at (-3810, 748) down to z 600,
+  the moved "right" trigger and its teleport without the name filter. Old edits not recognised as such would have been lost: compare with the archived vmap.
+- 2026-11-30: **player names.** The map's `!activator AddOutput "targetname x"` (56 outputs: platform, pro, eLeftM3, eRightM3, active, ...) is
+  dead in CS2, so every filter_activator_name teleport and hurt was dead too; the outputs now send `Name_<x>` to the io script (SetEntityName).
+  Simulated only.
+- 2026-11-30: **bhop pads** (8 at about (-400, -270, 132)): the old hand-made version used relays and a `point_teleport room_1` with an empty target,
+  so it probably moved nobody and one player's EndTouch cancelled everyone's timer. The sensors stay; the io script now times each player (0.2 s on a
+  pad -> room_1). Simulated only.
+- 2026-11-30: **dart trap.** The two physics-only trigger_push (speed 1000) don't throw physics objects in CS2 and the old port had turned them into
+  player pushes. `DartLaunch` throws every dart still in its slot after each ForceSpawn. The `compat` step `sharedparent` had renamed half the darts so the
+  point_templates no longer found them; undone here (north darts are `_n` and listed as Template03/04) and fixed in the tool. Simulated only.
+- 2026-11-30: respawn window added by name (`mg_kohztec_course_afk_trigger`; autoport's search finds no AFK killer over the spawns on this map).
+  Golden sheep mask model copied from the old addon (import skips it); `mg_kohztec_course_gold` is the prop the gold button breaks.
+- 2026-11-30 (second round, `tools/final_fixes.py`, full rebuild 14 min): 16 playerclip boxes 1 u inside the button-room boxes that get no physics hull;
+  env_screenoverlay -> `port_gold_fade` env_fade (gold, activator only, about 3 s); clcmd removed (its sounds are from other maps, not in this BSP); the two
+  physics-only trigger_push and the dead OnHitMax gone; 54 ivy02 decals built from CS:GO's ivy03 and blood4model from blood4 (no originals
+  exist), sized 256 and 38 u; arrowrt, ivy03 and bloodstain_003 overlays use the old addon's csgo_static_overlay materials (the stock ones are CS:GO
+  decal shaders). Old displacement vertices all match the BSP, so no hand terrain sculpting was lost.
+- 2026-11-30: **crash on map load** (skink52). The dump is INT_DIVIDE_BY_ZERO in resourcecompiler.dll while the game compiled `sounds/ambient/water/drip_loop1.vsnd`:
+  that stock CS:GO wav is MS ADPCM, which CS2 can't compile. It had stopped the asset build without a failure, so nine more sounds and the current
+  soundevents were not compiled either. Decoded to 16-bit PCM (cue kept); all ten and the soundevents compile. The map VPK is unchanged. Not yet reloaded in game.
+- 2026-11-30 (third round, `tools/boulder_fix.py` + `tools/names_fix.py`, entity compiles only; not tested in game): the trapdoor teleport has an
+  info_teleport_destination (`port_boulder_dest`) instead of a trigger_multiple; no fall damage under the boulder shaft or in the pool under the drop
+  at (-400, -1688); 4 `button_units` func_rot_button -> non-solid func_button (a func_rot_button's static body can't ride a train); dead parent
+  mg_shift_bhop_r30 cleared on 2 breakables. skink52 deleted the upper trigger_teleport at (2096, 69.5, 271.5) in Hammer the same evening (kept).
+- 2026-11-30: **exit of the trap room** (`mg_kohztec_course_trap_1_door`): the gold idol is a trap, the way on is the doorway behind the waterfall in the south
+  wall (x 1152-1248, z -100 to -40, reached by a crouch jump from the crate at (1387, -319)). Two of the never-solid waterfall sheets stood across it with
+  toolsinvisible sides, which CS2 keeps solid; nodraw now (third sheet below it too).
+- 2026-11-30: **name filters as in CS:GO.** Filters were checked on every touch; CS2 checks on entry, so a player named inside a trigger stayed. The io script
+  re-checks on Name_x: shift rooms (use or damage anywhere swaps rooms by 832 u), 6 bhop pad hurts, 2 strip teleports. The drop at (-2824, 897) is a
+  landmark teleport again (speed and offset kept); the "left" teleport at (-400, -1688, 1060) never fired in CS:GO (only it names a player left).
+  filter_activator_name entities were the landmarks and targets: `port_left`, `port_right`, `port_shift_l`, `port_shift_r` stand there now.
+- 2026-11-30: the pool under the pit drop (-400, -1688) is a func_water (`tools/pool_fix.py`, entity compile): 81 u deep, its only exit is a ledge 97 u over the floor.
+  The old sheet stays baked in the world 1 u higher until the next full compile. The other 9 CS:GO water volumes stay world meshes: 3 under 200-damage
+  hurts, 3 under 50-damage hurts (pit floor, 22-32 u deep), the trap room pool (28 u deep) and the 2 river pieces at the finish (72 u deep, scenery).
+  Autoport's `water` step was skipped because the map already had func_water.
+- 2026-11-30 (fourth round, `tools/precompile_fix.py`, before a full compile; not tested in game): **z-fighting**: 425 overlapping face pairs (161 of different
+  textures) down to 0: 19 water sides / undersides and 5 wall faces under rebuilt displacements hidden, 97 faces 0.25 u out, 1 duplicate hidden; 5 back-to-back stone
+  mantle props at the start arches split by 0.4 u. 5 flat trigger pieces left by `trigsplit` removed, 3 probe voxel sizes 32 -> 24.
+- 2026-11-30: **fall damage.** CS:GO set `filter_falldmg` on everyone at the start arch (-5428, 1193): no fall damage until death, which is what made the long
+  drops survivable (the boulder shaft's water was not it). The port kept the SetDamageFilter output; whether CS2 honours it is not known, so the same
+  touch also tells the io script (`NoFall`), which cancels fall damage until the player respawns.
 
 ## What the cleanup did
 
@@ -45,6 +93,12 @@
 - [`scripts/mg_kohztec_course_io.js`](scripts/mg_kohztec_course_io.js)
 
 ## Open / to check
+
+- Re-port (30 Nov 2026) needs a playtest: bhop pads and their return to room_1, dart trap, name-filtered teleports (platform, pro room, eLeft/eRight rooms), whether a trigger_hurt/teleport re-checks its filter while a player is already touching it, west-pit water and ramp, spike wall, underwater look, gold button and mask, finish score, respawn window.
+- 22 'Failed to create physics hulls' warnings remain: 16 are the button rooms at (-3712, 3680) and (-3712, 2848), now backed by clip boxes 1 u inside; 4 are func_water (harmless), 1 a func_rotating detail, 1 a never-solid func_brush. Check in game that touching the rooms still names the player (eLeftM3 / eRightM3).
+- ivy02 and blood4model are stand-ins (ivy03 / blood4): check they look right.
+- Not converted: 2 func_precipitation. Left out on purpose: CS:GO drew them at alpha 10/255 (navy), nearly invisible, and CS2's stock rain particle is unverified indoors.
+- The 'What the cleanup did' list below is from the first port; the current one is in mg_kohztec_course_cleanup_log.txt.
 
 - Restored displacements: check the grass/stone stand-ins look right and that seams between neighbouring displacements line up.
 

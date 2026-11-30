@@ -113,6 +113,21 @@ class SharedParent(unittest.TestCase):
             self.assertEqual(CC.sharedparent(m, Ctx(tmp)), 0)
         finally: shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_templated_parent_left(self):
+        # renaming an entity a point_template lists would drop it from the template
+        tmp = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(tmp, 'source1', 'maps'))
+            with open(os.path.join(tmp, 'source1', 'maps', 'm.vmf'), 'w', encoding='utf-8') as fh: fh.write(VMF)
+            m = empty_map()
+            m.new_entity('info_target', [500, 0, 0], {'targetname': 'door'})
+            door = m.new_entity('func_door', [0, 0, 0], {'targetname': 'door'})
+            kid = m.new_entity('prop_dynamic', [0, 0, 0], {'parentname': 'door'})
+            m.new_entity('point_template', [0, 0, 0], {'targetname': 'spawn', 'Template01': 'door'})
+            self.assertEqual(CC.sharedparent(m, Ctx(tmp)), 0)
+            self.assertEqual(m.name(door), 'door'); self.assertEqual(m.P(kid, 'parentname'), 'door')
+        finally: shutil.rmtree(tmp, ignore_errors=True)
+
 
 class TexFix(unittest.TestCase):
     def test_snap(self):

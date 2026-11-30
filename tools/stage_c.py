@@ -500,9 +500,63 @@ SOUND_EVENT = '''	// %(comment)s
 		]
 	}
 '''
+_IMA_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190,
+             209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272,
+             2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500,
+             20350, 22385, 24623, 27086, 29794, 32767]
+_IMA_INDEX = [-1, -1, -1, -1, 2, 4, 6, 8]
+_MS_ADAPT = [230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230]
+_MS_COEF = [(256, 0), (512, -256), (0, 0), (192, 64), (240, 0), (460, -208), (392, -232)]
+
+def adpcm_decode(fmt, raw, frames=None):
+    """MS ADPCM (format tag 2) or IMA ADPCM (17) wav data -> 16-bit PCM bytes; None if the header makes no sense. frames: the fact chunk's
+    sample count, to drop the padding in the last block."""
+    import struct
+    from array import array
+    tag, ch, rate, _, align, bits = struct.unpack('<HHIIHH', fmt[:16])
+    if bits != 4 or ch not in (1, 2) or align <= (7 if tag == 2 else 4) * ch: return None
+    coef = _MS_COEF
+    if tag == 2 and len(fmt) >= 22:
+        n = struct.unpack('<H', fmt[20:22])[0]
+        if n and len(fmt) >= 22 + 4 * n: coef = [struct.unpack('<hh', fmt[22 + 4 * k:26 + 4 * k]) for k in range(n)]
+    clamp = lambda v: -32768 if v < -32768 else 32767 if v > 32767 else v
+    out = array('h')
+    for at in range(0, len(raw), align):
+        b = raw[at:at + align]
+        if len(b) < (7 if tag == 2 else 4) * ch: break
+        if tag == 2:
+            pred = list(b[:ch])
+            if max(pred) >= len(coef): return None
+            h = struct.unpack('<%dh' % (3 * ch), b[ch:7 * ch])
+            delta, s1, s2 = list(h[:ch]), list(h[ch:2 * ch]), list(h[2 * ch:])
+            out.extend(s2); out.extend(s1)
+            c = 0
+            for byte in b[7 * ch:]:
+                for nib in (byte >> 4, byte & 15):
+                    c1, c2 = coef[pred[c]]
+                    v = clamp(((s1[c] * c1 + s2[c] * c2) >> 8) + (nib - 16 if nib & 8 else nib) * delta[c])
+                    s2[c], s1[c] = s1[c], v
+                    delta[c] = max(16, (_MS_ADAPT[nib] * delta[c]) >> 8)
+                    out.append(v); c = (c + 1) % ch
+        else:
+            chans = [array('h') for _ in range(ch)]
+            for c in range(ch):
+                v, idx = struct.unpack('<hB', b[4 * c:4 * c + 3])
+                idx = min(idx, 88); chans[c].append(v)
+                for g in range(4 * ch + 4 * c, len(b) - 3, 4 * ch):
+                    for byte in b[g:g + 4]:
+                        for nib in (byte & 15, byte >> 4):
+                            st = _IMA_STEP[idx]
+                            d = (st >> 3) + (st if nib & 4 else 0) + (st >> 1 if nib & 2 else 0) + (st >> 2 if nib & 1 else 0)
+                            v = clamp(v - d if nib & 8 else v + d)
+                            idx = min(88, max(0, idx + _IMA_INDEX[nib & 7])); chans[c].append(v)
+            out.extend(x for f in zip(*chans) for x in f)
+    if frames and 0 < frames * ch < len(out): out = out[:frames * ch]
+    return out.tobytes()
+
 def wav_to_pcm16(data):
-    """-> (new bytes, note) for a wav that isn't plain 16-bit PCM (8/24/32-bit PCM and float are re-encoded, other chunks such as cue/smpl kept),
-    (None, None) when it already is, (None, reason) when it can't be converted here (ADPCM and other codecs)."""
+    """-> (new bytes, note) for a wav that isn't plain 16-bit PCM (8/24/32-bit PCM, float and MS / IMA ADPCM are re-encoded, other chunks such as cue/smpl kept),
+    (None, None) when it already is, (None, reason) when it can't be converted here (other codecs)."""
     import struct, numpy as np
     if data[:4] != b'RIFF' or data[8:12] != b'WAVE': return None, None
     chunks = []; i = 12
@@ -514,8 +568,12 @@ def wav_to_pcm16(data):
     tag, ch, rate, _, _, bits = struct.unpack('<HHIIHH', fmt[1][:16])
     if tag == 0xFFFE and len(fmt[1]) >= 26: tag = struct.unpack('<H', fmt[1][24:26])[0]
     if tag == 1 and bits == 16: return None, None
-    raw = dat[1]
-    if tag == 1 and bits == 8: x = (np.frombuffer(raw, np.uint8).astype(np.float32) - 128) / 128
+    raw = dat[1]; x = pcm = None
+    if tag in (2, 17):
+        fact = next((c[1] for c in chunks if c[0] == b'fact' and len(c[1]) >= 4), None)
+        pcm = adpcm_decode(fmt[1], raw, struct.unpack('<I', fact[:4])[0] if fact else None)
+        if not pcm: return None, 'format tag %d, %d-bit' % (tag, bits)
+    elif tag == 1 and bits == 8: x = (np.frombuffer(raw, np.uint8).astype(np.float32) - 128) / 128
     elif tag == 1 and bits == 24:
         b = np.frombuffer(raw[:len(raw) // 3 * 3], np.uint8).reshape(-1, 3).astype(np.int32)
         x = ((b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)) << 8 >> 8).astype(np.float32) / 8388608
@@ -523,10 +581,11 @@ def wav_to_pcm16(data):
     elif tag == 3 and bits == 32: x = np.frombuffer(raw, '<f4').astype(np.float32)
     elif tag == 3 and bits == 64: x = np.frombuffer(raw, '<f8').astype(np.float32)
     else: return None, 'format tag %d, %d-bit' % (tag, bits)
-    dat[1] = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
+    dat[1] = pcm or (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
+    chunks = [c for c in chunks if c[0] != b'fact']
     fmt[1] = struct.pack('<HHIIHH', 1, ch, rate, rate * ch * 2, ch * 2, 16)
     body = b''.join(c[0] + struct.pack('<I', len(c[1])) + c[1] + (b'\0' if len(c[1]) & 1 else b'') for c in chunks)
-    return b'RIFF' + struct.pack('<I', 4 + len(body)) + b'WAVE' + body, '%s %d-bit -> 16-bit PCM' % ('float' if tag == 3 else 'PCM', bits)
+    return b'RIFF' + struct.pack('<I', 4 + len(body)) + b'WAVE' + body, '%s %d-bit -> 16-bit PCM' % ({3: 'float', 2: 'MS ADPCM', 17: 'IMA ADPCM'}.get(tag, 'PCM'), bits)
 
 def wav_add_cue(data):
     """a looping .wav without a cue chunk -> same wav with one cue point at the sampler loop start (or 0); None if not a RIFF wav"""
@@ -581,7 +640,7 @@ def sounds(m, c):
             if wd:
                 nw, note = wav_to_pcm16(wd)
                 if nw: c.write(src, nw); converted.append('%s (%s)' % (os.path.basename(src), note))
-                elif note: c.todo.append('%s is %s, which CS2 may not compile: re-encode it as 16-bit PCM wav' % (src, note))
+                elif note: c.todo.append('%s is %s, which CS2 can\'t compile (the tools can crash on it when the map loads): re-encode it as 16-bit PCM wav' % (src, note))
         vsnd = os.path.splitext(src)[0] + '.vsnd'
         evname = '%s.%s' % (prefix, re.sub(r'[^a-z0-9_]', '_', os.path.splitext(os.path.basename(src))[0].lower()).strip('_'))
         sf = int(m.P(e, 'spawnflags', '0') or 0)

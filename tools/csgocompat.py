@@ -441,9 +441,15 @@ def sharedparent(m, c, vmfpath=None):
             try: first[nm] = ((ve.get('classname') or '').lower(), [float(x) for x in (ve.get('origin') or '0 0 0').split()])
             except ValueError: first[nm] = None
     names = _Names(m)
+    # a point_template finds its entities by name, so renaming one of them would drop it from the template (mg_kohztec_course's darts)
+    templated = {(m.P(t, 'Template%02d' % k, '') or '').lower() for t in m.by_class('point_template') for k in range(1, 17)} - {''}
+    skipped = set()
     children = collections.defaultdict(list)
     for e in m.entities():
         pn = (m.P(e, 'parentname', '') or '').split(',')[0]
+        if pn.lower() in templated:
+            if len(names.find(pn)) > 1: skipped.add(pn.lower())
+            continue
         if pn and '*' not in pn and len(names.find(pn)) > 1: children[pn.lower()].append(e)
     done, left = 0, []
     for pn, kids in children.items():
@@ -461,6 +467,7 @@ def sharedparent(m, c, vmfpath=None):
                 if not any(m.conn_tuple(x)[:4] == (o, new, i, p) for x in m.conns(e)): m.add_conn(e, o, new, i, p, d, tm)
         done += 1
         c.log.append('sharedparent: the %s %s CS:GO parented %d entities to -> %s (outputs to %s copied to it)' % (m.cls(par), old, len(kids), new, old))
+    if skipped: c.todo.append('sharedparent: shared parent names spawned by a point_template (left, the template finds them by name): %s' % ', '.join(sorted(skipped)))
     if left: c.todo.append('sharedparent: parent names shared by several entities with no single first-in-VMF match (left): %s' % ', '.join(left[:12]))
     return done
 

@@ -43,7 +43,7 @@ which also covers other porters' maps, external ports and skink52's originals: m
 | [mg_super_tower](mg_super_tower/) | Built (in progress) |  | 2026-10-14 | first cleanup with the scripted fixes that became stage C |
 | [mg_swag_multigames](mg_swag_multigames/) | Built (in progress, slow progress) |  | 2026-10-13 | manual, with a large generated map script |
 | [mg_bob2](mg_bob2/) | Built (in progress; surf ramps limit playability) |  | 2026-10-16 | cs2port pipeline |
-| [mg_kohztec_course](mg_kohztec_course/) | In progress |  | 2026-10-16 | cs2port pipeline |
+| [mg_kohztec_course](mg_kohztec_course/) | Re-ported 30 Nov 2026, built; not tested in game |  | 2026-11-30 | cs2port pipeline (autoport) |
 | [mg_antique_course](mg_antique_course/) | In progress |  | 2026-10-24 | cs2port pipeline, unattended |
 | [mg_jahoukarail_2015](mg_jahoukarail_2015/) | Stage C done, waiting for build | | | cs2port pipeline |
 | [mg_pirates](mg_pirates/) | Stage C done, waiting for build | | | cs2port pipeline |

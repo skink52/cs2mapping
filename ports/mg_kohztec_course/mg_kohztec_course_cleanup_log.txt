@@ -1,44 +1,103 @@
-CS2 post-import clean - mg_kohztec_course (2026-10-16)
+CS2 post-import clean - mg_kohztec_course (2026-11-30)
 
 - collapsed 6 prefabs into the map, world offsets kept: mg_kohztec_course_gameplay.vmap (313 nodes, 313 entities), mg_kohztec_course_environment_prefab.vmap (2761 nodes, 558 entities), mg_kohztec_course_lighting_prefab.vmap (3 nodes, 3 entities), mg_kohztec_course_cubemaps_prefab.vmap (12 nodes, 12 entities), mg_kohztec_course_audio_prefab.vmap (25 nodes, 25 entities), mg_kohztec_course_nav_prefab.vmap (0 nodes, 0 entities)
 - outputs restored that the importer dropped: 88 (e.g. trigger_multiple  -> !activator.AddOutput(targetname platform); trigger_multiple  -> !activator.AddOutput(targetname normal); trigger_multiple  -> !activator.AddOutput(targetname normal); trigger_teleport  -> !activator.AddOutput(targetname normal); trigger_teleport  -> !activator.AddOutput(targetname normal); trigger_teleport  -> !activator.AddOutput(targetname normal))
 - game_player_equip (unnamed): CS:GO keys ['weapon_knife', 'weapon_usp_silencer'] -> CS2 weapon0..weapon21 slots
-- 6 trigger_push (speeds [100.0, 1000.0]; CS2 would keep accelerating) -> trigger_multiple + script push zones holding CS:GO speed (clamped to 3500); names/filters/Enable/Disable kept
-- added point_servercommand port_servercommand + logic_auto port_logic_auto: OnMapSpawn -> mp_freezetime 0, mp_roundtime 600; only T spawns, but the map already has a game_player_equip giving weapon_knife on spawn (unnamed), so no extra knife equip
+- game_player_equip (unnamed) ran on every spawn in CS:GO (no "Use Only"): the io script now gives weapon_knife, weapon_usp_silencer on every spawn
+- 4 trigger_push (speeds [100.0]; CS2 would keep accelerating) -> trigger_multiple + script push zones holding CS:GO speed (clamped to 3500); names/filters/Enable/Disable kept
+- added point_servercommand port_servercommand + logic_auto port_logic_auto: OnMapSpawn -> mp_freezetime 0, mp_roundtime 10, sv_airaccelerate 2000, mp_limitteams 0, mp_solid_teammates 0 (only T spawns); only T spawns, but the map already has a game_player_equip giving weapon_knife on spawn (unnamed), so no extra knife equip
 - removed 1 game_score (not in CS2); 1 ApplyScore -> script Score_n
+- trigsplit: 14 trigger_teleport/hurt/multiple spread over several meshes or pieces split into 47 extra single-mesh entities (same name, keyvalues and outputs)
+- rendermode: 1 entities given CS2 render mode names (CS2 has only kRenderNormal / kRenderTransAlpha / kRenderNone): func_button 10 -> kRenderNone x1
+- fire: 49 env_fire -> 1 _fx particles (1 stock burning_fx, generated sizes -), 1 burn trigger_hurts (2/s); 0 skipped (unnamed, not Start On)
+- fire: 2 outputs added so the companions follow StartFire / Extinguish / Disable / Kill / spark inputs
+- ranged music kept playing silently out of range, so it resumes when players come back (voice_culling_threshold -1): kohzteccourse.06_metal_man (06-metal-man.vsnd, 77 s, silent at 300 u)
 - 7 ambient_generics pointed at 5 new soundevents (kohzteccourse.06_metal_man, kohzteccourse.brass_bell_c, kohzteccourse.firewerks_burst_02, kohzteccourse.indianatheme, kohzteccourse.mod_godlike) instead of raw .vsnd paths
 - stock CS:GO sounds extracted from the CS:GO VPK into the addon: sounds/ambient/atmosphere/firewerks_burst_02.wav
-- 4 static overlay materials -> csgo_static_overlay with translucency masks from the original alpha: train_bombsite_arrow_01.vmat, arrowlf.vmat, arrowrt.vmat, ivy03.vmat
+- 9 Source 1 soundscript names used by entities defined as same-named soundevents: Concrete.ScrapeRough, Doors.FullClose9, Doors.Glass.FullOpen1, DoorSound.DefaultMove, kohztec.boulder, kohztec.outside, kohztec.rain, kohztec.water, kohztec.waterfall
+- soundscript waves copied into the addon from the map's packed files / CS:GO VPK: sounds/ambient/animal/frog_1.wav, sounds/ambient/animal/frog_2.wav, sounds/ambient/animal/frog_3.wav, sounds/ambient/fire/fire_med_loop1.wav, sounds/ambient/misc/wood1.wav, sounds/ambient/misc/wood2.wav, sounds/ambient/misc/wood3.wav, sounds/ambient/misc/wood4.wav, sounds/ambient/misc/wood5.wav, sounds/ambient/misc/wood6.wav, sounds/ambient/nature/waterfall_mediumloop05.wav, sounds/ambient/water/drip_loop1.wav, sounds/ambient/waterrun.wav, sounds/ambient/weather/aztec_rain_lp_01.wav, sounds/ambient/wind/csgo_dust_wind_lp_02.wav, sounds/ambient/wind/tree_sway_wind_lp_02.wav, sounds/doors/defaul
+- door sounds: 3 point_soundevents (Concrete.ScrapeRough, DoorSound.DefaultMove, Doors.FullClose9), started by the doors' OnOpen/OnClose (noise1) and OnFullyOpen/OnFullyClosed (noise2); 0 unnamed doors named port_door_N
+- door sounds: 1 CS:GO doors had no move sound and played CS:GO's default (DoorSound.DefaultMove / RotDoorSound.DefaultMove: doors/default_move.wav at volume 0.2); they get it too
+- 4 static overlay materials -> csgo_static_overlay with translucency masks from the original alpha: train_bombsite_arrow_01.vmat, arrowlf.vmat, blood4.vmat (opaque, 5 overlays -> blood4_overlay.vmat), blood3.vmat (opaque, 1 overlays -> blood3_overlay.vmat)
+- face texture scales: 621 VMF side scales put back from the BSPSource 4-decimal rounding to the 1/256 multiple (0.0313 -> 0.03125)
+- face texture scales: 11870 brush faces, 11188 matched to one VMF mapping; 60 matched: moved copy of a VMF brush (texture lock); 2 matched: pushed off its plane (<= 6u); 21 matched: rounded corner (<= 2.5u off the plane); 11075 matched: same plane; 30 matched: same plane (outside the brush); 311 no VMF side on the same plane + material; 371 overlapping VMF brushes with different mappings (left as imported)
+- face texture scales: 313 faces with no single VMF mapping still had the importer's 8192-wide scale (material missing at import): scale and shift set for the addon texture size, texture coordinates unchanged: rockwall009b (102), woodm (65), carving01_cheap (58), hpe_aztec_stone01 (24), boardwalks01 (20), carving03b_cheap (18), woodfloor001a (12), hpe_aztec_stone01_dirt (10), hpe_aztec_stone01b (2), treeline001a (2)
+- face texture mapping repaired: 11393 faces re-scaled / re-shifted from the VMF, 11313 faces with texture coordinates rewritten: crate_seite2 (72), crate_seite6 (11), woodm (432), azstatc (70), aztec_carving_01 (24), aztec_carving_02a (36), carving01_cheap (1258), carving03 (200), carving03b_cheap (925), doorwood01 (4), hpe_aztec_brokenstone_cheap (2), hpe_aztec_stone01 (834), hpe_aztec_stone01_dirt (113), hpe_aztec_stone01_trim (8), hpe_aztec_stone01b (267), stonework01c (133), stonework01g (32), stonework01mossa (27), stonework01mossb (29), stonework05a (567), trim128 (5), trim128b (5), wood_plank_7 (481), nukblenddirtgrass (38), nuke_metalgrate_01 (4), metal02 (90), train_bombsite_arrow_01 (2), train_metalgrate_01 (3), grass_b (1), darkglass (12), whiteglass (21), overpasswater (9), shack_water (80), gold_texture (248), white (1258), miltree003 (1), miltree005 (2), rockwall009b (1185), treeline001a (12), black (349), brown10 (18), brown9 (3), cmyk_green (84), cmyk_red (64), dark_green2 (4), dark_magenta2 (2), d
+- face texture scales: no known texture size (coordinates not checked): shack_water
+- culled: 3 brush faces the importer culled under water brushes rebuilt as boxes (nodraw except that face)
+- splitfaces: 146 lit faces over 512x512 in 114 meshes cut into 733 pieces on a 512 grid (one lightmap chart / probe sample per face: big floors baked blotchy)
 - env_sky materials/skybox/jungle.vmat: rebuilt from the six CS:GO faces
-- restored 35 sky brushes (dropped by the importer) as moondome meshes using materials/skybox/jungle_moondome.vmat
-- visibility hints: lowest 1 (whole map incl. void), low 48 (cells with geometry), medium 0 (densest cells only)
+- restored 35 sky brushes (dropped by the importer) as toolsskybox meshes using materials/tools/toolsskybox.vmat
+- visfit (24-unit voxels): 47.4 billion cubic units of playable air, 4.1 of it walkable band; hints 64 Medium, 78 Low, 59 Lower, 1 Lowest
+- visfit: 8 of 35 sky shell meshes set to Exclude from Vis, 27 kept because they close playable air
+- visfit: 200 Medium cells along 12467 long sight lines across gaps, so nothing pops out of view at the far end
+- point_spotlight: 1 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- relight: deleted 157 imported lights; rebuilt from the VMF 157 light -> light_omni2, 0 light_spot -> light_barn (colour, HDR intensity, range, cone); 0 Dynamic (start dark / switched / style)
+- light_environment: Static -> Stationary (directlight 3), so the sun lights players and weapons
 - added 5 stationary light_omni2 to sealed rooms with spawns / teleport destinations that had no light at all
-- stationary lights: 5 of 157 lights switched Static -> Stationary (directlight 3) across 5 sealed compartments, ranges trimmed so no spot is inside more than 4; 3 compartments open to sky left to light_environment
+- stationary lights: 12 of 157 lights switched Static -> Stationary (directlight 3) across 8 sealed compartments, ranges trimmed so no spot is inside more than 4; 3 of the compartments are open to sky (one stationary light each, on top of light_environment)
 - 5 materials were alpha-tested / translucent in CS:GO but imported opaque - fixed with a mask from the texture alpha: miltree003 (translucent), miltree005 (translucent), treeline001a (translucent), waterfallfull_1024_clear (translucent), waterfallfull_512_clear (translucent)
-- radar: rendered from geometry (1247 floor faces shaded by height, walls outlined) -> panorama/images/overheadmaps/mg_kohztec_course_radar_psd.png + game resource/overviews/mg_kohztec_course.txt (pos -6734 4308, scale 9.19)
-- built 11 missing materials from the original CS:GO textures: crate_seite6, carving01_cheap, carving03b_cheap, hpe_aztec_brokenstone_cheap, nukblenddirtgrass, train_metalgrate_01, white, dark_magenta2, dark_magenta3, pastel_magenta2, rbg_magenta
-- CS:GO water materials (no CS2 equivalent shader) -> stock: materials/liquids/shack_water.vmat -> materials/liquids/nuke_water.vmat
+- radar water (share of each water face drawn): shack_water z-2064 0%, shack_water z-2064 0%, waterfallfull_512_clear z-1976 100%, waterfallfull_512_clear z-1976 100%, waterfallfull_512_clear z-1161 99%, shack_water z-650 46%, shack_water z-640 0%, shack_water z-640 23%, shack_water z-228 0%, shack_water z16 97%, shack_water z112 98%, overpasswater z158 48%, overpasswater z176 78%, overpasswater z176 77%, shack_water z292 0%, overpasswater z312 97%, shack_water z420 98%
+- radar: rendered from geometry (1513 floor faces shaded by height, walls outlined) -> panorama/images/overheadmaps/mg_kohztec_course_radar_psd.png + game resource/overviews/mg_kohztec_course.txt (pos -6757 4729, scale 10.00)
+- built 10 missing materials from the original CS:GO textures: crate_seite6, carving01_cheap, carving03b_cheap, hpe_aztec_brokenstone_cheap, train_metalgrate_01, white, dark_magenta2, dark_magenta3, pastel_magenta2, rbg_magenta
+- built 1 missing blend (WorldVertexTransition) materials as two-layer csgo_lightmappedgeneric, as the importer writes them (paint them with blendpaint / Hammer's Paint Blend): nukblenddirtgrass
+- CS:GO water materials (no CS2 equivalent shader) -> stock: materials/liquids/shack_water.vmat -> materials/anubis/anubis_water_canal.vmat
+- $alpha materials -> F_TRANSLUCENT with that opacity: darkglass 0.5, whiteglass 0.5
+- $selfillum materials -> F_SELF_ILLUM (mask from the texture alpha): crate_seite6
+- matscroll: 2 TextureScroll materials scroll again (csgo_unlitgeneric + DynamicParams g_vTexCoordOffset; no longer lit by the map): waterfallfull_1024_clear (0, -1.3 /s), waterfallfull_512_clear (0, -1.3 /s)
 - added point_script mg_kohztec_course_io_script (maps/scripts/mg_kohztec_course_io.js)
-- pruned 22 orphaned elements
-- TO CHECK: the importer leaves these out (they're on its exclusion list, mostly cosmetic): 1 point_spotlight (spotlight beams), 2 func_precipitation (rain/snow)
+- lightio: 0 light inputs renamed (TurnOn/TurnOff -> Enable/Disable, SetPattern -> SetStyle); 0 switched lights no longer client-only, 0 Static -> Dynamic; 0 light_style patterns -> CS2 style names
+- telekeys: 17 trigger_teleport keys copied to CS2 names (use_landmark_angles / check_if_dest_clear_for_player)
+- ambientstop: 0 StopSound added (0 moved) in front of a Kill of a looping ambient_generic / a Volume 0
+- defaultanim: 1 prop_dynamic DefaultAnim -> IdleAnim (looping)
+- clipvphys: 0 func_clip_vphysics with toolstrigger faces -> toolsnodraw (0 material slots)
+- cliplayer: 0 player-clip brush entities -> func_clip_interaction_layer (stops players only)
+- addoutfix: nothing to change
+- sharedparent: the func_physbox mg_kohztec_course_dart_trap_4 CS:GO parented 2 entities to -> mg_kohztec_course_dart_trap_4__parent (outputs to mg_kohztec_course_dart_trap_4 copied to it)
+- sharedparent: the func_physbox mg_kohztec_course_dart_trap_5 CS:GO parented 2 entities to -> mg_kohztec_course_dart_trap_5__parent (outputs to mg_kohztec_course_dart_trap_5 copied to it)
+- sharedparent: the func_physbox mg_kohztec_course_dart_trap_6 CS:GO parented 2 entities to -> mg_kohztec_course_dart_trap_6__parent (outputs to mg_kohztec_course_dart_trap_6 copied to it)
+- dropped I/O report (maps/mg_kohztec_course_dropped_io.txt): 93 .vmf owners with 187 outputs, 93 matched; 0 outputs missing with the target still there (probable losses), 0 with the target gone, 0 to !special targets; 1 handled by our own steps (script / converted); 0 owners not found (0 outputs not compared)
+- pruned 1543 orphaned elements
+- TO CHECK: the importer leaves these out (they're on its exclusion list, mostly cosmetic): 2 func_precipitation (rain/snow)
+- TO CHECK: physics-only trigger_push not converted (CS2 pushes don't throw physics objects): (unnamed)
 - TO CHECK: 1 env_screenoverlay (mg_kohztec_course_overlay_2) - not converted automatically, needs a look
 - TO CHECK: 1 point_clientcommand (clcmd) - not converted automatically, needs a look
+- TO CHECK: trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched
+- TO CHECK: thintrig: 4 boost/gravity triggers are at most 4 u high (CS2-Porter reports CS2 can miss touches on these; not seen in our ports yet). If one does not fire in game, run stage D thintrigfix: trigger_multiple (unnamed, node 187) (push, 2 u high, [-4504, 3781, 160]..[-4440, 3837, 162]); trigger_multiple (unnamed, node 189) (push, 2 u high, [-4504, 3520, 160]..[-4440, 3576, 162]); trigger_multiple (unnamed, node 349) (push, 2 u high, [-4504, 2688, 160]..[-4440, 2744, 162]); trigger_multiple (unnamed, node 351) (push, 2 u high, [-4504, 2949, 160]..[-4440, 3005, 162])
+- TO CHECK: env_fire without Don't Drop (CS:GO dropped it onto the floor below; CS2 flames/hurt stay where placed): mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire, mg_kohztec_start_fire
 - TO CHECK: ambient_generic mg_kohztec_course_secret_music_1_sound is set to loop but sounds/megaman/06-metal-man.mp3 has no loop cue points, so it will play once in CS2
-- TO CHECK: overlay materials not converted: materials/decals/blood4.vmat (texture has no alpha); materials/decals/blood4model.vmat (vmat not in addon); materials/decals/bloodstain_003.vmat (texture has no alpha); materials/decals/flesh/blood3.vmat (texture has no alpha); materials/decals/ivy02.vmat (vmat not in addon)
+- TO CHECK: overlay materials not converted: materials/decals/arrowrt.vmat (vmat not in addon); materials/decals/blood4model.vmat (vmat not in addon); materials/decals/bloodstain_003.vmat (vmat not in addon); materials/decals/ivy02.vmat (vmat not in addon); materials/decals/ivy03.vmat (vmat not in addon)
+- TO CHECK: 66 static overlays have a projection depth >= 32 (can show as a box with the overlay invisible) - stage_d overlaydepth sets them to 8
+- TO CHECK: placeholder static overlays left alone, no CS:GO texture size: materials/decals/blood4model.vmat, materials/decals/ivy02.vmat
+- TO CHECK: 1 static overlays touching brush entities left as overlays (will not show on the entity): bloodstain_003 at 1188 464 -208 on func_breakable mg_kohztec_course_trap_1: stock CS2 material (its textures exist only compiled in the VPK)
+- TO CHECK: faces still with an absurd texture scale (<0.01 or >8), left as imported: whiteglass x4 (VMF: 0.25x0.25/0.0938x0.1406/0.0078x0.0938)
+- TO CHECK: face scales fixed but texture coordinates not rewritten (no CS:GO texture size): materials/liquids/shack_water.vmat
+- TO CHECK: splitfaces: check the cut floors / ramps for seams after the bake
+- TO CHECK: vis: 537 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
+- TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+- TO CHECK: relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
 - TO CHECK: 1 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
+- TO CHECK: 8 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_breakable mg_kohztec_course_boulder_door, func_brush (unnamed)
 - TO CHECK: materials still missing: materials/decals/blood4model.vmat (custom decal with no CS:GO source - left as is rather than swapped for an unrelated decal); materials/decals/ivy02.vmat (custom decal with no CS:GO source - left as is rather than swapped for an unrelated decal)
+- TO CHECK: models referenced but not in the addon or CS2: models/player/holiday/facemasks/facemask_sheep_gold.vmdl x1
+- TO CHECK: matscroll: 2 scrolling materials made unlit: check direction and speed against CS:GO
+- TO CHECK: the map has 7 physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)
+- TO CHECK: defaultanim: 1 props now play their CS:GO default animation as a looping IdleAnim: check a few in game
+- TO CHECK: physboxmass: 7 physboxes left at CS2's own mass (template / shared name): mg_kohztec_course_dart_trap_4, mg_kohztec_course_dart_trap_5, mg_kohztec_course_dart_trap_6, mg_kohztec_course_dart_trap_4, mg_kohztec_course_dart_trap_5, mg_kohztec_course_dart_trap_6, mg_kohztec_course_boulder
 
-Follow-up pass (2026-10-18): vis compile time (visfit)
-- visibility hints rebuilt from the play space: 87 Low (64-unit grid) over the walkable band (playable air up to 160 units above a floor), 103 Lower (64-unit grid, fewer initial clusters) over the rest of the playable air near geometry, 1 Lowest over the whole map; old set 1 Lowest, 48 Low
-- hint volume (billion cubic units): before Low 71.8, Lowest 629.9, after Low 39.1, Lower 18.5, Lowest 764.5
-- sky shells: 8 of 35 moondome meshes set to Exclude from Vis (they bound no playable air that would be open without them); 27 kept
-- TO CHECK: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium); backup in csgo_addons\prefabs+backups\pre_vis_2026-10-18
+Follow-up pass (2026-11-30): overlaydepth, probecover, weaponmodels, visfit
+- static overlays: projection depth set to 8 on 66 overlays
+- visfit (24-unit voxels): 18.9 billion cubic units of playable air, 3.6 of it walkable band; hints 64 Medium, 88 Low, 54 Lower, 1 Lowest (replacing 64 Medium, 78 Low, 59 Lower, 1 Lowest)
+- visfit: 8 of 35 sky shell meshes set to Exclude from Vis, 27 kept because they close playable air
+- visfit: 200 Medium cells along 5071 long sight lines across gaps, so nothing pops out of view at the far end
+- probecover: added 4 light probe volumes around 8 static func_breakable / func_brush meshes that no volume fully covered: func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_breakable mg_kohztec_course_boulder_door, func_brush (unnamed)
+- pruned 808 orphaned elements
+- TO CHECK: placeholder static overlays left alone, no CS:GO texture size: materials/decals/blood4model.vmat, materials/decals/ivy02.vmat
+- TO CHECK: vis: 149 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
+- TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+- TO CHECK: probecover: check the new probe volumes look right next to the existing ones
 
-Follow-up pass (2026-11-14): watersplit
-- watersplit: func_water - mesh 60553 (400 x 1146 x 92 u, convex) -> 6 pieces (func_water meshes over ~500 u get no physics hull)
-- watersplit: func_water - mesh 60578 (872 x 312 x 80 u, convex) -> 3 pieces (func_water meshes over ~500 u get no physics hull)
-- watersplit: func_water - mesh 60603 (288 x 856 x 80 u, convex) -> 3 pieces (func_water meshes over ~500 u get no physics hull)
-- watersplit: func_water - mesh 60628 (744 x 312 x 40 u, convex) -> 2 pieces (func_water meshes over ~500 u get no physics hull)
-- watersplit: func_water - mesh 62324 (983 x 1286 x 180 u, convex) -> 12 pieces (func_water meshes over ~500 u get no physics hull)
+Follow-up pass (2026-11-30): overlayfix
+- static overlays: 55 of 66 importer placeholder quads rebuilt from the VMF (size from the CS:GO texture x $decalscale or the info_overlay uv, laid on the surface): blood4model 38.4x38.4, ivy02 256x256 x54
+- pruned 713 orphaned elements
 
-Follow-up (2026-11-14): watersplit undone, vmap restored from mg_kohztec_course.vmap.bak_watersplit_20261114_142035 (the func_water hull warning is harmless: water with it worked in game). The split vmap is kept as mg_kohztec_course.vmap.bak_prerevert_20261114_170518.

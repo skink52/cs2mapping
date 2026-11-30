@@ -140,25 +140,22 @@ def faces(m):
         pos = next((dmx.get(m.E[st], b'data') for st in dmx.get(m.E[get(b'vertexData')], b'streams') if m.E[st]['name'].startswith(b'position')), None)
         mi = next((dmx.get(m.E[st], b'data') for st in dmx.get(m.E[get(b'faceData')], b'streams') if m.E[st]['name'].startswith(b'materialindex')), None)
         if pos is None or not fei: continue
-        o = world_origin(m, n)
+        at = placed(m, n)
         for f, e0 in enumerate(fei):
             loop = []; e = e0
             for _ in range(4096):
-                p = pos[vdi[evi[e]]]; loop.append((p[0] + o[0], p[1] + o[1], p[2] + o[2])); e = eni[e]
+                loop.append(at(pos[vdi[evi[e]]])); e = eni[e]
                 if e == e0: break
             k = mi[fdi[f]] if mi else 0
             out.append((n, f, mats[k] if k < len(mats) else '', loop))
     return out
 
-ORIGINS = {}
-def world_origin(m, n):
-    """Mesh origin plus its parents' (entity meshes sit under their entity)."""
-    if not ORIGINS:
-        def walk(i, o):
-            for c in m.children(i):
-                p = m.g(c, b'origin', [0, 0, 0]); w = (o[0] + p[0], o[1] + p[1], o[2] + p[2]); ORIGINS[c] = w; walk(c, w)
-        walk(m.world, (0.0, 0.0, 0.0))
-    return ORIGINS.get(n, m.g(n, b'origin', [0, 0, 0]))
+ORIGINS = {}   # kept for lightwall.py, which clears it
+def placed(m, n):
+    """Local vertex -> world position. A mesh's origin is absolute in a .vmap, also under a brush entity (adding the entity's origin put every
+    entity mesh at doubled coordinates until 30 Nov 2026); its angles and scales count too."""
+    o = m.g(n, b'origin', [0, 0, 0]); a = m.g(n, b'angles', [0, 0, 0]); s = m.g(n, b'scales', [1, 1, 1])
+    return lambda p: tuple(V.xform([p[0] * s[0], p[1] * s[1], p[2] * s[2]], o, a))
 
 def find(m, content=None):
     ORIGINS.clear()

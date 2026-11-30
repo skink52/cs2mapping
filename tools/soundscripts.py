@@ -154,6 +154,7 @@ def run(m, c, vmfpath=None):
             if src.endswith('.wav') and data:
                 nw, note = stage_c.wav_to_pcm16(data)
                 if nw: data = nw; c.write(src, nw); converted.append('%s (%s)' % (os.path.basename(src), note))
+                elif note: c.todo.append("%s is %s, which CS2 can't compile (the tools can crash on it when the map loads): re-encode it as 16-bit PCM wav" % (src, note))
                 if b'smpl' in data and b'cue ' not in data:
                     cued = stage_c.wav_add_cue(data)
                     if cued: c.write(src, cued)

@@ -143,6 +143,8 @@ anything held across a round restart), and `ConnectOutput` logs `Couldn't find o
 
 - `Instance.OnRoundStart`, `OnRoundEnd`, `OnBeginRoundRestart` (reset per-round state). In CS2 map entities respawn each round, as in CS:GO,
   so anything hooked with `ConnectOutput` has to be hooked again in `OnRoundStart` (ba_jail_skylight's keypad, Mario Party's counters).
+- `tscheck.sh` passes a script that declares the same function twice (mg_kohztec_course, 30 Nov 2026); it fails to load. The mock engine catches it, so run
+  the mock after every generated edit.
 - Cancel or change a hit with `Instance.OnModifyPlayerDamage(ev => ({ abort: true }) | ({ damage: n }) | ({ damageFlags }))`. It runs after hitgroup
   multipliers and doesn't fire for zero-damage hits. The older `OnBeforePlayerDamage` is marked deprecated in Valve's `point_script.d.ts`
   (no port script uses it since 11 Nov 2026; mg_fred_all's gate was the last), as are `OnBeforeReload`/`OnReload`

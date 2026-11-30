@@ -105,6 +105,9 @@ Plain moves (no junction): `E:\offload\ironframe_backups\` (IRONFRAME .vmap back
 week, and 393 content-addon backups older than 8 Nov (the list is a local record on that PC, not in this repo; the newest
 map backup in each addon was kept).
 
+- If `cs2.exe` is set to "Run as administrator", `autoport/ingame_check.py` cannot launch it (`WinError 740`) and its command line can't be read, so
+  a tools session can't be told from the game: ask before deploying while any `cs2.exe` runs.
+
 ## Claude Code on the PC (one folder)
 
 Claude Code runs from `C:\source1`. Everything it needs outside that folder is reached through NTFS junctions in `C:\source1\links\`,

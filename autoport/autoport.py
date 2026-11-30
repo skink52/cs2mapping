@@ -415,11 +415,23 @@ def build(m):
 
 BUILD_KNOWN = r'ERROR_FILEOPEN|RESOURCE COMPILE ERROR|empty resource weak-reference|ERROR: \d+ compiled|Compile ERRORS|These errors|-noassert|Add-Content|FullyQualifiedErrorId|CategoryInfo'
 
+def uncompiled_sounds(content, game):
+    """Sound files the build left without a .vsnd_c. The compiler dies quietly on a wav it can't read (ADPCM), skips every sound after it and
+    the build still reports success; the game then compiles them while the map loads and crashes."""
+    out = []
+    for dp, _, fs in os.walk(os.path.join(content, 'sounds')):
+        for f in fs:
+            p = os.path.relpath(os.path.join(dp, f), content)
+            if p.lower().endswith(('.wav', '.mp3')) and not os.path.exists(os.path.join(game, os.path.splitext(p)[0] + '.vsnd_c')): out.append(p.replace(os.sep, '/'))
+    return sorted(out)
+
 def report(m):
     """Read the build's logs for what its summary doesn't say."""
     t = build_log(os.path.join(PORT, 'logs', m.addon + '_build.log')) + build_log(os.path.join(PORT, 'logs', m.addon + '_assets.log'))
     errs = sorted(set(re.findall(r'RESOURCE COMPILE ERROR: ([^\r\n]+)', t)))
     if errs: m.note('missing', '%d compile errors (first 8): %s. See logs\\%s_assets.log' % (len(errs), '; '.join(e[:100] for e in errs[:8]), m.addon))
+    quiet = uncompiled_sounds(m.content, os.path.join(CS2, 'game', 'csgo_addons', m.addon))
+    if quiet: m.note('missing', '%d sounds were not compiled (first 8): %s. The first one usually stopped the compiler; the tools can crash on it when the map loads. See logs\\%s_assets.log' % (len(quiet), ', '.join(quiet[:8]), m.addon))
     if 'unrecognized parent' in t: m.note('io', 'The build log says "unrecognized parent": a parented entity was dropped. See logs\\%s_build.log' % m.addon)
     if 'Failed to create physics hulls' in t: m.note('minor', 'Some meshes got no physics hull: look for missing collisions. See logs\\%s_build.log' % m.addon)
     other = sorted({l.strip()[:140] for l in t.splitlines() if re.search(r'\b(ERROR|FATAL)\b|Assertion', l) and not re.search(BUILD_KNOWN, l)})
