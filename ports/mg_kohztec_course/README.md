@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Re-ported from scratch 30 Nov 2026 with the current pipeline; compiled (475 compiled, 0 failed, nothing held); the first load crashed on an ADPCM sound, fixed, not yet reloaded |
+| Status | Re-ported from scratch 30 Nov 2026 with the current pipeline; full compile 30 Nov 2026 22:57 after four fix rounds (471 compiled, 0 failed, 14.7 min; 23 physics hull warnings, 22 before the drop pool became a func_water); that build not yet played |
 | Imported | 2026-11-30 (first: 2026-10-16) |
 | Map last changed | 2026-11-30 |
 | How | cs2port pipeline |
@@ -58,7 +58,7 @@
   The old sheet stays baked in the world 1 u higher until the next full compile. The other 9 CS:GO water volumes stay world meshes: 3 under 200-damage
   hurts, 3 under 50-damage hurts (pit floor, 22-32 u deep), the trap room pool (28 u deep) and the 2 river pieces at the finish (72 u deep, scenery).
   Autoport's `water` step was skipped because the map already had func_water.
-- 2026-11-30 (fourth round, `tools/precompile_fix.py`, before a full compile; not tested in game): **z-fighting**: 425 overlapping face pairs (161 of different
+- 2026-11-30 (fourth round, `tools/precompile_fix.py`, then a full compile: 471 compiled, 0 failed; not tested in game): **z-fighting**: 425 overlapping face pairs (161 of different
   textures) down to 0: 19 water sides / undersides and 5 wall faces under rebuilt displacements hidden, 97 faces 0.25 u out, 1 duplicate hidden; 5 back-to-back stone
   mantle props at the start arches split by 0.4 u. 5 flat trigger pieces left by `trigsplit` removed, 3 probe voxel sizes 32 -> 24.
 - 2026-11-30: **fall damage.** CS:GO set `filter_falldmg` on everyone at the start arch (-5428, 1193): no fall damage until death, which is what made the long
