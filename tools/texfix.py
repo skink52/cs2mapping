@@ -726,6 +726,18 @@ def vmt_proxies(raw):
     return out
 
 
+def unlit_blend(txt):
+    """csgo_unlitgeneric ignores F_TRANSLUCENT / F_ALPHA_TEST: the same thing there is F_BLEND_MODE 1 / 2 (a see-through waterfall drew solid,
+    mg_kohztec_course). -> the text unchanged for other shaders or when it already has a blend mode"""
+    if not re.search(r'(?im)^\s*"?shader"?\s+"csgo_unlitgeneric', txt) or re.search(r'F_BLEND_MODE"?\s+"?[1-9]', txt): return txt
+    trans, test = re.search(r'F_TRANSLUCENT"?\s+"?1', txt), re.search(r'F_ALPHA_TEST"?\s+"?1', txt)
+    if not trans and not test: return txt
+    txt = re.sub(r'(?im)^\s*"?(F_TRANSLUCENT|F_ALPHA_TEST|F_BLEND_MODE)"?\s+[^\n]*\n', '', txt)
+    ins = '\n    F_BLEND_MODE 1' if trans else '\n    F_BLEND_MODE 2\n    g_flAlphaTestReference "0.500"'
+    if not trans and 'g_flAlphaTestReference' in txt: ins = '\n    F_BLEND_MODE 2'
+    return re.sub(r'(?im)^(\s*"?shader"?\s+"[^"]+")', lambda k: k.group(1) + ins, txt, count=1)
+
+
 def texture_scroll(m, c):
     """Materials on the map's meshes and on every other vmap of the addon (3D skybox, prefabs: ttt_terrortrain's scrolling ground)."""
     import assets, vmapedit
@@ -736,14 +748,16 @@ def texture_scroll(m, c):
             if f.endswith('.vmap') and f != c.addon + '.vmap':
                 try: mats |= set(assets.mesh_materials(vmapedit.Map(os.path.join(dp, f))))
                 except Exception: pass
-    done, kept = [], []
+    done, kept, blend = [], [], []
     for mat in sorted(mats):
         if not mat.endswith('.vmat') or mat.startswith('materials/tools/'): continue
         vp = os.path.join(c.content, mat)
         if mat in c.files: txt = c.files[mat].decode('utf-8', 'replace')
         elif os.path.exists(vp): txt = open(vp, encoding='utf-8', errors='replace').read()
         else: continue
-        if 'DynamicParams' in txt: continue                            # already scrolling (an earlier run, or by hand); the importer writes a static g_vTexCoordOffset
+        if 'DynamicParams' in txt:                                     # already scrolling (an earlier run, or by hand); the importer writes a static g_vTexCoordOffset
+            if unlit_blend(txt) != txt: c.write(mat, unlit_blend(txt)); blend.append(os.path.basename(mat)[:-5])   # runs before 1 Dec 2026 left it opaque
+            continue
         raw = _read_src(c, mat[:-5] + '.vmt')
         if raw is None: continue
         px = vmt_proxies(raw)
@@ -769,9 +783,11 @@ def texture_scroll(m, c):
         block = '\n    DynamicParams\n    {\n        g_vTexCoordOffset "frac( float2( %.3f, %.3f ) * time() )"\n    }\n' % (dx, dy)
         k = new.rstrip().rfind('}')
         new = new[:k].rstrip() + '\n' + block + new[k:]
+        new = unlit_blend(new)
         c.write(mat, new); done.append('%s (%g, %g /s)' % (os.path.basename(mat)[:-5], dx, dy))
     if done: c.log.append('matscroll: %d TextureScroll materials scroll again (csgo_unlitgeneric + DynamicParams g_vTexCoordOffset; no longer lit by the map): %s'
                           % (len(done), ', '.join(done[:20])))
+    if blend: c.log.append('matscroll: see-through again (F_BLEND_MODE; csgo_unlitgeneric ignores F_TRANSLUCENT / F_ALPHA_TEST): %s' % ', '.join(blend))
     if kept: c.todo.append('matscroll: TextureScroll on overlay / water / sky materials left still: %s' % ', '.join(kept))
     if done: c.todo.append('matscroll: %d scrolling materials made unlit: check direction and speed against CS:GO' % len(done))
     return len(done)

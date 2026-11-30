@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Re-ported from scratch 30 Nov 2026 with the current pipeline; full compile 30 Nov 2026 22:57 after four fix rounds (471 compiled, 0 failed, 14.7 min; 23 physics hull warnings, 22 before the drop pool became a func_water); that build not yet played |
+| Status | Re-ported 30 Nov 2026, playtested by skink52 the same night; playtest fixes and full compile 1 Dec 2026 00:48 (461 compiled, 0 failed, 15.3 min, the same 23 physics hull warnings); that build not yet played |
 | Imported | 2026-11-30 (first: 2026-10-16) |
-| Map last changed | 2026-11-30 |
+| Map last changed | 2026-12-01 |
 | How | cs2port pipeline |
 
 ## History
@@ -64,6 +64,14 @@
 - 2026-11-30: **fall damage.** CS:GO set `filter_falldmg` on everyone at the start arch (-5428, 1193): no fall damage until death, which is what made the long
   drops survivable (the boulder shaft's water was not it). The port kept the SetDamageFilter output; whether CS2 honours it is not known, so the same
   touch also tells the io script (`NoFall`), which cancels fall damage until the player respawns.
+- 2026-12-01: **skink52's playtest of the 30 Nov build.** Work in game: the waterfall exit (crouch jump), the trapdoor, shaft and landing, the pit drop and its pool,
+  the bhop pads around (2120, 1096, 167); the start-arch flicker is gone. Left for the live playtest: shift rooms, `button_units` buttons, dart trap.
+- 2026-12-01: skink52's Hammer edits (kept): 19 nodraw faces of the mesh at (824, 2432, 33) and 2 of the one at (824, 1921, 52), the pad and its triggers at (2200, 1256)
+  4 u lower, 2 playerclips at the room_1 pads moved 2 u, 10 props (pit and river valley), the vis hint at (2176, 2176) enlarged, waterfall 512 slowed.
+- 2026-12-01 (`tools/playtest_fix.py`): **the invisible solid over the pit** was the back and sides of the pit's displaced underside, a lid at z 205; the
+  rest of that mesh is gone too. The 6 **bhop pads** that killed do 25 damage (never the last hit point) and send the player to `port_bhop_back` on the ramp
+  before them; their trigger_hurts are out, the io script does it. The **waterfalls** are see-through again (20 %, as in CS:GO). Pads simulated only.
+  Full compile 1 Dec 00:48, not played. The VPK grew 31.1 -> 38.3 MB, nearly all from the added props (spikes, branches, bushes) and their light data.
 
 ## What the cleanup did
 

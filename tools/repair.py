@@ -215,9 +215,21 @@ def _components(polys):
     return list(g.values())
 
 
+FLAT_TRIGGER = 0.6   # u; a piece thinner than this in its own thinnest direction has no volume to touch
+
+
+def _thickness(pts):
+    """extent of a point set in its thinnest direction (any angle)"""
+    P = np.array(pts, float)
+    if len(P) < 4: return 0.0
+    P = P - P.mean(0)
+    n = np.linalg.svd(P, full_matrices=False)[2][2]
+    return float(np.ptp(P @ n))
+
+
 def split_triggers(m, c):
     import splitfaces as S
-    par = m.parent_of(); made = 0; ents = 0
+    par = m.parent_of(); made = 0; ents = 0; flat = 0
     for e in [e for e in m.entities() if m.cls(e) in SPLIT_CLASSES]:
         meshes = [ch for ch in m.children(e) if m.type(ch) == b'CMapMesh']
         pieces = []                                     # mesh nodes, each one closed piece
@@ -234,6 +246,11 @@ def split_triggers(m, c):
         if len(pieces) < 2: continue
         others = [ch for ch in m.children(e) if m.type(ch) != b'CMapMesh']
         kids = dmx.geta(m.E[e], b'children')
+        # a loose face next to a real box would become a trigger with no volume that fires the same outputs (mg_kohztec_course)
+        solid = [nd for nd in pieces if _thickness(m.mesh_points(nd)) >= FLAT_TRIGGER]
+        if solid and len(solid) < len(pieces):
+            flat += len(pieces) - len(solid); pieces = solid
+            if len(pieces) == 1: kids[2] = others + pieces; continue
         parent = par.get(e, m.world)
         for nd in pieces[1:]:
             kids[2] = others + [nd]
@@ -243,6 +260,7 @@ def split_triggers(m, c):
             made += 1
         kids[2] = others + [pieces[0]]
         ents += 1
+    if flat: c.log.append('trigsplit: %d flat trigger pieces (a loose face beside a real volume) removed' % flat)
     if ents:
         c.log.append('trigsplit: %d trigger_teleport/hurt/multiple spread over several meshes or pieces split into %d extra single-mesh entities (same name, keyvalues and outputs)' % (ents, made))
         c.todo.append('trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched')

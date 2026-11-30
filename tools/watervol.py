@@ -2,7 +2,8 @@
 
 CS2 only treats water as water (swimming, sounds, splashes) inside a func_water entity; a world mesh with a water-looking
 material is just a floor you can't stand in (ttt_minecraft). For every water mesh (a material with "water" in its name) in the world
-or in a func_water_analog:
+or in a func_water_analog (water in a func_water the map already has, waterfall sheets, and world water with an instant-kill trigger_hurt over 90 %
+of its surface stay as they are; the last is skink52's rule of 30 Nov 2026):
 - touching water meshes are grouped and each group becomes one func_water (func_water_analog -> func_water, keeping its name);
 - a group deep enough to put a player's eyes under (more than 64 u) gets an underwater post_processing_volume over its footprint, from
   16 u under the bottom to UNDER u below the surface (the volume tests the player's feet, so the effect starts when the eyes go
@@ -31,7 +32,60 @@ VPOST = 'lighting/postprocessing/postprocess_filmic_underwater.vpost'
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'box_template.vmap')
 
 
-def is_water(mat): return 'water' in mat and not mat.startswith('materials/tools/')
+KILL_DAMAGE = 100.0    # a trigger_hurt with at least this much damage kills at once
+KILL_COVER = 0.9       # part of the water's surface such triggers must cover for the water to stay scenery
+
+
+def is_water(mat):
+    """a water surface material; waterfall sheets (materials/watersource/waterfall/...) are not water to swim in"""
+    return 'water' in mat and 'waterfall' not in mat and not mat.startswith('materials/tools/')
+
+
+def _kill_boxes(m):
+    """bounds of every always-on, unfiltered trigger_hurt that kills a player at once"""
+    out = []
+    for e in m.by_class('trigger_hurt'):
+        try: dmg = float(m.P(e, 'damage', '0') or 0)
+        except ValueError: continue
+        if dmg < KILL_DAMAGE or (m.P(e, 'StartDisabled', '0') or '0') != '0' or m.P(e, 'filtername', '') or m.name(e): continue
+        for n in m.children(e):
+            b = m.bounds(n) if m.type(n) == b'CMapMesh' else None
+            if b is not None: out.append(b)
+    return out
+
+
+def under_kill(b, kills, cell=16):
+    """Is the water with bounds b covered by instant-kill triggers, so nobody ever swims in it? The trigger has to reach a player who is at the surface
+    (from eye depth to head height); part covered is measured on a grid."""
+    lo, hi = b; near = [k for k in kills if k[1][2] >= hi[2] - 32 and k[0][2] <= hi[2] + 36]
+    if not near: return False
+    nx, ny = (max(1, min(64, math.ceil((hi[k] - lo[k]) / cell))) for k in (0, 1))
+    hit = 0
+    for i in range(nx):
+        for j in range(ny):
+            x, y = lo[0] + (i + .5) * (hi[0] - lo[0]) / nx, lo[1] + (j + .5) * (hi[1] - lo[1]) / ny
+            hit += any(k[0][0] <= x <= k[1][0] and k[0][1] <= y <= k[1][1] for k in near)
+    return hit >= KILL_COVER * nx * ny
+
+
+def water_meshes(m):
+    """-> (todo, kept): water meshes that are not swimmable yet, [(node, parent, bounds)], and world ones left as scenery under an instant-kill trigger.
+    Meshes already in a func_water and water on doors, trains and the like are in neither."""
+    par = m.parent_of(); kills = _kill_boxes(m); todo, kept = [], []
+    for n, _ in m.walk():
+        if m.type(n) != b'CMapMesh': continue
+        mats = [x.decode() for x in m.g(m.g(n, b'meshData'), b'materials') or []]
+        if not any(is_water(x) for x in mats): continue
+        p = par.get(n)
+        if p is None: continue
+        ent = m.type(p) == b'CMapEntity'
+        if ent and m.cls(p) != 'func_water_analog': continue
+        b = m.bounds(n)
+        (kept if not ent and under_kill(b, kills) else todo).append((n, p, b))
+    return todo, kept
+
+
+def candidates(m): return water_meshes(m)[0]
 
 
 def box(m, tm, tnode, mn, mx, mat):
@@ -300,17 +354,9 @@ def split_volumes(m, c, cell=CELL):
 
 
 def run(m, c):
-    par = m.parent_of()
-    meshes = []                                   # (node, parent, bounds)
-    for n, _ in m.walk():
-        if m.type(n) != b'CMapMesh': continue
-        mats = [x.decode() for x in m.g(m.g(n, b'meshData'), b'materials') or []]
-        if not any(is_water(x) for x in mats): continue
-        p = par.get(n)
-        if p is None: continue
-        pt = m.type(p)
-        if pt == b'CMapEntity' and m.cls(p) not in ('func_water_analog', 'func_water'): continue     # water on a door, train, ... left alone
-        meshes.append((n, p, m.bounds(n)))
+    meshes, kept = water_meshes(m)                # (node, parent, bounds); func_water the map already has is left alone
+    if kept: c.log.append('water: %d water meshes left as scenery, an instant-kill trigger_hurt covers them: %s'
+                          % (len(kept), ', '.join('(%.0f %.0f %.0f)' % tuple((b[0][k] + b[1][k]) / 2 for k in range(3)) for _, _, b in kept[:12])))
     if not meshes: return 0
     # group touching meshes (union-find on bounds expanded by 1 u)
     idx = list(range(len(meshes)))

@@ -317,19 +317,20 @@ Instance.OnModifyPlayerDamage(({ player, damageTypes }) => {
 
 // ---------------------------------------------------------------- filtered triggers the player is already inside
 // CS:GO checked a trigger's filter on every touch; CS2 checks it on entry. When Name_<x> names a player, the triggers wanting that name are checked here.
-// offset: landmark teleport (position shifted, speed and view kept); dest alone: speed 0, the destination's view.
+// offset: landmark teleport (position shifted, speed and view kept); dest alone: speed 0, the destination's view. damage: the bhop pads (200 and no
+// teleport in CS:GO; skink52: 25 and back to the ramp).
 /** @type {{ name: string, mins: number[], maxs: number[], damage?: number, dest?: string, offset?: number[] }[]} */
 const FILTERED = [
     {"name": "eLeftM3", "mins": [-4608.0, 3424.0, -480.0], "maxs": [-2816.0, 3936.0, 480.0], "dest": "port_shift_r", "offset": [0.0, -832.0, 0.0]},
     {"name": "eRightM3", "mins": [-4608.0, 2592.0, -480.0], "maxs": [-2816.0, 3104.0, 480.0], "dest": "port_shift_l", "offset": [0.0, 832.0, 0.0]},
     {"name": "active", "mins": [568.0, -697.0, 479.89], "maxs": [1312.0, -696.0, 522.0], "dest": "mg_kohztec_course_tele_b2"},
     {"name": "active", "mins": [568.01, -1007.99, 479.89], "maxs": [1312.01, -1006.99, 522.0], "dest": "mg_kohztec_course_tele_b2"},
-    {"name": "active", "mins": [2176.0, 1232.0, 214.0], "maxs": [2224.0, 1280.0, 216.0], "damage": 200.0},
-    {"name": "active", "mins": [1968.0, 896.0, 227.0], "maxs": [2016.0, 944.0, 229.0], "damage": 200.0},
-    {"name": "active", "mins": [2096.0, 1072.0, 164.0], "maxs": [2144.0, 1120.0, 166.0], "damage": 200.0},
-    {"name": "active", "mins": [1904.0, 544.0, 132.0], "maxs": [2288.0, 592.0, 134.0], "damage": 200.0},
-    {"name": "active", "mins": [2048.0, 652.0, 164.0], "maxs": [2096.0, 700.0, 166.0], "damage": 200.0},
-    {"name": "active", "mins": [2144.0, 776.0, 196.0], "maxs": [2192.0, 824.0, 198.0], "damage": 200.0},
+    {"name": "active", "mins": [2176.0, 1232.0, 210.0], "maxs": [2224.0, 1280.0, 212.0], "damage": 25.0, "dest": "port_bhop_back"},
+    {"name": "active", "mins": [1968.0, 896.0, 227.0], "maxs": [2016.0, 944.0, 229.0], "damage": 25.0, "dest": "port_bhop_back"},
+    {"name": "active", "mins": [2096.0, 1072.0, 164.0], "maxs": [2144.0, 1120.0, 166.0], "damage": 25.0, "dest": "port_bhop_back"},
+    {"name": "active", "mins": [1904.0, 544.0, 132.0], "maxs": [2288.0, 592.0, 134.0], "damage": 25.0, "dest": "port_bhop_back"},
+    {"name": "active", "mins": [2048.0, 652.0, 164.0], "maxs": [2096.0, 700.0, 166.0], "damage": 25.0, "dest": "port_bhop_back"},
+    {"name": "active", "mins": [2144.0, 776.0, 196.0], "maxs": [2192.0, 824.0, 198.0], "damage": 25.0, "dest": "port_bhop_back"},
 ];
 /** @param {CSPlayerPawn} pawn @param {string} name */
 function recheckFilters(pawn, name) {
@@ -337,8 +338,9 @@ function recheckFilters(pawn, name) {
     const o = pawn.GetAbsOrigin(), lo = [o.x - 16, o.y - 16, o.z], hi = [o.x + 16, o.y + 16, o.z + 72];
     for (const t of FILTERED) {
         if (t.name !== name || !t.mins.every((v, k) => hi[k] > v && lo[k] < t.maxs[k])) continue;
-        if (t.damage !== undefined) pawn.TakeDamage({ damage: t.damage });
-        else if (t.offset) pawn.Teleport({ position: { x: o.x + t.offset[0], y: o.y + t.offset[1], z: o.z + t.offset[2] } });
+        const hit = Math.min(t.damage ?? 0, pawn.GetHealth() - 1);   // never the last hit point
+        if (hit > 0) pawn.TakeDamage({ damage: hit });
+        if (t.offset) pawn.Teleport({ position: { x: o.x + t.offset[0], y: o.y + t.offset[1], z: o.z + t.offset[2] } });
         else {
             const d = Entities.FindByName(t.dest ?? "")[0];
             if (d) pawn.Teleport({ position: d.GetAbsOrigin(), angles: d.GetAbsAngles(), velocity: { x: 0, y: 0, z: 0 } });

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-01 [cs2port] `trigsplit` drops flat loose faces; autoport's `water` step runs when any water is not swimmable yet, and `water` leaves world water under an instant-kill trigger, waterfall sheets and existing func_water alone; `matscroll` keeps see-through materials see-through (`F_BLEND_MODE`); `disprestore` builds open sheets where its closed body would be an invisible solid in the open (`displid.py`). New `tools/tests/test_water_trig.py`.
+- 2026-12-01 [port mg_kohztec_course] Playtest fixes (`playtest_fix.py`): invisible lid over the pit removed, bhop pads 25 damage and back instead of death, waterfalls see-through; full compile.
 - 2026-11-30 [cs2port] `zfight.py` (and `lightwall`, `visualcheck`) read mesh positions as `mesh_points` does: origins are absolute under brush entities (they came out doubled, so entity-against-world overlaps were missed on every port) and rotation counts. New `tools/tests/test_zfight.py`.
 - 2026-11-30 [port mg_kohztec_course] Fourth round: z-fighting cleared map-wide, CS:GO's fall-damage immunity from the start arch in the io script, broken trigger pieces removed (`precompile_fix.py`); full compile 471 compiled, 0 failed, 14.7 min, not yet played.
 - 2026-11-30 [port mg_kohztec_course] Third round (entity compiles, not tested in game): trapdoor teleport destination, soft landings, riding buttons, dead parents, trap room exit unblocked (waterfall sheets with toolsinvisible sides), CS:GO name-filter behaviour in the io script (`boulder_fix.py`, `names_fix.py`), drop pool swimmable (`pool_fix.py`).

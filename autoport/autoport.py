@@ -13,7 +13,7 @@ import argparse, collections, filecmp, glob, json, os, re, shutil, subprocess, s
 
 from common import *
 sys.path[:0] = [HERE, TOOLS]
-import pclocal, ports, vmapedit as V, assets, profiles, review, launch, mapbackup
+import pclocal, ports, vmapedit as V, assets, watervol, profiles, review, launch, mapbackup
 
 SPAWNS = ('info_player_terrorist', 'info_player_counterterrorist')
 MIN_VIS_AIR = 0.1   # billion cubic units; the smallest real map logged so far has 0.9
@@ -246,7 +246,7 @@ def passes(m):
     if re.search(r'models/weapons/w_', read(os.path.join(S1, 'maps', m.addon + '.vmf')), re.I): chosen.append(('', 'weaponmodels'))   # cs_mdl_import can't compile them
     if re.search(r'"!activator.Color.', read(os.path.join(S1, 'maps', m.addon + '.vmf')), re.I): chosen.append(('', 'playercolor'))   # the importer drops them (the separator is ESC or a comma)
     mp = V.Map(m.vmap)
-    if any('water' in x.lower() for x in assets.mesh_materials(mp)) and not mp.by_class('func_water'): chosen.append(('', 'water'))
+    if watervol.candidates(mp): chosen.append(('', 'water'))   # some water is not swimmable yet, whether or not the importer made a func_water of the rest
     chosen.append(('', m.profile.vis))   # always last: fixups changed the geometry stage C fitted its hints to
     names = ','.join(n for _, n in chosen)
     if m.tool('stage_d', m.addon, WORK, names, stall=600, limit=2 * 3600): raise StepFail('stage_d.py %s failed, so vis hints may not fit the map: see %s' % (names, m.log('stage_d')))

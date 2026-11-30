@@ -1,6 +1,6 @@
 """Rebuild CS:GO displacements the importer dropped, straight from the BSP (dispinfo/dispverts), as closed meshes:
 displaced top surface with the original texture projection and blend paint (vertex alphas -> VertexPaintBlendParams), toolsnodraw sides and a
-flat toolsnodraw back 4 units below its lowest point.
+flat toolsnodraw back 4 units below its lowest point (open sheets where that body would stand in the open: displid.py).
 Usage: disprestore.py <vmap in> <bsp> <vmap out> [skip box x0,y0,z0,x1,y1,z1 ...]
 (SUB maps materials with no CS2 copy to a stand-in; displacements centred in a skip box, e.g. an old 3D skybox, are left out)"""
 import struct, numpy as np
@@ -48,14 +48,14 @@ def load_disps(path):
 
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx
+import dmx, displid
 from vmapedit import Map
 
 VMAP, BSP, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 SUB = {'nature/blendgrassgravel001a': 'grass/hr_grass/grass_b', 'de_aztec/road01_cheap': 'de_aztec/hpe_aztec_stone01_dirt',
        'de_train/blendgrassdirt002a': 'textures/mygrass3'}  # stand-ins for materials with no CS2 copy (mygrass3: de_nuketown's own grass)
 NODRAW = b'materials/tools/toolsnodraw.vmat'
-THICK = 4.0
+THICK = displid.THICK
 
 m = Map(VMAP)
 # template: an imported world mesh with the standard stream layout
@@ -77,7 +77,7 @@ def setd(el, name, v):
         if a[0] == name: a[2] = v; return
     raise KeyError(name)
 
-def build(d):
+def build(d, sheet=False):
     n = d['n']; P = d['pos']; B = d['base']
     # outward normal of the original face: Source faces wind clockwise, so flip the corner cross product
     N0 = -d['fnormal']
@@ -107,10 +107,11 @@ def build(d):
     back = {v: off + i for i, v in enumerate(ring)}
     verts = np.vstack([top] + [top[v] - N0 * (top[v] @ N0 - dmin) for v in ring])
     ctr_b = len(verts); verts = np.vstack([verts, verts[off:].mean(0)])
-    for i in range(len(ring)):
+    if sheet: verts = top
+    for i in range(0 if sheet else len(ring)):
         a, b = ring[i], ring[(i + 1) % len(ring)]
         faces.append(([b, a, back[a], back[b]], 'side'))
-    bl = [back[v] for v in ring[::-1]]
+    bl = [] if sheet else [back[v] for v in ring[::-1]]
     for i in range(len(bl)): faces.append(([ctr_b, bl[i], bl[(i + 1) % len(bl)]], 'back'))  # fan, no 64-gon
     # half-edges
     he_id = {}; nund = 0
@@ -120,19 +121,24 @@ def build(d):
             if (b, a) in he_id: he_id[(a, b)] = he_id[(b, a)] ^ 1
             else: he_id[(a, b)] = 2 * nund; nund += 1
     nhe = 2 * nund
-    assert len(he_id) == nhe, 'mesh not closed'
+    rim = [(b, a) for a, b in he_id if (b, a) not in he_id]   # open edges of a sheet: half-edges with no face
+    assert bool(rim) == sheet, 'mesh not closed'
+    for a, b in rim: he_id[(a, b)] = he_id[(b, a)] ^ 1
+    assert len(he_id) == nhe
     evi = [0] * nhe; eni = [0] * nhe; efi = [0] * nhe; vei = [0] * len(verts); fei = []
     for f, (q, _) in enumerate(faces):
         hs = [he_id[(q[i], q[(i + 1) % len(q)])] for i in range(len(q))]
         fei.append(hs[0])
         for i, h in enumerate(hs):
             evi[h] = q[(i + 1) % len(q)]; eni[h] = hs[(i + 1) % len(hs)]; efi[h] = f; vei[q[i]] = h
+    after = {a: (a, b) for a, b in rim}
+    for a, b in rim: h = he_id[(a, b)]; evi[h] = b; eni[h] = he_id[after[b]]; efi[h] = -1
     # texture projection from the CS:GO texinfo
     s, t = d['s'], d['t']; su = 1 / np.linalg.norm(s[:3]); sv = 1 / np.linalg.norm(t[:3])
     au = list(s[:3] * su) + [float(s[3])]; av = list(t[:3] * sv) + [float(t[3])]
     W, H = max(d['w'], 1), max(d['h'], 1)
     baseflat = B.reshape(-1, 3)
-    fv_tc = [None] * nhe; fv_n = [None] * nhe; fv_t = [None] * nhe
+    fv_tc = [[0.0, 0.0] for _ in range(nhe)]; fv_n = [[0.0, 0.0, 1.0] for _ in range(nhe)]; fv_t = [[1.0, 0.0, 0.0, -1.0] for _ in range(nhe)]
     VNf = VN.reshape(-1, 3)
     for f, (q, k) in enumerate(faces):
         pts = verts[q]; fn = sum(np.cross(pts[i], pts[(i + 1) % len(q)]) for i in range(len(q))); fn /= np.linalg.norm(fn) + 1e-12
@@ -201,8 +207,13 @@ ns = sum(map(skipped, D)); D = [d for d in D if not skipped(d)]
 if ns: print('skipped', ns, 'displacements inside skip boxes')
 from collections import Counter
 used = Counter()
-for d in D:
-    _, mat = build(d); used[(d['mat'], mat)] += 1
+lids = displid.lids(D)
+for i, d in enumerate(D):
+    _, mat = build(d, i in lids); used[(d['mat'], mat)] += 1
+for i, (part, deep) in lids.items():
+    p = D[i]['pos'].reshape(-1, 3)
+    print('open sheet: %s (%s) to (%s), its closed body would stand in the open (%d %% of it, up to %d u)'
+          % (D[i]['mat'], ' '.join('%.0f' % v for v in p.min(0)), ' '.join('%.0f' % v for v in p.max(0)), 100 * part, deep))
 m.prune()
 size = m.save(OUT)
 print('added', len(D), 'meshes', dict(used), 'bytes', size)
