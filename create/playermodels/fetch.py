@@ -36,6 +36,7 @@ def item_dir(p, wid):
 
 
 def download(p, wid, log=print):
+    if str(wid).startswith('gb'): return os.path.join(p['work'], 'extract', str(wid))      # GameBanana: gamebanana.py fetched it
     d = item_dir(p, wid)
     if os.path.isdir(d) and any(f.endswith(('.gma', '.bin')) for f in os.listdir(d)): return d
     t = time.time()

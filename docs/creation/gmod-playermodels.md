@@ -209,6 +209,12 @@ separate hands or forearm on one or both sides (rayman, giorno, ...); pictures o
 model's compiled materials must be in the addon's game folder (a missing material is fatal, source not needed), and `resourcecompiler`
 run from `C:\source1` dies on its `pak01_dir.vpk` (run it elsewhere).
 
+**CS:GO player models and GameBanana** (1 Dec 2026, batch 13): `gamebanana.py` lists and fetches CS:GO custom player models.
+`srcmdl.py` reads them like GMod ones: CS:GO bone names (`arm_upper_L`, `head_0`) become ValveBiped, the CS:S `Neck`/`Head` become
+`Neck1`/`Head1`, Y-up exports are turned upright. **CS:GO `.vtx` files use 33/35-byte strip headers** (GMod's use 25/27); the reader takes the
+layout whose strips account for every index, because the wrong one can parse without an error and silently drop body parts. Some need CS:GO's own
+glove textures (extracted from the game's pak into `<work>/basegame`). Convert with `"mode": "ownarms"`.
+
 ## Rights
 
 Workshop authors keep their rights, and many GMod player models are themselves ported from commercial games (batch 1 includes characters from
@@ -221,7 +227,7 @@ The catalog records each item's id, title and author; keep that with any model y
 All converted models, with a picture of each in CS2's pose: [create/playermodels/MODELS.md](../../create/playermodels/MODELS.md). Per batch: [BATCH1.md](../../create/playermodels/BATCH1.md),
 [BATCH2.md](../../create/playermodels/BATCH2.md), [BATCH3.md](../../create/playermodels/BATCH3.md), [BATCH4.md](../../create/playermodels/BATCH4.md),
 [BATCH5.md](../../create/playermodels/BATCH5.md), [BATCH6.md](../../create/playermodels/BATCH6.md) (fun skins) (tables from `batchnotes.py`, review notes by hand).
-691 models, all compiled ([BATCH9.md](../../create/playermodels/BATCH9.md): 291 from 396 new Workshop items, X-Men incl. Rogue). Earlier: 396 models, all compiled ([BATCH7.md](../../create/playermodels/BATCH7.md), [BATCH8.md](../../create/playermodels/BATCH8.md): the rest of the packs already started). The compiled addon is 2.4 GB: a server ships a selection, not all of them.
+1405 models, all compiled ([BATCH13.md](../../create/playermodels/BATCH13.md): 267, CS:GO models from GameBanana and more Workshop items, `ownarms`; not seen in game). Earlier: 691 models, all compiled ([BATCH9.md](../../create/playermodels/BATCH9.md): 291 from 396 new Workshop items, X-Men incl. Rogue). Earlier: 396 models, all compiled ([BATCH7.md](../../create/playermodels/BATCH7.md), [BATCH8.md](../../create/playermodels/BATCH8.md): the rest of the packs already started). The compiled addon is 2.4 GB: a server ships a selection, not all of them.
 **On a server (6 Nov 2026):** all 80 worn by bots that fought on ar_shoots (slime-mg-gm `--gmod-models`): every model goes on, the
 animgraph runs (they move and shoot), hits register by hitgroup and nothing logs an error. The hit spread over all models matches stock
 agents in the same fights (head 7.6 % against 9.0, chest 21.5/24.1, stomach 35.7/34.7, arms 8.5/9.8, legs 26.5/22.0), so the hit boxes

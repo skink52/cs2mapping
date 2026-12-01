@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-01 [create] playermodels batch 13: 267 models with their own skeleton and CS2's arms (`ownarms`), mostly CS:GO models from GameBanana (`gamebanana.py`). `srcmdl.py` reads CS:GO and CS:S skeletons, Y-up exports and CS:GO's longer `.vtx` strip headers (the wrong layout silently dropped body parts; `giorno`, `nosacz`, `sinister_invincible` reconverted for it). Compiled, poses looked at, not seen in game.
 - 2026-12-01 [trenchwarfare] Final touches: smooth ground (16-u grid, one shared normal per point: every generated face had a flat one), mortar dugouts with plank lining, raised banks and hedges, fog without the height band that hid it, a fuller no man's land, real model sizes for the placer (`measure_bounds.py`) and `check_float.py` (deployed map before: 47 floating, 58 buried), rifleman <-> mortar swap in one life, `/` commands. Deployed, compiled (567 / 0 failed, nav 3,968); not seen in game.
 - 2026-12-01 [trenchwarfare] Bots off (skink52): `CONFIG.BOTS_ON: false` (`bot_quota 0` + `bot_kick`, no script pilots or crews). Mock: fill runs force it on, new scenario `nobots` (14/14). Script compiled; not loaded in game.
 - 2026-12-01 [create] playermodels: mode `ownarms` (every joint the model's own, CS2's arms) in `gmod2cs2.py`; Cone Girl (`cone_girl_cs2arms`) in the list and gallery. Compiled and pose-checked, not seen in game.

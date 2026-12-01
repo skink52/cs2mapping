@@ -26,6 +26,25 @@ def _str(data, off):
     return data[off:e].decode('latin-1')
 
 
+def csgo_names(bones):
+    """CS:GO custom player models use CS:GO's own bone names (pelvis, arm_upper_L, finger_index_0_L): renamed to ValveBiped in place, so
+    the scan and the converter treat them like any other. The meta finger and twist bones keep their names and follow their parent.
+    Returns True when the skeleton was CS:GO's."""
+    low = {b['name'].lower() for b in bones}
+    if not {'pelvis', 'leg_upper_l', 'arm_upper_l', 'head_0'} <= low or any('bip01_pelvis' in n for n in low): return False
+    m = {'pelvis': 'Pelvis', 'spine_0': 'Spine', 'spine_1': 'Spine1', 'spine_2': 'Spine2', 'spine_3': 'Spine4', 'neck_0': 'Neck1', 'head_0': 'Head1'}
+    for s in 'LR':
+        l = s.lower()
+        m.update({'clavicle_' + l: s + '_Clavicle', 'arm_upper_' + l: s + '_UpperArm', 'arm_lower_' + l: s + '_Forearm', 'hand_' + l: s + '_Hand',
+                  'leg_upper_' + l: s + '_Thigh', 'leg_lower_' + l: s + '_Calf', 'ankle_' + l: s + '_Foot', 'ball_' + l: s + '_Toe0'})
+        for k, f in enumerate(('thumb', 'index', 'middle', 'ring', 'pinky')):
+            for j, suf in enumerate(('', '1', '2')): m['finger_%s_%d_%s' % (f, j, l)] = '%s_Finger%d%s' % (s, k, suf)
+    for b in bones:
+        n = m.get(b['name'].lower())
+        if n: b['name'] = 'ValveBiped.Bip01_' + n
+    return True
+
+
 class SrcModel:
     def __init__(self, path):
         self.path = path
@@ -46,6 +65,12 @@ class SrcModel:
             p2b = np.array(struct.unpack_from('<12f', d, o + 96)).reshape(3, 4)
             R = p2b[:, :3].T; t = -R @ p2b[:, 3]                 # inverse of poseToBone = bone -> model
             self.bones.append({'name': name, 'parent': parent, 'world': np.hstack([R, t[:, None]])})
+        self.csgo = csgo_names(self.bones)
+        low = {b['name'].lower().split('bip01_')[-1] for b in self.bones if 'bip01_' in b['name'].lower()}
+        for b in self.bones:                                     # Counter-Strike: Source player skeletons: Neck / Head for Neck1 / Head1
+            n = b['name'].lower()
+            for k in ('neck', 'head'):
+                if n.endswith('bip01_' + k) and k + '1' not in low: b['name'] += '1'
         self.textures = []
         for k in range(ntex):
             o = ti + k * 64
@@ -124,21 +149,41 @@ class SrcModel:
         self.W = allv['w'].astype(float); self.B = allv['b'].astype(int); nbw = allv['nb'].astype(int)
         for k in range(3): self.W[nbw <= k, k] = 0.0
         s = self.W.sum(1, keepdims=True); s[s == 0] = 1; self.W /= s
+        self._upright()
+
+    def _upright(self):
+        """some CS:GO custom player models are exported Y-up (lying down): bones, vertices and normals turned so pelvis -> head is +Z"""
+        pos = {b2['name'].lower().split('bip01_')[-1]: b2['world'][:, 3] for b2 in self.bones}
+        if 'pelvis' not in pos or not ('head1' in pos or 'head' in pos): return
+        v = pos['head1' if 'head1' in pos else 'head'] - pos['pelvis']
+        k = int(np.argmax(np.abs(v)))
+        if k == 2 and v[2] > 0: return
+        self.turned = True
+        up = np.zeros(3); up[k] = np.sign(v[k])
+        x = np.cross(up, [0, 0, 1.0])                   # rotation taking `up` to +Z by 90 degrees (or 180 about X when upside down)
+        if k == 2: R = np.diag([1.0, -1.0, -1.0])
+        else:
+            K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]])
+            R = np.eye(3) + K + K @ K
+        self.V = self.V @ R.T; self.N = self.N @ R.T
+        for b2 in self.bones: b2['world'] = R @ b2['world']
 
     def _read_vtx(self):
         path = self._sibling('.dx90.vtx', '.dx80.vtx', '.sw.vtx', '.vtx')
         d = open(path, 'rb').read()
         ver, = struct.unpack_from('<i', d, 0)
         nbp, bpo = struct.unpack_from('<ii', d, 28)
-        # strip group / strip headers grew in later compilers (topology fields): detect by checking index sanity
-        for sg_size, st_size in ((25, 27), (33, 35)):
-            try:
-                self._vtx_parse(d, nbp, bpo, sg_size, st_size); return
-            except (ValueError, struct.error, IndexError):
-                continue
+        # strip group / strip headers grew in later compilers (topology fields): take the sizes
+        # whose strips account for every index; the loose pass keeps files neither size explains exactly)
+        for strict in (True, False):
+            for sg_size, st_size in ((25, 27), (33, 35)):
+                try:
+                    self._vtx_parse(d, nbp, bpo, sg_size, st_size, strict); self.vtx_sizes = (sg_size, st_size, strict); return
+                except (ValueError, struct.error, IndexError):
+                    continue
         raise ValueError('%s: could not read the VTX' % path)
 
-    def _vtx_parse(self, d, nbp, bpo, SG, ST):
+    def _vtx_parse(self, d, nbp, bpo, SG, ST, strict=False):
         nV = len(self.V)
         result = []
         for k in range(nbp):
@@ -168,9 +213,11 @@ class SrcModel:
                         if ni and idx.max() >= nv: raise ValueError('index range')
                         gv = mdl_model['vstart'] + mesh['voff'] + verts['orig'].astype(int)
                         if nv and gv.max() >= nV: raise ValueError('vertex range')
+                        used = 0
                         for s in range(nst):
                             sh = so + sto + ST * s
                             sni, sio, snv, svo = struct.unpack_from('<4i', d, sh)
+                            used += sni
                             flags = d[sh + 18]
                             sidx = idx[sio:sio + sni]
                             if flags & 2:        # triangle strip
@@ -179,6 +226,7 @@ class SrcModel:
                             else:
                                 t = sidx[:len(sidx) // 3 * 3].reshape(-1, 3)
                             if len(t): tris.append(gv[t])
+                        if strict and used != ni: raise ValueError('strips do not cover the indices')
                     tris_per_mesh.append(np.vstack(tris) if tris else np.zeros((0, 3), int))
                 out_models.append(tris_per_mesh)
             result.append(out_models)
