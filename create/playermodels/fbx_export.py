@@ -54,7 +54,7 @@ def vb_name(n, spines, riot, leg_is_thigh=False):
     if not sr: return None
     s, rest = sr
     part = {'shoulder': 'UpperArm' if riot else 'Clavicle', 'clavicle': 'Clavicle', 'arm': 'UpperArm', 'upperarm': 'UpperArm',
-            'uparm': 'UpperArm', 'forearm': 'Forearm', 'elbow': 'Forearm', 'lowarm': 'Forearm', 'hand': 'Hand', 'upleg': 'Thigh', 'thigh': 'Thigh', 'hip': 'Thigh',
+            'uparm': 'UpperArm', 'forearm': 'Forearm', 'elbow': 'Forearm', 'elbowlower': 'Forearm', 'lowarm': 'Forearm', 'hand': 'Hand', 'upleg': 'Thigh', 'thigh': 'Thigh', 'hip': 'Thigh',
             'leg': 'Thigh' if leg_is_thigh else 'Calf', 'calf': 'Calf', 'forarm': 'Forearm', 'kneelower': 'Calf', 'knee': 'Calf', 'foot': 'Foot', 'toebase': 'Toe0', 'toe': 'Toe0',
             'armroll': 'Bicep', 'shouldertwist': 'Bicep', 'forearmroll': 'Ulna', 'handtwist': 'Ulna', 'uplegroll': 'Quad'}
     part = part.get(rest) or (part.get(rest[:-1]) if rest.endswith('1') else None)        # Blitzcrank: L_uparm1

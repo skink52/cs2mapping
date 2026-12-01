@@ -209,6 +209,14 @@ separate hands or forearm on one or both sides (rayman, giorno, ...); pictures o
 model's compiled materials must be in the addon's game folder (a missing material is fatal, source not needed), and `resourcecompiler`
 run from `C:\source1` dies on its `pak01_dir.vpk` (run it elsewhere).
 
+**First-person previews** (`fpview.py`, 1 Dec 2026): the cut arms drawn in CS2's own viewmodel idle poses, on each gallery model's pose picture. A `.vnmclip_c`
+is plain KV3: a static track is `m_constantRotation` + `m_translationRange*.m_flRangeStart`, an animated one is uint16s in `m_compressedPoseData`
+(quaternion in 3, 15 bits each), in parent space of `viewmodel.vnmskel` (eye at the origin, +X forward). Drawing the template's own gloves and forearms this way puts them where the
+game does. Own arms replace both first-person meshes, so CS2's forearm never fills a gap: a forearm the cut misses is invisible. A model without own
+arms keeps the whole stock set (gloves and bare forearm). Compared on all 1409 models (forearm surface on the body against the cut): three had a forearm on the body and none in
+first person (`lol_ambessa`, `lol_milio`, `lol_sivir`: Riot's `ElbowUpper`/`ElbowLower` was not mapped, so the forearm rode on the clavicle, in third person too); fixed in `fbx_export.py`
+and reconverted. **Not seen in game.** Open: `make_arms.py` looks up `arm_lower_l` while the joints are `arm_lower_L`, so `--upper` never cuts and the released sleeves run to the shoulder.
+
 **CS:GO player models and GameBanana** (1 Dec 2026, batch 13): `gamebanana.py` lists and fetches CS:GO custom player models.
 `srcmdl.py` reads them like GMod ones: CS:GO bone names (`arm_upper_L`, `head_0`) become ValveBiped, the CS:S `Neck`/`Head` become
 `Neck1`/`Head1`, Y-up exports are turned upright. **CS:GO `.vtx` files use 33/35-byte strip headers** (GMod's use 25/27); the reader takes the
