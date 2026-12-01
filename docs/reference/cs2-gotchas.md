@@ -414,4 +414,14 @@ the original addons are in [../creation/](../creation/); cs_script API details a
 `env_tonemap_controller`, `postprocess_controller`): a map can contain them, the compile does not complain, and nothing renders.
 CS2's fog is `env_cubemap_fog` (distance / height haze coloured from the env_sky) and `env_gradient_fog` (one per map, `global(
 gradient_fog)`: colour, strength, max opacity, start / end distance, height fog start / end / exponent, inputs `SetFog*`). For a
-visible ground mist use the gradient fog with a low height band; fog particles (sprites) cost a lot of overdraw.
+visible ground mist use the gradient fog; fog particles (sprites) cost a lot of overdraw.
+
+1 Dec 2026: a gradient fog with height fog on (-250 .. 900, the ground near the bottom of the band) was in the compiled entity lump and the
+user saw no fog. Which end of the band is dense is undocumented. Distance only (`heightfog 0`, `cubemapheightfog 0`) is what Hellmatch
+(seen in game), de_overpass, de_nuke and de_cache use (read from their `default_ents.vents_c`): start there, add height later.
+
+## Generated terrain: the stored normals are what renders (1 Dec 2026, mg_trenchwarfare)
+
+A CMapMesh's `normal:0` stream is used as written: neither Hammer's save nor the compile re-smooths it from `smoothingAngle`. A generator
+that writes one face normal per face-vertex (our `vmesh.polymesh_open`) shows every grid cell as its own flat square, whatever the grid
+size. Write one normal per point, shared by every face and mesh that meets there (`projects/trenchwarfare-cs2/tools/patch_smooth.py`).

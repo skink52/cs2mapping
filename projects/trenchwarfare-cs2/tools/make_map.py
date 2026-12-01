@@ -239,6 +239,9 @@ def terrain_paint(X, Y, Z, D=None):
             pits = np.minimum(pits, np.hypot(X - s * LY.MORTAR_X, Y - my))
     g = np.clip(core / 1100.0 + 0.35 * n1 + 0.15 * n2, 0, 1)
     g = g * np.clip((pits - 180) / 300.0, 0, 1)
+    # the dugouts' banks have grown over: grass from the crest out, patchy, trodden mud at the lip
+    bk = np.clip((pits - 218) / 60.0, 0, 1) * np.clip((LY.PIT_OUT + 90 - pits) / 160.0, 0, 1)
+    g = np.maximum(g, bk * np.clip(0.72 + 0.9 * n2 + 0.3 * n1, 0.15, 1))
     g = np.where((ax > 3700) | (ay > fy(4300)), np.maximum(g, np.clip(((np.maximum(ax - 3700, 0) + np.maximum(ay - fy(4300), 0)) / 300.0), 0, 1)), g)
     if D is not None: g = np.where(D < 48, 0.0, g)
     # forest: dirt patches and tracks, the airfield stays grass
@@ -261,11 +264,12 @@ def terrain_paint(X, Y, Z, D=None):
 TILE = 512
 def tile_res(cx, cy):
     ax, ay = abs(cx), abs(cy)
-    if ax - TILE / 2 < 2560 and ay - TILE / 2 < fy(3500): return 32
+    # 1 Dec 2026 (the user: make the grid smaller): 16 u over the battlefield and the mortar line (was 32), 32 u round it (was 64)
+    if ax - TILE / 2 < 2560 and ay - TILE / 2 < fy(3400): return 16
     for s in (-1, 1):
         for my in LY.MORTAR_Y:
-            if abs(cx - s * LY.MORTAR_X) < 520 and abs(cy - my) < 520: return 32
-    if ax - TILE / 2 < 4400 and ay - TILE / 2 < fy(4600): return 64
+            if abs(cx - s * LY.MORTAR_X) < 520 + 256 and abs(cy - my) < 520 + 256: return 16
+    if ax - TILE / 2 < 4400 and ay - TILE / 2 < fy(4600): return 32
     return 128
 
 tiles = {}
@@ -356,6 +360,10 @@ for s in (-1, 1):
         n2 = fbm(X / 120.0, Y / 120.0, 2.0, 3, seed=23)
         PA = np.stack([np.clip(0.15 + 0.35 * n2, 0, 0.6), np.zeros_like(X), np.full(X.shape, 0.35), np.zeros_like(X)], -1)
         tt = np.clip(0.9 + 0.1 * n2, 0.75, 1.0); TI = np.stack([tt, tt, tt, np.ones_like(tt)], -1)
+        # 1 Dec 2026: the sheet's 16-u sawtooth outline showed as squares: its paint runs into the ground's own before the edge
+        PA_g, TI_g = terrain_paint(X, Y, Z)
+        ew = np.clip((100.0 - D) / 60.0, 0, 1); ew = (ew * ew * (3 - 2 * ew))[..., None]
+        PA = PA * ew + PA_g * (1 - ew); TI = TI * ew + TI_g * (1 - ew)
         verts, faces, mats, (pa, ti) = vmesh.grid_sheet(X, Y, Z, lambda i, j: BLEND_BATTLE, valid, vert_attr=(PA, TI))
         vmesh.mesh_node(vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti), GROUP)
         pq += len(faces)
@@ -364,7 +372,10 @@ print('parapets: %d quads' % pq)
 # ---------------------------------------------------------------- prop helper
 props_placed = {}
 import placer
-PL = placer.Placer(bounds=placer.Bounds(missing_ext='zero'), skip_degenerate=False)
+# 1 Dec 2026: the real size of every model (tools/measure_bounds.py). out/props.json was lost in the PC restage (12 Nov), so every prop
+# of ours was placed as a 24-u box: dressing in the walls or off them, no shadows ("small clutter") and a 3,200-u fade on sandbags
+_BT = {k: (tuple(v[0]), tuple(v[1])) for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prop_bounds.json'))).items()}
+PL = placer.Placer(bounds=placer.Bounds(missing_ext='zero', table=_BT), skip_degenerate=False)
 for _c in world.get('children'):          # the user's own placements are obstacles for generated dressing
     if _c.get('customVisGroup', '') == USER_GROUP and _c.type == 'CMapEntity' and (_c.get('entity_properties').get('model') or '').endswith('.vmdl'):
         _o = _c.get('origin'); PL.add(PL.footprint(_c.get('entity_properties').get('model'), _o[0], _o[1], _o[2], _c.get('angles')[1], tuple(_c.get('scales')), 0.0))
@@ -411,6 +422,47 @@ def gz(x, y):
     return LY.ground_at(x, y)
 
 
+def tsurf_many(xs, ys):
+    """the ground one sees: the terrain, or the parapet / dugout bank sheet over it"""
+    xs = np.asarray(xs, float); ys = np.asarray(ys, float)
+    z = LY.height(xs, ys)
+    zp, d_ = LY.parapet(xs, ys)
+    z = np.where((d_ >= 2) & (d_ <= 112), zp, z)
+    for s_ in (-1, 1):
+        for my_ in LY.MORTAR_Y:
+            r_ = np.hypot(xs - s_ * LY.MORTAR_X, ys - my_)
+            on = (r_ >= LY.PIT_R) & (r_ <= LY.PIT_OUT - 25)
+            if on.any(): z = np.where(on, LY.pit_bank(xs, ys), z)
+    return z
+
+
+def tsurf(x, y):
+    return float(tsurf_many([x], [y])[0])
+
+
+BEND = [0.0, 0.0, 0.0]
+def bedded(model, x, y, yaw, scale=(1, 1, 1)):
+    """(lowest ground, highest ground, slope along the prop's local x in degrees, mean ground) under a model's footprint; BEND[0] = how far
+    the ground departs from that slope along its length"""
+    lo, hi = PL.bounds(model)
+    a = math.radians(yaw); c, s_ = math.cos(a), math.sin(a)
+    FX, FY = np.meshgrid((0.04, 0.5, 0.96), (0.04, 0.5, 0.96), indexing='ij')
+    lx = (lo[0] + (hi[0] - lo[0]) * FX) * scale[0]; ly = (lo[1] + (hi[1] - lo[1]) * FY) * scale[1]
+    Z = tsurf_many((x + c * lx - s_ * ly).ravel(), (y + s_ * lx + c * ly).ravel()).reshape(3, 3)
+    L = max((hi[0] - lo[0]) * 0.92 * scale[0], 1.0)
+    tt = np.linspace(0.04, 0.96, 9)
+    lx = (lo[0] + (hi[0] - lo[0]) * tt) * scale[0]; ly = (lo[1] + hi[1]) / 2 * scale[1]
+    zl_ = tsurf_many(x + c * lx - s_ * ly, y + s_ * lx + c * ly)
+    BEND[0] = float(np.abs(zl_ - np.linspace(zl_[0], zl_[-1], 9)).max()); BEND[1] = float(np.mean(zl_)); BEND[2] = float(zl_.min())
+    return float(Z.min()), float(Z.max()), math.degrees(math.atan2(float(Z[2].mean() - Z[0].mean()), L)), float(Z.mean())
+
+
+def wall_pitch(x0, y0, x1, y1):
+    """pitch for a long piece lying from (x0, y0) to (x1, y1) (local +x) so it follows the trench's own gentle slope"""
+    g_ = LY.ground_low(np.array([x0, x1]), np.array([y0, y1]))
+    return -math.degrees(math.atan2(float(g_[1] - g_[0]), math.hypot(x1 - x0, y1 - y0)))
+
+
 R = LY.raster()
 WALLS = R.walls()
 RECTS = LY.rects()
@@ -450,15 +502,21 @@ for s in (-1, 1):
         for k in range(cnt):
             t = (k + 0.5) * L / cnt
             px, py = p0[0] + dx * t, p0[1] + dy * t
+            # 1 Dec 2026: each piece stands on the ground at its own middle and follows its slope (one height for the whole wall left the
+            # ends of long runs up to 3 u in the earth or over it)
+            gk = float(LY.ground_low(np.array([s * px]), np.array([py]))[0])
+            top = gk + (6 if front else 18); base = top - 96
+            hx_, hy_ = math.cos(math.radians(yaw)) * L / cnt / 2, math.sin(math.radians(yaw)) * L / cnt / 2
+            pk = wall_pitch(s * px - hx_, py - hy_, s * px + hx_, py + hy_)
             name = REVETS[rng.randint(len(REVETS))] + ('_128' if unit > 64 else '')
             if kin == 'niche': continue          # the shelter mound lines the niche
             if portal_wall: continue             # the mine sap opens here
-            prop(name, s * px, py, base, yaw, scale=(sc * (1.0 + 0.01 * rng.rand()), 1, 1), shadows='0', reg=False)
+            prop(name, s * px, py, base, yaw, pitch=pk, scale=(sc * (1.0 + 0.01 * rng.rand()), 1, 1), shadows='0', reg=False)
             at_exit = abs(n[1]) > 0.5 and abs(p0[1] - EXIT_Y) < 8 and abs(px - EXIT_X) < unit / 2 + EXIT_W
             if kin in ('fire', 'step') and L >= 40 and (front or rng.rand() < 0.85) and not at_exit:     # no sandbag scraps on corner stubs
                 if unit > 64: sb = 'sandbag_low_128' if front else 'sandbag_wall_128'
                 else: sb = 'sandbag_low' if front else ['sandbag_wall_a', 'sandbag_wall_b', 'sandbag_wall_c'][rng.randint(3)]
-                prop(sb, s * px - nx * 1.0, py - ny * 1.0, top + 0.5 - (1.5 if front else 0), yaw + rng.uniform(-1.5, 1.5), scale=(sc, 1, 1), reg=False)
+                prop(sb, s * px - nx * 1.0, py - ny * 1.0, top + 0.5 - (1.5 if front else 0), yaw + rng.uniform(-1.5, 1.5), pitch=pk, scale=(sc, 1, 1), reg=False)   # bedded in layout.bank's flat
         # player clip: a 4-unit slab behind the wall face, from fire-step height up
         cx0, cy0, cx1, cy1 = sorted((p0[0], p1[0])) + sorted((p0[1], p1[1]))
         cx0, cx1 = sorted((p0[0], p1[0])); cy0, cy1 = sorted((p0[1], p1[1]))
@@ -480,6 +538,7 @@ for s in (-1, 1):
         g = float(LY.ground_low(np.array([s * xw]), np.array([(ya + yb) / 2]))[0])
         for k in range(cnt):
             y = ya + (k + 0.5) * L / cnt
+            g = float(LY.ground_low(np.array([s * xw]), np.array([y]))[0])       # 1 Dec 2026: each piece on its own ground
             prop('firestep', s * xw, y, g - LY.DEPTH, yaw_for(1 * s, 0), scale=(sc, 1, 1))
     # duckboards along the centre lines
     for (a, b, kind) in LY.segments():
@@ -494,7 +553,13 @@ for s in (-1, 1):
             x, y = a[0] + dx * t, a[1] + dy * t
             if kind == 'niche': continue
             g = float(LY.ground_low(np.array([s * x]), np.array([y]))[0])
-            prop('duckboard_128' if unit > 64 else 'duckboard', s * x, y, g - LY.DEPTH - 0.5, yaw + rng.uniform(-2, 2), scale=(L / (cnt * unit), 1, 1), reg=False)
+            hl_ = L / cnt / 2; ca_, sa_ = math.cos(math.radians(yaw)) * hl_, math.sin(math.radians(yaw)) * hl_
+            prop('duckboard_128' if unit > 64 else 'duckboard', s * x, y, g - LY.DEPTH - 0.5, yaw + rng.uniform(-2, 2),
+                 pitch=wall_pitch(s * x - ca_, y - sa_, s * x + ca_, y + sa_), scale=(L / (cnt * unit), 1, 1), reg=False)
+    # corner bags: where the comm trench leaves the support trench the low and the high bank meet on one corner (a slit under the cap sheet,
+    # check_seams), and at the support trench's first dog-leg
+    prop('sandbag_wall_a', s * 2132.0, 127.0, 8.0, 180.0, reg=False)
+    prop('tl_bagpile', s * 2194.0, -268.0, 18.5, 0.0, reg=False)
     # heal shelters (elephant iron) in the niches, with dressing station dressing
     for k, y in enumerate(LY.SHELTER_Y):
         xs_ = LY.station_x(y) + LY.HW + 4 + 48   # arch mouth 4 units clear of the support trench
@@ -577,11 +642,12 @@ for s in (-1, 1):
             prop('ladder', s * (xw + 49), y, floor(s * LY.XF, y) - 7.0, 0 if s > 0 else 180, pitch=-29, check=True)
         if rng.rand() < 0.4:
             y = ya + rng.uniform(30, 226)
-            prop('tl_periscope', s * (xw + 6), y, floor(s * LY.XF, y) + 41.2, 0 if s > 0 else 180, check=True)
+            prop('tl_periscope', s * (xw + 6), y, floor(s * xw, y) + 40.4, 0 if s > 0 else 180, check=True)
         for _ in range(rng.randint(0, 3)):
             y = ya + rng.uniform(20, 236)
-            prop(['tl_tins', 'casings', 'helmet_brodie' if s > 0 else 'helmet_stahl'][rng.randint(3)], s * (xw + rng.uniform(10, 22)), y,
-                 floor(s * LY.XF, y) + 41.2, rng.uniform(0, 360), check=True)
+            # on the step's upper tier (its top 40.4 u over the floor, 22 u deep; a spread of casings is wider than that: tins instead)
+            prop(['tl_tins', 'tl_tins', 'helmet_brodie' if s > 0 else 'helmet_stahl'][rng.randint(3)], s * (xw + rng.uniform(10, 22) * 0.35 + 5.0), y,
+                 floor(s * xw, y) + 40.5, rng.uniform(0, 360), reg=False)
     nb = 0
     for (a, b, kind) in LY.segments():
         L = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -650,7 +716,10 @@ for s in (-1, 1):
             if rng.rand() > gap:
                 x = xw + rng.uniform(-14, 14)
                 name = (('wire_fence_a', 'wire_fence_b')[rng.randint(2)]) if kind == 'fence' else 'wire_coil'
-                prop(name, s * x, y, gz(s * x, y) - 2, yaw_for(s, 0) + rng.uniform(-7, 7), solid='0')
+                wy_ = yaw_for(s, 0) + rng.uniform(-7, 7); mdl_ = 'models/tw/%s/%s.vmdl' % (name, name)
+                _, _, sl_, zm_ = bedded(mdl_, s * x, y, wy_)
+                if BEND[0] > 13: y += 128; continue                              # a shell hole under it: cut
+                prop(name, s * x, y, min(zm_, BEND[1]) - 2.0 - 0.5 * BEND[0], wy_, pitch=-max(-16.0, min(16.0, sl_)), solid='0')
             y += 128
     for k in range(nk(9)):
         x = rng.uniform(1050, 1460); y = rng.uniform(fy(-3000), fy(3000))
@@ -685,7 +754,17 @@ def scatter(n, xr, yr, names, min_d=110, mirror=True, zoff=-6, tilt=6, wall_clea
         if not free(x, y, wall_clear): continue
         if any((x - px) ** 2 + (y - py) ** 2 < min_d ** 2 for px, py in placed_pts[-400:]): continue
         sc = rng.uniform(*scale_r)
-        if prop(names[rng.randint(len(names))], x, y, gz(x, y) + zoff, rng.uniform(0, 360), rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt), scale=(sc, sc, sc), check=True, pad=3) is None: continue
+        nm_ = names[rng.randint(len(names))]; yw_ = rng.uniform(0, 360); pi_, ro_ = rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt)
+        # 1 Dec 2026: laid on the ground it covers (was the height at its middle: ends hung over shell holes or ran into their lips)
+        zl_, zh_, sl_, zm_ = bedded('models/tw/%s/%s.vmdl' % (nm_, nm_), x, y, yw_, (sc, sc, sc))
+        if 'log_' in nm_:
+            if zh_ - zl_ > 60 or BEND[0] > 20: continue
+            pi_ = -sl_ + pi_ * 0.3; zz_ = min(BEND[1], zm_) + 4.0 - 0.6 * BEND[0]      # the trunk's underside is 8 u below its origin
+        elif nm_.startswith(('tree_', 'stump_')): zz_ = min(gz(x, y), zl_ + 8.0) + zoff      # rooted: the mesh goes 15 u down
+        else:
+            if zh_ - zl_ > 12: continue
+            pi_ = -sl_ + pi_ * 0.3; zz_ = zm_ + min(zoff, -0.5) * 0.6
+        if prop(nm_, x, y, zz_, yw_, pi_, ro_, scale=(sc, sc, sc), check=True, pad=3) is None: continue
         placed_pts.append((x, y))
         c += 1
 scatter(nk(46), (0, 1500), (fy(-3400), fy(3400)), TREES, min_d=260)
@@ -735,30 +814,60 @@ for _ in range(nk(70)):
 # ---------------------------------------------------------------- mortar pits
 for s in (-1, 1):
     for k, (cx, cy) in enumerate(LY.mortar_pits(s)):
-        g = gz(cx + s * 150, cy)
-        # breastwork (round 2, 18 Nov 2026, the user: "lower a bit to allow sniping; they hover, they don't look stacked"): one course of
-        # wall bags, each bedded 1.5 u into the LOWEST ground under its footprint (the pit rim is steep: one centre sample left them
-        # hanging), then a capping course half a bag round, resting on the higher of the two wall bags under it (bedded 0.6 u) and set
-        # 3 u inward like a real stack. Top about 32 u over the ground (was ~48): crews are covered crouched, visible standing.
-        NB = 17
-        WALL_H = 19.0                                             # sandbag_wall_* mesh height (LOD0), sandbag_low 14.2
-        def bed(x, y, a, half=36.0, depth=13.0):
-            tx, ty = -math.sin(a), math.cos(a); rx_, ry_ = math.cos(a), math.sin(a)
-            return min(gz(x + tx * u + rx_ * v, y + ty * u + ry_ * v) for u in (-half, -half / 2, 0, half / 2, half) for v in (-depth, 0, depth))
-        walls = []
+        # 1 Dec 2026 (the user: more of a dugout; it looked as if the crew could just run out). A flat floor, a plank lining all round it,
+        # the earth thrown up behind the lining (layout.pit_shape: low toward the enemy, over head height on the flanks and behind), sandbags
+        # bedded on the lining's lip, and the bank grown over. The front stays low enough to snipe over, as the user asked in November.
+        PR = np.random.RandomState(5200 + 10 * k + (0 if s > 0 else 1))        # own stream: nothing generated later moves with it
+        fl_ = LY.pit_floor(s, k); g0_ = fl_ + LY.PIT_DEPTH
+        NB = 17; AP = 187.0; CH = 2 * AP * math.tan(math.pi / NB)              # lining: 17 panels, faces AP u from the tube
+        tops = []
         for q in range(NB):
             a = 2 * math.pi * q / NB + 0.04 * k
-            rx, ry = math.cos(a), math.sin(a)
-            x, y = cx + rx * 194, cy + ry * 194
-            z = bed(x, y, a) - 1.5
-            walls.append(z)
-            prop(['sandbag_wall_a', 'sandbag_wall_b', 'sandbag_wall_c'][rng.randint(3)], x, y, z, math.degrees(math.atan2(-rx, ry)) + rng.uniform(-2, 2))
+            c_ = -s * math.cos(a)                                                # cosine from the enemy's direction
+            top_ = g0_ + float(LY.pit_crest(np.array([c_]))[0]); tops.append(top_)
+            rx, ry = math.cos(a), math.sin(a); yaw_ = math.degrees(math.atan2(-rx, ry))
+            x, y = cx + rx * AP, cy + ry * AP
+            nm = ['revet_planks_a', 'revet_planks_b', 'revet_planks_a', 'revet_planks_broken', 'revet_iron'][PR.randint(5)]
+            prop(nm, x, y, top_ - 99.0, yaw_, scale=(CH / 64.0 * 1.02, 1, 1), reg=False)
+            if c_ > 0.3: nm = 'sandbag_low'                                      # toward the enemy: one low course
+            else: nm = ['sandbag_wall_a', 'sandbag_wall_b', 'sandbag_wall_c'][PR.randint(3)]
+            prop(nm, x + rx * 1.5, y + ry * 1.5, top_ - 0.8, yaw_ + PR.uniform(-1.5, 1.5), scale=(CH / 64.0 * 1.06, 1.12, 1), reg=False)
+        # a second course half a bag round and a hand further out, resting on the bank behind the first: the flanks and the rear only
         for q in range(NB):
             a = 2 * math.pi * (q + 0.5) / NB + 0.04 * k
+            c_ = -s * math.cos(a)
+            if c_ > 0.1 or PR.rand() < 0.25: continue
             rx, ry = math.cos(a), math.sin(a)
-            x, y = cx + rx * 191, cy + ry * 191
-            z = max(walls[q], walls[(q + 1) % NB]) + WALL_H - 0.6
-            prop('sandbag_low', x, y, z, math.degrees(math.atan2(-rx, ry)) + rng.uniform(-3, 3), scale=(1.0, 1, 1.05))
+            x, y = cx + rx * (AP + 25), cy + ry * (AP + 25)
+            z = min(tsurf(cx + math.cos(a + e_) * (AP + 25 + o_), cy + math.sin(a + e_) * (AP + 25 + o_)) for e_ in (-0.15, 0, 0.15) for o_ in (2, 20))
+            prop('sandbag_low', x, y, z - 1.0, math.degrees(math.atan2(-rx, ry)) + PR.uniform(-4, 4), scale=(0.98, 1, 1), reg=False)
+        # the bank's surface: a round sheet from the lining's lip out into the ground
+        RR = [LY.PIT_R, LY.PIT_R + 0.6, 199.0, 208.0, 220.0, 236.0, 254.0, 274.0, 296.0, 320.0, 346.0, 374.0, 402.0, 430.0, 452.0, LY.PIT_OUT - 1.0]
+        NA = 96
+        TH = np.arange(NA + 1) * 2 * math.pi / NA
+        RG, TG_ = np.meshgrid(RR, TH, indexing='ij')
+        XG, YG = cx + RG * np.cos(TG_), cy + RG * np.sin(TG_)
+        ZG = LY.pit_bank(XG, YG)
+        lip = g0_ + LY.pit_crest(-s * np.cos(TG_))
+        ZG[1:4] = np.minimum(ZG[1:4], lip[1:4])
+        ZG[0] = fl_ - 5.0                                                        # an earth wall behind the planks, down to the floor
+        ZG[-1] -= 4.0                                                            # the sheet's edge runs under the ground
+        XG[:, -1], YG[:, -1], ZG[:, -1] = XG[:, 0], YG[:, 0], ZG[:, 0]
+        PAg, TIg = terrain_paint(XG, YG, ZG)
+        idx = np.arange(len(RR) * NA).reshape(len(RR), NA)
+        vs_ = np.stack([XG[:, :-1].ravel(), YG[:, :-1].ravel(), ZG[:, :-1].ravel()], 1)
+        fs_ = [[int(idx[i, j]), int(idx[i + 1, j]), int(idx[i + 1, (j + 1) % NA]), int(idx[i, (j + 1) % NA])] for i in range(len(RR) - 1) for j in range(NA)]
+        vmesh.mesh_node(vmesh.polymesh_open(vs_, fs_, [BLEND_BATTLE] * len(fs_), paint=PAg[:, :-1].reshape(-1, 4), tint=TIg[:, :-1].reshape(-1, 4)), GROUP)
+        # the crew cannot climb the lining: a ring of clip slabs just behind its face
+        for q in range(NB):
+            a = 2 * math.pi * q / NB + 0.04 * k
+            rx, ry = math.cos(a), math.sin(a); ux_, uy_ = -ry, rx; hw_ = CH / 2 + 1.0
+            P4 = [(cx + rx * d_ + ux_ * e_, cy + ry * d_ + uy_ * e_) for d_, e_ in ((AP - 1, -hw_), (AP + 5, -hw_), (AP + 5, hw_), (AP - 1, hw_))]
+            z0_, z1_ = fl_ - 8.0, fl_ + 230.0
+            vv = [(p_[0], p_[1], z0_) for p_ in P4] + [(p_[0], p_[1], z1_) for p_ in P4]
+            ff = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+            vmesh.mesh_node(vmesh.polymesh_open(vv, ff, [PCLIP] * 6, scale=0.25), GROUP, bake=False, shadows=False, visexclude=True)
+        PL.add(dict(c=(cx, cy), h=(6, 6), a=0.0, z=(fl_, fl_ + 58), model='reserve'))
         st = LY.mortar_stations(s, k)
         tx, ty = st['table']; ax, ay = st['ammo']
         if s > 0: prop(None, cx, cy, gz(cx, cy), 180, stock='models/tw/ext/mortar_58mm/mortar_58mm.vmdl')     # French 58 mm No.2
@@ -772,24 +881,25 @@ for s in (-1, 1):
             PL.add(dict(c=(mx, my), h=(Lr / 2, 22), a=math.atan2(p1[1] - p0[1], p1[0] - p0[0]), z=(gz(mx, my), gz(mx, my) + 72), model='reserve'))
         for p_ in (sa, sb):
             PL.add(dict(c=p_, h=(22, 22), a=0.0, z=(gz(*p_), gz(*p_) + 72), model='reserve'))
-        # duckboard walk from the ammo box round to the table (under the reserved path, recorded after it)
-        for (bx, by, byaw, scl) in ((cx + s * 112, cy - 8, 90, 1.25),):
-            prop('duckboard', bx, by, gz(bx, by) - 0.5, byaw + rng.uniform(-3, 3), scale=(scl, 1, 1), reg=False)
-        # bombs and stores along the breastwork, never on a walk
+        # duckboards: the walk from the ammo box round to the table, and a ring of boards by the tube
+        for (bx, by, byaw, scl) in ((cx + s * 112, cy - 8, 90, 1.25), (cx + s * 64, cy + 2, 0, 1.0), (cx + s * 40, cy + 92, 14, 1.0), (cx + s * 30, cy - 104, -10, 1.0)):
+            prop('duckboard', bx, by, gz(bx, by) - 0.5, byaw + PR.uniform(-3, 3), scale=(scl, 1, 1), reg=False)
+        # stores stacked against the lining, never on a walk (the stock artillery shells are gone: the user deleted all four, 1 Dec 2026)
         placed = 0
-        for j in range(40):
-            if placed >= 6: break
-            a_ = rng.uniform(0, 2 * math.pi); r_ = rng.uniform(140, 168)
+        nat_ = 'crate_german' if s < 0 else 'crate_long'
+        for j in range(120):
+            if placed >= 10: break
+            a_ = PR.uniform(0, 2 * math.pi)
+            nm = [nat_, 'crate_shells', 'shell_pile', 'casings', nat_, 'tl_bucket', 'tl_tins', 'tl_bagpile', 'tl_barrel', 'tl_planks', 'tl_tools', 'tl_wirereel', 'tl_bench'][PR.randint(13)]
+            mdl_ = 'models/tw/%s/%s.vmdl' % (nm, nm); lo_, hi_ = PL.bounds(mdl_)
+            along_x = (hi_[0] - lo_[0]) >= (hi_[1] - lo_[1])
+            dep_ = (hi_[1] - lo_[1]) if along_x else (hi_[0] - lo_[0])
+            r_ = AP - 9.0 - dep_ / 2 - (6 if nm in ('casings', 'shell_pile') else 0)
             x, y = cx + math.cos(a_) * r_, cy + math.sin(a_) * r_
-            nm = [None, None, 'crate_shells', 'shell_pile', 'casings', 'crate_german' if s < 0 else 'crate_long', 'tl_bucket', 'tl_tins'][rng.randint(8)]
-            yaw_ = math.degrees(a_) + 90 + rng.uniform(-8, 8)
-            if nm is None:
-                ok = prop(None, x, y, gz(x, y), yaw_, stock='models/generic/ammo_artillery_01/ammo_artillery_small_0%s.vmdl' % ('1' if j % 2 else '1b'), check=True, pad=2)
-            else:
-                ok = prop(nm, x, y, gz(x, y), yaw_, check=True, pad=2)
-            if ok is not None: placed += 1
+            yaw_ = math.degrees(a_) + (90 if along_x else 0) + PR.uniform(-6, 6)
+            if prop(nm, x, y, fl_ - 0.3, yaw_, check=True, pad=2) is not None: placed += 1
         # crew enclosure
-        h = 230; zb = gz(cx, cy) - 60; zt = zb + 220
+        h = 232; zb = gz(cx, cy) - 60; zt = zb + 320
         for (x0, y0, x1, y1) in ((cx - h, cy - h, cx + h, cy - h + 4), (cx - h, cy + h - 4, cx + h, cy + h), (cx - h, cy - h, cx - h + 4, cy + h), (cx + h - 4, cy - h, cx + h, cy + h)):
             vmesh.mesh_node(vmesh.box_mesh(x0, y0, zb, x1, y1, zt, PCLIP), GROUP, bake=False, shadows=False, visexclude=True)
         ent('info_target', (cx, cy, gz(cx, cy)), group=GROUP, targetname='mortarpit_%s_%d' % ('ct' if s > 0 else 't', k + 1))
@@ -797,6 +907,133 @@ for s in (-1, 1):
             ang = (0, 180 if s > 0 else 0, 0)
             ent('info_teleport_destination', (px, py, surf_z(px, py, pad=16) + 8), ang, group=GROUP, targetname='mortarcrew_%s_%d_%s' % ('ct' if s > 0 else 't', k + 1, tag))
     prop('sign_mortars_gb' if s > 0 else 'sign_mortars_de', s * (LY.MORTAR_X - 260), 0, gz(s * (LY.MORTAR_X - 260), 0), 0 if s > 0 else 180)   # between the 2 pits
+
+# ---------------------------------------------------------------- the dugouts' banks grown over (1 Dec 2026): a thick hedge of bushes and weeds on
+# the flanks and behind, low grass and weeds toward the enemy (the sniping side), wire and stakes round the foot
+GR = np.random.RandomState(5301)
+F_BUSH = ['models/foliage/bushes/dogwood/shrub_dogwood_mature_01.vmdl', 'models/foliage/bushes/dogwood/shrub_dogwood_juvenile_02.vmdl',
+          'models/props/de_nuke/hr_nuke/foliage/bushes_viburnum_01.vmdl', 'models/foliage/bushes/dogwood/dogwood_adult_01.vmdl']
+F_WEED = ['models/props/de_nuke/hr_nuke/foliage/weed_cluster_01.vmdl', 'models/props/de_nuke/hr_nuke/foliage/weed_cluster_03.vmdl',
+          'models/props/de_nuke/hr_nuke/foliage/tall_weeds_01.vmdl', 'models/foliage/weeds/ground_tall_grass_01a.vmdl', 'models/foliage/weeds/ground_mid_grass_01a.vmdl']
+ngrow = 0
+def grow(model, x, y, sc, sink, **kw):
+    global ngrow
+    if not free(x, y, 130): return
+    ngrow += prop(None, x, y, tsurf(x, y) - sink, GR.uniform(0, 360), scale=(sc, sc, sc), stock=model, solid='0', reg=False, **kw) is not None
+for s in (-1, 1):
+    for k, (cx, cy) in enumerate(LY.mortar_pits(s)):
+        for j in range(62):                                                      # hedge: crest to foot, flanks and rear
+            a_ = 2 * math.pi * (j + GR.uniform(-0.4, 0.4)) / 62; c_ = -s * math.cos(a_)
+            if c_ > 0.42: continue
+            r_ = GR.choice([GR.uniform(246, 290), GR.uniform(300, 380), GR.uniform(390, 480)], p=[0.45, 0.35, 0.2])
+            sc = GR.uniform(0.7, 1.1) * (0.8 if r_ < 300 else 1.0)
+            grow(F_BUSH[GR.randint(4 if r_ > 330 else 3)], cx + math.cos(a_) * r_, cy + math.sin(a_) * r_, sc, 4)
+        for j in range(34):                                                      # and a line of bushes along the crest, seen from inside
+            a_ = 2 * math.pi * (j + GR.uniform(-0.35, 0.35)) / 34; c_ = -s * math.cos(a_)
+            if c_ > 0.2: continue
+            sc = GR.uniform(0.75, 1.05)
+            grow(F_BUSH[GR.randint(3)], cx + math.cos(a_) * GR.uniform(230, 250), cy + math.sin(a_) * GR.uniform(230, 250), sc, 3)
+        for j in range(150):                                                     # weeds and grass all over the outer face and the lip
+            a_ = GR.uniform(0, 2 * math.pi); c_ = -s * math.cos(a_)
+            r_ = 212 + 270 * GR.rand() ** 0.8
+            m_ = F_WEED[GR.randint(5)] if c_ < 0.4 else F_WEED[GR.choice([0, 1, 4])]        # nothing tall on the sniping side
+            grow(m_, cx + math.cos(a_) * r_, cy + math.sin(a_) * r_, GR.uniform(0.75, 1.2) * (0.8 if c_ > 0.4 else 1.0), 1)
+        for j in range(26):                                                      # trailing grass over the sandbags' back edge
+            a_ = GR.uniform(0, 2 * math.pi); c_ = -s * math.cos(a_)
+            if c_ > 0.4: continue
+            grow(F_WEED[GR.choice([0, 1, 4])], cx + math.cos(a_) * 216, cy + math.sin(a_) * 216, GR.uniform(0.6, 0.9), 2)
+        for j in range(15):                                                      # a wire apron round the foot of the bank
+            a_ = 2 * math.pi * (j + GR.uniform(-0.2, 0.2)) / 15
+            if GR.rand() < 0.2: continue
+            x, y = cx + math.cos(a_) * 505, cy + math.sin(a_) * 505
+            if not free(x, y, 170): continue
+            nm = ['wire_coil', 'wire_fence_a', 'wire_fence_b'][GR.randint(3)]; yw_ = math.degrees(a_) + 90 + GR.uniform(-8, 8)
+            _, _, sl_, zm_ = bedded('models/tw/%s/%s.vmdl' % (nm, nm), x, y, yw_)
+            if BEND[0] > 12: continue
+            prop(nm, x, y, min(zm_, BEND[1]) - 2.0 - 0.5 * BEND[0], yw_, pitch=-max(-16.0, min(16.0, sl_)), solid='0', check=True)
+        for j in range(5):                                                       # broken trees and stumps beyond, sides and front quarters
+            a_ = GR.uniform(0, 2 * math.pi); r_ = GR.uniform(520, 680)
+            if abs(math.cos(a_)) > 0.8 or abs(cy + math.sin(a_) * r_) < 420: continue
+            x, y = cx + math.cos(a_) * r_, cy + math.sin(a_) * r_
+            if s * x > LY.MORTAR_X + 250 or not free(x, y, 150): continue       # behind is the aircraft's run
+            nm = ['tree_shattered_b', 'tree_shattered_c', 'stump_a', 'stump_b', 'stump_a'][GR.randint(5)]
+            prop(nm, x, y, gz(x, y) - 6, GR.uniform(0, 360), scale=(0.9, 0.9, 0.9), check=True, pad=4)
+print('dugout banks: %d plants' % ngrow)
+
+# ---------------------------------------------------------------- no man's land, fuller (1 Dec 2026, the user: "look more full and ambient"): dead
+# grass, splintered trees, torn wire, broken works and litter between the belts, laid on the ground. Low or thin, so the lanes of fire stay.
+NR = np.random.RandomState(5401)
+_pools = [(c_[0], c_[1], c_[2]) for c_ in LY.CRATERS.tolist() if abs(c_[0]) <= 1380 and c_[2] >= 62]
+def dry(x, y): return not any((x - px) ** 2 + (y - py) ** 2 < (pr * 0.72) ** 2 for px, py, pr in _pools)
+NY_ = fy(3250.0)
+_pts = []
+def nml(names, n, xr, gap, relief, zoff, tilt, wall=120, solid='6', scale_r=(0.9, 1.15), lay=True, ext=False):
+    """n pieces, gap u apart from each other, only where the ground under them varies by less than relief u"""
+    done = tries = 0
+    while done < n and tries < n * 60:
+        tries += 1
+        x = NR.choice([-1, 1]) * NR.uniform(*xr); y = NR.uniform(-NY_, NY_)
+        nm = names[NR.randint(len(names))]; yw = NR.uniform(0, 360); sc = NR.uniform(*scale_r)
+        mdl = nm if nm.endswith('.vmdl') else EXT(nm) if ext else 'models/tw/%s/%s.vmdl' % (nm, nm)
+        if not free(x, y, wall) or not dry(x, y): continue
+        if any((x - px) ** 2 + (y - py) ** 2 < gap ** 2 for px, py in _pts[-600:]): continue
+        zl, zh, sl, zm = bedded(mdl, x, y, yw, (sc, sc, sc))
+        if zh - zl > relief or (lay and BEND[0] > (16 if nm == 'log_fallen' else 11)): continue
+        pt = (-sl if lay else 0.0) + NR.uniform(-tilt, tilt)
+        z = (min(zm, BEND[1]) - 0.4 * BEND[0] if lay else min(gz(x, y), zl + 8.0)) + zoff + (6.0 if nm == 'log_fallen' else 0.0)
+        if prop(None, x, y, z, yw, pt, NR.uniform(-tilt, tilt), scale=(sc, sc, sc), stock=mdl, solid=solid, check=True, pad=4) is None: continue
+        _pts.append((x, y)); done += 1
+    return done
+got = {}
+got['trees'] = nml(['tree_shattered_a', 'tree_shattered_b', 'tree_shattered_c', 'tree_shattered_c', 'tree_shattered_d'], 26, (60, 1180), 190, 40, -7, 7, lay=False)
+got['stumps'] = nml(['stump_a', 'stump_b'], 46, (0, 1330), 66, 30, -6, 8, lay=False)
+got['logs'] = nml(['log_fallen'], 14, (0, 1300), 130, 90, -3, 2)
+got['coils'] = nml(['wire_coil', 'wire_coil', 'wire_fence_a', 'wire_fence_b'], 60, (140, 1120), 80, 48, -1.5, 3, solid='0')
+got['chevaux'] = nml(['cheval'], 16, (250, 1360), 80, 44, -1, 5)
+got['works'] = nml(['tl_bagpile', 'tl_planks', 'crate_shells', 'crate_long', 'crate_german', 'tl_wirereel', 'tl_barrel', 'duckboard', 'shell_pile'], 60, (150, 1380), 80, 9, -1.2, 7)
+got['sandbag scraps'] = nml(['sandbag_wall_c', 'sandbag_low', 'tl_bagpile'], 22, (400, 1360), 70, 26, -2.5, 4)
+got['sheets'] = 0
+for _ in range(900):                                                             # corrugated iron and planking torn off the revetments, lying flat
+    if got['sheets'] >= 22: break
+    x = NR.choice([-1, 1]) * NR.uniform(250, 1380); y = NR.uniform(-NY_, NY_); yw = NR.uniform(0, 360)
+    if not free(x, y, 130) or not dry(x, y): continue
+    if any((x - px) ** 2 + (y - py) ** 2 < 70 ** 2 for px, py in _pts[-600:]): continue
+    zs = [tsurf(x + dx_, y + dy_) for dx_ in (-28, 0, 28) for dy_ in (-28, 0, 28)]
+    if max(zs) - min(zs) > 30: continue
+    nm = ['revet_iron', 'revet_planks_broken', 'revet_iron', 'revet_planks_a'][NR.randint(4)]
+    # roll 84..88: the sheet lies on its back; its origin edge (z 0) rests on the ground
+    if prop(nm, x, y, sum(zs) / 9 + 2.0, yw, 0, NR.choice([-1, 1]) * NR.uniform(82, 87), scale=(0.8, 1, 0.62), check=True, pad=2) is None: continue
+    _pts.append((x, y)); got['sheets'] += 1
+got['helmets'] = nml(['helmet_brodie', 'helmet_stahl', 'casings', 'tl_tins', 'tl_bucket'], 46, (80, 1400), 60, 10, -0.8, 14, wall=80, scale_r=(1, 1))
+got['burnt stumps'] = nml(['stump_burnt'], 18, (60, 1380), 60, 46, -5, 5, ext=True)
+got['debris'] = nml(DEB, 40, (60, 1350), 70, 20, -0.8, 8, solid='0')
+got['guns'] = nml(['wreck_wheel', 'wreck_fieldgun', 'wreck_wheel'], 5, (300, 1200), 110, 60, -3, 5)
+# dead grass and weeds in tufts: thick toward both parapets, thin in the churned middle
+ntuft = 0
+for _ in range(5200):
+    if ntuft >= 640: break
+    u = NR.rand(); x = NR.choice([-1, 1]) * (NR.uniform(0, 1500) if u < 0.45 else NR.uniform(900, 1560)); y = NR.uniform(-NY_, NY_)
+    if fbm(np.array([x / 330.0]), np.array([y / 330.0]), 8.8, 2, seed=41)[0] < -0.05: continue        # patches, not an even lawn
+    if not free(x, y, 60) or not dry(x, y): continue
+    for q in range(NR.randint(1, 4)):
+        gx_, gy_ = x + NR.uniform(-38, 38), y + NR.uniform(-38, 38)
+        if not free(gx_, gy_, 40) or not dry(gx_, gy_): continue
+        sc = NR.uniform(0.6, 1.05)
+        prop(None, gx_, gy_, tsurf(gx_, gy_) - 1.5, NR.uniform(0, 360), scale=(sc, sc, sc), stock=F_WEED[NR.choice([0, 1, 3, 4, 4])], solid='0', reg=False)
+        ntuft += 1
+# smoke: more smouldering shell holes, thin, spread over the strip (cheap stock smoke; not the fog sprites that cost the frame rate)
+ns_ = 0; sm_ = []
+for _ in range(400):
+    if ns_ >= 5: break
+    x, y = NR.uniform(-1100, 1100), NR.uniform(-NY_ * 0.9, NY_ * 0.9)
+    if any(math.hypot(x - q[0], y - q[1]) < 560 for q in sm_): continue
+    ent('info_particle_system', (x, y, gz(x, y) + 5), group=GROUP, effect_name='particles/burning_fx/barrel_burning_engine_smoke_cheap.vpcf', start_active='1')
+    sm_.append((x, y)); ns_ += 1
+print("no man's land fill: %s, %d tufts, %d smokes" % (got, ntuft, ns_))
+
+# everything generated from here on keeps the places it had on 18 Nov (the user's Hammer edits name objects by position)
+_st = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rng_airfields.json')))
+rng.set_state((_st[0], np.array(_st[1], np.uint32), _st[2], _st[3], _st[4]))
 
 # ---------------------------------------------------------------- airfields (biplanes later): hangar, signs, spawn markers
 
@@ -933,6 +1170,7 @@ for gx in np.arange(-LY.MAP_X + 100, LY.MAP_X - 100, grid):
 for _ in range(nk(160)):
     x = rng.choice([-1, 1]) * rng.uniform(2650, 3550); y = rng.uniform(fy(-3400), fy(3400))
     if abs(abs(x) - LY.MORTAR_X) < 360 and abs(y) < MORTAR_EXT: continue
+    if min(math.hypot(abs(x) - LY.MORTAR_X, y - my_) for my_ in LY.MORTAR_Y) < 520: rng.rand(); rng.uniform(0, 360); rng.randint(len(WEED)); continue
     if rng.rand() < 0.3:
         prop(None, x, y, gz(x, y) - 4, rng.uniform(0, 360), stock=FULL[rng.choice([2, 3, 4, 5])], shadows='0')
     else:
@@ -940,7 +1178,9 @@ for _ in range(nk(160)):
 for _ in range(nk(160)):
     x = rng.choice([-1, 1]) * rng.uniform(1500, 3600); y = rng.uniform(fy(-3500), fy(3500))
     if not free(x, y, 70): continue
-    prop(None, x, y, gz(x, y) - 1, rng.uniform(0, 360), stock=WEED[rng.choice([0, 1, 2])], solid="0", check=True)
+    yw_, wd_ = rng.uniform(0, 360), WEED[rng.choice([0, 1, 2])]
+    if min(math.hypot(abs(x) - LY.MORTAR_X, y - my_) for my_ in LY.MORTAR_Y) < 200: continue       # not on a dugout's floor
+    prop(None, x, y, tsurf(x, y) - 1, yw_, stock=wd_, solid="0", check=True)
 print('woodland: %d trees' % nt)
 
 # ---------------------------------------------------------------- fog banks drifting over no man's land
@@ -1037,10 +1277,10 @@ clone('env_sky', (64, 0, 2000), targetname='sky', skyname='materials/skybox/sky_
 # coloured fog by distance and height). A ground mist: dense near the ground, thinning with height (pilots see over it); the far
 # fire trench (3,300 u) ~22 % (tools/patch_fog_2.py GRADIENT / CUBEMAP hold the same values and fix older maps).
 clone('env_cubemap_fog', (128, 0, 2000), cubemapfogstartdistance='400', cubemapfogenddistance='9000', cubemapfogfalloffexponent='1.6',
-      cubemapheightfog='1', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2', cubemapfogmaxopacity='0.6',
+      cubemapheightfog='0', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2', cubemapfogmaxopacity='0.6',
       cubemapfogskyentity='sky')
-ent('env_gradient_fog', (192, 0, 2000), group=GROUP, targetname='tw_mist', fogcolor='164 166 158', fogstrength='1.0', fogmaxopacity='0.55',
-    fogstart='300', fogend='6000', fogfalloffexponent='1.4', heightfog='1', fogstartheight='-250', fogendheight='900',
+ent('env_gradient_fog', (192, 0, 2000), group=GROUP, targetname='tw_mist', fogcolor='164 166 158', fogstrength='1.0', fogmaxopacity='0.62',
+    fogstart='120', fogend='5200', fogfalloffexponent='1.0', heightfog='0', fogstartheight='-250', fogendheight='900',
     fogverticalexponent='1.5', fadetime='1.0', farz='-1', StartDisabled='0')
 clone('post_processing_volume', (256, 0, 2000), postprocessing='postprocess/%s.vpost' % NAME, master='1', minexposure='0.6', maxexposure='1.8',
       enableexposure='1', fadetime='1.0', spawnflags='4097')
@@ -1419,13 +1659,15 @@ LC = 64.0
 lgx = np.arange(-3456.0, 3456.0 + 1, LC); lgy = np.arange(fy(-3072.0), fy(4480.0) + 1, LC)
 lnx, lny = len(lgx) - 1, len(lgy) - 1
 LX0, LY0_ = np.meshgrid(lgx[:-1], lgy[:-1], indexing='ij'); LX1, LY1_ = LX0 + LC, LY0_ + LC
-locc = (np.abs(LX0 + LC / 2) < 1600) & (LY0_ + LC / 2 > fy(-2990)) & (LY0_ + LC / 2 < fy(2990))        # no man's land
+# 1 Dec 2026: one block over no man's land and both trench systems (was no man's land plus 64-u cells along the trenches: the jump
+# from dense to coarse lightmap texels drew those cells as squares on the ground between the trenches)
+locc = (np.abs(LX0 + LC / 2) < 2340) & (LY0_ + LC / 2 > fy(-3180)) & (LY0_ + LC / 2 < fy(3180))
 for s in (-1, 1):
     for (x0, y0, x1, y1, k) in LY.rects():
         a, b = sorted((s * x0, s * x1))
         locc |= (LX1 > a) & (LX0 < b) & (LY1_ > y0) & (LY0_ < y1)
     for my in LY.MORTAR_Y:
-        locc |= (LX1 > s * LY.MORTAR_X - 230) & (LX0 < s * LY.MORTAR_X + 230) & (LY1_ > my - 230) & (LY0_ < my + 230)
+        locc |= (LX1 > s * LY.MORTAR_X - 420) & (LX0 < s * LY.MORTAR_X + 420) & (LY1_ > my - 420) & (LY0_ < my + 420)
 _sk = _MPath(np.array(OUTLINE))
 for dx_ in (0.1, 0.5, 0.9):
     for dy_ in (0.1, 0.5, 0.9):

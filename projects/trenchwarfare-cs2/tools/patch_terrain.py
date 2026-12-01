@@ -95,10 +95,11 @@ def find_tiles(m):
         lo, hi = P.min(0), P.max(0)
         tx, ty = math.floor(lo[0] / TILE) * TILE, math.floor(lo[1] / TILE) * TILE
         res = None
-        for r in (32, 64, 128):
+        for r in (16, 32, 64, 128):
             if np.all(np.abs((P[:, 0] - tx) / r - np.round((P[:, 0] - tx) / r)) < 1e-4) and np.all(np.abs((P[:, 1] - ty) / r - np.round((P[:, 1] - ty) / r)) < 1e-4):
                 res = r
-        if res is None or res == 16 or hi[0] - tx > TILE + 1e-3 or hi[1] - ty > TILE + 1e-3:
+        whole = hi[0] - lo[0] == TILE and hi[1] - lo[1] == TILE and lo[0] == tx and lo[1] == ty     # 1 Dec 2026: the generator makes 16-u tiles itself
+        if res is None or (res == 16 and not whole) or hi[0] - tx > TILE + 1e-3 or hi[1] - ty > TILE + 1e-3:
             ux = np.unique(np.round(P[:, 0], 3))
             sheet16 = len(ux) > 1 and float(np.min(np.diff(ux))) <= 16.5   # a 16-u parapet sheet (short front 18 Nov: some under a tile wide)
             if res != 16 and not sheet16 and (hi[0] - lo[0]) <= TILE + 1: skipped.append((n, 'not on a 32/64/128 grid in one tile'))
@@ -235,7 +236,7 @@ def protect_mask(m, sc, tiles, log):
         c = m.cls(e); o = m.origin(e); nm = m.name(e)
         if o[2] < -1000: continue
         vg = m.g(e, b'customVisGroup') or b''; vg = vg.decode() if isinstance(vg, bytes) else vg
-        if nm.startswith('mortarpit_'): disc_fill(Lpit, o[0], o[1], 340.0)
+        if nm.startswith('mortarpit_'): disc_fill(Lpit, o[0], o[1], LY.PIT_OUT + 50.0)      # the dugout and its bank
         if c in ('info_player_terrorist', 'info_player_counterterrorist', 'info_teleport_destination', 'info_target', 'func_nav_markup'):
             disc_fill(Lpt, o[0], o[1], 112.0)
         if c == 'env_explosion': disc_fill(Lex, o[0], o[1], 200.0)
@@ -488,7 +489,7 @@ def build_detail(H, w, Rdist, rmap, seamd, sc, seed, log, hard, quick=False):
     F = np.zeros((NX, NY)); mud = np.zeros((NX, NY)); wet = np.zeros((NX, NY)); dirt = np.zeros((NX, NY))
     rec = dict(craters=[], puddles=[], tracks=[], ruts=[])
     # ---- fresh shell craters: no man's land thick, the rear and the flanks thinner (counter-battery fire near the mortar line)
-    zones = [('nml', (-1420, 1420), (fy(-3450), fy(2700)), (24.0, 64.0), (0.26, 0.36), 140),        # short front: 330 / 120 on 15 bays
+    zones = [('nml', (-1420, 1420), (fy(-3450), fy(2700)), (34.0, 70.0), (0.24, 0.33), 120),        # short front: 330 / 120 on 15 bays
              ('rear', (2380, 4250), (fy(-4500), fy(4500)), (30.0, 90.0), (0.24, 0.34), 60),
              ('flank', (-2250, 2250), (-5400, fy(-3500)), (60.0, 130.0), (0.22, 0.32), 60),
              ('flank', (-2250, 2250), (fy(4600), 5400), (60.0, 130.0), (0.22, 0.32), 40)]
@@ -581,6 +582,7 @@ def build_detail(H, w, Rdist, rmap, seamd, sc, seed, log, hard, quick=False):
     low = TI.blur(D, 4.0)
     sf = TI.smoothstep(16.0, 112.0, seamd)
     D = (low + (D - low) * sf) * w
+    D = TI.blur(D, 0.8) * w                       # 1 Dec 2026: no detail finer than the 16-u grid can carry
     paint = dict(mud=np.clip(mud * w, 0, 1), wet=np.clip(wet * w, 0, 1), dirt=np.clip(dirt * w, 0, 1))
     rec['erosion'] = dict(min=round(float(De.Z.min()), 2), max=round(float(De.Z.max()), 2))
     return D, paint, rec
@@ -1049,7 +1051,7 @@ def main(argv=None):
     if skipped: sys.exit('patch_terrain: TARGET MISMATCH, nothing written: %s' % skipped[:10])
     if len(tiles) != 672: sys.exit('patch_terrain: expected the 672 generated terrain tiles, found %d (Hammer edits?): nothing written' % len(tiles))
     faces0 = sum(t['nfaces'] for t in tiles); verts0 = sum(len(t['P']) for t in tiles)
-    log('terrain tiles: %d (%s), %d vertices, %d faces' % (len(tiles), ', '.join('%d at %d u' % (sum(t['res'] == r for t in tiles), r) for r in (32, 64, 128)), verts0, faces0))
+    log('terrain tiles: %d (%s), %d vertices, %d faces' % (len(tiles), ', '.join('%d at %d u' % (sum(t['res'] == r for t in tiles), r) for r in (16, 32, 64, 128)), verts0, faces0))
     sc, TP = scene_props(a.inp, a.stage)
     hard, layers = protect_mask(m, sc, tiles, log)
     H, miss = base_lattice(tiles)

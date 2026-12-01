@@ -31,12 +31,16 @@ import dmx                # noqa: E402
 import safepath           # noqa: E402
 
 GROUP = 'tw_gen'
+# 1 Dec 2026 (the user: "need to re introduce fog"): the round-2 fog is in the compiled map (read back from its entity lump) and did not
+# show. Both fogs had height fog on, the ground sitting low in the band (-250 .. 900 / -200 .. 1600); which end of the band is the dense one
+# is not documented, and a factor of ~0.1 at the ground would explain a fog nobody sees. de_overpass, de_nuke, de_cache and Hellmatch (seen
+# in game) run their gradient fog by distance only, so this does too: height fog off in both, linear from 120 u out.
 CUBEMAP = dict(cubemapfogstartdistance='400', cubemapfogenddistance='9000', cubemapfogfalloffexponent='1.6', cubemapfogmaxopacity='0.6',
-               cubemapheightfog='1', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2')
+               cubemapheightfog='0', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2')
 # 18 Nov 2026 (round 2): CS2 has no volumetric fog (csgo.fgd @exclude env_volumetric_fog_controller): a controller is removed and
 # replaced by env_gradient_fog, CS2's coloured distance / height fog (one per map) = make_map.py's tw_mist
-GRADIENT = [('targetname', 'tw_mist'), ('fogcolor', '164 166 158'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.55'), ('fogstart', '300'),
-            ('fogend', '6000'), ('fogfalloffexponent', '1.4'), ('heightfog', '1'), ('fogstartheight', '-250'), ('fogendheight', '900'),
+GRADIENT = [('targetname', 'tw_mist'), ('fogcolor', '164 166 158'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.62'), ('fogstart', '120'),
+            ('fogend', '5200'), ('fogfalloffexponent', '1.0'), ('heightfog', '0'), ('fogstartheight', '-250'), ('fogendheight', '900'),
             ('fogverticalexponent', '1.5'), ('fadetime', '1.0'), ('farz', '-1'), ('StartDisabled', '0')]
 VFOG_AT = (192.0, 0.0, 2000.0)
 SPAN = 3282.0                 # fire step to fire step (layout XF 1641 a side)

@@ -181,7 +181,7 @@ are not validated offline.
 | `mp_free_armor 0` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_solid_teammates 1` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_give_player_c4 0` | script OnActivate | OK | CONFIG.CVARS |
-| `bot_quota_mode fill` | script OnActivate | OK | when CONFIG.BOTS_ON (default true, step 4): bots fill the server and leave as humans join (was `bot_quota_mode normal` in CONFIG.CVARS) |
+| `bot_quota_mode fill` | script OnActivate | OK | when CONFIG.BOTS_ON (step 4; default false since 1 Dec 2026): bots fill the server and leave as humans join (was `bot_quota_mode normal` in CONFIG.CVARS) |
 | `bot_quota <2 x FILL_PER_SIDE>` | script OnActivate | OK | when CONFIG.BOTS_ON: 16 (CONFIG.BOTS.FILL_PER_SIDE 8) |
 | `bot_quota 0` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
 | `bot_kick` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
@@ -212,4 +212,4 @@ No new entity names: bots use the posts, the blockers, the crew seats and the ai
   `patch_bots.py` would delete every tw_nav node, the NONAV boxes too.
 
 ## Chat commands (script, not checked by the tool)
-`!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`.
+`!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`. A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.

@@ -10,7 +10,7 @@ function P(slot) {
           pref: "", carrying: false, inSight: false, u: 0.5, v: 0.3, prevKeys: 0, lives: 0, merit: 0, flown: 0, toastUntil: 0, bannerUntil: 0, infoUntil: 0,
           healing: false, mortarKills: 0, hud: new Map(), uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "",
           bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
-          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99,
+          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0 };   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
@@ -28,7 +28,7 @@ resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, leash: 0, uniforms: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, uniforms: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },

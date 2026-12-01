@@ -39,7 +39,7 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
 
 | Command | Does |
 |---|---|
-| `!infantry` `!rifle` · `!mortar` `!artillery` · `!air` `!pilot` | role preference |
+| `!infantry` `!rifle` · `!mortar` `!artillery` · `!air` `!pilot` | role (also with `/`): infantry and mortar swap at once, air after the next death |
 | `!random` | let the script pick your role |
 | `!roles` | role card: your side's crews and aircraft |
 | `!swap` (or SHIFT+E) | streak weapon / rifle |
@@ -51,7 +51,8 @@ Server operators: rain is off by default. `ent_fire tw_rain FireUser1` starts it
 
 ## Bots
 
-`CONFIG.BOTS_ON` is true by default: `bot_quota_mode fill`, `bot_quota 16`. Bots fill the server to 16 players and leave as people join.
+**Off** since 1 Dec 2026 (`CONFIG.BOTS_ON` false: `bot_quota 0` + `bot_kick`). Set it true for `bot_quota_mode fill`, `bot_quota 16`:
+bots fill the server to 16 players and leave as people join. With bots on:
 - Infantry bots are placed at fire-trench and support-trench posts, and later in the opened areas. A leash brings back bots that
   wander into no man's land, the briefing room, or far from any post.
 - A side with fewer than 4 active humans also gets 1 AI pilot and 2 AI mortar crews. A human who asks for that role takes the

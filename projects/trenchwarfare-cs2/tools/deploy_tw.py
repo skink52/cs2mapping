@@ -157,6 +157,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '3_terrain': ['step7/patch_terrain.report.json', 'step7/terrain_layers.npz', 'step7/deploy_files.txt'],
     '4_seams': [],
     '5_world_3': [],
+    '5s_smooth': [],
     '6_sounds': [],
     '7_nav': [],
     '8_fog': [],
@@ -301,6 +302,9 @@ def chain(a):
         ('5_world_3', [PY, '-u', 'tools/patch_world_3.py', '--find', '--no-guard', '--targets', os.path.join(CHAIN, '5_world_3.targets.json'),
                        '--report', os.path.join(CHAIN, '5_world_3.report.json')] + (['--pit-sandbags', a.pit_sandbags] if a.pit_sandbags else []),
          '5_world_3.targets.json'),
+        # 1 Dec 2026: smooth ground normals over every ground mesh there is by now
+        ('5s_smooth', [PY, '-u', 'tools/patch_smooth.py', '--targets', os.path.join(CHAIN, '5s_smooth.targets.json'),
+                       '--report', os.path.join(CHAIN, '5s_smooth.report.json')], '5s_smooth.targets.json'),
         ('6_sounds', [PY, '-u', 'tools/patch_sounds.py'], None),
         ('7_nav', [PY, '-u', 'tools/patch_nav.py', '--estimate', '--stage', os.path.join(OUT, 'addon'), '--targets', os.path.join(CHAIN, '7_nav.targets.json'),
                    '--report', os.path.join(CHAIN, '7_nav.report.json')], '7_nav.targets.json'),

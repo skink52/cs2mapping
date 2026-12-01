@@ -239,6 +239,10 @@ def apply(a):
                 T['add'].append(ent); live.add(i); added[i] = ent
                 rep['applied'].append(dict(op='add', cls=cls, model=k.get('model', ''), at=e['at'])); continue
             d = e['match']
+            if e.get('absorbed'):                                  # 1 Dec 2026: the generator does it now; checked, not trusted
+                near = [q for q in live if props(m, q).get('model', '') == d.get('model', '') and math.dist(m.origin(q)[:2], d['at'][:2]) < 400.0] if e['op'] == 'remove' else []
+                if near: sys.exit('user_edits: %s at %s is marked absorbed (%s) but %d of them stand within 400 u; nothing written' % (d['model'], d['at'], e['absorbed'], len(near)))
+                rep['applied'].append(dict(op='absorbed', cls=d['cls'], model=d.get('model', ''), at=d['at'])); continue
             i = find(m, live, d)
             if i is None:
                 rep['missing'].append(dict(op=e['op'], tag=tag, **d)); continue

@@ -26,6 +26,7 @@ const CONFIG = {
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
+  ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
   CREWS: 2,                           // mortar pits a side (short front, 18 Nov 2026: was 5)
   // WW1 weapons come from the addon's weapons.vdata (models, magazines): T Gewehr 98 = weapon_awp, Luger = weapon_glock;
   // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_g3sg1, CT Lewis gun = weapon_scar20.
@@ -47,7 +48,7 @@ const CONFIG = {
   MORTAR_FIRE_ANIM: "fire",
   FRIENDLY_SPLASH: false,
   POOL: 12,
-  AMBIENT_MIN: 4, AMBIENT_MAX: 13, AMBIENT_CLEAR: 550,   // cosmetic no man's land bursts (seconds between, min distance to any player)
+  AMBIENT_MIN: 3, AMBIENT_MAX: 9, AMBIENT_CLEAR: 550,   // cosmetic no man's land bursts (seconds between, min distance to any player)
   AIR_ENABLED: true, AIR_SLOTS: 5, AIR_LIVES: 2,
   AIR_CHANCE: 0.12,          // on respawn, chance a ground player is posted to the aerodrome (if a plane is free; + merit, + first flight)
   // arcade flight (mouse aim: the plane turns toward where the pilot looks; W/S throttle, A/D roll, LMB guns, RMB bomb)
@@ -104,9 +105,9 @@ const CONFIG = {
           "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
   // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
-  // the seat. ON by default: the low-population requirement needs them, and the tw35 frame hitch came with the 44k-area nav that step 5
-  // (woods seeds inside the fence) and tools/patch_nav.py (NONAV) cut down; false = bot_quota 0 + bot_kick (the tw35 behaviour).
-  BOTS_ON: true,
+  // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
+  // (needs the patched map's nav: woods seeds inside the fence, tools/patch_nav.py NONAV).
+  BOTS_ON: false,
   BOTS: {
     FILL_PER_SIDE: 8,          // bot_quota_mode fill, bot_quota 2 x this: bots fill the server to 16 players and leave as humans join (0 at 16+ humans)
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post

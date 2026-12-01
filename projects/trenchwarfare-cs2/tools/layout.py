@@ -132,6 +132,7 @@ class Raster:
         din = ndimage.distance_transform_edt(m)
         self.sd = (dout - din) * RES            # signed distance (units) at cell centres, <0 inside
         self.near_x = RX0 + (ind[0] + 0.5) * RES  # nearest trench cell centre x
+        self.near_y = RY0 + (ind[1] + 0.5) * RES
 
     def sample(self, x, y):
         """signed distance and nearest trench x for CT-side coordinates (bilinear on the cell grid)"""
@@ -140,8 +141,19 @@ class Raster:
         c = np.stack([np.clip(fx, 0, self.nx - 1), np.clip(fy, 0, self.ny - 1)])
         d = ndimage.map_coordinates(self.sd, c, order=1, mode='nearest')
         nx = ndimage.map_coordinates(self.near_x, c, order=0, mode='nearest')
-        far = np.minimum(np.abs(np.asarray(x) - XS) - 600, 0) * 0 + 4000
         return np.where(inside, d, 4000.0), nx
+
+    def front_weight(self, x, y):
+        """0..1 low parapet (toward the enemy) against high parados, smooth round the corners (a 14-u step in one cell cracked there)"""
+        if not hasattr(self, '_fw'):
+            X, Y = np.meshgrid(RX0 + (np.arange(self.nx) + 0.5) * RES, RY0 + (np.arange(self.ny) + 0.5) * RES, indexing='ij')
+            ex = np.maximum(self.near_x - X - 8.0, 0.0); ey = np.maximum(np.abs(self.near_y - Y) - 8.0, 0.0)
+            c = np.where(ex > 0, ex / np.sqrt(ex ** 2 + ey ** 2 + 1e-9), 0.0)
+            t = np.clip((c - 0.45) / 0.4, 0, 1); w = t * t * (3 - 2 * t)
+            out = (~self.mask).astype(float)
+            self._fw = ndimage.gaussian_filter(w * out, 0.9) / np.maximum(ndimage.gaussian_filter(out, 0.9), 1e-6)
+        fx = (np.asarray(x, float) - RX0) / RES - 0.5; fy = (np.asarray(y, float) - RY0) / RES - 0.5
+        return ndimage.map_coordinates(self._fw, np.stack([np.clip(fx, 0, self.nx - 1), np.clip(fy, 0, self.ny - 1)]), order=1, mode='nearest')
 
     def walls(self):
         """boundary runs between trench and earth: list of (p0, p1, inward_normal) in CT coordinates"""
@@ -185,7 +197,7 @@ def craters(seed=7):
         for _ in range(n):
             out.append((rng.uniform(*xr), rng.uniform(*yr), rng.uniform(*rr), rng.uniform(*dep)))
     add(170, (-1480, 1480), (fy(-3600), fy(3600)), (70, 190), (0.35, 0.55))     # big, overlapping: no man's land
-    add(420, (-1500, 1500), (fy(-3700), fy(3700)), (24, 70), (0.3, 0.5))
+    add(420, (-1500, 1500), (fy(-3700), fy(3700)), (36, 78), (0.26, 0.42))   # 1 Dec 2026: was 24..70 (a 24-u hole is 3 grid cells: it read as squares)
     for s in (-1, 1):
         add(40, sorted((s * 2350, s * 3900)), (fy(-3300), fy(3300)), (40, 150), (0.25, 0.45))   # behind the lines
         add(30, sorted((s * 3900, s * 5200)), (fy(-4200), fy(4200)), (40, 120), (0.2, 0.35))
@@ -210,21 +222,29 @@ def trench_dist(x, y):
     R = raster()
     x = np.asarray(x, float); y = np.asarray(y, float)
     side = np.sign(x); side[side == 0] = 1
-    d, nx = R.sample(np.abs(x), y)
-    front = (np.abs(x) < nx)       # earth between the wall and no man's land
-    return d, front
+    d, _ = R.sample(np.abs(x), y)
+    # 0..1: earth between the wall and no man's land (the low parapet) or the rest (the high parados). 1 Dec 2026: from the direction to the
+    # nearest trench cell, not from which side of its middle the point is: along the cross walls of the traverses that flipped every 16 u,
+    # so half the bags there stood 14 u over the earth
+    return d, R.front_weight(np.abs(x), y)
 
 
 def bank(d, front):
     """parapet (front) / parados (rear) height above local ground at distance d (>0) from the wall"""
-    top = np.where(front, 8.0, 20.0)
-    t = np.clip((d - 2.0) / 110.0, 0, 1)
+    # 1 Dec 2026: flat for the first 26 u, so the sandbags (22 u deep) lie on the earth; before, it fell away under them (they hung 3 u off it
+    # at the back and stood 3 u in it at the front). Tops = the bag courses' own bedding (make_map BAG_Z), the rifle line is where it was
+    top = 19.2 + (5.6 - 19.2) * np.asarray(front, float)
+    t = np.clip((d - 26.0) / 88.0, 0, 1)
     return top * (1 - t) ** 1.6 - 2.5 * t
 
 
 def crater_field(x, y, near_trench):
     h = np.zeros_like(x)
-    for (cx, cy, r, dep) in CRATERS:
+    if not x.size: return h
+    x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max()
+    E = CRATERS[:, 2] * 1.9
+    near_ = (CRATERS[:, 0] + E > x0) & (CRATERS[:, 0] - E < x1) & (CRATERS[:, 1] + E > y0) & (CRATERS[:, 1] - E < y1)
+    for (cx, cy, r, dep) in CRATERS[near_]:
         ext = r * 1.9
         sel = (np.abs(x - cx) < ext) & (np.abs(y - cy) < ext)
         if not sel.any(): continue
@@ -233,9 +253,74 @@ def crater_field(x, y, near_trench):
         inner = -dd * np.clip(1 - rho ** 2, 0, None) ** 1.3 + 0.12 * dd * rho ** 3
         outer = 0.12 * dd * np.exp(-(rho - 1) * 3.0)
         v = np.where(rho < 1, inner, outer)
-        v *= 1 + 0.25 * perlin(x[sel] / (r * 0.6), y[sel] / (r * 0.6), cx * 0.01)
+        pr = max(r * 0.9, 64.0)                                   # 1 Dec 2026: was r * 0.6 (down to 14 u, under the grid)
+        v *= 1 + 0.25 * perlin(x[sel] / pr, y[sel] / pr, cx * 0.01)
         h[sel] += v
     return h * (1 - near_trench)
+
+
+# ---------------------------------------------------------------- mortar dugouts (1 Dec 2026, the user: "raise the ground around the pit to
+# make it more of a dugout"; before, the crew stood in a shallow dish behind a knee-high bag ring). A flat floor PIT_DEPTH under the
+# ground, a lined wall at PIT_R, an earth bank thrown up all round it: low toward the enemy (a standing man sees over the bags), over
+# head height on the flanks and behind. The bank's surface is its own round sheet (make_map.py) with the terrain tiles just under it.
+PIT_R = 192.0              # inner edge of the bank (the lining stands just inside it)
+PIT_DEPTH = 22.0           # floor below the ground at the pit's centre
+PIT_FRONT, PIT_REAR = 20.0, 66.0     # bank crest above that ground: toward the enemy / flanks and rear
+PIT_OUT = 470.0            # the bank has run out into the ground here
+
+
+def pit_crest(c):
+    """bank crest above ground; c = cosine of the angle from the enemy's direction (1 = straight ahead)"""
+    t = np.clip((0.78 - c) / 0.5, 0, 1); t = t * t * (3 - 2 * t)
+    return PIT_FRONT + (PIT_REAR - PIT_FRONT) * t
+
+
+def pit_near(x, y):
+    """1 in a mortar dugout and its bank, fading to 0 outside"""
+    out = np.zeros(np.shape(x))
+    for s in (-1, 1):
+        for my in MORTAR_Y:
+            r = np.hypot(np.asarray(x) - s * MORTAR_X, np.asarray(y) - my)
+            t = np.clip((PIT_OUT + 110.0 - r) / 150.0, 0, 1)
+            out = np.maximum(out, t * t * (3 - 2 * t))
+    return out
+
+
+def pit_shape(x, y, g, under=False):
+    """the ground with the dugouts in it: floor, bank. under: the terrain tiles' version (floor carried to the wall, 2 u under the sheet)"""
+    x = np.asarray(x, float); y = np.asarray(y, float); g = np.array(g, float)
+    for s in (-1, 1):
+        for my in MORTAR_Y:
+            cx = s * MORTAR_X
+            r = np.hypot(x - cx, y - my)
+            sel = r < PIT_OUT
+            if not sel.any(): continue
+            rs = np.maximum(r[sel], 1e-6)
+            c = -s * (x[sel] - cx) / rs                                  # cosine from the enemy's direction (-s x)
+            base = float(ground_low(np.array([cx]), np.array([my]))[0])
+            crest = pit_crest(c)
+            # the outer face: the crest is ~30 u wide, then a smooth run-out, rumpled
+            t = np.clip((rs - 232.0) / (PIT_OUT - 232.0), 0, 1)
+            fall = 1 - t * t * (3 - 2 * t)
+            lump = 5.0 * fbm(x[sel] / 110.0, y[sel] / 110.0, 6.5, 2, seed=17) * np.clip((rs - 215.0) / 60.0, 0, 1) * np.clip((PIT_OUT - rs) / 80.0, 0, 1)
+            heap = 8.0 * np.clip((rs - 208.0) / 12.0, 0, 1) * fall                # the earth stands up behind the bags (no daylight under them)
+            bank = base * fall + g[sel] * (1 - fall) + (crest + heap) * fall + lump
+            if under: v = np.where(rs < PIT_R + 20.0, base - PIT_DEPTH, bank - 2.0 * np.clip((PIT_OUT - 20.0 - rs) / 40.0, 0, 1))
+            else: v = bank
+            g[sel] = v
+    return g
+
+
+def pit_floor(s, k):
+    return float(ground_low(np.array([s * MORTAR_X]), np.array([MORTAR_Y[k]]))[0]) - PIT_DEPTH
+
+
+def pit_bank(x, y):
+    """surface of a dugout's bank sheet (valid for PIT_R <= r <= PIT_OUT)"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    g0 = ground_low(x, y)
+    churn = 2.2 * fbm(x / 90.0, y / 90.0, 3.5, 1, seed=14)
+    return pit_shape(x, y, g0 + churn * (1 - pit_near(x, y)))
 
 
 def height(x, y):
@@ -245,13 +330,12 @@ def height(x, y):
     d, front = trench_dist(x, y)
     near = np.clip(1 - (np.minimum(np.abs(d), 4000) - 120) / 260.0, 0, 1)
     nml = np.clip(1 - (np.abs(x) - 1350) / 250.0, 0, 1)
-    churn = 7 * fbm(x / 160.0, y / 160.0, 2.5, 4, seed=13) * nml + 3 * fbm(x / 60.0, y / 60.0, 3.5, 2, seed=14)
-    g = g0 + churn * (1 - near) + crater_field(x, y, near)
-    # mortar pits
-    for s in (-1, 1):
-        for my in MORTAR_Y:
-            r = np.sqrt((x - s * MORTAR_X) ** 2 + (y - my) ** 2)
-            g = g - 22 * np.clip(1 - (r / 198.0) ** 16, 0, 1)
+    # 1 Dec 2026 (the user: rough squares, soften it): two octaves instead of four (the last two were shorter than the 16-u grid can carry)
+    # and one soft short swell instead of two
+    churn = 7 * fbm(x / 170.0, y / 170.0, 2.5, 2, seed=13) * nml + 2.2 * fbm(x / 90.0, y / 90.0, 3.5, 1, seed=14)
+    quiet = np.maximum(near, pit_near(x, y))                  # no churn or craters through the trenches or the mortar dugouts' banks
+    g = g0 + churn * (1 - quiet) + crater_field(x, y, quiet)
+    g = pit_shape(x, y, g, under=True)
     carved = d < 48
     under = (d >= 48) & (d < 116)
     z = np.where(carved, g0 - DEPTH, np.where(under, g0 + bank(np.maximum(d, 0), front) - 4, g))
@@ -262,7 +346,8 @@ def parapet(x, y):
     """parapet/parados layer height (valid where 2 <= d <= 116)"""
     g0 = ground_low(x, y)
     d, front = trench_dist(x, y)
-    return g0 + bank(np.maximum(d, 0), front) + 1.5 * fbm(x / 40.0, y / 40.0, 4.5, 2, seed=15), d
+    rumple = 1.5 * fbm(x / 60.0, y / 60.0, 4.5, 1, seed=15) * np.clip((d - 24.0) / 24.0, 0, 1)      # none under the bags
+    return g0 + bank(np.maximum(d, 0), front) + rumple, d
 
 
 # ---------------------------------------------------------------- points of interest

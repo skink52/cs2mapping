@@ -1,0 +1,119 @@
+"""Which props hang over the ground or are buried in it (1 Dec 2026, the user: "the sandbags and some of the props in the trenches are floating
+or in the ground too, so check for that"). Reads a map, writes only the report.
+
+usage: python tools/check_float.py <map.vmap> [--stage out/addon] [--json out/final/float.json] [--all] [--eps 2.0]
+
+For every prop_static of ours (models/tw/, not planes, players, ladders, lanterns or what hangs on a wall by design) over the battlefield, from
+its render mesh (first LOD): the underside is sampled in 5-u columns (the lowest mesh point of each), and under every column the highest
+thing that can carry it: ground, sheets, world meshes, or the hull of another prop. gap = underside - support.
+  floating   the prop's LEAST gap is over --eps, or more than 60 % of its contact columns (those within 4 u of its lowest point) hang
+             by more than --eps + 1.5
+  buried     more than 75 % of the mesh's height is below the visible ground (median over its columns): nothing of it reads
+Exit 1 when anything generated is floating or buried (the user's own objects, vis group tw_user / none, are listed only). Level: simulated.
+AI-generated (Claude) for skink52.
+"""
+import argparse, importlib.util, json, math, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROJ = os.path.dirname(HERE)
+spec = importlib.util.spec_from_file_location('tw_check_play', os.path.join(HERE, 'check_play.py'))
+TP = importlib.util.module_from_spec(spec); sys.modules['tw_check_play'] = TP; spec.loader.exec_module(TP)
+import numpy as np      # noqa: E402
+CP = TP.CP
+SKIP = ('/fx/', '/players/', 'plane_', '/ladder/', 'tl_lantern', 'tl_gong', 'sign_', 'tunnel_set', 'hangar', 'shelter', 'revet_', 'firestep',
+        '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_')
+COL = 5.0
+
+
+def verts_of(model, cache={}):
+    if model not in cache:
+        vf = CP.vmdl_files(TP.A, model)
+        cache[model] = np.unique(np.round(np.concatenate([CP.smd_tris(f, s).reshape(-1, 3) for f, s in vf[0][:1]]), 1), axis=0) if vf and vf[0] else None
+    return cache[model]
+
+
+def tops(T, x, y):
+    """z of every triangle (N, 3, 3) at the point (nan where it misses)"""
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    with np.errstate(divide='ignore', invalid='ignore'):
+        u = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / d
+        v = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / d
+    w = 1 - u - v
+    ok = (np.abs(d) > 1e-9) & (u >= -1e-4) & (v >= -1e-4) & (w >= -1e-4)
+    return np.where(ok, u * a[:, 2] + v * b[:, 2] + w * c[:, 2], np.nan)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('map'); ap.add_argument('--stage', default=os.path.join(PROJ, 'out', 'addon')); ap.add_argument('--json', default=os.path.join(PROJ, 'out', 'final', 'float.json'))
+    ap.add_argument('--all', action='store_true'); ap.add_argument('--eps', type=float, default=2.0)
+    a = ap.parse_args(argv)
+    TP.A.model_roots = [os.path.abspath(a.stage)] + list(TP.A.model_roots)
+    sc = CP.load_scene(a.map, TP.A)
+    T, K, S = sc['tris'], sc['kinds'], sc['srcs']
+    use = (K != CP.K_WATER) & (K != CP.K_CLIP)
+    T, K, S = T[use], K[use], S[use]
+    lo, hi = T.min(1), T.max(1)
+    G = 128.0
+    cell = {}
+    for i0 in range(len(T)):
+        if hi[i0, 0] - lo[i0, 0] > 2000: continue
+        for gx in range(int(lo[i0, 0] // G), int(hi[i0, 0] // G) + 1):
+            for gy in range(int(lo[i0, 1] // G), int(hi[i0, 1] // G) + 1): cell.setdefault((gx, gy), []).append(i0)
+    rows = []
+    n = 0
+    for pi, p in enumerate(sc['props']):
+        mdl = p['model']
+        if not mdl.startswith('models/tw/') or any(k in mdl for k in SKIP): continue
+        o = p['o']
+        if o[2] < -230 or abs(o[0]) > 3800 or abs(o[1]) > 2300: continue       # galleries, lobby, airfields: not asked for
+        V = verts_of(mdl)
+        if V is None: continue
+        n += 1
+        W = (V * np.array(p['s'])) @ CP.rot_matrix(p['a']).T + np.array(o)
+        kx = np.floor(W[:, 0] / COL).astype(int); ky = np.floor(W[:, 1] / COL).astype(int)
+        cols = {}
+        for q in range(len(W)):
+            k = (kx[q], ky[q]); z = W[q, 2]
+            c = cols.get(k)
+            if c is None or z < c[2]: cols[k] = (W[q, 0], W[q, 1], z)
+        C = np.array(list(cols.values()))
+        zmin, zmax = W[:, 2].min(), W[:, 2].max()
+        if len(C) > 90: C = C[np.linspace(0, len(C) - 1, 90).astype(int)]
+        ids = sorted({i for gx in range(int(W[:, 0].min() // G), int(W[:, 0].max() // G) + 1) for gy in range(int(W[:, 1].min() // G), int(W[:, 1].max() // G) + 1)
+                      for i in cell.get((gx, gy), ())})
+        ids = np.array(ids, int)
+        if not len(ids): continue
+        ids = ids[(S[ids] != pi) & (lo[ids, 0] <= W[:, 0].max()) & (hi[ids, 0] >= W[:, 0].min()) & (lo[ids, 1] <= W[:, 1].max()) & (hi[ids, 1] >= W[:, 1].min())]
+        TT, KK, SS = T[ids], K[ids], S[ids]
+        gap, under = [], []
+        for x, y, z in C:
+            zs = tops(TT, x, y)
+            world = zs[(SS < 0) & np.isfinite(zs)]
+            s_ = zs[np.isfinite(zs) & (zs <= z + 7.0)]
+            g_ = world[world <= zmax + 40.0]
+            under.append((g_.max() if len(g_) else -1e9))
+            gap.append(-7.0 if len(g_) and g_.max() > z + 7.0 else z - s_.max() if len(s_) else 99.0)      # under the ground: not hanging
+        gap = np.array(gap); under = np.array(under)
+        contact = C[:, 2] <= zmin + 4.0
+        hang = float(np.mean(gap[contact] > a.eps + 1.5)) if contact.any() else 0.0
+        bur = float(np.median(np.clip((under - zmin) / max(zmax - zmin, 1.0), 0, 1)))
+        st = 'floating' if gap.min() > a.eps or hang > 0.6 else 'buried' if bur > 0.75 else ''
+        if st or a.all:
+            rows.append(dict(state=st, model=mdl.rsplit('/', 1)[-1][:-5], at=[round(v, 1) for v in o], vg=p.get('vg') or '', least=round(float(gap.min()), 1),
+                             median=round(float(np.median(gap[contact])), 1), hang=round(hang, 2), buried=round(bur, 2),
+                             where='pit' if any(math.hypot(abs(o[0]) - 3200, o[1] - my) < 520 for my in (-560, 560)) else 'trench' if abs(o[0]) > 1480 else 'nml'))
+    gen = [r for r in rows if r['state'] and r['vg'] == 'tw_gen']
+    from collections import Counter
+    c = Counter((r['where'], r['state'], r['model']) for r in gen)
+    for k, v in sorted(c.items()): print('  %-7s %-9s %-26s %d' % (k + (v,)))
+    us = [r for r in rows if r['state'] and r['vg'] != 'tw_gen']
+    if us: print("  the user's own (listed only): %s" % ', '.join('%s %s %s' % (r['state'], r['model'], r['at']) for r in us))
+    os.makedirs(os.path.dirname(a.json), exist_ok=True)
+    json.dump(rows, open(a.json, 'w'), indent=0)
+    print('check_float: %d props sampled; %d floating, %d buried (generated)' % (n, sum(r['state'] == 'floating' for r in gen), sum(r['state'] == 'buried' for r in gen)))
+    return 1 if gen else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

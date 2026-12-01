@@ -7,42 +7,46 @@
    "against_sha256": "d3c8f22d3c3e947b848b2fa2013a33a9955e7ab004127b6b3ce7c879ea999b17",
    "edits": [
     {
-     "op": "edit",
-     "match": {
-      "cls": "prop_static",
-      "model": "models/tw/log_fallen/log_fallen.vmdl",
-      "name": "",
-      "at": [
-       1458.79,
-       383.64,
-       -3.85
-      ],
-      "angles": [
-       -1.21,
-       330.2,
-       2.56
-      ],
-      "scales": [
-       1.1,
-       1.1,
-       1.1
-      ]
-     },
-     "to": [
+     "op": "add",
+     "at": [
       1216.0,
       192.0,
-      -3.85
+      -6.25
      ],
-     "to_angles": [
+     "angles": [
       -1.21,
       262.7,
       2.56
      ],
-     "to_scales": [
+     "scales": [
       1.1,
       1.1,
       1.1
-     ]
+     ],
+     "vg": "tw_user",
+     "keys": {
+      "classname": "prop_static",
+      "steamaudio_geometry_mode": "0",
+      "model": "models/tw/log_fallen/log_fallen.vmdl",
+      "rendercolor": "255 255 255",
+      "skin": "default",
+      "solid": "6",
+      "collision_override": "",
+      "bakelighting": "1",
+      "disableshadows": "0",
+      "emissive": "1",
+      "emissive_lighting_boost": "1.0",
+      "lightmapscalebias": "0",
+      "bakelightdoublesided": "0",
+      "visoccluder": "0",
+      "materialoverride": "",
+      "lodlevel": "-1",
+      "baketoworld": "0",
+      "disablemerging": "0",
+      "rendertocubemaps": "1",
+      "lightingorigin": ""
+     },
+     "note": "was: the generated log at [1458.79, 383.64, -3.85] moved here by the user (18 Nov 2026). No man's land is regenerated since 1 Dec 2026 and that log is gone, so the user's log is placed itself; z follows the softened ground (8.78 -> 6.38)"
     },
     {
      "op": "edit",
@@ -658,6 +662,109 @@
       1.0
      ],
      "vg": "tw_user"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-01 17:01",
+   "from_sha256": "582b3c59a8bec3e47a2aa10beb1bd1eb57c3ca2fb55237c8af7fcbb31772c8a1",
+   "against_sha256": "c9abffc95c7049ef5557b30cf240ea30e1ad2845b13fed0fd815e72b83fcd1e9",
+   "edits": [
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/generic/ammo_artillery_01/ammo_artillery_small_01.vmdl",
+      "name": "",
+      "at": [
+       -3352.81,
+       561.04,
+       -19.24
+      ],
+      "angles": [
+       0.0,
+       274.07,
+       0.0
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "absorbed": "make_map.py places no stock shells in the mortar pits any more (1 Dec 2026)"
+    },
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/generic/ammo_artillery_01/ammo_artillery_small_01b.vmdl",
+      "name": "",
+      "at": [
+       3200.41,
+       -411.43,
+       -57.33
+      ],
+      "angles": [
+       0.0,
+       179.0,
+       0.0
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "absorbed": "make_map.py places no stock shells in the mortar pits any more (1 Dec 2026)"
+    },
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/generic/ammo_artillery_01/ammo_artillery_small_01.vmdl",
+      "name": "",
+      "at": [
+       3100.47,
+       -687.74,
+       -13.85
+      ],
+      "angles": [
+       0.0,
+       324.81,
+       0.0
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "absorbed": "make_map.py places no stock shells in the mortar pits any more (1 Dec 2026)"
+    },
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/generic/ammo_artillery_01/ammo_artillery_small_01.vmdl",
+      "name": "",
+      "at": [
+       3282.51,
+       -441.06,
+       -40.1
+      ],
+      "angles": [
+       0.0,
+       144.64,
+       0.0
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "absorbed": "make_map.py places no stock shells in the mortar pits any more (1 Dec 2026)"
     }
    ]
   }

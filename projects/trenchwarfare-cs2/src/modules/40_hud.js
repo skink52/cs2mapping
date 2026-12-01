@@ -48,10 +48,10 @@ function info(p, title, lines, foot, secs) {
 function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], "Hold the fire trench.", "Kill streaks earn better weapons.",
-    "[SHIFT+E] or !swap: change weapon."], "Assigned from your next deployment.");
+    "[SHIFT+E] or /swap: change weapon."], "/infantry: swap over at once when out of the fight.");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube.", "[E] at the plotting table, [WASD] to aim.", "[MOUSE 1] set target, [SPACE] fire.", "[E] at the ammo box for a round."],
-    "Assigned from your next deployment, if a post is free.");
-  if (role === "air") return info(p, "PILOT", ["!air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
+    "/mortar: swap over at once when out of the fight.");
+  if (role === "air") return info(p, "PILOT", ["/air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
     CONFIG.AIR_ENABLED ? "Volunteered. You're first in line for the next aircraft." : "No aircraft on this front yet.");
 }
 function banner(p, title, sub, secs) { hText(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }

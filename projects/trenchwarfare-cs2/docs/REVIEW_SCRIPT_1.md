@@ -373,7 +373,8 @@ compile (the user's). After the compile, the build log's nav line should read ab
 
 ## User decisions applied (12 Nov 2026, evening)
 
-- **Role commands wait for the next deploy** (bug 3 above): the user confirmed it. `!infantry` / `!mortar` / `!air` in the field set
+- (Changed 1 Dec 2026: riflemen and mortar crews swap at once in the same life; only air waits. `swapGround` guards against what bug 3 was about.)
+  **Role commands wait for the next deploy** (bug 3 above): the user confirmed it. `!infantry` / `!mortar` / `!air` in the field set
   the preference and apply at the next deploy (at once only in the briefing room). No code change; this stays as is.
 - **Bots back in the mine galleries.** The sap benches are the user's seam bridges, not blockers, and players get in crouched
   (`tools/check_play.py` T9, a fine-grid probe of each sap mouth, simulated). `CONFIG.BOTS.AREAS.undergroundopen` is on again with three

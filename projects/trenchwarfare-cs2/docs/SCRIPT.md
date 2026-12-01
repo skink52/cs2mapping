@@ -36,8 +36,8 @@ the director once a second) -> every slot 0..63 (team change, AFK, briefing room
 `aiSteer`) / mortar stations / healing / leash, HUD) -> the per-minute perf line.
 
 Bots (85_ai, details and evidence in REVIEW_SCRIPT_1.md "Step 4: bots"). CS2 bots are players: a script cannot path them, so
-- **Population.** `CONFIG.BOTS_ON` true (default): `bot_quota_mode fill` + `bot_quota 2 x BOTS.FILL_PER_SIDE` (16): bots fill the server
-  to 16 players and leave as humans join (none at 16+ humans). False: `bot_quota 0` + `bot_kick` (the tw35 setting).
+- **Population.** `CONFIG.BOTS_ON` is false (off since 1 Dec 2026, skink52): `bot_quota 0` + `bot_kick`. True: `bot_quota_mode fill` + `bot_quota 2 x BOTS.FILL_PER_SIDE` (16): bots fill the server
+  to 16 players and leave as humans join (none at 16+ humans). The rest of this section applies only when it is true.
 - **Infantry bots are placed** at each deploy (`aiPost`): a fire-trench post (`FIRE_SHARE` 0.8) or a support-trench post, never one
   within `LEASH_AVOID` of a still-closed blocker; once an area is blown open, `AREA_SHARE` 0.35 of deploys go to it (the post nearest
   its blocker on their side, i.e. the sap head / the woods ladder post, or a point inside it from `BOTS.AREAS`), at most `AREA_MAX` 4
@@ -82,7 +82,7 @@ Things worth knowing:
   humans for the script roles.
 - `!pos` prints the radar square from `CONFIG.RADAR` (= `out/radar_region.json` = the overview's pos_x / pos_y / scale x 1024), in
   `tools/make_radar.py`'s 16 x 16 grid (A-P across, 1-16 down). The mortar sight's GRID is a different, per-team square.
-- Chat: `!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`.
+- Chat: `!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`. A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.
 - HUD: every id and class the script sends is in CONTRACT.md "HUD" and is checked against the restaged xml / css by both
   `tools/check_contract.py` and the mock. There are no optional "HUD additions" (monsoon's `hudnew=1` does not apply here).
 
@@ -98,7 +98,7 @@ Things worth knowing:
 | `AIR`, `AIR_*` | flight feel, bounds, guns, bombs, camera, lives and slots |
 | `UNIFORMS*` | soldier models per team (each needs its `tw_uniform_N` precache prop) |
 | `UNLOCKS` | which blockers open, after how many kills or seconds |
-| `BOTS_ON`, `BOTS` | bots on (default) and the quota (`FILL_PER_SIDE`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
+| `BOTS_ON`, `BOTS` | bots off (default) or on, and the quota (`FILL_PER_SIDE`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
 | `AI` | script roles: `MIN_HUMANS`, `PILOTS`, `CREWS`, `MAX_SHARE`, `DIRECTOR_EVERY`; pilot (`CRUISE_ALT`, `MIN_ALT`, `STRAFE_RANGE`, `GUN_MAX`, `AIM_CONE`, `REACT`, `AIM_ERR`, `ATTACK_*`, `BOMB_ERR`); crew (`CREW_THINK`, `CREW_LOAD`, `CREW_SIGMA`, `CLUSTER_R`) |
 | `AFK`, `PERF_EVERY` | AFK times for pilots and crews; the console perf line's period |
 | `CVARS`, `POOL`, `RADAR`, `HUD` | server settings; effect pool size (must match the map); radar region (must match the overview); HUD entity |

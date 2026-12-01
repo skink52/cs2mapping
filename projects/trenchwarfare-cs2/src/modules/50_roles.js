@@ -79,15 +79,44 @@ function airFree(team, human) {
   return n + ai < CONFIG.AIR_SLOTS && free;
 }
 // chat role request (the chat command has already made it the preference): in the briefing room it changes the role now if it is
-// open; out in the field it waits for the next deploy, as the role cards say (switching at once was a free teleport out of any fight
-// with a fresh kit and armour: REVIEW_SCRIPT_1 #2)
-function requestRole(p, role) {
+// open. Out in the field riflemen and mortar crews change places at once, in the same life (skink52, 1 Dec 2026: swapGround below);
+// to or from the air it waits for the next deploy (death only).
+function requestRole(p, role, pawn) {
   const team = p.team;
   if (p.role === role) return;
-  if (p.deployed) { stats.deferred++; return; }
+  if (p.deployed) {
+    if (role !== "air" && p.role !== "air" && !p.bot) swapGround(p, pawn, role);
+    else { stats.deferred++; toast(p, role === "air" ? "You join the aerodrome after your next death." : "You return to the line after your next death.", 4); }
+    return;
+  }
   const open = role === "air" ? airFree(team, true) : role === "mortar" ? seatFree(team, true) : true;
   if (!open) { toast(p, role === "air" ? "All aircraft are up. You're next." : "All mortar posts are manned. You're next.", 4); return; }
   setRole(p, role, team);
+}
+// rifleman <-> mortar crew without dying. The move between the lines is a teleport, so it must not be a way out of a fight or a resupply:
+// not within ROLE_SWAP.COMBAT s of an enemy's hit or of hitting an enemy, at most every ROLE_SWAP.COOLDOWN s, health and wounds kept,
+// no new armour, and the rifle comes back with the rounds it was left with (p.ammo). The streak weapon stays earned (same life).
+function swapGround(p, pawn, role) {
+  if (!pawn || p.air) { stats.deferred++; return; }
+  const t = now(), S = CONFIG.ROLE_SWAP;
+  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "Not under fire. Try again in " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
+  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "You can change post in " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
+  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "All mortar posts are manned. You're next.", 4); return; }
+  if (p.inSight) leaveSight(p, pawn);
+  if (p.role === "infantry") keepAmmo(p, pawn);
+  setRole(p, role, p.team);
+  if (p.role !== role) { stats.swapRefused++; return; }
+  p.roleSwapAt = t; stats.roleSwaps++;
+  deploy(p, pawn, true);
+}
+// the magazine and reserve of the rifleman's weapons, so a swap back does not refill them
+function keepAmmo(p, pawn) {
+  const team = pawn.GetTeamNumber();
+  p.ammo = p.ammo || {};
+  for (const n of [CONFIG.INF_RIFLE[team], CONFIG.UPGRADE[team]]) {
+    const w = n ? pawn.FindWeapon(n) : undefined;
+    if (w) { p.rifle = n; try { p.ammo[n] = [w.GetClipAmmo(), w.GetReserveAmmo()]; } catch (e) {} }
+  }
 }
 // leaving a side (team switch, spectating, disconnect), alive or dead: the crew seat, the aircraft and the sight are given up
 function leaveTeam(p, pawn) {
@@ -100,10 +129,11 @@ function leaveTeam(p, pawn) {
 }
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
-function equip(p, pawn) {
+function equip(p, pawn, swap) {
   try { pawn.DestroyWeapons(); } catch (e) {}
   pawn.GiveNamedItem("weapon_knife", false);
   const team = pawn.GetTeamNumber();
+  if (swap) { equipSwap(p, pawn, team); return; }
   if (p.role !== "air") pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", false);
   if (p.role === "infantry") {
     pawn.GiveNamedItem(CONFIG.INF_RIFLE[team] || "weapon_ssg08", true);
@@ -112,6 +142,16 @@ function equip(p, pawn) {
     pawn.SetArmor(100); pawn.SetHasHelmet(true);
   }
   p.upgraded = false;
+}
+// the kit of a swap in the same life: no armour is added (a rifleman keeps at most INF_ARMOR and no helmet)
+function equipSwap(p, pawn, team) {
+  pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", p.role !== "infantry");
+  if (p.role !== "infantry") return;
+  const n = p.upgraded ? (p.rifle || CONFIG.UPGRADE[team]) : CONFIG.INF_RIFLE[team] || "weapon_ssg08";
+  pawn.GiveNamedItem(n, true);
+  const w = pawn.FindWeapon(n), saved = (p.ammo || {})[n];
+  if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
+  try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
 }
 function pickTrench(team, pawn, awayFromLocks, only) {
   const list = points.trench[team];
@@ -134,9 +174,10 @@ function pickTrench(team, pawn, awayFromLocks, only) {
   best.used++;
   return best;
 }
-function deploy(p, pawn) {
+function deploy(p, pawn, swap) {
   const team = pawn.GetTeamNumber();
-  equip(p, pawn);
+  equip(p, pawn, swap);
+  if (!swap) { p.ammo = {}; p.rifle = ""; p.roleSwapAt = -99; p.lastFight = -99; }   // a new life may swap whenever it likes
   let dest;
   if (p.role === "mortar") {
     // don't man a tube alone while another crew is also one short: join them

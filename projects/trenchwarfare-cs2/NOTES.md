@@ -2,6 +2,39 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: final touches (1 Dec 2026)
+
+skink52's list: rough squares on the ground, mortar pits that look escapable, fog, a fuller no man's land, floating / sunk sandbags and
+props, rifleman <-> mortar in one life, `/` commands. State: 1 Dec 19:17 gate PASS (check_seams clean, 14 / 14 scenarios), deployed (4 files, map backup `backups\deploy_20261201_191703\`); compiled 20:16: assets OK, final 567 compiled / 0 failed (52 min), 0 DELETED, nav 3,968, vpk 257 MB (was 120: the sandbags and revetments are lightmapped again). Level: compiled, not loaded in CS2. Next: TESTING group X.
+- **Squares on the ground: cause found.** `vmesh.polymesh_open` stores ONE FLAT NORMAL per face and Hammer keeps stored normals: 18,835 of
+  22,784 faces of the 32-u tiles and every parapet face were flat (round 2 had only smoothed the faces it re-patched). Now: 16-u tiles over
+  the battlefield and the pits (32 round them), softer height noise (nothing shorter than the grid carries), and chain stage **5s_smooth**
+  (`tools/patch_smooth.py`): one smooth normal per point across every tile, parapet, bank and cap, planar uv, softened paint. The lightmap
+  shell is one block (its 64-u cells drew squares too).
+- **Floating / sunk props: cause found.** `out/props.json` was lost in the PC restage of 12 Nov, so the placer took every model of ours for
+  a 24-u box: dressing in walls, and (by the "small clutter" rule) sandbags and revetments without shadows, fading out at 3,200 u. Real sizes
+  are now `tools/prop_bounds.json` (`tools/measure_bounds.py`; rerun it after adding a prop). Bank flat under the bags, each wall piece on
+  its own ground and slope, cross-wall earth no longer flips height every 16 u (layout.trench_dist's front is a 0..1 weight now).
+  **`tools/check_float.py <map>`** lists floating / buried props (deployed map before: 47 floating, 58 buried).
+- **Mortar dugouts** (layout.pit_shape / pit_bank, make_map pits): flat floor 22 u down, plank lining all round, earth bank (crest 20 u
+  toward the enemy so crews can snipe, 66 on the flanks and behind), round bank sheet, ring of clips inside the lining, hedge and weeds on
+  the bank, wire round the foot. skink52 deleted all four stock artillery shells in Hammer: make_map places none any more and the edits in
+  `user_edits.json` are marked `absorbed` (9_user checks that none is near).
+- **Fog.** The round-2 gradient fog IS in the compiled entity lump but had height fog on with the ground low in its band. Both fogs are
+  distance only now (tools/patch_fog_2.py): about 46 % at the far fire trench. Tune live: `ent_fire tw_mist SetFogMaxOpacity 0.5`.
+- **No man's land fill** (make_map, its own random streams): splintered trees, stumps, logs, torn wire, chevaux, broken works, sheets,
+  helmets, debris, ~640 grass tufts, five smokes; ambient shell bursts every 3-9 s (was 4-13).
+- `tools/rng_airfields.json` = the global random state after the mortar pits on 18 Nov: everything generated later keeps its place (the
+  user's Hammer edits name objects by position). The user's fallen log is now an `add` edit (no man's land was regenerated).
+- **Roles:** `!infantry` / `!mortar` (and `/infantry` ...) swap at once in the same life: not within 5 s of a fight, 15 s between swaps,
+  health kept, no armour or rounds gained. Air stays death only. Reverses the 12 Nov decision that commands wait for the next deploy.
+
+## 1 Dec 2026: bots off (skink52)
+
+`CONFIG.BOTS_ON: false`: `bot_quota 0` + `bot_kick` on activate, no script pilots / crews. Script only (no map change). The mock's fill runs
+force it true so the bot code stays tested; new scenario `nobots`. Steam description copies no longer mention bots (the Workshop page
+itself is the user's to update).
+
 ## The user edits the map in Hammer too (18 Nov 2026): never lose their changes
 
 The user: "Changed some small things on map too so make sure any future map adjustments read my changes". The map is still

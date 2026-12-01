@@ -7,7 +7,7 @@
 //   seed=<n>         random seed (the script's Math.random too); default 7
 //   humans=<n>       how many players are human (default 2 x round(players / 3), split evenly between the sides; the rest bots)
 //   scenario=<name>  one bug class: round | churn | crew | air | reload | edge, or a bot case: bots | lopsided | full | yield |
-//                    threshold | botround | handover   (all = every one, each in its own process)
+//                    threshold | botround | handover | nobots (BOTS_ON false)   (all = every one, each in its own process)
 //   fill=1           bots come and go through the script's bot_quota / bot_quota_mode (CS2's "fill"): only humans are created, split
 //                    by split=<T>,<CT> (default humans / 2 each); the bot scenarios always run this way
 //   mode=balance     one round window with the real CONFIG, a JSON result line (test/sim_balance via create/sim_balance.mjs); json=1 only that
@@ -31,9 +31,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
-const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2] };
+const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
 
 if (SCEN === 'all') {                      // every scenario in its own process (fresh module state), pass / total
@@ -66,7 +66,8 @@ if (built.stale && !opt.script) { console.log('FAIL src/mg_trenchwarfare.js is s
 const SRC = fs.readFileSync(opt.script ? path.resolve(opt.script) : path.join(root, 'src/mg_trenchwarfare.js'), 'utf8');
 const m = /^import \{([^}]*)\} from "cs_script\/point_script";$/m.exec(SRC);
 if (!m) { console.log('FAIL no import line in the shipped script'); process.exit(1); }
-const RUNSRC = SRC.replace(m[0], 'const {' + m[1] + '} = globalThis.__cs;');
+// bots ship off (CONFIG.BOTS_ON false); the fill runs exercise the bot code with them on, nobots always with them off
+const RUNSRC = SRC.replace(m[0], 'const {' + m[1] + '} = globalThis.__cs;').replace(/^(\s*BOTS_ON:) (?:true|false),/m, (s, k) => (FILL ? k + ' ' + (SCEN !== 'nobots') + ',' : s));
 
 // ------------------------------------------------------------------ enums from Valve's d.ts (the same file api.py reads)
 const dts = fs.readFileSync(path.join(root, 'test/point_script.d.ts'), 'utf8');
@@ -722,6 +723,7 @@ if (SCEN === 'air') {
     for (const [i, leave] of [[0, false], [1, true]]) {
       const v = pl[i], a = PR(v.slot).air, hitter = everyone().find((c) => c.team !== v.team && alive(c) && !c.bot && !(PR(c.slot) && PR(c.slot).air));
       if (!hitter) continue;
+      v.pawn.hp = 100; v.pawn.killedBy = undefined;                // a pilot already shot up died of this very bullet (a fair credit: seed-dependent false failure, 1 Dec 2026)
       hooks.bullet({ weapon: new Weapon('weapon_awp', hitter.pawn), position: { ...a.pos }, hitEntity: a.ac.ent });
       const k0 = stats.killsTeam[hitter.team];
       if (leave) { disconnect(hitter, 'hitter left'); connect(hitter.slot, hitter.team, false); }
@@ -772,15 +774,37 @@ if (SCEN === 'reload') {
 }
 if (SCEN === 'edge') {
   when(20, () => {
-    // (a) a role asked for in the field waits for the next deploy: no teleport, no fresh kit
+    // (a) rifleman <-> mortar crew in the same life (skink52, 1 Dec 2026): at once, "/" like "!", no new armour or rounds, not under fire,
+    // not twice within the cooldown; air only after a death
     const c = everyone().find((q) => !q.bot && onGround(q) && PR(q.slot).role === 'infantry' && PR(q.slot).deployed);
     if (!c) { fail('edge: no deployed infantry'); return; }
-    const pos = { ...c.pawn.pos }; c.pawn.armor = 3;
-    say(c, '!mortar');
-    if (PR(c.slot).role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) > 1 || c.pawn.armor !== 3) fail('!mortar in the field switched at once (teleport / fresh kit)');
-    else piece('field role change deferred');
+    const pr = PR(c.slot), pos = { ...c.pawn.pos };
+    const freeSeat = dbg().crews[c.team].find((k) => k.a < 0 || k.b < 0);
+    if (!freeSeat) {                                             // every seat manned: free one (a mortar man goes back to the line)
+      const q = [...dbg().players.values()].find((z) => z.team === c.team && z.role === 'mortar' && z.slot !== c.slot);
+      const k = dbg().crews[c.team][q.crew]; if (k.a === q.slot) k.a = -1; else k.b = -1; q.crew = -1; q.seat = ''; q.role = 'infantry';
+    }
+    c.pawn.armor = 3; pr.lastFight = -99; pr.roleSwapAt = -99;
+    const rifle = c.pawn.weapons.find((w) => w.n === CFG.INF_RIFLE[c.team]); if (rifle) rifle.clip = 2;
+    pr.lastFight = time; say(c, '/mortar');
+    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) > 1) fail('/mortar under fire was not refused'); else piece('role swap refused under fire');
+    pr.lastFight = -99; say(c, '/mortar');
+    if (pr.role !== 'mortar' || pr.crew < 0) fail('/mortar in the field did not swap (role ' + pr.role + ')');
+    else if (Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) < 500) fail('/mortar did not move the player to the pit');
+    else if (c.pawn.armor !== 3) fail('/mortar gave fresh armour'); else piece('rifleman -> mortar in one life');
+    say(c, '!infantry'); if (pr.role !== 'mortar') fail('the swap cooldown did not hold'); else piece('role swap cooldown');
+    pr.roleSwapAt = -99; say(c, '!infantry');
+    const back = c.pawn.weapons.find((w) => w.n === CFG.INF_RIFLE[c.team]);
+    if (pr.role !== 'infantry' || pr.crew >= 0) fail('!infantry from the pit did not swap');
+    else if (dbg().crews[c.team].some((k) => k.a === c.slot || k.b === c.slot)) fail('the swap back left the crew seat taken');
+    else if (rifle && (!back || back.clip !== 2)) fail('the swap back refilled the rifle (clip ' + (back && back.clip) + ')');
+    else if (c.pawn.armor > 3) fail('the swap back gave armour'); else piece('mortar -> rifleman in one life');
+    const pos2 = { ...c.pawn.pos };
+    say(c, '/air');
+    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos2.x, c.pawn.pos.y - pos2.y) > 1) fail('/air in the field did not wait for a death'); else piece('air only after a death');
+    pr.pref = 'mortar';
     c.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET });
-    when(time + 6, () => { const pr = PR(c.slot); if (pr && pr.role !== 'mortar' && dbg().crews[c.team].some((k) => k.a < 0 || k.b < 0)) fail('the deferred !mortar was not applied at the next deploy'); else piece('deferred role applied'); });
+    when(time + 6, () => { const q = PR(c.slot); if (q && q.role !== 'mortar' && dbg().crews[c.team].some((k) => k.a < 0 || k.b < 0)) fail('the preferred role was not applied at the next deploy'); else piece('deferred role applied'); });
     // (b) !uniform in the field: nothing until the next spawn (the mock fails SetModel after the kit was issued)
     const u = everyone().find((q) => !q.bot && onGround(q) && q !== c); if (u) { u.pawn.model = STOCK; say(u, '!uniform'); say(u, '!uniform'); tickOnce(); tickOnce(); piece('!uniform in the field'); }
     // (c) !pos: the radar square agrees with out/radar_region.json (the overview the radar picture was made for)
@@ -882,6 +906,14 @@ const aiUp = (team) => aiFlying(team).length >= Math.min(1, CFG.AI.PILOTS) && ai
 function aiAtSeats(team) {
   for (const q of aiSeated(team)) { const c = ctls[q.slot], sa = one('mortarcrew_' + tagOf(team) + '_' + (q.crew + 1) + '_a'); if (!sa || Math.hypot(c.pawn.pos.x - sa.pos.x, c.pawn.pos.y - sa.pos.y) > 40 || c.pawn.mt !== MT.NONE) return false; }
   return true;
+}
+if (SCEN === 'nobots') {                  // BOTS_ON false: bots already on the server are kicked, none join, no script roles
+  if (quota !== 0 || !stats.cmds.bot_kick) fail('bots off: the script did not set bot_quota 0 and bot_kick');
+  for (const t of [5, 60, 140]) when(t, () => {
+    if (botsOf().length) fail('bots off: ' + botsOf().length + ' bots on the server');
+    if ([...dbg().players.values()].some((q) => q.aiRole)) fail('bots off: a script role was handed out');
+    piece('no bots, no script roles');
+  });
 }
 if (SCEN === 'bots') {
   when(2, () => {
@@ -1135,6 +1167,11 @@ function tickOnce() {
     for (const c of everyone()) { const pr = D.players.get(c.slot), fl = !!(pr && pr.air);
       if (fl && c.flySince === undefined) c.flySince = time; else if (!fl && c.flySince !== undefined) { (stats.flightLife = stats.flightLife || []).push(time - c.flySince); c.flySince = undefined; } }
   }
+  if (!SCEN && !BAL && tick % 900 === 450) {                       // same-life role swaps: a rifleman (else a crewman) asks for the other ground role
+    const h = humansOf().filter((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air);
+    const c = h.find((q) => PR(q.slot).role === 'infantry') || h.find((q) => PR(q.slot).role === 'mortar');
+    if (c) say(c, PR(c.slot).role === 'infantry' ? '/mortar' : '/infantry');
+  }
   if (!SCEN && !BAL && tick % 640 === 3) { const h = humansOf(); if (h.length) say(h[(tick / 640 | 0) % h.length], ['!mortar', '!air', '!roles', '!pos', '!infantry', '!random', '!swap', '!uniform'][(tick / 640 | 0) % 8]); }
   if (Instance._next !== undefined && Instance._next <= time + 1e-9) {
     Instance._next = undefined;
@@ -1192,7 +1229,7 @@ if (!SCEN) {
     'air: flights': S.flights, 'air: gun rounds': S.gunRounds, 'air: gun hits on men': S.gunHits, 'air: bombs dropped': S.bombs, 'air: bomb kills': killsBy.bomb || 0,
     'air: rifle hits on aircraft': S.planeHits, 'air: pilots shot down': killsBy.shot_down || 0, 'air: crashes': S.crashes, 'air: AFK pilot taken home': S.afk,
     'rifle kills (rate model)': killsBy.rifle || 0, 'areas opened (unlocks)': S.unlocks, 'dressing station heals': S.heals, 'streak upgrades': S.upgrades, 'rifle swaps': S.swaps,
-    'uniforms set': S.uniforms, 'ambient bursts': S.ambient, 'damage blocked at the pit / pilot': S.blocked, 'field role requests deferred': S.deferred,
+    'uniforms set': S.uniforms, 'ambient bursts': S.ambient, 'damage blocked at the pit / pilot': S.blocked, 'field role requests deferred': S.deferred, ['same-life role swaps / refused (' + S.roleSwaps + ' / ' + S.swapRefused + ')']: S.roleSwaps + S.swapRefused,
     '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,
     ['sounds: attack whistle / plane dives (' + sndW + ' / ' + sndD + ' started, ' + S.divesSilent + ' dives silent: pool busy or no emitters)']: sndW && sndD ? sndW + sndD : 0,
   };

@@ -31,6 +31,7 @@ const CONFIG = {
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
+  ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
   CREWS: 2,                           // mortar pits a side (short front, 18 Nov 2026: was 5)
   // WW1 weapons come from the addon's weapons.vdata (models, magazines): T Gewehr 98 = weapon_awp, Luger = weapon_glock;
   // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_g3sg1, CT Lewis gun = weapon_scar20.
@@ -52,7 +53,7 @@ const CONFIG = {
   MORTAR_FIRE_ANIM: "fire",
   FRIENDLY_SPLASH: false,
   POOL: 12,
-  AMBIENT_MIN: 4, AMBIENT_MAX: 13, AMBIENT_CLEAR: 550,   // cosmetic no man's land bursts (seconds between, min distance to any player)
+  AMBIENT_MIN: 3, AMBIENT_MAX: 9, AMBIENT_CLEAR: 550,   // cosmetic no man's land bursts (seconds between, min distance to any player)
   AIR_ENABLED: true, AIR_SLOTS: 5, AIR_LIVES: 2,
   AIR_CHANCE: 0.12,          // on respawn, chance a ground player is posted to the aerodrome (if a plane is free; + merit, + first flight)
   // arcade flight (mouse aim: the plane turns toward where the pilot looks; W/S throttle, A/D roll, LMB guns, RMB bomb)
@@ -109,9 +110,9 @@ const CONFIG = {
           "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
   // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
-  // the seat. ON by default: the low-population requirement needs them, and the tw35 frame hitch came with the 44k-area nav that step 5
-  // (woods seeds inside the fence) and tools/patch_nav.py (NONAV) cut down; false = bot_quota 0 + bot_kick (the tw35 behaviour).
-  BOTS_ON: true,
+  // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
+  // (needs the patched map's nav: woods seeds inside the fence, tools/patch_nav.py NONAV).
+  BOTS_ON: false,
   BOTS: {
     FILL_PER_SIDE: 8,          // bot_quota_mode fill, bot_quota 2 x this: bots fill the server to 16 players and leave as humans join (0 at 16+ humans)
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
@@ -351,7 +352,7 @@ function P(slot) {
           pref: "", carrying: false, inSight: false, u: 0.5, v: 0.3, prevKeys: 0, lives: 0, merit: 0, flown: 0, toastUntil: 0, bannerUntil: 0, infoUntil: 0,
           healing: false, mortarKills: 0, hud: new Map(), uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "",
           bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
-          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99,
+          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0 };   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
@@ -369,7 +370,7 @@ resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, leash: 0, uniforms: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, uniforms: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
@@ -430,10 +431,10 @@ function info(p, title, lines, foot, secs) {
 function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], "Hold the fire trench.", "Kill streaks earn better weapons.",
-    "[SHIFT+E] or !swap: change weapon."], "Assigned from your next deployment.");
+    "[SHIFT+E] or /swap: change weapon."], "/infantry: swap over at once when out of the fight.");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube.", "[E] at the plotting table, [WASD] to aim.", "[MOUSE 1] set target, [SPACE] fire.", "[E] at the ammo box for a round."],
-    "Assigned from your next deployment, if a post is free.");
-  if (role === "air") return info(p, "PILOT", ["!air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
+    "/mortar: swap over at once when out of the fight.");
+  if (role === "air") return info(p, "PILOT", ["/air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
     CONFIG.AIR_ENABLED ? "Volunteered. You're first in line for the next aircraft." : "No aircraft on this front yet.");
 }
 function banner(p, title, sub, secs) { hText(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }
@@ -527,15 +528,44 @@ function airFree(team, human) {
   return n + ai < CONFIG.AIR_SLOTS && free;
 }
 // chat role request (the chat command has already made it the preference): in the briefing room it changes the role now if it is
-// open; out in the field it waits for the next deploy, as the role cards say (switching at once was a free teleport out of any fight
-// with a fresh kit and armour: REVIEW_SCRIPT_1 #2)
-function requestRole(p, role) {
+// open. Out in the field riflemen and mortar crews change places at once, in the same life (skink52, 1 Dec 2026: swapGround below);
+// to or from the air it waits for the next deploy (death only).
+function requestRole(p, role, pawn) {
   const team = p.team;
   if (p.role === role) return;
-  if (p.deployed) { stats.deferred++; return; }
+  if (p.deployed) {
+    if (role !== "air" && p.role !== "air" && !p.bot) swapGround(p, pawn, role);
+    else { stats.deferred++; toast(p, role === "air" ? "You join the aerodrome after your next death." : "You return to the line after your next death.", 4); }
+    return;
+  }
   const open = role === "air" ? airFree(team, true) : role === "mortar" ? seatFree(team, true) : true;
   if (!open) { toast(p, role === "air" ? "All aircraft are up. You're next." : "All mortar posts are manned. You're next.", 4); return; }
   setRole(p, role, team);
+}
+// rifleman <-> mortar crew without dying. The move between the lines is a teleport, so it must not be a way out of a fight or a resupply:
+// not within ROLE_SWAP.COMBAT s of an enemy's hit or of hitting an enemy, at most every ROLE_SWAP.COOLDOWN s, health and wounds kept,
+// no new armour, and the rifle comes back with the rounds it was left with (p.ammo). The streak weapon stays earned (same life).
+function swapGround(p, pawn, role) {
+  if (!pawn || p.air) { stats.deferred++; return; }
+  const t = now(), S = CONFIG.ROLE_SWAP;
+  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "Not under fire. Try again in " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
+  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "You can change post in " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
+  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "All mortar posts are manned. You're next.", 4); return; }
+  if (p.inSight) leaveSight(p, pawn);
+  if (p.role === "infantry") keepAmmo(p, pawn);
+  setRole(p, role, p.team);
+  if (p.role !== role) { stats.swapRefused++; return; }
+  p.roleSwapAt = t; stats.roleSwaps++;
+  deploy(p, pawn, true);
+}
+// the magazine and reserve of the rifleman's weapons, so a swap back does not refill them
+function keepAmmo(p, pawn) {
+  const team = pawn.GetTeamNumber();
+  p.ammo = p.ammo || {};
+  for (const n of [CONFIG.INF_RIFLE[team], CONFIG.UPGRADE[team]]) {
+    const w = n ? pawn.FindWeapon(n) : undefined;
+    if (w) { p.rifle = n; try { p.ammo[n] = [w.GetClipAmmo(), w.GetReserveAmmo()]; } catch (e) {} }
+  }
 }
 // leaving a side (team switch, spectating, disconnect), alive or dead: the crew seat, the aircraft and the sight are given up
 function leaveTeam(p, pawn) {
@@ -548,10 +578,11 @@ function leaveTeam(p, pawn) {
 }
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
-function equip(p, pawn) {
+function equip(p, pawn, swap) {
   try { pawn.DestroyWeapons(); } catch (e) {}
   pawn.GiveNamedItem("weapon_knife", false);
   const team = pawn.GetTeamNumber();
+  if (swap) { equipSwap(p, pawn, team); return; }
   if (p.role !== "air") pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", false);
   if (p.role === "infantry") {
     pawn.GiveNamedItem(CONFIG.INF_RIFLE[team] || "weapon_ssg08", true);
@@ -560,6 +591,16 @@ function equip(p, pawn) {
     pawn.SetArmor(100); pawn.SetHasHelmet(true);
   }
   p.upgraded = false;
+}
+// the kit of a swap in the same life: no armour is added (a rifleman keeps at most INF_ARMOR and no helmet)
+function equipSwap(p, pawn, team) {
+  pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", p.role !== "infantry");
+  if (p.role !== "infantry") return;
+  const n = p.upgraded ? (p.rifle || CONFIG.UPGRADE[team]) : CONFIG.INF_RIFLE[team] || "weapon_ssg08";
+  pawn.GiveNamedItem(n, true);
+  const w = pawn.FindWeapon(n), saved = (p.ammo || {})[n];
+  if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
+  try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
 }
 function pickTrench(team, pawn, awayFromLocks, only) {
   const list = points.trench[team];
@@ -582,9 +623,10 @@ function pickTrench(team, pawn, awayFromLocks, only) {
   best.used++;
   return best;
 }
-function deploy(p, pawn) {
+function deploy(p, pawn, swap) {
   const team = pawn.GetTeamNumber();
-  equip(p, pawn);
+  equip(p, pawn, swap);
+  if (!swap) { p.ammo = {}; p.rifle = ""; p.roleSwapAt = -99; p.lastFight = -99; }   // a new life may swap whenever it likes
   let dest;
   if (p.role === "mortar") {
     // don't man a tube alone while another crew is also one short: join them
@@ -1816,7 +1858,7 @@ function thinkPlayer(s, t, dt) {
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
         : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", "Wounded? Dressing stations are in the support trench."];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
+      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; deploy(p, pawn); }
@@ -1949,7 +1991,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
     if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
-    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or !swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
+    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or /swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
   }
 });
 // damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
@@ -1959,7 +2001,12 @@ Instance.OnModifyPlayerDamage((ev) => {
   const p = players.get(vs); if (!p) return;
   const ap = toPawn(ev.attacker);
   let enemy = false; try { enemy = !!(ap && ap !== v && ap.GetTeamNumber() !== v.GetTeamNumber()); } catch (e) {}
-  if (enemy) { aiCombat(vs); aiCombat(slotOfPawn(ap)); }
+  if (enemy) {
+    aiCombat(vs); aiCombat(slotOfPawn(ap));
+    p.lastFight = now();                                   // a fight blocks the same-life role swap (50_roles swapGround); a mortar
+    const aq = players.get(slotOfPawn(ap));                // crew's own shells do not (they would lock the crew in for good)
+    if (aq && aq.role !== "mortar") aq.lastFight = now();
+  }
   let why = "", d = -1;
   if (p.air && !p.crashing && !enemy) why = "pilot";
   else if (p.role === "mortar" && p.crew >= 0 && !enemy && points) {   // points is null for the first tick of a round (threw here before)
@@ -2004,10 +2051,13 @@ Instance.OnBulletImpact(({ weapon, hitEntity }) => {
 Instance.OnPlayerChat(({ player, text }) => {
   if (!player) return;
   const s = player.GetPlayerSlot(); const p = claim(s, player);
-  const t = String(text || "").trim().toLowerCase();
-  if (t === "!mortar" || t === "!artillery") { p.pref = "mortar"; roleCard(p, "mortar"); if (p.team === T || p.team === CT) requestRole(p, "mortar"); }
-  else if (t === "!infantry" || t === "!rifle") { p.pref = "infantry"; roleCard(p, "infantry"); if (p.team === T || p.team === CT) requestRole(p, "infantry"); }
-  else if (t === "!air" || t === "!pilot") { p.pref = "air"; roleCard(p, "air"); if (p.team === T || p.team === CT) requestRole(p, "air"); }
+  const t = String(text || "").trim().toLowerCase().replace(/^[/]/, "!");     // "/mortar" works like "!mortar" (skink52, 1 Dec 2026)
+  const role = t === "!mortar" || t === "!artillery" ? "mortar" : t === "!infantry" || t === "!rifle" ? "infantry" : t === "!air" || t === "!pilot" ? "air" : "";
+  if (role) {
+    p.pref = role; roleCard(p, role);
+    const pw = toPawn(player);
+    if (p.team === T || p.team === CT) requestRole(p, role, pw && pw.IsAlive() ? pw : undefined);
+  }
   else if (t === "!swap") { const pw = toPawn(player); if (pw && pw.IsAlive()) swapRifle(p, pw); }
   else if (t === "!pos") {
     const pw = toPawn(player); if (pw) {
@@ -2029,9 +2079,9 @@ Instance.OnPlayerChat(({ player, text }) => {
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
-    info(p, "COMBAT ROLES", ["!infantry    Riflemen  " + cnt(p.team, "infantry"), "!mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
-      CONFIG.AIR_ENABLED ? "!air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap    Change weapon"],
-      "Type a command to volunteer for that role.");
+    info(p, "COMBAT ROLES", ["/infantry    Riflemen  " + cnt(p.team, "infantry"), "/mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
+      CONFIG.AIR_ENABLED ? "/air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "/swap    Change weapon"],
+      "/ or ! both work. Air waits for your next death.");
   }
 });
 // radar square of a point on the overview (resource/overviews: pos_x/pos_y = CONFIG.RADAR x0/y0, 1024 px x scale = span), lettered A-P

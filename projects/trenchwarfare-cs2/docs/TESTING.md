@@ -55,7 +55,7 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 - [ ] D2. Get 3 kills without dying (bots). Expect a MARKSMAN headline and the Mondragón (T) or Lewis (CT). SHIFT+E and `!swap` toggle back, ammo kept. Record: R.
 - [ ] D3. Stand at a dressing station (support trench by a shelter) while hurt. Expect health and armour to refill. Record: R.
 - [ ] D4. Walk the fire steps. Expect you can see over the parapet everywhere, CT x 1575, y -576..-320 included (M6: report if you can't). Record: R.
-- [ ] D5. `!mortar` in the field. Expect a toast saying you move at your next deploy, and no teleport now. In the briefing room it applies at once. Record: R.
+- [ ] D5. `/mortar` in the field, out of combat (1 Dec 2026). Expect to be at a free tube at once, health and armour unchanged; `/infantry` after 15 s brings you back with the rifle rounds you left with (streak weapon kept). Within 5 s of a fight: a toast, no move. `/air` in the field: a toast, only after your next death. `!` works the same. Record: R.
 
 ## E. Mortar crews (`!mortar`, one human per seat or one human + a bot)
 
@@ -93,6 +93,12 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 - [ ] H6. Sit still 60 s in the air (AFK). Expect the aircraft to go home and you to deploy as infantry. Record: R.
 
 ## I. Bots and low population
+
+Bots are off since 1 Dec 2026 (`CONFIG.BOTS_ON` false).
+
+- [ ] I0. Open the map alone: no bots on either team, and none join. Record: R.
+
+I1-I6 apply only with `BOTS_ON: true`.
 
 - [ ] I1. Alone on the server: bots fill to 16 (8 a side) and leave as players join. Record: R.
 - [ ] I2. With under 4 humans per side, 1 bot pilot flies and 2 bot crews fire for each side within about 30 s. Record: RS4 ("how good the AI pilots and crews feel").
@@ -196,6 +202,16 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 - [ ] W6. Trench signs are solid; petrol cans stand outside the hangar wall. Forest: no tree changing detail as you move. Record: R.
 - [ ] W7. Flight: dials only (no wood). All HUD text reads cleanly (roles RIFLEMAN / MORTAR CREW / PILOT, [KEY] prompts). Record: R.
 - [ ] W8. Frame rate looking across no man's land and into the wood, against before. Record: R.
+
+## X. Final touches (1 Dec 2026)
+
+- [ ] X1. Ground: no squares anywhere over no man's land, the parapets, the rear or round the pits (`!pos` of any). Record: R.
+- [ ] X2. Mortar dugouts: plank lining and bank all round, no way out to be seen, bushes over the rear lip; you can see and shoot over the
+  front bags standing; crews cannot climb the lining; nothing blocks the walk tube - table - ammo box. Record: R.
+- [ ] X3. Fog: clearly there from the fire step; enemy fire trench still readable. Too much / too little: `ent_fire tw_mist SetFogMaxOpacity 0.4 .. 0.8`. Record: the value you like.
+- [ ] X4. No man's land: full and broken; nothing floats; lanes of fire still open. Record: R.
+- [ ] X5. Sandbags and trench props: none hanging or buried (`!pos`). Record: R.
+- [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
 ## Results
 

@@ -83,7 +83,7 @@ The same text as the staged `mg_trenchwarfare STEAM DESCRIPTION.txt`; paste it i
 ```
 [h1]mg_trenchwarfare - trench warfare on the Western Front[/h1]
 
-Two trench lines across a shell-torn valley: German infantry on one side, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players, with bots that fill a quiet server. Everything runs inside the map's own script: [b]no plugins needed[/b].
+Two trench lines across a shell-torn valley: German infantry on one side, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players. Everything runs inside the map's own script: [b]no plugins needed[/b].
 
 [i]Status: the remaster. Its rules were checked on a test harness and the map with automated checks; this version has not been through a public playtest yet. Please report anything odd (type !pos in chat and quote the line).[/i]
 
@@ -107,23 +107,21 @@ You start in the briefing room with your orders, then move up to your post. Afte
 [b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires the twin guns, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use). Two lives per posting, then back to the trench. Rifles can bring you down.
 
 [h2]Chat commands[/h2]
-[code]!infantry  !rifle        infantry next deploy
-!mortar  !artillery      a mortar crew next deploy (if a seat is free)
-!air  !pilot             ask to be posted to the aerodrome
+[code]/ or ! before any command
+!infantry  !rifle        infantry, at once (from a mortar pit)
+!mortar  !artillery      a mortar crew, at once (if a seat is free)
+!air  !pilot             the aerodrome, after your next death
 !random                  let the map choose your role
 !roles                   the role card: your side's crews and aircraft
 !swap  (or SHIFT+E)      streak weapon <-> rifle
 !pos                     your position and radar square
 !uniform                 period uniform on / off (applied in the briefing room)[/code]
-A role command in the briefing room applies at once; in the field it waits for your next deploy.
-
-[h2]Bots[/h2]
-Bots fill the server to 16 players and leave as people join. They fight as infantry from the fire steps. When a side has fewer than four people, bots also fly one aircraft and crew two mortars for it, and hand the aircraft or the seat over to a player who asks for that role when they next deploy.
+Infantry and mortar crews can change places at once, out of combat, without dying. The aerodrome waits for your next death.
 
 [h2]Server requirements[/h2]
 [list]
 [*]Map name [b]mg_trenchwarfare[/b], game type Custom. [code]host_workshop_map <id>[/code]
-[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 60-minute rounds, no buying, solid team-mates, no C4, [b]bot_quota_mode fill[/b] with [b]bot_quota 16[/b]. They are one list (CVARS) at the top of the script.
+[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 60-minute rounds, no buying, solid team-mates, no C4, no bots ([b]bot_quota 0[/b]). They are one list (CVARS) at the top of the script.
 [*]The script holds pilots (shrunk, frozen, on a chase camera) while they fly and plotters frozen at the table. Plugins likely to conflict: AFK managers that judge by position, anti-stuck / noblock, third-person or FOV changers, loadout givers, no-respawn modes, spawn protection, team-kill punishment, and anything that blocks scripted damage.
 [*]Rain is off by default; [b]ent_fire tw_rain FireUser1[/b] starts it, [b]FireUser2[/b] stops it.
 [*]Server load: the console prints [b][tw] perf: ... ms/tick avg[/b] once a minute.
@@ -137,7 +135,6 @@ Bots fill the server to 16 players and leave as people join. They fight as infan
 [*]31 new sounds: mortar cough and falling whistle, heavy impacts, the rotary engine and the dive howl, the officer's whistle as you go over, rain on the shelter roofs, drumfire and distant guns along the front
 [*]A French 75 field gun in the battery position, and smoother detail switching on the tanks, howitzer and aircraft
 [*]Redrawn radar with a lettered grid, new loading screens and map icon
-[*]Bots fill quiet servers, and fly and crew for a side that is short of people
 [*]Fixed: an aircraft left hanging in the sky when its pilot left; deaths under a shot-down plane counted as team kills; role commands teleporting you out of a fight; AFK pilots and crews holding seats; the loader's assist lost to armour; the pistol firing at the map table; seats lost on a team switch
 [/list]
 

@@ -286,7 +286,7 @@ def main():
     for c in re.findall(r'"([^"]+)"', cv.group(1) if cv else ''):
         row('console', c, 'OK', '', '', 'script OnActivate', 'CONFIG.CVARS')
     if '"bot_quota_mode fill"' in js and '"bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE' in js:
-        row('console', 'bot_quota_mode fill', 'OK', '', '', 'script OnActivate', 'when CONFIG.BOTS_ON (default true): bots fill the server, leave as humans join')
+        row('console', 'bot_quota_mode fill', 'OK', '', '', 'script OnActivate', 'when CONFIG.BOTS_ON (default false): bots fill the server, leave as humans join')
         row('console', 'bot_quota <2 x FILL_PER_SIDE>', 'OK', '', '', 'script OnActivate', 'when CONFIG.BOTS_ON: %d (FILL_PER_SIDE %d)' % (2 * cfg_num(js, 'FILL_PER_SIDE'), cfg_num(js, 'FILL_PER_SIDE')))
     else: problems.append('STALE: the bot quota commands (bot_quota_mode fill / bot_quota) changed in the script')
     for c in ('bot_quota 0', 'bot_kick'):
