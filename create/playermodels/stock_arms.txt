@@ -36,3 +36,4 @@ pac
 pudge
 pudge_boxer
 tamamo_no_mae_blue_magic
+ggst_potemkin

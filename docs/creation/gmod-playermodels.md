@@ -219,6 +219,10 @@ and reconverted. **Not seen in game.** `make_arms.py` looked up `arm_lower_l` wh
 cut and compiled again (the idle poses look the same either way). Models in `stock_arms.txt` (10 without separate hands or forearm, 25 whose
 arms filled the view) keep CS2's arms. First round of pictures (8e49b5a) had the textures upside down: DMX `flipVCoordinates` 0 means v already counts from the top.
 
+**Anime ports with a line layer:** many have a second full-body mesh whose transparent texture only holds faint outlines ("detail", "bodyline"): black in the pose pictures, and it doubles
+the triangles. `"drop_materials": [names]` in the catalog item leaves it out (Workshop items too, since batch 14). A Workshop download that fails with "missing game files" of *another* item
+is SteamCMD patching from files `cleanup.py` deleted: `fetch.py` retries in a clean SteamCMD folder.
+
 **Cloth crash** (`clothcheck.py`, 1 Dec 2026): [cs2-cloth-fix](https://github.com/madheffer/cs2-cloth-fix) reports clients crashing on mass model changes with
 models that have two or more Cloth-flagged bones (`m_modelSkeleton.m_nFlag` & 8), and clears the flags and any bound mesh morph. All compiled models and hats here:
 no cloth bones and no bound morphs (the template has neither), so there is nothing for it to change. Control: the same check sees 9 cloth bones on one stock agent and bound
@@ -242,7 +246,7 @@ The catalog records each item's id, title and author; keep that with any model y
 All converted models, with a picture of each in CS2's pose: [create/playermodels/MODELS.md](../../create/playermodels/MODELS.md). Per batch: [BATCH1.md](../../create/playermodels/BATCH1.md),
 [BATCH2.md](../../create/playermodels/BATCH2.md), [BATCH3.md](../../create/playermodels/BATCH3.md), [BATCH4.md](../../create/playermodels/BATCH4.md),
 [BATCH5.md](../../create/playermodels/BATCH5.md), [BATCH6.md](../../create/playermodels/BATCH6.md) (fun skins) (tables from `batchnotes.py`, review notes by hand).
-1408 models, all compiled ([BATCH14.md](../../create/playermodels/BATCH14.md): Giovanna, Jack-O' and A.B.A from Guilty Gear Strive; [BATCH13.md](../../create/playermodels/BATCH13.md): 267, CS:GO models from GameBanana and more Workshop items, `ownarms`; not seen in game). Earlier: 691 models, all compiled ([BATCH9.md](../../create/playermodels/BATCH9.md): 291 from 396 new Workshop items, X-Men incl. Rogue). Earlier: 396 models, all compiled ([BATCH7.md](../../create/playermodels/BATCH7.md), [BATCH8.md](../../create/playermodels/BATCH8.md): the rest of the packs already started). The compiled addon is 2.4 GB: a server ships a selection, not all of them.
+1425 models, all compiled ([BATCH15.md](../../create/playermodels/BATCH15.md): 17 more Guilty Gear characters; [BATCH14.md](../../create/playermodels/BATCH14.md): Giovanna, Jack-O' and A.B.A from Guilty Gear Strive; [BATCH13.md](../../create/playermodels/BATCH13.md): 267, CS:GO models from GameBanana and more Workshop items, `ownarms`; not seen in game). Earlier: 691 models, all compiled ([BATCH9.md](../../create/playermodels/BATCH9.md): 291 from 396 new Workshop items, X-Men incl. Rogue). Earlier: 396 models, all compiled ([BATCH7.md](../../create/playermodels/BATCH7.md), [BATCH8.md](../../create/playermodels/BATCH8.md): the rest of the packs already started). The compiled addon is 2.4 GB: a server ships a selection, not all of them.
 **On a server (6 Nov 2026):** all 80 worn by bots that fought on ar_shoots (slime-mg-gm `--gmod-models`): every model goes on, the
 animgraph runs (they move and shoot), hits register by hitgroup and nothing logs an error. The hit spread over all models matches stock
 agents in the same fights (head 7.6 % against 9.0, chest 21.5/24.1, stomach 35.7/34.7, arms 8.5/9.8, legs 26.5/22.0), so the hit boxes

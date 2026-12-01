@@ -45,6 +45,33 @@ def csgo_names(bones):
     return True
 
 
+def bip_names(bones):
+    """TF2 / SFM style names (bip_pelvis, bip_upperArm_L), sometimes with ValveBiped hands: renamed to ValveBiped in place. ValveBiped fingers
+    whose joints are numbered wrongly (Finger1, Finger10, Finger12) are renumbered along the chain."""
+    low = {b['name'].lower() for b in bones}
+    if not {'bip_pelvis', 'bip_hip_l', 'bip_upperarm_l', 'bip_head'} <= low or any('bip01_pelvis' in n for n in low): return False
+    m = {'bip_pelvis': 'Pelvis', 'bip_spine_0': 'Spine', 'bip_spine_1': 'Spine1', 'bip_spine_2': 'Spine2', 'bip_spine_3': 'Spine4', 'bip_neck': 'Neck1', 'bip_neck_0': 'Neck1', 'bip_head': 'Head1'}
+    for s in 'LR':
+        l = s.lower()
+        m.update({'bip_collar_' + l: s + '_Clavicle', 'bip_upperarm_' + l: s + '_UpperArm', 'bip_lowerarm_' + l: s + '_Forearm', 'bip_hand_' + l: s + '_Hand',
+                  'bip_hip_' + l: s + '_Thigh', 'bip_knee_' + l: s + '_Calf', 'bip_foot_' + l: s + '_Foot', 'bip_toe_' + l: s + '_Toe0'})
+        for k, f in enumerate(('thumb', 'index', 'middle', 'ring', 'pinky')):
+            for j, suf in enumerate(('', '1', '2')): m['bip_%s_%d_%s' % (f, j, l)] = '%s_Finger%d%s' % (s, k, suf)
+    for b in bones:
+        n = m.get(b['name'].lower())
+        if n: b['name'] = 'ValveBiped.Bip01_' + n
+    if 'bip_spine_3' not in low:                             # three spine bones: the top one carries the arms and neck, as Spine4 does
+        for b in bones:
+            if b['name'] == 'ValveBiped.Bip01_Spine2': b['name'] = 'ValveBiped.Bip01_Spine4'
+    for s in 'LR':
+        for k in range(5):
+            pre = 'ValveBiped.Bip01_%s_Finger%d' % (s, k)
+            chain = [i for i, b in enumerate(bones) if b['name'].startswith(pre)]
+            depth = lambda i: 0 if bones[i]['parent'] < 0 else 1 + depth(bones[i]['parent'])
+            for j, i in enumerate(sorted(chain, key=depth)): bones[i]['name'] = pre + ('', '1', '2')[j] if j < 3 else bones[i]['name'] + '_x'
+    return True
+
+
 class SrcModel:
     def __init__(self, path):
         self.path = path
@@ -66,6 +93,7 @@ class SrcModel:
             R = p2b[:, :3].T; t = -R @ p2b[:, 3]                 # inverse of poseToBone = bone -> model
             self.bones.append({'name': name, 'parent': parent, 'world': np.hstack([R, t[:, None]])})
         self.csgo = csgo_names(self.bones)
+        bip_names(self.bones)
         low = {b['name'].lower().split('bip01_')[-1] for b in self.bones if 'bip01_' in b['name'].lower()}
         for b in self.bones:                                     # Counter-Strike: Source player skeletons: Neck / Head for Neck1 / Head1
             n = b['name'].lower()

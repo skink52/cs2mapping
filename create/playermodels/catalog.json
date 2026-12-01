@@ -22995,6 +22995,233 @@
    "drop_materials": [
     "Detail"
    ]
+  },
+  {
+   "id": 2564035097,
+   "title": "Guilty Gear Strive - May.",
+   "author": "CyanBlue",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_may",
+   "mdl": "models/cyanblue/gg/may/may.mdl",
+   "name": "Guilty Gear Strive: May",
+   "mode": "ownarms"
+  },
+  {
+   "id": 2995093577,
+   "title": "Bridget Playermodel (V2.0) - Guilty Gear Strive",
+   "author": "Steam user 76561198082573935",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_bridget",
+   "mdl": "models/guilty_gear_strive/bridget/bridget.mdl",
+   "name": "Guilty Gear Strive: Bridget",
+   "mode": "ownarms",
+   "drop_materials": [
+    "BGT_detailX"
+   ]
+  },
+  {
+   "id": 2574713305,
+   "title": "Guilty Gear Strive Ramlethal Cloakless PM",
+   "author": "Impmon (model by CyanBlue)",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_ramlethal",
+   "mdl": "models/cyanblue/gg/ramlethal/ramlethal.mdl",
+   "name": "Guilty Gear Strive: Ramlethal",
+   "mode": "ownarms"
+  },
+  {
+   "id": 2609754729,
+   "title": "Guilty Gear Strive I-No PM",
+   "author": "Impmon (model by CyanBlue)",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_i_no",
+   "mdl": "models/cyanblue/gg/i_no/i_no.mdl",
+   "name": "Guilty Gear Strive: I-No",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3179419355,
+   "title": "Elphelt Valentine - Guilty Gear Strive Playermodel",
+   "author": "Maygik (port)",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_elphelt",
+   "mdl": "models/guilty_gear_strive/elpheplt/elphelt_valentine.mdl",
+   "name": "Guilty Gear Strive: Elphelt",
+   "mode": "ownarms",
+   "drop_materials": [
+    "ELP_detailX"
+   ]
+  },
+  {
+   "id": 2947259031,
+   "title": "[Guilty Gear Strive] - Testament PM",
+   "author": "Steam user 76561198026528135",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_testament",
+   "mdl": "models/cyanblue/gg/testament/testament.mdl",
+   "name": "Guilty Gear Strive: Testament",
+   "mode": "ownarms",
+   "drop_materials": [
+    "bodyline"
+   ]
+  },
+  {
+   "id": 3591394865,
+   "title": "[PM] Lucyna Kushinada | Guilty Gear: Strive",
+   "author": "Maygik",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_lucy",
+   "mdl": "models/ggst/lucy/lucyna_kushinada.mdl",
+   "name": "Guilty Gear Strive: Lucy",
+   "mode": "ownarms",
+   "drop_materials": [
+    "LUC_detailX"
+   ]
+  },
+  {
+   "id": 3688030909,
+   "title": "Faust - Guilty gear strive(Pm)",
+   "author": "Steam user 76561199076368667",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_faust",
+   "mdl": "models/faust.mdl",
+   "name": "Guilty Gear Strive: Faust",
+   "mode": "ownarms",
+   "drop_materials": [
+    "7_bodyLINE_1_0_0",
+    "7_bagLINE_1_0_0",
+    "7_shirtLINE_1_0_0"
+   ]
+  },
+  {
+   "id": 3785837497,
+   "title": "Robo-Ky (PM) from guilty gear strive",
+   "author": "Steam user 76561199076368667",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_robo_ky",
+   "mdl": "models/robokystrive.mdl",
+   "name": "Guilty Gear Strive: Robo-Ky",
+   "mode": "ownarms",
+   "drop_materials": [
+    "7_+Head.5_1"
+   ]
+  },
+  {
+   "id": 3742562840,
+   "title": "Dizzy Guilty Gear Playermodel + NPCs",
+   "author": "sheepylord",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_dizzy",
+   "mdl": "models/sheepylord/guilty_gear/dizzy_pm.mdl",
+   "name": "Guilty Gear Strive: Dizzy",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3384692582,
+   "title": "Goldlewis Dickinson",
+   "author": "Steam user 76561198055013302",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_goldlewis",
+   "mdl": "models/guiltygearstrive/characters/goldlewisdickinson/base/goldlewis.mdl",
+   "name": "Guilty Gear Strive: Goldlewis",
+   "mode": "ownarms",
+   "drop_materials": [
+    "Goldlewis_Decal_1"
+   ]
+  },
+  {
+   "id": 3843195667,
+   "title": "Happy Chaos [Guilty Gear Strive] Playermodel",
+   "author": "StayCher",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_happy_chaos",
+   "mdl": "models/player/statcher/happy_chaos.mdl",
+   "name": "Guilty Gear Strive: Happy Chaos",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3692404434,
+   "title": "Potemkin - Guilty gear(PM)",
+   "author": "Steam user 76561199076368667",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_potemkin",
+   "mdl": "models/potemkin.mdl",
+   "name": "Guilty Gear Strive: Potemkin",
+   "mode": "ownarms"
+  },
+  {
+   "id": 2830967965,
+   "title": "Guilty Gear Strive - Colin Vernon Player Model",
+   "author": "Steam user 76561198208043825",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggst_vernon",
+   "mdl": "models/player/vernon.mdl",
+   "name": "Guilty Gear Strive: Colin Vernon",
+   "mode": "ownarms"
+  },
+  {
+   "id": 1763465285,
+   "title": "Baiken (Guilty Gear Xrd Rev 2)",
+   "author": "dewobedil",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggxrd_baiken",
+   "mdl": "models/player/dewobedil/guilty_gear_xrd_rev_2/baiken/default_p.mdl",
+   "name": "Guilty Gear Xrd: Baiken",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3442846057,
+   "title": "Sol Badguy Playermodel & Ragdol | Guilty Gear Xrd REV 2",
+   "author": "Steam user 76561199122272823",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggxrd_sol",
+   "mdl": "models/socks/xrd_sol_badguy/xrd_sol_badguy_pm.mdl",
+   "name": "Guilty Gear Xrd: Sol Badguy",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3192184237,
+   "title": "[Guilty Gear XRD] Milia Rage Player Model",
+   "author": "Steam user 76561198073738125",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "ggxrd_millia",
+   "mdl": "models/player/xrd/milia/milia_p.mdl",
+   "name": "Guilty Gear Xrd: Millia Rage",
+   "mode": "ownarms"
   }
  ]
 }

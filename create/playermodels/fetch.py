@@ -44,6 +44,15 @@ def download(p, wid, log=print):
                        capture_output=True, text=True, errors='replace')
     ok = [l for l in r.stdout.splitlines() if 'Success' in l or 'ERROR' in l or 'Failed' in l]
     log('  %s: %s (%.0f s)' % (wid, ok[-1].strip()[:160] if ok else 'no result line', time.time() - t))
+    if not (os.path.isdir(d) and os.listdir(d)):       # SteamCMD still lists items whose files cleanup.py deleted and can fail patching an update out of them:
+        clean = os.path.join(p['work'], 'steam_clean')  # a separate install folder has no such record (and needs a full first download)
+        subprocess.run([p['steamcmd'], '+force_install_dir', clean, '+login', 'anonymous', '+workshop_download_item', '4000', str(wid), '+quit'],
+                       capture_output=True, text=True, errors='replace')
+        c = os.path.join(clean, 'steamapps', 'workshop', 'content', '4000', str(wid))
+        if os.path.isdir(c) and os.listdir(c):
+            os.makedirs(d, exist_ok=True)
+            for f in os.listdir(c): os.replace(os.path.join(c, f), os.path.join(d, f))
+            log('  %s: downloaded through a clean SteamCMD folder' % wid)
     return d if os.path.isdir(d) else None
 
 

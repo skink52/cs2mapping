@@ -724,6 +724,8 @@ def write_material(tex, cd, roots, out, slug, maxtex, log):
     rel = None
     for c in cd + ['']:
         p = vtf.find_file('materials/%s%s.vmt' % (c, tex), roots)
+        if not p and '.' in os.path.basename(tex):               # Source drops everything from the dot ("5_+Head.1_1" is 5_+head.vmt)
+            p = vtf.find_file('materials/%s%s.vmt' % (c, os.path.join(os.path.dirname(tex), os.path.basename(tex).split('.')[0]).replace(os.sep, '/')), roots)
         if p: rel = p; break
     base = re.sub(r'[^a-z0-9_]', '_', os.path.basename(tex).lower())
     d = os.path.join(out, MAT_DIR, slug); os.makedirs(d, exist_ok=True)
