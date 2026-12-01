@@ -155,6 +155,9 @@ own and its own size, hit boxes scaled to the body: yordles stay small, Blitzcra
 under his head. Also: a limb's own helpers that sit further down it move onto that bone (Neeko's `L_Elbow_Noodle_Up` hung off the clavicle);
 rigs with fewer than four spine bones get their spine skin spread over CS2's spine_0..3 by height (the shooting pose's twist creased
 Neeko's waist); `"fold_scale"` shrinks a folded chain (her tail, halved). Pose sheets have a sixth pose, knife (arms apart, forearms up).
+**Mode `ownarms`** (1 Dec, Cone Girl, skink52 asked for GMod's own bones): `ownall` with CS2's arms. Pelvis, spine, neck, head and legs on the
+model's own joints; clavicle to fingers on CS2's, at the model's shoulder height, so the hands are CS2's distance apart (15.2 u in the preview
+pose; `ownall` gave 12.5 u). No torso recentring; the head capsule rides the model's own `head_0`. Compiled and pose-checked, not seen in game.
 `partlist.py` lists a model's materials and unmapped chains; `legcheck.py` ranks leg tearing in run/crouch.
 Related: trenchwarfare's `tools/soldiers.py` makes CS2 players from Mixamo-rigged GLBs by stretching each bone to CS2's length (fine for
 generated soldiers; not used here, where models keep their proportions).

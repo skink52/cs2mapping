@@ -6,7 +6,7 @@ Addon: `gmod_playermodels` (content: `csgo_addons/gmod_playermodels`). In a map:
 
 To browse by picture, see [GALLERY.md](GALLERY.md).
 
-1138 models, 1138 compiled, 551 with fit warnings. Per-batch notes: [BATCH1.md](BATCH1.md), [BATCH10.md](BATCH10.md), [BATCH11.md](BATCH11.md), [BATCH12.md](BATCH12.md), [BATCH2.md](BATCH2.md), [BATCH3.md](BATCH3.md), [BATCH4.md](BATCH4.md), [BATCH5.md](BATCH5.md), [BATCH6.md](BATCH6.md), [BATCH7.md](BATCH7.md), [BATCH8.md](BATCH8.md), [BATCH9.md](BATCH9.md).
+1139 models, 1139 compiled, 551 with fit warnings. Per-batch notes: [BATCH1.md](BATCH1.md), [BATCH10.md](BATCH10.md), [BATCH11.md](BATCH11.md), [BATCH12.md](BATCH12.md), [BATCH2.md](BATCH2.md), [BATCH3.md](BATCH3.md), [BATCH4.md](BATCH4.md), [BATCH5.md](BATCH5.md), [BATCH6.md](BATCH6.md), [BATCH7.md](BATCH7.md), [BATCH8.md](BATCH8.md), [BATCH9.md](BATCH9.md).
 
 Each picture is the converted model in CS2's own pose (skinned to the agent skeleton the game animates), front and three-quarter.
 
@@ -1151,3 +1151,4 @@ Each picture is the converted model in CS2's own pose (skinned to the agent skel
 | 12 | <img src="img/lol_zilean.jpg" height="110" alt="lol_zilean"> | `models/player/gmod/lol_zilean/lol_zilean.vmdl` | Zilean | [League of Legends - Zilean](https://modelviewer.lol/model-viewer?id=26000) by Riot Games (export: modelviewer.lol) | 3736 | compiled | **WARN** bulky torso: chest 7.7 u further forward than a stock agent; CS2 hand poses (two-handed weapons) will clip into it; hand_L not aligned to CS2 (the rig has no index finger plus an outer finger): fingers will bend about the wrong points; hand_R not aligned to CS2 (the rig has no index finger plus an outer finger): fingers will bend about the wrong points |
 | 12 | <img src="img/lol_zoe.jpg" height="110" alt="lol_zoe"> | `models/player/gmod/lol_zoe/lol_zoe.vmdl` | Zoe | [League of Legends - Zoe](https://modelviewer.lol/model-viewer?id=142000) by Riot Games (export: modelviewer.lol) | 6957 | compiled |  |
 | 12 | <img src="img/lol_zyra.jpg" height="110" alt="lol_zyra"> | `models/player/gmod/lol_zyra/lol_zyra.vmdl` | Zyra | [League of Legends - Zyra](https://modelviewer.lol/model-viewer?id=143000) by Riot Games (export: modelviewer.lol) | 7192 | compiled | **WARN** bulky torso: chest 4.1 u further forward than a stock agent; CS2 hand poses (two-handed weapons) will clip into it; hand_R inside the torso in the CS2 preview pose (chest surface 10.6 u in front of the wrist) |
+| 13 | <img src="img/cone_girl_cs2arms.jpg" height="110" alt="cone_girl_cs2arms"> | `models/player/gmod/cone_girl_cs2arms/cone_girl_cs2arms.vmdl` | Cone Girl | [Cone Girl from Champd Up Playermodel](https://steamcommunity.com/sharedfiles/filedetails/?id=2371730981) by Bling Money | 43270 | compiled |  |

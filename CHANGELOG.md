@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-01 [create] playermodels: mode `ownarms` (every joint the model's own, CS2's arms) in `gmod2cs2.py`; Cone Girl (`cone_girl_cs2arms`) in the list and gallery. Compiled and pose-checked, not seen in game.
 - 2026-12-01 [create] playermodels: first-person hands for the GMod ports (`gmodhands.py`, `srcmdl_write.py`): the champion's own arms fitted to Valve's c_arms skeleton and written as v48 MDL/VVD/VTX without studiomdl; all 19 models of the League pack (read back and pictured, not yet seen in game).
 - 2026-12-01 [cs2port] `trigsplit` drops flat loose faces; autoport's `water` step runs when any water is not swimmable yet, and `water` leaves world water under an instant-kill trigger, waterfall sheets and existing func_water alone; `matscroll` keeps see-through materials see-through (`F_BLEND_MODE`); `disprestore` builds open sheets where its closed body would be an invisible solid in the open (`displid.py`). New `tools/tests/test_water_trig.py`.
 - 2026-12-01 [port mg_kohztec_course] Playtest fixes (`playtest_fix.py`): invisible lid over the pit removed, bhop pads 25 damage and back instead of death, waterfalls see-through; full compile.

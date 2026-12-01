@@ -19519,6 +19519,18 @@
    "url": "https://modelviewer.lol/model-viewer?id=143000",
    "note": "League of Legends model: private testing only",
    "drop_weapons": true
+  },
+  {
+   "id": 2371730981,
+   "title": "Cone Girl from Champd Up Playermodel",
+   "author": "Bling Money",
+   "chosen": true,
+   "batch": 13,
+   "looked_at": 13,
+   "slug": "cone_girl_cs2arms",
+   "mdl": "models/players/cone/conehead.mdl",
+   "name": "Cone Girl",
+   "mode": "ownarms"
   }
  ]
 }

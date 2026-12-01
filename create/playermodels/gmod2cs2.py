@@ -287,7 +287,7 @@ class Converter:
         """rigid (default): pieces keep their own lengths and shape; fit: pieces stretched onto CS2's bone lengths (old method)"""
         self.mode = mode
         if mode == 'own': return self.transforms_rigid(own=True)
-        if mode == 'ownall': self.own_all = True; return self.transforms_rigid(own=True)
+        if mode in ('ownall', 'ownarms'): self.own_all = True; self.cs2_arms = mode == 'ownarms'; return self.transforms_rigid(own=True)
         return self.transforms_rigid() if mode == 'rigid' else self.transforms_fit()
 
     def rotations(self, spine=False):
@@ -415,7 +415,7 @@ class Converter:
                                                  # poses are built for an agent's shoulders; own arm joints put the hands off the gun)
             l = s.lower()
             root = f'{l}_clavicle' if f'{l}_clavicle' in tr else f'{l}_upperarm'
-            if f'{l}_upperarm' not in tr or own_all: continue      # ownall: arms stay on the model's own joints
+            if f'{l}_upperarm' not in tr or (own_all and not self.cs2_arms): continue      # ownall: arms stay on the model's own joints
             d = J(f'arm_upper_{s}') - tr[f'{l}_upperarm']['pcs']
             lift = np.array([0.0, 0.0, -d[2]]) if (own and ARM_KEEP_HEIGHT) else np.zeros(3)   # own: keep the model's shoulder height
             d = d + lift; self.arm_lift[s] = lift
@@ -450,7 +450,7 @@ class Converter:
                 cs = VB2CS.get(n)
                 if cs and cs not in self.own_joints and (own_all or cs.startswith(OWN_PARTS)): self.own_joints[cs] = tr[n]['pcs'].copy()
             for s, lift in self.arm_lift.items():       # the arm chain: CS2's joints, at the model's shoulder height
-                if not lift.any(): continue
+                if not lift.any() and not getattr(self, 'cs2_arms', False): continue
                 for j in self.t.joints:
                     if j.endswith('_' + s) and j.startswith(('clavicle', 'arm_upper', 'arm_lower', 'hand', 'finger', 'weapon_hand')):
                         self.own_joints[j] = J(j) + lift
@@ -1086,7 +1086,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     conv = Converter(m, t, log)
     conv.fixed_scale = scale
     conv.transforms(mode)
-    if mode in ('own', 'ownall'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
+    if mode in ('own', 'ownall', 'ownarms'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
         t = own_template(t, conv.own_joints); conv.t = t
     meshes = m.default_meshes(choices)
     used, remap, V, N, weights = conv.convert_mesh(meshes)
@@ -1100,7 +1100,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     for side in 'LR':
         if hands[side] is not None and hands[side] > HAND_WARN:
             warnings.append('hand_%s inside the torso in the CS2 preview pose (chest surface %.1f u in front of the wrist)' % (side, hands[side]))
-    far = {j: d for j, d in (getattr(conv, 'joint_offsets', None) or {}).items() if j.startswith(('arm_', 'leg_', 'hand_', 'ankle_')) and d > LIMB_WARN and mode not in ('own', 'ownall')}
+    far = {j: d for j, d in (getattr(conv, 'joint_offsets', None) or {}).items() if j.startswith(('arm_', 'leg_', 'hand_', 'ankle_')) and d > LIMB_WARN and mode not in ('own', 'ownall', 'ownarms')}
     if far: warnings.append('skeleton does not match CS2 (limb joints more than %.0f u off: %s): CS2 will bend the limbs away from the joints of the model'
                             % (LIMB_WARN, ', '.join('%s %.1f' % kv for kv in sorted(far.items()))))
     fingers = finger_fit(t, V, weights)
@@ -1138,7 +1138,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     else: n_sub = 0
     d = os.path.join(out, MODEL_DIR, slug); os.makedirs(d, exist_ok=True)
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
-                              joints=t.W if mode in ('own', 'ownall') else None)
+                              joints=t.W if mode in ('own', 'ownall', 'ownarms') else None)
     if os.environ.get('GMOD_STATIC_DUMP'):   # the skinned mesh and its skeleton as a pickle: a posed static prop is made from it (IRONFRAME tools/hangar_crew.py)
         import pickle
         pickle.dump(dict(slug=slug, V=V, N=N, UV=np.asarray(UV, float), mats=mats, sets=[np.asarray(f) for f in sets], weights=weights, texs=[texs[k] for k in names],
@@ -1149,11 +1149,11 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         if not os.path.exists(os.path.join(sh, dst)): shutil.copy(t.file(sfx), os.path.join(sh, dst))
     txt = open(t.vmdl, encoding='utf-8').read()
     hd, hhow = head_hitbox_shift(conv, t, V, weights)
-    if mode == 'ownall': hd = np.zeros(3); hhow = 'ownall: the head capsule rides head_0 (the model\'s own head joint)'
+    if mode in ('ownall', 'ownarms'): hd = np.zeros(3); hhow = 'ownall: the head capsule rides head_0 (the model\'s own head joint)'
     if mode == 'ownall':                 # every joint the model's own (yordles, odd shapes): capsules ride their bones, sized to the body
         k_all = float(np.clip(t.J('head_0')[2] / max(1e-6, t.stock.J('head_0')[2]), 0.25, 1.5))
         txt = scale_all_capsules(txt, k_all)
-    if mode == 'own':                    # limb capsules stretched to the model's own limb lengths
+    if mode in ('own', 'ownarms'):                    # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
