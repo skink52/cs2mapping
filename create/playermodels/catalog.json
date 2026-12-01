@@ -22956,6 +22956,45 @@
    "mdl": "models/players/cone/conehead.mdl",
    "name": "Cone Girl",
    "mode": "ownarms"
+  },
+  {
+   "id": 2558236773,
+   "title": "Guilty Gear Strive - Giovanna.",
+   "author": "CyanBlue",
+   "chosen": true,
+   "batch": 14,
+   "looked_at": 14,
+   "slug": "ggst_giovanna",
+   "mdl": "models/cyanblue/gg/giovanna/giovanna.mdl",
+   "name": "Guilty Gear Strive: Giovanna",
+   "mode": "ownarms"
+  },
+  {
+   "id": 2578896749,
+   "title": "Guilty Gear Strive Jack-O Valentine PM",
+   "author": "Impmon (model by CyanBlue)",
+   "chosen": true,
+   "batch": 14,
+   "looked_at": 14,
+   "slug": "ggst_jack_o",
+   "mdl": "models/cyanblue/gg/jack_o/jack_o.mdl",
+   "name": "Guilty Gear Strive: Jack-O'",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3617506218,
+   "title": "[PM/NPCs] A.B.A | Guilty Gear: Strive",
+   "author": "Maygik",
+   "chosen": true,
+   "batch": 14,
+   "looked_at": 14,
+   "slug": "ggst_aba",
+   "mdl": "models/guilty_gear_strive/aba/aba.mdl",
+   "name": "Guilty Gear Strive: A.B.A",
+   "mode": "ownarms",
+   "drop_materials": [
+    "Detail"
+   ]
   }
  ]
 }

@@ -1080,7 +1080,7 @@ def scale_capsules(txt, bone, k):
     return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S)
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None):
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=()):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -1089,6 +1089,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     if mode in ('own', 'ownall', 'ownarms'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
         t = own_template(t, conv.own_joints); conv.t = t
     meshes = m.default_meshes(choices)
+    if drop:                                        # catalog "drop_materials": whole layers left out (A.B.A's second full-body mesh for faint lines)
+        low = {d.lower() for d in drop}
+        meshes = [me for me in meshes if m.textures[m.skins[0][me['material']] if me['material'] < len(m.skins[0]) else me['material']].lower() not in low]
     used, remap, V, N, weights = conv.convert_mesh(meshes)
     # fit checks against a stock agent body: chest depth and hands in CS2's preview pose
     chest_t = t.chest(); chest_m = t.chest(V) or chest_t      # no chest mesh: no chest check

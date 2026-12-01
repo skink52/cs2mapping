@@ -2,6 +2,7 @@
 
 usage: python fpview.py <content addon> <out dir> [--models a,b | --list file] [--jobs 10] [--upper 7] [--stock] [--force]
            <out dir>/<slug>_fp.png for each model (listmodels.py puts it under the pose strip); resumable; prints progress
+           Models in stock_arms.txt get CS2's arms drawn instead (they keep those in the game too).
        --stock: draw the template's own gloves and sleeves instead (the check that poses, camera and bone matching are right)
 
 The poses (rifle, pistol, knife) are read at run time from the installed game: viewmodel.vnmskel_c and the idle .vnmclip_c in
@@ -168,7 +169,7 @@ def meshes(path, addon, flat=None, part=0):
     pi = np.array(vd['position$0Indices'])
     at = lambda a: np.array(vd[a], float)[np.array(vd[a + 'Indices'])]
     P, N, UV = at('position$0'), at('normal$0'), at('texcoord$0')
-    if not vd.get('flipVCoordinates'): UV = UV * [1, -1] + [0, 1]
+    if vd.get('flipVCoordinates'): UV = UV * [1, -1] + [0, 1]      # unset: v counts from the top of the picture already
     fs = []
     for s in mesh['faceSets']:
         cur, tri = [], []
@@ -243,6 +244,19 @@ def sheet(parts, poses, out):
 _G = {}
 
 
+def stock_list():
+    p = os.path.join(HERE, 'stock_arms.txt')
+    return {l.strip() for l in open(p, encoding='utf-8') if l.strip() and not l.startswith('#')} if os.path.exists(p) else set()
+
+
+def stock_parts(addon):
+    d = os.path.join(addon, *make_arms.MODELS.split('/'), 'shared')
+    flat = lambda *c: (np.array([[c + (255,)]], np.uint8), None, False)
+    return [meshes(os.path.join(d, f), addon, flat(*c), k) for f, c, k in (
+        ('firstperson_arms.dmx', (95, 100, 90), 0), ('firstperson_arms.dmx', (205, 160, 130), 1),
+        ('firstperson_sleeves.dmx', (205, 160, 130), 0), ('firstperson_sleeves.dmx', (90, 90, 120), 1))]
+
+
 def init(poses): _G['poses'] = poses
 
 
@@ -250,6 +264,7 @@ def one(job):
     slug, addon, out, upper = job
     try:
         _tex.clear()
+        if slug in stock_list(): return slug, sheet(stock_parts(addon), _G['poses'], os.path.join(out, slug + '_fp.png')), ''
         body = os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
         with tempfile.TemporaryDirectory() as d:
             parts = []
@@ -269,11 +284,7 @@ def main():
     poses = load_poses()
     upper = float(opt('--upper', 7))
     if '--stock' in a:
-        d = os.path.join(addon, *make_arms.MODELS.split('/'), 'shared')
-        flat = lambda *c: (np.array([[c + (255,)]], np.uint8), None, False)
-        print('covered', sheet([meshes(os.path.join(d, 'firstperson_arms.dmx'), addon, flat(95, 100, 90)), meshes(os.path.join(d, 'firstperson_arms.dmx'), addon, flat(205, 160, 130), 1),
-                                meshes(os.path.join(d, 'firstperson_sleeves.dmx'), addon, flat(205, 160, 130)), meshes(os.path.join(d, 'firstperson_sleeves.dmx'), addon, flat(90, 90, 120), 1)],
-                               poses, os.path.join(out, 'stock_fp.png')))
+        print('covered', sheet(stock_parts(addon), poses, os.path.join(out, 'stock_fp.png')))
         return
     ids = (opt('--models') or open(opt('--list')).read().replace('\n', ',')).split(',')
     ids = [i.strip() for i in ids if i.strip()]

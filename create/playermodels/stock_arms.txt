@@ -1,0 +1,38 @@
+# Models that keep CS2's own first-person arms (gloves and bare forearms): fpview.py and listmodels.py draw those, the arms build skips them.
+# No separate hands or forearm in the mesh:
+among_us_white_character
+big_dew
+heatwave
+hhgregg
+nachocheese
+rayman
+stanmcgcorp_packmule_b
+stanmcgcorp_packmule_cle
+stanmcgcorp_packmule_dam
+yahtzee
+# So bulky that their own arms filled the view (the fpview.py pictures, on average over 0.595 of each tile covered, or parts of one over 0.75):
+artful_dod
+bouncer_v1
+brawl_bowser
+chewbacca
+eggman_td
+iron_man_mk50_other
+joe_swanson
+killdroid_dod
+lbpp_killer_moth
+lbpp_man_bat
+lbpp_mr_freeze
+lol_alistar
+lol_gangplank
+lol_gragas
+lol_renekton
+lol_trundle
+lol_vi
+lol_warwick
+lol_wukong
+lol_zaahen
+lol_zilean
+pac
+pudge
+pudge_boxer
+tamamo_no_mae_blue_magic

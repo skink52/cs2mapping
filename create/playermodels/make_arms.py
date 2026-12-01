@@ -70,9 +70,9 @@ def cut(body, out, name, hands, upper):
     arm_j = np.array([is_arm(j) for j in jl], float)
     hand_j = np.array([is_hand(j) for j in jl], float)
     arm, hand = (arm_j[ids] * w).sum(1), (hand_j[ids] * w).sum(1)
-    for s in 'lr':                     # the upper arm is cut this far above the elbow: past it the shoulder would fill the view
+    for s in 'LR':                     # the upper arm is cut this far above the elbow: past it the shoulder would fill the view
         e, sh = W.get('arm_lower_' + s), W.get('arm_upper_' + s)
-        if e is None or sh is None: continue
+        if e is None or sh is None: raise SystemExit('%s: no arm_lower_%s / arm_upper_%s joint' % (body, s, s))
         ax = (sh - e) / np.linalg.norm(sh - e)
         arm[(P[:, 1] * e[1] > 0) & ((P - e) @ ax > upper)] = 0
     pi = np.array(vd['position$0Indices'])

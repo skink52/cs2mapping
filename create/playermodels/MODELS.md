@@ -6,7 +6,7 @@ Addon: `gmod_playermodels` (content: `csgo_addons/gmod_playermodels`). In a map:
 
 To browse by picture, see [GALLERY.md](GALLERY.md).
 
-1405 models, 1405 compiled, 664 with fit warnings. Per-batch notes: [BATCH1.md](BATCH1.md), [BATCH10.md](BATCH10.md), [BATCH11.md](BATCH11.md), [BATCH12.md](BATCH12.md), [BATCH13.md](BATCH13.md), [BATCH2.md](BATCH2.md), [BATCH3.md](BATCH3.md), [BATCH4.md](BATCH4.md), [BATCH5.md](BATCH5.md), [BATCH6.md](BATCH6.md), [BATCH7.md](BATCH7.md), [BATCH8.md](BATCH8.md), [BATCH9.md](BATCH9.md).
+1408 models, 1408 compiled, 666 with fit warnings. Per-batch notes: [BATCH1.md](BATCH1.md), [BATCH10.md](BATCH10.md), [BATCH11.md](BATCH11.md), [BATCH12.md](BATCH12.md), [BATCH13.md](BATCH13.md), [BATCH2.md](BATCH2.md), [BATCH3.md](BATCH3.md), [BATCH4.md](BATCH4.md), [BATCH5.md](BATCH5.md), [BATCH6.md](BATCH6.md), [BATCH7.md](BATCH7.md), [BATCH8.md](BATCH8.md), [BATCH9.md](BATCH9.md).
 
 Each picture is the converted model in CS2's own pose (skinned to the agent skeleton the game animates), front and three-quarter.
 
@@ -1418,3 +1418,6 @@ Each picture is the converted model in CS2's own pose (skinned to the agent skel
 | 13 | <img src="img/zelda_botw.jpg" height="110" alt="zelda_botw"> | `models/player/gmod/zelda_botw/zelda_botw.vmdl` | Zelda BOTW | [Zelda BOTW](https://gamebanana.com/mods/171610) by PeakCDE | 42978 | compiled |  |
 | 13 | <img src="img/zero_two_from_darling_in.jpg" height="110" alt="zero_two_from_darling_in"> | `models/player/gmod/zero_two_from_darling_in/zero_two_from_darling_in.vmdl` | Zero Two - from Darling in the franXX | [Zero Two - from Darling in the franXX](https://gamebanana.com/mods/172019) by Owston | 55019 | compiled |  |
 | 13 | <img src="img/zombie_pack.jpg" height="110" alt="zombie_pack"> | `models/player/gmod/zombie_pack/zombie_pack.vmdl` | Zombie pack | [Zombie pack](https://gamebanana.com/mods/171741) by Kuristaja | 15780 | compiled |  |
+| 14 | <img src="img/ggst_aba.jpg" height="110" alt="ggst_aba"> | `models/player/gmod/ggst_aba/ggst_aba.vmdl` | Guilty Gear Strive: A.B.A | [[PM/NPCs] A.B.A / Guilty Gear: Strive](https://steamcommunity.com/sharedfiles/filedetails/?id=3617506218) by Maygik | 91043 | compiled |  |
+| 14 | <img src="img/ggst_giovanna.jpg" height="110" alt="ggst_giovanna"> | `models/player/gmod/ggst_giovanna/ggst_giovanna.vmdl` | Guilty Gear Strive: Giovanna | [Guilty Gear Strive - Giovanna.](https://steamcommunity.com/sharedfiles/filedetails/?id=2558236773) by CyanBlue | 59844 | compiled | **WARN** bulky torso: chest 5.1 u further forward than a stock agent; CS2 hand poses (two-handed weapons) will clip into it |
+| 14 | <img src="img/ggst_jack_o.jpg" height="110" alt="ggst_jack_o"> | `models/player/gmod/ggst_jack_o/ggst_jack_o.vmdl` | Guilty Gear Strive: Jack-O' | [Guilty Gear Strive Jack-O Valentine PM](https://steamcommunity.com/sharedfiles/filedetails/?id=2578896749) by Impmon (model by CyanBlue) | 48436 | compiled | **WARN** bulky torso: chest 7.0 u further forward than a stock agent; CS2 hand poses (two-handed weapons) will clip into it |
