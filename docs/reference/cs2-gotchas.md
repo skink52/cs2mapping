@@ -426,3 +426,12 @@ user saw no fog. Which end of the band is dense is undocumented. Distance only (
 A CMapMesh's `normal:0` stream is used as written: neither Hammer's save nor the compile re-smooths it from `smoothingAngle`. A generator
 that writes one face normal per face-vertex (our `vmesh.polymesh_open`) shows every grid cell as its own flat square, whatever the grid
 size. Write one normal per point, shared by every face and mesh that meets there (`projects/trenchwarfare-cs2/tools/patch_smooth.py`).
+
+## Team select / team intro / end of match placement (1 Dec 2026, read from the prefabs' entity lumps)
+
+`team_select`, `terrorist_team_intro`, `counterterrorist_team_intro` and `end_of_match` are point prefabs (`game/csgo/maps/prefabs/misc/*.vpk`).
+Characters stand at the origin's height, except team_select: 7 u BELOW it. So: origin on the floor, team_select at floor + 7 (a lobby floor + 64,
+as the mg template clones had it, floats everyone). Room needed, in the anchor's own axes: team_select x -178..109, y -116..1, camera at
+(-25, -193, 56) looking +y (T on the left, CT on the right); the intros x -53..37, y -64..109, camera ends at about (118, -35, 58) looking -x;
+end_of_match line-up x -98..162 at y -90, camera (32, -300, 32) looking +y. Moving them is an entity compile. Worked example, with a search for a
+spot clear of props: `projects/trenchwarfare-cs2/tools/patch_start.py`.

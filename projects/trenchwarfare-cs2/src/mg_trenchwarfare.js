@@ -101,12 +101,15 @@ const CONFIG = {
   },
   // blocked areas opened during the round: every map entity with this targetname is blown open (removed + explosion) at whichever
   // comes first, enemy kills by anyone since the round started or seconds since the round started. Map entities return every round.
+  // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
-    { name: "woodsopen", kills: 15, time: 240, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
-    { name: "undergroundopen", kills: 30, time: 480, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
+    { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
+    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
   ],
+  // 8-minute rounds, at most 50 minutes on the map (skink52, 1 Dec 2026): CS2 finishes the round in play when mp_timelimit runs out,
+  // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
-          "mp_roundtime 60", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
+          "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
           "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
   // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in

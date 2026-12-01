@@ -97,7 +97,7 @@ Two trench lines across a shell-torn valley: German infantry on one side, Britis
 [/list]
 
 [h2]How a round goes[/h2]
-You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. The way to the wood opens after 15 kills or 4 minutes, the mine galleries after 30 kills or 8 minutes, each with a blast and a headline. Rounds last 60 minutes.
+You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
 
 [h2]Roles[/h2]
 [b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills without dying earn the Mondragon self-loader or the Lewis gun; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
@@ -121,7 +121,7 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 [h2]Server requirements[/h2]
 [list]
 [*]Map name [b]mg_trenchwarfare[/b], game type Custom. [code]host_workshop_map <id>[/code]
-[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 60-minute rounds, no buying, solid team-mates, no C4, no bots ([b]bot_quota 0[/b]). They are one list (CVARS) at the top of the script.
+[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 8-minute rounds, a 42-minute time limit (the round in play is finished: 50 minutes at most), no buying, solid team-mates, no C4, no bots ([b]bot_quota 0[/b]). They are one list (CVARS) at the top of the script.
 [*]The script holds pilots (shrunk, frozen, on a chase camera) while they fly and plotters frozen at the table. Plugins likely to conflict: AFK managers that judge by position, anti-stuck / noblock, third-person or FOV changers, loadout givers, no-respawn modes, spawn protection, team-kill punishment, and anything that blocks scripted damage.
 [*]Rain is off by default; [b]ent_fire tw_rain FireUser1[/b] starts it, [b]FireUser2[/b] stops it.
 [*]Server load: the console prints [b][tw] perf: ... ms/tick avg[/b] once a minute.

@@ -30,10 +30,10 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
 ## How to play
 
 - Everyone spawns in the briefing room, gets an orders sheet and is sent to their post: 4 s on the first spawn, 1.5 s after each
-  respawn. Respawn is on; rounds last 60 minutes.
+  respawn. Respawn is on; rounds last 8 minutes, a map 50 at most.
 - Roles are drawn for you; a chat command sets your preference. In the briefing room the change is immediate; in the field it applies
   at your next deploy.
-- **The wood** opens after 15 enemy kills or 4 minutes. **The mine galleries** open after 30 kills or 8 minutes. Each opening comes
+- **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):
 

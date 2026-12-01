@@ -16,7 +16,7 @@ usage (from the project folder):
             lips, sap mouths; docs/REVIEW_WORLD_2.md "Seams") -> 5_world_3 (patch_world_3: CT air-lane poplars, pit_t_2's shell rack,
             the pool poplar, crater pool rims; docs/REVIEW_WORLD_3.md) -> 6_sounds (patch_sounds, step 8: the sound entities; skipped
             with a note while tools/patch_sounds.py does not exist) -> 7_nav (patch_nav, step 4, reading the staged models in out/addon
-            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 9_user
+            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 9_user
             (tools/user_edits.py apply: the user's Hammer edits, 18 Nov 2026)
             = the final map.
             Then the radar is re-made from the final map (tools/make_radar.py --vmap <final>, tools/check_radar.py; outputs are
@@ -77,7 +77,7 @@ MAP_REL = 'maps/mg_trenchwarfare.vmap'
 BASE = dict(crc32='2e3f90d0', size=67206918, sha256='9fb68e43ff31e7f87b129909489b0c1a594c2e83e66eaa07440ed6da0da5f73f')
 # earlier steps' own outputs (default flags), for the determinism comparison
 REFS = {'1_world_1': 'mg_trenchwarfare_patched.vmap', '2_models': 'mg_trenchwarfare_models.vmap', '3_terrain': 'mg_trenchwarfare_terrain.vmap'}
-STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16)   # 16 = the short front (sight pictures, plotting board); 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
+STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17)   # 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
 OPTIONAL_LISTS = (8, 10, 11, 12, 13, 14)
 PY = sys.executable
 OLD_BAT_LOG = r'C:\source1\cs2port\logs\mg_trenchwarfare_applied.txt'
@@ -161,6 +161,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '6_sounds': [],
     '7_nav': [],
     '8_fog': [],
+    '8s_start': [],
     '9_user': [],
 }
 SOUNDS_TOOL = os.path.join(HERE, 'patch_sounds.py')
@@ -310,6 +311,9 @@ def chain(a):
                    '--report', os.path.join(CHAIN, '7_nav.report.json')], '7_nav.targets.json'),
         ('8_fog', [PY, '-u', 'tools/patch_fog_2.py', '--no-guard', '--targets', os.path.join(CHAIN, '8_fog.targets.json'),
                    '--report', os.path.join(CHAIN, '8_fog.report.json')], '8_fog.targets.json'),      # 17 Nov 2026: gentle fog back
+        # 1 Dec 2026: the start cameras' scenes (entities only)
+        ('8s_start', [PY, '-u', 'tools/patch_start.py', '--no-guard', '--targets', os.path.join(CHAIN, '8s_start.targets.json'),
+                      '--report', os.path.join(CHAIN, '8s_start.report.json')], '8s_start.targets.json'),
         # 18 Nov 2026: the user's Hammer edits (user_edits.json) last, so they win over everything generated
         ('9_user', [PY, '-u', 'tools/user_edits.py', 'apply', '--targets', os.path.join(CHAIN, '9_user.targets.json'),
                     '--report', os.path.join(CHAIN, '9_user.report.json')], '9_user.targets.json'),

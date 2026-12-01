@@ -173,7 +173,7 @@ are not validated offline.
 | `mp_respawn_on_death_ct 1` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_respawn_immunitytime 0` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_freezetime 0` | script OnActivate | OK | CONFIG.CVARS |
-| `mp_roundtime 60` | script OnActivate | OK | CONFIG.CVARS |
+| `mp_roundtime 8`, `mp_timelimit 42` (50 minutes at most) | script OnActivate | OK | CONFIG.CVARS |
 | `mp_buy_anywhere 0` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_buytime 0` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_death_drop_gun 0` | script OnActivate | OK | CONFIG.CVARS |

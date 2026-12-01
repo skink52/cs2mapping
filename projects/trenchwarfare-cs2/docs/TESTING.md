@@ -44,7 +44,7 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 - [ ] C1. `map mg_trenchwarfare`. Console: `[tw] points: trench 20/20, heal 3/3, plane spawns 5/5, aircraft 5/5`. Send the line if a number differs. Record: R.
 - [ ] C2. No `[tw] error in ...` line, ever, in any section. Send each with what you were doing. Record: R.
 - [ ] C3. You spawn in the briefing room with the orders sheet (role, three lines, countdown from 4). Then you are at your post with the role banner. Record: R.
-- [ ] C4. The cvars applied: `mp_roundtime` 60, `mp_freezetime` 0, respawn on death, no buy menu. Record: R.
+- [ ] C4. The cvars applied: `mp_roundtime` 8, `mp_timelimit` 42 (locally; a server may set its own), `mp_freezetime` 0, respawn on death, no buy menu. Record: R.
 - [ ] C5. `mp_restartgame 1` twice, once while flying and once at the map table. Expect normal scale, walking, camera back, no frozen pawn. Record: R.
 - [ ] C6. After a minute: `[tw] perf: X ms/tick avg, Y ms max, ... longest gap between thinks Z ms, errors 0`. Send the line. Record: R.
 
@@ -111,8 +111,8 @@ I1-I6 apply only with `BOTS_ON: true`.
 ## J. Unlock blockers (wood and mine galleries)
 
 - [ ] J1. At round start the planks stand at the woods ladder (north end of the fire trench, `!pos` near y 2790) and in both sap mouths (south end of the support trench, y -2808). You cannot pass. Record: R.
-- [ ] J2. After 15 kills or 4 minutes: a blast, the headline "THE WAY TO THE WOOD IS OPEN", the planks gone, and the ladder climbable on both sides. Record: R.
-- [ ] J3. After 30 kills or 8 minutes: "THE MINE GALLERIES ARE OPEN", the sap planks gone. Record: R.
+- [ ] J2. After 15 kills or 2 minutes: a blast, the headline "THE WAY TO THE WOOD IS OPEN", the planks gone, and the ladder climbable on both sides. Record: R.
+- [ ] J3. After 30 kills or 4 minutes: "THE MINE GALLERIES ARE OPEN", the sap planks gone. Record: R.
 - [ ] J4. `mp_restartgame 1` after both opened. Expect every blocker back and closed. Record: R.
 
 ## K. Sap tunnels
@@ -211,6 +211,10 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] X3. Fog: clearly there from the fire step; enemy fire trench still readable. Too much / too little: `ent_fire tw_mist SetFogMaxOpacity 0.4 .. 0.8`. Record: the value you like.
 - [ ] X4. No man's land: full and broken; nothing floats; lanes of fire still open. Record: R.
 - [ ] X5. Sandbags and trench props: none hanging or buried (`!pos`). Record: R.
+- [ ] X8. Start cameras: team select in the mine chamber (Germans left, British right, feet on the floor, lanterns lit, nobody standing in a prop);
+  team intros and end of match inside the hangars with the aircraft behind, feet on the grass. Record: R (too dark / bright, anything floating).
+- [ ] X9. A round lasts 8 minutes and the next one starts; the wood opens by 2 minutes, the mines by 4. Record: R.
+- [ ] X7. First-person sleeves, both sides, every uniform: no pink at either cuff, no gap between sleeve and glove. Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
 ## Results

@@ -2,7 +2,21 @@
 
 Read this first when resuming. Newest state at the top.
 
-## Resume here: final touches (1 Dec 2026)
+## Resume here: sleeves, start cameras, 8-minute rounds (1-2 Dec 2026)
+
+State: deployed 1 Dec 23:50 (gate PASS), assets + entity compile 23:52 (0 failed; 736 -> 785 entities, nothing else in the vpk changed). Not seen in game (TESTING X7-X9).
+- **Sleeves** (skink52: pink teeth on the British left cuff): the sleeve meshes kept 15 skin triangles past the hem (gb 11, de 4) and hem
+  triangles on skin texels, on all four cuffs. `tools/fix_sleeve_skin.py` drops the teeth and paints the skin texels as cloth (`out/sleeves/`).
+- **Start cameras** (skink52: boring, players float): the anchors stood 64 u over the lobby floor. `tools/patch_start.py` (chain stage 8s_start,
+  entities only): team select in the mine chamber (Germans west / left, British east / right), team intros and end of match in the hangar
+  mouths with the aircraft behind; 42 `_dyn` twins and 7 dynamic lights in vis group tw_start. The prefab numbers are in its header.
+  The chamber is in play once the mines open, so a late joiner can see a fight behind the line-up.
+- **Rounds** (skink52): `mp_roundtime 8` and `mp_timelimit 42` (CS2 finishes the round in play: 50 minutes at most). A round that runs out of
+  time is a draw. Timed openings follow: wood 120 s, mines 240 s (were 240 / 480). slime-mg sets its own map time after the map loads and its
+  end-of-map vote can add 25 minutes: the 50 is only kept there by the server's settings.
+- out/step17 = the sleeves' and twins' deploy list; twins are also staged in out/addon (the gate reads them there).
+
+## Final touches (1 Dec 2026)
 
 skink52's list: rough squares on the ground, mortar pits that look escapable, fog, a fuller no man's land, floating / sunk sandbags and
 props, rifleman <-> mortar in one life, `/` commands. State: 1 Dec 19:17 gate PASS (check_seams clean, 14 / 14 scenarios), deployed (4 files, map backup `backups\deploy_20261201_191703\`); compiled 20:16: assets OK, final 567 compiled / 0 failed (52 min), 0 DELETED, nav 3,968, vpk 257 MB (was 120: the sandbags and revetments are lightmapped again). Level: compiled, not loaded in CS2. Next: TESTING group X.
