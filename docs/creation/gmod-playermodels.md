@@ -199,6 +199,13 @@ dx90 VTX. Materials are the player model's. `AddValidHands` in the addon's lua n
 (same triangles, bones, weights, checksums); **not yet seen in game** (Garry's Mod was no longer installed on 1 Dec 2026).
 Without GMod's `gmad.exe`, `gmod_publish.py` packs the .gma itself.
 
+**CS2 first-person arms** (`make_arms.py`, 1 Dec 2026): every conversion uses the template's stock gloves in first person; this cuts the
+model's own from its body DMX by skin weight (hands+fingers -> `firstperson_default_gloves_arms`, forearm and 7 u of upper arm ->
+`firstperson_sleeves`), same skeleton, bind pose and materials, nothing re-posed. All 1142 released models: 1131 compiled, 11 have no
+separate hands or forearm on one or both sides (rayman, giorno, ...); pictures of four looked right. **Not yet seen in game.** Compile notes: the
+model's compiled materials must be in the addon's game folder (a missing material is fatal, source not needed), and `resourcecompiler`
+run from `C:\source1` dies on its `pak01_dir.vpk` (run it elsewhere).
+
 ## Rights
 
 Workshop authors keep their rights, and many GMod player models are themselves ported from commercial games (batch 1 includes characters from
