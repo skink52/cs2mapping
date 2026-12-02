@@ -239,6 +239,12 @@ def shelter(lod=0, seed=0, leg=None):
             inner.F = inner.F[:, ::-1]
         inner.recompute_normals(angle=89)
         m.add(inner)
+    # the laps' edges (2 Dec 2026, skink52: detached faces seen from low down at the mouth): between the middle sheet (0.8 u in) and the
+    # front / back sheet's end there was an open ring, and a ray going up through it saw the inside of the earth mound. One ring each.
+    for xe, side in ((-16.0, -1), (16.0, 1)):
+        ring = geo.surface(np.stack([iron(np.array([xe]), 0.79)[:, 0], iron(np.array([xe]), -0.05)[:, 0]], 1), 'galv', geo.frame(seed=seed * 7 + 9))
+        if ring.face_normals()[:, 0].mean() * side < 0: ring.F = ring.F[:, ::-1]
+        ring.recompute_normals(angle=89); m.add(ring)
     # earth mound over the arch, closed at the mouth and the back; its section has one point per point of the iron's edge
     nx = 20 if lod == 0 else 6
     x_front, x_back = -L / 2, L / 2 + 10

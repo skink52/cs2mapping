@@ -224,6 +224,8 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] X15. Woods: walk toward and away from the bushes: they keep their shape (no swap to a plainer bush). Frame rate in the woods against before. Record: R.
 - [ ] X16. Scoped rifles, both sides: the eyepiece ring is solid from the player's view; the Lee-Enfield's wrist sits in the right hand and the fore-end on the left (also while reloading and working the bolt). Record: R.
 - [ ] X17. Team intros: hangar planes without pilots, noses toward the camera, propellers on the noses, nobody standing in a wing. Record: R.
+- [ ] X18. Night: the map reads as night under the sky (darker, cooler), enemies still visible across no man's land, lamps in trenches and galleries stand out; no man's land darker brown than the trenches' parapets. Record: R (too dark / bright).
+- [ ] X19. Dressing stations from low down at the mouth (crouch, look up): no light lines or gaps in the iron. Loading screen credit reads "Created by skink52 for Slime servers". Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
 ## Results

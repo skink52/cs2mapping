@@ -4,7 +4,7 @@ Read this first when resuming. Newest state at the top.
 
 ## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
 
-State: deployed 2 Dec 13:51 with skink52's 12:46 Hammer save, the rifles and the hangar planes (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_135128.json), full map compile 14:38 (46 min, 568 compiled, 0 failed, 3,941 nav areas). Not seen in game (TESTING X10-X17).
+State: deployed 2 Dec 16:19 with the night light, darker no man's land, shelter laps, loading credit (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_161934.json; the skybox map replaced with --force-vmap, backed up), full map compile 17:02 (41 min, 568 compiled, 0 failed) + 3D skybox 17:13 (15 compiled, 0 failed). Not seen in game (TESTING X10-X19).
 - **Dressing stations** (skink52: z-fighting inside, a gap between the front and the walls): `p_trench.shelter` laid three iron sheets
   overlapping in one surface with an outside sheet 0.5 u off, and the mouth's earth did not share the iron's edge. Now the middle sheet laps
   0.8 u inside the others, nothing is doubled, the mouth starts on the iron's own edge vertices, earth stands behind the planks' joints, and
@@ -26,6 +26,16 @@ State: deployed 2 Dec 13:51 with skink52's 12:46 Hammer save, the rifles and the
   from the static plane_dr1 / plane_spad7 (own `_parked` SMD + LODs; the flyable `_dyn` keeps its pilot), out/step20. skink52 moved props in
   Hammer (capture 3, 12 edits, incl. both Dr.Is turned to the camera); `tools/hangar_planes.py` (capture 4) turns the SPADs 180 and keeps all
   four propellers on their noses.
+- **Night light** (skink52: the sky is night, the map too bright): tw_sun 1.6 / 196 202 210 -> 0.75 / 160 176 205 (sky light 1.6 -> 0.65,
+  112 124 150), auto exposure 0.6-1.8 -> 0.45-1.05 (it would have brightened the darker map back), ground mist 164 166 158 -> 84 90 102
+  (make_map.py and patch_fog_2.GRADIENT); the 3D skybox's own light_environment the same (`tools/night_skybox.py`, out/step21). The light
+  is baked: a change is a chain run + full compile.
+- **No man's land darker** (skink52): `patch_smooth.py` multiplies the battle ground's tint between the fire trenches (mud x0.70, grass
+  x0.88, fading over 220 u); `--no-darken` leaves it.
+- **Shelter laps**: the middle iron sheet's 0.8-u lap left an open ring at x +-16; seen from low at the mouth, through it the inside of the
+  earth mound. Two ring faces close it (`p_trench.shelter`).
+- **Loading screen**: credit `Created by skink52 for Slime servers` (game maps/mg_trenchwarfare.txt, out/step21); slide 2 redrawn (it still
+  showed the old 8 / 4 minute openings).
 - **AWP / SSG 08** (skink52 asked for 3 / 10 unless their damage is already the same): it is: both 88, every stat equal but the clip (5 and
   10 rounds). Left as they are.
 - A changed static prop needs the full map compile (its mesh is merged into the world). out/step18 = the deploy list.

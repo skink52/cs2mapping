@@ -39,7 +39,7 @@ CUBEMAP = dict(cubemapfogstartdistance='400', cubemapfogenddistance='9000', cube
                cubemapheightfog='0', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2')
 # 18 Nov 2026 (round 2): CS2 has no volumetric fog (csgo.fgd @exclude env_volumetric_fog_controller): a controller is removed and
 # replaced by env_gradient_fog, CS2's coloured distance / height fog (one per map) = make_map.py's tw_mist
-GRADIENT = [('targetname', 'tw_mist'), ('fogcolor', '164 166 158'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.62'), ('fogstart', '120'),
+GRADIENT = [('targetname', 'tw_mist'), ('fogcolor', '84 90 102'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.62'), ('fogstart', '120'),
             ('fogend', '5200'), ('fogfalloffexponent', '1.0'), ('heightfog', '0'), ('fogstartheight', '-250'), ('fogendheight', '900'),
             ('fogverticalexponent', '1.5'), ('fadetime', '1.0'), ('farz', '-1'), ('StartDisabled', '0')]
 VFOG_AT = (192.0, 0.0, 2000.0)

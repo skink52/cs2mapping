@@ -13,6 +13,7 @@ Changes, in tw_gen meshes whose only material is one of the two ground blends (t
             sheet edge shades. Trench floors get their own (ground_low). Walls (steep faces) keep theirs. Tangents made square to them.
   uv        the world-planar x / y projection on every ground face (a face steeper than 45 degrees had switched axis: a stretched square)
   paint     blend and tint of the 16-u tiles blurred a little, per material (no stair-steps where mud, wet and grass meet)
+  nml       the battle ground's tint darker in no man's land (2 Dec 2026; NML_MUD / NML_GRASS; --no-darken leaves it)
 Geometry is not touched. Level: "simulated". AI-generated (Claude) for skink52.
 """
 import argparse, json, os, sys, time, zlib
@@ -26,6 +27,31 @@ V, LY, safepath, dmx = PT.V, PT.LY, PT.safepath, PT.dmx
 CELL, X0, Y0, NX, NY = PT.CELL, PT.X0, PT.Y0, PT.NX, PT.NY
 SIGMA = 1.35                    # cells (16 u): the normals' blur on the fine ground
 NZ_MIN = 0.45                   # steeper faces are walls
+
+
+# no man's land darker (2 Dec 2026, skink52: "make the dirt darker in no man's land"): the battle blend's tint between the two fire trenches,
+# mud (blend x 0) by NML_MUD, grass by NML_GRASS, fading out over NML_FADE u toward the fire trenches and the battle zone's ends
+NML_MUD, NML_GRASS, NML_FADE = 0.30, 0.12, 220.0
+
+
+def nml_weight(x, y):
+    ex = np.clip((LY.XF - LY.HW - 30 - np.abs(x)) / NML_FADE, 0, 1)
+    ey = np.clip((LY.fy(3350) - np.abs(y)) / NML_FADE, 0, 1)
+    return ex * ey
+
+
+def nml_dark(m, fst, P, vdi, evi, evd, hs):
+    """darken every face-vertex of one battle-blend mesh by its place in no man's land; returns how many changed"""
+    bp = PT.sdata(m, fst['VertexPaintBlendParams:0']); tc = PT.sdata(m, fst['VertexPaintTintColor:0'])
+    BB = np.array(bp[2], float); CC = np.array(tc[2], float)
+    e = evd[hs]; v = vdi[evi[hs]]
+    w = nml_weight(P[v, 0], P[v, 1])
+    if not (w > 0).any(): return 0
+    g = np.clip(BB[e, 0], 0, 1)
+    f = 1.0 - w * (NML_MUD * (1 - g) + NML_GRASS * g)
+    CC[e, :3] = CC[e, :3] * f[:, None]
+    tc[2] = CC.tolist()
+    return int((w > 0).sum())
 
 
 def lattice_normals(H, sig):
@@ -69,8 +95,9 @@ def visible_ground(tiles):
 def main(argv=None):
     ap = argparse.ArgumentParser(description='smooth ground normals')
     ap.add_argument('--in', dest='inp', required=True); ap.add_argument('--out', required=True)
-    ap.add_argument('--targets'); ap.add_argument('--report')
+    ap.add_argument('--targets'); ap.add_argument('--report'); ap.add_argument('--no-darken', action='store_true')
     a = ap.parse_args(argv)
+    darken = not a.no_darken
     outp = os.path.abspath(a.out)
     if not safepath.inside(PT.OUT, outp) or os.path.normcase(outp) == os.path.normcase(os.path.abspath(a.inp)):
         sys.exit('patch_smooth: --out must be under %s and not the input' % PT.OUT)
@@ -169,13 +196,15 @@ def main(argv=None):
             q = blur[t['mat']][ii, jj]
             BB[e] = q[:, :4]; CC[e] = q[:, 4:]
             bp[2] = BB.tolist(); tc[2] = CC.tolist()
+        if mats[0] == PT.BLEND_BATTLE and 'VertexPaintTintColor:0' in fst and darken:
+            stat['nml_darkened'] = stat.get('nml_darkened', 0) + nml_dark(m, fst, P, vdi, evi, evd, hs)
         stat['tiles' if t is not None else 'sheets'] += 1
         T['modify'][str(m.g(n, b'nodeID'))] = dict(i=n, fields=['mesh'], why='smooth ground normals, planar uv, softened paint (no geometry)')
     nbytes = m.save(outp)
     T['output'] = outp
     json.dump(T, open(tp, 'w'), indent=1); json.dump(dict(tool='tools/patch_smooth.py', **stat), open(rp, 'w'), indent=1)
-    print('patched map: %s (%d bytes); %d tiles and %d sheets, %d ground faces, %d wall faces left; %.1f s'
-          % (outp, nbytes, stat['tiles'], stat['sheets'], stat['faces'], stat['walls_kept'], time.time() - t0))
+    print('patched map: %s (%d bytes); %d tiles and %d sheets, %d ground faces, %d wall faces left; %d face-vertices darkened in no man\'s land; %.1f s'
+          % (outp, nbytes, stat['tiles'], stat['sheets'], stat['faces'], stat['walls_kept'], stat.get('nml_darkened', 0), time.time() - t0))
 
 
 if __name__ == '__main__':

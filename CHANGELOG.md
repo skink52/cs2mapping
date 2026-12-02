@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-02 [trenchwarfare] Night: moonlight at under half the old sun, cooler sky light, auto exposure held at 0.45-1.05, darker mist, the 3D skybox lit the same (`night_skybox.py`); no man's land ground darker (`patch_smooth.py`); the dressing stations' iron laps closed; loading credit "Created by skink52 for Slime servers" and slide 2's opening times redrawn. Compiled, not seen in game.
 - 2026-12-02 [trenchwarfare] Scoped rifles: the eyepiece ring was built inside out (`scope2.lens_end`, fixed in the builder; shipped models turned by `fix_rifles.py`), the Lee-Enfield lowered 1.5 u into the hands; parked hangar planes without pilots (`parked_planes.py`) and facing the team cameras with their propellers on the noses (`hangar_planes.py`); skink52's Hammer prop moves captured. Compiled, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: TF2 Scout, Soldier and Demoman (`tf2_scout`, `tf2_soldier`, `tf2_demoman`) added on request, completing the nine classes; own first-person arms. Compiled, looked at, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: TF2 Medic (`tf2_medic`, from the TF2 pack already used for five classes) added on request, own first-person arms. Compiled, looked at, not seen in game.
