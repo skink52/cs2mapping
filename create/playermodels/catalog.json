@@ -23222,6 +23222,18 @@
    "mdl": "models/player/xrd/milia/milia_p.mdl",
    "name": "Guilty Gear Xrd: Millia Rage",
    "mode": "ownarms"
+  },
+  {
+   "id": 600596739,
+   "title": "Starkiller : TFU2 Kamino PlayerModel",
+   "author": "NightShadowR",
+   "chosen": true,
+   "batch": 15,
+   "looked_at": 15,
+   "slug": "starkiller_kamino",
+   "mdl": "models/grealms/starkiller/starkiller_kamino.mdl",
+   "name": "Star Wars TFU2: Starkiller (Kamino)",
+   "mode": "ownarms"
   }
  ]
 }
