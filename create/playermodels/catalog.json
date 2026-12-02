@@ -23234,6 +23234,17 @@
    "mdl": "models/grealms/starkiller/starkiller_kamino.mdl",
    "name": "Star Wars TFU2: Starkiller (Kamino)",
    "mode": "ownarms"
+  },
+  {
+   "id": 352668843,
+   "title": "TF2 Player Model Pack",
+   "author": "Eligia",
+   "chosen": true,
+   "batch": 15,
+   "slug": "tf2_medic",
+   "mdl": "models/player/medicplayer/medic.mdl",
+   "name": "Medic (TF2)",
+   "fun": true
   }
  ]
 }
