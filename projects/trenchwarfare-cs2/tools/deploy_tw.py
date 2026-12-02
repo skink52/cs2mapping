@@ -16,7 +16,7 @@ usage (from the project folder):
             lips, sap mouths; docs/REVIEW_WORLD_2.md "Seams") -> 5_world_3 (patch_world_3: CT air-lane poplars, pit_t_2's shell rack,
             the pool poplar, crater pool rims; docs/REVIEW_WORLD_3.md) -> 6_sounds (patch_sounds, step 8: the sound entities; skipped
             with a note while tools/patch_sounds.py does not exist) -> 7_nav (patch_nav, step 4, reading the staged models in out/addon
-            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 9_user
+            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 9_user -> 9s_signs (patch_signs, 2 Dec 2026)
             (tools/user_edits.py apply: the user's Hammer edits, 18 Nov 2026)
             = the final map.
             Then the radar is re-made from the final map (tools/make_radar.py --vmap <final>, tools/check_radar.py; outputs are
@@ -163,6 +163,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '8_fog': [],
     '8s_start': [],
     '9_user': [],
+    '9s_signs': [],
 }
 SOUNDS_TOOL = os.path.join(HERE, 'patch_sounds.py')
 # step 8's radar is drawn from the map: re-made from the final chained map (its outputs are step 8's staging: out/addon, out/game)
@@ -317,6 +318,9 @@ def chain(a):
         # 18 Nov 2026: the user's Hammer edits (user_edits.json) last, so they win over everything generated
         ('9_user', [PY, '-u', 'tools/user_edits.py', 'apply', '--targets', os.path.join(CHAIN, '9_user.targets.json'),
                     '--report', os.path.join(CHAIN, '9_user.report.json')], '9_user.targets.json'),
+        # 2 Dec 2026: signs out of the props they stood in (after the user's edits, so a sign moved in Hammer is cleared where it was left)
+        ('9s_signs', [PY, '-u', 'tools/patch_signs.py', '--no-guard', '--targets', os.path.join(CHAIN, '9s_signs.targets.json'),
+                      '--report', os.path.join(CHAIN, '9s_signs.report.json')], '9s_signs.targets.json'),
     ]
     prev = dict(path=src, **h0)
     for name, cmd, tfile in stages:

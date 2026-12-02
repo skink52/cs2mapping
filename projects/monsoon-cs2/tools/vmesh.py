@@ -1,4 +1,5 @@
 """Hammer CMapMesh writer supporting open meshes (boundary half-edges with face -1, as Valve's own maps use)."""
+import math
 import numpy as np
 from dmx import Element, T_ELEMENT, T_INT, T_FLOAT, T_BOOL, T_STRING, T_COLOR, T_VEC2, T_VEC3, T_VEC4, T_UINT64, ARRAY
 import vmaplib
@@ -46,11 +47,13 @@ def split_pinches(verts, faces, paint=None, tint=None):
     return verts, new, paint, tint, len(extra)
 
 
-def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None):
+def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None, smooth=None):
     """verts (n,3); faces: list of index loops CCW seen from the visible side; open boundaries allowed (manifold edges; vertices
     where face fans only touch are split by split_pinches). uvs: optional per face a list of (u, v) per corner, in texture repeats
     (the default is a world-aligned planar projection per face, which seams wherever the dominant axis changes: on an organic mesh
-    such as a cave wall give your own); the tangent then follows the uv's u direction."""
+    such as a cave wall give your own); the tangent then follows the uv's u direction.
+    smooth: an angle in degrees: each corner's normal is the area-weighted mean of the faces round its vertex that lie within that angle
+    of its own face (a mesh stores its normals and Hammer keeps them, so without this every face shades flat). None: flat (as before)."""
     verts, faces, paint, tint, _ = split_pinches(verts, faces, paint, tint)
     verts = np.asarray(verts, float)
     mats = sorted(set(face_mats))
@@ -104,7 +107,7 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
         if E_face[i] < 0: v_edge[src[i]] = i
     f_edge = [int(remap[face_first[f]]) for f in range(len(faces))]
     # per-face normals (Newell) and world-aligned axes
-    fn, fu, fv = [], [], []
+    fn, fu, fv, fa = [], [], [], []
     for loop in faces:
         p = verts[loop]
         q = np.roll(p, -1, axis=0)
@@ -115,8 +118,18 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
         if ax == 2: u, v = (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
         elif ax == 0: u, v = (0.0, 1.0, 0.0), (0.0, 0.0, -1.0)
         else: u, v = (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
-        fn.append(tuple(nrm)); fu.append(u); fv.append(v)
+        fn.append(tuple(nrm)); fu.append(u); fv.append(v); fa.append(l)
     tex = np.zeros((nhe, 2)); nrm_ = np.zeros((nhe, 3)); tan = np.zeros((nhe, 4))
+    vsm = None
+    if smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
+        cs_ = math.cos(math.radians(smooth)); FN = np.array(fn); FA = np.array(fa)
+        round_ = [[] for _ in range(len(verts))]
+        for f, loop in enumerate(faces):
+            for v in loop: round_[v].append(f)
+        def vsm(v, f):
+            g = [h for h in round_[v] if np.dot(FN[h], FN[f]) >= cs_]
+            n_ = (FN[g] * FA[g][:, None]).sum(0); l_ = np.linalg.norm(n_)
+            return n_ / l_ if l_ > 1e-12 else FN[f]
     if uvs is not None:
         he_uv = np.zeros((nfh, 2))
         for f, loop in enumerate(faces):
@@ -135,7 +148,7 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
         if f < 0: continue
         p = verts[E_dest[i]]
         tw, th = TEX_SIZE.get(face_mats[f], (1024, 1024))
-        nrm_[i] = fn[f]
+        nrm_[i] = fn[f] if vsm is None else vsm(E_dest[i], f)
         if uvs is not None:
             tex[i] = he_uv[order[i]]
             w = -1.0 if np.dot(np.cross(fn[f], ftan[f]), fv[f]) < 0 else 1.0
@@ -143,7 +156,10 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
             continue
         tex[i] = (np.dot(p, fu[f]) / (tw * scale), np.dot(p, fv[f]) / (th * scale))
         w = -1.0 if np.dot(np.cross(fn[f], fu[f]), fv[f]) < 0 else 1.0
-        tan[i] = fu[f] + (w,)
+        if vsm is None: tan[i] = fu[f] + (w,)
+        else:                                               # the tangent square to the smoothed normal
+            tu = np.array(fu[f]) - nrm_[i] * np.dot(fu[f], nrm_[i]); l_ = np.linalg.norm(tu)
+            tan[i] = tuple(tu / l_ if l_ > 1e-9 else fu[f]) + (w,)
     nf = len(faces)
     m = Element('CDmePolygonMesh', 'meshData')
     m.attrs = [

@@ -1472,6 +1472,632 @@
      "note": "propeller kept on its plane's nose (Claude, skink52 2 Dec 2026)"
     }
    ]
+  },
+  {
+   "date": "2026-12-02 17:29",
+   "from_sha256": "730b16ff2752877eafd7efdec905ea1785b7347bba500de77c1a1ca327711bea",
+   "against_sha256": "67f61807f05e8e24a2afdff5350bef2df96811a8a66fd27344bec5266a831a79",
+   "edits": [
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       1001.44,
+       -1352.0,
+       -260.61
+      ],
+      "angles": [
+       0.0,
+       -0.09,
+       -1.07
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      984.0,
+      -1352.0,
+      -260.61
+     ],
+     "to_angles": [
+      0.0,
+      359.91,
+      -1.07
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       1045.98,
+       -1352.0,
+       -260.59
+      ],
+      "angles": [
+       0.0,
+       -0.61,
+       -1.22
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      1062.0,
+      -1352.0,
+      -260.59
+     ],
+     "to_angles": [
+      0.0,
+      359.39,
+      -1.22
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       1668.3,
+       -1352.0,
+       -259.8
+      ],
+      "angles": [
+       0.0,
+       1.8,
+       1.45
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      1642.0,
+      -1352.0,
+      -259.8
+     ],
+     "to_angles": [
+      0.0,
+      1.8,
+      1.45
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1671.96,
+       -1352.0,
+       -261.04
+      ],
+      "angles": [
+       0.0,
+       1.97,
+       -0.26
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      -1640.0,
+      -1352.0,
+      -261.04
+     ],
+     "to_angles": [
+      0.0,
+      1.97,
+      -0.26
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1010.85,
+       -1352.0,
+       -259.61
+      ],
+      "angles": [
+       0.0,
+       -0.57,
+       1.29
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      -984.0,
+      -1352.0,
+      -259.61
+     ],
+     "to_angles": [
+      0.0,
+      359.43,
+      1.29
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       436.14,
+       -1528.0,
+       -260.53
+      ],
+      "angles": [
+       0.0,
+       1.49,
+       1.26
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      426.0,
+      -1528.0,
+      -260.53
+     ],
+     "to_angles": [
+      0.0,
+      1.49,
+      1.26
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       482.82,
+       -1528.0,
+       -259.98
+      ],
+      "angles": [
+       0.0,
+       -1.07,
+       1.3
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      502.0,
+      -1528.0,
+      -259.98
+     ],
+     "to_angles": [
+      0.0,
+      358.93,
+      1.3
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1441.05,
+       -1528.0,
+       -260.04
+      ],
+      "angles": [
+       0.0,
+       -0.08,
+       1.38
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      -1460.0,
+      -1528.0,
+      -260.04
+     ],
+     "to_angles": [
+      0.0,
+      359.92,
+      1.38
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1394.5,
+       -1528.0,
+       -259.97
+      ],
+      "angles": [
+       0.0,
+       -1.74,
+       1.08
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      -1374.0,
+      -1528.0,
+      -259.97
+     ],
+     "to_angles": [
+      0.0,
+      358.26,
+      1.08
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -471.07,
+       -1528.0,
+       -259.77
+      ],
+      "angles": [
+       0.0,
+       1.66,
+       0.09
+      ],
+      "scales": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "to": [
+      -500.0,
+      -1528.0,
+      -259.77
+     ],
+     "to_angles": [
+      0.0,
+      1.66,
+      0.09
+     ],
+     "to_scales": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       1016.0,
+       -1280.0,
+       -260.43
+      ],
+      "angles": [
+       0.0,
+       -0.42,
+       -0.71
+      ],
+      "scales": [
+       1.0,
+       0.8,
+       1.0
+      ]
+     },
+     "to": [
+      1016.0,
+      -1240.0,
+      -260.43
+     ],
+     "to_angles": [
+      0.0,
+      269.58,
+      -0.71
+     ],
+     "to_scales": [
+      1.0,
+      0.8,
+      1.0
+     ]
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1032.0,
+       -1280.0,
+       -259.89
+      ],
+      "angles": [
+       0.0,
+       -1.83,
+       -0.79
+      ],
+      "scales": [
+       1.0,
+       0.8,
+       1.0
+      ]
+     },
+     "to": [
+      -1022.0,
+      -1250.0,
+      -259.89
+     ],
+     "to_angles": [
+      0.0,
+      268.17,
+      -0.79
+     ],
+     "to_scales": [
+      1.0,
+      0.8,
+      1.0
+     ]
+    },
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       456.0,
+       -1592.0,
+       -260.16
+      ],
+      "angles": [
+       0.0,
+       -0.82,
+       1.07
+      ],
+      "scales": [
+       1.0,
+       0.6,
+       1.0
+      ]
+     }
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -472.0,
+       -1592.0,
+       -260.29
+      ],
+      "angles": [
+       0.0,
+       1.54,
+       -0.84
+      ],
+      "scales": [
+       1.0,
+       0.6,
+       1.0
+      ]
+     },
+     "to": [
+      -498.0,
+      -1592.0,
+      -260.29
+     ],
+     "to_angles": [
+      0.0,
+      1.54,
+      -0.84
+     ],
+     "to_scales": [
+      1.0,
+      0.6,
+      1.0
+     ]
+    },
+    {
+     "op": "remove",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       1672.0,
+       -1280.0,
+       -259.14
+      ],
+      "angles": [
+       0.0,
+       -0.03,
+       0.38
+      ],
+      "scales": [
+       1.0,
+       0.8,
+       1.0
+      ]
+     }
+    },
+    {
+     "op": "edit",
+     "match": {
+      "cls": "prop_static",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "name": "",
+      "at": [
+       -1688.0,
+       -1280.0,
+       -260.9
+      ],
+      "angles": [
+       0.0,
+       0.76,
+       0.86
+      ],
+      "scales": [
+       1.0,
+       0.8,
+       1.0
+      ]
+     },
+     "to": [
+      -1714.0,
+      -1280.0,
+      -260.9
+     ],
+     "to_angles": [
+      0.0,
+      0.76,
+      0.86
+     ],
+     "to_scales": [
+      1.0,
+      0.8,
+      1.0
+     ]
+    },
+    {
+     "op": "add",
+     "keys": {
+      "classname": "prop_static",
+      "steamaudio_geometry_mode": "0",
+      "model": "models/tw/tunnel_set/tunnel_set.vmdl",
+      "rendercolor": "255 255 255",
+      "skin": "default",
+      "solid": "6",
+      "collision_override": "",
+      "bakelighting": "1",
+      "disableshadows": "0",
+      "emissive": "1",
+      "emissive_lighting_boost": "1.0",
+      "lightmapscalebias": "0",
+      "bakelightdoublesided": "0",
+      "visoccluder": "0",
+      "materialoverride": "",
+      "lodlevel": "-1",
+      "baketoworld": "0",
+      "disablemerging": "0",
+      "rendertocubemaps": "1",
+      "lightingorigin": ""
+     },
+     "at": [
+      -1648.0,
+      -1280.0,
+      -260.9
+     ],
+     "angles": [
+      0.0,
+      0.76,
+      0.86
+     ],
+     "scales": [
+      1.0,
+      0.8,
+      1.0
+     ],
+     "vg": "tw_gen"
+    }
+   ]
   }
  ]
 }

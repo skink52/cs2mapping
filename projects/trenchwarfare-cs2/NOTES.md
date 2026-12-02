@@ -4,7 +4,7 @@ Read this first when resuming. Newest state at the top.
 
 ## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
 
-State: deployed 2 Dec 16:19 with the night light, darker no man's land, shelter laps, loading credit (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_161934.json; the skybox map replaced with --force-vmap, backed up), full map compile 17:02 (41 min, 568 compiled, 0 failed) + 3D skybox 17:13 (15 compiled, 0 failed). Not seen in game (TESTING X10-X19).
+State: deployed 2 Dec 18:28 with skink52's 17:24 save (capture 5), signs (9s_signs), mines paint/normals/water, the pond fix (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_182820.json), full compile 18:54 (25 min, 573 compiled, 0 failed, 3,995 nav areas); the night light and skybox of 16:19-17:13 before it. Not seen in game (TESTING X10-X21).
 - **Dressing stations** (skink52: z-fighting inside, a gap between the front and the walls): `p_trench.shelter` laid three iron sheets
   overlapping in one surface with an outside sheet 0.5 u off, and the mouth's earth did not share the iron's edge. Now the middle sheet laps
   0.8 u inside the others, nothing is doubled, the mouth starts on the iron's own edge vertices, earth stands behind the planks' joints, and
@@ -36,6 +36,18 @@ State: deployed 2 Dec 16:19 with the night light, darker no man's land, shelter 
   earth mound. Two ring faces close it (`p_trench.shelter`).
 - **Loading screen**: credit `Created by skink52 for Slime servers` (game maps/mg_trenchwarfare.txt, out/step21); slide 2 redrawn (it still
   showed the old 8 / 4 minute openings).
+- **Signs** (skink52: intersecting other props): all 13 trench signs stood 4-8 u inside the revetment behind them (wall_sign puts them
+  3.8 u off the wall line; the revetments stand up to 6.3 u proud of it), the aerodrome signs in a parked plane. New last chain stage
+  9s_signs (`tools/patch_signs.py`, after 9_user): each sign straight out from its wall by the least that clears (4.5-10.5 u), along it
+  only if that fails (the aerodrome signs: 22-31 u). Its moves go to `out/step9/chain/9s_signs.moves.json`; `user_edits.find` reads them,
+  so a sign skink52 moves later in Hammer (recorded where 9s_signs put it) still matches at 9_user.
+- **Sap props** (skink52: "continued to be placed in the way"): checked: all 16 earlier tunnel_set moves were still in the deployed map;
+  the 17 new ones (capture 5) are sets skink52 had not moved yet. Nothing re-places a moved prop.
+- **Mines**: floor and walls on `hr_ancient_blend_groundmud03-grounddirt01-wet`, vertex painted (mud underfoot and up the wall foot, dirt
+  at the roof, stains and wet patches by tint), normals smoothed within 50 degrees (`vmesh.polymesh_open(smooth=)`, new, create/ master),
+  20 shallow pools in the galleries and cross passages (make_map, own rng MR: no other placement moved; checked: 6,763 entities identical).
+- **Crater ponds over the mines** (found 2 Dec while checking the mines): two no man's land ponds' boxes hung 30 u into the gallery at
+  y -1352 (an invisible ceiling 60 u over the floor). make_map skips a pond whose box would come within 8 u of a passage roof.
 - **AWP / SSG 08** (skink52 asked for 3 / 10 unless their damage is already the same): it is: both 88, every stat equal but the clip (5 and
   10 rounds). Left as they are.
 - A changed static prop needs the full map compile (its mesh is merged into the world). out/step18 = the deploy list.

@@ -785,6 +785,10 @@ for (cx, cy, r, dep) in sorted(LY.CRATERS.tolist(), key=lambda c: -c[2]):
     hz = LY.height(Xg, Yg)
     wl = float(hz.min()) + dep * r * 0.28
     rr = r * 0.62
+    # 2 Dec 2026: no pond over a mine passage whose box (water + 30 u of nodraw under it) would reach within 8 u of the passage roof:
+    # two hung 30 u into the gallery at y -1352 (an invisible ceiling 60 u over the floor)
+    if any(tun_in(cx + dx_, cy + dy_, strict=False) and tun_ceil(cx + dx_, cy + dy_) > wl - 38
+           for dx_ in np.linspace(-rr * 1.2, rr * 1.2, 9) for dy_ in np.linspace(-rr * 1.2, rr * 1.2, 9)): continue
     pts = [(cx + math.cos(a) * rr * (1 + 0.15 * math.sin(a * 3 + cx)), cy + math.sin(a) * rr * (1 + 0.15 * math.cos(a * 2 + cy))) for a in np.linspace(0, 2 * math.pi, 13)[:-1]]
     top = [(px, py, wl) for px, py in pts]; bot = [(px, py, wl - 30) for px, py in pts]
     verts = top + bot; n = len(pts)
@@ -1408,8 +1412,58 @@ for i, j in zip(*np.nonzero(occ)):
         if 0 <= ni < nxc and 0 <= nj < nyc and occ[ni, nj]: continue
         if portal_edge(i, j, side): continue
         tfaces.append([V(b_[0], b_[1], 0), V(a_[0], a_[1], 0), V(a_[0], a_[1], 1), V(b_[0], b_[1], 1)]); tmats.append(T_WALL)
-vmesh.mesh_node(vmesh.polymesh_open(tverts, tfaces, tmats), GROUP, bake=True, shadows=True)
+# 2 Dec 2026 (skink52: "soften normals in the sap as well as add staining etc and mud, some water in the sap too"): floor and walls on one
+# vertex-painted blend (A = mud 03, B = dirt 01): mud underfoot and up the foot of the walls, dirt toward the roof, darker stains and wet
+# patches by tint; normals smoothed within 50 degrees (floor-wall and wall-roof corners stay hard); shallow water in some of the gallery
+# and cross-passage floors, the mud round each darker. Own rng (MR): nothing generated after this moves.
+T_MINE = 'materials/de_ancient/hr_ancient_blend_groundmud03-grounddirt01-wet.vmat'
+vmesh.TEX_SIZE[T_MINE] = (1024, 1024)
+MR = np.random.RandomState(1916)
+POSTS_ = [(s_ * x_, y_ + TDY) for s_ in (-1, 1) for (x_, y_) in ((1024, -3200), (464, -3512), (1680, -3200))]
+mine_pools = []
+for (x0_, y0_, x1_, y1_, k_) in TUN:
+    if k_ not in ('gallery', 'cross'): continue
+    along_x = (x1_ - x0_) >= (y1_ - y0_)
+    L_, W_ = (x1_ - x0_, y1_ - y0_) if along_x else (y1_ - y0_, x1_ - x0_)
+    t_ = 60.0 + MR.uniform(0, 90)
+    while t_ < L_ - 60:
+        off = MR.uniform(-1, 1) * max(W_ / 2 - 26, 0); r_ = MR.uniform(13, 26); keep = MR.rand() < 0.55
+        cx_, cy_ = (x0_ + t_, (y0_ + y1_) / 2 + off) if along_x else ((x0_ + x1_) / 2 + off, y0_ + t_)
+        r_ = min(r_, W_ / 2 - 8 - abs(off))
+        if keep and r_ > 9 and min(math.hypot(cx_ - px_, cy_ - py_) for px_, py_ in POSTS_) > 80:
+            mine_pools.append((cx_, cy_, r_, MR.randint(1 << 30)))
+        t_ += 150.0 + MR.uniform(-30, 60)
+def mine_wet(x, y):
+    w = 0.0
+    for (cx_, cy_, r_, _) in mine_pools:
+        d_ = math.hypot(x - cx_, y - cy_)
+        if d_ < r_ + 28: w = max(w, 1.0 - max(d_ - r_, 0) / 28.0)
+    return w
+tflags = {v: k[2] for k, v in vid.items()}
+PA_m = np.zeros((len(tverts), 4)); TI_m = np.ones((len(tverts), 4))
+for v_, (x_, y_, z_) in enumerate(tverts):
+    n1_ = float(fbm(np.array([x_ / 140.0]), np.array([y_ / 140.0]), 4.4, 3, seed=71)[0]); n2_ = float(fbm(np.array([x_ / 45.0]), np.array([y_ / 45.0]), 8.1, 2, seed=72)[0])
+    if tflags[v_]:                                       # roof level: dry dirt, a little smoke and seepage
+        b_, t2_ = 1.0, 0.86 + 0.10 * n1_
+    else:                                                # floor level: trodden mud, dirt patches, wet stains, darker round the water
+        wv = mine_wet(x_, y_)
+        b_ = float(np.clip(0.18 + 0.45 * n1_ + 0.15 * n2_, 0, 0.65)) * (1 - wv)
+        t2_ = (0.80 + 0.12 * n1_ + 0.08 * n2_) * (1 - 0.30 * wv)
+    PA_m[v_] = (b_, 0.0, 0.35, 0.0); t2_ = float(np.clip(t2_, 0.45, 1.0)); TI_m[v_] = (t2_, t2_ * 0.97, t2_ * 0.93, 1.0)
+tmats = [T_MINE if mt in (T_FLOOR, T_WALL) else mt for mt in tmats]
+vmesh.mesh_node(vmesh.polymesh_open(tverts, tfaces, tmats, paint=PA_m, tint=TI_m, smooth=50.0), GROUP, bake=True, shadows=True)
 print('mine tunnels: %d cells, %d faces' % (occ.sum(), len(tfaces)))
+if mine_pools:                                           # the water: one flat fan per pool, 0.35 u over the highest floor under it
+    pv, pf = [], []
+    for (cx_, cy_, r_, sd_) in mine_pools:
+        a_ = np.linspace(0, 2 * math.pi, 15)[:-1]
+        rr_ = r_ * (1 + 0.18 * fbm(np.cos(a_) * 1.3, np.sin(a_) * 1.3, sd_ % 97, 2, seed=73))
+        ring = [(cx_ + math.cos(a) * r, cy_ + math.sin(a) * r) for a, r in zip(a_, rr_)]
+        z_ = max(tun_floor(px_, py_) for px_, py_ in ring + [(cx_, cy_)]) + 0.35
+        b0 = len(pv); pv.append((cx_, cy_, z_)); pv += [(px_, py_, z_) for px_, py_ in ring]
+        n_ = len(ring); pf += [[b0, b0 + 1 + k, b0 + 1 + (k + 1) % n_] for k in range(n_)]
+    vmesh.mesh_node(vmesh.polymesh_open(pv, pf, [WATER] * len(pf)), GROUP, bake=False, shadows=False)
+print('mine water: %d pools' % len(mine_pools))
 
 def tun_lamp(x, y, z, lm, col, rmax=130.0, shadows=False):
     """unshadowed baked lamp (CS2 has 4 shadow slots per overlap); range kept short of the surface and the next gallery"""

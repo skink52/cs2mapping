@@ -201,14 +201,28 @@ def capture(a):
     return 0
 
 
-def find(m, cand, d):
-    best = None
-    for i in cand:
-        p = props(m, i)
-        if p.get('classname', '') != d['cls'] or p.get('model', '') != d.get('model', '') or p.get('targetname', '') != d.get('name', ''): continue
-        dist = math.dist(m.origin(i), d['at'])
-        if dist <= TOL and (best is None or dist < best[0]): best = (dist, i)
-    return best[1] if best else None
+SIGN_MOVES = os.path.join(STEP9, 'chain', '9s_signs.moves.json')   # chain stage 9s_signs (after this one): sign old -> new
+
+
+def find(m, cand, d, _moves=[]):
+    def at(p_):
+        best = None
+        for i in cand:
+            p = props(m, i)
+            if p.get('classname', '') != d['cls'] or p.get('model', '') != d.get('model', '') or p.get('targetname', '') != d.get('name', ''): continue
+            dist = math.dist(m.origin(i), p_)
+            if dist <= TOL and (best is None or dist < best[0]): best = (dist, i)
+        return best[1] if best else None
+    i = at(d['at'])
+    if i is None and '/sign_' in d.get('model', ''):
+        # 2 Dec 2026: a sign moved in Hammer was recorded where 9s_signs (which runs after this stage) had put it: match it where the
+        # chain has it here, the move's "old" end
+        if not _moves and os.path.isfile(SIGN_MOVES): _moves.extend(json.load(open(SIGN_MOVES, encoding='utf-8')).get('moves', []))
+        for mv in _moves:
+            if mv['model'] == d.get('model') and math.dist(mv['new'], d['at']) <= TOL:
+                i = at(mv['old'])
+                if i is not None: break
+    return i
 
 
 def apply(a):
