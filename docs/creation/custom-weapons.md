@@ -69,6 +69,12 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
   range modifier, cycle time, spread/recoil, move speed, price, kill award). `m_bHasBurstMode` turns burst off (Luger on the Glock entry).
 - Without vdata, a magazine size can be emulated by counting `OnGunFire` and strip + regive (the HUD still shows the old count).
 - A server's own vdata addon takes priority over a map's.
+- **First-person grip** (mg_trenchwarfare, 2 Dec 2026): the hands follow the stock arms animation, which closes the right hand round the
+  stock weapon's own grip (the SSG 08's vertical pistol grip reaches z -7.2 in weapon_offset space, `ag1_hand_r` at -4.5). A straight-wristed
+  rifle has to sit low enough that its wrist is in that hand: compare the cross-sections (`compare.py built` prints the bounds) and move the
+  mesh, not the bones. The Lee-Enfield needed 1.5 u down.
+- **Lathe winding**: `scope2.lathe` faces outward only when the profile runs along +x; a profile written backwards (as the rear lens lip
+  was until 2 Dec 2026) is inside out and invisible from outside.
 - **Iron-sight zoom** (Lewis/Mondragón, mg_trenchwarfare plan): 1 zoom level, FOV ~55, `m_bHideViewModelWhenZoomed false` (no scope overlay). Once vdata sets the
   magazine sizes, the script's `RIFLE_MAG` emulation goes.
 - **Swapping weapons in a slot from script:** SHIFT+E or `!swap` toggles the streak weapon and the scoped rifle, keeping ammo (mg_trenchwarfare).

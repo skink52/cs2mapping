@@ -4,7 +4,7 @@ Read this first when resuming. Newest state at the top.
 
 ## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
 
-State: deployed 2 Dec 12:01 with the bush LOD (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_120137.json; the 10:29 deploy before it), particles compiled, full map compile 12:35 (33 min, 568 compiled, 0 failed, 3,969 nav areas). Not seen in game (TESTING X10-X15).
+State: deployed 2 Dec 13:51 with skink52's 12:46 Hammer save, the rifles and the hangar planes (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_135128.json), full map compile 14:38 (46 min, 568 compiled, 0 failed, 3,941 nav areas). Not seen in game (TESTING X10-X17).
 - **Dressing stations** (skink52: z-fighting inside, a gap between the front and the walls): `p_trench.shelter` laid three iron sheets
   overlapping in one surface with an outside sheet 0.5 u off, and the mouth's earth did not share the iron's edge. Now the middle sheet laps
   0.8 u inside the others, nothing is doubled, the mouth starts on the iron's own edge vertices, earth stands behind the planks' joints, and
@@ -18,6 +18,14 @@ State: deployed 2 Dec 12:01 with the bush LOD (gate PASS; record out/step9/deplo
 - **Bushes** (skink52: the woods' bushes change noticeably in plain view): the 478 stock bushes (dogwood, viburnum) were on automatic LOD and
   swap to a much plainer mesh as you walk. `make_map.prop` pins them to LOD0 like the near trees (they still fade at 2,600-3,200 u).
   Weeds and grass (about 1,500) stay on automatic LOD.
+- **Rifles** (skink52: an invisible ring on the player side of both scopes; the CT rifle floats in the hand): `scope2.lens_end` ran the rear
+  lip's profile backwards, so the lathe built that ring inside out (fixed in the builder). `tools/fix_rifles.py` turns the shipped rings
+  (240 faces a rifle) and lowers the Lee-Enfield 1.5 u (body, hull, magazine, attachments): the arms animation grips the SSG 08's vertical
+  pistol grip, which reaches z -7.2; the Lee's wrist only reaches -3.2. out/step19.
+- **Hangar planes** (skink52: pilots spoil the team cameras; turn them to face the camera): `tools/parked_planes.py` drops the pilot pieces
+  from the static plane_dr1 / plane_spad7 (own `_parked` SMD + LODs; the flyable `_dyn` keeps its pilot), out/step20. skink52 moved props in
+  Hammer (capture 3, 12 edits, incl. both Dr.Is turned to the camera); `tools/hangar_planes.py` (capture 4) turns the SPADs 180 and keeps all
+  four propellers on their noses.
 - **AWP / SSG 08** (skink52 asked for 3 / 10 unless their damage is already the same): it is: both 88, every stat equal but the clip (5 and
   10 rounds). Left as they are.
 - A changed static prop needs the full map compile (its mesh is merged into the world). out/step18 = the deploy list.

@@ -222,6 +222,8 @@ I1-I6 apply only with `BOTS_ON: true`.
   briefing room; heard outside, hardly in the mines; `ent_fire tw_rain FireUser2` stops both. Too much / too little; frame rate on / off. Record: R.
 - [ ] X14. Rain by itself: about every other round, 2-4 minutes, gone at the next round start. Record: R.
 - [ ] X15. Woods: walk toward and away from the bushes: they keep their shape (no swap to a plainer bush). Frame rate in the woods against before. Record: R.
+- [ ] X16. Scoped rifles, both sides: the eyepiece ring is solid from the player's view; the Lee-Enfield's wrist sits in the right hand and the fore-end on the left (also while reloading and working the bolt). Record: R.
+- [ ] X17. Team intros: hangar planes without pilots, noses toward the camera, propellers on the noses, nobody standing in a wing. Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
 ## Results

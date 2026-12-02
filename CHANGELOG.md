@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-02 [trenchwarfare] Scoped rifles: the eyepiece ring was built inside out (`scope2.lens_end`, fixed in the builder; shipped models turned by `fix_rifles.py`), the Lee-Enfield lowered 1.5 u into the hands; parked hangar planes without pilots (`parked_planes.py`) and facing the team cameras with their propellers on the noses (`hangar_planes.py`); skink52's Hammer prop moves captured. Compiled, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: TF2 Scout, Soldier and Demoman (`tf2_scout`, `tf2_soldier`, `tf2_demoman`) added on request, completing the nine classes; own first-person arms. Compiled, looked at, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: TF2 Medic (`tf2_medic`, from the TF2 pack already used for five classes) added on request, own first-person arms. Compiled, looked at, not seen in game.
 - 2026-12-02 [trenchwarfare] Dressing stations without doubled walls or a gap round the mouth, the Mark IV wreck's inner faces back, the mine mouths closed, the woods' bushes pinned to full detail, rain that follows each viewer (`p_rain.py`; why the stock rain shows nothing: cs2-gotchas). Simulated and compiled, not seen in game.

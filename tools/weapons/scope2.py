@@ -61,6 +61,7 @@ def lens_end(xe, d, R, y, z, lip_mat=0):
     lip = R + 0.14
     if d > 0: prof = [(xe-0.5, R), (xe-0.45, lip), (xe+0.12, lip), (xe+0.2, lip-0.1), (xe+0.2, R-0.02), (xe-0.2, R-0.06)]
     else:     prof = [(xe+0.5, R), (xe+0.45, lip), (xe-0.12, lip), (xe-0.2, lip-0.1), (xe-0.2, R-0.02), (xe+0.2, R-0.06)]
+    if d < 0: prof = prof[::-1]          # the lathe winds by the profile's direction: run it along +x or the rear ring is inside out (2 Dec 2026)
     parts = [lathe(prof, y, z, mat=lip_mat, cap_start=False, cap_end=False)]
     parts.append(disc(xe + 0.02*d, R-0.05, y, z, d, mat=3))
     return parts
