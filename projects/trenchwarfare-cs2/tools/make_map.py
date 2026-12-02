@@ -398,7 +398,9 @@ def prop(name, x, y, z, yaw=0.0, pitch=0.0, roll=0.0, scale=(1, 1, 1), stock=Non
         if reg: PL.add(f)
     # round 2 performance (18 Nov 2026): no dynamic sun shadow from small clutter, foliage and wire, nor from trees that are not pinned
     # to a near-play LOD (the far woods); small clutter also fades out past ~3,000 u (fewer draw calls; it is unreadable there anyway)
-    lod = kw.pop('lodlevel', '-1')
+    # 2 Dec 2026 (skink52: the woods' bushes change noticeably in plain view): stock bushes swap to a much plainer LOD as you walk; pinned to
+    # LOD0 like the near trees (they still fade out past ~3,000 u, below)
+    lod = kw.pop('lodlevel', '0' if any(k in model for k in ('dogwood', 'viburnum')) else '-1')
     tree = any(k in model for k in ('tree', 'poplar', 'beech', 'maple'))
     small = probed(model, scale) and not tree
     if small or (tree and lod == '-1'): shadows = '1'

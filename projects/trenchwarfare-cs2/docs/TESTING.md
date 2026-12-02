@@ -215,6 +215,13 @@ I1-I6 apply only with `BOTS_ON: true`.
   team intros and end of match inside the hangars with the aircraft behind, feet on the grass. Record: R (too dark / bright, anything floating).
 - [ ] X9. A round lasts 8 minutes and the next one starts; the wood opens by 2 minutes, the mines by 4. Record: R.
 - [ ] X7. First-person sleeves, both sides, every uniform: no pink at either cuff, no gap between sleeve and glove. Record: R.
+- [ ] X10. Dressing stations, all four: no flicker on the walls, no gap round the mouth or at the floor, back planks closed. Record: R.
+- [ ] X11. Both Mark IV wrecks from the trenches and all round: nothing seen through. Record: R + `!pos`.
+- [ ] X12. Out of both mines: no sky or missing wall beside the timber at the mouth. Record: R.
+- [ ] X13. Rain: `ent_fire tw_rain FireUser1` (sv_cheats 1). Streaks and splashes where you stand, none in a dugout, the mines or the
+  briefing room; heard outside, hardly in the mines; `ent_fire tw_rain FireUser2` stops both. Too much / too little; frame rate on / off. Record: R.
+- [ ] X14. Rain by itself: about every other round, 2-4 minutes, gone at the next round start. Record: R.
+- [ ] X15. Woods: walk toward and away from the bushes: they keep their shape (no swap to a plainer bush). Frame rate in the woods against before. Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
 ## Results

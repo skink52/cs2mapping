@@ -861,7 +861,7 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
 GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
-            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin']
+            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain']
 FLAT = [(0, 1), (20000, 1)]     # heard everywhere at full level (csgo_mega with a flat distance curve: cs2-gotchas "play everywhere")
 
 
@@ -878,6 +878,7 @@ def events():
                    extra=('use_distance_unfiltered_stereo_mapping_curve = true', 'distance_unfiltered_stereo_mapping_curve =') + tuple(E.curve(FLAT))))
     ev.append(ev3d('tw.plane_dive', files('plane_dive'), 0.90, [(0, 1), (800, 1), (2500, 0.45), (5000, 0)]))
     ev.append(ev3d('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 1), (150, 1), (400, 0.35), (600, 0)], extra=('mixgroup = "Amb_Common"',)))
+    ev.append(ev3d('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.40, [(0, 1), (1000, 0.9), (1150, 0.35), (1300, 0)], extra=('mixgroup = "Amb_Common"',)))   # stock loop
     ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04)))
     ev.append(E._event('tw.amb.front', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['\t"%s",' % k for k in AMB_KIDS] + [']']))

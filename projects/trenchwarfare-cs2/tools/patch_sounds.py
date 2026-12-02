@@ -56,6 +56,10 @@ SND_KEYS = [('startOnSpawn', '0'), ('toLocalPlayer', '0'), ('stopOnNew', '0'), (
             ('sourceEntityName', ''), ('sourceEntityAttachment', ''), ('entityIndexSelection', '0')]
 
 
+# the rain's bed (2 Dec 2026): tw.amb.rain 900 u over the field, so its falloff reaches the ground within ~900 u and hardly the mines
+BEDS = [(x, y, 900.0) for x in (-2500.0, -1500.0, -500.0, 500.0, 1500.0, 2500.0) for y in (-1000.0, 0.0, 1000.0)]
+
+
 class Mismatch(Exception): pass
 
 
@@ -95,7 +99,7 @@ def plan(m):
 
 def new_names():
     return (['tw_whistle_attack'] + ['tw_plane_dive_%d' % i for i in range(1, DIVE_EMITTERS + 1)] +
-            ['tw_rain_tin_%s_%d' % (tg, n) for tg, n, _ in SHELTERS])
+            ['tw_rain_tin_%s_%d' % (tg, n) for tg, n, _ in SHELTERS] + ['tw_rain_bed_%d' % (i + 1) for i in range(len(BEDS))])
 
 
 def main(argv=None):
@@ -136,7 +140,12 @@ def main(argv=None):
         snd(nm, 'tw.amb.rain_tin', (x, y, z + TIN_UP), 'rain on the shelter\'s elephant iron (loop), started / stopped by %s' % RAIN_RELAY)
         m.add_conn(relay, 'OnUser1', nm, 'StartSound')
         m.add_conn(relay, 'OnUser2', nm, 'StopSound')
-    T['modify'][str(m.g(relay, b'nodeID'))] = dict(i=relay, fields=['conns'], why='rain relay also starts / stops the 6 tin loops')
+    for i, o in enumerate(BEDS):
+        nm = 'tw_rain_bed_%d' % (i + 1)
+        snd(nm, 'tw.amb.rain', o, 'rain over the field (loop), started / stopped by %s' % RAIN_RELAY)
+        m.add_conn(relay, 'OnUser1', nm, 'StartSound')
+        m.add_conn(relay, 'OnUser2', nm, 'StopSound')
+    T['modify'][str(m.g(relay, b'nodeID'))] = dict(i=relay, fields=['conns'], why='rain relay also starts / stops the tin loops and the rain bed')
     # the prefix's per-class entity counts
     counts = {}
     for e in m.entities(): counts[m.cls(e)] = counts.get(m.cls(e), 0) + 1
@@ -155,7 +164,7 @@ def main(argv=None):
     # the emitters in test/mock.mjs's entities.json shape: the mock adds them to the restaged deployed map (out/entities.json)
     with open(os.path.join(STEP, 'patch_sounds.entities.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(dict(tool='tools/patch_sounds.py', output=os.path.relpath(outp, PROJ).replace('\\', '/'), relay=RAIN_RELAY, entities=added), f, indent=1)
-    print('patched map: %s (%d bytes); %d emitters added, %d outputs on %s; %.1f s' % (outp, n, len(added), 2 * len(SHELTERS), RAIN_RELAY, time.time() - t0))
+    print('patched map: %s (%d bytes); %d emitters added, %d outputs on %s; %.1f s' % (outp, n, len(added), 2 * (len(SHELTERS) + len(BEDS)), RAIN_RELAY, time.time() - t0))
     if not a.no_guard:
         r = subprocess.run([sys.executable, os.path.join(HERE, 'patch_guard.py'), a.inp, outp, a.targets, '--strict', '--report',
                             os.path.join(STEP, 'patch_sounds.guard.json')], capture_output=True, text=True)

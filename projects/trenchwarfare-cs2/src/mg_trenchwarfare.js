@@ -106,6 +106,9 @@ const CONFIG = {
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
     { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
   ],
+  // rain (skink52, 2 Dec 2026): a round has a shower with this chance, from START (s after the round start, min..max) for LASTS seconds.
+  // The map's relay tw_rain runs it (tools/p_rain.py); CHANCE 0 = never. In game: ent_fire tw_rain FireUser1 / FireUser2.
+  RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },
   // 8-minute rounds, at most 50 minutes on the map (skink52, 1 Dec 2026): CS2 finishes the round in play when mp_timelimit runs out,
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
@@ -379,7 +382,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
-                whistles: 0, dives: 0, divesSilent: 0 };     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
+                whistles: 0, rains: 0, dives: 0, divesSilent: 0 };     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -1423,6 +1426,19 @@ function tickWhistle(t) {
   fire("tw_whistle_attack", "StartSound");
   stats.whistles++;
 }
+// a shower in some rounds: one start and one stop a round (a round that ends in the rain stops it at the next start)
+let rainOn = 0, rainOff = 0;
+function planRain(t) {
+  const R = CONFIG.RAIN, pick = (r) => r[0] + Math.random() * (r[1] - r[0]);
+  if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");      // it was raining when the round ended
+  rainOn = rainOff = 0;
+  if (Math.random() >= R.CHANCE) return;
+  rainOn = t + pick(R.START); rainOff = rainOn + pick(R.LASTS);
+}
+function tickRain(t) {
+  if (rainOn && t >= rainOn) { rainOn = 0; if (byName("tw_rain")) { fire("tw_rain", "FireUser1"); stats.rains++; } }
+  else if (!rainOn && rainOff && t >= rainOff) { rainOff = 0; if (byName("tw_rain")) fire("tw_rain", "FireUser2"); }
+}
 function tickAmbient() {
   const t = now(); if (t < nextAmbient) return;
   nextAmbient = t + CONFIG.AMBIENT_MIN + Math.random() * (CONFIG.AMBIENT_MAX - CONFIG.AMBIENT_MIN);
@@ -1767,6 +1783,7 @@ function think() {
     tickTracers(dt);
     tickAmbient();
     tickWhistle(t);
+    tickRain(t);
     tickUnlocks(t);
     aiThink(t, dt);
   } catch (e) { logErr("world", e); }
@@ -1937,6 +1954,7 @@ Instance.OnActivate(() => {
 Instance.OnRoundStart(() => {
   roundStart = now(); roundKills = 0; unlocked.clear();
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
+  planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
   // pilots and plotters of the last round: the map's aircraft are new entities, so only the pawn is put right (scale, move type, camera)
   for (const p of players.values()) {

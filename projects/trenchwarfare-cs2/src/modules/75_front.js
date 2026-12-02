@@ -27,6 +27,19 @@ function tickWhistle(t) {
   fire("tw_whistle_attack", "StartSound");
   stats.whistles++;
 }
+// a shower in some rounds: one start and one stop a round (a round that ends in the rain stops it at the next start)
+let rainOn = 0, rainOff = 0;
+function planRain(t) {
+  const R = CONFIG.RAIN, pick = (r) => r[0] + Math.random() * (r[1] - r[0]);
+  if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");      // it was raining when the round ended
+  rainOn = rainOff = 0;
+  if (Math.random() >= R.CHANCE) return;
+  rainOn = t + pick(R.START); rainOff = rainOn + pick(R.LASTS);
+}
+function tickRain(t) {
+  if (rainOn && t >= rainOn) { rainOn = 0; if (byName("tw_rain")) { fire("tw_rain", "FireUser1"); stats.rains++; } }
+  else if (!rainOn && rainOff && t >= rainOff) { rainOff = 0; if (byName("tw_rain")) fire("tw_rain", "FireUser2"); }
+}
 function tickAmbient() {
   const t = now(); if (t < nextAmbient) return;
   nextAmbient = t + CONFIG.AMBIENT_MIN + Math.random() * (CONFIG.AMBIENT_MAX - CONFIG.AMBIENT_MIN);

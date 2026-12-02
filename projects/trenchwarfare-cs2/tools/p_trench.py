@@ -188,6 +188,7 @@ SHELTER_R0, SHELTER_L, SHELTER_X = 46.0, 96.0, (-48.0, 58.0)
 # inside is 85.8 u at the crown and 83 u across a 32-u player box: room to stand on the stretchers' edges (the aisle between the two
 # stretchers is 30 u, so a player steps 7-8 u up onto one) under 72 u. The hull is 11 convex pieces round the free inside.
 SHELTER_LEG = 44.0
+SHELTER_FOOT = 4.0         # iron, planks and earth run this far under the shelter's floor (the trench floor is not level)
 
 
 def _shelter_profile(R, leg, nth, nleg):
@@ -213,31 +214,37 @@ def shelter(lod=0, seed=0, leg=None):
     nleg = int(np.ceil(leg / 6.5)) if lod == 0 else max(1, int(np.ceil(leg / 20.0)))
     prof = _shelter_profile(1.0, leg / R0, nth, nleg)          # unit profile: y and z scale with the corrugated radius below
     ccz = leg * 0.5                                             # the arch's own centre height (its inside faces turn toward it)
-    for k in range(3):
-        x0 = -L / 2 + k * 31
-        xs = np.linspace(x0, x0 + 34, (14 if lod == 0 else 4) + 1)
+
+    def iron(xs, dr):
+        """the sheet's inside: a grid over the profile and xs, dr smaller in radius; the feet run FOOT under the floor"""
         S_, X = np.meshgrid(prof[:, 2], xs, indexing='ij')
         # corrugations run around the arch (ridges along the arc), on into the legs
-        corr = 0.55 * np.sin(S_ * R0 * 2 * np.pi / 2.6 / 1.0)
+        R = R0 + 0.55 * np.sin(S_ * R0 * 2 * np.pi / 2.6 / 1.0) - dr
         on_leg = np.abs(prof[:, 0])[:, None] >= 0.999999
-        Ycs = np.where(on_leg, np.sign(prof[:, 0])[:, None] * (R0 + corr), (R0 + corr) * prof[:, 0][:, None])
-        th_ = np.clip(prof[:, 2], 0, np.pi)[:, None]
-        Zcs = np.where(on_leg, prof[:, 1][:, None] * R0, leg + (R0 + corr) * np.sin(th_) * 0.92)
-        P = np.stack([X, Ycs, Zcs], -1)
+        Y = np.where(on_leg, np.sign(prof[:, 0])[:, None] * R, R * prof[:, 0][:, None])
+        Z = np.where(on_leg, prof[:, 1][:, None] * R0, leg + R * np.sin(np.clip(prof[:, 2], 0, np.pi))[:, None] * 0.92)
+        Z[0], Z[-1] = -SHELTER_FOOT, -SHELTER_FOOT
+        return np.stack([X, Y, Z], -1)
+
+    # 2 Dec 2026 (skink52: the walls z-fight, a gap round the mouth): three sheets overlapping by 3 u lay in one surface, and an outside
+    # sheet 0.5 u off lay through the mouth's earth. Now the middle sheet laps 0.8 u inside the other two, nothing is doubled, the outside
+    # (always under the mound) is gone, and the mouth's earth starts on the iron's own edge vertices. The back runs into the planks.
+    edge = None
+    for k, (x0, x1, dr) in enumerate(((-L / 2, -16.0, 0.0), (-17.5, 17.5, 0.8), (16.0, L / 2 + 2.2, 0.0))):
+        P = iron(np.linspace(x0, x1, (14 if lod == 0 else 4) + 1), dr)
+        if k == 0: edge = P[:, 0].copy()
         inner = geo.surface(P, 'galv', geo.frame(seed=seed * 7 + k))
         cen_ = inner.V[inner.F].mean(1)
         if (inner.face_normals() * np.stack([np.zeros(len(inner.F)), -cen_[:, 1], -(cen_[:, 2] - ccz)], 1)).sum(1).mean() < 0:
             inner.F = inner.F[:, ::-1]
         inner.recompute_normals(angle=89)
         m.add(inner)
-        outer = inner.copy()
-        outer.V = outer.V.copy(); outer.V[:, 1] *= 1 + 0.5 / R0; outer.V[:, 2] = ccz + (outer.V[:, 2] - ccz) * (1 + 0.5 / R0)
-        outer.F = outer.F[:, ::-1].copy(); outer.recompute_normals(angle=89)
-        m.add(outer)
-    # earth mound over the arch, closed at the mouth and the back
-    nx, na = (20, 30) if lod == 0 else (6, 10)
+    # earth mound over the arch, closed at the mouth and the back; its section has one point per point of the iron's edge
+    nx = 20 if lod == 0 else 6
     x_front, x_back = -L / 2, L / 2 + 10
-    xs = np.linspace(x_front, x_back, nx + 1); a = np.linspace(-0.25, np.pi + 0.25, na + 1)
+    s_ = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(edge, axis=0), axis=1))])
+    a = -0.25 + s_ / s_[-1] * (np.pi + 0.5)
+    xs = np.linspace(x_front, x_back, nx + 1)
     A, X = np.meshgrid(a, xs, indexing='ij')
     def lift(A):
         """the legs raise the mound over the arch; its flanks still meet the floor at the ends of the section"""
@@ -245,38 +252,35 @@ def shelter(lod=0, seed=0, leg=None):
         return leg * s((A + 0.25) / 0.5) * s((np.pi + 0.25 - A) / 0.5)
     def mound_pt(X, A):
         Rm = R0 + 14 + 6 * fbm(X * 0.05, A * 2, 3, 3, seed=9)
-        return np.stack([X, Rm * np.cos(A) * 1.25, np.maximum(Rm * np.sin(A) * 0.9, -3) + lift(A)], -1)
+        return np.stack([X, Rm * np.cos(A) * 1.25, np.maximum(Rm * np.sin(A) * 0.9, -SHELTER_FOOT) + lift(A)], -1)
     P = mound_pt(X, A)
     mound = geo.surface(P, 'earth', geo.frame(seed=seed))
     c = mound.V[mound.F].mean(1)
     if (mound.face_normals()[:, 2] * np.sign(c[:, 2] + 1e-3)).mean() < 0: mound.F = mound.F[:, ::-1]
     mound.recompute_normals()
     m.add(mound)
-    # mouth: earth face between the iron's edge (legs and arch) and the mound, facing -x
-    th = np.linspace(-0.25, np.pi + 0.25, na + 1)
-    outer_e = mound_pt(np.full(th.shape, x_front), th)
-    lr = leg / R0                                            # the legs in units of the arch angle
-    t = th * (np.pi + 2 * lr) / np.pi - lr                   # [0, pi] spread over leg, arch, leg
-    Ri = R0 + 0.6
-    iy = np.where(t < 0, Ri, np.where(t > np.pi, -Ri, Ri * np.cos(np.clip(t, 0, np.pi))))
-    iz = np.where(t < 0, leg + t * R0, np.where(t > np.pi, leg - (t - np.pi) * R0, leg + Ri * np.sin(np.clip(t, 0, np.pi)) * 0.92))
-    inner_e = np.stack([np.full(th.shape, x_front + 0.3), iy, np.maximum(iz, -3)], -1)
-    inner_e[:, 2] = np.where((th < 0) | (th > np.pi), -3, inner_e[:, 2])
-    cap = geo.surface(np.stack([inner_e, outer_e], 1), 'earth', geo.frame(seed=seed + 5))
+    # mouth: earth face between the iron's edge (legs and arch) and the mound, facing -x, on both edges' own vertices
+    outer_e = mound_pt(np.full(a.shape, x_front), a)
+    cap = geo.surface(np.stack([edge, outer_e], 1), 'earth', geo.frame(seed=seed + 5))
     if cap.face_normals()[:, 0].mean() > 0: cap.F = cap.F[:, ::-1]
     cap.recompute_normals(angle=89); m.add(cap)
     # back: close the mound end facing +x
-    outer_b = mound_pt(np.full(th.shape, x_back), th)
-    cen = np.tile([x_back, 0, -3], (len(th), 1)).astype(float)
+    outer_b = mound_pt(np.full(a.shape, x_back), a)
+    cen = np.tile([x_back, 0, -SHELTER_FOOT], (len(a), 1)).astype(float)
     capb = geo.surface(np.stack([cen, outer_b], 1), 'earth', geo.frame(seed=seed + 6))
     if capb.face_normals()[:, 0].mean() < 0: capb.F = capb.F[:, ::-1]
     capb.recompute_normals(angle=89); m.add(capb)
-    # back wall of planks
-    z = 0
+    # earth behind the back planks: without it their 0.3-u joints showed the sky (the mound's end faces away)
+    eb = iron(np.array([L / 2 + 3.4]), -1.0)[:, 0]
+    back = geo.surface(np.stack([np.tile([L / 2 + 3.4, 0, -SHELTER_FOOT], (len(eb), 1)).astype(float), eb], 1), 'earth', geo.frame(seed=seed + 7))
+    if back.face_normals()[:, 0].mean() > 0: back.F = back.F[:, ::-1]
+    back.recompute_normals(angle=89); m.add(back)
+    # back wall of planks (the lowest one starts under the floor)
+    z = -SHELTER_FOOT
     while z < leg + 42:
         w = rng.uniform(7, 8.5)
         half = R0 if z < leg else np.sqrt(max(R0 ** 2 - ((z - leg) / 0.92) ** 2, 1))
-        m.add(geo.plank(2 * half + 4, w, 1.3, mat='wood', seg=2 if lod == 0 else 1, div=(6 if lod == 0 else 1, 1, 1), seed=seed + int(z),
+        m.add(geo.plank(2 * half + 4, w, 1.3, mat='wood', seg=2 if lod == 0 else 1, div=(6 if lod == 0 else 1, 1, 1), seed=seed + int(z + SHELTER_FOOT),
                         R=geo.euler(90, 0, 90), t=(L / 2 + 2, 0, z + w / 2), tone=rng.rand()))
         z += w + 0.3
     # sandbag header over the mouth, bedded into the mound

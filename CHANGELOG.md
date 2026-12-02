@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-02 [trenchwarfare] Dressing stations without doubled walls or a gap round the mouth, the Mark IV wreck's inner faces back, the mine mouths closed, the woods' bushes pinned to full detail, rain that follows each viewer (`p_rain.py`; why the stock rain shows nothing: cs2-gotchas). Simulated and compiled, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: Starkiller (Star Wars: The Force Unleashed II, Kamino outfit; `starkiller_kamino`) added on request, own first-person arms. Compiled, looked at, not seen in game.
 - 2026-12-02 [create] playermodels batch 15: 17 Guilty Gear characters (14 Strive, 3 Xrd), own skeleton and first-person arms. `srcmdl.py` reads TF2-style `bip_` skeletons, material names with a dot resolve as in Source, `drop_materials` leaves out full-body line layers, `fetch.py` retries failed Workshop downloads in a clean SteamCMD folder. Compiled, looked at, not seen in game.
 - 2026-12-01 [trenchwarfare] Skin off the first-person sleeves (`fix_sleeve_skin.py`), start cameras in the mine chamber and the hangars with everyone's feet on the floor (`patch_start.py`; prefab positions in cs2-gotchas), 8-minute rounds and a 42-minute time limit, timed openings at 2 and 4 minutes. Deployed, entity compile (0 failed); not seen in game.

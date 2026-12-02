@@ -2,7 +2,27 @@
 
 Read this first when resuming. Newest state at the top.
 
-## Resume here: sleeves, start cameras, 8-minute rounds (1-2 Dec 2026)
+## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
+
+State: deployed 2 Dec 12:01 with the bush LOD (gate PASS; record out/step9/deploy/mg_trenchwarfare_deploy_20261202_120137.json; the 10:29 deploy before it), particles compiled, full map compile 12:35 (33 min, 568 compiled, 0 failed, 3,969 nav areas). Not seen in game (TESTING X10-X15).
+- **Dressing stations** (skink52: z-fighting inside, a gap between the front and the walls): `p_trench.shelter` laid three iron sheets
+  overlapping in one surface with an outside sheet 0.5 u off, and the mouth's earth did not share the iron's edge. Now the middle sheet laps
+  0.8 u inside the others, nothing is doubled, the mouth starts on the iron's own edge vertices, earth stands behind the planks' joints, and
+  everything runs 4 u under the floor. Hulls unchanged.
+- **Mark IV wreck** (see-through faces from a trench): its frames' inner faces had been culled; `tools/fix_wreck_tank.py` adds them to all LODs.
+- **Mine mouths** (invisible face on the way out): the slot behind the trench's outer siding was open toward the gallery and its ground
+  cap is one-sided; `patch_seams.py` closes it with a return wall (|x| 2064..2113, y -894.5).
+- **Rain** (skink52): `tools/p_rain.py`: streaks round each viewer, off under roofs, one particle system (`tw_rain_0_0`), relay `tw_rain`
+  FireUser1 / FireUser2. The four old tiles never drew anything (cs2-gotchas). Script `CONFIG.RAIN`: half the rounds get a 2-4 minute shower.
+  Sound: `tw.amb.rain` (stock loop) on 18 `tw_rain_bed_N`, plus the tin loops over the dressing stations.
+- **Bushes** (skink52: the woods' bushes change noticeably in plain view): the 478 stock bushes (dogwood, viburnum) were on automatic LOD and
+  swap to a much plainer mesh as you walk. `make_map.prop` pins them to LOD0 like the near trees (they still fade at 2,600-3,200 u).
+  Weeds and grass (about 1,500) stay on automatic LOD.
+- **AWP / SSG 08** (skink52 asked for 3 / 10 unless their damage is already the same): it is: both 88, every stat equal but the clip (5 and
+  10 rounds). Left as they are.
+- A changed static prop needs the full map compile (its mesh is merged into the world). out/step18 = the deploy list.
+
+## Sleeves, start cameras, 8-minute rounds (1-2 Dec 2026)
 
 State: deployed 1 Dec 23:50 (gate PASS), assets + entity compile 23:52 (0 failed; 736 -> 785 entities, nothing else in the vpk changed). Not seen in game (TESTING X7-X9).
 - **Sleeves** (skink52: pink teeth on the British left cuff): the sleeve meshes kept 15 skin triangles past the hem (gb 11, de 4) and hem

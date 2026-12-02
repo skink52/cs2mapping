@@ -55,6 +55,7 @@ CAP_REACH = 30.0                     # a sheet edge this close to a wall (true d
 SNAP_UNDER = 0.3
 SAP_RISE_ROWS = (1.0, 0.75, 0.5, 0.25)
 SAP_Y = LY.TUN_PORTAL_Y
+SAP_RETURN = (2064.0, 2113.0, -84.0)   # |x| range and foot of the wall that closes the slot behind the trench's outer siding at the portal
 SAP_CAP = (2080.0, 2208.0, -2880.0 + LY.TUN_DY, -2816.0 + LY.TUN_DY)   # |x| range and y range of the terrain cut over the mouth (short front: +1920)
 
 
@@ -657,6 +658,18 @@ def apply(m, sc, P, node_of, T, log=print):
             loop = [bottom[k], bottom[k + 1], top[k + 1], top[k]]
             Pl = np.array([verts[x] for x in loop])
             if newell(Pl)[1] < 0: loop = loop[::-1]          # facing +y: toward the trench
+            faces.append(loop); vert_flag.append(True)
+        # return wall (2 Dec 2026, skink52: an invisible face coming out of the mines): the trench's outer siding starts at the portal and the
+        # slot behind it (|x| 2064..2113) is open toward the gallery, so the way out looked up at the back of the ground over it
+        row = [float(v) for v in Zc[:, jtop]]
+        rx = [SAP_RETURN[0]] + [abs(g_) for g_ in gx if SAP_RETURN[0] < abs(g_) < SAP_RETURN[1]] + [SAP_RETURN[1]]
+        rt = [float(np.interp(x, [abs(g_) for g_ in gx], row)) - 0.5 - max(0.0, abs(gx[0]) - x) * 0.15 for x in rx]
+        lo_ = []; hi_ = []
+        for x, z in zip(rx, rt):
+            lo_.append(len(verts)); verts.append((s * x, SAP_Y + 1.5, SAP_RETURN[2])); hi_.append(len(verts)); verts.append((s * x, SAP_Y + 1.5, z))
+        for k in range(len(rx) - 1):
+            loop = [lo_[k], lo_[k + 1], hi_[k + 1], hi_[k]]
+            if newell(np.array([verts[x] for x in loop]))[1] > 0: loop = loop[::-1]          # facing -y: toward the gallery
             faces.append(loop); vert_flag.append(True)
         nv = len(verts)
         _, nearest = kd.query(np.array(verts, float)[:, :2])

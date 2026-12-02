@@ -20,8 +20,8 @@ What it changes (only nodes it finds and verifies; everything is declared in the
             the user's objects and the terrain edge. Any face that touches the mask keeps every vertex exactly (bit for bit), and the
             layer fades in over FEATHER units outside those faces, so there is no seam or step at a mask edge.
   lightmap  the battlefield toolslightmapres shell (tw_gen) follows the new ground where it went lower or higher than its band.
-  fx        smoke drifting from a few fresh shell holes (cheap stock smoke, start on) and a rain tile set over the two trench systems
-            (create/fxkit.weather_tiles, start OFF; ent_fire tw_rain FireUser1 / FireUser2) - no fog particles (tw32 FPS lesson).
+  fx        smoke drifting from a few fresh shell holes (cheap stock smoke, start on) and rain round each viewer (tools/p_rain.py)
+            (start OFF; ent_fire tw_rain FireUser1 / FireUser2) - no fog particles (tw32 FPS lesson).
 Light: the user's tuned rig (light_environment, env_sky, env_cubemap_fog, post processing) is left as it is; see the report.
 """
 import argparse, json, math, os, sys, time, zlib, importlib.util
@@ -56,7 +56,7 @@ STEEP = 40.0                                  # mud on faces steeper than this s
 COS_STEEP = math.cos(math.radians(STEEP))
 MAX_CUT, MAX_FILL = 16.0, 9.0
 SMOKE_FX = 'particles/burning_fx/barrel_burning_engine_smoke_cheap.vpcf'
-RAIN_FX = 'particles/rain_fx/rain.vpcf'
+RAIN_FX = 'particles/tw/tw_rain.vpcf'
 
 
 def lat_xy():
@@ -1111,21 +1111,16 @@ def main(argv=None):
             r = fxkit.effect(SMOKE_FX, p['o'], p['name'], start=True, group='tw_gen')
             add_fx_node(m, r['nodes'][0], 'tw_gen'); fx.append(dict(kind='crater smoke', name=p['name'], o=p['o'], effect=SMOKE_FX))
             T['add'].append(dict(type='CMapEntity', **{'class': 'info_particle_system'}, name=p['name'], why='smoke drifting from a fresh shell hole'))
-        # rain over both trench systems, off at the start: tw_rain FireUser1 starts, FireUser2 stops (one relay drives both sides)
-        rt = fxkit.weather_tiles(((-2700.0, fy(-3200.0), 0.0), (-1300.0, fy(3200.0), 700.0)), kind=RAIN_FX, name='tw_rain', tile=1024.0, start=False, group='tw_gen')
-        rc = fxkit.weather_tiles(((1300.0, fy(-3200.0), 0.0), (2700.0, fy(3200.0), 700.0)), kind=RAIN_FX, name='tw_rainct', tile=1024.0, start=False, group='tw_gen')
-        relay = rt['nodes'][0]
-        import primitives as Pm
-        for node in rc['nodes'][1:]:
-            nm = node.get('entity_properties').get('targetname')
-            Pm.connect(relay, 'OnUser1', nm, 'Start', check_output=False); Pm.connect(relay, 'OnUser2', nm, 'Stop', check_output=False)
-        for node in rt['nodes'] + rc['nodes'][1:]:
+        # rain, off at the start: one particle system that rains round each viewer (tools/p_rain.py, 2 Dec 2026; the 4 tiles of the stock
+        # rain it replaces drew nothing: that particle follows func_precipitation). tw_rain FireUser1 starts, FireUser2 stops
+        rt = fxkit.weather_tiles(((-100.0, -100.0, 0.0), (100.0, 100.0, 500.0)), kind=RAIN_FX, name='tw_rain', tile=1024.0, start=False, group='tw_gen')
+        for node in rt['nodes']:
             add_fx_node(m, node, 'tw_gen')
             ep = node.get('entity_properties')
-            T['add'].append(dict(type='CMapEntity', **{'class': ep.get('classname')}, name=ep.get('targetname'), why='rain tiles over the trenches (start off)'))
-        fx.append(dict(kind='rain tiles (start off)', relay='tw_rain', tiles=rt['tiles'] + rc['tiles'], effect=RAIN_FX,
+            T['add'].append(dict(type='CMapEntity', **{'class': ep.get('classname')}, name=ep.get('targetname'), why='rain round each viewer (starts off)'))
+        fx.append(dict(kind='rain (starts off)', relay='tw_rain', tiles=rt['tiles'], effect=RAIN_FX,
                        inputs='ent_fire tw_rain FireUser1 (start) / FireUser2 (stop)'))
-        log('rain: %d tiles over the trenches, start off, relay tw_rain' % (rt['tiles'] + rc['tiles']))
+        log('rain: %d system, start off, relay tw_rain' % rt['tiles'])
         # asset references and the per-class counts in the prefix
         ents = m.entities(); counts = {}
         for e in ents: counts[m.cls(e)] = counts.get(m.cls(e), 0) + 1

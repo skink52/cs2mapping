@@ -284,10 +284,10 @@ def cull(m, drop):
 
 
 def hidden_tank_faces(c, n):
-    """faces of tank2 nobody can see: hull sides and frame inner faces pressed together at |y| 50, the skin and sponson faces
+    """faces of tank2 nobody can see: the hull sides pressed against the frames at |y| 50, the skin and sponson faces
     against the frames' outer faces at |y| 76, and everything facing down at ground level"""
     ay, sy = np.abs(c[:, 1]), np.sign(c[:, 1])
-    a = (np.abs(ay - 50) < 0.6) & (np.abs(n[:, 1]) > 0.9) & (c[:, 2] > 5) & (c[:, 2] < 99)
+    a = (np.abs(ay - 49.4) < 0.3) & (np.abs(n[:, 1]) > 0.9) & (c[:, 2] > 5) & (c[:, 2] < 99)      # the hull's sides only: the frames are longer (tools/fix_wreck_tank.py)
     b = (np.abs(ay - 76) < 0.6) & (n[:, 1] * sy < -0.9)
     d = (n[:, 2] < -0.9) & (c[:, 2] < 8.5) & (np.abs(c[:, 0]) < 160)
     return a | b | d
@@ -320,7 +320,7 @@ def tank2(seed=1):
         m.add(track_plates(prof, y0 - 1.5, y1 + 1.5, seed=seed * 7 + (3 if side > 0 else 5), cut=cut))
     m.add(thrown_track(-63.0, seed=seed + 40))
     # central hull and roof
-    m.add(geo.rbox(232, 100, 90, r=2.0, seg=1, mat='tank', part=geo.frame(seed=seed + 1, panel_u=46.0, panel_v=30.0), center=(-6, 0, 52), div=(4, 2, 2)))
+    m.add(geo.rbox(232, 98.8, 90, r=2.0, seg=1, mat='tank', part=geo.frame(seed=seed + 1, panel_u=46.0, panel_v=30.0), center=(-6, 0, 52), div=(4, 2, 2)))
     for k, (x0, x1) in enumerate(((-118, -62), (-2, 54))):
         m.add(geo.rbox(x1 - x0 - 1, 96, 1.2, r=0.4, seg=1, mat='tank', part=geo.frame(seed=seed + 60 + k, panel_u=28.0), center=((x0 + x1) / 2, 0, 97.6)))
         m.add(rivets(np.array([[x, y, 98.2] for x in np.arange(x0 + 3, x1 - 2, 5.5) for y in (-46.0, 46.0)]), (0, 0, 1), r=0.55))

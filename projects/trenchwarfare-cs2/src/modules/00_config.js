@@ -101,6 +101,9 @@ const CONFIG = {
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
     { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
   ],
+  // rain (skink52, 2 Dec 2026): a round has a shower with this chance, from START (s after the round start, min..max) for LASTS seconds.
+  // The map's relay tw_rain runs it (tools/p_rain.py); CHANCE 0 = never. In game: ent_fire tw_rain FireUser1 / FireUser2.
+  RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },
   // 8-minute rounds, at most 50 minutes on the map (skink52, 1 Dec 2026): CS2 finishes the round in play when mp_timelimit runs out,
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",

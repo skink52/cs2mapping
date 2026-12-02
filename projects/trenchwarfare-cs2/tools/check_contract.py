@@ -141,6 +141,14 @@ def main():
             'not looked up by the script: the rain relay tw_rain (patch_terrain) OnUser1 StartSound / OnUser2 StopSound, one per dressing-station shelter'
             + ('; NOT WIRED from tw_rain: ' + ', '.join(unwired) if unwired else ''))
     if unwired: rows['entity'][-1]['status'] = 'MISSING'
+    beds = ['tw_rain_bed_%d' % k for k in range(1, 19)]
+    bunwired = [n for n in beds if n in by_name and not {('OnUser1', n, 'StartSound'), ('OnUser2', n, 'StopSound')} <= rconn]
+    ent_row('tw_rain_bed_1..18', [], 'point_soundevent', beds, 'patch_sounds.py',
+            'not looked up by the script: tw.amb.rain over the field, the rain relay OnUser1 StartSound / OnUser2 StopSound'
+            + ('; NOT WIRED from tw_rain: ' + ', '.join(bunwired) if bunwired else ''))
+    if bunwired: rows['entity'][-1]['status'] = 'MISSING'
+    ent_row('tw_rain', ['"tw_rain"'], 'logic_relay', ['tw_rain'], 'patch_terrain.py',
+            '75_front planRain / tickRain (CONFIG.RAIN): FireUser1 starts the rain (tw_rain_0_0, tools/p_rain.py), the tins and the beds, FireUser2 stops them')
     for u in ('woodsopen', 'undergroundopen'):
         ent_row(u, ['"%s"' % u], 'prop_dynamic', [u], 'the user (blockers), made prop_dynamic by patch_unlocks.py',
                 'Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots\' sap-head / ladder posts')
@@ -157,7 +165,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):
@@ -204,7 +212,7 @@ def main():
     svs = os.path.join(a.stage, 'soundevents', 'soundevents_addon.vsndevts') if a.stage else ''
     stext = open(svs, encoding='utf-8', errors='replace').read() if svs and os.path.exists(svs) else ''
     snd_ents = {}
-    srx = re.compile(r'^(tw_plane_(eng|gun|gun2|gun3)_(t|ct)_\d+|tw_launch_snd_.*|tw_boom_snd_\d+|tw_whistle_snd_\d+|tw_whistle_attack|tw_plane_dive_\d+|tw_rain_tin_(t|ct)_\d+)$')
+    srx = re.compile(r'^(tw_plane_(eng|gun|gun2|gun3)_(t|ct)_\d+|tw_launch_snd_.*|tw_boom_snd_\d+|tw_whistle_snd_\d+|tw_whistle_attack|tw_plane_dive_\d+|tw_rain_tin_(t|ct)_\d+|tw_rain_bed_\d+)$')
     for e in ents:
         sn = (e.get('keys') or {}).get('soundName')
         if sn and e.get('name') and srx.match(e['name']): snd_ents.setdefault(sn, set()).add(re.sub(r'_(t|ct)_\d+$|_\d+$', '_N', e['name']))

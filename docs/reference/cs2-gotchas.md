@@ -435,3 +435,11 @@ as the mg template clones had it, floats everyone). Room needed, in the anchor's
 (-25, -193, 56) looking +y (T on the left, CT on the right); the intros x -53..37, y -64..109, camera ends at about (118, -35, 58) looking -x;
 end_of_match line-up x -98..162 at y -90, camera (32, -300, 32) looking +y. Moving them is an entity compile. Worked example, with a search for a
 spot clear of props: `projects/trenchwarfare-cs2/tools/patch_start.py`.
+
+## Rain on an original map (2 Dec 2026, read from the compiled particles)
+
+`particles/rain_fx/rain.vpcf` (and rain_storm, snow) spawns round control point 1, which only func_precipitation sets; that entity is excluded
+from CS2's FGD. On an info_particle_system it rains in a 120-u ball at the map's origin. Own .vpcf: the same initializers plus a
+pre-emission `C_OP_SetControlPointToPlayer` (`m_nCP1 = 1`, used by Valve's env_sun_screenspace_flare): each client rains round its own view.
+Leave out the two `C_INIT_RtEnvCull` PRECIPITATIONBLOCKER steps; keep `C_INIT_LifespanFromVelocity` with `m_flTraceOffset -400` (a drop whose
+trace starts over a roof never shows). Worked example: `projects/trenchwarfare-cs2/tools/p_rain.py`. Compiled, not seen in game yet.

@@ -4,6 +4,8 @@
   precipitation(box, kind='rain', name, start=True)  func_precipitation over the box (toolsprecipitation mesh). CS2's FGD marks the class
                                                      @exclude (fgdcheck: excluded_class), so it may not exist in game: prefer weather_tiles
   weather_tiles(box, kind='rain', name, tile=1024)   a grid of rain / snow particles over the box, switched together by a relay
+      NB (2 Dec 2026): the stock rain / snow particles spawn round control point 1, which only func_precipitation sets: as tiles they
+      draw nothing. Pass kind= a particle that sets its own point (projects/trenchwarfare-cs2/tools/p_rain.py; docs/reference/cs2-gotchas.md).
                                                      (FireUser1 starts, FireUser2 stops): for areas where func_precipitation looks thin
   lightning(name, origin, interval=12, duration=0.25, thunder=None, start=True, alpha=180)
                                                      logic_timer -> env_fade white flash (+ a thunder sound event); FireTimer flashes now;
