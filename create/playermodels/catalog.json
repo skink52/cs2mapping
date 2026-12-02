@@ -23245,6 +23245,39 @@
    "mdl": "models/player/medicplayer/medic.mdl",
    "name": "Medic (TF2)",
    "fun": true
+  },
+  {
+   "id": 352668843,
+   "title": "TF2 Player Model Pack",
+   "author": "Eligia",
+   "chosen": true,
+   "batch": 15,
+   "slug": "tf2_scout",
+   "mdl": "models/player/scoutplayer/scout.mdl",
+   "name": "Scout (TF2)",
+   "fun": true
+  },
+  {
+   "id": 352668843,
+   "title": "TF2 Player Model Pack",
+   "author": "Eligia",
+   "chosen": true,
+   "batch": 15,
+   "slug": "tf2_soldier",
+   "mdl": "models/player/soldierplayer/soldier.mdl",
+   "name": "Soldier (TF2)",
+   "fun": true
+  },
+  {
+   "id": 352668843,
+   "title": "TF2 Player Model Pack",
+   "author": "Eligia",
+   "chosen": true,
+   "batch": 15,
+   "slug": "tf2_demoman",
+   "mdl": "models/player/demomanplayer/demonstrationman.mdl",
+   "name": "Demoman (TF2)",
+   "fun": true
   }
  ]
 }
