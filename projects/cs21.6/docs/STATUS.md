@@ -8,7 +8,9 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 5 Dec 2026, afternoon (skink52's answers to the morning run). **Three new addons, one per 1.6 map: `cs16_dust2`, `cs16_train`,
 `cs16_nuke`**, each the map twice, one copy 2048 u above the other: two arenas, up to 16 v 16 each, every copy with its own 1.6 bomb
 sites. Built with `tools/build_all.sh <HL> <CS2> <map>`, deployed (content + game, records in `E:\offload\cs16_deploy_20261205\`),
-models compiled, final lighting build (`rcompile.py map ... --preset final`, light probes at 24 u) per map: see the results below.
+models compiled, and a final lighting build per map (`rcompile.py map ... --preset final`, light probes at 24 u): all three OK, 0 failed,
+light baked in ~5 min each, nav on both arenas (dust2 3903 areas, train 3115, nuke 4293). The addon's materials have to be compiled
+before the first CLI map build (cs2-gotchas, Vis and compile); the first attempt baked no light. Logs: `E:\offload\cs16_deploy_20261205\`.
 `mg_cs16` stays as it was, apart from its 16 player models (shoulder / neck fix, compiled).
 
 **For skink52 to check in game** (`map cs16_dust2`, then train and nuke; `bot_quota 10`, then 40 for both arenas):
@@ -45,6 +47,8 @@ gun (`out/weapons16/<gun>.glb`) to its stock gun's side silhouette (scale 0.75-1
 it sideways on the stock bore, maps mag / slide / bolt by 1.6 texture name (or mag pieces inside the stock mag's box), drops small parked
 pieces outside the stock box (the M3's spare shell), and runs the trenchwarfare builder. IoU 0.55 (M249) to 0.92. `build_all.sh` copies
 `out/weapons_build` into the addon and `weapons_vdata.py --models` sets `m_szWorldModel` for the 23 classes. Not seen in game.
+Galil and MAC-10: no mag piece could be separated (no mag texture, nothing inside the stock mag box), so their mag stays on the gun and
+the reload drops an invisible stub; the stub needed the gun's own material (builder fix, else "missing material" on compile).
 Not built: elites (two guns, `_l` / `_r` bones), knife, grenades, C4 (other skeletons, no mag).
 
 ### Shoulders and neck (changed, compiled on all four addons)
