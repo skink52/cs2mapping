@@ -5,6 +5,37 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r4 (skink52's in-game notes on r3). Built, deployed and compiled in the three arena addons
+(`E:\offload\cs16_deploy_20261205\r4\`); not seen in game.
+- **`mg_cs16` retired.** One map per addon now; its content and game folders moved to `E:\offload\archive_mg_cs16_20261206\`.
+  `build_all.sh` with no map still builds it.
+- **C4 would not plant.** The generated `func_bomb_target` (and door `trigger_multiple`) meshes were written with `physicsType
+  "none"`: nothing touches them. Now `"default"`, as Valve's maps; `func_buyzone` stays `"none"` on purpose (cs2-gotchas).
+- **A / B "swapped" on dust2:** not found. The 1.6 targets are `tgt_a` east (x 1152) and `tgt_b` west (x -1536), and the vmap sets
+  `bomb_site_designation` 0 / 1 to match; asked skink52 where it showed (TESTING r4).
+- **Shadows of the upper copy on the lower one.** The upper copy also moves sideways, along the map's narrower axis towards where
+  the sun shines (light_environment yaw), by its width + 2048 rounded up to 512 (`STACK_SIDE`): dust2 +7168 x, train and nuke
+  +6144 y. The radar now covers and labels both copies (`tools/loading.py`), at about half the old detail.
+- **HUD off by default** (`HUD_MODE: 'off'`): CS2's own health / ammo can't be hidden without hiding chat, so two HUDs only
+  confused. Menus and centre messages still draw; `!hud raised` / `classic` turns the 1.6 HUD on per player. The "109" / "105"
+  health and armour were stale digit classes, not real values (health is read from the pawn): a cell the HUD cache hasn't drawn
+  yet now clears all digit classes first (`hudNum`).
+- **Necks.** The even torso stretch (x1.44 up, from the hips to CS2's neck) went on through the neck, so the neck was 1.44x long.
+  Above the 1.6 neck joint the torso now grows by GIRTH only (`NECK_GIRTH`): heads ~2 u lower, silhouette IoU from the hips up
+  0.913 -> 0.936 (terror), 0.893 -> 0.921 (arctic).
+- **`/knife` gave the inventory knife back.** CS2 swaps a given `weapon_knife` / `weapon_knife_t` for the loadout knife. `!knife`
+  now gives `weapon_knife_css` (the Classic Knife), whose vdata model is the 1.6 knife too (`items_build.py` item `knife_classic`,
+  IoU 0.98); the SetModel fallback stays. Whether CS2 gives that class as itself is for the in-game check; players who own the
+  Classic Knife see the 1.6 knife on it.
+- **Guns** (`weapons16_build.py`): the Galil and FAMAS are modelled on one side only in 1.6 (36 % / 24 % open edges): their vmats
+  render back faces. The AUG's and M4A1's mag textures also cover other pieces (AUG: two by the scope / handle, one at the front
+  grip; M4A1: two on the receiver), which left with the mag: only pieces in the stock mag's box move now. P2000 (no 1.6 gun): the
+  1.6 USP without its silencer (`EXTRA`), IoU 0.85; the fit now measures only vertices the kept faces use (each glTF part carries
+  the whole vertex list). The SCAR-20's (1.6 SG550) "rectangle" is the 1.6 forearm's flat top cover, part plain grey in its
+  texture: left as 1.6 has it.
+- **AUG / SG 553 zoom** (`weapons_vdata.py` `PLAIN_ZOOM`): their `aimsight` taxonomy tag is dropped, so the zoom is 1.6's (FOV only,
+  the gun stays) instead of CS2's aim-down-sights, which brings the stock scope's eyepiece to the eye and blurs all but the stock lens.
+
 6 Dec 2026, night (skink52: "yes, download" CS:S; "bring in the css knife too, unless there's a 1.6 knife; only the default CT and T
 knife overwritten; a /knife command to revert to the 1.6 knife").
 - **CS:S models.** CS:S dedicated server (app 232330, SteamCMD anonymous, 2.4 GB) in `E:\offload\css_ds`; the models and materials
@@ -15,8 +46,7 @@ knife overwritten; a /knife command to revert to the 1.6 knife").
   HE 0.71 (pull ring, pin, lever on `ring` / `pin` / `handle`: they come off when thrown), flash 0.73, smoke 0.84 (one CS:S bone: pin and
   lever pieces go to the nearest stock part, the flash's lever stays on), C4 0.65 (turn fixed to the brick's own faces: a free turn tilted
   the narrower CS:S brick ~10 degrees to fill CS2's twin brick; CS2's screen mesh left out), knife 0.82 / knife_t 0.74. Pictures:
-  `out/items_build/<item>_fit.png`. Deployed + compiled in the three arena addons (`E:\offload\cs16_deploy_20261205
-3\`,
+  `out/items_build/<item>_fit.png`. Deployed + compiled in the three arena addons (`E:\offload\cs16_deploy_20261205\r3\`,
   `stage_r3.py`); `out/weapons_build` now holds them too, so `build_all.sh` copies them and names them in `weapons.vdata`.
 - **Knives.** Only `weapon_knife` (CT) and `weapon_knife_t` get the 1.6 knife (vdata `m_szWorldModel`); inventory knives are their own
   vdata classes (`weapon_knife_karambit`, ...) and keep their models. `!knife` / `/knife` (`CONFIG.KNIFE_16`): the player's own knife

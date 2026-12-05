@@ -22,8 +22,8 @@ usage: python -I tools/items_build.py <stock dir (S2V decompile, weapons/models/
                                       <1.6 GLB dir (out/weapons16)> <out dir> [--only elite,hegrenade]
   writes <out>/models/weapons/cs16/<item>/..., <out>/materials/models/weapons/cs16/<item>/..., <out>/<item>_fit.png (side, top and
   front: stock blue, ours by bone), <out>/items_build.json and <out>/items_models.json ({weapon class: vmdl}, merged into
-  weapons16_models.json by build_all.sh for tools/weapons_vdata.py --models). The knife entries are weapon_knife and weapon_knife_t
-  only: knives from a player's inventory are other classes and keep their own models.
+  weapons16_models.json by build_all.sh for tools/weapons_vdata.py --models). The knife entries are weapon_knife, weapon_knife_t and
+  weapon_knife_css (the Classic Knife, which !knife gives); other knives from a player's inventory keep their own models.
 """
 import os, sys, re, json, shutil, tempfile, argparse
 import numpy as np
@@ -61,6 +61,10 @@ ITEMS = {
                   groups=[dict(bones='.', frame=None, root='weapon', map={})]),
     'knife_t': dict(src=('glb16', 'knife'), stock='weapons/models/knife/knife_default_t/weapon_knife_default_t', classes=['weapon_knife_t'],
                     groups=[dict(bones='.', frame=None, root='weapon', map={})]),
+    # !knife gives this class: CS2 swaps a given weapon_knife / weapon_knife_t for the player's inventory knife (skink52, 6 Dec 2026:
+    # "just gives me my equipped knife"), so the 1.6 knife also goes on the Classic Knife, which is given as itself
+    'knife_classic': dict(src=('glb16', 'knife'), stock='weapons/models/knife/knife_css/weapon_knife_css', classes=['weapon_knife_css'],
+                          groups=[dict(bones='.', frame=None, root='weapon', map={})]),
 }
 HAND_TEX = ('v_hands', 'hands', 'view_glove', 'view_skin', 'view_finger', 'newhand')
 ROTS = [R for R in (np.array(p) for p in

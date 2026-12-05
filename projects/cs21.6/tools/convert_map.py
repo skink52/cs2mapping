@@ -1,6 +1,6 @@
 """Builds a CS2 .vmap from 1.6 maps: by default de_dust2, de_train and de_nuke side by side (mg_cs16); with CS16_MAPS=<key> and
-CS16_STACK=2 one 1.6 map twice, one copy above the other (the cs16_<map> addons: two arenas with the map's own bomb sites, radar
-and coordinates, since a stacked copy keeps x and y).
+CS16_STACK=2 one 1.6 map twice, one copy above and to the side of the other (the cs16_<map> addons: two arenas with the map's own
+bomb sites; the lower copy keeps the 1.6 coordinates and radar).
 
 usage: python3 tools/convert_map.py <template.vmap> <cstrike dir> <valve dir> <addon out dir> [out.vmap]
   env CS16_MAPS   comma list of map keys to convert (dust2, train, nuke; default all three side by side)
@@ -41,6 +41,7 @@ WANT = [k.strip() for k in os.environ.get('CS16_MAPS', '').split(',') if k.strip
 STACK = int(os.environ.get('CS16_STACK', '1') or 1)
 VOXEL = float(os.environ.get('CS16_VOXEL', '48') or 48)
 STACK_GAP = 1024                   # units of void between the top of one copy (its sky) and the bottom of the next
+STACK_SIDE = 2048                  # and between their footprints sideways (sun shadows: elevations 60-70 deg on the three maps)
 MAPS = []
 for M in ALL_MAPS:
     if WANT and M['key'] not in WANT: continue
@@ -295,7 +296,17 @@ for M in MAPS:
         # one copy above the other: the copy's whole bsp (sky brushes included) plus STACK_GAP, in steps of 512
         height = float(b.models[0]['maxs'][2]) - float(b.models[0]['mins'][2])
         off = off + (0, 0, M['stack'] * math.ceil((height + STACK_GAP) / 512) * 512)
-        if abs(off[2] + float(b.models[0]['maxs'][2])) > 15000: sys.exit('%s: stacked copy at z %d is past the CS2 world edge' % (key, off[2]))
+        # and to one side (skink52, 6 Dec 2026: the upper copy's shadows were baked onto the lower one): along the map's narrower
+        # axis, by its width + STACK_SIDE, on the side the sunlight travels to, so no ray from a lower copy towards the sun meets it
+        lo, hi = np.array(b.models[0]['mins'], float), np.array(b.models[0]['maxs'], float)
+        sun = next((e for e in b.entities if e.get('classname') == 'light_environment'), {})
+        yaw = math.radians(float((sun.get('angles') or '0 0 0').split()[1]))
+        ax = 0 if hi[0] - lo[0] <= hi[1] - lo[1] else 1
+        sgn = 1 if (math.cos(yaw), math.sin(yaw))[ax] >= -1e-6 else -1
+        side = np.zeros(3); side[ax] = sgn * M['stack'] * math.ceil((hi[ax] - lo[ax] + STACK_SIDE) / 512) * 512
+        off = off + side
+        for k in range(3):
+            if max(abs(off[k] + lo[k]), abs(off[k] + hi[k])) > 15000: sys.exit('%s: stacked copy at %s is past the CS2 world edge' % (key, off.tolist()))
     if not M.get('stack'): pool.add_bsp(b)
     ws = b.worldspawn
     skyname = ws.get('skyname', 'desert')
@@ -421,7 +432,7 @@ for M in MAPS:
             door_targets = {x.get('targetname') for x in b.entities if x.get('classname', '').startswith('func_door')}
             if e['target'] in door_targets:
                 fs = faces_for(b, model_faces(b, mi), off, override=TOOLS['trigger'])
-                m = mesh_from(fs, physics='none', castshadows=False)
+                m = mesh_from(fs, physics='default', castshadows=False)   # triggers need 'default' (Valve's maps): 'none' is never touched
                 if m:
                     add(entity('trigger_multiple', np.array(m['origin']), props={'targetname': '', 'spawnflags': '1', 'wait': e.get('wait', '1'),
                                'StartDisabled': '0'}, kids=[m], conns=[('OnTrigger', 'cs16_%s_%s' % (key, e['target']), 'Open', '', 0)], group=GROUP))
@@ -436,7 +447,7 @@ for M in MAPS:
             team = 2 if e.get('team') == '1' else 3
             buyzones.append({'team': team, 'mins': lo.tolist(), 'maxs': hi.tolist()})
             fs = faces_for(b, model_faces(b, mi), off, override=TOOLS['trigger'])
-            m = mesh_from(fs, physics='none', castshadows=False)
+            m = mesh_from(fs, physics='none', castshadows=False)   # untouchable on purpose: a live buy zone opens CS2's own buy menu (the script draws the zones)
             add(entity('func_buyzone', np.array(m['origin']), props={'targetname': 'cs16_%s_buy_%s' % (key, 't' if team == 2 else 'ct'), 'TeamNum': str(team)},
                        kids=[m], group=GROUP))
         elif cl == 'func_bomb_target' and mi:
@@ -495,7 +506,7 @@ for M in MAPS:
     sites.sort(key=lambda s: s['letter'])
     for s in sites:
         fs = faces_for(b, model_faces(b, s['mi']), off, override=TOOLS['trigger'])
-        m = mesh_from(fs, physics='none', castshadows=False)
+        m = mesh_from(fs, physics='default', castshadows=False)   # triggers need 'default' (Valve's maps): 'none' is never touched
         targets = breakables.get(s['target'], [])
         conns = [('BombExplode', t, 'Break', '', 0) for t in sorted(set(targets))]
         conns.append(('BombPlanted', 'cs16_script', 'RunScriptInput', 'Planted_%s_%s' % (key, s['letter']), 0))

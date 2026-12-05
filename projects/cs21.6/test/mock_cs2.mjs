@@ -62,6 +62,7 @@ const WDATA = {   // CS2 weapon data: name, type, gear slot, damage, range modif
   weapon_awp: ['weapon_awp', 5, 0, 115, 0.99, 10, 30], weapon_g3sg1: ['weapon_g3sg1', 5, 0, 80, 0.98, 20, 90], weapon_scar20: ['weapon_scar20', 5, 0, 80, 0.98, 20, 90],
   weapon_m249: ['weapon_m249', 6, 0, 32, 0.97, 100, 200], weapon_knife: ['weapon_knife', 0, 2, 40, 1, -1, -1], weapon_knife_t: ['weapon_knife_t', 0, 2, 40, 1, -1, -1],
   weapon_knife_karambit: ['weapon_knife_karambit', 0, 2, 40, 1, -1, -1],   // an inventory knife (a quarter of the players)
+  weapon_knife_css: ['weapon_knife_css', 0, 2, 40, 1, -1, -1],             // the Classic Knife: what !knife gives
   weapon_c4: ['weapon_c4', 7, 4, 0, 1, -1, -1], weapon_hegrenade: ['weapon_hegrenade', 9, 3, 0, 1, -1, 1], weapon_flashbang: ['weapon_flashbang', 9, 3, 0, 1, -1, 2],
   weapon_smokegrenade: ['weapon_smokegrenade', 9, 3, 0, 1, -1, 1],
 };
@@ -104,7 +105,7 @@ class Pawn extends Entity {
   FindWeaponBySlot(s) { calls++; return this.weapons.find((w) => w.data.d[2] === s); }
   GetActiveWeapon() { calls++; return this.active; }
   GetC4() { calls++; return this.weapons.find((w) => w.cls === 'weapon_c4'); }
-  GiveNamedItem(cls) { calls++; if (/^weapon_knife(_t)?$/.test(cls) && this.ctrl.slot % 8 === 1) cls = 'weapon_knife_karambit';   // CS2 handing the inventory knife back
+  GiveNamedItem(cls) { calls++; if (/^weapon_knife(_t|_css)?$/.test(cls) && this.ctrl.slot % 8 === 1) cls = 'weapon_knife_karambit';   // CS2 handing the inventory knife back
     if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
   DropWeapon(w) { calls++; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0]; }
   DestroyWeapon(w) { calls++; this.DropWeapon(w); }

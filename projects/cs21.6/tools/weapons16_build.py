@@ -28,6 +28,9 @@ import build_weapon as BW                                        # noqa: E402
 
 GUNS = ['ak47', 'm4a1', 'aug', 'sg552', 'famas', 'galil', 'awp', 'scout', 'g3sg1', 'sg550', 'm249', 'm3', 'xm1014', 'mp5', 'tmp',
         'mac10', 'ump45', 'p90', 'glock18', 'usp', 'p228', 'deagle', 'fiveseven']
+# CS2 guns with no 1.6 counterpart, built from a 1.6 gun: {name: (1.6 gun, stock model base, 1.6 texture parts left out)}
+# the P2000 (a CT's inventory pistol in place of the USP-S): the 1.6 USP without its silencer (skink52, 6 Dec 2026)
+EXTRA = {'p2000': ('usp', 'weapon_pist_hkp2000', ('silencer',))}
 RES = 0.1          # silhouette raster: units per pixel
 
 
@@ -71,7 +74,7 @@ def best_shift(a, b):
     return k[0] - (b.shape[0] - 1), k[1] - (b.shape[1] - 1), float(iou[k])
 
 
-def fit(gun, glb, base, stock_dir):
+def fit(gun, glb, base, stock_dir, leave=()):
     prefix, stock = stock_parts(base)
     tmpl = open(os.path.join(stock_dir, '%s_%s.vmdl' % (prefix, stock))).read()
     bones = BW.parse_skeleton(tmpl)
@@ -80,10 +83,14 @@ def fit(gun, glb, base, stock_dir):
     SP, SF = stock_mesh(body, wo)
     g, gb, parts = glbmesh.load(glb, 1 / 39.3701, 'xzY', parts=True)
     for i, p in enumerate(parts): p.index = i
+    mats = g.get('materials', [])
+    left = [p.index for p in parts if p.material is not None and p.material < len(mats) and mats[p.material].get('name') in leave]
+    parts = [p for p in parts if p.index not in left]
     GP = np.vstack([p.V for p in parts]); off = 0; GF = []
     for p in parts: GF.append(p.F + off); off += len(p.V)
     GF = np.vstack(GF)
-    L16 = np.ptp(GP[:, 0]); Ls = np.ptp(SP[:, 0])
+    U = GP[np.unique(GF)]          # the vertices faces use (each glTF part carries the whole gun's vertex list: a part left out still counted)
+    L16 = np.ptp(U[:, 0]); Ls = np.ptp(SP[:, 0])
     pad = 4.0
     slo = SP.min(0) - pad; shi = SP.max(0) + pad
     sshape = (int((shi[2] - slo[2]) / RES) + 1, int((shi[0] - slo[0]) / RES) + 1)
@@ -91,20 +98,20 @@ def fit(gun, glb, base, stock_dir):
     best = None
     for k in np.linspace(0.75, 1.35, 25):
         s = k * Ls / L16
-        Q = (GP - GP.min(0)) * s
-        qshape = (int(np.ptp(Q[:, 2]) / RES) + 2, int(np.ptp(Q[:, 0]) / RES) + 2)
+        Q = (GP - U.min(0)) * s
+        qshape = (int(np.ptp(U[:, 2]) * s / RES) + 2, int(np.ptp(U[:, 0]) * s / RES) + 2)
         qmask = raster(Q, GF, (0, 0), qshape)
         dy, dx, iou = best_shift(smask, qmask)
         if best is None or iou > best[0]: best = (iou, s, dy, dx, qshape)
     iou, s, dy, dx, qshape = best
     # mesh (scaled) x0 -> stock raster column dx; mesh z-top -> stock raster row dy
-    tx = slo[0] + dx * RES - GP[:, 0].min() * s
-    tz = (slo[2] + (sshape[0] - dy - qshape[0]) * RES) - GP[:, 2].min() * s
+    tx = slo[0] + dx * RES - U[:, 0].min() * s
+    tz = (slo[2] + (sshape[0] - dy - qshape[0]) * RES) - U[:, 2].min() * s
     # bore: stock mesh near the muzzle end (front 6 %), centre of its y and z there
     front = SP[SP[:, 0] > SP[:, 0].max() - 0.06 * Ls]
     bore = [float(np.median(front[:, 1])), float(np.median(front[:, 2]))]
     # sideways: the 1.6 gun's middle on the stock bore's plane (the stock box can hold side parts: the XM1014's shells)
-    ty = bore[0] - (GP[:, 1].min() + GP[:, 1].max()) / 2 * s
+    ty = bore[0] - (U[:, 1].min() + U[:, 1].max()) / 2 * s
     shift = np.array([tx, ty, tz])
     # the stock magazine's place (its mag model hangs from the clip / magazine bone), in weapon_offset space
     magreg = None
@@ -114,7 +121,7 @@ def fit(gun, glb, base, stock_dir):
         org = np.array([b[1] for b in bones if b[0] == magbone][0])
         MP, _ = stock_mesh(mf, -org)
         magreg = (MP.min(0), MP.max(0))
-    return dict(prefix=prefix, stock=stock, scale=float(s), shift=shift, iou=iou, bore=bore, parts=parts, g=g, bones=[b[0] for b in bones],
+    return dict(left=left, prefix=prefix, stock=stock, scale=float(s), shift=shift, iou=iou, bore=bore, parts=parts, g=g, bones=[b[0] for b in bones],
                 SP=SP, SF=SF, GP=GP, GF=GF, magreg=magreg)
 
 
@@ -146,6 +153,37 @@ def component_rules(f):
     return rules
 
 
+def in_mag_box(f, W):
+    """a piece (weapon_offset coordinates) inside the stock magazine's box (+0.6 u) along and up / down, its middle within 1.2 u sideways"""
+    mlo, mhi = f['magreg'][0] - 0.6, f['magreg'][1] + 0.6
+    yc = (W[:, 1].min() + W[:, 1].max()) / 2
+    return bool((W.min(0)[[0, 2]] >= mlo[[0, 2]]).all() and (W.max(0)[[0, 2]] <= mhi[[0, 2]]).all() and mlo[1] - 0.6 <= yc <= mhi[1] + 0.6)
+
+
+def mag_pieces(f, p):
+    """the connected pieces of a magazine-textured part, as builder rule boxes: (inside the stock mag's box, outside it)"""
+    if f['magreg'] is None: return [], []
+    comp = fbxmesh.components(p.V, p.F)
+    ins, outs = [], []
+    for c in np.unique(comp):
+        V = p.V[np.unique(p.F[comp == c])] * f['scale']
+        a, b = V.min(0) - 0.01, V.max(0) + 0.01
+        box = [float(a[0]), float(b[0]), float(a[1]), float(b[1]), float(a[2]), float(b[2])]
+        (ins if in_mag_box(f, V + f['shift']) else outs).append(box)
+    return ins, outs
+
+
+def open_edges(parts):
+    """share of mesh edges (positions welded) used by one triangle only: ~0 for a closed model, 0.36 for the Galil"""
+    from collections import Counter
+    tot = bnd = 0
+    for p in parts:
+        key = {}; idx = np.array([key.setdefault(tuple(np.round(v, 4)), len(key)) for v in p.V])
+        E = Counter(tuple(sorted(e)) for t in idx[p.F] for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])))
+        tot += len(E); bnd += sum(1 for v in E.values() if v == 1)
+    return bnd / max(1, tot)
+
+
 def part_bone(name, bones):
     n = name.lower()
     magbone = next((b for b in ('clip', 'magazine', 'mag', 'ammobox') if b in bones), None)
@@ -170,15 +208,15 @@ def main():
     a = ap.parse_args()
     meta = json.load(open(os.path.join(a.w16, 'weapons16.json')))
     BW.STOCK = a.stock
-    guns = a.only.split(',') if a.only else GUNS
+    guns = a.only.split(',') if a.only else GUNS + list(EXTRA)
     report = {}
     os.makedirs(a.out, exist_ok=True)
     for gun in guns:
-        base = meta[gun]['stock_base']
-        f = fit(gun, os.path.join(a.w16, gun + '.glb'), base, a.stock)
+        src, base, leave = EXTRA[gun] if gun in EXTRA else (gun, meta[gun]['stock_base'], ())
+        f = fit(gun, os.path.join(a.w16, src + '.glb'), base, a.stock, leave)
         # glTF material names -> bones
         mats = f['g'].get('materials', [])
-        pbi, mag = {}, []
+        pbi, mag, drop = {}, [], list(f['left'])
         for p in f['parts']:
             mname = (mats[p.material].get('name') if p.material is not None and p.material < len(mats) else '') or ''
             b = part_bone(mname, f['bones'])
@@ -186,17 +224,37 @@ def main():
             elif b: pbi[str(p.index)] = b
         f['auto_mag'] = not mag
         rules = component_rules(f)
-        cfg = {'name': 'cs16_' + gun, 'sub': 'models/weapons/cs16/' + gun, 'out': a.out, 'glb': os.path.join(a.w16, gun + '.glb'),
+        # a magazine texture can cover other pieces too (the AUG's: two by the scope and handle, one at the front grip; the M4A1's:
+        # two on the receiver), which then left with the mag on reload (skink52, 6 Dec 2026): only the pieces in the stock mag's box move
+        for i in list(mag):
+            p = next(q for q in f['parts'] if q.index == i)
+            inside, outside = mag_pieces(f, p)
+            if outside and inside:
+                mag.remove(i)
+                rules += [{'part': i, 'mode': 'components', 'box': bx, 'bone': 'mag', 'mag': True} for bx in inside]
+        # one-sided 1.6 meshes (the Galil and FAMAS model only the side 1.6 showed): their vmats render back faces
+        backfaces = open_edges(f['parts']) > 0.2
+        cfg = {'name': 'cs16_' + gun, 'sub': 'models/weapons/cs16/' + gun, 'out': a.out, 'glb': os.path.join(a.w16, src + '.glb'), 'drop_parts': drop,
                'scale': f['scale'] / 39.3701, 'axes': 'xzY', 'stock': f['stock'], 'stock_prefix': f['prefix'],
                'shift_wo': [round(float(x), 4) for x in f['shift']], 'bore_wo': [round(x, 4) for x in f['bore']],
-               'part_bone_idx': pbi, 'mag_parts': mag, 'rules': rules, 'texsize': 512, 'source': meta[gun]['source']}
+               'part_bone_idx': pbi, 'mag_parts': mag, 'rules': rules, 'texsize': 512, 'source': meta[src]['source']}
         json.dump(cfg, open(os.path.join(a.out, 'cs16_%s.json' % gun), 'w'), indent=1)
-        print('== %s -> %s_%s  scale %.3f  IoU %.3f  mag parts %s  other %s  auto mag pieces %d  dropped pieces %d' % (gun, f['prefix'], f['stock'],
-              f['scale'], f['iou'], mag, pbi, sum(1 for r in rules if r.get('mag')), sum(1 for r in rules if r.get('drop'))), flush=True)
+        print('== %s -> %s_%s  scale %.3f  IoU %.3f  mag parts %s  other %s  mag pieces %d  dropped pieces %d%s' % (gun, f['prefix'], f['stock'],
+              f['scale'], f['iou'], mag, pbi, sum(1 for r in rules if r.get('mag')), sum(1 for r in rules if r.get('drop')),
+              '  back faces' if backfaces else ''), flush=True)
         BW.build(cfg)
+        if backfaces:
+            mdir = os.path.join(a.out, 'materials', 'models', 'weapons', 'cs16', gun)
+            for fn in os.listdir(mdir):
+                if not fn.endswith('.vmat'): continue
+                t = open(os.path.join(mdir, fn)).read()
+                if 'F_RENDER_BACKFACES' not in t:
+                    t = t.replace('\tshader "csgo_complex.vfx"\n', '\tshader "csgo_complex.vfx"\n\tF_RENDER_BACKFACES 1\n', 1)
+                    assert 'F_RENDER_BACKFACES' in t, fn
+                    open(os.path.join(mdir, fn), 'w', newline='\n').write(t)
         # fit picture: stock (blue) and the fitted 1.6 gun (orange), side view
-        Q = f['GP'] * f['scale'] + f['shift']
-        lo = np.minimum(f['SP'].min(0), Q.min(0)) - 1; hi = np.maximum(f['SP'].max(0), Q.max(0)) + 1
+        Q = f['GP'] * f['scale'] + f['shift']; QU = Q[np.unique(f['GF'])]
+        lo = np.minimum(f['SP'].min(0), QU.min(0)) - 1; hi = np.maximum(f['SP'].max(0), QU.max(0)) + 1
         sc = 20; W, H = int((hi[0] - lo[0]) * sc), int((hi[2] - lo[2]) * sc)
         im = Image.new('RGB', (W, H), (24, 24, 28)); d = ImageDraw.Draw(im, 'RGBA')
         for P, F, col in ((f['SP'], f['SF'], (80, 130, 255, 90)), (Q, f['GF'], (255, 160, 40, 110))):

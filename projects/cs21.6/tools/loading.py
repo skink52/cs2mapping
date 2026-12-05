@@ -69,8 +69,9 @@ for node in walk(dm.root['world'], []):
         if np.linalg.norm(n) == 0 or n[2] / np.linalg.norm(n) < 0.5: continue
         polys.append((P[:, 2].mean(), P, mat))
 polys.sort(key=lambda t: t[0])
-# stacked arenas (cs16_<map>) share x and y: draw and label the lowest copy of each 1.6 map only
-seen = set(); maps = [m for m in sorted(maps, key=lambda m: m['offset'][2]) if not (m.get('map', m['title']) in seen or seen.add(m.get('map', m['title'])))]
+# stacked arenas (cs16_<map>): the upper copy sits beside the lower one as well (sun shadows, 6 Dec 2026), so both are drawn and
+# labelled ("de_dust2 lower", "de_dust2 upper"); the radar covers both footprints
+twice = len({m.get('map', m['title']) for m in maps}) < len(maps)
 lo = np.min([m['bounds'][0] for m in maps], axis=0); hi = np.max([m['bounds'][1] for m in maps], axis=0)
 size = max(hi[0] - lo[0], hi[1] - lo[1]) + 512
 cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
@@ -91,7 +92,7 @@ d = ImageDraw.Draw(img)
 f = ImageFont.truetype(FONT, 22)
 for m in maps:
     x, y = px((m['bounds'][0][0] + m['bounds'][1][0]) / 2, m['bounds'][1][1])
-    d.text((x / SS, max(30, y / SS - 6)), m.get('map', m['title']), font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((x / SS, max(30, y / SS - 6)), m['title'] if twice else m.get('map', m['title']), font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
     for s in m['sites']:
         sx, sy = px((s['mins'][0] + s['maxs'][0]) / 2, (s['mins'][1] + s['maxs'][1]) / 2)
         d.text((sx / SS, sy / SS), s['letter'], font=f, fill=(255, 80, 60), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0))

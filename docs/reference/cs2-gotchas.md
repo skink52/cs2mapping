@@ -63,6 +63,7 @@ the original addons are in [../creation/](../creation/); cs_script API details a
 | Trigger volumes can store a hidden non-trigger material (copied floor brush; Hammer draws toolstrigger anyway); `tools*` materials referenced outside `materials/tools/`. | Stage C `trigmat` / `toolpaths`. From cs2-slop-porting 3.5 (MIT), 2 Nov 2026. |
 | The importer writes `(null)` as the parameter of outputs that had none. | Stage C clears them before restoring dropped outputs (`nullparams`); before that, the diff with the VMF re-added a `""` copy and the output fired twice. From cs2-slop-porting 3.5 (MIT), 2 Nov 2026. |
 | trigger_teleport / trigger_hurt / trigger_multiple spread over several meshes (or one mesh of separate pieces) | Don't work in game the way Hammer shows them (skink52, as in the cs2kz mapping notes). Stage C `trigsplit`: one entity per piece, same name, keyvalues and outputs; group them in Hammer afterwards if wanted. |
+| A trigger brush written by a generator into a `.vmap` (CMapMesh under the entity) with `physicsType "none"` | Compiles, but nothing ever touches it: cs16's generated `func_bomb_target` never let the C4 be planted (skink52, 6 Dec 2026); its door `trigger_multiple`s had the same setting. | Write trigger meshes with `physicsType "default"`, as Valve's own maps do. Keep `"none"` only where the trigger must stay dead (cs16's `func_buyzone`, so CS2's own buy menu can't open). Not yet checked in game. |
 
 ## Models, ModelDoc and weapons
 

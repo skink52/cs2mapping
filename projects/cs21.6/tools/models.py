@@ -42,6 +42,9 @@ SHOULDER_KEEP_HEIGHT = os.environ.get('CS16_SHOULDER_KEEP', '1') == '1'   # CS2'
 TORSO_UPRIGHT = os.environ.get('CS16_TORSO_UPRIGHT', '1') == '1'  # the even torso stretched straight up to CS2's neck height, not turned onto CS2's hip->neck line
                         # (5 Dec 2026: 1.6's spine leans 2 deg forward, CS2's 2.5 back; turning the torso carried the neck and head ~2 u back,
                         # behind CS2's head bone and the stock agent's head: the "back of the neck" bulge in the side silhouette)
+NECK_GIRTH = os.environ.get('CS16_NECK_GIRTH', '1') == '1'     # above the 1.6 neck joint, the even torso grows by GIRTH, not by its own
+                        # stretch (6 Dec 2026: the torso's 1.44 vertical stretch carried on through the neck, so in game the neck was 1.44x long
+                        # and the head sat high: "heads/necks are still elongated")
 FLOOR_CS = 0.0          # the floor under CS2's skeleton in its bind pose
 
 # ---------------------------------------------------------------- the template (CS2 skeleton in its bind pose)
@@ -168,7 +171,9 @@ def piece_transforms(m, floor16):
     if TORSO_EVEN and 'Bip01 Neck' in T16:
         d16, dcs = T16['Bip01 Neck'] - hip16, J('neck_0') - hipcs
         u16 = d16 / np.linalg.norm(d16)
-        if TORSO_UPRIGHT: torso = (hip16, hipcs, np.eye(3), np.array([0., 0., 1.]), float(dcs[2] / d16[2]))
+        if TORSO_UPRIGHT:
+            torso = (hip16, hipcs, np.eye(3), np.array([0., 0., 1.]), float(dcs[2] / d16[2]))
+            if NECK_GIRTH: torso += (float(d16[2]),)     # the break: above the 1.6 neck joint, everything grows by GIRTH
         else: torso = (hip16, hipcs, arc(u16, dcs / np.linalg.norm(dcs)), u16, float(np.linalg.norm(dcs) / np.linalg.norm(d16)))
         for n in ('Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Spine3', 'Bip01 Neck'):
             if n in T16: out[n] = torso
@@ -224,11 +229,16 @@ def piece_transforms(m, floor16):
 
 
 def move(points, tr):
-    p16, pcs, R, axis, along = tr
+    p16, pcs, R, axis, along = tr[:5]
     x = points - p16
     if axis is not None:
-        a = (x @ axis)[:, None] * axis
-        x = a * along + (x - a) * GIRTH
+        h = x @ axis
+        a = h[:, None] * axis
+        if len(tr) > 5:             # piecewise along the axis: `along` up to the break, GIRTH beyond it (the neck and head)
+            b = tr[5]; h2 = np.where(h <= b, h * along, b * along + (h - b) * GIRTH)
+            x = h2[:, None] * axis + (x - a) * GIRTH
+        else:
+            x = a * along + (x - a) * GIRTH
     else:
         x = x * along
     return x @ R.T + pcs

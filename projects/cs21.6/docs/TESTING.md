@@ -23,6 +23,19 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
 - [ ] CS:S C4: in the hand, planting animation, the planted bomb on the ground.
 - [ ] 1.6 knife on the default CT and T knife (first and third person). A player with an inventory knife keeps it; `/knife` gives
       the 1.6 knife now and every spawn, `/knife` again gives the own knife back next spawn. Does the knife look 1.6 in first person?
+- [ ] (6 Dec, r4) `/knife` with an inventory knife equipped: the 1.6 knife now comes as the Classic Knife class
+      (`weapon_knife_css`, its kill feed icon is the Classic Knife's). If you still get your own knife, say so: CS2 would then
+      swap that class too, and only a plugin can give it.
+- [ ] (r4) C4 plants in both sites of both arenas (the site triggers were never touchable before).
+- [ ] (r4) Bomb sites: CS2's own A / B (radar markers, "planted at A") match the red letters on the radar. Where did A and B
+      look swapped before: radar, a message, or the map's own signs?
+- [ ] (r4) Upper arena beside the lower one (dust2 7168 u east, train and nuke 6144 u north): no shadows of the other copy;
+      the radar shows both copies, labelled lower / upper, and your arrow on the one you play.
+- [ ] (r4) Player heads: neck no longer long (all 8 classes).
+- [ ] (r4) CS2's HUD only, the 1.6 buy / class / radio menus and centre messages still show; `!hud raised` brings the 1.6 HUD back.
+- [ ] (r4) Galil and FAMAS: no see-through side. AUG and M4A1: only the mag leaves on reload (scope, handle, grip stay).
+- [ ] (r4) AUG and SG 553 zoom like 1.6: the view narrows, the gun stays where it is, no blur.
+- [ ] (r4) P2000 (CT inventory pistol): the 1.6 USP without silencer, mag drops on reload.
 
 ## Things only CS2 can answer (the script has a setting for each)
 
@@ -61,8 +74,8 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
 ## Checklist
 
 - [ ] Spawns: everyone lands on their map's spawns (top line says which map); 2 or 3 maps with enough bots.
-- [ ] 1.6 HUD: health, armour, timer (hidden after the bomb is planted), money with +/-, ammo with the ammo icon;
-      buy zone / C4 / defuser icons; `!hud classic|raised|off`. Shown over CS2's HUD in a sensible place?
+- [ ] 1.6 HUD (off by default since 6 Dec; `!hud raised` / `!hud classic`): health, armour, timer (hidden after the bomb is
+      planted), money with +/-, ammo with the ammo icon; buy zone / C4 / defuser icons. Shown over CS2's HUD in a sensible place?
 - [ ] Buy menu: categories, team-only weapons, prices, "insufficient funds", buy time message after 90 s, rebuy.
       A bought gun has one magazine; primary ammo fills it.
 - [ ] Money: +300 kills, round rewards next round, loss bonus.

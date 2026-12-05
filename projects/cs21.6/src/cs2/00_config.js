@@ -43,7 +43,8 @@ const CONFIG = {
   MENU_MOUSE: true,            // menus use CS2's cursor mode (click a row); false: W / S to move, E to pick, R to go back
   BUY_KEY_INSPECT: true,       // F (inspect) opens the buy menu in a buy zone
   BUY_KEY_CS2: true,           // CS2's buy key opens it too (if CS2 shows its buy menu at all)
-  HUD_MODE: 'raised',          // raised: the 1.6 HUD sits just above CS2's own boxes; classic: 1.6 positions; off
+  HUD_MODE: 'off',             // the 1.6 health / armour / money / timer / ammo HUD: off (skink52, 6 Dec 2026: CS2's own can't be hidden
+                               // without hiding chat, two HUDs confuse); raised: just above CS2's boxes; classic: 1.6 positions. Menus show either way
   HUD_BUDGET: 700,             // HUD changes sent per server tick
   HELP_LINE: 'Counter-Strike 1.6   -   F in a buy zone: buy menu   -   !help',
 
@@ -98,4 +99,5 @@ const CLASS_MODELS_CS2 = {
 };
 const CLASS_MODELS = CONFIG.MODELS_16 ? CLASS_MODELS_16 : CLASS_MODELS_CS2;
 // the 1.6 knife, rigged to each stock default knife (tools/items_build.py); scripts/weapons.vdata gives it to weapon_knife / weapon_knife_t
+// (and weapon_knife_css, which !knife hands out); these are for the SetModel fallback when CS2 hands an inventory knife back anyway
 const KNIFE_MODELS_16 = { ct: 'models/weapons/cs16/knife/cs16_knife.vmdl', t: 'models/weapons/cs16/knife_t/cs16_knife_t.vmdl' };

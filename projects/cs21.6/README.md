@@ -3,9 +3,10 @@
 CS2 addons that play like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps, and a map script
 that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player models and guns.
 
-- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy above the
-  other**: two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
-- **mg_cs16** (the first version): the three maps side by side in one map; bigger games split each team over two or three maps.
+- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy above and
+  beside the other** (beside so the sun can't cast one copy's shadows on the other): two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
+- **mg_cs16** (the first version, retired 6 Dec 2026: one map per addon from now on): the three maps side by side in one map.
+  `build_all.sh` without a map still builds it.
 
 > **AI-generated code.** The tools and the map script were written by an AI (Claude) and are only partly tested in CS2.
 > Check [docs/TESTING.md](docs/TESTING.md) before running it on a server.
@@ -31,11 +32,15 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   which hides `/` lines, the SlimeMG plugin passes them on (`MapChatCommands`). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
 - **Weapon models.** The 23 guns are the 1.6 models; the Elites, HE / flash / smoke grenades and C4 are Counter-Strike: Source's;
   the default CT and T knives are the 1.6 knife. A knife from a player's own inventory keeps its look; `!knife` (or `/knife`) swaps it
-  for the 1.6 knife every spawn until asked again.
+  for the 1.6 knife every spawn until asked again (CS2 hands an inventory knife back for the default knife classes, so this gives the
+  Classic Knife class with the 1.6 model). The P2000, which 1.6 doesn't have, is the 1.6 USP without its silencer. The AUG and SG 553
+  zoom as in 1.6 (the view narrows, the gun stays), not with CS2's aim-down-sights.
 - **Damage.** 1.6 weapon damage and range falloff, 1.6 hit groups, 1.6 armour, knife (stab 65, x3 from behind),
   HE grenade, C4 blast and fall damage. CS2 still decides what was hit.
-- **HUD.** The 1.6 HUD, made from the 1.6 sprites: health, armour, round timer, money with +/-, ammo, buy zone / C4 /
-  defuse kit icons, centre messages. `!hud raised` (default, above CS2's own boxes), `!hud classic` (1.6 positions), `!hud off`.
+- **HUD.** CS2's own HUD, with the 1.6 buy, class and radio menus and centre messages. CS2's health and ammo boxes can't be
+  hidden without hiding chat as well, so the 1.6 HUD (health, armour, round timer, money with +/-, ammo, buy zone / C4 / defuse
+  kit icons, made from the 1.6 sprites) is off by default (`HUD_MODE: 'off'`); `!hud raised` (above CS2's boxes) or
+  `!hud classic` (1.6 positions) turns it on for one player.
 - **Players.** The eight 1.6 player models, rebuilt on CS2's player skeleton so CS2's animations, hit boxes and ragdolls
   work with them, chosen in the 1.6 class menu (`!class` opens it again; `MODELS_16: false` uses CS2 agents instead).
   The bomb carrier wears the 1.6 bomb pack and CTs with a defuse kit wear the kit, as in 1.6.
@@ -72,7 +77,7 @@ node test/core_test.cjs && node test/mock_cs2.mjs 64 600
 
 `tools/build_all.sh <Half-Life dir> <CS2 dir>` runs all of it (with map renders for the loading screens).
 `tools/build_all.sh <Half-Life dir> <CS2 dir> <dust2|train|nuke>` builds the arena addon `cs16_<map>` into `out/<map>/addon` and
-`out/<map>/game` instead (the map twice, stacked; light probes at 24 u). The 1.6 guns are built once beforehand
+`out/<map>/game` instead (the map twice, stacked and side by side; light probes at 24 u). The 1.6 guns are built once beforehand
 (`python3 tools/weapons16.py ...`, then `python3 -I tools/weapons16_build.py out/weapons16 <stock weapon decompiles> out/weapons_build`;
 the stock decompiles come from Source 2 Viewer CLI; the Elites, grenades, C4 and knives: `python -I tools/css_extract.py <CS:S>/cstrike/cstrike_pak_dir.vpk <extract>`,
 then `python -I tools/items_build.py <stock decompiles> <extract> out/weapons16 out/weapons_build`) and `build_all.sh` copies them into each addon (`CS16_WEAPONS` picks another folder).
@@ -87,14 +92,14 @@ on its own output replaces only what it made (vis group `cs16_gen`).
 | `tools/hud.py` | the 1.6 HUD and menus for Panorama from the 1.6 sprites, VGUI pictures and `cstrike_english.txt` |
 | `tools/sounds.py` | 1.6 wavs for CS2, the radio events, CS2 weapon events re-pointed at 1.6 sounds |
 | `tools/models.py`, `tools/goldsrc/mdl.py` | the 1.6 player models (.mdl) and the 1.6 view-model hands moved onto CS2's player skeleton, with their textures; needs one CS2 agent decompiled to ModelDoc with Source 2 Viewer (`.vmdl` + `_thirdperson_body.dmx`, first-person arms, sleeves, tools preview), whose skeleton, hit boxes, ragdoll, first-person arms and animation graph are reused |
-| `tools/weapons_vdata.py` | the addon's `scripts/weapons.vdata`: CS2's current one with each gun's shot sounds pointed at `cs16.*` events (no CS2 shot before the 1.6 one); `--models` for the 1.6 weapon models |
+| `tools/weapons_vdata.py` | the addon's `scripts/weapons.vdata`: CS2's current one with each gun's shot sounds pointed at `cs16.*` events (no CS2 shot before the 1.6 one); `--models` for the 1.6 weapon models (and then 1.6 zoom on the AUG / SG 553: no `aimsight`) |
 | `tools/weapons16.py` | the 1.6 guns (`v_*.mdl` at their idle frame, hands left out) as textured GLBs for the weapon builder, with the CS2 weapon each replaces |
-| `tools/weapons16_build.py` | the 23 1.6 guns as CS2 weapon models: fitted to the stock gun's side silhouette (scale + offset by FFT overlap), centred on its bore, mag / slide / bolt by texture name, stray parked parts dropped; writes `weapons16_models.json` for `weapons_vdata.py --models` and a `<gun>_fit.png` each |
-| `tools/items_build.py` | the Elites, HE / flash / smoke grenades and C4 from Counter-Strike: Source (`v_*.mdl`, hands left out) and the 1.6 knife on both default knives, each fitted to its stock CS2 skeleton (24 turns + small turns, scale, FFT position over three views; parts by CS:S bone name or the nearest stock part); writes into `out/weapons_build` / `weapons16_models.json` like the guns, and `<item>_fit.png` |
+| `tools/weapons16_build.py` | the 23 1.6 guns as CS2 weapon models: fitted to the stock gun's side silhouette (scale + offset by FFT overlap), centred on its bore, mag / slide / bolt by texture name (a mag texture's pieces outside the stock mag stay put), stray parked parts dropped, back faces on one-sided guns (Galil, FAMAS), the P2000 from the 1.6 USP; writes `weapons16_models.json` for `weapons_vdata.py --models` and a `<gun>_fit.png` each |
+| `tools/items_build.py` | the Elites, HE / flash / smoke grenades and C4 from Counter-Strike: Source (`v_*.mdl`, hands left out) and the 1.6 knife on both default knives and the Classic Knife (what `!knife` gives), each fitted to its stock CS2 skeleton (24 turns + small turns, scale, FFT position over three views; parts by CS:S bone name or the nearest stock part); writes into `out/weapons_build` / `weapons16_models.json` like the guns, and `<item>_fit.png` |
 | `tools/shots.py` | the loading-screen camera shots of an arena addon (T spawn, CT spawn, bomb site A) |
 | `preview/silhouette.py` | front and side silhouette of a converted player model against the 1.6 original (and a stock agent): the shoulder / neck check |
 | `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
-| `tools/loading.py` | radar overview of the three maps, loading screens, map icon |
+| `tools/loading.py` | radar overview (the three maps of `mg_cs16`, or both copies of an arena addon), loading screens, map icon |
 | `tools/build.mjs` | joins `src/` into the map script |
 | `src/core/` | 1.6 rules as plain functions (damage, armour, money, buying, map split, round results) |
 | `src/cs2/` | the CS2 side: settings (`00_config.js`), HUD, menus, buying, damage, sound, rounds, events |

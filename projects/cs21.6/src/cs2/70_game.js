@@ -234,14 +234,17 @@ function spawnFix(rec, pawn) {
 // ---- knives. weapon_knife / weapon_knife_t show the 1.6 knife through scripts/weapons.vdata. A knife from the player's own inventory is
 // another item (weapon_knife_karambit, ...) and keeps its model, unless the player asked for the 1.6 knife (!knife): then it is swapped
 // for the team's default knife; should CS2 hand the inventory knife back on that give, the knife's model is set to the 1.6 one instead.
-const DEFAULT_KNIVES = new Set(['weapon_knife', 'weapon_knife_t']);
+// knives that carry the 1.6 model (weapons.vdata): the two default knives and the Classic Knife, which !knife hands out because CS2
+// swaps a given weapon_knife / weapon_knife_t for the player's inventory knife (skink52, 6 Dec 2026)
+const DEFAULT_KNIVES = new Set(['weapon_knife', 'weapon_knife_t', 'weapon_knife_css']);
+const KNIFE_16_CLASS = 'weapon_knife_css';
 function knifeOf(pawn) { try { return pawn.FindWeaponBySlot(CSGearSlot.KNIFE); } catch (err) { return undefined; } }
 function itemName(w) { try { return w.GetData().GetName(); } catch (err) { return ''; } }
 function knife16(rec, pawn) {
   const w = knifeOf(pawn);
   if (!w || DEFAULT_KNIVES.has(itemName(w))) return;
   pawn.DestroyWeapon(w);
-  pawn.GiveNamedItem(rec.team === TEAM_T ? 'weapon_knife_t' : 'weapon_knife', false);
+  pawn.GiveNamedItem(KNIFE_16_CLASS, false);
   rec.knifeCheckAt = now() + 0.2;
 }
 function knifeCheck(rec, pawn) {

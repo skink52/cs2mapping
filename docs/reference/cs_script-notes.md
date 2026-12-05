@@ -86,6 +86,9 @@ tick late, but it can't miss a release. A missed release would leave a thruster 
   and record who takes it (`buff_new.js`).
 - `pawn.GetActiveWeapon()?.GetData()` gives the CS weapon data (name, type, gear slot, price, damage...).
 - `GiveNamedItem` doesn't fire the weapon's `OnPlayerPickup`, so a map output on pickup won't see script-given weapons.
+- `GiveNamedItem("weapon_knife")` / `"weapon_knife_t"` gives the player's inventory (loadout) knife, not the default one
+  (skink52, cs16, 6 Dec 2026), so a script can't force the default knife back that way. cs16 gives `weapon_knife_css` (the Classic
+  Knife) instead, with its vdata model swapped; whether CS2 gives that class as itself is not yet seen in game.
 - There's no setter for a player's speed multiplier. Ground speed is set through velocity (above); servers running CounterStrikeSharp can
   use a plugin that sets `VelocityModifier` instead.
 

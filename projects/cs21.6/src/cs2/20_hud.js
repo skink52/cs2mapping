@@ -72,9 +72,20 @@ function hudNum(slot, row, n, cells, zeroPad) {
   let s = String(Math.max(0, Math.floor(n)));
   if (zeroPad) while (s.length < zeroPad) s = '0' + s;
   if (s.length > cells) s = s.slice(s.length - cells);
+  const c = hcache(slot);
   for (let k = 0; k < cells; k++) {
     const j = k - (cells - s.length);
-    hudCls(slot, row + '_' + k, 'd', j >= 0 ? DIGIT[s.charCodeAt(j) - 48] : null);
+    const panel = row + '_' + k;
+    // a cell this cache hasn't drawn yet (after hudReset) may still carry a digit class from before: clear them all first, else two
+    // digit classes show the later one (skink52, 6 Dec 2026: health "109" and armour "105" while CS2 showed 100)
+    if (!c.has(panel + '#d')) {
+      const h = hud();
+      if (!h || hudBudget < DIGIT.length) continue;
+      hudBudget -= DIGIT.length;
+      for (const d of DIGIT) h.SetHasClassForPlayer(slot, panel, d, false);
+      c.set(panel + '#d', null);
+    }
+    hudCls(slot, panel, 'd', j >= 0 ? DIGIT[s.charCodeAt(j) - 48] : null);
   }
 }
 
@@ -89,7 +100,7 @@ function drawHud(rec, t) {
   const onTeam = rec.team === TEAM_T || rec.team === TEAM_CT;
   hudFlag(s, 'cs_root', 'stOn', onTeam && rec.hudMode !== 'off');      // (menus show even with the HUD off)
   hudFlag(s, 'cs_root', 'stRaised', rec.hudMode === 'raised');
-  if (!onTeam) { drawMenu(rec); drawMessage(rec, t); return; }
+  if (!onTeam || rec.hudMode === 'off') { drawMenu(rec); drawMessage(rec, t); return; }
   const alive = rec.alive;
   hudFlag(s, 'cs_root', 'stAlive', alive);
   // health and armour: brighter for a moment after they change; health red below 25 (1.6)
