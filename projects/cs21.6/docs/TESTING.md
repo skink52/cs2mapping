@@ -15,6 +15,9 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
 - [ ] Guns lit in shade and in sun (probe voxels 24 u); note `getpos` of a spot where a gun goes dark.
 - [ ] Player models: shoulders level with the neck base, no lump at the back of the neck (all 8 classes).
 - [ ] Bots leave spawn and play the map in both arenas.
+- [ ] `bot_quota 10`, then join: a bot leaves as you take a team (`bot_quota_mode fill`).
+- [ ] `/buy ak47`, `/hud classic`, `/maps`, `/help` work like the `!` forms (on the Slime server too, through SlimeMG).
+- [ ] Galil and MAC-10: the mag comes out in the hand on reload and a mag drops.
 
 ## Things only CS2 can answer (the script has a setting for each)
 

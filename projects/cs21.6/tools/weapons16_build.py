@@ -122,7 +122,9 @@ def component_rules(f):
     """rules for the builder, by connected piece of each glTF part (mesh coordinates, scaled):
     drop  pieces lying wholly outside the stock gun's box (+2 u), or small ones (<= 120 points) centred outside it: parts the
           1.6 idle pose parks away (the M3's spare shell under the stock)
-    mag   (guns whose magazine has no texture of its own) pieces whose box sits inside the stock magazine's box (+0.6 u)"""
+    mag   (guns whose magazine has no texture of its own) pieces whose box sits inside the stock magazine's box (+0.6 u) along and
+          up and down, and whose middle is within 1.2 u of it sideways: the 1.6 mags sit up to ~1 u off the stock bore plane (the
+          Galil's and MAC-10's were missed with the sideways test as strict as the others, 5 Dec 2026)"""
     rules = []
     lo, hi = f['SP'].min(0) - 2, f['SP'].max(0) + 2
     for p in f['parts']:
@@ -137,7 +139,9 @@ def component_rules(f):
                 rules.append({'part': p.index, 'mode': 'components', 'box': box, 'drop': True}); continue
             if f['magreg'] is not None and f.get('auto_mag'):
                 mlo, mhi = f['magreg'][0] - 0.6, f['magreg'][1] + 0.6
-                if (W.min(0) >= mlo).all() and (W.max(0) <= mhi).all() and len(W) >= 8:
+                yc = (W[:, 1].min() + W[:, 1].max()) / 2
+                inxz = (W.min(0)[[0, 2]] >= mlo[[0, 2]]).all() and (W.max(0)[[0, 2]] <= mhi[[0, 2]]).all()
+                if inxz and mlo[1] - 0.6 <= yc <= mhi[1] + 0.6 and len(W) >= 8:
                     rules.append({'part': p.index, 'mode': 'components', 'box': box, 'bone': 'mag', 'mag': True})
     return rules
 

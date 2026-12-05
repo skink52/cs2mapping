@@ -27,7 +27,8 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   -$3300 for a teammate. Round money arrives when the next round starts, as in 1.6.
 - **Buying.** CS2's buy menu is off. Press **F** (inspect) in a buy zone during the buy time (freeze time + 90 s) for the
   1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: `!buy`, `!ak47`, `!m4a1`, `!vesthelm`, `!primammo`,
-  `!rebuy` (all the 1.6 buy names). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
+  `!rebuy` (all the 1.6 buy names). Every chat command works with `/` as well (`/buy ak47`); on a server with CounterStrikeSharp,
+  which hides `/` lines, the SlimeMG plugin passes them on (`MapChatCommands`). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
 - **Damage.** 1.6 weapon damage and range falloff, 1.6 hit groups, 1.6 armour, knife (stab 65, x3 from behind),
   HE grenade, C4 blast and fall damage. CS2 still decides what was hit.
 - **HUD.** The 1.6 HUD, made from the 1.6 sprites: health, armour, round timer, money with +/-, ammo, buy zone / C4 /

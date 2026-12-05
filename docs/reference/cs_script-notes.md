@@ -271,7 +271,7 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   RELOAD, WALK, LOOK_AT_WEAPON (F). The number keys (weapon slots) can't be read. Read edges every tick: 20 Hz polling missed quick taps.
   Masked calls (`IsInputPressed(A | B)`) are undocumented and unconfirmed: the helicopter port assumed ALL, Space Racer assumes "any of", detects it at runtime and
   logs which (`40_players.js justPressed`). Safest: test one key per call.
-- **Chat commands:** `Instance.OnPlayerChat(({ player, text }) => …)`. Accept `!` and `/`. Scripts can't send private chat or hide the typed line
+- **Chat commands:** `Instance.OnPlayerChat(({ player, text }) => …)`. Accept `!` and `/`. On a server with CounterStrikeSharp `/` lines never reach the map (CSS hides them): the SlimeMG plugin passes them on as `RunScriptInput <prefix><word>[_<arg>]` (`MapChatCommands`; IRONFRAME has its own), so a script registers one `OnScriptInput` per command word and per word + argument (inputs carry no text; cs16 `CMD_INPUTS`). Scripts can't send private chat or hide the typed line
   (show private help on that player's HUD instead); script `say` speaks as the host and hits the chat flood limit, so space lines ~1 s apart.
   Strip `;` and `"` from anything sent with `ServerCommand("say …")`: player and track names go into a console command (Hellmatch, Space Racer).
 - `Instance.ClientCommand(slot, "cl_hud_playercount_showcount 1")` is sent by Hellmatch once per arriving human; whether CS2 accepts it from a server

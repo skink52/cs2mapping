@@ -143,7 +143,7 @@ function think() {
 
 // ---- chat commands (start with ! or /)
 const HELP = [
-  'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy)',
+  'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy). Every command works with / too (/buy)',
   MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where',
   '!class = player model   !hud raised|classic|off',
 ].join('\n');
@@ -151,10 +151,14 @@ const HELP = [
 function onChat(ev) {
   const c = ev.player;
   if (!c) return;
-  const s = c.GetPlayerSlot();
+  runCommand(c.GetPlayerSlot(), String(ev.text || '').trim());
+}
+// "!buy ak47" / "/buy ak47". The line reaches the map through OnPlayerChat (a local game, a server without CounterStrikeSharp)
+// or, on a server whose CounterStrikeSharp hides every "/" line, through the SlimeMG plugin: RunScriptInput cs16_cmd_buy_ak47 on
+// cs16_script, the player's pawn as the activator (CMD_INPUTS below; slime-mg-gm docs/map-integration.md, "/ chat commands").
+function runCommand(s, text) {
   const rec = recOf(s);
   if (!rec) return;
-  const text = String(ev.text || '').trim();
   if (!/^[!/]/.test(text)) return;
   const parts = text.slice(1).toLowerCase().split(/\s+/);
   const cmd = parts[0], arg = parts[1] || '';
@@ -204,6 +208,7 @@ Instance.OnActivate(() => {
       `mp_maxmoney ${CONFIG.MAX_MONEY}`, `mp_round_restart_delay ${CONFIG.RESTART_DELAY}`,
     ];
     if (CONFIG.JUMP_16) extra.push('sv_jump_impulse 268.33');
+    if (CONFIG.BOT_QUOTA_MODE) extra.push('bot_quota_mode ' + CONFIG.BOT_QUOTA_MODE);
     for (const cv of CONFIG.CVARS.concat(extra)) guard('cvar', () => Instance.ServerCommand(cv));
   }
   for (const c of Instance.GetAllPlayerControllers()) {
@@ -250,6 +255,22 @@ Instance.OnModifyPlayerDamage((ev) => guard('damage', () => onModifyDamage(ev)))
 Instance.OnPlayerLand((ev) => guard('land', () => onLand(ev.player)));
 Instance.OnKnifeAttack((ev) => guard('knife', () => onKnifeAttack(ev)));
 Instance.OnPlayerChat((ev) => guard('chat', () => onChat(ev)));
+// "/" commands passed on by the server plugin: one input per command word and per word + argument (inputs carry no text)
+const CMD_INPUTS = (() => {
+  const words = ['buy', 'b', 'shop', 'rebuy', 'class', 'model', 'skin', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map'];
+  const out = words.map((w) => [w, '']);
+  for (const m of ['raised', 'classic', 'off']) out.push(['hud', m]);
+  for (const m of MAPS) { out.push([m.key, '']); out.push(['map', m.key]); }
+  const items = new Set(Object.keys(BUY_ALIASES).concat(Object.keys(WEAPONS)));
+  for (const it of items) if (/^[a-z0-9_]+$/.test(it)) { out.push([it, '']); out.push(['buy', it]); }
+  return out;
+})();
+for (const [w, arg] of CMD_INPUTS) {
+  Instance.OnScriptInput('cs16_cmd_' + w + (arg ? '_' + arg : ''), (ev) => guard('cmd', () => {
+    const s = slotOf(ev.activator);
+    if (s !== undefined) runCommand(s, '/' + w + (arg ? ' ' + arg : ''));
+  }));
+}
 Instance.OnCustomHudClicked((ev) => guard('click', () => { const rec = recs.get(ev.player.GetPlayerSlot()); if (rec) menuClick(rec, ev.buttonId); }));
 Instance.OnGrenadeThrow((ev) => guard('nade', () => {
   const owner = ev.weapon ? ev.weapon.GetOwner() : undefined;

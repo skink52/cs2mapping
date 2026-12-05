@@ -5,6 +5,23 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+5 Dec 2026, evening (skink52: "/command support", Galil / MAC-10 mags, CS:S elites / grenades / C4, bots out as players join).
+Deployed to and compiled in the three arena addons (`E:\offload\cs16_deploy_20261205\r2\`); `mg_cs16` not touched. Not seen in game.
+- **`/` commands.** The script already took `!` and `/` in chat, but CounterStrikeSharp hides every `/` line on the server. Each
+  command is now also a script input, `cs16_cmd_<word>` and `cs16_cmd_<word>_<arg>` (`/buy ak47` -> `cs16_cmd_buy_ak47`; 80_main.js
+  `CMD_INPUTS`: every command, buy name, `hud_<mode>`, map key), and SlimeMG passes `/` lines on as those inputs (slime-mg-gm
+  `MapChat.cs`, SlimeMG.json `MapChatCommands` `{"cs16_script": "cs16_cmd_"}`; built, static test passed, not run on the server).
+  In a local game (no CounterStrikeSharp) `/` lines reach the chat hook as before. Mock: 2110 inputs, 0 errors.
+- **Bots leave as players join.** `CONFIG.BOT_QUOTA_MODE: 'fill'` sends `bot_quota_mode fill` at load: `bot_quota` counts humans,
+  and CS2 kicks a bot for each human who joins (`bot_quota 10` = 10 players; `bot_quota 40` for both arenas).
+- **Galil and MAC-10 mags.** Both had a separate mag piece after all; the auto-mag test was too strict sideways (the 1.6 mags sit
+  ~1 u off the stock bore plane). Now: inside the stock mag box along and up / down, middle within 0.6 u of it sideways. Galil: the
+  mag slab (+ a 4-face lever behind it) on `magazine`; MAC-10: the long mag in the grip on `clip`. The other 21 guns are unchanged.
+- **Compiled map script was missing** in all three arena addons' game folders (only `mg_cs16` had one): outside `-tools` they would
+  have run without the 1.6 script. Compiled now (`cs16.vjs_c`, cs2-gotchas "changed map script" row).
+- **CS:S elites, grenades, C4: waiting on skink52.** CS:S isn't installed; its free dedicated server (Steam app 232330) has the models:
+  ~2.5 GB through SteamCMD (2.28 GB shared depot + 242 MB Windows). Asked before downloading.
+
 5 Dec 2026, afternoon (skink52's answers to the morning run). **Three new addons, one per 1.6 map: `cs16_dust2`, `cs16_train`,
 `cs16_nuke`**, each the map twice, one copy 2048 u above the other: two arenas, up to 16 v 16 each, every copy with its own 1.6 bomb
 sites. Built with `tools/build_all.sh <HL> <CS2> <map>`, deployed (content + game, records in `E:\offload\cs16_deploy_20261205\`),
@@ -47,8 +64,8 @@ gun (`out/weapons16/<gun>.glb`) to its stock gun's side silhouette (scale 0.75-1
 it sideways on the stock bore, maps mag / slide / bolt by 1.6 texture name (or mag pieces inside the stock mag's box), drops small parked
 pieces outside the stock box (the M3's spare shell), and runs the trenchwarfare builder. IoU 0.55 (M249) to 0.92. `build_all.sh` copies
 `out/weapons_build` into the addon and `weapons_vdata.py --models` sets `m_szWorldModel` for the 23 classes. Not seen in game.
-Galil and MAC-10: no mag piece could be separated (no mag texture, nothing inside the stock mag box), so their mag stays on the gun and
-the reload drops an invisible stub; the stub needed the gun's own material (builder fix, else "missing material" on compile).
+Galil and MAC-10: first built with no mag piece (the reload dropped an invisible stub, which needed the gun's own material: builder
+fix, else "missing material" on compile); the evening run found their mag pieces (Resume here).
 Not built: elites (two guns, `_l` / `_r` bones), knife, grenades, C4 (other skeletons, no mag).
 
 ### Shoulders and neck (changed, compiled on all four addons)

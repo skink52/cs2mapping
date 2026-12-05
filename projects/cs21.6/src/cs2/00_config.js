@@ -24,6 +24,7 @@ const CONFIG = {
   ROUND_MONEY: true,           // 1.6 round rewards and losing-streak bonus
   KILL_MONEY: true,            // +$300 per kill, -$3300 per teammate
   GIVE_C4: true,               // one bomb per map for a random terrorist
+  BOT_QUOTA_MODE: 'fill',      // bot_quota counts humans too: a bot leaves each time a human joins (bot_quota 10 = 10 players); '' keeps the server's
   BOT_BUY: true,               // CS2 bots buy 1.6 gear when they spawn (they can't use the menu)
   SWAP_P2000_FOR_USP: true,    // CTs who spawn with a P2000 get the USP (1.6's CT pistol)
   NO_SPAWN_ARMOR: true,        // nobody spawns with armour (1.6)

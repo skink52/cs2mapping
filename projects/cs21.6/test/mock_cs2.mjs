@@ -20,7 +20,7 @@ const css = fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/add
 const sounds = JSON.parse(fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/_gen/sounds.json'), 'utf8'));
 
 let time = 0, calls = 0;
-const stats = { errors: [], msgs: [], rounds: 0, wins: {}, kills: 0, buys: 0, plants: 0, defuses: 0, explodes: 0, hud: 0, hudVars: 0, sounds: 0,
+const stats = { errors: [], msgs: [], rounds: 0, slash: 0, wins: {}, kills: 0, buys: 0, plants: 0, defuses: 0, explodes: 0, hud: 0, hudVars: 0, sounds: 0,
   teleports: 0, outside: 0, clicks: 0, cvars: [], tickMs: [], callsPerTick: [], dmg: { n: 0, cs2: 0, s16: 0 }, money: [], falls: 0, models: 0 };
 const hooks = {};
 const later = [];
@@ -154,7 +154,10 @@ const Instance = {
 };
 for (const k of ['OnActivate', 'OnPlayerActivate', 'OnPlayerConnect', 'OnPlayerDisconnect', 'OnPlayerReset', 'OnPlayerTeamChanged', 'OnRoundStart', 'OnRoundEnd',
   'OnBeginRoundRestart', 'OnBombPlant', 'OnBombDefuse', 'OnBombExplode', 'OnPlayerKill', 'OnModifyPlayerDamage', 'OnPlayerLand', 'OnKnifeAttack', 'OnPlayerChat',
-  'OnCustomHudClicked', 'OnGrenadeThrow', 'OnScriptInput', 'OnPlayerDamage', 'OnBombPlantStart', 'OnGunFire', 'OnPlayerJump', 'OnScriptReload']) Instance[k] = (f) => { hooks[k] = f; };
+  'OnCustomHudClicked', 'OnGrenadeThrow', 'OnPlayerDamage', 'OnBombPlantStart', 'OnGunFire', 'OnPlayerJump', 'OnScriptReload']) Instance[k] = (f) => { hooks[k] = f; };
+// RunScriptInput <name>: one callback per name (the SlimeMG plugin's "/" commands arrive as cs16_cmd_<word>[_<arg>])
+const inputs = {};
+Instance.OnScriptInput = (name, f) => { if (inputs[name]) throw new Error('OnScriptInput twice for ' + name); inputs[name] = f; };
 
 function dumpState(why) {
   const g = globalThis.__cs16;
@@ -189,6 +192,7 @@ for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ play
 
 // ---------------------------------------------------------------- what players do each tick
 function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >= lo[0] - 64 && p.x <= hi[0] + 64 && p.y >= lo[1] - 64 && p.y <= hi[1] + 64) return m; } return null; }
+const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help'];
 const BUY_CHAT = ['!buy ak47', '!m4a1', '!vesthelm', '!deagle', '!awp', '!buy primammo', '!hegren', '!flash', '!defuser', '!rebuy', '!dust2', '!nuke', '!maps', '!hud', '!class', '!help'];
 function act(c) {
   const p = c.pawn;
@@ -200,6 +204,7 @@ function act(c) {
   if (Math.random() < 0.01) p.buttons |= 4096;                     // inspect = buy menu
   if (c.capture && Math.random() < 0.05) { stats.clicks++; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + Math.floor(Math.random() * 10) }); }
   if (Math.random() < 0.002) hooks.OnPlayerChat({ player: c, text: BUY_CHAT[Math.floor(Math.random() * BUY_CHAT.length)], team: 0 });
+  if (Math.random() < 0.002) { const n = SLASH_INPUTS[Math.floor(Math.random() * SLASH_INPUTS.length)]; if (!inputs[n]) throw new Error('no script input ' + n); stats.slash++; inputs[n]({ activator: p }); }
   if (frozen || !roundLive) return;
   // move around a little, sometimes fall
   p.pos.x += R(-3, 3); p.pos.y += R(-3, 3);
@@ -284,7 +289,7 @@ const avg = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * q)]; };
 console.log(`players ${N}, ${SECONDS} s: rounds ${stats.rounds} (end reasons ${JSON.stringify(stats.wins)}), kills ${stats.kills}, plants ${stats.plants}, defuses ${stats.defuses}, explosions ${stats.explodes}, falls ${stats.falls}`);
 console.log(`script per tick: avg ${avg(stats.tickMs).toFixed(3)} ms, 99% ${pct(stats.tickMs, 0.99).toFixed(3)} ms, max ${Math.max(...stats.tickMs).toFixed(2)} ms; engine calls avg ${avg(stats.callsPerTick).toFixed(0)}, 99% ${pct(stats.callsPerTick, 0.99)}`);
-console.log(`hud classes ${stats.hud}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}; ticks with a player off every map ${stats.outside}`);
+console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}; ticks with a player off every map ${stats.outside}`);
 console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1, stats.dmg.n)).toFixed(1)} -> 1.6 avg ${(stats.dmg.s16 / Math.max(1, stats.dmg.n)).toFixed(1)}; money samples ${JSON.stringify(stats.money.slice(-3))}`);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));
