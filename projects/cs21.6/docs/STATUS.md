@@ -5,6 +5,25 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, night (skink52: "yes, download" CS:S; "bring in the css knife too, unless there's a 1.6 knife; only the default CT and T
+knife overwritten; a /knife command to revert to the 1.6 knife").
+- **CS:S models.** CS:S dedicated server (app 232330, SteamCMD anonymous, 2.4 GB) in `E:\offload\css_ds`; the models and materials
+  used are extracted to `E:\offload\css_extract` (`tools/css_extract.py`). `tools/items_build.py` builds the Elites (`v_pist_elite`), HE /
+  flash / smoke grenades (`v_eq_*`) and C4 (`v_c4`) from CS:S, and both default knives from the 1.6 `v_knife` (there is a 1.6 knife, so
+  no CS:S knife), each fitted to its stock CS2 model (Source 2 Viewer decompiles in `C:\source2\projects\cs16\stock\weapons\models`).
+  Fits (three-view silhouette IoU): Elites 0.89 / 0.89 (slide, hammer, trigger, mag on their `_r` / `_l` bones, own drop mag),
+  HE 0.71 (pull ring, pin, lever on `ring` / `pin` / `handle`: they come off when thrown), flash 0.73, smoke 0.84 (one CS:S bone: pin and
+  lever pieces go to the nearest stock part, the flash's lever stays on), C4 0.65 (turn fixed to the brick's own faces: a free turn tilted
+  the narrower CS:S brick ~10 degrees to fill CS2's twin brick; CS2's screen mesh left out), knife 0.82 / knife_t 0.74. Pictures:
+  `out/items_build/<item>_fit.png`. Deployed + compiled in the three arena addons (`E:\offload\cs16_deploy_20261205
+3\`,
+  `stage_r3.py`); `out/weapons_build` now holds them too, so `build_all.sh` copies them and names them in `weapons.vdata`.
+- **Knives.** Only `weapon_knife` (CT) and `weapon_knife_t` get the 1.6 knife (vdata `m_szWorldModel`); inventory knives are their own
+  vdata classes (`weapon_knife_karambit`, ...) and keep their models. `!knife` / `/knife` (`CONFIG.KNIFE_16`): the player's own knife
+  is swapped for the team's default knife at once and on every spawn until asked again; if CS2 hands the inventory knife back on that
+  give, the knife entity's model is set to the 1.6 one instead (`knifeCheck`, 0.2 s later; whether a weapon `SetModel` also changes the
+  first-person view is not known). Mock: inventory knives on a quarter of the players, 53 swaps, 0 errors.
+
 5 Dec 2026, evening (skink52: "/command support", Galil / MAC-10 mags, CS:S elites / grenades / C4, bots out as players join).
 Deployed to and compiled in the three arena addons (`E:\offload\cs16_deploy_20261205\r2\`); `mg_cs16` not touched. Not seen in game.
 - **`/` commands.** The script already took `!` and `/` in chat, but CounterStrikeSharp hides every `/` line on the server. Each
@@ -19,8 +38,7 @@ Deployed to and compiled in the three arena addons (`E:\offload\cs16_deploy_2026
   mag slab (+ a 4-face lever behind it) on `magazine`; MAC-10: the long mag in the grip on `clip`. The other 21 guns are unchanged.
 - **Compiled map script was missing** in all three arena addons' game folders (only `mg_cs16` had one): outside `-tools` they would
   have run without the 1.6 script. Compiled now (`cs16.vjs_c`, cs2-gotchas "changed map script" row).
-- **CS:S elites, grenades, C4: waiting on skink52.** CS:S isn't installed; its free dedicated server (Steam app 232330) has the models:
-  ~2.5 GB through SteamCMD (2.28 GB shared depot + 242 MB Windows). Asked before downloading.
+- **CS:S elites, grenades, C4:** skink52 said yes to the download (6 Dec, above).
 
 5 Dec 2026, afternoon (skink52's answers to the morning run). **Three new addons, one per 1.6 map: `cs16_dust2`, `cs16_train`,
 `cs16_nuke`**, each the map twice, one copy 2048 u above the other: two arenas, up to 16 v 16 each, every copy with its own 1.6 bomb
@@ -34,7 +52,7 @@ before the first CLI map build (cs2-gotchas, Vis and compile); the first attempt
 1. **Shoulders and neck** (all 8 classes, also on `mg_cs16`): no raised lump at the back of the neck, shoulders level with the base of
    the neck as in 1.6. Silhouette check (`preview/silhouette.py`): side view, hips up, IoU 0.61 -> 0.83 against the 1.6 model.
 2. **1.6 guns** (23): each gun shows the 1.6 model in first and third person, in the hand (not floating or sunk), the mag drops on
-   reload, dropped guns lie on the floor. Elites, knife, grenades and C4 stay CS2's. A wrong one: `<gun>_fit.png` in `out/weapons_build`.
+   reload, dropped guns lie on the floor. Elites, grenades and C4 are CS:S's, the default knives 1.6's (6 Dec). A wrong one: `<gun>_fit.png` in `out/weapons_build`.
 3. **Arenas**: under 33 players everyone plays the lower copy; with 33+ both run, each with both bomb sites; `!lower` / `!upper`.
    Nothing of the other copy is visible or reachable (2048 u apart, sky between).
 4. **Lighting on weapons** in the spots that were dark on mg_cs16 (probe voxels now 24 u).
@@ -66,7 +84,7 @@ pieces outside the stock box (the M3's spare shell), and runs the trenchwarfare 
 `out/weapons_build` into the addon and `weapons_vdata.py --models` sets `m_szWorldModel` for the 23 classes. Not seen in game.
 Galil and MAC-10: first built with no mag piece (the reload dropped an invisible stub, which needed the gun's own material: builder
 fix, else "missing material" on compile); the evening run found their mag pieces (Resume here).
-Not built: elites (two guns, `_l` / `_r` bones), knife, grenades, C4 (other skeletons, no mag).
+Elites, grenades, C4 (CS:S) and default knives (1.6): `tools/items_build.py`, 6 Dec (Resume here).
 
 ### Shoulders and neck (changed, compiled on all four addons)
 skink52 (in game): "back of neck around c1 very heightened, shoulders dropped". Two causes, checked with `preview/silhouette.py`

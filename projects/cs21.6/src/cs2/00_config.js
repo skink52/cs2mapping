@@ -30,6 +30,8 @@ const CONFIG = {
   NO_SPAWN_ARMOR: true,        // nobody spawns with armour (1.6)
   SPARE_AMMO_ON_BUY: false,    // 1.6: a bought gun has one magazine; buy ammo separately
   AMMO_FILL: true,             // one click on "primary / secondary ammo" buys packs until full (1.6 needed one key press per pack)
+  KNIFE_16: true,              // !knife / /knife: a player whose own (inventory) knife is out gets the 1.6 knife instead, every spawn until
+                               // asked again. Default T / CT knives always show the 1.6 knife (scripts/weapons.vdata), inventory knives their own
   JUMP_16: true,               // 1.6 jump height (sv_jump_impulse 268); crouch-jumps reach what they reached in 1.6
 
   // menus and HUD
@@ -95,3 +97,5 @@ const CLASS_MODELS_CS2 = {
   gign: 'characters/models/ctm_gendarmerie/ctm_gendarmerie_varianta.vmdl',
 };
 const CLASS_MODELS = CONFIG.MODELS_16 ? CLASS_MODELS_16 : CLASS_MODELS_CS2;
+// the 1.6 knife, rigged to each stock default knife (tools/items_build.py); scripts/weapons.vdata gives it to weapon_knife / weapon_knife_t
+const KNIFE_MODELS_16 = { ct: 'models/weapons/cs16/knife/cs16_knife.vmdl', t: 'models/weapons/cs16/knife_t/cs16_knife_t.vmdl' };

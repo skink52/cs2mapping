@@ -18,6 +18,11 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
 - [ ] `bot_quota 10`, then join: a bot leaves as you take a team (`bot_quota_mode fill`).
 - [ ] `/buy ak47`, `/hud classic`, `/maps`, `/help` work like the `!` forms (on the Slime server too, through SlimeMG).
 - [ ] Galil and MAC-10: the mag comes out in the hand on reload and a mag drops.
+- [ ] CS:S Elites: both guns in the hands (first and third person), slides move when firing, mags drop on reload.
+- [ ] CS:S HE / flash / smoke: in the hand, the pin and lever come off when thrown, the thrown grenade looks right.
+- [ ] CS:S C4: in the hand, planting animation, the planted bomb on the ground.
+- [ ] 1.6 knife on the default CT and T knife (first and third person). A player with an inventory knife keeps it; `/knife` gives
+      the 1.6 knife now and every spawn, `/knife` again gives the own knife back next spawn. Does the knife look 1.6 in first person?
 
 ## Things only CS2 can answer (the script has a setting for each)
 

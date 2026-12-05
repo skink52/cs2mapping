@@ -61,6 +61,7 @@ const WDATA = {   // CS2 weapon data: name, type, gear slot, damage, range modif
   weapon_sg556: ['weapon_sg556', 3, 0, 30, 0.98, 30, 90], weapon_aug: ['weapon_aug', 3, 0, 28, 0.98, 30, 90], weapon_ssg08: ['weapon_ssg08', 5, 0, 88, 0.98, 10, 90],
   weapon_awp: ['weapon_awp', 5, 0, 115, 0.99, 10, 30], weapon_g3sg1: ['weapon_g3sg1', 5, 0, 80, 0.98, 20, 90], weapon_scar20: ['weapon_scar20', 5, 0, 80, 0.98, 20, 90],
   weapon_m249: ['weapon_m249', 6, 0, 32, 0.97, 100, 200], weapon_knife: ['weapon_knife', 0, 2, 40, 1, -1, -1], weapon_knife_t: ['weapon_knife_t', 0, 2, 40, 1, -1, -1],
+  weapon_knife_karambit: ['weapon_knife_karambit', 0, 2, 40, 1, -1, -1],   // an inventory knife (a quarter of the players)
   weapon_c4: ['weapon_c4', 7, 4, 0, 1, -1, -1], weapon_hegrenade: ['weapon_hegrenade', 9, 3, 0, 1, -1, 1], weapon_flashbang: ['weapon_flashbang', 9, 3, 0, 1, -1, 2],
   weapon_smokegrenade: ['weapon_smokegrenade', 9, 3, 0, 1, -1, 1],
 };
@@ -75,6 +76,7 @@ class Weapon extends Entity {
   GetClipAmmo() { calls++; return this.clip; } GetReserveAmmo() { calls++; return this.reserve; }
   SetClipAmmo(n) { calls++; this.clip = n; } SetReserveAmmo(n) { calls++; if (!(n >= 0)) throw new Error('bad reserve ' + n); this.reserve = n; }
   IsSilencerOn() { calls++; return this.sil; }
+  SetModel(m) { calls++; stats.knifeModels = (stats.knifeModels || 0) + 1; if (!/^models\/weapons\/cs16\/.+\.vmdl$/.test(m)) throw new Error('bad weapon model ' + m); }
 }
 
 // ---------------------------------------------------------------- players
@@ -82,7 +84,7 @@ class Pawn extends Entity {
   constructor(ctrl) {
     super('', 'player'); this.ctrl = ctrl; this.team = ctrl.team; this.alive = true; this.health = 100; this.armor = 0; this.helmet = false; this.defuser = false;
     this.vel = { x: 0, y: 0, z: 0 }; this.weapons = []; this.active = null; this.buttons = 0; this.prev = 0;
-    this.give('weapon_knife'); this.give(ctrl.team === 2 ? 'weapon_glock' : 'weapon_hkp2000');
+    this.give(ctrl.slot % 4 === 1 ? 'weapon_knife_karambit' : ctrl.team === 2 ? 'weapon_knife_t' : 'weapon_knife'); this.give(ctrl.team === 2 ? 'weapon_glock' : 'weapon_hkp2000');
     const m = MAPS[Math.floor(Math.random() * MAPS.length)];
     const sp = m.spawns[ctrl.team === 2 ? 'T' : 'CT'][0];
     this.pos = { x: sp[0] + R(-500, 500), y: sp[1] + R(-500, 500), z: sp[2] };      // CS2 puts them on any map's spawn
@@ -102,7 +104,8 @@ class Pawn extends Entity {
   FindWeaponBySlot(s) { calls++; return this.weapons.find((w) => w.data.d[2] === s); }
   GetActiveWeapon() { calls++; return this.active; }
   GetC4() { calls++; return this.weapons.find((w) => w.cls === 'weapon_c4'); }
-  GiveNamedItem(cls) { calls++; if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
+  GiveNamedItem(cls) { calls++; if (/^weapon_knife(_t)?$/.test(cls) && this.ctrl.slot % 8 === 1) cls = 'weapon_knife_karambit';   // CS2 handing the inventory knife back
+    if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
   DropWeapon(w) { calls++; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0]; }
   DestroyWeapon(w) { calls++; this.DropWeapon(w); }
   SetModel(m) { calls++; stats.models++; if (!/^(characters\/models|models\/player\/cs16)\/.+\.vmdl$/.test(m)) throw new Error('bad model ' + m); }
@@ -192,7 +195,7 @@ for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ play
 
 // ---------------------------------------------------------------- what players do each tick
 function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >= lo[0] - 64 && p.x <= hi[0] + 64 && p.y >= lo[1] - 64 && p.y <= hi[1] + 64) return m; } return null; }
-const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help'];
+const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help', 'cs16_cmd_knife'];
 const BUY_CHAT = ['!buy ak47', '!m4a1', '!vesthelm', '!deagle', '!awp', '!buy primammo', '!hegren', '!flash', '!defuser', '!rebuy', '!dust2', '!nuke', '!maps', '!hud', '!class', '!help'];
 function act(c) {
   const p = c.pawn;
@@ -289,7 +292,7 @@ const avg = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length * q)]; };
 console.log(`players ${N}, ${SECONDS} s: rounds ${stats.rounds} (end reasons ${JSON.stringify(stats.wins)}), kills ${stats.kills}, plants ${stats.plants}, defuses ${stats.defuses}, explosions ${stats.explodes}, falls ${stats.falls}`);
 console.log(`script per tick: avg ${avg(stats.tickMs).toFixed(3)} ms, 99% ${pct(stats.tickMs, 0.99).toFixed(3)} ms, max ${Math.max(...stats.tickMs).toFixed(2)} ms; engine calls avg ${avg(stats.callsPerTick).toFixed(0)}, 99% ${pct(stats.callsPerTick, 0.99)}`);
-console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}; ticks with a player off every map ${stats.outside}`);
+console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${stats.hudVars}, sounds ${stats.sounds}, teleports ${stats.teleports}, menu clicks ${stats.clicks}, models ${stats.models}, knife models ${stats.knifeModels || 0}; ticks with a player off every map ${stats.outside}`);
 console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1, stats.dmg.n)).toFixed(1)} -> 1.6 avg ${(stats.dmg.s16 / Math.max(1, stats.dmg.n)).toFixed(1)}; money samples ${JSON.stringify(stats.money.slice(-3))}`);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));

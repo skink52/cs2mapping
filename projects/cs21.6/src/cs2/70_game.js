@@ -16,6 +16,7 @@ class PlayerRec {
     this.flashes = 0; this.ammoFix = []; this.bought = []; this.lastBuys = [];
     this.placeUntil = 0; this.placePos = null; this.spawnFixAt = 0; this.cs2Buy = false; this.teamCheckAt = 0; this.fresh = false; this.survived = false;
     this.helpShown = false; this.helpPending = false; this.moneyKnown = false; this.botBuyAt = 0;
+    this.knife16 = false; this.knifeCheckAt = 0;
   }
 }
 const recs = new Map();          // slot -> PlayerRec
@@ -219,6 +220,7 @@ function spawnFix(rec, pawn) {
       if (isP2k) { pawn.DestroyWeapon(p2k); pawn.GiveNamedItem('weapon_usp_silencer', false); }
     }
   }
+  if (CONFIG.KNIFE_16 && rec.knife16) knife16(rec, pawn);
   if (!rec.fresh) return;
   for (const id of ['glock18', 'usp']) {
     const W = WEAPONS[id];
@@ -227,6 +229,33 @@ function spawnFix(rec, pawn) {
   }
   // CS2 can start players with armour (game mode settings); 1.6 never does
   if (CONFIG.NO_SPAWN_ARMOR && pawn.GetArmor() > 0) { pawn.SetArmor(0); pawn.SetHasHelmet(false); }
+}
+
+// ---- knives. weapon_knife / weapon_knife_t show the 1.6 knife through scripts/weapons.vdata. A knife from the player's own inventory is
+// another item (weapon_knife_karambit, ...) and keeps its model, unless the player asked for the 1.6 knife (!knife): then it is swapped
+// for the team's default knife; should CS2 hand the inventory knife back on that give, the knife's model is set to the 1.6 one instead.
+const DEFAULT_KNIVES = new Set(['weapon_knife', 'weapon_knife_t']);
+function knifeOf(pawn) { try { return pawn.FindWeaponBySlot(CSGearSlot.KNIFE); } catch (err) { return undefined; } }
+function itemName(w) { try { return w.GetData().GetName(); } catch (err) { return ''; } }
+function knife16(rec, pawn) {
+  const w = knifeOf(pawn);
+  if (!w || DEFAULT_KNIVES.has(itemName(w))) return;
+  pawn.DestroyWeapon(w);
+  pawn.GiveNamedItem(rec.team === TEAM_T ? 'weapon_knife_t' : 'weapon_knife', false);
+  rec.knifeCheckAt = now() + 0.2;
+}
+function knifeCheck(rec, pawn) {
+  rec.knifeCheckAt = 0;
+  const w = knifeOf(pawn);
+  if (w && !DEFAULT_KNIVES.has(itemName(w))) w.SetModel(KNIFE_MODELS_16[rec.team === TEAM_T ? 't' : 'ct']);
+}
+function knifeCommand(rec) {
+  if (!CONFIG.KNIFE_16) return;
+  rec.knife16 = !rec.knife16;
+  if (!rec.knife16) { message(rec, 'Your own knife comes back when you next spawn', 3); return; }
+  const pawn = rec.alive ? rec.pawn : undefined;
+  if (pawn) guard('knife', () => knife16(rec, pawn));
+  message(rec, '1.6 knife on (every spawn). !knife again for your own knife', 3);
 }
 
 // CS2 bots can't use the 1.6 buy menu: they buy here, a moment after spawning, roughly like 1.6 bots did

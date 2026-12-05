@@ -210,6 +210,8 @@ def main():
     if a.only and os.path.exists(old): report = dict(json.load(open(old)), **report)
     json.dump(report, open(old, 'w'), indent=1)
     models = {weapon_class(r['stock']): 'models/weapons/cs16/%s/cs16_%s.vmdl' % (g, g) for g, r in report.items()}
+    items = os.path.join(a.out, 'items_models.json')            # tools/items_build.py: elites, grenades, C4, default knives
+    if os.path.exists(items): models.update(json.load(open(items)))
     json.dump(models, open(os.path.join(a.out, 'weapons16_models.json'), 'w'), indent=1)
 
 
