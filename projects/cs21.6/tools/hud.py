@@ -321,8 +321,9 @@ for key, (w, h) in PIC.items():
 
 # never shown: these make CS2 compile the radar, the map icon and the loading screens (tools/loading.py) with the HUD
 nshots = json.load(open(os.path.join(OUT, '_gen/loading.json')))['shots'] if os.path.exists(os.path.join(OUT, '_gen/loading.json')) else 0
-PRELOAD = [('CsPreR', 'overheadmaps/mg_cs16_radar.psd'), ('CsPreI', 'map_icons/map_icon_mg_cs16.svg')]
-PRELOAD += [('CsPreS%d' % n, 'map_icons/screenshots/1080p/mg_cs16%s.png' % ('_%d' % n if n else '')) for n in range(nshots)]
+MAPNAME = os.environ.get('CS16_MAP_NAME', 'mg_cs16')    # the .vmap name: mg_cs16, cs16_dust2 ...
+PRELOAD = [('CsPreR', 'overheadmaps/%s_radar.psd' % MAPNAME), ('CsPreI', 'map_icons/map_icon_%s.svg' % MAPNAME)]
+PRELOAD += [('CsPreS%d' % n, 'map_icons/screenshots/1080p/%s%s.png' % (MAPNAME, '_%d' % n if n else '')) for n in range(nshots)]
 for cls, src in PRELOAD:
     rule('.' + cls, width='1px', height='1px', opacity='0', background_image='url("file://{images}/%s")' % src)
 rule('.CsPreload', width='1px', height='1px', opacity='0')

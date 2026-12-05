@@ -1,8 +1,11 @@
-# CS 1.6 in CS2 (mg_cs16)
+# CS 1.6 in CS2 (cs16_dust2, cs16_train, cs16_nuke; mg_cs16)
 
-A CS2 minigames map that plays like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps into
-one Hammer map, and a map script that brings the 1.6 rules, money, buy menu, HUD, radio and gun sounds.
-Up to 64 players: small games play one map; bigger games split each team over two or three maps at once.
+CS2 addons that play like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps, and a map script
+that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player models and guns.
+
+- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy above the
+  other**: two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
+- **mg_cs16** (the first version): the three maps side by side in one map; bigger games split each team over two or three maps.
 
 > **AI-generated code.** The tools and the map script were written by an AI (Claude) and are only partly tested in CS2.
 > Check [docs/TESTING.md](docs/TESTING.md) before running it on a server.
@@ -13,9 +16,10 @@ Up to 64 players: small games play one map; bigger games split each team over tw
 
 ## How it plays
 
-- **Maps.** Fewer than 25 players: one map. 25 to 44: two maps. 45 or more: three (never more maps than the smaller
-  team has players). Each team is split evenly over the maps that run; players stay on their map between rounds.
-  The map set moves on every 10 rounds. `!dust2`, `!train`, `!nuke` ask for a map.
+- **Arenas** (cs16_<map>). Fewer than 33 players: the lower arena. 33 or more: both, each team split evenly; players stay
+  in their arena between rounds. `!lower` / `!upper` ask for one.
+- **Maps** (mg_cs16). Fewer than 25 players: one map. 25 to 44: two maps. 45 or more: three (never more maps than the smaller
+  team has players). The map set moves on every 10 rounds. `!dust2`, `!train`, `!nuke` ask for a map.
 - **Rounds.** Each map plays a 1.6 bomb round (6 s freeze time, 3 min, C4 45 s, 1.6 win rules). The CS2 round ends when
   every map is decided; the side that won more maps wins it. Once one map is done the others get at most 90 seconds more
   (planted bombs still play out).
@@ -38,8 +42,11 @@ Up to 64 players: small games play one map; bigger games split each team over tw
 - **Bots.** CS2 bots play and buy 1.6 gear when they spawn.
 
 The weapons are CS2's own, mapped to the 1.6 roster (e.g. CV-47 = AK-47, K&M .45 = USP-S, Schmidt TMP = MP9,
-Krieg 550 = SCAR-20); their recoil and movement speed stay CS2's. The first-person hands are 1.6's (fingerless gloves,
+Krieg 550 = SCAR-20); their recoil and movement speed stay CS2's. 23 of them wear the 1.6 gun model (rigged onto the CS2 gun's
+skeleton, so CS2's animations work); the dual Elites, knife, grenades and C4 stay CS2's. The first-person hands are 1.6's (fingerless gloves,
 bare forearms) on CS2's arm and finger bones, holding CS2's guns.
+
+Where it stands and what to check in game: [docs/STATUS.md](docs/STATUS.md#resume-here).
 
 ## Building
 
@@ -60,8 +67,12 @@ node test/core_test.cjs && node test/mock_cs2.mjs 64 600
 ```
 
 `tools/build_all.sh <Half-Life dir> <CS2 dir>` runs all of it (with map renders for the loading screens).
+`tools/build_all.sh <Half-Life dir> <CS2 dir> <dust2|train|nuke>` builds the arena addon `cs16_<map>` into `out/<map>/addon` and
+`out/<map>/game` instead (the map twice, stacked; light probes at 24 u). The 1.6 guns are built once beforehand
+(`python3 tools/weapons16.py ...`, then `python3 -I tools/weapons16_build.py out/weapons16 <stock weapon decompiles> out/weapons_build`;
+the stock decompiles come from Source 2 Viewer CLI) and `build_all.sh` copies them into each addon (`CS16_WEAPONS` picks another folder).
 Copy `out/addon` (without `_gen`) into the addon's content folder and `out/game` into
-`game/csgo_addons/mg_cs16`, open `maps/mg_cs16.vmap` in Hammer and build. Re-running the converter
+`game/csgo_addons/mg_cs16` (or `cs16_<map>`), open the map in Hammer and build. Re-running the converter
 on its own output replaces only what it made (vis group `cs16_gen`).
 
 | File | What it does |
@@ -71,6 +82,12 @@ on its own output replaces only what it made (vis group `cs16_gen`).
 | `tools/hud.py` | the 1.6 HUD and menus for Panorama from the 1.6 sprites, VGUI pictures and `cstrike_english.txt` |
 | `tools/sounds.py` | 1.6 wavs for CS2, the radio events, CS2 weapon events re-pointed at 1.6 sounds |
 | `tools/models.py`, `tools/goldsrc/mdl.py` | the 1.6 player models (.mdl) and the 1.6 view-model hands moved onto CS2's player skeleton, with their textures; needs one CS2 agent decompiled to ModelDoc with Source 2 Viewer (`.vmdl` + `_thirdperson_body.dmx`, first-person arms, sleeves, tools preview), whose skeleton, hit boxes, ragdoll, first-person arms and animation graph are reused |
+| `tools/weapons_vdata.py` | the addon's `scripts/weapons.vdata`: CS2's current one with each gun's shot sounds pointed at `cs16.*` events (no CS2 shot before the 1.6 one); `--models` for the 1.6 weapon models |
+| `tools/weapons16.py` | the 1.6 guns (`v_*.mdl` at their idle frame, hands left out) as textured GLBs for the weapon builder, with the CS2 weapon each replaces |
+| `tools/weapons16_build.py` | the 23 1.6 guns as CS2 weapon models: fitted to the stock gun's side silhouette (scale + offset by FFT overlap), centred on its bore, mag / slide / bolt by texture name, stray parked parts dropped; writes `weapons16_models.json` for `weapons_vdata.py --models` and a `<gun>_fit.png` each |
+| `tools/shots.py` | the loading-screen camera shots of an arena addon (T spawn, CT spawn, bomb site A) |
+| `preview/silhouette.py` | front and side silhouette of a converted player model against the 1.6 original (and a stock agent): the shoulder / neck check |
+| `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
 | `tools/loading.py` | radar overview of the three maps, loading screens, map icon |
 | `tools/build.mjs` | joins `src/` into the map script |
 | `src/core/` | 1.6 rules as plain functions (damage, armour, money, buying, map split, round results) |

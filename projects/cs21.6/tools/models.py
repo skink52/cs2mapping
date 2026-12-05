@@ -35,6 +35,13 @@ CLASSES = ['terror', 'leet', 'arctic', 'guerilla', 'urban', 'gsg9', 'sas', 'gign
 MODEL_DIR = 'models/player/cs16'
 MAT_DIR = 'materials/models/player/cs16'
 GIRTH = 1.12            # CS2 agents are bigger than the 1.6 models: widen everything by this much
+TORSO_EVEN = os.environ.get('CS16_TORSO_EVEN', '1') == '1'       # spine + neck pieces as one piece stretched evenly from the hips to CS2's neck (5 Dec 2026: per-segment
+                        # stretching to CS2's spine lengths pulled the upper chest up 1.6x: a hump at the back of the neck)
+SHOULDER_KEEP_HEIGHT = os.environ.get('CS16_SHOULDER_KEEP', '1') == '1'   # CS2's clavicle + arm joints raised to the 1.6 shoulder (create/playermodels gmod2cs2.py
+                        # ARM_KEEP_HEIGHT, in-game approved for GMod models): 1.6 shoulders sit level with the neck base, CS2's ~3.5 u lower
+TORSO_UPRIGHT = os.environ.get('CS16_TORSO_UPRIGHT', '1') == '1'  # the even torso stretched straight up to CS2's neck height, not turned onto CS2's hip->neck line
+                        # (5 Dec 2026: 1.6's spine leans 2 deg forward, CS2's 2.5 back; turning the torso carried the neck and head ~2 u back,
+                        # behind CS2's head bone and the stock agent's head: the "back of the neck" bulge in the side silhouette)
 FLOOR_CS = 0.0          # the floor under CS2's skeleton in its bind pose
 
 # ---------------------------------------------------------------- the template (CS2 skeleton in its bind pose)
@@ -59,6 +66,23 @@ def joint_world(dm):
     return W
 WCS = joint_world(body_tpl)
 def J(n): return WCS[n][1]
+PARENT = {}
+def _parents(j, p):
+    PARENT[j.name] = p
+    for c in j['children'] or []:
+        if c.type == 'DmeJoint': _parents(c, j.name)
+for _c in skel['children']:
+    if _c.type == 'DmeJoint': _parents(_c, None)
+def subtree(n): return {j for j in JOINTS if j == n or any(a == n for a in _ancestors(j))}
+def _ancestors(j):
+    while PARENT.get(j): j = PARENT[j]; yield j
+ARM_SUB = {s: subtree('clavicle_' + s) for s in 'LR'}
+LIFT = {'L': 0.0, 'R': 0.0}         # per model: how far the body's clavicle subtree is raised (piece_transforms sets it)
+def JB(n):
+    """a joint of the body skeleton as written for this model (the clavicle subtrees raised by LIFT)"""
+    for s in 'LR':
+        if n in ARM_SUB[s]: return J(n) + np.array([0.0, 0.0, LIFT[s]])
+    return J(n)
 
 # ---------------------------------------------------------------- 1.6 bone -> (CS2 bone, the 1.6 bone whose piece transform it uses)
 MAP = {}
@@ -140,11 +164,23 @@ def piece_transforms(m, floor16):
     hip16 = (T16['Bip01 L Thigh'] + T16['Bip01 R Thigh']) / 2
     hipcs = (J('leg_upper_L') + J('leg_upper_R')) / 2
     out['Bip01 Pelvis'] = (hip16, hipcs, np.eye(3), None, GIRTH)
-    order = [n for n in names if n in SEG16] + [n for n in names if n in INHERIT]
+    torso = None
+    if TORSO_EVEN and 'Bip01 Neck' in T16:
+        d16, dcs = T16['Bip01 Neck'] - hip16, J('neck_0') - hipcs
+        u16 = d16 / np.linalg.norm(d16)
+        if TORSO_UPRIGHT: torso = (hip16, hipcs, np.eye(3), np.array([0., 0., 1.]), float(dcs[2] / d16[2]))
+        else: torso = (hip16, hipcs, arc(u16, dcs / np.linalg.norm(dcs)), u16, float(np.linalg.norm(dcs) / np.linalg.norm(d16)))
+        for n in ('Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Spine3', 'Bip01 Neck'):
+            if n in T16: out[n] = torso
+    for s in 'LR':
+        LIFT[s] = 0.0
+        if SHOULDER_KEEP_HEIGHT and torso is not None and f'Bip01 {s} UpperArm' in T16:
+            LIFT[s] = float(move(T16[f'Bip01 {s} UpperArm'][None], torso)[0][2] - J('arm_upper_' + s)[2])
+    order = [n for n in names if n in SEG16 and n not in out] + [n for n in names if n in INHERIT]
     for n in order:
         if n in SEG16:
             c16, (ccs, ccs2) = SEG16[n], SEGCS[n]
-            d16 = T16[c16] - T16[n]; dcs = J(ccs2) - J(ccs)
+            d16 = T16[c16] - T16[n]; dcs = JB(ccs2) - JB(ccs)
             L16, Lcs = np.linalg.norm(d16), np.linalg.norm(dcs)
             u16, ucs = d16 / L16, dcs / Lcs
             if n.endswith('Foot'):
@@ -157,19 +193,21 @@ def piece_transforms(m, floor16):
             if 'Hand' in n:
                 # hands: also line the thumb up, so the palm faces the right way
                 s = n.split()[1]
-                t16 = T16[f'Bip01 {s} Finger0'] - T16[n]; tcs = J(f'finger_thumb_0_{s}') - J(ccs)
+                t16 = T16[f'Bip01 {s} Finger0'] - T16[n]; tcs = JB(f'finger_thumb_0_{s}') - JB(ccs)
                 R = frame(ucs, tcs) @ frame(u16, t16).T
             elif n.startswith('Bip01 Spine') or n == 'Bip01 Neck':
                 R = arc(u16, ucs)
             else:
                 R = arc(u16, ucs)
             along = float(np.clip(Lcs / L16, 0.6, 1.8))
-            out[n] = (T16[n], J(ccs), R, u16, along)
+            out[n] = (T16[n], JB(ccs), R, u16, along)
         elif n.endswith('Toe0'):
             out[n] = out[INHERIT[n]]
         else:
             p = out[INHERIT[n]]
-            out[n] = (T16[n], J(MAP[n][0]), p[2], None, GIRTH)
+            # the head: from where the even torso puts the 1.6 head joint (CS2's head_0 is within a unit of it), no neck seam
+            piv = move(T16[n][None], p)[0] if (n == 'Bip01 Head' and p is torso) else JB(MAP[n][0])
+            out[n] = (T16[n], piv, p[2], None, GIRTH)
     for n in names:
         if n in out or n not in MAP: continue
         main = MAP[n][1]
@@ -218,7 +256,7 @@ def write_material(cls, tex_i, m):
 
 
 # ---------------------------------------------------------------- writing a mesh into a copy of a template DMX
-def write_dmx(tpl, path, name, V, N, cpos, cnorm, cuv, mats, sets, weights):
+def write_dmx(tpl, path, name, V, N, cpos, cnorm, cuv, mats, sets, weights, lift=None):
     """V/N: positions/normals; cpos/cnorm/cuv: per corner; sets: faces (corner triples) per material in mats;
     weights: per position, [(joint name, weight), ...]. The template's first mesh gets this geometry, other meshes go.
     Returns the face sets as written (winding fixed)."""
@@ -254,6 +292,16 @@ def write_dmx(tpl, path, name, V, N, cpos, cnorm, cuv, mats, sets, weights):
         model['jointList'] = [j for j in model['jointList'] if not any(j is g for g in gone)]
         model['baseStates'] = model['baseStates'][:len(model['baseStates']) - len(gone)]
     jidx = {j.name: i for i, j in enumerate(dm.root['skeleton']['jointList']) if j.type == 'DmeJoint'}
+    if lift:   # {side: dz}: the clavicle moves up dz in the world (its local position in the parent's frame); the arm follows
+        Wt = joint_world(dm)
+        for j in dm.root['skeleton']['jointList']:
+            for s_, dz in lift.items():
+                if j.type == 'DmeJoint' and j.name == 'clavicle_' + s_ and dz:
+                    Rp = Wt[PARENT[j.name]][0]
+                    pos = np.array(j['transform']['position']) + Rp.T @ np.array([0.0, 0.0, dz])
+                    old = j['transform']['position']
+                    try: j['transform']['position'] = type(old)(tuple(map(float, pos)))
+                    except Exception: j['transform']['position'] = tuple(map(float, pos))
     fs0 = mesh['faceSets'][0]
     nc = len(cpos)
     jc = vd['jointCount']
@@ -333,7 +381,7 @@ def build(cls, pack=False):
     sfx = '_pack' if pack else ''
     d = os.path.join(OUT, MODEL_DIR, cls); os.makedirs(d, exist_ok=True)
     sets = write_dmx(TPL_BODY, os.path.join(d, '%s%s_body.dmx' % (cls, sfx)), 'cs16_%s%s_body' % (cls, sfx),
-                     newV, newN, cpos, cnorm, cuv, mats, sets, [[(JOINTS[j], 1.0)] for j in vj])
+                     newV, newN, cpos, cnorm, cuv, mats, sets, [[(JOINTS[j], 1.0)] for j in vj], lift=dict(LIFT))
     # ---- the vmdl: the template's, with our body and the shared first-person arms
     t = open(TPL_VMDL, encoding='utf-8').read()
     def swap(name, path):

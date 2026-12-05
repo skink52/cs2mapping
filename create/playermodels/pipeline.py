@@ -9,6 +9,7 @@ Writes (paths from the catalog's "paths" block):
   <work>/reports/<slug>.json and summary.md  (sizes, scale, materials, missing textures, compile result)
 Mode per model: the catalog's "mode", else 'own' (the model's own leg joints; arms, torso and head on CS2's), or 'rigid' for
 "fun": true models (cartoon feet came out wrong with own legs; skink52's in-game check, 6 Nov 2026).
+Every converted vmdl gets the stock agent's ragdoll body markup (ragdoll_fix.py; without it the body flies off on death).
 Prints one progress line per step; each model is independent (a failure is reported and the batch carries on).
 --jobs N: N models at once, each in its own process (the converter is single-threaded: a 6-core PC ran 6 at ~60% CPU, 3-4x faster),
 with its output in <work>/logs/models/<slug>.log; --timeout S (default 1800) kills a model that runs longer (one spun for 2 h) and
@@ -19,9 +20,12 @@ if hasattr(sys.stdout, "reconfigure"): sys.stdout.reconfigure(encoding="utf-8", 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import fetch, gmod2cs2
+import fetch, gmod2cs2, ragdoll_fix
 
 RC_DEFAULT = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game\bin\win64\resourcecompiler.exe'
+
+
+RAGDOLL = None          # stock agent body / joint values, read once from the installed game (ragdoll_fix.stock_values)
 
 
 def compile_vmdl(rc, path, log_path):
@@ -119,6 +123,16 @@ def main():
                                  it.get('bodygroups'), it.get('maxtex', 2048), prev, log=lambda s: print(s, flush=True),
                                  mode=it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()))
             rep.update(r)
+            # stock agent ragdoll mass / damping / joint friction (ragdoll_fix.py): without it the body flies across the room on death
+            global RAGDOLL
+            if RAGDOLL is None: RAGDOLL = ragdoll_fix.stock_values(ragdoll_fix.DEF_VPK, 'agents/models/tm_phoenix/tm_phoenix.vmdl_c')
+            vm_path = os.path.join(p['out'], *r['vmdl'].split('/'))
+            with open(vm_path, encoding='utf-8') as fh: txt = fh.read()
+            res, msg = ragdoll_fix.patch(txt, *RAGDOLL) if 'PhysicsShapeList' in txt else (None, 'no PhysicsShapeList')
+            if res is None: r.setdefault('warnings', []).append('ragdoll fix not applied: ' + msg)
+            else:
+                with open(vm_path, 'w', encoding='utf-8', newline='') as fh: fh.write(res)
+            rep['ragdoll'] = msg; print('   ragdoll: %s' % msg, flush=True)
             miss = [m['source'] for m in r['materials'] if m.get('flat') or m.get('missing')]
             print('   %d vertices, %d triangles, %d materials, scale %.3f%s (%.0f s)' % (r['vertices'], r['triangles'], len(r['materials']), r['scale'],
                   ', missing textures: ' + ', '.join(miss) if miss else '', time.time() - t0), flush=True)

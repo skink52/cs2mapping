@@ -4,6 +4,18 @@ Not run in CS2 yet. After building the map: `map mg_cs16` with bots (`bot_quota 
 `bot_quota 50` for three). The console shows `[cs16] v0.1.0 ready: de_dust2, de_train, de_nuke` when the script loads,
 and `[cs16] script time: ...` once a minute. After changing the script or HUD, reload the map fully (`disconnect`, then `map`).
 
+## Arena addons (cs16_dust2, cs16_train, cs16_nuke; 5 Dec 2026)
+
+`map cs16_dust2` (then train, nuke). The console shows `[cs16] ... ready: de_dust2 lower, de_dust2 upper`.
+- [ ] `bot_quota 10`: everyone in the lower arena; `bot_quota 40`: both arenas run, teams split evenly, each round ends when both are decided.
+- [ ] Both bomb sites work in each arena (plant, defuse, explode); the HUD C4 icon blinks in a site.
+- [ ] Nothing of the other arena shows or can be reached; the sky looks right in both.
+- [ ] `!lower` / `!upper` move you next round; `!maps` says who plays where.
+- [ ] 1.6 gun models (23): first and third person, in the hand, mag drops on reload, dropped guns on the floor.
+- [ ] Guns lit in shade and in sun (probe voxels 24 u); note `getpos` of a spot where a gun goes dark.
+- [ ] Player models: shoulders level with the neck base, no lump at the back of the neck (all 8 classes).
+- [ ] Bots leave spawn and play the map in both arenas.
+
 ## Things only CS2 can answer (the script has a setting for each)
 
 1. **Damage numbers.** `DEBUG_DAMAGE: true` prints every hit. An AK-47 body shot at close range on someone without

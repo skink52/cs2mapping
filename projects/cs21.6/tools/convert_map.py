@@ -1,6 +1,11 @@
-"""Builds maps/mg_cs16.vmap: CS 1.6 de_dust2 and de_train side by side in one CS2 map.
+"""Builds a CS2 .vmap from 1.6 maps: by default de_dust2, de_train and de_nuke side by side (mg_cs16); with CS16_MAPS=<key> and
+CS16_STACK=2 one 1.6 map twice, one copy above the other (the cs16_<map> addons: two arenas with the map's own bomb sites, radar
+and coordinates, since a stacked copy keeps x and y).
 
 usage: python3 tools/convert_map.py <template.vmap> <cstrike dir> <valve dir> <addon out dir> [out.vmap]
+  env CS16_MAPS   comma list of map keys to convert (dust2, train, nuke; default all three side by side)
+  env CS16_STACK  copies of each map, stacked in z (default 1). Copies are keyed lower / upper (2) or <key>1.. (more).
+  env CS16_VOXEL  light probe voxel size (default 48; the stacked addons use 24 for weapon and player lighting near walls)
 
   template.vmap  the addon's Hammer template map (keeps its lighting entities, team intro, end of match, nav settings)
   cstrike dir    Half-Life/cstrike (maps, WADs, gfx/env skies); valve dir: Half-Life/valve (halflife.wad, decals.wad)
@@ -27,14 +32,30 @@ OUT_VMAP = sys.argv[5] if len(sys.argv) > 5 else os.path.join(OUT, 'maps', 'mg_c
 BUILD = os.path.join(os.path.dirname(HERE), 'build')
 os.makedirs(BUILD, exist_ok=True)
 
-MAPS = [
+ALL_MAPS = [
     {'key': 'dust2', 'bsp': 'de_dust2', 'offset': (0, 0, 0), 'title': 'de_dust2', 'credit': 'Dust II by David Johnston (DaveJ)'},
     {'key': 'train', 'bsp': 'de_train', 'offset': (5632, 0, 0), 'title': 'de_train', 'credit': 'Train by Chris Auty'},
     {'key': 'nuke', 'bsp': 'de_nuke', 'offset': (2048, -5120, 0), 'title': 'de_nuke', 'credit': 'Nuke by Jo Bieg'},
 ]
+WANT = [k.strip() for k in os.environ.get('CS16_MAPS', '').split(',') if k.strip()]
+STACK = int(os.environ.get('CS16_STACK', '1') or 1)
+VOXEL = float(os.environ.get('CS16_VOXEL', '48') or 48)
+STACK_GAP = 1024                   # units of void between the top of one copy (its sky) and the bottom of the next
+MAPS = []
+for M in ALL_MAPS:
+    if WANT and M['key'] not in WANT: continue
+    if STACK == 1:
+        MAPS.append(dict(M, map=M['title'], arena=''))
+        continue
+    M = dict(M, offset=(0, 0, 0)) if len(WANT) == 1 else M     # one map on its own keeps the 1.6 coordinates
+    names = ['lower', 'upper'] if STACK == 2 else ['%s%d' % (M['key'], i + 1) for i in range(STACK)]
+    for i, nm in enumerate(names):
+        MAPS.append(dict(M, key=nm, map=M['title'], arena=nm, stack=i, title='%s %s' % (M['title'], nm)))
+if not MAPS: sys.exit('CS16_MAPS names no map: ' + ', '.join(m['key'] for m in ALL_MAPS))
 ENV_DIRS = None    # set below once the install folders are known
 SPAWNS_PER_TEAM = 32
 CHUNK = 1024
+NAV_SEEDS = []                     # the per-map point_nav_walkable entities (left where they are put)
 GROUP = 'cs16_gen'                 # vis group of everything this script adds (re-running replaces only these)
 TOOLS = {'trigger': 'materials/tools/toolstrigger.vmat', 'skybox': 'materials/tools/toolsskybox.vmat',
          'playerclip': 'materials/tools/toolsplayerclip.vmat', 'clip': 'materials/tools/toolsclip.vmat',
@@ -264,10 +285,18 @@ mapdata = []
 sky_done = {}
 first_env = None
 stats = {}
+bsp_cache = {}
 for M in MAPS:
-    key, off = M['key'], np.array(M['offset'], np.float64)
-    b = BSP(os.path.join(CSTRIKE, 'maps', M['bsp'] + '.bsp'))
-    pool.add_bsp(b)
+    key = M['key']
+    if M['bsp'] not in bsp_cache: bsp_cache[M['bsp']] = BSP(os.path.join(CSTRIKE, 'maps', M['bsp'] + '.bsp'))
+    b = bsp_cache[M['bsp']]
+    off = np.array(M['offset'], np.float64)
+    if M.get('stack'):
+        # one copy above the other: the copy's whole bsp (sky brushes included) plus STACK_GAP, in steps of 512
+        height = float(b.models[0]['maxs'][2]) - float(b.models[0]['mins'][2])
+        off = off + (0, 0, M['stack'] * math.ceil((height + STACK_GAP) / 512) * 512)
+        if abs(off[2] + float(b.models[0]['maxs'][2])) > 15000: sys.exit('%s: stacked copy at z %d is past the CS2 world edge' % (key, off[2]))
+    if not M.get('stack'): pool.add_bsp(b)
     ws = b.worldspawn
     skyname = ws.get('skyname', 'desert')
     if skyname.lower() not in sky_done:
@@ -458,7 +487,7 @@ for M in MAPS:
                    'rendercolor': '255 255 255', 'disableshadows': '1', 'StartDisabled': '0'}, kids=[m], group=GROUP))
     st['decals'] = len(dfaces)
     # bomb site letters: dust2 names them tgt_a / tgt_b; train's lower site is B
-    if key == 'dust2':
+    if M['bsp'] == 'de_dust2':
         for s in sites: s['letter'] = 'A' if s['target'].endswith('a') else 'B'
     else:
         lowest = min(sites, key=lambda s: s['mins'][2])
@@ -539,7 +568,7 @@ for M in MAPS:
     mins = np.array(b.models[0]['mins'], np.float64) + off; maxs = np.array(b.models[0]['maxs'], np.float64) + off
     c = (mins + maxs) / 2; h = (maxs - mins) / 2 + 16
     pp = dict(PROBE_PROTO or {})
-    pp.update({'targetname': 'cs16_%s_probes' % key, 'box_mins': '%g %g %g' % tuple(-h), 'box_maxs': '%g %g %g' % tuple(h), 'voxel_size': '48.0'})
+    pp.update({'targetname': 'cs16_%s_probes' % key, 'box_mins': '%g %g %g' % tuple(-h), 'box_maxs': '%g %g %g' % tuple(h), 'voxel_size': '%.1f' % VOXEL})
     pp.pop('classname', None)
     add(entity('env_combined_light_probe_volume', c, props=pp, group=GROUP))
     # vis: Low over every 256-unit cell holding air players can reach or a drawn face; the rest (solid, the void) is left to
@@ -554,10 +583,13 @@ for M in MAPS:
         add(entity('visibility_hint', (lo + hi) / 2, props={'hintType': '3', 'box_mins': '%g %g %g' % tuple((lo - hi) / 2),
                    'box_maxs': '%g %g %g' % tuple((hi - lo) / 2)}, group=GROUP))
     st['vis'] = '%d Low boxes, %d cells of 256 units (whole map: %d)' % (len(hint_boxes), len(cells), int(np.prod(np.ceil(2 * h / VH.CELL))))
-    sp = spawns['T'][0][0]
-    add(entity('point_nav_walkable', np.array(sp) + off - (0, 0, 20), props={'targetname': ''}, group=GROUP))
+    # nav seeds: one over a T and one over a CT spawn of every map (16 u over the floor; 1.6 spawn origins are 36 u up)
+    for team in ('T', 'CT'):
+        if spawns[team]:
+            NAV_SEEDS.append(entity('point_nav_walkable', np.array(spawns[team][0][0]) + off - (0, 0, 20), props={'targetname': ''}, group=GROUP))
+            add(NAV_SEEDS[-1])
     bombradius = next((float(x.get('bombradius', 500)) for x in b.entities if x.get('classname') == 'info_map_parameters'), 500.0)
-    mapdata.append({'key': key, 'title': M['title'], 'credit': M['credit'], 'offset': off.tolist(), 'bombradius': bombradius,
+    mapdata.append({'key': key, 'title': M['title'], 'map': M['map'], 'arena': M['arena'], 'credit': M['credit'], 'offset': off.tolist(), 'bombradius': bombradius,
                     'bounds': [mins.tolist(), maxs.tolist()], 'sky': skyname,
                     'spawns': {t: [[round(x, 1) for x in (np.array(o) + off - (0, 0, 36)).tolist()] + [yaw] for o, yaw in spawns[t]] for t in spawns},
                     'sites': [{k: s[k] for k in ('letter', 'name', 'mins', 'maxs')} for s in sites],
@@ -587,8 +619,13 @@ for e, p in [(find('info_player_start'), tsp), (find('team_select'), tsp), (find
              (find('counterterrorist_team_intro'), ctsp), (find('end_of_match'), ctsp)]:
     for x in e:
         x['origin'] = (float(p[0]), float(p[1]), float(p[2]))
-for x in find('post_processing_volume') + find('point_nav_walkable'):
+for x in find('post_processing_volume'):
     x['origin'] = (float(tsp[0]), float(tsp[1]), float(tsp[2]) + 48)
+# the template's own nav seed: on dust2's T spawn floor (5 Dec 2026: this loop used to move every seed, the per-map ones too,
+# there and 48 u up; the nav came out with no areas on dust2)
+for x in find('point_nav_walkable'):
+    if not any(x is s for s in NAV_SEEDS):
+        x['origin'] = (float(tsp[0]), float(tsp[1]), float(tsp[2]) + 16)
 add(entity('point_script', (tsp[0], tsp[1], tsp[2] + 64), props={'targetname': 'cs16_script', 'cs_script': 'maps/scripts/cs16.vjs'}, group=GROUP))
 add(entity('custom_hud_layout', (tsp[0] + 32, tsp[1], tsp[2] + 64), props={'targetname': 'cs16_hud', 'layout': 'panorama/layout/custom_game/cs16.vxml',
            'observable': '1'}, group=GROUP))

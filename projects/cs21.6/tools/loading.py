@@ -17,8 +17,9 @@ import dmx9
 
 VMAP, OUT, GAME = sys.argv[1:4]
 SHOTS = sys.argv[4:]
-MAP = 'mg_cs16'
-FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+MAP = os.path.splitext(os.path.basename(VMAP))[0]      # mg_cs16, cs16_dust2 ...
+FONT = next((f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/verdanab.ttf',
+             'C:/Windows/Fonts/arialbd.ttf') if os.path.exists(f)), None)
 maps = json.load(open(os.path.join(OUT, '_gen/maps.json')))['maps']
 
 
@@ -68,6 +69,8 @@ for node in walk(dm.root['world'], []):
         if np.linalg.norm(n) == 0 or n[2] / np.linalg.norm(n) < 0.5: continue
         polys.append((P[:, 2].mean(), P, mat))
 polys.sort(key=lambda t: t[0])
+# stacked arenas (cs16_<map>) share x and y: draw and label the lowest copy of each 1.6 map only
+seen = set(); maps = [m for m in sorted(maps, key=lambda m: m['offset'][2]) if not (m.get('map', m['title']) in seen or seen.add(m.get('map', m['title'])))]
 lo = np.min([m['bounds'][0] for m in maps], axis=0); hi = np.max([m['bounds'][1] for m in maps], axis=0)
 size = max(hi[0] - lo[0], hi[1] - lo[1]) + 512
 cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
@@ -78,7 +81,8 @@ img = Image.new('RGB', (R * SS, R * SS), (0, 0, 0))
 d = ImageDraw.Draw(img)
 px = lambda x, y: ((x - pos_x) / scale * SS, (pos_y - y) / scale * SS)
 for z, P, mat in polys:
-    m = next((m for m in maps if m['bounds'][0][0] - 64 <= P[:, 0].mean() <= m['bounds'][1][0] + 64 and m['bounds'][0][1] - 64 <= P[:, 1].mean() <= m['bounds'][1][1] + 64), None)
+    m = next((m for m in maps if m['bounds'][0][0] - 64 <= P[:, 0].mean() <= m['bounds'][1][0] + 64 and m['bounds'][0][1] - 64 <= P[:, 1].mean() <= m['bounds'][1][1] + 64
+              and m['bounds'][0][2] - 64 <= z <= m['bounds'][1][2] + 64), None)
     if not m: continue
     k = 0.35 + 0.65 * (z - m['bounds'][0][2]) / max(1, m['bounds'][1][2] - m['bounds'][0][2])
     d.polygon([px(p[0], p[1]) for p in P], fill=tuple(int(v * k) for v in colour(mat)))
@@ -87,7 +91,7 @@ d = ImageDraw.Draw(img)
 f = ImageFont.truetype(FONT, 22)
 for m in maps:
     x, y = px((m['bounds'][0][0] + m['bounds'][1][0]) / 2, m['bounds'][1][1])
-    d.text((x / SS, max(30, y / SS - 6)), m['title'], font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((x / SS, max(30, y / SS - 6)), m.get('map', m['title']), font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
     for s in m['sites']:
         sx, sy = px((s['mins'][0] + s['maxs'][0]) / 2, (s['mins'][1] + s['maxs'][1]) / 2)
         d.text((sx / SS, sy / SS), s['letter'], font=f, fill=(255, 80, 60), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0))
@@ -106,11 +110,19 @@ big, small = ImageFont.truetype(FONT, 64), ImageFont.truetype(FONT, 30)
 for i, shot in enumerate(SHOTS):
     im = Image.open(shot).convert('RGB').resize((1920, 1080), Image.LANCZOS)
     ov_ = Image.new('RGBA', im.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov_)
-    od.rectangle([0, 860, 1920, 1080], fill=(0, 0, 0, 150))
+    # CS2 scales a slide to cover the screen: 4:3 loses 240 px each side, 21:9 keeps only y 128-952, and its own column
+    # covers x >= 1360 on 4:3 (create/loading.py overlay). The title sits inside all of that (5 Dec 2026: it was at x 80,
+    # y 890-1010 and clipped).
+    od.rectangle([0, 740, 1920, 950], fill=(0, 0, 0, 150))
     im = Image.alpha_composite(im.convert('RGBA'), ov_)
     dd = ImageDraw.Draw(im)
-    dd.text((80, 890), 'COUNTER-STRIKE 1.6', font=big, fill=(255, 176, 0))
-    dd.text((80, 975), 'de_dust2  -  de_train  -  de_nuke      F in a buy zone: buy menu      !help', font=small, fill=(235, 235, 235))
+    dd.text((280, 760), 'COUNTER-STRIKE 1.6', font=big, fill=(255, 176, 0))
+    titles = []
+    for m in maps:
+        if m.get('map', m['title']) not in titles: titles.append(m.get('map', m['title']))
+    sub = '  -  '.join(titles) + ('    two arenas, up to 16 v 16 each' if any(m.get('arena') for m in maps) else '')
+    dd.text((280, 845), sub, font=small, fill=(235, 235, 235))
+    dd.text((280, 890), 'F in a buy zone: buy menu      !help', font=small, fill=(235, 235, 235))
     im.convert('RGB').save(os.path.join(shots_dir, MAP + ('_%d' % i if i else '') + '.png'))
 
 # ---------------------------------------------------------------- map icon: "1.6" in a crosshair ring (white, like the stock icons)

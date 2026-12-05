@@ -1,0 +1,136 @@
+# mg_cs16 status
+
+AI-generated (Claude) for skink52. Words for how far something was checked follow
+[docs/reference/compatibility.md](../../../docs/reference/compatibility.md).
+
+## Resume here
+
+5 Dec 2026, afternoon (skink52's answers to the morning run). **Three new addons, one per 1.6 map: `cs16_dust2`, `cs16_train`,
+`cs16_nuke`**, each the map twice, one copy 2048 u above the other: two arenas, up to 16 v 16 each, every copy with its own 1.6 bomb
+sites. Built with `tools/build_all.sh <HL> <CS2> <map>`, deployed (content + game, records in `E:\offload\cs16_deploy_20261205\`),
+models compiled, final lighting build (`rcompile.py map ... --preset final`, light probes at 24 u) per map: see the results below.
+`mg_cs16` stays as it was, apart from its 16 player models (shoulder / neck fix, compiled).
+
+**For skink52 to check in game** (`map cs16_dust2`, then train and nuke; `bot_quota 10`, then 40 for both arenas):
+1. **Shoulders and neck** (all 8 classes, also on `mg_cs16`): no raised lump at the back of the neck, shoulders level with the base of
+   the neck as in 1.6. Silhouette check (`preview/silhouette.py`): side view, hips up, IoU 0.61 -> 0.83 against the 1.6 model.
+2. **1.6 guns** (23): each gun shows the 1.6 model in first and third person, in the hand (not floating or sunk), the mag drops on
+   reload, dropped guns lie on the floor. Elites, knife, grenades and C4 stay CS2's. A wrong one: `<gun>_fit.png` in `out/weapons_build`.
+3. **Arenas**: under 33 players everyone plays the lower copy; with 33+ both run, each with both bomb sites; `!lower` / `!upper`.
+   Nothing of the other copy is visible or reachable (2048 u apart, sky between).
+4. **Lighting on weapons** in the spots that were dark on mg_cs16 (probe voxels now 24 u).
+5. **Bots** roam on each map (nav built per map).
+6. **Ragdolls** (every custom model, all addons, patched this morning and recompiled): bodies drop like stock agents.
+
+**Done elsewhere this session**
+- Ragdoll fix on every other player model (1,448 vmdls in 7 addons, compiled; `chicken_dude` was missed, done later) and in
+  `create/playermodels/pipeline.py` for new batches. The `skink52/slime-mg-models` release has `playermodels_patch.zip`,
+  `playermodels_own_arms_6.zip` and `model_source_for_arms_6.zip` with it (get_models.py takes them first).
+
+## Changes, 5 Dec 2026 afternoon
+
+### One addon per map, two stacked arenas (built, deployed)
+skink52: "each cs1.6 map is its own project, two instances stacked ... so the bomb sites remain accurate; two 16v16 arenas per map".
+`build_all.sh <HL> <CS2> <map>` sets `CS16_MAPS=<map> CS16_STACK=2 CS16_VOXEL=24` and writes `out/<map>/addon`, `out/<map>/game`
+(addon `cs16_<map>`; the template is that addon's own vmap once it exists, so Hammer edits outside `cs16_gen` survive a rebuild).
+`convert_map.py` converts the BSP once and places it twice: `lower` at the 1.6 coordinates (the radar still matches) and `upper`
+`ceil((height + 1024) / 512) * 512` u above (2048 on all three). Each copy has its 32 + 32 spawns, buy zones, both bomb sites and nav seeds.
+The script: `MAPS_BY_PLAYERS [[0, 1], [33, 2]]` (33+ players: both arenas), `ROUNDS_PER_MAP 0` (no rotation), `!lower` / `!upper`.
+Loading screens from `tools/shots.py` (T spawn, CT spawn, site A); the radar draws the lower copy only. Light probe voxels 24 u
+(the weapon-lighting diagnosis below). Not seen in game.
+
+### 1.6 weapon models (built, compiled, in the three arena addons)
+Source 2 Viewer CLI decompiled the 23 stock guns (`C:\source2\projects\cs16\stock_flat`). `tools/weapons16_build.py` fits each 1.6
+gun (`out/weapons16/<gun>.glb`) to its stock gun's side silhouette (scale 0.75-1.35 x the length ratio, offset by FFT overlap), centres
+it sideways on the stock bore, maps mag / slide / bolt by 1.6 texture name (or mag pieces inside the stock mag's box), drops small parked
+pieces outside the stock box (the M3's spare shell), and runs the trenchwarfare builder. IoU 0.55 (M249) to 0.92. `build_all.sh` copies
+`out/weapons_build` into the addon and `weapons_vdata.py --models` sets `m_szWorldModel` for the 23 classes. Not seen in game.
+Not built: elites (two guns, `_l` / `_r` bones), knife, grenades, C4 (other skeletons, no mag).
+
+### Shoulders and neck (changed, compiled on all four addons)
+skink52 (in game): "back of neck around c1 very heightened, shoulders dropped". Two causes, checked with `preview/silhouette.py`
+(front + side silhouette against the 1.6 `.mdl`, a stock agent outline, IoU from the hips up):
+1. per-segment spine stretching to CS2's joint spacing pulled the upper chest up 1.6x; now one even stretch from the hips to CS2's
+   neck height (`TORSO_EVEN`), and the clavicle / arm joints are raised to the 1.6 shoulder (`SHOULDER_KEEP_HEIGHT`, the GMod method);
+2. the torso was also turned from 1.6's hip-to-neck line (2 deg forward) onto CS2's (2.5 deg back), carrying the neck and head ~2 u
+   behind CS2's head bone and the stock agent's head: the bulge at the back of the neck. Now upright (`TORSO_UPRIGHT`).
+Side view, hips up, all 8 classes: 0.61-0.64 before, 0.80-0.86 after; front view 0.87-0.93. The rest is leg stance (1.6's reference
+pose stands wider; animation drives both). Env `CS16_TORSO_EVEN=0`, `CS16_SHOULDER_KEEP=0`, `CS16_TORSO_UPRIGHT=0` bring each back.
+
+## Findings and changes, 5 Dec 2026
+
+### Weapon sounds (changed, compiled)
+The 1.6 gun sounds replaced CS2's events by name (`Weapon_AK47.Single` ...) in `soundevents_addon.vsndevts`; skink52 heard CS2's shot
+first and the 1.6 one a moment later. Each weapon's `scripts/weapons.vdata` names its shot events (`m_aShootSounds`:
+`WEAPON_SOUND_SINGLE`, `WEAPON_SOUND_SPECIAL1` for the silenced M4A1-S / USP-S, `WEAPON_SOUND_SINGLE_ACCURATE` for the Negev).
+`tools/weapons_vdata.py` now writes the addon a `weapons.vdata` (CS2's current one read from pak01, only the shot events changed) that
+points 23 guns + the C4 at copies named `cs16.<event>`, which CS2 has no stock version of. The stock-name overrides stay too.
+Also found: CS2's own names differ in case from our table for three guns (`Weapon_scar20`, `Weapon_SG556`, `Weapon_Elite`); the vdata
+route matches without case. **Re-run `weapons_vdata.py` after a CS2 update that changes weapon stats** (the addon's vdata replaces the
+stock one, stale numbers included). Compiled: `weapons.vdata_c` (ak47 shot = `cs16.Weapon_AK47.Single`) and the sound events (124,
+the 30 `cs16.Weapon_*` among them). Fallback if this fails in game: delete `scripts/weapons.vdata` from the addon (content + game) to
+go back to CS2's sounds for guns.
+
+### Ragdolls (changed on cs16's 16 models, compiled; tool for all models)
+Stock `tm_phoenix.vmdl_c` physics: 272 kg over 15 bodies (pelvis/spine 50, thighs 35, calves 25, head 12, arms 7, hands/feet 3), inertia
+scale 7, angular damping 1-3, joint friction 0.16-0.38. Every custom player model built from a decompiled agent (cs16, gmod batch,
+monsoon...) compiled with mass 0 (engine default from the capsule volumes), inertia 1, no damping and frictionless joints
+(`motion_resistance "none"`): light and springy, so the death push throws them. New `create/playermodels/ragdoll_fix.py` adds a
+`PhysicsBodyMarkupList` (`target_body`, `mass_override`, `inertia_scale`, `linear_damping`, `angular_damping`, drags) and
+`motion_resistance "friction"` + `friction` per joint, with the stock values read from the VPK. It also removes the decompile's empty
+`CPhysicsBodyGameMarkupData` game data, which the compiler otherwise rejects as "Duplicate target body ... in body markup". Compiled
+`terror.vmdl_c` reads back identical to stock (masses, inertia, damping, friction). `build_all.sh` runs it after `models.py`.
+Map-side alternatives checked: `phys_pushscale` is a disallowed Workshop convar (cs2-gotchas), so the model fix is the route.
+
+### Bots / nav (fixed in the tools; needs a full build)
+The compiled nav has **0 areas on dust2** (nuke 2102, train 1573), so dust2 bots stand at spawn. `convert_map.py` put one
+`point_nav_walkable` per map, then its map-wide pass moved every seed to dust2's T spawn, 48 u in the air (all 4 seeds in the vmap sit
+at -832 -704 176). Fixed in `convert_map.py` (a seed over a T and a CT spawn of each map, 16 u up, left there) and
+`tools/fix_nav_seeds.py` patches the existing vmap (6 seeds; installed in the content addon). A nav-only test build of the patched map
+(`rcompile.py --preset nav`, a separate `mg_cs16_navtest` map, 14 min, removed afterwards) gave **dust2 2014, train 1573, nuke 2102 areas**
+(5689; the live vpk has 3675 with none on dust2). So the seed sitting 48 u in the air was the cause; the live map changes with the next full build.
+
+### Loading screen (changed, compiled)
+The title band was at x 80 and y 890-1010: CS2 scales a slide to cover the screen, so 4:3 cuts 240 px each side and 21:9 keeps only
+y 128-952 (`create/loading.py overlay` draws these). `tools/loading.py` now draws the band at y 740-950 and the text from x 280, under
+1360 (CS2's own column on 4:3). The three deployed slides were re-framed (picture above the old band, cover-scaled by 1.26, new text);
+a full `build_all.sh` re-render makes them from the map shots instead. `loading.py` also finds a font on Windows now.
+
+### Buy menu on B (answer: not cleanly; workaround)
+The map has `info_map_parameters` buying = "Nobody can buy", so CS2's B opens nothing and `IsBuyMenuOpen()` (which the script already
+polls, `BUY_KEY_CS2`) never turns true. Letting CS2's menu open would let players buy CS2 items at CS2 prices with the 1.6 money (it is
+CS2's account) and cs_script has no purchase hook to stop it (`point_script.d.ts`: only `IsBuyMenuOpen`), and our panel can't hide
+CS2's menu (keyboard buys in it work anyway). Workaround with no risk: players `bind b +lookatweapon` (B then does what F does: the
+1.6 menu in a buy zone). Proposed: add that line to `HELP_LINE` / `!help`. Not changed.
+
+### C4 and bomb sites (answer: keep them)
+C4 here is not map-scripted: the script gives CS2's own `weapon_c4` (`70_game.js` `giveBombs`), CS2 plants it and reads
+`IsBombsiteA()`; the planted bomb, its timer, defusing and the HUD bomb icons are CS2's. Without `func_bomb_target` the bomb can't be
+planted (`mp_plant_c4_anywhere 0`), bots lose their bomb objective (they'd only hunt), the 1.6 HUD's C4 blink-in-site and the
+rounds' bomb win paths stop working. Remove them only if the C4 is replaced by a scripted bomb (TESTING.md item 3 asks whether
+two bombs can be planted at once on two maps; that is the case that would need it).
+
+### Weapon lighting (diagnosis; nothing changed)
+The sun is `directlight 3` = **Stationary** (CS2 `lights2.fgd`: dynamic direct light with baked shadows); the 104 `light_omni2` are
+Static. A weapon or player is lit by the light-probe grid, not the lightmap: Stationary sun shadow on dynamic objects comes from the
+probe volume's baked direct-shadow texture (`lightprobetexture_dlshd`) and the static lights from its baked probes, at the volume's
+voxel size. The three `env_combined_light_probe_volume` use 48 u voxels (`voxel_size 48`, flood fill and voxelize on). A 48 u cell
+next to a wall or a shadow edge takes in samples from the dark side, so a gun can be dark one step from a lit floor: what skink52 sees.
+Second suspect: 41 `func_brush` (from 1.6 `func_illusionary`), 21 `func_breakable` and 17 doors cast real-time shadows
+(`disableshadows 0`) but are not in the bake; 14 are large (fence rails 1024 x 8 x 48 on nuke, a 1152 u one on train at
+5824 -1634 -89, 608 x 72 slabs at 2688 -4644 / -5036 / -6016 -46). No nodraw/clip meshes cast shadows (`castshadows false` on sky,
+clips, triggers, ladders, buy zones). Proposed (needs a full lighting build, skink52's call): `voxel_size 24` on the three volumes
+(8x the probe memory) and `disableshadows 1` on the func_brush rails. In game first: note two or three spots where the gun goes dark
+(`getpos`), so the change can be checked against them.
+
+### Weapon models (morning: extracted; afternoon: built, see above)
+`tools/weapons16.py` reads every `v_*.mdl` posed at its idle frame (new `MDL.pose()` decodes GoldSrc animations: the reference pose
+leaves silencers and mags parked away from the gun), leaves the hands out and writes `out/weapons16/<gun>.glb` (+ textures,
+`weapons16.json`, `sheet.png` side views): 29 items (24 guns, knife, 3 grenades, C4), +X muzzle, inches. The CS2 model each replaces and
+the stock base the trenchwarfare builder (`tools/weapons/build_weapon.py`, docs/weapons_handover.md) rigs it to are in the table at
+the top of the tool. Stock bases decompiled on the PC (`C:\source2\projects\trenchwarfare\stock`): AWP, SSG 08, G3SG1, SCAR-20, Glock.
+The other 24 need Source 2 Viewer CLI (`-d` decompile of `weapons/models/<base>/<base>.vmdl_c`), not installed. Per gun after that: a
+builder config (`shift_wo` / bore alignment, mag and slide rules: M3's loose reload shell goes via `drop`), then `weapons_vdata.py
+--models` sets `m_szWorldModel`. Detail bar: 1.6 guns are 212-966 triangles with 8-bit textures; they will look like 1.6 (that is the
+point), not like CS2 guns.
+

@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------- settings (server owners can change these)
 const CONFIG = {
   // maps run at once by player count (T + CT): [from this many players, maps]. Never more maps than the smaller team.
-  MAPS_BY_PLAYERS: [[0, 1], [25, 2], [45, 3]],
-  MAP_ORDER: ['dust2', 'train', 'nuke'],
-  ROUNDS_PER_MAP: 10,          // the map set moves on after this many rounds (0 = never); !dust2 etc. requests pick the next
+  // A cs16_<map> addon has one 1.6 map twice (lower / upper copy): one arena up to 16 v 16, both from 33 players.
+  MAPS_BY_PLAYERS: MAPS_JSON.maps.length === 2 && MAPS_JSON.maps[0].arena ? [[0, 1], [33, 2]] : [[0, 1], [25, 2], [45, 3]],
+  MAP_ORDER: MAPS_JSON.maps.map((m) => m.key),   // every converted map / arena, in the converter's order
+  ROUNDS_PER_MAP: MAPS_JSON.maps[0].arena ? 0 : 10, // the map set moves on after this many rounds (0 = never); !<map> requests pick the next
   ROUND_TIME: 180,             // seconds
   FREEZE_TIME: 6,              // 1.6 mp_freezetime
   BUY_TIME: 90,                // seconds after the freeze time ends (1.6 mp_buytime 1.5)

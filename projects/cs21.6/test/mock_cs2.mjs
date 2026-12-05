@@ -6,17 +6,18 @@
 // usage: node test/mock_cs2.mjs [players=64] [seconds=600] [opts: v,churn,seed=<n>]
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const N = +(process.argv[2] || 64), SECONDS = +(process.argv[3] || 600), OPTS = process.argv[4] || '';
 const SEED = +((OPTS.match(/seed=(\d+)/) || [])[1] || 1);
 { let st = SEED >>> 0; Math.random = () => { st = (st + 0x6D2B79F5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const R = (a, b) => a + Math.random() * (b - a);
 
-const MAPS = JSON.parse(fs.readFileSync(path.join(root, 'out/addon/_gen/maps.json'), 'utf8')).maps;
-const hudIds = new Set(JSON.parse(fs.readFileSync(path.join(root, 'out/addon/_gen/hud_ids.json'), 'utf8')));
-const css = fs.readFileSync(path.join(root, 'out/addon/panorama/styles/custom_game/cs16.css'), 'utf8');
-const sounds = JSON.parse(fs.readFileSync(path.join(root, 'out/addon/_gen/sounds.json'), 'utf8'));
+const MAPS = JSON.parse(fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/_gen/maps.json'), 'utf8')).maps;
+const hudIds = new Set(JSON.parse(fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/_gen/hud_ids.json'), 'utf8')));
+const css = fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/panorama/styles/custom_game/cs16.css'), 'utf8');
+const sounds = JSON.parse(fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/_gen/sounds.json'), 'utf8'));
 
 let time = 0, calls = 0;
 const stats = { errors: [], msgs: [], rounds: 0, wins: {}, kills: 0, buys: 0, plants: 0, defuses: 0, explodes: 0, hud: 0, hudVars: 0, sounds: 0,
@@ -179,7 +180,7 @@ function startRound() {
 }
 
 // ---------------------------------------------------------------- load the script
-const src = fs.readFileSync(path.join(root, 'out/addon/maps/scripts/cs16.js'), 'utf8').replace(/^import .*$/m, '');
+const src = fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/maps/scripts/cs16.js'), 'utf8').replace(/^import .*$/m, '');
 const fn = new Function('Instance', 'CSInputs', 'CSDamageFlags', 'CSDamageTypes', src + '\nglobalThis.__cs16 = { recs, round };');
 fn(Instance, { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64, USE: 128, ATTACK: 256, ATTACK2: 512, RELOAD: 1024, SHOW_SCORES: 2048, LOOK_AT_WEAPON: 4096 },
   { NONE: 0, IGNORE_ARMOR: 64 }, { GENERIC: 0, BULLET: 2, SLASH: 4, FALL: 32, BLAST: 64, HEADSHOT: 8192 });

@@ -55,13 +55,14 @@ def build(cfg):
     stock = cfg['stock']
     prefix = cfg.get('stock_prefix', 'weapon_snip')
     tmpl = open(f'{STOCK}/{prefix}_{stock}.vmdl').read()
-    magtmpl = open(f'{STOCK}/{prefix}_{stock}_mag.vmdl').read()
-    mag_has_skel = '_class = "Skeleton"' in magtmpl
+    magfile = f'{STOCK}/{prefix}_{stock}_mag.vmdl'      # shotguns (nova, xm1014) have no magazine model
+    magtmpl = open(magfile).read() if os.path.exists(magfile) else None
+    mag_has_skel = magtmpl is not None and '_class = "Skeleton"' in magtmpl
     bones = parse_skeleton(tmpl)
     wo = np.array([b[1] for b in bones if b[0] == 'weapon'][0])   # weapon bone = weapon_offset origin in model space
     roots, jnames = joint_tree(bones)
     jidx = {n: i for i, n in enumerate(jnames)}
-    magbone = 'clip' if 'clip' in jidx else 'magazine'
+    magbone = next((b for b in ('clip', 'magazine', 'mag', 'ammobox') if b in jidx), 'weapon_offset')
     print('skeleton', jnames, 'weapon origin', wo)
 
     if 'glb' in cfg:
@@ -193,7 +194,8 @@ def build(cfg):
     dmxmodel.write_model(os.path.join(mdir, f'{name}_hull.dmx'), hullroot)
     print('hull verts', len(Vh), 'polys', len(Fh))
     # mag model: mag faces, relative to clip bone (model space position)
-    clip_pos = wo + np.array([b[1] for b in bones if b[0] == magbone][0])
+    clip_pos = wo + np.array([b[1] for b in bones if b[0] == magbone][0]) if magbone != 'weapon_offset' else wo
+    if magtmpl is None: magmask[:] = False
     if magmask.any():
         Fm = F[magmask]; used = np.unique(Fm); remap = {o: i for i, o in enumerate(used)}
         Vm = V[used] - clip_pos; Nm = N[used]; Tm = T[used]; Fm2 = np.vectorize(remap.get)(Fm); Mm = scopemask[magmask]
@@ -202,15 +204,16 @@ def build(cfg):
     else:   # tiny cube stub (effectively invisible, still a valid mesh/hull)
         s = 0.05; Vm = np.array([[x,y,z] for x in (-s,s) for y in (-s,s) for z in (-s,s)], float)
         Fm2 = np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]])
-        Nm = Vm / np.linalg.norm(Vm, axis=1, keepdims=True); Tm = np.zeros((8,2)); TANm = np.array([[1,0,0,1.0]]*8); mag_mtl = mtl
+        Nm = Vm / np.linalg.norm(Vm, axis=1, keepdims=True); Tm = np.zeros((8,2)); TANm = np.array([[1,0,0,1.0]]*8)
+        mag_mtl = next(iter(gl_mtl.values()), mtl)   # GLB builds write no <name>.vmat: the stub takes the gun's first material
     if mag_has_skel:
         magroot = dmxmodel.build_model(f'{name}_mag', [dmxmodel.joint(magbone, (0,0,0))], f'{name}_mag', Vm, Nm, Tm, TANm, Fm2, np.zeros(len(Vm), np.int32), mag_mtl)
     else:
         magroot = dmxmodel.build_model(f'{name}_mag', [], f'{name}_mag', Vm, Nm, Tm, TANm, Fm2, None, mag_mtl)
-    dmxmodel.write_model(os.path.join(mdir, f'{name}_mag_mesh.dmx'), magroot)
+    if magtmpl is not None: dmxmodel.write_model(os.path.join(mdir, f'{name}_mag_mesh.dmx'), magroot)
     Vmh, Fmh = hull.convex_hull(hull.support_points(Vm)) if len(Vm) > 4 else (Vm, [[0, 1, 2]])
     maghull = dmxmodel.build_model(f'{name}_mag_hull', [], '', Vmh, None, None, None, Fmh, None, '$WeaponMagazine', hull=True)
-    dmxmodel.write_model(os.path.join(mdir, f'{name}_mag_hull.dmx'), maghull)
+    if magtmpl is not None: dmxmodel.write_model(os.path.join(mdir, f'{name}_mag_hull.dmx'), maghull)
     # anims
     anims = [m[len(f'weapons/models/{stock}/{prefix}_{stock}_'):-4] for m in re.findall(r'source_filename = "([^"]*)"', tmpl)]
     for a in anims: shutil.copy(f'{STOCK}/{prefix}_{stock}_{a}.dmx', os.path.join(mdir, f'{name}_anim_{a}.dmx'))
@@ -228,9 +231,9 @@ def build(cfg):
     t = re.sub(r'hitbox_mins = \[[^\]]*\]', 'hitbox_mins = [ %.4f, %.4f, %.4f ]' % tuple(lo), t)
     t = re.sub(r'hitbox_maxs = \[[^\]]*\]', 'hitbox_maxs = [ %.4f, %.4f, %.4f ]' % tuple(hi), t)
     open(os.path.join(mdir, f'{name}.vmdl'), 'w', newline='\n').write(t)
-    mt = magtmpl
+    mt = magtmpl or ''
     mt = mt.replace(f'weapons/models/{stock}/{prefix}_{stock}_mag_mag.dmx', f'{sub}/{name}_mag_mesh.dmx').replace(f'weapons/models/{stock}/{prefix}_{stock}_mag_hull.dmx', f'{sub}/{name}_mag_hull.dmx')
-    open(os.path.join(mdir, f'{name}_mag.vmdl'), 'w', newline='\n').write(mt)
+    if magtmpl is not None: open(os.path.join(mdir, f'{name}_mag.vmdl'), 'w', newline='\n').write(mt)
     print('body verts', len(Vw), 'tris', len(Fw), 'mag tris', len(Fm2), 'bounds(wo)', lo.round(2), hi.round(2), 'muzzle', np.round(muzzle, 2))
 
     # debug overlay vs stock mesh (weapon_offset space), side + top
@@ -246,7 +249,7 @@ def build(cfg):
         P = np.stack([(sv[:,ax]-lo2[0])*scale, hh-(sv[:,ay]-lo2[1])*scale], 1)
         d.point([tuple(p) for p in P[::2]], fill=(90,90,200))
         P = np.stack([(Vwo[:,ax]-lo2[0])*scale, hh-(Vwo[:,ay]-lo2[1])*scale], 1)
-        cols = {jidx['weapon_offset']: (230,230,230), jidx[magbone]: (255,80,80), jidx['trigger']: (80,255,80)}
+        cols = {jidx['weapon_offset']: (230,230,230), jidx[magbone]: (255,80,80), jidx.get('trigger', -9): (80,255,80)}
         for a, b, c in Fw:
             col = cols.get(vbw[a], (255,200,0))
             d.polygon([tuple(P[a]), tuple(P[b]), tuple(P[c])], outline=col)

@@ -110,7 +110,9 @@ skeleton can't be changed to fit the mesh. Method from `projects/cs21.6/tools/mo
   are Y-, Source 2 wants Y+). With `$phong`, the bump map's alpha (phong mask) → roughness `225 - 0.55·mask`. Textures capped at 2048.
 - **Model.** The template's vmdl (agent skeleton, animgraph, hit boxes, physics shapes + 14 ragdoll joints, attachments, bodygroups) with
   `thirdperson_body` pointing at `<slug>_body.dmx` (written into a copy of the template's body DMX, so the joint list and bind pose are the agent's) and
-  the first-person arms, sleeves and preview pose pointing at one shared copy.
+  the first-person arms, sleeves and preview pose pointing at one shared copy. `pipeline.py` then adds the stock agent's ragdoll body markup
+  (`ragdoll_fix.py`: 272 kg over 15 bodies, damping, joint friction; without it the decompile compiles with mass 0 and the body flies on death).
+  The 1,435 models built before 5 Dec 2026 were patched and recompiled that day, and the model library release updated.
 
 ### The template
 

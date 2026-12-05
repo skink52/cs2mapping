@@ -91,6 +91,47 @@ class MDL:
                 models.append({'name': mname, 'vbone': vbone, 'verts': verts, 'nbone': nbone, 'norms': norms, 'meshes': meshes})
             self.bodyparts.append({'name': bpname, 'models': models})
 
+    def pose(self, seq=0, frame=0):
+        """set the bone transforms (self.R, self.T) to one frame of a sequence (in this file's own sequence group) instead of the
+        reference pose. v_ models: the reference pose has loose parts (silencers, mags) parked away from the gun; seq 0 is idle."""
+        d = self.d
+        o = 72 + 4 + 12 * 5 + 4
+        vals = struct.unpack_from('<20i', d, o)
+        nseq, seqidx = vals[6], vals[7]
+        if seq >= nseq: return False
+        s = seqidx + seq * 176
+        numframes = struct.unpack_from('<i', d, s + 56)[0]
+        animindex, = struct.unpack_from('<i', d, s + 124)
+        seqgroup, = struct.unpack_from('<i', d, s + 156)
+        if seqgroup != 0: return False
+        frame = min(frame, max(numframes - 1, 0))
+        nb = len(self.bones)
+        boneidx = vals[1]
+        self.R, self.T = [], []
+        for i, b in enumerate(self.bones):
+            scale = struct.unpack_from('<6f', d, boneidx + i * 112 + 88)
+            offs = struct.unpack_from('<6H', d, animindex + i * 12)
+            v = list(b['pos']) + list(b['rot'])
+            for j in range(6):
+                if offs[j] == 0: continue
+                p = animindex + i * 12 + offs[j]
+                k = frame
+                while True:                      # mstudioanimvalue_t runs: (valid, total) then 'valid' shorts
+                    valid, total = d[p], d[p + 1]
+                    if total == 0: break
+                    if k < total:
+                        idx = k if k < valid else valid - 1
+                        v[j] += struct.unpack_from('<h', d, p + 2 + 2 * idx)[0] * scale[j]
+                        break
+                    k -= total; p += 2 + 2 * valid
+            r = quat_mat(quat_from_angles(np.array(v[3:])))
+            t = np.array(v[:3])
+            if b['parent'] < 0: self.R.append(r); self.T.append(t)
+            else:
+                pr, pt = self.R[b['parent']], self.T[b['parent']]
+                self.R.append(pr @ r); self.T.append(pr @ t + pt)
+        return True
+
     def world(self, model):
         """reference-pose positions and normals of a model's vertices"""
         R, T = self.R, self.T

@@ -52,6 +52,7 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
 - Enable `F_METALNESS_TEXTURE 1` in the vmat when a metalness map exists.
 - Physics hull = small convex hull, never the full mesh. Pistol mag models have no skeleton; sniper mags have a `clip` bone.
 - Model refs in vdata use `resource_name:"models/…vmdl"`; mesh material paths are addon-root relative (`materials/models/…vmat`).
+- A stock gun without a magazine model (the shotguns) builds without one: no `_mag` files, mag pieces stay on `weapon_offset` (5 Dec 2026, the 1.6 M3 / XM1014).
 - Compile the `_mag.vmdl` on its own: the weapon vmdl names it only in an animation event (`AE_CL_EJECT_MAG`, `magazine_model`), so
   `resourcecompiler -i <weapon>.vmdl` compiles the weapon, its vmats and textures but not the magazine (mg_trenchwarfare step 11).
 - Licence-clean sources without a Sketchfab login: Objaverse 1.0 (`allenai/objaverse` on Hugging Face) holds CC-licensed Sketchfab GLBs
