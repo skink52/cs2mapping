@@ -6,7 +6,10 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 ## Resume here
 
 6 Dec 2026, r4 (skink52's in-game notes on r3). Built, deployed and compiled in the three arena addons
-(`E:\offload\cs16_deploy_20261205\r4\`); not seen in game.
+(`E:\offload\cs16_deploy_20261205\r4\`); not seen in game. Changed assets compiled (38 per addon, 0 failed; a model
+whose `.dmx` changed but not its `.vmdl` text is compiled by folder, `r4/compile_r4.py`), then the final lighting build per map:
+all OK, dust2 14 min (3963 nav areas), train 11 min (3110), nuke 35 min (4265). Train's "unconnected ladder" errors and nuke's
+physics hull warnings were in the 5 Dec builds too.
 - **`mg_cs16` retired.** One map per addon now; its content and game folders moved to `E:\offload\archive_mg_cs16_20261206\`.
   `build_all.sh` with no map still builds it.
 - **C4 would not plant.** The generated `func_bomb_target` (and door `trigger_multiple`) meshes were written with `physicsType
