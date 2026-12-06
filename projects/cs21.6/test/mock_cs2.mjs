@@ -156,6 +156,12 @@ const Instance = {
   EntFireAtName: (o) => { calls++; if (o.input === 'FireWinCondition') { if (OPTS.includes('dbg')) dumpState('win ' + o.value); endRound(o.value); } },
   EntFireAtTarget: (o) => { calls++; if (o.input === 'StartSound') stats.sounds++; if (o.input === 'SetSourceEntity' && !players.some((c) => c.pawn && c.pawn.name === o.value)) throw new Error('sound source missing ' + o.value); },
 };
+// the current API (GameRules / Console / Entities, entity.FireInput); the script no longer calls the deprecated Instance.* ones
+const GameRules = { IsWarmupPeriod: Instance.IsWarmupPeriod, IsFreezePeriod: Instance.IsFreezePeriod, GetRoundRemainingTime: Instance.GetRoundRemainingTime,
+  GetRoundsPlayed: Instance.GetRoundsPlayed, SetRoundRemainingTime: Instance.SetRoundRemainingTime };
+const Console = { Log: Instance.Msg, ServerCommand: Instance.ServerCommand };
+const Entities = { FindByName: (n) => { const e = Instance.FindEntityByName(n); return e ? [e] : []; }, FireInput: (o) => Instance.EntFireAtName(o) };
+Entity.prototype.FireInput = function (o) { Instance.EntFireAtTarget(Object.assign({ target: this }, o)); };
 for (const k of ['OnActivate', 'OnPlayerActivate', 'OnPlayerConnect', 'OnPlayerDisconnect', 'OnPlayerReset', 'OnPlayerTeamChanged', 'OnRoundStart', 'OnRoundEnd',
   'OnBeginRoundRestart', 'OnBombPlant', 'OnBombDefuse', 'OnBombExplode', 'OnPlayerKill', 'OnModifyPlayerDamage', 'OnPlayerLand', 'OnKnifeAttack', 'OnPlayerChat',
   'OnCustomHudClicked', 'OnGrenadeThrow', 'OnPlayerDamage', 'OnBombPlantStart', 'OnGunFire', 'OnPlayerJump', 'OnScriptReload']) Instance[k] = (f) => { hooks[k] = f; };
@@ -188,8 +194,8 @@ function startRound() {
 
 // ---------------------------------------------------------------- load the script
 const src = fs.readFileSync(path.resolve(root, (process.env.CS16_OUT || 'out/addon') + '/maps/scripts/cs16.js'), 'utf8').replace(/^import .*$/m, '');
-const fn = new Function('Instance', 'CSInputs', 'CSDamageFlags', 'CSDamageTypes', src + '\nglobalThis.__cs16 = { recs, round };');
-fn(Instance, { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64, USE: 128, ATTACK: 256, ATTACK2: 512, RELOAD: 1024, SHOW_SCORES: 2048, LOOK_AT_WEAPON: 4096 },
+const fn = new Function('Instance', 'GameRules', 'Console', 'Entities', 'CSInputs', 'CSDamageFlags', 'CSDamageTypes', src + '\nglobalThis.__cs16 = { recs, round };');
+fn(Instance, GameRules, Console, Entities, { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64, USE: 128, ATTACK: 256, ATTACK2: 512, RELOAD: 1024, SHOW_SCORES: 2048, LOOK_AT_WEAPON: 4096 },
   { NONE: 0, IGNORE_ARMOR: 64 }, { GENERIC: 0, BULLET: 2, SLASH: 4, FALL: 32, BLAST: 64, HEADSHOT: 8192 });
 hooks.OnActivate();
 for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ player: c }); hooks.OnPlayerActivate({ player: c }); c.spawn(); }

@@ -211,7 +211,7 @@ Instance.OnActivate(() => {
     ];
     if (CONFIG.JUMP_16) extra.push('sv_jump_impulse 268.33');
     if (CONFIG.BOT_QUOTA_MODE) extra.push('bot_quota_mode ' + CONFIG.BOT_QUOTA_MODE);
-    for (const cv of CONFIG.CVARS.concat(extra)) guard('cvar', () => Instance.ServerCommand(cv));
+    for (const cv of CONFIG.CVARS.concat(extra)) guard('cvar', () => Console.ServerCommand(cv));
   }
   for (const c of Instance.GetAllPlayerControllers()) {
     if (!c || !c.IsConnected()) continue;

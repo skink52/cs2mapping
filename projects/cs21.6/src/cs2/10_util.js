@@ -4,10 +4,10 @@ let tickTime = 0, tickNo = 0, inThink = false;
 function now() { return inThink ? tickTime : Instance.GetGameTime(); }
 // warmup / freeze time, read once per tick
 let warmTick = -1, warmVal = false, frzTick = -1, frzVal = false;
-function isWarmup() { if (warmTick !== tickNo || !inThink) { warmVal = Instance.IsWarmupPeriod(); warmTick = inThink ? tickNo : -1; } return warmVal; }
-function isFrozen() { if (frzTick !== tickNo || !inThink) { frzVal = Instance.IsFreezePeriod(); frzTick = inThink ? tickNo : -1; } return frzVal; }
+function isWarmup() { if (warmTick !== tickNo || !inThink) { warmVal = GameRules.IsWarmupPeriod(); warmTick = inThink ? tickNo : -1; } return warmVal; }
+function isFrozen() { if (frzTick !== tickNo || !inThink) { frzVal = GameRules.IsFreezePeriod(); frzTick = inThink ? tickNo : -1; } return frzVal; }
 
-function log(msg) { Instance.Msg('[cs16] ' + msg); }
+function log(msg) { Console.Log('[cs16] ' + msg); }
 function dlog(msg) { if (CONFIG.DEBUG) log(msg); }
 const warned = new Set();
 function warnOnce(key, msg) { if (warned.has(key)) return; warned.add(key); log('WARNING: ' + msg); }
@@ -56,7 +56,7 @@ let sayNext = 0;
 function sayAll(text) { if (CONFIG.CHAT) sayQueue.push('say ' + String(text).replace(/[;"]/g, '')); }
 function flushSays() {
   if (!sayQueue.length || now() < sayNext) return;
-  Instance.ServerCommand(sayQueue.shift());
+  Console.ServerCommand(sayQueue.shift());
   sayNext = now() + CONFIG.SAY_GAP;
 }
 

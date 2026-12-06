@@ -21,8 +21,8 @@ const mapsFile = path.resolve(root, OUT, '_gen/maps.json');
 if (!fs.existsSync(mapsFile)) { console.log('no ' + OUT + '/_gen/maps.json yet (run tools/convert_map.py): test module only'); process.exit(0); }
 const hudFile = path.resolve(root, OUT, '_gen/hud.json');
 const hudJson = fs.existsSync(hudFile) ? fs.readFileSync(hudFile, 'utf8') : 'null';
-// only these names are imported from CS2 (all used by earlier maps); the other enums are copied from point_script.d.ts
-const head = `import { Instance, CSInputs, CSDamageFlags, CSDamageTypes } from "cs_script/point_script";
+// only these names are imported from CS2 (GameRules / Console / Entities replace the deprecated Instance.* calls, 6 Dec 2026); the other enums are copied from point_script.d.ts
+const head = `import { Instance, GameRules, Console, Entities, CSInputs, CSDamageFlags, CSDamageTypes } from "cs_script/point_script";
 const CSGearSlot = { INVALID: -1, RIFLE: 0, PISTOL: 1, KNIFE: 2, GRENADES: 3, C4: 4, BOOSTS: 5 };
 const CSWeaponType = { KNIFE: 0, PISTOL: 1, SUBMACHINEGUN: 2, RIFLE: 3, SHOTGUN: 4, SNIPER_RIFLE: 5, MACHINEGUN: 6, C4: 7, TASER: 8, GRENADE: 9, EQUIPMENT: 10, STACKABLEITEM: 11, UNKNOWN: 12 };
 const CSWeaponAttackType = { INVALID: -1, PRIMARY: 0, SECONDARY: 1 };

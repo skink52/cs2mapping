@@ -14,7 +14,7 @@ function soundEnt(name) {
   e = live(e);
   soundChecked.set(name, tickNo);
   if (!e) {
-    e = live(Instance.FindEntityByName(CONFIG.SOUND_PREFIX + name));
+    e = live(Entities.FindByName(CONFIG.SOUND_PREFIX + name)[0]);
     if (!e) { warnOnce('snd' + name, 'no point_soundevent named ' + CONFIG.SOUND_PREFIX + name); return undefined; }
     soundEnts.set(name, e);
   }
@@ -45,8 +45,8 @@ function playToMany(list, name) {
     if (shared) continue;
     used.push(rec.pos);
     soundsThisTick++;
-    Instance.EntFireAtTarget({ target: snd, input: 'SetSourceEntity', value: pawnName(rec.slot) });
-    Instance.EntFireAtTarget({ target: snd, input: 'StartSound' });
+    snd.FireInput({ input: 'SetSourceEntity', value: pawnName(rec.slot) });
+    snd.FireInput({ input: 'StartSound' });
   }
 }
 function playTo(rec, name) { playToMany([rec], name); }

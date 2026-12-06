@@ -294,7 +294,7 @@ function timerLeft(t) {
 function onRoundStart() {
   const warm = isWarmup();
   // a new match (warmup over, mp_restartgame): CS2 resets money and weapons, so 1.6's carry-overs go too
-  if (!warm && guard('rounds', () => Instance.GetRoundsPlayed()) === 0) {
+  if (!warm && guard('rounds', () => GameRules.GetRoundsPlayed()) === 0) {
     pendingPay.clear();
     lossBonus.clear();
     for (const rec of recs.values()) { rec.survived = false; rec.lastBuys = []; }
@@ -338,7 +338,7 @@ function onFreezeEnd() {
   round.freezeEnd = now();
   round.lastClock = now();
   if (isWarmup()) return;
-  if (CONFIG.SET_ROUND_TIME) guard('roundtime', () => Instance.SetRoundRemainingTime(CONFIG.ROUND_TIME));
+  if (CONFIG.SET_ROUND_TIME) guard('roundtime', () => GameRules.SetRoundRemainingTime(CONFIG.ROUND_TIME));
   round.timeLeft = CONFIG.ROUND_TIME;
   // the 1.6 round start radio: one random line per team on each map
   for (const key of round.maps.keys()) {
@@ -388,7 +388,7 @@ function mapDecided(key) {
     const open = [...round.maps.values()].some((x) => x.active && !x.result);
     if (open && CONFIG.FINISH_GRACE > 0 && round.timeLeft > CONFIG.FINISH_GRACE) {
       round.timeLeft = CONFIG.FINISH_GRACE;
-      if (CONFIG.SET_ROUND_TIME) guard('roundtime', () => Instance.SetRoundRemainingTime(CONFIG.FINISH_GRACE));
+      if (CONFIG.SET_ROUND_TIME) guard('roundtime', () => GameRules.SetRoundRemainingTime(CONFIG.FINISH_GRACE));
     }
   }
 }
@@ -416,9 +416,9 @@ function sendWin() {
   const reason = CONFIG.EXACT_END_REASONS && res.winner ? endReasonFor(res) : list[Math.min(round.endTries, list.length - 1)];
   round.endTries++;
   round.endSent = now();
-  if (live(Instance.FindEntityByName(CONFIG.MAP_PARAMS))) {
+  if (live(Entities.FindByName(CONFIG.MAP_PARAMS)[0])) {
     dlog(`FireWinCondition ${reason}`);
-    guard('wincond', () => Instance.EntFireAtName({ name: CONFIG.MAP_PARAMS, input: 'FireWinCondition', value: reason }));
+    guard('wincond', () => Entities.FireInput({ name: CONFIG.MAP_PARAMS, input: 'FireWinCondition', value: reason }));
   } else warnOnce('nomapparams', 'no ' + CONFIG.MAP_PARAMS + ' entity: the script cannot end rounds');
 }
 
@@ -438,7 +438,7 @@ function roundThink(t) {
   // the clock: CS2's round clock when it is set from here, otherwise our own count
   let left = round.timeLeft - (t - (round.lastClock || t));
   round.lastClock = t;
-  if (CONFIG.SET_ROUND_TIME) { const cs = guard('clock', () => Instance.GetRoundRemainingTime()); if (typeof cs === 'number') left = Math.min(left, cs + 0.05); }
+  if (CONFIG.SET_ROUND_TIME) { const cs = guard('clock', () => GameRules.GetRoundRemainingTime()); if (typeof cs === 'number') left = Math.min(left, cs + 0.05); }
   round.timeLeft = Math.max(0, left);
   const timeUp = round.timeLeft <= 0;
   // bombs that should have gone off (if CS2's explode event was missed)

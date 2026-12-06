@@ -11,7 +11,7 @@ const hudCache = new Map();     // slot -> Map(key -> class or text)
 function hud() {
   if (hudCheckedTick === tickNo) return hudEnt;
   if (live(hudEnt)) { hudCheckedTick = tickNo; return hudEnt; }
-  hudEnt = live(Instance.FindEntityByName(CONFIG.HUD));
+  hudEnt = live(Entities.FindByName(CONFIG.HUD)[0]);
   hudCheckedTick = tickNo;
   if (!hudEnt) { warnOnce('hud', 'no custom_hud_layout named ' + CONFIG.HUD + ' - no 1.6 HUD'); return hudEnt; }
   hudCheckedTick = tickNo;
