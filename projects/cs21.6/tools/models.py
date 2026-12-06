@@ -42,8 +42,9 @@ SHOULDER_KEEP_HEIGHT = os.environ.get('CS16_SHOULDER_KEEP', '1') == '1'   # CS2'
 TORSO_UPRIGHT = os.environ.get('CS16_TORSO_UPRIGHT', '1') == '1'  # the even torso stretched straight up to CS2's neck height, not turned onto CS2's hip->neck line
                         # (5 Dec 2026: 1.6's spine leans 2 deg forward, CS2's 2.5 back; turning the torso carried the neck and head ~2 u back,
                         # behind CS2's head bone and the stock agent's head: the "back of the neck" bulge in the side silhouette)
-SHOULDER_RAISE = float(os.environ.get('CS16_SHOULDER_RAISE', '1.5'))   # with SHOULDER_KEEP_HEIGHT: the arms go this much higher still
-                        # (6 Dec 2026, after the neck fix: "models still need their shoulders raised slightly", skink52)
+SHOULDER_RAISE = float(os.environ.get('CS16_SHOULDER_RAISE', '3.0'))   # with SHOULDER_KEEP_HEIGHT: the arms go this much higher still
+                        # (6 Dec 2026, after the neck fix: "models still need their shoulders raised slightly", skink52: 1.5; then "heads are
+                        # still slightly elongated - can shoulders be brought up a bit": 3.0)
 NECK_GIRTH = os.environ.get('CS16_NECK_GIRTH', '1') == '1'     # above the 1.6 neck joint, the even torso grows by GIRTH, not by its own
                         # stretch (6 Dec 2026: the torso's 1.44 vertical stretch carried on through the neck, so in game the neck was 1.44x long
                         # and the head sat high: "heads/necks are still elongated")

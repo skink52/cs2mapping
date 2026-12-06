@@ -73,6 +73,27 @@ def build(cfg):
         for i, p in enumerate(parts): p.index = i
     for p in parts: p.T[:, 1] = 1 - p.T[:, 1]   # FBX/OBJ UVs are bottom-left; DMX texcoords are top-left
     drop = set(cfg.get('drop_parts', [])); parts = [p for p in parts if p.index not in drop]
+    mm = cfg.get('mirror_missing')
+    if mm:   # half-shell source meshes (1.6 Galil): sideways-facing faces near the centre plane y = plane_y with no partner on the
+        # other side get a mirrored copy, closing the side the source never modelled (doubling alone showed the far wall's inside, 6 Dec 2026)
+        py, band, tol = float(mm['plane_y']), float(mm.get('band', 0.75)), float(mm.get('tol', 0.08))
+        for p in parts:
+            P = p.V[p.F]; n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+            ln = np.linalg.norm(n, axis=1); ok = ln > 1e-9; ny = np.where(ok, n[:, 1] / np.where(ok, ln, 1), 0)
+            c = P.mean(1); side = np.abs(ny) > 0.8
+            cand = np.where(side & (np.abs(c[:, 1] - py) < band) & (np.abs(c[:, 1] - py) > 0.02))[0]
+            S = np.where(side)[0]; add = []
+            for i in cand:
+                m = c[i].copy(); m[1] = 2 * py - m[1]
+                d = np.linalg.norm(c[S] - m, axis=1)
+                if not ((d < tol) & (np.sign(ny[S]) != np.sign(ny[i]))).any(): add.append(i)
+            if not add: continue
+            n0 = len(p.V); idx = p.F[add].reshape(-1)
+            NV = p.V[idx].copy(); NV[:, 1] = 2 * py - NV[:, 1]
+            NN = p.N[idx].copy(); NN[:, 1] = -NN[:, 1]
+            p.V = np.vstack([p.V, NV]); p.N = np.vstack([p.N, NN]); p.T = np.vstack([p.T, p.T[idx]])
+            p.F = np.vstack([p.F, (n0 + np.arange(len(idx))).reshape(-1, 3)[:, ::-1]])
+            print('mirror_missing: part %d, %d faces mirrored across y %.2f' % (p.index, len(add), py))
     if cfg.get('double_sided'):   # one-sided source meshes: add every face again, reversed, with flipped normals
         # (F_RENDER_BACKFACES in the vmat compiled but left the open side see-through on a CS2 viewmodel, 6 Dec 2026)
         for p in parts:

@@ -38,7 +38,8 @@ mesh into weapon_offset space — align bolt/bore axis `bore_wo`, bolt handle, t
 analysis), `part_bone`/`part_bone_idx`, `rules` (box selections of faces or whole components → bone; `mag:true`; `drop`; `move`/`rot180z`
 for reassembling display models), `mag_parts`, `part_moves`, `drop_parts`, `double_sided` (every face added again reversed with
 flipped normals, for source meshes modelled on one side only; the vmat flag `F_RENDER_BACKFACES` compiled but left a 1.6 Galil
-viewmodel see-through), `boxes` (generated geometry), `scope` (`style` allied|axis,
+viewmodel see-through), `mirror_missing` (`plane_y`, `band`, `tol`: sideways faces within `band` of the centre plane with no
+partner across it get a mirrored copy, for half-shell meshes whose near side was never modelled: the 1.6 Galil), `boxes` (generated geometry), `scope` (`style` allied|axis,
 `x0`, `y`, `y_post`, `mounts`, `clear` — seats itself on the receiver and clears the lifted bolt handle automatically).
 
 Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (binary DMX 9 / model 22 read+write, byte-exact round trip),

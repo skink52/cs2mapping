@@ -27,17 +27,18 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
       (`weapon_knife_css`, its kill feed icon is the Classic Knife's). If you still get your own knife, say so: CS2 would then
       swap that class too, and only a plugin can give it.
 - [ ] (r4) C4 plants in both sites of both arenas (the site triggers were never touchable before).
-- [ ] (6 Dec, r6) Radar: CS2's own A / B markers sit on the red A / B letters, in both arenas and on all three maps (still
-      swapped on dust2 in r5 with the overview keys right; the bomb targets are now written B before A). If still swapped,
-      say so: the order idea was then wrong.
+- [ ] (6 Dec, r7) Radar: CS2's own A / B markers sit on the red A / B letters, in both arenas and on all three maps (r5 and r6
+      were swapped; each site now has a BombsiteA / BombsiteB nav place, which the game reads first). The location name
+      under the radar should read BombsiteA / BombsiteB on the sites.
 - [ ] (r6) Glock: one shot sounds like one shot, a burst like three (it played 1.6's burst sound for every bullet).
 - [ ] (r5) Upper arena straight above the lower one again, far up (dust2 10752 u, train 12288 u, nuke 22016 u apart; nuke's
       lower copy 7680 u below its 1.6 height): no shadows of the other copy on either arena, the lower copy's daylight looks
       the same as the upper's, and the full-detail radar is right in both.
-- [ ] (r5) Player shoulders 1.5 u higher than r4 (all 8 classes). Too much / too little?
+- [ ] (r7) Player shoulders 3 u higher than r4 (1.5 in r5; heads still looked slightly long). Too much / too little?
 - [ ] (r4) Player heads: neck no longer long (all 8 classes).
 - [ ] (r4) CS2's HUD only, the 1.6 buy / class / radio menus and centre messages still show; `!hud raised` brings the 1.6 HUD back.
-- [ ] (r5) Galil and FAMAS: no see-through side (r4's material flag didn't do it; the faces are now doubled in the mesh).
+- [ ] (r7) Galil and FAMAS: no see-through side from any angle (r5 showed the inside of the far wall; the missing near side is now
+      mirrored from the far one).
 - [ ] (r4) AUG and M4A1: only the mag leaves on reload (scope, handle, grip stay).
 - [ ] (r4) AUG and SG 553 zoom like 1.6: the view narrows, the gun stays where it is, no blur.
 - [ ] (r4) P2000 (CT inventory pistol): the 1.6 USP without silencer, mag drops on reload.

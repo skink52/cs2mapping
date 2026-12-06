@@ -58,7 +58,7 @@ SPAWNS_PER_TEAM = 32
 CHUNK = 1024
 NAV_SEEDS = []                     # the per-map point_nav_walkable entities (left where they are put)
 GROUP = 'cs16_gen'                 # vis group of everything this script adds (re-running replaces only these)
-TOOLS = {'trigger': 'materials/tools/toolstrigger.vmat', 'skybox': 'materials/tools/toolsskybox.vmat',
+TOOLS = {'trigger': 'materials/tools/toolstrigger.vmat', 'cs_place': 'materials/tools/tools_cs_place.vmat', 'skybox': 'materials/tools/toolsskybox.vmat',
          'playerclip': 'materials/tools/toolsplayerclip.vmat', 'clip': 'materials/tools/toolsclip.vmat',
          'ladder': 'materials/tools/toolsinvisibleladder.vmat', 'nodraw': 'materials/tools/toolsnodraw.vmat'}
 
@@ -507,10 +507,11 @@ for M in MAPS:
     else:
         lowest = min(sites, key=lambda s: s['mins'][2])
         for s in sites: s['letter'] = 'B' if s is lowest else 'A'
-    # B before A in every copy. The site designation key and the overview's bombA/B keys were both right, yet CS2's radar
-    # showed A at B and B at A (skink52, 6 Dec 2026, file order A, B, A, B over the two copies): it takes the radar's A
-    # from the last bomb target written and its B from the first. Order B, A, B, A puts both letters on their own sites.
-    sites.sort(key=lambda s: s['letter'], reverse=True)
+    # Radar A / B (Valve wiki, func_bomb_target "Bombsite A and B"): A is the bomb target with the lowest entity index, B the highest,
+    # unless the closest nav area has a place name: Bombsite / BombsiteA -> A, any other -> B. Neither bomb_site_designation nor
+    # the overview's bombA_x decide it (cs16_dust2 r5 and r6 both swapped, skink52 6 Dec 2026), so every site also gets an
+    # env_cs_place BombsiteA / BombsiteB round it (nav markup: the nav build names the areas in it), and A is written first.
+    sites.sort(key=lambda s: s['letter'])
     for s in sites:
         fs = faces_for(b, model_faces(b, s['mi']), off, override=TOOLS['trigger'])
         m = mesh_from(fs, physics='default', castshadows=False)   # triggers need 'default' (Valve's maps): 'none' is never touched
@@ -521,6 +522,10 @@ for M in MAPS:
         add(entity('func_bomb_target', np.array(m['origin']), props={'targetname': s['name'], 'heistbomb': '0', 'bomb_mount_target': '',
                    'bomb_site_designation': '0' if s['letter'] == 'A' else '1', 'bomb_damage_power': '500'}, kids=[m], conns=conns, group=GROUP))
         del s['mi']
+        lo, hi = np.array(s['mins']), np.array(s['maxs'])
+        pm = mesh_from(box_faces(lo[0] - 32, lo[1] - 32, lo[2] - 64, hi[0] + 32, hi[1] + 32, hi[2], TOOLS['cs_place']), physics='default', castshadows=False)
+        add(entity('env_cs_place', np.array(pm['origin']), props={'targetname': s['name'] + '_place', 'place_name': 'Bombsite' + s['letter']},
+                   kids=[pm], group=GROUP))
     # spawns: fill each team up to SPAWNS_PER_TEAM
     for team, ent_cls in (('T', 'info_player_terrorist'), ('CT', 'info_player_counterterrorist')):
         tz = 2 if team == 'T' else 3
