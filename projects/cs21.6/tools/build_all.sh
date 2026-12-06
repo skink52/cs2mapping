@@ -2,7 +2,8 @@
 # Builds everything from your own installs into out/addon (content) and out/game (game folder files).
 # usage: tools/build_all.sh <Half-Life dir> <CS2 dir (".../Counter-Strike Global Offensive")> [map]
 #   no map:  mg_cs16, de_dust2 + de_train + de_nuke side by side       -> out/addon, out/game; template content/csgo_addons/mg_cs16
-#   map:     cs16_<map> (dust2 | train | nuke), the 1.6 map twice, one copy above the other (two arenas, 16 v 16 each)
+#   map:     cs16_<map> (dust2 | train | nuke), the 1.6 map once, up to 32 v 32 (CS16_STACK=2 in the environment: the map twice,
+#            one copy far above the other, two 16 v 16 arenas, as until 6 Dec 2026 r8)
 #            -> out/<map>/addon, out/<map>/game; template content/csgo_addons/cs16_<map>/maps/cs16_<map>.vmap if it exists
 #               (keeps your Hammer edits outside the cs16_gen vis group), else mg_cs16's
 set -e
@@ -10,7 +11,7 @@ HL="$1"; CS2="$2"; MAPKEY="$3"
 cd "$(dirname "$0")/.."
 if [ -n "$MAPKEY" ]; then
   NAME="cs16_$MAPKEY"; O="out/$MAPKEY"
-  export CS16_MAPS="$MAPKEY" CS16_STACK=2 CS16_VOXEL=24
+  export CS16_MAPS="$MAPKEY" CS16_STACK="${CS16_STACK:-1}" CS16_VOXEL=24
 else
   NAME="mg_cs16"; O="out"
 fi

@@ -145,7 +145,7 @@ function think() {
 // ---- chat commands (start with ! or /)
 const HELP = [
   'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy). Every command works with / too (/buy)',
-  MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where',
+  ...(MAPS.length > 1 ? [MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where'] : []),
   '!class = player model   !knife = 1.6 knife instead of your own',
 ].join('\n');
 

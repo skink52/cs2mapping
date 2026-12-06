@@ -3,8 +3,8 @@
 CS2 addons that play like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps, and a map script
 that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player models and guns.
 
-- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy far above
-  the other** (same x,y, so one radar fits both; far enough apart that the sun can't cast one copy's shadow on the other): two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
+- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, one arena with the map's own bomb sites, up to
+  32 v 32 (6 Dec 2026, r9; until r8 the map was built twice, one copy far above the other, two 16 v 16 arenas: `CS16_STACK=2`).
 - **mg_cs16** (the first version, retired 6 Dec 2026: one map per addon from now on): the three maps side by side in one map.
   `build_all.sh` without a map still builds it.
 
@@ -17,8 +17,8 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
 
 ## How it plays
 
-- **Arenas** (cs16_<map>). Fewer than 33 players: the lower arena. 33 or more: both, each team split evenly; players stay
-  in their arena between rounds. `!lower` / `!upper` ask for one.
+- **Arena** (cs16_<map>). Everyone plays the one map (two-copy builds, `CS16_STACK=2`: fewer than 33 players the lower arena,
+  33 or more both, `!lower` / `!upper` ask for one).
 - **Maps** (mg_cs16). Fewer than 25 players: one map. 25 to 44: two maps. 45 or more: three (never more maps than the smaller
   team has players). The map set moves on every 10 rounds. `!dust2`, `!train`, `!nuke` ask for a map.
 - **Rounds.** Each map plays a 1.6 bomb round (6 s freeze time, 3 min, C4 45 s, 1.6 win rules). The CS2 round ends when

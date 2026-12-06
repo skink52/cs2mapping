@@ -5,6 +5,17 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r9 (skink52: "maybe we should just have one arena per map. it seems unnecessary to have more. just add support for up
+to 32 spawns a side. don't rebuild the maps yet, do that at 2130"). Code changed and tested in the mock; the rebuild is the app's
+scheduled task `cs16-r9-rebuild-2130` (21:30), which runs `E:\offload\cs16_deploy_20261205\r9\build_r9.sh`: build the three
+maps, wait for CS2 to close, deploy (`deploy_addon.py`, the vmap replaced only if it is still the one the build read), compile,
+final lighting. r8's queued entity builds were cancelled before they ran (its vmap patches and grenades are superseded by r9).
+- **One arena per map.** `build_all.sh` builds `CS16_STACK` 1 by default (2 still gives the old two-arena layout); the map keeps
+  its 1.6 height, one radar copy, one bomb target per letter (the r8 merge code with a single mesh each), 32 spawns per team (the
+  converter already filled to `SPAWNS_PER_TEAM` 32). Script: one map = everyone on it (`MAPS_BY_PLAYERS` [[0, 1]]), no map
+  rotation every 10 rounds, no `!<arena>` line in `!help`; loading screen says "up to 32 v 32". Mock: `mock_cs2.mjs 64 300` on a
+  one-map dust2 runs whole rounds; `api.py --strict --check` 0 invalid (10 deprecated `Instance.*` calls, already there), tscheck OK.
+
 6 Dec 2026, r8 (skink52 after r7: "a and b are still flipped", "me on b site, while the minimap says A"; "first created entity is
 bomb site a. that's what it says on the cs2hammer default map"; "the flashbang has invisible faces too"). Patched; grenade deploy and
 entity builds queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r8\build_r8.sh`). Not seen in game.

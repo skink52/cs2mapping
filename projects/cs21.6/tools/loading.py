@@ -135,7 +135,7 @@ for i, shot in enumerate(SHOTS):
     titles = []
     for m in maps:
         if m.get('map', m['title']) not in titles: titles.append(m.get('map', m['title']))
-    sub = '  -  '.join(titles) + ('    two arenas, up to 16 v 16 each' if any(m.get('arena') for m in maps) else '')
+    sub = '  -  '.join(titles) + ('    two arenas, up to 16 v 16 each' if any(m.get('arena') for m in maps) else '    up to 32 v 32' if len(titles) == 1 else '')
     dd.text((280, 845), sub, font=small, fill=(235, 235, 235))
     dd.text((280, 890), 'F in a buy zone: buy menu      !help', font=small, fill=(235, 235, 235))
     im.convert('RGB').save(os.path.join(shots_dir, MAP + ('_%d' % i if i else '') + '.png'))
