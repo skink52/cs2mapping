@@ -47,12 +47,12 @@ ITEMS = {
              map={'elite_right': 'weapon_r', 'slide_right': 'slide_r', 'hammer_right': 'hammer_r', 'magazine_right': 'magazine_r', 'trigger_right': 'trigger_r'}),
         dict(bones=r'_left$', frame='v_weapon.elite_left', root='weapon_hand_l',
              map={'elite_left': 'weapon_l', 'slide_left': 'slide_l', 'hammer_left': 'hammer_l', 'magazine_left': 'magazine_l', 'trigger_left': 'trigger_l'})]),
-    'hegrenade': dict(src=('css', 'v_eq_fraggrenade'), stock='weapons/models/grenade/hegrenade/weapon_hegrenade', classes=['weapon_hegrenade'],
+    'hegrenade': dict(fill_gap=True, src=('css', 'v_eq_fraggrenade'), stock='weapons/models/grenade/hegrenade/weapon_hegrenade', classes=['weapon_hegrenade'],
                       groups=[dict(bones='.', frame='v_weapon.Flashbang_Parent', root='weapon',
                                    map={'Flashbang_Parent': 'weapon_offset', 'pull_ring': 'ring', 'safety_pin': 'pin', 'strike_lever': 'handle'})]),
-    'flashbang': dict(src=('css', 'v_eq_flashbang'), stock='weapons/models/grenade/flashbang/weapon_flashbang', classes=['weapon_flashbang'],
+    'flashbang': dict(fill_gap=True, src=('css', 'v_eq_flashbang'), stock='weapons/models/grenade/flashbang/weapon_flashbang', classes=['weapon_flashbang'],
                       groups=[dict(bones='.', frame='v_weapon.Flashbang_Parent', root='weapon', map={})]),
-    'smokegrenade': dict(src=('css', 'v_eq_smokegrenade'), stock='weapons/models/grenade/smokegrenade/weapon_smokegrenade',
+    'smokegrenade': dict(fill_gap=True, src=('css', 'v_eq_smokegrenade'), stock='weapons/models/grenade/smokegrenade/weapon_smokegrenade',
                          classes=['weapon_smokegrenade'], groups=[dict(bones='.', frame='v_weapon.Flashbang_Parent', root='weapon', map={})]),
     'c4': dict(src=('css', 'v_c4'), stock='weapons/models/c4/weapon_c4', classes=['weapon_c4'], drop_meshes=['c4_screen'],
                groups=[dict(bones='.', frame='v_weapon.c4', root='weapon', map={'c4': 'weapon_offset', 'button': 'weapon_offset'},
@@ -252,6 +252,70 @@ def fit_group(SP, TP, anchors, turn=True):
     return best
 
 
+def fill_gap(V, N, UV, F, FT, vbone, item):
+    """CS:S grenade viewmodels leave out the part of the body the hand covers (flash ~70 deg of the can wall, smoke the same, HE a
+    patch), which CS2's grip shows (skink52, 6 Dec 2026: "flashbang still has hole in mesh too"). The body (components centred on
+    the grenade's long axis, so not the lever or ring) is unrolled into (angle, height) cells; the widest run of angles with little
+    cover is the gap, and the body strip beside it is copied about the axis into it, stretched 6 deg past each edge and set 0.5 %
+    inside the radius so the old faces stay in front where they overlap. Repeated while a gap of 8 deg or more is left."""
+    comp = fbxmesh.components(V, F); C = V[F].mean(1)
+    A = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2
+    c0 = (C * A[:, None]).sum(0) / A.sum(); _, _, vt = np.linalg.svd((C - c0) * np.sqrt(A)[:, None], full_matrices=False)
+    ax, u, w = vt
+    # circle centre: Kasa fit with one radius per height band (the egg-shaped HE body changes radius with height)
+    Pv = V[np.unique(F)] - c0; x, y, hh = Pv @ u, Pv @ w, Pv @ ax
+    band = np.clip(((hh - hh.min()) / (np.ptp(hh) + 1e-9) * 8).astype(int), 0, 7)
+    sol = np.linalg.lstsq(np.c_[x, y, np.eye(8)[band]], x * x + y * y, rcond=None)[0]
+    ctr = c0 + sol[0] / 2 * u + sol[1] / 2 * w
+    def cyl(P): q = P - ctr; return np.hypot(q @ u, q @ w), np.degrees(np.arctan2(q @ w, q @ u)), q @ ax
+    def place(r, a, h): t = np.radians(a); return ctr + np.outer(r * np.cos(t), u) + np.outer(r * np.sin(t), w) + np.outer(h, ax)
+    R = np.median(cyl(C)[0])
+    body = np.zeros(len(F), bool)
+    for k in np.unique(comp):
+        s = comp == k; cc = (C[s] * A[s, None]).sum(0) / (A[s].sum() + 1e-12)
+        if cyl(cc[None])[0][0] < 0.5 * R: body |= s
+    hb = cyl(V[F[body]].reshape(-1, 3))[2]; H0, H1 = np.percentile(hb, 1), np.percentile(hb, 99); NH = 60
+    def raster(Fs):
+        _, a3, h3 = cyl(V[Fs].reshape(-1, 3)); a3 = a3.reshape(-1, 3); h3 = h3.reshape(-1, 3)
+        im = Image.new('L', (360, NH), 0); d = ImageDraw.Draw(im)
+        for a, h in zip(a3, h3):
+            if np.ptp(a) > 180: a = np.where(a < 0, a + 360, a)
+            for sh in (0, -360): d.polygon([(a[k] + 180 + sh, (h[k] - H0) / (H1 - H0) * NH) for k in range(3)], fill=255)
+        return np.asarray(im) > 0
+    cov0 = raster(F[body]); D = 6.0; nb0 = len(F)
+    for it in range(4):
+        cov = raster(np.vstack([F[:nb0][body], F[nb0:]])); col = cov.mean(0); gapc = col < 0.7
+        if gapc.all() or not gapc.any(): break
+        best, run = (0, 0), 0
+        for i in range(720):
+            run = run + 1 if gapc[i % 360] else 0
+            if run > best[0]: best = (min(run, 360), i - run + 1)
+        gw, g0 = best; g0 = g0 % 360 - 180          # gap: angles [g0, g0 + gw)
+        if gw < 8: break
+        after = col[[(g0 + 180 + gw + k) % 360 for k in range(gw)]].mean(); before = col[[(g0 + 180 - 1 - k) % 360 for k in range(gw)]].mean()
+        s0 = g0 + gw if after >= before else g0 - gw          # source strip [s0, s0 + gw)
+        Cb = cyl(C)[1]; dc = (Cb - s0) % 360
+        cand = np.zeros(len(F), bool); cand[:len(body)] = body; cand &= dc < gw
+        k = (gw + 2 * D) / gw
+        ca = ((g0 - D + dc * k + 180) % 360).astype(int) % 360
+        hc = np.clip(((cyl(C)[2] - H0) / (H1 - H0) * NH).astype(int), 0, NH - 1)
+        cand &= ~cov[hc, ca]
+        if not cand.any(): break
+        vi = np.unique(F[cand]); r, a, h = cyl(V[vi])
+        a2 = g0 - D + (((a - s0 + 180) % 360) - 180) * k
+        Vn = place(r * 0.995, a2, h)
+        rot = np.radians(a2 - a); cs, sn = np.cos(rot), np.sin(rot); nu, nw, nz = N[vi] @ u, N[vi] @ w, N[vi] @ ax
+        Nn = np.outer(nu * cs - nw * sn, u) + np.outer(nu * sn + nw * cs, w) + np.outer(nz, ax)
+        remap = np.full(len(V), -1); remap[vi] = len(V) + np.arange(len(vi))
+        V = np.vstack([V, Vn]); N = np.vstack([N, Nn]); UV = np.vstack([UV, UV[vi]]); vbone = np.concatenate([vbone, vbone[vi]])
+        F = np.vstack([F, remap[F[cand]]]); FT = np.concatenate([FT, FT[cand]]); C = V[F].mean(1)
+        print('  %-8s body gap %d deg at %d: %d faces copied in from %d' % (item, gw, g0, int(cand.sum()), s0), flush=True)
+    if os.environ.get('CS16_FILLGAP_DEBUG'):   # before (white) / added (blue) cover, unrolled: angle across, height down
+        img = np.zeros((NH, 360, 3), np.uint8); img[raster(F[nb0:]) if len(F) > nb0 else cov0 & False] = (90, 90, 200); img[cov0] = (230, 230, 230)
+        Image.fromarray(img).resize((720, NH * 5), Image.NEAREST).save(os.path.join(os.environ['CS16_FILLGAP_DEBUG'], item + '_gap.png'))
+    return V, N, UV, F, FT, vbone
+
+
 # ------------------------------------------------------------------ build
 def build(item, cfg, stock_dir, css_root, glb_dir, out):
     name = 'cs16_' + item; sub = 'models/weapons/cs16/' + item
@@ -322,6 +386,7 @@ def build(item, cfg, stock_dir, css_root, glb_dir, out):
                                  'turn': R.astype(int).tolist(), 'frame': fname, 'anchors': nanch})
         print('  %-8s group %-8s IoU %.3f  scale %.3f  frame %s  anchors %d (err %.3f)' % (item, g['bones'], iou, s, fname, nanch, pen), flush=True)
     F = src.F[keep_face]; FT = src.FT[keep_face]
+    if cfg.get('fill_gap'): V, N, src.UV, F, FT, vbone = fill_gap(V, N, src.UV, F, FT, vbone, item)
     # one-sided pieces (CS:S grenade levers, rings, spoons: 10-13 % open edges): every face again, reversed, normals flipped
     # (skink52, 6 Dec 2026: "the flashbang has invisible faces too")
     from collections import Counter

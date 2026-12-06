@@ -5,6 +5,22 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r12 (skink52: "famas still has invisible sections. aug scope doesnt zoom but it does make bullets appear to come from
+the centre bottom of screen and slows walk down. same w sg556"; "hole clearly visible here - front grip play side, up to trigger";
+"flashbang still has hole in mesh too").
+- FAMAS / Galil: r7's `mirror_missing` only mirrored faces whose centroid had no partner, which missed the FAMAS's slanted
+  handguard on the player's side (+y), grip to trigger. New `mode: coverage` (`tools/weapons/build_weapon.py`): each side's outer
+  faces are projected side-on, and a face is mirrored wherever the other side has nothing in front of it. Side check (side-on
+  raster of +y vs -y walls): FAMAS 12161 px missing on +y before, 739 after (slivers at the mag well); Galil 298.
+- Flash / smoke / HE: the CS:S viewmodels leave out the strip of the body the hand covers (flash and smoke ~70 deg of the can
+  wall, HE a ~95 deg patch); doubling (r8) could not help. `items_build.py` `fill_gap`: the body (components on the long axis, not
+  the lever or ring) unrolled into angle x height cells; the empty run is filled with the strip beside it, copied round the axis,
+  6 deg overlap, 0.5 % inside the radius. `CS16_FILLGAP_DEBUG=<dir>` writes `<item>_gap.png` (white = CS:S, blue = added).
+- AUG / SG 553: r4's dropped `aimsight` tag gives no FOV zoom in CS2 (zoom level set: zoomed walk speed; shots from the bottom
+  centre). `weapons_vdata.py` `PLAIN_ZOOM` is empty again: CS2's own scope (FOV 45) with the 1.6 model.
+- Deploy `E:\offload\cs16_deploy_20261205\r12\deploy_r12.py` (models + materials of the five items, weapons.vdata; changed files
+  only, backups in r12\backups). Not seen in game.
+
 6 Dec 2026, r11 (skink52: "if you press F through the skin menu, it doesn't apply any skin - make sure if no skin is selected
 players are allocated a random one"). F in a buy zone opened the buy menu over the class menu, which dropped it with no class
 picked. Now whenever the class menu goes away without a pick (F / the buy menu over it, cancel, !close, death) the player gets a
@@ -49,6 +65,7 @@ entity builds queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r
   either arena breaks that site's crates in both copies (one target, one BombExplode); the script finds the arena from the C4.
 - **Grenades.** The CS:S flash / HE / smoke have 13 / 10 / 13 % open edges (one-sided lever, ring, spoon pieces); `items_build.py`
   now doubles every face of an item over 5 % open, reversed with flipped normals.
+  The CS:S bodies also lack the strip the hand covers: r12 `fill_gap` copies the neighbouring strip into it.
 
 6 Dec 2026, r7 (skink52 after r6: "a and b are still wrong on the mini map"; "heads are still slightly elongated - can shoulders be
 brought up a bit"; "galil still has invisible face", with two first-person shots). Patched / rebuilt, deploy and final builds
@@ -129,8 +146,8 @@ physics hull warnings were in the 5 Dec builds too.
   1.6 USP without its silencer (`EXTRA`), IoU 0.85; the fit now measures only vertices the kept faces use (each glTF part carries
   the whole vertex list). The SCAR-20's (1.6 SG550) "rectangle" is the 1.6 forearm's flat top cover, part plain grey in its
   texture: left as 1.6 has it.
-- **AUG / SG 553 zoom** (`weapons_vdata.py` `PLAIN_ZOOM`): their `aimsight` taxonomy tag is dropped, so the zoom is 1.6's (FOV only,
-  the gun stays) instead of CS2's aim-down-sights, which brings the stock scope's eyepiece to the eye and blurs all but the stock lens.
+- **AUG / SG 553 zoom**: r4 dropped their `aimsight` tag for a 1.6 FOV-only zoom; CS2 then gives no zoom at all (r12: back on
+  CS2's scope, `PLAIN_ZOOM` empty).
 
 6 Dec 2026, night (skink52: "yes, download" CS:S; "bring in the css knife too, unless there's a 1.6 knife; only the default CT and T
 knife overwritten; a /knife command to revert to the 1.6 knife").

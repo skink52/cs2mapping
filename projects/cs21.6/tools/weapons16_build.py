@@ -242,7 +242,7 @@ def main():
         if backfaces:   # and the side 1.6 never modelled: mirrored across the gun's centre plane (the muzzle's middle; skink52, 6 Dec 2026:
             # with the faces doubled the Galil still showed the inside of its far wall)
             Q = f['GP'][np.unique(f['GF'])] * f['scale']; L = np.ptp(Q[:, 0])
-            cfg['mirror_missing'] = {'plane_y': round(float(np.median(Q[Q[:, 0] > Q[:, 0].max() - 0.06 * L][:, 1])), 4), 'band': 0.75}
+            cfg['mirror_missing'] = {'plane_y': round(float(np.median(Q[Q[:, 0] > Q[:, 0].max() - 0.06 * L][:, 1])), 4), 'band': 0.75, 'mode': 'coverage'}   # coverage: the FAMAS's slanted handguard (6 Dec 2026)
         json.dump(cfg, open(os.path.join(a.out, 'cs16_%s.json' % gun), 'w'), indent=1)
         print('== %s -> %s_%s  scale %.3f  IoU %.3f  mag parts %s  other %s  mag pieces %d  dropped pieces %d%s' % (gun, f['prefix'], f['stock'],
               f['scale'], f['iou'], mag, pbi, sum(1 for r in rules if r.get('mag')), sum(1 for r in rules if r.get('drop')),

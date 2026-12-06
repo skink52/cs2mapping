@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-06 [cs16] r12: FAMAS / Galil handguard filled on the player's side (`build_weapon.py` `mirror_missing` `mode: coverage`: mirror wherever the other side has nothing in front); CS:S flash / smoke / HE bodies get the strip the hand covered copied in (`items_build.py` `fill_gap`); AUG / SG 553 back on CS2's scope (dropping `aimsight` gave no zoom in CS2). Deployed to the three arena addons and compiled.
 - 2026-12-06 [cs16] r11: closing the class menu without a pick (F over it opens the buy menu, cancel, !close, death) gives a random model of the team instead of none; mock scenario `classf`.
 - 2026-12-06 [cs16] r10: player heads 2 u lower (the neck squeezed, `models.py` `HEAD_DROP`) and shoulders +4 u (skink52: heads still elongated), deployed to the three arena addons and compiled; Steam Workshop descriptions for cs16_dust2 / train / nuke (`tools/steam_description.py`, into each content addon folder).
 - 2026-12-06 [cs16] r9 rebuilt and deployed early (skink52: "dont bother waiting for 2130"; one map, 32 v 32 spawns, final lighting on all three) and Workshop page art per map: `projects/cs21.6/preview/ws_*` renders the converted map with sun shadows, haze and tone mapping (2x supersampled), `ws_compose.py` makes a 1024 icon and 1920x1080 gallery shots under 1 MB into `out/workshop/<map>/` (not in git); `docs/workshop.md`.

@@ -76,17 +76,36 @@ def build(cfg):
     mm = cfg.get('mirror_missing')
     if mm:   # half-shell source meshes (1.6 Galil): sideways-facing faces near the centre plane y = plane_y with no partner on the
         # other side get a mirrored copy, closing the side the source never modelled (doubling alone showed the far wall's inside, 6 Dec 2026)
+        # mode 'coverage' (6 Dec 2026, the FAMAS handguard: its far wall is slanted, |ny| < 0.8, so the centroid test let it through):
+        # every outer side face (|ny| > 0.3, facing away from the plane) whose mirrored centroid no outer face of the other side
+        # covers, seen from the side (x-z), is mirrored.
         py, band, tol = float(mm['plane_y']), float(mm.get('band', 0.75)), float(mm.get('tol', 0.08))
         for p in parts:
             P = p.V[p.F]; n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
             ln = np.linalg.norm(n, axis=1); ok = ln > 1e-9; ny = np.where(ok, n[:, 1] / np.where(ok, ln, 1), 0)
-            c = P.mean(1); side = np.abs(ny) > 0.8
-            cand = np.where(side & (np.abs(c[:, 1] - py) < band) & (np.abs(c[:, 1] - py) > 0.02))[0]
-            S = np.where(side)[0]; add = []
-            for i in cand:
-                m = c[i].copy(); m[1] = 2 * py - m[1]
-                d = np.linalg.norm(c[S] - m, axis=1)
-                if not ((d < tol) & (np.sign(ny[S]) != np.sign(ny[i]))).any(): add.append(i)
+            c = P.mean(1)
+            if mm.get('mode') == 'coverage':
+                sd = np.sign(c[:, 1] - py); outer = (np.abs(ny) > 0.3) & (np.sign(ny) == sd) & (np.abs(c[:, 1] - py) > 0.02)
+                add = []
+                for s_ in (-1, 1):
+                    cand = np.where(outer & (sd == s_))[0]; opp = np.where(outer & (sd == -s_))[0]
+                    if not len(cand): continue
+                    if not len(opp): add += list(cand); continue
+                    A, B, C = P[opp][:, 0][:, [0, 2]], P[opp][:, 1][:, [0, 2]], P[opp][:, 2][:, [0, 2]]
+                    q = c[cand][:, [0, 2]][:, None, :]
+                    def cr(o, d): return (d[None, :, 0] - o[None, :, 0]) * (q[..., 1] - o[None, :, 1]) - (d[None, :, 1] - o[None, :, 1]) * (q[..., 0] - o[None, :, 0])
+                    e = 1e-6
+                    s1, s2, s3 = cr(A, B), cr(B, C), cr(C, A)
+                    inside = ((s1 >= -e) & (s2 >= -e) & (s3 >= -e)) | ((s1 <= e) & (s2 <= e) & (s3 <= e))
+                    add += list(cand[~inside.any(1)])
+            else:
+                side = np.abs(ny) > 0.8
+                cand = np.where(side & (np.abs(c[:, 1] - py) < band) & (np.abs(c[:, 1] - py) > 0.02))[0]
+                S = np.where(side)[0]; add = []
+                for i in cand:
+                    m = c[i].copy(); m[1] = 2 * py - m[1]
+                    d = np.linalg.norm(c[S] - m, axis=1)
+                    if not ((d < tol) & (np.sign(ny[S]) != np.sign(ny[i]))).any(): add.append(i)
             if not add: continue
             n0 = len(p.V); idx = p.F[add].reshape(-1)
             NV = p.V[idx].copy(); NV[:, 1] = 2 * py - NV[:, 1]

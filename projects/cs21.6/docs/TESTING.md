@@ -36,6 +36,9 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
       lower copy 7680 u below its 1.6 height): no shadows of the other copy on either arena, the lower copy's daylight looks
       the same as the upper's, and the full-detail radar is right in both.
 - [ ] (r7) Player shoulders 3 u higher than r4 (1.5 in r5; heads still looked slightly long). Too much / too little?
+- [ ] (r12) FAMAS: no see-through gap on the handguard from the grip to the trigger (player's side); Galil the same.
+- [ ] (r12) Flashbang and smoke: the can is solid all the way round in your hand; HE the same.
+- [ ] (r12) AUG / SG 553: right click zooms (CS2's scope, 1.6 model), shots come from the gun, walk speed back after unzoom.
 - [ ] (r11) Press F while the class menu is up (in the buy zone): the buy menu opens and you wear a random model of your team.
 - [ ] (r10) Heads 2 u lower (shorter neck) and shoulders 4 u up: heads no longer look long; no gap or stretch at the collar, head hits still land.
 - [ ] (r4) Player heads: neck no longer long (all 8 classes).
