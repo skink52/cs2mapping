@@ -322,6 +322,16 @@ def build(item, cfg, stock_dir, css_root, glb_dir, out):
                                  'turn': R.astype(int).tolist(), 'frame': fname, 'anchors': nanch})
         print('  %-8s group %-8s IoU %.3f  scale %.3f  frame %s  anchors %d (err %.3f)' % (item, g['bones'], iou, s, fname, nanch, pen), flush=True)
     F = src.F[keep_face]; FT = src.FT[keep_face]
+    # one-sided pieces (CS:S grenade levers, rings, spoons: 10-13 % open edges): every face again, reversed, normals flipped
+    # (skink52, 6 Dec 2026: "the flashbang has invisible faces too")
+    from collections import Counter
+    key = {}; wid = np.array([key.setdefault(tuple(np.round(v, 4)), len(key)) for v in V])
+    E = Counter(tuple(sorted(e)) for t in wid[F] for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])))
+    open_share = sum(1 for c in E.values() if c == 1) / max(1, len(E)); report['open_edges'] = round(open_share, 3)
+    if open_share > 0.05:
+        n0 = len(V); V = np.vstack([V, V]); N = np.vstack([N, -N]); vbone = np.concatenate([vbone, vbone])
+        src.UV = np.vstack([src.UV, src.UV]); F = np.vstack([F, F[:, ::-1] + n0]); FT = np.concatenate([FT, FT])
+        print('  %-8s %.0f %% open edges: faces doubled' % (item, open_share * 100), flush=True)
     # split vertices used by faces of two bones (pieces are whole, so only seams), weld, tangents
     Vb = np.hstack([V, vbone[:, None].astype(float)])
     Vw, Nw, Tw, Fw = fbxmesh.weld(Vb, N, src.UV, F)

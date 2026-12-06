@@ -287,6 +287,7 @@ sky_done = {}
 first_env = None
 stats = {}
 bsp_cache = {}
+SITE_ACC = {}      # (1.6 map, letter) -> the site's meshes in every copy + their BombExplode outputs: one func_bomb_target each
 for M in MAPS:
     key = M['key']
     if M['bsp'] not in bsp_cache: bsp_cache[M['bsp']] = BSP(os.path.join(CSTRIKE, 'maps', M['bsp'] + '.bsp'))
@@ -507,20 +508,18 @@ for M in MAPS:
     else:
         lowest = min(sites, key=lambda s: s['mins'][2])
         for s in sites: s['letter'] = 'B' if s is lowest else 'A'
-    # Radar A / B (Valve wiki, func_bomb_target "Bombsite A and B"): A is the bomb target with the lowest entity index, B the highest,
-    # unless the closest nav area has a place name: Bombsite / BombsiteA -> A, any other -> B. Neither bomb_site_designation nor
-    # the overview's bombA_x decide it (cs16_dust2 r5 and r6 both swapped, skink52 6 Dec 2026), so every site also gets an
-    # env_cs_place BombsiteA / BombsiteB round it (nav markup: the nav build names the areas in it), and A is written first.
+    # Radar A / B: the radar showed A on B in r5-r7 whatever we did (designation, overview keys, entity order, BombsiteA / B nav
+    # places; skink52 6 Dec 2026). Valve's maps have exactly two bomb targets, A (designation 0) first; ours had two per letter
+    # (one per copy). So each letter is now ONE func_bomb_target whose meshes cover that site in every copy, written after the
+    # copies (A first: "first created entity is bomb site a", skink52). The script tells the arenas apart by the C4's position.
     sites.sort(key=lambda s: s['letter'])
     for s in sites:
         fs = faces_for(b, model_faces(b, s['mi']), off, override=TOOLS['trigger'])
         m = mesh_from(fs, physics='default', castshadows=False)   # triggers need 'default' (Valve's maps): 'none' is never touched
-        targets = breakables.get(s['target'], [])
-        conns = [('BombExplode', t, 'Break', '', 0) for t in sorted(set(targets))]
-        conns.append(('BombPlanted', 'cs16_script', 'RunScriptInput', 'Planted_%s_%s' % (key, s['letter']), 0))
-        s['name'] = 'cs16_%s_site_%s' % (key, s['letter'].lower())
-        add(entity('func_bomb_target', np.array(m['origin']), props={'targetname': s['name'], 'heistbomb': '0', 'bomb_mount_target': '',
-                   'bomb_site_designation': '0' if s['letter'] == 'A' else '1', 'bomb_damage_power': '500'}, kids=[m], conns=conns, group=GROUP))
+        acc = SITE_ACC.setdefault((M['bsp'], s['letter']), {'meshes': [], 'conns': []})
+        acc['meshes'].append(m)
+        acc['conns'] += [('BombExplode', t, 'Break', '', 0) for t in sorted(set(breakables.get(s['target'], [])))]
+        s['name'] = 'cs16_site_%s' % s['letter'].lower() if len(MAPS) == STACK else 'cs16_%s_site_%s' % (M['bsp'], s['letter'].lower())
         del s['mi']
         lo, hi = np.array(s['mins']), np.array(s['maxs'])
         pm = mesh_from(box_faces(lo[0] - 32, lo[1] - 32, lo[2] - 64, hi[0] + 32, hi[1] + 32, hi[2], TOOLS['cs_place']), physics='default', castshadows=False)
@@ -617,6 +616,13 @@ for M in MAPS:
                     'spawns': {t: [[round(x, 1) for x in (np.array(o) + off - (0, 0, 36)).tolist()] + [yaw] for o, yaw in spawns[t]] for t in spawns},
                     'sites': [{k: s[k] for k in ('letter', 'name', 'mins', 'maxs')} for s in sites],
                     'buyzones': buyzones, 'buyspots': buyspots})
+
+# ------------------------------------------------------------------ bomb targets: one per letter (and 1.6 map), A first
+for (bsp, letter), acc in sorted(SITE_ACC.items()):
+    nm = 'cs16_site_%s' % letter.lower() if len(MAPS) == STACK else 'cs16_%s_site_%s' % (bsp, letter.lower())
+    P = np.array([mm['origin'] for mm in acc['meshes']])
+    add(entity('func_bomb_target', P.mean(0), props={'targetname': nm, 'heistbomb': '0', 'bomb_mount_target': '',
+               'bomb_site_designation': '0' if letter == 'A' else '1', 'bomb_damage_power': '500'}, kids=acc['meshes'], conns=acc['conns'], group=GROUP))
 
 # ------------------------------------------------------------------ map-wide entities
 allmin = np.min([m['bounds'][0] for m in mapdata], axis=0); allmax = np.max([m['bounds'][1] for m in mapdata], axis=0)

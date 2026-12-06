@@ -5,6 +5,17 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r8 (skink52 after r7: "a and b are still flipped", "me on b site, while the minimap says A"; "first created entity is
+bomb site a. that's what it says on the cs2hammer default map"; "the flashbang has invisible faces too"). Patched; grenade deploy and
+entity builds queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r8\build_r8.sh`). Not seen in game.
+- **Radar A / B.** The compiled entity lump was right in r7 (A = designation 0 = east site = Valve's A position, first in the lump,
+  places BombsiteA / B on the right sites) and the radar still put A on B. Valve's maps have exactly two bomb targets; ours had
+  four (one per letter per copy). Each letter is now ONE `func_bomb_target` (`cs16_site_a` / `_b`) whose two meshes cover the site
+  in both copies, A created first (`convert_map.py` emits them after the copies; deployed vmaps by `r8\patch_r8.py`). A plant in
+  either arena breaks that site's crates in both copies (one target, one BombExplode); the script finds the arena from the C4.
+- **Grenades.** The CS:S flash / HE / smoke have 13 / 10 / 13 % open edges (one-sided lever, ring, spoon pieces); `items_build.py`
+  now doubles every face of an item over 5 % open, reversed with flipped normals.
+
 6 Dec 2026, r7 (skink52 after r6: "a and b are still wrong on the mini map"; "heads are still slightly elongated - can shoulders be
 brought up a bit"; "galil still has invisible face", with two first-person shots). Patched / rebuilt, deploy and final builds
 queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r7\build_r7.sh`). Not seen in game.

@@ -27,9 +27,10 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
       (`weapon_knife_css`, its kill feed icon is the Classic Knife's). If you still get your own knife, say so: CS2 would then
       swap that class too, and only a plugin can give it.
 - [ ] (r4) C4 plants in both sites of both arenas (the site triggers were never touchable before).
-- [ ] (6 Dec, r7) Radar: CS2's own A / B markers sit on the red A / B letters, in both arenas and on all three maps (r5 and r6
-      were swapped; each site now has a BombsiteA / BombsiteB nav place, which the game reads first). The location name
-      under the radar should read BombsiteA / BombsiteB on the sites.
+- [ ] (6 Dec, r8) Radar: standing on B (dust2: the tunnels site, west) the minimap says B, on A it says A, in both arenas and on
+      all three maps (r5-r7 swapped; now one bomb target per letter covering both arenas, as Valve's maps have two). Planting
+      still works on all four sites of each map.
+- [ ] (r8) Flashbang, HE and smoke grenade: no invisible faces in first person.
 - [ ] (r6) Glock: one shot sounds like one shot, a burst like three (it played 1.6's burst sound for every bullet).
 - [ ] (r5) Upper arena straight above the lower one again, far up (dust2 10752 u, train 12288 u, nuke 22016 u apart; nuke's
       lower copy 7680 u below its 1.6 height): no shadows of the other copy on either arena, the lower copy's daylight looks
