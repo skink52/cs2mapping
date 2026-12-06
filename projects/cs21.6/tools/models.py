@@ -42,12 +42,16 @@ SHOULDER_KEEP_HEIGHT = os.environ.get('CS16_SHOULDER_KEEP', '1') == '1'   # CS2'
 TORSO_UPRIGHT = os.environ.get('CS16_TORSO_UPRIGHT', '1') == '1'  # the even torso stretched straight up to CS2's neck height, not turned onto CS2's hip->neck line
                         # (5 Dec 2026: 1.6's spine leans 2 deg forward, CS2's 2.5 back; turning the torso carried the neck and head ~2 u back,
                         # behind CS2's head bone and the stock agent's head: the "back of the neck" bulge in the side silhouette)
-SHOULDER_RAISE = float(os.environ.get('CS16_SHOULDER_RAISE', '3.0'))   # with SHOULDER_KEEP_HEIGHT: the arms go this much higher still
+SHOULDER_RAISE = float(os.environ.get('CS16_SHOULDER_RAISE', '4.0'))   # with SHOULDER_KEEP_HEIGHT: the arms go this much higher still
                         # (6 Dec 2026, after the neck fix: "models still need their shoulders raised slightly", skink52: 1.5; then "heads are
-                        # still slightly elongated - can shoulders be brought up a bit": 3.0)
+                        # still slightly elongated - can shoulders be brought up a bit": 3.0; then with HEAD_DROP: 4.0)
 NECK_GIRTH = os.environ.get('CS16_NECK_GIRTH', '1') == '1'     # above the 1.6 neck joint, the even torso grows by GIRTH, not by its own
                         # stretch (6 Dec 2026: the torso's 1.44 vertical stretch carried on through the neck, so in game the neck was 1.44x long
                         # and the head sat high: "heads/necks are still elongated")
+HEAD_DROP = float(os.environ.get('CS16_HEAD_DROP', '2.0'))   # with NECK_GIRTH: the neck is this much shorter, so the head sits this much lower
+                        # (6 Dec 2026, skink52 after r7's +3 u shoulders: "the heads are still elongated. can we drop the head bones down a
+                        # little. or raise the shoulders even more": both, head 2 u down and shoulders +4 u; the bind-pose silhouette already
+                        # matched the 1.6 model's head height, so this goes past 1.6 for the look in game)
 FLOOR_CS = 0.0          # the floor under CS2's skeleton in its bind pose
 
 # ---------------------------------------------------------------- the template (CS2 skeleton in its bind pose)
@@ -176,7 +180,8 @@ def piece_transforms(m, floor16):
         u16 = d16 / np.linalg.norm(d16)
         if TORSO_UPRIGHT:
             torso = (hip16, hipcs, np.eye(3), np.array([0., 0., 1.]), float(dcs[2] / d16[2]))
-            if NECK_GIRTH: torso += (float(d16[2]),)     # the break: above the 1.6 neck joint, everything grows by GIRTH
+            if NECK_GIRTH:      # the break: above the 1.6 neck joint, everything grows by GIRTH; the neck up to the head joint loses HEAD_DROP
+                torso += (float(d16[2]), float((T16['Bip01 Head'] - hip16)[2]) if 'Bip01 Head' in T16 else None)
         else: torso = (hip16, hipcs, arc(u16, dcs / np.linalg.norm(dcs)), u16, float(np.linalg.norm(dcs) / np.linalg.norm(d16)))
         for n in ('Bip01 Spine', 'Bip01 Spine1', 'Bip01 Spine2', 'Bip01 Spine3', 'Bip01 Neck'):
             if n in T16: out[n] = torso
@@ -237,8 +242,10 @@ def move(points, tr):
     if axis is not None:
         h = x @ axis
         a = h[:, None] * axis
-        if len(tr) > 5:             # piecewise along the axis: `along` up to the break, GIRTH beyond it (the neck and head)
+        if len(tr) > 5:             # piecewise along the axis: `along` up to the break, GIRTH beyond it (the neck and head), minus HEAD_DROP
             b = tr[5]; h2 = np.where(h <= b, h * along, b * along + (h - b) * GIRTH)
+            if len(tr) > 6 and tr[6] is not None and tr[6] > b and HEAD_DROP:     # the neck squeezed, the head lowered with it
+                h2 = h2 - HEAD_DROP * np.clip((h - b) / (tr[6] - b), 0, 1)
             x = h2[:, None] * axis + (x - a) * GIRTH
         else:
             x = a * along + (x - a) * GIRTH

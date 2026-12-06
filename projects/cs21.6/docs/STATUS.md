@@ -5,6 +5,18 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r10 (skink52: "the heads are still elongated. can we drop the head bones down a little. or raise the shoulders even
+more"; "write the steam descriptions for each map too, put them all in the content folder of the addons").
+- **Heads 2 u lower, shoulders +4 u** (`models.py` `HEAD_DROP` 2.0, env `CS16_HEAD_DROP`; `SHOULDER_RAISE` 3 -> 4): the neck between
+  the 1.6 neck and head joints is squeezed by 2 u, the head moves down with it (CS2's head bone and hit box stay where they were).
+  Before the change the bind-pose silhouette already matched the 1.6 model's head height, so this goes past 1.6 for the look in game.
+  Built into `out/models_r10` (+ `ragdoll_fix.py`), copied into the three addons (17 meshes each, old ones in
+  `E:\offload\cs16_deploy_20261205\r10\backups`) and the 16 player vmdls compiled per addon, 0 failed. No map build needed.
+  Compiled, not seen in game. `build_all.sh` picks the new defaults up.
+- **Steam descriptions:** `tools/steam_description.py` writes `cs16_<map> STEAM DESCRIPTION.txt` into each content addon (a copy in
+  the addon's `_gen`, so a hand-edited file is kept and the new text goes to `.new.txt`). The Workshop images are copied beside them
+  in `workshop_images/`.
+
 6 Dec 2026, r9 (skink52: "maybe we should just have one arena per map. it seems unnecessary to have more. just add support for up
 to 32 spawns a side. don't rebuild the maps yet, do that at 2130"; then "update api calls, build, push. dont bother waiting for
 2130"). Rebuilt 18:36-19:14 by `E:\offload\cs16_deploy_20261205\r9\build_r9.sh` (the 21:30 task was dropped): each map built with
