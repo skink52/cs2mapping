@@ -5,6 +5,16 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r6 (skink52 after r5: "A bomb site on dust2 still says B on minimap and vice versa"; the Glock's shot sounds like a
+burst, a burst like 3x3). Patched in the deployed addons (`E:\offload\cs16_deploy_20261205\r6\patch_r6.py`, backups beside it)
+and in the tools for the next build. Not seen in game.
+- **Radar A / B.** In r5 both the vmap's `bomb_site_designation` (0 / 1) and the overview's `bombA_x` ... were right and CS2 still
+  swapped the letters, so they don't decide it. The file order was A, B, A, B over the two copies; the swap fits CS2 taking the
+  radar's A from the last bomb target and B from the first (inferred from this one case). `convert_map.py` now writes each copy's
+  sites B before A (B, A, B, A: last is an A, first a B); the deployed vmaps were reordered the same way and entity-built.
+- **Glock sound.** `glock18-1` is 1.6's three-shot burst sound and CS2 plays the shot event per bullet; `sounds.py` now uses
+  `glock18-2` (the single shot). Deployed vsndevts switched and compiled (2 refs each, 0 failed).
+
 6 Dec 2026, r5 (skink52: A / B were swapped "on the radar"; "we stacked them so the radar was accurate", "make the below map not
 be touched by shadows from the top map", the Galil still see-through, shoulders slightly higher). Built, deployed and compiled in
 the three arena addons (`E:\offload\cs16_deploy_20261205\r5\`, 155 files per addon, 0 failed); final lighting builds all OK:

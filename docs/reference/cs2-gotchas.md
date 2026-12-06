@@ -383,6 +383,7 @@ the original addons are in [../creation/](../creation/); cs_script API details a
 | Workshop upload carries the compiled game folder, not content. | Licence and credit files must be in the game folder and/or the description. |
 | Servers loading a Workshop map. | `host_workshop_map <id>` (Hellmatch's server requirements). |
 | Steam Workshop pages read through a page fetcher all say "removed" / "incompatible". | Hidden template text; never report an item as removed from it ([details](../porting/pipeline.md#before-porting-duplicate-check-and-names)). |
+| Radar A / B letters swapped although every `func_bomb_target` has the right `bomb_site_designation` and the overview's `bombA_x` / `bombB_x` keys are right (cs16_dust2, 6 Dec 2026, four bomb targets written A, B, A, B). | Inferred, not yet in-game verified: CS2 takes the radar's A from the last bomb target in the map and B from the first. Write the B target(s) first and an A last (cs21.6 `convert_map.py`). |
 | Radar overview `zoom` key. | CS2 ignores it (cs2-slop-porting 3.5 removed it), unverified here. |
 
 ## Hammer and workflow

@@ -27,8 +27,10 @@ and `[cs16] script time: ...` once a minute. After changing the script or HUD, r
       (`weapon_knife_css`, its kill feed icon is the Classic Knife's). If you still get your own knife, say so: CS2 would then
       swap that class too, and only a plugin can give it.
 - [ ] (r4) C4 plants in both sites of both arenas (the site triggers were never touchable before).
-- [ ] (6 Dec, r5) Radar: CS2's own A / B markers sit on the red A / B letters (they were swapped on the radar in r4; the
-      overview file now gives CS2 the site and spawn positions), in both arenas.
+- [ ] (6 Dec, r6) Radar: CS2's own A / B markers sit on the red A / B letters, in both arenas and on all three maps (still
+      swapped on dust2 in r5 with the overview keys right; the bomb targets are now written B before A). If still swapped,
+      say so: the order idea was then wrong.
+- [ ] (r6) Glock: one shot sounds like one shot, a burst like three (it played 1.6's burst sound for every bullet).
 - [ ] (r5) Upper arena straight above the lower one again, far up (dust2 10752 u, train 12288 u, nuke 22016 u apart; nuke's
       lower copy 7680 u below its 1.6 height): no shadows of the other copy on either arena, the lower copy's daylight looks
       the same as the upper's, and the full-detail radar is right in both.

@@ -62,9 +62,11 @@ for name, rel in SCRIPT.items():
 
 # ---------------------------------------------------------------- CS2 weapon events played with 1.6 sounds
 W = 'weapons/'
+# Glock: glock18-1 is 1.6's three-shot burst sound and CS2 plays the event once per bullet (one shot sounded like a burst, a burst
+# like nine shots: skink52, 6 Dec 2026); glock18-2 is the single shot
 OVERRIDE = {
     'Weapon_AK47.Single': ['ak47-1'], 'Weapon_M4A1.Silenced': ['m4a1-1'], 'Weapon_M4A1.Single': ['m4a1_unsil-1'], 'Weapon_M4A4.Single': ['m4a1_unsil-1'],
-    'Weapon_AWP.Single': ['awp1'], 'Weapon_DEagle.Single': ['deagle-1'], 'Weapon_Glock.Single': ['glock18-1'], 'Weapon_USP.SilencedShot': ['usp1'],
+    'Weapon_AWP.Single': ['awp1'], 'Weapon_DEagle.Single': ['deagle-1'], 'Weapon_Glock.Single': ['glock18-2'], 'Weapon_USP.SilencedShot': ['usp1'],
     'Weapon_USP.Single': ['usp_unsil-1'], 'Weapon_hkp2000.Single': ['usp_unsil-1'], 'Weapon_P250.Single': ['p228-1'],
     'Weapon_FiveSeven.Single': ['fiveseven-1'], 'Weapon_ELITE.Single': ['elite_fire'], 'Weapon_Nova.Single': ['m3-1'], 'Weapon_XM1014.Single': ['xm1014-1'],
     'Weapon_MAC10.Single': ['mac10-1'], 'Weapon_MP9.Single': ['tmp-1'], 'Weapon_MP5.Single': ['mp5-1'], 'Weapon_UMP45.Single': ['ump45-1'],

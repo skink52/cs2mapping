@@ -507,7 +507,10 @@ for M in MAPS:
     else:
         lowest = min(sites, key=lambda s: s['mins'][2])
         for s in sites: s['letter'] = 'B' if s is lowest else 'A'
-    sites.sort(key=lambda s: s['letter'])
+    # B before A in every copy. The site designation key and the overview's bombA/B keys were both right, yet CS2's radar
+    # showed A at B and B at A (skink52, 6 Dec 2026, file order A, B, A, B over the two copies): it takes the radar's A
+    # from the last bomb target written and its B from the first. Order B, A, B, A puts both letters on their own sites.
+    sites.sort(key=lambda s: s['letter'], reverse=True)
     for s in sites:
         fs = faces_for(b, model_faces(b, s['mi']), off, override=TOOLS['trigger'])
         m = mesh_from(fs, physics='default', castshadows=False)   # triggers need 'default' (Valve's maps): 'none' is never touched
