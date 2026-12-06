@@ -5,3 +5,4 @@ preview/build/
 node_modules/
 __pycache__/
 *.pyc
+preview/ws_*/

@@ -6,10 +6,13 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 ## Resume here
 
 6 Dec 2026, r9 (skink52: "maybe we should just have one arena per map. it seems unnecessary to have more. just add support for up
-to 32 spawns a side. don't rebuild the maps yet, do that at 2130"). Code changed and tested in the mock; the rebuild is the app's
-scheduled task `cs16-r9-rebuild-2130` (21:30), which runs `E:\offload\cs16_deploy_20261205\r9\build_r9.sh`: build the three
-maps, wait for CS2 to close, deploy (`deploy_addon.py`, the vmap replaced only if it is still the one the build read), compile,
-final lighting. r8's queued entity builds were cancelled before they ran (its vmap patches and grenades are superseded by r9).
+to 32 spawns a side. don't rebuild the maps yet, do that at 2130"; then "update api calls, build, push. dont bother waiting for
+2130"). Rebuilt 18:36-19:14 by `E:\offload\cs16_deploy_20261205\r9\build_r9.sh` (the 21:30 task was dropped): each map built with
+1 map and (32, 32) spawns, deployed with CS2 closed (each vmap backed up to the addon's `backups\deploy_20261206_1843*`), compiled,
+final lighting rc 0 on all three (only the known train ladder errors at 4868 -320). Compiled, not yet seen in game: the r9 checks
+in TESTING. r8's queued entity builds were cancelled before they ran (its vmap patches and grenades are superseded by r9).
+- **Workshop art** (6 Dec, skink52: "a high quality workshop preview for each map"): `preview/ws_*` renders a 1024 icon and 5-6
+  1920x1080 gallery shots per map into `out/workshop/<map>/` (not in git: they show the 1.6 maps); see [workshop.md](workshop.md).
 - **One arena per map.** `build_all.sh` builds `CS16_STACK` 1 by default (2 still gives the old two-arena layout); the map keeps
   its 1.6 height, one radar copy, one bomb target per letter (the r8 merge code with a single mesh each), 32 spawns per team (the
   converter already filled to `SPAWNS_PER_TEAM` 32). Script: one map = everyone on it (`MAPS_BY_PLAYERS` [[0, 1]]), no map
