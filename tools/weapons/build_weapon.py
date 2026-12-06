@@ -73,6 +73,12 @@ def build(cfg):
         for i, p in enumerate(parts): p.index = i
     for p in parts: p.T[:, 1] = 1 - p.T[:, 1]   # FBX/OBJ UVs are bottom-left; DMX texcoords are top-left
     drop = set(cfg.get('drop_parts', [])); parts = [p for p in parts if p.index not in drop]
+    if cfg.get('double_sided'):   # one-sided source meshes: add every face again, reversed, with flipped normals
+        # (F_RENDER_BACKFACES in the vmat compiled but left the open side see-through on a CS2 viewmodel, 6 Dec 2026)
+        for p in parts:
+            n = len(p.V)
+            p.V = np.vstack([p.V, p.V]); p.N = np.vstack([p.N, -p.N]); p.T = np.vstack([p.T, p.T])
+            p.F = np.vstack([p.F, p.F[:, ::-1] + n])
     for idx, mv in cfg.get('part_moves', {}).items():
         for p in parts:
             if p.index == int(idx): p.V = p.V + np.array(mv)

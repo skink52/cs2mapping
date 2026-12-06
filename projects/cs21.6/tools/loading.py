@@ -69,9 +69,9 @@ for node in walk(dm.root['world'], []):
         if np.linalg.norm(n) == 0 or n[2] / np.linalg.norm(n) < 0.5: continue
         polys.append((P[:, 2].mean(), P, mat))
 polys.sort(key=lambda t: t[0])
-# stacked arenas (cs16_<map>): the upper copy sits beside the lower one as well (sun shadows, 6 Dec 2026), so both are drawn and
-# labelled ("de_dust2 lower", "de_dust2 upper"); the radar covers both footprints
-twice = len({m.get('map', m['title']) for m in maps}) < len(maps)
+# stacked arenas (cs16_<map>) share x and y (6 Dec 2026: r4 put the upper copy beside the lower one for sun shadows, which halved
+# the radar's detail; the copies are now far apart in z instead): draw and label the lowest copy of each 1.6 map only
+seen = set(); maps = [m for m in sorted(maps, key=lambda m: m['offset'][2]) if not (m.get('map', m['title']) in seen or seen.add(m.get('map', m['title'])))]
 lo = np.min([m['bounds'][0] for m in maps], axis=0); hi = np.max([m['bounds'][1] for m in maps], axis=0)
 size = max(hi[0] - lo[0], hi[1] - lo[1]) + 512
 cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
@@ -92,7 +92,7 @@ d = ImageDraw.Draw(img)
 f = ImageFont.truetype(FONT, 22)
 for m in maps:
     x, y = px((m['bounds'][0][0] + m['bounds'][1][0]) / 2, m['bounds'][1][1])
-    d.text((x / SS, max(30, y / SS - 6)), m['title'] if twice else m.get('map', m['title']), font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((x / SS, max(30, y / SS - 6)), m.get('map', m['title']), font=f, fill=(255, 220, 140), anchor='md', stroke_width=2, stroke_fill=(0, 0, 0))
     for s in m['sites']:
         sx, sy = px((s['mins'][0] + s['maxs'][0]) / 2, (s['mins'][1] + s['maxs'][1]) / 2)
         d.text((sx / SS, sy / SS), s['letter'], font=f, fill=(255, 80, 60), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0))
@@ -101,9 +101,23 @@ write_psd(os.path.join(path, MAP + '_radar.psd'), img)
 os.makedirs(os.path.join(OUT, '_gen'), exist_ok=True)
 img.save(os.path.join(OUT, '_gen/radar_preview.png'))
 ov = os.path.join(GAME, 'resource/overviews'); os.makedirs(ov, exist_ok=True)
+# CS2 puts its own A / B and spawn markers on the radar from these keys (fractions of the radar picture, as in Valve's
+# de_dust2.txt); without them its A and B were in the wrong places (skink52, 6 Dec 2026). One 1.6 map per addon: its sites.
+frac = lambda x, y: ((x - pos_x) / size, (pos_y - y) / size)
+keys = ''
+if len(maps) == 1:
+    m = maps[0]
+    for s_ in m['sites']:
+        fx, fy = frac((s_['mins'][0] + s_['maxs'][0]) / 2, (s_['mins'][1] + s_['maxs'][1]) / 2)
+        keys += '\t"bomb%s_x"\t"%.3f"\n\t"bomb%s_y"\t"%.3f"\n' % (s_['letter'], fx, s_['letter'], fy)
+    for team, k in (('CT', 'CTSpawn'), ('T', 'TSpawn')):
+        pts = m['spawns'].get(team) or []
+        if pts:
+            fx, fy = frac(np.mean([p[0] for p in pts]), np.mean([p[1] for p in pts]))
+            keys += '\t"%s_x"\t"%.3f"\n\t"%s_y"\t"%.3f"\n' % (k, fx, k, fy)
 open(os.path.join(ov, MAP + '.txt'), 'w', newline='\n').write(
-    '"%s"\n{\n\t"material"\t"overviews/%s_radar"\n\t"pos_x"\t"%d"\n\t"pos_y"\t"%d"\n\t"scale"\t"%.3f"\n\t"rotate"\t"0"\n\t"zoom"\t"1.0"\n}\n'
-    % (MAP, MAP, round(pos_x), round(pos_y), scale))
+    '"%s"\n{\n\t"material"\t"overviews/%s_radar"\n\t"pos_x"\t"%d"\n\t"pos_y"\t"%d"\n\t"scale"\t"%.3f"\n\t"rotate"\t"0"\n\t"zoom"\t"1.0"\n%s}\n'
+    % (MAP, MAP, round(pos_x), round(pos_y), scale, keys))
 
 # ---------------------------------------------------------------- loading screens: map shots with a title line
 shots_dir = os.path.join(OUT, 'panorama/images/map_icons/screenshots/1080p'); os.makedirs(shots_dir, exist_ok=True)

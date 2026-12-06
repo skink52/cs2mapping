@@ -5,6 +5,29 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r5 (skink52: A / B were swapped "on the radar"; "we stacked them so the radar was accurate", "make the below map not
+be touched by shadows from the top map", the Galil still see-through, shoulders slightly higher). Built, deployed and compiled in
+the three arena addons (`E:\offload\cs16_deploy_20261205\r5\`, 155 files per addon, 0 failed); final lighting builds all OK:
+dust2 24 min (3894 nav areas), train 20 min (3110), nuke 31 min (4289); train's unconnected-ladder and nuke's physics hull
+messages are the ones r4 had.
+Not seen in game.
+- **Copies straight above each other again, far apart** (`convert_map.py`): r4's sideways offset is gone. A ray from the lower copy
+  towards the sun rises (footprint length along the sun) x tan(sun elevation) before it is past the upper copy's footprint, so
+  the copies are that + the map's height + 1024 apart: dust2 10752 u (sun 60 deg), train 12288 u (65), nuke 22016 u (70). Nuke's
+  copies would pass the world edge (kept inside +-15000), so both moved down 7680 u; dust2's and train's lower copies keep the
+  1.6 z. Same x,y: one full-detail radar again, the lowest copy drawn (`loading.py`). Whether the bake still dims the lower
+  copy's sky light under a copy that far up is for the in-game check.
+- **Radar A / B.** The generated overview had no `bombA_x` / `bombB_x` / spawn keys (Valve's `de_dust2.txt` has them), so CS2
+  put its own A / B markers somewhere else. `loading.py` now writes the site centres and the mean CT / T spawn as fractions of
+  the radar (dust2 A 0.75 / 0.28, B 0.31 / 0.25: on the red letters). Nuke's A and B are one above the other, so their markers
+  nearly meet, as on Valve's nuke.
+- **Galil / FAMAS.** r4's `F_RENDER_BACKFACES 1` compiled into the vmat (checked in the vmat_c) but the Galil's open side stayed
+  see-through in game. The 1.6 Galil is a half shell: seen from the side CS2 shows, every surface is a back face. The faces are
+  now doubled in the mesh, reversed with flipped normals (`build_weapon.py` `double_sided`, set by `weapons16_build.py` where
+  over 20 % of edges are open); the vmat flag is no longer written.
+- **Shoulders** 1.5 u higher on top of the 1.6 shoulder height (`models.py` `SHOULDER_RAISE`, env `CS16_SHOULDER_RAISE`).
+  The 1.6 skeletons can't be used as they are: CS2's animations, hit boxes and weapon attachments need CS2's skeleton.
+
 6 Dec 2026, r4 (skink52's in-game notes on r3). Built, deployed and compiled in the three arena addons
 (`E:\offload\cs16_deploy_20261205\r4\`); not seen in game. Changed assets compiled (38 per addon, 0 failed; a model
 whose `.dmx` changed but not its `.vmdl` text is compiled by folder, `r4/compile_r4.py`), then the final lighting build per map:

@@ -1,6 +1,6 @@
 """Builds a CS2 .vmap from 1.6 maps: by default de_dust2, de_train and de_nuke side by side (mg_cs16); with CS16_MAPS=<key> and
-CS16_STACK=2 one 1.6 map twice, one copy above and to the side of the other (the cs16_<map> addons: two arenas with the map's own
-bomb sites; the lower copy keeps the 1.6 coordinates and radar).
+CS16_STACK=2 one 1.6 map twice, one copy far above the other (the cs16_<map> addons: two arenas with the map's own
+bomb sites; both keep the 1.6 x,y and radar, the gap keeps the upper copy's sun shadow off the lower one).
 
 usage: python3 tools/convert_map.py <template.vmap> <cstrike dir> <valve dir> <addon out dir> [out.vmap]
   env CS16_MAPS   comma list of map keys to convert (dust2, train, nuke; default all three side by side)
@@ -41,7 +41,7 @@ WANT = [k.strip() for k in os.environ.get('CS16_MAPS', '').split(',') if k.strip
 STACK = int(os.environ.get('CS16_STACK', '1') or 1)
 VOXEL = float(os.environ.get('CS16_VOXEL', '48') or 48)
 STACK_GAP = 1024                   # units of void between the top of one copy (its sky) and the bottom of the next
-STACK_SIDE = 2048                  # and between their footprints sideways (sun shadows: elevations 60-70 deg on the three maps)
+WORLD_EDGE = 15000                 # stacked copies stay inside this (CS2's world is +-16384)
 MAPS = []
 for M in ALL_MAPS:
     if WANT and M['key'] not in WANT: continue
@@ -292,21 +292,25 @@ for M in MAPS:
     if M['bsp'] not in bsp_cache: bsp_cache[M['bsp']] = BSP(os.path.join(CSTRIKE, 'maps', M['bsp'] + '.bsp'))
     b = bsp_cache[M['bsp']]
     off = np.array(M['offset'], np.float64)
-    if M.get('stack'):
-        # one copy above the other: the copy's whole bsp (sky brushes included) plus STACK_GAP, in steps of 512
-        height = float(b.models[0]['maxs'][2]) - float(b.models[0]['mins'][2])
-        off = off + (0, 0, M['stack'] * math.ceil((height + STACK_GAP) / 512) * 512)
-        # and to one side (skink52, 6 Dec 2026: the upper copy's shadows were baked onto the lower one): along the map's narrower
-        # axis, by its width + STACK_SIDE, on the side the sunlight travels to, so no ray from a lower copy towards the sun meets it
+    if 'stack' in M:
+        # one copy straight above the other, same x,y, so one radar fits both. The gap is big enough that the upper copy's sun
+        # shadow lands past the lower copy (skink52, 6 Dec 2026: shadows from the upper copy were baked onto the lower one; r4's
+        # sideways offset fixed that but halved the radar's detail): a ray from anywhere on the lower copy towards the sun rises
+        # (extent along the sun) * tan(elevation) before it is clear of the footprint, so the copies are that far apart plus the
+        # map's own height. The lower copy keeps the 1.6 z where the upper one still fits inside the world, else both go down.
         lo, hi = np.array(b.models[0]['mins'], float), np.array(b.models[0]['maxs'], float)
         sun = next((e for e in b.entities if e.get('classname') == 'light_environment'), {})
-        yaw = math.radians(float((sun.get('angles') or '0 0 0').split()[1]))
-        ax = 0 if hi[0] - lo[0] <= hi[1] - lo[1] else 1
-        sgn = 1 if (math.cos(yaw), math.sin(yaw))[ax] >= -1e-6 else -1
-        side = np.zeros(3); side[ax] = sgn * M['stack'] * math.ceil((hi[ax] - lo[ax] + STACK_SIDE) / 512) * 512
-        off = off + side
+        ang = [float(x) for x in (sun.get('angles') or '0 0 0').split()]
+        el = math.radians(abs(float(sun.get('pitch') or ang[0])) or 60.0); yaw = math.radians(ang[1])
+        d = np.array([math.cos(yaw), math.sin(yaw)])
+        along = np.ptp([np.dot((x, y), d) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])])
+        step = math.ceil((hi[2] - lo[2] + along * math.tan(el) + STACK_GAP) / 512) * 512
+        top = hi[2] + (STACK - 1) * step
+        down = max(0, math.ceil((top - WORLD_EDGE) / 512) * 512)
+        off = off + (0, 0, M['stack'] * step - down)
         for k in range(3):
-            if max(abs(off[k] + lo[k]), abs(off[k] + hi[k])) > 15000: sys.exit('%s: stacked copy at %s is past the CS2 world edge' % (key, off.tolist()))
+            if max(abs(off[k] + lo[k]), abs(off[k] + hi[k])) > WORLD_EDGE: sys.exit('%s: stacked copy at %s is past the CS2 world edge' % (key, off.tolist()))
+        if M['stack'] == 0: print('%s: copies %d apart (sun %.0f deg, %d along it), lower copy z %+d' % (M['map'], step, math.degrees(el), along, -down))
     if not M.get('stack'): pool.add_bsp(b)
     ws = b.worldspawn
     skyname = ws.get('skyname', 'desert')

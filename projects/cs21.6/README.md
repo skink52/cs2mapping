@@ -3,8 +3,8 @@
 CS2 addons that play like Counter-Strike 1.6: de_dust2, de_train and de_nuke converted from the 1.6 maps, and a map script
 that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player models and guns.
 
-- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy above and
-  beside the other** (beside so the sun can't cast one copy's shadows on the other): two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
+- **cs16_dust2, cs16_train, cs16_nuke** (5 Dec 2026 on): one addon per 1.6 map, the map built **twice, one copy far above
+  the other** (same x,y, so one radar fits both; far enough apart that the sun can't cast one copy's shadow on the other): two arenas, up to 16 v 16 each. Each copy keeps the 1.6 map's own bomb sites. Fewer than 33 players play one arena.
 - **mg_cs16** (the first version, retired 6 Dec 2026: one map per addon from now on): the three maps side by side in one map.
   `build_all.sh` without a map still builds it.
 

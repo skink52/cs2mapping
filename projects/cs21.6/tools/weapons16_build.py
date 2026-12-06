@@ -232,26 +232,18 @@ def main():
             if outside and inside:
                 mag.remove(i)
                 rules += [{'part': i, 'mode': 'components', 'box': bx, 'bone': 'mag', 'mag': True} for bx in inside]
-        # one-sided 1.6 meshes (the Galil and FAMAS model only the side 1.6 showed): their vmats render back faces
+        # one-sided 1.6 meshes (the Galil and FAMAS model only the side 1.6 showed): every face is doubled, reversed. The vmat flag
+        # F_RENDER_BACKFACES compiled but the Galil's open side stayed see-through in game (skink52, 6 Dec 2026)
         backfaces = open_edges(f['parts']) > 0.2
         cfg = {'name': 'cs16_' + gun, 'sub': 'models/weapons/cs16/' + gun, 'out': a.out, 'glb': os.path.join(a.w16, src + '.glb'), 'drop_parts': drop,
                'scale': f['scale'] / 39.3701, 'axes': 'xzY', 'stock': f['stock'], 'stock_prefix': f['prefix'],
                'shift_wo': [round(float(x), 4) for x in f['shift']], 'bore_wo': [round(x, 4) for x in f['bore']],
-               'part_bone_idx': pbi, 'mag_parts': mag, 'rules': rules, 'texsize': 512, 'source': meta[src]['source']}
+               'part_bone_idx': pbi, 'mag_parts': mag, 'rules': rules, 'texsize': 512, 'source': meta[src]['source'], 'double_sided': backfaces}
         json.dump(cfg, open(os.path.join(a.out, 'cs16_%s.json' % gun), 'w'), indent=1)
         print('== %s -> %s_%s  scale %.3f  IoU %.3f  mag parts %s  other %s  mag pieces %d  dropped pieces %d%s' % (gun, f['prefix'], f['stock'],
               f['scale'], f['iou'], mag, pbi, sum(1 for r in rules if r.get('mag')), sum(1 for r in rules if r.get('drop')),
               '  back faces' if backfaces else ''), flush=True)
         BW.build(cfg)
-        if backfaces:
-            mdir = os.path.join(a.out, 'materials', 'models', 'weapons', 'cs16', gun)
-            for fn in os.listdir(mdir):
-                if not fn.endswith('.vmat'): continue
-                t = open(os.path.join(mdir, fn)).read()
-                if 'F_RENDER_BACKFACES' not in t:
-                    t = t.replace('\tshader "csgo_complex.vfx"\n', '\tshader "csgo_complex.vfx"\n\tF_RENDER_BACKFACES 1\n', 1)
-                    assert 'F_RENDER_BACKFACES' in t, fn
-                    open(os.path.join(mdir, fn), 'w', newline='\n').write(t)
         # fit picture: stock (blue) and the fitted 1.6 gun (orange), side view
         Q = f['GP'] * f['scale'] + f['shift']; QU = Q[np.unique(f['GF'])]
         lo = np.minimum(f['SP'].min(0), QU.min(0)) - 1; hi = np.maximum(f['SP'].max(0), QU.max(0)) + 1
