@@ -69,14 +69,32 @@ function buildPage(rec) {
 
 function openMenu(rec, kind, page) {
   if (rec.menu && rec.menu.kind === kind && kind === 'buy' && rec.menu.page === (page || 'main')) return;
-  rec.menu = { kind, page: page || 'main', sel: 0, opened: now(), rows: [], title: '' };
+  if (rec.menu && rec.menu.kind === 'class' && kind !== 'class') closeMenu(rec);     // no pick yet: a random model goes on
+  rec.menu = { kind, page: page || 'main', sel: 0, opened: now(), rows: [], title: '', team: rec.team };
   buildPage(rec);
   setCapture(rec, true);
 }
 function closeMenu(rec) {
   if (!rec.menu) return;
+  const wasClass = rec.menu.kind === 'class';
+  if (wasClass) classFallback(rec);
   rec.menu = null;
   setCapture(rec, false);
+  if (!wasClass) return;
+  if (rec.helpPending) { rec.helpPending = false; message(rec, CONFIG.HELP_LINE, 8); }
+  const pawn = pawnOf(rec.slot);
+  if (pawn && rec.alive) applyModel(rec, pawn);
+}
+// the class menu went away without a pick (F opened the buy menu over it, !close, death...): a random model of the team it
+// was opened for (skink52, 6 Dec 2026: "if you press F through the skin menu, it doesn't apply any skin")
+function classFallback(rec) {
+  const m = rec.menu;
+  if (!m || m.kind !== 'class' || m.team !== rec.team) return;     // a team change closes it: the new team gets its own menu
+  if (rec.cls && rec.clsTeam === rec.team) return;
+  const list = CLASSES[rec.team];
+  if (!list) return;
+  rec.cls = pick(list).id;
+  rec.clsTeam = rec.team;
 }
 function setCapture(rec, on) {
   if (!CONFIG.MENU_MOUSE) on = false;
@@ -139,7 +157,7 @@ function chooseClass(rec, id) {
   if (!list) { closeMenu(rec); return; }
   rec.cls = id || pick(list).id;
   rec.clsTeam = rec.team;
-  closeMenu(rec);
+  if (rec.menu && rec.menu.kind === 'class') { closeMenu(rec); return; }     // puts the model on
   if (rec.helpPending) { rec.helpPending = false; message(rec, CONFIG.HELP_LINE, 8); }
   const pawn = pawnOf(rec.slot);
   if (pawn && rec.alive) applyModel(rec, pawn);

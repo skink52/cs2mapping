@@ -109,7 +109,7 @@ class Pawn extends Entity {
     if (OPTS.includes('defer')) after(0.02, () => { if (this.alive) this.give(cls); }); else this.give(cls); }
   DropWeapon(w) { calls++; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0]; }
   DestroyWeapon(w) { calls++; this.DropWeapon(w); }
-  SetModel(m) { calls++; stats.models++; if (!/^(characters\/models|models\/player\/cs16)\/.+\.vmdl$/.test(m)) throw new Error('bad model ' + m); }
+  SetModel(m) { calls++; stats.models++; this.model = m; if (!/^(characters\/models|models\/player\/cs16)\/.+\.vmdl$/.test(m)) throw new Error('bad model ' + m); }
   TakeDamage(d) {
     calls++;
     const r = hooks.OnModifyPlayerDamage ? hooks.OnModifyPlayerDamage({ player: this, damage: d.damage, damageTypes: d.damageTypes || 0, damageFlags: d.damageFlags || 0, hitGroup: 0 }) : undefined;
@@ -212,6 +212,13 @@ function act(c) {
   const m = mapOf(p.pos);
   if (!m) { stats.outside++; if (OPTS.includes('dbg') && !c.reported) { c.reported = true; const r = globalThis.__cs16.recs.get(c.slot); console.log(`t=${time.toFixed(2)} off-map slot ${c.slot} team ${c.team} pos ${JSON.stringify(p.pos)} rec map=${r && r.map} alive=${r && r.alive} warmup=${warmup}`); } }
   if (Math.random() < 0.01) p.buttons |= 4096;                     // inspect = buy menu
+  // option classf: F (inspect) while the class menu is open; half a second later the player must wear a model of their team's class
+  if (OPTS.includes('classf') && !c.bot) { const r = globalThis.__cs16.recs.get(c.slot);
+    if (r && r.menu && r.menu.kind === 'class' && !c.fPressed) { c.fPressed = true; p.buttons |= 4096; stats.classF = (stats.classF || 0) + 1;
+      after(0.5, () => { const r2 = globalThis.__cs16.recs.get(c.slot);
+        if (p.alive && c.team === p.team && !(r2 && r2.menu && r2.menu.kind === 'class') && (!r2 || !r2.cls || r2.clsTeam !== c.team || !p.model))
+          stats.errors.push('F over the class menu left slot ' + c.slot + ' without a model'); }); }
+    else if (!(r && r.menu && r.menu.kind === 'class')) c.fPressed = false; }
   if (c.capture && Math.random() < 0.05) { stats.clicks++; hooks.OnCustomHudClicked({ player: c, buttonId: 'cs_mb' + Math.floor(Math.random() * 10) }); }
   if (Math.random() < 0.002) hooks.OnPlayerChat({ player: c, text: BUY_CHAT[Math.floor(Math.random() * BUY_CHAT.length)], team: 0 });
   if (Math.random() < 0.002) { const n = SLASH_INPUTS[Math.floor(Math.random() * SLASH_INPUTS.length)]; if (!inputs[n]) throw new Error('no script input ' + n); stats.slash++; inputs[n]({ activator: p }); }
@@ -303,6 +310,12 @@ console.log(`hud classes ${stats.hud}, slash inputs ${stats.slash}, hud texts ${
 console.log(`damage: ${stats.dmg.n} hits, CS2 avg ${(stats.dmg.cs2 / Math.max(1, stats.dmg.n)).toFixed(1)} -> 1.6 avg ${(stats.dmg.s16 / Math.max(1, stats.dmg.n)).toFixed(1)}; money samples ${JSON.stringify(stats.money.slice(-3))}`);
 const msgs = stats.msgs.filter((m) => !/script time/.test(m));
 console.log('script log (last 12):\n  ' + msgs.slice(-12).join('\n  '));
+// every living human with no class menu open wears a model (6 Dec 2026: F over the class menu left the player without one)
+{ const recs = globalThis.__cs16.recs;
+  const bare = players.filter((c) => c.connected && !c.bot && c.pawn && c.pawn.alive && c.pawn.valid !== false && !c.pawn.model
+    && !(recs.get(c.slot) && recs.get(c.slot).menu && recs.get(c.slot).menu.kind === 'class'));
+  console.log(`humans alive without a model: ${bare.length}` + (stats.classF ? `; F over the class menu ${stats.classF} times` : ''));
+  if (bare.length) stats.errors.push('humans alive without a model: ' + bare.map((c) => c.slot).join(' ')); }
 if (stats.errors.length) { console.log('ERRORS:\n  ' + [...new Set(stats.errors)].join('\n  ')); process.exit(1); }
 if (stats.rounds < 2) { console.log('ERROR: rounds did not end'); process.exit(1); }
 console.log('ok');

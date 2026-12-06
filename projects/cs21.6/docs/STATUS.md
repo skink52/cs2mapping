@@ -5,6 +5,14 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r11 (skink52: "if you press F through the skin menu, it doesn't apply any skin - make sure if no skin is selected
+players are allocated a random one"). F in a buy zone opened the buy menu over the class menu, which dropped it with no class
+picked. Now whenever the class menu goes away without a pick (F / the buy menu over it, cancel, !close, death) the player gets a
+random model of the team it was opened for (`30_menu.js` `classFallback`; a team change still opens the new team's menu).
+Mock: `mock_cs2.mjs 64 300 classf` presses F over every class menu and fails if the player has no model half a second later
+(the old script fails it, the new one passes); api check 0 problems, tscheck OK. Deploy (`E:\offload\cs16_deploy_20261205\r11\run_r11.sh`)
+copies `cs16.js` into the three addons and compiles `cs16.vjs_c` once CS2 is closed (it was open at 19:52). Not seen in game.
+
 6 Dec 2026, r10 (skink52: "the heads are still elongated. can we drop the head bones down a little. or raise the shoulders even
 more"; "write the steam descriptions for each map too, put them all in the content folder of the addons").
 - **Heads 2 u lower, shoulders +4 u** (`models.py` `HEAD_DROP` 2.0, env `CS16_HEAD_DROP`; `SHOULDER_RAISE` 3 -> 4): the neck between
