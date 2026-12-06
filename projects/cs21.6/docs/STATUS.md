@@ -5,6 +5,16 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+6 Dec 2026, r13 (skink52, screenshots: "got flashbang mesh fill angles wrong? same with smoke"; "aug zoom is how it was before,
+zooms but image isn't sharp and scope is in view. maybe just remove zoom from both aug and sg556").
+- Grenades: r12's copied strip went in tilted (wide at the top, sticking out at the bottom): the axis came from all the
+  grenade's faces, and the lever and ring skewed it. `fill_gap` now refines the axis from the body wall alone (the direction its
+  normals are square to) and refits the centre on the wall; copies are limited to the round body (side faces from 0.6 R, end
+  faces from 0.4 R), so the HE's fuse block is no longer copied. Checked on six-side renders of the CS:S meshes: the strip sits
+  flush on the can / egg.
+- AUG / SG 553: no zoom at all (`weapons_vdata.py` `NO_ZOOM`: no `aimsight`, `m_nZoomLevels` 0, as the AK-47).
+- Deploy `E:\offload\cs16_deploy_20261205\r13\deploy_r13.py`. Not seen in game.
+
 6 Dec 2026, r12 (skink52: "famas still has invisible sections. aug scope doesnt zoom but it does make bullets appear to come from
 the centre bottom of screen and slows walk down. same w sg556"; "hole clearly visible here - front grip play side, up to trigger";
 "flashbang still has hole in mesh too").
@@ -147,7 +157,7 @@ physics hull warnings were in the 5 Dec builds too.
   the whole vertex list). The SCAR-20's (1.6 SG550) "rectangle" is the 1.6 forearm's flat top cover, part plain grey in its
   texture: left as 1.6 has it.
 - **AUG / SG 553 zoom**: r4 dropped their `aimsight` tag for a 1.6 FOV-only zoom; CS2 then gives no zoom at all (r12: back on
-  CS2's scope, `PLAIN_ZOOM` empty).
+  CS2's scope; r13: no zoom at all, `NO_ZOOM`).
 
 6 Dec 2026, night (skink52: "yes, download" CS:S; "bring in the css knife too, unless there's a 1.6 knife; only the default CT and T
 knife overwritten; a /knife command to revert to the 1.6 knife").

@@ -274,6 +274,19 @@ def fill_gap(V, N, UV, F, FT, vbone, item):
     for k in np.unique(comp):
         s = comp == k; cc = (C[s] * A[s, None]).sum(0) / (A[s].sum() + 1e-12)
         if cyl(cc[None])[0][0] < 0.5 * R: body |= s
+    # the lever and ring tilt that first axis (r12's strip went in skewed): refine it from the body's wall alone, the direction
+    # its normals are square to (least normal scatter), and refit the centre on the wall's vertices
+    Nf = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); Nf /= np.linalg.norm(Nf, axis=1)[:, None] + 1e-12
+    for _ in range(6):
+        wall = body & (np.abs(Nf @ ax) < 0.4)
+        ev, evec = np.linalg.eigh((Nf[wall] * A[wall, None]).T @ Nf[wall]); a2 = evec[:, 0]
+        ax = a2 if a2 @ ax > 0 else -a2
+        u = np.cross(ax, w); u /= np.linalg.norm(u); w = np.cross(u, ax)
+        Pv = V[np.unique(F[wall])] - c0; x, y, hh = Pv @ u, Pv @ w, Pv @ ax
+        band = np.clip(((hh - hh.min()) / (np.ptp(hh) + 1e-9) * 8).astype(int), 0, 7)
+        sol = np.linalg.lstsq(np.c_[x, y, np.eye(8)[band]], x * x + y * y, rcond=None)[0]
+        ctr = c0 + sol[0] / 2 * u + sol[1] / 2 * w
+    print('  %-8s body axis %s, wall %d faces' % (item, np.round(ax, 3), int(wall.sum())), flush=True)
     hb = cyl(V[F[body]].reshape(-1, 3))[2]; H0, H1 = np.percentile(hb, 1), np.percentile(hb, 99); NH = 60
     def raster(Fs):
         _, a3, h3 = cyl(V[Fs].reshape(-1, 3)); a3 = a3.reshape(-1, 3); h3 = h3.reshape(-1, 3)
@@ -296,6 +309,9 @@ def fill_gap(V, N, UV, F, FT, vbone, item):
         s0 = g0 + gw if after >= before else g0 - gw          # source strip [s0, s0 + gw)
         Cb = cyl(C)[1]; dc = (Cb - s0) % 360
         cand = np.zeros(len(F), bool); cand[:len(body)] = body; cand &= dc < gw
+        # only the round body: not the narrow fuse / neck (not round, a turned copy sticks out), side faces from 0.6 R, end faces 0.4 R
+        Nc = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); Nc /= np.linalg.norm(Nc, axis=1)[:, None] + 1e-12
+        rc = cyl(C)[0]; cand &= np.where(np.abs(Nc @ ax) < 0.5, rc > 0.6 * R, rc > 0.4 * R)
         k = (gw + 2 * D) / gw
         ca = ((g0 - D + dc * k + 180) % 360).astype(int) % 360
         hc = np.clip(((cyl(C)[2] - H0) / (H1 - H0) * NH).astype(int), 0, NH - 1)
