@@ -19,6 +19,19 @@ class Geometry(unittest.TestCase):
         self.assertEqual(mapsanity.ceiling_above([roof], (0, 0, 0)), 40)
         self.assertIsNone(mapsanity.ceiling_above([roof], (0, 0, -40)))   # 80 above the feet: clear
 
+    def test_ray_escapes(self):
+        import numpy as np
+        q = lambda a, b, c, d: [(a, b, c), (a, c, d)]
+        box = []                                                            # a closed 200 u cube round the origin
+        for s in (-100, 100):
+            box += q((s, -100, -100), (s, 100, -100), (s, 100, 100), (s, -100, 100))
+            box += q((-100, s, -100), (100, s, -100), (100, s, 100), (-100, s, 100))
+            box += q((-100, -100, s), (100, -100, s), (100, 100, s), (-100, 100, s))
+        T = np.array(box, float)
+        self.assertEqual(mapsanity.ray_escapes(T, (0, 0, 0)), [])
+        self.assertEqual(len(mapsanity.ray_escapes(T, (500, 0, 0))), 5)    # outside: only the ray back toward the cube hits
+        self.assertEqual(mapsanity.ray_escapes(T[:-2], (0, 0, 0)), [(0.0, 0.0, 1.0)])   # no roof: one open side
+
 
 class FixtureMap(unittest.TestCase):
     @classmethod
@@ -49,6 +62,9 @@ class FixtureMap(unittest.TestCase):
         self.assertIn('1 of 4 spawns', c['probe_uncovered'][0])
         self.assertNotIn('sun_missing', c); self.assertNotIn('sky_missing', c)
         self.assertIn('lightmapres_missing', c); self.assertIn('nav_seed_missing', c)
+        self.assertNotIn('probe_oversize', c); self.assertNotIn('sky_moondome', c)
+        self.assertIn('256 256 64 is in the void', c['probe_origin_void'][0])     # the fixture is an open floor, not a sealed map
+        self.assertIn('sky_shell_missing', c)                                     # env_sky, no toolsskybox face
 
     def test_modes(self):
         c = self.codes(mapsanity.run(self.vmap, 'classic', min_spawns=2))

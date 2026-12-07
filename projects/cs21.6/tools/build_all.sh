@@ -37,6 +37,9 @@ fi
 # shot sounds through weapons.vdata (unique cs16.* events: no CS2 shot before the 1.6 one)
 python3 tools/weapons_vdata.py "$CS2/game/csgo/pak01_dir.vpk" "$O/addon/soundevents/soundevents_addon.vsndevts" "$O/addon" $MODELS
 python3 tools/convert_map.py "$TEMPLATE" "$HL/cstrike" "$HL/valve" "$O/addon" "$O/addon/maps/$NAME.vmap"
+# lighting checks (7 Dec 2026, dark guns in sunlit places): probe tiles of at most 128 voxels an axis with their origins in the map,
+# toolsskybox sky faces, no moondome faces. Stops the build on any; after the lighting build run tools/probecheck.py on the .vpk.
+python3 ../../tools/mapsanity.py "$O/addon/maps/$NAME.vmap" --light
 # loading screens: renders of the converted map(s)
 python3 preview/scene.py "$O/addon/maps/$NAME.vmap" "$O/addon" preview/build
 if [ -n "$MAPKEY" ]; then

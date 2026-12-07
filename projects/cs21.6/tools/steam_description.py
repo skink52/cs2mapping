@@ -32,7 +32,7 @@ To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 [*]One map, up to 32 v 32 (32 spawns a side).
 [*]Money: $800 start, $16000 max, 1.6 round rewards and the losing-streak bonus, +$300 a kill. Round money arrives when the next round starts, as in 1.6.
 [*][b]Buying:[/b] press [b]F[/b] (inspect) in a buy zone during the buy time for the 1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: !buy, !ak47, !m4a1, !vesthelm, !primammo, !rebuy (all the 1.6 buy names). A bought gun comes with one magazine; buy ammo for more.
-[*]The 1.6 guns: CS2's weapons wear the 1.6 models and shoot with the 1.6 sounds and damage (CS2's recoil and handling stay). The AUG and SG 553 zoom as in 1.6. Dual Elites, grenades and C4 use Counter-Strike: Source models; the default knives are the 1.6 knife.
+[*]The 1.6 guns: CS2's weapons wear the 1.6 models and shoot with the 1.6 sounds and damage (CS2's recoil and handling stay). The AUG and SG 553 have no scope zoom. Dual Elites, grenades and C4 use Counter-Strike: Source models; the default knives are the 1.6 knife (a knife from your inventory keeps its own look).
 [*]The 1.6 player models (Phoenix, L337 Krew, Arctic Avengers, Guerilla Warfare, SEAL Team 6, GSG-9, SAS, GIGN), picked in the 1.6 class menu. The bomb carrier wears the 1.6 bomb pack.
 [*]1.6 radio at round start and end, "Fire in the hole", bomb planted and defused.
 [*]CS2 bots play and buy 1.6 gear.
@@ -43,7 +43,6 @@ Every command works with ! or /.
 [list]
 [*][b]!help[/b]: the commands. [b]!buy[/b] opens the buy menu, [b]!buy <item>[/b] or [b]!<item>[/b] buys it, [b]!rebuy[/b] repeats your last buy.
 [*][b]!class[/b]: pick your player model again.
-[*][b]!knife[/b]: the 1.6 knife instead of your own inventory knife (until you ask again).
 [*][b]!hud[/b]: the 1.6 health / armour / money / timer / ammo HUD (raised, classic, off; off by default because CS2's own HUD stays).
 [/list]
 
@@ -57,7 +56,7 @@ Every command works with ! or /.
 [/list]
 
 [h2]How it was made[/h2]
-The map converter, the map script and the model tools were written with an AI coding assistant (Claude, by Anthropic), directed, tested and tuned by skink52. The level, textures, sounds and 1.6 models come from Counter-Strike 1.6, converted by those tools; the Elites, grenades and C4 come from Counter-Strike: Source. Source code: https://github.com/skink52/cs2mapping/tree/main/projects/cs21.6
+The map converter, the map script and the model tools were written with an AI coding assistant, directed, tested and tuned by skink52. The level, textures, sounds and 1.6 models come from Counter-Strike 1.6, converted by those tools; the Elites, grenades and C4 come from Counter-Strike: Source. Source code: https://github.com/skink52/cs2mapping/tree/main/projects/cs21.6
 
 An unofficial fan project, not affiliated with or endorsed by Valve.
 

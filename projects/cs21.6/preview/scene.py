@@ -18,8 +18,27 @@ def walk(e, out):
     return out
 
 
+def sky_texture():
+    """the env_sky's panorama (SkyTexture of its sky.vmat): drawn on the toolsskybox faces"""
+    for c in walk(dm.root['world'], []):
+        try:
+            ep = c['entity_properties']
+        except Exception:
+            continue
+        if ep.get('classname') == 'env_sky':
+            f = os.path.join(addon, ep.get('skyname', ''))
+            if os.path.exists(f):
+                m = re.search(r'SkyTexture "([^"]+)"', open(f).read())
+                if m: return m.group(1)
+    return None
+
+
+SKY = sky_texture()
+
+
 def matinfo(path):
     """(kind, color png, trans png, opacity)"""
+    if path == 'materials/tools/toolsskybox.vmat' and SKY: return ('sky', SKY, None, 1)
     if path.startswith('materials/tools/'): return ('tool', None, None, 1)
     f = os.path.join(addon, path)
     if not os.path.exists(f): return ('missing', None, None, 1)

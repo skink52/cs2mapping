@@ -74,7 +74,6 @@ function playerTick(rec, t) {
     }
     if (rec.spawnFixAt && t >= rec.spawnFixAt) guard('spawnfix', () => spawnFix(rec, pawn));
     if (rec.botBuyAt && t >= rec.botBuyAt) guard('botbuy', () => botBuy(rec));
-    if (rec.knifeCheckAt && t >= rec.knifeCheckAt) guard('knife', () => knifeCheck(rec, pawn));
     if (rec.ammoFix.length) guard('ammofix', () => fixAmmo(rec, pawn));
     if ((phase & 1) === 0) sampleFast(rec, pawn, t);
     if (phase === 0) sampleSlow(rec, pawn, c);
@@ -146,7 +145,7 @@ function think() {
 const HELP = [
   'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy). Every command works with / too (/buy)',
   ...(MAPS.length > 1 ? [MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where'] : []),
-  '!class = player model   !knife = 1.6 knife instead of your own',
+  '!class = player model',
 ].join('\n');
 
 function onChat(ev) {
@@ -175,7 +174,6 @@ function runCommand(s, text) {
       if (rec.team === TEAM_T || rec.team === TEAM_CT) openMenu(rec, 'class');
       return;
     case 'close': closeMenu(rec); return;
-    case 'knife': knifeCommand(rec); return;
     case 'help': case 'cs16': case 'commands': message(rec, HELP, 10); return;
     case 'hud':
       rec.hudMode = ['raised', 'classic', 'off'].includes(arg) ? arg : rec.hudMode === 'raised' ? 'classic' : rec.hudMode === 'classic' ? 'off' : 'raised';
@@ -259,7 +257,7 @@ Instance.OnKnifeAttack((ev) => guard('knife', () => onKnifeAttack(ev)));
 Instance.OnPlayerChat((ev) => guard('chat', () => onChat(ev)));
 // "/" commands passed on by the server plugin: one input per command word and per word + argument (inputs carry no text)
 const CMD_INPUTS = (() => {
-  const words = ['buy', 'b', 'shop', 'rebuy', 'class', 'model', 'skin', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map', 'knife'];
+  const words = ['buy', 'b', 'shop', 'rebuy', 'class', 'model', 'skin', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map'];
   const out = words.map((w) => [w, '']);
   for (const m of ['raised', 'classic', 'off']) out.push(['hud', m]);
   for (const m of MAPS) { out.push([m.key, '']); out.push(['map', m.key]); }

@@ -62,7 +62,7 @@ const WDATA = {   // CS2 weapon data: name, type, gear slot, damage, range modif
   weapon_awp: ['weapon_awp', 5, 0, 115, 0.99, 10, 30], weapon_g3sg1: ['weapon_g3sg1', 5, 0, 80, 0.98, 20, 90], weapon_scar20: ['weapon_scar20', 5, 0, 80, 0.98, 20, 90],
   weapon_m249: ['weapon_m249', 6, 0, 32, 0.97, 100, 200], weapon_knife: ['weapon_knife', 0, 2, 40, 1, -1, -1], weapon_knife_t: ['weapon_knife_t', 0, 2, 40, 1, -1, -1],
   weapon_knife_karambit: ['weapon_knife_karambit', 0, 2, 40, 1, -1, -1],   // an inventory knife (a quarter of the players)
-  weapon_knife_css: ['weapon_knife_css', 0, 2, 40, 1, -1, -1],             // the Classic Knife: what !knife gives
+  weapon_knife_css: ['weapon_knife_css', 0, 2, 40, 1, -1, -1],             // the Classic Knife
   weapon_c4: ['weapon_c4', 7, 4, 0, 1, -1, -1], weapon_hegrenade: ['weapon_hegrenade', 9, 3, 0, 1, -1, 1], weapon_flashbang: ['weapon_flashbang', 9, 3, 0, 1, -1, 2],
   weapon_smokegrenade: ['weapon_smokegrenade', 9, 3, 0, 1, -1, 1],
 };
@@ -202,7 +202,7 @@ for (const c of players) { hooks.OnPlayerConnect && hooks.OnPlayerConnect({ play
 
 // ---------------------------------------------------------------- what players do each tick
 function mapOf(p) { for (const m of MAPS) { const [lo, hi] = m.bounds; if (p.x >= lo[0] - 64 && p.x <= hi[0] + 64 && p.y >= lo[1] - 64 && p.y <= hi[1] + 64) return m; } return null; }
-const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help', 'cs16_cmd_knife'];
+const SLASH_INPUTS = ['cs16_cmd_buy_ak47', 'cs16_cmd_m4a1', 'cs16_cmd_vesthelm', 'cs16_cmd_hud_classic', 'cs16_cmd_maps', 'cs16_cmd_rebuy', 'cs16_cmd_buy_primammo', 'cs16_cmd_help'];
 const BUY_CHAT = ['!buy ak47', '!m4a1', '!vesthelm', '!deagle', '!awp', '!buy primammo', '!hegren', '!flash', '!defuser', '!rebuy', '!dust2', '!nuke', '!maps', '!hud', '!class', '!help'];
 function act(c) {
   const p = c.pawn;

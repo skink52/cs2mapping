@@ -23,7 +23,7 @@ usage: python -I tools/items_build.py <stock dir (S2V decompile, weapons/models/
   writes <out>/models/weapons/cs16/<item>/..., <out>/materials/models/weapons/cs16/<item>/..., <out>/<item>_fit.png (side, top and
   front: stock blue, ours by bone), <out>/items_build.json and <out>/items_models.json ({weapon class: vmdl}, merged into
   weapons16_models.json by build_all.sh for tools/weapons_vdata.py --models). The knife entries are weapon_knife, weapon_knife_t and
-  weapon_knife_css (the Classic Knife, which !knife gives); other knives from a player's inventory keep their own models.
+  weapon_knife_css (the Classic Knife; !knife, which gave it, was removed 7 Dec 2026); other knives from a player's inventory keep their own models.
 """
 import os, sys, re, json, shutil, tempfile, argparse
 import numpy as np

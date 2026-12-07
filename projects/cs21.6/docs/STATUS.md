@@ -5,6 +5,53 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+7 Dec 2026, r16, before the dust2 Workshop upload (skink52: "!knife strips the knife, but doesnt give anything. let's just remove
+the !knife command - people with default knives get the cs1.6 one, others dont"; "dust2 lighting solved - ... make sure this is
+part of the building/import pipeline ... make sure it's an active check for maps").
+- `!knife` / `/knife` removed (command, help line, SlimeMG input word, `KNIFE_16`, the swap and SetModel fallback). Default T / CT
+  knives still show the 1.6 knife through weapons.vdata; inventory knives keep their own. weapons.vdata still gives the Classic
+  Knife (`weapon_knife_css`) the 1.6 model too (no asset rebuild before the upload); a player with the Classic Knife sees the 1.6 one.
+- `TIMING` off (it logged the script time once a minute). DEBUG flags were already off.
+- Steam descriptions: no AUG / SG 553 zoom (r13), no `!knife`, inventory knives keep their look; the credit line as skink52 edited
+  it on dust2 (the tool now writes it that way for all three).
+- Checks: api 0 problems, tscheck OK, core rules, mock 64 players 300 s on all three maps. Deploy
+  `E:\offload\cs16_deploy_20261205\r16\run_r16.sh` copies `cs16.js` and compiles `cs16.vjs_c` once the r15 nuke build is done
+  and CS2 is closed. Not seen in game.
+- Lighting checks made active: `tools/mapsanity.py --light` (repo root) flags probe volumes over 128 voxels an axis, probe origins
+  in the void (rays leave the map on 2+ sides), moondome faces, env_sky without toolsskybox faces. Run on the pre-r15 vmaps it
+  flags exactly nuke tiles 1, 2, 5, 6 (the inside-out ones), dust2's moondome and missing shell; the r15 vmaps are clean.
+  `build_all.sh` stops on a finding; `tools/probecheck.py` exits 1 on a WRONG volume (run it after each lighting build); the port
+  pipeline's stage C `probes` step lists the same findings in TO CHECK (ba_jail_seaside, mg_kohztec_course and mg_monsoon have
+  probe volumes over the cap).
+
+7 Dec 2026, r15 (skink52: "guns still dark in several areas where they shouldn't be. it seemed to slightly fix it but still
+pretty bad, especially coming out of B side tunnels onto site on dust 2. please determine what EXACTLY is causing it, and correct
+it. we don't need moondomes anymore i think too if each map gets its own skybox").
+How it was found (`tools/probecheck.py` does it for any build now): the compiled probe atlases decoded (Source 2 Viewer CLI, `env_light_probe_volume_atlas*.vtex_c` -> slices; atlas
+x/Y/Z and sizes from the compiled entity lump) and compared with sun rays traced through the 1.6 hull, at eye height over every
+floor, and against Valve's de_dust2.
+- Not the cause: the probes' baked sun. On dust2 it matches the trace on 96-98 % of playable air (misses only on shadow edges);
+  at the B tunnel exit (x -2000, y 1884-1950) the probes say full sun, as the floor does.
+- dust2 at the B tunnel exit: the baked probes are right there (full sun; up-facing fill 0.16-0.30, lower than the open site's
+  0.45-0.6 because the walls hide most of the sunlit ground). A first reading of "no sky light on dust2" (up-facing light under
+  open sky orange, blue/red 0.49) was wrong: dust2's 1.6 sky is pale and its sand bounce about twice nuke's; in shadow, under open
+  sky, the up-facing blue is 0.15 on dust2 and 0.17 on nuke, so the sky light is there. Removing the moondomes and restoring the
+  shell changed dust2's bake by under 10 %. **So the dust2 darkness is not in the baked data**: it comes from how CS2 lights the
+  gun at run time (not readable from the files). **In-game verified fixed by the sky change** (skink52, 7 Dec: "dust2 lighting
+  solved - whatever you did fixed it"): moondome faces / no toolsskybox shell darken guns in walled sunlit spots at run time.
+- **Cause on nuke: four of six r14 tiles baked inside out.** Their origins were in the void outside the map; with "Ignore
+  Unreachable Space" (flood_fill) the bake took the void as the reachable space: playable air read 0.97 shadowed (agreement with the
+  trace 5-32 %). Dust2 and train tiles were fine (95-99 %).
+- Fix (nuke): probe tiles' origins moved into air reachable from the spawns, 48 u from solid, edge fade 0 (`tools/probes.py`).
+- Moondomes removed (skink52's call): moondome meshes out of all three maps (`tools/skyshell.py`; CS2's env_sky on the
+  toolsskybox faces shows each map's 1.6 sky), dust2's toolsskybox shell (gone in the Hammer save of 7 Dec 15:53) copied back. `convert_map.py` builds both the same way; `preview/scene.py` draws the
+  sky on toolsskybox faces. skink52's other dust2 Hammer edits (team_select, light brightness) are kept.
+- Also found, not changed: no CLI build has a cubemap (`cubemaps/env_cubemap_array.vtex` is referenced but only Hammer's in-engine
+  "Bake Cubemaps" makes it); the 1.6 gun materials are metalness 0, roughness 0.8, so it barely shows on them.
+- Deploy `E:\offload\cs16_deploy_20261205\r15\run_r15.sh` (vmaps backed up in `r15\backups`). Final lighting builds rc 0 on all three
+  (dust2 17:21, train 17:30, nuke 17:44, 7 Dec). probecheck sun agreement: dust2 0.950-0.979, train 0.982-0.988, nuke
+  0.977-0.996 on all six tiles (r14: four at 0.05-0.32). dust2 in-game verified by skink52; nuke and train not seen in game.
+
 7 Dec 2026, r14 (skink52: "weapon lighting is inconsistent across map - several areas weapons are dark despite baked shadows
 indicating it should be a lit area"; "update testing doc to prune outdated tests related to multi arena").
 - Cause: CS2 caps one light probe volume at about 128 voxels an axis and widens the voxels to fit. Each arena map had one volume

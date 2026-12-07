@@ -9,8 +9,10 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [ ] Both bomb sites work (plant, defuse, explode); the HUD C4 icon blinks in a site.
 - [ ] (r9) Radar: standing on B (dust2: the tunnels site, west) the minimap says B, on A it says A, on all three maps. Planting
       works on both sites.
-- [ ] (r14) Guns lit evenly: in the sun the gun is bright, in shade darker, and it no longer goes dark a step from a sunlit floor
-      or wall (probe volumes now really 24 u). Note `getpos` of any spot where it still does.
+- [ ] (r15) nuke: guns no longer dark in sunlit places (4 of its 6 probe tiles were baked inside out).
+- [x] (r15) dust2: guns no longer dark out of the B tunnels onto the site (skink52, 7 Dec: fixed by the sky change).
+- [ ] (r15) The sky looks as before on all three maps (CS2's sky on the toolsskybox faces now, no moondome faces): no holes,
+      no grey or black patches where the sky was.
 - [ ] Bots leave spawn and play the map.
 - [ ] `bot_quota 10`, then join: a bot leaves as you take a team (`bot_quota_mode fill`).
 - [ ] `/buy ak47`, `/hud classic`, `/help` work like the `!` forms (on the Slime server too, through SlimeMG).
@@ -25,10 +27,8 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [ ] CS:S HE / flash / smoke: in the hand, the pin and lever come off when thrown, the thrown grenade looks right.
 - [ ] (r13) Flashbang and smoke: the can is solid and round all the way round in your hand, no invisible faces; HE the same.
 - [ ] CS:S C4: in the hand, planting animation, the planted bomb on the ground.
-- [ ] 1.6 knife on the default CT and T knife (first and third person). A player with an inventory knife keeps it; `/knife` gives
-      the 1.6 knife now and every spawn, `/knife` again gives the own knife back next spawn. Does the knife look 1.6 in first person?
-- [ ] (r4) `/knife` with an inventory knife equipped: the 1.6 knife comes as the Classic Knife class (`weapon_knife_css`, its
-      kill feed icon is the Classic Knife's). If you still get your own knife, say so: only a plugin could give it then.
+- [ ] (r16) 1.6 knife on the default CT and T knife (first and third person); an inventory knife keeps its own look. `!knife`
+      does nothing now (removed: it took the knife away and gave nothing back).
 - [ ] (r10) Player models (all 8 classes): heads 2 u lower (shorter neck) and shoulders 4 u up; heads no longer look long, no gap
       or stretch at the collar, no lump at the back of the neck, head hits still land.
 - [ ] (r11) Press F while the class menu is up (in the buy zone): the buy menu opens and you wear a random model of your team.

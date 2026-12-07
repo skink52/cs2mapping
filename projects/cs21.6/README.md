@@ -31,9 +31,8 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   `!rebuy` (all the 1.6 buy names). Every chat command works with `/` as well (`/buy ak47`); on a server with CounterStrikeSharp,
   which hides `/` lines, the SlimeMG plugin passes them on (`MapChatCommands`). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
 - **Weapon models.** The 23 guns are the 1.6 models; the Elites, HE / flash / smoke grenades and C4 are Counter-Strike: Source's;
-  the default CT and T knives are the 1.6 knife. A knife from a player's own inventory keeps its look; `!knife` (or `/knife`) swaps it
-  for the 1.6 knife every spawn until asked again (CS2 hands an inventory knife back for the default knife classes, so this gives the
-  Classic Knife class with the 1.6 model). The P2000, which 1.6 doesn't have, is the 1.6 USP without its silencer. The AUG and SG 553
+  the default CT and T knives are the 1.6 knife. A knife from a player's own inventory keeps its look (the `!knife` swap
+  was removed 7 Dec 2026: CS2 took the knife away and gave nothing back). The P2000, which 1.6 doesn't have, is the 1.6 USP without its silencer. The AUG and SG 553
   zoom as in 1.6 (the view narrows, the gun stays), not with CS2's aim-down-sights.
 - **Damage.** 1.6 weapon damage and range falloff, 1.6 hit groups, 1.6 armour, knife (stab 65, x3 from behind),
   HE grenade, C4 blast and fall damage. CS2 still decides what was hit.
@@ -85,9 +84,15 @@ Copy `out/addon` (without `_gen`) into the addon's content folder and `out/game`
 `game/csgo_addons/mg_cs16` (or `cs16_<map>`), open the map in Hammer and build. Re-running the converter
 on its own output replaces only what it made (vis group `cs16_gen`).
 
+**Lighting checks** (7 Dec 2026: guns went dark in sunlit places three times over). `build_all.sh` stops on any finding of
+`python3 ../../tools/mapsanity.py <map.vmap> --light`: a probe volume over 128 voxels an axis, a probe origin in the void, moondome
+sky faces, an env_sky with no toolsskybox faces. After each lighting build, before deploying or uploading, run
+`python -I tools/probecheck.py <map .vpk> <1.6 .bsp> out/<map>/addon/_gen/maps.json`: it exits 1 when a probe volume's baked sun
+disagrees with the 1.6 map. A map edited in Hammer gets the same `mapsanity --light` before its build.
+
 | File | What it does |
 |---|---|
-| `tools/convert_map.py` | 1.6 BSPs → one `.vmap`: geometry, textures, skies (moondomes), clips, doors, ladders, breakables, decals, lights, spawns (32 per team), buy zones, bomb sites, vis hints, script entities; `_gen/maps.json` for the script |
+| `tools/convert_map.py` | 1.6 BSPs → one `.vmap`: geometry, textures, skies (CS2 env_sky on toolsskybox faces), clips, doors, ladders, breakables, decals, lights, spawns (32 per team), buy zones, bomb sites, vis hints, script entities; `_gen/maps.json` for the script |
 | `tools/goldsrc/` | BSP / WAD readers, texture conversion, clip-hull recovery (`cliphull.c`), vis (`vishints.py`: sky faces hidden inside sky brushes left out, Low hints only where there's air or something drawn) |
 | `tools/hud.py` | the 1.6 HUD and menus for Panorama from the 1.6 sprites, VGUI pictures and `cstrike_english.txt` |
 | `tools/sounds.py` | 1.6 wavs for CS2, the radio events, CS2 weapon events re-pointed at 1.6 sounds |
@@ -95,12 +100,14 @@ on its own output replaces only what it made (vis group `cs16_gen`).
 | `tools/weapons_vdata.py` | the addon's `scripts/weapons.vdata`: CS2's current one with each gun's shot sounds pointed at `cs16.*` events (no CS2 shot before the 1.6 one); `--models` for the 1.6 weapon models (and then 1.6 zoom on the AUG / SG 553: no `aimsight`) |
 | `tools/weapons16.py` | the 1.6 guns (`v_*.mdl` at their idle frame, hands left out) as textured GLBs for the weapon builder, with the CS2 weapon each replaces |
 | `tools/weapons16_build.py` | the 23 1.6 guns as CS2 weapon models: fitted to the stock gun's side silhouette (scale + offset by FFT overlap), centred on its bore, mag / slide / bolt by texture name (a mag texture's pieces outside the stock mag stay put), stray parked parts dropped, back faces on one-sided guns (Galil, FAMAS), the P2000 from the 1.6 USP; writes `weapons16_models.json` for `weapons_vdata.py --models` and a `<gun>_fit.png` each |
-| `tools/items_build.py` | the Elites, HE / flash / smoke grenades and C4 from Counter-Strike: Source (`v_*.mdl`, hands left out) and the 1.6 knife on both default knives and the Classic Knife (what `!knife` gives), each fitted to its stock CS2 skeleton (24 turns + small turns, scale, FFT position over three views; parts by CS:S bone name or the nearest stock part); writes into `out/weapons_build` / `weapons16_models.json` like the guns, and `<item>_fit.png` |
+| `tools/items_build.py` | the Elites, HE / flash / smoke grenades and C4 from Counter-Strike: Source (`v_*.mdl`, hands left out) and the 1.6 knife on both default knives and the Classic Knife, each fitted to its stock CS2 skeleton (24 turns + small turns, scale, FFT position over three views; parts by CS:S bone name or the nearest stock part); writes into `out/weapons_build` / `weapons16_models.json` like the guns, and `<item>_fit.png` |
 | `tools/steam_description.py` | the Steam Workshop description (BBCode) of each arena addon, into its content folder |
 | `preview/ws_*.py`, `ws_view.html` | Workshop page art: icon and gallery renders of each map ([docs/workshop.md](docs/workshop.md)) |
 | `tools/shots.py` | the loading-screen camera shots of an arena addon (T spawn, CT spawn, bomb site A) |
 | `preview/silhouette.py` | front and side silhouette of a converted player model against the 1.6 original (and a stock agent): the shoulder / neck check |
-| `tools/probes.py` | splits a light probe volume into tiles of at most 120 voxels an axis (CS2 widens the voxels of a bigger one); `convert_map.py` uses it, and `probes.py <in.vmap> <out.vmap>` patches an existing map |
+| `tools/probes.py` | light probe volumes in tiles of at most 120 voxels an axis (CS2 widens the voxels of a bigger one), each with its origin in air reachable from the spawns (an origin in the void bakes the tile inside out); `convert_map.py` uses it, and `probes.py <in> <out> <bsp> <maps.json>` re-tiles an existing map |
+| `tools/probecheck.py` | checks a compiled map's baked light probes: per volume, baked sun against a sun ray traced through the 1.6 hull, and the up-facing probe light (decodes with Source 2 Viewer CLI); exit 1 when a volume is WRONG |
+| `tools/skyshell.py` | removes the moondome sky meshes from an existing map and copies the toolsskybox shell back from the build where it is missing |
 | `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
 | `tools/loading.py` | radar overview (the three maps of `mg_cs16`, or both copies of an arena addon), loading screens, map icon |
 | `tools/build.mjs` | joins `src/` into the map script |

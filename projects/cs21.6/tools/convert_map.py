@@ -334,7 +334,7 @@ for M in MAPS:
         n = b.face_normal(fi)
         if name == TX.SKY:
             if fi in unseen_sky: continue
-            sky_faces.append(Face([tuple(p) for p in P], moondome))
+            sky_faces.append(1)       # counted only: the sky is CS2's own (env_sky on toolsskybox), no moondome faces since r15
             sky_shell.append(Face([tuple(p + n * 1.0) for p in P], TOOLS['skybox']))
             vis_polys.append(P + n)
             continue
@@ -348,9 +348,6 @@ for M in MAPS:
         if m: add(m)
     # sky: each face on its own (the faces left after the unseen ones go would otherwise meet only at corners in places,
     # which Hammer's mesh loader tries to repair on load and crashes)
-    for grp in chunked(sky_faces, 4096):
-        m = mesh_from(grp, castshadows=False, islands=True)
-        if m: add(m)
     for grp in chunked(sky_shell, 4096):
         m = mesh_from(grp, castshadows=False, islands=True)
         if m: add(m)
@@ -592,12 +589,14 @@ for M in MAPS:
     mins = np.array(b.models[0]['mins'], np.float64) + off; maxs = np.array(b.models[0]['maxs'], np.float64) + off
     c = (mins + maxs) / 2; h = (maxs - mins) / 2 + 16
     # tiles: CS2 widens the voxels of a volume longer than ~128 of them an axis (tools/probes.py)
-    for k, (tc, th) in enumerate(PR.tiles(c, h, VOXEL)):
+    # (origins in air reachable from the spawns: a tile's origin in the void baked it inside out, nuke r14)
+    R, clear = PR.reach_air(b, off, [np.array(o) + off + (0, 0, 4) for t in spawns for o, _ in spawns[t]], c - h, c + h)
+    for k, (po, mn, mx) in enumerate(PR.place(PR.tiles(c, h, VOXEL), R, clear)):
         pp = dict(PROBE_PROTO or {})
-        pp.update({'targetname': 'cs16_%s_probes_%d' % (key, k + 1), 'box_mins': '%g %g %g' % tuple(-x for x in th),
-                   'box_maxs': '%g %g %g' % tuple(th), 'voxel_size': '%.1f' % VOXEL})
+        pp.update({'targetname': 'cs16_%s_probes_%d' % (key, k + 1), 'box_mins': '%g %g %g' % tuple(mn),
+                   'box_maxs': '%g %g %g' % tuple(mx), 'voxel_size': '%.1f' % VOXEL, 'edge_fade_dists': '0 0 0'})
         pp.pop('classname', None)
-        add(entity('env_combined_light_probe_volume', tc, props=pp, group=GROUP))
+        add(entity('env_combined_light_probe_volume', po, props=pp, group=GROUP))
     # vis: Low over every 256-unit cell holding air players can reach or a drawn face; the rest (solid, the void) is left to
     # the Lowest box over everything below. Same resolution as one Low box over the whole map wherever there's anything to see.
     for e in b.entities[1:]:

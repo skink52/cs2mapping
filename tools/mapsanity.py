@@ -1,8 +1,10 @@
 """Read-only gameplay sanity checks of a .vmap: spawns, floors and headroom, sun / sky, light probes, lightmap resolution, nav seeds, buyzones.
 
-  python mapsanity.py <map.vmap> [--json] [--mode classic|minigame|course|story]
+  python mapsanity.py <map.vmap> [--json] [--mode classic|minigame|course|story] [--light]
 
 Never writes the map. Exit 0 = no errors, 1 = errors. Lines are SEVERITY<tab>CODE<tab>text.
+--light: only the lighting checks (LIGHT_CODES: probe_oversize, probe_origin_void, sky_moondome, sky_shell_missing), exit 1 on any;
+the cs16 arena build (projects/cs21.6/tools/build_all.sh) and stage C step `probes` (probecover.light_checks) run them.
 
   error    spawn_missing        no enabled info_player_terrorist and no info_player_counterterrorist (nobody can join)
   error    spawn_in_floor       a spawn origin on or under the floor plane (cs2-map-mcp found CS2 rejects it: "all teams are full")
@@ -16,6 +18,13 @@ Never writes the map. Exit 0 = no errors, 1 = errors. Lines are SEVERITY<tab>COD
   warning  sky_missing          no env_sky and no sky material on any mesh
   warning  probe_missing        no light probe volume (players and weapons render near black)
   warning  probe_uncovered      spawns outside every light probe volume
+  warning  probe_oversize       a probe volume over 128 voxels on an axis: CS2 widens its voxels to fit (cs16 r14: 24 u asked, 33-55 u baked)
+  warning  probe_origin_void    a probe volume's origin outside its own box or in the void (rays from it leave the map on 2+ sides): with
+                                "Ignore Unreachable Space" (flood_fill) the bake fills from the origin and the volume comes out inside
+                                out, guns dark where the sun is (cs16 r15, nuke)
+  warning  sky_moondome         faces with a *_moondome material: guns go dark in walled sunlit spots in game (cs16 r15, dust2);
+                                put toolsskybox on those faces and let env_sky draw the sky
+  warning  sky_shell_missing    an env_sky but no toolsskybox face: nothing for CS2 to draw the sky on (cs16 r15, dust2 after a Hammer save)
   info     lightmapres_missing  no toolslightmapres volume (the bake picks a default resolution)
   info     nav_seed_missing     no point_nav_walkable / func_nav_markup WALKABLESEED (bots get no nav mesh)
   info     buyzone_uncovered    a func_buyzone exists but some spawns of its team stand outside every buyzone
@@ -38,12 +47,16 @@ NONSOLID_MATS = ('toolstrigger', 'toolslightmapres', 'toolshint', 'toolsskip', '
                  'toolsskybox', 'toolsblocklight', 'toolsoccluder', 'toolsbuyzone', 'toolsaudio', 'toolsnoportal', 'toolsclip_vphysics',
                  'toolsdotted', 'toolsbullet', 'toolsblockbullets', 'toolswater')
 PROBE_CLASSES = ('env_light_probe_volume', 'env_combined_light_probe_volume')
+PROBE_MAX_VOX = 128           # CS2 keeps about this many voxels an axis per volume (cs16 r14, 7 Dec 2026)
+SKY_MATS = ('toolsskybox', 'moondome', 'sky')   # faces that close the map off at the sky (for the probe origin ray test)
 SPAWN_CLASSES = {2: 'info_player_terrorist', 3: 'info_player_counterterrorist'}
 SEV = {'spawn_missing': 'error', 'spawn_in_floor': 'error', 'spawn_low': 'warning', 'team_missing': 'warning', 'spawn_not_on_floor': 'warning', 'spawn_headroom': 'warning',
        'spawn_too_close': 'warning', 'spawn_count': 'warning', 'sun_missing': 'warning', 'sky_missing': 'warning',
-       'probe_missing': 'warning', 'probe_uncovered': 'warning', 'lightmapres_missing': 'info', 'nav_seed_missing': 'info',
+       'probe_missing': 'warning', 'probe_uncovered': 'warning', 'probe_oversize': 'warning', 'probe_origin_void': 'warning',
+       'sky_moondome': 'warning', 'sky_shell_missing': 'warning', 'lightmapres_missing': 'info', 'nav_seed_missing': 'info',
        'buyzone_uncovered': 'info', 'bombsite_missing': 'info'}
 CELL = 64.0
+LIGHT_CODES = ('probe_oversize', 'probe_origin_void', 'sky_moondome', 'sky_shell_missing')
 
 
 def _vec(s, default=(0.0, 0.0, 0.0)):
@@ -146,6 +159,36 @@ def ceiling_above(tris, p, foot=18.0, height=72.0):
     return low
 
 
+def enclosing_triangles(m):
+    """numpy (N, 3, 3) of the faces that close the map off: solid faces plus sky faces (toolsskybox, moondome)"""
+    import numpy as np
+    tris = []
+    def visit(node, owner_cls):
+        t = m.type(node)
+        if t == b'CMapEntity': owner_cls = m.cls(node).lower()
+        if t == b'CMapMesh' and not (owner_cls and owner_cls.startswith(NONSOLID_CLASSES)):
+            for mat, loop in mesh_faces(m, node):
+                ml = mat.lower()
+                if len(loop) < 3 or (any(x in ml for x in NONSOLID_MATS) and not any(x in ml for x in SKY_MATS)): continue
+                for i in range(1, len(loop) - 1): tris.append((loop[0], loop[i], loop[i + 1]))
+        for c in m.children(node): visit(c, owner_cls)
+    visit(m.world, '')
+    return np.array(tris, float).reshape(-1, 3, 3)
+
+
+def ray_escapes(T, p, dirs=((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))):
+    """the directions in which a ray from p hits none of the triangles T (Moller-Trumbore)"""
+    import numpy as np
+    if not len(T): return list(dirs)
+    p = np.asarray(p, float); e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]; s = p - T[:, 0]; out = []
+    for d in dirs:
+        d = np.asarray(d, float); h = np.cross(d, e2); a = np.einsum('ij,ij->i', e1, h)
+        ok = np.abs(a) > 1e-9; f = np.where(ok, 1.0 / np.where(ok, a, 1), 0)
+        u = f * np.einsum('ij,ij->i', s, h); q = np.cross(s, e1); v = f * (q @ d); t = f * np.einsum('ij,ij->i', e2, q)
+        if not np.any(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-3)): out.append(tuple(d))
+    return out
+
+
 def _box_of(m, e):
     """world box of a volume entity: its mesh bounds, else origin + box_mins / box_maxs"""
     b = m.bounds(e)
@@ -227,6 +270,30 @@ def check(m, mode='minigame', min_spawns=None):
         boxes = [_box_of(m, e) for e in probes]
         out = [p for team in spawns for _, p in spawns[team] if not any(_inside(p, b, 1.0) for b in boxes)]
         if out: add('probe_uncovered', '%d of %d spawns are outside every light probe volume (first at %s)' % (len(out), sum(len(v) for v in spawns.values()), ' '.join('%g' % round(x) for x in out[0])))
+        T = None
+        for e, b in zip(probes, boxes):
+            nm = m.name(e) or m.cls(e)
+            try: vs = float(m.P(e, 'voxel_size', '') or 0)
+            except ValueError: vs = 0
+            if vs > 0:
+                n = [(b[1][i] - b[0][i]) / vs for i in range(3)]
+                if max(n) > PROBE_MAX_VOX:
+                    add('probe_oversize', '%s: %s voxels of %g u; CS2 keeps about %d an axis and widens the voxels (split it: projects/cs21.6/tools/probes.py tiles)'
+                        % (nm, 'x'.join('%d' % round(x) for x in n), vs, PROBE_MAX_VOX), e)
+            o = m.origin(e)
+            if not _inside(o, b, 1.0):
+                add('probe_origin_void', '%s: origin %s is outside its own box' % (nm, ' '.join('%g' % round(x) for x in o)), e); continue
+            if m.P(e, 'flood_fill', '1') in ('0', 'false'): continue
+            if T is None: T = enclosing_triangles(m)
+            esc = ray_escapes(T, o)
+            if len(esc) >= 2:   # one open side is a hole or an open roof (seaside, nuke tile 3 baked fine); two is outside the map
+                add('probe_origin_void', '%s: origin %s is in the void (a ray toward %s leaves the map); move it into air players reach'
+                    % (nm, ' '.join('%g' % round(x) for x in o), ' '.join('%d,%d,%d' % d for d in esc[:2])), e)
+    mesh_mats = [mat.lower() for n, _ in m.walk() if m.type(n) == b'CMapMesh' for mat in _mats(m, n)]
+    dome = sorted({x for x in mesh_mats if x.endswith('_moondome.vmat')})
+    if dome: add('sky_moondome', 'faces with %s: guns go dark in walled sunlit spots; use toolsskybox + env_sky (projects/cs21.6/tools/skyshell.py)' % ', '.join(dome))
+    if by_cls['env_sky'] and not any('toolsskybox' in x for x in mesh_mats):
+        add('sky_shell_missing', 'env_sky but no toolsskybox face: the sky has nothing to draw on')
     if not any('toolslightmapres' in mat.lower() for n, _ in m.walk() if m.type(n) == b'CMapMesh' for mat in _mats(m, n)):
         add('lightmapres_missing', 'no toolslightmapres volume')
     seeds = by_cls['point_nav_walkable'] + [e for e in by_cls['func_nav_markup'] if 'walkableseed' in m.P(e, 'navProperty_NavGen', '').lower()]
@@ -261,9 +328,13 @@ def main(argv=None):
     ap.add_argument('vmap'); ap.add_argument('--json', action='store_true')
     ap.add_argument('--mode', default='minigame', choices=['classic', 'minigame', 'course', 'story'])
     ap.add_argument('--min-spawns', type=int)
+    ap.add_argument('--light', action='store_true', help='only the lighting checks; exit 1 on any finding')
     a = ap.parse_args(argv)
     try:
         res = run(a.vmap, a.mode, a.min_spawns)
+        if a.light:
+            fl = [f for f in res['findings'] if f['code'] in LIGHT_CODES]
+            res.update(findings=fl, errors=len(fl), warnings=0, counts=dict(collections.Counter('light/' + f['code'] for f in fl)))
     except (OSError, ValueError, AssertionError, StopIteration) as ex:
         print('cannot read %s: %s' % (a.vmap, ex), file=sys.stderr); return 2
     if isinstance(res, dict):

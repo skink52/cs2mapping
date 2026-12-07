@@ -4,6 +4,8 @@ func_breakable and func_brush meshes that don't move (not parented to a door, mo
 from env_combined_light_probe_volume, not lightmaps. Any part of their mesh outside a probe volume is lit wrongly.
 
 run(m, c, fix=False): reports every such entity whose mesh bounds aren't fully inside one probe volume (stage C step `probes`).
+It also puts mapsanity's lighting findings in the cleanup list (light_checks): probe volumes over 128 voxels an axis, probe origins in
+the void, moondome sky faces, env_sky without toolsskybox faces. Each gave guns dark in sunlit places on the cs16 arena maps (7 Dec 2026).
 With fix=True (stage D pass `probecover`) it adds a probe volume around each group of uncovered entities instead.
 """
 import vmapedit as V
@@ -25,7 +27,16 @@ def probe_boxes(m):
         if a and b: out.append(([o[k] + a[k] for k in range(3)], [o[k] + b[k] for k in range(3)]))
     return out
 
+def light_checks(m, c):
+    import mapsanity as MS
+    try: found = [f for f in MS.check(m) if f['code'] in MS.LIGHT_CODES]
+    except Exception as ex:   # a check that cannot read the map must not stop the stage
+        c.log.append('probes: lighting checks skipped (%s)' % ex); return
+    for f in found: c.todo.append('lighting %s: %s' % (f['code'], f['text']))
+    if not found: c.log.append('probes: lighting checks clean (probe volume sizes, probe origins, sky faces)')
+
 def run(m, c, fix=False):
+    if not fix: light_checks(m, c)
     names = {}
     for e in m.entities():
         if m.name(e): names.setdefault(m.name(e).lower(), []).append(e)
