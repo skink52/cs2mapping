@@ -15,8 +15,8 @@ part of the building/import pipeline ... make sure it's an active check for maps
 - Steam descriptions: no AUG / SG 553 zoom (r13), no `!knife`, inventory knives keep their look; the credit line as skink52 edited
   it on dust2 (the tool now writes it that way for all three).
 - Checks: api 0 problems, tscheck OK, core rules, mock 64 players 300 s on all three maps. Deploy
-  `E:\offload\cs16_deploy_20261205\r16\run_r16.sh` copies `cs16.js` and compiles `cs16.vjs_c` once the r15 nuke build is done
-  and CS2 is closed. Not seen in game.
+  `E:\offload\cs16_deploy_20261205\r16\run_r16.sh` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at
+  17:45 7 Dec (0 failed). Not seen in game.
 - Lighting checks made active: `tools/mapsanity.py --light` (repo root) flags probe volumes over 128 voxels an axis, probe origins
   in the void (rays leave the map on 2+ sides), moondome faces, env_sky without toolsskybox faces. Run on the pre-r15 vmaps it
   flags exactly nuke tiles 1, 2, 5, 6 (the inside-out ones), dust2's moondome and missing shell; the r15 vmaps are clean.
