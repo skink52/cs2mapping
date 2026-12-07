@@ -72,6 +72,17 @@
   rest of that mesh is gone too. The 6 **bhop pads** that killed do 25 damage (never the last hit point) and send the player to `port_bhop_back` on the ramp
   before them; their trigger_hurts are out, the io script does it. The **waterfalls** are see-through again (20 %, as in CS:GO). Pads simulated only.
   Full compile 1 Dec 00:48, not played. The VPK grew 31.1 -> 38.3 MB, nearly all from the added props (spikes, branches, bushes) and their light data.
+- 2026-12-07 (`tools/probefix.py`, lighting build): **shadows on the boulder walls through solid walls** (skink52, around (-2392, -4213, -1738)).
+  The six `mg_kohztec_course_boulder_wall` func_brushes are lit from light probes. The volume over the boulder run had its origin in the
+  void and 9 of the 10 small volumes round the boulders (added after 30 Nov, 1 voxel wide) had theirs inside a boulder or the rock; with
+  "Ignore Unreachable Space" the bake fills from the origin, so those probes came out inside out. The 11 volumes are now one at 24 u
+  (114 x 15 x 78 voxels, Priority High) with its origin in the run at (-2300, -4128, -1680). The whole-map volume (236 x 245 x 91 voxels of
+  48 u, over CS2's ~128 cap: it compiled at 123 x 128 x 47, probes about 90 u apart) is 6 tiles; 3 probe-cover / water volumes with origins in
+  the rock (one at (1200, -2112, -240) had baked no light at all) got origins in air. `tools/probebake.py` on the old build: the boulder and
+  boulder-run volumes' probes were all 0.000. Lighting build 7 Dec 19:29 (10.5 min): every volume lit, the boulder-run volume 0.086, no black
+  air probes. Probe light elsewhere reads several times lower than in skink52's 18:58 build (same atlas format and medians; cause not
+  known): check players and guns in the start rooms look as bright as before. Backup `E:\offload\probefix_20261207\mg_kohztec_course.vmap.bak_probefix_20261207` (has skink52's edits up to 7 Dec 18:57).
+  **Not yet seen in game.**
 
 ## What the cleanup did
 

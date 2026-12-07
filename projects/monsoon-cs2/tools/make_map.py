@@ -106,6 +106,13 @@ def main(src, out_vmap, out_addon, prev=None):
                       extra_refs=[G.NAVATTR, G.LMRES, TER.CLIP, TER.NODRAW, TER.SKYBOX],
                       entities_json=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(out_vmap)), '..', '..', 'entities.json')))      # out/entities.json (the mock reads it)
     L.export(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(out_vmap)), '..', '..', 'layout.json')))
+    # light probe volumes the bake gets right (7 Dec 2026): valley_probe (203 voxels) and far_probe_0/1 (137) were over CS2's ~128-voxel
+    # cap, so their probes were baked further apart than asked; the karst, tunnel and water volumes had their origin inside rock, and with
+    # flood_fill a volume bakes from its origin. The repo's tools/probefix.py tiles them and moves origins into open air (its own process:
+    # it uses the repo's dmx.py, not this folder's).
+    import subprocess
+    pf = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'probefix.py'))
+    subprocess.run([sys.executable, '-I', pf, out_vmap, out_vmap + '.probefix'], check=True); os.replace(out_vmap + '.probefix', out_vmap)
     stamp('done: %d entities' % sum(counts.values()))
 
 

@@ -7,12 +7,12 @@ Writes changed files to <local_root>/out/<addon>/... (content), <local_root>/out
 and <local_root>/out/<addon>_result.json (log, TO CHECK lines, file list, CS:GO archives still needed).
 Step keys, in run order (run_pass.py takes any of them): merge, io, wall, equip, push, cmd, roundcfg, score, speed, gravity,
 dead, trigmat, trigsplit, toolpaths, rendermode, renderamt, steam, fire, particles, sounds, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces,
-sky, skyvis, vis, beams, lights, alpha, probes, waterprobe, radar, assets, matflags, origindup (report only), droppedio
+sky, skyvis, vis, beams, lights, alpha, waterprobe, probefix, probes, radar, assets, matflags, origindup (report only), droppedio
 (+ overlaydepth, physpush, nullparams when asked; nullparams always runs with io). daylight is a stage_d.py pass only.
 """
 import os, re, sys, json, math, glob, collections, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx, vmf as vmfmod, vmapedit as V, gen_script, repair, firefx, particles, splitfaces, waterprobe, assets, vpk, sky as skymod, beams as beammod, lighting, radar, skyvis, visfit, gravity, texfix, probecover, soundscripts, steam, physpush, physlaunch, droppedio, ovlquad, ropes, texlights, postfx, daylight, smokestack, momentum, jsapi, csgocompat
+import dmx, vmf as vmfmod, vmapedit as V, gen_script, repair, firefx, particles, splitfaces, waterprobe, probefix, assets, vpk, sky as skymod, beams as beammod, lighting, radar, skyvis, visfit, gravity, texfix, probecover, soundscripts, steam, physpush, physlaunch, droppedio, ovlquad, ropes, texlights, postfx, daylight, smokestack, momentum, jsapi, csgocompat
 
 CS2 = os.environ.get('CS2_ROOT') or r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
 
@@ -1031,7 +1031,7 @@ def run(addon, root, passes=None):
     c = Ctx(addon, root)
     vp = os.path.join(c.content, 'maps', addon + '.vmap')
     m = V.Map(vp)
-    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'probes', 'waterprobe', 'radar', 'assets', 'matflags', 'matscroll', 'compat', 'physboxmass', 'origindup', 'droppedio']
+    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'waterprobe', 'probefix', 'probes', 'radar', 'assets', 'matflags', 'matscroll', 'compat', 'physboxmass', 'origindup', 'droppedio']
     c.steps = steps
     if 'merge' in steps: merge_prefabs(m, c)
     vmfp = os.path.join(root, 'source1', 'maps', addon + '.vmf')
@@ -1100,8 +1100,9 @@ def run(addon, root, passes=None):
     if 'underwaterfog' in steps: postfx.underwater(m, c)            # opt-in, after water: a vpost per CS:GO water fog colour
     if 'lights' in steps: lighting.run(m, c)
     if 'alpha' in steps and c.src: assets.fix_alpha(m, c)
-    if 'probes' in steps: probecover.run(m, c)
     if 'waterprobe' in steps: waterprobe.run(m, c)
+    if 'probefix' in steps: probefix.run(m, c)                       # tiles over the voxel cap, origins into open air (7 Dec 2026)
+    if 'probes' in steps: probecover.run(m, c)                        # after probefix: its lighting checks report what is left
     if 'radar' in steps: radar.run(m, c, tex=radar.textures_for(c))
     if 'assets' in steps and c.src:
         assets.fix_materials(m, c, c.cs2v, c.src.vpk, c.src.arcs)

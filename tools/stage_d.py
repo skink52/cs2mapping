@@ -3,6 +3,7 @@
 python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alpha, radar, daylight, skyvis, visfit, visfit_lower, visfit_lean, gravity, roundend (game_round_end / player_weaponstrip -> io script), weaponmodels (CS:GO w_ weapon props -> CS2 weapon models), playercolor (!activator Color -> io script SetColor), envglobal (env_global + logic_autos reading a global state -> io script),
         overlayfix (rebuild placeholder overlay quads), overlaydepth (same + projection depth 8 on every overlay), facescale, matflags, matscroll (TextureScroll materials scroll: unlit),
         probes (report static func_breakable/func_brush outside probe volumes), probecover (add volumes for them),
+        probefix (probe volumes over CS2's ~128-voxel cap tiled, origins in the void or in solid moved into open air; also runs after every pass that adds volumes),
         lightbright (rebuild light brightness from the VMF: the importer's brightness = nan / too dim), relight (delete every light and rebuild it
         from the VMF; run before lights), equipitems (item_* out of equip slots),
         steam (env_steam -> particles), soundscripts (Source 1 soundscript names -> same-named soundevents), physpush (players push physics props by mass),
@@ -34,7 +35,7 @@ Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/conte
 """
 import os, re, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import tesla, probefill, repair, firefx, splitfaces, waterprobe, vmapedit as V, stage_c, gameui, beams, lighting, assets, vpk, radar, daylight, skyvis, visfit, gravity, texfix, probecover, steam, soundscripts, physpush, physlaunch, droppedio, ovlquad, ventlight, doorsolid, watervol, ropes, particles, roundend, texlights, postfx, smokestack, momentum, blendpaint, jsapi, csgocompat
+import tesla, probefill, probefix, repair, firefx, splitfaces, waterprobe, vmapedit as V, stage_c, gameui, beams, lighting, assets, vpk, radar, daylight, skyvis, visfit, gravity, texfix, probecover, steam, soundscripts, physpush, physlaunch, droppedio, ovlquad, ventlight, doorsolid, watervol, ropes, particles, roundend, texlights, postfx, smokestack, momentum, blendpaint, jsapi, csgocompat
 
 def run(addon, root, passes):
     c = stage_c.Ctx(addon, root)
@@ -145,6 +146,7 @@ def run(addon, root, passes):
     if 'alpha' in passes and c.src: assets.fix_alpha(m, c)
     if 'daylight' in passes: daylight.run(m, c)
     if 'probecover' in passes or 'probes' in passes: probecover.run(m, c, fix='probecover' in passes)
+    if any(p in passes for p in ('probefix', 'probecover', 'probefill', 'probedetail', 'waterprobe', 'water')): probefix.run(m, c)   # after every pass that adds volumes
     if 'radar' in passes: radar.run(m, c, tex=radar.textures_for(c))
     if 'gravity' in passes:
         gravity.run(m, c)

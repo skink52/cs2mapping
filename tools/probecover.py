@@ -5,8 +5,10 @@ from env_combined_light_probe_volume, not lightmaps. Any part of their mesh outs
 
 run(m, c, fix=False): reports every such entity whose mesh bounds aren't fully inside one probe volume (stage C step `probes`).
 It also puts mapsanity's lighting findings in the cleanup list (light_checks): probe volumes over 128 voxels an axis, probe origins in
-the void, moondome sky faces, env_sky without toolsskybox faces. Each gave guns dark in sunlit places on the cs16 arena maps (7 Dec 2026).
-With fix=True (stage D pass `probecover`) it adds a probe volume around each group of uncovered entities instead.
+the void or inside solid, moondome sky faces, env_sky without toolsskybox faces. Each gave guns dark in sunlit places on the cs16 arena
+maps, or shadows through walls on mg_kohztec_course's boulder walls (7 Dec 2026); stage C step `probefix` fixes the probe ones first.
+With fix=True (stage D pass `probecover`) it adds a probe volume around each group of uncovered entities instead (its origin starts at
+the box centre; stage D runs probefix after it, which moves it into open air).
 """
 import vmapedit as V
 

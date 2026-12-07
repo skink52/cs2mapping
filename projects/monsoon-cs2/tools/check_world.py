@@ -261,6 +261,14 @@ def main(path, plot=None, box=None):
     for m_, c_ in outside.most_common(10): print('    %4d x %s' % (c_, m_))
     for w_ in worst_out: print('    e.g. %s at %s (corner z %d)' % w_)
     if outside: fails.append('probe coverage')
+    # ---- 9 lighting checks of the repo's tools/mapsanity.py --light (7 Dec 2026): probe volumes under the voxel cap, origins in open air,
+    # the sky on toolsskybox faces. make_map runs tools/probefix.py; this fails if a volume still needs it.
+    import subprocess
+    ms = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'mapsanity.py'))
+    r_ = subprocess.run([sys.executable, '-I', ms, path, '--light'], capture_output=True, text=True)
+    print('9 lighting: ' + (r_.stdout.strip().splitlines() or ['no output'])[-1])
+    for l_ in r_.stdout.splitlines()[:-1]: print('    ' + l_)
+    if r_.returncode: fails.append('lighting (python tools/probefix.py)')
     # ---- 6 counts
     cc = Counter(r['cls'] for r in rows)
     print('6 classes: ' + ', '.join('%s %d' % kv for kv in cc.most_common()))

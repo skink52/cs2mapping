@@ -3,7 +3,7 @@
   python mapsanity.py <map.vmap> [--json] [--mode classic|minigame|course|story] [--light]
 
 Never writes the map. Exit 0 = no errors, 1 = errors. Lines are SEVERITY<tab>CODE<tab>text.
---light: only the lighting checks (LIGHT_CODES: probe_oversize, probe_origin_void, sky_moondome, sky_shell_missing), exit 1 on any;
+--light: only the lighting checks (LIGHT_CODES: probe_oversize, probe_origin_void, probe_origin_solid, sky_moondome, sky_shell_missing), exit 1 on any;
 the cs16 arena build (projects/cs21.6/tools/build_all.sh) and stage C step `probes` (probecover.light_checks) run them.
 
   error    spawn_missing        no enabled info_player_terrorist and no info_player_counterterrorist (nobody can join)
@@ -22,6 +22,9 @@ the cs16 arena build (projects/cs21.6/tools/build_all.sh) and stage C step `prob
   warning  probe_origin_void    a probe volume's origin outside its own box or in the void (rays from it leave the map on 2+ sides): with
                                 "Ignore Unreachable Space" (flood_fill) the bake fills from the origin and the volume comes out inside
                                 out, guns dark where the sun is (cs16 r15, nuke)
+  warning  probe_origin_solid   a flood-filled probe volume's origin inside solid (rays from it hit back faces on 2+ sides): the same
+                                inside-out bake (mg_kohztec_course boulder walls shadowed through solid walls, 7 Dec 2026);
+                                tools/probefix.py moves origins into open air and tiles oversize volumes
   warning  sky_moondome         faces with a *_moondome material: guns go dark in walled sunlit spots in game (cs16 r15, dust2);
                                 put toolsskybox on those faces and let env_sky draw the sky
   warning  sky_shell_missing    an env_sky but no toolsskybox face: nothing for CS2 to draw the sky on (cs16 r15, dust2 after a Hammer save)
@@ -52,11 +55,11 @@ SKY_MATS = ('toolsskybox', 'moondome', 'sky')   # faces that close the map off a
 SPAWN_CLASSES = {2: 'info_player_terrorist', 3: 'info_player_counterterrorist'}
 SEV = {'spawn_missing': 'error', 'spawn_in_floor': 'error', 'spawn_low': 'warning', 'team_missing': 'warning', 'spawn_not_on_floor': 'warning', 'spawn_headroom': 'warning',
        'spawn_too_close': 'warning', 'spawn_count': 'warning', 'sun_missing': 'warning', 'sky_missing': 'warning',
-       'probe_missing': 'warning', 'probe_uncovered': 'warning', 'probe_oversize': 'warning', 'probe_origin_void': 'warning',
+       'probe_missing': 'warning', 'probe_uncovered': 'warning', 'probe_oversize': 'warning', 'probe_origin_void': 'warning', 'probe_origin_solid': 'warning',
        'sky_moondome': 'warning', 'sky_shell_missing': 'warning', 'lightmapres_missing': 'info', 'nav_seed_missing': 'info',
        'buyzone_uncovered': 'info', 'bombsite_missing': 'info'}
 CELL = 64.0
-LIGHT_CODES = ('probe_oversize', 'probe_origin_void', 'sky_moondome', 'sky_shell_missing')
+LIGHT_CODES = ('probe_oversize', 'probe_origin_void', 'probe_origin_solid', 'sky_moondome', 'sky_shell_missing')
 
 
 def _vec(s, default=(0.0, 0.0, 0.0)):
@@ -270,7 +273,7 @@ def check(m, mode='minigame', min_spawns=None):
         boxes = [_box_of(m, e) for e in probes]
         out = [p for team in spawns for _, p in spawns[team] if not any(_inside(p, b, 1.0) for b in boxes)]
         if out: add('probe_uncovered', '%d of %d spawns are outside every light probe volume (first at %s)' % (len(out), sum(len(v) for v in spawns.values()), ' '.join('%g' % round(x) for x in out[0])))
-        T = None
+        T = F = None
         for e, b in zip(probes, boxes):
             nm = m.name(e) or m.cls(e)
             try: vs = float(m.P(e, 'voxel_size', '') or 0)
@@ -278,7 +281,7 @@ def check(m, mode='minigame', min_spawns=None):
             if vs > 0:
                 n = [(b[1][i] - b[0][i]) / vs for i in range(3)]
                 if max(n) > PROBE_MAX_VOX:
-                    add('probe_oversize', '%s: %s voxels of %g u; CS2 keeps about %d an axis and widens the voxels (split it: projects/cs21.6/tools/probes.py tiles)'
+                    add('probe_oversize', '%s: %s voxels of %g u; CS2 keeps about %d an axis and widens the voxels (tools/probefix.py tiles it)'
                         % (nm, 'x'.join('%d' % round(x) for x in n), vs, PROBE_MAX_VOX), e)
             o = m.origin(e)
             if not _inside(o, b, 1.0):
@@ -287,8 +290,14 @@ def check(m, mode='minigame', min_spawns=None):
             if T is None: T = enclosing_triangles(m)
             esc = ray_escapes(T, o)
             if len(esc) >= 2:   # one open side is a hole or an open roof (seaside, nuke tile 3 baked fine); two is outside the map
-                add('probe_origin_void', '%s: origin %s is in the void (a ray toward %s leaves the map); move it into air players reach'
+                add('probe_origin_void', '%s: origin %s is in the void (a ray toward %s leaves the map); move it into air players reach (tools/probefix.py)'
                     % (nm, ' '.join('%g' % round(x) for x in o), ' '.join('%d,%d,%d' % d for d in esc[:2])), e)
+                continue
+            if F is None:
+                import probefix; F = probefix.Faces(m)
+            if F.state(o)[0] == 'solid':
+                add('probe_origin_solid', '%s: origin %s is inside solid (rays from it hit back faces); move it into open air (tools/probefix.py)'
+                    % (nm, ' '.join('%g' % round(x) for x in o)), e)
     mesh_mats = [mat.lower() for n, _ in m.walk() if m.type(n) == b'CMapMesh' for mat in _mats(m, n)]
     dome = sorted({x for x in mesh_mats if x.endswith('_moondome.vmat')})
     if dome: add('sky_moondome', 'faces with %s: guns go dark in walled sunlit spots; use toolsskybox + env_sky (projects/cs21.6/tools/skyshell.py)' % ', '.join(dome))
