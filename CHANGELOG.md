@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-07 [cs16] r14: weapons dark in lit spots: CS2 caps a light probe volume at about 128 voxels an axis and had widened the arena maps' 24 u probes to 33-55 u; `tools/probes.py` tiles each volume (4 / 4 / 6 tiles), the three addon vmaps patched in place and final-lit; probe volume cap added to cs2-gotchas; cs21.6 TESTING.md pruned of the two-arena checks.
 - 2026-12-06 [cs16] r13: grenade body fill on the right axis (r12's strip went in tilted: the axis now comes from the body wall's normals, not the lever and ring) and the HE fuse left alone; AUG / SG 553 have no zoom (`weapons_vdata.py` `NO_ZOOM`: no `aimsight`, `m_nZoomLevels` 0). Deployed to the three arena addons and compiled.
 - 2026-12-06 [cs16] r12: FAMAS / Galil handguard filled on the player's side (`build_weapon.py` `mirror_missing` `mode: coverage`: mirror wherever the other side has nothing in front); CS:S flash / smoke / HE bodies get the strip the hand covered copied in (`items_build.py` `fill_gap`); AUG / SG 553 back on CS2's scope (dropping `aimsight` gave no zoom in CS2). Deployed to the three arena addons and compiled.
 - 2026-12-06 [cs16] r11: closing the class menu without a pick (F over it opens the buy menu, cancel, !close, death) gives a random model of the team instead of none; mock scenario `classf`.

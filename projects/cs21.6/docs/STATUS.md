@@ -5,6 +5,21 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+7 Dec 2026, r14 (skink52: "weapon lighting is inconsistent across map - several areas weapons are dark despite baked shadows
+indicating it should be a lit area"; "update testing doc to prune outdated tests related to multi arena").
+- Cause: CS2 caps one light probe volume at about 128 voxels an axis and widens the voxels to fit. Each arena map had one volume
+  over the whole map at `voxel_size 24`; the compiled atlases were 116x132x24 (dust2), 132x124x32 (train), 132x72x20 (nuke), so
+  the probes were really about 43 u, 33 u and 55 u apart (nuke worse than the old 48). Valve's de_dust2 atlas is 192x176x120
+  (many volumes), so the cap is per volume.
+- Fix: `tools/probes.py` splits the box into tiles of at most 120 voxels an axis, 64 u overlap (dust2 and train 4 tiles, nuke 6);
+  `convert_map.py` builds them, and `probes.py <in> <out>` patched the three addon vmaps in place (Hammer edits kept, the
+  vmaps backed up to `E:\offload\cs16_deploy_20261205\r14\backups`). Final lighting builds: `r14\run_r14.sh` 16:06-16:33 7 Dec, rc 0 on
+  all three (only the known train ladder errors). Compiled atlases now 216x124x88 (dust2), 92x176x80 (train), 108x176x144 (nuke)
+  voxels: 2.4M / 1.3M / 2.7M probes, which is the full 24 u (before 0.37M / 0.52M / 0.19M). Not seen in game.
+- Not changed: the second suspect from the 5 Dec diagnosis (func_brush rails casting real-time shadows); look at it if guns are
+  still dark in places.
+- TESTING.md pruned: the two-arena checks and the items r9-r13 replaced are gone.
+
 6 Dec 2026, r13 (skink52, screenshots: "got flashbang mesh fill angles wrong? same with smoke"; "aug zoom is how it was before,
 zooms but image isn't sharp and scope is in view. maybe just remove zoom from both aug and sg556").
 - Grenades: r12's copied strip went in tilted (wide at the top, sticking out at the bottom): the axis came from all the
@@ -302,7 +317,7 @@ planted (`mp_plant_c4_anywhere 0`), bots lose their bomb objective (they'd only 
 rounds' bomb win paths stop working. Remove them only if the C4 is replaced by a scripted bomb (TESTING.md item 3 asks whether
 two bombs can be planted at once on two maps; that is the case that would need it).
 
-### Weapon lighting (diagnosis; nothing changed)
+### Weapon lighting (diagnosis, 5 Dec; r14 found the real voxel size, see Resume here)
 The sun is `directlight 3` = **Stationary** (CS2 `lights2.fgd`: dynamic direct light with baked shadows); the 104 `light_omni2` are
 Static. A weapon or player is lit by the light-probe grid, not the lightmap: Stationary sun shadow on dynamic objects comes from the
 probe volume's baked direct-shadow texture (`lightprobetexture_dlshd`) and the static lights from its baked probes, at the volume's

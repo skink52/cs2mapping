@@ -5,7 +5,8 @@ bomb sites; both keep the 1.6 x,y and radar, the gap keeps the upper copy's sun 
 usage: python3 tools/convert_map.py <template.vmap> <cstrike dir> <valve dir> <addon out dir> [out.vmap]
   env CS16_MAPS   comma list of map keys to convert (dust2, train, nuke; default all three side by side)
   env CS16_STACK  copies of each map, stacked in z (default 1). Copies are keyed lower / upper (2) or <key>1.. (more).
-  env CS16_VOXEL  light probe voxel size (default 48; the stacked addons use 24 for weapon and player lighting near walls)
+  env CS16_VOXEL  light probe voxel size (default 48; the arena addons use 24 for weapon and player lighting near walls); the
+                  volume is split into tiles of at most 120 voxels an axis (tools/probes.py: CS2 widens bigger ones)
 
   template.vmap  the addon's Hammer template map (keeps its lighting entities, team intro, end of match, nav settings)
   cstrike dir    Half-Life/cstrike (maps, WADs, gfx/env skies); valve dir: Half-Life/valve (halflife.wad, decals.wad)
@@ -24,6 +25,7 @@ from dmx9 import T_STRING, T_VEC3, T_QANGLE
 from bsp import BSP
 import textures as TX
 import vishints as VH
+import probes as PR
 import meshlib as ML
 from meshlib import Face, polymesh, mapmesh, entity, box_faces
 
@@ -589,10 +591,13 @@ for M in MAPS:
     # probe volume and vis hints over the map
     mins = np.array(b.models[0]['mins'], np.float64) + off; maxs = np.array(b.models[0]['maxs'], np.float64) + off
     c = (mins + maxs) / 2; h = (maxs - mins) / 2 + 16
-    pp = dict(PROBE_PROTO or {})
-    pp.update({'targetname': 'cs16_%s_probes' % key, 'box_mins': '%g %g %g' % tuple(-h), 'box_maxs': '%g %g %g' % tuple(h), 'voxel_size': '%.1f' % VOXEL})
-    pp.pop('classname', None)
-    add(entity('env_combined_light_probe_volume', c, props=pp, group=GROUP))
+    # tiles: CS2 widens the voxels of a volume longer than ~128 of them an axis (tools/probes.py)
+    for k, (tc, th) in enumerate(PR.tiles(c, h, VOXEL)):
+        pp = dict(PROBE_PROTO or {})
+        pp.update({'targetname': 'cs16_%s_probes_%d' % (key, k + 1), 'box_mins': '%g %g %g' % tuple(-x for x in th),
+                   'box_maxs': '%g %g %g' % tuple(th), 'voxel_size': '%.1f' % VOXEL})
+        pp.pop('classname', None)
+        add(entity('env_combined_light_probe_volume', tc, props=pp, group=GROUP))
     # vis: Low over every 256-unit cell holding air players can reach or a drawn face; the rest (solid, the void) is left to
     # the Lowest box over everything below. Same resolution as one Low box over the whole map wherever there's anything to see.
     for e in b.entities[1:]:

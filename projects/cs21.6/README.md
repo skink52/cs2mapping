@@ -100,6 +100,7 @@ on its own output replaces only what it made (vis group `cs16_gen`).
 | `preview/ws_*.py`, `ws_view.html` | Workshop page art: icon and gallery renders of each map ([docs/workshop.md](docs/workshop.md)) |
 | `tools/shots.py` | the loading-screen camera shots of an arena addon (T spawn, CT spawn, bomb site A) |
 | `preview/silhouette.py` | front and side silhouette of a converted player model against the 1.6 original (and a stock agent): the shoulder / neck check |
+| `tools/probes.py` | splits a light probe volume into tiles of at most 120 voxels an axis (CS2 widens the voxels of a bigger one); `convert_map.py` uses it, and `probes.py <in.vmap> <out.vmap>` patches an existing map |
 | `tools/fix_nav_seeds.py` | puts a nav seed over a T and a CT spawn of every sub-map in an existing vmap (dust2 had no nav) |
 | `tools/loading.py` | radar overview (the three maps of `mg_cs16`, or both copies of an arena addon), loading screens, map icon |
 | `tools/build.mjs` | joins `src/` into the map script |
