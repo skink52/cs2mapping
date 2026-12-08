@@ -5,6 +5,18 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+8 Dec 2026, r17 (skink52: "the "terrorists" or "counterterrorists" win audio at end of round plays twice").
+- Cause: CS2's announcer (`soundevents/vo/announcer/game_sounds_cs2_classic`: `Event.TERWin`, `Event.CTWin`, `Event.RoundDraw`,
+  with a 0.5 s delay, and `Event.BombPlanted` / `Event.BombDefused`) says the result itself when the script ends the round, after the
+  script's own 1.6 radio line. The plant and defuse lines were doubled the same way.
+- Fix: `RESULT_RADIO: false` (config): the script no longer plays terwin / ctwin / rounddraw / bombpl / bombdef; CS2's classic
+  announcer says them once, dead players included. The round-start lines and "Fire in the hole" are the script's alone and stay.
+  Muting CS2's events by name in `soundevents_addon.vsndevts` was tried first and taken back before anyone heard it: an addon event
+  with a stock name did not stop CS2's own on 5 Dec (gun shots), so it could not be trusted.
+- Checks: api 0 problems, tscheck OK, core rules, mock 64 players 300 s on all three maps (15 rounds, plants and defuses). Deploy
+  `E:\offload\cs16_deploy_20261205\r17\deploy_r17.py` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at 15:21
+  8 Dec (0 failed); the sound events are as r16 left them. Not heard in game.
+
 7 Dec 2026, r16, before the dust2 Workshop upload (skink52: "!knife strips the knife, but doesnt give anything. let's just remove
 the !knife command - people with default knives get the cs1.6 one, others dont"; "dust2 lighting solved - ... make sure this is
 part of the building/import pipeline ... make sure it's an active check for maps").

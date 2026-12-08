@@ -27,6 +27,8 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [ ] CS:S HE / flash / smoke: in the hand, the pin and lever come off when thrown, the thrown grenade looks right.
 - [ ] (r13) Flashbang and smoke: the can is solid and round all the way round in your hand, no invisible faces; HE the same.
 - [ ] CS:S C4: in the hand, planting animation, the planted bomb on the ground.
+- [ ] (r17) Round end: "Terrorists win" / "Counter-Terrorists win" / "Round draw" heard once (CS2's announcer); "Bomb has been
+      planted" and "Bomb has been defused" once too.
 - [ ] (r16) 1.6 knife on the default CT and T knife (first and third person); an inventory knife keeps its own look. `!knife`
       does nothing now (removed: it took the knife away and gave nothing back).
 - [ ] (r10) Player models (all 8 classes): heads 2 u lower (shorter neck) and shoulders 4 u up; heads no longer look long, no gap
@@ -46,7 +48,8 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 3. **Menu clicks.** Does F open the buy menu with a mouse cursor, and do clicks buy? Does hovering a row show the 1.6
    picture and description on the right? If clicks don't work: `MENU_MOUSE: false` (W / S / E / R instead).
    Does CS2's B key open anything (with "Nobody can buy" in the map)?
-4. **Radio sounds** ("Go go go", "Terrorists win"): heard by you only, once, not by the whole server.
+4. **Radio sounds** ("Go go go", "Fire in the hole"): heard by you only, once, not by the whole server. The round result, plant
+   and defuse lines are CS2's announcer since r17 (`RESULT_RADIO: false`).
 5. **Player models.** The map build compiles `models/player/cs16/*` (a hidden prop of each sits under the map). Pick
    each class in the class menu: the 1.6 model should stand, run, crouch and hold weapons with CS2's animations, with
    no stretched or missing parts; shots should hit where the body is. If a model shows as an error, open its `.vmdl`

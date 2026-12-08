@@ -335,7 +335,7 @@ function onRoundEnd() {
   }
 }
 
-// one map's result: money for its players (paid next round), the 1.6 centre text and radio line
+// one map's result: money for its players (paid next round), the 1.6 centre text (and radio line if RESULT_RADIO; CS2's announcer says it)
 function mapDecided(key) {
   const mr = round.maps.get(key);
   if (!mr || !mr.result) return;
@@ -350,7 +350,7 @@ function mapDecided(key) {
   }
   const rt = resultText(res);
   for (const r of players) message(r, rt.text, 6);
-  playToMany(players, rt.sound);
+  if (CONFIG.RESULT_RADIO) playToMany(players, rt.sound);
   const m = MAP_BY_KEY[key];
   log(`${m.title}: ${rt.text}`);
   if (round.maps.size > 1) sayAll(`${m.title}: ${rt.text}`);
@@ -466,7 +466,7 @@ function onBombPlant(ev) {
   mr.plant(site, now(), explodes - now());
   const players = [...recs.values()].filter((r) => r.map === key);
   for (const r of players) message(r, 'The bomb has been planted!', 4);
-  playToMany(players, 'bombpl');
+  if (CONFIG.RESULT_RADIO) playToMany(players, 'bombpl');
   for (const r of players) r.hasC4 = false;
 }
 function onBombDefuse(ev) {

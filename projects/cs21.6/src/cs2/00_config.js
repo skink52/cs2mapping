@@ -52,6 +52,9 @@ const CONFIG = {
   SOUND_SHARE: 96,             // players this close to someone hearing a radio line share that copy
   MAX_SOUNDS_PER_TICK: 24,
   FIRE_IN_THE_HOLE: true,
+  RESULT_RADIO: false,          // the script's own 1.6 "Terrorists win" / "Counter-Terrorists win" / "Round draw" / "Bomb has been planted" /
+                               // "Bomb has been defused" lines. Off: CS2's announcer says them already, 0.5 s later, so they were heard
+                               // twice (skink52, 8 Dec 2026). An addon sound event with CS2's name doesn't stop CS2's own (gotchas)
   CHAT: true,                  // map results in chat when several maps run
   SAY_GAP: 1.0,                // seconds between chat lines
 

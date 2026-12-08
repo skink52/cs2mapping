@@ -82,7 +82,7 @@
   boulder-run volumes' probes were all 0.000. Lighting build 7 Dec 19:29 (10.5 min): every volume lit, the boulder-run volume 0.086, no black
   air probes. Probe light elsewhere reads several times lower than in skink52's 18:58 build (same atlas format and medians; cause not
   known): check players and guns in the start rooms look as bright as before. Backup `E:\offload\probefix_20261207\mg_kohztec_course.vmap.bak_probefix_20261207` (has skink52's edits up to 7 Dec 18:57).
-  **Not yet seen in game.**
+  **In-game verified** (skink52, 8 Dec: "kohztec looks fine in game, boulders fixed").
 
 ## What the cleanup did
 
