@@ -23278,6 +23278,30 @@
    "mdl": "models/player/demomanplayer/demonstrationman.mdl",
    "name": "Demoman (TF2)",
    "fun": true
+  },
+  {
+   "id": 3256822308,
+   "title": "MF DOOM HL2 STYLE | Ragdoll Playermodel",
+   "author": "Gruchk",
+   "chosen": true,
+   "looked_at": 15,
+   "batch": 15,
+   "slug": "mf_doom",
+   "mdl": "models/gruchk/oc/mfdoom/mfdoom.mdl",
+   "name": "MF DOOM (HL2 style)",
+   "mode": "ownarms"
+  },
+  {
+   "id": 3756917030,
+   "title": "Ye AKA Kanye West (HL2 Styled)",
+   "author": "panman",
+   "chosen": true,
+   "looked_at": 15,
+   "batch": 15,
+   "slug": "ye_kanye",
+   "mdl": "models/humans/panman/kanye_west_hl2.mdl",
+   "name": "Ye / Kanye West (HL2 style)",
+   "mode": "ownarms"
   }
  ]
 }
