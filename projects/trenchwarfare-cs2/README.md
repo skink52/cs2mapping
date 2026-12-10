@@ -33,6 +33,13 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
   respawn. Respawn is on; rounds last 8 minutes, a map 50 at most.
 - Roles are drawn for you; a chat command sets your preference. In the briefing room the change is immediate; in the field it applies
   at your next deploy.
+- **The front score** (tally under the team counter): every enemy kill is 1 point to your side, an aircraft brought down 2 more. **Raid**
+  the enemy: alive inside his fire or support trench, you score 1 every 4 seconds; killing a raider is worth 1 more. Reach an enemy
+  mortar and hold E for 3 seconds to **spike** it: out of action for 45 seconds, 5 points. The first side to
+  the limit (more players, a higher limit: 40 + 5 a player, 60-300) takes the round; when the clock runs out, the side ahead holds the
+  front. The round ends at once, the next starts 7 s later, and chat names the round's best rifleman, mortar crewman, pilot and raider.
+- **Star shells** go up over no man's land every half minute or so and light it for about 11 seconds; a raid brings one up over the
+  trench it is in.
 - **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):

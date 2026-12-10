@@ -230,6 +230,28 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] X21. Mines: no faceted walls or floors; mud and stains read (darker low on the walls, darker round the water); the water lies flat in the galleries and cross passages; walk the gallery at y -1352 x 850-1100 standing (the old invisible ceiling). Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
+## Y. Front score and star shells (10 Dec 2026)
+
+- [ ] Y1. Tally under CS2's team counter: GERMANS n - n BRITISH and "First to N" under it; it hides while a headline plate is up and comes
+  back after. Every enemy kill adds 1 to your side. Record: R + a screenshot if it overlaps anything.
+- [ ] Y2. Raid: get into the enemy fire or support trench and stay there: a toast "Behind the ... wire", then your side gains 1 every 4 s
+  while you live; the defenders see "Enemy raider in our trench" and the red line "ENEMY IN OUR TRENCH: n" on their tally. Killing a raider
+  gives "Raider stopped +2". Record: R.
+- [ ] Y3. Round end: a side reaching the limit (or ahead when the clock runs out) ends the round at once: plate "THE GERMANS TAKE THE FRONT"
+  (limit) / "... HOLD THE FRONT" (clock) / "STALEMATE", CS2's own round-win panel for that side, the team score at the top goes up by 1,
+  a chat line with the round's best rifleman / mortar / pilot / raider, and the next round starts about 7 s later.
+  Console: `[tw] round over: ...`. If instead the round runs on: `[tw] TerminateRound failed` / `no new round` lines. Record: R + console lines.
+  Quick test: `mp_roundtime 1` (sv_cheats 1) for a clock end.
+- [ ] Y4. Aircraft: shooting down a pilot gives "Aircraft down +3". Record: R.
+- [ ] Y5. Star shells: every 16-38 s one climbs from a fire trench, bursts into a white light over no man's land, drifts and sinks for about
+  11 s and fades; ground, wire and anyone out there lit from above, with moving shadows; a smoke trail behind it. Never more than two at once.
+  Record: R (too bright / dark: tell us; brightness is the rigs' 60000 lumens). FPS while one burns, against before.
+- [ ] Y6. Star shell over a raid: a raider in a trench brings one up over that trench within a few seconds. Record: R.
+- [ ] Y8. Spike: as a rifleman at an enemy mortar tube, hold E: "Spiking the mortar n %", after 3 s "Mortar spiked +5" and a chat line;
+  that crew sees "Our mortar is spiked", the tube prompt and the plotting board say TUBE SPIKED with a countdown, SPACE / E do not fire
+  for 45 s. Record: R.
+- [ ] Y7. Console after a few rounds: no `outside of cell bounds` about `tw_flare_N`, no `[tw] error`. Record: R.
+
 ## Results
 
 One row per failed or noted item. Answered rows stay, so a problem that comes back can be checked against them.

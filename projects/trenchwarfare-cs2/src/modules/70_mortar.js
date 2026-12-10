@@ -15,7 +15,7 @@ function worldToSight(team, x, y) {
 function stepOf(t) { return Math.max(0, Math.min(CONFIG.TARGET_STEPS - 1, Math.floor(t * CONFIG.TARGET_STEPS))); }
 function fireMortar(team, k, firerSlot) {
   const c = crews[team][k];
-  if (!c.loaded || !c.target || now() < c.cooldown) return false;
+  if (!c.loaded || !c.target || now() < c.cooldown || now() < (c.spikedUntil || 0)) return false;
   const pit = pitPos(team, k); if (!pit) return false;
   c.loaded = false; c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
   const tg = tagOf(team) + "_" + (k + 1);
@@ -143,7 +143,8 @@ function tickMortar(p, pawn, dt, pressed, held) {
       for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Target set: " + gridRef(p.u, p.v), 2);
     }
     if (pressed & CSInputs.JUMP) {
-      if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "Set a target first  [MOUSE 1]") : "Tube empty. Fetch a round", 2);
+      if (now() < (c.spikedUntil || 0)) toast(p, "Tube spiked. Clear in " + Math.ceil(c.spikedUntil - now()) + "s", 2);
+      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "Set a target first  [MOUSE 1]") : "Tube empty. Fetch a round", 2);
     }
     if (pressed & (CSInputs.USE | CSInputs.ATTACK2)) leaveSight(p, pawn);
     return "";
@@ -165,6 +166,7 @@ function tickMortar(p, pawn, dt, pressed, held) {
     if (pressed & CSInputs.USE) { p.carrying = true; toast(p, "Round taken", 1.5); return ""; }
     return "[E] Take a mortar bomb";
   }
+  if (at === "tube" && now() < (c.spikedUntil || 0)) return "Tube spiked by a raider. Clear in " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
     if (p.carrying && !c.loaded) {
       if (pressed & CSInputs.USE) { p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
@@ -198,5 +200,6 @@ function drawSight(p) {
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
   hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   LOCKED" : ""));
   hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? "LOADED" : "EMPTY") + (now() < c.cooldown ? " (clearing)" : ""));
-  hText(p, "tw_t_state", c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
+  const spiked = now() < (c.spikedUntil || 0);
+  hText(p, "tw_t_state", spiked ? "TUBE SPIKED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
 }

@@ -91,13 +91,13 @@ Two trench lines across a shell-torn valley: German infantry on one side, Britis
 [list]
 [*][b]Fire and support trenches[/b] for each side, with fire steps, dressing stations, shelters and duckboards
 [*][b]No man's land[/b]: shell holes still smouldering, barbed wire, knocked-out tanks, mud and flooded craters
-[*][b]Mortar pits[/b] behind each line: five crews per side
+[*][b]Mortar pits[/b] behind each line: two crews per side
 [*][b]Aerodromes[/b] on both flanks with five aircraft each: SPAD VII biplanes for the British, Fokker Dr.I triplanes for the Germans
 [*][b]The wood[/b] to the north and the [b]mine galleries[/b] under the south end: both closed at the start, blown open during the round
 [/list]
 
 [h2]How a round goes[/h2]
-You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
+You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
 
 [h2]Roles[/h2]
 [b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills without dying earn the Mondragon self-loader or the Lewis gun; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
@@ -129,6 +129,8 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 
 [h2]What's new in the remaster[/h2]
 [list]
+[*]The front score: rounds are won by kills and trench raids, with a tally on screen and the round's best soldiers named at the end
+[*]Star shells drifting over no man's land, lighting the night with moving shadows
 [*]Mortars recoil when they fire; the wood and mine-gallery barricades stand until they are blown
 [*]The ground: hundreds of fresh shell holes, tank tracks and lorry ruts, puddles and washed-out mud; smouldering craters in no man's land; optional rain
 [*]A new HUD: canvas-and-brass cards, a wooden plotting board with a printed trench map, a walnut cockpit dash

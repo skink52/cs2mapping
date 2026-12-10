@@ -28,6 +28,8 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 | `60_air.js` | aircraft: arcade flight (`tickAir`, `capHeading`, `boundsWeight`), guns, bombs, tracers, sights, cameras, crash, `hitPilot`, cockpit instruments |
 | `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
 | `75_front.js` | areas blown open during the round (`CONFIG.UNLOCKS`), cosmetic no man's land bursts |
+| `77_flares.js` | star shells (10 Dec 2026): the rigs `tw_flare_N` / `tw_flare_light_N` (`tools/patch_flares.py`), a flight (climb, light, flicker, sink on the wind, fade), the timer and the flare over a raid (`tickFlares`, `flareLaunch`, `flareFly`, `flareEnd`); `CONFIG.FLARES` |
+| `80_score.js` | the front score (10 Dec 2026): points for kills, aircraft, raids and stopping raiders (`scoreKill`, `addScore`, `tickRaids`, `inEnemyWorks`), the limit and the round end (`tickScore`, `endRound`: `GameRules.AddTeamScore` + `TerminateRound`), the chat report, the tally strip (`drawScore`); `CONFIG.FRONT` |
 | `85_ai.js` | bots (step 4): who gets the script roles (`humansOn`, `aiWanted`, `aiChooseRole`), hand-overs (`aiRelease`, `aiYieldAircraft`, `aiYieldSeat`, `aiDrop`), the director and the AI crews (`aiThink`, `direct`, `tickAICrew`, `aiCrewTarget`), the AI pilot's stick (`aiSteer`, `aiStrafeTarget`), infantry deploy targets (`aiPost`) and the leash (`tickBot`, `nearLock`, `outOfPlay`, `nearAnchor`, `leashBack`), `aiCombat` |
 | `90_main.js` | think loop (`SetNextThink` first, try/catch per player), `perfLine`, `dropPlayer`, `tickAfk`, `thinkPlayer`, engine events, the damage guard and `crewDeathLog`, chat, `radarSquare`, `OnScriptReload`, the test seam |
 
@@ -142,7 +144,7 @@ record for a disconnected slot; no live pawn out of an aircraft left shrunk or o
 script crewman at his table excepted); no non-finite position; script roles on bots only, an AI crewman in seat a of his crew with
 seat b empty, an AI pilot with the air role, no bot flying without the AI pilot role, no aircraft flown by two. The mock also fails on: a call outside the current API, an input at a missing entity or one its class lacks, an
 unknown HUD id / class, a HUD call for a bot, `SetModel` on a shrunk pawn or after the kit was issued, a team kill credited.
-Switches: `seed=`, `humans=`, `fill=1` (bots through the script's `bot_quota`: CS2's fill mode played by the mock, humans and bots in
+Switches: `flares=0` (no star shell rigs: the script must send none up), `seed=`, `humans=`, `fill=1` (bots through the script's `bot_quota`: CS2's fill mode played by the mock, humans and bots in
 interleaved slots), `split=<T>,<CT>` (humans per side with fill), `script=<file>` (another build, no stale check), `mode=balance json=1`,
 `engage=`, `ttk=`, `planep=` (the rate model), `MOCK_LOG=1`. The rate model shoots in a random order each step (in slot order the
 low slots won more duels).
@@ -158,12 +160,14 @@ the infantry fight is a rate model.
 
 From the project folder unless marked; anything over ~2 min under `python C:\source1\cs2port\autoport\watchdog.py`.
 1. `python tools/restage_out.py` (when `out/` is missing or the map / addon changed; 8 s).
-2. `node ../../create/build_script.mjs src/build.json` -> "11 modules".
+2. `node ../../create/build_script.mjs src/build.json` -> "13 modules".
 3. Repo root: `python create/test/api.py --strict --check projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "0 problems (0 invalid,
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` -> "scenarios: 13 / 13 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2).
+5. `node test/mock.mjs 32 150 scenario=all` -> "scenarios: 15 / 15 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+   are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
+   score for him, the next round starts from 0).
 6. `node test/mock.mjs 64 300 humans=32 perf=1,8` and `node test/mock.mjs 64 300 humans=6 perf=1,8` -> "RESULT: ok".
 7. `python tools/check_contract.py` -> exit 0 (1 known missing: `mortar_<tg>_K`, in the deployed map); against step 5's map:
    `python tools/check_contract.py --vmap out/mg_trenchwarfare_patched.vmap --stage out/addon` -> exit 0, 0 missing.

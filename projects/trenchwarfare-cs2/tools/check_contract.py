@@ -149,6 +149,11 @@ def main():
     if bunwired: rows['entity'][-1]['status'] = 'MISSING'
     ent_row('tw_rain', ['"tw_rain"'], 'logic_relay', ['tw_rain'], 'patch_terrain.py',
             '75_front planRain / tickRain (CONFIG.RAIN): FireUser1 starts the rain (tw_rain_0_0, tools/p_rain.py), the tins and the beds, FireUser2 stops them')
+    # star shells (10 Dec 2026, tools/patch_flares.py, chain stage 8f_flares): Known missing until that map is deployed
+    ent_row('tw_flare_1..4', ['"tw_flare_"'], 'info_particle_system', ['tw_flare_%d' % k for k in range(1, 5)], 'patch_flares.py',
+            '77_flares: Teleport each tick of a flight, Start / Stop; a rig needs both its particle and its light; none = no star shells')
+    ent_row('tw_flare_light_1..4', ['"tw_flare_light_"'], 'light_omni2', ['tw_flare_light_%d' % k for k in range(1, 5)], 'patch_flares.py',
+            '77_flares: Teleport with the particle, Enable / Disable, SetBrightnessScale (ignite, flicker, fade); dynamic, shadowed')
     for u in ('woodsopen', 'undergroundopen'):
         ent_row(u, ['"%s"' % u], 'prop_dynamic', [u], 'the user (blockers), made prop_dynamic by patch_unlocks.py',
                 'Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots\' sap-head / ladder posts')
@@ -165,7 +170,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):

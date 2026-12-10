@@ -22,6 +22,9 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 |---|---|---|---|---|
 | `tw_banner` | class | `show` | 90_main: thinkPlayer (5 s after `banner()`) | headline plate, top centre: the role after a deploy, a front headline when an area opens |
 | `tw_banner_title`, `tw_banner_sub` | text | | 40_hud: banner, headline | headline and its second line |
+| `tw_score` | class | `show` | 80_score: drawScore | front tally under CS2's team counter (hidden while the banner is up) |
+| `tw_sc_text` | text | | 80_score: drawScore | the two sides' points |
+| `tw_sc_sub` | text + class | `alarm` | 80_score: drawScore | raid news or the limit; red (`alarm`) while enemy raiders are in our trench |
 | `tw_brief` | class | `show` | 90_main: thinkPlayer (briefing room) | the orders sheet while waiting to move up |
 | `tw_brief_role`, `tw_brief_l1`, `tw_brief_l2`, `tw_brief_l3`, `tw_brief_count` | text | | 90_main: thinkPlayer | role, three lines of orders, the countdown |
 | `tw_status` | class | `show` | 90_main: thinkPlayer; 60_air: drawFlight (hides it) | role card under the radar |
@@ -56,6 +59,7 @@ panel ids in all (the 56, plus the 11 static ones above), far under CS2's 1024 p
 | Panel | Box | Notes |
 |---|---|---|
 | `tw_banner` | centre, y 84, 880 x 120 | under CS2's team counter (ends y 66), left of the kill feed (x 1490+) |
+| `tw_score` | centre, y 72, 560 x 66 | under the team counter; same place as the banner, so the script hides it while one is up |
 | `tw_brief` | centre, y 214, 760 x 430 | a printed field-message form; 760 wide so it clears the chat box (x < 576) while someone types |
 | `tw_status` | left 18, y 330, 400 x 150 | under CS2's radar, above the chat |
 | `tw_info` | right 22, y 214, 520 x 330 | under the kill feed (ends y 190) |

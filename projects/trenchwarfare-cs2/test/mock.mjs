@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -55,7 +55,7 @@ const fails = [];
 const fail = (m) => { if (!fails.includes(m) && fails.length < 40) fails.push(m); };
 let time = 0, tick = 0;
 const stats = { hud: 0, vars: 0, hudBots: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
-                killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0,
+                killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0,
                 planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {} };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
 
@@ -93,6 +93,12 @@ if (opt.sounds !== '0' && fs.existsSync(SNDF)) {
   const have = new Set(ENTS.map((e) => e.name));
   for (const e of JSON.parse(fs.readFileSync(SNDF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
 }
+// the star shell rigs of tools/patch_flares.py (tw_flare_N, tw_flare_light_N), the same way; flares=0: none (the script must do nothing)
+const FLF = path.join(root, 'out/step22/patch_flares.entities.json');
+if (opt.flares !== '0' && fs.existsSync(FLF)) {
+  const have = new Set(ENTS.map((e) => e.name));
+  for (const e of JSON.parse(fs.readFileSync(FLF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
+}
 const xml = fs.readFileSync(path.join(root, 'out/addon/panorama/layout/custom_game/mg_trenchwarfare.xml'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'out/addon/panorama/styles/custom_game/mg_trenchwarfare.css'), 'utf8');
 const RADAR = JSON.parse(fs.readFileSync(path.join(root, 'out/radar_region.json'), 'utf8'));
@@ -100,7 +106,7 @@ const ids = new Set([...xml.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]));
 const cssHas = new Map();
 const hasClass = (c) => { if (!cssHas.has(c)) cssHas.set(c, new RegExp('\\.' + c + '(?![\\w-])').test(css)); return cssHas.get(c); };
 const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity'], info_particle_system: ['Start', 'Stop'], env_shake: ['StartShake'],
-                 prop_dynamic: ['SetAnimation'] };
+                 prop_dynamic: ['SetAnimation'], light_omni2: ['Enable', 'Disable', 'SetBrightnessScale'] };
 const fin = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 class Ent {
   constructor(name, cls, pos, ang) { this.name = name || ''; this.cls = cls; this.pos = { ...pos }; this.ang = ang ? { ...ang } : { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; this.scale = 1; }
@@ -111,7 +117,7 @@ class Ent {
   Teleport(o) { place(this, o); stats.teleports++; }
   Move(o) { place(this, o); stats.moves++; }
   SetParent(p) { this.parent = p; } GetParent() { return this.parent; }
-  FireInput(o) { if (!o || !o.input) throw new Error('FireInput needs { input }'); entInput(this, o.input); }
+  FireInput(o) { if (!o || !o.input) throw new Error('FireInput needs { input }'); entInput(this, o.input, o.value); }
 }
 function place(e, o) {
   if (!o || typeof o !== 'object') throw new Error('Teleport/Move needs an object');
@@ -119,11 +125,14 @@ function place(e, o) {
   if (o.angles) { for (const k of ['pitch', 'yaw', 'roll']) if (!Number.isFinite(o.angles[k])) throw new Error('non-finite angles'); e.ang = { ...o.angles }; }
   if (o.velocity && !fin(o.velocity)) throw new Error('non-finite velocity');
 }
-function entInput(e, input) {
+function entInput(e, input, value) {
   stats.fires[input] = (stats.fires[input] || 0) + 1;
   const ok = INPUTS[e.cls];
   if (ok && !ok.includes(input)) fail('input ' + input + ' fired at ' + e.cls + ' ' + e.name);
   if (input === 'StopSound') e.playing = false; if (input === 'StartSound') e.playing = true;
+  if (input === 'Start') e.running = true; if (input === 'Stop') e.running = false;
+  if (input === 'Enable') e.lit = true; if (input === 'Disable') e.lit = false;
+  if (input === 'SetBrightnessScale') { const v = +value; if (!(v >= 0 && v <= 1.5)) fail('SetBrightnessScale ' + value + ' at ' + e.name); e.bright = v; }
 }
 let byName = new Map();
 function buildWorld() {           // map entities are re-created every round
@@ -320,12 +329,29 @@ const Console = strict('Console', {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
     if (w === 'bot_quota') quota = +String(c).split(' ')[1]; if (w === 'bot_quota_mode') quotaMode = String(c).split(' ')[1];
     if (w === 'bot_kick') kickAll = true;
+    if (w === 'mp_roundtime') ROUNDTIME = 60 * +String(c).split(' ')[1];
     if (!/^(mp_|bot_|say$)/.test(w)) fail('server command outside mp_ / bot_ / say: ' + c);
     if (/[;\n\r]/.test(c) || (w === 'say' && /"/.test(c))) fail('unsafe characters in a server command: ' + c);
     if (w === 'say') stats.says = (stats.says || []).concat([String(c).slice(4)]).slice(-50);
   },
 });
-globalThis.__cs = { Instance, Entities, Console, ...ENUMS };
+// round clock and team score (80_score): TerminateRound starts the next round after its delay; CS2's own clock ends a round the script
+// did not (counted: the script should always end it first, END_AT s before)
+let ROUNDTIME = 480, roundT0 = 0, endPending = null;
+const teamScore = { 2: 0, 3: 0 };
+const GameRules = strict('GameRules', {
+  IsWarmupPeriod: () => false,
+  GetRoundRemainingTime: () => Math.max(0, ROUNDTIME - (time - roundT0)),
+  SetRoundRemainingTime: (s) => { roundT0 = time - (ROUNDTIME - s); },
+  GetTeamScore: (t) => teamScore[t] || 0,
+  AddTeamScore: (t, n) => { if (t !== 2 && t !== 3) fail('AddTeamScore for team ' + t); if (endPending !== null) fail('AddTeamScore after the round had ended'); teamScore[t] += n; },
+  TerminateRound: (reason, delay) => {
+    if (!Number.isFinite(reason) || !Number.isFinite(delay || 0)) fail('TerminateRound with a bad argument: ' + reason + ', ' + delay);
+    if (endPending !== null) { stats.termTwice = (stats.termTwice || 0) + 1; return; }
+    stats.terminations.push({ reason, at: +time.toFixed(2), score: { ...dbg().front.score } }); endPending = time + (delay || 0);
+  },
+});
+globalThis.__cs = { Instance, Entities, Console, GameRules, ...ENUMS };
 // CS2's bot quota as the mock plays it (fill=1 / the bot scenarios): bots = quota - humans in "fill" mode, quota in "normal"; a new bot
 // joins the smaller side, a kicked one leaves the larger side; bot_kick removes them all
 let quota = 0, quotaMode = 'normal', kickAll = false, fillTie = 2;
@@ -394,11 +420,12 @@ function switchTeam(c, team) {                    // CS2: the pawn dies and the 
   c.team = team; c.respawnAt = team >= 2 ? time + 1 : Infinity; stats.churn['team ' + team] = (stats.churn['team ' + team] || 0) + 1;
 }
 function roundRestart(order) {                     // map entities re-created, every pawn back at spawn, OnRoundStart (order alternates)
-  stats.restarts++;
+  stats.restarts++; roundT0 = time; endPending = null;
   buildWorld();
   const respawnAll = () => { for (const c of everyone()) if (c.team >= 2) spawn(c); };
   if (order) { hooks.round(); respawnAll(); } else { respawnAll(); hooks.round(); }
   stats.rounds++;
+  try { const F = globalThis.__twDebug && globalThis.__twDebug.front; if (F) stats.frontAtRestart = { score: { ...F.score }, over: F.over }; } catch (e) {}
 }
 // which of the enemies a test-driven human shoots / shells / bombs: a random live one on the ground
 function enemyOnGround(team) { const l = everyone().filter((c) => c.team !== team && c.team >= 2 && onGround(c) && Math.abs(c.pawn.pos.x) < 4000); return l.length ? l[Math.floor(rnd() * l.length)] : undefined; }
@@ -562,6 +589,75 @@ if (SCEN === 'round') {
     for (const c of everyone()) if (c.pawn.hp > 0 && (c.pawn.scale !== 1 || c.pawn.mt !== MT.WALK || (c.pawn.cam && c.pawn.cam.mode !== CAM.DISABLED))) fail('round restart left a pawn shrunk / frozen / on a camera');
   }, 'restart');
   when(120, () => { if (stats.restarts < 3) fail('round scenario: fewer than 3 restarts'); });
+}
+// the front score (80_score): a raider scores after the first check and warns the defenders; stopping him scores; the clock and the
+// limit each end a round with the leader's reason, AddTeamScore for him, and the next round starts from 0
+if (SCEN === 'front') {
+  let raider;
+  when(8, () => {
+    raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air);
+    if (!raider) { fail('front: no deployed T human to raid'); return; }
+    raider.god = true; raider.pawn.pos = { x: 1649, y: 64, z: -52 };
+    if (!dbg().inEnemyWorks(2, raider.pawn.pos)) fail('front: the CT fire trench is not inside the T raid zone');
+    if (dbg().inEnemyWorks(3, raider.pawn.pos)) fail('front: a CT man in his own fire trench counts as a raider');
+    if (dbg().inEnemyWorks(2, { x: 0, y: 0, z: 0 })) fail('front: open ground counts as a raid');
+  });
+  when(22, () => {
+    if (!raider) return;
+    const F = dbg().front, pr = PR(raider.slot);
+    if (!(pr.rraid >= 2)) fail('front: a raider 14 s in the enemy trench scored ' + pr.rraid + ' raid points (want 2+)');
+    if (!(F.raiders[2] >= 1)) fail('front: the raider is not counted');
+    const cts = humansOf(3).filter((c) => PR(c.slot) && !PR(c.slot).air && PR(c.slot).raidWarnAt > 0);
+    if (!cts.length) fail('front: no defender was warned of the raider'); else piece('raid scored and defenders warned');
+    if (!(dbg().stats.flaresRaid >= 1)) fail('front: no star shell went up over the raider'); else piece('star shell over the raider');
+    const killer = humansOf(3).find((c) => alive(c) && !(PR(c.slot) && PR(c.slot).air));
+    const stop0 = dbg().stats.frontPoints.stop || 0;
+    raider.god = false;
+    if (killer) { die(raider.pawn, killer.pawn, killer.pawn, undefined); if (!((dbg().stats.frontPoints.stop || 0) > stop0)) fail('front: stopping a raider scored nothing'); else piece('raider stopped'); }
+  });
+  // a British rifleman spikes German mortar 1: 3 s of E at the tube; the German crew cannot fire it until it clears
+  let spiker;
+  when(26, () => {
+    const D = dbg(), pit = D.pitPos(2, 0);
+    spiker = humansOf(3).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air);
+    if (!spiker || !pit) { fail('front: no CT rifleman or no T pit for the spike'); return; }
+    spiker.god = true; spiker.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; spiker.spiking = time + 4;
+  });
+  when(31, () => {
+    const D = dbg(), c = D.crews[2][0];
+    if (!spiker) return;
+    if (!(c.spikedUntil > time)) { fail('front: 4 s of E at the tube did not spike it'); return; }
+    if (!(D.stats.frontPoints.spike >= CFG.FRONT.SPIKE.POINTS)) fail('front: the spike scored nothing');
+    c.loaded = true; c.target = { x: 1649, y: 0 }; c.cooldown = 0;
+    if (D.fireMortar(2, 0, c.a >= 0 ? c.a : 0)) fail('front: a spiked mortar fired');
+    else piece('mortar spiked and silent');
+    c.loaded = false; c.target = null;
+  });
+  when(40, () => {
+    const F = dbg().front; F.score[3] = F.score[2] + 5;
+    GameRules.SetRoundRemainingTime(5); piece('clock down to 5 s, British ahead');
+  });
+  when(52, () => {
+    const e = stats.terminations[0];
+    if (!e) { fail('front: no TerminateRound at the end of the clock'); return; }
+    if (e.reason !== ENUMS.CSRoundEndReason.CTS_WIN) fail('front: clock end reason ' + e.reason + ' with the British ahead');
+    if (teamScore[3] !== 1) fail('front: the British round win was not added to the team score');
+    if (stats.restarts < 1) fail('front: no new round after TerminateRound');
+    const F = stats.frontAtRestart || dbg().front; if (F.score[2] || F.score[3] || F.over) fail('front: the new round did not start from 0 (' + JSON.stringify(F.score) + ')');   // as OnRoundStart left it: a kill since may have scored
+    piece('round ended on the clock');
+    if ((dbg().flares() || []).some((r) => r.on)) fail('front: a star shell flight survived the round restart');
+  });
+  when(60, () => { const F = dbg().front; F.score[2] = F.limit; piece('Germans at the limit'); });
+  when(75, () => {
+    const e = stats.terminations[1];
+    if (!e) { fail('front: no TerminateRound at the score limit'); return; }
+    if (e.reason !== ENUMS.CSRoundEndReason.TERRORISTS_WIN) fail('front: limit end reason ' + e.reason + ' with the Germans at the limit');
+    if (teamScore[2] !== 1) fail('front: the German round win was not added to the team score');
+    if (!(dbg().stats.roundEnds.limit >= 1 && dbg().stats.roundEnds.clock >= 1)) fail('front: round ends not counted ' + JSON.stringify(dbg().stats.roundEnds));
+    if (!(stats.says || []).some((s) => /win\. Germans \d+/.test(s))) fail('front: no round report in chat'); else piece('round report in chat');
+    piece('round ended at the limit');
+  });
+  when(SECONDS - 1, () => { if (stats.clockEnds) fail('front: CS2 ended a round on its own clock'); });
 }
 if (SCEN === 'churn') {
   when(1, () => forceAir(4));
@@ -749,7 +845,7 @@ if (SCEN === 'air') {
 if (SCEN === 'reload') {
   when(1, () => forceAir(5));
   for (const t of [40, 80]) when(t, async () => {
-    const D0 = dbg(), fly0 = flying().length, kills0 = D0.roundKills, unl0 = [...D0.unlocked];
+    const D0 = dbg(), fly0 = flying().length, kills0 = D0.roundKills, unl0 = [...D0.unlocked], sc0 = JSON.stringify(D0.front.score);
     const parks = {}; for (const team of [2, 3]) for (const a of D0.points.aircraft[team]) parks[a.ent.name] = { ...a.park };
     if (!hooks.reloadCfg || !hooks.reloadCfg.before) { fail('the script registers no OnScriptReload before()'); return; }
     const mem = hooks.reloadCfg.before();
@@ -761,6 +857,7 @@ if (SCEN === 'reload') {
     if (D === D0) fail('reload did not create a new module state');
     if (D.roundKills !== kills0) fail('round kill count not carried over a reload');
     if ([...D.unlocked].join() !== unl0.join()) fail('unlocks not carried over a reload');
+    if (JSON.stringify(D.front.score) !== sc0) fail('front score not carried over a reload: ' + sc0 + ' -> ' + JSON.stringify(D.front.score));
     tickOnce(); tickOnce();
     for (const team of [2, 3]) for (const a of D.points.aircraft[team]) {
       const pk = parks[a.ent.name]; if (!pk) continue;
@@ -902,7 +999,9 @@ function leashPieces(t0) {
   when(t0 + 4, () => leashPiece('far', (b) => ({ x: (b.team === 3 ? 1 : -1) * 6000, y: 0, z: 0 })));
 }
 // both sides have their script pilot up and their script crews at the table
-const aiUp = (team) => aiFlying(team).length >= Math.min(1, CFG.AI.PILOTS) && aiSeated(team).length >= CFG.AI.CREWS;
+// a tube a human crew holds is not free for a bot: want an AI crew on every other tube, up to AI.CREWS
+const humanTubes = (team) => (dbg().crews ? dbg().crews[team] : []).filter((c) => [c.a, c.b].some((s) => s >= 0 && PR(s) && !PR(s).bot)).length;
+const aiUp = (team) => aiFlying(team).length >= Math.min(1, CFG.AI.PILOTS) && aiSeated(team).length >= Math.min(CFG.AI.CREWS, CFG.CREWS - humanTubes(team));
 function aiAtSeats(team) {
   for (const q of aiSeated(team)) { const c = ctls[q.slot], sa = one('mortarcrew_' + tagOf(team) + '_' + (q.crew + 1) + '_a'); if (!sa || Math.hypot(c.pawn.pos.x - sa.pos.x, c.pawn.pos.y - sa.pos.y) > 40 || c.pawn.mt !== MT.NONE) return false; }
   return true;
@@ -1144,6 +1243,8 @@ const DTK = 1 / 64;
 const perf = { ms: [], hud: 0, traces: 0 };
 function tickOnce() {
   time += DTK; tick++;
+  if (endPending !== null && time >= endPending) roundRestart(1);
+  else if (endPending === null && time - roundT0 >= ROUNDTIME) { stats.clockEnds++; endPending = time + 7; }   // CS2's own round end
   for (const c of everyone()) if (time >= c.respawnAt && c.team >= 2) spawn(c);
   // drivers
   const D = dbg();
@@ -1161,9 +1262,30 @@ function tickOnce() {
     }
     if (tick % 64 === 0 && pr.deployed) { p.eye = { pitch: p.eye.pitch, yaw: p.eye.yaw + 3, roll: 0 }; }   // a human looks around
   }
+  if (!SCEN && !BAL && tick % 1280 === 640) {
+    const h = humansOf().filter((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air);
+    const c = h[(tick / 1280 | 0) % Math.max(1, h.length)];
+    if (c) { c.pawn.pos = { x: (c.team === 2 ? 1 : -1) * 1649, y: (rnd() - 0.5) * 1600, z: -52 }; stats.raidDrops = (stats.raidDrops || 0) + 1;
+             c.god = true; when(time + 6, () => { c.god = false; }); }   // the rate model would kill him before the first raid check
+  }
+  if (!SCEN && !BAL && tick % 2560 === 1900) {     // a human rifleman at an enemy mortar holding E (tickSpike), shielded while he works
+    const h = humansOf().filter((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air);
+    const c = h[(tick / 2560 | 0) % Math.max(1, h.length)];
+    const pit = c && D.points && D.pitPos(c.team === 2 ? 3 : 2, 0);
+    if (c && pit) { c.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; c.god = true; c.spiking = time + 4; }
+  }
+  for (const c of everyone()) if (c.spiking) { if (time < c.spiking && alive(c)) c.pawn.keys |= IN.USE; else { c.spiking = 0; c.god = false; } }
   if (tick % 16 === 0) fightModel();
   if (tick % 16 === 0) {                                   // balance bookkeeping: when areas open, how long each flight lasts
     const un = D.unlocked; if (un && un.size > (stats.unlockAt || []).length) (stats.unlockAt = stats.unlockAt || []).push(Math.round(time));
+    // star shells: never more lit than MAX_LIT; a lit one is in the air over the battlefield, an unlit one is parked
+    const lights = [...byName.entries()].filter(([n]) => /^tw_flare_light_\d+$/.test(n)).map(([, a]) => a[0]).filter((e) => e && e.valid);
+    const lit = lights.filter((e) => e.lit);
+    if (lit.length > CFG.FLARES.MAX_LIT) fail(lit.length + ' star shells lit at once (MAX_LIT ' + CFG.FLARES.MAX_LIT + ')');
+    for (const e of lit) { if (Math.abs(e.pos.x) > 2400 || Math.abs(e.pos.y) > 1600 || e.pos.z > 1200) fail('a lit star shell at ' + JSON.stringify(e.pos)); stats.flareLitTicks = (stats.flareLitTicks || 0) + 1; }
+    const owned = (e) => (D.flares() || []).some((r) => r.on && r.l === e);
+    for (const e of lights) if (!e.lit && e.pos.z < 2000 && !owned(e)) fail('an idle star shell light left at ' + JSON.stringify(e.pos));
+    for (const e of lit) if (!owned(e)) fail('a star shell light burns with no flight of the script (' + e.name + ')');
     for (const c of everyone()) { const pr = D.players.get(c.slot), fl = !!(pr && pr.air);
       if (fl && c.flySince === undefined) c.flySince = time; else if (!fl && c.flySince !== undefined) { (stats.flightLife = stats.flightLife || []).push(time - c.flySince); c.flySince = undefined; } }
   }
@@ -1196,6 +1318,10 @@ const D = dbg(), S = D.stats;
 const errs = stats.msgs.filter((x) => x.includes('[tw] error'));
 for (const e of errs.slice(0, 3)) fail('script error: ' + e.slice(0, 300));
 if (stats.hudBots) fail(stats.hudBots + ' HUD calls for bots');
+if (stats.clockEnds && !SCEN) fail('CS2 ended ' + stats.clockEnds + ' round(s) on its own clock: the script should end every round first');
+if (stats.termTwice) fail('TerminateRound called ' + stats.termTwice + ' more time(s) after the round had ended');
+for (const e of stats.terminations) { const s = e.score, w = e.reason === ENUMS.CSRoundEndReason.TERRORISTS_WIN ? 2 : e.reason === ENUMS.CSRoundEndReason.CTS_WIN ? 3 : 0;
+  if (w !== (s[2] > s[3] ? 2 : s[3] > s[2] ? 3 : 0)) fail('round end reason ' + e.reason + ' does not match the score ' + JSON.stringify(s)); }
 const ms = perf.ms.slice().sort((a, b) => a - b), pct = (f) => ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * f))] : 0;
 const P_ = { avg: +(ms.reduce((a, b) => a + b, 0) / Math.max(1, ms.length)).toFixed(4), p50: +pct(0.5).toFixed(4), p99: +pct(0.99).toFixed(3), max: +(ms[ms.length - 1] || 0).toFixed(2),
              over1: ms.filter((x) => x > 1).length, over8: ms.filter((x) => x > 8).length, ticks: ms.length, hud: +(perf.hud / Math.max(1, ms.length)).toFixed(1), traces: +(perf.traces / Math.max(1, ms.length)).toFixed(1) };
@@ -1214,7 +1340,8 @@ const scenOK = SCEN ? Object.keys(stats.pieces).length > 0 : true;
 if (SCEN && !scenOK) fail('scenario ' + SCEN + ': no set piece ran');
 console.log('mg_trenchwarfare mock: ' + everyone().length + ' players (' + everyone().filter((c) => !c.bot).length + ' human), ' + SECONDS + ' s' + (SCEN ? ', scenario ' + SCEN : '') + ', script ' + built.lines + ' lines, ' + built.files.length + ' modules');
 console.log(JSON.stringify({ kills: stats.kills, killsTeam: stats.killsTeam, killsBy, hud: stats.hud, vars: stats.vars, fires: stats.fires, dmg: stats.dmg, blocked: stats.blocked || 0,
-  teleports: stats.teleports, moves: stats.moves, setModel: stats.setModel, removed: stats.removed || 0, restarts: stats.restarts, churn: stats.churn }));
+  teleports: stats.teleports, moves: stats.moves, setModel: stats.setModel, removed: stats.removed || 0, restarts: stats.restarts, churn: stats.churn,
+  roundEnds: stats.terminations, teamScore, clockEnds: stats.clockEnds }));
 if (Object.keys(stats.pieces).length) console.log('set pieces: ' + Object.entries(stats.pieces).map(([k, v]) => k + (v > 1 ? ' x' + v : '')).join('; '));
 // the sounds the script starts (patch_sounds.py emitters): counted at the emitters; the script's own counters must agree (no reload:
 // a reloaded script counts from 0)
@@ -1230,6 +1357,10 @@ if (!SCEN) {
     'air: rifle hits on aircraft': S.planeHits, 'air: pilots shot down': killsBy.shot_down || 0, 'air: crashes': S.crashes, 'air: AFK pilot taken home': S.afk,
     'rifle kills (rate model)': killsBy.rifle || 0, 'areas opened (unlocks)': S.unlocks, 'dressing station heals': S.heals, 'streak upgrades': S.upgrades, 'rifle swaps': S.swaps,
     'uniforms set': S.uniforms, 'ambient bursts': S.ambient, 'damage blocked at the pit / pilot': S.blocked, 'field role requests deferred': S.deferred, ['same-life role swaps / refused (' + S.roleSwaps + ' / ' + S.swapRefused + ')']: S.roleSwaps + S.swapRefused,
+    ['front: points scored (' + Object.entries(S.frontPoints).map(([k, v]) => k + ' ' + v).join(', ') + ')']: Object.values(S.frontPoints).reduce((a, b) => a + b, 0),
+    ['front: raids begun (' + (stats.raidDrops || 0) + ' drops into the enemy trench)']: S.raids,
+    'front: enemy mortars spiked': S.spikes,
+    ['star shells sent up (' + S.flaresRaid + ' over raiders; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
     '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,
     ['sounds: attack whistle / plane dives (' + sndW + ' / ' + sndD + ' started, ' + S.divesSilent + ' dives silent: pool busy or no emitters)']: sndW && sndD ? sndW + sndD : 0,
   };

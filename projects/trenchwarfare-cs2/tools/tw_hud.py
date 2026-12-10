@@ -325,6 +325,7 @@ def make_art():
     plate(880, 120, 1, rules=((74, (150, 40, 30)),)).save(P('banner.png'))
     brief_sheet(760, 430).save(P('brief.png'))
     plate(400, 150, 2, rules=((50, (186, 152, 86)),)).save(P('status.png'))
+    plate(560, 66, 6, rules=((38, (150, 40, 30)),)).save(P('score.png'))
     plate(520, 330, 3, rules=((68, (186, 152, 86)),)).save(P('info.png'))
     band(700, 52, 4).save(P('prompt.png'))
     band(760, 52, 5).save(P('toast.png'))
@@ -397,6 +398,13 @@ def build_layout():
     label('#tw_banner_title', 840, 56, 20, 12, 40, SERIF, '#f0d48a', 'center', letter_spacing='2px')
     label('#tw_banner_sub', 820, 32, 30, 80, 21, LIVE, '#e8dcc0', 'center')
     parts.append(P('tw_banner', '', P('tw_banner_title', tag='Label') + P('tw_banner_sub', tag='Label')))
+
+    # ---- front tally (10 Dec 2026, 80_score): under CS2's team counter, where the banner stands (the script hides it under a banner)
+    box('#tw_score', 560, 66, center=True, y=72, **bg('score.png')); fades('#tw_score', '0.3s')
+    label('#tw_sc_text', 520, 34, 20, 4, 26, SERIF, '#f0d48a', 'center', letter_spacing='2px')
+    label('#tw_sc_sub', 520, 22, 20, 41, 15, LIVE, '#e8dcc0', 'center')
+    rule('#tw_sc_sub.alarm', color='#ff6a4a')
+    parts.append(P('tw_score', '', P('tw_sc_text', tag='Label') + P('tw_sc_sub', tag='Label')))
 
     # ---- orders sheet (briefing room)
     box('#tw_brief', 760, 430, center=True, y=214, **bg('brief.png')); fades('#tw_brief')
@@ -569,6 +577,11 @@ def states():
                      'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'Dressing station - patching you up'},
                      'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Standard agent model from your next deploy - !uniform to undo'},
                      'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'MARKSMAN'}, 'tw_banner_sub': {'text': 'Mondragon self-loader issued.  SHIFT+E or !swap: back to the Gewehr 98'}}
+    s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_text': {'text': 'GERMANS  87   -   104  BRITISH'},
+                  'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'},
+                  'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'RIFLEMAN'}, 'tw_st_l1': {'text': 'Rifle: Gewehr 98'},
+                  'tw_st_l2': {'text': 'Kill streak 1 / 3'}, 'tw_st_l3': {'text': 'Kills: 4'},
+                  'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Raider stopped  +2'}}
     s['unlock'] = {'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'TRENCH MORTAR CREW'}, 'tw_st_l1': {'text': 'Crew 3  -  mate: Pte. Atkins'},
                    'tw_st_l2': {'text': 'Tube: LOADED   Target: set'}, 'tw_st_l3': {'text': 'Mortar kills: 4   (bomb in hand)'},
                    'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'THE WAY TO THE WOOD IS OPEN'},

@@ -101,6 +101,24 @@ const CONFIG = {
     { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
     { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
   ],
+  // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
+  // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
+  // first check. First to the limit (LIMIT_BASE + LIMIT_PER x players on a side, rounded to 5, LIMIT_MIN..LIMIT_MAX; it only grows during
+  // a round) or the side ahead END_AT s before the round clock ends wins; TerminateRound with END_DELAY s to the next round.
+  FRONT: { KILL: 1, PLANE: 2, STOP_RAID: 1, RAID: 1, RAID_EVERY: 4, WARN: 12,
+           ZONE: { X0: 1560, X1: 2320, Y: 1010, Z0: -150, Z1: 140 },
+           LIMIT_BASE: 40, LIMIT_PER: 5, LIMIT_MIN: 60, LIMIT_MAX: 300, END_AT: 2, END_DELAY: 7, STUCK: 20, ROUND_SECONDS: 480,
+           // a rifleman at an enemy mortar (within R u of its tube, |dz| < DZ) holding E for TIME s spikes it: it cannot fire for OUT s,
+           // its loaded round is lost, POINTS to his side
+           SPIKE: { R: 80, DZ: 90, TIME: 3, OUT: 45, POINTS: 5 } },
+  // star shells (10 Dec 2026, 77_flares.js; rigs from tools/patch_flares.py): one goes up from a random side's fire trench (TRENCH_X, the
+  // bay line) every EVERY s (the first FIRST s into the round), OUT u over no man's land, APEX u above the ground there; it climbs for
+  // RISE s, lights (brightness up over IGNITE s, flicker every FLICKER s), sinks FALL u/s on a wind of up to DRIFT u/s for BURN s and fades
+  // over the last FADE s. Raiders in a trench: its defenders send one up RAID_SOON s later, RAID_OUT u out, then no sooner than RAID_COOL.
+  // At most MAX_LIT burning at once (each is a dynamic shadowed light).
+  FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
+            FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
+            PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)
   // rain (skink52, 2 Dec 2026): a round has a shower with this chance, from START (s after the round start, min..max) for LASTS seconds.
   // The map's relay tw_rain runs it (tools/p_rain.py); CHANCE 0 = never. In game: ent_fire tw_rain FireUser1 / FireUser2.
   RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },

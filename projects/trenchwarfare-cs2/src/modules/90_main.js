@@ -27,7 +27,9 @@ function think() {
     tickAmbient();
     tickWhistle(t);
     tickRain(t);
+    tickFlares(t);
     tickUnlocks(t);
+    tickScore(t);
     aiThink(t, dt);
   } catch (e) { logErr("world", e); }
   for (let s = 0; s < 64; s++) { try { thinkPlayer(s, t, dt); } catch (e) { logErr("player " + s, e); } }
@@ -104,6 +106,7 @@ function thinkPlayer(s, t, dt) {
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
     if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
+    drawScore(p, t, side);
     if (!pawn || !pawn.IsAlive()) { if (p.air) endFlight(p, pawn, true); if (p.inSight) leaveSight(p, pawn); hudIdle(p, t); return; }
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
@@ -153,6 +156,7 @@ function thinkPlayer(s, t, dt) {
         break;
       }
     }
+    if (p.role === "infantry" && !p.bot && points) { const sp = tickSpike(p, o, t, dt, held); if (sp) prompt = sp; }
     if (p.role === "mortar" && p.crew >= 0) {
       const pr = tickMortar(p, pawn, dt, pressed, held);
       if (pr) prompt = pr;
@@ -190,12 +194,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now();
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null;   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear();
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null;
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
@@ -205,7 +209,7 @@ Instance.OnRoundStart(() => {
     p.air = undefined; p.sortie = false;
     if (pw) sanitise(p, pw);
   }
-  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; }
+  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; }
   for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
                                       p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
@@ -235,6 +239,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const victim = live(player); if (!victim) return;
   const vs = slotOfPawn(victim); const vp = vs >= 0 ? claim(vs, ctlOfPawn(victim)) : undefined;
+  const downed = !!(vp && vp.role === "air" && vp.sortie);   // read before the sortie is closed below (80_score's aircraft bonus)
   if (vp) {
     if (vp.role === "mortar" && vp.crew >= 0) crewDeathLog(vp, victim, attacker, inflictor, weapon);
     vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {};
@@ -247,6 +252,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const a = claim(as, ctlOfPawn(ap));
   if (ap.GetTeamNumber() === victim.GetTeamNumber()) return;
   roundKills++;
+  scoreKill(a, vp, ap.GetTeamNumber(), downed);
   a.kills++; a.streak++; a.merit++;
   if (a.role === "mortar") { a.mortarKills++; toast(a, "Direct hit", 2); }
   if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
@@ -360,17 +366,21 @@ function radarSquare(x, y) {
 if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
     before: () => ({ since: now() - roundStart, roundKills, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
+                     front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, noUniform: p.noUniform,
-                                                              kills: p.kills, mortarKills: p.mortarKills, team: p.team })) }),
+                                                              kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
+                                                              rraid: p.rraid, rmortar: p.rmortar, rair: p.rair })) }),
     after: (m) => {
       if (m && typeof m === "object") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
         for (const n of m.unlocked || []) unlocked.add(n);
         parkCarry = m.parks || null; stats.reloads = (m.reloads || 0) + 1;
+        if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {
           const p = P(q.slot);
           p.pref = q.pref || ""; p.merit = q.merit || 0; p.flown = q.flown || 0; p.noUniform = !!q.noUniform; p.kills = q.kills || 0;
           p.mortarKills = q.mortarKills || 0; p.first = false; p.team = q.team || 0;
+          p.rs = q.rs || 0; p.rk = q.rk || 0; p.rraid = q.rraid || 0; p.rmortar = q.rmortar || 0; p.rair = q.rair || 0;
         }
       } else stats.reloads++;
       points = null; lastTick = now();

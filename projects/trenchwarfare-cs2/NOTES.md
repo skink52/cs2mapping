@@ -1,6 +1,34 @@
-﻿# Working notes (AI session log)
+# Working notes (AI session log)
 
 Read this first when resuming. Newest state at the top.
+
+## Resume here: front score, raids, spiked mortars, star shells (10 Dec 2026)
+
+skink52: "go crazy, try and improve trenchwarfare" (free hand). Rounds had no winner (respawn deathmatch to the clock, CS2's draw), and the
+night map had no light that moved. Added, all **simulated** (mock, scenarios, api, tscheck), none seen in CS2 (docs/TESTING.md group Y):
+- **Front score** (`src/modules/80_score.js`, `CONFIG.FRONT`): enemy kill 1, aircraft brought down +2, raider stopped +1; a man alive inside
+  the enemy's works (`|x|` 1560-2320 from his side, `|y|` < 1010, z -150..140: fire trench to the back of the support trench) scores 1 every
+  4 s after the first check (a run through scores nothing). Limit 40 + 5 a player on a side, rounded to 5, 60-300, only grows in a round.
+  First to the limit, or the side ahead 2 s before the clock ends: `GameRules.AddTeamScore(w, 1)` + `TerminateRound(TERRORISTS_WIN /
+  CTS_WIN / DRAW, 7)`, a plate (TAKE / HOLD THE FRONT, STALEMATE) and a chat report (best rifleman / mortar / pilot / raider).
+  `mp_ignore_round_win_conditions` is never set: if TerminateRound does nothing, CS2's own clock still ends the round (console says so).
+  Carried over a script reload. Tally strip `tw_score` (centre, y 72, under the team counter; hidden while the banner is up), red
+  `ENEMY IN OUR TRENCH: n` for defenders. Mock 32 x 300 s: about 33 points a side a minute (the mock's rate model is faster than people).
+- **Spiked mortars**: a rifleman holding E for 3 s at an enemy tube puts it out for 45 s (+5); the crew sees it on the prompt and the board.
+- **Star shells** (`77_flares.js`, `CONFIG.FLARES`; rigs `tools/patch_flares.py`, chain stage **8f_flares**; particle `tools/p_flare.py`):
+  every 16-38 s from a random side's fire trench, 300-760 u out over no man's land, 560-780 u up; climbs 1.4 s, burns 11 s sinking 48 u/s on
+  a per-round wind, flickers, fades over 1.8 s. A raid brings one up over that trench 3 s later (12 s apart per side). At most 2 lit. Each rig:
+  `tw_flare_N` info_particle_system + `tw_flare_light_N` light_omni2 (Dynamic, shadows, 60000 lm, range 2200), 4 rigs parked at z 2400.
+  Silent (no positioned sound pool fits; a pop / hiss is a follow-up). The brightness is a guess: tune `brightness_lumens` in patch_flares.
+- Deploy list `out/step22/deploy_files.txt` (script, HUD xml / css / score.png, the four vpcf). Steam description updated (WORKSHOP.md + step 10).
+- `check_contract.py` rows for the rigs (Known missing until deployed); the stale Known-missing entries (mortar, whistle, dive) dropped.
+- Mock fixes found on the way: the bots / threshold / botround / handover scenarios wanted 2 AI crews a side even when a human crew held a
+  tube (the random draws shifted and a human took the mortar): now an AI crew on every tube no human holds. The front scenario reads the
+  score as OnRoundStart left it (a kill in the first ticks of the new round scored before the check).
+- **Not deployed** (CS2 was open at the end of the session). To deploy: close CS2, `python -u tools/deploy_tw.py --apply` (the chain in
+  out/step9/chain is current: the deployed map + the 8 rig entities, nothing else), then an **entity-only** compile of the map, force-compile
+  the HUD xml / css and `scripts/mg_trenchwarfare.js`, compile `particles/tw/tw_flare*.vpcf` and `panorama/images/custom_game/tw/score.png`
+  (`out/step22/deploy_files.txt`), then `python tools/restage_out.py`.
 
 ## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
 

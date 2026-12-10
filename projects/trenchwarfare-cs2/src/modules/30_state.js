@@ -11,7 +11,8 @@ function P(slot) {
           healing: false, mortarKills: 0, hud: new Map(), uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "",
           bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
-          ctl: undefined, blockedLogAt: -99, blockedQuiet: 0 };   // ctl: whose record this is (90_main claim); the guard's console throttle
+          ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
+          rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
   }
@@ -21,7 +22,7 @@ const crews = { [T]: [], [CT]: [] };
 function resetCrews() {
   for (const team of [T, CT]) {
     crews[team] = [];
-    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined });
+    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0 });
   }
 }
 resetCrews();
@@ -34,6 +35,8 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
-                whistles: 0, rains: 0, dives: 0, divesSilent: 0 };     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
+                whistles: 0, rains: 0, dives: 0, divesSilent: 0,
+                frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 },
+                flares: 0, flaresRaid: 0, spikes: 0 };   // 80_score tickSpike: enemy mortars spiked   // 77_flares: star shells sent up, of them over raiders   // 80_score: points by kind, raids begun, how rounds ended     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
