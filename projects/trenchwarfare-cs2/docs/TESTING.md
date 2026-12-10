@@ -230,7 +230,7 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] X21. Mines: no faceted walls or floors; mud and stains read (darker low on the walls, darker round the water); the water lies flat in the galleries and cross passages; walk the gallery at y -1352 x 850-1100 standing (the old invisible ceiling). Record: R.
 - [ ] X6. Frame rate looking across no man's land, against before. Record: R.
 
-## Y. Front score and star shells (10 Dec 2026)
+## Y. Front score, star shells, barrage, spotting, screens (10 Dec 2026)
 
 - [ ] Y1. Tally under CS2's team counter: GERMANS n - n BRITISH and "First to N" under it; it hides while a headline plate is up and comes
   back after. Every enemy kill adds 1 to your side. Record: R + a screenshot if it overlaps anything.
@@ -262,6 +262,16 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] Y10. Push: when the barrage lifts, the officer's whistle, "OVER THE TOP" for the trailing side and "STAND TO" for the other; for 35 s a
   raid scores 2 every 4 s (tally "OVER THE TOP: raids score double n s" / red "THEY ARE COMING OVER"); that side's bots may run into no man's
   land instead of being sent back to a post. At most two barrages a side a round, 150 s apart, none in the last 45 s. Record: R.
+- [ ] Y12. Woods-run screens (chain stage 8w_screens): on each side's run from the fire trench exit to the wood, on the enemy side of
+  the path: a ragged hessian screen section on pickets a few metres from the exit, one more nearer the wood, a stump / limber wheel /
+  planks between. Nothing floating or sunk past the pickets, none on the path or blocking the exit; gaps remain to shoot through. From the
+  enemy's run and the far edge of the clearing, about half the lines onto the run that were open are now hidden (check_play: 21-33 % of
+  lines clear before, 8-18 % after). Too much or too little: say which side and where.
+  Record: R + a screenshot of each side, any piece to move (they are entities: say which, in tw_screens).
+- [ ] Y13. Air spotting: as a pilot, fly low over enemies in no man's land: toast "Spotted n for the mortars". A mortar crewman on your
+  side gets "Aircraft reports men near grid X" and red diamonds on the plotting sight where they are (gone after about 12 s or when the
+  man dies); a mortar kill on a spotted man gives the pilot "Your spotting: the mortars got him +1". AI mortar crews shell spotted men
+  more tightly. Record: R, whether the diamonds sit on the men (offsets), too many toasts.
 
 ## Results
 

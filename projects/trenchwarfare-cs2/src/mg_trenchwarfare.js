@@ -121,6 +121,10 @@ const CONFIG = {
   // RISE s, lights (brightness up over IGNITE s, flicker every FLICKER s), sinks FALL u/s on a wind of up to DRIFT u/s for BURN s and fades
   // over the last FADE s. Raiders in a trench: its defenders send one up RAID_SOON s later, RAID_OUT u out, then no sooner than RAID_COOL.
   // At most MAX_LIT burning at once (each is a dynamic shadowed light).
+  // 76_spot: an aircraft within R (2D) of an enemy on the ground and at most ALT above him spots him for LASTS s: red crosses on its side's
+  // plotting maps (MARKS, = tools/tw_hud.py SPOTS), a toast to the pilot and the crews (TELL s apart), POINTS to the pilot for a mortar
+  // kill on a spotted man; script crews aim at spotted men with AI_SIGMA x their spread
+  SPOT: { R: 650, ALT: 1400, LASTS: 12, EVERY: 0.5, TELL: 8, MARKS: 6, POINTS: 1, AI_SIGMA: 0.6 },
   // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
   // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
@@ -409,7 +413,8 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 whistles: 0, rains: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
-                barrages: 0, pushes: 0 };                            // 78_barrage: barrages fired, pushes blown
+                barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
+                spots: 0, spotKills: 0, aiSpotShots: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -1417,6 +1422,7 @@ function drawSight(p) {
   }
   const pit = pitPos(p.team, p.crew);
   if (pit) { const s = worldToSight(p.team, pit.x, pit.y); placeMarker(p, "tw_pit", s.u, s.v, true); }
+  drawSpots(p, c, now());                                                // 76_spot: men seen from the air
   const w = sightToWorld(p.team, p.u, p.v);
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
@@ -1482,6 +1488,74 @@ function tickAmbient() {
     return;
   }
 }
+
+// ---- 76_spot.js
+// 76_spot: air spotting (10 Dec 2026). An aircraft low over the enemy spots the men on the ground under it: for LASTS seconds they show
+// as red diamonds on its side's mortar plotting map (tw_spot0..MARKS-1, nearest the crew's own target first), the crews are told where,
+// and a mortar kill on a man still spotted gives the pilot who spotted him POINTS on the front score. Script AI crews aim at spotted
+// men first, and closer (85_ai aiCrewTarget). Bot pilots spot too.
+
+let spotAt = 0;
+// q.spot = { [spotting side]: { until, by: pilot slot, gen } } on the spotted man's record
+function spotted(q, team, t) { const s = q.spot && q.spot[team]; return !!s && t < s.until; }
+function tickSpot(t) {
+  const S = CONFIG.SPOT;
+  if (t < spotAt) return;
+  spotAt = t + S.EVERY;
+  for (const p of players.values()) {
+    if (!p.air || !p.air.pos || (p.team !== T && p.team !== CT)) continue;
+    const a = p.air.pos;
+    let fresh = 0;
+    for (const q of players.values()) {
+      if (q.team !== enemyOf(p.team) || !q.deployed || q.air) continue;
+      const pw = pawnOf(q.slot); if (!pw) continue;
+      let o; try { if (!pw.IsAlive()) continue; o = pw.GetAbsOrigin(); } catch (e) { continue; }
+      if (o.z < CONFIG.BOTS.LOBBY_Z || dist2(o, a) > S.R || a.z - o.z > S.ALT || a.z < o.z) continue;
+      if (!spotted(q, p.team, t)) fresh++;
+      (q.spot = q.spot || {})[p.team] = { until: t + S.LASTS, by: p.slot, gen: p.gen };
+    }
+    if (!fresh) continue;
+    stats.spots += fresh;
+    if (t - (p.spotToldAt || -99) >= S.TELL) { p.spotToldAt = t; toast(p, "Spotted " + fresh + " for the mortars", 2.5); }
+    // the side's mortar crews hear where (once per TELL each): the grid of the aircraft, as their own sight reads it
+    for (const c of players.values()) {
+      if (c.team !== p.team || c.role !== "mortar" || c.bot || c.air || t - (c.spotToldAt || -99) < S.TELL) continue;
+      c.spotToldAt = t;
+      const g = worldToSight(c.team, a.x, a.y);
+      toast(c, "Aircraft reports men near grid " + gridRef(clampN(g.u, 0, 0.999), clampN(g.v, 0, 0.999)), 3);
+    }
+  }
+}
+// the spotted enemies a crew of `team` can see on its map, nearest `near` (its target, else its pit) first
+function spotList(team, near, t) {
+  const l = [];
+  for (const q of players.values()) {
+    if (q.team !== enemyOf(team) || !spotted(q, team, t)) continue;
+    const pw = pawnOf(q.slot); if (!pw) continue;
+    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); l.push({ x: o.x, y: o.y, d: near ? dist2(o, near) : 0 }); } catch (e) {}
+  }
+  return l.sort((a, b) => a.d - b.d);
+}
+function drawSpots(p, c, t) {
+  const S = CONFIG.SPOT, near = c.target || pitPos(p.team, p.crew);
+  const l = spotList(p.team, near, t);
+  for (let i = 0; i < S.MARKS; i++) {
+    const o = l[i];
+    if (o) { const s = worldToSight(p.team, o.x, o.y); placeMarker(p, "tw_spot" + i, s.u, s.v, s.u >= 0 && s.u < 1 && s.v >= 0 && s.v < 1); }
+    else placeMarker(p, "tw_spot" + i, 0, 0, false);
+  }
+}
+// a mortar kill on a man his side had spotted: the spotter's share (90_main OnPlayerKill moves vp.spot to vp.diedSpot, then scoreKill)
+function spotKill(a, vp, team, t) {
+  const s = vp && vp.diedSpot && vp.diedSpot[team];
+  if (!s || a.role !== "mortar" || t >= s.until) return;
+  const sp = players.get(s.by);
+  if (!sp || sp.gen !== s.gen || sp.team !== team) return;
+  addScore(team, CONFIG.SPOT.POINTS, sp, "spot");
+  stats.spotKills++;
+  toast(sp, "Your spotting: the mortars got him  +" + CONFIG.SPOT.POINTS, 3);
+}
+try { globalThis.__twDebug.spotted = spotted; } catch (e) {}
 
 // ---- 77_flares.js
 // 77_flares: star shells (10 Dec 2026). Now and then a side sends a flare up from its fire trench over no man's land: it climbs, bursts
@@ -1668,7 +1742,7 @@ function scoreReset(t) {
   front.score[T] = 0; front.score[CT] = 0; front.raiders[T] = 0; front.raiders[CT] = 0;
   front.over = false; front.overAt = 0; front.winner = 0; front.raidAt = t + CONFIG.FRONT.RAID_EVERY; front.checkAt = 0;
   front.limit = scoreLimit();
-  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; }
+  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; p.spot = undefined; }
 }
 // players on a side right now (bots count: they fight)
 function onSides() { let n = 0; for (const p of players.values()) if (p.team === T || p.team === CT) n++; return n; }
@@ -1692,6 +1766,7 @@ function scoreKill(a, vp, team, downed) {
   addScore(team, F.KILL, a, "kill");
   if (downed) { addScore(team, F.PLANE, a, "plane"); toast(a, "Aircraft down  +" + (F.KILL + F.PLANE), 3); }
   else if (vp && vp.raiding) { addScore(team, F.STOP_RAID, a, "stop"); toast(a, "Raider stopped  +" + (F.KILL + F.STOP_RAID), 3); }
+  spotKill(a, vp, team, now());                                          // 76_spot: the pilot who spotted him
 }
 // inside the enemy's works: past his wire, between his fire trench and the back of his support trench (CT works at x > 0, T mirrors)
 function inEnemyWorks(team, o) {
@@ -1955,7 +2030,9 @@ function tickAICrew(team, k, t) {
     const g = aiCrewTarget(team);
     if (!g) { st.at = t + A.CREW_THINK; return; }
     const E = CONFIG.TARGET_EXT - 1;
-    c.target = { x: clampN(g.x + gauss() * A.CREW_SIGMA, -E, E), y: clampN(g.y + gauss() * A.CREW_SIGMA, -E, E) };
+    const sg = A.CREW_SIGMA * (g.spotted ? CONFIG.SPOT.AI_SIGMA : 1);
+    c.target = { x: clampN(g.x + gauss() * sg, -E, E), y: clampN(g.y + gauss() * sg, -E, E) };
+    if (g.spotted) stats.aiSpotShots++;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
     c.loaded = true; c.loader = -1; c.loaderGen = 0;
@@ -1967,19 +2044,24 @@ function tickAICrew(team, k, t) {
 }
 // enemy infantry or crews out in the field (not flying, not in the briefing room): the one with the most others near him, as he stands now
 function aiCrewTarget(team) {
-  const A = CONFIG.AI, en = [];
+  const A = CONFIG.AI, en = [], seen = [], t = now();
   for (const q of players.values()) {
     if (q.team === team || !q.deployed || q.air || (q.role !== "infantry" && q.role !== "mortar")) continue;
     const pw = pawnOf(q.slot); if (!pw) continue;
-    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (o.z > CONFIG.BOTS.LOBBY_Z && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) en.push(o); } catch (e) {}
+    try {
+      if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin();
+      if (o.z > CONFIG.BOTS.LOBBY_Z && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) { en.push(o); if (spotted(q, team, t)) seen.push(o); }
+    } catch (e) {}
   }
+  // 76_spot: men an aircraft spotted come first, and the crew aims closer at them (tickAICrew: CONFIG.SPOT.AI_SIGMA)
+  const pool = seen.length ? seen : en;
   let best, bs = -1;
-  for (const o of en) {
+  for (const o of pool) {
     let n = Math.random() * 0.5;
     for (const r of en) if (dist2(o, r) < A.CLUSTER_R) n++;
     if (n > bs) { bs = n; best = o; }
   }
-  return best;
+  return best ? { x: best.x, y: best.y, spotted: seen.length > 0 } : undefined;
 }
 
 // ------------------------------------------------------------------ AI pilot: the stick for this tick (tickAir does the flying)
@@ -2139,7 +2221,8 @@ function think() {
     tickAmbient();
     tickWhistle(t);
     tickRain(t);
-    try { tickFlares(t); } catch (e) { logErr("flares", e); }        // the set pieces must not stop the director below
+    try { tickFlares(t); } catch (e) { logErr("flares", e); }
+    try { tickSpot(t); } catch (e) { logErr("spot", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
@@ -2356,6 +2439,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   if (vp) {
     if (vp.role === "mortar" && vp.crew >= 0) crewDeathLog(vp, victim, attacker, inflictor, weapon);
     vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {};
+    vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
     if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "Shot down. Back to the line.", 4); }

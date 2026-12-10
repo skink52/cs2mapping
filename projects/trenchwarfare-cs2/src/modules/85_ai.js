@@ -144,7 +144,9 @@ function tickAICrew(team, k, t) {
     const g = aiCrewTarget(team);
     if (!g) { st.at = t + A.CREW_THINK; return; }
     const E = CONFIG.TARGET_EXT - 1;
-    c.target = { x: clampN(g.x + gauss() * A.CREW_SIGMA, -E, E), y: clampN(g.y + gauss() * A.CREW_SIGMA, -E, E) };
+    const sg = A.CREW_SIGMA * (g.spotted ? CONFIG.SPOT.AI_SIGMA : 1);
+    c.target = { x: clampN(g.x + gauss() * sg, -E, E), y: clampN(g.y + gauss() * sg, -E, E) };
+    if (g.spotted) stats.aiSpotShots++;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
     c.loaded = true; c.loader = -1; c.loaderGen = 0;
@@ -156,19 +158,24 @@ function tickAICrew(team, k, t) {
 }
 // enemy infantry or crews out in the field (not flying, not in the briefing room): the one with the most others near him, as he stands now
 function aiCrewTarget(team) {
-  const A = CONFIG.AI, en = [];
+  const A = CONFIG.AI, en = [], seen = [], t = now();
   for (const q of players.values()) {
     if (q.team === team || !q.deployed || q.air || (q.role !== "infantry" && q.role !== "mortar")) continue;
     const pw = pawnOf(q.slot); if (!pw) continue;
-    try { if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin(); if (o.z > CONFIG.BOTS.LOBBY_Z && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) en.push(o); } catch (e) {}
+    try {
+      if (!pw.IsAlive()) continue; const o = pw.GetAbsOrigin();
+      if (o.z > CONFIG.BOTS.LOBBY_Z && Math.abs(o.x) < CONFIG.TARGET_EXT && Math.abs(o.y) < CONFIG.TARGET_EXT) { en.push(o); if (spotted(q, team, t)) seen.push(o); }
+    } catch (e) {}
   }
+  // 76_spot: men an aircraft spotted come first, and the crew aims closer at them (tickAICrew: CONFIG.SPOT.AI_SIGMA)
+  const pool = seen.length ? seen : en;
   let best, bs = -1;
-  for (const o of en) {
+  for (const o of pool) {
     let n = Math.random() * 0.5;
     for (const r of en) if (dist2(o, r) < A.CLUSTER_R) n++;
     if (n > bs) { bs = n; best = o; }
   }
-  return best;
+  return best ? { x: best.x, y: best.y, spotted: seen.length > 0 } : undefined;
 }
 
 // ------------------------------------------------------------------ AI pilot: the stick for this tick (tickAir does the flying)

@@ -38,6 +38,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 whistles: 0, rains: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
-                barrages: 0, pushes: 0 };                            // 78_barrage: barrages fired, pushes blown
+                barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
+                spots: 0, spotKills: 0, aiSpotShots: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;

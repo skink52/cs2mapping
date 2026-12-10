@@ -1210,5 +1210,29 @@
 26.0,
 10.2
 ]
+],
+"models/tw/screen_hessian_a/screen_hessian_a.vmdl": [
+[
+-62.5,
+-2.4,
+-8.0
+],
+[
+62.5,
+6.6,
+123.8
+]
+],
+"models/tw/screen_hessian_b/screen_hessian_b.vmdl": [
+[
+-62.5,
+-2.7,
+-8.1
+],
+[
+62.5,
+6.2,
+127.3
+]
 ]
 }

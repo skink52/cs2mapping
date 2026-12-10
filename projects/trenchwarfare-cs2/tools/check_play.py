@@ -179,6 +179,43 @@ class Trench(CP.Adapter):
             ns.append(dict(label='%s fire steps -> %s posts (eye)' % (en, tg), A=eyes[en], B=posts))
             crew = [(x, y, ctx.G.ground(x, y, z) + 64.0) for (n, x, y, z) in ctx.points(r'mortarcrew_%s_\d_[ab]' % tg)]
             ns.append(dict(label='%s fire steps -> %s mortar crews (eye)' % (en, tg), A=eyes[en], B=crew))
+        ns += self.woods_run_sight(ctx)
+        return ns
+
+    def woods_run_sight(self, ctx):
+        """report only (never fails; 10 Dec 2026, skink52: "more props to obscure line of sight from the trench -> woods run, not heaps, we
+        still want some gaps"): a man's head (64 u) every 48 u along one side's run from the trench exit ladder to the clearing entrance,
+        seen from the enemy's eyes on their own run (every 96 u) and on their half of the clearing (a 160-u grid). Counted twice:
+        solid geometry (hard) and with foliage (soft). The run is make_map.py's spine: the north wall of the last fire traverse -> B_."""
+        try:
+            import layout as L
+        except Exception:
+            return []
+        R = L.rects()
+        last = max((r for r in R if r[4] == 'fire'), key=lambda r: (r[3], -r[0]))
+        ex, ey = float((last[0] + last[2]) / 2), float(last[3])
+        spine = [(ex, ey + 20.0), (ex, ey + 95.0), (1080.0, 3560.0 + L.WOOD_DY)]
+        def along(step):
+            pts = []
+            for (x0, y0), (x1, y1) in zip(spine[:-1], spine[1:]):
+                n = max(1, int(math.hypot(x1 - x0, y1 - y0) / step))
+                pts += [(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n) for k in range(n)]
+            return pts + [spine[-1]]
+        G = ctx.G
+        head = lambda x, y: (x, y, G.ground(x, y, 1e4) + 64.0)
+        run = {tg: [head(sx * x, y) for (x, y) in along(48.0)] for tg, sx in (('ct', 1), ('t', -1))}
+        eye_run = {tg: [head(sx * x, y) for (x, y) in along(96.0)] for tg, sx in (('ct', 1), ('t', -1))}
+        wx, wy = WOODS['ct']
+        clear = {tg: [head(sx * x, y) for x in np.arange(80.0, wx + 1, 160.0) for y in np.arange(wy - 320.0, wy + 480.0, 160.0)]
+                 for tg, sx in (('ct', 1), ('t', -1))}
+        ns = []
+        # three stretches of the run: the climb out (first third), the middle, the last third into the clearing
+        for tg, en in (('t', 'ct'), ('ct', 't')):
+            n = len(run[tg]); parts = (('exit', run[tg][:n // 3]), ('mid', run[tg][n // 3:2 * n // 3]), ('wood end', run[tg][2 * n // 3:]))
+            for soft in (False, True):
+                k = 'soft' if soft else 'hard'
+                for nm, B in parts:
+                    ns.append(dict(label='woods run %s %s: %s run+clearing -> it (%s)' % (tg, nm, en, k), A=eye_run[en] + clear[en], B=B, soft=soft, max=10 ** 9))
         return ns
 
     def cover_sites(self, ctx):

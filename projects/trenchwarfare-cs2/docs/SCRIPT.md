@@ -28,6 +28,7 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 | `60_air.js` | aircraft: arcade flight (`tickAir`, `capHeading`, `boundsWeight`), guns, bombs, tracers, sights, cameras, crash, `hitPilot`, cockpit instruments |
 | `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
 | `75_front.js` | areas blown open during the round (`CONFIG.UNLOCKS`), cosmetic no man's land bursts |
+| `76_spot.js` | air spotting (10 Dec 2026): an aircraft spots deployed enemies within `R` (2D) below it and at most `ALT` under it for `LASTS` s (`tickSpot`); the pilot is told, his side's human mortar crews get a grid reference and red markers on the sight (`drawSpots`, tw_spot0..5); a mortar kill on a spotted man is +`POINTS` to the spotter (`spotKill`); AI crews aim at spotted men first, with `AI_SIGMA` x their spread; `CONFIG.SPOT` |
 | `77_flares.js` | star shells (10 Dec 2026): the rigs `tw_flare_N` / `tw_flare_light_N` (`tools/patch_flares.py`), a flight (climb, light, flicker, sink on the wind, fade), the timer and the flare over a raid (`tickFlares`, `flareLaunch`, `flareFly`, `flareEnd`); `CONFIG.FLARES` |
 | `78_barrage.js` | barrage and push (10 Dec 2026): a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (simulated shells through `impact`, nobody credited), then a push: its raids score RAID_MULT x and 85_ai's no man's land leash lets its bots cross (`tickBarrage`, `barrageStart`, `barragePush`, `pushOn`); `CONFIG.BARRAGE` |
 | `80_score.js` | the front score (10 Dec 2026): points for kills, aircraft, raids and stopping raiders (`scoreKill`, `addScore`, `tickRaids`, `inEnemyWorks`), the limit and the round end (`tickScore`, `endRound`: `GameRules.AddTeamScore` + `TerminateRound`), the chat report, the tally strip (`drawScore`); `CONFIG.FRONT` |
@@ -117,8 +118,8 @@ node ../../create/build_script.mjs src/build.json          # build (and --check:
 node test/mock.mjs 32 120                                  # quick run (about 2 s)
 node test/mock.mjs 32 300                                  # coverage table: any feature at 0 fails (16+ players, 300+ s)
 node test/mock.mjs 16 300 fill=1 humans=4                 # bot coverage: 4 humans, bots through the quota; the bot and AI rows fail on 0
-node test/mock.mjs 32 150 scenario=all                     # the thirteen scenarios, each in its own process: pass / total
-node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover
+node test/mock.mjs 32 150 scenario=all                     # the 17 scenarios, each in its own process: pass / total
+node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot
 node test/mock.mjs 64 300 humans=32 perf=1,8               # 64 players (32 bots): fails over 1 ms/tick average or 8 ms max
 node test/mock.mjs 64 300 humans=6 perf=1,8                # 64 players, 58 bots, script roles on both sides
 node ../../create/sim_balance.mjs test/balance.json 50 32  # 50 seeded 10-minute windows (about 1.5 min: run under the watchdog)
@@ -161,15 +162,16 @@ the infantry fight is a rate model.
 
 From the project folder unless marked; anything over ~2 min under `python C:\source1\cs2port\autoport\watchdog.py`.
 1. `python tools/restage_out.py` (when `out/` is missing or the map / addon changed; 8 s).
-2. `node ../../create/build_script.mjs src/build.json` -> "14 modules".
+2. `node ../../create/build_script.mjs src/build.json` -> "15 modules".
 3. Repo root: `python create/test/api.py --strict --check projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "0 problems (0 invalid,
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 16 / 16 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 17 / 17 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
    are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
    score for him, the next round starts from 0; `barrage`: none in the first minute, the guns of the side behind open on the enemy fire
-   trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s).
+   trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s; `spot`: an enemy under an aircraft is spotted, a mortar kill on him credits the pilot, a dead man is no longer spotted,
+   a spot wears off after `LASTS`, the crew's sight shows the marker).
 6. `node test/mock.mjs 64 300 humans=32 perf=1,8` and `node test/mock.mjs 64 300 humans=6 perf=1,8` -> "RESULT: ok".
 7. `python tools/check_contract.py` -> exit 0 (1 known missing: `mortar_<tg>_K`, in the deployed map); against step 5's map:
    `python tools/check_contract.py --vmap out/mg_trenchwarfare_patched.vmap --stage out/addon` -> exit 0, 0 missing.

@@ -1699,6 +1699,8 @@ for name, cnt in cover:
             break
 print('woods skirmish: exit at x=+-%.0f y=%.0f, %d clip walls, %d fence panels, %d cover props, %d trees/bushes cleared' % (EXIT_X, EXIT_Y, nclip, nfence, ncover, _drop))
 
+# the trench -> woods runs' screens are not generated here: tools/patch_screens.py (chain stage 8w_screens, 10 Dec 2026)
+
 # ---------------------------------------------------------------- lightmap player-space volumes (tools/lightmapres): the compiler gives
 # surfaces near these meshes more lightmap texels. Walkable band over the trenches, no man's land, the skirmish wood, mortar pits;
 # the mine galleries and the lobby as boxes.

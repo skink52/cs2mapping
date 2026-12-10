@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -594,6 +594,50 @@ if (SCEN === 'round') {
 }
 // the front score (80_score): a raider scores after the first check and warns the defenders; stopping him scores; the clock and the
 // limit each end a round with the leader's reason, AddTeamScore for him, and the next round starts from 0
+if (SCEN === 'spot') {
+  // a German aircraft over a British man spots him for SPOT.LASTS s; a German crewman at the table sees a spot marker; a German mortar
+  // kill on him gives the pilot SPOT.POINTS; a man spotted long ago is no longer spotted
+  const SP = CFG.SPOT, D = dbg();
+  let pilot, victim, t0 = 0;
+  poll(() => (pilot = everyone().find((c) => c.team === 2 && alive(c) && PR(c.slot) && PR(c.slot).air && PR(c.slot).air.pos)), 60, () => {
+    victim = everyone().find((c) => c.team === 3 && alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
+    if (!victim) { fail('spot: no British rifleman'); return; }
+    victim.god = true; t0 = time;
+    for (let k = 0; k < 12; k++) when(time + k * 0.25, () => { const a = PR(pilot.slot) && PR(pilot.slot).air; if (a && a.pos) victim.pawn.pos = { x: a.pos.x + 60, y: a.pos.y, z: a.pos.z - 500 }; });
+    when(time + 3.2, () => {
+      if (!D.spotted(PR(victim.slot), 2, time)) { fail('spot: a British man 500 u under a German aircraft was not spotted'); return; }
+      if (!(D.stats.spots >= 1)) fail('spot: no spot counted');
+      piece('aircraft spots a man under it');
+      // the shell of a German crewman lands on him: the pilot gets the spotting share
+      const crew = everyone().find((c) => c.team === 2 && PR(c.slot) && PR(c.slot).role === 'mortar' && PR(c.slot).deployed);
+      if (!crew) { fail('spot: no German mortar crewman'); return; }
+      victim.god = false; victim.pawn.hp = 5; victim.pawn.armor = 0;
+      const rs0 = PR(pilot.slot).rs || 0, sk0 = D.stats.spotKills;
+      const o = victim.pawn.pos;
+      // straight through impact (as the crew scenario): no other hit can land between the hp drop and the shell
+      D.impact({ team: 2, k: -1, firerSlot: crew.slot, firerGen: PR(crew.slot).gen, loaderSlot: -1, src: 'mortar', x: o.x, y: o.y, z: o.z });
+      if (alive(victim)) { fail('spot: the test shell did not kill the spotted man'); return; }
+      if (victim.pawn.killedBy !== crew) fail('spot: the kill was not credited to the crewman');
+      else if (D.stats.spotKills !== sk0 + 1) fail('spot: the mortar kill on a spotted man was not counted (' + D.stats.spotKills + ')');
+      else if (!((PR(pilot.slot).rs || 0) >= rs0 + SP.POINTS)) fail('spot: the pilot got no spotting points');
+      else piece('mortar kill on a spotted man scores for the pilot');
+      if (D.spotted(PR(victim.slot), 2, time)) fail('spot: a dead man is still spotted');
+    });
+    when(time + SP.LASTS + 6, () => {
+      // a man spotted and left alone: the spot runs out after LASTS (checked on the record, as an aircraft may pass him again)
+      const q = { spot: { 2: { until: t0 + SP.LASTS, by: pilot.slot, gen: 0 } } };
+      if (D.spotted(q, 2, t0 + SP.LASTS + 0.1) || !D.spotted(q, 2, t0 + SP.LASTS - 0.1)) fail('spot: LASTS not honoured');
+      else piece('spot wears off');
+    });
+  }, 'spot: no German aircraft in the air in 60 s', 0.5);
+  // a crewman at the table sees spot markers while there are spotted men (any time in the run)
+  let seen = false;
+  for (let tt = 20; tt < 145; tt += 0.5) when(tt, () => {
+    if (seen) return;
+    for (const c of everyone()) { const q = PR(c.slot), st = hudState.get(c.slot); if (q && q.inSight && st && st.get('tw_spot0.on')) { seen = true; piece('spot marker on a crewman\'s plotting map'); return; } }
+  });
+  when(146, () => { if (!seen) fail('spot: no crewman at the table ever saw a spot marker'); });
+}
 if (SCEN === 'barrage') {
   // the British lead by more than the gap all round: the German guns open after AFTER s (not before), the shells walk along the British
   // fire trench and hurt only British men, the push lets German bots cross and doubles German raid points, then the leash is back;
@@ -1431,6 +1475,7 @@ if (!SCEN) {
     ['front: points scored (' + Object.entries(S.frontPoints).map(([k, v]) => k + ' ' + v).join(', ') + ')']: Object.values(S.frontPoints).reduce((a, b) => a + b, 0),
     ['front: raids begun (' + (stats.raidDrops || 0) + ' drops into the enemy trench)']: S.raids,
     'front: enemy mortars spiked': S.spikes,
+    ['air spotting: men spotted (' + S.spotKills + ' mortar kills on them, ' + S.aiSpotShots + ' AI crew shots at them)']: S.spots,
     ['barrages / pushes (' + S.barrages + ' / ' + S.pushes + '; blast hits nobody is credited with, T / CT ' + stats.noCreditBlast[2] + ' / ' + stats.noCreditBlast[3] + ')']: S.barrages && S.pushes ? S.barrages + S.pushes : 0,
     ['star shells sent up (' + S.flaresRaid + ' over raiders; pops / burns heard ' + sndP + ' / ' + sndB + '; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
     '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,

@@ -116,6 +116,10 @@ const CONFIG = {
   // RISE s, lights (brightness up over IGNITE s, flicker every FLICKER s), sinks FALL u/s on a wind of up to DRIFT u/s for BURN s and fades
   // over the last FADE s. Raiders in a trench: its defenders send one up RAID_SOON s later, RAID_OUT u out, then no sooner than RAID_COOL.
   // At most MAX_LIT burning at once (each is a dynamic shadowed light).
+  // 76_spot: an aircraft within R (2D) of an enemy on the ground and at most ALT above him spots him for LASTS s: red crosses on its side's
+  // plotting maps (MARKS, = tools/tw_hud.py SPOTS), a toast to the pilot and the crews (TELL s apart), POINTS to the pilot for a mortar
+  // kill on a spotted man; script crews aim at spotted men with AI_SIGMA x their spread
+  SPOT: { R: 650, ALT: 1400, LASTS: 12, EVERY: 0.5, TELL: 8, MARKS: 6, POINTS: 1, AI_SIGMA: 0.6 },
   // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
   // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing

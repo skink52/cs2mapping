@@ -2,6 +2,29 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: air spotting, woods-run screens (10 Dec 2026, late evening)
+
+skink52: "continue improvements. can push stuff", and "perhaps more props were needed to obscure line of sight from the trench->woods run
+a bit more (not heaps, we still want some LOS gaps, but a bit more)". All **simulated**, not seen in CS2 (TESTING Y12, Y13):
+- **Air spotting** (`src/modules/76_spot.js`, `CONFIG.SPOT`): an aircraft spots deployed enemies within 650 u (2D) under it, at most 1400 u
+  below, for 12 s. The pilot gets "Spotted n for the mortars", his side's human mortar crews "Aircraft reports men near grid X" (8 s apart)
+  and red diamonds on the plotting sight (`tw_spot0..5`, `tools/tw_hud.py` m_spot; the card key has a 5th entry). A mortar kill on a spotted
+  man is +1 to the pilot ("spot"); AI crews aim at spotted men first with 0.6x their spread. A dead man's spot moves to `vp.diedSpot` (the
+  kill credit still sees it, nothing else does). Mock `spot` scenario (17 scenarios); coverage row "air spotting". `check_contract.py`
+  knows the dynamic `tw_spot` ids (from `CONFIG.SPOT.MARKS`).
+- **Woods-run screens** (chain stage **8w_screens**, `tools/patch_screens.py`; models `tools/p_screen.py`: `screen_hessian_a/_b`, 128-u
+  sections, torn hessian strips on three bark pickets and two wires): per side, on the enemy side of the run outside its clip walls, one
+  screen section ~150 u along the run, one at ~590 u (the second there is blocked by the wood's trees on both sides), a limber wheel /
+  stump / planks between. Each side is fitted to its own ground (craters differ up to 80 u between sides), pitch <= ~11 deg. Measured with
+  `check_play.py`'s new woods-run sightlines (report only; heads on the run, eyes on the enemy's run and his half of the clearing), lines
+  clear of solid geometry: T exit / mid / wood end 27 / 26 / 21 % -> 8 / 10 / 16 %, CT 33 / 32 / 23 % -> 11 / 18 / 18 %. A plank panel by
+  the exit ladder and a second near-trench section were tried first: the exit third went to 0-3 %, too much, so they were dropped.
+- **Deployed 22:07** (CS2 closed; chain e2856be1, every guard PASS, gate PASS incl. 17 / 17 scenarios on both seeds; 19 created, 6 replaced;
+  record out/step9/deploy/mg_trenchwarfare_deploy_20261210_220756.json; list `out/step23/deploy_files.txt`). Forced: js, xml, css (with
+  board.png and m_spot.png), both screen vmdl; assets OK; entity build 0.3 min; then a **full compile** (the screens are prop_static,
+  baked into the world and lightmapped: an entity build does not add them): 22:26, 13.2 min, 575 compiled, 0 failed, 4,125 nav areas
+  (3,995 on 2 Dec).
+
 ## Resume here: barrage and push, star shell sounds, briefing tips (10 Dec 2026, evening)
 
 skink52: "still got heaps of usage left, do more. you can deploy it". The afternoon's work (below) was deployed 17:15 with

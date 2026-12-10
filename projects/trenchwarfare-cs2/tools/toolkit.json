@@ -7,7 +7,7 @@
  "single_lod": ["tree_shattered_a", "tree_shattered_b", "tree_shattered_c", "tree_shattered_d", "tunnel_set", "hangar", "stump_a", "stump_b",
                 "log_fallen", "shelter", "wire_coil", "wreck_tank"],
  "props": {
-  "modules": ["p_trench", "p_wire", "p_trees", "p_wreck", "p_misc", "p_minenwerfer", "p_trenchlife"],
+  "modules": ["p_trench", "p_wire", "p_trees", "p_wreck", "p_misc", "p_minenwerfer", "p_trenchlife", "p_screen"],
   "calls": {
    "sandbag_wall_a": ["p_sandbag.spec", [0], {"courses": 3}],
    "sandbag_wall_b": ["p_sandbag.spec", [1], {"courses": 3}],

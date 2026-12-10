@@ -27,7 +27,8 @@ function think() {
     tickAmbient();
     tickWhistle(t);
     tickRain(t);
-    try { tickFlares(t); } catch (e) { logErr("flares", e); }        // the set pieces must not stop the director below
+    try { tickFlares(t); } catch (e) { logErr("flares", e); }
+    try { tickSpot(t); } catch (e) { logErr("spot", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
@@ -244,6 +245,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   if (vp) {
     if (vp.role === "mortar" && vp.crew >= 0) crewDeathLog(vp, victim, attacker, inflictor, weapon);
     vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {};
+    vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
     if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "Shot down. Back to the line.", 4); }

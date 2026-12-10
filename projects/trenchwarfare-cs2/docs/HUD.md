@@ -39,6 +39,8 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 | `tw_tmap` | swap | `mt`, `mct` | 70_mortar: enterSight | the team's trench map (enemy line at the top) |
 | `tw_ret`, `tw_lock`, `tw_imp0`, `tw_imp1`, `tw_imp2`, `tw_pit` | class + swap | `on`; `x0..x191` | 70_mortar: placeMarker | marker column: shown, and its step across (0 = left) |
 | `tw_rety`, `tw_locky`, `tw_imp0y`, `tw_imp1y`, `tw_imp2y`, `tw_pity` | swap | `y0..y191` | 70_mortar: placeMarker | the marker inside its column: step down (0 = top) |
+| `tw_spot0`, `tw_spot1`, `tw_spot2`, `tw_spot3`, `tw_spot4`, `tw_spot5` | class + swap | `on`; `x0..x191` | 76_spot: drawSpots (placeMarker) | men an aircraft of the crew's side spotted (red diamond, cream edge), nearest the target first |
+| `tw_spot0y`, `tw_spot1y`, `tw_spot2y`, `tw_spot3y`, `tw_spot4y`, `tw_spot5y` | swap | `y0..y191` | 76_spot: drawSpots (placeMarker) | the spot marker inside its column |
 | `tw_t_range`, `tw_t_grid`, `tw_t_tube`, `tw_t_state` | text | | 70_mortar: drawSight | range, grid square, tube state, what to do next |
 | `tw_fly` | class | `show` | 60_air: drawFlight, endFlight | the flight instruments |
 | `tw_n_asi`, `tw_n_alt`, `tw_n_rpm`, `tw_n_bank`, `tw_card` | swap | `a0..a71` | 60_air: drawFlight | needle / compass card turned by N x 5 degrees (`rotateZ`) |

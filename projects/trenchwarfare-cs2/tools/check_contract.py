@@ -261,6 +261,10 @@ def main():
         if not m.group(3): names = [base]
         elif base == 'tw_info_l': names = ['tw_info_l%d' % k for k in range(1, 6)]
         elif base == 'tw_imp': names = ['tw_imp%d' % k for k in range(3)]
+        elif base == 'tw_spot':                                  # 76_spot drawSpots: CONFIG.SPOT.MARKS markers
+            mk = re.search(r'\bSPOT:\s*\{[^}]*\bMARKS:\s*(\d+)', js)
+            if not mk: problems.append('STALE: CONFIG.SPOT.MARKS not found for tw_spot0..'); continue
+            names = ['tw_spot%d' % k for k in range(int(mk.group(1)))]
         else: problems.append('UNLISTED dynamic HUD id %s%s' % (m.group(2), m.group(3))); continue
         if m.group(1) == 'placeMarker': names = names + [n + 'y' for n in names]
         ids.update(names)

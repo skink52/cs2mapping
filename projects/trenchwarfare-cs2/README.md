@@ -43,6 +43,8 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
 - **Barrage and push**: a side that falls well behind (15 % of the limit, at least 12 points) gets its guns: after a warning a creeping
   barrage walks along the enemy's fire trench (get into a dugout), then the whistle blows and for 35 seconds that side's raids score
   double and its bots go over the top. The barrage itself scores nothing.
+- **Air spotting**: an aircraft flying over the enemy spots the men under it for 12 seconds. Its side's mortar crews get a grid
+  reference and red diamonds on their sight, their AI crews aim at those men first, and a mortar kill on a spotted man is a point to the pilot.
 - **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):

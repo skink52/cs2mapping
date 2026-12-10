@@ -16,7 +16,7 @@ usage (from the project folder):
             lips, sap mouths; docs/REVIEW_WORLD_2.md "Seams") -> 5_world_3 (patch_world_3: CT air-lane poplars, pit_t_2's shell rack,
             the pool poplar, crater pool rims; docs/REVIEW_WORLD_3.md) -> 6_sounds (patch_sounds, step 8: the sound entities; skipped
             with a note while tools/patch_sounds.py does not exist) -> 7_nav (patch_nav, step 4, reading the staged models in out/addon
-            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 8f_flares (patch_flares, 10 Dec 2026: star shell rigs) -> 9_user -> 9s_signs (patch_signs, 2 Dec 2026)
+            like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 8f_flares (patch_flares, 10 Dec 2026: star shell rigs) -> 8w_screens (patch_screens, 10 Dec 2026: hessian screens along the trench -> woods runs) -> 9_user -> 9s_signs (patch_signs, 2 Dec 2026)
             (tools/user_edits.py apply: the user's Hammer edits, 18 Nov 2026)
             = the final map.
             Then the radar is re-made from the final map (tools/make_radar.py --vmap <final>, tools/check_radar.py; outputs are
@@ -77,7 +77,7 @@ MAP_REL = 'maps/mg_trenchwarfare.vmap'
 BASE = dict(crc32='2e3f90d0', size=67206918, sha256='9fb68e43ff31e7f87b129909489b0c1a594c2e83e66eaa07440ed6da0da5f73f')
 # earlier steps' own outputs (default flags), for the determinism comparison
 REFS = {'1_world_1': 'mg_trenchwarfare_patched.vmap', '2_models': 'mg_trenchwarfare_models.vmap', '3_terrain': 'mg_trenchwarfare_terrain.vmap'}
-STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22)   # 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
+STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23)   # 23 = air spotting marker, woods-run screen models; 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
 OPTIONAL_LISTS = (8, 10, 11, 12, 13, 14)
 PY = sys.executable
 OLD_BAT_LOG = r'C:\source1\cs2port\logs\mg_trenchwarfare_applied.txt'
@@ -163,6 +163,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '8_fog': [],
     '8s_start': [],
     '8f_flares': [],
+    '8w_screens': [],
     '9_user': [],
     '9s_signs': [],
 }
@@ -319,6 +320,9 @@ def chain(a):
         # 10 Dec 2026: star shell rigs (entities only; the script fires them)
         ('8f_flares', [PY, '-u', 'tools/patch_flares.py', '--no-guard', '--targets', os.path.join(CHAIN, '8f_flares.targets.json'),
                        '--report', os.path.join(CHAIN, '8f_flares.report.json')], '8f_flares.targets.json'),
+        # 10 Dec 2026: hessian screens and debris along the trench -> woods runs (entities only; models in step 23's list)
+        ('8w_screens', [PY, '-u', 'tools/patch_screens.py', '--no-guard', '--targets', os.path.join(CHAIN, '8w_screens.targets.json'),
+                        '--report', os.path.join(CHAIN, '8w_screens.report.json')], '8w_screens.targets.json'),
         # 18 Nov 2026: the user's Hammer edits (user_edits.json) last, so they win over everything generated
         ('9_user', [PY, '-u', 'tools/user_edits.py', 'apply', '--targets', os.path.join(CHAIN, '9_user.targets.json'),
                     '--report', os.path.join(CHAIN, '9_user.report.json')], '9_user.targets.json'),

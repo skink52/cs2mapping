@@ -27,6 +27,7 @@ IMGDIR = os.path.join(OUT, 'panorama/images/custom_game/tw'); os.makedirs(IMGDIR
 TM = 640             # map on the plotting board (px)
 STEPS = 192          # marker steps per axis = CONFIG.TARGET_STEPS
 MK = 80              # every marker is an MK x MK square, its art centred
+SPOTS = 6            # spotted-from-the-air markers on the plotting map (= CONFIG.SPOT.MARKS, 76_spot)
 # pilot sights (17 Nov 2026): grid steps across the whole screen = src/modules/00_config.js AIR.SIGHT_HUD (checked in main())
 SIGHT_GRID = dict(STEP=12, NX=97, NY=44)
 PIP = 96             # gun pip art (px)
@@ -200,13 +201,13 @@ def ledger(w, h):
     ruled(d, 16, w - 16, [148 + 32 * k for k in range(3)] + [218 + 64])
     d.text((16, 98), 'FIRE ORDER', font=font(13, 'type'), fill=(110, 40, 30, 230))
     # marker key
-    y0 = 344
+    y0 = 318                                     # five keys since the air spotting (10 Dec 2026): 36 px apart, was 344 / 38
     d.text((16, y0), 'KEY', font=font(13, 'type'), fill=(110, 40, 30, 230))
-    keys = [('pit', 'your mortar'), ('locked', 'target locked'), ('impact', 'fall of shot'), ('reticle', 'the sight')]
+    keys = [('pit', 'your mortar'), ('locked', 'target locked'), ('impact', 'fall of shot'), ('spot', 'seen from the air'), ('reticle', 'the sight')]
     for i, (pic, cap) in enumerate(keys):
-        icon = MARKERS[pic]().resize((34, 34), Image.LANCZOS)
-        im.alpha_composite(icon, (14, y0 + 20 + i * 38))
-        d.text((56, y0 + 37 + i * 38), cap, font=font(15, 'serif_r'), fill=ink, anchor='lm')
+        icon = MARKERS[pic]().resize((32, 32), Image.LANCZOS)
+        im.alpha_composite(icon, (15, y0 + 20 + i * 36))
+        d.text((56, y0 + 36 + i * 36), cap, font=font(15, 'serif_r'), fill=ink, anchor='lm')
     y1 = 528
     d.line([(16, y1 - 8), (w - 16, y1 - 8)], fill=ink, width=1)
     for i, (k, v) in enumerate((('W A S D', 'move the sight'), ('SHIFT', 'fine adjust'), ('MOUSE 1', 'lock the target'),
@@ -274,6 +275,16 @@ def m_impact():
     return im
 
 
+def m_spot():
+    """spotted from the air (76_spot, 10 Dec 2026): a solid red diamond with a cream edge (the locked target is a ringed cross: these
+    must not be mistaken for it), as an observer would mark a man on the map"""
+    im = _canvas(); c = MK / 2; d = ImageDraw.Draw(im)
+    d.polygon([(c, c - 17), (c + 13, c), (c, c + 17), (c - 13, c)], fill=(250, 240, 220, 210))
+    d.polygon([(c, c - 13), (c + 9.5, c), (c, c + 13), (c - 9.5, c)], fill=(186, 28, 20, 255))
+    d.ellipse((c - 2.5, c - 2.5, c + 2.5, c + 2.5), fill=(40, 14, 10, 255))
+    return im
+
+
 def m_pit():
     """your own mortar: a filled blue triangle (own works were blue on British trench maps)"""
     im = _canvas(); c = MK / 2; d = ImageDraw.Draw(im)
@@ -316,7 +327,7 @@ def m_edge(col=(244, 232, 196, 255)):
     return im
 
 
-MARKERS = {'reticle': m_reticle, 'locked': m_locked, 'impact': m_impact, 'pit': m_pit, 'pip': m_pip, 'ring': m_ring, 'edge': m_edge,
+MARKERS = {'reticle': m_reticle, 'locked': m_locked, 'impact': m_impact, 'spot': m_spot, 'pit': m_pit, 'pip': m_pip, 'ring': m_ring, 'edge': m_edge,
            'edge_bomb': lambda: m_edge((246, 196, 92, 255))}
 
 
@@ -443,7 +454,7 @@ def build_layout():
     rule('.MCol', width=px(MK), height=px(TM), opacity='0')
     rule('.MCol.on', opacity='1')
     rule('.MSq', width=px(MK), height=px(MK), background_size='100% 100%')
-    for cls, pic in (('Ret', 'reticle'), ('Lock', 'locked'), ('Imp', 'impact'), ('Pit', 'pit')):
+    for cls, pic in (('Ret', 'reticle'), ('Lock', 'locked'), ('Imp', 'impact'), ('Pit', 'pit'), ('Spot', 'spot')):
         rule('.MSq.%s' % cls, background_image='url("%sm_%s.png")' % (IMG, pic))
     for i in range(STEPS):
         c = (i + 0.5) * TM / STEPS
@@ -451,7 +462,8 @@ def build_layout():
         rule('.MSq.y%d' % i, transform='translatey(%dpx)' % int(round(c - MK / 2)))
     def marker(mid, cls):
         return P(mid, 'MCol', P(mid + 'y', 'MSq ' + cls))
-    marks = marker('tw_pit', 'Pit') + ''.join(marker('tw_imp%d' % k, 'Imp') for k in range(3)) + marker('tw_lock', 'Lock') + marker('tw_ret', 'Ret')
+    marks = marker('tw_pit', 'Pit') + ''.join(marker('tw_spot%d' % k, 'Spot') for k in range(SPOTS)) + ''.join(marker('tw_imp%d' % k, 'Imp') for k in range(3)) + \
+        marker('tw_lock', 'Lock') + marker('tw_ret', 'Ret')
     rule('#tw_tside', width='216px', height='642px', margin_left='684px', margin_top='24px')
     for k, i in enumerate(('tw_t_range', 'tw_t_grid', 'tw_t_tube')):
         label('#' + i, 196, 28, 12, 118 + 32 * k, 17, MONO, INK, text_shadow=NOSHADOW)
@@ -595,7 +607,7 @@ def states():
         st = {'tw_target': {'add': ['show']}, 'tw_tmap': {'add': [pic]},
               'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   LOCKED'}, 'tw_t_tube': {'text': 'TUBE  LOADED'},
               'tw_t_state': {'text': 'READY - JUMP TO FIRE'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Target locked: H6'}}
-        mark(st, 'tw_pit', 140, 176); mark(st, 'tw_imp0', 88, 70); mark(st, 'tw_imp1', 97, 64); mark(st, 'tw_lock', 92, 66); mark(st, 'tw_ret', 100, 58)
+        mark(st, 'tw_pit', 140, 176); mark(st, 'tw_spot0', 84, 74); mark(st, 'tw_spot1', 101, 69); mark(st, 'tw_spot2', 110, 90); mark(st, 'tw_imp0', 88, 70); mark(st, 'tw_imp1', 97, 64); mark(st, 'tw_lock', 92, 66); mark(st, 'tw_ret', 100, 58)
         s[team] = st
     s['fly'] = {'tw_fly': {'add': ['show']}, 'tw_n_asi': {'add': ['a14']}, 'tw_n_alt': {'add': ['a20']}, 'tw_n_rpm': {'add': ['a8']},
                 'tw_card': {'add': ['a62']}, 'tw_n_bank': {'add': ['a69']}, 'tw_alt_drum': {'text': '0 4'}, 'tw_hdg_txt': {'text': '050'},

@@ -14,7 +14,7 @@ function scoreReset(t) {
   front.score[T] = 0; front.score[CT] = 0; front.raiders[T] = 0; front.raiders[CT] = 0;
   front.over = false; front.overAt = 0; front.winner = 0; front.raidAt = t + CONFIG.FRONT.RAID_EVERY; front.checkAt = 0;
   front.limit = scoreLimit();
-  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; }
+  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; p.spot = undefined; }
 }
 // players on a side right now (bots count: they fight)
 function onSides() { let n = 0; for (const p of players.values()) if (p.team === T || p.team === CT) n++; return n; }
@@ -38,6 +38,7 @@ function scoreKill(a, vp, team, downed) {
   addScore(team, F.KILL, a, "kill");
   if (downed) { addScore(team, F.PLANE, a, "plane"); toast(a, "Aircraft down  +" + (F.KILL + F.PLANE), 3); }
   else if (vp && vp.raiding) { addScore(team, F.STOP_RAID, a, "stop"); toast(a, "Raider stopped  +" + (F.KILL + F.STOP_RAID), 3); }
+  spotKill(a, vp, team, now());                                          // 76_spot: the pilot who spotted him
 }
 // inside the enemy's works: past his wire, between his fire trench and the back of his support trench (CT works at x > 0, T mirrors)
 function inEnemyWorks(team, o) {

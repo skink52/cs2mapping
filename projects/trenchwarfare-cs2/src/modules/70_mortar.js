@@ -195,6 +195,7 @@ function drawSight(p) {
   }
   const pit = pitPos(p.team, p.crew);
   if (pit) { const s = worldToSight(p.team, pit.x, pit.y); placeMarker(p, "tw_pit", s.u, s.v, true); }
+  drawSpots(p, c, now());                                                // 76_spot: men seen from the air
   const w = sightToWorld(p.team, p.u, p.v);
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
