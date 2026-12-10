@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -55,7 +55,7 @@ const fails = [];
 const fail = (m) => { if (!fails.includes(m) && fails.length < 40) fails.push(m); };
 let time = 0, tick = 0;
 const stats = { hud: 0, vars: 0, hudBots: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
-                killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0,
+                killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0, noCreditBlast: { 2: 0, 3: 0 },
                 planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {} };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
 
@@ -240,6 +240,7 @@ let curSrc = '';
 function hurt(v, d) {
   if (!d || !(d.damage > 0) || !Number.isFinite(d.damage)) { fail('TakeDamage needs a finite damage > 0: ' + JSON.stringify(d && d.damage)); return 0; }
   if (v.hp <= 0 || v.ctl.god) return 0;          // god: a set piece's test subject the rate model must not kill mid-test
+  if (!d.attacker && ((d.damageTypes || 0) & DT.BLAST)) stats.noCreditBlast[v.ctl.team] = (stats.noCreditBlast[v.ctl.team] || 0) + 1;   // a barrage (nobody credited)
   let dmg = d.damage, flags = d.damageFlags || 0, types = d.damageTypes || 0;
   if (hooks.mod) {
     const r = hooks.mod({ player: v, damage: dmg, damageTypes: types, damageFlags: flags, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor, weapon: d.weapon });
@@ -502,6 +503,7 @@ function fightModel() {
   const flyers = everyone().filter((c) => alive(c) && PR(c.slot) && PR(c.slot).air);
   for (const c of list) {
     const pr = D.players.get(c.slot); if (!pr || pr.role !== 'infantry' || !pr.deployed) continue;
+    if (c.god && c.leashUsed) continue;     // a leash test subject put out of play does not fight from there (his hits on aircraft kept him "in combat")
     let best, bd = FIGHT.ENGAGE;
     for (const e of list) if (e.team !== c.team) { const d = Math.hypot(e.pawn.pos.x - c.pawn.pos.x, e.pawn.pos.y - c.pawn.pos.y); if (d < bd) { bd = d; best = e; } }
     if (best && rnd() < 0.25 / Math.min(60, Math.max(5, FIGHT.TTK * bd / FIGHT.REF))) {
@@ -592,10 +594,64 @@ if (SCEN === 'round') {
 }
 // the front score (80_score): a raider scores after the first check and warns the defenders; stopping him scores; the clock and the
 // limit each end a round with the leader's reason, AddTeamScore for him, and the next round starts from 0
+if (SCEN === 'barrage') {
+  // the British lead by more than the gap all round: the German guns open after AFTER s (not before), the shells walk along the British
+  // fire trench and hurt only British men, the push lets German bots cross and doubles German raid points, then the leash is back;
+  // one barrage (COOL), none for the side ahead
+  const B = CFG.BARRAGE, D = dbg();
+  const gapNow = () => Math.max(B.TRAIL_MIN, Math.round(D.front.limit * B.TRAIL_SHARE));
+  for (let tt = 10; tt < 146; tt += 2) when(tt, () => { const F = D.front; if (F.score[3] - F.score[2] < gapNow() + 3) F.score[3] = F.score[2] + gapNow() + 5; });
+  when(40, () => { if (D.stats.barrages) fail('barrage: the guns opened before ' + B.AFTER + ' s into the round'); else piece('no barrage in the first minute'); });
+  let t0 = 0, blast0, raider, crosser, leash0 = 0, raid0 = 0;
+  when(B.AFTER - 2, () => poll(() => D.barrage.side === 2, 20, () => {
+    t0 = time;
+    const sh = D.shells.filter((s) => s.src === 'barrage');
+    if (sh.length !== B.SHELLS) fail('barrage: ' + sh.length + ' shells planned (want ' + B.SHELLS + ')');
+    if (sh.some((s) => s.team !== 2 || s.x < 1300 || s.x > 2000)) fail('barrage: a shell off the British fire trench: ' + JSON.stringify(sh.find((s) => s.team !== 2 || s.x < 1300 || s.x > 2000)));
+    const ys = sh.map((s) => s.y); if (Math.max(...ys) - Math.min(...ys) < 600) fail('barrage: the shells do not walk along the trench (y spread ' + Math.round(Math.max(...ys) - Math.min(...ys)) + ')');
+    piece('German guns open on the British trench');
+    blast0 = { ...stats.noCreditBlast };
+    // a British bot on the line and a German human raider in the same trench while the shells fall
+    const mid = sh[Math.floor(sh.length / 2)];
+    const ctb = botsOf(3).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry');
+    if (ctb) ctb.pawn.pos = { x: 1649, y: mid.y, z: -52 };
+    raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
+    if (raider) raider.pawn.pos = { x: 1649, y: mid.y + 40, z: -52 };
+    const end = D.barrage.endAt - time;
+    when(time + end + 0.5, () => {
+      if (stats.noCreditBlast[2] > blast0[2]) fail('barrage: German men hurt by their own barrage (' + (stats.noCreditBlast[2] - blast0[2]) + ')');
+      if (!(stats.noCreditBlast[3] > blast0[3])) fail('barrage: no British man was hit');
+      else piece('barrage hit the British trench only');
+      if (D.barrage.side || !(D.barrage.pushUntil[2] > time) || D.stats.pushes !== 1) fail('barrage: no push after the barrage');
+      else piece('over the top');
+      raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
+      if (raider) { raider.god = true; raider.pawn.pos = { x: 1649, y: 64, z: -52 }; raid0 = PR(raider.slot).rraid || 0; }
+      crosser = botsOf(2).find((c) => alive(c) && onGround(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !c.leashUsed);
+      if (crosser) { crosser.god = true; crosser.leashUsed = true; crosser.pawn.pos = { x: 0, y: 500, z: 0 }; }
+      leash0 = D.stats.botLeash.nml;
+    });
+    when(time + end + 14, () => {
+      if (raider) { const got = (PR(raider.slot).rraid || 0) - raid0; if (got < 2 * B.RAID_MULT) fail('barrage: a raider in the push scored ' + got + ' in 13 s (want ' + 2 * B.RAID_MULT + '+)'); else piece('raids score double in the push'); raider.god = false; }
+      if (crosser) {
+        if (D.stats.botLeash.nml > leash0) fail('barrage: the leash pulled a German bot out of no man\'s land during the push');
+        else piece('German bots cross in the push');
+        crosser.god = false;
+      }
+    });
+    when(time + end + B.PUSH + 2, () => {
+      if (D.barrage.pushUntil[2] > time) { fail('barrage: the push did not end'); return; }
+      leashPiece('nml', () => ({ x: 0, y: 500, z: 0 }));
+    });
+  }, 'barrage: the German guns did not open within 18 s of ' + B.AFTER + ' s while 15+ behind', 0.25));
+  when(146, () => {
+    if (D.stats.barrages !== 1) fail('barrage: ' + D.stats.barrages + ' barrages in 146 s (want 1: COOL ' + B.COOL + ' s)');
+    if (D.barrage.count[3]) fail('barrage: the side ahead got the guns');
+  });
+}
 if (SCEN === 'front') {
   let raider;
   when(8, () => {
-    raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air);
+    raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
     if (!raider) { fail('front: no deployed T human to raid'); return; }
     raider.god = true; raider.pawn.pos = { x: 1649, y: 64, z: -52 };
     if (!dbg().inEnemyWorks(2, raider.pawn.pos)) fail('front: the CT fire trench is not inside the T raid zone');
@@ -634,7 +690,7 @@ if (SCEN === 'front') {
     c.loaded = false; c.target = null;
   });
   when(40, () => {
-    const F = dbg().front; F.score[3] = F.score[2] + 5;
+    const F = dbg().front; F.score[3] = F.score[2] + 30;   // a lead the mock's scoring rate cannot close in 5 s (an aircraft is 3)
     GameRules.SetRoundRemainingTime(5); piece('clock down to 5 s, British ahead');
   });
   when(52, () => {
@@ -983,9 +1039,13 @@ function poll(cond, secs, ok, msg, every) {
   when(time + (every || 0.25), step);
 }
 // a deployed infantry bot put out of play (kind: nml | lobby | far): the leash must bring it back to one of its posts
-function leashPiece(kind, place) {
+function leashPiece(kind, place, tries) {
   const D = dbg(), B = CFG.BOTS;
-  const b = everyone().find((c) => c.bot && onGround(c) && PR(c.slot) && PR(c.slot).role === 'infantry' && PR(c.slot).deployed && !c.god && !c.leashUsed);
+  const pushing = (c) => kind === 'nml' && D.barrage && D.barrage.pushUntil[c.team] > time;   // 78_barrage: a push may cross no man's land
+  const b = everyone().find((c) => c.bot && onGround(c) && PR(c.slot) && PR(c.slot).role === 'infantry' && PR(c.slot).deployed && !c.god && !c.leashUsed && !pushing(c));
+  if (!b && kind === 'nml' && (tries || 0) < 40 && D.barrage && [2, 3].some((tm) => D.barrage.pushUntil[tm] > time)) {   // every free bot is on a pushing side
+    when(time + 2, () => leashPiece(kind, place, (tries || 0) + 1)); return;
+  }
   if (!b) { fail('no deployed infantry bot for the ' + kind + ' leash'); return; }
   b.leashUsed = true; b.god = true; const life = b.pawn.spawnedAt, n0 = D.stats.botLeash[kind];
   b.pawn.pos = place(b);
@@ -1030,7 +1090,8 @@ if (SCEN === 'bots') {
       const o = c.pawn.pos, B = CFG.BOTS;
       if (Math.abs(o.x) < B.NML_X && Math.abs(o.y) < B.NML_Y && o.z > B.NML_ZMIN) fail('an infantry bot stands in no man\'s land');
       if (o.z < B.LOBBY_Z) fail('a deployed infantry bot stands in the briefing room');
-      if (!nearPost(c, 80)) fail('an infantry bot deployed away from every post: ' + JSON.stringify(o));
+      const inArea = [...(dbg().unlocked || [])].some((nm) => areaPts(c.team, nm).some((q) => Math.hypot(o.x - q.x, o.y - q.y) < 80));   // an opened area is a post too (aiPost)
+      if (!nearPost(c, 80) && !inArea) fail('an infantry bot deployed away from every post: ' + JSON.stringify(o));
     }
     if (!n) fail('bots: no deployed infantry bot to check'); else piece('infantry bots at their posts (' + n + ')');
   });
@@ -1084,7 +1145,7 @@ if (SCEN === 'yield') {
   poll(() => dbg().points && dbg().points.aircraft[T_].every((a) => a.pilot >= 0 && PR(a.pilot) && PR(a.pilot).aiRole === 'pilot'), 40, () => {
     piece('all 5 T aircraft flown by script pilots');
     // (a) mid-flight: a human asks for the air in the field (waits for his next deploy), dies, and at the deploy takes a bot's aircraft
-    const h = humansOf(T_).find((c) => alive(c) && PR(c.slot).deployed && !PR(c.slot).air);
+    const h = humansOf(T_).find((c) => alive(c) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');   // a crewman at his pit takes no damage
     if (!h) { fail('yield: no T human on the ground'); return; }
     const held = new Map(dbg().points.aircraft[T_].map((a) => [a, a.pilot]));
     say(h, '!air'); h.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET });
@@ -1256,7 +1317,7 @@ function tickOnce() {
     if (c.afk) continue;
     if (pr.role === 'mortar' && pr.crew >= 0 && pr.deployed) { driveCrew(c, pr); continue; }
     if (pr.upgraded && tick % 300 === c.slot) p.keys = IN.WALK | IN.USE;
-    if (pr.deployed && p.hp < 70 && tick % 64 === c.slot % 64) {            // walk to a dressing station when hurt
+    if (pr.deployed && p.hp < 70 && !c.god && tick % 64 === c.slot % 64) {   // not a set piece's test subject (god): he must stay put            // walk to a dressing station when hurt
       const hs = ENTS.filter((e) => e.name && e.name.startsWith('heal_' + tagOf(c.team) + '_')); const h = hs[c.slot % hs.length];
       if (h) p.pos = { x: h.origin[0] + 20, y: h.origin[1], z: h.origin[2] };
     }
@@ -1273,6 +1334,10 @@ function tickOnce() {
     const c = h[(tick / 2560 | 0) % Math.max(1, h.length)];
     const pit = c && D.points && D.pitPos(c.team === 2 ? 3 : 2, 0);
     if (c && pit) { c.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; c.god = true; c.spiking = time + 4; }
+  }
+  if (!SCEN && !BAL && SECONDS >= 200 && tick === 6400 && D.front) {   // tilt the score once so the trailing side's guns open (78_barrage)
+    const F = D.front, gap = Math.max(CFG.BARRAGE.TRAIL_MIN, Math.round(F.limit * CFG.BARRAGE.TRAIL_SHARE));
+    if (Math.abs(F.score[2] - F.score[3]) < gap + 2) F.score[2] = Math.max(0, F.score[3] - gap - 2);
   }
   for (const c of everyone()) if (c.spiking) { if (time < c.spiking && alive(c)) c.pawn.keys |= IN.USE; else { c.spiking = 0; c.god = false; } }
   if (tick % 16 === 0) fightModel();
@@ -1348,6 +1413,12 @@ if (Object.keys(stats.pieces).length) console.log('set pieces: ' + Object.entrie
 const sndW = stats.sounds.tw_whistle_attack || 0, sndD = Object.entries(stats.sounds).filter(([k]) => /^tw_plane_dive_\d+$/.test(k)).reduce((a, [, v]) => a + v, 0);
 if (!S.reloads && (sndW !== (S.whistles || 0) || sndD !== (S.dives || 0))) fail('sound counters disagree: whistle ' + sndW + ' vs ' + S.whistles + ', dives ' + sndD + ' vs ' + S.dives);
 if (opt.sounds === '0' && (sndW || sndD)) fail('sounds=0: the script started a sound at an emitter the map lacks');
+// star shells (10 Dec 2026): every launch pops at a tw_flare_pop_N emitter (counted there), every lit shell starts its burn emitter
+const sndP = Object.entries(stats.sounds).filter(([k]) => /^tw_flare_pop_\d+$/.test(k)).reduce((a, [, v]) => a + v, 0);
+const sndB = Object.entries(stats.sounds).filter(([k]) => /^tw_flare_burn_\d+$/.test(k)).reduce((a, [, v]) => a + v, 0);
+if (!S.reloads && opt.flares !== '0' && ENTS.some((e) => e.name === 'tw_flare_pop_1') && (sndP !== (S.flares || 0) || sndP !== (S.flareSounds || 0)))
+  fail('star shell pops: ' + sndP + ' at the emitters, ' + S.flareSounds + ' counted, ' + S.flares + ' shells sent up');
+if (!S.reloads && sndB > (S.flares || 0)) fail('star shell burns: ' + sndB + ' started for ' + S.flares + ' shells');
 if (!SCEN) {
   const table = {
     'deploys: infantry': S.deploys.infantry, 'deploys: mortar crew': S.deploys.mortar, 'deploys: aircraft': S.deploys.air,
@@ -1360,7 +1431,8 @@ if (!SCEN) {
     ['front: points scored (' + Object.entries(S.frontPoints).map(([k, v]) => k + ' ' + v).join(', ') + ')']: Object.values(S.frontPoints).reduce((a, b) => a + b, 0),
     ['front: raids begun (' + (stats.raidDrops || 0) + ' drops into the enemy trench)']: S.raids,
     'front: enemy mortars spiked': S.spikes,
-    ['star shells sent up (' + S.flaresRaid + ' over raiders; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
+    ['barrages / pushes (' + S.barrages + ' / ' + S.pushes + '; blast hits nobody is credited with, T / CT ' + stats.noCreditBlast[2] + ' / ' + stats.noCreditBlast[3] + ')']: S.barrages && S.pushes ? S.barrages + S.pushes : 0,
+    ['star shells sent up (' + S.flaresRaid + ' over raiders; pops / burns heard ' + sndP + ' / ' + sndB + '; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
     '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,
     ['sounds: attack whistle / plane dives (' + sndW + ' / ' + sndD + ' started, ' + S.divesSilent + ' dives silent: pool busy or no emitters)']: sndW && sndD ? sndW + sndD : 0,
   };

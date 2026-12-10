@@ -73,8 +73,10 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `tw_rain_tin_<tg>_1..3` | point_soundevent | 0 of 6 deployed; 6 of 6 patched | patch_sounds.py | MISSING (known) deployed; OK patched | not looked up by the script: the rain relay `tw_rain` (patch_terrain) OnUser1 StartSound / OnUser2 StopSound (checked), 88 u over each dressing-station shelter. soundName `tw.amb.rain_tin` (loop) |
 | `tw_rain_bed_1..18` | point_soundevent | 18 | patch_sounds.py | OK | only the relay `tw_rain` (OnUser1 StartSound / OnUser2 StopSound). soundName `tw.amb.rain` |
 | `tw_rain` | logic_relay | 1 of 1 | patch_terrain.py | OK | 75_front planRain / tickRain: FireUser1 starts, FireUser2 stops the rain (`tw_rain_0_0`), the tins and the beds |
-| `tw_flare_1..4` | info_particle_system | 0 of 4 deployed; 4 of 4 in the chain from 10 Dec | patch_flares.py | MISSING (known) deployed; OK chained | 77_flares: Teleport each tick of a flight, Start / Stop (particles/tw/tw_flare.vpcf, tools/p_flare.py) |
-| `tw_flare_light_1..4` | light_omni2 | 0 of 4 deployed; 4 of 4 chained | patch_flares.py | MISSING (known) deployed; OK chained | 77_flares: Teleport with the particle, Enable / Disable, SetBrightnessScale; Direct Lighting Dynamic, shadows on |
+| `tw_flare_1..4` | info_particle_system | 4 of 4 (deployed 10 Dec 17:15) | patch_flares.py | OK | 77_flares: Teleport each tick of a flight, Start / Stop (particles/tw/tw_flare.vpcf, tools/p_flare.py) |
+| `tw_flare_light_1..4` | light_omni2 | 4 of 4 (deployed 10 Dec 17:15) | patch_flares.py | OK | 77_flares: Teleport with the particle, Enable / Disable, SetBrightnessScale; Direct Lighting Dynamic, shadows on |
+| `tw_flare_pop_1..4` | point_soundevent (tw.flare_pop) | 4 of 4 (deployed 10 Dec 18:15) | patch_flares.py | OK | 77_flares flareLaunch: Teleport to the trench, StartSound; optional |
+| `tw_flare_burn_1..4` | point_soundevent (tw.flare_burn, source tw_flare_N) | 4 of 4 (deployed 10 Dec 18:15) | patch_flares.py | OK | 77_flares flareFly: SetSourceEntity + StartSound at ignition, StopSound at the end; optional |
 | `woodsopen` | prop_dynamic | 1 of 1 (2 entities) | the user (blockers), made prop_dynamic by patch_unlocks.py | OK | Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots' ladder post. Step 5: model `revet_planks_broken_128_dyn.vmdl` |
 | `undergroundopen` | prop_dynamic | 1 of 1 (2 entities) | the user (blockers), made prop_dynamic by patch_unlocks.py | OK | Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots' sap-head post. Step 5: model `revet_planks_broken_dyn.vmdl` |
 | `tw_script` | point_script | 1 of 1 | make_map.py | OK | runs the script (not looked up by it) |
@@ -195,10 +197,6 @@ are not validated offline.
 Rows that are MISSING on purpose or until a later remaster step; `tools/check_contract.py` lets exactly these through.
 - `tw_rain_tin_<tg>_1..3`: map-only: the rain relay `tw_rain` starts and stops them. 4 of the 6 the row expects: since the short front
   there are 2 dressing stations a side (`layout.SHELTER_Y`), so `tools/patch_sounds.py` makes `_1` and `_2` only. Nothing is missing.
-- `tw_flare_1..4`: star shell rigs from `tools/patch_flares.py` (chain stage 8f_flares, 10 Dec 2026); not in the map
-  deployed before that. The script finds no rig and sends up no star shell. OK with `--vmap out/step9/chain/9s_signs.vmap --stage out/addon`.
-  Drop once that chain is deployed.
-- `tw_flare_light_1..4`: the same (the rigs' lights).
 
 ## Bots (remaster step 4)
 No new entity names: bots use the posts, the blockers, the crew seats and the aircraft above. CONFIG names the script and the map share:

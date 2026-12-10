@@ -117,6 +117,9 @@ def main():
         L.append('%s   <- out/addon/%s' % (f, f))
     for n in DEFS:
         L.append('particles/tw/%s.vpcf   <- %s' % (n, rel(os.path.join(out, n + '.vpcf'))))
+    # the star shell sounds (10 Dec evening): tools/sounds.py writes them to out/addon (their events are in soundevents_addon.vsndevts)
+    for n in ('flare_pop', 'flare_burn'):
+        L.append('sounds/tw/%s.wav   <- out/addon/sounds/tw/%s.wav' % (n, n))
     lst = os.path.join(root, '..', 'deploy_files.txt')
     open(lst, 'w', encoding='utf-8', newline='\n').write('\n'.join(L) + '\n')
     print('flare: %s in %s; list %s' % (', '.join(DEFS), out, os.path.normpath(lst)))

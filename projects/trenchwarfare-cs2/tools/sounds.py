@@ -23,6 +23,8 @@ Events (docs/CONTRACT.md "Sound events"; docs/SOUNDS.md for the design):
   tw.plane_gun       3D 7000    twin synchronised MGs, two rounds per event (the script plays one every 2nd round, 3 variants)
   tw.ambient_blast   3D 9000    = the impact files (kept for older map wiring)
   tw.whistle_attack  flat       the company officer's whistle, over the top: tw_whistle_attack (script, LOBBY_RESPAWN after round start)
+  tw.flare_pop       3D 3500    a Very pistol fired from the trench, the star tearing away upward: tw_flare_pop_1..4 (script, 77_flares)
+  tw.flare_burn      3D 2000    the magnesium star burning overhead, guttering out: tw_flare_burn_1..4 (follow tw_flare_N)
   tw.plane_dive      3D 5000    a biplane diving: engine winding up, rigging howling: tw_plane_dive_1..4 (script pool, 60_air)
   tw.amb.rain_tin    3D 600     loop: rain on the shelters' elephant iron: tw_rain_tin_<tg>_1..3 (map: relay tw_rain OnUser1 / OnUser2)
   tw.amb.front       soundscape parent (env_soundscape in the map) -> tw.amb.wind (stereo loop), tw.amb.barrage (stereo loop:
@@ -657,6 +659,44 @@ def make_whistle_attack(rng):
     return fade_out(reverb(hp(x, 500), 0.8, rng, 0.25, 0.25, 800, 6000), 0.3)
 
 
+# ================================================================ star shells (10 Dec 2026: tools/patch_flares.py emitters, 77_flares)
+def make_flare_pop(rng):
+    """3.4 s (2.2 s and its field tail): a Very pistol fired from the trench: a dull cartridge thump, a short crack, then the star tearing away upward (a fizzing
+    whoosh that loses its top end as it climbs) and a light field tail"""
+    L = 2.2; n = int(SR * L); t = np.arange(n) / SR
+    x = np.zeros(n)
+    m = int(SR * 0.25); tt = np.arange(m) / SR
+    thump = np.sin(2 * np.pi * 110 * tt * (1 - 0.25 * tt / 0.25)) * np.exp(-tt / 0.045)
+    crack = bn(rng, m, 400, 3500) * np.exp(-tt / 0.012)
+    place(x, thump * 0.9 + crack * 0.7, 0.005)
+    # the climb: 1.4 s of fizz, bright at first, darker and quieter as it goes up (two bands, the high one fading faster)
+    k = int(SR * 1.7); tk = np.arange(k) / SR
+    hi = bn(rng, k, 2500, 9000) * np.exp(-tk / 0.35)
+    md = bn(rng, k, 700, 2500) * np.exp(-tk / 0.7)
+    flut = 1 + 0.35 * ln(rng, k, 18)
+    whoosh = (hi * 0.8 + md * 0.6) * flut * np.minimum(1, tk / 0.03)
+    place(x, whoosh * 0.55, 0.02)
+    return fade_out(reverb(x, 1.2, rng, 0.3, 0.25, 200, 6000), 0.25)
+
+
+def make_flare_burn(rng):
+    """11.6 s: a magnesium star burning overhead: an ignition puff, then a fizzing hiss with crackles and a slow flutter, fading out
+    as the star burns down (CONFIG.FLARES.BURN 11 s + FADE)"""
+    L = 11.6; n = int(SR * L); t = np.arange(n) / SR
+    fizz = shaped_noise(n, rng, band(1800, 9000)) * (1 + 0.45 * ln(rng, n, 4)) * (1 + 0.25 * ln(rng, n, 23))
+    low = bn(rng, n, 180, 700) * (1 + 0.5 * ln(rng, n, 2)) * 0.35
+    crk = np.zeros(n)
+    for _ in range(int(L * 45)):
+        m = int(SR * 0.006); tt = np.arange(m) / SR
+        c = bn(rng, m, 2000, 10000) * np.exp(-tt / 0.0012) * rng.uniform(0.2, 1.0) ** 2
+        place(crk, c, rng.uniform(0, L - 0.01))
+    x = fizz * 0.6 + low + crk * 1.4
+    m = int(SR * 0.12); tt = np.arange(m) / SR
+    place(x, bn(rng, m, 300, 2500) * np.exp(-tt / 0.03) * 2.0, 0.0)                 # the star catching
+    life = np.minimum(1, t / 0.12) * np.clip((L - t) / 2.2, 0, 1) ** 1.5             # burns, then gutters out over the last 2 s
+    return fade_out(x * life, 0.2)
+
+
 # ================================================================ build all
 def build():
     R = np.random.RandomState
@@ -683,6 +723,9 @@ def build():
     for v in range(4): add('amb_arty_%d' % (v + 1), rec_arty(R(110 + v), v), low=(0.5, 15, 300), centroid=(20, 700))
     add('amb_gallery', make_gallery(R(120)), loop=True, centroid=(30, 1500))
     add('whistle_attack', make_whistle_attack(R(102)), centroid=(1800, 4500), high=(0.5, 2000, 8000))
+    # star shells (10 Dec 2026): the launch at the trench and the burning star (tools/patch_flares.py emitters, 77_flares)
+    add('flare_pop', make_flare_pop(R(130)), centroid=(500, 4500), dur=(3.3, 3.5))
+    add('flare_burn', make_flare_burn(R(131)), centroid=(1500, 7000), high=(0.35, 2000, 8000), dur=(11.5, 11.7))
 
 
 # ================================================================ template wav replacements (remaster step 12)
@@ -861,7 +904,7 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
 GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
-            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain']
+            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn']
 FLAT = [(0, 1), (20000, 1)]     # heard everywhere at full level (csgo_mega with a flat distance curve: cs2-gotchas "play everywhere")
 
 
@@ -877,6 +920,10 @@ def events():
     ev.append(ev3d('tw.whistle_attack', files('whistle_attack'), 0.60, FLAT,
                    extra=('use_distance_unfiltered_stereo_mapping_curve = true', 'distance_unfiltered_stereo_mapping_curve =') + tuple(E.curve(FLAT))))
     ev.append(ev3d('tw.plane_dive', files('plane_dive'), 0.90, [(0, 1), (800, 1), (2500, 0.45), (5000, 0)]))
+    # star shells (10 Dec 2026): the pop at the trench it is fired from; the burn follows the star (sourceEntityName tw_flare_N), 560-780 u
+    # up, so its curve must still carry to the ground under it
+    ev.append(ev3d('tw.flare_pop', files('flare_pop'), 0.80, [(0, 1), (500, 1), (1800, 0.4), (3500, 0)], pitch=(0.93, 1.06)))
+    ev.append(ev3d('tw.flare_burn', files('flare_burn'), 0.65, [(0, 1), (600, 1), (1200, 0.45), (2000, 0)], pitch=(0.95, 1.05)))
     ev.append(ev3d('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 1), (150, 1), (400, 0.35), (600, 0)], extra=('mixgroup = "Amb_Common"',)))
     ev.append(ev3d('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.40, [(0, 1), (1000, 0.9), (1150, 0.35), (1300, 0)], extra=('mixgroup = "Amb_Common"',)))   # stock loop
     ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04)))

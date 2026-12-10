@@ -116,6 +116,11 @@ const CONFIG = {
   // RISE s, lights (brightness up over IGNITE s, flicker every FLICKER s), sinks FALL u/s on a wind of up to DRIFT u/s for BURN s and fades
   // over the last FADE s. Raiders in a trench: its defenders send one up RAID_SOON s later, RAID_OUT u out, then no sooner than RAID_COOL.
   // At most MAX_LIT burning at once (each is a dynamic shadowed light).
+  // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
+  // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
+  // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
+  BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
+             SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)

@@ -268,7 +268,7 @@ function nearAnchor(o) {
 function outOfPlay(p, o, t) {
   const B = CONFIG.BOTS;
   if (o.z < B.LOBBY_Z) return "lobby";
-  if (Math.abs(o.x) < B.NML_X && Math.abs(o.y) < B.NML_Y && o.z > B.NML_ZMIN) return "nml";
+  if (Math.abs(o.x) < B.NML_X && Math.abs(o.y) < B.NML_Y && o.z > B.NML_ZMIN && !pushOn(p.team, t)) return "nml";   // 78_barrage: a push crosses
   if (t - p.lastCombat < B.COMBAT_GRACE) return "";
   return nearAnchor(o) ? "" : "far";
 }

@@ -246,11 +246,22 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] Y5. Star shells: every 16-38 s one climbs from a fire trench, bursts into a white light over no man's land, drifts and sinks for about
   11 s and fades; ground, wire and anyone out there lit from above, with moving shadows; a smoke trail behind it. Never more than two at once.
   Record: R (too bright / dark: tell us; brightness is the rigs' 60000 lumens). FPS while one burns, against before.
+- [ ] Y11. Star shell sound (after the evening deploy): a dull pop and a fizzing whoosh from the trench it is fired from, then a hiss with
+  crackles from the star overhead that moves with it and dies away as it burns out; nothing left hissing after it is gone. Record: R, too
+  loud / quiet, heard from how far.
 - [ ] Y6. Star shell over a raid: a raider in a trench brings one up over that trench within a few seconds. Record: R.
 - [ ] Y8. Spike: as a rifleman at an enemy mortar tube, hold E: "Spiking the mortar n %", after 3 s "Mortar spiked +5" and a chat line;
   that crew sees "Our mortar is spiked", the tube prompt and the plotting board say TUBE SPIKED with a countdown, SPACE / E do not fire
   for 45 s. Record: R.
 - [ ] Y7. Console after a few rounds: no `outside of cell bounds` about `tw_flare_N`, no `[tw] error`. Record: R.
+- [ ] Y9. Barrage (script only): let one side fall 30+ points behind (or set it with `mp_roundtime` and a lopsided bot fight) after the
+  first minute. The trailing side sees "OUR GUNS OPEN ON THE ... WIRE", the other "BARRAGE INCOMING"; 7 s later 16 shells walk along the
+  leading side's fire trench over 12 s (whistles, bursts, shakes), a star shell over it; nobody on the trailing side is hurt by them and
+  nobody gets a kill or a point for them. Tally line: "BARRAGE ON OUR TRENCH" (red) / "Our guns are firing". Record: R, deaths in the trench
+  (too many / too few), FPS during it.
+- [ ] Y10. Push: when the barrage lifts, the officer's whistle, "OVER THE TOP" for the trailing side and "STAND TO" for the other; for 35 s a
+  raid scores 2 every 4 s (tally "OVER THE TOP: raids score double n s" / red "THEY ARE COMING OVER"); that side's bots may run into no man's
+  land instead of being sent back to a post. At most two barrages a side a round, 150 s apart, none in the last 45 s. Record: R.
 
 ## Results
 

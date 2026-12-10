@@ -40,6 +40,9 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
   front. The round ends at once, the next starts 7 s later, and chat names the round's best rifleman, mortar crewman, pilot and raider.
 - **Star shells** go up over no man's land every half minute or so and light it for about 11 seconds; a raid brings one up over the
   trench it is in.
+- **Barrage and push**: a side that falls well behind (15 % of the limit, at least 12 points) gets its guns: after a warning a creeping
+  barrage walks along the enemy's fire trench (get into a dugout), then the whistle blows and for 35 seconds that side's raids score
+  double and its bots go over the top. The barrage itself scores nothing.
 - **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):

@@ -2,6 +2,7 @@
 // into light and sinks on the wind for BURN seconds, lighting the ground (and anyone out on it) from above. Enemy raiders in a trench
 // bring one up over them within RAID_SOON seconds. The rigs are map entities (tools/patch_flares.py): tw_flare_N, the particle, and
 // tw_flare_light_N, a dynamic shadowed light_omni2; on a map without them nothing happens. At most MAX_LIT burn at once (frame rate).
+// Sound (optional emitters): tw_flare_pop_N, moved to the trench and started at launch; tw_flare_burn_N, following the star, from ignition to the end.
 
 let flareRigs = null;                  // found per round (map entities are re-created every round)
 let flareNext = 0, flareWind = { x: 0, y: 0 };
@@ -12,7 +13,8 @@ function flaresFind(t) {
     const p = byName("tw_flare_" + k), l = byName("tw_flare_light_" + k);
     if (!p || !l) continue;
     // where patch_flares parks rig k; put back there, off, in case a reloaded script left one in the air
-    const r = { k, p, l, park: v3(-240 + 160 * (k - 1), 0, CONFIG.FLARES.PARK_Z), on: false, t0: 0, from: undefined, apex: undefined, flickAt: 0, lit: false };
+    const r = { k, p, l, park: v3(-240 + 160 * (k - 1), 0, CONFIG.FLARES.PARK_Z), on: false, t0: 0, from: undefined, apex: undefined, flickAt: 0, lit: false,
+                pop: byName("tw_flare_pop_" + k), burn: byName("tw_flare_burn_" + k) };
     flareEnd(r); flareRigs.push(r);
   }
   const F = CONFIG.FLARES, a = Math.random() * 2 * Math.PI, w = F.DRIFT * (0.5 + Math.random() * 0.5);
@@ -33,12 +35,13 @@ function flareLaunch(t, team, y, out) {
   r.on = true; r.lit = false; r.t0 = t; r.flickAt = 0;
   try { r.p.Teleport({ position: r.from }); r.l.Teleport({ position: r.from }); } catch (e) { r.on = false; return false; }
   fire(r.p.GetEntityName(), "Start");
+  if (r.pop) { try { r.pop.Teleport({ position: r.from }); fire(r.pop.GetEntityName(), "StartSound"); stats.flareSounds++; } catch (e) {} }
   stats.flares++;
   return true;
 }
 function flareEnd(r) {
   r.on = false; r.lit = false;
-  try { fire(r.p.GetEntityName(), "Stop"); fire(r.l.GetEntityName(), "Disable"); } catch (e) {}
+  try { fire(r.p.GetEntityName(), "Stop"); fire(r.l.GetEntityName(), "Disable"); if (r.burn) fire(r.burn.GetEntityName(), "StopSound"); } catch (e) {}
   try { r.p.Teleport({ position: r.park }); r.l.Teleport({ position: v3(r.park.x, r.park.y, r.park.z - 8) }); } catch (e) {}
 }
 function flareFly(r, t) {
@@ -52,7 +55,10 @@ function flareFly(r, t) {
     if (b >= F.BURN) { flareEnd(r); return; }
     pos = v3(r.apex.x + flareWind.x * b, r.apex.y + flareWind.y * b, r.apex.z - F.FALL * b);
     const nm = r.l.GetEntityName();
-    if (!r.lit) { r.lit = true; fire(nm, "SetBrightnessScale", "0.15"); fire(nm, "Enable"); r.flickAt = t + 0.08; }
+    if (!r.lit) {
+      r.lit = true; fire(nm, "SetBrightnessScale", "0.15"); fire(nm, "Enable"); r.flickAt = t + 0.08;
+      if (r.burn) { const bn = r.burn.GetEntityName(); fire(bn, "SetSourceEntity", r.p.GetEntityName()); fire(bn, "StartSound"); }   // the map sets the source too
+    }
     else if (t >= r.flickAt) {
       r.flickAt = t + F.FLICKER;
       const up = Math.min(1, (b - 0.08) / F.IGNITE), down = Math.min(1, (F.BURN - b) / F.FADE);

@@ -27,7 +27,8 @@ function think() {
     tickAmbient();
     tickWhistle(t);
     tickRain(t);
-    tickFlares(t);
+    try { tickFlares(t); } catch (e) { logErr("flares", e); }        // the set pieces must not stop the director below
+    try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
     aiThink(t, dt);
@@ -122,12 +123,12 @@ function thinkPlayer(s, t, dt) {
       hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
-        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", "Wounded? Dressing stations are in the support trench."];
+        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
       hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
-      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; deploy(p, pawn); }
+      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; p.tipK = (p.tipK || 0) + 1; deploy(p, pawn); }
       return;
     }
     if (p.air) {
@@ -194,12 +195,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null;   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null;
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)

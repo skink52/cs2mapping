@@ -154,6 +154,10 @@ def main():
             '77_flares: Teleport each tick of a flight, Start / Stop; a rig needs both its particle and its light; none = no star shells')
     ent_row('tw_flare_light_1..4', ['"tw_flare_light_"'], 'light_omni2', ['tw_flare_light_%d' % k for k in range(1, 5)], 'patch_flares.py',
             '77_flares: Teleport with the particle, Enable / Disable, SetBrightnessScale (ignite, flicker, fade); dynamic, shadowed')
+    ent_row('tw_flare_pop_1..4', ['"tw_flare_pop_"'], 'point_soundevent', ['tw_flare_pop_%d' % k for k in range(1, 5)], 'patch_flares.py',
+            '77_flares flareLaunch: Teleport to the trench, StartSound (tw.flare_pop); optional: none = a silent launch')
+    ent_row('tw_flare_burn_1..4', ['"tw_flare_burn_"'], 'point_soundevent', ['tw_flare_burn_%d' % k for k in range(1, 5)], 'patch_flares.py',
+            '77_flares flareFly: SetSourceEntity tw_flare_N + StartSound at ignition, StopSound at the end (tw.flare_burn); optional')
     for u in ('woodsopen', 'undergroundopen'):
         ent_row(u, ['"%s"' % u], 'prop_dynamic', [u], 'the user (blockers), made prop_dynamic by patch_unlocks.py',
                 'Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots\' sap-head / ladder posts')
@@ -170,7 +174,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):

@@ -121,6 +121,11 @@ const CONFIG = {
   // RISE s, lights (brightness up over IGNITE s, flicker every FLICKER s), sinks FALL u/s on a wind of up to DRIFT u/s for BURN s and fades
   // over the last FADE s. Raiders in a trench: its defenders send one up RAID_SOON s later, RAID_OUT u out, then no sooner than RAID_COOL.
   // At most MAX_LIT burning at once (each is a dynamic shadowed light).
+  // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
+  // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
+  // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
+  BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
+             SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)
@@ -401,9 +406,10 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
-                whistles: 0, rains: 0, dives: 0, divesSilent: 0,
-                frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 },
-                flares: 0, flaresRaid: 0, spikes: 0 };   // 80_score tickSpike: enemy mortars spiked   // 77_flares: star shells sent up, of them over raiders   // 80_score: points by kind, raids begun, how rounds ended     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
+                whistles: 0, rains: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
+                frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
+                flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
+                barrages: 0, pushes: 0 };                            // 78_barrage: barrages fired, pushes blown
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -1482,6 +1488,7 @@ function tickAmbient() {
 // into light and sinks on the wind for BURN seconds, lighting the ground (and anyone out on it) from above. Enemy raiders in a trench
 // bring one up over them within RAID_SOON seconds. The rigs are map entities (tools/patch_flares.py): tw_flare_N, the particle, and
 // tw_flare_light_N, a dynamic shadowed light_omni2; on a map without them nothing happens. At most MAX_LIT burn at once (frame rate).
+// Sound (optional emitters): tw_flare_pop_N, moved to the trench and started at launch; tw_flare_burn_N, following the star, from ignition to the end.
 
 let flareRigs = null;                  // found per round (map entities are re-created every round)
 let flareNext = 0, flareWind = { x: 0, y: 0 };
@@ -1492,7 +1499,8 @@ function flaresFind(t) {
     const p = byName("tw_flare_" + k), l = byName("tw_flare_light_" + k);
     if (!p || !l) continue;
     // where patch_flares parks rig k; put back there, off, in case a reloaded script left one in the air
-    const r = { k, p, l, park: v3(-240 + 160 * (k - 1), 0, CONFIG.FLARES.PARK_Z), on: false, t0: 0, from: undefined, apex: undefined, flickAt: 0, lit: false };
+    const r = { k, p, l, park: v3(-240 + 160 * (k - 1), 0, CONFIG.FLARES.PARK_Z), on: false, t0: 0, from: undefined, apex: undefined, flickAt: 0, lit: false,
+                pop: byName("tw_flare_pop_" + k), burn: byName("tw_flare_burn_" + k) };
     flareEnd(r); flareRigs.push(r);
   }
   const F = CONFIG.FLARES, a = Math.random() * 2 * Math.PI, w = F.DRIFT * (0.5 + Math.random() * 0.5);
@@ -1513,12 +1521,13 @@ function flareLaunch(t, team, y, out) {
   r.on = true; r.lit = false; r.t0 = t; r.flickAt = 0;
   try { r.p.Teleport({ position: r.from }); r.l.Teleport({ position: r.from }); } catch (e) { r.on = false; return false; }
   fire(r.p.GetEntityName(), "Start");
+  if (r.pop) { try { r.pop.Teleport({ position: r.from }); fire(r.pop.GetEntityName(), "StartSound"); stats.flareSounds++; } catch (e) {} }
   stats.flares++;
   return true;
 }
 function flareEnd(r) {
   r.on = false; r.lit = false;
-  try { fire(r.p.GetEntityName(), "Stop"); fire(r.l.GetEntityName(), "Disable"); } catch (e) {}
+  try { fire(r.p.GetEntityName(), "Stop"); fire(r.l.GetEntityName(), "Disable"); if (r.burn) fire(r.burn.GetEntityName(), "StopSound"); } catch (e) {}
   try { r.p.Teleport({ position: r.park }); r.l.Teleport({ position: v3(r.park.x, r.park.y, r.park.z - 8) }); } catch (e) {}
 }
 function flareFly(r, t) {
@@ -1532,7 +1541,10 @@ function flareFly(r, t) {
     if (b >= F.BURN) { flareEnd(r); return; }
     pos = v3(r.apex.x + flareWind.x * b, r.apex.y + flareWind.y * b, r.apex.z - F.FALL * b);
     const nm = r.l.GetEntityName();
-    if (!r.lit) { r.lit = true; fire(nm, "SetBrightnessScale", "0.15"); fire(nm, "Enable"); r.flickAt = t + 0.08; }
+    if (!r.lit) {
+      r.lit = true; fire(nm, "SetBrightnessScale", "0.15"); fire(nm, "Enable"); r.flickAt = t + 0.08;
+      if (r.burn) { const bn = r.burn.GetEntityName(); fire(bn, "SetSourceEntity", r.p.GetEntityName()); fire(bn, "StartSound"); }   // the map sets the source too
+    }
     else if (t >= r.flickAt) {
       r.flickAt = t + F.FLICKER;
       const up = Math.min(1, (b - 0.08) / F.IGNITE), down = Math.min(1, (F.BURN - b) / F.FADE);
@@ -1564,6 +1576,81 @@ function tickFlares(t) {
 }
 try { globalThis.__twDebug.flares = () => flareRigs; } catch (e) {}
 
+// ---- 78_barrage.js
+// 78_barrage: barrage and push (10 Dec 2026). A side that falls well behind on the front score gets its guns: after a warning, a
+// creeping barrage walks along the enemy's fire trench (simulated shells, 70_mortar impact, nobody credited: it scores nothing), then the
+// officers blow for the push: for PUSH seconds that side's raid points count RAID_MULT times and its bots may cross no man's land
+// (85_ai outOfPlay). A star shell goes up over the target trench when the guns open. At most MAX a side a round, COOL apart.
+
+const barrage = { side: 0, fireAt: 0, endAt: 0, pushUntil: { [T]: 0, [CT]: 0 }, count: { [T]: 0, [CT]: 0 }, nextOk: { [T]: 0, [CT]: 0 },
+                  flareAt: 0 };
+function barrageReset(t) {
+  barrage.side = 0; barrage.fireAt = 0; barrage.endAt = 0; barrage.flareAt = 0;
+  for (const s of [T, CT]) { barrage.pushUntil[s] = 0; barrage.count[s] = 0; barrage.nextOk[s] = t + CONFIG.BARRAGE.AFTER; }
+}
+function pushOn(team, t) { return (team === T || team === CT) && t < barrage.pushUntil[team]; }
+// the gap a side must trail by before its guns open: TRAIL_SHARE of the limit, at least TRAIL_MIN
+function barrageGap() { const B = CONFIG.BARRAGE; return Math.max(B.TRAIL_MIN, Math.round(front.limit * B.TRAIL_SHARE)); }
+// the enemy's fire trench line: his fire trench posts (|x| < 1900), else the trench line itself
+function barrageLine(foe) {
+  const posts = (points && points.trench[foe] || []).filter((s) => Math.abs(s.pos.x) < 1900).map((s) => s.pos);
+  if (posts.length >= 3) return posts;
+  const sx = foe === CT ? 1 : -1, l = [];
+  for (let y = -900; y <= 900; y += 150) l.push(v3(sx * CONFIG.FLARES.TRENCH_X, y, 0));
+  return l;
+}
+function barrageStart(side, t) {
+  const B = CONFIG.BARRAGE, foe = enemyOf(side), line = barrageLine(foe);
+  const ys = line.map((p) => p.y), y0 = Math.min(...ys), y1 = Math.max(...ys), up = Math.random() < 0.5;
+  barrage.side = side; barrage.fireAt = t + B.WARN; barrage.endAt = barrage.fireAt + B.LASTS + B.FLIGHT;
+  barrage.count[side]++; barrage.nextOk[side] = t + B.COOL; barrage.flareAt = barrage.fireAt;
+  // the shells: one every LASTS / SHELLS seconds, each at the line point nearest its place in the creep, plus spread
+  for (let i = 0; i < B.SHELLS; i++) {
+    const f = B.SHELLS > 1 ? i / (B.SHELLS - 1) : 0.5, yy = up ? y0 + f * (y1 - y0) : y1 - f * (y1 - y0);
+    let best = line[0]; for (const p of line) if (Math.abs(p.y - yy) < Math.abs(best.y - yy)) best = p;
+    const x = best.x + gauss() * B.SPREAD, y = clampN(yy + gauss() * B.SPREAD * 0.6, y0 - 120, y1 + 120);
+    shells.push({ team: side, k: -1, firerSlot: -1, firerGen: 0, loaderSlot: -1, loaderGen: 0, src: "barrage", x, y,
+                  t: barrage.fireAt + B.FLIGHT + i * (B.LASTS / B.SHELLS), whistled: false, radius: B.RADIUS, damage: B.DAMAGE });
+  }
+  stats.barrages++;
+  const adj = SIDE_ADJ[foe];
+  for (const p of players.values()) {
+    if (p.team === side) headline(p, "OUR GUNS OPEN ON THE " + adj.toUpperCase() + " WIRE - over the top when it lifts: raids score double", 6);
+    else if (p.team === foe) headline(p, "BARRAGE INCOMING - get down into the dugouts", 6);
+  }
+  say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
+}
+function barragePush(side, t) {
+  const B = CONFIG.BARRAGE, foe = enemyOf(side);
+  barrage.side = 0; barrage.pushUntil[side] = t + B.PUSH; stats.pushes++;
+  if (byName("tw_whistle_attack")) { fire("tw_whistle_attack", "StartSound"); stats.whistles++; }
+  for (const p of players.values()) {
+    if (p.team === side) headline(p, "OVER THE TOP - raids score double for " + B.PUSH + " seconds", 5);
+    else if (p.team === foe) headline(p, "STAND TO - they are coming over", 5);
+  }
+}
+function tickBarrage(t) {
+  const B = CONFIG.BARRAGE;
+  if (front.over || warmup() || !points) return;
+  if (barrage.side) {
+    if (barrage.flareAt && t >= barrage.flareAt) {
+      barrage.flareAt = 0;
+      if (flareRigs) { const line = barrageLine(enemyOf(barrage.side)); flareLaunch(t, enemyOf(barrage.side), line[Math.floor(line.length / 2)].y, B.FLARE_OUT); }
+    }
+    if (t >= barrage.endAt) barragePush(barrage.side, t);
+    return;
+  }
+  const gap = barrageGap();
+  for (const side of [T, CT]) {
+    if (front.score[enemyOf(side)] - front.score[side] < gap) continue;
+    if (barrage.count[side] >= B.MAX || t < barrage.nextOk[side] || pushOn(side, t)) continue;
+    if (remaining(t) < B.END_GUARD) continue;
+    barrageStart(side, t);
+    return;
+  }
+}
+try { globalThis.__twDebug.barrage = barrage; } catch (e) {}
+
 // ---- 80_score.js
 // 80_score: the front score (10 Dec 2026): kills, aircraft brought down and trench raids score for the side; the first side to the
 // limit, or the side ahead when the round clock runs out, wins the round (GameRules.AddTeamScore + TerminateRound). Tally strip on the
@@ -1572,6 +1659,9 @@ try { globalThis.__twDebug.flares = () => flareRigs; } catch (e) {}
 
 const SIDE_NAME = { [T]: "Germans", [CT]: "British" };
 const SIDE_ADJ = { [T]: "German", [CT]: "British" };
+// the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
+const BRIEF_TIPS = ["Wounded? Dressing stations are in the support trench.", "Get into their trench and stay alive: that scores.",
+                    "Hold E at an enemy mortar for 3s to spike it.", "Fall behind and our guns will cover a push."];
 const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, checkAt: 0,
                 results: [] };
 function scoreReset(t) {
@@ -1620,7 +1710,7 @@ function tickRaids(t) {
     let o; try { o = pawn.GetAbsOrigin(); } catch (e) { continue; }
     if (!inEnemyWorks(p.team, o)) continue;
     p.raiding = true; front.raiders[p.team]++;
-    if (was) addScore(p.team, F.RAID, p, "raid");             // the first tick inside only marks him: a run through scores nothing
+    if (was) addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");             // the first tick inside only marks him: a run through scores nothing
     else { toast(p, "Behind the " + SIDE_ADJ[enemyOf(p.team)] + " wire. Hold on to score.", 3); stats.raids++; }
   }
   // the defenders hear of it, once per WARN seconds each (a toast, not a banner: the fight goes on)
@@ -1706,8 +1796,15 @@ function drawScore(p, t, team) {
   if (!us) return;
   hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
-  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs);
+  const pushUs = pushOn(us, t), pushThem = pushOn(enemyOf(us), t);
+  const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
+  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
+    : pushThem ? "THEY ARE COMING OVER  " + left(enemyOf(us))
+    : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
+    : pushUs ? "OVER THE TOP: raids score double  " + left(us)
+    : barrage.side === us ? "Our guns are firing. Ready to go over"
+    : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
+  hClass(p, "tw_sc_sub", "alarm", !!theirs || pushThem || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}
 
@@ -1982,7 +2079,7 @@ function nearAnchor(o) {
 function outOfPlay(p, o, t) {
   const B = CONFIG.BOTS;
   if (o.z < B.LOBBY_Z) return "lobby";
-  if (Math.abs(o.x) < B.NML_X && Math.abs(o.y) < B.NML_Y && o.z > B.NML_ZMIN) return "nml";
+  if (Math.abs(o.x) < B.NML_X && Math.abs(o.y) < B.NML_Y && o.z > B.NML_ZMIN && !pushOn(p.team, t)) return "nml";   // 78_barrage: a push crosses
   if (t - p.lastCombat < B.COMBAT_GRACE) return "";
   return nearAnchor(o) ? "" : "far";
 }
@@ -2042,7 +2139,8 @@ function think() {
     tickAmbient();
     tickWhistle(t);
     tickRain(t);
-    tickFlares(t);
+    try { tickFlares(t); } catch (e) { logErr("flares", e); }        // the set pieces must not stop the director below
+    try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
     aiThink(t, dt);
@@ -2137,12 +2235,12 @@ function thinkPlayer(s, t, dt) {
       hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
-        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", "Wounded? Dressing stations are in the support trench."];
+        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
       hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
-      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; deploy(p, pawn); }
+      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; p.tipK = (p.tipK || 0) + 1; deploy(p, pawn); }
       return;
     }
     if (p.air) {
@@ -2209,12 +2307,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null;   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null;
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)

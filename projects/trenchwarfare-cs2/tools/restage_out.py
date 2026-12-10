@@ -22,7 +22,7 @@ What it writes, and where each comes from:
                          the 5 planes of each type to the tolerance printed.
   out/radar_region.json  {x0, y0, span} for render_top.py: make_radar.py's X0 / Y0 / SCALE * 1024, checked against the shipped
                          overview (game resource/overviews/mg_trenchwarfare.txt) and the script's CONFIG.RADAR.
-  out/target_map.json    {ext, size} as render_top.py writes it (EXT, 768), checked against CONFIG.TARGET_EXT.
+  out/target_map.json    {ext, size, steps}: CONFIG.TARGET_EXT / TARGET_STEPS and render_sight.py S (the sight pictures read the config).
   out/hud.json           {tm, steps} as tw_hud.py writes it (TM, STEPS), checked against CONFIG.TARGET_STEPS.
   out/restage_manifest.json  What was written, from which vmap (size, mtime, CRC32), and what could not be restaged.
 
@@ -159,10 +159,16 @@ def main():
     write_json(os.path.join(out, 'radar_region.json'), region)
     written.append('radar_region.json')
 
-    ext = const(os.path.join(HERE, 'render_top.py'), 'EXT')
+    # the sight pictures come from render_sight.py, which reads TARGET_EXT / TARGET_STEPS from 00_config.js itself (render_top.py,
+    # checked here until 10 Dec 2026, no longer draws the sight and still holds the long front's 4600)
+    rs = open(os.path.join(HERE, 'render_sight.py'), encoding='utf-8').read()
+    if not re.search(r"TARGET_EXT", rs): bad('render_sight.py no longer reads CONFIG.TARGET_EXT')
     mext = re.search(r'TARGET_EXT:\s*([0-9.]+)', js)
-    if not mext or float(mext.group(1)) != ext: bad('script TARGET_EXT %s != render_top.py EXT %g' % (mext and mext.group(1), ext))
-    write_json(os.path.join(out, 'target_map.json'), dict(ext=ext, size=768))
+    if not mext: bad('script has no TARGET_EXT')
+    ext = float(mext.group(1)) if mext else 0.0
+    mst0 = re.search(r'TARGET_STEPS:\s*(\d+)', js)
+    write_json(os.path.join(out, 'target_map.json'), dict(ext=ext, size=int(const(os.path.join(HERE, 'render_sight.py'), 'S')),
+                                                           steps=int(mst0.group(1)) if mst0 else 0))
     written.append('target_map.json')
 
     th = os.path.join(HERE, 'tw_hud.py')

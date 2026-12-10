@@ -587,7 +587,9 @@ def gate(final):
             ('tscheck', [bash() or 'sh', 'create/test/tscheck.sh', js.replace('\\', '/')], REPO),
             ('mock_32', ['node', 'test/mock.mjs', '32', '300'], PROJ),
             ('mock_bots', ['node', 'test/mock.mjs', '16', '300', 'fill=1', 'humans=4'], PROJ),
-            ('mock_scenarios', ['node', 'test/mock.mjs', '32', '150', 'scenario=all'], PROJ)):
+            ('mock_scenarios', ['node', 'test/mock.mjs', '32', '150', 'scenario=all'], PROJ),
+            # a second seed: the scenarios once leaned on one seed's draws (a tester who was a mortar crewman, 10 Dec 2026)
+            ('mock_scenarios_s23', ['node', 'test/mock.mjs', '32', '150', 'scenario=all', 'seed=23'], PROJ)):
         print('gate %s:' % name, flush=True)
         code, text, secs = run(cmd, os.path.join(GATE, name + '.log'), cwd=cwd)
         c = dict(check=name, exit=code, seconds=round(secs, 1), log='out/step9/gate/%s.log' % name)
@@ -611,7 +613,7 @@ def gate(final):
             c['result'] = last_line(text, r'problems'); c['ok'] = code == 0
         elif name == 'tscheck':
             c['result'] = last_line(text, r'tscheck|error'); c['ok'] = code == 0 and 'tscheck: OK' in text
-        elif name == 'mock_scenarios':
+        elif name.startswith('mock_scenarios'):
             c['result'] = last_line(text, r'^scenarios:')
             m = re.search(r'scenarios:\s*(\d+)\s*/\s*(\d+)', c['result'])
             c['ok'] = code == 0 and bool(m) and m.group(1) == m.group(2)

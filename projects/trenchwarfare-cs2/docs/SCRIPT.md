@@ -1,4 +1,4 @@
-﻿# mg_trenchwarfare game script
+# mg_trenchwarfare game script
 
 `src/modules/NN_*.js` joined by the neutral `create/build_script.mjs` (settings `src/build.json`) into `src/mg_trenchwarfare.js`,
 the file that ships (the addon copy is `content\...\maps\scripts\mg_trenchwarfare.js`, run by the map's `tw_script` point_script).
@@ -29,6 +29,7 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 | `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
 | `75_front.js` | areas blown open during the round (`CONFIG.UNLOCKS`), cosmetic no man's land bursts |
 | `77_flares.js` | star shells (10 Dec 2026): the rigs `tw_flare_N` / `tw_flare_light_N` (`tools/patch_flares.py`), a flight (climb, light, flicker, sink on the wind, fade), the timer and the flare over a raid (`tickFlares`, `flareLaunch`, `flareFly`, `flareEnd`); `CONFIG.FLARES` |
+| `78_barrage.js` | barrage and push (10 Dec 2026): a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (simulated shells through `impact`, nobody credited), then a push: its raids score RAID_MULT x and 85_ai's no man's land leash lets its bots cross (`tickBarrage`, `barrageStart`, `barragePush`, `pushOn`); `CONFIG.BARRAGE` |
 | `80_score.js` | the front score (10 Dec 2026): points for kills, aircraft, raids and stopping raiders (`scoreKill`, `addScore`, `tickRaids`, `inEnemyWorks`), the limit and the round end (`tickScore`, `endRound`: `GameRules.AddTeamScore` + `TerminateRound`), the chat report, the tally strip (`drawScore`); `CONFIG.FRONT` |
 | `85_ai.js` | bots (step 4): who gets the script roles (`humansOn`, `aiWanted`, `aiChooseRole`), hand-overs (`aiRelease`, `aiYieldAircraft`, `aiYieldSeat`, `aiDrop`), the director and the AI crews (`aiThink`, `direct`, `tickAICrew`, `aiCrewTarget`), the AI pilot's stick (`aiSteer`, `aiStrafeTarget`), infantry deploy targets (`aiPost`) and the leash (`tickBot`, `nearLock`, `outOfPlay`, `nearAnchor`, `leashBack`), `aiCombat` |
 | `90_main.js` | think loop (`SetNextThink` first, try/catch per player), `perfLine`, `dropPlayer`, `tickAfk`, `thinkPlayer`, engine events, the damage guard and `crewDeathLog`, chat, `radarSquare`, `OnScriptReload`, the test seam |
@@ -160,14 +161,15 @@ the infantry fight is a rate model.
 
 From the project folder unless marked; anything over ~2 min under `python C:\source1\cs2port\autoport\watchdog.py`.
 1. `python tools/restage_out.py` (when `out/` is missing or the map / addon changed; 8 s).
-2. `node ../../create/build_script.mjs src/build.json` -> "13 modules".
+2. `node ../../create/build_script.mjs src/build.json` -> "14 modules".
 3. Repo root: `python create/test/api.py --strict --check projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "0 problems (0 invalid,
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` -> "scenarios: 15 / 15 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 16 / 16 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
    are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
-   score for him, the next round starts from 0).
+   score for him, the next round starts from 0; `barrage`: none in the first minute, the guns of the side behind open on the enemy fire
+   trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s).
 6. `node test/mock.mjs 64 300 humans=32 perf=1,8` and `node test/mock.mjs 64 300 humans=6 perf=1,8` -> "RESULT: ok".
 7. `python tools/check_contract.py` -> exit 0 (1 known missing: `mortar_<tg>_K`, in the deployed map); against step 5's map:
    `python tools/check_contract.py --vmap out/mg_trenchwarfare_patched.vmap --stage out/addon` -> exit 0, 0 missing.

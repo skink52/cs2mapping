@@ -97,7 +97,7 @@ Two trench lines across a shell-torn valley: German infantry on one side, Britis
 [/list]
 
 [h2]How a round goes[/h2]
-You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
+You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. Fall well behind and your guns lay a creeping barrage on the enemy's fire trench; when it lifts the whistle blows and for half a minute your raids score double. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
 
 [h2]Roles[/h2]
 [b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills without dying earn the Mondragon self-loader or the Lewis gun; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
@@ -131,6 +131,7 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 [list]
 [*]The front score: rounds are won by kills and trench raids, with a tally on screen and the round's best soldiers named at the end
 [*]Star shells drifting over no man's land, lighting the night with moving shadows
+[*]Barrage and push: the side behind gets a creeping barrage on the enemy trench, then goes over the top for double raid points
 [*]Mortars recoil when they fire; the wood and mine-gallery barricades stand until they are blown
 [*]The ground: hundreds of fresh shell holes, tank tracks and lorry ruts, puddles and washed-out mud; smouldering craters in no man's land; optional rain
 [*]A new HUD: canvas-and-brass cards, a wooden plotting board with a printed trench map, a walnut cockpit dash

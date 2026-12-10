@@ -2,6 +2,33 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: barrage and push, star shell sounds, briefing tips (10 Dec 2026, evening)
+
+skink52: "still got heaps of usage left, do more. you can deploy it". The afternoon's work (below) was deployed 17:15 with
+`--allow-open` (CS2 was open, not tools; 5 created, 5 replaced) and compiled: the js / xml / css / 4 vpcf forced, `build_maps.ps1 assets
+mg_trenchwarfare entities mg_trenchwarfare` (assets OK, entities 0.4 min, 0 DELETED). Then, all **simulated**:
+- **Barrage and push** (`src/modules/78_barrage.js`, `CONFIG.BARRAGE`): a side behind by max(12, 15 % of the limit), after the first
+  minute and not in the last 45 s, gets its guns: headlines to both sides, 7 s later 16 shells walk along the enemy fire trench over 12 s
+  (70_mortar `impact`, radius 280, damage 120, nobody credited: no kills, no points), a star shell over it; then the attack whistle and a
+  35 s push: its raids score 2x and 85_ai's no man's land leash lets its bots cross. Tally line says which. 2 a side a round, 150 s apart.
+  `tickFlares` / `tickBarrage` have their own try blocks (a throw there skipped `aiThink`).
+- **Star shell sounds**: `tw.flare_pop` (Very pistol thump + crack + the fizz climbing away) and `tw.flare_burn` (11.6 s magnesium fizz
+  with crackles, guttering out), synthesised in `tools/sounds.py` (check clean); emitters `tw_flare_pop_N` / `tw_flare_burn_N` from
+  `tools/patch_flares.py` (burn: sourceEntityName `tw_flare_N`), started / stopped by 77_flares.
+- **Deployed 18:15** (CS2 closed; chain final a97042dc, every guard PASS, gate PASS incl. the seed-23 scenarios; 2 created, 4 replaced:
+  map, script, soundevents, the 2 wavs; record out/step9/deploy/mg_trenchwarfare_deploy_20261210_181544.json) and compiled: js, vsndevts and
+  both wavs forced, assets OK, entity build 0.4 min, 0 DELETED. Not seen or heard in CS2: TESTING Y1-Y11.
+- **Briefing tips**: the rifleman's third orders line rotates each deploy (`BRIEF_TIPS`, 80_score): dressing stations, raids, spiking,
+  the push.
+- Mock: `barrage` scenario (16 scenarios); the gate also runs the scenarios with `seed=23`. Fragile tests fixed: the tester for raids /
+  yield was sometimes a mortar crewman (damage-proof at his pit, walked back by the crew driver); the hurt-human driver teleported god test
+  subjects; a leash test subject out of play kept "fighting" aircraft (combat grace); the nml leash test now waits out a push; a bot in an
+  opened area counts as at a post; the clock-end test's 5-point lead was too thin. 16 / 16 on seeds 3, 5, 7, 11, 23, 42, 99.
+- `restage_out.py` checked TARGET_EXT against `render_top.py` (still 4600, long front) and rewrote out/target_map.json with it; now from
+  the config / `render_sight.py` (ext 3600, size 1024, steps 192).
+- Balance (`sim_balance`): T win rate 32p 50 % (start of day) / 46 % (front score) / 39 % (now), each +-7; 16p fill 45 / 40 / 39 %, each +-4.
+  Within noise of each other; CT gets 2-3 % more kills in all three (the mock, before today too). Rifle and plane_gun shares MISS as before.
+
 ## Resume here: front score, raids, spiked mortars, star shells (10 Dec 2026)
 
 skink52: "go crazy, try and improve trenchwarfare" (free hand). Rounds had no winner (respawn deathmatch to the clock, CS2's draw), and the
@@ -25,10 +52,7 @@ night map had no light that moved. Added, all **simulated** (mock, scenarios, ap
 - Mock fixes found on the way: the bots / threshold / botround / handover scenarios wanted 2 AI crews a side even when a human crew held a
   tube (the random draws shifted and a human took the mortar): now an AI crew on every tube no human holds. The front scenario reads the
   score as OnRoundStart left it (a kill in the first ticks of the new round scored before the check).
-- **Not deployed** (CS2 was open at the end of the session). To deploy: close CS2, `python -u tools/deploy_tw.py --apply` (the chain in
-  out/step9/chain is current: the deployed map + the 8 rig entities, nothing else), then an **entity-only** compile of the map, force-compile
-  the HUD xml / css and `scripts/mg_trenchwarfare.js`, compile `particles/tw/tw_flare*.vpcf` and `panorama/images/custom_game/tw/score.png`
-  (`out/step22/deploy_files.txt`), then `python tools/restage_out.py`.
+- Deployed 10 Dec 17:15 and compiled (see the evening section above).
 
 ## Resume here: dressing stations, tank, mine mouths, rain (2 Dec 2026)
 

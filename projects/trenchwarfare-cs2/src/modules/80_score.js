@@ -5,6 +5,9 @@
 
 const SIDE_NAME = { [T]: "Germans", [CT]: "British" };
 const SIDE_ADJ = { [T]: "German", [CT]: "British" };
+// the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
+const BRIEF_TIPS = ["Wounded? Dressing stations are in the support trench.", "Get into their trench and stay alive: that scores.",
+                    "Hold E at an enemy mortar for 3s to spike it.", "Fall behind and our guns will cover a push."];
 const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, checkAt: 0,
                 results: [] };
 function scoreReset(t) {
@@ -53,7 +56,7 @@ function tickRaids(t) {
     let o; try { o = pawn.GetAbsOrigin(); } catch (e) { continue; }
     if (!inEnemyWorks(p.team, o)) continue;
     p.raiding = true; front.raiders[p.team]++;
-    if (was) addScore(p.team, F.RAID, p, "raid");             // the first tick inside only marks him: a run through scores nothing
+    if (was) addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");             // the first tick inside only marks him: a run through scores nothing
     else { toast(p, "Behind the " + SIDE_ADJ[enemyOf(p.team)] + " wire. Hold on to score.", 3); stats.raids++; }
   }
   // the defenders hear of it, once per WARN seconds each (a toast, not a banner: the fight goes on)
@@ -139,7 +142,14 @@ function drawScore(p, t, team) {
   if (!us) return;
   hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
-  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs);
+  const pushUs = pushOn(us, t), pushThem = pushOn(enemyOf(us), t);
+  const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
+  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
+    : pushThem ? "THEY ARE COMING OVER  " + left(enemyOf(us))
+    : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
+    : pushUs ? "OVER THE TOP: raids score double  " + left(us)
+    : barrage.side === us ? "Our guns are firing. Ready to go over"
+    : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
+  hClass(p, "tw_sc_sub", "alarm", !!theirs || pushThem || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}
