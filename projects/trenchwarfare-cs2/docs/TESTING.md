@@ -259,8 +259,9 @@ I1-I6 apply only with `BOTS_ON: true`.
   leading side's fire trench over 12 s (whistles, bursts, shakes), a star shell over it; nobody on the trailing side is hurt by them and
   nobody gets a kill or a point for them. Tally line: "BARRAGE ON OUR TRENCH" (red) / "Our guns are firing". Record: R, deaths in the trench
   (too many / too few), FPS during it.
-- [ ] Y10. Push: when the barrage lifts, the officer's whistle, "OVER THE TOP" for the trailing side and "STAND TO" for the other; for 35 s a
-  raid scores 2 every 4 s (tally "OVER THE TOP: raids score double n s" / red "THEY ARE COMING OVER"); that side's bots may run into no man's
+- [ ] Y10. Push: when the barrage lifts, the officer's whistle and "OVER THE TOP" for the trailing side (nothing on screen for the other:
+  skink52 had "STAND TO" and its countdown removed, 11 Dec); for 35 s a raid scores 2 every 4 s (tally "OVER THE TOP: raids score
+  double n s"); that side's bots may run into no man's
   land instead of being sent back to a post. At most two barrages a side a round, 150 s apart, none in the last 45 s. Record: R.
 - [ ] Y12. Woods-run screens (chain stage 8w_screens): on each side's run from the fire trench exit to the wood, on the enemy side of
   the path: a ragged hessian screen section on pickets a few metres from the exit, one more nearer the wood, a stump / limber wheel /

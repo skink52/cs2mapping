@@ -1801,13 +1801,12 @@ function barrageStart(side, t) {
   say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
 }
 function barragePush(side, t) {
-  const B = CONFIG.BARRAGE, foe = enemyOf(side);
+  const B = CONFIG.BARRAGE;
   barrage.side = 0; barrage.pushUntil[side] = t + B.PUSH; stats.pushes++;
   if (byName("tw_whistle_attack")) { fire("tw_whistle_attack", "StartSound"); stats.whistles++; }
-  for (const p of players.values()) {
-    if (p.team === side) headline(p, "OVER THE TOP - raids score double for " + B.PUSH + " seconds", 5);
-    else if (p.team === foe) headline(p, "STAND TO - they are coming over", 5);
-  }
+  // the side being pushed gets no headline or countdown (skink52, 11 Dec 2026: "STAND TO - they are coming over" was corny, and its
+  // countdown changed nothing for them): the whistle is their warning
+  for (const p of players.values()) if (p.team === side) headline(p, "OVER THE TOP - raids score double for " + B.PUSH + " seconds", 5);
 }
 function tickBarrage(t) {
   const B = CONFIG.BARRAGE;
@@ -2063,15 +2062,14 @@ function drawScore(p, t, team) {
   if (!us) return;
   hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
-  const pushUs = pushOn(us, t), pushThem = pushOn(enemyOf(us), t);
+  const pushUs = pushOn(us, t);   // the pushed side sees no countdown (skink52, 11 Dec 2026)
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
   hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
-    : pushThem ? "THEY ARE COMING OVER  " + left(enemyOf(us))
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
     : pushUs ? "OVER THE TOP: raids score double  " + left(us)
     : barrage.side === us ? "Our guns are firing. Ready to go over"
     : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs || pushThem || barrage.side === enemyOf(us));
+  hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}
 

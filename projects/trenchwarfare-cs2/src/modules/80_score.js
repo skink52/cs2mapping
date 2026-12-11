@@ -143,14 +143,13 @@ function drawScore(p, t, team) {
   if (!us) return;
   hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
-  const pushUs = pushOn(us, t), pushThem = pushOn(enemyOf(us), t);
+  const pushUs = pushOn(us, t);   // the pushed side sees no countdown (skink52, 11 Dec 2026)
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
   hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
-    : pushThem ? "THEY ARE COMING OVER  " + left(enemyOf(us))
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
     : pushUs ? "OVER THE TOP: raids score double  " + left(us)
     : barrage.side === us ? "Our guns are firing. Ready to go over"
     : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs || pushThem || barrage.side === enemyOf(us));
+  hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}

@@ -31,9 +31,13 @@ skink52: "do more improvement. also check that we wont run into hud cache issues
   without back faces) found the A7V roof doubled (four 544 sq u triangles twice, different UVs), the airfield sign's decal 0.03 u off its
   boards, and smaller sets on the planes, Renault, guns, stretcher, iron revetments, shattered trees, crates, telephone, helmets.
   `tools/fix_stacked.py` lifts each overlay (the one in front, else the later one) to a 0.05-0.35 u gap: 80 meshes, originals in
-  `out/backup_models/20261211_115947`. Wire fences and the cheval left alone (wire strands). **Edited in the content addon, NOT
-  compiled yet**: CS2 was started at 11:59 (skink52 testing?). When it is closed: force-compile the vmdls of fix_stacked.MODELS, then a
-  full compile with the PC build_maps.ps1 (static props).
+  `out/backup_models/20261211_115947`. Wire fences and the cheval left alone (wire strands). Compiled after skink52 closed CS2 (below).
+- **Push text** (skink52 after playing, 11 Dec): "STAND TO - they are coming over" was corny: the pushed side now gets no headline and
+  no tally countdown (the countdown changed nothing for them; the whistle is their warning). The attackers keep "OVER THE TOP: raids
+  score double n s". skink52 also said "the countdown doesn't seem to affect anything as the woods open when it first pops up": there
+  is no countdown to the wood (it opens at 15 kills or 120 s, `CONFIG.UNLOCKS`); taken to mean the push countdown. Ask if it was another.
+  Script copied straight to the addon (only the js changed) and forced with the 23 fix_stacked models' vmdls (31 compiled), then a
+  full compile: 18.8 min, 575 compiled, 0 failed, 4,121 nav areas.
 - **Build script**: `C:\source1\cs2port\build_maps.ps1` (the PC copy) builds "full" at a 2048 lightmap, the repo's
   `scripts/build_maps.ps1` at 1024; with 1024 this map fails "Too many charts for the lightmap" (551,631 charts). Use the PC copy
   (11 Dec: a run of the repo copy failed after 8 min). Not synced: other projects' builds go through the same script.
