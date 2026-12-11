@@ -35,7 +35,7 @@ skink52: "do more improvement. also check that we wont run into hud cache issues
 - **Push text** (skink52 after playing, 11 Dec): "STAND TO - they are coming over" was corny: the pushed side now gets no headline and
   no tally countdown (the countdown changed nothing for them; the whistle is their warning). The attackers keep "OVER THE TOP: raids
   score double n s". skink52 also said "the countdown doesn't seem to affect anything as the woods open when it first pops up": there
-  is no countdown to the wood (it opens at 15 kills or 120 s, `CONFIG.UNLOCKS`); taken to mean the push countdown. Ask if it was another.
+  is no countdown to the wood (it opens at 15 kills or 120 s, `CONFIG.UNLOCKS`); skink52 confirmed it was the push countdown.
   Script copied straight to the addon (only the js changed) and forced with the 23 fix_stacked models' vmdls (31 compiled), then a
   full compile: 18.8 min, 575 compiled, 0 failed, 4,121 nav areas.
 - **Build script**: `C:\source1\cs2port\build_maps.ps1` (the PC copy) builds "full" at a 2048 lightmap, the repo's
