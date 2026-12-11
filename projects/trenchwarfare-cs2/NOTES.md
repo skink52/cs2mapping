@@ -27,6 +27,13 @@ skink52: "do more improvement. also check that we wont run into hud cache issues
     the SPAD looks unchanged. Then every other model whose materials render back faces had the same shells: field_telephone,
     gun_75mm, both helmets, howitzer_bl8, mortar_58mm, petrol_can, stretcher_ext, stump_burnt, tank_a7v, tank_renault_ft (115-2,350
     pairs each): fixed the same way, the gap 0.25 % of the model's size (0.05-0.35 u). Run the tool once per model only.
+- **Stacked faces** (11 Dec, after the deploy): a sweep of all 99 model folders for faces lying on faces the same way (z-fighting even
+  without back faces) found the A7V roof doubled (four 544 sq u triangles twice, different UVs), the airfield sign's decal 0.03 u off its
+  boards, and smaller sets on the planes, Renault, guns, stretcher, iron revetments, shattered trees, crates, telephone, helmets.
+  `tools/fix_stacked.py` lifts each overlay (the one in front, else the later one) to a 0.05-0.35 u gap: 80 meshes, originals in
+  `out/backup_models/20261211_115947`. Wire fences and the cheval left alone (wire strands). **Edited in the content addon, NOT
+  compiled yet**: CS2 was started at 11:59 (skink52 testing?). When it is closed: force-compile the vmdls of fix_stacked.MODELS, then a
+  full compile with the PC build_maps.ps1 (static props).
 - **Build script**: `C:\source1\cs2port\build_maps.ps1` (the PC copy) builds "full" at a 2048 lightmap, the repo's
   `scripts/build_maps.ps1` at 1024; with 1024 this map fails "Too many charts for the lightmap" (551,631 charts). Use the PC copy
   (11 Dec: a run of the repo copy failed after 8 min). Not synced: other projects' builds go through the same script.

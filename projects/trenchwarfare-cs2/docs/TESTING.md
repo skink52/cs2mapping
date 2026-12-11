@@ -281,7 +281,8 @@ I1-I6 apply only with `BOTS_ON: true`.
   bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
 - [ ] Y16. Model fixes (11 Dec): the Fokker's cowling behind the propeller no longer flickers black / red at any distance (it is red;
   its inside dark), nor any other SPAD / Dr.I panel, flying or parked, nor the tanks, guns, howitzer, mortars, stretcher,
-  field telephone, petrol can or helmets. Sandbag walls (128, low, low_128, a / b / c): no bag sticking
+  field telephone, petrol can or helmets. After the next compile: the A7V roof (seen from an aircraft) is one steady plate, the
+  airfield sign's lettering does not flicker against its boards. Sandbag walls (128, low, low_128, a / b / c): no bag sticking
   out past the row under it at either end, nothing floating where a wall ends at a gap or a corner, and no invisible collision past the
   bags. Record: R + screenshot of anything still wrong (model name).
 - [ ] Y15. HUD layout copies (tw_hud2..12, chain stage 8h_hud): on a full server (20+ humans), nobody's HUD stops updating or goes blank,
