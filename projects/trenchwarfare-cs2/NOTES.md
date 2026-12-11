@@ -2,6 +2,41 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: gas shells, HUD layout copies (10-11 Dec 2026, night)
+
+skink52: "do more improvement. also check that we wont run into hud cache issues." All **simulated**, not seen in CS2 (TESTING Y14, Y15):
+- **HUD cache / pack limit**: measured in the mock, one `tw_hud` for everyone would have passed CS2's ~16 KB pack limit at about 16
+  humans (~21 KB with 22, ~31 KB with 42), mostly texts kept for hidden panels. Fixed three ways (docs/HUD.md "The pack limit"):
+  texts of hidden groups cleared (`HUD_KIDS`), 12 layout copies (chain stage **8h_hud**, `tools/patch_hud.py`, `tw_hud2..12`; each
+  human on the emptiest, `hudOf`), and a byte budget per copy (`CONFIG.HUD_PACK_BUDGET` 12500; sends over it are held and logged once).
+  Lost sends to loading clients: `hudReset` on OnPlayerActivate, team change, round start, leave. Mock: `hudcopies=`, `hudwipe=1`,
+  `packbudget=`, a per-run "HUD pack estimate" line and a screen-vs-cache check (fails on any wrong screen). 42 humans: fullest copy
+  ~4.9 KB; 1 copy with 42 humans holds at exactly 12500.
+- **Gas shells** (`src/modules/79_gas.js`, `CONFIG.GAS`): each tube gets a gas bomb every 120 s (first at 75 s); [R] at the ammo box
+  (the script now polls `CSInputs.RELOAD`), "LOADED: GAS" on the sight; AI crews load one when 2+ men stand at their target. Burst 25
+  within 90 u, then a cloud 110 -> 300 u over 5 s, drifting 14 u/s with the star shells' wind, 22 s, 8 hp/s to the other side from 260
+  under to 150 over the burst (credited to the firer, killsBy "gas"). No toasts (skink52, 11 Dec: the alarm sound and the hits are
+  warning enough); `tw_gas` yellow-green screen haze
+  (`tools/tw_hud.py` gas.png) inside. Rigs: chain stage **8g_gas** (`tools/patch_gas.py`, tw_gas_1..4 particle + tw_gas_snd_1..4
+  `tw.gas_alarm`, parked z 2300); particle `tools/p_gas.py` (tw_gas + tw_gas_wisp); sound `make_gas_alarm` in `tools/sounds.py` (rattle +
+  shell-case gong). Mock `gas` scenario (18 scenarios) and a coverage row; 32 x 300 s: 7 gas shells, 3 gas kills; fill run: 5 of 8 by AI.
+- **Model fixes** (skink52, 11 Dec), edited in place in the content addon (originals in `out/backup_models/<stamp>/`):
+  - Fokker engine z-fighting: the plane materials render back faces and the cowlings are two copies of one surface back to back (Dr.I:
+    red outside, dark inside), so the far side fought the near one. `tools/fix_backfaces.py` moves each side 0.35 u along its own
+    normals (Dr.I main mesh 1,826 pairs, SPAD 1,072; all LODs, parked and prop meshes). smd_view: the speckled cowling is clean red;
+    the SPAD looks unchanged. Then every other model whose materials render back faces had the same shells: field_telephone,
+    gun_75mm, both helmets, howitzer_bl8, mortar_58mm, petrol_can, stretcher_ext, stump_burnt, tank_a7v, tank_renault_ft (115-2,350
+    pairs each): fixed the same way, the gap 0.25 % of the model's size (0.05-0.35 u). Run the tool once per model only.
+- **Build script**: `C:\source1\cs2port\build_maps.ps1` (the PC copy) builds "full" at a 2048 lightmap, the repo's
+  `scripts/build_maps.ps1` at 1024; with 1024 this map fails "Too many charts for the lightmap" (551,631 charts). Use the PC copy
+  (11 Dec: a run of the repo copy failed after 8 min). Not synced: other projects' builds go through the same script.
+  - Overhanging sandbags: `tools/fix_sandbags.py` removes end bags that stick out past the row under them, on all six walls from the
+    one generator (sandbag_wall_128 top row, sandbag_low / _a / _b / _c second row, sandbag_low_128 both), LODs and hulls pulled in.
+- **Deployed 11 Dec 11:18** (CS2 closed; chain with 8g_gas + 8h_hud, every guard PASS, gate PASS incl. 18 / 18 scenarios on both seeds; the
+  live map was still the last deploy's, no Hammer edits to keep). Forced 31 files (js, xml, css, both gas vpcf, vsndevts, gas wav, six
+  sandbag vmdl, Dr.I / SPAD vmdl, the 11 props' vmdl), all compiled; full compile with the PC `build_maps.ps1`: 13.5 min, 575 compiled,
+  0 failed, 4,121 nav areas. Deploy list `out/step24/deploy_files.txt`.
+
 ## Resume here: air spotting, woods-run screens (10 Dec 2026, late evening)
 
 skink52: "continue improvements. can push stuff", and "perhaps more props were needed to obscure line of sight from the trench->woods run

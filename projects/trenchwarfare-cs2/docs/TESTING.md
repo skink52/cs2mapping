@@ -272,6 +272,22 @@ I1-I6 apply only with `BOTS_ON: true`.
   side gets "Aircraft reports men near grid X" and red diamonds on the plotting sight where they are (gone after about 12 s or when the
   man dies); a mortar kill on a spotted man gives the pilot "Your spotting: the mortars got him +1". AI mortar crews shell spotted men
   more tightly. Record: R, whether the diamonds sit on the men (offsets), too many toasts.
+- [ ] Y14. Gas shells (79_gas, chain stage 8g_gas): as a mortar crewman 75 s into a round, the ammo box prompt reads "[E] Take a mortar bomb
+  [R] Take a GAS bomb"; R gives "Gas bomb taken", the tube "[E] Load the GAS bomb", the sight "TUBE LOADED: GAS", firing "Gas shell away".
+  At the burst: a small pop of earth (no flash or shake), the gas rattle and gong (tw.gas_alarm), a low yellow-green cloud that spreads to
+  about 300 u, creeps with the wind for 22 s and fills the trench under it. Inside it, the
+  screen hazes yellow-green (tw_gas) and they lose 8 hp a second; out of it the haze fades and the damage stops. Own side unhurt. Next gas
+  bomb 120 s later (the sight shows "GAS 87s"). AI crews fire theirs at groups. Record: R, how the cloud looks (too thin, too thick, too
+  bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
+- [ ] Y16. Model fixes (11 Dec): the Fokker's cowling behind the propeller no longer flickers black / red at any distance (it is red;
+  its inside dark), nor any other SPAD / Dr.I panel, flying or parked, nor the tanks, guns, howitzer, mortars, stretcher,
+  field telephone, petrol can or helmets. Sandbag walls (128, low, low_128, a / b / c): no bag sticking
+  out past the row under it at either end, nothing floating where a wall ends at a gap or a corner, and no invisible collision past the
+  bags. Record: R + screenshot of anything still wrong (model name).
+- [ ] Y15. HUD layout copies (tw_hud2..12, chain stage 8h_hud): on a full server (20+ humans), nobody's HUD stops updating or goes blank,
+  and no "PackEntity" / overflow crash. Reconnect mid-round and change team: the HUD comes back whole (score, info card, prompts) within a
+  second of spawning. Console: no "[tw] HUD byte budget" line in a normal round (it means sends were held). Record: R, player count, any
+  player with a stuck or empty HUD (their slot).
 
 ## Results
 

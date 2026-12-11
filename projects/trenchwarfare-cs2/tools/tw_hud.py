@@ -275,6 +275,22 @@ def m_impact():
     return im
 
 
+def gas_vignette(w=480, h=270):
+    """in a gas cloud (79_gas, 10 Dec 2026): a sickly yellow-green haze, thick at the edges of the screen and thin in the middle so the
+    man can still see his way out; drawn small and stretched over the screen"""
+    import numpy as np
+    y, x = np.mgrid[0:h, 0:w]
+    r = np.sqrt(((x - w / 2) / (w / 2)) ** 2 + ((y - h / 2) / (h / 2)) ** 2)
+    a = np.clip(0.10 + 0.52 * np.clip((r - 0.35) / 0.75, 0, 1) ** 1.6, 0, 0.62)
+    rng = np.random.RandomState(1915)
+    small = Image.fromarray((rng.rand(h // 24 + 2, w // 24 + 2) * 255).astype(np.uint8))
+    blot = np.asarray(small.resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(6)), np.float32) / 255.0   # soft drifting patches
+    a = np.clip(a * (0.8 + 0.4 * blot), 0, 0.66)
+    im = np.zeros((h, w, 4), np.uint8)
+    im[..., 0] = 150; im[..., 1] = 158; im[..., 2] = 52; im[..., 3] = (a * 255).astype(np.uint8)
+    return Image.fromarray(im, 'RGBA')
+
+
 def m_spot():
     """spotted from the air (76_spot, 10 Dec 2026): a solid red diamond with a cream edge (the locked target is a ringed cross: these
     must not be mistaken for it), as an observer would mark a man on the map"""
@@ -340,6 +356,7 @@ def make_art():
     plate(520, 330, 3, rules=((68, (186, 152, 86)),)).save(P('info.png'))
     band(700, 52, 4).save(P('prompt.png'))
     band(760, 52, 5).save(P('toast.png'))
+    gas_vignette().save(P('gas.png'))
     board(920, 690, (24, 24), TM, (684, 24), (216, 642)).save(P('board.png'))
     for k, f in MARKERS.items(): f().save(P('m_%s.png' % k))
     tw_cockpit.build(IMGDIR, GAUGE_CENTRES, 64, (DASH_W, DASH_H), (SIDE_W, SIDE_H), [('ROUNDS', 72), ('BOMBS', 156)])
@@ -403,6 +420,10 @@ def build_layout():
     rule('.Screen', width='100%', height='1080px')
     rule('.TWRoot Label', font_family=LIVE, color='#e8dcc0', text_shadow='0px 1px 3px 1.5 #000000', font_weight='bold')
     parts = []
+
+    # ---- gas tint (79_gas): first, so every other panel draws over it
+    rule('#tw_gas', width='100%', height='100%', **bg('gas.png')); fades('#tw_gas', '0.6s')
+    parts.append(P('tw_gas'))
 
     # ---- headline banner
     box('#tw_banner', 880, 120, center=True, y=84, **bg('banner.png')); fades('#tw_banner', '0.4s')
@@ -589,6 +610,7 @@ def states():
                      'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'Dressing station - patching you up'},
                      'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Standard agent model from your next deploy - !uniform to undo'},
                      'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'MARKSMAN'}, 'tw_banner_sub': {'text': 'Mondragon self-loader issued.  SHIFT+E or !swap: back to the Gewehr 98'}}
+    s['gas'] = {'tw_gas': {'add': ['show']}}
     s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_text': {'text': 'GERMANS  87   -   104  BRITISH'},
                   'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'},
                   'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'RIFLEMAN'}, 'tw_st_l1': {'text': 'Rifle: Gewehr 98'},

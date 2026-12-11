@@ -4,6 +4,23 @@ AI-generated (Claude) for skink52. Remaster step 8 (12 Nov 2026). Status: **simu
 engine reading the same xml / css). Nothing in this layout has been compiled or seen in CS2 yet. How it is built, the art and what
 only CS2 can confirm: [PRESENTATION.md](PRESENTATION.md). Names shared with the map and the script: [CONTRACT.md](CONTRACT.md).
 
+## The pack limit: layout copies and a byte budget (10 Dec 2026)
+
+CS2 packs a `custom_hud_layout` entity's state into about 16 KB: its panel-id and class-name tables (never freed), about 4 bytes per
+switched-on (player, panel, class) and every text it holds for every player. Over that it crashes the server in PackEntity (seen on Space
+Racer and IRONFRAME; `docs/reference/cs2-gotchas.md`). Measured in the mock before the fix, one layout for every human: ~12.3 KB with 10
+humans, ~21 KB with 22, ~31 KB with 42; most of it texts of panels that were hidden (brief, info card, score lines). Now:
+- **12 copies** of the layout (`tw_hud`, `tw_hud2..12`, chain stage 8h_hud, `tools/patch_hud.py`, all on the same xml); each human is put
+  on the copy with the fewest players when he first needs one (`hudOf`) and keeps it until he leaves. 42 humans: fullest copy ~4.9 KB.
+- **Hidden groups hold no text** (`HUD_KIDS`): while a panel group is not shown its texts are sent as "" and only remembered; showing it
+  sends them. One copy with 22 humans: 21 KB -> 11.4 KB.
+- **A byte budget per copy** (`CONFIG.HUD_PACK_BUDGET` 12500, the script's own estimate, matching the mock's): a send that would take a
+  copy over it is held (`stats.hudHeld`, one console line `[tw] HUD byte budget`), never sent. The mock fails a run over 14000.
+- **Lost sends**: HUD sends to a client that is still loading are dropped by CS2, and the script's cache would think they arrived. The
+  player's HUD is reset (`ResetForPlayer` on every copy, cache cleared) on OnPlayerActivate, on a team change, at round start and when he
+  leaves; it is redrawn from his state on the next tick. Mock: `hudwipe=1` drops sends while a client loads and compares every screen
+  with the cache (`screens checked, wrong 0`); a build without the activate reset fails it.
+
 ## HUD contract
 
 Every panel id the script writes, how, and the classes it switches. `tools/tw_hud.py` reads the table between the markers and exits 1
@@ -30,6 +47,7 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 | `tw_status` | class | `show` | 90_main: thinkPlayer; 60_air: drawFlight (hides it) | role card under the radar |
 | `tw_st_role`, `tw_st_l1`, `tw_st_l2`, `tw_st_l3` | text | | 90_main: thinkPlayer | role and three status lines (rifle / streak / kills, crew / tube / mortar kills, lives) |
 | `tw_toast` | class | `show` | 90_main: thinkPlayer | one-line message under the crosshair |
+| `tw_gas` | class | `show` | 79_gas: tickGas | yellow-green haze over the whole screen while the player is in a gas cloud (gas.png, drawn under every other panel) |
 | `tw_toast_text` | text | | 40_hud: toast | the message (up to two lines) |
 | `tw_info` | class | `show` | 90_main: thinkPlayer | orders card, right (role commands, `!roles`) |
 | `tw_info_title`, `tw_info_l1`, `tw_info_l2`, `tw_info_l3`, `tw_info_l4`, `tw_info_l5`, `tw_info_foot` | text | | 40_hud: info, roleCard; 90_main: `!roles` | card title, five lines, footnote |

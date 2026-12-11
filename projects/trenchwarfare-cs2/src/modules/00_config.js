@@ -21,6 +21,11 @@
 // ------------------------------------------------------------------ settings
 const CONFIG = {
   HUD: "tw_hud",
+  // layout copies tw_hud, tw_hud2..tw_hudN (chain stage 8h_hud): CS2 packs each custom_hud_layout into ~16 KB shared by every player on
+  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each human goes on
+  // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
+  HUD_COPIES: 12,
+  HUD_PACK_BUDGET: 12500,
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
   LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn
@@ -125,6 +130,11 @@ const CONFIG = {
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
   BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
              SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
+  // gas shells (10 Dec 2026, 79_gas): a gas bomb per tube every EVERY s (FIRST s into the round), [R] at the ammo box; the cloud grows
+  // R0 -> R1 over GROW s, drifts at WIND u/s, lasts LASTS s, hurts the other side DPS a second (from BELOW under the burst to ABOVE
+  // over it); the burst itself BURST_DMG within BURST_R. AI crews load one when AI_CLUSTER men stand at their target. PARK_Z = tools/patch_gas.py
+  GAS: { EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
+         BURST_DMG: 25, AI_CLUSTER: 2, PARK_Z: 2300 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)

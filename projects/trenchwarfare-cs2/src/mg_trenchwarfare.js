@@ -26,6 +26,11 @@ import { CSDamageFlags, CSDamageTypes, CSGearSlot, CSInputs, CSMoveType, CSRound
 // ------------------------------------------------------------------ settings
 const CONFIG = {
   HUD: "tw_hud",
+  // layout copies tw_hud, tw_hud2..tw_hudN (chain stage 8h_hud): CS2 packs each custom_hud_layout into ~16 KB shared by every player on
+  // it, and the live JB box crashed in PackEntity on Space Racer / IRONFRAME past it (docs/reference/cs2-gotchas.md). Each human goes on
+  // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
+  HUD_COPIES: 12,
+  HUD_PACK_BUDGET: 12500,
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
   LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn
@@ -130,6 +135,11 @@ const CONFIG = {
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
   BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
              SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
+  // gas shells (10 Dec 2026, 79_gas): a gas bomb per tube every EVERY s (FIRST s into the round), [R] at the ammo box; the cloud grows
+  // R0 -> R1 over GROW s, drifts at WIND u/s, lasts LASTS s, hurts the other side DPS a second (from BELOW under the burst to ABOVE
+  // over it); the burst itself BURST_DMG within BURST_R. AI crews load one when AI_CLUSTER men stand at their target. PARK_Z = tools/patch_gas.py
+  GAS: { EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
+         BURST_DMG: 25, AI_CLUSTER: 2, PARK_Z: 2300 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)
@@ -387,7 +397,7 @@ function P(slot) {
           bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
-          rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
+          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
   }
@@ -397,7 +407,7 @@ const crews = { [T]: [], [CT]: [] };
 function resetCrews() {
   for (const team of [T, CT]) {
     crews[team] = [];
-    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0 });
+    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0, gasAt: 0, gasLoaded: false });
   }
 }
 resetCrews();
@@ -414,7 +424,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
-                spots: 0, spotKills: 0, aiSpotShots: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
+                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -422,43 +432,125 @@ let poolIdx = 0;
 // 40_hud: HUD: per-player cache (only changes are sent), toast, info card, role cards, banner, front headlines (docs/HUD.md)
 
 // ------------------------------------------------------------------ HUD (per-player cache, only changes are sent)
-let hudEnt;
-function hud() {
-  if (live(hudEnt)) return hudEnt;
-  hudEnt = byName(CONFIG.HUD);
-  return hudEnt;
+// Layout copies (10 Dec 2026). CS2 packs a custom_hud_layout entity into one buffer of ~16 KB: its panel-id and class-name tables (every
+// one ever named, never freed: length + 2 bytes), ~4 bytes for each (player, panel, class) switched on and every player's dialog texts. The
+// live JB box crashed past it (PackEntity, Space Racer / IRONFRAME; docs/reference/cs2-gotchas.md); the mock put one trench layout at
+// ~21 KB with 22 humans. So the map carries CONFIG.HUD_COPIES copies (tw_hud, tw_hud2.., chain stage 8h_hud) and each human is put on the
+// copy with the fewest humans. Every panel is hidden until its "show" class is on, so a copy shows nothing to the players it does not
+// serve. Each copy keeps an estimate of its packed size; a send that would take it past CONFIG.HUD_PACK_BUDGET waits (the cache is left
+// as it was, so it is tried again) and the console says so once.
+// Hidden panels carry no text: a text whose panel group is hidden is only remembered (w) and sent when the group's "show" goes on; the
+// group's texts are cleared when it goes off (texts were two thirds of the estimate).
+const HUD_KIDS = {
+  tw_banner: ["tw_banner_title", "tw_banner_sub"], tw_score: ["tw_sc_text", "tw_sc_sub"],
+  tw_brief: ["tw_brief_role", "tw_brief_l1", "tw_brief_l2", "tw_brief_l3", "tw_brief_count"],
+  tw_status: ["tw_st_role", "tw_st_l1", "tw_st_l2", "tw_st_l3"],
+  tw_info: ["tw_info_title", "tw_info_l1", "tw_info_l2", "tw_info_l3", "tw_info_l4", "tw_info_l5", "tw_info_foot"],
+  tw_prompt: ["tw_prompt_text"], tw_toast: ["tw_toast_text"], tw_target: ["tw_t_range", "tw_t_grid", "tw_t_tube", "tw_t_state"],
+  tw_fly: ["tw_fly_info", "tw_hdg_txt", "tw_alt_drum", "tw_ammo_txt"],
+};
+const HUD_GROUP = {};
+for (const g in HUD_KIDS) for (const k of HUD_KIDS[g]) HUD_GROUP[k] = g;
+const hudCopies = [];          // k -> { name, ent, n: humans on it, bytes, ids: Set, names: Set, said }
+function hudCopy(k) {
+  let c = hudCopies[k];
+  if (!c) { c = { name: k ? CONFIG.HUD + (k + 1) : CONFIG.HUD, ent: undefined, n: 0, bytes: 0, ids: new Set(), names: new Set(), said: false }; hudCopies[k] = c; }
+  if (!live(c.ent)) {
+    const e = byName(c.name);
+    if (e && e !== c.ent) { c.ent = e; c.bytes = 0; c.ids.clear(); c.names.clear(); c.said = false; for (const q of players.values()) if (q.hc === k) { q.hudOn = 0; q.hudTxt = 0; q.hud.clear(); } }
+    else if (!e) c.ent = undefined;
+  }
+  return c.ent ? c : undefined;
 }
-// one record per panel id and player ({ t: text, c: class -> on, s: group -> class }): no key strings are built per call (they were
-// 40 % of the script's time at 64 players, as monsoon found)
-function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: undefined, c: {}, s: {} }; p.hud.set(id, r); } return r; }
+// the copy for player p (put on the copy with the fewest humans the first time, or when his copy is gone)
+function hudOf(p) {
+  if (p.hc >= 0) { const c = hudCopy(p.hc); if (c) return c; hudCopies[p.hc].n = Math.max(0, hudCopies[p.hc].n - 1); p.hc = -1; p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); }
+  let best = -1;
+  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c && (best < 0 || c.n < hudCopies[best].n)) best = k; }
+  if (best < 0) return undefined;
+  p.hc = best; hudCopies[best].n++;
+  return hudCopies[best];
+}
+function hudTable(c, id, cls) {
+  let add = 0;
+  if (!c.ids.has(id)) add += id.length + 2;
+  if (cls && !c.names.has(cls)) add += cls.length + 2;
+  return add;
+}
+function hudNote(c, id, cls) {
+  if (!c.ids.has(id)) { c.ids.add(id); c.bytes += id.length + 2; }
+  if (cls && !c.names.has(cls)) { c.names.add(cls); c.bytes += cls.length + 2; }
+}
+function hudRoom(c, add) {
+  if (add <= 0 || c.bytes + add <= (CONFIG.HUD_PACK_BUDGET || 1e9)) return true;
+  if (!c.said) { c.said = true; Console.Log("[tw] HUD byte budget: " + c.name + " ~" + Math.round(c.bytes) + " of " + CONFIG.HUD_PACK_BUDGET + " bytes with " + c.n + " players; parts of their HUD wait"); }
+  stats.hudHeld++;
+  return false;
+}
+// one record per panel id and player ({ t: text sent, w: text wanted, c: class -> on, s: group -> class }): no key strings are built per
+// call (they were 40 % of the script's time at 64 players, as monsoon found)
+function hrec(p, id) { let r = p.hud.get(id); if (!r) { r = { t: "", w: "", c: {}, s: {} }; p.hud.set(id, r); } return r; }
+function hSend(p, c, id, r, text) {
+  const add = (text ? text.length + 4 : 0) - (r.t ? r.t.length + 4 : 0);
+  if (!hudRoom(c, add + hudTable(c, id, ""))) return false;
+  c.ent.SetDialogVariableStringForPlayer(p.slot, id, "v", text);
+  hudNote(c, id, ""); c.bytes += add; p.hudTxt += add; r.t = text;
+  return true;
+}
 function hText(p, id, text) {
   if (p.bot) return;                  // bots have no screen (and it costs script time)
   text = String(text === undefined || text === null ? "" : text);
   const r = hrec(p, id);
+  r.w = text;
+  const g = HUD_GROUP[id];
+  if (g && !(p.hud.get(g) || { c: {} }).c.show) text = "";   // its panel is hidden: remembered, sent when it shows
   if (r.t === text) return;
-  const h = hud(); if (!h) return;
-  h.SetDialogVariableStringForPlayer(p.slot, id, "v", text);
-  r.t = text;
+  const c = hudOf(p); if (!c) return;
+  hSend(p, c, id, r, text);
 }
 function hClass(p, id, cls, on) {
   if (p.bot) return;
   const r = hrec(p, id);
-  if (r.c[cls] === on) return;
-  const h = hud(); if (!h) return;
-  h.SetHasClassForPlayer(p.slot, id, cls, on);
-  r.c[cls] = on;
+  if (r.c[cls] === on) {
+    if (on && cls === "show" && HUD_KIDS[id] && p.hc >= 0 && hudCopies[p.hc].said) hudKids(p, hudCopies[p.hc], id, true);   // a text the budget held back
+    return;
+  }
+  const c = hudOf(p); if (!c) return;
+  if (on && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
+  c.ent.SetHasClassForPlayer(p.slot, id, cls, on);
+  hudNote(c, id, cls);
+  const was = !!r.c[cls]; r.c[cls] = on;
+  if (on !== was) { c.bytes += on ? 4 : -4; p.hudOn += on ? 1 : -1; }
+  if (cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, on);
+}
+function hudKids(p, c, id, on) {
+  if (!c.ent) return;
+  for (const k of HUD_KIDS[id]) { const kr = hrec(p, k), want = on ? kr.w : ""; if (kr.t !== want) hSend(p, c, k, kr, want); }
 }
 function hSwap(p, id, group, cls) {   // one class per group (marker positions, map picture)
   if (p.bot) return;
   const r = hrec(p, id);
   const old = r.s[group];
   if (old === cls) return;
-  const h = hud(); if (!h) return;
-  if (old) h.SetHasClassForPlayer(p.slot, id, old, false);
-  if (cls) h.SetHasClassForPlayer(p.slot, id, cls, true);
+  const c = hudOf(p); if (!c) return;
+  if (cls && !old && !hudRoom(c, 4 + hudTable(c, id, cls))) return;
+  if (cls && old && !hudRoom(c, hudTable(c, id, cls))) return;
+  if (old) c.ent.SetHasClassForPlayer(p.slot, id, old, false);
+  if (cls) { c.ent.SetHasClassForPlayer(p.slot, id, cls, true); hudNote(c, id, cls); }
+  const d = (cls ? 1 : 0) - (old ? 1 : 0); c.bytes += 4 * d; p.hudOn += d;
   r.s[group] = cls;
 }
-function hudReset(p) { const h = hud(); if (h) { try { h.ResetForPlayer(p.slot); } catch (e) {} } p.hud.clear(); }
+// back to the layout's own state for this player on every copy (a slot that changed hands, a client that was still loading when classes
+// were sent: they are lost, and the cache would think them drawn; cs2-gotchas), then everything is sent again from the cache being empty.
+// leave: the player is gone, his copy is freed
+function hudReset(p, leave) {
+  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) { try { c.ent.ResetForPlayer(p.slot); } catch (e) {} } }
+  if (p.hc >= 0 && hudCopies[p.hc]) {
+    const c = hudCopies[p.hc]; c.bytes -= p.hudOn * 4 + p.hudTxt;
+    if (leave) { c.n = Math.max(0, c.n - 1); p.hc = -1; }
+  }
+  p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
+}
 function toast(p, text, secs) { hText(p, "tw_toast_text", text); p.toastUntil = now() + (secs || 3); }
 function info(p, title, lines, foot, secs) {
   hText(p, "tw_info_title", title);
@@ -1255,12 +1347,15 @@ function fireMortar(team, k, firerSlot) {
   const x = c.target.x + gauss() * sig, y = c.target.y + gauss() * sig;
   const t = now() + CONFIG.FLIGHT_BASE + d * CONFIG.FLIGHT_PER_UNIT;
   const fp = players.get(firerSlot);
+  const gas = !!c.gasLoaded;
   shells.push({ team, k, firerSlot, firerGen: fp ? fp.gen : 0, loaderSlot: c.loader === undefined ? -1 : c.loader, loaderGen: c.loaderGen || 0,
-                src: "mortar", x, y, t, whistled: false });
+                src: gas ? "gas" : "mortar", x, y, t, whistled: false, gas,
+                radius: gas ? CONFIG.GAS.BURST_R : undefined, damage: gas ? CONFIG.GAS.BURST_DMG : undefined });
+  if (gas) { c.gasLoaded = false; c.gasAt = now() + CONFIG.GAS.EVERY; stats.gasShells++; }
   c.loader = -1; c.loaderGen = 0;
   for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q) q.firedAt = now(); }
   stats.shots++;
-  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Round away. Impact in " + (t - now()).toFixed(1) + "s", 2.5);
+  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), (gas ? "Gas shell away" : "Round away") + ". Impact in " + (t - now()).toFixed(1) + "s", 2.5);
   return true;
 }
 function effects(pos, quiet) {
@@ -1276,7 +1371,7 @@ function effects(pos, quiet) {
 function impact(sh) {
   const z = sh.z !== undefined ? sh.z : groundZ(sh.x, sh.y);
   const pos = v3(sh.x, sh.y, z + 8);
-  effects(pos, false);
+  if (sh.gas) { gasPop(pos); gasStart(sh, pos); } else effects(pos, false);
   if (sh.k >= 0) { const c = crews[sh.team][sh.k]; c.impacts.unshift({ x: sh.x, y: sh.y }); if (c.impacts.length > 3) c.impacts.length = 3; }
   const R = sh.radius || CONFIG.SHELL_RADIUS, DMG = sh.damage || CONFIG.SHELL_DAMAGE, src = sh.src || "mortar";
   stats.impacts++;
@@ -1391,22 +1486,32 @@ function tickMortar(p, pawn, dt, pressed, held) {
     if (c.loaded) return "Tube already loaded";
     if (p.carrying) return "Load the round at the mortar";
     if (pressed & CSInputs.USE) { p.carrying = true; toast(p, "Round taken", 1.5); return ""; }
-    return "[E] Take a mortar bomb";
+    const gasOk = gasReady(c, now()) && !c.gasLoaded && !crewCarriesGas(c);
+    if (gasOk && (pressed & CSInputs.RELOAD)) { p.carrying = "gas"; toast(p, "Gas bomb taken", 1.5); return ""; }
+    return gasOk ? "[E] Take a mortar bomb    [R] Take a GAS bomb" : "[E] Take a mortar bomb";
   }
   if (at === "tube" && now() < (c.spikedUntil || 0)) return "Tube spiked by a raider. Clear in " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
     if (p.carrying && !c.loaded) {
-      if (pressed & CSInputs.USE) { p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
-      return "[E] Load the bomb";
+      if (pressed & CSInputs.USE) { c.gasLoaded = p.carrying === "gas"; p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
+      return p.carrying === "gas" ? "[E] Load the GAS bomb" : "[E] Load the bomb";
     }
     if (c.loaded && c.target) {
       if (pressed & CSInputs.USE) { fireMortar(team, p.crew, p.slot); return ""; }
-      return now() < c.cooldown ? "Tube clearing" : "[E] FIRE";
+      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "[E] FIRE GAS" : "[E] FIRE";
     }
     if (c.loaded) return "Loaded. Set a target at the plotting table";
     return "Tube empty. Fetch a round from the ammo box";
   }
-  return p.carrying ? "Carrying a round" : "";
+  return p.carrying === "gas" ? "Carrying a GAS bomb" : p.carrying ? "Carrying a round" : "";
+}
+// a gas bomb is in a crewman's hands (only one a tube at a time)
+function crewCarriesGas(c) { for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q && q.carrying === "gas") return true; } return false; }
+// the gas bomb's burst: a dull pop and earth, no flash or shake
+function gasPop(pos) {
+  const i = (poolIdx++ % CONFIG.POOL) + 1;
+  const e = byName("tw_dirt_fx_" + i); if (e) e.Teleport({ position: pos });
+  fire("tw_dirt_fx_" + i, "Stop"); fire("tw_dirt_fx_" + i, "Start", undefined, 0.02);
 }
 
 function drawSight(p) {
@@ -1427,7 +1532,8 @@ function drawSight(p) {
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
   hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   LOCKED" : ""));
-  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? "LOADED" : "EMPTY") + (now() < c.cooldown ? " (clearing)" : ""));
+  const gt = now() < (c.gasAt || 0) ? "GAS " + Math.ceil(c.gasAt - now()) + "s" : c.gasLoaded ? "" : "GAS READY";
+  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : "EMPTY") + (now() < c.cooldown ? " (clearing)" : "") + (gt ? "   " + gt : ""));
   const spiked = now() < (c.spikedUntil || 0);
   hText(p, "tw_t_state", spiked ? "TUBE SPIKED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
 }
@@ -1724,6 +1830,92 @@ function tickBarrage(t) {
   }
 }
 try { globalThis.__twDebug.barrage = barrage; } catch (e) {}
+
+// ---- 79_gas.js
+// 79_gas: gas shells (10 Dec 2026). Each mortar tube gets a gas bomb every GAS.EVERY seconds (the first GAS.FIRST s into the round):
+// a crewman takes it from the ammo box with [R] instead of [E], loads and fires it as usual (70_mortar), and AI crews load one when
+// their target has company. It bursts with a small charge (BURST_R / BURST_DMG) and leaves a cloud: it grows from R0 to R1 over GROW s,
+// drifts with the round's wind and lasts LASTS s. Anyone of the other side inside it (2D radius; from BELOW under the burst to ABOVE
+// over it, so it fills the trench under it) takes DPS a second, credited to the crewman who fired it while he is still that player on
+// that side (creditOf), as a mortar kill. The men near it hear the alarm; a man in a cloud sees the tw_gas tint and feels the hits (no toasts:
+// skink52, 11 Dec 2026). Rigs (tools/patch_gas.py, chain stage 8g_gas): tw_gas_N (info_particle_system, particles/tw/tw_gas.vpcf, moved with the
+// cloud) and tw_gas_snd_N (point_soundevent tw.gas_alarm, started at the burst). On a map without rigs the clouds still work, unseen.
+
+let gasRigs = null;                    // found per round (map entities are re-created every round)
+const clouds = [];
+let gasWind = { x: 0, y: 0 }, gasLast = 0;
+const gassed = new Set();              // slots that see the tint
+function gasReset(t) {
+  gasRigs = null; clouds.length = 0; gassed.clear(); gasLast = t;
+  for (const team of [T, CT]) for (const c of crews[team]) { c.gasAt = t + CONFIG.GAS.FIRST; c.gasLoaded = false; }
+}
+function gasFind() {
+  gasRigs = [];
+  const G = CONFIG.GAS;
+  for (let k = 1; k <= 8; k++) {
+    const p = byName("tw_gas_" + k); if (!p) continue;
+    const r = { k, p, snd: byName("tw_gas_snd_" + k), park: v3(-240 + 160 * (k - 1), 200, G.PARK_Z), on: false };
+    gasPark(r); gasRigs.push(r);
+  }
+  // the clouds drift with the star shells' wind when there is one, else a breeze of their own
+  const a = Math.atan2(flareWind.y, flareWind.x) || Math.random() * 2 * Math.PI;
+  gasWind = { x: Math.cos(a) * G.WIND, y: Math.sin(a) * G.WIND };
+}
+function gasPark(r) {
+  r.on = false;
+  try { fire(r.p.GetEntityName(), "Stop"); } catch (e) {}
+  try { r.p.Teleport({ position: r.park }); if (r.snd) r.snd.Teleport({ position: v3(r.park.x, r.park.y + 24, r.park.z) }); } catch (e) {}
+}
+function gasReady(c, t) { return t >= (c.gasAt || 0); }
+function gasRadius(cl, t) { const G = CONFIG.GAS; return G.R0 + (G.R1 - G.R0) * Math.min(1, (t - cl.t0) / G.GROW); }
+// the burst (70_mortar impact): a cloud where it landed
+function gasStart(sh, pos) {
+  const G = CONFIG.GAS, t = now();
+  if (gasRigs === null) gasFind();
+  let rig = gasRigs.find((r) => !r.on);
+  if (!rig && gasRigs.length) {                       // all rigs busy: the oldest cloud gives its rig up (it goes on, unseen)
+    const old = clouds.find((q) => q.rig); if (old) { rig = old.rig; old.rig = undefined; }
+  }
+  const cl = { x: pos.x, y: pos.y, z: pos.z, t0: t, team: sh.team, firerSlot: sh.firerSlot, firerGen: sh.firerGen, rig, next: t + 0.2 };
+  if (rig) {
+    rig.on = true;
+    try { rig.p.Teleport({ position: v3(cl.x, cl.y, cl.z) }); fire(rig.p.GetEntityName(), "Stop"); fire(rig.p.GetEntityName(), "Start", undefined, 0.02); } catch (e) {}
+    if (rig.snd) { try { rig.snd.Teleport({ position: v3(cl.x, cl.y, cl.z + 40) }); fire(rig.snd.GetEntityName(), "StartSound"); stats.gasSounds++; } catch (e) {} }
+  }
+  clouds.push(cl); stats.gasClouds++;
+}
+function tickGas(t) {
+  const G = CONFIG.GAS, dt = Math.min(0.5, Math.max(0, t - gasLast)); gasLast = t;
+  const inside = new Set();
+  for (let i = clouds.length - 1; i >= 0; i--) {
+    const cl = clouds[i];
+    if (t - cl.t0 >= G.LASTS) { if (cl.rig) gasPark(cl.rig); clouds.splice(i, 1); continue; }
+    cl.x += gasWind.x * dt; cl.y += gasWind.y * dt;
+    if (cl.rig) { try { cl.rig.p.Teleport({ position: v3(cl.x, cl.y, cl.z) }); } catch (e) {} }
+    const r = gasRadius(cl, t), dmgNow = t >= cl.next;
+    if (dmgNow) cl.next = t + G.TICK;
+    const firer = dmgNow ? creditOf(cl.firerSlot, cl.team, cl.firerGen) : undefined;
+    for (let s = 0; s < 64; s++) {
+      const pawn = pawnOf(s); if (!pawn) continue;
+      let o, team;
+      try { if (!pawn.IsAlive()) continue; team = pawn.GetTeamNumber(); o = pawn.GetAbsOrigin(); } catch (e) { continue; }
+      if (team !== T && team !== CT) continue;
+      if (team === cl.team && !CONFIG.FRIENDLY_SPLASH) continue;
+      if (dist2(o, cl) > r || o.z < cl.z - G.BELOW || o.z > cl.z + G.ABOVE) continue;
+      inside.add(s);
+      if (dmgNow) {
+        stats.gasHits++;
+        const was = stats.killsBy.gas || 0;
+        hurt(pawn, { damage: G.DPS * G.TICK, damageTypes: CSDamageTypes.POISON, attacker: firer, inflictor: firer }, "gas");
+        if ((stats.killsBy.gas || 0) > was) stats.gasKills++;
+      }
+    }
+  }
+  // the tint: on while in a cloud, off when out of them all
+  for (const s of inside) { const q = players.get(s); if (q && !gassed.has(s)) { gassed.add(s); hClass(q, "tw_gas", "show", true); } }
+  for (const s of gassed) if (!inside.has(s)) { gassed.delete(s); const q = players.get(s); if (q) hClass(q, "tw_gas", "show", false); }
+}
+try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }); globalThis.__twDebug.gasStart = gasStart; } catch (e) {}
 
 // ---- 80_score.js
 // 80_score: the front score (10 Dec 2026): kills, aircraft brought down and trench raids score for the side; the first side to the
@@ -2033,9 +2225,11 @@ function tickAICrew(team, k, t) {
     const sg = A.CREW_SIGMA * (g.spotted ? CONFIG.SPOT.AI_SIGMA : 1);
     c.target = { x: clampN(g.x + gauss() * sg, -E, E), y: clampN(g.y + gauss() * sg, -E, E) };
     if (g.spotted) stats.aiSpotShots++;
+    st.cluster = g.n;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
     c.loaded = true; c.loader = -1; c.loaderGen = 0;
+    if (st.cluster >= CONFIG.GAS.AI_CLUSTER && gasReady(c, t) && !crewCarriesGas(c)) { c.gasLoaded = true; stats.aiGas++; }   // 79_gas: a group: gas
     st.state = "fire"; st.at = t + 1;
   } else {
     if (fireMortar(team, k, q.slot)) stats.aiShots++;
@@ -2061,7 +2255,7 @@ function aiCrewTarget(team) {
     for (const r of en) if (dist2(o, r) < A.CLUSTER_R) n++;
     if (n > bs) { bs = n; best = o; }
   }
-  return best ? { x: best.x, y: best.y, spotted: seen.length > 0 } : undefined;
+  return best ? { x: best.x, y: best.y, spotted: seen.length > 0, n: Math.floor(bs) } : undefined;
 }
 
 // ------------------------------------------------------------------ AI pilot: the stick for this tick (tickAir does the flying)
@@ -2196,7 +2390,7 @@ function aiCombat(slot) { const q = players.get(slot); if (q && q.bot) q.lastCom
 
 function keys(pawn) {
   let k = 0;
-  for (const b of [CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.JUMP]) {
+  for (const b of [CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.JUMP, CSInputs.RELOAD]) {
     try { if (pawn.IsInputPressed(b)) k |= b; } catch (e) {}
   }
   return k;
@@ -2222,7 +2416,8 @@ function think() {
     tickWhistle(t);
     tickRain(t);
     try { tickFlares(t); } catch (e) { logErr("flares", e); }
-    try { tickSpot(t); } catch (e) { logErr("spot", e); }        // the set pieces must not stop the director below
+    try { tickSpot(t); } catch (e) { logErr("spot", e); }
+  try { tickGas(t); } catch (e) { logErr("gas", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
@@ -2246,7 +2441,7 @@ function perfLine(t, ms) {
 // a slot whose player is gone (disconnect, or the controller vanished without the event): seat, aircraft and HUD are freed
 function dropPlayer(p) {
   leaveTeam(p, undefined);
-  hudReset(p);
+  hudReset(p, true);
   players.delete(p.slot);
 }
 // the record of the player in slot s, whose controller is ctl. A slot can change hands with no disconnect event (CS2 kicks a bot for a
@@ -2390,12 +2585,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart);
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
@@ -2409,8 +2604,7 @@ Instance.OnRoundStart(() => {
   for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
                                       p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
-  hudEnt = undefined;
-  for (const p of players.values()) p.hud.clear();
+  for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
   Instance.SetThink(think); Instance.SetNextThink(now());
 });
 Instance.OnPlayerReset(({ player }) => {
@@ -2427,6 +2621,14 @@ Instance.OnPlayerReset(({ player }) => {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }
     chooseRole(p, pawn, team);
   }
+});
+// a client that was still loading lost what the HUD sent it, but the cache thinks it drawn (cs2-gotchas): everything again once it is
+// in, and after a team change (the HUD is rebuilt for the new side)
+Instance.OnPlayerActivate(({ player }) => {
+  try { const p = players.get(player.GetPlayerSlot()); if (p && !p.bot) hudReset(p); } catch (e) { logErr("activate", e); }
+});
+Instance.OnPlayerTeamChanged(({ player }) => {
+  try { const s = slotOfPawn(player); const p = s >= 0 ? players.get(s) : undefined; if (p && !p.bot) hudReset(p); } catch (e) { logErr("team", e); }
 });
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
   const p = players.get(playerSlot);

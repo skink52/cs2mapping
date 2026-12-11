@@ -12,7 +12,7 @@ function P(slot) {
           bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
-          rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
+          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
   }
@@ -22,7 +22,7 @@ const crews = { [T]: [], [CT]: [] };
 function resetCrews() {
   for (const team of [T, CT]) {
     crews[team] = [];
-    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0 });
+    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0, gasAt: 0, gasLoaded: false });
   }
 }
 resetCrews();
@@ -39,6 +39,6 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
-                spots: 0, spotKills: 0, aiSpotShots: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
+                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;

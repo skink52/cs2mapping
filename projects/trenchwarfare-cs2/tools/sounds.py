@@ -25,6 +25,7 @@ Events (docs/CONTRACT.md "Sound events"; docs/SOUNDS.md for the design):
   tw.whistle_attack  flat       the company officer's whistle, over the top: tw_whistle_attack (script, LOBBY_RESPAWN after round start)
   tw.flare_pop       3D 3500    a Very pistol fired from the trench, the star tearing away upward: tw_flare_pop_1..4 (script, 77_flares)
   tw.flare_burn      3D 2000    the magnesium star burning overhead, guttering out: tw_flare_burn_1..4 (follow tw_flare_N)
+  tw.gas_alarm       3D 2500    a hand rattle and a struck shell case: tw_gas_snd_1..4 at a gas cloud (script, 79_gas)
   tw.plane_dive      3D 5000    a biplane diving: engine winding up, rigging howling: tw_plane_dive_1..4 (script pool, 60_air)
   tw.amb.rain_tin    3D 600     loop: rain on the shelters' elephant iron: tw_rain_tin_<tg>_1..3 (map: relay tw_rain OnUser1 / OnUser2)
   tw.amb.front       soundscape parent (env_soundscape in the map) -> tw.amb.wind (stereo loop), tw.amb.barrage (stereo loop:
@@ -697,6 +698,29 @@ def make_flare_burn(rng):
     return fade_out(x * life, 0.2)
 
 
+def make_gas_alarm(rng):
+    """5.6 s (4.2 s and its reverb tail): the gas alarm a sentry sounds (79_gas, 10 Dec 2026): a wooden hand rattle cranked hard (a fast train of dry clacks that
+    speeds up and wavers) over a brass shell case struck as a gong, three blows, ringing out"""
+    L = 4.2; n = int(SR * L)
+    x = np.zeros(n)
+    # rattle: clacks 18-26 a second for 3 s, each a short bright knock with a woody body
+    t = 0.05
+    while t < 3.1:
+        m = int(SR * 0.03); tt = np.arange(m) / SR
+        k = (bn(rng, m, 1200, 6000) * 0.7 + np.sin(2 * np.pi * rng.uniform(600, 900) * tt) * 0.5) * np.exp(-tt / 0.006)
+        place(x, k * rng.uniform(0.6, 1.0), t)
+        rate = 18 + 8 * min(1, t / 0.6) + 2 * np.sin(2 * np.pi * 1.3 * t)
+        t += 1 / rate * rng.uniform(0.85, 1.15)
+    # the shell-case gong: inharmonic partials, long ring, struck at 0.1, 1.2, 2.3 s
+    for at in (0.1, 1.2, 2.3):
+        m = int(SR * (L - at - 0.05)); tt = np.arange(m) / SR
+        g = sum(a * np.sin(2 * np.pi * f * tt + rng.uniform(0, 6.28)) * np.exp(-tt / d)
+                for f, a, d in ((523, 1.0, 1.4), (1162, 0.55, 0.9), (1880, 0.35, 0.6), (2790, 0.2, 0.35)))
+        hit = bn(rng, int(SR * 0.02), 2000, 9000) * np.exp(-np.arange(int(SR * 0.02)) / SR / 0.003)
+        place(x, g * 0.45, at); place(x, hit * 0.5, at)
+    return fade_out(reverb(x, 1.4, rng, 0.35, 0.22, 200, 7000), 0.3)
+
+
 # ================================================================ build all
 def build():
     R = np.random.RandomState
@@ -726,6 +750,7 @@ def build():
     # star shells (10 Dec 2026): the launch at the trench and the burning star (tools/patch_flares.py emitters, 77_flares)
     add('flare_pop', make_flare_pop(R(130)), centroid=(500, 4500), dur=(3.3, 3.5))
     add('flare_burn', make_flare_burn(R(131)), centroid=(1500, 7000), high=(0.35, 2000, 8000), dur=(11.5, 11.7))
+    add('gas_alarm', make_gas_alarm(R(132)), centroid=(800, 5000), dur=(5.5, 5.7))
 
 
 # ================================================================ template wav replacements (remaster step 12)
@@ -904,7 +929,7 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
 GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
-            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn']
+            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm']
 FLAT = [(0, 1), (20000, 1)]     # heard everywhere at full level (csgo_mega with a flat distance curve: cs2-gotchas "play everywhere")
 
 
@@ -924,6 +949,8 @@ def events():
     # up, so its curve must still carry to the ground under it
     ev.append(ev3d('tw.flare_pop', files('flare_pop'), 0.80, [(0, 1), (500, 1), (1800, 0.4), (3500, 0)], pitch=(0.93, 1.06)))
     ev.append(ev3d('tw.flare_burn', files('flare_burn'), 0.65, [(0, 1), (600, 1), (1200, 0.45), (2000, 0)], pitch=(0.95, 1.05)))
+    # gas shells (10 Dec 2026): the alarm at the cloud (tw_gas_snd_N, started at the burst); the men near it must hear it
+    ev.append(ev3d('tw.gas_alarm', files('gas_alarm'), 0.85, [(0, 1), (600, 1), (1400, 0.5), (2500, 0)], pitch=(0.96, 1.04)))
     ev.append(ev3d('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 1), (150, 1), (400, 0.35), (600, 0)], extra=('mixgroup = "Amb_Common"',)))
     ev.append(ev3d('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.40, [(0, 1), (1000, 0.9), (1150, 0.35), (1300, 0)], extra=('mixgroup = "Amb_Common"',)))   # stock loop
     ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04)))

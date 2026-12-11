@@ -45,6 +45,10 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
   double and its bots go over the top. The barrage itself scores nothing.
 - **Air spotting**: an aircraft flying over the enemy spots the men under it for 12 seconds. Its side's mortar crews get a grid
   reference and red diamonds on their sight, their AI crews aim at those men first, and a mortar kill on a spotted man is a point to the pilot.
+- **Gas shells**: every 2 minutes (the first 75 s in) each mortar has a gas bomb: take it from the ammo box with **R** instead of E. It
+  bursts small and leaves a yellow-green cloud that grows to about 300 u across, drifts with the wind for 22 s and hurts the other side
+  8 a second (it fills the trench under it). Men near the burst hear the gas rattle; inside it your screen hazes over.
+  AI crews fire theirs at groups.
 - **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):

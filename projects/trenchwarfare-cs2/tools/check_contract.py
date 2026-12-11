@@ -128,6 +128,10 @@ def main():
                         ('tw_shake_', 'env_shake', 'StartShake')):
         ent_row(p + '1..%d' % POOL, ['"%s"' % p], cls, pool(p), 'make_map.py', 'effect pool (POOL %d), Teleport + %s' % (POOL, inp))
     ent_row('tw_hud', ['"tw_hud"'], 'custom_hud_layout', ['tw_hud'], 'make_map.py', 'CONFIG.HUD')
+    nh = cfg_num(js, 'HUD_COPIES')
+    if nh and nh > 1:
+        ent_row('tw_hud2..%d' % nh, ['HUD_COPIES'], 'custom_hud_layout', ['tw_hud%d' % k for k in range(2, nh + 1)], 'patch_hud.py (chain 8h_hud)',
+                'layout copies: each human on the one with the fewest (40_hud hudOf); CS2 packs each layout into ~16 KB')
     # the sounds wired on 12 Nov 2026 (tools/patch_sounds.py; not in the deployed map: Known missing until that map is deployed)
     ent_row('tw_whistle_attack', ['"tw_whistle_attack"'], 'point_soundevent', ['tw_whistle_attack'], 'patch_sounds.py',
             'StartSound LOBBY_RESPAWN after each round start (75_front tickWhistle); fired only when it exists')
@@ -163,6 +167,11 @@ def main():
                 'Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots\' sap-head / ladder posts')
     ent_row('tw_script', [], 'point_script', ['tw_script'], 'make_map.py', 'runs the script (not looked up by it)')
     nu = len(set(re.findall(r'"(models/tw/players/[^"]+\.vmdl)"', js)))
+    # gas shells (10 Dec 2026, tools/patch_gas.py, chain stage 8g_gas)
+    ent_row('tw_gas_1..4', ['"tw_gas_"'], 'info_particle_system', ['tw_gas_%d' % k for k in range(1, 5)], 'patch_gas.py',
+            '79_gas: Teleport with the cloud, Start / Stop (particles/tw/tw_gas.vpcf); none = the clouds still hurt, unseen')
+    ent_row('tw_gas_snd_1..4', ['"tw_gas_snd_"'], 'point_soundevent', ['tw_gas_snd_%d' % k for k in range(1, 5)], 'patch_gas.py',
+            '79_gas gasStart: Teleport to the burst, StartSound (tw.gas_alarm); optional')
     ent_row('tw_uniform_1..%d' % nu, [], 'prop_dynamic', ['tw_uniform_%d' % i for i in range(1, nu + 1)], 'patch_uniforms.py',
             'hidden precache props for the uniform models (not looked up by the script)')
     lob = {c: d['summary']['by_class'].get(c, 0) for c in ('info_player_terrorist', 'info_player_counterterrorist')}
@@ -174,7 +183,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):
@@ -270,6 +279,22 @@ def main():
         ids.update(names)
     if 'hSwap(p, id + "y"' not in js: problems.append('STALE: placeMarker no longer adds the "<id>y" panel')
     if 'placeMarker(p, "tw_imp" + i' in js and 'for (let i = 0; i < 3; i++)' not in js: problems.append('STALE: tw_imp0..2 range changed')
+    # 40_hud HUD_KIDS: the texts of each panel group, cleared while the group is hidden; a text missing from it would stay packed (and the
+    # group's texts sent while hidden would never show)
+    kids_js = re.search(r'const HUD_KIDS = \{(.*?)\n\};', js, re.S)
+    if xml and kids_js:
+        want_k = {}
+        for gm in re.finditer(r'(tw_\w+):\s*\[([^\]]*)\]', kids_js.group(1)): want_k[gm.group(1)] = re.findall(r'"([^"]+)"', gm.group(2))
+        import xml.etree.ElementTree as ET
+        try:
+            scr = ET.fromstring(xml).find('.//Panel[@class="Screen"]')
+            have_k = {g.get('id'): [e.get('id') for e in g.iter() if e.get('text') == '{s:v}'] for g in scr if g.get('id')}
+            have_k = {k: v for k, v in have_k.items() if v}
+            bad = sorted(set(have_k) ^ set(want_k)) + sorted(k for k in have_k if k in want_k and sorted(have_k[k]) != sorted(want_k[k]))
+            row('hud', 'HUD_KIDS (texts per panel group)', 'MISSING' if bad else 'OK', '', '%d groups' % len(have_k), '40_hud.js', ('differs from the xml: ' + ', '.join(bad)) if bad else 'matches the xml')
+            if bad: problems.append('HUD_KIDS in 40_hud.js differs from the layout: ' + ', '.join(bad))
+        except ET.ParseError as e:
+            problems.append('layout xml does not parse: %s' % e)
     miss = sorted(ids - xids)
     row('hud', 'panel ids the script sends (%d)' % len(ids), 'MISSING' if miss else 'OK', '', '%d of %d in the xml' % (len(ids) - len(miss), len(ids)),
         'tools/tw_hud.py + tw_cockpit.py', ('missing: ' + ', '.join(miss)) if miss else ', '.join(sorted(ids)))

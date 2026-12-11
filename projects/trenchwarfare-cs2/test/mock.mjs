@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -54,7 +54,7 @@ const rnd = () => Math.random();
 const fails = [];
 const fail = (m) => { if (!fails.includes(m) && fails.length < 40) fails.push(m); };
 let time = 0, tick = 0;
-const stats = { hud: 0, vars: 0, hudBots: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
+const stats = { hud: 0, vars: 0, hudBots: 0, hudLost: 0, screenChecks: 0, screenBad: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
                 killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0, noCreditBlast: { 2: 0, 3: 0 },
                 planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {} };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
@@ -99,6 +99,12 @@ if (opt.flares !== '0' && fs.existsSync(FLF)) {
   const have = new Set(ENTS.map((e) => e.name));
   for (const e of JSON.parse(fs.readFileSync(FLF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
 }
+// the gas cloud rigs of tools/patch_gas.py (tw_gas_N, tw_gas_snd_N), the same way; gas=0: none (the clouds must still work, unseen)
+const GSF = path.join(root, 'out/step23/patch_gas.entities.json');
+if (opt.gas !== '0' && fs.existsSync(GSF)) {
+  const have = new Set(ENTS.map((e) => e.name));
+  for (const e of JSON.parse(fs.readFileSync(GSF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
+}
 const xml = fs.readFileSync(path.join(root, 'out/addon/panorama/layout/custom_game/mg_trenchwarfare.xml'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'out/addon/panorama/styles/custom_game/mg_trenchwarfare.css'), 'utf8');
 const RADAR = JSON.parse(fs.readFileSync(path.join(root, 'out/radar_region.json'), 'utf8'));
@@ -142,8 +148,11 @@ function buildWorld() {           // map entities are re-created every round
     if (!byName.has(d.name)) byName.set(d.name, []);
     byName.get(d.name).push(e);
   }
-  const h = new Hud('tw_hud', 'custom_hud_layout', { x: 0, y: 0, z: 0 });
-  byName.set('tw_hud', [h]);
+  hudList = [];
+  for (let k = 0; k < Math.max(1, +(opt.hudcopies ?? 12)); k++) {      // the map's layout copies (chain stage 8h_hud); hudcopies=1: a map without them
+    const n = k ? 'tw_hud' + (k + 1) : 'tw_hud', h = new Hud(n, 'custom_hud_layout', { x: 0, y: 0, z: 0 });
+    byName.set(n, [h]); hudList.push(h);
+  }
 }
 const one = (n) => (byName.get(n) || []).find((e) => e.valid);
 let planeList = null;
@@ -160,18 +169,72 @@ const groundAt = (x, y) => G.get(Math.floor(x / GC) + ',' + Math.floor(y / GC)) 
 // ------------------------------------------------------------------ HUD
 const hudState = new Map();     // slot -> Map(key -> value)
 class Hud extends Ent {
+  constructor(...a) { super(...a); this.pk = { ids: new Set(), names: new Set(), table: 0, on: new Map(), text: new Map() }; }
+  lost(slot) { const c = ctls[slot]; if (opt.hudwipe && c && !c.bot && !c.ready) { stats.hudLost++; return true; } return false; }   // a client still loading
   SetHasClassForPlayer(slot, panel, cls, on) {
     stats.hud++; hudTick++;
     if (!ids.has(panel)) fail('unknown HUD panel ' + panel); if (!hasClass(cls)) fail('no css for class ' + cls);
     if (ctls[slot] && ctls[slot].bot) stats.hudBots++;
+    packTable(this.pk, panel, cls);
+    if (this.lost(slot)) return;
     let s = hudState.get(slot); if (!s) hudState.set(slot, s = new Map()); s.set(panel + '.' + cls, !!on);
+    let o = this.pk.on.get(slot); if (!o) this.pk.on.set(slot, o = new Set());
+    if (on) o.add(panel + '.' + cls); else o.delete(panel + '.' + cls);
   }
   SetDialogVariableStringForPlayer(slot, panel, n, v) {
     stats.vars++; hudTick++;
     if (!ids.has(panel)) fail('unknown HUD panel ' + panel); if (typeof v !== 'string') fail('non-string dialog var ' + panel);
     if (ctls[slot] && ctls[slot].bot) stats.hudBots++;
+    packTable(this.pk, panel, '');
+    if (this.lost(slot)) return;
+    let t = this.pk.text.get(slot); if (!t) this.pk.text.set(slot, t = new Map());
+    if (v) t.set(panel, v); else t.delete(panel);
   }
-  ResetForPlayer(slot) { hudState.delete(slot); }
+  ResetForPlayer(slot) { hudState.delete(slot); this.pk.on.delete(slot); this.pk.text.delete(slot); }
+}
+// packed-size estimate of each layout copy (docs/reference/cs2-gotchas.md: CS2 packs a custom_hud_layout into ~16 KB; the live JB box
+// crashed in PackEntity on Space Racer / IRONFRAME): its panel-id and class-name tables (every one ever named: length + 2), 4 bytes a
+// switched-on (player, panel, class), each player's dialog texts (length + 4). The script keeps its own under CONFIG.HUD_PACK_BUDGET.
+let hudList = [];
+const pack = { max: 0, at: 0, on: 0, text: 0, table: 0, humans: 0, copy: '', busiest: 0, by: {}, multi: 0 };
+function packTable(pk, panel, cls) {
+  if (!pk.ids.has(panel)) { pk.ids.add(panel); pk.table += panel.length + 2; }
+  if (cls && !pk.names.has(cls)) { pk.names.add(cls); pk.table += cls.length + 2; }
+}
+function packSample(t) {
+  const where = new Map();
+  for (const h of hudList) {
+    const pk = h.pk; let on = 0, text = 0, busiest = 0; const users = new Set();
+    for (const [slot, o] of pk.on) { if (o.size) users.add(slot); on += o.size; }
+    for (const [slot, tx] of pk.text) { if (tx.size) users.add(slot); for (const v of tx.values()) text += v.length + 4; }
+    for (const slot of users) {
+      let b = (pk.on.get(slot) || new Set()).size * 4; const tx = pk.text.get(slot); if (tx) for (const v of tx.values()) b += v.length + 4; busiest = Math.max(busiest, b);
+      if (where.has(slot) && where.get(slot) !== h.name) { pack.multi++; if (pack.multi === 1) fail('HUD: slot ' + slot + ' has classes or texts on two layout copies (' + where.get(slot) + ', ' + h.name + ')'); }
+      where.set(slot, h.name);
+    }
+    const bytes = pk.table + on * 4 + text;
+    if (bytes > pack.max) {
+      const by = {};
+      for (const tx of pk.text.values()) for (const [k, v] of tx) by[k] = (by[k] || 0) + v.length + 4;
+      for (const o of pk.on.values()) for (const k of o) { const id = k.slice(0, k.indexOf('.')); by['(classes) ' + id] = (by['(classes) ' + id] || 0) + 4; }
+      Object.assign(pack, { max: bytes, at: t, on, text, table: pk.table, ids: pk.ids.size, names: pk.names.size, humans: users.size, copy: h.name, busiest, by });
+    }
+  }
+}
+// what the script believes each human's screen shows (its cache) against what the client got: a class the cache has on or off that the
+// client has the other way is a screen the script will never fix (classes sent while the client was loading are lost: hudwipe=1)
+function screenCheck() {
+  const D = dbg();
+  for (const c of everyone()) {
+    if (c.bot || !c.ready) continue;
+    const pr = D.players.get(c.slot); if (!pr || !pr.hud) continue;
+    const st = hudState.get(c.slot);
+    stats.screenChecks++;
+    for (const [id, r] of pr.hud) {
+      for (const cls in r.c) if (!!(st && st.get(id + '.' + cls)) !== !!r.c[cls]) { stats.screenBad++; break; }
+      for (const g in r.s) if (r.s[g] && !(st && st.get(id + '.' + r.s[g]))) { stats.screenBad++; break; }
+    }
+  }
 }
 let hudTick = 0;
 
@@ -216,7 +279,7 @@ class Pawn extends Ent {
   TakeDamage(d) { return hurt(this, d); }
 }
 class Ctl {
-  constructor(slot, team, bot) { this.slot = slot; this.team = team; this.bot = bot; this.connected = true; this.pawn = new Pawn(this); this.respawnAt = time + 0.1; this.since = time; }
+  constructor(slot, team, bot) { this.slot = slot; this.team = team; this.bot = bot; this.connected = true; this.pawn = new Pawn(this); this.respawnAt = time + 0.1; this.since = time; this.ready = false; this.readyAt = time + (opt.hudwipe ? 2.5 : 0.3); }
   IsValid() { return this.connected; } GetPlayerSlot() { return this.slot; } GetPlayerPawn() { return this.connected && this.pawn.hp > 0 || this.connected ? this.pawn : undefined; }
   IsBot() { return this.bot; } GetPlayerName() { return (this.bot ? 'bot' : 'p') + this.slot; } GetTeamNumber() { return this.team; } IsConnected() { return this.connected; }
   GetClassName() { return 'cs_player_controller'; } GetEntityName() { return ''; }
@@ -242,6 +305,8 @@ function hurt(v, d) {
   if (v.hp <= 0 || v.ctl.god) return 0;          // god: a set piece's test subject the rate model must not kill mid-test
   if (!d.attacker && ((d.damageTypes || 0) & DT.BLAST)) stats.noCreditBlast[v.ctl.team] = (stats.noCreditBlast[v.ctl.team] || 0) + 1;   // a barrage (nobody credited)
   let dmg = d.damage, flags = d.damageFlags || 0, types = d.damageTypes || 0;
+  if (types & DT.POISON) v.poison = (v.poison || 0) + dmg;   // gas (79_gas): the gas scenario reads what gas alone did
+  else if (v.ctl.gasOnly) return 0;                          // its test subjects: only the gas may hurt them
   if (hooks.mod) {
     const r = hooks.mod({ player: v, damage: dmg, damageTypes: types, damageFlags: flags, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor, weapon: d.weapon });
     if (r && r.abort) { stats.blocked = (stats.blocked || 0) + 1; return 0; }
@@ -310,6 +375,7 @@ const Instance = strict('Instance', {
   _think: null, _next: undefined,
   GetGameTime: () => time, SetThink: (f) => { Instance._think = f; }, SetNextThink: (t) => { if (!Number.isFinite(t)) throw new Error('bad think time'); Instance._next = t; },
   OnActivate: (f) => { hooks.activate = f; }, OnRoundStart: (f) => { hooks.round = f; }, OnPlayerReset: (f) => { hooks.reset = f; }, OnPlayerDisconnect: (f) => { hooks.disc = f; },
+  OnPlayerActivate: (f) => { hooks.pact = f; }, OnPlayerTeamChanged: (f) => { hooks.team = f; },
   OnPlayerKill: (f) => { hooks.kill = f; }, OnPlayerChat: (f) => { hooks.chat = f; }, OnBulletImpact: (f) => { hooks.bullet = f; }, OnModifyPlayerDamage: (f) => { hooks.mod = f; },
   OnScriptReload: (c) => { hooks.reloadCfg = c; },
   // a disconnected player's controller may stay in its slot (IsConnected false) until the slot is reused: linger[s] (set by a scenario)
@@ -418,7 +484,7 @@ function disconnect(c, why) {
 function connect(slot, team, bot) { const c = new Ctl(slot, team, bot); ctls[slot] = c; c.respawnAt = time + 0.5; return c; }
 function switchTeam(c, team) {                    // CS2: the pawn dies and the controller joins the other side (or spectates: team 1)
   if (c.pawn.hp > 0) { c.pawn.hp = 0; hooks.kill && hooks.kill({ player: c.pawn, attacker: undefined }); }
-  c.team = team; c.respawnAt = team >= 2 ? time + 1 : Infinity; stats.churn['team ' + team] = (stats.churn['team ' + team] || 0) + 1;
+  const oldTeam = c.team; c.team = team; c.respawnAt = team >= 2 ? time + 1 : Infinity; if (hooks.team) hooks.team({ player: c.pawn, oldTeam }); stats.churn['team ' + team] = (stats.churn['team ' + team] || 0) + 1;
 }
 function roundRestart(order) {                     // map entities re-created, every pawn back at spawn, OnRoundStart (order alternates)
   stats.restarts++; roundT0 = time; endPending = null;
@@ -454,7 +520,11 @@ function driveCrew(c, pr) {
   }
   const d2 = (q) => Math.hypot(p.pos.x - q.pos.x, p.pos.y - q.pos.y);
   if (pr.carrying) { if (d2(pit) > 40) { p.pos = { ...pit.pos }; return; } p.keys = IN.USE; return; }
-  if (!crew.loaded && !pr.carrying && pr.seat === 'b') { if (d2(B) > 30) { p.pos = { ...B.pos }; return; } p.keys = IN.USE; return; }
+  if (!crew.loaded && !pr.carrying && pr.seat === 'b') {
+    if (d2(B) > 30) { p.pos = { ...B.pos }; return; }
+    p.keys = time >= (crew.gasAt || 0) && !crew.gasLoaded && rnd() < 0.5 ? IN.RELOAD : IN.USE;   // half the time a ready gas bomb is taken ([R])
+    return;
+  }
   if (pr.seat === 'a' || crew.loaded) { if (d2(A) > 30) { p.pos = { ...A.pos }; return; } p.keys = IN.USE; return; }
   if (!crew.loaded && pr.seat === 'a') { if (d2(B) > 30) { p.pos = { ...B.pos }; return; } p.keys = IN.USE; }
 }
@@ -637,6 +707,58 @@ if (SCEN === 'spot') {
     for (const c of everyone()) { const q = PR(c.slot), st = hudState.get(c.slot); if (q && q.inSight && st && st.get('tw_spot0.on')) { seen = true; piece('spot marker on a crewman\'s plotting map'); return; } }
   });
   when(146, () => { if (!seen) fail('spot: no crewman at the table ever saw a spot marker'); });
+}
+if (SCEN === 'gas') {
+  // a German gas cloud on a British rifleman: he is hurt a little every TICK while in it (credited to the German crewman), sees the tint
+  // and is warned; a German in it is not hurt; out of it, no more damage and the tint goes; a man left in it dies of it (a kill for the
+  // crewman); the cloud ends after LASTS and its rig is parked again; no gas round before FIRST
+  const G = CFG.GAS, D = dbg();
+  when(5, () => { for (const team of [2, 3]) for (const c of D.crews[team]) if (time >= c.gasAt) fail('gas: a gas bomb was ready ' + time.toFixed(0) + ' s into the round (FIRST ' + G.FIRST + ')'); });
+  poll(() => everyone().find((c) => c.team === 3 && !c.bot && alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry'), 40, (victim) => {
+    const crew = everyone().find((c) => c.team === 2 && PR(c.slot) && PR(c.slot).role === 'mortar' && PR(c.slot).deployed);
+    const friend = everyone().find((c) => c.team === 2 && alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && c !== crew);
+    if (!crew || !friend) { fail('gas: no German crewman / rifleman'); return; }
+    const spot = { x: 0, y: 300, z: groundAt(0, 300) };
+    const hold = (c, until) => { for (let tt = time; tt < until; tt += 0.25) when(tt, () => { if (alive(c)) c.pawn.pos = { ...spot }; }); };
+    victim.pawn.hp = 100; victim.pawn.armor = 0; victim.god = false; friend.god = false; friend.pawn.hp = 100;
+    victim.pawn.pos = { ...spot }; friend.pawn.pos = { ...spot }; victim.gasOnly = true; friend.gasOnly = true;
+    when(time + 8, () => { victim.gasOnly = false; friend.gasOnly = false; });
+    hold(victim, time + 3); hold(friend, time + 3);
+    const h0 = D.stats.gasHits, vp0 = victim.pawn.poison || 0, fp0 = friend.pawn.poison || 0;
+    D.gasStart({ team: 2, k: -1, firerSlot: crew.slot, firerGen: PR(crew.slot).gen }, { ...spot, z: spot.z + 8 });
+    const rig = D.gas().clouds[0] && D.gas().clouds[0].rig;
+    if (opt.gas !== '0' && !rig) fail('gas: the cloud got no rig');
+    when(time + 2.9, () => {
+      const vg = (victim.pawn.poison || 0) - vp0;
+      if (!(vg >= 2 * CFG.GAS.DPS && vg <= 4 * CFG.GAS.DPS)) fail('gas: 3 s in the cloud did ' + vg + ' gas damage (DPS ' + CFG.GAS.DPS + ')');
+      else piece('a man in the cloud is hurt');
+      if ((friend.pawn.poison || 0) > fp0) fail('gas: a German in a German cloud was gassed (' + ((friend.pawn.poison || 0) - fp0) + ')');
+      if (!(D.stats.gasHits > h0)) fail('gas: no hits counted');
+      const st = hudState.get(victim.slot);
+      if (!(st && st.get('tw_gas.show'))) fail('gas: no tint for the man in the cloud'); else piece('gas tint while in the cloud');
+      victim.pawn.pos = { x: spot.x + 1500, y: spot.y, z: groundAt(spot.x + 1500, spot.y) };   // he runs out of it
+      const hp = victim.pawn.poison || 0;
+      when(time + 1.5, () => {
+        if ((victim.pawn.poison || 0) > hp) fail('gas: gassed after leaving the cloud');
+        const st2 = hudState.get(victim.slot);
+        if (st2 && st2.get('tw_gas.show')) fail('gas: the tint stayed on out of the cloud'); else piece('out of the cloud: no damage, no tint');
+        // back in, nearly dead: the cloud kills him, a kill for the crewman
+        victim.pawn.hp = 3; const k0 = D.stats.gasKills;
+        hold(victim, time + 2);
+        when(time + 1.5, () => {
+          if (alive(victim)) fail('gas: a man at 3 hp in the cloud for 1.5 s lived');
+          else if (victim.pawn.killedBy !== crew) fail('gas: the gas kill was not credited to the crewman');
+          else if (D.stats.gasKills !== k0 + 1) fail('gas: gas kill not counted');
+          else piece('gas kill credited to the crewman');
+        });
+      });
+    });
+    when(time + G.LASTS + 1, () => {
+      if (D.gas().clouds.length) fail('gas: the cloud outlived LASTS');
+      if (rig && !(Math.abs(rig.p.pos ? rig.p.pos.z - G.PARK_Z : 0) < 1)) fail('gas: the rig was not parked after the cloud');
+      else piece('cloud ends, rig parked');
+    });
+  }, 'gas: no British human rifleman deployed in 40 s', 0.5);
 }
 if (SCEN === 'barrage') {
   // the British lead by more than the gap all round: the German guns open after AFTER s (not before), the shells walk along the British
@@ -1410,6 +1532,9 @@ function tickOnce() {
     Instance._think();
     perf.ms.push(performance.now() - c0); perf.hud += hudTick - h0; perf.traces += stats.traces - t0;
   }
+  if (tick % 8 === 0) packSample(time);
+  for (const c of everyone()) if (!c.ready && time >= c.readyAt) { c.ready = true; if (hooks.pact) hooks.pact({ player: c }); }   // OnPlayerActivate
+  if (tick % 64 === 9) screenCheck();
   for (const c of everyone()) { const pr = D.players.get(c.slot); if (pr) pr.lastPrompt = undefined; }
   if (tick % 16 === 0) invariants();
   if (tick % 64 === 5) {
@@ -1476,6 +1601,7 @@ if (!SCEN) {
     ['front: raids begun (' + (stats.raidDrops || 0) + ' drops into the enemy trench)']: S.raids,
     'front: enemy mortars spiked': S.spikes,
     ['air spotting: men spotted (' + S.spotKills + ' mortar kills on them, ' + S.aiSpotShots + ' AI crew shots at them)']: S.spots,
+    ['gas: shells fired (' + S.gasShells + ', AI ' + S.aiGas + '), clouds / men hurt / killed by gas (' + S.gasClouds + ' / ' + S.gasHits + ' / ' + S.gasKills + ')']: S.gasShells,
     ['barrages / pushes (' + S.barrages + ' / ' + S.pushes + '; blast hits nobody is credited with, T / CT ' + stats.noCreditBlast[2] + ' / ' + stats.noCreditBlast[3] + ')']: S.barrages && S.pushes ? S.barrages + S.pushes : 0,
     ['star shells sent up (' + S.flaresRaid + ' over raiders; pops / burns heard ' + sndP + ' / ' + sndB + '; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
     '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,
@@ -1499,5 +1625,13 @@ if (!SCEN) {
 console.log('script time: ' + P_.avg.toFixed(3) + ' ms/tick avg, p50 ' + P_.p50.toFixed(3) + ', p99 ' + P_.p99 + ', max ' + P_.max + ' ms over ' + P_.ticks + ' ticks, ' + P_.over1 + ' over 1 ms, ' + P_.over8 +
   ' over 8 ms; per tick ' + P_.hud + ' HUD calls, ' + P_.traces + ' traces (the stand-in engine\'s own time is included)');
 for (const f of fails) console.log('FAIL ' + f);
+console.log('HUD pack estimate: fullest of ' + hudList.length + ' layout copies ~' + pack.max + ' bytes (' + pack.copy + ' at ' + pack.at.toFixed(0) + ' s, ' + pack.humans +
+            ' humans on it): tables ' + pack.table + ' (' + pack.ids + ' panel ids, ' + pack.names + ' class names), ' + pack.on + ' classes on (' + pack.on * 4 + ' B), texts ' + pack.text +
+            ' B; busiest player ' + pack.busiest + ' B; sends held by the script\'s budget ' + (dbg().stats.hudHeld || 0) + ', HUD resets ' + (dbg().stats.hudResets || 0) +
+            (opt.hudwipe ? ', sends lost while loading ' + stats.hudLost : '') + '; screens checked ' + stats.screenChecks + ', wrong ' + stats.screenBad);
+if (stats.screenBad) fail('HUD: ' + stats.screenBad + ' screen checks where the client shows something else than the script\'s cache');
+if (pack.max > +(opt.packbudget || 14000)) fail('HUD pack estimate ' + pack.max + ' over ' + (opt.packbudget || 14000) + ' bytes (CS2 crashes near 16 KB)');
+if (opt.packby) console.log('  by panel: ' + Object.entries(pack.by || {}).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, v]) => k + ' ' + v).join(', '));
+if (opt.packbudget && pack.max > +opt.packbudget) fail('HUD pack estimate ' + pack.max + ' over packbudget=' + opt.packbudget);
 console.log(fails.length ? 'RESULT: ' + fails.length + ' failure(s)' : 'RESULT: ok' + (SCEN ? ' (scenario ' + SCEN + ')' : ''));
 process.exit(fails.length ? 1 : 0);

@@ -2,7 +2,7 @@
 
 function keys(pawn) {
   let k = 0;
-  for (const b of [CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.JUMP]) {
+  for (const b of [CSInputs.FORWARD, CSInputs.BACK, CSInputs.LEFT, CSInputs.RIGHT, CSInputs.WALK, CSInputs.USE, CSInputs.ATTACK, CSInputs.ATTACK2, CSInputs.JUMP, CSInputs.RELOAD]) {
     try { if (pawn.IsInputPressed(b)) k |= b; } catch (e) {}
   }
   return k;
@@ -28,7 +28,8 @@ function think() {
     tickWhistle(t);
     tickRain(t);
     try { tickFlares(t); } catch (e) { logErr("flares", e); }
-    try { tickSpot(t); } catch (e) { logErr("spot", e); }        // the set pieces must not stop the director below
+    try { tickSpot(t); } catch (e) { logErr("spot", e); }
+  try { tickGas(t); } catch (e) { logErr("gas", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
     tickScore(t);
@@ -52,7 +53,7 @@ function perfLine(t, ms) {
 // a slot whose player is gone (disconnect, or the controller vanished without the event): seat, aircraft and HUD are freed
 function dropPlayer(p) {
   leaveTeam(p, undefined);
-  hudReset(p);
+  hudReset(p, true);
   players.delete(p.slot);
 }
 // the record of the player in slot s, whose controller is ctl. A slot can change hands with no disconnect event (CS2 kicks a bot for a
@@ -196,12 +197,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart);
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
@@ -215,8 +216,7 @@ Instance.OnRoundStart(() => {
   for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
                                       p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
-  hudEnt = undefined;
-  for (const p of players.values()) p.hud.clear();
+  for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
   Instance.SetThink(think); Instance.SetNextThink(now());
 });
 Instance.OnPlayerReset(({ player }) => {
@@ -233,6 +233,14 @@ Instance.OnPlayerReset(({ player }) => {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }
     chooseRole(p, pawn, team);
   }
+});
+// a client that was still loading lost what the HUD sent it, but the cache thinks it drawn (cs2-gotchas): everything again once it is
+// in, and after a team change (the HUD is rebuilt for the new side)
+Instance.OnPlayerActivate(({ player }) => {
+  try { const p = players.get(player.GetPlayerSlot()); if (p && !p.bot) hudReset(p); } catch (e) { logErr("activate", e); }
+});
+Instance.OnPlayerTeamChanged(({ player }) => {
+  try { const s = slotOfPawn(player); const p = s >= 0 ? players.get(s) : undefined; if (p && !p.bot) hudReset(p); } catch (e) { logErr("team", e); }
 });
 Instance.OnPlayerDisconnect(({ playerSlot }) => {
   const p = players.get(playerSlot);

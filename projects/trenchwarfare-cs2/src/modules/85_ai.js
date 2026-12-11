@@ -147,9 +147,11 @@ function tickAICrew(team, k, t) {
     const sg = A.CREW_SIGMA * (g.spotted ? CONFIG.SPOT.AI_SIGMA : 1);
     c.target = { x: clampN(g.x + gauss() * sg, -E, E), y: clampN(g.y + gauss() * sg, -E, E) };
     if (g.spotted) stats.aiSpotShots++;
+    st.cluster = g.n;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
     c.loaded = true; c.loader = -1; c.loaderGen = 0;
+    if (st.cluster >= CONFIG.GAS.AI_CLUSTER && gasReady(c, t) && !crewCarriesGas(c)) { c.gasLoaded = true; stats.aiGas++; }   // 79_gas: a group: gas
     st.state = "fire"; st.at = t + 1;
   } else {
     if (fireMortar(team, k, q.slot)) stats.aiShots++;
@@ -175,7 +177,7 @@ function aiCrewTarget(team) {
     for (const r of en) if (dist2(o, r) < A.CLUSTER_R) n++;
     if (n > bs) { bs = n; best = o; }
   }
-  return best ? { x: best.x, y: best.y, spotted: seen.length > 0 } : undefined;
+  return best ? { x: best.x, y: best.y, spotted: seen.length > 0, n: Math.floor(bs) } : undefined;
 }
 
 // ------------------------------------------------------------------ AI pilot: the stick for this tick (tickAir does the flying)
