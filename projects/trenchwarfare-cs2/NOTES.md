@@ -38,6 +38,9 @@ skink52: "do more improvement. also check that we wont run into hud cache issues
   is no countdown to the wood (it opens at 15 kills or 120 s, `CONFIG.UNLOCKS`); skink52 confirmed it was the push countdown.
   Script copied straight to the addon (only the js changed) and forced with the 23 fix_stacked models' vmdls (31 compiled), then a
   full compile: 18.8 min, 575 compiled, 0 failed, 4,121 nav areas.
+- **No man's land stays closed** (skink52, 11 Dec): every trench wall is player-clipped from fire-step height (make_map "player clip"),
+  the only gap being the woods exit ladder; raids go through the woods or the mines. The push's "OVER THE TOP" wording and 85_ai's
+  push exemption from the no man's land leash predate this and cross nothing.
 - **Build script**: `C:\source1\cs2port\build_maps.ps1` (the PC copy) builds "full" at a 2048 lightmap, the repo's
   `scripts/build_maps.ps1` at 1024; with 1024 this map fails "Too many charts for the lightmap" (551,631 charts). Use the PC copy
   (11 Dec: a run of the repo copy failed after 8 min). Not synced: other projects' builds go through the same script.
