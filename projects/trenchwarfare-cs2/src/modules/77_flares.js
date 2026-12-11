@@ -73,6 +73,7 @@ function tickFlares(t) {
   if (!flareRigs.length) return;
   const F = CONFIG.FLARES;
   for (const r of flareRigs) if (r.on) flareFly(r, t);
+  if (!weatherDark(t)) { if (t >= flareNext) { flareNext = t + 5; stats.flaresHeld++; } return; }   // 74_weather: dawn, or dusk before dark
   // raiders in a trench: its defenders send one up over them (one side at a time, RAID_COOL apart)
   for (const team of [T, CT]) {
     const raiders = front.raiders[enemyOf(team)];

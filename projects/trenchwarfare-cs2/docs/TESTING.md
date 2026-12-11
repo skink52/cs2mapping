@@ -280,6 +280,18 @@ I1-I6 apply only with `BOTS_ON: true`.
   screen hazes yellow-green (tw_gas) and they lose 8 hp a second; out of it the haze fades and the damage stops. Own side unhurt. Next gas
   bomb 120 s later (the sight shows "GAS 87s"). AI crews fire theirs at groups. Record: R, how the cloud looks (too thin, too thick, too
   bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
+- [ ] Y17. Dawn / dusk, dressing, sweeps (11 Dec evening). Console at each round start: "[tw] weather: night | dawn (a .. b s) | dusk".
+  Dawn: a thick pale mist on the wire at the start that thins over ~3 min to a light haze; no star shells and no gun flashes all round.
+  Dusk: a clear, warm-tinted start, the night mist closing in over ~3 min, then star shells and distant gun flashes. Night: as before.
+  Distant gun flashes (dark rounds only): orange blooms low on the horizon far behind each side, in ripples of 2-5 every 7-18 s,
+  then a quiet rumble about a second later; never seen at dawn. Woven revetments (wattle with stakes; hurdle panels with a twisted
+  top binding) along about a third of the plank-lined trench, in runs; nothing poking through the trench wall or the floor. A telegraph
+  line behind each support trench, wires sagging pole to pole and meeting the insulators (no gap, no wire through the ground).
+  Scorched shell holes (dark burnt floor, thrown earth) in the bigger dry craters, lying flat on the ground (no flicker, no floating
+  edge). Floating wire / cheval pieces in no man's land and the buried log now sit on the ground. Helmets and the ladder have LODs
+  (no visible pop). The parked Fokker's cowling no longer flickers (its fix had been undone by the 11:18 deploy and is redone).
+  After a mortar-crew death, type !crewlog and screenshot it; type !pos at a few places and compare with the radar dot.
+  Record: R, which weather each round got, how the mist / flashes look (too bright, too dim), FPS at dawn, anything floating.
 - [ ] Y16. Model fixes (11 Dec): the Fokker's cowling behind the propeller no longer flickers black / red at any distance (it is red;
   its inside dark), nor any other SPAD / Dr.I panel, flying or parked, nor the tanks, guns, howitzer, mortars, stretcher,
   field telephone, petrol can or helmets. After the next compile: the A7V roof (seen from an aircraft) is one steady plate, the

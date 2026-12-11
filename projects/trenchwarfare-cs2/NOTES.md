@@ -2,6 +2,53 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: dawn / dusk, trench dressing, model sweeps, crew-death evidence (11 Dec 2026, afternoon)
+
+skink52's list ("implement these"): dawn / dusk rounds, the remaining model sweeps, the old dressing ideas, the two long-open bugs.
+All **simulated** until seen in CS2 (TESTING Y17):
+- **Delivered 11 Dec 15:09** (gate PASS: seams clean, float 0 generated, 19 / 19 scenarios on both seeds; 65 files created, 3 replaced,
+  record `out/step9/deploy/mg_trenchwarfare_deploy_20261211_150901.json`); 26 assets force-compiled (0 failed: script, vsndevts, HUD,
+  2 vpcf, 3 crater vmat, 6 new vmdl, helmets / ladder, the 6 Dr.I / SPAD vmdl); **full compile** with the PC build_maps.ps1: OK,
+  **48.2 min** (1311 compiled, 0 failed, 560k lightmap charts, 4,104 nav areas). It was 13.5-18.8 min before: the GPU bake blocks
+  took 29 min (block 3 714 s). If the next one is as slow, try the crater overlays with bakelighting off (probe-lit) first.
+  Build log copy: `out/step9/logs/mg_trenchwarfare_build_20261211_1603.log`.
+- **Dawn / dusk** (`src/modules/74_weather.js`, `CONFIG.WEATHER`): each round is night (50 %), dawn (25 %: a thick pale mist that
+  holds 40-80 s, then burns off over 150-210 s to a light haze; no star shells) or dusk (25 %: clear and warm-tinted, the night mist
+  closes in over 150-210 s, star shells once dark). The baked light stays night: only `tw_mist` (env_gradient_fog) moves, through
+  SetFogColor / MaxOpacity / Start / EndDistance, sent only when a rounded value changes (every 2 s at most). Console
+  `[tw] weather: ...` at each round start. Mock scenario `weather` (19th).
+- **Distant gun flashes** (`tickGuns`, `CONFIG.WEATHER.GUNS`): in the dark only, a ripple of 2-5 flashes on neighbouring far rigs every
+  7-18 s, then the side's rumble (`tw.gunflash_boom`, the amb_guns wavs) ~1 s later. Rigs `tw_gunflash_<ct|t>_1..6` (x +-7400, z 380)
+  and `tw_gunflash_snd_<ct|t>`; particle `tools/p_gunflash.py`.
+- **Trench dressing** (chain stage **8d_dress**, `tools/patch_dress.py`, guarded): about a third of the generated plank revetments become
+  wattle / hurdle (`tools/p_trench.py` revet_wattle*, revet_hurdle*, same footprint; chosen per 384-u stretch and side); a telegraph
+  line behind each support trench (`tools/p_trenchlife.py` tl_telepole / tl_telepole_end, ~256 u apart, each pole stretched and
+  pitched to meet the next; 13 poles); crater scorch overlays (`tools/p_craters.py`, csgo_static_overlay, 0.75 u over the final ground,
+  90 dry holes, vis group tw_craters, no physics / shadows). Periscopes were already in (make_map, 40 % of bays). Step 25's list:
+  `tools/dress_assets.py` (models built with `TW_OUT=out/step25/addon tools/build_all_props.py ...`; staged copies in out/addon).
+- **Model sweeps**: `tools/check_float.py` is now a gate check, and chain stage **8p_float** (`tools/patch_float.py`) seats generated
+  props that float or are buried (11: wire coils, wire fences, a cheval, a log, two tl_planks) or removes ones no height seats.
+  skink52's own floating wire coils and buried tl_benches (around x +-2140, y -914) are only listed (`out/step9/gate/check_float.json`):
+  theirs to fix in Hammer. LODs added to helmet_brodie / helmet_stahl (LOD2-4) and ladder (LOD1-4) in the content addon (backups
+  `out/backup_models/lods_20261211`); the shattered trees, stumps, fallen log and tunnel set stay single-LOD on purpose (toolkit.json
+  `single_lod`: their lightmap charts), so those were put back.
+- **The parked Fokker's cowling** fix (backface lift on 10 plane SMDs) had been reverted by the 11:18 deploy, because their staging
+  sources in out/addon, out/step14/18/20 were the old files. Redone and the staging sources synced (38 files; old ones in
+  `out/backup_models/staging_20261211_140625`). Lesson: a content-addon edit to a file in any deploy list must also go to its staging source.
+- **Radar**: `tools/check_radar.py` is clean offline (constants, 24 / 24 `!pos` squares, the deployed overview). Only skink52's in-game
+  `!pos` against the dot remains.
+- **Mortar crews dying when they fire**: no script cause found (the launch fx is an info_particle_system; no explosion entity near the
+  pits). `!crewlog` (chat) shows the last 5 crew deaths / blocked hits with attacker and inflictor: skink52 screenshots it after one.
+- Gate lessons of this run: the plank revetments (103 u tall, out to y -6.3) had been covering parapet joints at their top and floor
+  joints at their foot; the first woven ones exposed 10 (check_seams), so wattle / hurdle now carry an earth lip over the top and a mud
+  toe at the foot with the planks' envelope (`p_trench.earth_lip_toe`). The crater overlays are decals: `check_play.py`'s adapter skips
+  `materials/tw/craters/` (else props bedded in those holes read as buried) and `check_seams.py` skips vis group tw_craters (else 120
+  false "user-owned" cracks); check_seams' scene cache key now includes the tool's own time.
+- `tools/prop_bounds.json`: only the 6 new models were added. A full `measure_bounds.py` now also changes 19 existing models (the
+  sandbag / backface fixes): make_map places by these bounds, so that would move generated props on the next chain; do it on purpose.
+- Mock: the 8-player scenarios `spot` / `gas` / `barrage` / `crew` fail on some seeds with the committed script too (they need a
+  particular role mix); the gate's 32-player runs pass. `front` now forces night (flares are held at dawn / dusk).
+
 ## Resume here: gas shells, HUD layout copies (10-11 Dec 2026, night)
 
 skink52: "do more improvement. also check that we wont run into hud cache issues." All **simulated**, not seen in CS2 (TESTING Y14, Y15):

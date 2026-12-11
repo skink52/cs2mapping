@@ -143,6 +143,18 @@ const CONFIG = {
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)
+  // the round's light (skink52, 11 Dec 2026, 74_weather.js): P_NIGHT / P_DAWN chance, the rest dusk. Only tw_mist (env_gradient_fog, the
+  // map's one distance fog; BASE = tools/patch_fog_2.GRADIENT) moves: the light is baked night. Dawn: a thick pale mist on the wire
+  // that holds HOLD s and burns off over BURN s to a thin cool haze; no star shells. Dusk: a clear warm start that closes in to the
+  // night mist over DARK s; star shells only after that. STEP s between fog updates (inputs sent only when a value moved).
+  WEATHER: { P_NIGHT: 0.5, P_DAWN: 0.25, STEP: 2,
+             BASE: { C: [84, 90, 102], MAX: 0.62, START: 120, END: 5200 },
+             DAWN: { FROM: { C: [148, 150, 152], MAX: 0.95, START: 10, END: 1400 }, TO: { C: [112, 116, 124], MAX: 0.42, START: 220, END: 6500 },
+                     HOLD: [40, 80], BURN: [150, 210] },
+             DUSK: { FROM: { C: [126, 114, 108], MAX: 0.40, START: 260, END: 7000 }, DARK: [150, 210] },
+             // distant gun flashes in the dark (rigs tw_gunflash_<ct|t>_1..RIGS far behind each side, tools/patch_dress.py): a battery's
+             // ripple of SHOTS flashes on neighbouring rigs GAP s apart, every EVERY s; each flash ON s; the side's rumble SND_DELAY s later
+             GUNS: { RIGS: 6, EVERY: [7, 18], SHOTS: [2, 5], GAP: [0.25, 0.8], ON: 0.22, SND_DELAY: [0.8, 1.6] } },
   // rain (skink52, 2 Dec 2026): a round has a shower with this chance, from START (s after the round start, min..max) for LASTS seconds.
   // The map's relay tw_rain runs it (tools/p_rain.py); CHANCE 0 = never. In game: ent_fire tw_rain FireUser1 / FireUser2.
   RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },
@@ -420,7 +432,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
-                whistles: 0, rains: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
+                whistles: 0, rains: 0, weather: { night: 0, dawn: 0, dusk: 0 }, weatherSets: 0, flaresHeld: 0, gunFlashes: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
@@ -1538,6 +1550,76 @@ function drawSight(p) {
   hText(p, "tw_t_state", spiked ? "TUBE SPIKED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
 }
 
+// ---- 74_weather.js
+// 74_weather: the round's light (skink52, 11 Dec 2026). Each round is night (as before), dawn (a thick pale mist on the wire that burns
+// off; no star shells) or dusk (a clear, warm start; the night mist closes in and the star shells start once it is dark). The map's
+// light is baked night: only tw_mist (env_gradient_fog, CS2's one distance fog) moves, through its Set* inputs (CONFIG.WEATHER).
+const weather = { kind: "night", a: 0, b: 0, next: 0, sent: "" };
+function weatherPick() {
+  const W = CONFIG.WEATHER, r = Math.random();
+  return r < W.P_NIGHT ? "night" : r < W.P_NIGHT + W.P_DAWN ? "dawn" : "dusk";
+}
+// a: when the change starts, b: when it is done (dawn: the mist has burnt off; dusk: it is dark)
+function weatherReset(t, kind, a, b) {
+  const W = CONFIG.WEATHER, pick = (m) => m[0] + Math.random() * (m[1] - m[0]);
+  weather.kind = kind || weatherPick(); weather.next = 0; weather.sent = "";
+  if (a !== undefined && b !== undefined) { weather.a = a; weather.b = b; }
+  else if (weather.kind === "dawn") { weather.a = t + pick(W.DAWN.HOLD); weather.b = weather.a + pick(W.DAWN.BURN); }
+  else if (weather.kind === "dusk") { weather.a = t; weather.b = t + pick(W.DUSK.DARK); }
+  else { weather.a = weather.b = t; }
+  if (kind === undefined) {
+    stats.weather[weather.kind]++;
+    Console.Log("[tw] weather: " + weather.kind + (weather.kind === "night" ? "" : " (" + Math.round(weather.a - t) + " .. " + Math.round(weather.b - t) + " s)"));
+  }
+}
+// star shells go up only in the dark (77_flares)
+function weatherDark(t) { return weather.kind === "night" || (weather.kind === "dusk" && t >= weather.b); }
+// the fog now: { C: [r, g, b], MAX, START, END }
+function weatherFog(t) {
+  const W = CONFIG.WEATHER;
+  if (weather.kind === "night") return W.BASE;
+  const S = weather.kind === "dawn" ? W.DAWN.FROM : W.DUSK.FROM, E = weather.kind === "dawn" ? W.DAWN.TO : W.BASE;
+  let f = weather.b > weather.a ? (t - weather.a) / (weather.b - weather.a) : 1;
+  f = Math.max(0, Math.min(1, f)); f = f * f * (3 - 2 * f);
+  const l = (x, y) => x + (y - x) * f;
+  return { C: [0, 1, 2].map((i) => Math.round(l(S.C[i], E.C[i]))), MAX: l(S.MAX, E.MAX), START: l(S.START, E.START), END: l(S.END, E.END) };
+}
+// every STEP s; inputs only when a rounded value moved (a night round sends the base fog once, after a script reload or a dawn round)
+function tickWeather(t) {
+  if (t < weather.next) return;
+  weather.next = t + CONFIG.WEATHER.STEP;
+  if (!byName("tw_mist")) return;
+  const g = weatherFog(t), key = g.C.join(" ") + "|" + g.MAX.toFixed(2) + "|" + Math.round(g.START) + "|" + Math.round(g.END);
+  if (key === weather.sent) return;
+  weather.sent = key; stats.weatherSets++;
+  fire("tw_mist", "SetFogColor", g.C.join(" "));
+  fire("tw_mist", "SetFogMaxOpacity", Number(g.MAX.toFixed(2)));
+  fire("tw_mist", "SetFogStartDistance", Math.round(g.START));
+  fire("tw_mist", "SetFogEndDistance", Math.round(g.END));
+}
+// distant gun flashes on the horizon, in the dark only (skink52, 11 Dec 2026): a battery's ripple on neighbouring far rigs, then the
+// side's rumble. The script fires Start and a delayed Stop; nothing else holds state, so a reload or a missing rig costs nothing
+let gunsNext = 0;
+function tickGuns(t) {
+  if (!weatherDark(t)) { gunsNext = Math.max(gunsNext, t + 3); return; }
+  if (t < gunsNext) return;
+  const G = CONFIG.WEATHER.GUNS, pick = (m) => m[0] + Math.random() * (m[1] - m[0]);
+  gunsNext = t + pick(G.EVERY);
+  const tg = Math.random() < 0.5 ? "ct" : "t";
+  if (!byName("tw_gunflash_" + tg + "_1")) return;
+  const shots = Math.round(pick(G.SHOTS));
+  let k = 1 + Math.floor(Math.random() * G.RIGS), dk = Math.random() < 0.5 ? -1 : 1, d = 0;
+  for (let i = 0; i < shots; i++) {
+    const nm = "tw_gunflash_" + tg + "_" + k;
+    fire(nm, "Start", undefined, d); fire(nm, "Stop", undefined, d + G.ON);
+    stats.gunFlashes++;
+    if (k + dk < 1 || k + dk > G.RIGS) dk = -dk;
+    k += dk; d += pick(G.GAP);
+  }
+  if (byName("tw_gunflash_snd_" + tg)) fire("tw_gunflash_snd_" + tg, "StartSound", undefined, pick(G.SND_DELAY));
+}
+try { globalThis.__twDebug.weather = weather; globalThis.__twDebug.weatherReset = weatherReset; globalThis.__twDebug.weatherFog = weatherFog; } catch (e) {}
+
 // ---- 75_front.js
 // 75_front: the front: areas blown open during the round, cosmetic no man's land bursts
 
@@ -1739,6 +1821,7 @@ function tickFlares(t) {
   if (!flareRigs.length) return;
   const F = CONFIG.FLARES;
   for (const r of flareRigs) if (r.on) flareFly(r, t);
+  if (!weatherDark(t)) { if (t >= flareNext) { flareNext = t + 5; stats.flaresHeld++; } return; }   // 74_weather: dawn, or dusk before dark
   // raiders in a trench: its defenders send one up over them (one side at a time, RAID_COOL apart)
   for (const team of [T, CT]) {
     const raiders = front.raiders[enemyOf(team)];
@@ -2415,6 +2498,8 @@ function think() {
     tickRain(t);
     try { tickFlares(t); } catch (e) { logErr("flares", e); }
     try { tickSpot(t); } catch (e) { logErr("spot", e); }
+  try { tickWeather(t); } catch (e) { logErr("weather", e); }
+  try { tickGuns(t); } catch (e) { logErr("guns", e); }
   try { tickGas(t); } catch (e) { logErr("gas", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
@@ -2583,12 +2668,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart);
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
@@ -2688,11 +2773,15 @@ Instance.OnModifyPlayerDamage((ev) => {
       Console.Log("[tw] blocked " + Math.round(ev.damage) + " damage to " + why + " (slot " + vs + ", types " + ev.damageTypes + ", flags " + ev.damageFlags +
                   ", attacker " + entDesc(ev.attacker) + ", inflictor " + entDesc(ev.inflictor) + (d >= 0 ? ", " + Math.round(d) + " u from the tube" : "") + ")" +
                   (p.blockedQuiet ? "; " + p.blockedQuiet + " more blocked since the last line" : ""));
+      crewNote("blocked " + Math.round(ev.damage) + " " + why + ": " + entDesc(ev.attacker) + " / " + entDesc(ev.inflictor) + (d >= 0 ? " " + Math.round(d) + "u" : ""));
       p.blockedLogAt = t; p.blockedQuiet = 0;
     } else p.blockedQuiet++;
     return { abort: true };
   }
 });
+// the last few crew deaths and blocked hits, short, for !crewlog (skink52 can read the evidence in game without the console)
+const crewLog = [];
+function crewNote(s) { crewLog.push(Math.round(now() - roundStart) + "s " + s); while (crewLog.length > 5) crewLog.shift(); }
 // what killed a mortar crewman (the "crew dies when firing" report): one console line per death with everything the event knows
 function crewDeathLog(p, victim, attacker, inflictor, weapon) {
   stats.crewDeaths++;
@@ -2704,6 +2793,8 @@ function crewDeathLog(p, victim, attacker, inflictor, weapon) {
   } catch (e) {}
   Console.Log("[tw] crew death: slot " + p.slot + " crew " + tagOf(p.team) + "_" + (p.crew + 1) + " (" + station + ", " + d + " u from the tube), attacker " + entDesc(attacker) +
               ", inflictor " + entDesc(inflictor) + ", weapon " + entDesc(weapon) + ", own tube fired " + (now() - (p.firedAt || -99)).toFixed(1) + " s ago");
+  crewNote("died " + tagOf(p.team) + "_" + (p.crew + 1) + " " + station + " " + d + "u: " + entDesc(attacker) + " / " + entDesc(inflictor) +
+           " / fired " + (now() - (p.firedAt || -99)).toFixed(1) + "s ago");
 }
 function entDesc(e) {
   if (!e) return "none";
@@ -2743,6 +2834,8 @@ Instance.OnPlayerChat(({ player, text }) => {
     }
     else { p.uniformDone = false; p.uniformAt = now(); toast(p, "Period uniform" + (lobby ? "" : " from your next deployment"), 3); }
   }
+  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
+                                  "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
@@ -2762,7 +2855,7 @@ function radarSquare(x, y) {
 // and what each player asked for; every pawn is put back on its feet (sanitise) and deploys again (seats and flights are not carried)
 if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
-    before: () => ({ since: now() - roundStart, roundKills, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
+    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, noUniform: p.noUniform,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
@@ -2772,6 +2865,7 @@ if (typeof Instance.OnScriptReload === "function") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
         for (const n of m.unlocked || []) unlocked.add(n);
         parkCarry = m.parks || null; stats.reloads = (m.reloads || 0) + 1;
+        if (m.weather && m.weather.kind) weatherReset(now(), m.weather.kind, now() + (m.weather.a || 0), now() + (m.weather.b || 0));
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {
           const p = P(q.slot);

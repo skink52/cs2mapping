@@ -172,6 +172,13 @@ def main():
             '79_gas: Teleport with the cloud, Start / Stop (particles/tw/tw_gas.vpcf); none = the clouds still hurt, unseen')
     ent_row('tw_gas_snd_1..4', ['"tw_gas_snd_"'], 'point_soundevent', ['tw_gas_snd_%d' % k for k in range(1, 5)], 'patch_gas.py',
             '79_gas gasStart: Teleport to the burst, StartSound (tw.gas_alarm); optional')
+    ent_row('tw_mist', ['"tw_mist"'], 'env_gradient_fog', ['tw_mist'], 'patch_fog_2.py',
+            '74_weather tickWeather: SetFogColor / MaxOpacity / Start / EndDistance (dawn mist, dusk); none = every round keeps the night fog')
+    # distant gun flashes (11 Dec 2026, tools/patch_dress.py, chain stage 8d_dress)
+    ent_row('tw_gunflash_<ct|t>_1..6', ['"tw_gunflash_"'], 'info_particle_system', ['tw_gunflash_%s_%d' % (tg, k) for tg in ('ct', 't') for k in range(1, 7)],
+            'patch_dress.py', '74_weather tickGuns: Start / delayed Stop in the dark (particles/tw/tw_gunflash.vpcf); none = no flashes')
+    ent_row('tw_gunflash_snd_<ct|t>', ['"tw_gunflash_snd_"'], 'point_soundevent', ['tw_gunflash_snd_ct', 'tw_gunflash_snd_t'], 'patch_dress.py',
+            '74_weather tickGuns: StartSound (tw.gunflash_boom) a second after a ripple; optional')
     ent_row('tw_uniform_1..%d' % nu, [], 'prop_dynamic', ['tw_uniform_%d' % i for i in range(1, nu + 1)], 'patch_uniforms.py',
             'hidden precache props for the uniform models (not looked up by the script)')
     lob = {c: d['summary']['by_class'].get(c, 0) for c in ('info_player_terrorist', 'info_player_counterterrorist')}
@@ -183,7 +190,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_" "tw_gunflash_" "tw_gunflash_snd_" "tw_mist"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):

@@ -1,5 +1,6 @@
 """Small trench-life props: staved bucket, water barrel (standing / on its side), brazier, trench bench, tin pile, box periscope,
-gas-alarm gong, entrenching tools (shovel, pick) leaning, spare-plank stack, hurricane lantern, loose sandbag pile, wire reel."""
+gas-alarm gong, entrenching tools (shovel, pick) leaning, spare-plank stack, hurricane lantern, loose sandbag pile, wire reel, field
+telegraph pole with its wires to the next pole (tl_telepole) or without (tl_telepole_end)."""
 import numpy as np
 import geo
 import shaders as S
@@ -237,6 +238,42 @@ def wire_reel(lod=0, seed=0):
     return m
 
 
+SPAN = 256.0        # the line's span: tools/patch_dress.py stretches a pole along x (scales) to the next pole and pitches it to meet it
+WIRE_Z = (146.0, 139.0)
+
+
+def telepole(lod=0, seed=0, wires=True):
+    """field telegraph pole: a rough trimmed pole, crossarm with four glass insulators on iron pins, a lower arm with two, and (wires)
+    six wires sagging to the next pole SPAN u along +x, where its insulators stand"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    H = 152.0
+    pts = np.array([(0.0, 0.0, -8.0), (0.3, 0.2, 60.0), (0.0, 0.0, H)])
+    m.add(geo.tube(pts, [3.4, 3.0, 2.5], sides=10 if lod == 0 else 6, mat='wood', part=geo.frame(seed=seed, tone=0.35), caps=True,
+                   rnoise=lambda th, sl: 1 + 0.06 * np.sin(th * 3 + seed) + 0.03 * np.sin(sl * 0.2)))
+    ins = []
+    for z, ys in ((WIRE_Z[0], (-21.0, -10.0, 10.0, 21.0)), (WIRE_Z[1], (-15.0, 15.0))):
+        hw = max(abs(y) for y in ys) + 4.0
+        m.add(geo.rbox(3.0, hw * 2, 3.4, r=0.4, seg=1, mat='wood', part=geo.frame(seed=seed + int(z), tone=0.5), center=(0.0, 0.0, z - 4.2), div=(1, 4, 1)))
+        for y in ys:
+            m.add(geo.tube([(0.0, y, z - 6.0), (0.0, y, z - 1.0)], 0.35, sides=5 if lod == 0 else 3, mat='iron', part=geo.frame(seed=seed), caps=False))
+            prof = [(0.0, -1.2), (1.1, -1.2), (1.3, -0.4), (0.8, 0.0), (1.0, 0.6), (0.6, 1.2), (0.0, 1.3)]
+            g_ = geo.lathe(prof, sides=8 if lod == 0 else 5, mat='glass', part=geo.frame(seed=seed))
+            g_.V = g_.V + np.array([0.0, y, z]); m.add(g_)
+            ins.append((y, z + 0.2))
+    # brace under the top arm
+    m.add(geo.tube([(0.0, -16.0, WIRE_Z[0] - 6.0), (0.0, -2.0, WIRE_Z[0] - 22.0)], 0.5, sides=4, mat='iron', part=geo.frame(seed=seed), caps=False))
+    m.add(geo.tube([(0.0, 16.0, WIRE_Z[0] - 6.0), (0.0, 2.0, WIRE_Z[0] - 22.0)], 0.5, sides=4, mat='iron', part=geo.frame(seed=seed), caps=False))
+    if wires:
+        n = 16 if lod == 0 else 6
+        for k, (y, z) in enumerate(ins):
+            sag = 9.0 + rng.uniform(-1.5, 2.5)
+            xs = np.linspace(0.0, SPAN, n + 1)
+            wp = np.stack([xs, np.full_like(xs, y), z - sag * 4 * (xs / SPAN) * (1 - xs / SPAN)], 1)
+            m.add(geo.tube(wp, 0.22, sides=3, mat='wire', part=geo.frame(seed=seed + k), caps=False))
+    return m
+
+
 def _hull(m, pad=0.0):
     lo, hi = m.bounds()
     return [np.array([[x, y, z] for x in (lo[0] - pad, hi[0] + pad) for y in (lo[1] - pad, hi[1] + pad) for z in (lo[2], hi[2])])]
@@ -251,6 +288,10 @@ def specs():
              ('tl_bench', bench, 512, 'wood'), ('tl_tins', tins, 256, 'metal'), ('tl_periscope', periscope, 256, 'wood'),
              ('tl_gong', gong, 512, 'wood'), ('tl_tools', tools_lean, 512, 'wood'), ('tl_planks', planks_stack, 512, 'wood'),
              ('tl_lantern', lantern, 512, 'metal'), ('tl_bagpile', bag_pile, 512, 'dirt'), ('tl_wirereel', wire_reel, 512, 'wood')]
+    for name, w in (('tl_telepole', True), ('tl_telepole_end', False)):
+        m0 = telepole(0, 41, w); m1 = telepole(1, 41, w)
+        out[name] = dict(lods=[m0, m1], lod_thresholds=[0.0, 16.0], size=512, ground=0.0, metal=False, shaders=sh, surface='wood',
+                         hulls=[np.array([[x, y, z] for x in (-3.4, 3.4) for y in (-3.4, 3.4) for z in (0, 150)])], res=0.25)
     for k, (name, fn, size, surf) in enumerate(table):
         m0 = fn(0, 11 + k); m1 = fn(1, 11 + k)
         solid = name not in ('tl_tins', 'tl_lantern', 'tl_tools', 'tl_gong')

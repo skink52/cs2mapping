@@ -131,6 +131,8 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 [list]
 [*]The front score: rounds are won by kills and trench raids, with a tally on screen and the round's best soldiers named at the end
 [*]Star shells drifting over no man's land, lighting the night with moving shadows
+[*]Dawn and dusk rounds: some start in a thick mist that burns off, some at dusk with the dark closing in; star shells and distant gun flashes on the horizon only once it is dark
+[*]Trench dressing: wattle and hurdle revetments, a field telegraph line with sagging wires, scorched shell holes
 [*]Barrage and push: the side behind gets a creeping barrage on the enemy trench, then goes over the top for double raid points
 [*]Air spotting: pilots mark the men below them on their mortar crews' sights
 [*]Gas shells: a drifting yellow-green cloud, a gas rattle, and a haze on your screen while you are in it

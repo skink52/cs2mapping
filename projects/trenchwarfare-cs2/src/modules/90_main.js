@@ -29,6 +29,8 @@ function think() {
     tickRain(t);
     try { tickFlares(t); } catch (e) { logErr("flares", e); }
     try { tickSpot(t); } catch (e) { logErr("spot", e); }
+  try { tickWeather(t); } catch (e) { logErr("weather", e); }
+  try { tickGuns(t); } catch (e) { logErr("guns", e); }
   try { tickGas(t); } catch (e) { logErr("gas", e); }        // the set pieces must not stop the director below
     try { tickBarrage(t); } catch (e) { logErr("barrage", e); }
     tickUnlocks(t);
@@ -197,12 +199,12 @@ Instance.OnActivate(() => {
   // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
-  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now());   // a script reload has already carried the score in
+  points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
-  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart);
+  roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
   whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
@@ -302,11 +304,15 @@ Instance.OnModifyPlayerDamage((ev) => {
       Console.Log("[tw] blocked " + Math.round(ev.damage) + " damage to " + why + " (slot " + vs + ", types " + ev.damageTypes + ", flags " + ev.damageFlags +
                   ", attacker " + entDesc(ev.attacker) + ", inflictor " + entDesc(ev.inflictor) + (d >= 0 ? ", " + Math.round(d) + " u from the tube" : "") + ")" +
                   (p.blockedQuiet ? "; " + p.blockedQuiet + " more blocked since the last line" : ""));
+      crewNote("blocked " + Math.round(ev.damage) + " " + why + ": " + entDesc(ev.attacker) + " / " + entDesc(ev.inflictor) + (d >= 0 ? " " + Math.round(d) + "u" : ""));
       p.blockedLogAt = t; p.blockedQuiet = 0;
     } else p.blockedQuiet++;
     return { abort: true };
   }
 });
+// the last few crew deaths and blocked hits, short, for !crewlog (skink52 can read the evidence in game without the console)
+const crewLog = [];
+function crewNote(s) { crewLog.push(Math.round(now() - roundStart) + "s " + s); while (crewLog.length > 5) crewLog.shift(); }
 // what killed a mortar crewman (the "crew dies when firing" report): one console line per death with everything the event knows
 function crewDeathLog(p, victim, attacker, inflictor, weapon) {
   stats.crewDeaths++;
@@ -318,6 +324,8 @@ function crewDeathLog(p, victim, attacker, inflictor, weapon) {
   } catch (e) {}
   Console.Log("[tw] crew death: slot " + p.slot + " crew " + tagOf(p.team) + "_" + (p.crew + 1) + " (" + station + ", " + d + " u from the tube), attacker " + entDesc(attacker) +
               ", inflictor " + entDesc(inflictor) + ", weapon " + entDesc(weapon) + ", own tube fired " + (now() - (p.firedAt || -99)).toFixed(1) + " s ago");
+  crewNote("died " + tagOf(p.team) + "_" + (p.crew + 1) + " " + station + " " + d + "u: " + entDesc(attacker) + " / " + entDesc(inflictor) +
+           " / fired " + (now() - (p.firedAt || -99)).toFixed(1) + "s ago");
 }
 function entDesc(e) {
   if (!e) return "none";
@@ -357,6 +365,8 @@ Instance.OnPlayerChat(({ player, text }) => {
     }
     else { p.uniformDone = false; p.uniformAt = now(); toast(p, "Period uniform" + (lobby ? "" : " from your next deployment"), 3); }
   }
+  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
+                                  "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
@@ -376,7 +386,7 @@ function radarSquare(x, y) {
 // and what each player asked for; every pawn is put back on its feet (sanitise) and deploys again (seats and flights are not carried)
 if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
-    before: () => ({ since: now() - roundStart, roundKills, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
+    before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
                      prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, noUniform: p.noUniform,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
@@ -386,6 +396,7 @@ if (typeof Instance.OnScriptReload === "function") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
         for (const n of m.unlocked || []) unlocked.add(n);
         parkCarry = m.parks || null; stats.reloads = (m.reloads || 0) + 1;
+        if (m.weather && m.weather.kind) weatherReset(now(), m.weather.kind, now() + (m.weather.a || 0), now() + (m.weather.b || 0));
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {
           const p = P(q.slot);

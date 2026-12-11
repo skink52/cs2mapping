@@ -138,6 +138,18 @@ const CONFIG = {
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
             PARK_Z: 2400 },   // = tools/patch_flares.py PARK_Z (rig k parks at x -240 + 160 (k - 1), y 0)
+  // the round's light (skink52, 11 Dec 2026, 74_weather.js): P_NIGHT / P_DAWN chance, the rest dusk. Only tw_mist (env_gradient_fog, the
+  // map's one distance fog; BASE = tools/patch_fog_2.GRADIENT) moves: the light is baked night. Dawn: a thick pale mist on the wire
+  // that holds HOLD s and burns off over BURN s to a thin cool haze; no star shells. Dusk: a clear warm start that closes in to the
+  // night mist over DARK s; star shells only after that. STEP s between fog updates (inputs sent only when a value moved).
+  WEATHER: { P_NIGHT: 0.5, P_DAWN: 0.25, STEP: 2,
+             BASE: { C: [84, 90, 102], MAX: 0.62, START: 120, END: 5200 },
+             DAWN: { FROM: { C: [148, 150, 152], MAX: 0.95, START: 10, END: 1400 }, TO: { C: [112, 116, 124], MAX: 0.42, START: 220, END: 6500 },
+                     HOLD: [40, 80], BURN: [150, 210] },
+             DUSK: { FROM: { C: [126, 114, 108], MAX: 0.40, START: 260, END: 7000 }, DARK: [150, 210] },
+             // distant gun flashes in the dark (rigs tw_gunflash_<ct|t>_1..RIGS far behind each side, tools/patch_dress.py): a battery's
+             // ripple of SHOTS flashes on neighbouring rigs GAP s apart, every EVERY s; each flash ON s; the side's rumble SND_DELAY s later
+             GUNS: { RIGS: 6, EVERY: [7, 18], SHOTS: [2, 5], GAP: [0.25, 0.8], ON: 0.22, SND_DELAY: [0.8, 1.6] } },
   // rain (skink52, 2 Dec 2026): a round has a shower with this chance, from START (s after the round start, min..max) for LASTS seconds.
   // The map's relay tw_rain runs it (tools/p_rain.py); CHANCE 0 = never. In game: ent_fire tw_rain FireUser1 / FireUser2.
   RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },

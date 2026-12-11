@@ -57,6 +57,7 @@ CONTENT = os.environ.get('TW_CONTENT', r'C:\source1\links\content_addons\mg_tren
 STAGE = os.path.join(OUT, 'addon')
 CACHE = os.path.join(OUT, 'seams', 'cache')
 GEN = ('tw_gen', 'tw_nav')
+DECALS = ('tw_craters',)                                      # 11 Dec 2026: crater scorch overlays (tools/patch_dress.py)
 RES = 1.0                        # raster cell (u)
 HOLE_DZ = 8.0                    # a bank cell whose top surface is this far under the bank base is a hole (banks stand >= base - 4.5)
 D_IN, D_OUT = 0.5, 112.0         # the bank band behind a wall (true distance) where holes are looked for: the parapet sheets reach 108 u
@@ -131,6 +132,7 @@ def read_mesh(m, n, par):
     vg = m.g(n, b'customVisGroup') or b''
     vg = vg.decode() if isinstance(vg, bytes) else vg
     lo, hi = P.min(0), P.max(0)
+    if vg in DECALS: return None                                 # overlay decals: no edge of theirs is a seam
     return dict(i=n, nid=m.g(n, b'nodeID'), vg=vg, owner=owner(vg), mats=mats, kind=mesh_kind(mats, lo, hi), P=P, faces=faces, fmat=fmat,
                 bnd=bnd, lo=lo, hi=hi)
 
@@ -138,7 +140,8 @@ def read_mesh(m, n, par):
 def load_scene(path, log=print):
     """meshes + props of a vmap; cached under out/seams/cache by the file's size and time"""
     st = os.stat(path)
-    key = hashlib.sha1(('%s|%d|%d' % (os.path.abspath(path), st.st_size, int(st.st_mtime))).encode()).hexdigest()[:16]
+    # 11 Dec 2026: and this file's own time (a change to what a scene keeps, such as DECALS, was served the old cached scene)
+    key = hashlib.sha1(('%s|%d|%d|%d' % (os.path.abspath(path), st.st_size, int(st.st_mtime), os.stat(os.path.abspath(__file__)).st_mtime_ns)).encode()).hexdigest()[:16]
     cp = os.path.join(CACHE, 'scene_%s.pkl' % key)
     if os.path.isfile(cp):
         try:

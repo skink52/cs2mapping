@@ -1234,5 +1234,77 @@
 6.2,
 127.3
 ]
+],
+"models/tw/revet_wattle/revet_wattle.vmdl": [
+[
+-34.07,
+-7.77,
+-2.3
+],
+[
+34.47,
+4.28,
+104.3
+]
+],
+"models/tw/revet_wattle_128/revet_wattle_128.vmdl": [
+[
+-66.8,
+-8.05,
+-2.31
+],
+[
+66.75,
+4.23,
+104.31
+]
+],
+"models/tw/revet_hurdle/revet_hurdle.vmdl": [
+[
+-34.0,
+-8.25,
+-5.99
+],
+[
+34.0,
+4.44,
+104.31
+]
+],
+"models/tw/revet_hurdle_128/revet_hurdle_128.vmdl": [
+[
+-66.0,
+-8.16,
+-5.99
+],
+[
+66.0,
+4.48,
+104.3
+]
+],
+"models/tw/tl_telepole/tl_telepole.vmdl": [
+[
+-3.37,
+-25.0,
+-8.02
+],
+[
+256.03,
+25.0,
+152.01
+]
+],
+"models/tw/tl_telepole_end/tl_telepole_end.vmdl": [
+[
+-3.37,
+-25.0,
+-8.02
+],
+[
+3.15,
+25.0,
+152.01
+]
 ]
 }

@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -105,6 +105,12 @@ if (opt.gas !== '0' && fs.existsSync(GSF)) {
   const have = new Set(ENTS.map((e) => e.name));
   for (const e of JSON.parse(fs.readFileSync(GSF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
 }
+// the distant gun flash rigs of tools/patch_dress.py (tw_gunflash_<ct|t>_N, tw_gunflash_snd_<ct|t>), the same way; guns=0: none
+const GFF = path.join(root, 'out/step25/patch_dress.entities.json');
+if (opt.guns !== '0' && fs.existsSync(GFF)) {
+  const have = new Set(ENTS.map((e) => e.name));
+  for (const e of JSON.parse(fs.readFileSync(GFF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
+}
 const xml = fs.readFileSync(path.join(root, 'out/addon/panorama/layout/custom_game/mg_trenchwarfare.xml'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'out/addon/panorama/styles/custom_game/mg_trenchwarfare.css'), 'utf8');
 const RADAR = JSON.parse(fs.readFileSync(path.join(root, 'out/radar_region.json'), 'utf8'));
@@ -112,7 +118,8 @@ const ids = new Set([...xml.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]));
 const cssHas = new Map();
 const hasClass = (c) => { if (!cssHas.has(c)) cssHas.set(c, new RegExp('\\.' + c + '(?![\\w-])').test(css)); return cssHas.get(c); };
 const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity'], info_particle_system: ['Start', 'Stop'], env_shake: ['StartShake'],
-                 prop_dynamic: ['SetAnimation'], light_omni2: ['Enable', 'Disable', 'SetBrightnessScale'] };
+                 prop_dynamic: ['SetAnimation'], light_omni2: ['Enable', 'Disable', 'SetBrightnessScale'],
+                 env_gradient_fog: ['SetFogColor', 'SetFogMaxOpacity', 'SetFogStartDistance', 'SetFogEndDistance'] };
 const fin = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 class Ent {
   constructor(name, cls, pos, ang) { this.name = name || ''; this.cls = cls; this.pos = { ...pos }; this.ang = ang ? { ...ang } : { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; this.scale = 1; }
@@ -138,6 +145,14 @@ function entInput(e, input, value) {
   if (input === 'StopSound') e.playing = false; if (input === 'StartSound') e.playing = true;
   if (input === 'Start') e.running = true; if (input === 'Stop') e.running = false;
   if (input === 'Enable') e.lit = true; if (input === 'Disable') e.lit = false;
+  if (e.cls === 'env_gradient_fog') {      // 74_weather: colour "r g b" 0-255, opacity 0-1, distances start < end
+    e.fog = e.fog || {};
+    if (input === 'SetFogColor') { const c = String(value).trim().split(/\s+/).map(Number); if (c.length !== 3 || c.some((x) => !(x >= 0 && x <= 255) || x !== Math.round(x))) fail('SetFogColor ' + value); e.fog.c = c; }
+    if (input === 'SetFogMaxOpacity') { const v = +value; if (!(v >= 0 && v <= 1)) fail('SetFogMaxOpacity ' + value); e.fog.max = v; }
+    if (input === 'SetFogStartDistance') { const v = +value; if (!(v >= 0)) fail('SetFogStartDistance ' + value); e.fog.start = v; }
+    if (input === 'SetFogEndDistance') { const v = +value; if (!(v > 0)) fail('SetFogEndDistance ' + value); e.fog.end = v; }
+    if (e.fog.start !== undefined && e.fog.end !== undefined && !(e.fog.start < e.fog.end)) fail('fog start ' + e.fog.start + ' >= end ' + e.fog.end);
+  }
   if (input === 'SetBrightnessScale') { const v = +value; if (!(v >= 0 && v <= 1.5)) fail('SetBrightnessScale ' + value + ' at ' + e.name); e.bright = v; }
 }
 let byName = new Map();
@@ -760,6 +775,30 @@ if (SCEN === 'gas') {
     });
   }, 'gas: no British human rifleman deployed in 40 s', 0.5);
 }
+if (SCEN === 'weather') {
+  // 74_weather: dawn's mist starts thick and pale, burns off to the thin haze and sends no star shells; dusk starts clear and warm,
+  // closes in to the night mist and the star shells start once it is dark; night puts the map's own fog back
+  const W = CFG.WEATHER, D = dbg(), mist = () => (byName.get('tw_mist') || [])[0], near = (a, b, e) => Math.abs(a - b) <= (e || 0.02);
+  let f0 = 0, f1 = 0;
+  let g0 = 0; const rigs = () => ENTS.some((e) => e.name === 'tw_gunflash_ct_1');
+  when(3, () => { D.weatherReset(time, 'dawn', time + 4, time + 16); f0 = D.stats.flares; g0 = D.stats.gunFlashes; });
+  when(5.5, () => { const m = mist(); if (!m || !m.fog) { fail('weather: dawn sent no fog'); return; }
+    if (!near(m.fog.max, W.DAWN.FROM.MAX) || m.fog.end !== W.DAWN.FROM.END || m.fog.c.join() !== W.DAWN.FROM.C.join()) fail('weather: dawn did not start thick ' + JSON.stringify(m.fog));
+    else piece('dawn: thick pale mist'); });
+  when(12, () => { const m = mist(); if (!(m.fog.max < W.DAWN.FROM.MAX && m.fog.max > W.DAWN.TO.MAX)) fail('weather: dawn mist not burning off at 12 s (' + m.fog.max + ')'); else piece('dawn: mist burning off'); });
+  when(22, () => { const m = mist(); if (!near(m.fog.max, W.DAWN.TO.MAX) || m.fog.end !== W.DAWN.TO.END) fail('weather: dawn did not end thin ' + JSON.stringify(m.fog)); else piece('dawn: burnt off'); });
+  when(40, () => { if (D.stats.flares !== f0) fail('weather: ' + (D.stats.flares - f0) + ' star shells at dawn'); else piece('dawn: no star shells');
+    if (D.stats.gunFlashes !== g0) fail('weather: ' + (D.stats.gunFlashes - g0) + ' distant gun flashes at dawn'); else piece('dawn: no gun flashes');
+    D.weatherReset(time, 'dusk', time, time + 16); f1 = D.stats.flares; });
+  when(42.5, () => { const m = mist(); if (!near(m.fog.max, W.DUSK.FROM.MAX, 0.04) || m.fog.c[0] <= m.fog.c[2]) fail('weather: dusk did not start clear and warm ' + JSON.stringify(m.fog)); else piece('dusk: clear warm start'); });
+  when(55, () => { if (D.stats.flares !== f1) fail('weather: a star shell before dark at dusk'); else piece('dusk: no star shells before dark');
+    if (D.stats.gunFlashes !== g0) fail('weather: a gun flash before dark at dusk'); });
+  when(60, () => { const m = mist(); if (!near(m.fog.max, W.BASE.MAX) || m.fog.c.join() !== W.BASE.C.join()) fail('weather: dusk did not close in to the night mist ' + JSON.stringify(m.fog)); else piece('dusk: night mist'); });
+  when(100, () => { if (!(D.stats.flares > f1)) fail('weather: no star shells after dark at dusk'); else piece('dusk: star shells after dark');
+    if (rigs()) { if (!(D.stats.gunFlashes > g0)) fail('weather: no distant gun flashes after dark'); else piece('dusk: gun flashes after dark'); }
+    D.weatherReset(time, 'night'); });
+  when(104, () => { const m = mist(); if (!near(m.fog.max, W.BASE.MAX) || m.fog.start !== W.BASE.START || m.fog.end !== W.BASE.END) fail('weather: night did not keep the base fog'); else piece('night: base fog'); });
+}
 if (SCEN === 'barrage') {
   // the British lead by more than the gap all round: the German guns open after AFTER s (not before), the shells walk along the British
   // fire trench and hurt only British men, the push lets German bots cross and doubles German raid points, then the leash is back;
@@ -817,6 +856,7 @@ if (SCEN === 'barrage') {
 if (SCEN === 'front') {
   let raider;
   when(8, () => {
+    dbg().weatherReset(time, 'night');                 // the star shell over a raid needs the dark (74_weather holds them at dawn / dusk)
     raider = humansOf(2).find((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air && PR(c.slot).role === 'infantry');
     if (!raider) { fail('front: no deployed T human to raid'); return; }
     raider.god = true; raider.pawn.pos = { x: 1649, y: 64, z: -52 };
@@ -1601,6 +1641,8 @@ if (!SCEN) {
     ['front: raids begun (' + (stats.raidDrops || 0) + ' drops into the enemy trench)']: S.raids,
     'front: enemy mortars spiked': S.spikes,
     ['air spotting: men spotted (' + S.spotKills + ' mortar kills on them, ' + S.aiSpotShots + ' AI crew shots at them)']: S.spots,
+    ['weather: rounds night / dawn / dusk (' + S.weather.night + ' / ' + S.weather.dawn + ' / ' + S.weather.dusk + '), fog updates']: S.weatherSets,
+    'weather: distant gun flashes (dark only)': S.gunFlashes,
     ['gas: shells fired (' + S.gasShells + ', AI ' + S.aiGas + '), clouds / men hurt / killed by gas (' + S.gasClouds + ' / ' + S.gasHits + ' / ' + S.gasKills + ')']: S.gasShells,
     ['barrages / pushes (' + S.barrages + ' / ' + S.pushes + '; blast hits nobody is credited with, T / CT ' + stats.noCreditBlast[2] + ' / ' + stats.noCreditBlast[3] + ')']: S.barrages && S.pushes ? S.barrages + S.pushes : 0,
     ['star shells sent up (' + S.flaresRaid + ' over raiders; pops / burns heard ' + sndP + ' / ' + sndB + '; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,

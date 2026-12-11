@@ -929,7 +929,8 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
 GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
 CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
-            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm']
+            'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm',
+            'tw.gunflash_boom']
 FLAT = [(0, 1), (20000, 1)]     # heard everywhere at full level (csgo_mega with a flat distance curve: cs2-gotchas "play everywhere")
 
 
@@ -953,6 +954,9 @@ def events():
     ev.append(ev3d('tw.gas_alarm', files('gas_alarm'), 0.85, [(0, 1), (600, 1), (1400, 0.5), (2500, 0)], pitch=(0.96, 1.04)))
     ev.append(ev3d('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 1), (150, 1), (400, 0.35), (600, 0)], extra=('mixgroup = "Amb_Common"',)))
     ev.append(ev3d('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.40, [(0, 1), (1000, 0.9), (1150, 0.35), (1300, 0)], extra=('mixgroup = "Amb_Common"',)))   # stock loop
+    # distant gun flashes (11 Dec 2026): the side's rumble (tw_gunflash_snd_<ct|t>, 6800 u behind its lines), started by the script a
+    # second after a ripple of flashes; carried over the whole battlefield, quiet
+    ev.append(ev3d('tw.gunflash_boom', files('amb_guns', 4), 0.55, [(0, 1), (6000, 1), (11000, 0.6), (16000, 0.3), (20000, 0)], pitch=(0.88, 1.0)))
     ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04)))
     ev.append(E._event('tw.amb.front', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['\t"%s",' % k for k in AMB_KIDS] + [']']))

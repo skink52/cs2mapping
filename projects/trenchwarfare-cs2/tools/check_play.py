@@ -65,6 +65,9 @@ class Trench(CP.Adapter):
     name = 'mg_trenchwarfare'
     extent = (-7424.0, -6400.0, 7424.0, 6400.0)
     model_roots = [CONTENT]
+    # 11 Dec 2026: the crater scorch overlays (tools/patch_dress.py, csgo_static_overlay, no physics) are decals 0.75 u over the ground:
+    # not a surface to stand on, bury a prop in or count a seam against
+    skip_mats = CP.Adapter.skip_mats + ('materials/tw/craters/',)
     vpk_dir = os.path.join(LINKS, 'cs2_root', 'game', 'csgo')
     cache_dir = os.path.join(REVIEW, 'cache')
     out_json = os.path.join(REVIEW, 'check_play.json')

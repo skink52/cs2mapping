@@ -49,6 +49,9 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
   bursts small and leaves a yellow-green cloud that grows to about 300 u across, drifts with the wind for 22 s and hurts the other side
   8 a second (it fills the trench under it). Men near the burst hear the gas rattle; inside it your screen hazes over.
   AI crews fire theirs at groups.
+- **Dawn and dusk**: half the rounds are night as before. A dawn round starts in a thick pale mist on the wire that burns off over
+  a few minutes, with no star shells; a dusk round starts clear and the night mist closes in. Star shells and distant gun flashes on
+  the horizon come only in the dark.
 - **The wood** opens after 15 enemy kills or 2 minutes. **The mine galleries** open after 30 kills or 4 minutes. Each opening comes
   with a blast and a headline.
 - Chat commands (type them exactly, with `!`):
@@ -60,6 +63,7 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
 | `!roles` | role card: your side's crews and aircraft |
 | `!swap` (or SHIFT+E) | streak weapon / rifle |
 | `!pos` | your position and radar square (quote it in reports) |
+| `!crewlog` | the last mortar-crew deaths and blocked hits (screenshot it for a crew-death report) |
 | `!uniform` | period uniform on / off (applied in the briefing room) |
 
 Server operators: rain is off by default. `ent_fire tw_rain FireUser1` starts it and `FireUser2` stops it. The console prints

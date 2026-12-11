@@ -1,4 +1,4 @@
-"""Trench furniture: revetments, fire-steps, duckboards, ladders, elephant shelters."""
+"""Trench furniture: revetments (planks, iron, wattle, hurdle), fire-steps, duckboards, ladders, elephant shelters."""
 import numpy as np
 import geo
 from noise import fbm
@@ -55,6 +55,100 @@ def revetment_planks(lod=0, seed=0, damaged=False, length=64):
     pxs = (-21, 23) if length <= 64 else (-44, 0, 46)
     for j, x in enumerate(pxs):
         m.add(post(x + rng.uniform(-3, 3), -1.6, -2, 101 + rng.uniform(-3, 4), r=2.4, seed=seed * 10 + j, lean=(rng.uniform(-2, 2), rng.uniform(-3, 0)), lod=lod))
+    return m
+
+
+def weave(x0, x1, z0, z1, y0, gap, rowh=3.5, amp=0.9, bulge=1.1, lod=0, seed=0, mat='withy', part=None, phase=0.0):
+    """woven withies as ONE surface (one chart): rows rowh high, each bulging toward the trench (-y) and passing in front of and behind
+    the stakes (every gap u) in turn, the next row the other way. Both the bulge and the weave vanish at the row boundaries, so the
+    phase flip between rows is continuous (a groove)."""
+    rng = np.random.RandomState(seed)
+    nrow = max(1, int(round((z1 - z0) / rowh))); rowh = (z1 - z0) / nrow
+    per = 3 if lod == 0 else 2
+    nx = int(max(4, (x1 - x0) / ((3.0 if x1 - x0 < 80 else 4.2) if lod == 0 else 8.0)))
+    xs = np.linspace(x0, x1, nx + 1)
+    zs = np.linspace(z0, z1, nrow * per + 1)
+    X, Z = np.meshgrid(xs, zs, indexing='ij')
+    row = np.minimum(nrow - 1, np.floor((Z - z0) / rowh)).astype(int)
+    t = (Z - z0) / rowh - row
+    b = np.sin(np.pi * np.clip(t, 0, 1)) ** 0.6
+    jit = rng.uniform(0.75, 1.25, nrow)[row]                     # rods differ in thickness
+    w = amp * np.sin(np.pi * (X - x0) / gap + np.pi * row + phase)
+    Y = y0 - b * (bulge * jit + w) + 0.25 * fbm(X * 0.05 + seed, Z * 0.05, seed, 2, seed=11)
+    P = np.stack([X, Y, Z], -1)
+    m = geo.surface(P, mat, part or geo.frame(seed=seed))
+    if m.face_normals()[:, 1].mean() > 0: m.F = m.F[:, ::-1]
+    m.recompute_normals(angle=89)
+    return m
+
+
+def earth_lip_toe(x0, x1, seed=0, lod=0, back=3.4, top=100.0):
+    """the earth a woven revetment holds back, spilling over its top (to y -7, z ~104) and slumped against its foot (to y -7, z ~6): the
+    same envelope as the plank revetments (y -6.3..3.8, z -2..103), so it closes the parapet and floor joints the planks used to cover"""
+    rng = np.random.RandomState(seed + 900)
+    nx = int(max(4, (x1 - x0) / (4.0 if lod == 0 else 12.0)))
+    xs = np.linspace(x0, x1, nx + 1)
+    out = geo.Mesh()
+    for prof in ([(back + 0.5, top - 4.0), (back - 1.0, top + 0.5), (0.0, top + 3.2), (-4.0, top + 4.0), (-6.8, top + 2.4), (-7.4, top - 0.5)],
+                 [(-7.2, -2.0), (-6.6, 1.6), (-4.5, 4.6), (-1.5, 6.2), (1.5, 5.4), (back - 0.4, 3.0)]):
+        pr = np.array(prof)
+        P = np.zeros((len(xs), len(pr), 3))
+        for i, x in enumerate(xs):
+            w = 1.0 + 0.25 * np.sin(x * 0.11 + seed) + 0.15 * np.sin(x * 0.37 + 2 * seed)
+            j = rng.uniform(-0.4, 0.4, len(pr)) if lod == 0 else 0.0
+            P[i, :, 0] = x
+            P[i, :, 1] = pr[:, 0] + (pr[:, 0] - back) * 0.12 * (w - 1.0) + j
+            P[i, :, 2] = pr[:, 1] + 0.8 * (w - 1.0) * np.sign(pr[:, 1] - 50.0)
+        m = geo.surface(P, 'earth', geo.frame(seed=seed))
+        if m.face_normals()[:, 1].mean() > 0.0: m.F = m.F[:, ::-1]
+        m.recompute_normals(angle=70)
+        out.add(m)
+    return out
+
+
+def revetment_wattle(lod=0, seed=0, length=64):
+    """wattle revetment: withies woven between stakes every ~16 u, earth behind (same footprint as revetment_planks: x +-length/2,
+    trench face at y ~0.3, 96 high)"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    hl = length / 2.0
+    m.add(earth_back(-hl - 2, hl + 2, -2, 100, y=3.4, seed=seed, nx=(6 if lod == 0 else 2) * int(length / 32), nz=12 if lod == 0 else 4))
+    ns = int(round(length / 16.0)); gap = length / ns
+    top = 92.0 + rng.uniform(-2, 2)
+    m.add(earth_lip_toe(-hl - 2, hl + 2, seed, lod))
+    m.add(weave(-hl - 1, hl + 1, 0.0, top, 2.0, gap, lod=lod, seed=seed, part=geo.frame(seed=seed, tone=rng.rand())))
+    for j in range(ns + 1):
+        x = -hl + j * gap + rng.uniform(-1.2, 1.2)
+        m.add(post(x, 1.9, -2, top + rng.uniform(2, 7), r=1.7, seed=seed * 10 + j, lean=(rng.uniform(-1.5, 1.5), rng.uniform(-2, 0)), sides=7, lod=lod))
+    return m
+
+
+def revetment_hurdle(lod=0, seed=0, length=64):
+    """hurdle revetment: portable woven panels (one per 64 u) with heavier end sails sharpened at the foot and a twisted binding
+    along the top, each leaning back a little against the earth and held by two stakes"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    hl = length / 2.0
+    m.add(earth_back(-hl - 2, hl + 2, -2, 100, y=3.6, seed=seed, nx=(6 if lod == 0 else 2) * int(length / 32), nz=12 if lod == 0 else 4))
+    npan = max(1, int(round(length / 64.0))); pw = length / npan
+    m.add(earth_lip_toe(-hl - 2, hl + 2, seed, lod, back=3.6))
+    for k in range(npan):
+        xa = -hl + k * pw + 0.6; xb = xa + pw - 1.2
+        top = 86.0 + rng.uniform(-3, 3)
+        lean = rng.uniform(1.5, 3.0)
+        pm = geo.Mesh()
+        pm.add(weave(xa + 1.5, xb - 1.5, 2.0, top, 0.0, (xb - xa) / 6.0, rowh=3.0, amp=0.8, bulge=1.3, lod=lod, seed=seed * 7 + k,
+                     part=geo.frame(seed=seed + k, tone=0.3 + 0.4 * rng.rand()), phase=rng.rand() * np.pi))
+        for x in (xa + 0.8, xb - 0.8):                            # end sails: heavier rods, pointed below the weave
+            pts = [(x, -0.4, -6.0), (x, -0.4, 0.0), (x, -0.4, top + 1.5)]
+            pm.add(geo.tube(pts, [0.3, 1.5, 1.4], sides=6 if lod == 0 else 4, mat='bark', part=geo.frame(seed=seed * 13 + k, stripped=0.5), caps=True))
+        bind = np.array([(x, -0.6 + 0.35 * np.sin(x * 0.9), top + 0.6 + 0.4 * np.cos(x * 0.9)) for x in np.linspace(xa + 1, xb - 1, 24 if lod == 0 else 8)])
+        pm.add(geo.tube(bind, 1.0, sides=5 if lod == 0 else 3, mat='withy', part=geo.frame(seed=seed * 17 + k), caps=True))
+        pm.transform(geo.rot('x', -lean))                         # top leans back into the earth (+y)
+        pm.V[:, 1] -= 2.6                                         # its top stays in front of the earth (and the map's trench wall at ~4)
+        m.add(pm)
+        for x in (xa + pw * 0.22, xb - pw * 0.22):                # stakes in front holding it
+            m.add(post(x + rng.uniform(-2, 2), -4.7, -2, top - rng.uniform(4, 14), r=1.5, seed=seed * 19 + k * 3 + int(x), lean=(0, rng.uniform(-1, 0)), sides=6, lod=lod))
     return m
 
 
@@ -331,6 +425,12 @@ def specs():
         out[nm] = dict(lods=[fn(0), fn(1)], size=1024, ground=0.0, metal='iron' in nm,
                        shaders={'wood': W_REV, 'bark': S.bark, 'earth': S.earth, 'galv': S.galvanised}, surface='wood',
                        hulls=[np.array([[x, y, z] for x in (-64, 64) for y in (0, 6) for z in (0, 96)])])
+    W_WITHY = lambda c: S.bark(c, char_amount=0.15)
+    for nm, fn in (('revet_wattle', lambda l: revetment_wattle(l, 21)), ('revet_wattle_128', lambda l: revetment_wattle(l, 22, length=128)),
+                   ('revet_hurdle', lambda l: revetment_hurdle(l, 23)), ('revet_hurdle_128', lambda l: revetment_hurdle(l, 24, length=128))):
+        L_ = 128 if nm.endswith('_128') else 64
+        out[nm] = dict(lods=[fn(0), fn(1)], size=1024, ground=0.0, shaders={'withy': W_WITHY, 'bark': S.bark, 'earth': S.earth}, surface='wood',
+                       hulls=[np.array([[x, y, z] for x in (-L_ / 2, L_ / 2) for y in (-3, 4) for z in (0, 96)])])
     out['duckboard_128'] = dict(lods=[duckboard(0, 5, 128), duckboard(1, 5, 128)], size=1024, ground=0.0, shaders={'wood': W_DUCK}, surface='wood',
                                 hulls=[np.array([[x, y, z] for x in (-64, 64) for y in (-11, 11) for z in (0, 4.2)])])
     out['firestep'] = dict(lods=[firestep(0, 1), firestep(1, 1)], size=1024, ground=0.0,
