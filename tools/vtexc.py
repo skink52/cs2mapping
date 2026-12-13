@@ -25,8 +25,8 @@ def _mip_bytes(fmt, w, h):
     if fmt in BCN: return max(1, (w + 3) // 4) * max(1, (h + 3) // 4) * BCN[fmt][1]
     return w * h * 4
 
-def decode(raw, max_px=256):
-    """RGB uint8 array (h, w, 3) of the smallest mip at least max_px wide (or the biggest there is), or None."""
+def decode(raw, max_px=256, rgba=False):
+    """RGB uint8 array (h, w, 3) of the smallest mip at least max_px wide (or the biggest there is), or None. rgba=True keeps alpha (h, w, 4)."""
     fs, hv, rv, bo, bc = struct.unpack_from('<IHHII', raw, 0)
     if hv != 12: return None
     blocks = {}; p = 8 + bo
@@ -72,7 +72,7 @@ def decode(raw, max_px=256):
         co = (o[..., 0] - 128) / s; cg = (o[..., 1] - 128) / s
         a = np.stack([o[..., 3] + co - cg, o[..., 3] + cg, o[..., 3] - co - cg], -1).clip(0, 255).astype(np.uint8)
         return a
-    return a[..., :3]
+    return a if rgba else a[..., :3]
 
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

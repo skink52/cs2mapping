@@ -1031,7 +1031,7 @@ def run(addon, root, passes=None):
     c = Ctx(addon, root)
     vp = os.path.join(c.content, 'maps', addon + '.vmap')
     m = V.Map(vp)
-    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'waterprobe', 'probefix', 'probes', 'radar', 'assets', 'matflags', 'matscroll', 'compat', 'physboxmass', 'origindup', 'droppedio']
+    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'waterprobe', 'probefix', 'probes', 'radar', 'assets', 'matflags', 'matscroll', 'pbr', 'compat', 'physboxmass', 'origindup', 'droppedio']
     c.steps = steps
     if 'merge' in steps: merge_prefabs(m, c)
     vmfp = os.path.join(root, 'source1', 'maps', addon + '.vmf')
@@ -1120,6 +1120,8 @@ def run(addon, root, passes=None):
     if 'texlights' in steps: texlights.run(m, c)     # opt-in: lights.rad texture lights -> F_SELF_ILLUM / light_rect (needs the BSP)
     if 'matflags' in steps: texfix.material_flags(m, c)
     if 'matscroll' in steps: texfix.texture_scroll(m, c)   # after matflags: TextureScroll -> unlit scrolling vmat
+    if 'pbr' in steps:
+        import pbrmatch; pbrmatch.run(m, c)                    # after matflags / matscroll: unlit ones are skipped
     if 'physpush' not in steps and 'dead' in steps and any(m.by_class(*physpush.CLASSES)):
         c.todo.append("the map has %d physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)" % len(m.by_class(*physpush.CLASSES)))
     jp = os.path.join(c.content, 'maps', 'scripts', addon + '_io.js')
