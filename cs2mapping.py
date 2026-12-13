@@ -421,6 +421,16 @@ To list it with the other projects, add a row to the project table in README.md 
   CLAUDE.md:  | {name} | `{rel}/` | `{rel}/NOTES.md`, `README.md` |"""
 
 
+def _rel(path):
+    """path relative to the repo, with / separators; the absolute path when it is not under the repo (on Windows another drive
+    makes os.path.relpath raise: CI's temp folder is on C:, its checkout on D:)"""
+    try:
+        rel = os.path.relpath(path, REPO)
+    except ValueError:
+        return os.path.abspath(path)
+    return os.path.abspath(path) if rel.startswith('..') else rel.replace(os.sep, '/')
+
+
 def new_project(name, addon=None, author=None, dest_root=None):
     """projects/<name>/ from create/starter/: the script, run.py (check / deploy / compile / build), the mock's entities, README with
     the AI disclaimer, NOTES (status), TESTING, and the two licence files. Writes only the new folder; refuses an existing one."""
@@ -459,7 +469,7 @@ def new_project(name, addon=None, author=None, dest_root=None):
     shutil.copyfile(os.path.join(REPO, 'LICENSE-CC-BY-NC-4.0.txt'), os.path.join(tmp, 'LICENSE-CC-BY-NC-4.0.txt'))
     written += ['LICENSE', 'LICENSE-CC-BY-NC-4.0.txt']
     os.rename(tmp, dest)
-    rel = os.path.relpath(dest, REPO).replace(os.sep, '/')
+    rel = _rel(dest)
     print('Made %s/ (%d files): %s' % (rel, len(written), ', '.join(sorted(written))))
     print(NEXT_STEPS.format(rel=rel, addon=addon, name=name))
     return 0

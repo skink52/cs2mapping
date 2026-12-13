@@ -59,5 +59,18 @@ class NewProject(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.root)), ['mg_x'])
 
 
+    def test_project_outside_the_repo_or_on_another_drive(self):
+        from unittest import mock
+        real = os.path.relpath
+        def other_drive(path, start=None):                       # the repo on D:, the new folder on C: (CI's Windows runner)
+            if start == cs2mapping.REPO: raise ValueError("path is on mount 'C:', start on mount 'D:'")
+            return real(path, start)
+        with mock.patch.object(cs2mapping.os.path, 'relpath', side_effect=other_drive):
+            rc, out = self.make('mg_far')
+        self.assertEqual(rc, 0)
+        self.assertIn(os.path.abspath(os.path.join(self.root, 'mg_far')), out)
+        self.assertEqual(cs2mapping._rel(os.path.join(cs2mapping.REPO, 'projects', 'x')), 'projects/x')
+
+
 if __name__ == '__main__':
     unittest.main()
