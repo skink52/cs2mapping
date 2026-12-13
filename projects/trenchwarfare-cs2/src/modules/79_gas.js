@@ -78,7 +78,8 @@ function tickGas(t) {
     }
   }
   // the tint: on while in a cloud, off when out of them all
-  for (const s of inside) { const q = players.get(s); if (q && !gassed.has(s)) { gassed.add(s); hClass(q, "tw_gas", "show", true); } }
+  // (on every pass, not only on entering: the cache sends nothing new, and a HUD reset inside a cloud had left the tint off)
+  for (const s of inside) { const q = players.get(s); gassed.add(s); if (q) hClass(q, "tw_gas", "show", true); }
   for (const s of gassed) if (!inside.has(s)) { gassed.delete(s); const q = players.get(s); if (q) hClass(q, "tw_gas", "show", false); }
 }
 try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }); globalThis.__twDebug.gasStart = gasStart; } catch (e) {}

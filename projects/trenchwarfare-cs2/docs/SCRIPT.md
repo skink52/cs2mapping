@@ -120,8 +120,8 @@ node ../../create/build_script.mjs src/build.json          # build (and --check:
 node test/mock.mjs 32 120                                  # quick run (about 2 s)
 node test/mock.mjs 32 300                                  # coverage table: any feature at 0 fails (16+ players, 300+ s)
 node test/mock.mjs 16 300 fill=1 humans=4                 # bot coverage: 4 humans, bots through the quota; the bot and AI rows fail on 0
-node test/mock.mjs 32 150 scenario=all                     # the 17 scenarios, each in its own process: pass / total
-node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot
+node test/mock.mjs 32 150 scenario=all                     # the 20 scenarios, each in its own process: pass / total
+node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot | gas | weather | hudstuck
 node test/mock.mjs 64 300 humans=32 perf=1,8               # 64 players (32 bots): fails over 1 ms/tick average or 8 ms max
 node test/mock.mjs 64 300 humans=6 perf=1,8                # 64 players, 58 bots, script roles on both sides
 node ../../create/sim_balance.mjs test/balance.json 50 32  # 50 seeded 10-minute windows (about 1.5 min: run under the watchdog)
@@ -169,7 +169,7 @@ From the project folder unless marked; anything over ~2 min under `python C:\sou
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 17 / 17 pass" (`handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 20 / 20 pass" (`hudstuck`: a lost hide of the orders sheet, a deploy that throws, a countdown that never ends and a lost toast hide all clear, docs/HUD.md "Failsafe"; `handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
    are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
    score for him, the next round starts from 0; `barrage`: none in the first minute, the guns of the side behind open on the enemy fire
    trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s; `spot`: an enemy under an aircraft is spotted, a mortar kill on him credits the pilot, a dead man is no longer spotted,

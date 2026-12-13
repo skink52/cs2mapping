@@ -53,6 +53,10 @@ material's `$alpha`.
 `SetHasClass(panelId, cls, on)` (everyone), `SetHasClassForPlayer(slot, panelId, cls, on)`, `SetDialogVariableString` / `SetDialogVariableStringForPlayer` for text
 (`{s:name}` in a Label), `Reset()` / `ResetForPlayer(slot)`, `SetInputCaptureEnabled(slot, on)` + `Instance.OnCustomHudClicked` for clickable buttons.
 Patterns (send only changes, reset on activate/team change, per-tick budgets): [../reference/cs_script-notes.md](../reference/cs_script-notes.md#hud-custom_hud_layout).
+A send-only-changes cache never repeats a hide, so one lost hide leaves a panel up for good (trench warfare's orders sheet, 13 Dec 2026).
+Add a failsafe that hides past the cache whatever the game state rules out (deployed, dead, not flying, a timer long past), and every
+few seconds re-sends the hide of each panel the cache has hidden: `projects/trenchwarfare-cs2/src/modules/40_hud.js` `hudGuard`,
+[docs/HUD.md "Failsafe"](../../projects/trenchwarfare-cs2/docs/HUD.md#failsafe-nothing-stays-on-screen-13-dec-2026).
 Panel types, scoreboard classes and other engine-side limits: [cs2-gotchas, HUD](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop).
 
 ## Generating a game HUD

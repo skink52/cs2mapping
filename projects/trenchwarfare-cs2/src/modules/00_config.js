@@ -26,6 +26,9 @@ const CONFIG = {
   // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
   HUD_COPIES: 12,
   HUD_PACK_BUDGET: 12500,
+  // 40_hud hudGuard (13 Dec 2026, the orders sheet stuck after joining): seconds past the deploy time / in a row before the orders sheet
+  // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
+  HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
   LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn

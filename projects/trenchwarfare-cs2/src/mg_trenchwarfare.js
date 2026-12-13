@@ -31,6 +31,9 @@ const CONFIG = {
   // the copy with the fewest humans; the script keeps its own estimate of each copy under HUD_PACK_BUDGET bytes (parts of a HUD wait past it)
   HUD_COPIES: 12,
   HUD_PACK_BUDGET: 12500,
+  // 40_hud hudGuard (13 Dec 2026, the orders sheet stuck after joining): seconds past the deploy time / in a row before the orders sheet
+  // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
+  HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
   LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
   LOBBY_RESPAWN: 1.5,        // ... and after every respawn
@@ -436,7 +439,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
-                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
+                spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
 
@@ -532,6 +535,7 @@ function hClass(p, id, cls, on) {
   c.ent.SetHasClassForPlayer(p.slot, id, cls, on);
   hudNote(c, id, cls);
   const was = !!r.c[cls]; r.c[cls] = on;
+  if (on && !was) r.since = now();                    // hudGuard's hard stop counts from here
   if (on !== was) { c.bytes += on ? 4 : -4; p.hudOn += on ? 1 : -1; }
   if (cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, on);
 }
@@ -563,6 +567,59 @@ function hudReset(p, leave) {
   }
   p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
 }
+// ------------------------------------------------------------------ failsafe (13 Dec 2026)
+// skink52: the orders sheet ("MORTAR CREW ... Moving up in 0s") stayed on screen after joining. The cache sends only changes, and
+// nothing re-hid the sheet once the player was deployed, so one hide that never took effect (a client still loading, the player moved
+// to another layout copy, a copy not found on the tick the hide was due) left it up for good. hudGuard, run for every human each tick:
+//  - panels the game state rules out are hidden on every copy, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
+//    BRIEF_OVER s past the deploy time or shown BRIEF_MAX s in a row (a hard stop, latched until the next spawn); the flight panels off a
+//    plane; the plotting board off the sight; the gas tint and the prompt while dead;
+//  - timed panels (info card, toast, banner) at most TIMED_OVER s after their time, whatever the cache says;
+//  - every SCRUB s each panel the cache says is hidden is hidden again on his copy (a lost hide);
+//  - RESYNC s after a human's first deploy his whole HUD is reset and redrawn once (what a client still loading lost).
+const HUD_SCRUB = [["tw_brief", "show"], ["tw_info", "show"], ["tw_toast", "show"], ["tw_banner", "show"], ["tw_prompt", "show"], ["tw_target", "show"],
+  ["tw_fly", "show"], ["tw_status", "show"], ["tw_score", "show"], ["tw_gas", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]];
+const HUD_TIMED = { tw_info: "infoUntil", tw_toast: "toastUntil", tw_banner: "bannerUntil" };
+function hudShown(p, id, cls) { const r = p.hud.get(id); return !!(r && r.c[cls || "show"]); }
+function hudLive() {
+  const cs = [];
+  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) cs.push(c); }
+  return cs;
+}
+function hudForceOff(p, id, cls, why) {
+  cls = cls || "show";
+  for (const c of hudLive()) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} }
+  const r = hrec(p, id);
+  if (r.c[cls]) {
+    r.c[cls] = false; p.hudOn--;
+    const c = p.hc >= 0 ? hudCopies[p.hc] : undefined;
+    if (c) { c.bytes -= 4; if (cls === "show" && HUD_KIDS[id] && c.ent) hudKids(p, c, id, false); }
+  } else r.c[cls] = false;
+  stats.hudForced++;
+  if (why && !p.hudSaid) { p.hudSaid = true; Console.Log("[tw] HUD failsafe: " + id + " hidden for slot " + p.slot + " (" + why + ")"); }
+}
+function hudGuard(p, t, alive) {
+  if (p.bot) return;
+  const F = CONFIG.HUD_FAILSAFE;
+  if (p.resyncAt && t >= p.resyncAt) { p.resyncAt = 0; hudReset(p); return; }
+  if (hudShown(p, "tw_brief")) {
+    const r = p.hud.get("tw_brief");
+    if (!alive || p.deployed) hudForceOff(p, "tw_brief", "show");
+    else if (t > p.deployAt + F.BRIEF_OVER) hudForceOff(p, "tw_brief", "show", "deploy overdue");
+    else if (t - (r.since || t) > F.BRIEF_MAX) { p.briefKill = true; hudForceOff(p, "tw_brief", "show", "shown " + F.BRIEF_MAX + " s"); }
+  }
+  if (!p.air) for (const [id, cls] of [["tw_fly", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]]) if (hudShown(p, id, cls)) hudForceOff(p, id, cls, "not flying");
+  if (!p.inSight && hudShown(p, "tw_target")) hudForceOff(p, "tw_target", "show", "not at the table");
+  if (!alive) { if (hudShown(p, "tw_gas")) hudForceOff(p, "tw_gas"); if (hudShown(p, "tw_prompt")) hudForceOff(p, "tw_prompt"); }
+  for (const id in HUD_TIMED) if (hudShown(p, id) && t > (p[HUD_TIMED[id]] || 0) + F.TIMED_OVER) hudForceOff(p, id, "show", "timed out");
+  if (t >= (p.scrubAt || 0)) {
+    p.scrubAt = t + F.SCRUB + (p.slot % 8) * 0.25;       // spread over the server
+    // his own copy only (12 calls per 10 s; the other copies are cleared by hudReset and hudForceOff): the HUD's network traffic
+    const c = p.hc >= 0 ? hudCopy(p.hc) : undefined;
+    if (c) for (const [id, cls] of HUD_SCRUB) { if (!hudShown(p, id, cls)) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} } }
+    stats.hudScrubs++;
+  }
+}
 function toast(p, text, secs) { hText(p, "tw_toast_text", text); p.toastUntil = now() + (secs || 3); }
 function info(p, title, lines, foot, secs) {
   hText(p, "tw_info_title", title);
@@ -587,6 +644,7 @@ function headline(p, msg, secs) {
   const sub = i < 0 ? "" : msg.slice(i + 3);
   banner(p, i < 0 ? msg : msg.slice(0, i), sub.charAt(0).toUpperCase() + sub.slice(1), secs);
 }
+try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; } catch (e) {}
 
 // ---- 50_roles.js
 // 50_roles: roles: crew seats, role choice and requests, loadouts, deploy, uniforms, the streak rifle swap
@@ -1994,7 +2052,8 @@ function tickGas(t) {
     }
   }
   // the tint: on while in a cloud, off when out of them all
-  for (const s of inside) { const q = players.get(s); if (q && !gassed.has(s)) { gassed.add(s); hClass(q, "tw_gas", "show", true); } }
+  // (on every pass, not only on entering: the cache sends nothing new, and a HUD reset inside a cloud had left the tint off)
+  for (const s of inside) { const q = players.get(s); gassed.add(s); if (q) hClass(q, "tw_gas", "show", true); }
   for (const s of gassed) if (!inside.has(s)) { gassed.delete(s); const q = players.get(s); if (q) hClass(q, "tw_gas", "show", false); }
 }
 try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }); globalThis.__twDebug.gasStart = gasStart; } catch (e) {}
@@ -2581,6 +2640,7 @@ function thinkPlayer(s, t, dt) {
     if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
     drawScore(p, t, side);
+    { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
     if (!pawn || !pawn.IsAlive()) { if (p.air) endFlight(p, pawn, true); if (p.inSight) leaveSight(p, pawn); hudIdle(p, t); return; }
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
@@ -2592,7 +2652,8 @@ function thinkPlayer(s, t, dt) {
     let prompt = "";
     if (!p.deployed) {
       if (!p.role) chooseRole(p, pawn, team);
-      hClass(p, "tw_brief", "show", true);
+      // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
+      hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
@@ -2601,7 +2662,19 @@ function thinkPlayer(s, t, dt) {
       hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
-      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; p.tipK = (p.tipK || 0) + 1; deploy(p, pawn); }
+      if (t >= p.deployAt) {
+        hClass(p, "tw_brief", "show", false);
+        const firstDeploy = p.first; p.first = false; p.tipK = (p.tipK || 0) + 1;
+        // a deploy that throws left the player in the briefing room with the sheet redrawn at "0s" every tick: logged, retried each
+        // second with the sheet down, and after 3 failures as a rifleman (the trench always has room)
+        try { deploy(p, pawn); }
+        catch (e) {
+          logErr("deploy " + s, e); stats.deployFails++;
+          p.deployFails = (p.deployFails || 0) + 1; p.deployAt = t + 1;
+          if (p.deployFails >= 3 && p.role !== "infantry") { try { setRole(p, "infantry", team); } catch (e2) {} }
+        }
+        if (p.deployed) { p.deployFails = 0; p.briefKill = false; if (firstDeploy && !p.bot) p.resyncAt = t + CONFIG.HUD_FAILSAFE.RESYNC; }
+      }
       return;
     }
     if (p.air) {
@@ -2699,6 +2772,7 @@ Instance.OnPlayerReset(({ player }) => {
   p.uniformDone = false; p.uniformAt = now() + CONFIG.UNIFORM_DELAY;
   p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
+  p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }

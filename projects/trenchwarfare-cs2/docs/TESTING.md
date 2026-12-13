@@ -147,6 +147,7 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] O2. Plotting board: map, markers on the board, ledger card readable; the status card hidden while it is up. Record: R.
 - [ ] O3. Cockpit: five dials whose needles turn, altimeter and compass read-outs legible, rounds counter, bomb lamps. Record: R.
 - [ ] O4. Fonts: serif and mono text renders (not a fallback font); long lines wrap inside their boxes. Record: R.
+- [ ] O5. HUD failsafe (13 Dec): join, and join again mid-round; the orders sheet goes when you move up and never stays. Console: any `[tw] HUD failsafe:` or `[tw] error in deploy` line means a hide or a deploy failed and the failsafe caught it: note which. Record: R + the console lines.
 
 ## P. Radar
 

@@ -89,6 +89,7 @@ function hClass(p, id, cls, on) {
   c.ent.SetHasClassForPlayer(p.slot, id, cls, on);
   hudNote(c, id, cls);
   const was = !!r.c[cls]; r.c[cls] = on;
+  if (on && !was) r.since = now();                    // hudGuard's hard stop counts from here
   if (on !== was) { c.bytes += on ? 4 : -4; p.hudOn += on ? 1 : -1; }
   if (cls === "show" && HUD_KIDS[id]) hudKids(p, c, id, on);
 }
@@ -120,6 +121,59 @@ function hudReset(p, leave) {
   }
   p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
 }
+// ------------------------------------------------------------------ failsafe (13 Dec 2026)
+// skink52: the orders sheet ("MORTAR CREW ... Moving up in 0s") stayed on screen after joining. The cache sends only changes, and
+// nothing re-hid the sheet once the player was deployed, so one hide that never took effect (a client still loading, the player moved
+// to another layout copy, a copy not found on the tick the hide was due) left it up for good. hudGuard, run for every human each tick:
+//  - panels the game state rules out are hidden on every copy, past the cache: the orders sheet once deployed, dead, HUD_FAILSAFE.
+//    BRIEF_OVER s past the deploy time or shown BRIEF_MAX s in a row (a hard stop, latched until the next spawn); the flight panels off a
+//    plane; the plotting board off the sight; the gas tint and the prompt while dead;
+//  - timed panels (info card, toast, banner) at most TIMED_OVER s after their time, whatever the cache says;
+//  - every SCRUB s each panel the cache says is hidden is hidden again on his copy (a lost hide);
+//  - RESYNC s after a human's first deploy his whole HUD is reset and redrawn once (what a client still loading lost).
+const HUD_SCRUB = [["tw_brief", "show"], ["tw_info", "show"], ["tw_toast", "show"], ["tw_banner", "show"], ["tw_prompt", "show"], ["tw_target", "show"],
+  ["tw_fly", "show"], ["tw_status", "show"], ["tw_score", "show"], ["tw_gas", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]];
+const HUD_TIMED = { tw_info: "infoUntil", tw_toast: "toastUntil", tw_banner: "bannerUntil" };
+function hudShown(p, id, cls) { const r = p.hud.get(id); return !!(r && r.c[cls || "show"]); }
+function hudLive() {
+  const cs = [];
+  for (let k = 0; k < Math.max(1, CONFIG.HUD_COPIES || 1); k++) { const c = hudCopy(k); if (c) cs.push(c); }
+  return cs;
+}
+function hudForceOff(p, id, cls, why) {
+  cls = cls || "show";
+  for (const c of hudLive()) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} }
+  const r = hrec(p, id);
+  if (r.c[cls]) {
+    r.c[cls] = false; p.hudOn--;
+    const c = p.hc >= 0 ? hudCopies[p.hc] : undefined;
+    if (c) { c.bytes -= 4; if (cls === "show" && HUD_KIDS[id] && c.ent) hudKids(p, c, id, false); }
+  } else r.c[cls] = false;
+  stats.hudForced++;
+  if (why && !p.hudSaid) { p.hudSaid = true; Console.Log("[tw] HUD failsafe: " + id + " hidden for slot " + p.slot + " (" + why + ")"); }
+}
+function hudGuard(p, t, alive) {
+  if (p.bot) return;
+  const F = CONFIG.HUD_FAILSAFE;
+  if (p.resyncAt && t >= p.resyncAt) { p.resyncAt = 0; hudReset(p); return; }
+  if (hudShown(p, "tw_brief")) {
+    const r = p.hud.get("tw_brief");
+    if (!alive || p.deployed) hudForceOff(p, "tw_brief", "show");
+    else if (t > p.deployAt + F.BRIEF_OVER) hudForceOff(p, "tw_brief", "show", "deploy overdue");
+    else if (t - (r.since || t) > F.BRIEF_MAX) { p.briefKill = true; hudForceOff(p, "tw_brief", "show", "shown " + F.BRIEF_MAX + " s"); }
+  }
+  if (!p.air) for (const [id, cls] of [["tw_fly", "show"], ["tw_gpip", "on"], ["tw_bring", "on"]]) if (hudShown(p, id, cls)) hudForceOff(p, id, cls, "not flying");
+  if (!p.inSight && hudShown(p, "tw_target")) hudForceOff(p, "tw_target", "show", "not at the table");
+  if (!alive) { if (hudShown(p, "tw_gas")) hudForceOff(p, "tw_gas"); if (hudShown(p, "tw_prompt")) hudForceOff(p, "tw_prompt"); }
+  for (const id in HUD_TIMED) if (hudShown(p, id) && t > (p[HUD_TIMED[id]] || 0) + F.TIMED_OVER) hudForceOff(p, id, "show", "timed out");
+  if (t >= (p.scrubAt || 0)) {
+    p.scrubAt = t + F.SCRUB + (p.slot % 8) * 0.25;       // spread over the server
+    // his own copy only (12 calls per 10 s; the other copies are cleared by hudReset and hudForceOff): the HUD's network traffic
+    const c = p.hc >= 0 ? hudCopy(p.hc) : undefined;
+    if (c) for (const [id, cls] of HUD_SCRUB) { if (!hudShown(p, id, cls)) { try { c.ent.SetHasClassForPlayer(p.slot, id, cls, false); } catch (e) {} } }
+    stats.hudScrubs++;
+  }
+}
 function toast(p, text, secs) { hText(p, "tw_toast_text", text); p.toastUntil = now() + (secs || 3); }
 function info(p, title, lines, foot, secs) {
   hText(p, "tw_info_title", title);
@@ -144,3 +198,4 @@ function headline(p, msg, secs) {
   const sub = i < 0 ? "" : msg.slice(i + 3);
   banner(p, i < 0 ? msg : msg.slice(0, i), sub.charAt(0).toUpperCase() + sub.slice(1), secs);
 }
+try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; } catch (e) {}

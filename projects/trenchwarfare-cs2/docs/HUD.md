@@ -21,6 +21,26 @@ humans, ~21 KB with 22, ~31 KB with 42; most of it texts of panels that were hid
   leaves; it is redrawn from his state on the next tick. Mock: `hudwipe=1` drops sends while a client loads and compares every screen
   with the cache (`screens checked, wrong 0`); a build without the activate reset fails it.
 
+## Failsafe: nothing stays on screen (13 Dec 2026)
+
+skink52 saw the orders sheet ("MORTAR CREW ... Moving up in 0s") stay up after joining. The cache only sends changes, and once a
+player was deployed nothing sent the sheet's hide again, so one hide that never took effect (a client still loading, a copy missing on
+that tick, a deploy that threw and left the player in the briefing room with the sheet redrawn every tick) left it up for good.
+`hudGuard` (40_hud), every tick for every human, sends hides past the cache, on every layout copy (`hudForceOff`), whenever the game
+state rules a panel out; settings `CONFIG.HUD_FAILSAFE`:
+- **orders sheet**: off once deployed or dead; off `BRIEF_OVER` (3) s past the deploy time; a hard stop after `BRIEF_MAX` (20) s shown
+  in a row, latched until the next spawn. The briefing loop no longer shows it past the deploy time or while a failed deploy is retried.
+- **deploy that throws**: logged (`[tw] error in deploy N`), `stats.deployFails`, retried every second with the sheet down; after 3
+  failures the player goes in as a rifleman.
+- **flight panels and sights** off when not flying; **plotting board** off the sight; **gas tint** and **prompt** off while dead;
+  **info card, toast, banner** at most `TIMED_OVER` (2) s past their time.
+- **scrub**: every `SCRUB` (10) s each top-level panel the cache has hidden is hidden again on the player's copy (`stats.hudScrubs`): a lost
+  hide lasts 10 s at most.
+- **resync**: `RESYNC` (2) s after a human's first deploy his whole HUD is reset and redrawn once.
+- The gas tint is re-sent while in a cloud (a HUD reset inside one had left it off).
+Console: `[tw] HUD failsafe: <panel> hidden for slot N (<why>)` once per player; `stats.hudForced`. Mock scenario `hudstuck`: a lost
+hide of the sheet at deploy, a deploy that throws twice, a countdown that never ends, a lost toast hide; each must clear.
+
 ## HUD contract
 
 Every panel id the script writes, how, and the classes it switches. `tools/tw_hud.py` reads the table between the markers and exits 1

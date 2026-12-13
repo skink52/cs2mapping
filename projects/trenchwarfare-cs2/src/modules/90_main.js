@@ -112,6 +112,7 @@ function thinkPlayer(s, t, dt) {
     if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
     drawScore(p, t, side);
+    { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
     if (!pawn || !pawn.IsAlive()) { if (p.air) endFlight(p, pawn, true); if (p.inSight) leaveSight(p, pawn); hudIdle(p, t); return; }
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
@@ -123,7 +124,8 @@ function thinkPlayer(s, t, dt) {
     let prompt = "";
     if (!p.deployed) {
       if (!p.role) chooseRole(p, pawn, team);
-      hClass(p, "tw_brief", "show", true);
+      // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
+      hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
@@ -132,7 +134,19 @@ function thinkPlayer(s, t, dt) {
       hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
-      if (t >= p.deployAt) { hClass(p, "tw_brief", "show", false); p.first = false; p.tipK = (p.tipK || 0) + 1; deploy(p, pawn); }
+      if (t >= p.deployAt) {
+        hClass(p, "tw_brief", "show", false);
+        const firstDeploy = p.first; p.first = false; p.tipK = (p.tipK || 0) + 1;
+        // a deploy that throws left the player in the briefing room with the sheet redrawn at "0s" every tick: logged, retried each
+        // second with the sheet down, and after 3 failures as a rifleman (the trench always has room)
+        try { deploy(p, pawn); }
+        catch (e) {
+          logErr("deploy " + s, e); stats.deployFails++;
+          p.deployFails = (p.deployFails || 0) + 1; p.deployAt = t + 1;
+          if (p.deployFails >= 3 && p.role !== "infantry") { try { setRole(p, "infantry", team); } catch (e2) {} }
+        }
+        if (p.deployed) { p.deployFails = 0; p.briefKill = false; if (firstDeploy && !p.bot) p.resyncAt = t + CONFIG.HUD_FAILSAFE.RESYNC; }
+      }
       return;
     }
     if (p.air) {
@@ -230,6 +244,7 @@ Instance.OnPlayerReset(({ player }) => {
   p.uniformDone = false; p.uniformAt = now() + CONFIG.UNIFORM_DELAY;
   p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
+  p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }

@@ -31,7 +31,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -183,6 +183,7 @@ const groundAt = (x, y) => G.get(Math.floor(x / GC) + ',' + Math.floor(y / GC)) 
 
 // ------------------------------------------------------------------ HUD
 const hudState = new Map();     // slot -> Map(key -> value)
+const dropNext = new Map();     // 'slot|panel.cls' -> hides to lose (scenario hudstuck)
 class Hud extends Ent {
   constructor(...a) { super(...a); this.pk = { ids: new Set(), names: new Set(), table: 0, on: new Map(), text: new Map() }; }
   lost(slot) { const c = ctls[slot]; if (opt.hudwipe && c && !c.bot && !c.ready) { stats.hudLost++; return true; } return false; }   // a client still loading
@@ -192,6 +193,8 @@ class Hud extends Ent {
     if (ctls[slot] && ctls[slot].bot) stats.hudBots++;
     packTable(this.pk, panel, cls);
     if (this.lost(slot)) return;
+    const dk = slot + '|' + panel + '.' + cls;                    // hudstuck: a hide the client never got
+    if (!on && dropNext.get(dk) > 0) { dropNext.set(dk, dropNext.get(dk) - 1); stats.hudDropped = (stats.hudDropped || 0) + 1; return; }
     let s = hudState.get(slot); if (!s) hudState.set(slot, s = new Map()); s.set(panel + '.' + cls, !!on);
     let o = this.pk.on.get(slot); if (!o) this.pk.on.set(slot, o = new Set());
     if (on) o.add(panel + '.' + cls); else o.delete(panel + '.' + cls);
@@ -1490,6 +1493,57 @@ if (SCEN === 'handover') {
   }, 'handover: the script roles did not come up');
 }
 
+if (SCEN === 'hudstuck') {
+  // skink52 13 Dec 2026: the orders sheet stayed up after joining ("Moving up in 0s"). 40_hud hudGuard must take it down whatever happens:
+  // (a) the hide sent at deploy is lost (client): the scrub sends it again; (b) deploy throws: the sheet goes down, the deploy is retried;
+  // (c) the countdown never ends: the hard stop after BRIEF_MAX; (d) a toast whose hide is lost
+  const F = CFG.HUD_FAILSAFE;
+  const on = (c, id) => { const st = hudState.get(c.slot); return !!(st && st.get(id + '.show')); };
+  const kill = (c) => c.pawn.TakeDamage({ damage: 500, damageTypes: DT.FALL });
+  poll(() => humansOf().filter((c) => alive(c) && c.ready && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air).length >= 4, 30, () => {
+    const [a, b, d, e] = humansOf().filter((c) => alive(c) && c.ready && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air);
+    // (a)
+    kill(a);                                     // (armed once the sheet is up: the scrub would use it on the hidden sheet before)
+    poll(() => alive(a) && !PR(a.slot).deployed && on(a, 'tw_brief'), 15, () => dropNext.set(a.slot + '|tw_brief.show', 1), 'hudstuck (a): never back in the briefing room');
+    poll(() => PR(a.slot).deployed && dropNext.get(a.slot + '|tw_brief.show') === 0, 20, () => {
+      if (!on(a, 'tw_brief')) fail('hudstuck (a): the lost hide was not lost (mock)');
+      poll(() => !on(a, 'tw_brief'), F.SCRUB + 3, () => piece('orders sheet: a lost hide is sent again'), 'hudstuck (a): orders sheet stuck on screen after deploy (slot ' + a.slot + ')');
+    }, 'hudstuck (a): never deployed with the hide lost');
+    // (b)
+    let fails = 2; const tp = b.pawn.Teleport;
+    b.pawn.Teleport = function (o) { const pr = PR(b.slot); if (pr && !pr.deployed && fails > 0) { fails--; throw new Error('mock: teleport failed'); } return tp.call(this, o); };
+    kill(b);
+    poll(() => fails === 0, 15, () => {
+      const t0 = time;
+      poll(() => !on(b, 'tw_brief'), F.BRIEF_OVER + 1, () => {
+        poll(() => PR(b.slot).deployed, 10, () => { b.pawn.Teleport = tp; if (!on(b, 'tw_brief')) piece('orders sheet: a failed deploy takes it down and is retried'); else fail('hudstuck (b): sheet up after the retried deploy'); },
+          'hudstuck (b): the failed deploy was never retried');
+      }, 'hudstuck (b): orders sheet stuck after a failed deploy (slot ' + b.slot + ')');
+    }, 'hudstuck (b): the deploy never failed (mock)');
+    // (c)
+    kill(d);
+    poll(() => alive(d) && PR(d.slot) && !PR(d.slot).deployed && on(d, 'tw_brief'), 15, () => {
+      PR(d.slot).deployAt = time + 120;
+      poll(() => !on(d, 'tw_brief'), F.BRIEF_MAX + 3, () => {
+        when(time + 2, () => {
+          if (on(d, 'tw_brief')) fail('hudstuck (c): the orders sheet came back after the hard stop');
+          PR(d.slot).deployAt = time;
+          poll(() => PR(d.slot).deployed, 5, () => piece('orders sheet: hard stop after ' + F.BRIEF_MAX + ' s'), 'hudstuck (c): no deploy after the stall');
+        });
+      }, 'hudstuck (c): orders sheet still up past ' + F.BRIEF_MAX + ' s');
+    }, 'hudstuck (c): never back in the briefing room');
+    // (d)
+    poll(() => on(e, 'tw_toast') === false && PR(e.slot).deployed, 10, () => {
+      const pr = PR(e.slot); dropNext.set(e.slot + '|tw_toast.show', 1);
+      dbg().toast(pr, 'hudstuck test', 1);
+      poll(() => dropNext.get(e.slot + '|tw_toast.show') === 0, 5, () => {
+        if (!on(e, 'tw_toast')) fail('hudstuck (d): toast lost hide not set up');
+        poll(() => !on(e, 'tw_toast'), F.SCRUB + 3, () => piece('toast: a lost hide is sent again'), 'hudstuck (d): toast stuck');
+      }, 'hudstuck (d): toast never hidden');
+    }, 'hudstuck (d): no quiet moment for the toast');
+  }, 'hudstuck: no 4 deployed humans');
+}
+
 // default runs (no scenario): small set pieces so every guard shows in the coverage table
 if (!SCEN && !BAL && botsOf().length + (FILL ? 1 : 0)) leashPieces(150);
 if (!SCEN && !BAL) {
@@ -1589,7 +1643,7 @@ for (let step = 0; step < SECONDS * 64; step++) {
 
 // ------------------------------------------------------------------ report
 const D = dbg(), S = D.stats;
-const errs = stats.msgs.filter((x) => x.includes('[tw] error'));
+const errs = stats.msgs.filter((x) => x.includes('[tw] error') && !x.includes('mock: teleport failed'));   // hudstuck's deploy failure is meant
 for (const e of errs.slice(0, 3)) fail('script error: ' + e.slice(0, 300));
 if (stats.hudBots) fail(stats.hudBots + ' HUD calls for bots');
 if (stats.clockEnds && !SCEN) fail('CS2 ended ' + stats.clockEnds + ' round(s) on its own clock: the script should end every round first');
@@ -1671,7 +1725,7 @@ console.log('HUD pack estimate: fullest of ' + hudList.length + ' layout copies 
             ' humans on it): tables ' + pack.table + ' (' + pack.ids + ' panel ids, ' + pack.names + ' class names), ' + pack.on + ' classes on (' + pack.on * 4 + ' B), texts ' + pack.text +
             ' B; busiest player ' + pack.busiest + ' B; sends held by the script\'s budget ' + (dbg().stats.hudHeld || 0) + ', HUD resets ' + (dbg().stats.hudResets || 0) +
             (opt.hudwipe ? ', sends lost while loading ' + stats.hudLost : '') + '; screens checked ' + stats.screenChecks + ', wrong ' + stats.screenBad);
-if (stats.screenBad) fail('HUD: ' + stats.screenBad + ' screen checks where the client shows something else than the script\'s cache');
+if (stats.screenBad && SCEN !== 'hudstuck') fail('HUD: ' + stats.screenBad + ' screen checks where the client shows something else than the script\'s cache');
 if (pack.max > +(opt.packbudget || 14000)) fail('HUD pack estimate ' + pack.max + ' over ' + (opt.packbudget || 14000) + ' bytes (CS2 crashes near 16 KB)');
 if (opt.packby) console.log('  by panel: ' + Object.entries(pack.by || {}).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, v]) => k + ' ' + v).join(', '));
 if (opt.packbudget && pack.max > +opt.packbudget) fail('HUD pack estimate ' + pack.max + ' over packbudget=' + opt.packbudget);

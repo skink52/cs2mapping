@@ -2,6 +2,18 @@
 
 Read this first when resuming. Newest state at the top.
 
+## Resume here: HUD failsafe, the stuck orders sheet (13 Dec 2026)
+
+skink52: "HUD stuck on screen upon joining map. Need hard delete after X amount of seconds as failsafe; check other possible HUD
+issues" (screenshot: the MORTAR CREW orders sheet at "Moving up in 0s"). The "0s" means the deploy time had passed: either the hide
+was lost (the cache never sends it again) or the deploy threw each tick (logErr catches it, the sheet was redrawn every tick).
+Fix, **simulated** (docs/HUD.md "Failsafe"): `hudGuard` in 40_hud hides, on every layout copy and past the cache, whatever the game
+state rules out (sheet once deployed / dead / 3 s overdue / 20 s shown, flight panels off a plane, plotting board off the sight, gas and
+prompt while dead, timed panels 2 s past their time), re-hides every hidden panel every 10 s, and redraws a human's HUD 2 s after his
+first deploy. A deploy that throws is logged, retried each second with the sheet down, then as a rifleman. The gas tint is re-sent
+while in a cloud. Mock scenario `hudstuck` (20th). In game: TESTING O5; look for `[tw] HUD failsafe:` / `[tw] error in deploy` lines,
+which say which cause it was.
+
 ## Resume here: dawn / dusk, trench dressing, model sweeps, crew-death evidence (11 Dec 2026, afternoon)
 
 skink52's list ("implement these"): dawn / dusk rounds, the remaining model sweeps, the old dressing ideas, the two long-open bugs.
