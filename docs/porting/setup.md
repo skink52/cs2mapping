@@ -77,6 +77,17 @@ C:\source2\                   original addons (creation)
     game\bin\win64\                resourcecompiler.exe, cs_mdl_import.exe (and vpk.signatures, see below)
 ```
 
+### Offloading to another drive (optional)
+
+**One drive is the default and all a PC needs.** Everything above can live on one drive. A second drive is only an option for a PC
+that runs short of space, never a step of the setup.
+
+- The map backups, the store that grows most: `python cs2mapping.py init --offload <folder on the other drive>` (or answer the
+  wizard's offload question) sets `backups` in `cs2mapping.toml` to `<folder>\map_backups`. Nothing is moved; new backups go there.
+- Any other big folder (finished BSPs, extracted models, old archives): move it to the other drive and leave an NTFS junction at the
+  old path (`mklink /J <old path> <new path>`), so every script and doc path still works. Never delete through a junction: remove the
+  link with `rmdir <old path>`, then move the folder back to undo. The section below is one PC's record of doing exactly that.
+
 ### Offloaded to E: (10 Nov 2026, C: was full)
 
 **Specific to skink52's PC; nothing here is needed on another PC.** It records where folders went when one machine ran out of space,
@@ -165,7 +176,8 @@ and what "tested" means for each part: [docs/reference/compatibility.md](../refe
 
 **One settings file, `cs2mapping.toml`** (13 Dec 2026). `python cs2mapping.py init` writes it in the clone's root: it finds CS2
 through Steam's library list (any drive), shows each other path with its default and asks (Enter keeps it; `--yes` or no console
-asks nothing, `--set key=value` gives one, `--mkdirs` makes the missing work folders). `cs2mapping.example.toml` lists every key;
+asks nothing, `--set key=value` gives one, `--mkdirs` makes the missing work folders). Everything stays on one drive unless you choose
+`--offload <folder>` for the map backups ([optional](#offloading-to-another-drive-optional)). `cs2mapping.example.toml` lists every key;
 the real file is git-ignored. `python tools/cs2paths.py` prints each value and where it came from.
 
 Precedence, the same for every key: a tool's own argument, then the environment variable below, then `cs2mapping.toml`, then the

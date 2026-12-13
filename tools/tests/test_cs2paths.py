@@ -100,6 +100,15 @@ class Paths(unittest.TestCase):
         self.assertEqual(cs2paths.file_values(self.file)[1]['source1'], r'D:\other')
         self.assertEqual(cs2paths.file_values(self.file)[1]['cs2_root'], r'D:\Steam\CS2')    # kept from the old file
 
+    def test_init_one_drive_by_default_offload_optional(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(cs2paths, 'detect_cs2', return_value=None):
+            self.assertEqual(cs2mapping.init(self.file), 0)
+        self.assertNotIn('backups', cs2paths.file_values(self.file)[1])              # default: next to the workspace, same drive
+        self.assertIn('one drive', out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(cs2paths, 'detect_cs2', return_value=None):
+            self.assertEqual(cs2mapping.init(self.file, offload=r'E:\cs2_offload', force=True), 0)
+        self.assertEqual(cs2paths.file_values(self.file)[1]['backups'], os.path.join(r'E:\cs2_offload', 'map_backups'))
+
     def test_init_rejects_unknown_key(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(cs2mapping.init(self.file, sets=['nope=1']), 2)

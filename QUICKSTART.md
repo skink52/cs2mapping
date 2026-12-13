@@ -20,6 +20,9 @@ What the toolkit can do, in plain words: [CAPABILITIES.md](CAPABILITIES.md). How
    python cs2mapping.py doctor        what is still missing, each with its download link and the folder it goes in
    ```
 
+   Everything goes on one drive: a second drive is never needed. If the drive is short of space, `init --offload <folder>` puts
+   the map backups on another one ([docs/porting/setup.md](docs/porting/setup.md#offloading-to-another-drive-optional)).
+
    Run doctor again after each install until it says `OK`. For recipe (b) alone, CS2 with its Workshop Tools, Python and (for the
    script checks) Node from <https://nodejs.org/en/download> are enough: doctor's porting problems (BSPSource, CS:GO content) can wait.
 

@@ -9,7 +9,8 @@ A newcomer now goes: `setup.bat` (a `.venv` with one tier of packages) → `pyth
 folder for each) → [QUICKSTART.md](../QUICKSTART.md): (a) port one `.bsp` through autoport, or (b) `python cs2mapping.py new-project
 <name>` and the starter's `run.py check / deploy / compile / build`. Any AI assistant finds the same rules (`AGENTS.md`, `GEMINI.md`,
 `.cursorrules`, `.github/copilot-instructions.md` all point to `CLAUDE.md`), and `docs/reference/ai-workflow.md` has ready-to-paste
-prompts. The README shows how the folders fit (Mermaid) and where each project stands (Status column).
+prompts. Setup assumes one drive; another drive is only an offered option (`init --offload`, skink52, 13 Dec).
+The README shows how the folders fit (Mermaid) and where each project stands (Status column).
 
 How far it was checked: unit tested (`tools/tests/test_cs2paths.py` 9, `test_new_project.py` 3; `test_project_report.py` and the 91
 autoport tests still pass); a generated project simulated (api, tscheck, mock) and its deploy run dry. **Not done here:** a full online

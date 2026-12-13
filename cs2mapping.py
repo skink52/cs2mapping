@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One front door for setting up this PC and for the repo's own checks. Thin: it runs existing scripts and reads the environment.
 
-  python cs2mapping.py init [--yes] [--set key=value ...] [--mkdirs] [--force]
+  python cs2mapping.py init [--yes] [--set key=value ...] [--mkdirs] [--force] [--offload FOLDER]
                                            write cs2mapping.toml, the one settings file (where CS2, the workspace, BSPSource ...
                                            are): CS2 is found through Steam's library list, the rest asked for (Enter keeps the
                                            value shown). --yes, or no console (an AI assistant running it), asks nothing
@@ -257,7 +257,7 @@ def _ask(prompt, default, interactive):
     return a or default
 
 
-def init(out=None, yes=False, force=False, mkdirs=False, sets=()):
+def init(out=None, yes=False, force=False, mkdirs=False, sets=(), offload=None):
     """Write cs2mapping.toml: CS2 found through Steam's library list, the rest from today's defaults, each one asked for (Enter keeps
     it). Without a console (an AI assistant running it) or with --yes nothing is asked. Never overwrites a different file without --force."""
     # both ends a console: Windows reports NUL as a tty, and an AI assistant's shell pipes stdout
@@ -298,6 +298,18 @@ def init(out=None, yes=False, force=False, mkdirs=False, sets=()):
             os.makedirs(v, exist_ok=True); print('             made the folder')
         if v and (v != default(flat) or key in given or key in old or key == 'cs2_root'):
             values[key] = v
+
+    # Everything on one drive is the default and all a PC needs. Another drive is only an option for a PC short of space.
+    if offload is None and 'backups' not in given and 'backups' not in old:
+        offload = _ask('\nOptional, only if this drive is short of space: a folder on another drive for the map backups (the store '
+                       'that grows most), e.g. E:\\cs2_offload. Enter keeps everything on one drive', '', interactive)
+    if offload:
+        values['backups'] = flat['backups'] = os.path.join(offload, 'map_backups')
+        print('  %-10s %s  (offloaded; made on first save)' % ('backups', values['backups']))
+        print('  Other big folders can be moved to that drive too, with a junction left at the old path: '
+              'docs/porting/setup.md "Offloading to another drive".')
+    elif not interactive:
+        print('\nEverything stays on one drive (the default). To put the map backups on another drive: --offload <folder>.')
     if os.path.isfile(out) and old != values and not force:
         if not interactive or _ask('\n%s already exists with other values. Replace it? (y/n)' % out, 'n', True).lower() != 'y':
             print('\nNot written: %s exists with other values (use --force to replace it).' % out); return 1
@@ -486,12 +498,13 @@ def main(argv=None):
     ap.add_argument('--mkdirs', action='store_true', help='init: make the source1 / workspace / backups folders if they are missing')
     ap.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='init: give a setting (repeatable), e.g. --set cs2_root=D:\\Steam\\...')
     ap.add_argument('--out', help='init: write the settings file here instead of the repo root')
+    ap.add_argument('--offload', metavar='FOLDER', help='init, optional: keep the map backups in FOLDER on another drive (only to save space; one drive is the default)')
     ap.add_argument('--addon', help='new-project: the addon folder name, if not the project name')
     ap.add_argument('--author', help="new-project: the copyright holder in LICENSE (default skink52, the repo's standard)")
     a = ap.parse_args(argv)
     py = sys.executable
     if a.cmd == 'init':
-        return init(a.out, a.yes, a.force, a.mkdirs, a.set)
+        return init(a.out, a.yes, a.force, a.mkdirs, a.set, a.offload)
     if a.cmd == 'project-report':
         if not a.project: ap.error('project-report needs a project (python create/context.py --list)')
         rep = project_report(a.project, a.vmap)
