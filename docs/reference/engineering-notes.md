@@ -97,12 +97,15 @@ added and tested safely.
 
 ## Dependencies
 
-Files in [`requirements/`](../../requirements): `porting.txt`, `porting-optional.txt`, `creation.txt`, `models.txt`,
+Files in [`requirements/`](../../requirements): `core.txt` (numpy, Pillow; 13 Dec 2026), `porting.txt`, `porting-optional.txt`, `creation.txt`, `models.txt`,
 `models-optional.txt`, `dev.txt`, and `constraints.txt` (the exact versions last run with). Install one group with the constraints:
 
 ```
 pip install -r requirements/porting.txt -c requirements/constraints.txt
 ```
+
+Or `setup.bat [core|porting|creation|models|all]` / `sh setup.sh ...` in the repo root (13 Dec 2026): the same installs into a `.venv`
+there (git-ignored), then `cs2mapping.py doctor`.
 
 What the audit found:
 

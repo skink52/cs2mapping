@@ -13,6 +13,7 @@ Everything skink52 and Claude have worked out about **making Counter-Strike 2 ma
 > description. Multi-game and scripted maps need the most. The tools list what they could not check; they cannot see the map.
 
 **New here? Read [CAPABILITIES.md](CAPABILITIES.md)** — a plain-language list of everything this toolkit can do, no coding knowledge needed.
+To set up a PC: `setup.bat` (Python environment and packages), then `python cs2mapping.py init` and `python cs2mapping.py doctor` ([setup](docs/porting/setup.md#requirements)).
 
 ## Porting CS:GO maps to CS2
 

@@ -132,6 +132,12 @@ Removing a link (`rmdir` on the link only) is safe; deleting files inside a link
 
 ## Requirements
 
+**Quick start on a new PC:** in the clone, run `setup.bat` (or `sh setup.sh`): it makes a Python environment, `.venv`, and installs
+one tier of [requirements/](../../requirements) into it: `core` (numpy, Pillow), `porting` (the default: adds scipy), `creation`,
+`models`, or `all` (with the optional extras and the test list). Then `.venv\Scripts\python.exe cs2mapping.py init` (where CS2 and the
+work folders are) and `... cs2mapping.py doctor` (what is still missing, with download links). Run the tools with that Python, or
+run `.venv\Scripts\activate` first. A PC that already has the packages in its main Python (skink52's) needs none of this.
+
 Required on the PC for porting:
 
 | What | Why |

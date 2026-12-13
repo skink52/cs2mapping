@@ -1,0 +1,5 @@
+# Core: what nearly every tool imports (numpy for geometry, Pillow for images). cs2mapping.py, autoport/ and ci/ need nothing at all.
+# The other lists add to this: porting.txt and creation.txt add scipy; models.txt is exactly this.
+#   pip install -r requirements/core.txt -c requirements/constraints.txt      (or: setup.bat core)
+numpy
+Pillow
