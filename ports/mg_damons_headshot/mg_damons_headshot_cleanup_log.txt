@@ -285,3 +285,7 @@ Follow-up pass (2026-12-13): probefill, probedetail, colorcorrect, lightcal
 - pbr: 111 ported materials given CS2 surface values: 4 by CS2 name, 51 by surface family, 56 importer default; 26 with CS:GO shine (2 per-texel masks), 34 normal maps restored, metallic: none
 - pbr: matched by CS2 name: dust_kasbah_windows_01, dumpster, pipeset08d_128_001a, acvent01
 - TO CHECK: pbr: two-layer blend materials left as they are: blend_sandhighway_01
+
+== stage D pbr (13 Dec 2026)
+- pbr: 0 ported materials given CS2 surface values: 0 by CS2 name, 0 by surface family, 0 importer default; 0 with CS:GO shine (0 per-texel masks), 0 normal maps restored, metallic: none; 1 two-layer blends
+- pbr: 50 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 5 detail textures restored

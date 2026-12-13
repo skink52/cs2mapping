@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Compiled 13 Dec 2026 (full build with lighting, autoport `built`); not seen in game |
+| Status | Compiled 13 Dec 2026 18:17 (full build with lighting after the pbr surface values / surface properties / detail textures, autoport `built`, 285 compiled 0 failed); not seen in game, skink52 to review |
 | Original | mg_damons_headshot_b2 by Damon ([CS:GO Workshop 1738856638](https://steamcommunity.com/sharedfiles/filedetails/?id=1738856638)) |
 | Other CS2 versions | Damon's own [MG Damons Headshot](https://steamcommunity.com/sharedfiles/filedetails/?id=3090078601) (2023; comments report it broken); community `mg_damons_headshot_contest` ([3564683826](https://steamcommunity.com/sharedfiles/filedetails/?id=3564683826), [3479131532](https://steamcommunity.com/sharedfiles/filedetails/?id=3479131532)). Ported anyway at skink52's request. |
 | Imported | 2026-12-13 |
@@ -60,7 +60,9 @@ rename it finds no map (`autoport.py` drops a name that is also a rename key bef
     `$surfaceprop` family's CS2 median, 56 had no match and got the importer's 0.96. 26 kept CS:GO's `$envmap` / `$phong` shine as lower
     roughness (the airride boxes 0.75, metal gibs and shadowstarref 0.30), 2 as a per-texel mask (venice_brick_ground_1b,
     tile_floor01); 34 `$bumpmap`s restored. Nothing made metallic. Originals backed up in
-    `C:\source1\cs2port\work\backups\mg_damons_headshot_pbr_20261213`. blend_sandhighway_01 (two layers) left as it was.
+    `C:\source1\cs2port\work\backups\mg_damons_headshot_pbr_20261213`. blend_sandhighway_01 (two layers) left as it was at first; the second run gave it per-layer roughness (concrete / dirt 0.96).
+    Second run (pbr part 2): 50 materials got their CS:GO surface property back (footsteps, impacts, bullet penetration), 5 brush
+    materials their noise / concrete detail texture. Then a full build.
 
 ## Open / to check
 
@@ -69,5 +71,5 @@ rename it finds no map (`autoport.py` drops a name that is also a rename key bef
 - `!activator AddOutput solid 4` on the spawn-room triggers was left; CS2 rejects it ("bad string"). Its purpose in CS:GO is unknown.
 - `mp_roundtime 10` and `mp_solid_teammates 0` are the pipeline's round defaults; the CS:GO map set neither.
 - The scrolling road arrows and water are full bright, not lit.
-- Surface values (pbr): look for anything that turned too shiny or too flat against CS:GO, mainly the airride boxes and buildings and tile_floor01.
+- Surface properties: walk / shoot a few surfaces (metal, wood, brick) and listen. Surface values (pbr): look for anything that turned too shiny or too flat against CS:GO, mainly the airride boxes and buildings and tile_floor01.
 - Loading-screen images: none yet.

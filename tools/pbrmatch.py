@@ -70,7 +70,7 @@ def parse_dump(path):
         out.append(d)
     return out
 
-def build_index(dump, pak_dir, out):
+def build_index(dump, pak_dir, out, surf=None):
     """dump: Source2Viewer-CLI -i <pak01_dir.vpk> -e vmat_c -f materials/ -b DATA > dump.txt (4 s for all 8,600 materials)."""
     import vpk, vtexc
     v = vpk.VPK(pak_dir); d = os.path.dirname(pak_dir); stem = os.path.basename(pak_dir)[:-8]
@@ -108,7 +108,7 @@ def build_index(dump, pak_dir, out):
         fams[fam] = {'n': len(rs), 'rough': round(statistics.median(r['rough'] for r in rs), 3),
                      'metal': round(statistics.median(r['metal'] for r in rs), 3),
                      'metallic_share': round(sum(r['metal'] > 0.5 for r in rs) / len(rs), 3)}
-    json.dump({'rows': rows, 'families': fams}, open(out, 'w'), indent=0)
+    json.dump({'rows': rows, 'families': fams, 'surfaceprops': surf or []}, open(out, 'w'), indent=0)
     print('%d stock materials indexed (%d read) -> %s' % (len(rows), len(mats), out))
     for f, s in sorted(fams.items(), key=lambda x: -x[1]['n']): print('  %-9s n=%-5d rough %.2f  metal %.2f  metallic %.0f%%' % (f, s['n'], s['rough'], s['metal'], 100 * s['metallic_share']))
 
@@ -122,23 +122,30 @@ def ensure_index(index_path, pak=CS2_PAK, s2v=S2V):
     About 2 minutes. Returns None when the index is ready, else why not (an old index is still used if the rebuild fails)."""
     import subprocess
     have = os.path.exists(index_path)
-    if have and (not os.path.exists(pak) or os.path.getmtime(index_path) >= os.path.getmtime(pak)): return None
+    if have and (not os.path.exists(pak) or os.path.getmtime(index_path) >= os.path.getmtime(pak)) and _has_surf(index_path): return None
     if not (os.path.exists(pak) and os.path.exists(s2v)):
         return None if have else 'needs %s and %s (set S2V_CLI / CS2_PAK)' % (s2v, pak)
     dump = index_path + '.dump.txt'
     try:
         with open(dump, 'wb') as f:
             subprocess.run([s2v, '-i', pak, '-e', 'vmat_c', '-f', 'materials/', '-b', 'DATA'], stdout=f, stderr=subprocess.STDOUT, timeout=900, check=True)
-        build_index(dump, pak, index_path + '.tmp'); os.replace(index_path + '.tmp', index_path)
+        vs = subprocess.run([s2v, '-i', pak, '-f', 'surfaceproperties/surfaceproperties.vsurf_c', '-b', 'DATA'], capture_output=True, timeout=300)
+        surf = sorted(set(re.findall(r'surfacePropertyName = "([^"]+)"', vs.stdout.decode('utf-8', 'replace'))))
+        build_index(dump, pak, index_path + '.tmp', surf); os.replace(index_path + '.tmp', index_path)
     except Exception as ex:
         return None if have else 'building it failed: %s' % ex
     finally:
         if os.path.exists(dump): os.remove(dump)
     return None
 
+def _has_surf(path):
+    try: return bool(json.load(open(path)).get('surfaceprops'))
+    except ValueError: return False
+
 class Index:
     def __init__(s, path):
         d = json.load(open(path)); s.rows = d['rows']; s.fams = d['families']
+        s.surf = {x.lower(): x for x in d.get('surfaceprops', [])}
         s.by_stem = {}
         for r in s.rows:
             for st in r['stems']: s.by_stem.setdefault(st, []).append(r)
@@ -220,7 +227,46 @@ def _mask_rough(c, kv, mask, r_full, s, rel_base):
     b = io.BytesIO(); out.save(b, 'PNG'); c.write(rel, b.getvalue())
     return rel
 
+# CS:GO surface property -> CS2 when CS2 has no property of that name: by family (CS2 names from surfaceproperties.vsurf)
+FAMILY_SURF = {'metal': 'metal', 'wood': 'Wood', 'brick': 'brick', 'concrete': 'concrete', 'plaster': 'plaster', 'tile': 'tile',
+               'rock': 'rock', 'dirt': 'dirt', 'glass': 'glass', 'cloth': 'carpet', 'plastic': 'plastic', 'rubber': 'rubber', 'water': 'water'}
+
+def cs2_surface(sp, names):
+    """CS:GO $surfaceprop -> the CS2 surface property name (CS2's spelling), or None for default / unknown."""
+    if not sp or sp.lower() == 'default': return None
+    hit = names.get(sp.lower())
+    if hit: return hit
+    f = FAMILY_SURF.get(family(sp))
+    return names.get(f.lower(), f) if f else None
+
+def _add_sysattr(txt, key, value):
+    """Put `key value` in the material's SystemAttributes block (made if missing), in the file's own quoting style."""
+    quoted = bool(re.search(r'(?im)^\s*"shader"', txt))
+    q = (lambda k, v: '"%s"\t\t"%s"' % (k, v)) if quoted else (lambda k, v: '%s "%s"' % (k, v))
+    m = re.search(r'(?im)^(\s*)"?SystemAttributes"?\s*\n\s*\{', txt)
+    if m: return txt[:m.end()] + '\n%s\t%s' % (m.group(1), q(key, value)) + txt[m.end():]
+    end = txt.rstrip().rfind('}')                                         # the Layer0 block's closing brace
+    blk = '\t%s\n\t{\n\t\t%s\n\t}\n' % ('"SystemAttributes"' if quoted else 'SystemAttributes', q(key, value))
+    return txt[:end] + blk + txt[end:]
+
+def _num_pair(v, default):
+    nums = re.findall(r'[-\d.]+', v or '')
+    if not nums: return default
+    return (float(nums[0]), float(nums[1] if len(nums) > 1 else nums[0]))
+
+def surface_values(ix, mat, kv, sp_key='$surfaceprop', with_cue=True):
+    """(roughness, metalness, why, hit, cue) for one material / layer from the index and the CS:GO keys (no mask textures)."""
+    hit = ix.by_name(mat, kv.get('$basetexture')) if sp_key == '$surfaceprop' else None
+    fam = family(kv.get(sp_key)); metal = 0.0
+    if hit: rough = hit['rough']; metal = hit['metal']; why = 'name %s' % hit['path']
+    elif fam in ix.fams: rough = ix.fams[fam]['rough']; why = 'family %s (%d stock)' % (fam, ix.fams[fam]['n'])
+    else: rough = S1_ROUGH; why = 'no CS2 match: importer default'
+    cu = cue('', kv) if with_cue else None
+    return rough, metal, why, hit, cu
+
 def run(m, c, index_path=None, apply_normals=True):
+    """Every ported vmat with a CS:GO vmt, in one pass, each part only where it is still missing (so reruns change nothing):
+    surface property, detail texture, normal map, roughness / metalness (one-layer and two-layer materials)."""
     import assets
     from texfix import load_vmt
     index_path = index_path or os.path.join(c.root, 'vpk', 'cs2_pbr_index.json')
@@ -231,19 +277,55 @@ def run(m, c, index_path=None, apply_normals=True):
     for dp, _, fs in os.walk(os.path.join(c.content, 'materials')):      # model materials too: props were ported with the map
         for f in fs:
             if f.endswith('.vmat'): mats.add(os.path.relpath(os.path.join(dp, f), c.content).replace(os.sep, '/').lower())
-    stats = {'name': [], 'family': [], 'cue': [], 'mask': [], 'normal': [], 'metal': [], 's1': [], 'layered': []}
+    stats = {k: [] for k in ('name', 'family', 'cue', 'mask', 'normal', 'metal', 's1', 'layered', 'surf', 'surf_unknown', 'detail', 'detail_mode')}
     for mat in sorted(mats):
         if not mat.endswith('.vmat') or mat.startswith('materials/tools/') or mat.startswith('materials/dev/'): continue
         txt = _vmat_text(c, mat)
-        if txt is None or '_pbrrough' in txt or '// pbr:' in txt: continue
-        sh = (_get(txt, 'shader') or '').lower()
-        if any(x in sh for x in ('unlit', 'water', 'sky', 'overlay', 'glass', 'refract', 'decal')): continue
-        if re.search(r'(?i)TextureLayer\dColor', txt): stats['layered'].append(os.path.basename(mat)[:-5]); continue
-        rough_now = (_get(txt, 'TextureRoughness') or '').replace('\\', '/').lower()
-        if rough_now and not rough_now.endswith(DEFAULT_ROUGH) and not rough_now.startswith('['): continue   # a real roughness map: leave it
+        if txt is None: continue
         shader, kv = load_vmt(c, mat[:-5] + '.vmt')
         if not kv: continue
-        base = os.path.basename(mat)[:-5]; new = txt; why = []
+        sh = (_get(txt, 'shader') or '').lower()
+        base = os.path.basename(mat)[:-5]; new = txt; extra = []
+        # surface property (footsteps, bullet impacts, bullet penetration): every shader, unlit ones still collide
+        if not re.search(r'(?i)PhysicsSurfaceProperties"?\s', new) and kv.get('$surfaceprop'):
+            sp = cs2_surface(kv['$surfaceprop'], ix.surf)
+            if sp:
+                new = _add_sysattr(new, 'PhysicsSurfaceProperties', sp); extra.append('surface ' + sp)
+                stats['surf'].append('%s %s' % (base, sp) if sp.lower() != kv['$surfaceprop'].lower() else base)
+            elif kv['$surfaceprop'].lower() != 'default': stats['surf_unknown'].append('%s (%s)' % (base, kv['$surfaceprop']))
+        if any(x in sh for x in ('unlit', 'water', 'sky', 'overlay', 'glass', 'refract', 'decal')):
+            if new != txt: c.write(mat, new)
+            continue
+        # detail texture (CS:GO $detail, mod2x only: $detailblendmode 0 = F_DETAIL_TEXTURE 1, as Valve's importer writes it)
+        if kv.get('$detail') and ('csgo_complex' in sh or 'csgo_vertexlitgeneric' in sh) and not re.search(r'(?i)TextureDetail"?\s', new):
+            mode = (kv.get('$detailblendmode') or '0').strip()
+            if mode != '0': stats['detail_mode'].append('%s (mode %s)' % (base, mode))
+            elif c.src:
+                d = assets.convert_texture(c, c.src, kv['$detail'])
+                if d:
+                    sx, sy = _num_pair(kv.get('$detailscale'), (4.0, 4.0))
+                    bf = _num_pair(kv.get('$detailblendfactor'), (1.0, 1.0))[0]
+                    for k, v in (('F_DETAIL_TEXTURE', '1'), ('TextureDetail', d.replace('/', '\\')), ('g_vDetailTexCoordScale', '[%g %g]' % (sx, sy)),
+                                 ('g_flDetailBlendFactor', '%g' % bf)):
+                        new = _set(new, k, v)
+                    stats['detail'].append(base); extra.append('detail ' + os.path.basename(d))
+        if extra: new = re.sub(r'(?m)\A', '// pbr+: %s\n' % '; '.join(extra), new, count=1)
+        # two-layer blend materials: each layer's roughness from its own surface property, CS:GO shine on both
+        if re.search(r'(?i)TextureLayer\dColor', new):
+            if '// pbr:' not in new and re.search(r'(?i)TextureLayer1Roughness"?\s+"[^"]*default_rough', new):
+                why = []
+                for n, spk in ((1, '$surfaceprop'), (2, '$surfaceprop2' if kv.get('$surfaceprop2') else '$surfaceprop')):
+                    rough, _, w, _, cu = surface_values(ix, mat, kv, spk)
+                    if cu: rough = min(rough, cu[1]); w += '; CS:GO shine %.2f' % cu[0]
+                    new = _set(new, 'TextureLayer%dRoughness' % n, '[%.3f %.3f %.3f 0.000]' % ((rough,) * 3)); why.append('layer %d %s' % (n, w))
+                new = re.sub(r'(?m)\A', '// pbr: %s\n' % '; '.join(why), new, count=1); stats['layered'].append(base)
+            if new != txt: c.write(mat, new)
+            continue
+        rough_now = (_get(new, 'TextureRoughness') or '').replace('\\', '/').lower()
+        if '// pbr:' in new or '_pbrrough' in new or (rough_now and not rough_now.endswith(DEFAULT_ROUGH) and not rough_now.startswith('[')):
+            if new != txt: c.write(mat, new)                                # done before, or a real roughness map: leave the values
+            continue
+        why = []
         # normal map
         nrm = (_get(new, 'TextureNormal') or '').lower()
         if apply_normals and kv.get('$bumpmap') and (not nrm or 'default_normal' in nrm or nrm.startswith('[')):
@@ -251,16 +333,9 @@ def run(m, c, index_path=None, apply_normals=True):
             if r:
                 new = _set(new, 'TextureNormal', r.replace('/', '\\')); stats['normal'].append(base); why.append('normal ' + os.path.basename(r))
         # roughness / metalness
-        hit = ix.by_name(mat, kv.get('$basetexture'))
+        rough, metal, w, hit, cu = surface_values(ix, mat, kv)
+        why.append(w); stats['name' if hit else 'family' if w.startswith('family') else 's1'].append(base)
         fam = family(kv.get('$surfaceprop'))
-        cu = cue(shader, kv)
-        metal = 0.0
-        if hit:
-            rough = hit['rough']; metal = hit['metal']; stats['name'].append(base); why.append('name %s' % hit['path'])
-        elif fam in ix.fams:
-            rough = ix.fams[fam]['rough']; stats['family'].append(base); why.append('family %s (%d stock)' % (fam, ix.fams[fam]['n']))
-        else:
-            rough = S1_ROUGH; stats['s1'].append(base); why.append('no CS2 match: importer default')
         rough_val = '[%.3f %.3f %.3f 0.000]' % ((rough,) * 3)
         if cu:
             s, r_full, mask = cu
@@ -279,11 +354,15 @@ def run(m, c, index_path=None, apply_normals=True):
         if new != txt: c.write(mat, new)
     n = sum(len(stats[k]) for k in ('name', 'family', 's1'))
     c.log.append('pbr: %d ported materials given CS2 surface values: %d by CS2 name, %d by surface family, %d importer default; '
-                 '%d with CS:GO shine (%d per-texel masks), %d normal maps restored, metallic: %s'
+                 '%d with CS:GO shine (%d per-texel masks), %d normal maps restored, metallic: %s; %d two-layer blends'
                  % (n, len(stats['name']), len(stats['family']), len(stats['s1']), len(stats['cue']), len(stats['mask']),
-                    len(stats['normal']), ', '.join(stats['metal']) or 'none'))
+                    len(stats['normal']), ', '.join(stats['metal']) or 'none', len(stats['layered'])))
+    c.log.append('pbr: %d surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration)%s; %d detail textures restored'
+                 % (len(stats['surf']), (': renamed ' + ', '.join(x for x in stats['surf'] if ' ' in x)) if any(' ' in x for x in stats['surf']) else '',
+                    len(stats['detail'])))
     if stats['name']: c.log.append('pbr: matched by CS2 name: ' + ', '.join(stats['name']))
-    if stats['layered']: c.log.append('pbr: two-layer blend materials left as they are: ' + ', '.join(stats['layered']))
+    if stats['surf_unknown']: c.log.append('pbr: CS:GO surface properties with no CS2 equivalent (left default): ' + ', '.join(stats['surf_unknown']))
+    if stats['detail_mode']: c.log.append('pbr: detail textures with a blend mode other than mod2x left out: ' + ', '.join(stats['detail_mode']))
 
 def show(index_path, name):
     ix = Index(index_path); hit = ix.by_name(name, name)

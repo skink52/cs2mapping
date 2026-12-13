@@ -49,6 +49,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Missing textures rebuilt from CS:GO's own files, water swapped for CS2 water, anything unrecoverable swapped for the closest CS2 texture and flagged.
 - CS2 textures that Valve shipped broken (they show the pink error texture) replaced with the map's original CS:GO version.
 - Ported textures given the surface values of their closest CS2 equivalent (how rough or metallic they are), plus their CS:GO shine and bump maps back, so CS2's lighting treats them as CS:GO did instead of giving everything the same satin sheen.
+- Ported surfaces keep what they're made of, so a metal floor sounds like metal underfoot, sparks like metal when shot and lets bullets through like metal. Their fine detail textures (the grain on brick and concrete) are kept too.
 - Transparent textures (fences, glass, decals) that came through solid made transparent again; glowing/additive and double-sided textures restored.
 - Decals and overlays: correct size, position and orientation on the wall, with transparent backgrounds.
 - Texture alignment and scale on brushes repaired where the importer got it wrong.
