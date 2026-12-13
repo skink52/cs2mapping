@@ -158,7 +158,7 @@ foreach ($q in $queue) {
         $spec_in = (($dir -replace '\\', '/') + '/' + $pat).ToLower()
         & $RC -r -i $spec_in -nop4 -quiet 2>&1 | ForEach-Object { "$_" } | Add-Content -Path $alog
     }
-    $bad = @(); $unused = @(); $novmap = $false
+    $bad = @(); $unused = @(); $stale = @(); $novmap = $false
     # only materials the map uses (or model materials) are fatal; leftovers nothing references are reported and skipped
     # the map being built plus the prefabs it still references (a collapsed import's old prefab files don't count)
     if (Test-Path $vmap) { $vtext = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($vmap)).ToLower() } else { $vtext = ''; $novmap = $true }   # assets-only with no vmap: every uncompiled material counts
@@ -171,7 +171,15 @@ foreach ($q in $queue) {
         $c = Join-Path $CS2 "game\csgo_addons\$addon\${rel}_c"
         $key = ($rel -replace '\\', '/').ToLower()
         if (-not (Test-Path $c)) { if ($novmap -or $vtext.Contains($key) -or $key.StartsWith('materials/models/')) { $bad += $rel } else { $unused += $rel } }
-        elseif ((Get-Item $c).LastWriteTime -lt $_.LastWriteTime) { Write-Host "     note: $rel compiled file is older than the source (compiler judged it up to date)" -ForegroundColor Yellow }
+        elseif ((Get-Item $c).LastWriteTime -lt $_.LastWriteTime) { $stale += $_.FullName }
+    }
+    # a material whose compiled file is older than its source (the compiler judged it up to date) is force-compiled, with its textures,
+    # so lighting never bakes against stale roughness / normals / colour; one that still won't update is reported
+    foreach ($s in $stale) {
+        & $RC -fshallow2 -i (($s -replace '\\', '/').ToLower()) -nop4 -quiet 2>&1 | ForEach-Object { "$_" } | Add-Content -Path $alog
+        $rel = $s.Substring($content.Length).TrimStart('\'); $c = Join-Path $CS2 "game\csgo_addons\$addon\${rel}_c"
+        if ((Test-Path $c) -and (Get-Item $c).LastWriteTime -ge (Get-Item $s).LastWriteTime) { Write-Host "     $rel was stale: force-compiled" -ForegroundColor DarkGray }
+        else { Write-Host "     note: $rel compiled file is still older than the source after a forced compile (see logs\${addon}_assets.log)" -ForegroundColor Yellow }
     }
     if ($unused.Count) {
         Write-Host "     note: not compiled but no vmap uses them (left out of the build):" -ForegroundColor Yellow
