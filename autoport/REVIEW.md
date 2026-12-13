@@ -16,7 +16,7 @@ python C:\source1\cs2port\autoport\autoport.py review show <addon>
 
 1. Read the repo's `CLAUDE.md` and `docs/porting/pipeline.md`.
 2. For each held item, fix it or decide it doesn't matter. Hammer and CS2 must be closed, and back up a `.vmap` before editing it.
-3. Tools run from `C:\source1\cs2port\tools` with root `C:\source1\cs2port\work`, where `content\<addon>` is a junction to the real addon. Never delete through it. Most tools write to `work\out\<addon>`; copy that back with `python C:\source1\cs2port\autoport\pclocal.py apply <addon>`.
+3. Tools run from `C:\source1\cs2port\tools` with root `C:\source1\cs2port\work`, where `content\<addon>` is a junction to the real addon. Never delete through it. Most tools write to `work\out\<addon>`; copy that back with `python C:\source1\cs2port\autoport\pclocal.py apply <addon>`. **`apply` copies every file in `work\out\<addon>` that differs, including the io script stage C wrote there**: a script you edited in the addon after stage C goes back to the stage C version (mg_damons_headshot, 13 Dec 2026). Edit scripts after the last `apply`, or put your copy in `work\out` too.
 4. Tell the pipeline. The note is required and goes in the log, so say what you did:
 
 | Command | Use it when |

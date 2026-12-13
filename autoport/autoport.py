@@ -17,7 +17,10 @@ import pclocal, ports, vmapedit as V, assets, watervol, profiles, review, launch
 
 SPAWNS = ('info_player_terrorist', 'info_player_counterterrorist')
 MIN_VIS_AIR = 0.1   # billion cubic units; the smallest real map logged so far has 0.9
-BUILD_NOISE = {'scripts/detail_prop_types.vdata_c'}   # in every build log on the PC, working maps included
+BUILD_NOISE = {'scripts/detail_prop_types.vdata_c',   # in every build log on the PC, working maps included
+               # CS2's own stock inferno bookshelf (models/props/de_inferno/hr_i/book_shelf_a) material metal.vmat points at a texture
+               # the game doesn't ship: every map using that prop logs it (mg_damons_headshot, 13 Dec 2026)
+               'materials/metal/hr_metal/inferno/metal_a_color_psd_10dd4fee.vtex_c'}
 # TO CHECK text -> stage_d pass that deals with it. Anything fixed here is left off the cleanup list.
 AUTO_PASSES = [(r'projection depth', 'overlaydepth'), (r'probecover adds volumes', 'probecover'), (r'game_ui', 'gameui'), (r'origindup', 'origindup')]
 AGENT_PROMPT = 'We\'re on autoport review. Read cs2mapping/autoport/REVIEW.md, then run: python C:\\source1\\cs2port\\autoport\\autoport.py review list, and work through the held maps.'
@@ -657,7 +660,9 @@ def main():
     interactive = not a.maps
     names_in = launch.read_map_list() if interactive else a.maps
     names = dict(i.split('=', 1) for i in names_in if '=' in i and not os.path.exists(i))
-    bsps, not_found = launch.resolve([i for i in names_in if i.split('=')[0] not in names], interactive)
+    # a bspname=addon token is resolved by its bspname (it used to be dropped, so "x=y" alone found no map)
+    bsps, not_found = launch.resolve([i.split('=', 1)[0] if i in names_in and '=' in i and not os.path.exists(i) else i
+                                      for i in names_in], interactive)
     if not bsps:
         print('No maps found: %s' % ', '.join(not_found)); return 1
     print('Checking %d map%s...' % (len(bsps), '' if len(bsps) == 1 else 's'), flush=True)

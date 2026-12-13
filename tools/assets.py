@@ -197,8 +197,11 @@ def fix_materials(m, c, cs2_vpk, csgo_vpk, csgo_archives):
     stubs = stub_materials(c)
     rebuilt, swapped, substituted, stuck, blends = [], [], [], [], []
     WATER = 'materials/anubis/anubis_water_canal.vmat'   # skink52's default since 2 Nov 2026 (was liquids/nuke_water)
+    BROKEN_STOCK_WATER = {'materials/dev/dev_water2.vmat'}   # broken in CS2 itself: no g_tColor, a texture CS2 doesn't ship (13 Dec 2026)
     for mat in sorted(used):
         if not mat.endswith('.vmat') or mat.startswith('materials/tools/'): continue
+        if mat in BROKEN_STOCK_WATER and not c.exists(mat):
+            replace_material(m, mat, WATER); swapped.append('%s -> %s (broken stock CS2 material)' % (mat, WATER)); continue
         if (mat in stock and mat not in stubs) or c.exists(mat): continue
         vmt = mat[:-5] + '.vmt'
         shader, kv = load_vmt(src, vmt) if src.has(vmt) else (None, None)

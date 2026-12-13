@@ -1,0 +1,287 @@
+CS2 post-import clean - mg_damons_headshot (2026-12-13)
+
+- collapsed 6 prefabs into the map, world offsets kept: mg_damons_headshot_gameplay.vmap (119 nodes, 119 entities), mg_damons_headshot_environment_prefab.vmap (1805 nodes, 655 entities), mg_damons_headshot_lighting_prefab.vmap (3 nodes, 3 entities), mg_damons_headshot_cubemaps_prefab.vmap (0 nodes, 0 entities), mg_damons_headshot_audio_prefab.vmap (8 nodes, 8 entities), mg_damons_headshot_nav_prefab.vmap (0 nodes, 0 entities)
+- outputs restored that the importer dropped: 10 (e.g. trigger_multiple  -> !activator.AddOutput(solid 4); trigger_multiple  -> !activator.AddOutput(solid 4); trigger_multiple  -> !activator.SetDamageFilter(falldmgoff); trigger_multiple  -> !activator.SetDamageFilter(falldmgoff); logic_auto  -> InstanceAuto1-tonemap_global.SetTonemapPercentTarget(80); logic_auto  -> InstanceAuto1-tonemap_global.SetTonemapPercentBrightPixels(3))
+- game_player_equip weapon_equip: CS:GO keys ['weapon_knife'] -> CS2 weapon0..weapon21 slots
+- 13 Use inputs on game_player_equips -> TriggerForActivatedPlayer
+- game_player_equip (unnamed) ran on every spawn in CS:GO (no "Use Only"): the io script now strips, then gives nothing on every spawn
+- removed 1 point_servercommand; 7 Command outputs -> script Cmd_n (CS2 servers block point_servercommand)
+- added point_servercommand port_servercommand + logic_auto port_logic_auto: OnMapSpawn -> mp_freezetime 0, mp_roundtime 10, sv_airaccelerate 2000, mp_solid_teammates 0
+- trigsplit: 3 trigger_teleport/hurt/multiple spread over several meshes or pieces split into 3 extra single-mesh entities (same name, keyvalues and outputs)
+- smoke: 2 func_dustmotes -> info_particle_system (2 particles in particles/port_smoke; 2 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- 8 ambient_generics pointed at 8 new soundevents (damonsheadshot.2p_vs__battle___shadow_the_hedgehog, damonsheadshot.menu___kirby_air_ride, damonsheadshot.not_much_time_left___kirby_air_ride, damonsheadshot.ratchet_and_clank_2_going_commando_ost___aranos___flying_lab, damonsheadshot.rocketalarm, damonsheadshot.ssx_music_the_naked_and_famous___young_blood, damonsheadshot.teleport1, damonsheadshot.westopolis___shadow_the_hedgehog_ost) instead of raw .vsnd paths
+- stock CS:GO sounds extracted from the CS:GO VPK into the addon: sounds/survival/rocketalarm.wav
+- 6 static overlay materials -> csgo_static_overlay with translucency masks from the original alpha: assault_building_decal_01.vmat, coop_tire_tracks_cluster.vmat, graffiti_spray_06.vmat, {pstripe2.vmat, graffiti_virus_02a.vmat (opaque, 1 overlays -> graffiti_virus_02a_overlay.vmat), damonspray_decal.vmat
+- static overlays: 1 of 77 importer placeholder quads rebuilt from the VMF (size from the CS:GO texture x $decalscale or the info_overlay uv, laid on the surface): graffiti_spray_03_dark_red 128x64
+- face texture scales: 110 VMF side scales put back from the BSPSource 4-decimal rounding to the 1/256 multiple (0.0313 -> 0.03125)
+- face texture scales: 3815 brush faces, 3802 matched to one VMF mapping; 3802 matched: same plane; 6 no VMF side on the same plane + material; 7 overlapping VMF brushes with different mappings (left as imported)
+- face texture scales: 7 faces with no single VMF mapping still had the importer's 8192-wide scale (material missing at import): scale and shift set for the addon texture size, texture coordinates unchanged: library_wall_1 (2), plaster_ext_20a (2), ghz_rock_yy1_wall01_dif (2), 4wb_brick_g (1)
+- face texture mapping repaired: 3562 faces re-scaled / re-shifted from the VMF, 3562 faces with texture coordinates rewritten: ad01 (4), bluewall (31), boxblue1 (91), boxblue2 (55), boxblue3 (55), boxblue4 (55), boxred1 (54), boxred2 (24), boxred3 (24), boxred4 (24), brownwall (30), byggnad1_side1 (30), byggnad2 (1), byggnad2_nostripe (79), byggnad3_2 (27), byggnad3_side1 (29), byggnad5 (66), byggnad6 (44), floor3 (297), floor4 (8), floor5 (225), greenbox1 (96), purplewall (32), rock3 (7), water_scroll1 (2), asphalt_b (24), brickwall053d (89), brickwall053e (87), 4wb_brick_g (140), venice_brick_ground_1b (7), offwlld (116), 4wb_sidewalk_a (24), hr_conc_d2 (11), hr_conc_pillar_a_dirty (130), hr_concrete_roof_001 (53), hr_concrete_trim_001 (12), hr_concrete_wall_007 (10), glass_inside (2), assault_skybox_building02 (76), hpe_plaster_trim_dark02 (44), pcon2trim (84), hr_dust_blend_rollupdoor_metal_01 (1), hr_metal_trim_001 (81), nukwindowb (7), train_brick_wall_trim (34), dev_water2 (1), graffiti_bub_throw_256 (1),
+- splitfaces: 57 lit faces over 512x512 in 52 meshes cut into 309 pieces on a 512 grid (one lightmap chart / probe sample per face: big floors baked blotchy)
+- env_sky materials/skybox/sky131.vmat: rebuilt from the six CS:GO faces
+- restored 2 sky brushes (dropped by the importer) as toolsskybox meshes using materials/tools/toolsskybox.vmat
+- visfit (16-unit voxels): 21.3 billion cubic units of playable air, 3.3 of it walkable band; hints 73 Medium, 41 Low, 19 Lower, 1 Lowest
+- visfit: 0 of 2 sky shell meshes set to Exclude from Vis, 2 kept because they close playable air
+- visfit: 200 Medium cells along 39657 long sight lines across gaps, so nothing pops out of view at the far end
+- relight: deleted 43 imported lights; rebuilt from the VMF 43 light -> light_omni2, 0 light_spot -> light_barn (colour, HDR intensity, range, cone); 0 Dynamic (start dark / switched / style)
+- light_environment: Static -> Stationary (directlight 3), so the sun lights players and weapons
+- added 12 stationary light_omni2 to sealed rooms with spawns / teleport destinations that had no light at all
+- stationary lights: 8 of 43 lights switched Static -> Stationary (directlight 3) across 5 sealed compartments, ranges trimmed so no spot is inside more than 4
+- 3 materials were alpha-tested / translucent in CS:GO but imported opaque - fixed with a mask from the texture alpha: water_scroll1 (translucent), glass_inside (translucent), road3_arrow (translucent)
+- probes: lighting checks clean (probe volume sizes, probe origins, sky faces)
+- radar water (share of each water face drawn): dev_water2 z56 73%
+- radar: rendered from geometry (718 floor faces shaded by height, walls outlined) -> panorama/images/overheadmaps/mg_damons_headshot_radar_psd.png + game resource/overviews/mg_damons_headshot.txt (pos -1242 6458, scale 9.73)
+- built 10 missing materials from the original CS:GO textures: byggnad2_nostripe, 4wb_brick_g, 4wb_sidewalk_a, graffiti_spray_03_dark_red (alpha), handyparking_n, ghz_ground_sk1_earth03, ghz_ground_sk1_earth04, ghz_ground_sk1_earth05, ssz_rock_in1_rollingfloor01, ssz_rock_km1_relief02
+- built 1 missing blend (WorldVertexTransition) materials as two-layer csgo_lightmappedgeneric, as the importer writes them (paint them with blendpaint / Hammer's Paint Blend): blend_sandhighway_01
+- materials missing everywhere swapped for the closest stock CS2 ones: materials/sonicshadowtextures/decalstain015a.vmat -> materials/decals/decalstain015a.vmat
+- 2 static overlay materials -> csgo_static_overlay with translucency masks from the original alpha: graffiti_spray_03_dark_red.vmat, handyparking_n.vmat
+- $selfillum materials -> F_SELF_ILLUM (mask from the texture alpha): ad01
+- matscroll: 2 TextureScroll materials scroll again (csgo_unlitgeneric + DynamicParams g_vTexCoordOffset; no longer lit by the map): water_scroll1 (-1, 0 /s), road3_arrow (0, 2 /s)
+- added point_script mg_damons_headshot_io_script (maps/scripts/mg_damons_headshot_io.js)
+- lightio: 0 light inputs renamed (TurnOn/TurnOff -> Enable/Disable, SetPattern -> SetStyle); 0 switched lights no longer client-only, 0 Static -> Dynamic; 0 light_style patterns -> CS2 style names
+- telekeys: 0 trigger_teleport keys copied to CS2 names (use_landmark_angles / check_if_dest_clear_for_player)
+- ambientstop: 0 StopSound added (0 moved) in front of a Kill of a looping ambient_generic / a Volume 0
+- defaultanim: 0 prop_dynamic DefaultAnim -> IdleAnim (looping)
+- clipvphys: 0 func_clip_vphysics with toolstrigger faces -> toolsnodraw (0 material slots)
+- cliplayer: 0 player-clip brush entities -> func_clip_interaction_layer (stops players only)
+- addoutfix: nothing to change
+- physwake: 0 Wake outputs added beside Enable / Toggle of physics-object triggers over sleeping objects (0 objects named port_sleeper_N)
+- dropped I/O report (maps/mg_damons_headshot_dropped_io.txt): 22 .vmf owners with 87 outputs, 22 matched; 0 outputs missing with the target still there (probable losses), 0 with the target gone, 0 to !special targets; 20 handled by our own steps (script / converted); 0 owners not found (0 outputs not compared)
+- pruned 251 orphaned elements
+- TO CHECK: the importer leaves these out (they're on its exclusion list, mostly cosmetic): 1 color_correction (colour correction)
+- TO CHECK: trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched
+- TO CHECK: smoke: check the converted func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)
+- TO CHECK: 77 static overlays have a projection depth >= 32 (can show as a box with the overlay invisible) - stage_d overlaydepth sets them to 8
+- TO CHECK: placeholder static overlays left alone, no CS:GO texture size: materials/sonicshadowtextures/decalstain015a.vmat, materials/zackchange/sonicgenerations/mat_comon_006.vmat
+- TO CHECK: splitfaces: check the cut floors / ramps for seams after the bake
+- TO CHECK: vis: 2112 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
+- TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+- TO CHECK: relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
+- TO CHECK: 2 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
+- TO CHECK: 72 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush (unnamed), func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_brush (unnamed), func_
+- TO CHECK: check the substituted materials look right: materials/sonicshadowtextures/decalstain015a.vmat -> materials/decals/decalstain015a.vmat
+- TO CHECK: materials still missing: materials/zackchange/sonicgenerations/mat_comon_006.vmat (no CS:GO source and no similar stock CS2 material)
+- TO CHECK: overlay materials not converted: materials/de_nuke/hr_nuke/asphalt_crack_01.vmat (vmat not in addon); materials/de_train/decalstain004a.vmat (vmat not in addon); materials/de_train/train_cement_stain_01.vmat (vmat not in addon); materials/decals/decal_water_stain01.vmat (vmat not in addon); materials/decals/decalgraffiti010a.vmat (vmat not in addon); materials/decals/decalgraffiti017a.vmat (vmat not in addon); materials/decals/decalgraffiti049a_cs.vmat (vmat not in addon); materials/decals/decalmetalgrate001a.vmat (vmat not in addon); materials/decals/decalmetalgrate014a.vmat (vmat not in addon); materials/decals/decalstain002a.vmat (vmat not in addon); materials/decals/decalstain005a.vmat (vmat not in addon); materials/decals/decalstain006a.vmat (vmat not in addon); materials/decals/decalstain008a.vmat (vmat not in addon
+- TO CHECK: matscroll: 2 scrolling materials made unlit: check direction and speed against CS:GO
+- TO CHECK: the map has 8 physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)
+
+Follow-up pass (2026-12-13): overlaydepth, probecover, visfit
+- static overlays: projection depth set to 8 on 77 overlays
+- visfit (16-unit voxels): 21.1 billion cubic units of playable air, 3.5 of it walkable band; hints 78 Medium, 48 Low, 20 Lower, 1 Lowest (replacing 73 Medium, 41 Low, 19 Lower, 1 Lowest)
+- visfit: 0 of 2 sky shell meshes set to Exclude from Vis, 2 kept because they close playable air
+- visfit: 200 Medium cells along 39694 long sight lines across gaps, so nothing pops out of view at the far end
+- probecover: added 19 light probe volumes around 72 static func_breakable / func_brush meshes that no volume fully covered: func_brush (unnamed), func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_breakable box1, func_breakable box2_d1, func_breakable box2_d2, func_breakable box2_d3, func_brush (unnamed), func_
+-   29805: tile [4313.0, 4177.0, 638.0] .. [4447.0, 4259.0, 671.0] has no open air: left out
+- probefix: volume 2764 (origin in the solid): 4313 4177 638 .. 4447 4259 671 -> 0 volumes at 32 u, origins 
+-   29809: tile [280.0, -672.0, 26.0] .. [448.0, -408.0, 170.0] has no open air: left out
+- probefix: volume 2765 (origin in the solid): 280 -672 26 .. 448 -408 170 -> 0 volumes at 32 u, origins 
+-   29813: tile [320.0, -1416.0, 26.0] .. [464.0, -1272.0, 170.0] has no open air: left out
+- probefix: volume 2766 (origin in the solid): 320 -1416 26 .. 464 -1272 170 -> 0 volumes at 32 u, origins 
+-   29817: tile [536.0, -1584.0, -16.0] .. [2800.0, -1288.0, 170.0] has no open air: left out
+- probefix: volume 2767 (origin in the solid): 536 -1584 -16 .. 2800 -1288 170 -> 0 volumes at 48 u, origins 
+- probefix: volume 2768 (origin in the solid): 2512 -712 26 .. 2656 -568 170 -> 1 volume at 32 u, origins 2524 -700 38
+-   29825: tile [536.0, -544.0, -16.0] .. [2800.0, -400.0, 170.0] has no open air: left out
+- probefix: volume 2769 (origin in the solid): 536 -544 -16 .. 2800 -400 170 -> 0 volumes at 48 u, origins 
+- probefix: volume 2771 (origin in the solid): 2252 -726 -16 .. 2344 -634 76 -> 1 volume at 32 u, origins 2264 -714 28
+- probefix: volume 2772 (origin in the solid): 736 -968 -16 .. 828 -876 76 -> 1 volume at 32 u, origins 780 -956 28
+- probefix: volume 2773 (origin in the solid): 1044 -900 -16 .. 1136 -748 76 -> 1 volume at 32 u, origins 1056 -760 28
+-   29845: tile [7840.0, 1439.0, 208.0] .. [8336.0, 1472.0, 424.0] has no open air: left out
+- probefix: volume 2774 (origin in the solid): 7840 1439 208 .. 8336 1472 424 -> 0 volumes at 32 u, origins 
+-   29849: tile [7981.0, 2896.0, 249.0] .. [8302.0, 2929.0, 426.0] has no open air: left out
+- probefix: volume 2775 (origin in the solid): 7981 2896 249 .. 8302 2929 426 -> 0 volumes at 32 u, origins 
+-   29853: tile [7839.0, 2040.0, 228.0] .. [7872.0, 2576.0, 440.0] has no open air: left out
+- probefix: volume 2776 (origin in the solid): 7839 2040 228 .. 7872 2576 440 -> 0 volumes at 32 u, origins 
+-   29857: tile [5104.0, -1556.0, 49.0] .. [7660.0, -1472.0, 82.0] has no open air: left out
+- probefix: volume 2777 (origin in the solid): 5104 -1556 49 .. 7660 -1472 82 -> 0 volumes at 48 u, origins 
+-   29861: tile [5744.0, -1364.0, 49.0] .. [7056.0, -1280.0, 82.0] has no open air: left out
+- probefix: volume 2778 (origin in the solid): 5744 -1364 49 .. 7056 -1280 82 -> 0 volumes at 48 u, origins 
+-   29865: tile [5744.0, -128.0, 49.0] .. [7056.0, -44.0, 82.0] has no open air: left out
+- probefix: volume 2779 (origin in the solid): 5744 -128 49 .. 7056 -44 82 -> 0 volumes at 48 u, origins 
+-   29869: tile [5104.0, 64.0, 49.0] .. [7660.0, 148.0, 82.0] has no open air: left out
+- probefix: volume 2780 (origin in the solid): 5104 64 49 .. 7660 148 82 -> 0 volumes at 48 u, origins 
+-   29873: tile [4912.0, -432.0, 176.0] .. [4945.0, -164.0, 576.0] has no open air: left out
+- probefix: volume 2781 (origin in the solid): 4912 -432 176 .. 4945 -164 576 -> 0 volumes at 32 u, origins 
+-   29877: tile [4912.0, -1328.0, 176.0] .. [4945.0, -1048.0, 576.0] has no open air: left out
+- probefix: volume 2782 (origin in the solid): 4912 -1328 176 .. 4945 -1048 576 -> 0 volumes at 32 u, origins 
+- pruned 608 orphaned elements
+- TO CHECK: 9 placeholder static overlays had no infodecal/info_overlay of the same material within 40 units in the VMF - size them by hand (scale = size/2)
+- TO CHECK: placeholder static overlays left alone, no CS:GO texture size: materials/zackchange/sonicgenerations/mat_comon_006.vmat
+- TO CHECK: vis: 2034 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
+- TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+- TO CHECK: probecover: check the new probe volumes look right next to the existing ones
+
+Follow-up pass (2026-12-13): probefill, probedetail, colorcorrect, lightcal
+- probefill: 16 light probe volumes over the play space (7 entity clusters, tiles <= 2048 u, Priority Normal), 5 existing volumes kept at Priority High (indoor_outdoor_level 1): [4178, 3908, -2224]..[4562, 4292, -1840]; [4048, 3195, -652]..[4688, 5014, 1296]; [404, -1824, 48]..[2061, 20, 1584]; [404, 20, 48]..[2061, 1864, 1584]; [2061, -1824, 48]..[3719, 20, 1584]; [2061, 20, 48]..[3719, 1864, 1584]; [3719, -1824, 48]..[5376, 20, 1584]; [3719, 20, 48]..[5376, 1864, 1584]; [5032, 1440, -2352]..[6064, 2144, -1779]; [6064, 1440, -2352]..[7096, 2144, -1779]; [192, -1492, 4]..[1548, -508, 452]; [1548, -1492, 4]..[2904, -508, 452]; [6784, 820, 171]..[7660, 2178, 964]; [6784, 2178, 171]..[7660, 3536, 964]; [-1088, 3144, 788]..[256, 4648, 1248]; [256, 3144, 788]..[1600, 4648, 1248]
+- probefill detail: 104 outdoor volumes (voxel 32, Priority Normal, ~134464 probes) and 57 indoor volumes (voxel 24, Priority High, ~102920 probes) over the walkable floors; play tiles set to Low, earlier small volumes to Highest
+- colorcorrect: 1 color_correction -> .vpost lookup-table layers (the CS:GO table, exact): materials/correction/cc_dust.raw: the master volume vpost lighting/postprocessing/mg_damons_headshot/mg_damons_headshot.vpost already has a lookup table: left
+- lightcal: 43 lights matched to the compiled CS:GO light list (HDR, cap None; 0 with _fifty_percent_distance falloff); calibrated / current vmap value: median x1.00, 0 more than 2x off; calibrated / what relight gives: median x1.00, 0 more than 2x off; compiled lightmap / compiled-falloff prediction under 40 lights: median 1.00; 12 lights not in the light list (left as they are) (report only)
+-   29254: tile [404.0, -1824.0, 48.0] .. [2061.0, 20.0, 1584.0] has no open air: left out
+- probefix: volume 2789 (origin in the void): 404 -1824 48 .. 2061 20 1584 -> 0 volumes at 64 u, origins 
+-   29258: tile [404.0, 20.0, 48.0] .. [2061.0, 1864.0, 1584.0] has no open air: left out
+- probefix: volume 2790 (origin in the void): 404 20 48 .. 2061 1864 1584 -> 0 volumes at 64 u, origins 
+-   29262: tile [2061.0, -1824.0, 48.0] .. [3719.0, 20.0, 1584.0] has no open air: left out
+- probefix: volume 2791 (origin in the void): 2061 -1824 48 .. 3719 20 1584 -> 0 volumes at 64 u, origins 
+-   29266: tile [2061.0, 20.0, 48.0] .. [3719.0, 1864.0, 1584.0] has no open air: left out
+- probefix: volume 2792 (origin in the void): 2061 20 48 .. 3719 1864 1584 -> 0 volumes at 64 u, origins 
+-   29270: tile [3719.0, -1824.0, 48.0] .. [5376.0, 20.0, 1584.0] has no open air: left out
+- probefix: volume 2793 (origin in the solid): 3719 -1824 48 .. 5376 20 1584 -> 0 volumes at 64 u, origins 
+-   29274: tile [3719.0, 20.0, 48.0] .. [5376.0, 1864.0, 1584.0] has no open air: left out
+- probefix: volume 2794 (origin in the void): 3719 20 48 .. 5376 1864 1584 -> 0 volumes at 64 u, origins 
+- probefix: volume 2795 (origin in the solid): 5032 1440 -2352 .. 6064 2144 -1779 -> 1 volume at 48 u, origins 5548 1767 -2277
+- probefix: volume 2796 (origin in the solid): 6064 1440 -2352 .. 7096 2144 -1779 -> 1 volume at 48 u, origins 6580 1767 -2277
+- probefix: volume 2801 (origin in the void): -1088 3144 788 .. 256 4648 1248 -> 1 volume at 48 u, origins -896 3924 892
+- probefix: volume 2802 (origin in the void): 256 3144 788 .. 1600 4648 1248 -> 1 volume at 48 u, origins 1408 3924 892
+-   29310: tile [4096.0, 3200.0, -104.0] .. [4608.0, 3584.0, 72.0] has no open air: left out
+- probefix: volume 2803 (origin in the solid): 4096 3200 -104 .. 4608 3584 72 -> 0 volumes at 32 u, origins 
+-   29314: tile [4224.0, 3456.0, 288.0] .. [4480.0, 3584.0, 464.0] has no open air: left out
+- probefix: volume 2804 (origin in the solid): 4224 3456 288 .. 4480 3584 464 -> 0 volumes at 32 u, origins 
+-   29330: tile [4224.0, 3584.0, 288.0] .. [4480.0, 3968.0, 464.0] has no open air: left out
+- probefix: volume 2808 (origin in the solid): 4224 3584 288 .. 4480 3968 464 -> 0 volumes at 32 u, origins 
+-   29346: tile [4224.0, 4352.0, 288.0] .. [4480.0, 4608.0, 464.0] has no open air: left out
+- probefix: volume 2812 (origin in the solid): 4224 4352 288 .. 4480 4608 464 -> 0 volumes at 32 u, origins 
+-   29354: tile [4096.0, 4608.0, -104.0] .. [4608.0, 4992.0, 72.0] has no open air: left out
+- probefix: volume 2814 (origin in the solid): 4096 4608 -104 .. 4608 4992 72 -> 0 volumes at 32 u, origins 
+-   29358: tile [4224.0, 4608.0, 288.0] .. [4480.0, 4736.0, 464.0] has no open air: left out
+- probefix: volume 2815 (origin in the solid): 4224 4608 288 .. 4480 4736 464 -> 0 volumes at 32 u, origins 
+- probefix: volume 2819 (origin in the solid): 0 3200 832 .. 512 3584 976 -> 1 volume at 24 u, origins 286 3395 905
+- probefix: volume 2821 (origin in the solid): 0 4096 832 .. 512 4608 976 -> 1 volume at 24 u, origins 226 4352 905
+- probefix: volume 2824 (origin in the void): 640 3712 960 .. 1024 4096 1136 -> 1 volume at 32 u, origins 832 3904 972
+- probefix: volume 2826 (origin in the void): 1024 3200 832 .. 1536 3584 976 -> 1 volume at 24 u, origins 1188 3395 905
+- probefix: volume 2828 (origin in the void): 1152 3712 960 .. 1280 4096 1136 -> 1 volume at 32 u, origins 1209 3904 972
+- probefix: volume 2829 (origin in the solid): 1024 4096 832 .. 1536 4352 976 -> 1 volume at 24 u, origins 1280 4108 905
+- probefix: volume 2830 (origin in the void): 1536 3456 832 .. 1664 3584 976 -> 1 volume at 24 u, origins 1548 3516 904
+- probefix: volume 2831 (origin in the void): 1536 3584 832 .. 1664 4096 976 -> 1 volume at 24 u, origins 1548 3962 905
+-   29426: tile [1536.0, 4096.0, 832.0] .. [1664.0, 4352.0, 976.0] has no open air: left out
+- probefix: volume 2832 (origin in the void): 1536 4096 832 .. 1664 4352 976 -> 0 volumes at 24 u, origins 
+-   29430: tile [-1152.0, 3456.0, 832.0] .. [-1024.0, 3584.0, 976.0] has no open air: left out
+- probefix: volume 2833 (origin in the void): -1152 3456 832 .. -1024 3584 976 -> 0 volumes at 24 u, origins 
+-   29434: tile [-1152.0, 3584.0, 832.0] .. [-1024.0, 4096.0, 976.0] has no open air: left out
+- probefix: volume 2834 (origin in the void): -1152 3584 832 .. -1024 4096 976 -> 0 volumes at 24 u, origins 
+-   29438: tile [-1152.0, 4096.0, 832.0] .. [-1024.0, 4352.0, 976.0] has no open air: left out
+- probefix: volume 2835 (origin in the void): -1152 4096 832 .. -1024 4352 976 -> 0 volumes at 24 u, origins 
+- probefix: volume 2838 (origin in the void): -896 3712 960 .. -512 4096 1136 -> 1 volume at 32 u, origins -704 3904 972
+- probefix: volume 2839 (origin in the solid): -1024 4096 832 .. -512 4608 976 -> 1 volume at 24 u, origins -768 4322 905
+- probefix: volume 2840 (origin in the solid): -512 3456 832 .. 0 3584 976 -> 1 volume at 24 u, origins -256 3560 905
+- probefix: volume 2842 (origin in the void): -512 3968 960 .. -256 4096 1136 -> 1 volume at 32 u, origins -388 4028 972
+-   29474: tile [256.0, -1024.0, 26.0] .. [512.0, -512.0, 314.0] has no open air: left out
+- probefix: volume 2844 (origin in the solid): 256 -1024 26 .. 512 -512 314 -> 0 volumes at 32 u, origins 
+-   29482: tile [384.0, -512.0, 135.0] .. [512.0, -384.0, 314.0] has no open air: left out
+- probefix: volume 2846 (origin in the solid): 384 -512 135 .. 512 -384 314 -> 0 volumes at 32 u, origins 
+- probefix: volume 2847 (origin in the solid): 512 -1024 26 .. 1024 -512 492 -> 1 volume at 32 u, origins 890 -860 252
+- probefix: volume 2848 (origin in the solid): 512 -1024 6 .. 1024 -640 276 -> 1 volume at 24 u, origins 768 -829 79
+-   29494: tile [256.0, -1536.0, 26.0] .. [512.0, -1024.0, 314.0] has no open air: left out
+- probefix: volume 2849 (origin in the solid): 256 -1536 26 .. 512 -1024 314 -> 0 volumes at 32 u, origins 
+-   29498: tile [256.0, -1408.0, 26.0] .. [512.0, -1280.0, 111.0] has no open air: left out
+- probefix: volume 2850 (origin in the solid): 256 -1408 26 .. 512 -1280 111 -> 0 volumes at 24 u, origins 
+- probefix: volume 2851 (origin in the solid): 512 -1536 26 .. 1024 -1024 444 -> 1 volume at 32 u, origins 798 -1280 99
+- probefix: volume 2852 (origin in the solid): 512 -1408 6 .. 1024 -1280 111 -> 1 volume at 24 u, origins 798 -1304 48
+- probefix: volume 2856 (origin in the solid): 1024 -1536 32 .. 1536 -1024 492 -> 1 volume at 32 u, origins 1280 -1280 105
+-   29530: tile [1024.0, -1024.0, 86.0] .. [1536.0, -512.0, 492.0] has no open air: left out
+- probefix: volume 2858 (origin in the solid): 1024 -1024 86 .. 1536 -512 492 -> 0 volumes at 32 u, origins 
+-   29534: tile [1536.0, -1024.0, 86.0] .. [2048.0, -512.0, 492.0] has no open air: left out
+- probefix: volume 2859 (origin in the solid): 1536 -1024 86 .. 2048 -512 492 -> 0 volumes at 32 u, origins 
+- probefix: volume 2862 (origin in the solid): 1536 -1536 32 .. 2048 -1024 492 -> 1 volume at 32 u, origins 1792 -1280 105
+- probefix: volume 2864 (origin in the solid): 2048 -1536 26 .. 2560 -1024 492 -> 1 volume at 32 u, origins 2304 -1280 99
+- probefix: volume 2865 (origin in the solid): 2048 -1024 26 .. 2560 -512 492 -> 1 volume at 32 u, origins 2182 -829 252
+- probefix: volume 2866 (origin in the solid): 2048 -768 6 .. 2560 -640 111 -> 1 volume at 24 u, origins 2304 -726 79
+-   29570: tile [2560.0, -1024.0, 26.0] .. [2816.0, -512.0, 314.0] has no open air: left out
+- probefix: volume 2868 (origin in the solid): 2560 -1024 26 .. 2816 -512 314 -> 0 volumes at 32 u, origins 
+-   29574: tile [2560.0, -768.0, 26.0] .. [2816.0, -640.0, 111.0] has no open air: left out
+- probefix: volume 2869 (origin in the solid): 2560 -768 26 .. 2816 -640 111 -> 0 volumes at 24 u, origins 
+-   29578: tile [2560.0, -1536.0, 26.0] .. [2816.0, -1024.0, 314.0] has no open air: left out
+- probefix: volume 2870 (origin in the solid): 2560 -1536 26 .. 2816 -1024 314 -> 0 volumes at 32 u, origins 
+- probefix: volume 2871 (origin in the solid): 2048 -1408 6 .. 2560 -1280 111 -> 1 volume at 24 u, origins 2304 -1304 48
+-   29590: tile [2560.0, -512.0, 135.0] .. [2816.0, -384.0, 314.0] has no open air: left out
+- probefix: volume 2873 (origin in the solid): 2560 -512 135 .. 2816 -384 314 -> 0 volumes at 32 u, origins 
+-   29594: tile [2560.0, -1664.0, 135.0] .. [2816.0, -1536.0, 314.0] has no open air: left out
+- probefix: volume 2874 (origin in the solid): 2560 -1664 135 .. 2816 -1536 314 -> 0 volumes at 32 u, origins 
+-   29598: tile [2560.0, -1408.0, 26.0] .. [2816.0, -1280.0, 111.0] has no open air: left out
+- probefix: volume 2875 (origin in the solid): 2560 -1408 26 .. 2816 -1280 111 -> 0 volumes at 24 u, origins 
+-   29602: tile [1280.0, -1664.0, 32.0] .. [1536.0, -1536.0, 208.0] has no open air: left out
+- probefix: volume 2876 (origin in the solid): 1280 -1664 32 .. 1536 -1536 208 -> 0 volumes at 32 u, origins 
+-   29606: tile [1536.0, -1664.0, 32.0] .. [1792.0, -1536.0, 208.0] has no open air: left out
+- probefix: volume 2877 (origin in the solid): 1536 -1664 32 .. 1792 -1536 208 -> 0 volumes at 32 u, origins 
+-   29610: tile [1280.0, -512.0, 32.0] .. [1536.0, -384.0, 208.0] has no open air: left out
+- probefix: volume 2878 (origin in the solid): 1280 -512 32 .. 1536 -384 208 -> 0 volumes at 32 u, origins 
+-   29614: tile [1536.0, -512.0, 32.0] .. [1792.0, -384.0, 208.0] has no open air: left out
+- probefix: volume 2879 (origin in the solid): 1536 -512 32 .. 1792 -384 208 -> 0 volumes at 32 u, origins 
+-   29622: tile [6656.0, 2048.0, -2240.0] .. [7040.0, 2176.0, -2064.0] has no open air: left out
+- probefix: volume 2881 (origin in the solid): 6656 2048 -2240 .. 7040 2176 -2064 -> 0 volumes at 32 u, origins 
+-   29634: tile [6784.0, 2560.0, 208.0] .. [7168.0, 3072.0, 392.0] has no open air: left out
+- probefix: volume 2884 (origin in the solid): 6784 2560 208 .. 7168 3072 392 -> 0 volumes at 32 u, origins 
+- probefix: volume 2887 (origin in the solid): 7168 2048 208 .. 7680 2560 648 -> 1 volume at 32 u, origins 7363 2304 434
+-   29650: tile [7168.0, 2560.0, 208.0] .. [7680.0, 3072.0, 389.0] has no open air: left out
+- probefix: volume 2888 (origin in the solid): 7168 2560 208 .. 7680 3072 389 -> 0 volumes at 32 u, origins 
+- probefix: volume 2890 (origin in the solid): 6784 3072 208 .. 7168 3584 660 -> 1 volume at 32 u, origins 7101 3328 434
+-   29666: tile [7168.0, 3456.0, 432.0] .. [7680.0, 3584.0, 608.0] has no open air: left out
+- probefix: volume 2892 (origin in the solid): 7168 3456 432 .. 7680 3584 608 -> 0 volumes at 32 u, origins 
+-   29674: tile [7168.0, 768.0, 432.0] .. [7680.0, 896.0, 608.0] has no open air: left out
+- probefix: volume 2894 (origin in the solid): 7168 768 432 .. 7680 896 608 -> 0 volumes at 32 u, origins 
+- probefix: volume 2897 (origin in the solid): 7168 1536 208 .. 7680 2048 720 -> 1 volume at 32 u, origins 7363 1914 464
+-   29694: tile [6656.0, 1536.0, -2160.0] .. [7040.0, 2048.0, -1880.0] has no open air: left out
+- probefix: volume 2899 (origin in the solid): 6656 1536 -2160 .. 7040 2048 -1880 -> 0 volumes at 32 u, origins 
+- probefix: volume 2900 (origin in the solid): 6784 1536 208 .. 7168 2048 393 -> 1 volume at 32 u, origins 6979 1792 220
+-   29714: tile [6656.0, 1408.0, -2240.0] .. [7040.0, 1536.0, -2064.0] has no open air: left out
+- probefix: volume 2904 (origin in the solid): 6656 1408 -2240 .. 7040 1536 -2064 -> 0 volumes at 32 u, origins 
+-   29726: tile [6784.0, 768.0, 432.0] .. [7168.0, 896.0, 608.0] has no open air: left out
+- probefix: volume 2907 (origin in the solid): 6784 768 432 .. 7168 896 608 -> 0 volumes at 32 u, origins 
+-   29734: tile [4992.0, 0.0, 176.0] .. [5120.0, 256.0, 392.0] has no open air: left out
+- probefix: volume 2909 (origin in the solid): 4992 0 176 .. 5120 256 392 -> 0 volumes at 32 u, origins 
+-   29758: tile [5120.0, -1536.0, 48.0] .. [5376.0, -1024.0, 608.0] has no open air: left out
+- probefix: volume 2915 (origin in the solid): 5120 -1536 48 .. 5376 -1024 608 -> 0 volumes at 32 u, origins 
+- probefix: volume 2919 (origin in the solid): 4864 -1536 176 .. 4992 -1024 560 -> 1 volume at 24 u, origins 4937 -1341 371
+- probefix: volume 2922 (origin in the solid): 4864 -1024 176 .. 5120 -512 560 -> 1 volume at 24 u, origins 5090 -768 280
+- probefix: volume 2924 (origin in the solid): 4864 -512 176 .. 4992 0 560 -> 1 volume at 24 u, origins 4937 -164 371
+- probefix: volume 2927 (origin in the solid): 5120 -1024 48 .. 5248 -640 320 -> 1 volume at 24 u, origins 5177 -787 218
+-   29822: tile [5120.0, 1536.0, -2160.0] .. [5632.0, 2048.0, -1856.0] has no open air: left out
+- probefix: volume 2931 (origin in the solid): 5120 1536 -2160 .. 5632 2048 -1856 -> 0 volumes at 32 u, origins 
+- probefix: volume 2932 (origin in the solid): 5248 1536 -2160 .. 5632 1792 -2070 -> 1 volume at 24 u, origins 5530 1638 -2148
+- probefix: volume 2933 (origin in the solid): 6144 1536 -2240 .. 6656 2048 -1880 -> 1 volume at 32 u, origins 6278 1792 -2136
+-   29834: tile [6400.0, 2048.0, -2240.0] .. [6656.0, 2176.0, -2064.0] has no open air: left out
+- probefix: volume 2934 (origin in the solid): 6400 2048 -2240 .. 6656 2176 -2064 -> 0 volumes at 32 u, origins 
+- probefix: volume 2935 (origin in the solid): 5632 1536 -2240 .. 6144 2048 -1800 -> 1 volume at 32 u, origins 5888 1792 -2136
+- probefix: volume 2936 (origin in the solid): 5760 1536 -2240 .. 6144 2048 -2098 -> 1 volume at 24 u, origins 5955 1822 -2167
+- probefix: volume 2937 (origin in the solid): 6144 1536 -2240 .. 6656 2048 -2070 -> 1 volume at 24 u, origins 6248 1762 -2167
+-   29850: tile [512.0, 1024.0, 128.0] .. [1024.0, 1536.0, 553.0] has no open air: left out
+- probefix: volume 2938 (origin in the solid): 512 1024 128 .. 1024 1536 553 -> 0 volumes at 32 u, origins 
+-   29866: tile [1280.0, 1536.0, 128.0] .. [1536.0, 1920.0, 272.0] has no open air: left out
+- probefix: volume 2942 (origin in the solid): 1280 1536 128 .. 1536 1920 272 -> 0 volumes at 24 u, origins 
+-   29886: tile [2048.0, 1024.0, 352.0] .. [2560.0, 1536.0, 553.0] has no open air: left out
+- probefix: volume 2947 (origin in the solid): 2048 1024 352 .. 2560 1536 553 -> 0 volumes at 32 u, origins 
+-   29894: tile [2304.0, 1536.0, 352.0] .. [2560.0, 1920.0, 551.0] has no open air: left out
+- probefix: volume 2949 (origin in the solid): 2304 1536 352 .. 2560 1920 551 -> 0 volumes at 32 u, origins 
+-   29898: tile [768.0, 896.0, 128.0] .. [1024.0, 1024.0, 304.0] has no open air: left out
+- probefix: volume 2950 (origin in the solid): 768 896 128 .. 1024 1024 304 -> 0 volumes at 32 u, origins 
+-   29902: tile [768.0, 768.0, 353.0] .. [1024.0, 1024.0, 552.0] has no open air: left out
+- probefix: volume 2951 (origin in the solid): 768 768 353 .. 1024 1024 552 -> 0 volumes at 32 u, origins 
+-   29906: tile [1024.0, 768.0, 128.0] .. [1536.0, 1024.0, 552.0] has no open air: left out
+- probefix: volume 2952 (origin in the solid): 1024 768 128 .. 1536 1024 552 -> 0 volumes at 32 u, origins 
+-   29910: tile [1536.0, 768.0, 128.0] .. [2048.0, 1024.0, 552.0] has no open air: left out
+- probefix: volume 2953 (origin in the solid): 1536 768 128 .. 2048 1024 552 -> 0 volumes at 32 u, origins 
+-   29914: tile [6400.0, 1408.0, -2240.0] .. [6656.0, 1536.0, -2064.0] has no open air: left out
+- probefix: volume 2954 (origin in the solid): 6400 1408 -2240 .. 6656 1536 -2064 -> 0 volumes at 32 u, origins 
+-   29918: tile [4992.0, 1536.0, -2240.0] .. [5120.0, 2048.0, -2064.0] has no open air: left out
+- probefix: volume 2955 (origin in the solid): 4992 1536 -2240 .. 5120 2048 -2064 -> 0 volumes at 32 u, origins 
+-   29922: tile [4992.0, 1408.0, -2240.0] .. [5120.0, 1536.0, -2064.0] has no open air: left out
+- probefix: volume 2956 (origin in the solid): 4992 1408 -2240 .. 5120 1536 -2064 -> 0 volumes at 32 u, origins 
+-   29926: tile [5120.0, 1408.0, -2240.0] .. [5632.0, 1536.0, -2064.0] has no open air: left out
+- probefix: volume 2957 (origin in the solid): 5120 1408 -2240 .. 5632 1536 -2064 -> 0 volumes at 32 u, origins 
+-   29930: tile [5632.0, 1408.0, -2240.0] .. [5760.0, 1536.0, -2064.0] has no open air: left out
+- probefix: volume 2958 (origin in the solid): 5632 1408 -2240 .. 5760 1536 -2064 -> 0 volumes at 32 u, origins 
+-   29934: tile [4992.0, 2048.0, -2240.0] .. [5120.0, 2176.0, -2064.0] has no open air: left out
+- probefix: volume 2959 (origin in the solid): 4992 2048 -2240 .. 5120 2176 -2064 -> 0 volumes at 32 u, origins 
+-   29938: tile [5120.0, 2048.0, -2240.0] .. [5632.0, 2176.0, -2064.0] has no open air: left out
+- probefix: volume 2960 (origin in the solid): 5120 2048 -2240 .. 5632 2176 -2064 -> 0 volumes at 32 u, origins 
+-   29942: tile [5632.0, 2048.0, -2240.0] .. [5760.0, 2176.0, -2064.0] has no open air: left out
+- probefix: volume 2961 (origin in the solid): 5632 2048 -2240 .. 5760 2176 -2064 -> 0 volumes at 32 u, origins 
+-   29946: tile [384.0, 1152.0, 352.0] .. [512.0, 1536.0, 552.0] has no open air: left out
+- probefix: volume 2962 (origin in the solid): 384 1152 352 .. 512 1536 552 -> 0 volumes at 32 u, origins 
+-   29950: tile [384.0, 1536.0, 351.0] .. [512.0, 1920.0, 552.0] has no open air: left out
+- probefix: volume 2963 (origin in the solid): 384 1536 351 .. 512 1920 552 -> 0 volumes at 32 u, origins 
+- pruned 404 orphaned elements
+
+
+== stage D pbr (13 Dec 2026)
+- pbr: 111 ported materials given CS2 surface values: 4 by CS2 name, 51 by surface family, 56 importer default; 26 with CS:GO shine (2 per-texel masks), 34 normal maps restored, metallic: none
+- pbr: matched by CS2 name: dust_kasbah_windows_01, dumpster, pipeset08d_128_001a, acvent01
+- TO CHECK: pbr: two-layer blend materials left as they are: blend_sandhighway_01
