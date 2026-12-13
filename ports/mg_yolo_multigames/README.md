@@ -99,12 +99,10 @@ Multigames map with a game-picker lobby. Has a separate 3D skybox map (`mg_yolo_
 
 ## Open / to check
 
-- 13 Dec fixes untested in game: spawn re-strip and no-damage zones (lobby, elevator, football before a goal), volleyball unstick,
-  score digits / net clip / hold walls coming back after another game was played.
-
-- Volleyball scoring after the `OnTrigger` fix is untested in game.
+- In-game verified 13 Dec 2026 (skink52, "all working"): the 13 Dec checklist: spawn strip and no-damage lobby, elevator, football before a goal,
+  volleyball scoring, digits, unstick and net clip, brushes back after another game, round time, aim tower buy zones; plus the older creeper
+  carry, sprite sizes and weed overlay.
+- Spawn buttons were silent after the import (their sounds were dropped): untested, skink52 says leave it for now.
 - Grenade-hole buttons work through the script; the root cause in the original logic wasn't confirmed.
 - The scripted prop-push strengths are guesses.
-- Spawn buttons were silent after the import (their sounds were dropped); check.
 - The wireframe "wallhack" walls are approximated (face borders, not triangle edges).
-- 29 Oct fixes untested in game: creeper carry, new vis hints, sprite sizes (0.25 is estimated from the screenshots), weed overlay look/animation, wallhack walls showing.
