@@ -179,6 +179,7 @@ upside-down torches and the bodygroup fix. Round setup also sets any other `sv_a
 - Copy this folder to `C:\source1\cs2port\autoport\`. The launch check warns if it, or `cs2port\tools`, differs from the repo.
 - `C:\source1\cs2port\tools\addon_template\content` and `\game`, copied from `<CS2>\content\csgo_addons\addon_template` and `<CS2>\game\csgo_addons\addon_template`.
 - A clone of this repo at `C:\source1\cs2mapping` for TTT maps (or set `CS2MAPPING`).
+- Paths that differ from these defaults: `python cs2mapping.py init` in the clone writes `cs2mapping.toml`; autoport reads it through `tools\cs2paths.py` (so copy that with `tools\`) and passes the values to every tool it starts. Environment variables still win.
 - The rest of [docs/porting/setup.md](../docs/porting/setup.md#one-time-pc-setup). BSPSource runs from its own image in `C:\source1\bspsrc-windows` through [bspsrc.bat](bspsrc.bat), so it needs neither Java 21 nor `setup_bspsrc.sh`.
 
 ## In-game check (cs2-map-mcp, 10 Nov 2026)
@@ -203,7 +204,7 @@ written fresh. Tests: `python -m unittest discover -s autoport/tests`.
 | `launch.py` | Map list, finding BSPs, duplicate search, PC checks, confirmation |
 | `profiles.py` | Map types, their extra steps, how tool messages are sorted |
 | `review.py` | The `review` commands |
-| `common.py` | Paths, the dated log, map state |
+| `common.py` | Paths (environment variables, filled from `cs2mapping.toml` through `tools/cs2paths.py` when the environment leaves them unset), the dated log, map state |
 | `watchdog.py`, `monitor.py` | Hang protection and the live window |
 | `pclocal.py`, `bspsrc.bat`, `run_autoport.bat` | Copying files to the PC, BSPSource's command line, the double-click launcher. `pclocal.py root <addon>` makes the working root and checks that `content\<addon>` is a junction to exactly that addon (anything else there stops it); `pclocal.py deliver <manifest> [--force] [--dry-run]` refuses destinations outside the CS2 install and the Source 1 workspace, checks every copy against its source and records the run; `pclocal.py apply <addon> [--dry-run]` backs up and checks every file before overwriting it and records the run; `pclocal.py rollback <addon> [--dry-run]` undoes it ([file-safety.md](../docs/reference/file-safety.md)) |
 | `vconsole.py` | VConsole2 client (CS2 console over TCP 29000): send commands, read output, wait for a line |

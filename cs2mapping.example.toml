@@ -1,0 +1,24 @@
+# cs2mapping settings: EXAMPLE. Every key, each commented out at its default.
+# The real file, cs2mapping.toml, is not committed (.gitignore). Precedence: a tool's own argument, then the environment variable, then that file,
+# then the built-in default. A commented-out key uses its default.
+# Paths are TOML literal strings (single quotes), so Windows backslashes need no escaping.
+
+[paths]
+# the CS2 install (with the Workshop Tools) (environment variable CS2_ROOT)
+# cs2_root = 'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'   (the default)
+# the Source 1 workspace (decompiled maps, BSPSource, CS:GO pak01_dir.vpk) (environment variable CS2MAP_SOURCE1)
+# source1 = 'C:\source1'   (the default)
+# the pipeline folder: PC copy of tools/ and autoport/, logs, work (environment variable CS2PORT)
+# workspace = 'C:\source1\cs2port'   (the default)
+# the clone of this repo that autoport reads TTT files from (environment variable CS2MAPPING)
+# repo = 'C:\source1\cs2mapping'   (the default)
+# the map backup store (made on first save) (environment variable CS2MAP_BACKUPS)
+# backups = 'C:\source1\cs2port\map_backups'   (the default)
+# BSPSource launcher (blank: tools/bspsrc.sh, or autoport/bspsrc.bat on the PC) (environment variable BSPSRC)
+# bspsource = ''   (the default)
+# Source 2 Viewer CLI (Source2Viewer-CLI.exe) (environment variable S2V_CLI)
+# s2v_cli = 'C:/source2/apps/s2v_cli_21.2/Source2Viewer-CLI.exe'   (the default)
+# SteamCMD folder (GMod player models and hats) (environment variable STEAMCMD)
+# steamcmd = 'C:\steamcmd'   (the default)
+
+# Copy to cs2mapping.toml (or run python cs2mapping.py init) and un-comment the keys that differ on your PC.

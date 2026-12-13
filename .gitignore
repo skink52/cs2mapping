@@ -43,3 +43,7 @@ tools/jimg/
 # skink52's own PC housekeeping records (local only)
 docs/reference/disk_survey_*.md
 docs/reference/disk_cleanup_*.txt
+
+# this PC's settings (python cs2mapping.py init) and the Python environment setup.bat / setup.sh make
+cs2mapping.toml
+.venv/

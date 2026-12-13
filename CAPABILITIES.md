@@ -14,6 +14,12 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 
 ---
 
+## Getting set up
+
+- Find your CS2 install (on any drive, through Steam's own list) and keep every folder the tools need in one settings file, asking you
+  about each one (`python cs2mapping.py init`; [setup](docs/porting/setup.md#paths-without-editing-files)).
+- Check the PC and, for anything missing, say where to download it and which folder it goes in (`python cs2mapping.py doctor`).
+
 ## Porting CS:GO maps to CS2
 
 **Before starting**

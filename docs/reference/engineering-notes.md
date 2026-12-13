@@ -30,7 +30,18 @@ addon in `scripts/modelsfromrefs.py`'s CONFIG block; `create/playermodels/mdl2cs
 Known unevenness: `create/build_prop.py` reads `toolkit.json` before the environment while `create/vmapgen.py` reads the
 environment only, and six `create/` scripts parse `toolkit.json` themselves instead of going through `modelio.CONF`.
 
-### Proposed: one optional settings file
+### One optional settings file (steps 1-3 built 13 Dec 2026)
+
+**Built:** `tools/cs2paths.py` (step 1, unit tested in `tools/tests/test_cs2paths.py`), `cs2mapping.py doctor` printing from it and
+`cs2mapping.py init` writing the file (step 2), and `autoport/common.py` taking its values (step 3, through `export_env()`: the file's
+values become the environment variables `common.py` and every tool it starts already read, so no tool changed). How to use it:
+[setup.md](../porting/setup.md#paths-without-editing-files). **Changed from the proposal below:** the file is TOML,
+`cs2mapping.toml`, not JSON: a newcomer edits it by hand, TOML takes comments (the file explains each key) and Windows paths in
+single quotes need no doubled backslashes, and Python 3.11+ reads it with the standard library (`cs2paths.py` has a small reader for
+3.9 / 3.10). No `workspaces` map and no project layer yet. **Not built:** steps 4-6 (the `tools/` constants one by one, `create/`'s
+`modelio.CONF`, the batch files through `cs2paths.py --bat`); a tool run on its own outside autoport reads the environment only.
+
+The proposal as written on 11 Nov 2026:
 
 Precedence, the same everywhere: **command-line argument, then environment variable, then settings file, then a detected default.**
 
@@ -129,7 +140,7 @@ scripts, so every current command line keeps working.
 | Command | Calls | Notes |
 |---|---|---|
 | `cs2mapping doctor` | new, small | Python and Node versions, packages per requirements group, each path and where it came from, Workshop Tools present, PC copy of `tools/` against the repo. JSON with `--json`. The one genuinely new command, and the most useful for a new PC. |
-| `cs2mapping config` | new, small | print the resolved settings; `--init` writes the example file |
+| `cs2mapping config` | new, small | print the resolved settings; `--init` writes the example file. **Built differently 13 Dec 2026:** `cs2mapping init` (the wizard) and `python tools/cs2paths.py` (print) |
 | `cs2mapping backup` / `restore` / `verify` | `tools/mapbackup.py save / restore / verify` | |
 | `cs2mapping port <maps>` | `autoport/autoport.py` | `--dry-run` passes through |
 | `cs2mapping apply` / `rollback <addon>` | `autoport/pclocal.py` | |
@@ -215,7 +226,7 @@ Highest value first.
 
 1. ~~Run CI once on GitHub~~ Done 11 Nov 2026: green on all four jobs after two fixes.
 2. **Record the CS2 build** in each port README when a map is built, and in the compatibility table.
-3. **The settings file** (above), starting with the Python side; `doctor` already reports where each path comes from.
+3. ~~**The settings file**~~ Steps 1-3 done 13 Dec 2026 (`cs2mapping.toml`, `tools/cs2paths.py`, `cs2mapping.py init`); steps 4-6 left.
 4. ~~Backups for `matnames`, `vmdlfix`, `gibfix`; atomic `vmapedit.Map.save`~~ Done 11 Nov 2026. Left: `polish.py` and `profiles.py`
    ([file-safety.md](file-safety.md#what-still-writes-without-a-backup-or-a-preview)).
 5. ~~`level` and `manual_check_required` fields~~ Done 11 Nov 2026.

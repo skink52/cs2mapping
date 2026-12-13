@@ -1,6 +1,21 @@
 """Paths, the step list and the dated log shared by autoport, its review commands and the monitor."""
 import json, os, sys, time, traceback, uuid
 
+def _settings_file():
+    """cs2mapping.toml (tools/cs2paths.py, written by `cs2mapping.py init`): each path it gives becomes the environment variable read
+    below, unless the environment already sets it, so the tools autoport starts see the same values. No file: nothing changes."""
+    tools = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
+    if not os.path.isfile(os.path.join(tools, 'cs2paths.py')): return []
+    sys.path.insert(0, tools)
+    try:
+        import cs2paths
+        return cs2paths.export_env()
+    except Exception as e:
+        sys.stderr.write('autoport: settings file not read (%s)\n' % e); return []
+    finally:
+        if tools in sys.path: sys.path.remove(tools)
+
+SETTINGS_SET = _settings_file()
 PORT = os.environ.get('CS2PORT', r'C:\source1\cs2port')
 TOOLS = os.path.join(PORT, 'tools')
 WORK = os.path.join(PORT, 'work')

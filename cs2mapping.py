@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""One front door for the repo's own checks. Thin: it runs existing scripts and reads the environment; it changes nothing.
+"""One front door for setting up this PC and for the repo's own checks. Thin: it runs existing scripts and reads the environment.
 
+  python cs2mapping.py init [--yes] [--set key=value ...] [--mkdirs] [--force]
+                                           write cs2mapping.toml, the one settings file (where CS2, the workspace, BSPSource ...
+                                           are): CS2 is found through Steam's library list, the rest asked for (Enter keeps the
+                                           value shown). --yes, or no console (an AI assistant running it), asks nothing
   python cs2mapping.py doctor [--json]     is this PC set up? Python / Node, packages, every path and where its value came from,
-                                           Valve's tools, and whether the PC copy of tools/ and autoport/ matches this clone
+                                           Valve's tools, whether the PC copy of tools/ and autoport/ matches this clone, and for
+                                           each missing thing where to download it and which folder it goes in
   python cs2mapping.py check               what CI runs: ci/check_repo.py, then ci/check_links.py
   python cs2mapping.py test                the unit tests: tools/tests, then autoport/tests
+  python cs2mapping.py new-project <name>  a new original addon from the starter template (create/starter/) in projects/<name>/
   python cs2mapping.py project-report <project> [--vmap FILE] [--json]
                                            one read-only report on a project or port: where it stands and git (create/context.py),
                                            its scripts against Valve's typings (create/test/api.py), and with --vmap a map's
                                            entities, references and wiring (tools/mapdigest.py), cross-checked: RunScriptInput
                                            names the map sends that no script answers. Static: "simulated", not "works in game".
 
-doctor exit code: 0 = everything required is there, 1 = something required is missing (listed under PROBLEMS).
-Optional things that are missing are listed as notes and do not fail it. Paths come from the environment variables in
-docs/porting/setup.md ("Paths without editing files"), else the built-in defaults. Python 3.9+, stdlib only.
+Only init (cs2mapping.toml) and new-project (projects/<name>/) write anything. doctor exit code: 0 = everything required is there,
+1 = something required is missing (listed under PROBLEMS). Optional things that are missing are listed as notes and do not fail it.
+Paths: tools/cs2paths.py (argument, then environment variable, then cs2mapping.toml, then the built-in default; docs/porting/setup.md
+"Paths without editing files"). Python 3.9+, stdlib only.
 """
 from __future__ import annotations
 
@@ -28,12 +35,10 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.abspath(__file__))
-CS2_DEFAULT = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
 
 
-def _env(name, default):
-    v = os.environ.get(name)
-    return (v, 'env ' + name) if v else (default, 'default')
+sys.path.insert(0, os.path.join(REPO, 'tools'))
+import cs2paths  # noqa: E402  (tools/cs2paths.py: the settings file, standard library only)
 
 
 def _version(cmd):
@@ -70,21 +75,70 @@ def _same_text(a, b):
         return False
 
 
+def install_hints(p):
+    """{thing: (where to get it, where it goes)} for everything doctor can find missing; p = {key: path} from cs2paths"""
+    cs2, s1, ws = p['cs2_root'], p['source1'], p['workspace']
+    wt = ('Steam: Library > Counter-Strike 2 > right-click > Properties > DLC > tick "Counter-Strike 2 Workshop Tools" '
+          '(https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools)')
+    return {
+        'cs2_root': ('Steam: install Counter-Strike 2, then run `python cs2mapping.py init` if it is not in the default Steam folder', cs2),
+        'source1': ('nothing to download: make the folder (`python cs2mapping.py init --mkdirs`), or point source1 at your own in cs2mapping.toml', s1),
+        'workspace': ('copy the repo\'s tools\\ and autoport\\ into it (docs/porting/setup.md "Where the repo goes on the PC")', ws),
+        'resourcecompiler': (wt, os.path.join(cs2, 'game', 'bin', 'win64')),
+        'import_scripts': (wt + '; the importer comes with them', os.path.join(cs2, 'game', 'csgo', 'import_scripts')),
+        'content_addons': (wt + '; the folder appears once the Workshop Tools have run and made an addon', os.path.join(cs2, 'content', 'csgo_addons')),
+        'cs2_vpk': ('Steam: Counter-Strike 2 > Properties > Installed Files > Verify integrity of game files', os.path.join(cs2, 'game', 'csgo')),
+        'csgo_content': ('CS:GO\'s own content (materials, models, gameinfo.txt) extracted from a CS:GO install: docs/porting/setup.md, '
+                         '"One-time PC setup" step 5', os.path.join(cs2, 'csgo')),
+        'bspsource': ('https://github.com/ata4/bspsrc/releases/latest : bspsrc-windows.zip (Java included). Unzip it so that '
+                      'bin\\java.exe is inside this folder', os.path.join(s1, 'bspsrc-windows')),
+        'addon_template': ('copy Valve\'s template from the CS2 install: robocopy "%s" "%s" /E and robocopy "%s" "%s" /E' % (
+            os.path.join(cs2, 'content', 'csgo_addons', 'addon_template'), os.path.join(ws, 'tools', 'addon_template', 'content'),
+            os.path.join(cs2, 'game', 'csgo_addons', 'addon_template'), os.path.join(ws, 'tools', 'addon_template', 'game')),
+            os.path.join(ws, 'tools', 'addon_template')),
+        'csgo_vpk': ('copy csgo\\pak01_dir.vpk from a CS:GO install (only the directory file; stage C asks for the archive chunks it needs)', s1),
+        'import_map_auto': ('make it once: py scripts\\make_import_map_auto.py (copied into the workspace first; docs/porting/setup.md '
+                            '"One-time PC setup" step 3)', ws),
+        's2v_cli': ('https://github.com/ValveResourceFormat/ValveResourceFormat/releases/latest : cli-windows-x64.zip. Unzip it and set '
+                    's2v_cli in cs2mapping.toml to Source2Viewer-CLI.exe (used by the pbr step and probebake)', os.path.dirname(p['s2v_cli'])),
+        'steamcmd': ('https://developer.valvesoftware.com/wiki/SteamCMD : steamcmd.zip (only for GMod player models and hats)', p['steamcmd']),
+        'node': ('https://nodejs.org/en/download (the LTS installer, 22 or newer)', 'its installer\'s default folder (it adds itself to PATH)'),
+        'tsc': ('after Node: npm install --global typescript@7.0.2', 'npm\'s global folder (on PATH)'),
+        'git': ('https://git-scm.com/downloads/win', 'its installer\'s default folder (on PATH)'),
+        'ffmpeg': ('https://ffmpeg.org/download.html (a Windows build); put its bin\\ folder on PATH', 'any folder on PATH'),
+        'python_packages': ('setup.bat (or setup.sh) in the repo root makes a .venv and installs them; or the pip line above', '.venv in the repo root'),
+    }
+
+
 def doctor():
-    problems, notes = [], []
+    problems, notes, fixes = [], [], []
     rep = {'system': {'os': platform.platform(), 'python': platform.python_version()}, 'programs': {}, 'packages': {}, 'paths': {},
-           'valve': {}, 'pc_copy': {}}
+           'settings_file': None, 'valve': {}, 'pc_copy': {}}
+    try:
+        res = cs2paths.resolve()
+        rep['settings_file'] = cs2paths.find_file()
+    except Exception as e:                                       # a settings file that does not parse
+        problems.append('settings file %s could not be read: %s' % (cs2paths.find_file(), e))
+        os.environ['CS2MAPPING_CONFIG'] = 'none'; res = cs2paths.resolve()
+    P = {k: v['value'] for k, v in res.items()}
+    hints = install_hints(P)
+
+    def need(lst, text, key=None):
+        lst.append(text)
+        if key in hints:
+            fixes.append({'problem': text, 'what': key, 'required': lst is problems, 'get': hints[key][0], 'put_it_in': hints[key][1]})
+
     if sys.version_info < (3, 9):
         problems.append('Python %s: the tools are run with 3.13; 3.9 is the least this script supports' % platform.python_version())
 
-    for name, cmd, need in (('node', ['node', '--version'], False), ('tsc', ['tsc', '-v'], False), ('git', ['git', '--version'], False),
-                            ('ffmpeg', ['ffmpeg', '-version'], False)):
+    for name, cmd in (('node', ['node', '--version']), ('tsc', ['tsc', '-v']), ('git', ['git', '--version']), ('ffmpeg', ['ffmpeg', '-version'])):
         v = _version(cmd)
         rep['programs'][name] = v
         if not v:
-            notes.append('%s not found (optional: %s)' % (name, {'node': 'script tests, compiled-material reading', 'tsc': 'script type-checks',
-                                                                 'git': 'repo checks', 'ffmpeg': 'audio analysis, MP4 previews'}[name]))
+            need(notes, '%s not found (optional: %s)' % (name, {'node': 'script tests, compiled-material reading', 'tsc': 'script type-checks',
+                                                                'git': 'repo checks', 'ffmpeg': 'audio analysis, MP4 previews'}[name]), name)
 
+    missing_pkg = False
     for group, required in (('porting.txt', True), ('porting-optional.txt', False), ('creation.txt', False), ('models.txt', False)):
         for pkg in _packages(group):
             try:
@@ -93,26 +147,20 @@ def doctor():
                 ver = None
             rep['packages'].setdefault(group, {})[pkg] = ver
             if ver is None:
+                missing_pkg = True
                 (problems if required else notes).append('Python package %s is not installed (%s): pip install -r requirements/%s -c requirements/constraints.txt'
                                                          % (pkg, 'required for porting' if required else 'optional', group))
+    if missing_pkg:
+        fixes.append({'problem': 'Python packages missing', 'what': 'python_packages', 'required': any('required for porting' in p for p in problems), 'get': hints['python_packages'][0], 'put_it_in': hints['python_packages'][1]})
 
-    cs2, cs2_src = _env('CS2_ROOT', CS2_DEFAULT)
-    s1, s1_src = _env('CS2MAP_SOURCE1', r'C:\source1')
-    port, port_src = _env('CS2PORT', os.path.join(s1, 'cs2port'))
-    clone, clone_src = _env('CS2MAPPING', os.path.join(s1, 'cs2mapping'))
-    store, store_src = _env('CS2MAP_BACKUPS', os.path.join(port, 'map_backups'))
-    for key, path, src, required, what in (
-            ('cs2_root', cs2, cs2_src, True, 'the CS2 install'),
-            ('source1', s1, s1_src, True, 'the Source 1 workspace (decompiled maps, BSPSource)'),
-            ('cs2port', port, port_src, True, 'the pipeline folder (tools, logs, working root)'),
-            ('repo_clone', clone, clone_src, False, 'the clone autoport reads TTT files from'),
-            ('map_backups', store, store_src, False, 'the map backup store (made on first save)')):
-        ok = os.path.isdir(path)
-        rep['paths'][key] = {'path': path, 'from': src, 'exists': ok}
-        if not ok:
-            (problems if required else notes).append('%s: %s does not exist (%s; set %s to change it)'
-                                                     % (what, path, src, {'cs2_root': 'CS2_ROOT', 'source1': 'CS2MAP_SOURCE1', 'cs2port': 'CS2PORT',
-                                                                          'repo_clone': 'CS2MAPPING', 'map_backups': 'CS2MAP_BACKUPS'}[key]))
+    for key, v in res.items():
+        rep['paths'][key] = {'path': v['value'], 'from': v['source'], 'exists': v['exists']}
+        if key in ('bspsource', 's2v_cli', 'steamcmd'):              # programs, checked below or optional
+            continue
+        if not v['exists']:
+            need(problems if v['required'] else notes, '%s: %s does not exist (%s; set %s in cs2mapping.toml or the environment)'
+                 % (v['what'], v['value'], v['source'], key), key)
+    cs2, s1, port = P['cs2_root'], P['source1'], P['workspace']
 
     for key, rel, required, what in (
             ('resourcecompiler', r'game\bin\win64\resourcecompiler.exe', True, 'Workshop Tools (the compiler)'),
@@ -128,14 +176,22 @@ def doctor():
             if ok:
                 notes.append('vpk.signatures is present: the importer fails while it exists (run_import.bat renames it each run)')
         elif not ok and os.path.isdir(cs2):
-            (problems if required else notes).append('%s not found: %s' % (what, p))
-    for key, p, what in (('bspsource', os.path.join(s1, 'bspsrc-windows', 'bin', 'java.exe'), 'BSPSource (its Windows image)'),
-                         ('addon_template', os.path.join(port, 'tools', 'addon_template', 'content'), 'tools\\addon_template (copied from the CS2 install)'),
-                         ('csgo_vpk', os.path.join(s1, 'pak01_dir.vpk'), "CS:GO's pak01_dir.vpk")):
+            need(problems if required else notes, '%s not found: %s' % (what, p), key)
+    for key, p, what, required in (('bspsource', os.path.join(s1, 'bspsrc-windows', 'bin', 'java.exe'), 'BSPSource (its Windows image)', True),
+                                   ('addon_template', os.path.join(port, 'tools', 'addon_template', 'content'), 'tools\\addon_template (copied from the CS2 install)', True),
+                                   ('csgo_vpk', os.path.join(s1, 'pak01_dir.vpk'), "CS:GO's pak01_dir.vpk", True),
+                                   ('import_map_auto', os.path.join(port, 'import_map_auto.py'), 'import_map_auto.py (the importer without its prompt)', False)):
+        if key == 'bspsource' and P['bspsource']:
+            p = P['bspsource']
         ok = os.path.exists(p)
         rep['valve'][key] = ok
-        if not ok and os.path.isdir(port):
-            problems.append('%s not found: %s' % (what, p))
+        if not ok and os.path.isdir(port if key != 'bspsource' else s1):
+            need(problems if required else notes, '%s not found: %s' % (what, p), key)
+    for key, what in (('s2v_cli', 'Source 2 Viewer CLI (optional: the pbr step, probebake)'), ('steamcmd', 'SteamCMD (optional: GMod player models and hats)')):
+        ok = os.path.exists(P[key])
+        rep['valve'][key] = ok
+        if not ok:
+            need(notes, '%s not found at %s' % (what, P[key]), key)
 
     # the PC copy is what runs: compare it with this clone
     differ, missing, n = [], [], 0
@@ -158,7 +214,8 @@ def doctor():
         notes.append('the PC copy under %s is not this clone: %d differ, %d missing (%s%s). Copy them across (docs/porting/setup.md)'
                      % (port, len(differ), len(missing), ', '.join((differ + missing)[:6]), ', ...' if len(differ + missing) > 6 else ''))
 
-    rep['problems'] = problems; rep['notes'] = notes; rep['ok'] = not problems
+    fixes.sort(key=lambda f: not f['required'])                  # what blocks porting first, optional extras after
+    rep['problems'] = problems; rep['notes'] = notes; rep['fixes'] = fixes; rep['ok'] = not problems
     return rep
 
 
@@ -168,9 +225,9 @@ def show(rep):
     print('\nPython packages')
     for group, pk in rep['packages'].items():
         print('  %-22s %s' % (group, ', '.join('%s %s' % (k, v or 'MISSING') for k, v in pk.items())))
-    print('\nPaths')
+    print('\nPaths  (settings file: %s)' % (rep['settings_file'] or 'none; `python cs2mapping.py init` writes one'))
     for k, v in rep['paths'].items():
-        print('  %-12s %s  [%s]%s' % (k, v['path'], v['from'], '' if v['exists'] else '  MISSING'))
+        print('  %-10s %s  [%s]%s' % (k, v['path'] or '(blank)', v['from'], '' if v['exists'] or not v['path'] else '  MISSING'))
     print('\nValve tools and content');  print('  ' + ', '.join('%s %s' % (k, 'yes' if v else 'no') for k, v in rep['valve'].items()))
     c = rep['pc_copy']
     print('\nPC copy of tools/ and autoport/: %d files compared, %d differ, %d missing' % (c['compared'], len(c['differ']), len(c['missing'])))
@@ -179,6 +236,71 @@ def show(rep):
     print('\nPROBLEMS' if rep['problems'] else '\nOK: everything required for porting is in place.')
     for p in rep['problems']:
         print('  - ' + p)
+    if rep['fixes']:
+        print('\nHow to get what is missing')
+        for f in rep['fixes']:
+            print('  %s%s\n      get it:     %s\n      put it in:  %s' % (f['what'], '' if f['required'] else ' (optional)', f['get'], f['put_it_in']))
+
+
+# ---------------------------------------------------------------- init: the settings file
+
+def _ask(prompt, default, interactive):
+    if not interactive:
+        return default
+    try:
+        a = input('%s\n  [%s]: ' % (prompt, default or 'blank')).strip().strip('"')
+    except EOFError:
+        return default
+    return a or default
+
+
+def init(out=None, yes=False, force=False, mkdirs=False, sets=()):
+    """Write cs2mapping.toml: CS2 found through Steam's library list, the rest from today's defaults, each one asked for (Enter keeps
+    it). Without a console (an AI assistant running it) or with --yes nothing is asked. Never overwrites a different file without --force."""
+    # both ends a console: Windows reports NUL as a tty, and an AI assistant's shell pipes stdout
+    interactive = not yes and sys.stdin is not None and sys.stdin.isatty() and sys.stdout.isatty()
+    out = out or os.path.join(REPO, cs2paths.FILE_NAME)
+    given = {}
+    for s in sets:
+        k, _, v = s.partition('=')
+        if k not in cs2paths.KEY_NAMES:
+            print('unknown key %r (keys: %s)' % (k, ', '.join(cs2paths.KEY_NAMES))); return 2
+        given[k] = v.strip().strip('"')
+    try:
+        old = cs2paths.file_values(out)[1] if os.path.isfile(out) else {}
+    except Exception as e:
+        print('%s exists but cannot be read (%s): fix or move it first' % (out, e)); return 2
+    if not interactive:
+        print('Not asking (no console, or --yes): writing what was found; change a value with --set key=value or by editing the file.')
+    print('Settings file: %s\n' % out)
+    detected = cs2paths.detect_cs2()
+    values, flat = {}, {}
+    for key, env, what, default, required in cs2paths.KEYS:
+        if key in given:
+            v, why = given[key], '--set'
+        elif key in old:
+            v, why = old[key], 'the existing file'
+        elif os.environ.get(env):
+            v, why = os.environ[env], 'environment variable ' + env
+        elif key == 'cs2_root' and detected:
+            v, why = detected, "Steam's library list"
+        else:
+            v, why = default(flat), 'default'
+        if key not in given:
+            v = _ask('%s (%s, from %s)%s' % (key, what, why, '' if not v or os.path.exists(v) else ' - NOT FOUND'), v, interactive)
+        flat[key] = v
+        exists = bool(v) and os.path.exists(v)
+        print('  %-10s %s  (%s)%s' % (key, v or '(blank)', why, '' if exists or not v else '  not found'))
+        if v and not exists and mkdirs and key in ('source1', 'workspace', 'backups'):
+            os.makedirs(v, exist_ok=True); print('             made the folder')
+        if v and (v != default(flat) or key in given or key in old or key == 'cs2_root'):
+            values[key] = v
+    if os.path.isfile(out) and old != values and not force:
+        if not interactive or _ask('\n%s already exists with other values. Replace it? (y/n)' % out, 'n', True).lower() != 'y':
+            print('\nNot written: %s exists with other values (use --force to replace it).' % out); return 1
+    cs2paths.write(out, values)
+    print('\nWrote %s. Next: python cs2mapping.py doctor' % out)
+    return 0
 
 
 def run(cmds):
@@ -256,19 +378,33 @@ def show_report(r):
     if not r['warnings']: print('  no warnings from the static checks')
 
 
+def new_project(name):
+    print('new-project is not built yet (docs/NEW_USER_UX_TRACKER.md)'); return 2
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='cs2mapping', description='doctor, check, test, project-report (see the module docstring)')
-    ap.add_argument('cmd', choices=['doctor', 'check', 'test', 'project-report'])
-    ap.add_argument('project', nargs='?', help='project-report: a folder under projects/ or ports/ (name or path)')
+    ap = argparse.ArgumentParser(prog='cs2mapping', description='init, doctor, check, test, new-project, project-report (see the module docstring)')
+    ap.add_argument('cmd', choices=['init', 'doctor', 'check', 'test', 'new-project', 'project-report'])
+    ap.add_argument('project', nargs='?', help='project-report: a folder under projects/ or ports/ (name or path); new-project: the new name')
     ap.add_argument('--vmap', help='project-report: a .vmap to digest as well (read only)')
     ap.add_argument('--json', action='store_true', help='doctor, project-report: print the report as JSON')
+    ap.add_argument('--yes', action='store_true', help='init: ask nothing, write what was found')
+    ap.add_argument('--force', action='store_true', help='init: replace an existing settings file with other values')
+    ap.add_argument('--mkdirs', action='store_true', help='init: make the source1 / workspace / backups folders if they are missing')
+    ap.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='init: give a setting (repeatable), e.g. --set cs2_root=D:\\Steam\\...')
+    ap.add_argument('--out', help='init: write the settings file here instead of the repo root')
     a = ap.parse_args(argv)
     py = sys.executable
+    if a.cmd == 'init':
+        return init(a.out, a.yes, a.force, a.mkdirs, a.set)
     if a.cmd == 'project-report':
         if not a.project: ap.error('project-report needs a project (python create/context.py --list)')
         rep = project_report(a.project, a.vmap)
         print(json.dumps(rep, indent=1)) if a.json else show_report(rep)
         return 0
+    if a.cmd == 'new-project':
+        if not a.project: ap.error('new-project needs a name, e.g. python cs2mapping.py new-project mg_mygame')
+        return new_project(a.project)
     if a.cmd == 'doctor':
         rep = doctor()
         print(json.dumps(rep, indent=1)) if a.json else show(rep)

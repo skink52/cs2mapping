@@ -157,6 +157,30 @@ and what "tested" means for each part: [docs/reference/compatibility.md](../refe
 
 ### Paths without editing files
 
+**One settings file, `cs2mapping.toml`** (13 Dec 2026). `python cs2mapping.py init` writes it in the clone's root: it finds CS2
+through Steam's library list (any drive), shows each other path with its default and asks (Enter keeps it; `--yes` or no console
+asks nothing, `--set key=value` gives one, `--mkdirs` makes the missing work folders). `cs2mapping.example.toml` lists every key;
+the real file is git-ignored. `python tools/cs2paths.py` prints each value and where it came from.
+
+Precedence, the same for every key: a tool's own argument, then the environment variable below, then `cs2mapping.toml`, then the
+built-in default. With no file nothing changes. Who reads the file: `cs2mapping.py` (`doctor`, `init`) and autoport, which puts the
+file's values into the environment variables below for every tool it starts. A tool run on its own reads the variables only: in
+PowerShell, `python tools/cs2paths.py --ps1 | Invoke-Expression` sets them from the file for that window (`--bat` prints `set` lines).
+The batch files and `build_maps.ps1` still name their paths at the top (below). Searched for, first found wins:
+`%CS2MAPPING_CONFIG%`, then `cs2mapping.toml` in the folder above `tools/` (the clone's root; in the PC copy, the cs2port root),
+then `C:\source1\cs2mapping\cs2mapping.toml`. `CS2MAPPING_CONFIG=none` ignores every file.
+
+| Key in `cs2mapping.toml` | Variable |
+|---|---|
+| `cs2_root` | `CS2_ROOT` |
+| `source1` | `CS2MAP_SOURCE1` |
+| `workspace` | `CS2PORT` |
+| `repo` | `CS2MAPPING` |
+| `backups` | `CS2MAP_BACKUPS` |
+| `bspsource` | `BSPSRC` |
+| `s2v_cli` | `S2V_CLI` (Source 2 Viewer CLI: the `pbr` step) |
+| `steamcmd` | `STEAMCMD` (GMod player models and hats) |
+
 These environment variables replace the built-in paths in the Python tools; set them instead of editing a script.
 
 | Variable | Replaces | Read by |
@@ -175,7 +199,7 @@ configuration file, is in [docs/reference/engineering-notes.md](../reference/eng
 ### Troubleshooting
 
 Start with `python cs2mapping.py doctor` in the clone: it lists what is missing, each path and where its value came from, and whether the
-PC copy of the tools matches the clone.
+PC copy of the tools matches the clone. For each missing tool it prints where to download it and the folder it goes in.
 
 | Symptom | Cause and fix |
 |---|---|
