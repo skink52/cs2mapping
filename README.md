@@ -16,6 +16,29 @@ Everything skink52 and Claude have worked out about **making Counter-Strike 2 ma
 then [QUICKSTART.md](QUICKSTART.md): port one map, or start your own map with a script, step by step.
 To set up a PC: `setup.bat` (Python environment and packages), then `python cs2mapping.py init` and `python cs2mapping.py doctor` ([setup](docs/porting/setup.md#requirements)).
 
+## How the pieces fit
+
+```mermaid
+flowchart LR
+    bsp[/"CS:GO map (.bsp)"/] --> autoport["autoport/<br/>unattended runs, checks, hold or build"]
+    autoport --> tools["tools/<br/>pipeline: stages A, C, D, checks"]
+    autoport --> scripts["scripts/<br/>Valve importer, command-line build"]
+    tools --> addon[("CS2 addon<br/>content + game folders")]
+    scripts --> addon
+    tools -. "record of each port" .-> ports["ports/<br/>one folder per port: README, cleanup log, scripts"]
+    create["create/<br/>creation toolkit, script checks"] --> projects["projects/<br/>one folder per original addon"]
+    starter["create/starter/"] -- "cs2mapping.py new-project" --> projects
+    projects --> addon
+    create -. "create/test checks the scripts of" .-> ports
+    front["cs2mapping.py<br/>init, doctor, check, new-project"] -. "sets up and checks" .-> autoport
+    front -.-> projects
+```
+
+A CS:GO map goes through **autoport**, which runs the **tools/** pipeline and the PC batch files in **scripts/** and leaves a
+CS2 addon plus a record in **ports/**. Original addons live in **projects/**, built with the **create/** toolkit, and a new one
+starts from `python cs2mapping.py new-project`. Every script in either half is checked against Valve's typings by `create/test/`.
+**cs2mapping.py** sets the PC up (`init`, `doctor`) and runs the repo checks; **docs/** explains each part.
+
 ## Porting CS:GO maps to CS2
 
 | | |
@@ -76,16 +99,20 @@ assets and sounds credited in each port, belong to their owners.
 
 Each original addon lives in [`projects/`](projects), with its full history (merged here in Nov 2026; the old repos are archived and point here).
 
-| Project | Folder |
-|---|---|
-| Hellmatch CS2: Doom-style deathmatch from Freedoom's levels, 4 arenas × 16 players, entirely in cs_script (Freedoom content under [its own licence](projects/hellmatch-cs2/FREEDOOM_LICENSE.txt)) | [projects/hellmatch-cs2](projects/hellmatch-cs2) |
-| Hellmatch ZE: zombie escape on Freedoom single-player levels, T and CT arenas side by side, the dead return as monsters in the other side's arena (in progress; Freedoom content under [its own licence](projects/hellmatch-ze-cs2/FREEDOOM_LICENSE.txt)) | [projects/hellmatch-ze-cs2](projects/hellmatch-ze-cs2) |
-| Space Racer (plus Neon and Depth themes): 32-car anti-grav racer with generated tracks | [projects/space-racer-cs2](projects/space-racer-cs2) |
-| mg_trenchwarfare: WW1 trenches with procedural props, mortars, biplanes and custom rifles | [projects/trenchwarfare-cs2](projects/trenchwarfare-cs2) |
-| [projects/monsoon-cs2](projects/monsoon-cs2/) | mg_monsoon: second battle map of the mg_trenchwarfare series (Vietnam valley, helicopters, howitzer and rocket batteries, Conquest). In progress, paused; resume from its NOTES.md. |
-| Puppet Brawl: 2.5D fighting game with mocap-based animation | [projects/cs2-fighter](projects/cs2-fighter) |
-| TTT for CS2: drop-in Trouble in Terrorist Town cs_script for any map | [projects/cs2mapTTT](projects/cs2mapTTT) |
-| CS 1.6 in CS2 (mg_cs16): 1.6 maps and rules in one CS2 map | [projects/cs21.6](projects/cs21.6) |
-| IRONFRAME (mg_ironframe_dunes / _sprawl / _orbital): 64-player Armored Core style mech combat, saved progression on the minigame server (SlimeMG IronFrame module), AI fill and co-op sorties | [projects/ironframe-cs2](projects/ironframe-cs2) |
-| Nanite Temple (mg_nanite_temple): 64-player roguelike, squads through randomised temple vaults into one showdown arena, CS2 gunplay and buy menu kept | [projects/cs2-roguelike](projects/cs2-roguelike) |
-| The ported maps | [ports/](ports/README.md) |
+| Project | Folder | Status |
+|---|---|---|
+| Hellmatch CS2: Doom-style deathmatch from Freedoom's levels, 4 arenas × 16 players, entirely in cs_script (Freedoom content under [its own licence](projects/hellmatch-cs2/FREEDOOM_LICENSE.txt)) | [projects/hellmatch-cs2](projects/hellmatch-cs2) | **Active**: 64-player optimisation (v0.2.3) deployed 30 Nov, full-server test open ([STATUS](projects/hellmatch-cs2/docs/STATUS.md)) |
+| Hellmatch ZE: zombie escape on Freedoom single-player levels, T and CT arenas side by side, the dead return as monsters in the other side's arena (Freedoom content under [its own licence](projects/hellmatch-ze-cs2/FREEDOOM_LICENSE.txt)) | [projects/hellmatch-ze-cs2](projects/hellmatch-ze-cs2) | **Complete** (19 Nov), awaiting its first playtest ([STATUS](projects/hellmatch-ze-cs2/docs/STATUS.md)) |
+| Space Racer (plus Neon and Depth themes): 32-car anti-grav racer with generated tracks | [projects/space-racer-cs2](projects/space-racer-cs2) | **Active**: v0.7.2 HUD fixes for the live server (24 Nov) ([CHANGELOG](projects/space-racer-cs2/CHANGELOG.md)) |
+| mg_trenchwarfare: WW1 trenches with procedural props, mortars, biplanes and custom rifles | [projects/trenchwarfare-cs2](projects/trenchwarfare-cs2) | **Active**: HUD failsafe deployed 13 Dec ([NOTES](projects/trenchwarfare-cs2/NOTES.md)) |
+| mg_monsoon: second battle map of the mg_trenchwarfare series (Vietnam valley, helicopters, howitzer and rocket batteries, Conquest) | [projects/monsoon-cs2](projects/monsoon-cs2/) | **Paused**: compiled build ready for playtest 2 (13 Nov) ([NOTES](projects/monsoon-cs2/NOTES.md)) |
+| Puppet Brawl: 2.5D fighting game with mocap-based animation | [projects/cs2-fighter](projects/cs2-fighter) | **Paused**: no work since 5 Nov; the current code is on the `archive/cs2-fighter-anim-v3` branch ([README](projects/cs2-fighter/README.md)) |
+| TTT for CS2: drop-in Trouble in Terrorist Town cs_script for any map | [projects/cs2mapTTT](projects/cs2mapTTT) | **Complete**: playtested (2 Nov) and in use on the `ttt_` ports; open checks in [TESTING](projects/cs2mapTTT/TESTING.md) |
+| CS 1.6 in CS2 (mg_cs16): 1.6 maps and rules in one CS2 map | [projects/cs21.6](projects/cs21.6) | **Active**: r17 deployed 8 Dec, in-game checks pending ([STATUS](projects/cs21.6/docs/STATUS.md)) |
+| IRONFRAME (mg_ironframe_dunes / _sprawl / _orbital): 64-player Armored Core style mech combat, saved progression on the minigame server (SlimeMG IronFrame module), AI fill and co-op sorties | [projects/ironframe-cs2](projects/ironframe-cs2) | **Active**: server readiness tracker, GOTV memory fix (24 Nov) ([STATUS](projects/ironframe-cs2/docs/STATUS.md)) |
+| Nanite Temple (mg_nanite_temple): 64-player roguelike, squads through randomised temple vaults into one showdown arena, CS2 gunplay and buy menu kept | [projects/cs2-roguelike](projects/cs2-roguelike) | **Paused**: v0.1.0 generated and mock-tested, first CS2 compile pending (3 Nov) ([DESIGN](projects/cs2-roguelike/docs/DESIGN.md)) |
+| The ported maps | [ports/](ports/README.md) | Each port's own README |
+
+Status words: **Active** = worked on in the last four weeks, or deployed and waiting on a test; **Paused** = stopped with work
+left; **Complete** = finished by its own notes (a playtest may still be pending). Each is taken from the project's own STATUS /
+NOTES / README file, which is where to look for more; update the row when a project's state changes.

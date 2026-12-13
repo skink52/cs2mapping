@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-13 [repo] README: a Mermaid flowchart of how `autoport/`, `tools/`, `scripts/`, `create/`, `projects/` and `ports/` fit together, and a Status column (Active / Paused / Complete, with the date and the file it comes from) in the project table.
 - 2026-12-13 [repo] `QUICKSTART.md`: two recipes from a fresh clone, (a) port one CS:GO `.bsp` through autoport, (b) a new project with a script, made, checked, deployed, compiled and loaded; each with a prompt for an AI assistant.
 - 2026-12-13 [repo] `python cs2mapping.py new-project <name> [--addon] [--author]`: copies `create/starter/` into `projects/<name>/` (a cs_script on the current API, `run.py` check / deploy / compile / build, mock entities, README with the AI disclaimer and how to make the map in Hammer, NOTES with a status, TESTING, the licence pair). A copy simulated: api 0 problems, tscheck OK, mock OK; deploy dry run OK. Not compiled or loaded in CS2.
 - 2026-12-13 [repo] Other AI assistants: `AGENTS.md`, `GEMINI.md`, `.cursorrules` and `.github/copilot-instructions.md` are pointers to `CLAUDE.md` (no copied rules to drift). Prompt cookbook in `docs/reference/ai-workflow.md`.
