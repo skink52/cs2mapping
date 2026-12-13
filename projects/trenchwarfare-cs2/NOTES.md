@@ -11,7 +11,7 @@ Fix, **simulated** (docs/HUD.md "Failsafe"): `hudGuard` in 40_hud hides, on ever
 state rules out (sheet once deployed / dead / 3 s overdue / 20 s shown, flight panels off a plane, plotting board off the sight, gas and
 prompt while dead, timed panels 2 s past their time), re-hides every hidden panel every 10 s, and redraws a human's HUD 2 s after his
 first deploy. A deploy that throws is logged, retried each second with the sheet down, then as a rifleman. The gas tint is re-sent
-while in a cloud. Mock scenario `hudstuck` (20th). In game: TESTING O5; look for `[tw] HUD failsafe:` / `[tw] error in deploy` lines,
+while in a cloud. Mock scenario `hudstuck` (20th). **Deployed 13 Dec 11:19** (script copied, `resourcecompiler -f -i` 1 compiled, 0 failed; no map compile). In game: TESTING O5; look for `[tw] HUD failsafe:` / `[tw] error in deploy` lines,
 which say which cause it was.
 
 ## Resume here: dawn / dusk, trench dressing, model sweeps, crew-death evidence (11 Dec 2026, afternoon)
