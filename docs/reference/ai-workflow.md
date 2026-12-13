@@ -68,3 +68,63 @@ Two routes; the first is the normal one since 2 Nov 2026.
   `create/hud_check.py` at 16:9, 21:9 and 4:3).
 - Animation and art: review sheets rendered from the game camera go to the mapper, whose notes become the next task list (Puppet Brawl).
 - Everything not verified in game is written down as unverified until the mapper confirms it.
+
+## Prompt cookbook
+
+Ready to paste into Claude Code (or another assistant: [AGENTS.md](../../AGENTS.md), [GEMINI.md](../../GEMINI.md), `.cursorrules` and
+[.github/copilot-instructions.md](../../.github/copilot-instructions.md) send it to the same rules in [CLAUDE.md](../../CLAUDE.md)).
+Start the assistant in the folder that holds the clone. Replace the `<...>` parts. Each prompt names the repo, the project and what
+"done" means, because those are what a new session does not know.
+
+**First time on a new PC**
+```text
+Work out of cs2mapping. Read QUICKSTART.md, then run `python cs2mapping.py init` and `python cs2mapping.py doctor`. Explain in plain
+language what is missing, and walk me through installing one thing at a time, checking with doctor after each.
+```
+
+**Port one map**
+```text
+Work out of cs2mapping, we're porting. First check whether <map name> already has a CS2 port (data/existing_ports.txt, the Workshop,
+GameBanana) and tell me before doing anything. Then port <path to the .bsp> with autoport, and tell me what it held back and why.
+Say how far each part was checked in the words of docs/reference/compatibility.md.
+```
+
+**Go through maps autoport held back**
+```text
+Work out of cs2mapping. Read autoport/REVIEW.md, then go through the held maps on today's cleanup list one at a time: fix what
+can be fixed, mark the map ready to build, and list what needs me in Hammer or in game.
+```
+
+**Something is wrong in game**
+```text
+Work out of cs2mapping, we're on <project or port>. In game: <what happened, when, which map>. Console lines: <paste them>.
+Find the cause from the map digest (tools/mapdigest.py) and the script before changing anything, fix it, run the checks, and give
+me a short in-game test. Don't call it fixed until I've tested it.
+```
+
+**Start a new map with a script**
+```text
+Work out of cs2mapping. Make a new project with `python cs2mapping.py new-project mg_<name>`, then change its script so that
+<the game idea in a few sentences>. Look every cs_script call up with create/test/api.py, run `python run.py check` until it passes,
+and tell me what to build in Hammer (entities, names, outputs) as a numbered list.
+```
+
+**Carry on where we left off**
+```text
+Work out of cs2mapping, continue on <project>. Run `python create/context.py <project>`, read the "Resume here" section it points
+at, tell me in three lines where things stand, then carry on with the next open item.
+```
+
+**A long job while I'm away**
+```text
+Work out of cs2mapping on <project>. This runs unattended: first write a tracker file in the project's docs with a row per step,
+keep it current after each step, run anything over two minutes under the hang watchdog, and commit only the files you changed.
+If you stop, the next session should be able to carry on from the tracker alone.
+```
+
+**Write down what we learned**
+```text
+Add what we just found to the repo: a CS2 behaviour goes in docs/reference/cs2-gotchas.md, a cs_script finding in
+docs/reference/cs_script-notes.md, a project's own state in its NOTES / STATUS file, and a CHANGELOG.md line. Then run the repo
+checks and commit with a message starting with the area in brackets.
+```

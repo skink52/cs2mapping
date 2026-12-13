@@ -19,6 +19,8 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Find your CS2 install (on any drive, through Steam's own list) and keep every folder the tools need in one settings file, asking you
   about each one (`python cs2mapping.py init`; [setup](docs/porting/setup.md#paths-without-editing-files)).
 - Install the Python packages for what you want to do (porting, creation, models) in one double-click, kept apart from the rest of the PC (`setup.bat`).
+- Start your own map with a script in one command: a project folder with a small working script, its checks, the licence files and step-by-step instructions for the map in Hammer (`python cs2mapping.py new-project <name>`; [QUICKSTART.md](QUICKSTART.md)).
+- Work with any AI assistant, not only Claude: Cursor, GitHub Copilot, Gemini and Codex are pointed at the same house rules, and there are [ready-to-paste prompts](docs/reference/ai-workflow.md#prompt-cookbook) for the common jobs.
 - Check the PC and, for anything missing, say where to download it and which folder it goes in (`python cs2mapping.py doctor`).
 
 ## Porting CS:GO maps to CS2

@@ -14,6 +14,10 @@ Engine facts: [../reference/cs2-gotchas.md](../reference/cs2-gotchas.md); script
 
 ## 1. Project shape
 
+**Starting one:** `python cs2mapping.py new-project <name>` makes `projects/<name>/` from [`create/starter/`](../../create/starter/README.md):
+one script, `run.py` (check, deploy, compile, build), README, NOTES, TESTING and the licence files. It is the smallest working shape;
+grow it into the layout below as the game needs ([QUICKSTART.md](../../QUICKSTART.md), recipe b).
+
 A typical repo (per project, not in this repo; names vary):
 
 ```

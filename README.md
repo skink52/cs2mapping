@@ -12,7 +12,8 @@ Everything skink52 and Claude have worked out about **making Counter-Strike 2 ma
 > skyboxes (maps with several arenas especially), collisions, map logic that CS2 handles differently, the loading screen and the Steam
 > description. Multi-game and scripted maps need the most. The tools list what they could not check; they cannot see the map.
 
-**New here? Read [CAPABILITIES.md](CAPABILITIES.md)** — a plain-language list of everything this toolkit can do, no coding knowledge needed.
+**New here? Read [CAPABILITIES.md](CAPABILITIES.md)** — a plain-language list of everything this toolkit can do, no coding knowledge needed —
+then [QUICKSTART.md](QUICKSTART.md): port one map, or start your own map with a script, step by step.
 To set up a PC: `setup.bat` (Python environment and packages), then `python cs2mapping.py init` and `python cs2mapping.py doctor` ([setup](docs/porting/setup.md#requirements)).
 
 ## Porting CS:GO maps to CS2
@@ -50,11 +51,11 @@ To set up a PC: `setup.bat` (Python environment and packages), then `python cs2m
 | [docs/reference/cs2-gotchas.md](docs/reference/cs2-gotchas.md) | What breaks in CS2 and the fix: importer, models, lighting, vis, entities, sound, players, Workshop |
 | [docs/reference/cs_script-notes.md](docs/reference/cs_script-notes.md) | cs_script patterns: wiring, input, movement, weapons, kills/rounds, cameras, prop pools, HUD API, performance, testing |
 | [docs/reference/external-tools.md](docs/reference/external-tools.md) | Outside tools and references (Valve, BSPSource, Source 2 Viewer, Hammer5Tools, cs2-slop-porting, mocap, …) and their traps |
-| [docs/reference/ai-workflow.md](docs/reference/ai-workflow.md) | Working with Claude: who does what, house rules, transfer limits, unattended runs, verifying without the game |
+| [docs/reference/ai-workflow.md](docs/reference/ai-workflow.md) | Working with Claude: who does what, house rules, transfer limits, unattended runs, verifying without the game, and a [prompt cookbook](docs/reference/ai-workflow.md#prompt-cookbook) of ready-to-paste prompts. Other assistants: [AGENTS.md](AGENTS.md), [GEMINI.md](GEMINI.md), `.cursorrules` and [.github/copilot-instructions.md](.github/copilot-instructions.md) point to the same rules in [CLAUDE.md](CLAUDE.md) |
 | [docs/reference/compatibility.md](docs/reference/compatibility.md) | What "tested" means here (unit tested, simulated, compiled, in-game verified, playtested), what CI covers, the versions last run with |
 | [docs/reference/file-safety.md](docs/reference/file-safety.md) | What each tool overwrites or deletes, its backups, dry runs, and how to roll back |
 | [docs/reference/engineering-notes.md](docs/reference/engineering-notes.md) | Path settings and environment variables, dependencies, and the proposals for one settings file, one command and releases |
-| [`cs2mapping.py`](cs2mapping.py) | `python cs2mapping.py init`: write `cs2mapping.toml`, the one settings file (CS2 found through Steam, each other folder asked for). `doctor`: is this PC set up (Python, packages, paths, Valve's tools, PC copy against the clone), and where to download each missing tool? `check` and `test` run what CI runs. `project-report <project> [--vmap FILE]`: one read-only report on a project or port from the three helpers below |
+| [`cs2mapping.py`](cs2mapping.py) | `python cs2mapping.py init`: write `cs2mapping.toml`, the one settings file (CS2 found through Steam, each other folder asked for). `doctor`: is this PC set up (Python, packages, paths, Valve's tools, PC copy against the clone), and where to download each missing tool? `check` and `test` run what CI runs. `new-project <name>`: a new original addon in `projects/<name>/` from the starter template. `project-report <project> [--vmap FILE]`: one read-only report on a project or port from the three helpers below |
 | [`create/context.py`](create/context.py), [`create/test/api.py`](create/test/api.py), [`tools/mapdigest.py`](tools/mapdigest.py), [`tools/jsapi.py`](tools/jsapi.py) | For working with an AI agent: a project snapshot; a lookup of Valve's cs_script typings (is it there, its parameters, is it deprecated, what replaces it, an example from this repo) and a strict check of a script's calls; a `.vmap`'s entities, references and wiring without geometry; and the tool that moves a script off deprecated calls |
 | [`requirements/`](requirements) / [`ci/`](ci/README.md) | pip lists per area (porting, creation, models) with the versions last run with; the repo checks CI runs |
 | [CHANGELOG.md](CHANGELOG.md) | Dated history, newest first |

@@ -10,7 +10,9 @@
                                            each missing thing where to download it and which folder it goes in
   python cs2mapping.py check               what CI runs: ci/check_repo.py, then ci/check_links.py
   python cs2mapping.py test                the unit tests: tools/tests, then autoport/tests
-  python cs2mapping.py new-project <name>  a new original addon from the starter template (create/starter/) in projects/<name>/
+  python cs2mapping.py new-project <name> [--addon NAME] [--author NAME]
+                                           a new original addon from the starter template (create/starter/) in projects/<name>/:
+                                           a cs_script, run.py (check, deploy, compile, build), README, NOTES, licence files
   python cs2mapping.py project-report <project> [--vmap FILE] [--json]
                                            one read-only report on a project or port: where it stands and git (create/context.py),
                                            its scripts against Valve's typings (create/test/api.py), and with --vmap a map's
@@ -33,6 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 
@@ -378,8 +381,88 @@ def show_report(r):
     if not r['warnings']: print('  no warnings from the static checks')
 
 
-def new_project(name):
-    print('new-project is not built yet (docs/NEW_USER_UX_TRACKER.md)'); return 2
+STARTER = os.path.join(REPO, 'create', 'starter')
+SKINK = 'skink52 (https://github.com/skink52)'
+NAME_RX = r'[a-z0-9][a-z0-9_]{1,40}'
+
+
+def project_licence(title, author):
+    """the repo's standard licence pair for a new project (docs/creation/workshop.md "Licence"): the root LICENSE's PolyForm text under
+    a header naming the project and its copyright holder; the CC BY-NC text is copied unchanged"""
+    with open(os.path.join(REPO, 'LICENSE'), encoding='utf-8') as f:
+        root = f.read()
+    rule = root.index('\n---')                          # the rule above "# PolyForm Noncommercial License 1.0.0"
+    year = time.strftime('%Y')
+    who = author or SKINK
+    plain = who.split(' (')[0]
+    head = ('%s\nCopyright (c) %s %s\n\n'
+            'Free for any non-commercial use: copy, change, share and run it.\n'
+            "Not for commercial use: don't sell it, paywall it, or build it into a paid product or service.\n\n"
+            '- Code, scripts, tools and docs: PolyForm Noncommercial License 1.0.0 (full text below).\n'
+            '- Art, models, textures, sounds, music and maps made for this project: Creative Commons\n'
+            '  Attribution-NonCommercial 4.0 International (CC BY-NC 4.0), full text in LICENSE-CC-BY-NC-4.0.txt.\n'
+            '  Attribution: "%s by %s".\n\n'
+            'Extra permission (on top of both licences): running this work on a game server is allowed,\n'
+            'including community servers that take donations or sell perks (VIP, skins, etc.), as long as\n'
+            'access to this work itself is not sold or paywalled and the work is not resold.\n\n'
+            "Not covered: Valve's files and tools the project uses (CS2, its Workshop Tools, the cs_script typings) belong to Valve.\n\n"
+            'Required Notice: Copyright (c) %s %s\n') % (title, year, who, title, plain, year, who)
+    return head + root[rule:]
+
+
+NEXT_STEPS = """
+Next:
+  cd {rel}
+  python run.py check        the script against Valve's typings, the type check and the mock engine
+  then README.md step 2: make the map in Hammer (addon {addon}); steps 3-5: deploy, compile, try it in CS2.
+
+To list it with the other projects, add a row to the project table in README.md and in CLAUDE.md ("Start here"):
+  README.md:  | {name}: <one line on the game> | [{rel}]({rel}) | Active |
+  CLAUDE.md:  | {name} | `{rel}/` | `{rel}/NOTES.md`, `README.md` |"""
+
+
+def new_project(name, addon=None, author=None, dest_root=None):
+    """projects/<name>/ from create/starter/: the script, run.py (check / deploy / compile / build), the mock's entities, README with
+    the AI disclaimer, NOTES (status), TESTING, and the two licence files. Writes only the new folder; refuses an existing one."""
+    if not re.fullmatch(NAME_RX, name or ''):
+        print('A project name is lower-case letters, digits and _ (2-41 characters), e.g. mg_mygame: it becomes the map, script and entity names.')
+        return 2
+    addon = addon or name
+    if not re.fullmatch(NAME_RX, addon):
+        print('An addon name is lower-case letters, digits and _ (2-41 characters).'); return 2
+    dest = os.path.join(dest_root or os.path.join(REPO, 'projects'), name)
+    if os.path.exists(dest):
+        print('%s already exists: nothing written. Pick another name, or work in that folder.' % dest); return 1
+    subs = {'__NAME__': name, '__ADDON__': addon, '__DATE__': time.strftime('%d %b %Y').lstrip('0')}
+    tmp = dest + '.part'                                 # built aside, then renamed: never a half-made project folder
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    written = []
+    for dp, dns, fns in os.walk(STARTER):
+        dns[:] = [d for d in dns if d not in ('__pycache__', 'out')]
+        for fn in fns:
+            if fn.endswith(('.pyc', '.pyo')):
+                continue
+            src = os.path.join(dp, fn)
+            rel = os.path.relpath(src, STARTER)
+            with open(src, encoding='utf-8') as f:
+                text = f.read()
+            for k, v in subs.items():
+                rel, text = rel.replace(k, v), text.replace(k, v)
+            out = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+            written.append(rel.replace(os.sep, '/'))
+    with open(os.path.join(tmp, 'LICENSE'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(project_licence(name, author))
+    shutil.copyfile(os.path.join(REPO, 'LICENSE-CC-BY-NC-4.0.txt'), os.path.join(tmp, 'LICENSE-CC-BY-NC-4.0.txt'))
+    written += ['LICENSE', 'LICENSE-CC-BY-NC-4.0.txt']
+    os.rename(tmp, dest)
+    rel = os.path.relpath(dest, REPO).replace(os.sep, '/')
+    print('Made %s/ (%d files): %s' % (rel, len(written), ', '.join(sorted(written))))
+    print(NEXT_STEPS.format(rel=rel, addon=addon, name=name))
+    return 0
 
 
 def main(argv=None):
@@ -393,6 +476,8 @@ def main(argv=None):
     ap.add_argument('--mkdirs', action='store_true', help='init: make the source1 / workspace / backups folders if they are missing')
     ap.add_argument('--set', action='append', default=[], metavar='KEY=VALUE', help='init: give a setting (repeatable), e.g. --set cs2_root=D:\\Steam\\...')
     ap.add_argument('--out', help='init: write the settings file here instead of the repo root')
+    ap.add_argument('--addon', help='new-project: the addon folder name, if not the project name')
+    ap.add_argument('--author', help="new-project: the copyright holder in LICENSE (default skink52, the repo's standard)")
     a = ap.parse_args(argv)
     py = sys.executable
     if a.cmd == 'init':
@@ -404,7 +489,7 @@ def main(argv=None):
         return 0
     if a.cmd == 'new-project':
         if not a.project: ap.error('new-project needs a name, e.g. python cs2mapping.py new-project mg_mygame')
-        return new_project(a.project)
+        return new_project(a.project, a.addon, a.author)
     if a.cmd == 'doctor':
         rep = doctor()
         print(json.dumps(rep, indent=1)) if a.json else show(rep)

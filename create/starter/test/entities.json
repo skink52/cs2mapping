@@ -1,0 +1,4 @@
+[
+ {"name": "__NAME___io_script", "cls": "point_script", "origin": [0, 0, 64]},
+ {"name": "__NAME___button", "cls": "func_button", "origin": [128, 0, 48]}
+]

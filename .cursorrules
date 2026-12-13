@@ -1,0 +1,8 @@
+# Instructions for Cursor. A pointer only: the rules live in CLAUDE.md, so they cannot drift.
+
+Read CLAUDE.md in the repository root first and follow it. It is written for Claude but applies to any AI assistant working
+here (where it says "Claude", read "you"). It routes each project to its folder, and its Rules section is binding: look the
+cs_script API up with `python create/test/api.py` instead of writing it from memory, no map content or personal details in git,
+the PC copy of tools/ is what runs, and how far something was checked is said in the words of docs/reference/compatibility.md.
+
+Do not copy rules into this file; change CLAUDE.md. New here: QUICKSTART.md. Prompts: docs/reference/ai-workflow.md "Prompt cookbook".

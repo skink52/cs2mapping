@@ -27,7 +27,7 @@ On the PC, Claude Code runs from `C:\source1` and reaches CS2, `C:\source2` and 
 | IRONFRAME, mech game, Armored Core style, mg_ironframe_* | `projects/ironframe-cs2/` | `projects/ironframe-cs2/docs/STATUS.md`, `docs/DESIGN.md` |
 | Porting, a CS:GO map name, mg_/jb_/ba_ ports | `ports/<map>/`, `tools/`, `scripts/` | `docs/porting/pipeline.md` |
 | Unattended ports, autoport, a port cleanup list | `autoport/` | `autoport/README.md`; `autoport/REVIEW.md` when reviewing held maps |
-| A new original addon | new `projects/<name>/` | `docs/creation/guide.md` |
+| A new original addon | new `projects/<name>/` (`python cs2mapping.py new-project <name>` copies the starter in `create/starter/`) | `docs/creation/guide.md` |
 | GMod player models, converting player models, playermodel batch | `create/playermodels/` (work folder `C:\source1\playermodels\`) | `docs/creation/gmod-playermodels.md`, `create/playermodels/README.md` |
 | GMod hats, hats/accessories for the shop, hat batch | `create/hats/` (work folder `C:\source1\hats\`) | `docs/creation/gmod-hats.md`, `create/hats/README.md` |
 

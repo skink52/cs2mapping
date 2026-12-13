@@ -1,0 +1,4 @@
+# What `python run.py deploy` copies into the addon (create/deploy_addon.py list: [game:]<path in the addon>  <- <path here>).
+# Add a line per file the project makes: sounds, materials, HUD files. The map itself (.vmap) is never deployed from here:
+# it is made and saved in Hammer, in the addon.
+maps/scripts/__NAME__.js  <- src/__NAME__.js
