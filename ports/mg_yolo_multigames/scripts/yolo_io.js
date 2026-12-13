@@ -1,4 +1,4 @@
-import { Instance, Entities, Console, Entity, BaseModelEntity, CSPlayerPawn, CSPlayerController, CSInputs, CSDamageFlags, CSMoveType, CSGearSlot, CustomHudLayout, CustomCameraMode, CSGrenadeProjectileBase } from "cs_script/point_script";
+import { Instance, Entities, Console, Entity, BaseModelEntity, CSPlayerPawn, CSPlayerController, CSInputs, CSDamageFlags, CSDamageTypes, CSMoveType, CSGearSlot, CustomHudLayout, CustomCameraMode, CSGrenadeProjectileBase } from "cs_script/point_script";
 
 // mg_yolo_multigames: CS2 replacements for CS:GO entities and I/O tricks that no longer exist.
 // Driven by `yolo_io_script` -> RunScriptInput <input name>; the touching / pressing player is the activator.
@@ -122,6 +122,7 @@ Instance.SetThink(() => {
         }
         if (changed) pawn.Move({ velocity: { x, y, z } });
     }
+    restripThink(now);
     cubeThink(now);
     creeperThink();
     knife33Think();
@@ -153,11 +154,54 @@ for (const g of DATA.gravities) {
 // CS2 doesn't run non-"Use Only" equips on spawn: no default loadout, and strip every (re)spawning player.
 const NO_DEFAULT_LOADOUT = ["mp_t_default_melee", "mp_ct_default_melee", "mp_t_default_secondary", "mp_ct_default_secondary",
                             "mp_t_default_primary", "mp_ct_default_primary", "mp_t_default_grenades", "mp_ct_default_grenades"];
+// The spawn lobby (spawn room, drop teleports, game-picker floor). CS:GO players had no weapons anywhere in it.
+const LOBBY = { mins: { x: -2144, y: 3904, z: -640 }, maxs: { x: -32, y: 6016, z: 1400 } };
+// CS2 can hand out the loadout (at least the knife) after OnPlayerReset, so the strip there didn't always stick
+// (13 Dec 2026 report: players killed each other at spawn). Strip again a few times while the player is still in the lobby.
+const RESTRIP_DELAYS = [0.1, 0.5, 1.5];
+/** @type {Map<CSPlayerPawn, number[]>} pawn -> game times of the remaining re-strips */
+const restripAt = new Map();
 Instance.OnPlayerReset(({ player }) => {
     const slot = player.GetPlayerController()?.GetPlayerSlot();
     if (slot !== undefined) { speedBySlot.delete(slot); gravityBySlot.delete(slot); knife33.delete(slot); }
     if (cube.driver === player) exitCube();
-    if (player && player.IsValid()) player.DestroyWeapons();
+    if (player && player.IsValid()) {
+        player.DestroyWeapons();
+        const now = Instance.GetGameTime();
+        restripAt.set(player, RESTRIP_DELAYS.map(d => now + d));
+        ensureThink();
+    }
+});
+/** @param {number} now */
+function restripThink(now) {
+    for (const [pawn, times] of restripAt) {
+        if (!pawn.IsValid() || !pawn.IsAlive() || !inside(pawn.GetAbsOrigin(), LOBBY.mins, LOBBY.maxs, 0)) { restripAt.delete(pawn); continue; }
+        if (now < times[0]) continue;
+        times.shift();
+        pawn.DestroyWeapons();
+        if (times.length === 0) restripAt.delete(pawn);
+    }
+}
+
+// ---------------------------------------------------------------- no-damage zones
+// CS:GO kept these games damage-free with unarmed players and SetDamageFilter (dmgfootball = crush only, killed 5 s
+// after a goal). In CS2 players can still turn up with a knife, and the football's crush damage killed players.
+const ELEVATOR = { mins: { x: -560, y: 12016, z: 3600 }, maxs: { x: 500, y: 13072, z: 15000 } };
+const FOOTBALL = { mins: { x: 7616, y: 9472, z: 11100 }, maxs: { x: 10240, y: 12752, z: 12100 } };
+/** @param {Entity | undefined} ent */
+function isPlayer(ent) { return ent instanceof CSPlayerPawn || ent instanceof CSPlayerController; }
+Instance.OnModifyPlayerDamage(({ player, attacker, inflictor, damageTypes }) => {
+    if (!player || !player.IsValid()) return;
+    const p = player.GetAbsOrigin();
+    const byPlayer = (isPlayer(attacker) && toPawn(attacker) !== player) || (isPlayer(inflictor) && toPawn(inflictor) !== player);
+    // spawn lobby and elevator: players can't hurt each other (the elevator's trigger_hurts still do)
+    if (byPlayer && (inside(p, LOBBY.mins, LOBBY.maxs, 0) || inside(p, ELEVATOR.mins, ELEVATOR.maxs, 0))) return { abort: true };
+    // football match: no damage at all except falling, until dmgfootball is killed 5 s after a goal
+    // (then the winners shoot the balls at the losers, as in CS:GO)
+    if (inside(p, FOOTBALL.mins, FOOTBALL.maxs, 0) && (damageTypes & CSDamageTypes.FALL) === 0) {
+        const filter = Entities.FindByName("dmgfootball")[0];
+        if (filter && filter.IsValid()) return { abort: true };
+    }
 });
 
 // ---------------------------------------------------------------- weapon strip / ammo / slay
@@ -558,6 +602,30 @@ function volleyScore(ball, p, now) {
     // the ball then waits at its serve spot, as in CS:GO, until hit (knife / shot)
     return true;
 }
+// A volleyball that gets wedged in a wall or on a ledge never reaches a floor trigger, so no one can score and the game
+// runs until the round ends (13 Dec 2026 report: 3+ minutes instead of about one). A ball that hasn't moved for
+// VB_STUCK_TIME away from its serve spot, or that has left the court, goes back to its serve spot (no point).
+const VB_COURT = { mins: { x: -14816, y: 11072, z: 10600 }, maxs: { x: -12512, y: 12096, z: 11800 } };
+const VB_STUCK_TIME = 6, VB_STUCK_MOVE = 8, VB_SERVE_RADIUS = 48;
+/** @type {Map<Entity, { pos: Vector, since: number }>} */
+const vbRest = new Map();
+/** @param {Entity} ball @param {Vector} p @param {number} now */
+function volleyUnstick(ball, p, now) {
+    const v = VOLLEY.find(x => x.ball === ball.GetEntityName());
+    if (!v) return false;
+    const dest = Entities.FindByName(v.dest)[0];
+    if (!dest || !dest.IsValid()) return false;
+    const home = dest.GetAbsOrigin();
+    const rest = vbRest.get(ball);
+    if (!rest || Math.hypot(p.x - rest.pos.x, p.y - rest.pos.y, p.z - rest.pos.z) > VB_STUCK_MOVE) {
+        vbRest.set(ball, { pos: p, since: now });
+        if (inside(p, VB_COURT.mins, VB_COURT.maxs, 64)) return false;
+    } else if (now - rest.since < VB_STUCK_TIME || Math.hypot(p.x - home.x, p.y - home.y, p.z - home.z) < VB_SERVE_RADIUS) return false;
+    ball.Teleport({ position: home, velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 } });
+    vbRest.set(ball, { pos: home, since: now });
+    lastSetVz.delete(ball);
+    return true;
+}
 /** @type {{ ent: Entity, rule: { prefix: string, hit: number, lift: number, run: boolean, gravity: number } }[]} */
 let physBodies = [];
 let nextBodyScan = 0;
@@ -591,6 +659,7 @@ function physThink(now, dt) {
         if (!ent.IsValid()) continue;
         const bp = ent.GetAbsOrigin();
         if (volleyScore(ent, bp, now)) continue;
+        if (volleyUnstick(ent, bp, now)) continue;
         let v = ent.GetAbsVelocity();
         let changed = false;
         if (rule.gravity !== 1 && dt > 0 && (Math.abs(v.z) > 1 || Math.hypot(v.x, v.y) > 1)) {
@@ -631,13 +700,15 @@ function physThink(now, dt) {
 // a never-solid func_brush now and the script keeps players out of that box until it is killed (a team won).
 const NET = { name: DATA.netClip.name, mins: { x: DATA.netClip.mins[0], y: DATA.netClip.mins[1], z: DATA.netClip.mins[2] }, maxs: { x: DATA.netClip.maxs[0], y: DATA.netClip.maxs[1], z: DATA.netClip.maxs[2] } };
 const PLAYER_HALF = 16, PLAYER_HEIGHT = 72;
-let netAlive = true, nextNetCheck = 0;
+let netAlive = true, nextNetCheck = 0, netOff = false;
+// the win counters and kill_fb used to Kill fb_playerclip; it is a func_brush, which CS2 never respawns, so they Disable it and send NetOff
+Instance.OnScriptInput("NetOff", () => { netOff = true; netAlive = false; });
 function netThink() {
     const now = Instance.GetGameTime();
     if (now >= nextNetCheck) {
         nextNetCheck = now + 0.25;
         const ent = Entities.FindByName(NET.name)[0];
-        netAlive = !!ent && ent.IsValid();
+        netAlive = !netOff && !!ent && ent.IsValid();
     }
     if (!netAlive) return;
     const midX = (NET.mins.x + NET.maxs.x) / 2;
@@ -654,6 +725,17 @@ function netThink() {
     }
 }
 
+// ---------------------------------------------------------------- func_brush start states
+// CS:GO's func_wall_toggles came back with every round; their CS2 stand-in, func_brush, is kept as it is across rounds (as CS:GO kept
+// its own func_brushes). Killed, they were gone for the rest of the map: kill_fb removed the volleyball score digits the first time
+// another game was picked (13 Dec 2026 report: no score counter). The map now Disables them instead of killing them, and every round
+// starts with each one back in its Hammer start state (name, StartDisabled).
+/** @type {[string, number][]} */
+const BRUSH_STARTS = [["fb_ct_0",0],["fb_ct_1",1],["fb_ct_10",1],["fb_ct_2",1],["fb_ct_3",1],["fb_ct_4",1],["fb_ct_5",1],["fb_ct_6",1],["fb_ct_7",1],["fb_ct_8",1],["fb_ct_9",1],["fb_playerclip",0],["fb_t_0",0],["fb_t_1",1],["fb_t_10",1],["fb_t_2",1],["fb_t_3",1],["fb_t_4",1],["fb_t_5",1],["fb_t_6",1],["fb_t_7",1],["fb_t_8",1],["fb_t_9",1],["foot_middlearena",1],["hacks_hold",0],["hacks_toggle",0],["hacks_toggle_main",1],["hole_wall1",1],["hole_wall10",1],["hole_wall11",1],["hole_wall12",1],["hole_wall13",1],["hole_wall14",1],["hole_wall15",1],["hole_wall16",1],["hole_wall17",1],["hole_wall18",1],["hole_wall19",1],["hole_wall2",1],["hole_wall20",1],["hole_wall21",1],["hole_wall22",1],["hole_wall23",1],["hole_wall24",1],["hole_wall25",1],["hole_wall26",1],["hole_wall27",1],["hole_wall28",1],["hole_wall29",1],["hole_wall3",1],["hole_wall30",1],["hole_wall4",1],["hole_wall5",1],["hole_wall6",1],["hole_wall7",1],["hole_wall8",1],["hole_wall9",1],["weed_hold",0]];
+function resetBrushes() {
+    for (const [name, startDisabled] of BRUSH_STARTS) Entities.FireInput({ name, input: startDisabled ? "Disable" : "Enable" });
+}
+
 // ---------------------------------------------------------------- round flow
 Instance.OnActivate(() => {
     for (const cvar of NO_DEFAULT_LOADOUT) Console.ServerCommand(`${cvar} ""`);
@@ -662,7 +744,7 @@ Instance.OnActivate(() => {
 // game_round_end "roundend" OnRoundEnded: switch the scouts game's colour correction off
 // scouts (weed_relay, sv_gravity 160) and knife (knife_relay, sv_gravity 200) games lower the server gravity through point_servercommand
 // "cmd"; logic_auto put it back to 800 at map spawn in CS:GO. Put it back every round too, so the next game never starts in low gravity.
-Instance.OnRoundStart(() => { roundSignal(); resetNadeGame(); weed(0); creeper.pawn = undefined; creeper.parts = []; Console.ServerCommand("sv_gravity 800"); });
+Instance.OnRoundStart(() => { roundSignal(); resetBrushes(); resetNadeGame(); weed(0); creeper.pawn = undefined; creeper.parts = []; Console.ServerCommand("sv_gravity 800"); });
 Instance.OnRoundEnd(() => {
     weed(0);
     for (const [name, input, delay] of DATA.roundEnd) Entities.FireInput({ name, input, delay });
@@ -678,7 +760,10 @@ Instance.OnBeginRoundRestart(() => {
     lastScore.clear();
     wakeAt.clear();
     lastSetVz.clear();
+    vbRest.clear();
+    restripAt.clear();
     netAlive = true;
+    netOff = false;
     nextNetCheck = 0;
     physBodies = [];
     nextBodyScan = 0;

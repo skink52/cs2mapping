@@ -64,6 +64,27 @@ Multigames map with a game-picker lobby. Has a separate 3D skybox map (`mg_yolo_
   - `compile_yolo_fixes.bat` in the addon compiles the particles, vmats, panorama and script that the command-line build skips, then runs `run_build.bat`.
 - 2026-11-03: **switched lights** (`mapcheck.py`): 1 lights the map switches are no longer baked: Stationary (Dynamic only if it rides a parent or was already Dynamic; shadows off where more than 4 shadowed stationary lights would overlap), bounce light off, so their light no longer stays on the walls when they are off. Needs a lighting build.
 - 2026-11-03: **z-fight fix undone where it was wrong** (skink52 spotted it): the 2 Nov polish had hidden 340 and moved 2 faces (its breakable minigame walls) that only overlap a switched, moving, breakable or undrawn entity, or sit behind a see-through face. Restored from the pre-polish backup; zfight.py now leaves those alone. Needs a lighting build.
+- 2026-12-13, playtest report (script only, `yolo_io.js`; deployed and compiled, mock engine OK, not seen in game):
+  - Killing at spawn: CS:GO's unnamed Strip-First equip left everyone unarmed. The script's strip in `OnPlayerReset` can run before CS2 gives the
+    loadout (the knife at least), so it strips again 0.1, 0.5 and 1.5 s after spawn while the player is still in the lobby. Also
+    `OnModifyPlayerDamage` aborts player-on-player damage to anyone in the lobby box (x -2144..-32, y 3904..6016, z -640..1400).
+  - Elevator: knifing each other. CS:GO players simply had no weapons there; now player-on-player damage is aborted in the elevator box
+    (x -560..500, y 12016..13072, z 3600..15000). Its trigger_hurts still hurt.
+  - Football: the ball killed players. CS:GO's `foot_disabledmg` gave players the `dmgfootball` filter (crush only) until it was killed 5 s
+    after a goal; in CS2 the ball's crush damage got through. While `dmgfootball` exists, all damage except falling is aborted in the arena.
+    After a goal ("Losers prepare to take balls to the face") ball damage is back on, as designed.
+  - Volleyball: a ball wedged in a wall never reached a floor trigger, so nobody could score and the game ran 3+ minutes. A ball that hasn't
+    moved 8 u in 6 s away from its serve spot, or has left the court, goes back to its serve spot (no point).
+  - Aim tower "buy zone at spawns": the two func_buyzones are CS:GO's own, one at each aim tower spawn, marked by the buyzone sprites, with
+    `mp_buytime 300` from the map. Kept (skink52, 13 Dec).
+  - Volleyball score digits gone (skink52): `fb_t_0..10` / `fb_ct_0..10` are func_brushes (CS:GO func_wall_toggles, which respawned
+    every round). CS2 keeps func_brushes across rounds, so the first `kill_fb` (`fb_*` Kill, fired by every other game button) removed
+    them for the rest of the map; a Toggled state also carried into the next round. Same for `fb_playerclip`, `foot_middlearena`,
+    `hacks_hold`/`hacks_toggle*`, `weed_hold`. Vmap (backup: mapbackup pin "pre brush-kill fix 13 Dec"): the 8 Kill outputs that hit a
+    func_brush (kill_fb, kill_football, kill_fruits, kill_smoke, weed_relay, hacks_relay, fb_TCOUNTER10, fb_CTCOUNTER10) now Disable the
+    brushes and Kill the other matches by name; fb_playerclip also sends `NetOff` to the script. The script's `resetBrushes()` sets
+    all 58 converted brushes back to their StartDisabled state at every round start. Entity-only build.
+  - Round time: `port_logic_auto` set `mp_roundtime 600`; now 7 (skink52). SlimeMG's ForcedCvars still holds multigames at 5 on the server.
 
 ## Import report
 
@@ -77,6 +98,9 @@ Multigames map with a game-picker lobby. Has a separate 3D skybox map (`mg_yolo_
 - [`scripts/yolo_io.js`](scripts/yolo_io.js) - alpha (creeper), speedmod, gravity, game-picker teleporters, env_entity_maker origin moves, ball colours, weapon strip, SlayAll (was sm_slay), pistol ammo refill, spawn overlay, game_ui remote-control cube and secret knife, grenade holes, ball/block physics (phys_pushscale), volleyball scoring
 
 ## Open / to check
+
+- 13 Dec fixes untested in game: spawn re-strip and no-damage zones (lobby, elevator, football before a goal), volleyball unstick,
+  score digits / net clip / hold walls coming back after another game was played.
 
 - Volleyball scoring after the `OnTrigger` fix is untested in game.
 - Grenade-hole buttons work through the script; the root cause in the original logic wasn't confirmed.
