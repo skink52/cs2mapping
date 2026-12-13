@@ -105,6 +105,7 @@ Explorer delete), then move the folder back to undo. The disk survey behind thes
 | `C:\source1\gmod_ports` | `E:\offload\gmod_ports` |
 | `C:\source1\bspsrc-windows\mg maps\ported`, `bsp's` | `E:\offload\bspsrc_mg_maps_ported`, `bspsrc_bsps` |
 | `<CS2>\content\csgo_addons\prefabs+backups` | `E:\offload\prefabs+backups` (new .vmap backups land on E:) |
+| `C:\source1\cs2port\map_backups` (13 Dec 2026; `tools/mapbackup.py`'s store, 54 files, copied and checked by SHA-256, `mapbackup.py verify` clean through the junction) | `E:\offload\map_backups` |
 | `C:\source2\archive` | `E:\offload\source2_archive` |
 | `C:\VTF\VTFInput` | `E:\offload\VTFInput` |
 | `C:\cs2server` (slime-mg test server) | `E:\offload\cs2server` (slower server starts and test runs) |

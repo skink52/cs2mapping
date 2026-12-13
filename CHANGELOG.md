@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-13 [repo] skink52's PC: the `mapbackup.py` store `C:\source1\cs2port\map_backups` moved to `E:\offload\map_backups` with a junction at the old path (54 files, SHA-256 checked; `mapbackup.py verify` 27 backups, 0 bad). Hammer's `prefabs+backups` was already on E:.
 - 2026-12-13 [repo] Setup assumes one drive (skink52): `cs2mapping.py init` offers another drive for the map backups only as an option (`--offload <folder>`, or the wizard's question; Enter keeps one drive), and setup.md's new "Offloading to another drive (optional)" says how to move other big folders with a junction. The E: section is labelled as one PC's record.
 - 2026-12-13 [repo] Fix: `new-project` crashed when the new folder was on another drive than the repo (`os.path.relpath` raises on Windows; CI's Windows runner has its temp folder on C: and the checkout on D:, so the Windows unit tests failed). It now prints the absolute path; regression test added.
 - 2026-12-13 [repo] README: a Mermaid flowchart of how `autoport/`, `tools/`, `scripts/`, `create/`, `projects/` and `ports/` fit together, and a Status column (Active / Paused / Complete, with the date and the file it comes from) in the project table.
