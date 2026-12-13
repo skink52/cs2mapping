@@ -15,6 +15,8 @@ had a mask ($envmapmask, $basealphaenvmapmask, $normalmapalphaenvmapmask, the ph
 
   python pbrmatch.py index <dump.txt> <CS2 game/csgo/pak01_dir.vpk> <out.json>     build the stock index once (see build_index)
   python pbrmatch.py show <index.json> <csgo material path or texture>     what a material would match
+  python pbrmatch.py port <addon> [--bsp <CS:GO bsp>] [--apply]           the step on an older port with no working root (dry run without
+                                                                          --apply; backups in <root>/backups/pbr_ports/<addon>), with a self-check
 
 The stock index lives next to the VPK copies: <root>/vpk/cs2_pbr_index.json. The step builds it itself (ensure_index, ~2 min) when it is
 missing or older than CS2's pak01_dir.vpk; Source2Viewer-CLI from S2V_CLI or C:/source2/apps/s2v_cli_21.2. By hand:
@@ -25,15 +27,17 @@ import os, re, sys, json, io, statistics
 
 S1_ROUGH = 0.96          # Valve's importer: materials/default/default_rough_s1import.tga is 245/255
 DEFAULT_ROUGH = ('default_rough.tga', 'default_rough_s1import.tga')
+MIN_ROUGH = 0.20        # floor for any copied value: CS2's water family (0.03) on an opaque CS:GO water plane read as a mirror
 SHINY_ROUGH = 0.30       # a full-strength CS:GO $envmap (tint 1, mask 1): a clear reflection
 
 # CS:GO / CS2 surface properties -> family. Only the family is matched, so near names (metalvehicle, metal_box) share stats.
 FAMILY = [
     ('glass', ('glass',)), ('water', ('water', 'slime', 'wade')), ('rubber', ('rubber', 'tire')),
-    ('metal', ('metal', 'chain', 'grate', 'ladder', 'vent', 'pipe', 'rail', 'canister', 'roller', 'popcan', 'paintcan', 'weapon')),
+    ('metal', ('metal', 'iron', 'steel', 'copper', 'alumin', 'tin_', 'chain', 'grate', 'ladder', 'vent', 'pipe', 'rail', 'canister', 'roller', 'popcan', 'paintcan', 'weapon')),
+    ('flesh', ('flesh', 'skin')), ('foliage', ('foliage', 'leaves', 'leaf', 'bush', 'hedge', 'plant')),
     ('wood', ('wood', 'plank', 'crate', 'panel_wood')), ('brick', ('brick',)), ('concrete', ('concrete', 'cement', 'asphalt', 'cinder', 'stucco')),
     ('plaster', ('plaster', 'drywall', 'sheetrock')), ('tile', ('tile', 'ceramic', 'porcelain', 'pottery')), ('rock', ('rock', 'stone', 'boulder', 'gravel', 'marble')),
-    ('dirt', ('dirt', 'mud', 'sand', 'grass', 'foliage', 'snow', 'ice')), ('cloth', ('cloth', 'carpet', 'fabric', 'paper', 'cardboard', 'rug')),
+    ('dirt', ('dirt', 'mud', 'sand', 'grass', 'snow', 'ice')), ('cloth', ('cloth', 'carpet', 'fabric', 'paper', 'cardboard', 'rug')),
     ('plastic', ('plastic', 'computer', 'pvc')),
 ]
 
@@ -158,8 +162,10 @@ class Index:
         return None
 
 # ------------------------------------------------------------------ CS:GO cues
+NUM = r'-?(?:\d+\.?\d*|\.\d+)'   # one number: '.05.05' (seen in a CS:GO vmt) reads as .05
+
 def _lum(v, default=1.0):
-    nums = [float(x) for x in re.findall(r'[-\d.]+', v or '')]
+    nums = [float(x) for x in re.findall(NUM, v or '')]
     if not nums: return default
     if len(nums) >= 3: return max(0.0, 0.2126 * nums[0] + 0.7152 * nums[1] + 0.0722 * nums[2])
     return nums[0]
@@ -177,7 +183,7 @@ def cue(shader, kv):
                 else '$normalmapalphaenvmapmask' if kv.get('$normalmapalphaenvmapmask') == '1' and kv.get('$bumpmap') else '')
         return s, SHINY_ROUGH + (S1_ROUGH - SHINY_ROUGH) * (1 - s), mask
     if kv.get('$phong') == '1':
-        exp = float(re.findall(r'[\d.]+', kv.get('$phongexponent') or '5')[0] or 5)
+        exp = float((re.findall(NUM, kv.get('$phongexponent') or '5') or ['5'])[0])
         boost = _lum(kv.get('$phongboost'), 1.0)
         r = phong_rough(exp); s = min(1.0, 0.5 + 0.25 * boost)
         mask = '$basemapalphaphongmask' if kv.get('$basemapalphaphongmask') == '1' else ('$bumpmap' if kv.get('$bumpmap') else '')
@@ -229,7 +235,8 @@ def _mask_rough(c, kv, mask, r_full, s, rel_base):
 
 # CS:GO surface property -> CS2 when CS2 has no property of that name: by family (CS2 names from surfaceproperties.vsurf)
 FAMILY_SURF = {'metal': 'metal', 'wood': 'Wood', 'brick': 'brick', 'concrete': 'concrete', 'plaster': 'plaster', 'tile': 'tile',
-               'rock': 'rock', 'dirt': 'dirt', 'glass': 'glass', 'cloth': 'carpet', 'plastic': 'plastic', 'rubber': 'rubber', 'water': 'water'}
+               'rock': 'rock', 'dirt': 'dirt', 'glass': 'glass', 'cloth': 'carpet', 'plastic': 'plastic', 'rubber': 'rubber', 'water': 'water',
+               'flesh': 'flesh', 'foliage': 'foliage'}
 
 def cs2_surface(sp, names):
     """CS:GO $surfaceprop -> the CS2 surface property name (CS2's spelling), or None for default / unknown."""
@@ -250,7 +257,7 @@ def _add_sysattr(txt, key, value):
     return txt[:end] + blk + txt[end:]
 
 def _num_pair(v, default):
-    nums = re.findall(r'[-\d.]+', v or '')
+    nums = re.findall(NUM, v or '')
     if not nums: return default
     return (float(nums[0]), float(nums[1] if len(nums) > 1 else nums[0]))
 
@@ -262,7 +269,28 @@ def surface_values(ix, mat, kv, sp_key='$surfaceprop', with_cue=True):
     elif fam in ix.fams: rough = ix.fams[fam]['rough']; why = 'family %s (%d stock)' % (fam, ix.fams[fam]['n'])
     else: rough = S1_ROUGH; why = 'no CS2 match: importer default'
     cu = cue('', kv) if with_cue else None
-    return rough, metal, why, hit, cu
+    return max(MIN_ROUGH, rough), metal, why, hit, cu
+
+def _image(c, rel):
+    from PIL import Image
+    rel = rel.replace('\\', '/')
+    raw = c.files.get(rel.lower()) or c.files.get(rel)
+    p = os.path.join(c.content, rel)
+    try: return Image.open(io.BytesIO(raw)) if raw is not None else (Image.open(p) if os.path.exists(p) else None)
+    except Exception: return None
+
+def looks_normal(img):
+    """A tangent-space normal map averages near (128, 128, 255): blue well above half, red and green near the middle."""
+    from PIL import ImageStat
+    if img is None: return None
+    img.draft('RGB', (64, 64)); r, g, b = ImageStat.Stat(img.convert('RGB').resize((32, 32))).mean
+    return b >= 150 and abs(r - 128) <= 45 and abs(g - 128) <= 45
+
+def _convert(c, assets, name, normal=False, ssb=False):
+    try: return assets.convert_texture(c, c.src, name, normal, ssb) if c.src else None
+    except Exception as ex: c.log.append('pbr: could not convert %s (%s)' % (name, ex)); return None
+
+DEFAULT_NORMAL = 'materials\\default\\default_normal.tga'
 
 def run(m, c, index_path=None, apply_normals=True):
     """Every ported vmat with a CS:GO vmt, in one pass, each part only where it is still missing (so reruns change nothing):
@@ -277,7 +305,7 @@ def run(m, c, index_path=None, apply_normals=True):
     for dp, _, fs in os.walk(os.path.join(c.content, 'materials')):      # model materials too: props were ported with the map
         for f in fs:
             if f.endswith('.vmat'): mats.add(os.path.relpath(os.path.join(dp, f), c.content).replace(os.sep, '/').lower())
-    stats = {k: [] for k in ('name', 'family', 'cue', 'mask', 'normal', 'metal', 's1', 'layered', 'surf', 'surf_unknown', 'detail', 'detail_mode')}
+    stats = {k: [] for k in ('name', 'family', 'cue', 'mask', 'normal', 'metal', 's1', 'layered', 'surf', 'surf_unknown', 'detail', 'detail_mode', 'badnormal', 'surf_renamed')}
     for mat in sorted(mats):
         if not mat.endswith('.vmat') or mat.startswith('materials/tools/') or mat.startswith('materials/dev/'): continue
         txt = _vmat_text(c, mat)
@@ -287,6 +315,13 @@ def run(m, c, index_path=None, apply_normals=True):
         sh = (_get(txt, 'shader') or '').lower()
         base = os.path.basename(mat)[:-5]; new = txt; extra = []
         # surface property (footsteps, bullet impacts, bullet penetration): every shader, unlit ones still collide
+        for key in ('PhysicsSurfaceProperties', 'PhysicsSurfaceProperties2'):            # a name CS2 doesn't know (raw CS:GO / map-defined) -> CS2's
+            mm = re.search(r'(?im)^(\s*"?%s"?\s+")([^"]+)(")' % key, new)
+            if mm and ix.surf and mm.group(2).lower() not in ix.surf:
+                sp = cs2_surface(mm.group(2), ix.surf)
+                if sp and sp.lower() in ix.surf:
+                    new = new[:mm.start(2)] + sp + new[mm.end(2):]; extra.append('surface %s -> %s' % (mm.group(2), sp)); stats['surf_renamed'].append('%s %s->%s' % (base, mm.group(2), sp))
+                else: stats['surf_unknown'].append('%s (%s)' % (base, mm.group(2)))
         if not re.search(r'(?i)PhysicsSurfaceProperties"?\s', new) and kv.get('$surfaceprop'):
             sp = cs2_surface(kv['$surfaceprop'], ix.surf)
             if sp:
@@ -301,7 +336,7 @@ def run(m, c, index_path=None, apply_normals=True):
             mode = (kv.get('$detailblendmode') or '0').strip()
             if mode != '0': stats['detail_mode'].append('%s (mode %s)' % (base, mode))
             elif c.src:
-                d = assets.convert_texture(c, c.src, kv['$detail'])
+                d = _convert(c, assets, kv['$detail'])
                 if d:
                     sx, sy = _num_pair(kv.get('$detailscale'), (4.0, 4.0))
                     bf = _num_pair(kv.get('$detailblendfactor'), (1.0, 1.0))[0]
@@ -321,6 +356,14 @@ def run(m, c, index_path=None, apply_normals=True):
                 new = re.sub(r'(?m)\A', '// pbr: %s\n' % '; '.join(why), new, count=1); stats['layered'].append(base)
             if new != txt: c.write(mat, new)
             continue
+        # a TextureNormal that is not a normal map (older converters pointed decals / props at their mask or colour texture)
+        nrm = (_get(new, 'TextureNormal') or '')
+        if nrm and not nrm.startswith('[') and 'default_normal' not in nrm.lower() and looks_normal(_image(c, nrm)) is False:
+            r = _convert(c, assets, kv['$bumpmap'], True, kv.get('$ssbump') == '1') if kv.get('$bumpmap') else None
+            r = r if r and r.replace('\\', '/').lower() != nrm.replace('\\', '/').lower() and looks_normal(_image(c, r)) else None
+            new = _set(new, 'TextureNormal', (r or DEFAULT_NORMAL).replace('/', '\\'))
+            stats['badnormal'].append('%s (%s -> %s)' % (base, os.path.basename(nrm), os.path.basename(r) if r else 'flat'))
+            new = re.sub(r'(?m)\A', '// pbr+: TextureNormal %s was not a normal map\n' % os.path.basename(nrm), new, count=1)
         rough_now = (_get(new, 'TextureRoughness') or '').replace('\\', '/').lower()
         if '// pbr:' in new or '_pbrrough' in new or (rough_now and not rough_now.endswith(DEFAULT_ROUGH) and not rough_now.startswith('[')):
             if new != txt: c.write(mat, new)                                # done before, or a real roughness map: leave the values
@@ -329,7 +372,8 @@ def run(m, c, index_path=None, apply_normals=True):
         # normal map
         nrm = (_get(new, 'TextureNormal') or '').lower()
         if apply_normals and kv.get('$bumpmap') and (not nrm or 'default_normal' in nrm or nrm.startswith('[')):
-            r = assets.convert_texture(c, c.src, kv['$bumpmap'], True, kv.get('$ssbump') == '1') if c.src else None
+            r = _convert(c, assets, kv['$bumpmap'], True, kv.get('$ssbump') == '1')
+            if r and looks_normal(_image(c, r)) is False: stats['badnormal'].append('%s ($bumpmap %s is not a normal map: left flat)' % (base, os.path.basename(r))); r = None
             if r:
                 new = _set(new, 'TextureNormal', r.replace('/', '\\')); stats['normal'].append(base); why.append('normal ' + os.path.basename(r))
         # roughness / metalness
@@ -340,7 +384,8 @@ def run(m, c, index_path=None, apply_normals=True):
         if cu:
             s, r_full, mask = cu
             stats['cue'].append(base); why.append('CS:GO shine %.2f -> %.2f' % (s, r_full))
-            rel = _mask_rough(c, kv, mask, r_full, s, os.path.splitext(mat)[0]) if mask else None
+            try: rel = _mask_rough(c, kv, mask, r_full, s, os.path.splitext(mat)[0]) if mask else None
+            except Exception as ex: rel = None; c.log.append('pbr: %s mask unreadable (%s)' % (base, ex))
             if isinstance(rel, str): rough_val = rel.replace('/', '\\'); stats['mask'].append(base); why.append('mask ' + mask)
             else:
                 r = r_full if rel is None else rel                   # no mask / unreadable: full strength; uniform mask: its value
@@ -362,7 +407,105 @@ def run(m, c, index_path=None, apply_normals=True):
                     len(stats['detail'])))
     if stats['name']: c.log.append('pbr: matched by CS2 name: ' + ', '.join(stats['name']))
     if stats['surf_unknown']: c.log.append('pbr: CS:GO surface properties with no CS2 equivalent (left default): ' + ', '.join(stats['surf_unknown']))
+    if stats['badnormal']: c.log.append('pbr: normal maps that were not normal maps, replaced: ' + ', '.join(stats['badnormal']))
+    if stats['surf_renamed']: c.log.append('pbr: surface properties CS2 does not know, renamed: ' + ', '.join(stats['surf_renamed']))
     if stats['detail_mode']: c.log.append('pbr: detail textures with a blend mode other than mod2x left out: ' + ', '.join(stats['detail_mode']))
+
+# ------------------------------------------------------------------ older ports (no working root): python pbrmatch.py port <addon> ...
+CS2_ROOT = os.environ.get('CS2_ROOT', r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive')
+
+def _port_source(c, csgo_vpk, loose):
+    """assets.Source with one more fallback: the loose CS:GO files in CS2's csgo folder (where run_import.bat unpacked older ports'
+    embedded materials, and where autoport stages VPK files)."""
+    import assets
+    class PortSource(assets.Source):
+        def has(s, path): return super().has(path) or os.path.isfile(os.path.join(loose, path.lower()))
+        def read(s, path):
+            path = path.lower(); lp = os.path.join(loose, path)
+            if path not in s.local and os.path.isfile(lp):
+                with open(lp, 'rb') as f: return f.read()
+            return super().read(path)
+    return PortSource(c, csgo_vpk, {})
+
+def unpack_bsp_materials(bsp, dest):
+    """materials/*.vmt|vtf from the BSP's pakfile into dest (the embedded folder Source reads). Returns the count."""
+    import texlights
+    z = texlights.Bsp(bsp).pakfile(); n = 0
+    if z is None: return 0
+    for info in z.infolist():
+        name = info.filename.replace('\\', '/').lower()
+        parts = [x for x in name.split('/') if x not in ('', '.')]
+        if not name.startswith('materials/') or '..' in parts or ':' in name or not name.endswith(('.vmt', '.vtf')): continue
+        out = os.path.join(dest, *parts); os.makedirs(os.path.dirname(out), exist_ok=True)
+        with z.open(info) as s, open(out, 'wb') as d: d.write(s.read())
+        n += 1
+    return n
+
+def _const(v):
+    m = re.match(r'\[\s*([-\d.]+)', v or '')
+    return float(m.group(1)) if m else None
+
+def check_written(c, ix):
+    """Self-check of what run() wrote, without anyone looking: values in range, restored normal maps that are normal maps, masks with a
+    range, detail textures that exist, surface properties CS2 knows. -> list of problem strings (empty = fine)."""
+    from PIL import Image
+    bad = []
+    for rel, data in c.files.items():
+        if not rel.endswith('.vmat'): continue
+        t = data.decode('utf-8', 'replace'); b = os.path.basename(rel)[:-5]
+        for k in ('TextureRoughness', 'TextureMetalness', 'TextureLayer1Roughness', 'TextureLayer2Roughness'):
+            v = _get(t, k) or ''
+            if v.startswith('['):
+                x = _const(v)
+                lo = 0.0 if 'Metal' in k else 0.2
+                if x is None or not (lo <= x <= 1.0): bad.append('%s: %s %s out of range' % (b, k, v))
+                if 'Metal' in k and x and x > 0.05 and '// pbr: name ' not in t: bad.append('%s: metallic %.2f with no same-name CS2 material' % (b, x))
+        for k in ('TextureNormal', 'TextureRoughness', 'TextureDetail'):
+            v = (_get(t, k) or '').replace('\\', '/')
+            if not v or v.startswith('[') or 'default' in v.lower(): continue
+            raw = c.files.get(v.lower()) or c.files.get(v)
+            path = os.path.join(c.content, v)
+            if raw is None and not os.path.exists(path): bad.append('%s: %s %s does not exist' % (b, k, v)); continue
+            try:
+                im = Image.open(io.BytesIO(raw)) if raw is not None else Image.open(path)
+                from PIL import ImageStat
+                im.draft('RGB', (64, 64)); mr, mg, mb = ImageStat.Stat(im.convert('RGB').resize((32, 32))).mean
+            except Exception as ex: bad.append('%s: %s %s unreadable (%s)' % (b, k, v, ex)); continue
+            if k == 'TextureNormal' and (mb < 150 or abs(mr - 128) > 45 or abs(mg - 128) > 45):
+                bad.append('%s: restored normal map does not look like one (mean %d %d %d)' % (b, mr, mg, mb))
+        sp = re.search(r'(?i)PhysicsSurfaceProperties"?\s+"([^"]+)"', t)
+        if sp and ix.surf and sp.group(1).lower() not in ix.surf: bad.append('%s: surface property %s unknown to CS2' % (b, sp.group(1)))
+    return bad
+
+def port(addon, bsp=None, apply=False, root=r'C:\source1\cs2port\work', scratch=None, backup=None):
+    """The pbr step on a port that has no working root left: materials from the BSP's pakfile, CS:GO's VPK and the loose csgo folder files.
+    Dry run unless apply; apply backs up every file it replaces under backup/<addon>/ first. -> (log lines, self-check problems, files)"""
+    import stage_c, vpk, shutil
+    scratch = scratch or os.path.join(root, 'pbr_ports'); backup = backup or os.path.join(root, 'backups', 'pbr_ports')
+    c = stage_c.Ctx(addon, scratch)
+    c.content = os.path.join(CS2_ROOT, 'content', 'csgo_addons', addon)
+    if not os.path.isdir(c.content): sys.exit('no addon content at ' + c.content)
+    emb = os.path.join(scratch, 'embedded', addon)
+    if bsp and not os.path.isdir(emb): print('%d CS:GO materials unpacked from %s' % (unpack_bsp_materials(bsp, emb), os.path.basename(bsp)))
+    c.src = _port_source(c, vpk.VPK(os.path.join(root, 'vpk', 'csgo_pak01_dir.vpk')), os.path.join(CS2_ROOT, 'csgo'))
+    class NoMap: E = []
+    index_path = os.path.join(root, 'vpk', 'cs2_pbr_index.json')
+    run(NoMap(), c, index_path)
+    problems = check_written(c, Index(index_path)) if os.path.exists(index_path) else ['no index']
+    if c.need: problems.append('CS:GO VPK chunks not staged, some materials skipped: %s' % sorted(c.need)[:10])
+    if apply and c.files:
+        for rel, data in sorted(c.files.items()):
+            dst = os.path.join(c.content, rel)
+            if os.path.exists(dst):
+                b = os.path.join(backup, addon, rel)
+                if not os.path.exists(b): os.makedirs(os.path.dirname(b), exist_ok=True); shutil.copyfile(dst, b)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as f: f.write(data)
+        log = os.path.join(c.content, 'maps', addon + '_cleanup_log.txt')
+        if os.path.isdir(os.path.dirname(log)):
+            with open(log, 'a', encoding='utf-8') as f:
+                f.write('\n== pbr (pbrmatch.py port)\n' + ''.join('- %s\n' % x for x in c.log) + ''.join('- TO CHECK: %s\n' % x for x in c.todo + problems))
+    return c.log + ['TO CHECK: ' + x for x in c.todo], problems, c.files
 
 def show(index_path, name):
     ix = Index(index_path); hit = ix.by_name(name, name)
@@ -372,4 +515,12 @@ def show(index_path, name):
 if __name__ == '__main__':
     if len(sys.argv) >= 5 and sys.argv[1] == 'index': build_index(sys.argv[2], sys.argv[3], sys.argv[4])
     elif len(sys.argv) >= 4 and sys.argv[1] == 'show': show(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) >= 3 and sys.argv[1] == 'port':
+        import argparse
+        ap = argparse.ArgumentParser(prog='pbrmatch.py port'); ap.add_argument('addon'); ap.add_argument('--bsp'); ap.add_argument('--apply', action='store_true')
+        ap.add_argument('--root', default=r'C:\source1\cs2port\work'); ap.add_argument('--scratch'); ap.add_argument('--backup')
+        a = ap.parse_args(sys.argv[2:])
+        lines, problems, files = port(a.addon, a.bsp, a.apply, a.root, a.scratch, a.backup)
+        print('\n'.join(lines)); print('%d files %s' % (len(files), 'written' if a.apply else '(dry run)'))
+        print('SELF-CHECK: ' + ('OK' if not problems else '%d problem(s)\n  ' % len(problems) + '\n  '.join(problems)))
     else: print(__doc__)
