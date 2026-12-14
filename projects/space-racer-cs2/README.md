@@ -91,7 +91,7 @@ start `mgstat ` (v0.7.1). The mock test checks the commands: `node test/mock_cs2
 ## Car colours in a server's shop (v0.7.3, v0.7.4)
 
 A plugin can lock the car colours and unlock them per player across the three maps; once locked, only the plugin changes what a car wears: [docs/SHOP_COLOURS.md](docs/SHOP_COLOURS.md), reference
-plugin in `server/RacerColours/`.
+plugin in `server/RacerColours/`; the server-side hooks with code: [docs/SERVER_HOOKS.md](docs/SERVER_HOOKS.md).
 
 ## Next compile (earmarked 5 Nov 2026, from the slime-mg-gm server tests)
 - `CONFIG.CVARS_ALWAYS` is sent once at activation; a server that re-runs its mode cfg after the map loads (slime-mg-gm does, 0.25 s in) overrides it. Send it again at every round start too. (The server repeats the values in its own per-map cfg meanwhile.)

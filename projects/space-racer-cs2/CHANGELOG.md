@@ -2,6 +2,10 @@
 
 ## v0.7.4: the server alone sets car colours; ! commands only (14 Dec 2026; all three titles)
 
+- **Server hooks guide and shop pictures** (skink52): docs/SERVER_HOOKS.md gives a plugin author every hook with C# code (listen to
+  the map, send inputs, full update, round start, shop sale / equip / refund, a live try-on preview). tools/shop_pictures.py renders
+  every car in every colour per title (shop cards, single cars, a sheet, colours.json); previews in preview/shop_colours_*.png.
+  The per-map cfg stubs were deleted from the three game folders before upload (backups in cs2port/map_backups).
 - **Colours locked = the shop decides** (skink52): once a plugin sends `colour_lock`, `!shade` / `!color` / `!colour` change nothing on the map. They
   say `CAR COLOURS ARE IN THE SERVER SHOP` and send `echo sprcolour <slot> shop` (a plugin may open its colour menu). The map no longer sends
   `wear` or `locked`; `hello` says protocol 2. Without a plugin `!shade` is free, as before.

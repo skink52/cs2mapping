@@ -8,6 +8,8 @@ Until your plugin sends `colour_lock`, nothing changes: every colour is free wit
 changes what a car wears**: the map's `!shade` picks nothing any more (it says the colours are in the shop and tells your plugin), and
 the car drives what your `colour_wear_` inputs say (v0.7.4).
 
+Writing your own plugin: the hooks, with code, are in [SERVER_HOOKS.md](SERVER_HOOKS.md).
+
 ## Fastest way: the reference plugin
 
 [server/RacerColours/](../server/RacerColours/) is a complete CounterStrikeSharp plugin: it does everything below and stores the data in
