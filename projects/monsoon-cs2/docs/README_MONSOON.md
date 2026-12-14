@@ -130,7 +130,7 @@ teammate can repair it early.
 **Mounted guns** (3 M2 and a quad-50 at the firebase, 2 DShK at the camp, an M2 at the bridge and a DShK at the temple for
 whoever gets there): E to man, mouse aims inside a cone, MOUSE1 fires, E leaves. About 6 s of fire overheats, 4 s to cool.
 
-### Chat commands (`!` or `/`)
+### Chat commands
 
 `!infantry` `!artillery` `!air` `!rifle` `!mg` `!at` `!roles` (the role card, also `!help`) `!swap` `!spawn <a-e|base>`
 `!pos` (prints your position and map grid square) `!uniform` (toggle the team uniform model, when the build has one) `!bots <0-24>`

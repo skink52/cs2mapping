@@ -10,6 +10,11 @@ Hellmatch (`projects/hellmatch-cs2`, addon `mg_freedm`) is never modified. skink
 control - do the problem solving independently ... AAA quality, with the hellmatch graphics").
 
 ## Resume here
+**14 Dec 2026: chat commands are `!` only** (skink52: a CounterStrikeSharp server hides `/` lines from the map). The chat hook no
+longer reads `/help` as `!help`; the loading screen drops "(/HELP WORKS TOO)"; the Workshop description says `Chat commands:`. Mock
+clean but for the known missing-model lines; 29/29 scenarios OK. Deployed to the local addon: the script (chat lines patched in the
+installed copy, compiled), the two loading slides (compiled through freedm.css) and the Steam description copy. Needs a Workshop update;
+not seen in game.
 **24 Nov 2026 (later): more whole-line pictures** (tools/hud_strings.py takes every fixed all-caps text in the scripts): 761
 pictures, deployed with the script and styles, compiled; 29/29 scenarios OK. Little change at 12 humans (~1 300 classes on): ZE's
 remaining text is mostly names ("SPECTATING <name>"). Not seen in game.

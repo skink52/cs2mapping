@@ -11,7 +11,7 @@ What the script does that plugins tend to trip over:
   them every tick with the vehicle, and gives them a custom camera;
 - deals scripted damage (shells, rockets, gun hitscan, crashes) and blocks some damage in `OnModifyPlayerDamage`;
 - gives and strips weapons (kits; the Zeus as the anti-tank trigger, re-given after 25 s);
-- uses chat commands starting `!` or `/`;
+- uses chat commands starting `!`;
 - sends `say` lines for `!pos` and `!bots`.
 
 ## Round flow

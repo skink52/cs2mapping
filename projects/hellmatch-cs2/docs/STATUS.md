@@ -17,6 +17,13 @@ Copy, wait ~20 s, write, then stage the file back and compare sha1 before tellin
 After a script/HUD change Zach must fully reload (`disconnect`, run the map again) so the script
 and Panorama files recompile. Zach doesn't code: plain-language explanations, light code comments.
 
+## Update 14 Dec 2026 - chat commands are ! only (deployed + compiled, not uploaded, NOT SEEN IN GAME)
+
+skink52: a CounterStrikeSharp server hides `/` lines from the map, so every tip names `!`. The chat hook no longer reads `/help` as
+`!help` (the 1 Oct line below, "Chat commands accept `/` as well", no longer holds); README_HELLMATCH and the Workshop description say
+`Chat:`. Mock clean. The installed script was patched and compiled. The loading screen source drops "(/HELP WORKS TOO)", but the
+image was not regenerated: tools/loading.py needs the Freedoom checkout (`freedoom/`), which is not on this PC.
+
 ## Update 30 Nov 2026 - 64 players: script time down, HUD layout copies (v0.2.3, deployed + compiled, not uploaded, NOT SEEN IN GAME)
 Asked by skink52: "optimise hellmatch for 64 players heavily without modifying how game looks". Simulated only.
 - **Why it was slow:** the 24 Nov byte budget overflowed at 64 players (one custom_hud_layout holds about 16 full HUDs), so half of
