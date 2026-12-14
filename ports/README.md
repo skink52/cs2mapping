@@ -8,6 +8,11 @@
 One folder per map. The live status list is `existing_ports.txt` on the PC (snapshot in [../data](../data), updated 27 Oct 2026 from skink52's status list,
 which also covers other porters' maps, external ports and skink52's originals: mg_ka_heli_arena, Hellmatch, Space Racer).
 
+
+**Slime JB spawn rule (noted 14 Dec 2026, not applied):** the Slime JB community's mapping guide (v1.4, Nov 2026) asks for at least
+54 T and 15 CT spawns with room for the player's hull. Raw counts in our JB ports on 14 Dec: keimusho 45 / 23, lightsout 49 / 14,
+seaside 43 / 28, skylight 50 / 8, mangaroons 48 / 32, sides 48 / 25, renegade 54 / 24, water_prison 60 / 16 (yeetnam's main vmap is
+still an unmerged prefab). skink52's call: not worth retrofitting existing ports; keep it in mind for new JB ports.
 ## Published
 
 | Map | Status | Workshop | Imported | How |
