@@ -74,6 +74,7 @@ Set by the addon's prefix in [profiles.py](profiles.py). Every type also gets th
 | Audit | Entity classes that vanished with no known conversion, tool messages no rule knows | - |
 | Before the build | Gibs for every addon model | Generic CS:GO chunks for Metal / Wooden / Glass props with none; imports missing gib models |
 | After the build | Compile errors, unknown log lines, `unrecognized parent`, missing physics hulls; TTT script and HUD compiled | - |
+| After the build (`mapchecks`, report only) | `tools/reach.py`: floor reached from the spawns and teleport destinations that ends in nothing (no wall, clip or kill trigger); `tools/perfcheck.py`: triangles drawn at full detail, the heaviest props, far props with no fade. JSON and a top-view PNG in the run folder; a review or minor note. 15 min limit each; a crash or timeout is a minor "not run" note. Never holds a map | - |
 | Last | Steam Workshop description | Writes `<addon> STEAM DESCRIPTION.txt` in the content addon folder (from `templates/`), with a Music list from `sounds/port_music/credits.txt` when `coursemusic.py` added songs; never overwrites a hand-edited one |
 
 Water materials become `anubis/anubis_water_canal`.

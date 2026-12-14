@@ -502,7 +502,54 @@ def ingame(m):
     import ingame_check
     ingame_check.run_for_autoport(m, seconds=20, launch=getattr(m.opts, 'ingame_launch', False))
 
-FUNCS = {'prep': prep, 'deliver': deliver, 'import': import_, 'root': root, 'stage_c': stage_c, 'fixups': fixups, 'passes': passes, 'profile': profile, 'credit': credit, 'audit': audit, 'build': build, 'ingame': ingame, 'report': report, 'description': description}
+MAPCHECK_SECONDS = 900          # each of reach.py / perfcheck.py; mg_monsoon (68 MB, 6 900 props) takes about a minute
+
+def _mapcheck(m, name, args):
+    """run tools/<name>.py <vmap> --json ...; -> its JSON (also written to <run dir>/<addon>_<name>.json), or None after a 'minor' note"""
+    try:
+        r = subprocess.run([sys.executable, '-W', 'ignore', os.path.join(TOOLS, name + '.py'), m.vmap, '--json'] + list(args), capture_output=True,
+                           text=True, errors='replace', timeout=MAPCHECK_SECONDS, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except subprocess.TimeoutExpired:
+        m.note('minor', '%s.py not run on %s: over its %d s limit' % (name, os.path.basename(m.vmap), MAPCHECK_SECONDS)); return None
+    except OSError as e:
+        m.note('minor', '%s.py not run: %s' % (name, e)); return None
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        last = (r.stderr.strip().splitlines() or r.stdout.strip().splitlines() or ['no output'])[-1]
+        m.note('minor', '%s.py not run on %s: %s' % (name, os.path.basename(m.vmap), last[:200])); return None
+    with open(os.path.join(m.run_dir, '%s_%s.json' % (m.addon, name)), 'w', encoding='utf-8') as f: json.dump(data, f, indent=1)
+    return data
+
+def mapchecks(m):
+    """Report-only checks of the built map (learned from cs2-map-mcp v1.5.1, MIT): tools/reach.py fills the floor players can reach from
+    the spawns and teleport destinations and reports floor that ends in nothing (no wall, clip or kill trigger); tools/perfcheck.py
+    counts what the map costs to draw. Each has a time limit; a crash or timeout is a 'minor' note. Nothing here holds the map or edits it."""
+    if not os.path.exists(m.vmap): return
+    png = os.path.join(m.run_dir, '%s_reach.png' % m.addon)
+    r = _mapcheck(m, 'reach', ['--png', png])
+    if r is not None:
+        warn = [f for f in r.get('findings', []) if f.get('severity') == 'warning']
+        unreached = [f['text'] for f in r.get('findings', []) if f.get('code') == 'unreached']
+        if warn:
+            kinds = collections.Counter(f['code'] for f in warn)
+            m.note('review', 'Reach check: %s (first: %s). Top view %s; walk those edges in game: a kill trigger or script out there makes it fine.'
+                   % (', '.join('%d %s' % (n, k.replace('_', ' ')) for k, n in sorted(kinds.items())), warn[0]['text'][:300], png))
+        else:
+            m.note('minor', 'Reach check: no floor ending in nothing (%s m2 reached from %s starts)%s.'
+                   % (r.get('reached_m2'), r.get('seeds'), ('; ' + unreached[0]) if unreached else ''))
+    p = _mapcheck(m, 'perfcheck', ['--limit', '5'])
+    if p is not None:
+        t = p.get('triangles', {}); mt = lambda n: '%.2f M' % ((n or 0) / 1e6)
+        heavy = '; '.join('%s x%d (%s)' % (h['model'].rsplit('/', 1)[-1], h['count'], mt(h['tris'])) for h in p.get('heaviest_props', [])[:3])
+        far = len(p.get('fade_hint') or [])
+        m.note('minor', 'Draw cost: %s triangles at full detail (meshes %s, props %s%s)%s%s. See %s'
+               % (mt(t.get('total')), mt(t.get('meshes')), mt((t.get('props') or 0) + (t.get('own_props') or 0)),
+                  ', %d models unmeasured' % t['props_unmeasured'] if t.get('props_unmeasured') else '',
+                  ('; heaviest: ' + heavy) if heavy else '', ('; %d far props with no fade distance' % far) if far else '',
+                  os.path.join(m.run_dir, '%s_perfcheck.json' % m.addon)))
+
+FUNCS = {'prep': prep, 'deliver': deliver, 'import': import_, 'root': root, 'stage_c': stage_c, 'fixups': fixups, 'passes': passes, 'profile': profile, 'credit': credit, 'audit': audit, 'build': build, 'mapchecks': mapchecks, 'ingame': ingame, 'report': report, 'description': description}
 
 # ------------------------------------------------------------------ the worker
 def run_steps(m, steps):
