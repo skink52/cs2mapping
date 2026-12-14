@@ -10,10 +10,21 @@ The main map renders over the 3D skybox, so the main map's water has to fade out
   inner rectangle that doesn't fade (fade x the water's width / depth from each edge).
 - The skybox sea bed is moved down so the water fog hides it, as it does in the deeper main map.
 - Skybox light probe volumes whose edges cross the water are grown to cover the whole skybox water (probe edges on water show as seams).
+
+  python3 waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <cs2 pak01_dir.vpk>
+                        [--scale 100] [--reach 130000] [--fade 0.1] [--sky <existing skybox.vmap>]
+
+Water to the horizon for a map whose skybox has no water (method from the community "kz_infinite_water_template", Slime JB mapping
+guide v1.4, Nov 2026): one flat water quad goes into the 3D skybox, `reach` world units from the map's water centre each way (130 000
+at scale 100 is 1 300 skybox units), at the height of the main water, with a light probe volume over it. With no 3D skybox yet, a new
+skybox map is written (sky_camera at the origin, scale 100, copies of light_environment / env_sky / env_fog_controller, mapUsageType
+skybox) and the main map gets a skybox_reference to it; a map that has one passes it with --sky. Then the blend above runs. The skybox
+water reflects the cubemap only (F_REFLECTION_TYPE 1, as in the template; screen-space reflections belong to the main map's water).
+The skybox only shows through the main map's sky faces (toolsskybox): a map closed in by other walls shows none of it.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx, vmapedit as V, vmatc
+import dmx, vmapedit as V, vmatc, watervol as W
 
 
 def is_water(mat): return 'water' in mat or mat.startswith('materials/liquids/')
@@ -82,7 +93,7 @@ def run(main_in, sky_in, main_out, sky_out, content, name, dir_vpk, fade=0.1):
                % (mm, fade, lo[0], lo[1], hi[0], hi[1], cut, ilo[0], ilo[1], ihi[0], ihi[1]))
     # skybox: water material, sea bed down, probe volumes over the whole water
     sws, slo, shi = water_of(sky)
-    for n, mats in sws:
+    for n, mats in meshes(sky):                   # (water_of gives one material per mesh; a mesh can have several)
         for x in mats:
             if is_water(x): set_mat(sky, n, x, sm)
     sz = shi[2]; depth = 256.0 / scale * 4                     # sea bed at least 1024 world units down
@@ -113,9 +124,96 @@ def run(main_in, sky_in, main_out, sky_out, content, name, dir_vpk, fade=0.1):
     return files, log
 
 
+KEEP_BOTH = ('light_environment', 'env_sky', 'env_fog_controller')
+SKY_REFLECT = '1 // Environment Cube Map'
+
+
+def _probe_covers(m, e, p):
+    o = m.origin(e)
+    mn = [float(x) for x in (m.P(e, 'box_mins', '-64 -64 -64') or '-64 -64 -64').split()]
+    mx = [float(x) for x in (m.P(e, 'box_maxs', '64 64 64') or '64 64 64').split()]
+    return all(o[k] + mn[k] <= p[k] <= o[k] + mx[k] for k in range(3))
+
+
+def add_horizon(main_in, main_out, sky_out, sky_in=None, scale=100.0, reach=130000.0):
+    """put one water quad into the 3D skybox (a new skybox map unless sky_in is given); returns log lines.
+    Skybox coordinates: world = skybox_reference origin + (skybox point - sky_camera origin) x scale."""
+    main = V.Map(main_in)
+    ws, lo, hi = water_of(main)
+    src, top = ws[0][1], hi[2]
+    refs = main.by_class('skybox_reference')
+    log = []
+    if sky_in:
+        sky = V.Map(sky_in)
+        cams = sky.by_class('sky_camera')
+        if not cams: raise SystemExit('no sky_camera in %s' % sky_in)
+        cam = sky.origin(cams[0]); scale = float(sky.P(cams[0], 'scale', '16') or 16)
+        ref = main.origin(refs[0]) if refs else [0.0, 0.0, 0.0]
+        if not refs: log.append('warning: %s has no skybox_reference; assumed one at the origin' % main_in)
+    else:
+        if refs:
+            raise SystemExit('%s already has a 3D skybox (%s): pass it with --sky' % (main_in, main.P(refs[0], 'targetMapName', '?')))
+        sky = V.Map(main_in)
+        for n in list(sky.children(sky.world)):
+            if not (sky.type(n) == b'CMapEntity' and sky.cls(n) in KEEP_BOTH): sky.remove_node(n)
+        c = sky.new_entity('sky_camera', (0, 0, 0), {'scale': '%g' % scale})
+        dmx.set_(sky.E[c], b'editorOnly', dmx.T_BOOL, False)
+        w = sky.E[sky.world]
+        if dmx.get(w, b'mapUsageType') is not None: dmx.set_(w, b'mapUsageType', dmx.T_STR, b'skybox')
+        else: w['attrs'].append([b'mapUsageType', dmx.T_STR, b'skybox'])
+        main.new_entity('skybox_reference', (0, 0, 0), {'targetname': 'skybox', 'fixupNames': '1', 'worldGroupID': 'skyboxWorldGroup0',
+                                                       'targetMapName': 'maps/%s' % os.path.basename(sky_out)})
+        cam = ref = [0.0, 0.0, 0.0]
+        log.append('new skybox map %s: sky_camera scale %g, %d light / sky / fog entities copied; skybox_reference added to the main map'
+                   % (os.path.basename(sky_out), scale, len(sky.entities()) - 1))
+    try:
+        water_of(sky)
+        raise SystemExit('the skybox already has water: run the blend without --horizon')
+    except SystemExit as e:
+        if str(e) != 'no water mesh': raise
+    cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+    sx, sy = cam[0] + (cx - ref[0]) / scale, cam[1] + (cy - ref[1]) / scale
+    sz = cam[2] + (top - ref[2]) / scale
+    h = reach / scale
+    tm = V.Map(W.TEMPLATE); tnode = tm.children(tm.world)[0]
+    j = W.box(sky, tm, tnode, [sx - h, sy - h, sz - 1.0], [sx + h, sy + h, sz], src.encode())
+    dmx.geta(sky.E[sky.world], b'children')[2].append(j)
+    log.append('skybox water: %s, %g x %g skybox units at z %g (%g world units from the water centre each way, surface at world z %g)'
+               % (src, 2 * h, 2 * h, sz, reach, top))
+    if not any(_probe_covers(sky, e, (sx, sy, sz)) for e in sky.by_class('env_combined_light_probe_volume')):
+        vox = max(48, -(-(2 * h + 128) // 128))
+        sky.new_entity('env_combined_light_probe_volume', (sx, sy, sz),
+                       {'box_mins': '%g %g -64' % (-h - 64, -h - 64), 'box_maxs': '%g %g 256' % (h + 64, h + 64),
+                        'voxel_size': '%g' % vox, 'flood_fill': '1', 'voxelize': '1', 'edge_fade_dists': '32 32 32',
+                        'bakefarz': '16384', 'clientSideEntity': '1'})
+        log.append('skybox: light probe volume added over the water (voxel %g)' % vox)
+    if not any('materials/tools/toolsskybox' in x for _, mats in meshes(main) for x in mats):
+        log.append('warning: the main map has no toolsskybox faces, so nothing of the 3D skybox (or its water) will show')
+    main.prune(); sky.prune(); main.save(main_out); sky.save(sky_out)
+    return log
+
+
+def horizon(main_in, main_out, sky_out, content, name, dir_vpk, sky_in=None, scale=100.0, reach=130000.0, fade=0.1):
+    log = add_horizon(main_in, main_out, sky_out, sky_in, scale, reach)
+    files, more = run(main_out, sky_out, main_out, sky_out, content, name, dir_vpk, fade)
+    sm = [k for k in files if k.endswith('_water_skybox.vmat')][0]
+    files[sm] = vmatc.set_param(files[sm], 'F_REFLECTION_TYPE', SKY_REFLECT)
+    return files, log + more
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
-    files, log = run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], float(a[7]) if len(a) > 7 else 0.1)
+    if a and a[0] == '--horizon':
+        import argparse
+        ap = argparse.ArgumentParser(prog='waterblend.py --horizon')
+        for k in ('main', 'main_out', 'sky_out', 'content', 'name', 'dir_vpk'): ap.add_argument(k)
+        ap.add_argument('--sky'); ap.add_argument('--scale', type=float, default=100.0)
+        ap.add_argument('--reach', type=float, default=130000.0); ap.add_argument('--fade', type=float, default=0.1)
+        o = ap.parse_args(a[1:])
+        files, log = horizon(o.main, o.main_out, o.sky_out, o.content, o.name, o.dir_vpk, o.sky, o.scale, o.reach, o.fade)
+        a = [o.main, o.sky_out, o.main_out]
+    else:
+        files, log = run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], float(a[7]) if len(a) > 7 else 0.1)
     for rel, t in files.items():
         p = os.path.join(os.path.dirname(os.path.abspath(a[2])), '..', rel)
         os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8').write(t); print('wrote', os.path.normpath(p))
