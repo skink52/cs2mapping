@@ -1,5 +1,7 @@
 # cs2port: the CS:GO → CS2 map port pipeline
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this pipeline is worked on). Check in game before building on it: `arenashell` (new, opt-in), `moversolid.py` (new), `visfit` corridors per compartment, `smokestack` one particle per solid, `build_maps.ps1` particle pre-compile, autoport `mapchecks` (reach / perfcheck after each build, report only; never run in a real autoport yet), `waterblend.py --horizon` at 1:16 (not compiled), the VConsole "console in front" packet (VFCS: CS2 kept running while minimised; not checked in game), and `preview3d` / `region` / `reach` / `perfcheck` on a real port.
+
 > **AI-generated code.** These tools were written by Claude (an AI agent) for skink52's CS:GO to CS2 map ports, not hand-written.
 
 > **A ported map is not a finished map.** The pipeline gets a CS:GO map most of the way to CS2: it loads, plays and builds. It does not make it
@@ -380,7 +382,9 @@ This is the canonical naming rule; [hud.md](../creation/hud.md#loading-screens) 
 All of these keep your Hammer edits and append to the cleanup log. Exact usage lines: [tools/README.md](../../tools/README.md).
 
 - `stage_d.py <addon> <root> pass[,pass...]`: passes `beams, lights, lightcover, visfit_detail, relight, lightbright, droppedio, ovlquads, alpha, radar, daylight, skyvis, visfit, visfit_lower, visfit_lean, gravity,
-  roundend, weaponmodels, playercolor, envglobal, equipitems, rendermode, particles, overlayfix, overlaydepth, facescale, matflags, probes, probecover, probefix, steam, soundscripts, physpush, gameui, physlaunch, renderamt, ventlight, doorsolid, doorhinge, doorparent, iofix, tesla, overlays, probefill, probedetail, skyshell, water, watersplit, fire, splitfaces, waterprobe, culled, displaybrush, trigmat, toolpaths, trigsplit, nullparams, origindup, ropes, underwaterfog, colorcorrect, texlights, lightcal, lightcal_apply, fullbright, blendpaint, numnames, thintrigfix, spawnliftfix, smoke, momentum, blendupgrade, spotbeam, stockmodels, compat, matscroll, spawndropfix, pbr` (`physpush`, `gameui` and `physlaunch` add their section to the existing `<addon>_io.js`). Stage C's `vis` step is called `visfit` here. sky, sounds, doors, assets, equip etc. aren't stage D passes: use `run_pass.py`.
+  roundend, weaponmodels, playercolor, envglobal, equipitems, rendermode, particles, overlayfix, overlaydepth, facescale, matflags, probes, probecover, probefix, steam, soundscripts, physpush, gameui, physlaunch, renderamt, ventlight, doorsolid, doorhinge, doorparent, iofix, tesla, overlays, probefill, probedetail, skyshell, water, watersplit, fire, splitfaces, waterprobe, culled, displaybrush, trigmat, toolpaths, trigsplit, nullparams, origindup, ropes, underwaterfog, colorcorrect, texlights, lightcal, lightcal_apply, fullbright, blendpaint, numnames, thintrigfix, spawnliftfix, smoke, momentum, blendupgrade, spotbeam, stockmodels, compat, matscroll, spawndropfix, pbr, arenashell` (`physpush`, `gameui` and `physlaunch` add their section to the existing `<addon>_io.js`). Stage C's `vis` step is called `visfit` here. sky, sounds, doors, assets, equip etc. aren't stage D passes: use `run_pass.py`.
+  - `arenashell` (opt-in, before `visfit`): for arena maps built as nodraw-hulled boxes whose `toolsskybox` faces the importer dropped, a
+    `toolsskybox_occluder` box round each arena so it closes for vis and shows the sky (mg_damons_headshot).
   - `visfit` replaces the map's vis hints with ones fitted to the play space and takes unneeded sky shells out of vis. `visfit_lower` does the same with
     Lower instead of Low everywhere (for a map whose vis merge stalls).
   - **Daylight** (`daylight`, stage D only; for indoor maps that are still dark after stage C): adds a stationary light_environment using the map's env_sky
@@ -444,8 +448,6 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
   `g_vMapUVMin/Max` = the water's XY extent and `g_flSkyBoxFadeRange` = fade (0.1), and to `<name>_water_skybox.vmat` (no fade) for the skybox. Main-map
   meshes under the water are cut back out of the fade band (they would hide the skybox water), the skybox sea bed goes down 1024 world units so the fog
   hides it like the main map's, and skybox probe volumes whose edges cross the water are grown over all of it.
-- `skysplit.py <map.vmap in> <main out> <skybox out> <map name> [x0,y0,z0,x1,y1,z1]`: moves an old 3D skybox into `<map>_3dskybox.vmap` (everything inside
-  the box, or the group of meshes around the sky_camera when no box is given), keeps light_environment / env_sky / env_fog_controller in both, sets
   `waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <pak01_dir.vpk> [--sky <skybox.vmap>]` first puts one
   water quad into the 3D skybox (a new skybox map at 1:16, CS2's default sky_camera scale, unless the map has one), for a tall map with a sea edge and no skybox water (14 Dec 2026, unit tested).
   The skybox water is part of infinite water. The cs2kz mapping guide says low-perspective maps "can get by with only water fade"; tall maps, where

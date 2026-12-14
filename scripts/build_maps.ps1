@@ -112,7 +112,7 @@ if ($DryRun) {
         if (-not (Test-Path $content)) { Write-Host "     CANNOT RUN - no addon folder $content" -ForegroundColor Red; $cant++; continue }
         if (-not $assetsOnly -and -not (Test-Path $vmap)) { Write-Host "     CANNOT RUN - $vmap not found" -ForegroundColor Red; $cant++; continue }
         $n = 0
-        foreach ($spec in @('materials|*.vmat', 'models|*.vmdl', 'panorama|*.vtex', 'panorama|*.xml', 'panorama|*.css', 'soundevents|*.vsndevts', 'sounds|*.wav', 'sounds|*.mp3', 'maps\scripts|*.js')) {
+        foreach ($spec in @('materials|*.vmat', 'models|*.vmdl', 'panorama|*.vtex', 'panorama|*.xml', 'panorama|*.css', 'soundevents|*.vsndevts', 'sounds|*.wav', 'sounds|*.mp3', 'maps\scripts|*.js', 'particles|*.vpcf')) {
             $d, $pat = $spec -split '\|'
             $n += @(Get-ChildItem (Join-Path $content $d) -Recurse -Filter $pat -File -ErrorAction SilentlyContinue).Count
         }
@@ -150,8 +150,8 @@ foreach ($q in $queue) {
     $content = Join-Path $CS2 "content\csgo_addons\$addon"
     $alog = Join-Path $Logs "${addon}_assets.log"
     Set-Content -Path $alog -Value "asset pre-compile $(Get-Date)"
-    Write-Host "     compiling addon assets (materials, radar, HUD, sounds, scripts)..."
-    foreach ($spec in @('materials|*.vmat', 'models|*.vmdl', 'panorama|*.vtex', 'panorama|*.xml', 'panorama|*.css', 'soundevents|*.vsndevts', 'sounds|*.wav', 'sounds|*.mp3', 'maps\scripts|*.js')) {
+    Write-Host "     compiling addon assets (materials, radar, HUD, sounds, scripts, particles)..."
+    foreach ($spec in @('materials|*.vmat', 'models|*.vmdl', 'panorama|*.vtex', 'panorama|*.xml', 'panorama|*.css', 'soundevents|*.vsndevts', 'sounds|*.wav', 'sounds|*.mp3', 'maps\scripts|*.js', 'particles|*.vpcf')) {
         $d, $pat = $spec -split '\|'
         $dir = Join-Path $content $d
         if (-not (Get-ChildItem $dir -Recurse -Filter $pat -File -ErrorAction SilentlyContinue | Select-Object -First 1)) { continue }

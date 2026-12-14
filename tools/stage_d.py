@@ -30,6 +30,8 @@ python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alp
         embers / trails -> particles), momentum (Momentum Mod triggers -> io script), blendupgrade (one-layer blend vmats from older
         runs -> two layers; before blendpaint), spotbeam (point_spotlight / beam_spotlight -> cones), stockmodels (CS:GO chicken /
         hostage / agent props -> CS2 stock models),
+        arenashell (opt-in: arena maps hollowed in nodraw with the toolsskybox faces dropped -> a toolsskybox_occluder box round each
+        arena in the void, before visfit; see arenashell.py),
         compat = lightio, telekeys, ambientstop, defaultanim, clipvphys, cliplayer (CS:GO entity / I/O behaviour; see csgocompat.py)
 Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/content/<addon>/maps if present).
 """
@@ -56,6 +58,9 @@ def run(addon, root, passes):
     if 'beams' in passes: beams.run(m, c)
     if 'ropes' in passes: ropes.run(m, c, vmfp)   # path_particle_rope needs no vmf
     if 'skyvis' in passes: skyvis.run(m, c)
+    if 'arenashell' in passes:
+        import arenashell
+        arenashell.run(m, c)                                      # before visfit: the shells close each arena for vis
     if 'visfit' in passes or 'visfit_lower' in passes or 'visfit_lean' in passes or 'visfit_detail' in passes:
         visfit.run(m, c, all_lower='visfit_lower' in passes, lean='visfit_lean' in passes, detail='visfit_detail' in passes)
     if 'relight' in passes: lighting.relight(m, c, vmfp)

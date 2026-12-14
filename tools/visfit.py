@@ -12,7 +12,8 @@ highest resolution wins). So hints should only be fine where players can actuall
      Low    (hintType 3, 64-unit grid)                         cells holding walkable band
      Lower  (hintType 8, 64-unit grid, fewer initial clusters)  other playable air next to geometry (high ceilings, shafts)
      Lowest (hintType 9, 256-unit grid)                         one box over the whole map: void, sealed-off rooms, open sky
-   Open sky far above an outdoor area gets no box of its own, so it falls to Lowest. all_lower=True makes the Low cells Lower too
+   Open sky far above an outdoor area gets no box of its own, so it falls to Lowest. Each box is then shrunk to the playable air inside it
+   (64-unit grid), so no box hangs over the void outside a wall. all_lower=True makes the Low cells Lower too
    (for maps whose vis merge stalls, e.g. mg_egypt_course). lean=True (stage D visfit_lean) goes further: only the walkable band gets a
    box, as Lower, and all other playable air (high ceilings, shafts) falls to Lowest (mg_n64_goldeneye: 620k initial clusters). Boxes are merged while at least 75% (then 60%, 50%) of a box is its
    own cells, aiming for at most 100 boxes.
@@ -21,7 +22,7 @@ highest resolution wins). So hints should only be fine where players can actuall
    its inside/outside test, and clips, triggers and meshes already excluded from vis don't count either.
 5. Optional extra_visex_box (world box): every world mesh entirely inside it is excluded from vis too (an unreachable
    ex-3D-skybox, for example).
-6. Sight corridors: where two walkable places see each other across a long gap with nothing to stand on (ba_jail_keimusho: the water slide
+6. Sight corridors (within one playable compartment: never across the void between sealed arenas): where two walkable places see each other across a long gap with nothing to stand on (ba_jail_keimusho: the water slide
    entrance and the platform jump), props at the far end pop out of view because the air between them falls to coarse clusters. Every clear
    sight line between walkable cells (up to SIGHT_RANGE) that crosses MIN_GAP_CELLS or more cells with no Low/Medium hint counts those gap cells;
    within each connected stretch of gap the most used become Medium (at least CORRIDOR_SHARE of that stretch's busiest cell, MAX_CORRIDOR_CELLS
@@ -87,17 +88,22 @@ def seen_faces(ms):
     """faces a player can see: no tool materials, sky shells or trigger-like entities"""
     return [l for x in ms if x['scenery'] and not x['shell'] for mt, l in x['polys'] if not mt.startswith('materials/tools/')]
 
-def sight_corridors(band, visg, lo, vs, shape, hinted):
+def sight_corridors(band, visg, lo, vs, shape, hinted, comp=None):
     """Cells crossed by clear sight lines between walkable places where the line runs through MIN_GAP_CELLS or more cells with no hint
     (Lowest: air with nothing to stand on, or open walkable cells _detail_split left to Lowest, as between keimusho's slide and platform).
+    comp: playable-air compartment label per voxel. Lines only join places in the same compartment: separate arenas sealed by walls
+    that don't count for vis (toolsnodraw hulls) "saw" each other across the void, and the corridor cells between them became Medium
+    boxes over the void (mg_damons_headshot, 13 Dec 2026: 78 Medium, e.g. at 4480 3584 -2176 between the spawn shaft and the rooftop arena).
     Returns (cells, stats)."""
     idx = np.argwhere(band)
     if not len(idx): return set(), dict(lines=0, cells=0, cut=0)
     pos = lo + (idx + 0.5) * vs
-    keys, inv = np.unique(np.floor(pos / CELL).astype(int), axis=0, return_inverse=True)
+    cid = comp[tuple(idx.T)] if comp is not None else np.zeros(len(idx), int)
+    keys, inv = np.unique(np.column_stack([np.floor(pos / CELL).astype(int), cid]), axis=0, return_inverse=True)
     inv = inv.ravel()
     eye = np.stack([np.bincount(inv, pos[:, k]) / np.bincount(inv) for k in range(3)], 1)   # the middle of the walkable air in each cell
     pairs = cKDTree(eye).query_pairs(SIGHT_RANGE, output_type='ndarray')
+    if len(pairs): pairs = pairs[keys[pairs[:, 0], 3] == keys[pairs[:, 1], 3]]
     if not len(pairs): return set(), dict(lines=0, cells=0, cut=0)
     pairs = pairs[np.linalg.norm(eye[pairs[:, 0]] - eye[pairs[:, 1]], axis=1) >= MIN_GAP_CELLS * CELL]
     step = max(vs, 32.0); S = int(SIGHT_RANGE / step) + 1; t = np.linspace(0, 1, S)[None, :, None]
@@ -202,6 +208,26 @@ def merge_boxes(boxes, own, other, fill=0.75):
         boxes = [bx for k, bx in enumerate(boxes) if not ins[k]] + [(a, b)]
     return boxes
 
+CLIP_GRID = 64.0
+
+def clip_hints(hints, P, lo, vs, grid=CLIP_GRID):
+    """Shrink each hint box to the playable air inside it, snapped outward to `grid`. Boxes are built from whole 256-unit cells, so
+    a cell holding a few units of an arena's edge put up to 255 units of box over the void outside its walls (mg_damons_headshot: 29 of
+    the Low/Lower boxes were mostly outside the arenas). Shrinking never makes boxes overlap; a box with no playable air is dropped."""
+    out = []
+    for t, a, b in hints:
+        i0 = np.clip(np.floor((a - lo) / vs).astype(int), 0, P.shape); i1 = np.clip(np.ceil((b - lo) / vs).astype(int), 0, P.shape)
+        sub = P[i0[0]:i1[0], i0[1]:i1[1], i0[2]:i1[2]]
+        if not sub.any(): continue
+        mn = []; mx = []
+        for k in range(3):
+            ax = tuple(j for j in range(3) if j != k)
+            w = np.flatnonzero(sub.any(axis=ax))
+            mn.append(lo[k] + (i0[k] + w[0]) * vs); mx.append(lo[k] + (i0[k] + w[-1] + 1) * vs)
+        mn = np.maximum(np.floor(np.array(mn) / grid) * grid, a); mx = np.minimum(np.ceil(np.array(mx) / grid) * grid, b)
+        out.append((t, mn, mx))
+    return out
+
 def plan(m, all_lower=False, extra_visex_box=None, vs=None, margin=256.0, lean=False, detail=False):
     ms = meshes(m)
     world = [x for x in ms if x['ent'] is None]
@@ -264,13 +290,16 @@ def plan(m, all_lower=False, extra_visex_box=None, vs=None, margin=256.0, lean=F
         props = [m.origin(e) for e in m.entities() if m.cls(e).startswith(('prop_', 'weapon_')) or m.cls(e) in PLAY or m.cls(e) in ACTIVE]
         medium, low, lower, dstats = _detail_split(ms, props, low, lower, band, visg, phys, sh, lo, vs, shape)
     if not (all_lower or lean):
-        cor, cstats = sight_corridors(band, visg, lo, vs, shape, medium | low)   # Lower and Lowest air both count as gap
+        plab, _ = ndimage.label(P)
+        cor, cstats = sight_corridors(band, visg, lo, vs, shape, medium | low, plab)   # Lower and Lowest air both count as gap
+        del plab
         medium = medium | cor; low = low - cor; lower = lower - cor
     sets = [('Medium', medium), ('Low', low), ('Lower', lower)]
     for fill in (0.75, 0.6, 0.5):
         hints = [(t, a, b) for t, own in sets if own for a, b in merge_boxes(boxes_from_cells(own), own, set().union(*[o for tt, o in sets if tt != t]), fill)]
         if len(hints) <= 120: break
     hints = [(t, np.array(a) * CELL, np.array(b) * CELL) for t, a, b in hints]
+    hints = clip_hints(hints, P, lo, vs)
     hints.append(('Lowest', np.floor(allp.min(0) / 256) * 256 - 256, np.ceil(allp.max(0) / 256) * 256 + 256))
     # sky shells: keep the ones bordering playable air that is open once all sky shells are gone
     vl, _ = ndimage.label(~visg)

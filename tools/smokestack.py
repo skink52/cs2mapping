@@ -190,12 +190,16 @@ def start_active(cls, kv):
 
 # ---------------------------------------------------------------- VMF side
 def _bounds(e):
+    """one box per solid: a brush entity made of several solids (mg_damons_headshot's CT func_dustmotes: the archway plus a floor slab
+    800 u away) spawned only inside its solids in Source 1, so one particle over the boxes' union filled the space between them"""
     import re
-    pts = [[float(v) for v in p.split()] for s in e.ch if s.name == 'solid' for sd in s.ch if sd.name == 'side'
-           for p in re.findall(r'\(([^)]*)\)', sd.get('plane') or '')]
-    pts = [p for p in pts if len(p) == 3]
-    if not pts: return None
-    return [min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)]
+    out = []
+    for s in e.ch:
+        if s.name != 'solid': continue
+        pts = [[float(v) for v in p.split()] for sd in s.ch if sd.name == 'side' for p in re.findall(r'\(([^)]*)\)', sd.get('plane') or '')]
+        pts = [p for p in pts if len(p) == 3]
+        if pts: out.append(([min(p[k] for p in pts) for k in range(3)], [max(p[k] for p in pts) for k in range(3)]))
+    return out or None
 
 
 def vmf_effects(vmfpath):
@@ -206,10 +210,12 @@ def vmf_effects(vmfpath):
         cls = (e.get('classname') or '').lower() if e.name == 'entity' else ''
         if cls not in CLASSES: continue
         kv = {k.lower(): v for k, v in e.kv}
-        b = _bounds(e) if cls in BRUSH else None
-        if cls in BRUSH and b is None: continue
-        org = [(b[0][k] + b[1][k]) / 2 for k in range(3)] if b else [float(x) for x in (e.get('origin') or '0 0 0').split()[:3]]
-        out.append((cls, kv, org, [float(x) for x in (e.get('angles') or '0 0 0').split()[:3]], [b[1][k] - b[0][k] for k in range(3)] if b else None))
+        ang = [float(x) for x in (e.get('angles') or '0 0 0').split()[:3]]
+        if cls in BRUSH:
+            for b in _bounds(e) or []:
+                out.append((cls, kv, [(b[0][k] + b[1][k]) / 2 for k in range(3)], ang, [b[1][k] - b[0][k] for k in range(3)]))
+            continue
+        out.append((cls, kv, [float(x) for x in (e.get('origin') or '0 0 0').split()[:3]], ang, None))
     return out
 
 

@@ -38,6 +38,9 @@ change or round restart) and `OnPlayerDisconnect`.
 
 `Instance.SetThink(fn)` + `Instance.SetNextThink(Instance.GetGameTime())` runs `fn` every tick. Only keep it running while something
 needs it: the generated scripts share one think loop with a list of thinkers, and stop asking for the next tick when none are active.
+A thinker that wakes the loop again from inside the think (a timer that schedules another) must not be lost: if the loop is
+marked running, `wakeThink()` was a no-op and the think then stopped because no thinker reported active (mg_damons_headshot,
+simulated: no teleport on some rounds). Set a `rewake` flag there and keep the loop going when it is set.
 
 ## Reading player input (game_ui is dead)
 
@@ -344,6 +347,10 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   the error on use), cache `GetGameTime()` once per tick, skip moving things that haven't moved.
 - Declare every field an object will ever have in its constructor (V8 hidden classes).
 - Keep the think loop alive: reschedule in `finally`, and wrap each arena/instance's tick in its own try/catch.
+- A budget or cap that refuses work must remember the refusal: Hellmatch retried every refused HUD character for 64 players 35 times a second, 57 % of its
+  script time (30 Nov 2026). Keep the smallest thing that was refused and skip the line until there is room for that.
+- When the simulation runs slower than the server tick, let the in-between ticks touch only what is being interpolated (Hellmatch: a revision counter on the
+  simulation, a list of moving things from the last full pass).
 - Log script time once a minute (`Date.now()` deltas). Space Racer: 64 players ≈ 0.14 ms and ~215 engine calls per tick (measured on the mock engine, not a CS2 server).
   Hellmatch: 64 players 2.1–2.5 ms/tick average, ~560 engine calls/tick, measured in its own mock, which runs the script in a `vm` context (see Testing:
   those figures are probably pessimistic).
