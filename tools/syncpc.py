@@ -12,8 +12,8 @@ Files are compared by content, CRLF and LF counted the same. Without --apply not
   new        in the clone, not on the PC
   changed    on both, different content
   kept       different, but the PC copy is meant to differ (KEEP_PC: merge those by hand)
-  pc-edited  different, and the PC copy matches no committed version of the file: edited on the PC, or copied there from
-             uncommitted work. Left alone unless --force (look at the diff first; bring a PC edit into the clone)
+  pc-edited  different, and the PC copy matches no committed version of the file and not what sync-pc last copied there
+             (workspace/.syncpc_copied.json): someone edited it on the PC. Left alone unless --force (bring the edit into the clone)
   untracked  a file git doesn't track yet (another session's work in progress): left alone unless --untracked
 and, separately, code files that are only on the PC (never deleted; look at them). --apply copies new and changed files with
 safepath.copy_atomic (temporary file, read back, SHA-256 checked, then moved into place) and reads each one back again.
@@ -107,8 +107,19 @@ def target(rel, roots):
     return None
 
 
+COPIED = '.syncpc_copied.json'     # in the workspace: {repo path: blob id} of what sync-pc last copied there
+
+
+def copied_record(roots):
+    import json
+    try:
+        with open(os.path.join(roots['workspace'], COPIED), encoding='utf-8') as f: return json.load(f)
+    except (OSError, ValueError, KeyError): return {}
+
+
 def plan(repo, roots, untracked=False, force=False):
     files = repo_files(repo)
+    copied = copied_record(roots)
     items = []
     for rel in sorted(files):
         dst = target(rel, roots)
@@ -121,6 +132,7 @@ def plan(repo, roots, untracked=False, force=False):
         else:
             state = 'changed'
             known = history_blobs(repo, rel) if files[rel] else None
+            if known is not None and copied.get(rel): known.add(copied[rel])     # uncommitted work sync-pc itself copied
             if known is not None and not force:
                 with open(dst, 'rb') as f:
                     if _blob(f.read()) not in known: state = 'pc-edited'
@@ -143,8 +155,9 @@ def plan(repo, roots, untracked=False, force=False):
             'counts': {k: sum(1 for i in items if i['state'] == k) for k in ('same', 'new', 'changed', 'kept', 'pc-edited', 'untracked')}}
 
 
-def apply(p, repo):
+def apply(p, repo, roots=None):
     done, failed = [], []
+    rec = copied_record(roots) if roots else None
     for i in p['items']:
         if i['state'] not in ('new', 'changed'): continue
         src, dst = os.path.join(repo, i['repo']), i['pc']
@@ -152,8 +165,15 @@ def apply(p, repo):
             r = safepath.copy_atomic(src, dst)
             if not same_text(src, dst): raise OSError('read back differs')
             done.append({'repo': i['repo'], 'pc': dst, 'op': r['op'], 'bytes': os.path.getsize(dst)})
+            if rec is not None:
+                with open(src, 'rb') as f: rec[i['repo']] = _blob(f.read())
         except OSError as e:
             failed.append({'repo': i['repo'], 'pc': dst, 'error': str(e)})
+    if rec is not None and done:
+        import json
+        tmp = os.path.join(roots['workspace'], COPIED + '.tmp')
+        with open(tmp, 'w', encoding='utf-8') as f: json.dump(rec, f, indent=0, sort_keys=True)
+        os.replace(tmp, os.path.join(roots['workspace'], COPIED))
     return done, failed
 
 
@@ -194,7 +214,7 @@ def main(argv=None, repo=None, roots=None):
     p = plan(repo, roots, a.untracked, a.force)
     done = failed = None
     if a.apply:
-        done, failed = apply(p, repo)
+        done, failed = apply(p, repo, roots)
     if a.json:
         print(json.dumps(dict(p, copied=done, failed=failed), indent=1))
     else:

@@ -101,6 +101,14 @@ class SyncPC(unittest.TestCase):
         self.assertEqual(st['tools/b.py'], 'changed')             # no history to check against: plain changed
         self.assertEqual(st['tools/new_wip.py'], 'new')
 
+    def test_uncommitted_copy_is_not_a_pc_edit(self):
+        write(os.path.join(self.repo, 'tools', 'b.py'), 'B = 3  # uncommitted\n')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(S.main(['--apply'], repo=self.repo, roots=self.roots), 0)
+        write(os.path.join(self.repo, 'tools', 'b.py'), 'B = 4\n'); git(self.repo, 'commit', '-q', '-am', 'four')
+        self.assertEqual(self.states()['tools/b.py'], 'changed')                          # sync-pc's own copy, not a PC edit
+        self.assertEqual(self.states()['tools/c.py'], 'pc-edited')
+
 
 if __name__ == '__main__':
     unittest.main()
