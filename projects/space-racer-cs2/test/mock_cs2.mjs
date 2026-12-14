@@ -2,7 +2,9 @@
 // Simulates players (humans with random input + CS2 bots), the round timer, freeze time, scripted kills and
 // respawns, people joining and leaving, and checks the script keeps working.
 // usage: node test/mock_cs2.mjs [humans=10] [bots=22] [seconds=400] [opts: v,churn,afk,prof,silent,norespawn,warmup,hudstats,4x16,alt,track=<id>,
-//        held,seed=<n>,trace=<file>,calls,stats,statsinput]
+//        held,seed=<n>,trace=<file>,calls,stats,statsinput,shop]
+//   shop: a pretend shop plugin (docs/SHOP_COLOURS.md) locks the car colours and answers for each human; checks no car ever
+//   wears a colour its driver doesn't own. Without it the script may only say hello and every colour is open.
 //   stats / statsinput: check the mgstat server commands (CONFIG.SERVER_STATS on / switched on by a plugin's RunScriptInput at
 //   t=5 s) against the stats plugin's contract; use with held, or no human finishes a race (bots are skipped by design)
 //   held: humans hold keys like people do (throttle on, boost in bursts, spectators click now and then) - use for timing
@@ -246,13 +248,58 @@ function mgstat(c) {
   else mg.byStat[m[2]] = (mg.byStat[m[2]] || 0) + (m[3] ? +m[3] : 1);
 }
 
+// ---------------------------------------------------------------- sprcolour (car colours from a shop plugin)
+// people are known by Controller object here (a plugin's SteamID), never by slot
+const SHOP = OPTS.includes('shop');
+const COL_T = ['t', 't_red', 't_crimson', 't_coral', 't_rose', 't_maroon'], COL_CT = ['ct', 'ct_navy', 'ct_cyan', 'ct_teal', 'ct_indigo', 'ct_ice'];
+const shop = { hello: 0, want: 0, wear: 0, locked: 0, bad: [], free: 0, db: new Map(), wrong: 0, coloured: 0, checks: 0, ignored: 0, noact: 0 };
+const ctrlOf = (slot) => players.find((p) => p.slot === slot && p.connected);
+function shopAccount(c) {
+  let a = shop.db.get(c);
+  if (!a) { a = { own: new Set([...COL_T, ...COL_CT].filter((id) => id.includes('_') && c.slot % 3 && Math.random() < 0.5)), wear: { t: 't', ct: 'ct' } };
+    for (const id of a.own) if (Math.random() < 0.7) a.wear[id.split('_')[0]] = id;
+    shop.db.set(c, a); }
+  return a;
+}
+const shopSend = (name, activator) => { const f = hooks['input:' + name]; if (!f) shop.bad.push('no input ' + name); else f(activator ? { activator } : {}); };
+function shopSync(c) {
+  const a = shopAccount(c);
+  if (!c.connected || !c.pawn || !c.pawn.valid) return;
+  shopSend('colour_reset', c.pawn);
+  for (const id of a.own) shopSend('colour_own_' + id, c.pawn);
+  shopSend('colour_wear_' + a.wear.t, c.pawn); shopSend('colour_wear_' + a.wear.ct, c.pawn);
+}
+function shopLine(line) {
+  const m = /^echo sprcolour (-1|\d+) (hello 1 [\d.]+ (?:space|neon|depth)|want|wear ([a-z_]+)|locked ([a-z_]+))$/.exec(line);
+  if (!m) { shop.bad.push(line); return; }
+  if (m[2].startsWith('hello')) { shop.hello++; if (SHOP) later(0.5, () => shopSend('colour_lock')); return; }
+  if (!SHOP) { shop.free++; return; }
+  const c = ctrlOf(+m[1]);
+  if (!c || c.bot) { shop.bad.push('bot or empty slot: ' + line); return; }
+  const a = shopAccount(c);
+  if (m[2] === 'want') { shop.want++; if (Math.random() < 0.2) shop.ignored++; else later(0.2, () => shopSync(c)); }
+  else if (m[3]) { shop.wear++; if (m[3].includes('_') && !a.own.has(m[3])) shop.bad.push('wears unowned: ' + line); else a.wear[m[3].split('_')[0]] = m[3]; }
+  else { shop.locked++; if (a.own.has(m[4])) shop.bad.push('locked but owned: ' + line); else if (Math.random() < 0.5 && c.pawn && c.pawn.valid) { a.own.add(m[4]); a.wear[m[4].split('_')[0]] = m[4]; shopSend('colour_own_' + m[4], c.pawn); shopSend('colour_wear_' + m[4], c.pawn); } }
+}
+function shopCheck(dbg) {       // after a tick: every human's car wears a colour of its side that the account owns
+  for (const pe of dbg.rm.people.values()) {
+    const c = ctrlOf(pe.slot);
+    if (pe.bot || !pe.car || !c || c.name !== pe.name) continue;
+    const id = (pe.car.team === 1 ? COL_CT : COL_T)[pe.car.shade], a = shop.db.get(c);
+    shop.checks++; if (pe.car.shade > 0) shop.coloured++;
+    if (id === undefined || (pe.car.shade > 0 && !(a && a.own.has(id)))) { shop.wrong++; if (shop.wrong < 4) shop.bad.push(`t=${time.toFixed(1)} slot ${pe.slot} drives ${id}, not owned`); }
+    // and what it wears is what the account says it wears, once it has been answered
+    else if (pe.colSynced && a && id !== a.wear[pe.car.team === 1 ? 'ct' : 't']) { shop.wrong++; if (shop.wrong < 4) shop.bad.push(`t=${time.toFixed(1)} slot ${pe.slot} drives ${id}, account wears ${JSON.stringify(a.wear)}`); }
+  }
+}
+
 const hooks = {};
 let thinkFn = null, nextThink = 0;
 const timers = [];
 function later(dt, fn) { timers.push({ at: time + dt, fn }); }
 let freezeUntil = 2, roundEnd = 600, roundEnded = false, warmup = OPTS.includes('warmup'), winFired = null; const winReasons = {};
 const Instance = {
-  Msg: (m) => { const s = String(m); stats.msgs.push(s); if (/error|WARNING/.test(s)) stats.errors.push(s); if (OPTS.includes('v')) console.log(s); },
+  Msg: (m) => { const s = String(m); stats.msgs.push(s); if (/error|WARNING/.test(s) && !(SHOP && /as its activator/.test(s) && ++shop.noact === 1)) stats.errors.push(s); if (OPTS.includes('v')) console.log(s); },
   GetGameTime: () => time,
   SetThink: (fn) => { thinkFn = fn; },
   SetNextThink: (t) => { nextThink = t; },
@@ -268,7 +315,7 @@ const Instance = {
   FindEntitiesByName: (n) => (world.get(n) ? [world.get(n)] : []),
   GetAllPlayerControllers: () => players.filter((p) => p.connected),
   GetPlayerController: (s) => players.find((p) => p.slot === s && p.connected),
-  ServerCommand: (c) => { if (TRACE) obs.events.push('cmd ' + c); const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else stats.cvars[k] = v; },
+  ServerCommand: (c) => { if (TRACE) obs.events.push('cmd ' + c); const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'sprcolour' || (k === 'echo' && v === 'sprcolour')) shopLine(c);   /* a bare one never reaches a plugin on a Workshop map: shopLine calls it bad */ else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else stats.cvars[k] = v; },
   ClientCommand: () => {},
   EntFireAtTarget: ({ target, input, value }) => {
     if (input === 'Skin') { stats.skins++; target.skin = value; obsEnt(target); }
@@ -406,6 +453,12 @@ while (time < SECONDS) {
     const d = performance.now() - s; (stats.thinkTimes ||= []).push(d); if (process.env.SPR_TICKLOG) (stats.tickLog ||= []).push(time.toFixed(3) + ' ' + d.toFixed(3) + ' ' + ctx.__dbg().phase); thinkMs += d; maxThink = Math.max(maxThink, d);
     if (d > 16) (stats.slow ||= []).push(`${time.toFixed(1)}s:${d.toFixed(0)}ms`);
   }
+  if (SHOP && time > 2) shopCheck(ctx.__dbg());
+  if (SHOP && Math.floor(time / 3) !== Math.floor((time - TICK) / 3) && hooks.OnPlayerChat) {
+    // everyone tries colours all the time, owned or not; a plugin fires bad activators too
+    for (const c of players) if (c.connected && !c.bot && c.slot && Math.random() < 0.5) hooks.OnPlayerChat({ player: c, text: ['!shade', '!shade ' + (1 + Math.floor(Math.random() * 6)), '!colour rose', '!color ice', '!shade zzz'][Math.floor(Math.random() * 5)], team: 0 });
+    if (time > 29 && time < 34) { shopSend('colour_own_t_red'); const b = players.find((p) => p.bot && p.connected && p.pawn); if (b) shopSend('colour_own_all', b.pawn); shopSend('colour_lock'); }
+  }
   if (Math.floor(time) !== Math.floor(time - TICK)) { const ph = ctx.__dbg().phase; phases[ph] = (phases[ph] || 0) + 1; }
   if (OPTS.includes('churn') && time > 15 && Math.floor(time / 5) !== Math.floor((time - TICK) / 5)) churn();
   if (TRACE) traceTick();
@@ -488,6 +541,11 @@ console.log(`car picker: up ${((picker.ticks.get(0) || 0) / 64).toFixed(1)} s fo
 if (picker.overResults) stats.errors.push('the car picker covered the results board without !car: ' + (picker.overResults / 64).toFixed(1) + ' s');
 console.log(`auto team joins: ${stats.autoTeams || 0}`);
 console.log(`votes: ${(stats.says.join(' | ').match(/VOTED/g) || []).length} voted arenas announced; glow calls ${stats.glows || 0}`);
+console.log(`sprcolour: hello ${shop.hello}, want ${shop.want} (${shop.ignored} left unanswered), wear ${shop.wear}, locked ${shop.locked}; cars checked ${shop.checks}, coloured ${shop.coloured}, wrong ${shop.wrong}, bad ${shop.bad.length}`);
+if (shop.hello !== 1) stats.errors.push('sprcolour: hello sent ' + shop.hello + ' times');
+if (shop.free) stats.errors.push('sprcolour lines without a plugin: ' + shop.free);
+if (shop.bad.length) stats.errors.push('sprcolour: ' + shop.bad.slice(0, 4).join(' | '));
+if (SHOP && (shop.noact !== 1 || !shop.want || !shop.wear || !shop.locked || !shop.coloured)) stats.errors.push('sprcolour: the shop run exercised nothing');
 if (OPTS.includes('stats') || OPTS.includes('statsinput')) {
   const b = mg.byStat, laps = Object.entries(mg.times).filter(([k]) => k.endsWith('_lap')).reduce((n, [, v]) => n + v, 0), races = Object.entries(mg.times).filter(([k]) => !k.endsWith('_lap')).reduce((n, [, v]) => n + v, 0);
   console.log(`mgstat: ${mg.sent} commands ${JSON.stringify(b)}, best times ${JSON.stringify(mg.times)}; bad ${mg.bad.length}, to bots or empty slots ${mg.bots}, before the plugin's switch ${mg.early}`);

@@ -1,5 +1,18 @@
 # Space Racer changelog
 
+## v0.7.3: car colours a server's shop can unlock (1 Dec 2026; all three titles)
+
+- **Colours behind a shop** (skink52): a server plugin can lock the ten paid `!shade` colours and say who owns and wears which
+  (`src/cs2/45_colours.js`; contract, shop ids and what the owner implements: [docs/SHOP_COLOURS.md](docs/SHOP_COLOURS.md); reference
+  plugin: `server/RacerColours/`). `RunScriptInput colour_lock / colour_reset / colour_own_<id> / colour_wear_<id>` on `spr_script`,
+  `echo sprcolour ...` back. The plugin stores by SteamID, so colours carry across maps. Free for everyone without a plugin: the only
+  difference then is one `echo sprcolour -1 hello ...` console line at load (seeded trace against the live script, all three titles).
+- A colour is now remembered per side (`pe.shades.t / .ct`); without a lock a pick still sets both, as before.
+- `VERSION` says 0.7.3 (the 0.7.2 build still said 0.7.1).
+- Mock: `shop` option (a pretend plugin; `node test/mock_cs2.mjs 24 20 400 churn,held,shop,seed=5`, also with `silent`): no car ever
+  wears a colour its driver doesn't own. Script-only change: no model or Hammer build. Local dedicated server, 1 Dec: release script + plugin load and lock on all
+  three maps; bot-as-player copies passed want / own / wear / take / carry / reload. Not yet with real players or the Workshop builds.
+
 ## v0.7.2: smaller HUD class state (24 Nov 2026; all three titles)
 
 - **Whole-line pictures:** a line whose text is known ahead (the car line, ability names, centre messages, FINAL LAP, track

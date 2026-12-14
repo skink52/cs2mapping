@@ -1,5 +1,7 @@
 # Space Racer for CS2
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.7.3 car colours from a server shop (`server/RacerColours` plugin, `src/cs2/45_colours.js`, `docs/SHOP_COLOURS.md`): give / take / wear on a live server, colours carried across the three maps.
+
 A 32-car anti-gravity racing minigame that runs entirely inside one Counter-Strike 2 map as a cs_script, with no
 server plugins. Up to 64 players in two 32-car arenas, four cars with different perks, boost pads, charge
 platforms, jump ramps, banked bends, tubes, spin attacks, turbo starts, wrecks, the Pulse, eight huge original
@@ -85,6 +87,11 @@ commands, or a plugin switches it on at load with `RunScriptInput mgstat_on` on 
 `echo` because a dedicated server drops Workshop map commands that are not on Valve's allow list; a plugin reads the echo lines that
 start `mgstat ` (v0.7.1). The mock test checks the commands: `node test/mock_cs2.mjs 20 44 400 churn,statsinput`. Details in
 `CHANGELOG.md` (v0.7.0, v0.7.1).
+
+## Car colours in a server's shop (v0.7.3)
+
+A plugin can lock the car colours and unlock them per player across the three maps: [docs/SHOP_COLOURS.md](docs/SHOP_COLOURS.md), reference
+plugin in `server/RacerColours/`.
 
 ## Next compile (earmarked 5 Nov 2026, from the slime-mg-gm server tests)
 - `CONFIG.CVARS_ALWAYS` is sent once at activation; a server that re-runs its mode cfg after the map loads (slime-mg-gm does, 0.25 s in) overrides it. Send it again at every round start too. (The server repeats the values in its own per-map cfg meanwhile.)

@@ -60,6 +60,8 @@ function init() {
   cvars(CONFIG.CVARS_ALWAYS);
   if (CONFIG.AUTO_TEAM) cvars(['mp_force_assign_teams 1', 'sv_disable_teamselect_menu 1']);
   ready = true;
+  colourHello();
+  if (coloursLocked) coloursLock(true);    // (a script reload: the people are new, ask about everyone again)
   lastTime = gameTime();
   startAt = lastTime + 1;
   log(`v${VERSION} ready: ${rm.tracks.length} tracks, HUD ${hud() ? 'on' : 'MISSING'}, prop template ${findPropTemplate() ? 'on' : 'MISSING'}${statsOn ? ', server stats on (mgstat)' : ''}`);
@@ -88,6 +90,7 @@ function scanPeople(force) {
   }
   for (const slot of Array.from(rm.people.keys())) if (!seen.has(slot)) dropPerson(slot);
   autoTeam(unassigned, now);
+  if (ready) coloursAsk(now);
 }
 
 // players still on no team (CS2's team menu) after AUTO_TEAM_DELAY seconds go to the side with fewer players (then
@@ -949,18 +952,7 @@ Instance.OnPlayerChat(({ player, text }) => guard('chat', () => {
       bottom(slot, got ? 'YOUR VOTE: ' + trackTitle(got) : 'NOT ON THE BALLOT - !VOTE 1-' + b.tracks.length, 3);
     }
   } else if (word === '!shade' || word === '!color' || word === '!colour') {
-    // !shade cycles your colour (reds on T, blues on CT); !shade 1-6 or a name picks one
-    const side = pe.csTeam === 3 ? 'ct' : 't';
-    const list = SHADES[side];
-    const arg = t.slice(word.length).trim();
-    const n = parseInt(arg, 10);
-    let k = (pe.shade || 0);
-    if (!arg) k = (k + 1) % list.length;
-    else if (n >= 1 && n <= list.length) k = n - 1;
-    else { const f = list.findIndex((sh) => sh.name.toLowerCase().startsWith(arg)); if (f >= 0) k = f; else { bottom(slot, '!SHADE 1-' + list.length + ': ' + list.map((sh) => sh.name).join(' ').slice(0, 26), 5); return; } }
-    pe.shade = k;
-    if (pe.car) pe.car.shade = k;                 // the car changes colour straight away
-    bottom(slot, 'SHADE: ' + list[k].name + ' (' + (k + 1) + '/' + list.length + ')  !SHADE 1-' + list.length, 3);
+    colourChat(pe, t.slice(word.length).trim());        // 45_colours.js
   } else if (t === '!race' || t === '!help' || t === '!spr') {
     pe.helpUntil = gameTime() + CONFIG.HELP_SECONDS;      // hudOptions takes it down again
     hudHelp(slot, true);

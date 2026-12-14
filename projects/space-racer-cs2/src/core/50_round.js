@@ -85,7 +85,7 @@ class RoundManager {
     let pe = this.people.get(slot);
     if (!pe) {
       pe = { slot, name, csTeam, bot: !!bot, arena: null, car: null, status: 'none', lastActive: this.clock, afk: false, spec: null,
-             carChoice: bot ? CAR_KEYS[Math.floor(rnd() * CAR_KEYS.length)] : this.cfg.defaultCar, wins: 0, races: 0, shade: 0 };
+             carChoice: bot ? CAR_KEYS[Math.floor(rnd() * CAR_KEYS.length)] : this.cfg.defaultCar, wins: 0, races: 0, shades: { t: 0, ct: 0 } };
       this.people.set(slot, pe);
     } else { pe.name = name; pe.csTeam = csTeam; pe.bot = !!bot; }
     return pe;
@@ -183,7 +183,7 @@ class RoundManager {
     this.arenas.push(arena);
     for (const pe of grp) {
       const car = arena.addCar(pe.slot, pe.name, pe.carChoice, pe.csTeam === 3 ? 1 : 0);
-      car.person = pe; car.isBot = pe.bot; car.shade = pe.shade || 0; car.glow = this.glow.get(pe) || 0;
+      car.person = pe; car.isBot = pe.bot; car.shade = pe.csTeam === 3 ? pe.shades.ct : pe.shades.t; car.glow = this.glow.get(pe) || 0;
       if (pe.bot) car.bot = makeBot(this.cfg.botSkill);
       pe.arena = arena; pe.car = car; pe.status = 'racing'; pe.spec = null; pe.lastActive = this.clock; pe.races++;
     }

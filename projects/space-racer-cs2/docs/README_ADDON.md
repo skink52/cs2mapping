@@ -73,7 +73,7 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
   watching that race sees the box and the votes; the chat line at the next start says which tracks were VOTED.
 - Colours: `!shade` changes your car's shade - six reds on T (orange, red, crimson, coral, rose, maroon), six blues
   on CT (blue, navy, cyan, teal, indigo, ice); `!shade 1-6` or a name picks one. It's remembered and changes your
-  car at once.
+  car at once. A server's shop can make all but the first of each side unlockable (docs/SHOP_COLOURS.md in the repository).
 - Winners' glow: last round's top 3 of each race drive the next race with a neon outline glow in their own colour.
 - AFK: 20 s without input in a race = warning, 30 s = your car withdraws and you sit out until you press a key or
   type `!back`.
@@ -143,3 +143,9 @@ wrecks dealt during the race and best race and lap times per track. It is off in
 switches it on at load (`RunScriptInput mgstat_on` on `spr_script`). Without a plugin the switch stays off and nothing is sent.
 The lines go out as `echo mgstat ...` (v0.7.1): a dedicated server drops Workshop map commands that are not on Valve's allow list,
 and `echo` is on it.
+
+## Car colours in a shop (v0.7.3)
+
+Free for everyone unless a plugin sends `RunScriptInput colour_lock` to `spr_script`; then it says who owns and wears which colour, on every
+racer map. The contract, a reference plugin and the list of colours: `docs/SHOP_COLOURS.md` in
+github.com/skink52/cs2mapping/tree/main/projects/space-racer-cs2.
