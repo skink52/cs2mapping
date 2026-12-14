@@ -71,6 +71,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Every light rebuilt from the original map: real colours, brightness, spotlight cones and aim, flickering and switchable lights, plus lights under water so it isn't pitch black.
 - Steam jets and heat-shimmer effects (gone in CS2) rebuilt as particle effects that switch on and off the same way.
 - Checking a map without opening Hammer: against CS2's own entity definitions, for spawn, light and probe problems, and for floating or buried props; then loading the built map in the running game and reading its errors and script output (learned from cs2-map-mcp).
+- Finding where players can get out of a map or walk off its edge into nothing, with a picture from above; how many triangles a map draws, which models cost the most and what nobody ever sees; a quick picture of a map from above and from its corners without compiling it; and cutting one area out as a small map to compile and look at quickly (learned from cs2-map-mcp; *checked on our maps offline, not yet acted on in game*).
 - Built-in CS:GO particle effects (embers, burning engines, splashes, sparks, confetti) pointed at CS2's own copies so they play again.
 - Fires that burn and hurt again (CS2's own fire effect, switched and burnt out like the original) and sparks that spark again.
 - Huge floors cut into tiles so they light evenly; water given one lighting volume so its reflection doesn't show squares.

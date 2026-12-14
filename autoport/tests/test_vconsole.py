@@ -74,6 +74,19 @@ class Client(unittest.TestCase):
         self.assertIn('Entity System', self.c.wire.channels.values())
         self.assertIn('CVRB', self.c.wire.parser.types)
 
+    def test_connect_says_console_in_front(self):
+        """VFCS 1 on every connection, so an unfocused CS2 keeps rendering and loading (cs2-map-mcp background.md)."""
+        self.c.ping()
+        self.assertEqual(self.fake.focus[:1], [b'\x01'])
+        self.assertEqual(V.focus_packet(False), V.packet(b'VFCS', b'\x00'))
+
+    def test_awake_off_sends_no_focus_packet(self):
+        self.c.close()
+        self.fake.focus.clear()
+        self.c = V.Console(port=self.fake.port, awake=False).connect()
+        self.c.ping()
+        self.assertEqual(self.fake.focus, [])
+
     def test_run_returns_only_its_own_output(self):
         out = self.c.run(['echo hello'], wait=0.1)
         self.assertEqual(out, ['hello'])                 # not the backlog, not the "] echo" lines, not the markers
@@ -131,6 +144,7 @@ class Netcon(unittest.TestCase):
         try:
             with V.Console(port=fake.port, netcon=True) as c:
                 self.assertEqual(c.run('echo over netcon', wait=0.1), ['over netcon'])
+                self.assertFalse(c.awake)                 # no VFCS bytes on a plain-text channel
             self.assertIn('echo over netcon', fake.commands())
         finally:
             fake.close()

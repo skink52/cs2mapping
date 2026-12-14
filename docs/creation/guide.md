@@ -346,3 +346,30 @@ window columns, a palette and a bare-wall crop (feed the crop to `matkit.py imag
 frame; `plan` draws a height Field under a grid with an aerial picture blended in. All of it is a suggestion to judge by eye.
 cs2-map-mcp has no image-to-layout generator: its "from photos to a map" is an AI agent reading photos, an outline and elevation data
 and calling the builders, with these tools as its aids.
+
+## 11. Map checks from cs2-map-mcp v1.5.1 (14 Dec 2026, unit tested, run read-only on real maps)
+
+cs2-map-mcp moved from v1.3.0 (section 9) to v1.5.1 on 16 Nov. Four of its new pieces are ported, read-only, in `tools/`
+([tool index](../../tools/README.md)); all four share `tools/faceindex.py` and the stock-prop facts in `data/stock_prop_facts.jsonl`
+(12 139 models: size, triangles, collision footprint; measured by cs2-map-mcp from CS2 of Nov 2026, so a model Valve changes later is off).
+Addon models are sized from the SMD / OBJ files their source `.vmdl` names when the map sits in `<addon>/maps`.
+
+- **Where can players get?** `python tools/reach.py <map.vmap> --png top.png [--area x0,y0,x1,y1]` fills from the spawns and every
+  teleport destination with the player's hull (32 x 32 x 72, step 18, jump 56): `escape` is reached floor outside the play area, `void_edge`
+  floor that ends in nothing with no wall, clip or kill trigger. Toolsskybox faces don't stop players (`cs2-slop-porting-review.md`), so a
+  terrain edge short of the sky shell is a void edge. First runs: mg_trenchwarfare's whole terrain edge (x and y about 7 160) is a void
+  edge unless the battle-zone script kills players there; mg_monsoon's outer wall holds, with one short void edge on the firebase rise
+  around (3 000..4 600, -2 400..-1 900, z 620), not yet looked at in game; mg_pirates clean.
+- **What does it cost to draw?** `python tools/perfcheck.py <map.vmap>`: mg_monsoon is 20.4 M triangles at LOD0, 20.1 M of them props
+  (banyan trees 6.4 M, elephant grass 1.3 M, sandbags 1.5 M); meshes are 0.24 M. Never-seen objects are candidates only: check the same
+  in-game views before and after removing anything, and ask skink52 before trading looks for speed.
+- **See it without compiling.** `python tools/preview3d.py <map.vmap> out.png` gives a top view and four corner views in seconds
+  (`--eye x,y,z --ang p,y` for one view; getpos prints the eye). Flat colours by material name, props as boxes, plants stippled: for gaps,
+  floating pieces and layout, not looks.
+- **Build one area.** `python tools/region.py <map.vmap> --box x0,y0,x1,y1` writes `<map>_region.vmap` beside it (mg_monsoon's firebase:
+  68.6 MB to 7.0 MB, 7 623 to 545 entities). Big meshes crossing the box (the terrain) are kept whole, not cut. Compile it with `rcompile.py`
+  for a quick in-game look, then delete it; never edit it.
+
+Not ported: their package/replay pipeline (our generators are per-project scripts), the flats / garages / yards generators, the vehicle
+route check (their car physics), the status panel and MCP prompts. Their pitfalls list is in `docs/reference/cs2-gotchas.md` ("Building maps
+from scripts") and `cs_script-notes.md` ("Learned by cs2-map-mcp").

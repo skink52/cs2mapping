@@ -67,6 +67,18 @@ Everything runs with Python 3 + numpy, scipy and Pillow, normally on the PC itse
 | `kv3text.py` | KV3 text parse / write (.vmdl, .vpost, .vsndevts, .vpcf, .vdata) | `python kv3text.py <file>` |
 | `mcp_server.py` | MCP server (stdio, no dependencies) for these tools, the create/ generators and the autoport live-game tools (`MCP_TOOLS` plug-ins) | `claude mcp add cs2mapping -- python <repo>\tools\mcp_server.py` |
 
+**From cs2-map-mcp v1.5.1 (Rmgs123, MIT; ported 14 Dec 2026, unit tested + run read-only on real maps):**
+
+| File | What it does | Usage |
+|---|---|---|
+| `faceindex.py` | A `.vmap`'s faces (world triangles, material, SOLID / TOOL flags, mesh nodeID) and props (size, triangles and 0-72 u collision footprint from `data/stock_prop_facts.jsonl`; addon models from their source SMD / OBJ) as numpy arrays, cached per map version. Shared by the four below | `python faceindex.py <map.vmap> [--no-cache]` |
+| `reach.py` | Read-only flood fill from the spawns and teleport destinations with the player's hull: `escape` (reached floor outside `--area`), `void_edge` (floor that ends in nothing, no kill trigger), top-view PNG. Exit 1 on warnings | `python reach.py <map.vmap> [--area x0,y0,x1,y1 \| --area-file poly.json] [--png out.png] [--seed x,y,z]` |
+| `perfcheck.py` | Read-only draw cost: triangles of meshes and props (stock LOD0 from the facts, addon models from source meshes), heaviest models / meshes / 2048-u zones, objects no player sees (viewshed from reached floor), far props with no fade distance | `python perfcheck.py <map.vmap> [--limit 12] [--area ...] [--json]` |
+| `preview3d.py` | Offline picture of a map from its source (no compile, no CS2): top view, perspective views at the game's field of view, or a contact sheet of a top view + four corner views; a colour per material, props as boxes, plants stippled | `python preview3d.py <map.vmap> <out.png> [--view top \| --eye x,y,z --ang p,y] [--box x0,y0,x1,y1]` |
+| `region.py` | Writes one area of a map as `<map>_region.vmap` (source never changed; refuses to overwrite a non-region file): meshes and spatial entities in the boxes, every logic entity, spawns added when none are inside; big crossing meshes kept whole and listed | `python region.py <map.vmap> --box x0,y0,x1,y1 [--box ...] [--out f] [--dry-run]` |
+
+Tests: `python -m unittest discover -s tools/tests -p "test_reach.py"`.
+
 Tests: `python -m unittest discover -s tools/tests` (fake CS2 folder; never runs resourcecompiler).
 
 ### Stage C step keys (run order, from `stage_c.run()`)

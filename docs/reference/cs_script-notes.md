@@ -438,3 +438,20 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   for every direction (the character is pinned) unless you handle `startedInSolid` (IRONFRAME 20_mech.js, 10 Nov 2026).
 - **A homing missile cannot hit inside its own turn circle** (speed / turn rate in rad/s: 4 300 u/s at 120 deg/s is 2 050 u). A vertical
   launch needs a slow, agile turn-over phase before it accelerates, or it circles over every near target (IRONFRAME 40_combat.js).
+
+## Learned by cs2-map-mcp (v1.5.1, Nov 2026; their in-game findings, not yet seen in our maps)
+
+From [cs2-map-mcp](https://github.com/Rmgs123/cs2-map-mcp)'s `docs/tools/pitfalls.md` (Rmgs123, MIT). Calls checked against `create/test/point_script.d.ts` on 14 Dec 2026.
+- **One handler per script input name.** A second `OnScriptInput` for the same name is refused; the only sign is an `already registered`
+  console line at map load. Scan the load output for it (and for stack traces) after adding inputs.
+- **Eye angles of a parented player:** `GetEyeAngles()` is world space (the typings say so), `SetEyeAngles()` is relative to the parent. Turn
+  target views into the parent's frame, unparent before restoring world angles, and test every vehicle parked at a yaw other than 0 (at yaw 0
+  both agree and the bug hides). Don't clamp a rider's view by writing eye angles every tick: the view creeps at the limit.
+- **Shots:** `OnBulletImpact` can arrive before its `OnGunFire`. Pair them by game time, never by order (pairing by order gave a fake 73 degree
+  error on a moving vehicle).
+- **Boarding / hull checks:** start the hull trace 2 units over the feet and ignore `weapon_*` / `item_*` hits (a dropped gun or the bomb at a
+  door refused entry at random); log what blocked each refusal.
+- **Joining mid-round:** after `jointeam` the player is dead until the next round (`mp_restartgame 1`, wait 3 s in tests). Bots as riders need
+  `bot_stop 1`, `bot_crouch 1` and a spawn point each.
+- **env_fade on one player** that stays faded can't be lifted; renew a held fade every 0.5 s instead.
+- **Probes that set `mat_fullbright 1`** leave it on for later frames: set it back explicitly.

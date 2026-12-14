@@ -196,6 +196,14 @@ CS2 (`tests/fakecs2.py`). Record a baseline first so stock noise is ignored: `in
 `crashdump.py` also stand alone; `mcp_live.py` exposes all of it to `tools/mcp_server.py`. Learned from Rmgs123/cs2-map-mcp (MIT),
 written fresh. Tests: `python -m unittest discover -s autoport/tests`.
 
+**CS2 kept awake behind other windows (14 Dec 2026, from cs2-map-mcp v1.5.1).** Every VConsole2 connection now sends `VFCS 1`
+("the console window is in front"). With CS2's default `r_vconsole_foregroundforcerender` and `engine_no_focus_sleep_vconsole_suppress`
+the engine then renders, finishes map loads and runs its client while another window has the focus or the game is minimised; without it an
+unfocused CS2 stops at the loading screen (cs2-map-mcp measured this; `engine_no_focus_sleep 0` doesn't help). That is the likely cause of
+the "console closed during the load" result on de_dust2 and Sprawl (guide section 9): retest `ingame_check.py` with CS2 minimised. Nothing
+is focused or restored; keyboard and mouse still go to the window in front. `Console(awake=False)` / `vconsole.py --no-awake` turn it off.
+Unit tested against the fake CS2; not yet seen on the real game.
+
 ## Files
 
 | File | Job |

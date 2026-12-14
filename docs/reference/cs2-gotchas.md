@@ -456,3 +456,19 @@ from CS2's FGD. On an info_particle_system it rains in a 120-u ball at the map's
 pre-emission `C_OP_SetControlPointToPlayer` (`m_nCP1 = 1`, used by Valve's env_sun_screenspace_flare): each client rains round its own view.
 Leave out the two `C_INIT_RtEnvCull` PRECIPITATIONBLOCKER steps; keep `C_INIT_LifespanFromVelocity` with `m_flTraceOffset -400` (a drop whose
 trace starts over a roof never shows). Worked example: `projects/trenchwarfare-cs2/tools/p_rain.py`. Compiled, not seen in game yet.
+
+## Building maps from scripts (learned by cs2-map-mcp)
+
+From [cs2-map-mcp](https://github.com/Rmgs123/cs2-map-mcp)'s `docs/tools/pitfalls.md` (v1.5.1, Rmgs123, MIT): each cost them a rebuild on a
+big generated town map and was checked in CS2 there; not yet seen in our maps.
+
+| Problem | Fix |
+|---|---|
+| A doorway or stair in a building turned 45 degrees stops the player at 32-40 units wide. | The player's hull is a world-axis box: a doorway turned by `a` needs `32 x (abs(cos a) + abs(sin a))` plus a margin (45 u at 45 degrees). `tools/reach.py` models this. |
+| A wall with many windows made as boolean cuts out of one body fails ("edge used twice", open mesh). | One mesh per wall: the elevation rectangle with polygon holes, extruded; frames, glass and sills as their own meshes. |
+| A batch with slanted boxes or faces with holes is refused for warped faces. | Round vertices to 5 decimals, not 2 (planarity limit 0.002 u); write a quad that can't be planar as two triangles. |
+| Flat roofs and parapets z-fight at the corners. | Build the parapet as one mitred ring along the union of the footprints, not a box per edge. |
+| Players walk out through a gap between a fence run and a building. | Run clips 1.5 m past the ends of a run and a fence on to the building's real wall face; check with `tools/reach.py --area`. |
+| Emissive window cards: glow 14 is blinding white; a card set back in a recess is black under baked light. | Glow about 2.5; keep the card emissive. |
+| A generator gives a different result on every run. | No loops over sets (or run with `PYTHONHASHSEED=0`), seeded randomness, comments on their own line (an inline `#` once emptied a map). |
+| A light bake and a game holding a big map at once fill 32 GB. | Close the game before a full bake. |

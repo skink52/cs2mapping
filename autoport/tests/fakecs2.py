@@ -42,6 +42,7 @@ class FakeCS2:
         self.srv.listen(4)
         self.port = self.srv.getsockname()[1]
         self.received = []                 # (time, command)
+        self.focus = []                    # VFCS payloads, in arrival order
         self.map = None
         self.pos = [0.0, 0.0, 64.0]          # eye
         self.ang = [0.0, 0.0, 0.0]
@@ -120,7 +121,9 @@ class FakeCS2:
                     *cmds, buf = buf.split(b'\n')
                     cmds = [c.decode() for c in cmds]
                 else:
-                    cmds = [p[2].rstrip(b'\0').decode() for p in parser.feed(data) if p[0] == b'CMND']
+                    packets = parser.feed(data)
+                    self.focus += [p[2] for p in packets if p[0] == b'VFCS']
+                    cmds = [p[2].rstrip(b'\0').decode() for p in packets if p[0] == b'CMND']
                 for c in cmds:
                     self.received.append((time.monotonic(), c))
                     if self.echo_commands:

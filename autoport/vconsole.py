@@ -13,6 +13,15 @@ Two transports:
 - netcon (`-netconport N` on any client or server): plain text lines both ways; colour codes are stripped and nothing
   is replayed on connect (docs/reference/cs2-gotchas.md, slime-mg-gm 6 Nov 2026).
 
+Keeping CS2 awake behind other windows (learned from cs2-map-mcp v1.5.1, docs/specs/background.md): every VConsole2
+connection sends a `VFCS` packet with one byte 1, "the VConsole window is in the foreground". With the engine cvars
+r_vconsole_foregroundforcerender and engine_no_focus_sleep_vconsole_suppress (both on by default) CS2 then renders,
+finishes map loads and runs its client (setang, +forward) while another program has the focus or the window is
+minimised. Without it an unfocused CS2 shows its last frame and a map load stops at the loading screen (server ready,
+client not), engine_no_focus_sleep 0 or not. The state lasts as long as the socket, so each new connection says it
+again. The user's keyboard and mouse still go only to the window in front: nothing is focused or restored.
+`Console(awake=False)` (or --no-awake) leaves it out.
+
 Map script output (`Instance.Msg`, `echo` from a map) reaches a live console client even though it is missing from
 console.log (-condebug), so this is how autoport reads it.
 
@@ -62,6 +71,11 @@ def packet(kind: bytes, payload: bytes, version: int = VERSION, handle: int = 0)
 
 def command_packet(cmd: str) -> bytes:
     return packet(b'CMND', cmd.encode('utf-8') + b'\0')
+
+
+def focus_packet(on: bool = True) -> bytes:
+    """VFCS: the VConsole window is (1) or is not (0) in the foreground; see the module docstring."""
+    return packet(b'VFCS', b'\x01' if on else b'\x00')
 
 
 def prnt_packet(text: str, ms: int = 0, channel: int = 0) -> bytes:
@@ -212,8 +226,9 @@ class Console:
     """
     KEEP = 200_000
 
-    def __init__(self, host='127.0.0.1', port=PORT, netcon=False, timeout=5.0):
+    def __init__(self, host='127.0.0.1', port=PORT, netcon=False, timeout=5.0, awake=True):
         self.host, self.port, self.netcon, self.timeout = host, port, netcon, timeout
+        self.awake = awake and not netcon         # VFCS is a VConsole2 packet; netcon is plain text
         self.wire = _NetconWire() if netcon else _VConsoleWire()
         self.lines: list[Line] = []
         self.dropped = 0              # lines trimmed off the front (cursors are absolute)
@@ -235,7 +250,18 @@ class Console:
         self.alive = True
         self.thread = threading.Thread(target=self._reader, name='vconsole-reader', daemon=True)
         self.thread.start()
+        if self.awake:
+            self.wake(True)
         return self
+
+    def wake(self, on: bool = True) -> None:
+        """Tell CS2 the console window is (not) in front, so it keeps rendering and loading without the focus."""
+        if self.netcon or self.sock is None:
+            return
+        try:
+            self.sock.sendall(focus_packet(on))
+        except OSError:
+            self.alive = False
 
     def close(self):
         self.alive = False
@@ -434,6 +460,7 @@ def main(argv=None):
     ap.add_argument('--host', default='127.0.0.1')
     ap.add_argument('--port', type=int, default=PORT)
     ap.add_argument('--netcon', type=int, metavar='PORT', help='plain-text netcon port instead of VConsole2')
+    ap.add_argument('--no-awake', action='store_true', help='do not send VFCS ("console in front"); see the docstring')
     sub = ap.add_subparsers(dest='cmd', required=True)
     sub.add_parser('ping')
     p = sub.add_parser('send'); p.add_argument('commands', nargs='+'); p.add_argument('--wait', type=float, default=1.5)
@@ -443,7 +470,7 @@ def main(argv=None):
     p = sub.add_parser('wait'); p.add_argument('regex'); p.add_argument('--timeout', type=float, default=60)
     p.add_argument('--send', action='append', default=[], help='command to send once listening (repeatable)')
     a = ap.parse_args(argv)
-    con = Console(a.host, a.netcon or a.port, netcon=bool(a.netcon))
+    con = Console(a.host, a.netcon or a.port, netcon=bool(a.netcon), awake=not a.no_awake)
     try:
         con.connect()
     except ConsoleError as e:
