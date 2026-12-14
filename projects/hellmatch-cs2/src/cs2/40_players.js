@@ -58,10 +58,28 @@ const IN_WALK = CSInputs[CONFIG.WALK_KEY];
 const IN_USE = CONFIG.USE_KEYS.map((k) => CSInputs[k]);
 const IN_NEXT = CONFIG.NEXT_WEAPON.map((k) => CSInputs[k]);
 const IN_PREV = CONFIG.PREV_WEAPON.map((k) => CSInputs[k]);
+// One call can ask about several keys. It almost certainly means "any of them", but that isn't documented, so the script finds out
+// from the first time exactly one of the keys is down (as Space Racer does): until then, and for good if it means something else,
+// each key is asked about on its own. Once known, keys that are rarely down cost one call for all of them.
+const EDGE_KEYS = IN_NEXT.concat(IN_PREV), RARE_KEYS = [IN_BACK].concat(IN_USE);
+const orKeys = (a) => a.reduce((m, k) => m | k, 0);
+const EDGE_MASK = orKeys(EDGE_KEYS), RARE_MASK = orKeys(RARE_KEYS);
+let edgeAny = null, rareAny = null;   // null = not known yet, true = "any of these", false = it doesn't mean that
+function learnMask(what, ask) {
+  let any = false;
+  try { any = !!ask(); } catch (err) { /* not accepted: one key at a time */ }
+  log("input masks (" + what + ") mean " + (any ? "any of these keys" : "something else: keys are read one at a time"));
+  return any;
+}
+const oneBit = (m) => m !== 0 && (m & (m - 1)) === 0;
 function sampleInput(slot, p, pk, sampleAll, now) {
   const pawn = pk.pawn;
-  for (let i = 0; i < IN_NEXT.length; i++) if (pawn.WasInputJustPressed(IN_NEXT[i])) pk.edges.next = true;
-  for (let i = 0; i < IN_PREV.length; i++) if (pawn.WasInputJustPressed(IN_PREV[i])) pk.edges.prev = true;
+  if (edgeAny !== true || pawn.WasInputJustPressed(EDGE_MASK)) {
+    let m = 0;
+    for (let i = 0; i < IN_NEXT.length; i++) if (pawn.WasInputJustPressed(IN_NEXT[i])) { pk.edges.next = true; m |= IN_NEXT[i]; }
+    for (let i = 0; i < IN_PREV.length; i++) if (pawn.WasInputJustPressed(IN_PREV[i])) { pk.edges.prev = true; m |= IN_PREV[i]; }
+    if (edgeAny === null && oneBit(m)) edgeAny = learnMask("pressed", () => pawn.WasInputJustPressed(EDGE_MASK));
+  }
   // view angles every tick (the view lock after a teleport and AFK turning both follow them)
   const ang = pawn.GetEyeAngles();
   let yaw = normAngle(ang.yaw);
@@ -75,14 +93,18 @@ function sampleInput(slot, p, pk, sampleAll, now) {
   const turned = Math.abs(angleDiff(pk.lastYaw, yaw)) > 2 || Math.abs(ang.pitch - pk.lastPitch) > 2;
   pk.lastYaw = yaw; pk.lastPitch = ang.pitch;
   if (!sampleAll) return turned;
-  const fwd = pawn.IsInputPressed(IN_FORWARD) ? 1 : 0, back = pawn.IsInputPressed(IN_BACK) ? 1 : 0;
+  // back and the use keys are rarely down: one call for all of them
+  const rare = rareAny !== true || pawn.IsInputPressed(RARE_MASK);
+  const fwd = pawn.IsInputPressed(IN_FORWARD) ? 1 : 0, back = rare && pawn.IsInputPressed(IN_BACK) ? 1 : 0;
   const left = pawn.IsInputPressed(IN_LEFT) ? 1 : 0, right = pawn.IsInputPressed(IN_RIGHT) ? 1 : 0;
-  const walk = pawn.IsInputPressed(IN_WALK);
+  const walk = (fwd || back || left || right) && pawn.IsInputPressed(IN_WALK);   // (standing still: walking or running is the same)
   p.cmd.forwardmove = (fwd - back) * (walk ? 25 : 50);
   p.cmd.sidemove = (right - left) * (walk ? 24 : 40);
   let buttons = 0;
   if (pawn.IsInputPressed(IN_ATTACK)) buttons |= BT_ATTACK;
-  for (let i = 0; i < IN_USE.length; i++) if (pawn.IsInputPressed(IN_USE[i])) { buttons |= BT_USE; break; }
+  let down = back ? IN_BACK : 0;
+  if (rare) for (let i = 0; i < IN_USE.length; i++) if (pawn.IsInputPressed(IN_USE[i])) { buttons |= BT_USE; down |= IN_USE[i]; if (rareAny !== null) break; }
+  if (rareAny === null && oneBit(down)) rareAny = learnMask("held", () => pawn.IsInputPressed(RARE_MASK));
   p.cmd.buttons = buttons;
   return fwd || back || left || right || buttons || turned;
 }
@@ -101,30 +123,31 @@ function faceView(slot, yaw) {
 }
 
 // camera placement for a player looking through a Doom player's eyes (their own or a spectated one)
-function placeCamera(pk, view, alpha, controlled) {
+// (the position / angle objects are reused: the engine copies them during the call)
+const camPos = { x: 0, y: 0, z: 0 }, camAng = { pitch: 0, yaw: 0, roll: 0 }, camMove = { position: camPos }, camMoveAng = { position: camPos, angles: camAng };
+function placeCamera(pk, player, self, v, alpha, controlled) {
   if (!pk.cam || pk.camDead) return;
-  const mo = view.player.mo;
+  const mo = player.mo;
   if (!mo) return;
-  const v = view.arenaView;
-  let x = mo.x, y = mo.y, z = view.player.viewz;
+  let x = mo.x, y = mo.y, z = player.viewz;
   if (!mo.teleported && alpha < 1) {
     x = mo.px + (mo.x - mo.px) * alpha;
     y = mo.py + (mo.y - mo.py) * alpha;
-    const pz = view.player.pviewz !== undefined ? view.player.pviewz : z;
+    const pz = player.pviewz !== undefined ? player.pviewz : z;
     z = pz + (z - pz) * alpha;
   }
   // the eye sits a little in front of the marine's chest so players never look out through their own model
   if (CONFIG.EYE_FORWARD) { const a = mo.angle * Math.PI / 180; x += Math.cos(a) * CONFIG.EYE_FORWARD; y += Math.sin(a) * CONFIG.EYE_FORWARD; }
-  const pos = v.world(x, y, z);
+  camPos.x = v.off[0] + x; camPos.y = v.off[1] + y; camPos.z = v.off[2] + z * ZSCALE;
   // no IsValid() every tick: a camera removed under us makes the call throw (or do nothing); it is checked then
   try {
     if (controlled) {
       setCamModeLive(pk, CustomCameraMode.CONTROLLED);
-      const pitch = view.player === view.self ? 0 : Math.max(-60, Math.min(60, view.player.pitch || 0));
-      pk.cam.Move({ position: pos, angles: { pitch, yaw: mo.angle, roll: 0 } });
+      camAng.pitch = self ? 0 : Math.max(-60, Math.min(60, player.pitch || 0)); camAng.yaw = mo.angle;
+      pk.cam.Move(camMoveAng);
     } else {
       setCamModeLive(pk, CustomCameraMode.CONTROLLED_POSITION);
-      pk.cam.Move({ position: pos });
+      pk.cam.Move(camMove);
     }
   } catch (err) { if (!live(pk.cam)) pk.camDead = true; else throw err; }
 }

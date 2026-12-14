@@ -69,6 +69,8 @@ Answered items stay here as a reference (the → lines), so a problem that comes
 19e. **19 Oct evening build (map build needed: 4 new props, new models and materials).** (a) Theme: plays at the start of the map's first round and of its first Boss Battle round, not otherwise (console `music: THEME`). (b) Boss Battle round end: chat "MAP.. top monster slayers: 1. ... 2. ... 3. ..."; the others in that arena die and the killfeed credits the top 3 (about half to 1st, a third to 2nd, the rest to 3rd); the Kills column goes up for them. (c) Water, lava, nukage, slime, blood and the falls now animate (they were stuck on one frame). (d) Scrolling walls move left: MAP13 (the face wall), MAP20 (the spine wall), MAP32 (the computer walls); a few pixels per step, so a little steppy. (e) Boss Battle about a third harder (difficulty 1.35): bigger waves arriving faster, tougher bosses, larger escort. Say if it's now too hard or still too easy.
 19. **Frame rate.** With 4 arenas of 16 (bot_quota 60) and Boss Battle, props per arena go up to ~40 monsters plus their shots; tell me if the `script time` console line goes over ~5 ms or the fps drops at wave arrivals.
 
+20. **HUD copies (30 Nov 2026).** In a round type `ent_fire fdm_script RunScriptInput hudflip` in the console (needs sv_cheats 1): your HUD must redraw and look exactly the same, nothing doubled. Type it again to go back. Check the fps is as before (`cl_showfps 1`). With more than 13 players / bots, everyone must have a complete HUD (status bar, top right lines, messages).
+
 ## D. Server (CounterStrikeSharp)
 Use `claude/freedm_cs2_server_issues.md` in the project. The biggest risks are AFK managers, no-respawn plugins, spawn protection and teamkill punishment.
 

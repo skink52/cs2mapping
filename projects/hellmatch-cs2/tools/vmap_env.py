@@ -111,6 +111,14 @@ def existing_names(classname, prefix):
         if tn.startswith(prefix) and c.get('customVisGroup', '') != GROUP: out[tn] = c
     return out
 
+# copies of the HUD layout (30 Nov 2026): CS2 packs each custom_hud_layout into ~16 KB, the script spreads the players over the
+# copies (30_hud.js). Maps that got theirs from create/hud_copies.py keep them
+have_hud = existing_names('custom_hud_layout', 'fdm_hud')
+for k in range(2, 6):
+    if 'fdm_hud%d' % k not in have_hud:
+        ent('custom_hud_layout', (32, -32 * (k - 1), LZ + 64), group=GROUP, targetname='fdm_hud%d' % k,
+            layout='panorama/layout/custom_game/freedm.vxml', observable='1')
+
 sprites = json.load(open(os.path.join(OUT, '_gen/sprite_models.json')))
 have_cache = existing_names('prop_dynamic', 'fdm_cache_')
 taken = []
@@ -162,7 +170,7 @@ refs = pre['map_asset_references'][2]
 for m in (MOONDOME, TOOLSSKY, 'materials/tools/toolsnavattribute.vmat'):
     if m not in refs: refs.append(m)
 names = pre['map_subasset_reference_names'][2]; cnts = pre['map_subasset_reference_counts'][2]
-for cls in ('prop_static', 'prop_dynamic', 'point_soundevent'):
+for cls in ('prop_static', 'prop_dynamic', 'point_soundevent', 'custom_hud_layout'):
     k = sum(1 for c in kids[2] if c.type == 'CMapEntity' and c.get('entity_properties').get('classname') == cls)
     if cls in names: cnts[names.index(cls)] = k
 for cls in ('visibility_hint', 'func_nav_markup', 'info_map_parameters'):

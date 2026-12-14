@@ -368,6 +368,7 @@ class RoundManager {
     } else {
       // hand the bot's living marine (health, weapons, position) to the human
       a.players.delete(pb.slot);
+      a.worldRev++;
       p.slot = pe.slot; p.name = pe.name; p.person = pe; p.isBot = false; p.bot = null;
       p.cmd.forwardmove = 0; p.cmd.sidemove = 0; p.cmd.buttons = 0;
       a.players.set(pe.slot, p);

@@ -6,6 +6,7 @@ const NULL_MODEL = "models/fdm/null.vmdl";
 const SKIN_FUZZ = 16;
 const HIDE_POS = { x: 0, y: 0, z: -15000 };
 const WORLD_EDGE = 16380;
+const drawPos = { x: 0, y: 0, z: 0 }, drawAng = { pitch: 0, yaw: 0, roll: 0 }, drawMove = { position: drawPos, angles: drawAng };
 
 let propTemplate;
 const ANIM_TICS = 8;
@@ -32,7 +33,7 @@ function newProp() {
   const ent = ents[0];
   const name = "fdm_p" + (++propSerial);
   try { ent.SetEntityName(name); } catch (err) { /* ignore */ }
-  return { ent, name, model: "", skin: 0, color: -1, hidden: true, lastPos: null, yaw: 0, stamp: 0, dead: false, fx: false };
+  return { ent, name, model: "", skin: 0, color: -1, hidden: true, placed: false, lx: 0, ly: 0, lz: 0, yaw: 0, stamp: 0, dead: false, fx: false };
 }
 
 function takeProp() {
@@ -76,6 +77,9 @@ class ArenaView {
     this.movers = [];
     this.anims = [];
     this.stamp = 0;             // goes up every update; props drawn this update carry it (no per-update Set)
+    this.rev = -1;              // the arena's worldRev at the last full pass (-1: do a full pass)
+    this.moving = [];           // things (and their props) the last full pass left moving between two Doom positions, in drawing order
+    this.movingProps = [];
     this.off = arena.level.off;
     this.findMovers();
     this.findAnims();
@@ -105,8 +109,24 @@ class ArenaView {
 
   world(x, y, z) { return { x: this.off[0] + x, y: this.off[1] + y, z: this.off[2] + z * ZSCALE }; }
 
+  // between two Doom tics nothing about a thing changes but its interpolated position, so a server tick without a tic
+  // (29 of every 64) only touches the things that are on the move
+  updateMoving(alpha) {
+    const mv = this.moving, mp = this.movingProps;
+    for (let i = 0; i < mv.length; i++) {
+      const p = mp[i];
+      if (p.dead) continue;
+      try { this.place(mv[i], p, alpha); } catch (err) { if (!live(p.ent)) { p.hidden = true; p.dead = true; } else throw err; }
+    }
+  }
+
   update(alpha) {
     const a = this.arena;
+    if (this.rev === a.worldRev) { this.updateMoving(alpha); return; }
+    const rev = a.worldRev;
+    let waiting = false;        // something couldn't be drawn yet (no prop to spare this tick): look again next tick
+    this.rev = -1;
+    this.moving.length = 0; this.movingProps.length = 0;
     // movers
     for (const m of this.movers) {
       const h = m.plane === "f" ? m.sector.floorheight : m.sector.ceilingheight;
@@ -131,12 +151,12 @@ class ArenaView {
       let p = this.props.get(mo.id);
       const isFx = mo.info.kind === "fx";
       if (!p) {
-        if (isFx && this.fxCount >= CONFIG.MAX_EFFECT_PROPS) continue;
+        if (isFx && this.fxCount >= CONFIG.MAX_EFFECT_PROPS) { waiting = true; continue; }
         p = takeProp();
-        if (!p) continue;
+        if (!p) { waiting = true; continue; }
         if (isFx) { this.fxCount++; p.fx = true; } else p.fx = false;
         this.props.set(mo.id, p);
-        p.hidden = false; p.lastPos = null; p.model = ""; p.color = -1; p.skin = -1;
+        p.hidden = false; p.placed = false; p.model = ""; p.color = -1; p.skin = -1;
         mo.teleported = true;
       }
       p.stamp = stamp; drawn++;
@@ -144,7 +164,9 @@ class ArenaView {
       // no IsValid() per prop per tick: a prop removed under us makes a call throw (or do nothing); then it is
       // checked once and left alone from then on, as before
       try { this.drawThing(mo, p, alpha); } catch (err) { if (!live(p.ent)) { p.hidden = true; p.dead = true; } else throw err; }
+      if (mo.px !== mo.x || mo.py !== mo.y || mo.pz !== mo.z || mo.pangle !== mo.angle || mo.teleported || !p.placed) { this.moving.push(mo); this.movingProps.push(p); }
     }
+    if (!waiting) this.rev = rev;
     if (drawn === this.props.size) return;   // every prop still has its thing: nothing to give back
     for (const [id, p] of this.props) {
       if (p.stamp === stamp) continue;
@@ -172,26 +194,32 @@ class ArenaView {
     const light = mo.bright ? 255 : (mo.sector ? sectorLight(mo.sector) : 160);
     const lv = Math.max(16, Math.min(255, light & 0xF0 | 8));
     if (lv !== p.color) { ent.SetColor({ r: lv, g: lv, b: lv, a: 255 }); p.color = lv; }
+    this.place(mo, p, alpha);
+  }
+
+  place(mo, p, alpha) {
+    const ent = p.ent;
     // position, interpolated between the last two Doom tics
     let x = mo.x, y = mo.y, z = mo.z, yaw = mo.angle;
     if (!mo.teleported && alpha < 1) {
       x = mo.px + (mo.x - mo.px) * alpha; y = mo.py + (mo.y - mo.py) * alpha; z = mo.pz + (mo.z - mo.pz) * alpha;
       yaw = mo.pangle + angleDiff(mo.pangle, mo.angle) * alpha;
     }
-    if (!ROTATING.has(mo.sprite)) yaw = 0;
-    const lp = p.lastPos;
-    if (lp && lp.x === x && lp.y === y && lp.z === z && p.yaw === yaw) return;
-    const pos = this.world(x, y, z);
+    if (yaw !== 0 && !ROTATING.has(mo.sprite)) yaw = 0;
+    const placed = p.placed;
+    if (placed && p.lx === x && p.ly === y && p.lz === z && p.yaw === yaw) return;
+    const off = this.off, pos = drawPos;   // (one object reused for every prop: the engine copies it during the call)
+    pos.x = off[0] + x; pos.y = off[1] + y; pos.z = off[2] + z * ZSCALE;
     // never past the edge of the CS2 world (it refuses such positions): hidden until the thing is back inside
     if (pos.x > WORLD_EDGE || pos.x < -WORLD_EDGE || pos.y > WORLD_EDGE || pos.y < -WORLD_EDGE || pos.z > WORLD_EDGE || pos.z < -WORLD_EDGE) {
-      if (lp) ent.Teleport({ position: HIDE_POS });
-      p.lastPos = null; mo.teleported = true;
+      if (placed) ent.Teleport({ position: HIDE_POS });
+      p.placed = false; mo.teleported = true;
       return;
     }
-    const ang = { pitch: 0, yaw, roll: 0 };
-    if (mo.teleported || !lp || (own && OWN_BODY === "snap")) { ent.Teleport({ position: pos, angles: ang }); mo.teleported = false; }
-    else ent.Move({ position: pos, angles: ang });
-    p.lastPos = { x, y, z }; p.yaw = yaw;
+    drawAng.yaw = yaw;
+    if (mo.teleported || !placed || (OWN_BODY === "snap" && mo.player && !mo.player.isBot)) { ent.Teleport(drawMove); mo.teleported = false; }
+    else ent.Move(drawMove);
+    p.lx = x; p.ly = y; p.lz = z; p.placed = true; p.yaw = yaw;
   }
 
   destroy() {

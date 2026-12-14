@@ -19,6 +19,9 @@ if (SEED !== undefined) {
   Date.now = () => 1790000000000;
 }
 const TRACE = OPTS.includes('trace');
+const MASKALL = OPTS.includes('maskall');
+// 'hudcopies=N': how many copies of the HUD layout the map has (default: those in the map source)
+const HUDCOPIES = +((OPTS.match(/hudcopies=(\d+)/) || [])[1] || 0);
 
 const CSInputs = { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32, JUMP: 64, USE: 128, ATTACK: 256, ATTACK2: 512, RELOAD: 1024, SHOW_SCORES: 2048, LOOK_AT_WEAPON: 4096 };
 for (const [k, v] of Object.entries({ ...CSInputs })) CSInputs[v] = k;
@@ -31,7 +34,11 @@ const CSDamageFlags = { NONE: 0, PREVENT_DEATH: 8, FORCE_DEATH: 16, IGNORE_ARMOR
 let time = 0;
 const modelOk = new Set();
 let H = 2166136261 >>> 0;
-const th = TRACE ? (str) => { for (let i = 0; i < str.length; i++) H = Math.imul(H ^ str.charCodeAt(i), 16777619) >>> 0; } : () => {};
+// TRACE_OUT=<file>: the traced calls themselves, one a line with the time, to diff when two hashes differ
+const traceFile = TRACE && process.env.TRACE_OUT ? fs.openSync(process.env.TRACE_OUT, 'w') : 0;
+let traceBuf = [];
+function traceLine(str) { traceBuf.push(time.toFixed(3) + ' ' + str); if (str === '' || traceBuf.length > 20000) { fs.writeSync(traceFile, traceBuf.join('\n') + '\n'); traceBuf = []; } }
+const th = TRACE ? (str) => { if (traceFile) traceLine(str); for (let i = 0; i < str.length; i++) H = Math.imul(H ^ str.charCodeAt(i), 16777619) >>> 0; } : () => {};
 const fp = (o) => o ? `${o.x !== undefined ? o.x.toFixed(3) + ',' + o.y.toFixed(3) + ',' + o.z.toFixed(3) : ''}` : '';
 const stats = { teamkills: 0, churn: { join: 0, kick: 0, kickDead: 0, swap: 0, leave: 0 }, moves: 0, teleports: 0, setModel: 0, hudCalls: 0, sounds: 0, skins: 0, spawned: 0, kills: 0, scriptKills: 0, errors: [], msgs: [], cvars: {}, says: [] };
 
@@ -74,6 +81,8 @@ const hudState = new Map();
 // overflowed it on other maps, 24 Nov 2026)
 let hudOn = { n: 0, max: 0, at: 0, perMax: 0, by: '' };
 const hudNamesEver = new Set(), hudIdsEver = new Set();   // the layout's shared string tables over the run
+const hudLayouts = [];            // every CustomHudLayout in the map; each is packed on its own (16 KB), so its size is followed on its own
+let hudMixed = 0;                 // times a player had classes on two layouts at once (they would see two HUDs)
 function hudOnNote() {
   let n = 0; for (const m of hudState.values()) n += m.size;
   hudOn.n = n; if (n <= hudOn.max) return; hudOn.max = n; hudOn.at = time;
@@ -82,15 +91,25 @@ function hudOnNote() {
 }
 const loadingSlots = new Set();   // 'hudwipe': slots whose client drops HUD messages until they pick a team
 class CustomHudLayout extends Entity {
+  constructor(...a) { super(...a); this.by = new Map(); this.n = 0; this.table = 0; this.names = new Set(); this.ids = new Set(); this.bytesMax = 0; this.slotsEver = new Set(); hudLayouts.push(this); }
+  own(slot, panel, cls, on) {
+    let m = this.by.get(slot); if (!m) this.by.set(slot, m = new Set());
+    const k = panel + ' ' + cls;
+    if (on ? !m.has(k) : m.has(k)) { on ? m.add(k) : m.delete(k); this.n += on ? 1 : -1; }
+    if (on) { this.slotsEver.add(slot); for (const h of hudLayouts) if (h !== this && h.by.get(slot) && h.by.get(slot).size) hudMixed++; }
+    for (const [set, v] of [[this.names, cls], [this.ids, panel]]) if (!set.has(v)) { set.add(v); this.table += v.length + 2; }
+    this.bytesMax = Math.max(this.bytesMax, this.table + this.n * 4);
+  }
   SetHasClassForPlayer(slot, panel, cls, on) {
     stats.hudCalls++; TRACE && th('H' + slot + panel + cls + on); const k = panel.replace(/\d+$/, "#"); (stats.hudBy ||= {})[k] = ((stats.hudBy[k]) || 0) + 1; if (!hudIds.has(panel)) throw new Error("unknown HUD panel " + panel);
+    this.own(slot, panel, cls, on);
     if (OPTS.includes('hudwipe') && loadingSlots.has(slot)) return;   // client not ready: the change never arrives
     let m = hudState.get(slot); if (!m) hudState.set(slot, m = new Map());
     if (on) m.set(panel, cls); else if (m.get(panel) === cls) m.delete(panel);
     hudOnNote(); if (on) { hudNamesEver.add(cls); } hudIdsEver.add(panel);
   }
   SetDialogVariableStringForPlayer() { stats.hudCalls++; }
-  ResetForPlayer(slot) { hudState.delete(slot); hudOnNote(); }
+  ResetForPlayer(slot) { const m = this.by.get(slot); if (m) { this.n -= m.size; m.clear(); } if (hudLayouts.every((h) => !h.by.get(slot) || !h.by.get(slot).size)) { hudState.delete(slot); hudOnNote(); } }
 }
 const HUD_STRINGS = JSON.parse(fs.readFileSync(path.join(root, 'build/hud_strings.json'), 'utf8'));
 function hudLine(slot, prefix, n) {
@@ -132,9 +151,11 @@ for (const block of vmf.split('entity\n{').slice(1)) {
   const o = kv.origin.split(' ').map(Number);
   const pos = { x: o[0], y: o[1], z: o[2] };
   if (kv.classname === 'point_template') addEnt(new PointTemplate(kv.targetname, kv.classname, pos));
-  else if (kv.classname === 'custom_hud_layout') addEnt(new CustomHudLayout(kv.targetname, kv.classname, pos));
+  else if (kv.classname === 'custom_hud_layout') { if (!HUDCOPIES || kv.targetname === 'fdm_hud') addEnt(new CustomHudLayout(kv.targetname, kv.classname, pos)); }
   else addEnt(new Entity(kv.targetname, kv.classname, pos));
 }
+
+for (let i = 2; i <= HUDCOPIES; i++) addEnt(new CustomHudLayout('fdm_hud' + i, 'custom_hud_layout', { x: 0, y: 0, z: 0 }));
 
 // ---------------------------------------------------------------- players
 const cvar = (k) => stats.cvars[k];
@@ -144,8 +165,9 @@ class Pawn extends Entity {
   GetPlayerController() { return this.ctrl; }
   GetOriginalPlayerController() { return this.ctrl; }
   IsAlive() { return this.alive; }
-  IsInputPressed(b) { return !!(this.buttons & b); }
-  WasInputJustPressed(b) { return !!(this.buttons & b) && !(this.prev & b); }
+  // 'maskall': a call for several keys means all of them (it isn't documented which; the script must cope with either)
+  IsInputPressed(b) { return MASKALL ? (this.buttons & b) === b : !!(this.buttons & b); }
+  WasInputJustPressed(b) { const j = this.buttons & ~this.prev; return MASKALL ? (j & b) === b : !!(j & b); }
   WasInputJustReleased(b) { return !(this.buttons & b) && !!(this.prev & b); }
   GetEyeAngles() { return { ...this.eye }; }
   SetEyeAngles(a) { this.eye = { ...a }; }
@@ -212,7 +234,7 @@ const timers = [];
 function later(dt, fn) { timers.push({ at: time + dt, fn }); }
 let freezeUntil = 2, roundEnd = 600, roundEnded = false, warmup = false, winFired = null; const winReasons = {};
 const Instance = {
-  Msg: (m) => { const s = String(m); if (!/script time/.test(s)) TRACE && th('L' + s); stats.msgs.push(s); if (/error|WARNING/.test(s)) stats.errors.push(s); if (OPTS.includes('v')) console.log(s); },
+  Msg: (m) => { const s = String(m); if (!/script time|HUD byte budget|input masks|ready:/.test(s)) TRACE && th('L' + s); stats.msgs.push(s); if (/error|WARNING/.test(s)) stats.errors.push(s); if (OPTS.includes('v')) console.log(s); },
   GetGameTime: () => time,
   SetThink: (fn) => { thinkFn = fn; },
   SetNextThink: (t) => { nextThink = t; },
@@ -244,7 +266,7 @@ const Instance = {
   SetRoundRemainingTime: (t) => { roundEnd = time + t; },
 };
 const NCALLS = new Map();
-function countMethods(proto, tag) { for (const k of Object.getOwnPropertyNames(proto)) { if (k === 'constructor' || typeof proto[k] !== 'function') continue; const f = proto[k]; const key = tag + '.' + k; proto[k] = function (...a) { NCALLS.set(key, (NCALLS.get(key) || 0) + 1); return f.apply(this, a); }; } }
+function countMethods(proto, tag) { for (const k of Object.getOwnPropertyNames(proto)) { if (k === 'constructor' || k === 'own' || typeof proto[k] !== 'function') continue; const f = proto[k]; const key = tag + '.' + k; proto[k] = function (...a) { NCALLS.set(key, (NCALLS.get(key) || 0) + 1); return f.apply(this, a); }; } }
 if (TRACE) { for (const [c, t] of [[Entity, 'Ent'], [Pawn, 'Pawn'], [Controller, 'Ctrl'], [Camera, 'Cam'], [CustomHudLayout, 'Hud'], [PointTemplate, 'Tpl']]) countMethods(c.prototype, t); countMethods(Instance, 'I'); }
 const api = { Instance, CSInputs, CustomCameraMode, CSMoveType, CSRoundEndReason, CSDamageTypes, CSDamageFlags, CSPlayerPawn: Pawn, CSPlayerController: Controller, BaseModelEntity: Entity, PointTemplate, CustomHudLayout, Entity };
 
@@ -259,7 +281,6 @@ if (/\bstats\b/.test(OPTS)) src = src.replace('SERVER_STATS: false', 'SERVER_STA
 { const dm = /diff=([0-9.]+)/.exec(OPTS); if (dm) src = src.replace(/difficulty: [0-9.]+ \}/, 'difficulty: ' + dm[1] + ' }'); }
 if (OPTS.includes('monsters')) src = src.replace('MONSTER_CHANCE: 0.15', 'MONSTER_CHANCE: 1');
 if (OPTS.includes('hudcheck')) src = src.replace('const HUD_LINE_CHECK = false;', 'const HUD_LINE_CHECK = true;');
-if (OPTS.includes('nolinecache')) src = src.replace(/function hudSame\(slot, prefix, value\) \{/, 'function hudSame(slot, prefix, value) { return false;');
 src += '\nglobalThis.__Arena = Arena; globalThis.__RM = RoundManager; globalThis.__stats = () => ({ statPending: typeof statPending === "undefined" ? new Map() : statPending, statsOn: typeof statsOn !== "undefined" && statsOn }); globalThis.__dbg = () => ({ rm, views, parked, hudCheckMiss, hudCache, phase, vote: typeof vote === "undefined" ? null : vote });\n';
 const ctx = vm.createContext({ __api: api, console, Math, Date, JSON, Map, Set, Array, Object, String, Number, Error, Infinity, NaN });
 vm.runInContext(src, ctx, { filename: 'freedm.js' });
@@ -348,6 +369,7 @@ function joinCheck() {
   }
 }
 while (time < SECONDS) {
+  if (OPTS.includes('hudflip') && [40, 70, 95].some((t) => Math.abs(time - t) < TICK / 2)) { if (hooks['input:hudflip']) hooks['input:hudflip']({}); }
   if (OPTS.includes('statsinput') && Math.abs(time - 5) < TICK / 2 && hooks['input:mgstat_on']) hooks['input:mgstat_on']({});
   time += TICK;
   for (const [at, text] of Object.entries(CHATS)) if (Math.abs(time - +at) < TICK / 2 && players[0] && hooks.OnPlayerChat) hooks.OnPlayerChat({ player: players[0], text, team: 0 });
@@ -454,14 +476,19 @@ function churn() {
 }
 const cams = players.filter((c) => c.pawn && c.pawn.cam).map((c) => c.pawn.cam.mode);
 if (TRACE) {
+  if (traceFile) traceLine('');
   let tot = 0; for (const v of NCALLS.values()) tot += v;
   console.log('TRACE HASH', H.toString(16));
+  let hudN = 0; for (const [k, v] of NCALLS) if (k.startsWith('Hud.')) hudN += v;
+  console.log('HUD calls per tick', (hudN / (SECONDS * 64)).toFixed(1), 'other calls per tick', (([...NCALLS.values()].reduce((a, b) => a + b, 0) - hudN) / (SECONDS * 64)).toFixed(1));
   console.log('engine calls per tick', (tot / (SECONDS * 64)).toFixed(1) + ':', [...NCALLS.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => k + ' ' + (v / (SECONDS * 64)).toFixed(1)).join(', '));
 }
 console.log('round end reasons', JSON.stringify(winReasons));
 console.log(`simulated ${SECONDS}s with ${HUMANS} humans + ${BOTS} bots: ${rounds} CS2 rounds ended`);
 console.log(`hud tables: ${hudNamesEver.size} class names (${[...hudNamesEver].reduce((n, x) => n + x.length + 1, 0)} bytes), ${hudIdsEver.size} panel ids (${[...hudIdsEver].reduce((n, x) => n + x.length + 1, 0)} bytes) used this run`);
 console.log(`hud active: peak ${hudOn.max} classes on at t=${hudOn.at.toFixed(0)} s, most on one player ${hudOn.perMax}: ${hudOn.by}`);
+if (OPTS.includes('hudflip')) for (const m of stats.msgs.filter((x) => /HUD copies/.test(x))) console.log(m.slice(0, 160));
+console.log(`hud layouts: ${hudLayouts.map((h) => h.name + ' ' + h.slotsEver.size + ' slots, largest ~' + h.bytesMax + ' B').join('; ')}; players with classes on two at once: ${hudMixed}${hudMixed ? ' PROBLEM' : ''}`);
 console.log(`props spawned ${stats.spawned}, moves ${stats.moves}, teleports ${stats.teleports}, setModel ${stats.setModel}, skins ${stats.skins}, hud calls ${stats.hudCalls}, sounds ${stats.sounds}`);
 console.log(`CS2 kills ${stats.kills} (scripted ${stats.scriptKills}), camera modes ${JSON.stringify(cams)}`);
 console.log(`think time: avg ${(thinkMs / (SECONDS * 64)).toFixed(3)} ms, max ${maxThink.toFixed(1)} ms`);

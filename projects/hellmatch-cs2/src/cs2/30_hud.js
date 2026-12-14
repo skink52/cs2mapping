@@ -2,93 +2,176 @@
 // The layout (panorama/layout/custom_game/freedm.xml) has fixed panels; the script swaps one
 // CSS class per panel per player. Every change is cached so only real changes are sent.
 
-let hudEnt;
 let hudBudget = Infinity;      // reset every think; when it runs out, the rest of the HUD changes go out next tick
 const hudCache = new Map();   // slot -> Map(panelId -> class)
-const hudLines = new Map();   // slot -> Map(line or number prefix -> what it last showed in full), so unchanged ones are skipped
 const HUD_LINE_CHECK = false; // test only: still compare every skipped line panel by panel
 let hudCheckMiss = 0;
-let hudGen = 0;               // goes up whenever the HUD entity is found again (everything gets resent)
+let hudGen = 0;               // goes up whenever the HUD entities are found again (everything gets resent)
+
+// ---- layout copies (30 Nov 2026). Each custom_hud_layout entity is packed into a buffer of its own (~16 KB), so the map carries
+// several copies of the same layout (fdm_hud, fdm_hud2, fdm_hud3...) and the players are spread over them: one copy holds
+// about 16 full HUDs, so at 64 players a single one left half of every HUD out. The first HUD_PER_COPY players are on fdm_hud,
+// the next on fdm_hud2 and so on; a player stays on one copy. A copy shows nothing to a player it does not serve (the root is
+// hidden until it gets the class On or Lobby). A map with only fdm_hud works as before.
+const hudCopies = [];         // see hudNewCopy
+let hudCopiesValid = false;   // every copy has been found
+const hudRecs = [];           // slot -> { copy, on (classes switched on), lines (line or number prefix -> what it shows in full), held }
+function hudNewCopy(name) {
+  // players: slots put on it; cached: those that have had something sent; on: classes switched on;
+  // ids / names: the panel ids and class names used so far, bytes: their size
+  return { name, ent: undefined, players: 0, cached: 0, on: 0, bytes: 0, ids: new Set(), names: new Set(), said: false };
+}
+function hudRec(slot) {
+  let r = hudRecs[slot];
+  if (!r) { r = { copy: null, on: 0, lines: new Map(), held: new Map() }; hudRecs[slot] = r; }
+  if (!r.copy && hudCopies.length) {
+    let best = null;
+    for (let i = 0; i < hudCopies.length; i++) {
+      const c = hudCopies[hudFlipped ? hudCopies.length - 1 - i : i];
+      if (!c.ent) continue;
+      if (c.players < CONFIG.HUD_PER_COPY) { best = c; break; }
+      if (!best || c.players < best.players) best = c;
+    }
+    if (best) { r.copy = best; best.players++; }
+  }
+  return r;
+}
+// in-game check that the copies past the first draw: everyone is put on the copies again, last copy first (again: back). Console:
+// ent_fire fdm_script RunScriptInput hudflip
+let hudFlipped = false;
+function hudFlip() {
+  hudFlipped = !hudFlipped;
+  const slots = [];
+  for (let slot = 0; slot < hudRecs.length; slot++) if (hudRecs[slot]) { slots.push(slot); hudReset(slot); hudRelease(slot); }
+  log("HUD copies " + (hudFlipped ? "flipped" : "back in order") + ": " + slots.map((s) => s + " -> " + ((hudRec(s).copy || {}).name || "none")).join(", "));
+}
+// the player is gone: someone else can have the place
+function hudRelease(slot) {
+  const r = hudRecs[slot];
+  if (r && r.copy) r.copy.players--;
+  hudRecs[slot] = undefined;
+}
+
 // Packed-size budget (24 Nov 2026). The live JB box crashed three times when CS2's serializer ran out of room packing a map's
 // custom_hud_layout entity ("CFlattenedSerializer::EncodeField overflowed CCSCustomHudLayout m_vecPanelIds[480/489]" /
 // "m_vecClassNames[162/203]" / "[686/687]", then fatal PackEntity): the entity's whole packed size (Source's per-entity buffer is 16 KB),
 // filled by every player's switched-on classes plus the layout's two string tables (every panel id and class name used this map,
-// never removed). The script keeps its own estimate under CONFIG.HUD_PACK_BUDGET bytes, each player getting an equal share of what
-// the tables leave; a class past it waits. The screen state always goes out.
-const hudOnBy = new Map();    // slot -> classes switched on for that player
+// never removed). The script keeps its own estimate under CONFIG.HUD_PACK_BUDGET bytes per copy, each player getting an equal share
+// of what the tables leave; a class past it waits. The screen state always goes out.
 const HUD_ENTRY_BYTES = 4, HUD_STR_BYTES = 2;     // estimate per switched-on class / extra per string
-const hudIdsUsed = new Set(), hudNamesUsed = new Set();
-let hudOnTotal = 0, hudTableBytes = 0, hudCapRefused = 0, hudCapSaid = false;
-function hudPackBytes() { return hudTableBytes + hudOnTotal * HUD_ENTRY_BYTES; }
-function hudShareBytes() { return ((CONFIG.HUD_PACK_BUDGET || 1e9) - hudTableBytes) / Math.max(1, hudCache.size); }
-function hudNewTableBytes(panel, cls) { return (hudIdsUsed.has(panel) ? 0 : panel.length + HUD_STR_BYTES) + (cls && !hudNamesUsed.has(cls) ? cls.length + HUD_STR_BYTES : 0); }
-function hudNoteTables(panel, cls) {
-  if (!hudIdsUsed.has(panel)) { hudIdsUsed.add(panel); hudTableBytes += panel.length + HUD_STR_BYTES; }
-  if (cls && !hudNamesUsed.has(cls)) { hudNamesUsed.add(cls); hudTableBytes += cls.length + HUD_STR_BYTES; }
+let hudCapRefused = 0, hudRefusedAdd = Infinity;  // hudRefusedAdd: the least any class refused since it was last reset would have added
+function hudPackBytes(k) { return k.bytes + k.on * HUD_ENTRY_BYTES; }
+function hudShareBytes(k) { return ((CONFIG.HUD_PACK_BUDGET || 1e9) - k.bytes) / Math.max(1, k.cached); }
+function hudNewTableBytes(k, panel, cls) { return (k.ids.has(panel) ? 0 : panel.length + HUD_STR_BYTES) + (cls && !k.names.has(cls) ? cls.length + HUD_STR_BYTES : 0); }
+function hudNoteTables(k, panel, cls) {
+  if (!k.ids.has(panel)) { k.ids.add(panel); k.bytes += panel.length + HUD_STR_BYTES; }
+  if (cls && !k.names.has(cls)) { k.names.add(cls); k.bytes += cls.length + HUD_STR_BYTES; }
+}
+// would a class adding `add` bytes to what player r has on be refused right now? (the share counts only once the budget is 80 % used)
+function hudOver(r, add, tbl) {
+  const budget = CONFIG.HUD_PACK_BUDGET || 1e9, now = hudPackBytes(r.copy);
+  return now + tbl + add > budget || (now > budget * 0.8 && r.on * HUD_ENTRY_BYTES + add > hudShareBytes(r.copy));
 }
 
-let hudValidThink = false;     // true once hudEnt has been checked during the current think (reset each think)
+let hudValidThink = false;     // true once the copies have been checked during the current think (reset each think)
+// true when the HUD entities are there
 function hud() {
-  if (hudValidThink && hudEnt) return hudEnt;
-  if (live(hudEnt)) { hudValidThink = inThink; return hudEnt; }
-  hudEnt = live(Instance.FindEntityByName(CONFIG.HUD));
-  if (!hudEnt) { warnOnce("hud", "no custom_hud_layout named " + CONFIG.HUD + " - no game HUD"); return hudEnt; }
-  // a (re)found HUD entity doesn't know what we sent before: clear it and resend everything
-  for (const slot of hudCache.keys()) { try { hudEnt.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
-  hudCache.clear(); hudOnBy.clear(); hudOnTotal = 0;
-  hudIdsUsed.clear(); hudNamesUsed.clear(); hudTableBytes = 0;   // (a new layout entity: its string tables start empty too)
-  hudLines.clear();
+  if (hudValidThink && hudCopiesValid) return true;
+  if (hudCopiesValid) {
+    let ok = true;
+    for (const c of hudCopies) if (c.ent && !live(c.ent)) { ok = false; break; }
+    if (ok) { hudValidThink = inThink; return true; }
+  }
+  hudCopiesValid = false;
+  if (!hudCopies.length) hudCopies.push(hudNewCopy(CONFIG.HUD));
+  hudCopies[0].ent = live(Instance.FindEntityByName(CONFIG.HUD));
+  if (!hudCopies[0].ent) { warnOnce("hud", "no custom_hud_layout named " + CONFIG.HUD + " - no game HUD"); return false; }
+  for (let i = 1; i < CONFIG.HUD_COPIES; i++) {
+    const name = CONFIG.HUD + (i + 1), ent = live(Instance.FindEntityByName(name));
+    if (!hudCopies[i]) { if (!ent) break; hudCopies.push(hudNewCopy(name)); }
+    hudCopies[i].ent = ent;
+  }
+  // (re)found HUD entities don't know what we sent before: clear them and resend everything
+  for (const slot of hudCache.keys()) {
+    const r = hudRecs[slot];
+    if (r && r.copy && r.copy.ent) { try { r.copy.ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
+  }
+  hudCache.clear();
+  for (const c of hudCopies) { c.cached = 0; c.on = 0; c.bytes = 0; c.ids.clear(); c.names.clear(); }   // (new entities: their string tables start empty too)
+  for (const r of hudRecs) if (r) {
+    r.on = 0; r.lines.clear(); r.held.clear();
+    if (r.copy && !r.copy.ent) { r.copy.players--; r.copy = null; }   // that copy is not there any more: another one takes the player
+  }
   hudGen++;
-  return hudEnt;
+  hudCopiesValid = true;
+  return true;
 }
 
-// true when this line/number already shows `value` (then there is nothing to send)
-function hudSame(slot, prefix, value) {
-  const lines = hudLines.get(slot);
-  return !!lines && lines.get(prefix) === value;
+// remember what a line/number shows, but only if every change for it went out (the per-tick budget can cut a line short, and HUD
+// entities found again halfway through mean the start of the line was wiped).
+// refused: hudCapRefused when the line started; a character held back by the byte budget means it is not all there. Then the
+// line is remembered as held, with the least any of its missing characters needs: while there is no room for even that, trying
+// again would only be refused again (64 players x 100 refused characters x 35 a second was most of the script's time)
+function hudDrawn(slot, r, prefix, value, gen, refused) {
+  const all = hudBudget > 0 && gen === hudGen && hudCache.has(slot);
+  if (all && refused === hudCapRefused) {
+    r.lines.set(prefix, value);
+    if (r.held.size) r.held.delete(prefix);
+    return;
+  }
+  r.lines.delete(prefix);
+  if (all) r.held.set(prefix, { value, add: hudRefusedAdd });
+  else r.held.delete(prefix);
 }
-
-// remember what a line/number shows, but only if every change for it went out (the budget can cut a line short,
-// and a HUD entity found again halfway through means the start of the line was wiped)
-function hudDrawn(slot, prefix, value, gen, refused) {
-  let lines = hudLines.get(slot);
-  if (!lines) { lines = new Map(); hudLines.set(slot, lines); }
-  // (refused: hudCapRefused when the line started; a character held back by the class cap means it is not all there)
-  if (hudBudget > 0 && gen === hudGen && hudCache.has(slot) && (refused === undefined || refused === hudCapRefused)) lines.set(prefix, value); else lines.delete(prefix);
+function hudHeld(r, prefix, value) {
+  const h = r.held.get(prefix);
+  return !!h && h.value === value && hud() && r.held.get(prefix) === h && hudOver(r, h.add, 0);
 }
 
 function hudSwap(slot, panel, cls) {
   let c = hudCache.get(slot);
-  if (!c) { c = new Map(); hudCache.set(slot, c); }
+  if (!c) { c = new Map(); hudCache.set(slot, c); const k0 = hudRec(slot).copy; if (k0) k0.cached++; }
   const old = c.get(panel);
-  if (old === cls) return;
+  if (old === cls || (!old && !cls)) return;   // (nothing on and nothing to switch on: no call, so it takes no budget and no place in the tables)
   if (hudBudget <= 0) return;
-  const h = hud();
-  if (!h) return;
-  const mine = hudOnBy.get(slot) || 0;
+  if (!hud()) return;
+  if (hudCache.get(slot) !== c) { hudSwap(slot, panel, cls); return; }   // the entities were just found again: start over with a clean slate
+  const r = hudRec(slot), k = r.copy;
+  if (!k) return;
   if (cls && panel !== "fdm_root") {   // (the screen state always goes out)
-    const add = old ? 0 : HUD_ENTRY_BYTES, tbl = hudNewTableBytes(panel, cls);
-    const budget = CONFIG.HUD_PACK_BUDGET || 1e9, now = hudPackBytes();   // (the share counts only once the budget is 80 % used)
-    if (now + tbl + add > budget || (now > budget * 0.8 && mine * HUD_ENTRY_BYTES + add > hudShareBytes())) {
+    const add = old ? 0 : HUD_ENTRY_BYTES;
+    if (hudOver(r, add, hudNewTableBytes(k, panel, cls))) {
       hudCapRefused++;
-      if (!hudCapSaid) { hudCapSaid = true; log("HUD byte budget reached: " + hudCache.size + " players, ~" + Math.round(hudPackBytes()) + " of " + CONFIG.HUD_PACK_BUDGET + " bytes; parts of the HUD wait"); }
+      if (add < hudRefusedAdd) hudRefusedAdd = add;
+      if (!k.said) { k.said = true; log("HUD byte budget reached: " + k.cached + " players on " + k.name + ", ~" + Math.round(hudPackBytes(k)) + " of " + CONFIG.HUD_PACK_BUDGET + " bytes; parts of the HUD wait"); }
       return;
     }
   }
-  hudNoteTables(panel, old); hudNoteTables(panel, cls);
-  const d = (cls ? 1 : 0) - (old ? 1 : 0); hudOnBy.set(slot, mine + d); hudOnTotal += d;
+  hudNoteTables(k, panel, old); hudNoteTables(k, panel, cls);
+  const d = (cls ? 1 : 0) - (old ? 1 : 0);
+  r.on += d; k.on += d;
   hudBudget -= old && cls ? 2 : 1;
-  if (old) h.SetHasClassForPlayer(slot, panel, old, false);
-  if (cls) h.SetHasClassForPlayer(slot, panel, cls, true);
+  if (old) k.ent.SetHasClassForPlayer(slot, panel, old, false);
+  if (cls) k.ent.SetHasClassForPlayer(slot, panel, cls, true);
   c.set(panel, cls);
 }
 
 function hudReset(slot) {
-  hudOnTotal -= hudOnBy.get(slot) || 0; hudOnBy.delete(slot);
-  hudCache.delete(slot);
-  hudLines.delete(slot);
-  const h = hud();
-  if (h) { try { h.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
+  const r = hudRecs[slot];
+  const had = hudCache.delete(slot);
+  if (r) {
+    if (r.copy) { if (had) r.copy.cached--; r.copy.on -= r.on; }
+    r.on = 0; r.lines.clear(); r.held.clear();
+  }
+  if (!hud()) return;
+  const k = hudRec(slot).copy;
+  if (k) { try { k.ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
+}
+
+// script reload: the script has forgotten who was on which copy, the entities have not
+function hudWipe() {
+  if (!hud()) return;
+  for (const c of hudCopies) for (let slot = 0; slot < 64; slot++) { try { if (c.ent) c.ent.ResetForPlayer(slot); } catch (err) { /* ignore */ } }
 }
 
 // an arena result as the HUD shows it (short player name)
@@ -129,27 +212,46 @@ function hudWrapRaw(text, maxPx, maxChars) {
   return [a, b];
 }
 
+// the panel ids of a line or number, built once per prefix
+const hudIdMemo = new Map();
+function hudIds(prefix, n) {
+  let a = hudIdMemo.get(prefix);
+  if (!a) { a = []; hudIdMemo.set(prefix, a); }
+  while (a.length < n) a.push(prefix + a.length);
+  return a;
+}
+const HUD_CH = Array.from({ length: 96 }, (_, i) => "c" + i);
+// test only (HUD_LINE_CHECK): a skipped line must already show what it would have been set to
+function hudCheckPanel(slot, panel, cls) {
+  const c = hudCache.get(slot);
+  if (((c && c.get(panel)) || null) !== cls) hudCheckMiss++;
+}
+
 // Doom font text: one panel per character, classes c<ascii code>
 function hudText(slot, prefix, len, text) {
   // already showing exactly this (what is remembered is upper case, so an equal string needs no conversion)
-  if (typeof text === "string" && !HUD_LINE_CHECK && hudSame(slot, prefix, text)) return;
+  const r = hudRec(slot), shown = r.lines.get(prefix);
+  if (typeof text === "string" && shown === text && !HUD_LINE_CHECK) return;
   text = String(text || "").toUpperCase();
-  const same = hudSame(slot, prefix, text);
+  const same = shown === text;
   if (same && !HUD_LINE_CHECK) return;
+  if (!same && r.held.size && hudHeld(r, prefix, text)) return;
   const full = text, gen = hudGen, refused = hudCapRefused;
+  hudRefusedAdd = Infinity;
   const pre = HUD_STRING_INDEX.get(text);
-  const set = (panel, cls) => { if (!same) hudSwap(slot, panel, cls); else { const c = hudCache.get(slot); if (((c && c.get(panel)) || null) !== cls) hudCheckMiss++; } };
-  set(prefix + "img", pre === undefined ? null : "t" + pre);
+  const set = same ? hudCheckPanel : hudSwap;
+  set(slot, prefix + "img", pre === undefined ? null : "t" + pre);
   if (pre !== undefined) text = "";
+  const ids = hudIds(prefix, len);
   for (let i = 0; i < len; i++) {
     const ch = i < text.length ? text.charCodeAt(i) : 0;
     let cls = null;
     if (ch === 32) cls = "csp";
-    else if (ch >= 33 && ch <= 95) cls = "c" + ch;
+    else if (ch >= 33 && ch <= 95) cls = HUD_CH[ch];
     else if (ch) cls = "csp";
-    set(prefix + i, cls);
+    set(slot, ids[i], cls);
   }
-  if (!same) hudDrawn(slot, prefix, full, gen, refused);
+  if (!same) hudDrawn(slot, r, prefix, full, gen, refused);
 }
 
 function hudNumber(slot, prefix, digits, value, kind, showZero) {
@@ -158,22 +260,25 @@ function hudNumber(slot, prefix, digits, value, kind, showZero) {
   let key;
   if (value === null) key = "-";
   else { key = Math.floor(value); if (key !== key) key = "NaN"; }
-  const same = hudSame(slot, prefix, key);
+  const r = hudRec(slot);
+  const same = r.lines.get(prefix) === key;
   if (same && !HUD_LINE_CHECK) return;
+  if (!same && r.held.size && hudHeld(r, prefix, key)) return;
   const gen = hudGen, refused = hudCapRefused;
-  const set = (panel, cls) => { if (!same) hudSwap(slot, panel, cls); else { const c = hudCache.get(slot); if (((c && c.get(panel)) || null) !== cls) hudCheckMiss++; } };
+  hudRefusedAdd = Infinity;
+  const set = same ? hudCheckPanel : hudSwap;
   let v = Math.max(-99, Math.min(Math.pow(10, digits) - 1, Math.floor(value)));
   const neg = v < 0; if (neg) v = -v;
-  const s = String(v);
+  const s = String(v), ids = hudIds(prefix, digits);
   for (let i = 0; i < digits; i++) {
     const di = s.length - digits + i;
     let cls = null;
     if (di >= 0) cls = kind + "n" + s[di];
     else if (neg && di === -1) cls = kind + "nm";
     if (value === null) cls = null;
-    set(prefix + i, cls);
+    set(slot, ids[i], cls);
   }
-  if (!same) hudDrawn(slot, prefix, key, gen, refused);
+  if (!same) hudDrawn(slot, r, prefix, key, gen, refused);
 }
 
 // ---------------------------------------------------------------- face (ST_updateFaceWidget)

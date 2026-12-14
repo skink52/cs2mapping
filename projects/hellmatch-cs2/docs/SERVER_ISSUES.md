@@ -61,8 +61,9 @@ and the likely workaround.
 21. **Server load (mock, Node, 18 Oct).** Script time per server tick (64-tick server = 15.6 ms for everything):
     16 players avg 0.44 ms (99% under 1.6), 32 players 0.87 ms (99% under 2.3), 64 players 2.5 ms (99% under 7.2;
     worst ~15 ms at round start while arenas are built). ~560 engine calls per tick at 64 players, mostly ~175 prop
-    moves that CS2 networks to every client (not measurable in the mock). The console prints the real figure once a
+    moves (each client should only get its own arena's: the compiled vis keeps the levels apart, checked 30 Nov 2026; not measured on a server). The console prints the real figure once a
     minute: `[hellmatch] script time: avg X ms, max Y ms per server tick`. Under ~5 ms avg is comfortable.
+    30 Nov 2026 (v0.2.3): 64 players avg 1.4-1.9 ms, 99% under 3.7-5.7 with the whole HUD drawn (the 24 Nov script took 2.4-3.1 / 6.6-8.6 with half of it missing).
 22. **Plugins iterating all entities** each tick (some do) get slower with the map's extra entities (items, effects pools).
 23. **Round restart / mp_restartgame** from plugins clears spawned entities. Script rebuilds on round start; test it.
 

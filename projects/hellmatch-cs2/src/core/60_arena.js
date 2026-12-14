@@ -57,9 +57,10 @@ class Arena {
     this.corpseQueue = [];
     this.monsterKills = 0; this.monsterFrags = false;
     this.ringCache = new Map();   // fitSpot: search points around a spot (map geometry only)
+    this.worldRev = 0;            // goes up whenever the playsim may have changed something (every run()): the renderer skips what can't have changed
   }
 
-  run(fn) { const prev = G; G = this; try { return fn(); } finally { G = prev; } }
+  run(fn) { const prev = G; G = this; this.worldRev++; try { return fn(); } finally { G = prev; } }
 
   load(data) {
     this.run(() => {

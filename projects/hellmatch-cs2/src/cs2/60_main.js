@@ -52,7 +52,7 @@ function init() {
   ready = true;
   lastTime = Instance.GetGameTime();
   startAt = lastTime + 1;
-  log(`v${VERSION} ready: ${LEVELS.length} levels, ${Object.keys(SPRITE_MODELS).length} sprite models, HUD ${hud() ? "on" : "MISSING"}, prop template ${findPropTemplate() ? "on" : "MISSING"}${statsOn ? ", server stats on (mgstat)" : ""}`);
+  log(`v${VERSION} ready: ${LEVELS.length} levels, ${Object.keys(SPRITE_MODELS).length} sprite models, HUD ${hud() ? "on" + (hudCopies.length > 1 ? " (" + hudCopies.length + " copies)" : "") : "MISSING"}, prop template ${findPropTemplate() ? "on" : "MISSING"}${statsOn ? ", server stats on (mgstat)" : ""}`);
 }
 
 function scanPeople(force) {
@@ -85,6 +85,7 @@ function dropPerson(slot) {
   rm.removePerson(slot);
   parked.delete(slot);
   hudReset(slot);
+  hudRelease(slot);
   specEdges.delete(slot);
   forgetKills(slot);
 }
@@ -205,7 +206,7 @@ function cleanupRound(entitiesGone) {
   }
   views.clear();
   for (const slot of Array.from(parked.keys())) unpark(slot);
-  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudEnt = undefined; boothEnt = undefined; soundEnts.clear(); }
+  if (entitiesGone) { freeProps.length = 0; propTemplate = undefined; hudCopiesValid = false; boothEnt = undefined; soundEnts.clear(); }
   rm.endRoundCleanup();
   rm.state = "idle";
   pendingKills.length = 0; elimKills.length = 0;
@@ -609,19 +610,20 @@ function frame(dt, now) {
   for (const pe of rm.people.values()) {
     const pk = parked.get(pe.slot);
     if (!pk) continue;
-    guard("view", () => {
-      if (pe.status === "playing" && pe.player && pe.arena) {
-        const view = { player: pe.player, self: pe.player, arenaView: views.get(pe.arena) };
-        if (view.arenaView) placeCamera(pk, view, alpha, pe.player.playerstate === "dead");
-        if (ran) hudPlayer(pe.slot, pe.player, pe.arena, infoFor(pe, now));
-      } else if (pe.status === "spectating" && pe.spec) {
-        const a = rm.arenas[pe.spec.arena];
-        const t = a && a.players.get(pe.spec.target);
-        if (!t || !t.mo || t.spectating) { rm.fixSpectate(pe, 0); return; }
-        placeCamera(pk, { player: t, self: null, arenaView: views.get(a) }, alpha, true);
-        if (ran) hudPlayer(pe.slot, t, a, infoFor(pe, now));
-      }
-    });
+    try { personView(pe, pk, alpha, ran, now); } catch (err) { guard("view", () => { throw err; }); }
+  }
+}
+function personView(pe, pk, alpha, ran, now) {
+  if (pe.status === "playing" && pe.player && pe.arena) {
+    const v = views.get(pe.arena);
+    if (v) placeCamera(pk, pe.player, true, v, alpha, pe.player.playerstate === "dead");
+    if (ran) hudPlayer(pe.slot, pe.player, pe.arena, infoFor(pe, now));
+  } else if (pe.status === "spectating" && pe.spec) {
+    const a = rm.arenas[pe.spec.arena];
+    const t = a && a.players.get(pe.spec.target);
+    if (!t || !t.mo || t.spectating) { rm.fixSpectate(pe, 0); return; }
+    placeCamera(pk, t, false, views.get(a), alpha, true);
+    if (ran) hudPlayer(pe.slot, t, a, infoFor(pe, now));
   }
 }
 
@@ -662,7 +664,7 @@ Instance.SetThink(think);
 Instance.OnActivate(() => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); });
 Instance.OnScriptReload({
   before: () => { guard("reload", () => cleanupRound(false)); return null; },
-  after: () => { guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
+  after: () => { guard("hudwipe", hudWipe); guard("init", init); Instance.SetNextThink(Instance.GetGameTime()); },
 });
 Instance.OnRoundStart(() => guard("roundstart", () => {
   if (phase !== "lobby") cleanupRound(true);
@@ -679,6 +681,7 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => guard("disconnect", () => dropPe
 // a stats plugin switches SERVER_STATS on (or off) for this map: RunScriptInput "mgstat_on" / "mgstat_off" on fdm_script
 Instance.OnScriptInput("mgstat_on", () => guard("stats", () => statsSwitch(true)));
 Instance.OnScriptInput("mgstat_off", () => guard("stats", () => statsSwitch(false)));
+Instance.OnScriptInput("hudflip", () => guard("hudflip", hudFlip));   // test: 30_hud.js
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
 function placeLateJoiner(pe, needAlive) {
   if (phase !== "running" || pe.status !== "none" || pe.afk || (pe.csTeam !== 2 && pe.csTeam !== 3)) return;

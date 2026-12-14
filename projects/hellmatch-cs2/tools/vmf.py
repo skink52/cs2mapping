@@ -63,6 +63,8 @@ ent('info_target', (0, 2600, LZ), targetname='fdm_booth')
 ent('info_map_parameters', (-32, 0, LZ + 64), targetname='fdm_map_params', buying='3', usenormalspawnsfordm='1')
 ent('point_script', (0, 0, LZ + 64), targetname='fdm_script', cs_script='scripts/freedm.vjs')
 ent('custom_hud_layout', (32, 0, LZ + 64), targetname='fdm_hud', layoutfile='panorama/layout/custom_game/freedm.vxml')
+for k in range(2, 6):
+    ent('custom_hud_layout', (32, -32 * (k - 1), LZ + 64), targetname='fdm_hud%d' % k, layoutfile='panorama/layout/custom_game/freedm.vxml')
 ent('env_sky', (64, 0, LZ + 64), targetname='fdm_sky', skyname='materials/fdm/sky/sky.vmat', tint_color='255 255 255', brightnessscale='1.0', StartDisabled='0')
 ent('env_fog_controller', (96, 0, LZ + 64), targetname='fdm_fog', fogenable='1', fogcolor='0 0 0', fogcolor2='0 0 0',
     fogstart='256', fogend='3000', fogmaxdensity='0.85', farz='-1', fogblend='0')

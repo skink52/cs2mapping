@@ -1,5 +1,9 @@
 # Workshop change notes (as posted on Steam)
 
+## Update - NOT POSTED YET: full servers
+- Lighter on full servers: around 40% less script time per tick at 64 players.
+- Fixed: on a full server parts of the HUD were missing.
+
 ## Update - 19 Oct: monster podium, moving water, text size
 - Boss Battle is harder: bigger waves that arrive faster, tougher bosses and a larger escort.
 - Boss Battle podium: at the end of the round each arena's top 3 monster killers get real CS2 kills, shared 50% / 30% / 20%.

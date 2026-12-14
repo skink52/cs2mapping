@@ -1,5 +1,7 @@
 # Hellmatch CS2 (formerly FreeDM Arena) — current status and handover (18 Oct 2026, 19:05 Adelaide)
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
+
 Repo: https://github.com/skink52/hellmatch-cs2 (renamed from freedm-cs2 by Zach 17 Oct; source only). Build: `FREEDOOM_DIR=/path/to/freedoom sh tools/build_all.sh`
 rebuilds the addon into out/addon (FREEDOOM_DIR not needed when the freedoom checkout is inside the repo).
 Always rebuild the map from Zach's latest Hammer save: `FDM_CURRENT_VMAP=<his mg_hellmatch.vmap>` keeps his edits.
@@ -14,6 +16,39 @@ write straight after `cp` can send the PREVIOUS version (happened 16 Oct: the 09
 Copy, wait ~20 s, write, then stage the file back and compare sha1 before telling Zach it's there.
 After a script/HUD change Zach must fully reload (`disconnect`, run the map again) so the script
 and Panorama files recompile. Zach doesn't code: plain-language explanations, light code comments.
+
+## Update 30 Nov 2026 - 64 players: script time down, HUD layout copies (v0.2.3, deployed + compiled, not uploaded, NOT SEEN IN GAME)
+Asked by skink52: "optimise hellmatch for 64 players heavily without modifying how game looks". Simulated only.
+- **Why it was slow:** the 24 Nov byte budget overflowed at 64 players (one custom_hud_layout holds about 16 full HUDs), so half of
+  every HUD was missing AND each refused character was tried again for each player 35 times a second: about 57 % of script time.
+- **HUD layout copies** (30_hud.js): the map carries fdm_hud .. fdm_hud5, the first 13 players are on fdm_hud, the next 13 on fdm_hud2...
+  (CONFIG.HUD_PER_COPY); the byte budget is per copy. At 64 players the whole HUD is drawn, each copy at most ~9.7 KB of the 12.5 KB. A
+  line that doesn't fit is remembered as held and costs nothing until there is room. Clearing an empty panel no longer counts as a change
+  or a table entry. A map with only fdm_hud works as before.
+- **Renderer** (20_render.js): between two Doom tics (29 of every 64 server ticks) only things on the move are touched (Arena.worldRev);
+  no objects made per prop move. **Cameras:** no objects or closures per player per tick.
+- **Input** (40_players.js): keys that are rarely down are asked about in one call (R / M2 / F; back, use, jump). Whether a call for several
+  keys means "any" isn't documented, so the script finds out from the first single key press and else asks one by one (as Space Racer).
+- **Networking, checked:** the compiled vis (vvis_c, decoded by hand) puts every level, the lobby, the booth and the cache room in clusters
+  that see only themselves. So each client should get only its own arena's props (not measured on a server); the map geometry needs nothing.
+- Map: 4 custom_hud_layout entities added to skink52's current vmap (create/hud_copies.py --name fdm_hud --copies 5; mapbackup pinned "before HUD copies 30 Nov 2026"),
+  entities-only build; in the vpk only the entity lump and vmap_c changed. vmap.py / vmf.py / vmap_env.py make them too. The asset step also
+  recompiled 861 unchanged materials and sounds (0 failed), as the first build since 24 Nov. Backups: backups/perf64_mg_freedm.*.
+- **Proof** (mock, seeded trace hashes, 18 scenarios): same hash as the 24 Nov script with one copy under the budget; same hash as the 24 Nov
+  script without a budget, with 4 copies, and with masks meaning "all". 54 of 54. These are for the build before the empty-panel change
+  and the move to 5 copies; those change when and how much of the HUD is sent, so they were checked with hudcheck (0), screens against the
+  script (0 of 29 385) and "one player on two copies" (0). New mock options: hudcopies=N, maskall, hudflip, TRACE_OUT=<file>.
+- Mock script time per tick, 24 Nov -> now, 64 players (6 runs at once): deathmatch avg 2.38 -> 1.35 ms, p99 6.6 -> 3.7; elimination 2.54 -> 1.53,
+  7.5 -> 4.5; Boss Battle 2.98 -> 1.86, 8.4 -> 5.6; 32 + 32 bots 3.05 -> 1.84, 8.6 -> 5.7. 16 players: unchanged (0.4 ms).
+- Engine calls per tick apart from the HUD fall in all 18 scenarios (64-player deathmatch 805 -> 621, elimination 668 -> 552, Boss Battle 779 -> 627).
+  HUD calls go UP (deathmatch 14 -> 48, elimination 52 -> 208, Boss Battle 20 -> 131): that is the part of the HUD that was missing.
+  In the mock most of it is players switching weapons and watched player nonstop; what it costs on a real server isn't measured.
+- **In game, 1 Dec 2026 (skink52):** hudflip works as described and the FPS is no different, so a copy past the first draws for a player and idle
+  copies cost that client nothing noticeable. NOT shown by it: that each copy really has a 16 KB buffer of its own, and a full server of humans.
+- **To check in game:** `ent_fire fdm_script RunScriptInput hudflip` puts everyone on the last copies (fdm_hud5 first): the HUD must look the same;
+  again = back. Then FPS with the 5 copies (cl_showfps), and the once-a-minute `script time` line on a full server.
+- **Not done:** all parked pawns stand in one open booth (one vis cluster), so CS2 may send all 64 pawns' view angles to everyone. Walls between the
+  booth spots would stop that, but they need a full build and could change what is seen during the ~1.5 s CS2 death; measure first.
 
 ## Update 24 Nov 2026 (later) - more whole-line pictures
 Every fixed all-caps text in the scripts (spectator lines such as "TYPE !BACK TO PLAY", "YOU PLAY NEXT ROUND", loadout names) is now in
