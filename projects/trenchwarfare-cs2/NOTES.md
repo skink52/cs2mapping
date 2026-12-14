@@ -2,6 +2,8 @@
 
 Read this first when resuming. Newest state at the top.
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
+
 ## Resume here: HUD failsafe, the stuck orders sheet (13 Dec 2026)
 
 skink52: "HUD stuck on screen upon joining map. Need hard delete after X amount of seconds as failsafe; check other possible HUD
