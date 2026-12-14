@@ -213,7 +213,7 @@
   },
   "create/loading.py": {
    "origin": "space-racer-cs2:tools/loading.py",
-   "seen": "f558d9177843c5718cb79e7eacf426256ef0a8b6"
+   "seen": "a3aa1398cde475866882102e0d956d02d3f81470"
   },
   "create/panorama.py": {
    "origin": "space-racer-cs2:tools/hud.py",

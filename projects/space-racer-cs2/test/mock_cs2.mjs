@@ -252,7 +252,7 @@ function mgstat(c) {
 // people are known by Controller object here (a plugin's SteamID), never by slot
 const SHOP = OPTS.includes('shop');
 const COL_T = ['t', 't_red', 't_crimson', 't_coral', 't_rose', 't_maroon'], COL_CT = ['ct', 'ct_navy', 'ct_cyan', 'ct_teal', 'ct_indigo', 'ct_ice'];
-const shop = { hello: 0, want: 0, wear: 0, locked: 0, bad: [], free: 0, db: new Map(), wrong: 0, coloured: 0, checks: 0, ignored: 0, noact: 0 };
+const shop = { hello: 0, want: 0, menu: 0, equip: 0, bad: [], free: 0, db: new Map(), wrong: 0, coloured: 0, checks: 0, ignored: 0, noact: 0 };
 const ctrlOf = (slot) => players.find((p) => p.slot === slot && p.connected);
 function shopAccount(c) {
   let a = shop.db.get(c);
@@ -270,16 +270,22 @@ function shopSync(c) {
   shopSend('colour_wear_' + a.wear.t, c.pawn); shopSend('colour_wear_' + a.wear.ct, c.pawn);
 }
 function shopLine(line) {
-  const m = /^echo sprcolour (-1|\d+) (hello 1 [\d.]+ (?:space|neon|depth)|want|wear ([a-z_]+)|locked ([a-z_]+))$/.exec(line);
+  const m = /^echo sprcolour (-1|\d+) (hello 2 [\d.]+ (?:space|neon|depth)|want|shop)$/.exec(line);
   if (!m) { shop.bad.push(line); return; }
   if (m[2].startsWith('hello')) { shop.hello++; if (SHOP) later(0.5, () => shopSend('colour_lock')); return; }
   if (!SHOP) { shop.free++; return; }
   const c = ctrlOf(+m[1]);
   if (!c || c.bot) { shop.bad.push('bot or empty slot: ' + line); return; }
-  const a = shopAccount(c);
   if (m[2] === 'want') { shop.want++; if (Math.random() < 0.2) shop.ignored++; else later(0.2, () => shopSync(c)); }
-  else if (m[3]) { shop.wear++; if (m[3].includes('_') && !a.own.has(m[3])) shop.bad.push('wears unowned: ' + line); else a.wear[m[3].split('_')[0]] = m[3]; }
-  else { shop.locked++; if (a.own.has(m[4])) shop.bad.push('locked but owned: ' + line); else if (Math.random() < 0.5 && c.pawn && c.pawn.valid) { a.own.add(m[4]); a.wear[m[4].split('_')[0]] = m[4]; shopSend('colour_own_' + m[4], c.pawn); shopSend('colour_wear_' + m[4], c.pawn); } }
+  else { shop.menu++; if (Math.random() < 0.5) later(0.3, () => shopEquip(c)); }     // !shade while locked: the shop's menu (sometimes a purchase)
+}
+// the shop sells or equips a colour (its own menu or a console command): saved, then sent to the map; the map never picks one itself
+function shopEquip(c) {
+  if (!c.connected || !c.pawn || !c.pawn.valid) return;
+  const a = shopAccount(c), ids = [...COL_T, ...COL_CT], id = ids[Math.floor(Math.random() * ids.length)];
+  shop.equip++;
+  if (id.includes('_') && !a.own.has(id)) { a.own.add(id); shopSend('colour_own_' + id, c.pawn); }
+  a.wear[id.split('_')[0]] = id; shopSend('colour_wear_' + id, c.pawn);
 }
 function shopCheck(dbg) {       // after a tick: every human's car wears a colour of its side that the account owns
   for (const pe of dbg.rm.people.values()) {
@@ -386,9 +392,9 @@ let rounds = 0;
 const t0 = Date.now();
 let thinkMs = 0, maxThink = 0;
 const CHATS = { 5: '!shade', 6: '!shade 4', 7: '!shade rose', 8: '!vote', 135: '!vote 2', 136: '!vote helix', 12: '!car 3', 16: '!car', 18: '!cam', 20: '!cam near', 22: '!tilt', 23: '!tilt', 25: '!race', 28: '!crt', 29: '!crt', 32: '!music',
-  40: '!car meteor', 70: '!spec', 90: '!back', 100: '/car', 130: '!afk', 150: '!back', 170: '!pick', 175: '!car 2', 230: '/pick', 290: '!car' };
+  40: '!car meteor', 70: '!spec', 90: '!back', 100: '!cars', 130: '!afk', 150: '!back', 170: '!pick', 175: '!car 2', 230: '!pick', 290: '!car' };
 const phases = {};
-// the car picker must never sit over the results board unless that player asked for it (!car / /car / !pick) since
+// the car picker must never sit over the results board unless that player asked for it (!car / !cars / !pick) since
 // the board came up
 const asked = new Map(), picker = { overResults: 0, askedOverResults: 0, ticks: new Map() };
 while (time < SECONDS) {
@@ -396,7 +402,7 @@ while (time < SECONDS) {
   if (STRINGS) rowsRead();
   if (OPTS.includes('statsinput') && Math.abs(time - 5) < TICK / 2 && hooks['input:mgstat_on']) hooks['input:mgstat_on']({});
   for (const [at, text] of Object.entries(CHATS)) if (Math.abs(time - +at) < TICK / 2 && players[0] && hooks.OnPlayerChat) {
-    if (/^[!/](car|pick)$/.test(text)) asked.set(0, time);
+    if (/^!(cars?|pick)$/.test(text)) asked.set(0, time);
     hooks.OnPlayerChat({ player: players[0], text, team: 0 });
   }
   for (const c of players) {
@@ -455,8 +461,9 @@ while (time < SECONDS) {
   }
   if (SHOP && time > 2) shopCheck(ctx.__dbg());
   if (SHOP && Math.floor(time / 3) !== Math.floor((time - TICK) / 3) && hooks.OnPlayerChat) {
-    // everyone tries colours all the time, owned or not; a plugin fires bad activators too
+    // everyone types !shade all the time (locked: it must change nothing); the shop equips now and then; a plugin fires bad activators too
     for (const c of players) if (c.connected && !c.bot && c.slot && Math.random() < 0.5) hooks.OnPlayerChat({ player: c, text: ['!shade', '!shade ' + (1 + Math.floor(Math.random() * 6)), '!colour rose', '!color ice', '!shade zzz'][Math.floor(Math.random() * 5)], team: 0 });
+    for (const c of players) if (c.connected && !c.bot && c.slot && Math.random() < 0.1) shopEquip(c);
     if (time > 29 && time < 34) { shopSend('colour_own_t_red'); const b = players.find((p) => p.bot && p.connected && p.pawn); if (b) shopSend('colour_own_all', b.pawn); shopSend('colour_lock'); }
   }
   if (Math.floor(time) !== Math.floor(time - TICK)) { const ph = ctx.__dbg().phase; phases[ph] = (phases[ph] || 0) + 1; }
@@ -541,11 +548,11 @@ console.log(`car picker: up ${((picker.ticks.get(0) || 0) / 64).toFixed(1)} s fo
 if (picker.overResults) stats.errors.push('the car picker covered the results board without !car: ' + (picker.overResults / 64).toFixed(1) + ' s');
 console.log(`auto team joins: ${stats.autoTeams || 0}`);
 console.log(`votes: ${(stats.says.join(' | ').match(/VOTED/g) || []).length} voted arenas announced; glow calls ${stats.glows || 0}`);
-console.log(`sprcolour: hello ${shop.hello}, want ${shop.want} (${shop.ignored} left unanswered), wear ${shop.wear}, locked ${shop.locked}; cars checked ${shop.checks}, coloured ${shop.coloured}, wrong ${shop.wrong}, bad ${shop.bad.length}`);
+console.log(`sprcolour: hello ${shop.hello}, want ${shop.want} (${shop.ignored} left unanswered), shop ${shop.menu}, equipped ${shop.equip}; cars checked ${shop.checks}, coloured ${shop.coloured}, wrong ${shop.wrong}, bad ${shop.bad.length}`);
 if (shop.hello !== 1) stats.errors.push('sprcolour: hello sent ' + shop.hello + ' times');
 if (shop.free) stats.errors.push('sprcolour lines without a plugin: ' + shop.free);
 if (shop.bad.length) stats.errors.push('sprcolour: ' + shop.bad.slice(0, 4).join(' | '));
-if (SHOP && (shop.noact !== 1 || !shop.want || !shop.wear || !shop.locked || !shop.coloured)) stats.errors.push('sprcolour: the shop run exercised nothing');
+if (SHOP && (shop.noact !== 1 || !shop.want || !shop.menu || !shop.equip || !shop.coloured)) stats.errors.push('sprcolour: the shop run exercised nothing');
 if (OPTS.includes('stats') || OPTS.includes('statsinput')) {
   const b = mg.byStat, laps = Object.entries(mg.times).filter(([k]) => k.endsWith('_lap')).reduce((n, [, v]) => n + v, 0), races = Object.entries(mg.times).filter(([k]) => !k.endsWith('_lap')).reduce((n, [, v]) => n + v, 0);
   console.log(`mgstat: ${mg.sent} commands ${JSON.stringify(b)}, best times ${JSON.stringify(mg.times)}; bad ${mg.bad.length}, to bots or empty slots ${mg.bots}, before the plugin's switch ${mg.early}`);

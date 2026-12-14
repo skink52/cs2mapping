@@ -152,7 +152,7 @@ Rebuild fully after copying the files (`disconnect`, then load the map again) so
   load on): `game\csgo_addons\mg_space_racer\panorama\images\map_icons\screenshots\1080p\` should then hold
   `mg_space_racer_png.vtex_c` and `mg_space_racer_1_png.vtex_c` to `_3_png.vtex_c`.
 - **Car picker.** First time in the lobby the cards are up; pick with A / D and they go 6 seconds after your last
-  press. From then on they stay away - in the lobby, on the grid and over the results. `!car` (or `/car`, `!pick`)
+  press. From then on they stay away - in the lobby, on the grid and over the results. `!car` (or `!pick`)
   brings them back for 6 seconds (each A / D press keeps them up); `!car 2` picks the Meteor straight away and says
   `YOUR CAR: METEOR - RAM` on the bottom line. On your first grid the small cards come up by themselves; after that
   only with `!car`. `!car` while driving answers with the numbers (A / D steer). At the end of a race the results

@@ -3,6 +3,8 @@
 // and gives the shop one console command:
 //   css_racercolour give|take|wear <steamid64> <colour id|all>      css_racercolour list <steamid64>
 // It works on any map (a purchase made elsewhere shows on the next racer). It sells nothing itself: prices and credits are the shop's.
+// Only this plugin (the shop's command) changes what a car wears: the map's !shade picks nothing while the colours are locked, and a
+// pick an older map (v0.7.3) still reports is undone by sending the player's stored colours again.
 using System.Text.Json;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
@@ -23,7 +25,7 @@ public class Account
 public class RacerColoursPlugin : BasePlugin
 {
     public override string ModuleName => "Racer car colours";
-    public override string ModuleVersion => "1.0.0";
+    public override string ModuleVersion => "1.1.0";
     public override string ModuleDescription => "Shop colours for mg_space_racer, mg_neon_racer and mg_depth_racer";
 
     // map contract (skink52's map scripts depend on these names)
@@ -108,12 +110,12 @@ public class RacerColoursPlugin : BasePlugin
             switch (op)
             {
                 case "want": Sync(p); break;
-                case "wear":
-                    if (_db.TryGetValue(p.SteamID, out var a)) SetWear(a, id);
-                    break;
+                // a v0.7.3 map changed the colour itself on !shade: the shop decides, so put back what it says
+                case "wear": Sync(p); break;
+                // !shade while locked ("locked <id>" from a v0.7.3 map): the place to open your shop's colour menu
+                case "shop":
                 case "locked":
-                    // the place to open your shop, or say the price
-                    p.PrintToChat($" [Racer] {id} is sold in the !shop");
+                    p.PrintToChat(" [Racer] Car colours are sold and equipped in the !shop");
                     break;
             }
         });

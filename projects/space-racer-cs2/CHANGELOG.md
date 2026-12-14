@@ -1,5 +1,19 @@
 # Space Racer changelog
 
+## v0.7.4: the server alone sets car colours; ! commands only (14 Dec 2026; all three titles)
+
+- **Colours locked = the shop decides** (skink52): once a plugin sends `colour_lock`, `!shade` / `!color` / `!colour` change nothing on the map. They
+  say `CAR COLOURS ARE IN THE SERVER SHOP` and send `echo sprcolour <slot> shop` (a plugin may open its colour menu). The map no longer sends
+  `wear` or `locked`; `hello` says protocol 2. Without a plugin `!shade` is free, as before.
+- **Reference plugin 1.1.0** (`server/RacerColours`): a v0.7.3 map's `wear` line is answered with the full update (the map's pick is undone),
+  `shop` and `locked` get a chat line pointing at the `!shop`. Not built here (no .NET SDK on the PC); the zip in `share` is still 1.0.0.
+- **Loading screens:** `!SHADE` gone (`!TILT` in its place), the heading is `CHAT` (was `CHAT (! OR /)`). `tools/deploy_hud.sh` copies and
+  compiles changed loading screens too.
+- **! only:** the chat hook no longer reads `/car` as `!car` (a CounterStrikeSharp server hides `/` lines); docs say `!` only.
+- Mock: the pretend shop equips colours itself and every human types `!shade` (`node test/mock_cs2.mjs 24 20 400 churn,held,shop,seed=5`):
+  2 203 `shop` lines, 1 510 equips, 0 cars in a colour the shop didn't set. Deployed (script, HUD, loading screens) to the three local addons.
+  Workshop updates still to do. Not seen in game.
+
 ## v0.7.3: car colours a server's shop can unlock (1 Dec 2026; all three titles)
 
 - **Colours behind a shop** (skink52): a server plugin can lock the ten paid `!shade` colours and say who owns and wears which

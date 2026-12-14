@@ -1,6 +1,6 @@
 #!/bin/sh
 # Script + HUD only, for one title: full build into out/addon (each title has its own tracks / music data baked into the script),
-# then the script, the HUD styles and (when it changed) the HUD layout go into the content addon, backed up first, and are compiled
+# then the script, the HUD styles and (when they changed) the HUD layout and the loading screens go into the content addon, backed up first, and are compiled
 # in place. The map itself is not touched (no Hammer build needed for a script / HUD change).
 # usage: SPR_THEME=space|neon|depth sh tools/deploy_hud.sh      (needs python3 on the path: see README)
 set -e
@@ -27,11 +27,21 @@ if [ -d out/addon/panorama/images/custom_game/spr/l ]; then
   rm -f "$C/panorama/images/custom_game/spr/l/"*.png; cp out/addon/panorama/images/custom_game/spr/l/*.png "$C/panorama/images/custom_game/spr/l/"
   echo "copied $(ls out/addon/panorama/images/custom_game/spr/l | wc -l) line pictures"
 fi
-ARGS=""; for f in $FILES; do ARGS="$ARGS $C/$f"; done
+# the loading screens (tools/loading.py, 14 Dec 2026), when they changed
+LS=panorama/images/map_icons/screenshots/1080p
+for p in out/addon/$LS/$ADDON*.png; do
+  [ -f "$p" ] || continue
+  f="$LS/$(basename "$p")"
+  cmp -s "$p" "$C/$f" && continue
+  [ -f "$C/$f" ] && { mkdir -p "$BK/$LS"; cp -p "$C/$f" "$BK/$f"; }
+  mkdir -p "$C/$LS"; cp "$p" "$C/$f"; FILES="$FILES $f"; echo "copied $f"
+done
+# (a loading screen is not compiled on its own, "Failed to find compiler": the styles, always in FILES, reference it and rebuild it)
+ARGS=""; for f in $FILES; do case "$f" in *.png) continue ;; esac; ARGS="$ARGS $C/$f"; done
 python ../../tools/rcompile.py asset --force --log "build/compile_hud_$ADDON.log" $ARGS
 bad=0
 for f in $FILES; do
-  case "$f" in *.js) o="${f%.js}.vjs_c" ;; *.css) o="${f%.css}.vcss_c" ;; *.xml) o="${f%.xml}.vxml_c" ;; esac
+  case "$f" in *.js) o="${f%.js}.vjs_c" ;; *.css) o="${f%.css}.vcss_c" ;; *.xml) o="${f%.xml}.vxml_c" ;; *.png) o="${f%.png}_png.vtex_c" ;; esac
   if [ ! -f "$G/$o" ] || [ "$C/$f" -nt "$G/$o" ]; then echo "STALE: $G/$o"; bad=1; else echo "ok: $o"; fi
 done
 echo "backup: $BK"

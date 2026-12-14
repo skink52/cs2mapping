@@ -63,7 +63,7 @@ S3 = 24                                 # one character of the scale-3 pixel fon
 
 # the frame on every slide
 DRIVE = [('W / S', 'GAS / BRAKE'), ('A / D', 'STEER'), ('MOUSE 1', 'BOOST'), ('MOUSE 2', 'SPIN ATTACK'), ('SPACE', 'DRIFT'), ('E', 'CAR ABILITY')]
-CHAT = [('R / !CAR', 'CAR PICKER'), ('!CAR 1-4', 'QUICK PICK'), ('!CAM', 'CAMERA VIEW'), ('!SHADE', 'YOUR COLOUR'),
+CHAT = [('R / !CAR', 'CAR PICKER'), ('!CAR 1-4', 'QUICK PICK'), ('!CAM', 'CAMERA VIEW'), ('!TILT', 'CAMERA TILT'),
         ('!VOTE', 'NEXT TRACK'), ('!HELP', 'ALL CONTROLS')]
 WATCH = 'WATCHING: MOUSE 1/2 NEXT CAR, E NEXT ARENA'
 LOGO_Y = 104                             # the logo picture's top (its letters start 28 px lower)
@@ -172,7 +172,7 @@ def frame(big):
     panel(big, X0, CTRL_Y0, X1, CTRL_Y1, TEAL)
     lx, rx = X0 + 28, CX + 8                            # the two columns
     heading(big, lx, CTRL_Y0 + 20, 'DRIVE', GOLD, RUST, 'left')
-    heading(big, rx, CTRL_Y0 + 20, 'CHAT (! OR /)', PINK, PURPLE, 'left')
+    heading(big, rx, CTRL_Y0 + 20, 'CHAT', PINK, PURPLE, 'left')
     big[CTRL_Y0 + 20:CTRL_Y1 - 72, CX - 4:CX] = DEEPTEAL      # a line between the columns
     y = CTRL_Y0 + 68
     for i in range(max(len(DRIVE), len(CHAT))):

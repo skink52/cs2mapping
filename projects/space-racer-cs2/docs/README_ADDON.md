@@ -50,7 +50,7 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
   and race next round.
 - Cars: HORNET (light, drift charge), METEOR (heavy, ram), COMET (afterburn), BASTION (tank, slipstream). The
   picker comes up by itself until you have chosen (A / D) or raced once; after that it stays away - it never covers
-  the results - until `!car` (or `/car`, `!pick`) brings it back for 6 seconds. `!car 1-4` or a car's name picks
+  the results - until `!car` (or `!pick`) brings it back for 6 seconds. `!car 1-4` or a car's name picks
   straight away. The choice is remembered.
 - Shield = health, Charge = boost. Boost pads give free speed; charge platforms (on the slower lines) refill charge
   and shield; drafting behind a car trickles charge; drifting fills it a little. Mouse 1 boosts, Mouse 2 is a spin
@@ -73,7 +73,8 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
   watching that race sees the box and the votes; the chat line at the next start says which tracks were VOTED.
 - Colours: `!shade` changes your car's shade - six reds on T (orange, red, crimson, coral, rose, maroon), six blues
   on CT (blue, navy, cyan, teal, indigo, ice); `!shade 1-6` or a name picks one. It's remembered and changes your
-  car at once. A server's shop can make all but the first of each side unlockable (docs/SHOP_COLOURS.md in the repository).
+  car at once. On a server with a colour shop (docs/SHOP_COLOURS.md in the repository) the shop sets your colour instead, and `!shade`
+  only points there.
 - Winners' glow: last round's top 3 of each race drive the next race with a neon outline glow in their own colour.
 - AFK: 20 s without input in a race = warning, 30 s = your car withdraws and you sit out until you press a key or
   type `!back`.
@@ -94,7 +95,7 @@ radar and map icon are in `panorama/images/` and compile with the HUD. The radar
 | Mouse 1 / 2, E (watching) | next car / previous car / next arena (E confirms instead while the picker is up; Space changes arena too) |
 | W / S (after a race, top 3) | move your track vote up / down the box on the left |
 
-Chat (`!` or `/`): `!car` (the car picker for 6 seconds; also `!pick`), `!car 1-4` or a name (pick straight away),
+Chat: `!car` (the car picker for 6 seconds; also `!pick`), `!car 1-4` or a name (pick straight away),
 `!cam` (camera: high = default, far, near), `!tilt` (camera lean in corners on / off for you), `!crt` (CRT
 scanlines on / off for you), `!shade` / `!shade 1-6` (your colour), `!vote` / `!vote 1-4` (the top 3 after a race),
 `!music`, `!spec`, `!afk`, `!back`, `!help` or `!race` (controls on your own screen).
@@ -144,8 +145,8 @@ switches it on at load (`RunScriptInput mgstat_on` on `spr_script`). Without a p
 The lines go out as `echo mgstat ...` (v0.7.1): a dedicated server drops Workshop map commands that are not on Valve's allow list,
 and `echo` is on it.
 
-## Car colours in a shop (v0.7.3)
+## Car colours in a shop (v0.7.4)
 
 Free for everyone unless a plugin sends `RunScriptInput colour_lock` to `spr_script`; then it says who owns and wears which colour, on every
-racer map. The contract, a reference plugin and the list of colours: `docs/SHOP_COLOURS.md` in
+racer map, and the map's `!shade` changes nothing. The contract, a reference plugin and the list of colours: `docs/SHOP_COLOURS.md` in
 github.com/skink52/cs2mapping/tree/main/projects/space-racer-cs2.
