@@ -70,18 +70,18 @@ class Horizon(unittest.TestCase):
         self.assertEqual(len(refs), 1)
         self.assertEqual(main.P(refs[0], 'targetMapName'), 'maps/test_3dskybox.vmap')
         cams = sky.by_class('sky_camera')
-        self.assertEqual(float(sky.P(cams[0], 'scale')), 100)
+        self.assertEqual(float(sky.P(cams[0], 'scale')), 16)                     # CS2's default, core/base.fgd
         self.assertEqual(dmx.get(sky.E[sky.world], b'mapUsageType'), b'skybox')
         self.assertEqual(len(sky.by_class('light_environment')), 1)                  # copied
         self.assertFalse(sky.by_class('info_player_terrorist') or sky.by_class('func_water'))
         ws, lo, hi = self.water_box(sky)
-        self.assertAlmostEqual(hi[2], 0.64, places=3)                               # main water top 64 / 100
-        self.assertAlmostEqual(hi[0] - lo[0], 2600, places=1)                       # 130 000 world units each way
+        self.assertAlmostEqual(hi[2], 4.0, places=3)                                # main water top 64 / 16
+        self.assertAlmostEqual(hi[0] - lo[0], 16250, places=1)                      # 130 000 world units each way at 1:16
         self.assertTrue(all(x == 'materials/test/test_water_skybox.vmat' for _, x in ws))
         self.assertEqual(len(sky.by_class('env_combined_light_probe_volume')), 1)
         mv, sv = files['materials/test/test_water.vmat'], files['materials/test/test_water_skybox.vmat']
         self.assertIn('g_flSkyBoxFadeRange "0.100000"', mv)
-        self.assertIn('g_flSkyBoxScale "100.000000"', mv)
+        self.assertIn('g_flSkyBoxScale "16.000000"', mv)
         self.assertIn('g_vMapUVMin "[-1000 -500', mv)
         self.assertIn('F_REFLECTION_TYPE 2', mv)                                    # main water keeps its reflections
         self.assertIn('F_REFLECTION_TYPE 1', sv)
@@ -92,7 +92,7 @@ class Horizon(unittest.TestCase):
         build(self.main, sky_ref=(0, 0, 100))
         sky_map(self.sky, cam=(500, 500, -3000), scale=16)
         self.assertRaises(SystemExit, WB.horizon, self.main, self.out, self.sky, self.content, 'test', None)   # needs --sky
-        WB.horizon(self.main, self.out, self.sky, self.content, 'test', None, sky_in=self.sky, reach=16000)
+        WB.horizon(self.main, self.out, self.sky, self.content, 'test', None, sky_in=self.sky, reach=16000, scale=100)   # the skybox's own 16 wins
         main, sky = V.Map(self.out), V.Map(self.sky)
         self.assertEqual(len(main.by_class('skybox_reference')), 1)                # not added twice
         ws, lo, hi = self.water_box(sky)
@@ -115,6 +115,20 @@ class Horizon(unittest.TestCase):
         m.save(self.main)
         files, log = WB.horizon(self.main, self.out, self.sky, self.content, 'test', None)
         self.assertTrue(any('no toolsskybox' in l for l in log))
+
+    def test_fade_only(self):
+        build(self.main)
+        files, log = WB.run(self.main, None, self.out, None, self.content, 'test', None, 0.1)
+        self.assertEqual(list(files), ['materials/test/test_water.vmat'])               # no skybox water
+        mv = files['materials/test/test_water.vmat']
+        self.assertIn('g_flSkyBoxFadeRange "0.100000"', mv)
+        self.assertIn('g_vMapUVMax "[1000 500', mv)
+        self.assertNotIn('WARNING', ' '.join(log))
+        m = V.Map(self.out)
+        self.assertEqual(m.by_class('skybox_reference'), [])
+        build(self.main, water=((-25000, -500, -200), (1000, 500, 64)))
+        files, log = WB.run(self.main, None, self.out, None, self.content, 'test', None, 0.1)
+        self.assertIn('20000', ' '.join(log))                                          # past CS2's water draw limit
 
 
 if __name__ == '__main__':

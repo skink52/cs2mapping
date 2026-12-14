@@ -447,6 +447,10 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
 - `skysplit.py <map.vmap in> <main out> <skybox out> <map name> [x0,y0,z0,x1,y1,z1]`: moves an old 3D skybox into `<map>_3dskybox.vmap` (everything inside
   the box, or the group of meshes around the sky_camera when no box is given), keeps light_environment / env_sky / env_fog_controller in both, sets
   `waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <pak01_dir.vpk> [--sky <skybox.vmap>]` first puts one
+  water quad into the 3D skybox (a new skybox map at 1:16, CS2's default sky_camera scale, unless the map has one), for a tall map with a sea edge and no skybox water (14 Dec 2026, unit tested).
+  Skybox water is optional: `waterblend.py --fade-only <main.vmap> <main out> <content root> <name> <pak01_dir.vpk>` only fades the main water into the
+  sky, which the cs2kz mapping guide says is enough where players can't look straight down onto the water (skink52's default choice, 14 Dec 2026).
+  `waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <pak01_dir.vpk> [--sky <skybox.vmap>]` first puts one
   water quad into the 3D skybox (a new scale-100 skybox map unless the map has one), for a map with a sea edge and no skybox water (14 Dec 2026, unit tested).
   `mapUsageType skybox`, adds the `skybox_reference` to the main map, and switches moondome shells in both maps to `toolsskybox` (a moondome hides the
   3D skybox). `skysplit.py --sky <in> <out>` does only that swap, for a map already split. Build it as its own queue line (`<addon> <map>_3dskybox`) before the main map.
