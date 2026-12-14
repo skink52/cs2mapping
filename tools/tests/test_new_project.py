@@ -3,6 +3,8 @@
   python -m unittest discover -s tools/tests -p "test_new_project.py" -v
 """
 import contextlib, io, os, shutil, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create', 'cs2mapping.py')   # the PC copy has no create / cs2mapping.py
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [REPO, os.path.join(REPO, 'create', 'test')]

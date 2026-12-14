@@ -27,6 +27,7 @@ def cleanup_module():
         if stub: sys.modules.pop('utils', None); sys.modules.pop('utils.utlc', None)
 
 
+@unittest.skipUnless(os.path.isdir(os.path.join(os.path.dirname(HERE), 'scripts')), 'needs the repo checkout (scripts/ missing next to tools/)')
 class ErrorLine(unittest.TestCase):
     def setUp(s): s.pc = cleanup_module()
 

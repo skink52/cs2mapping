@@ -135,6 +135,15 @@ vmapgen.finish(d, OUT, group='t', first_run_cleanup=True)
 '''
 
 
+def need_repo(*parts):
+    """skip the calling test module (or test) when a part of the repo checkout is missing (create, ci, scripts, cs2mapping.py), as in
+    the PC copy C:\\source1\\cs2port\\tools, which holds only tools/ and autoport/"""
+    gone = [p for p in parts if not os.path.exists(os.path.join(REPO, p))]
+    if gone:
+        import unittest
+        raise unittest.SkipTest('needs the repo checkout (%s missing next to tools/): run it from the repo' % ', '.join(gone))
+
+
 def need_create():
     """skip the calling test module (or test) where create/ is missing, as in the PC copy C:\\source1\\cs2port\\tools"""
     if not os.path.isdir(CREATE):

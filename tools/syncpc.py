@@ -12,8 +12,8 @@ Files are compared by content, CRLF and LF counted the same. Without --apply not
   new        in the clone, not on the PC
   changed    on both, different content
   kept       different, but the PC copy is meant to differ (KEEP_PC: merge those by hand)
-  pc-edited  different, and the PC copy matches no committed version of the file: someone edited it on the PC. Left alone
-             unless --force (bring the edit into the clone first)
+  pc-edited  different, and the PC copy matches no committed version of the file: edited on the PC, or copied there from
+             uncommitted work. Left alone unless --force (look at the diff first; bring a PC edit into the clone)
   untracked  a file git doesn't track yet (another session's work in progress): left alone unless --untracked
 and, separately, code files that are only on the PC (never deleted; look at them). --apply copies new and changed files with
 safepath.copy_atomic (temporary file, read back, SHA-256 checked, then moved into place) and reads each one back again.

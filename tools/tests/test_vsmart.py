@@ -1,5 +1,7 @@
 """create/vsmart.py: SmartProp tree and lint on a hand-written .vsmart (no game needed)."""
 import os, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create')   # the PC copy has no create
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'create'))

@@ -4,6 +4,8 @@ exactly as it was, flow gathers downhill, paint / density images, reference shee
   python -m unittest discover -s tools/tests -p "test_terrain_img.py" -v
 """
 import json, os, shutil, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create')   # the PC copy has no create
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -4,6 +4,8 @@ API, and create/test/api.py's hints, allowlist and JSON. Static checks: "unit te
   python -m unittest discover -s tools/tests -p "test_jsapi.py" -v
 """
 import contextlib, glob, io, json, os, shutil, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create')   # the PC copy has no create
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE); REPO = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS); sys.path.insert(0, os.path.join(REPO, 'create', 'test'))

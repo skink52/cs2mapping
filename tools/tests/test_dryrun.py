@@ -4,6 +4,8 @@
   python -m unittest discover -s tools/tests -p "test_dryrun.py" -v
 """
 import json, os, shutil, subprocess, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create')   # the PC copy has no create
 HERE = os.path.dirname(os.path.abspath(__file__))
 CREATE = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'create')
 sys.path[:0] = [os.path.dirname(HERE), CREATE]

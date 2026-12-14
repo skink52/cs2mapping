@@ -3,6 +3,8 @@
   python -m unittest discover -s tools/tests -p "test_check_repo.py" -v
 """
 import os, sys, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('ci')   # the PC copy has no ci
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, 'ci'))
 import check_repo as C

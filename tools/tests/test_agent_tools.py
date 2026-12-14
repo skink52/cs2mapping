@@ -5,6 +5,8 @@ cs_script typings, and a check of a script's calls against them), create/context
 """
 import contextlib, io, json, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('create')   # the PC copy has no create
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
 sys.path[:0] = [F.CREATE, os.path.join(F.CREATE, 'test')]
 import mapdigest, api, context

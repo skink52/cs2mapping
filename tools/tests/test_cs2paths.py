@@ -3,6 +3,8 @@
   python -m unittest discover -s tools/tests -p "test_cs2paths.py" -v
 """
 import contextlib, io, os, shutil, sys, tempfile, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cs2mcp_fixtures as _F; _F.need_repo('cs2mapping.py')   # the PC copy has no cs2mapping.py
 from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
