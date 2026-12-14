@@ -11,13 +11,10 @@ The main map renders over the 3D skybox, so the main map's water has to fade out
 - The skybox sea bed is moved down so the water fog hides it, as it does in the deeper main map.
 - Skybox light probe volumes whose edges cross the water are grown to cover the whole skybox water (probe edges on water show as seams).
 
-  python3 waterblend.py --fade-only <main.vmap> <main out> <addon content root> <name> <cs2 pak01_dir.vpk> [--fade 0.1]
-
-Fade only (no skybox water): the main water gets MapUV + fade and the sea bed is cut out of the fade band, so the water fades into the
-sky. The cs2kz mapping guide ("Infinite water"): a map with a low perspective, where players can't look straight down onto the water,
-"can get by with only water fade"; skybox water matters for tall maps. Make the water much larger than in CS:GO, keep it within
-20 000 units of the origin (CS2 stops drawing water past that), one large light probe volume with no edge on the water, SSR reflections,
-and CMAA2 or no anti-aliasing (MSAA draws a line at the horizon).
+Low-perspective maps need only this fade; tall maps where players look down onto the water also want the main map's probe volume to
+use the skybox's cubemap (cs2kz mapping guide, "Infinite water": "you can get by with only water fade" vs "Diving deeper"). The skybox
+water itself is part of the method either way. The same guide: CS2 stops drawing water 20 000 units from the origin (warned below),
+one large light probe volume with no edge on the water, SSR on the main water, CMAA2 or no anti-aliasing (MSAA draws a horizon line).
 
   python3 waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <cs2 pak01_dir.vpk>
                         [--scale 16] [--reach 130000] [--fade 0.1] [--sky <existing skybox.vmap>]
@@ -67,9 +64,8 @@ RENDER_LIMIT = 20000.0     # cs2kz mapping guide: water stops rendering once it 
 
 
 def run(main_in, sky_in, main_out, sky_out, content, name, dir_vpk, fade=0.1):
-    """sky_in None (--fade-only): only the main map's water and sea bed change; the water fades to the sky behind it"""
-    main = V.Map(main_in); sky = V.Map(sky_in) if sky_in else None
-    cams = sky.by_class('sky_camera') if sky else []
+    main, sky = V.Map(main_in), V.Map(sky_in)
+    cams = sky.by_class('sky_camera')
     scale = float(sky.P(cams[0], 'scale', '16') or 16) if cams else 16.0
     ws, lo, hi = water_of(main)
     src = ws[0][1]
@@ -79,14 +75,13 @@ def run(main_in, sky_in, main_out, sky_out, content, name, dir_vpk, fade=0.1):
     mv = vmatc.set_param(text, 'g_vMapUVMin', '"[%g %g 0.000000 0.000000]"' % (lo[0], lo[1]))
     mv = vmatc.set_param(mv, 'g_vMapUVMax', '"[%g %g 0.000000 0.000000]"' % (hi[0], hi[1]))
     mv = vmatc.set_param(mv, 'g_flSkyBoxFadeRange', '"%.6f"' % fade)
-    if sky: mv = vmatc.set_param(mv, 'g_flSkyBoxScale', '"%.6f"' % scale)
+    mv = vmatc.set_param(mv, 'g_flSkyBoxScale', '"%.6f"' % scale)
     sv = vmatc.set_param(mv, 'g_flSkyBoxFadeRange', '"0.000000"')
     sv = vmatc.set_param(sv, 'g_vMapUVMin', '"[-100000 -100000 0.000000 0.000000]"')
     sv = vmatc.set_param(sv, 'g_vMapUVMax', '"[100000 100000 0.000000 0.000000]"')
     mm, sm = 'materials/%s/%s_water.vmat' % (name, name), 'materials/%s/%s_water_skybox.vmat' % (name, name)
-    files = {mm: '// main-map water: fades out at its edges (g_vMapUVMin/Max, g_flSkyBoxFadeRange) into the %s\n'
-                 % ('3D skybox water' if sky else 'sky (no skybox water)') + mv}
-    if sky: files[sm] = '// 3D skybox water: same look as %s, no fade\n' % mm + sv
+    files = {mm: '// main-map water: fades out at its edges (g_vMapUVMin/Max, g_flSkyBoxFadeRange) into the 3D skybox water\n' + mv,
+             sm: '// 3D skybox water: same look as %s, no fade\n' % mm + sv}
     log = []
     far = max(abs(x) for x in lo[:2] + hi[:2])
     if far > RENDER_LIMIT:
@@ -109,9 +104,6 @@ def run(main_in, sky_in, main_out, sky_out, content, name, dir_vpk, fade=0.1):
         cut += 1
     log.append('main map: water -> %s (fade %.2f of the width from each edge, MapUV %g %g .. %g %g); %d meshes under the water cut back to %g %g .. %g %g'
                % (mm, fade, lo[0], lo[1], hi[0], hi[1], cut, ilo[0], ilo[1], ihi[0], ihi[1]))
-    if not sky:
-        main.prune(); main.save(main_out)
-        return files, log
     # skybox: water material, sea bed down, probe volumes over the whole water
     sws, slo, shi = water_of(sky)
     for n, mats in meshes(sky):                   # (water_of gives one material per mesh; a mesh can have several)
@@ -235,14 +227,6 @@ if __name__ == '__main__':
         o = ap.parse_args(a[1:])
         files, log = horizon(o.main, o.main_out, o.sky_out, o.content, o.name, o.dir_vpk, o.sky, o.scale, o.reach, o.fade)
         a = [o.main, o.sky_out, o.main_out]
-    elif a and a[0] == '--fade-only':
-        import argparse
-        ap = argparse.ArgumentParser(prog='waterblend.py --fade-only')
-        for k in ('main', 'main_out', 'content', 'name', 'dir_vpk'): ap.add_argument(k)
-        ap.add_argument('--fade', type=float, default=0.1)
-        o = ap.parse_args(a[1:])
-        files, log = run(o.main, None, o.main_out, None, o.content, o.name, o.dir_vpk, o.fade)
-        a = [o.main, None, o.main_out]
     else:
         files, log = run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], float(a[7]) if len(a) > 7 else 0.1)
     for rel, t in files.items():

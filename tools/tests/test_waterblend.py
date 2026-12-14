@@ -116,20 +116,10 @@ class Horizon(unittest.TestCase):
         files, log = WB.horizon(self.main, self.out, self.sky, self.content, 'test', None)
         self.assertTrue(any('no toolsskybox' in l for l in log))
 
-    def test_fade_only(self):
-        build(self.main)
-        files, log = WB.run(self.main, None, self.out, None, self.content, 'test', None, 0.1)
-        self.assertEqual(list(files), ['materials/test/test_water.vmat'])               # no skybox water
-        mv = files['materials/test/test_water.vmat']
-        self.assertIn('g_flSkyBoxFadeRange "0.100000"', mv)
-        self.assertIn('g_vMapUVMax "[1000 500', mv)
-        self.assertNotIn('WARNING', ' '.join(log))
-        m = V.Map(self.out)
-        self.assertEqual(m.by_class('skybox_reference'), [])
+    def test_draw_limit_warning(self):
         build(self.main, water=((-25000, -500, -200), (1000, 500, 64)))
-        files, log = WB.run(self.main, None, self.out, None, self.content, 'test', None, 0.1)
-        self.assertIn('20000', ' '.join(log))                                          # past CS2's water draw limit
-
+        files, log = WB.horizon(self.main, self.out, self.sky, self.content, 'test', None)
+        self.assertIn('WARNING: the water reaches 25000', ' '.join(log))             # CS2 stops drawing water 20 000 from the origin
 
 if __name__ == '__main__':
     unittest.main()
