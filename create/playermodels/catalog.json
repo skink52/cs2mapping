@@ -964,7 +964,10 @@
    "batch": 4,
    "slug": "ncr_ranger",
    "mdl": "models/alvaroports/stellarblade/veteranrangerpm.mdl",
-   "name": "NCR Veteran Ranger"
+   "name": "NCR Veteran Ranger",
+   "possible_dupes": [
+    "ncr_ranger_improved_and"
+   ]
   },
   {
    "id": 3821471704,
@@ -1225,7 +1228,11 @@
    "batch": 4,
    "slug": "lara_croft",
    "mdl": "models/player/lara_croft.mdl",
-   "name": "Lara Croft"
+   "name": "Lara Croft",
+   "possible_dupes": [
+    "rottr_lara_croft_leather",
+    "lara_croft_2"
+   ]
   },
   {
    "id": 271967400,
@@ -1306,7 +1313,10 @@
    "batch": 5,
    "slug": "halo4_chief",
    "mdl": "models/halo4/spartans/masterchief_player.mdl",
-   "name": "Master Chief (Halo 4)"
+   "name": "Master Chief (Halo 4)",
+   "possible_dupes": [
+    "halo_master_chief_mkv"
+   ]
   },
   {
    "id": 200700693,
@@ -1370,7 +1380,10 @@
    "batch": 5,
    "slug": "fbi_agent",
    "mdl": "models/fbi_pack/fbi_08.mdl",
-   "name": "FBI agent"
+   "name": "FBI agent",
+   "possible_dupes": [
+    "special_agent_ava_fbi"
+   ]
   },
   {
    "id": 546377707,
@@ -1619,7 +1632,11 @@
    "batch": 5,
    "slug": "halo3_spartan",
    "mdl": "models/player/lordvipes/h3_spartans_mps/h3spartan_mps_cvp.mdl",
-   "name": "Halo 3 Spartan"
+   "name": "Halo 3 Spartan",
+   "possible_dupes": [
+    "spartan_hazop",
+    "spartan_vb"
+   ]
   },
   {
    "id": 1371823037,
@@ -1677,8 +1694,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -1785,7 +1802,11 @@
    "batch": 5,
    "slug": "csgo_st6",
    "mdl": "models/csgost63pm.mdl",
-   "name": "CS:GO SEAL Team 6"
+   "name": "CS:GO SEAL Team 6",
+   "possible_dupes": [
+    "ctm_st6variantbplayer",
+    "ctm_st6variantcplayer"
+   ]
   },
   {
    "id": 617141518,
@@ -1856,7 +1877,10 @@
    "batch": 5,
    "slug": "mgs2_snake",
    "mdl": "models/ats/mgs2snake/mgs2snake.mdl",
-   "name": "Solid Snake (MGS2)"
+   "name": "Solid Snake (MGS2)",
+   "possible_dupes": [
+    "solid_snake"
+   ]
   },
   {
    "id": 3105637302,
@@ -2849,7 +2873,11 @@
    "batch": 7,
    "slug": "csgo_fbi",
    "mdl": "models/csgofbi1pm.mdl",
-   "name": "CS:GO FBI"
+   "name": "CS:GO FBI",
+   "possible_dupes": [
+    "csgo17",
+    "csgo14"
+   ]
   },
   {
    "id": 481358078,
@@ -3666,7 +3694,10 @@
    "batch": 8,
    "slug": "venom",
    "mdl": "models/kryptonite/venom_2099/venom_2099.mdl",
-   "name": "[K] Venom 2099"
+   "name": "[K] Venom 2099",
+   "possible_dupes": [
+    "venom_small"
+   ]
   },
   {
    "id": 1418637320,
@@ -6869,7 +6900,10 @@
    "batch": 9,
    "slug": "nier_automata_2b",
    "mdl": "models/arachnit/nier_automata/2b/2b_player.mdl",
-   "name": "NieR:Automata - 2B"
+   "name": "NieR:Automata - 2B",
+   "possible_dupes": [
+    "yorha_2b_from_nier_autom"
+   ]
   },
   {
    "id": 2743974910,
@@ -7025,7 +7059,8 @@
    "mdl": "models/gamespy/mesmerizer/msmikuhatsune.mdl",
    "name": "Mesmerizer Hatsune Miku",
    "possible_dupes": [
-    "hatsune_miku"
+    "hatsune_miku",
+    "yyb_hatsune_miku_10th_an"
    ]
   },
   {
@@ -7056,7 +7091,10 @@
    "batch": 9,
    "slug": "insane_black_rock_shoote",
    "mdl": "models/jazzmcfly/ibrs/ibrs.mdl",
-   "name": "Insane Black Rock Shooter"
+   "name": "Insane Black Rock Shooter",
+   "possible_dupes": [
+    "brs"
+   ]
   },
   {
    "id": 1593325443,
@@ -7197,7 +7235,8 @@
    "mdl": "models/vocaloid/hatsune_miku_v3/hatsune_miku_v3_player.mdl",
    "name": "Hatsune Miku V3",
    "possible_dupes": [
-    "mesmerizer_hatsune_miku"
+    "mesmerizer_hatsune_miku",
+    "yyb_hatsune_miku_10th_an"
    ]
   },
   {
@@ -14134,7 +14173,10 @@
    "batch": 10,
    "slug": "rainbow_six_siege_iq",
    "mdl": "models/player/r6s_iq.mdl",
-   "name": "Rainbow Six| Siege: IQ"
+   "name": "Rainbow Six| Siege: IQ",
+   "possible_dupes": [
+    "rainbow_six_siege_iq_leg"
+   ]
   },
   {
    "id": 3414764340,
@@ -15488,8 +15530,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -15633,8 +15675,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16184,8 +16226,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16342,8 +16384,8 @@
     "spider_man_jammie",
     "spider_man_black_jammie",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16397,8 +16439,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16452,8 +16494,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16477,8 +16519,8 @@
     "spider_man_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16622,8 +16664,8 @@
     "spider_man_jammie",
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
@@ -16951,8 +16993,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "spectacular_spider_man",
     "superior_spider_man"
    ]
@@ -17076,8 +17118,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "superior_spider_man"
    ]
@@ -17101,8 +17143,8 @@
     "spider_man_black_jammie",
     "spider_man_miles_morales_2",
     "spider_man_symbiote",
-    "miles_morales_spider_man",
     "miles_morales_suit",
+    "miles_morales_spider_man",
     "symbiote_spider",
     "spectacular_spider_man"
    ]
@@ -19531,7 +19573,10 @@
    "mdl": "models/player/custom_player/legacy/gxp/nier/2b/2b_v1.mdl",
    "name": "YoRHa 2B from Nier Automata",
    "url": "https://gamebanana.com/mods/171602",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "nier_automata_2b"
+   ]
   },
   {
    "id": "gb171685",
@@ -19844,7 +19889,11 @@
    "mdl": "models/player/custom_player/toppiofficial/vocaloid/yyb/miku_10th.mdl",
    "name": "YYB Hatsune Miku 10th Anniversary",
    "url": "https://gamebanana.com/mods/171988",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "mesmerizer_hatsune_miku",
+    "hatsune_miku"
+   ]
   },
   {
    "id": "gb171600",
@@ -20210,7 +20259,10 @@
    "mdl": "models/player/custom_player/kolka/neon/neon_v2.mdl",
    "name": "Neon (Valorant)",
    "url": "https://gamebanana.com/mods/349294",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "valorant_neon"
+   ]
   },
   {
    "id": "gb315131",
@@ -20627,7 +20679,11 @@
    "mdl": "models/player/custom_player/nf/lara/lara_biki2.mdl",
    "name": "Lara Croft",
    "url": "https://gamebanana.com/mods/171713",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "rottr_lara_croft_leather",
+    "lara_croft"
+   ]
   },
   {
    "id": "gb171731",
@@ -21343,7 +21399,10 @@
    "mdl": "models/player/puliukot/admin_nooky/ctm_nooky_ct.mdl",
    "name": "Server-Side ADMIN CT skins",
    "url": "https://gamebanana.com/mods/171711",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "ctm_scope_ct"
+   ]
   },
   {
    "id": "gb171696",
@@ -21512,7 +21571,10 @@
    "mdl": "models/player/custom_player/kodua/wb3/wb3.mdl",
    "name": "William Birkin pack",
    "url": "https://gamebanana.com/mods/171676",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "resident_evil_2_william"
+   ]
   },
   {
    "id": "gb171749",
@@ -21875,7 +21937,11 @@
    "slug": "csgo17",
    "mdl": "models/player/csgo17.mdl",
    "name": "CS:GO FBI playermodels: csgo17",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "csgo_fbi",
+    "csgo14"
+   ]
   },
   {
    "id": 301811994,
@@ -21887,7 +21953,11 @@
    "slug": "csgo14",
    "mdl": "models/player/csgo14.mdl",
    "name": "CS:GO FBI playermodels: csgo14",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "csgo_fbi",
+    "csgo17"
+   ]
   },
   {
    "id": 1187073103,
@@ -21947,7 +22017,10 @@
    "slug": "special_agent_ava_fbi",
    "mdl": "models/player/ava/ava.mdl",
    "name": "[CSGO] Special Agent Ava FBI [Player model-Ragdoll]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "fbi_agent"
+   ]
   },
   {
    "id": 2060444908,
@@ -21983,7 +22056,11 @@
    "slug": "sas_officer",
    "mdl": "models/arachnit/csgonewsas/ctm_sasplayer.mdl",
    "name": "CS:GO SAS Officer PM",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "ctm_sasplayer",
+    "ctm_sasplayerwinter"
+   ]
   },
   {
    "id": 2033142863,
@@ -22043,7 +22120,11 @@
    "slug": "ctm_sasplayer",
    "mdl": "models/arachnit/csgonewsas/ctm_sasplayer.mdl",
    "name": "CS:GO SAS B Squadron Officer PM: ctm_sasplayer",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "ctm_sasplayerwinter",
+    "sas_officer"
+   ]
   },
   {
    "id": 2244023490,
@@ -22055,7 +22136,11 @@
    "slug": "ctm_sasplayerwinter",
    "mdl": "models/arachnit/csgonewsas/ctm_sasplayerwinter.mdl",
    "name": "CS:GO SAS B Squadron Officer PM: ctm_sasplayerwinter",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "ctm_sasplayer",
+    "sas_officer"
+   ]
   },
   {
    "id": 2849438794,
@@ -22115,7 +22200,11 @@
    "slug": "ctm_st6variantbplayer",
    "mdl": "models/player/fiction/sealteam6/ctm_st6variantbplayer.mdl",
    "name": "CS:GO SEAL Team 6 playermodels: ctm_st6variantbplayer",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "csgo_st6",
+    "ctm_st6variantcplayer"
+   ]
   },
   {
    "id": 2945323231,
@@ -22127,7 +22216,11 @@
    "slug": "ctm_st6variantcplayer",
    "mdl": "models/player/fiction/sealteam6/ctm_st6variantcplayer.mdl",
    "name": "CS:GO SEAL Team 6 playermodels: ctm_st6variantcplayer",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "csgo_st6",
+    "ctm_st6variantbplayer"
+   ]
   },
   {
    "id": 2949572384,
@@ -22379,7 +22472,11 @@
    "slug": "spartan_vb",
    "mdl": "models/models/valk/haloreach/unsc/spartan/spartan_vb.mdl",
    "name": "Halo Reach Customizable Spartan Playermodel: spartan_vb",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "spartan_hazop",
+    "halo3_spartan"
+   ]
   },
   {
    "id": 1934526858,
@@ -22391,7 +22488,11 @@
    "slug": "spartan_hazop",
    "mdl": "models/models/valk/haloreach/unsc/spartan/spartan_hazop.mdl",
    "name": "Halo Reach Customizable Spartan Playermodel: spartan_hazop",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "spartan_vb",
+    "halo3_spartan"
+   ]
   },
   {
    "id": 1094354538,
@@ -22403,7 +22504,10 @@
    "slug": "rainbow_six_siege_blackb",
    "mdl": "models/auditor/r6s/navy/blackbeard/chr_navy_richochet.mdl",
    "name": "Rainbow Six Siege - Blackbeard [PM",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "rainbow_six_siege_gueril"
+   ]
   },
   {
    "id": 1227870039,
@@ -22511,7 +22615,10 @@
    "slug": "valorant_neon",
    "mdl": "models/tnrp/player/valorant/neon.mdl",
    "name": "Valorant: Neon [PM]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "neon"
+   ]
   },
   {
    "id": 1562689313,
@@ -22523,7 +22630,10 @@
    "slug": "rainbow_six_siege_iq_leg",
    "mdl": "models/auditor/r6s/iq_legendary/chr_gsg9_iq_reunion_set.mdl",
    "name": "Rainbow Six Siege - IQ Legendary Set [PM",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "rainbow_six_siege_iq"
+   ]
   },
   {
    "id": 1278485876,
@@ -22547,7 +22657,10 @@
    "slug": "halo_master_chief_mkv",
    "mdl": "models/player/halo/unsc/spartanmark6/master_chief_mkv.mdl",
    "name": "Halo Master Chief MKV [NPC/Playermodel]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "halo4_chief"
+   ]
   },
   {
    "id": 2058701855,
@@ -22571,7 +22684,11 @@
    "slug": "rottr_lara_croft_leather",
    "mdl": "models/kuma96/laracroft_leatherjacket/laracroft_leatherjacket_pm.mdl",
    "name": "ROTTR Lara Croft Leather Jacket Outfit [PM/NPC]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "lara_croft",
+    "lara_croft_2"
+   ]
   },
   {
    "id": 2645750015,
@@ -22703,7 +22820,10 @@
    "slug": "solid_snake",
    "mdl": "models/kapuyas/metalgear/solid_snake_hd/mgs_solid_snake_pm.mdl",
    "name": "[Metal Gear] Solid Snake (PM)",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "mgs2_snake"
+   ]
   },
   {
    "id": 1747507773,
@@ -22727,7 +22847,10 @@
    "slug": "resident_evil_2_william",
    "mdl": "models/player/neverstops577/resident evil 2/g-virus/william_birkin_stage3.mdl",
    "name": "Resident Evil 2 - William Birkin (Stage 3) [PM & NPC]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "william_birkin_pack"
+   ]
   },
   {
    "id": 1292952624,
@@ -22739,7 +22862,10 @@
    "slug": "rainbow_six_siege_gueril",
    "mdl": "models/auditor/r6s/navy/guerilla/chr_blackbeard_guerilla.mdl",
    "name": "Rainbow Six Siege - Guerilla Blackbeard [PM",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "rainbow_six_siege_blackb"
+   ]
   },
   {
    "id": 1371083497,
@@ -22763,7 +22889,10 @@
    "slug": "ncr_ranger_improved_and",
    "mdl": "models/gonzo/ncrrangerimproved/ncrrangerimproved.mdl",
    "name": "NCR Ranger Improved Playermodel and NPC",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "possible_dupes": [
+    "ncr_ranger"
+   ]
   },
   {
    "id": 1381820948,
@@ -23302,6 +23431,2110 @@
    "mdl": "models/humans/panman/kanye_west_hl2.mdl",
    "name": "Ye / Kanye West (HL2 style)",
    "mode": "ownarms"
+  },
+  {
+   "id": "gb408435",
+   "title": "[Blue Archive] Mika",
+   "author": "nuclear silo",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "mika",
+   "mdl": "models/player/custom_player/nuclearsilo/blue_archive/mika/mika_v2.mdl",
+   "name": "[Blue Archive] Mika",
+   "url": "https://gamebanana.com/mods/408435",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "guard1",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/guard1/guard1.mdl",
+   "name": "Jailbreak pack: guard1",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "guard2",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/guard2/guard2.mdl",
+   "name": "Jailbreak pack: guard2",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "prisoner1",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/prisoner1/prisoner1.mdl",
+   "name": "Jailbreak pack: prisoner1",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "prisoner2",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/prisoner2/prisoner2.mdl",
+   "name": "Jailbreak pack: prisoner2",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb354585",
+   "title": "Hutao - Genshin Impact - Rework",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "hutao",
+   "mdl": "models/player/custom_player/toppiofficial/genshin/rework/hutao.mdl",
+   "name": "Hutao - Genshin Impact - Rework",
+   "url": "https://gamebanana.com/mods/354585",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171749",
+   "title": "Misc pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "shepard",
+   "mdl": "models/player/custom_player/kuristaja/shepard/shepard.mdl",
+   "name": "Misc pack: shepard",
+   "url": "https://gamebanana.com/mods/171749",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171708",
+   "title": "Horror pack #2",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "pennywise",
+   "mdl": "models/player/custom_player/kuristaja/pennywise/pennywise.mdl",
+   "name": "Horror pack #2: pennywise",
+   "url": "https://gamebanana.com/mods/171708",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171708",
+   "title": "Horror pack #2",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "slender_man",
+   "mdl": "models/player/custom_player/kuristaja/slender_man/slender_man.mdl",
+   "name": "Horror pack #2: slender_man",
+   "url": "https://gamebanana.com/mods/171708",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb385633",
+   "title": "[Touhou Project] Cirno + arms",
+   "author": "nuclear silo",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "cirno",
+   "mdl": "models/player/custom_player/nuclearsilo/touhou/cirno/cirno.mdl",
+   "name": "[Touhou Project] Cirno + arms",
+   "url": "https://gamebanana.com/mods/385633",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171687",
+   "title": "NK police",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "nkpolice",
+   "mdl": "models/player/custom_player/caleon1/nkpolice/nkpolice.mdl",
+   "name": "NK police",
+   "url": "https://gamebanana.com/mods/171687",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb370810",
+   "title": "G11 - Girl's Frontline",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "g11",
+   "mdl": "models/player/custom_player/toppiofficial/gfl/g11.mdl",
+   "name": "G11 - Girl's Frontline",
+   "url": "https://gamebanana.com/mods/370810",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171738",
+   "title": "Fortnite Cuddle Team Leader",
+   "author": "Darnias",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "cuddleleader",
+   "mdl": "models/player/custom_player/legacy/cuddleleader.mdl",
+   "name": "Fortnite Cuddle Team Leader",
+   "url": "https://gamebanana.com/mods/171738",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171666",
+   "title": "Zoey (Red)",
+   "author": "Natalya",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zoey_red",
+   "mdl": "models/player/natalya/zoeys/zoey_red.mdl",
+   "name": "Zoey (Red)",
+   "url": "https://gamebanana.com/mods/171666",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171974",
+   "title": "Random Anime Cartoon Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "applejack",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/applejack/applejack_v1.mdl",
+   "name": "Random Anime Cartoon Pack #3: applejack_v1",
+   "url": "https://gamebanana.com/mods/171974",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171974",
+   "title": "Random Anime Cartoon Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "aqua",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/aqua_goddess/aqua_v1.mdl",
+   "name": "Random Anime Cartoon Pack #3: aqua_v1",
+   "url": "https://gamebanana.com/mods/171974",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171974",
+   "title": "Random Anime Cartoon Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bb_pele",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/bb_pele_stage2/bb_pele_v1.mdl",
+   "name": "Random Anime Cartoon Pack #3: bb_pele_v1",
+   "url": "https://gamebanana.com/mods/171974",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171974",
+   "title": "Random Anime Cartoon Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "cerberus",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/cerberus/cerberus_v1.mdl",
+   "name": "Random Anime Cartoon Pack #3: cerberus_v1",
+   "url": "https://gamebanana.com/mods/171974",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171973",
+   "title": "Random Anime Cartoon Pack #1",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "uzaki",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/hana_uzaki/uzaki_v1.mdl",
+   "name": "Random Anime Cartoon Pack #1: uzaki_v1",
+   "url": "https://gamebanana.com/mods/171973",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb370517",
+   "title": "NECO ARC",
+   "author": "Wcsnik",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "necoarc",
+   "mdl": "models/player/custom_player/wcsnik/necoarc/necoarc.mdl",
+   "name": "NECO ARC",
+   "url": "https://gamebanana.com/mods/370517",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171741",
+   "title": "Zombie pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bman",
+   "mdl": "models/player/kuristaja/zombies/bman/bman.mdl",
+   "name": "Zombie pack: bman",
+   "url": "https://gamebanana.com/mods/171741",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171741",
+   "title": "Zombie pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "skinny",
+   "mdl": "models/player/kuristaja/zombies/skinny/skinny.mdl",
+   "name": "Zombie pack: skinny",
+   "url": "https://gamebanana.com/mods/171741",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171741",
+   "title": "Zombie pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zpz",
+   "mdl": "models/player/kuristaja/zombies/zpz/zpz.mdl",
+   "name": "Zombie pack: zpz",
+   "url": "https://gamebanana.com/mods/171741",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171723",
+   "title": "Horror pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "billy",
+   "mdl": "models/player/custom_player/kuristaja/billy/billy.mdl",
+   "name": "Horror pack: billy",
+   "url": "https://gamebanana.com/mods/171723",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb294030",
+   "title": "UMP45 - FUKU - Girls Frontline",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "ump45",
+   "mdl": "models/player/custom_player/toppiofficial/gf/ump45.mdl",
+   "name": "UMP45 - FUKU - Girls Frontline",
+   "url": "https://gamebanana.com/mods/294030",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171999",
+   "title": "Lumine (Genshin Impact)",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "lumine",
+   "mdl": "models/player/custom_player/toppiofficial/genshin/lumine.mdl",
+   "name": "Lumine (Genshin Impact)",
+   "url": "https://gamebanana.com/mods/171999",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171982",
+   "title": "Abyss Front - Z3 -",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "z3",
+   "mdl": "models/player/custom_player/toppiofficial/abyss_front/z3.mdl",
+   "name": "Abyss Front - Z3 -",
+   "url": "https://gamebanana.com/mods/171982",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171965",
+   "title": "Bloat (Killing Floor 2)",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bloat",
+   "mdl": "models/player/custom_player/kodua/bloatv2/bloat.mdl",
+   "name": "Bloat (Killing Floor 2): bloat",
+   "url": "https://gamebanana.com/mods/171965",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171642",
+   "title": "Fortnite pack",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "golden_ice_brute",
+   "mdl": "models/player/custom_player/caleon1/golden_ice_brute/golden_ice_brute.mdl",
+   "name": "Fortnite pack: golden_ice_brute",
+   "url": "https://gamebanana.com/mods/171642",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171642",
+   "title": "Fortnite pack",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "peely",
+   "mdl": "models/player/custom_player/caleon1/peely/peely.mdl",
+   "name": "Fortnite pack: peely",
+   "url": "https://gamebanana.com/mods/171642",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171642",
+   "title": "Fortnite pack",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "scoundrel",
+   "mdl": "models/player/custom_player/caleon1/scoundrel/scoundrel.mdl",
+   "name": "Fortnite pack: scoundrel",
+   "url": "https://gamebanana.com/mods/171642",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb254627",
+   "title": "Velvet Crowe",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "velvet_crowe",
+   "mdl": "models/player/custom_player/kolka/velvet_crowe/velvet_crowe.mdl",
+   "name": "Velvet Crowe",
+   "url": "https://gamebanana.com/mods/254627",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171971",
+   "title": "Random Anime Cartoon Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "mega_man",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/mega_man/mega_man_v1.mdl",
+   "name": "Random Anime Cartoon Pack #2: mega_man_v1",
+   "url": "https://gamebanana.com/mods/171971",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171971",
+   "title": "Random Anime Cartoon Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "igor",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/persona/igor/igor_v1.mdl",
+   "name": "Random Anime Cartoon Pack #2: igor_v1",
+   "url": "https://gamebanana.com/mods/171971",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171971",
+   "title": "Random Anime Cartoon Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tohru",
+   "mdl": "models/player/custom_player/legacy/gxp/anime/tohru_kobayashi/tohru_v1.mdl",
+   "name": "Random Anime Cartoon Pack #2: tohru_v1",
+   "url": "https://gamebanana.com/mods/171971",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171957",
+   "title": "Skeletons",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bloody_skeleton",
+   "mdl": "models/player/custom_player/eminem/skeleton/bloody_skeleton.mdl",
+   "name": "Skeletons: bloody_skeleton",
+   "url": "https://gamebanana.com/mods/171957",
+   "mode": "ownarms",
+   "drop_materials": [
+    "invisible"
+   ]
+  },
+  {
+   "id": "gb171957",
+   "title": "Skeletons",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "evil_skeleton",
+   "mdl": "models/player/custom_player/eminem/skeleton/evil_skeleton.mdl",
+   "name": "Skeletons: evil_skeleton",
+   "url": "https://gamebanana.com/mods/171957",
+   "mode": "ownarms",
+   "drop_materials": [
+    "invisible"
+   ]
+  },
+  {
+   "id": "gb171952",
+   "title": "BM:S - Zombie Pack",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zombie_guard",
+   "mdl": "models/player/custom_player/eminem/bms/zombie_guard/zombie_guard.mdl",
+   "name": "BM:S - Zombie Pack: zombie_guard",
+   "url": "https://gamebanana.com/mods/171952",
+   "mode": "ownarms",
+   "drop_materials": [
+    "w_ct_fbi_glove"
+   ]
+  },
+  {
+   "id": "gb171952",
+   "title": "BM:S - Zombie Pack",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zombie_hev",
+   "mdl": "models/player/custom_player/eminem/bms/zombie_hev/zombie_hev.mdl",
+   "name": "BM:S - Zombie Pack: zombie_hev",
+   "url": "https://gamebanana.com/mods/171952",
+   "mode": "ownarms",
+   "drop_materials": [
+    "w_ct_fbi_glove"
+   ]
+  },
+  {
+   "id": "gb171952",
+   "title": "BM:S - Zombie Pack",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zombie_scientist",
+   "mdl": "models/player/custom_player/eminem/bms/zombie_scientist/zombie_scientist.mdl",
+   "name": "BM:S - Zombie Pack: zombie_scientist",
+   "url": "https://gamebanana.com/mods/171952",
+   "mode": "ownarms",
+   "drop_materials": [
+    "w_ct_fbi_glove"
+   ]
+  },
+  {
+   "id": "gb378368",
+   "title": "L4D2 Special Infected pack",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "boomer",
+   "mdl": "models/player/kodua/infected/boomer_v2.mdl",
+   "name": "L4D2 Special Infected pack: boomer_v2",
+   "url": "https://gamebanana.com/mods/378368",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb378368",
+   "title": "L4D2 Special Infected pack",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "boomette",
+   "mdl": "models/player/kodua/infected/boomette.mdl",
+   "name": "L4D2 Special Infected pack: boomette",
+   "url": "https://gamebanana.com/mods/378368",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171736",
+   "title": "Octodad",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "octodad_tuxedo",
+   "mdl": "models/player/custom_player/kuristaja/octodad/octodad_tuxedo.mdl",
+   "name": "Octodad: octodad_tuxedo",
+   "url": "https://gamebanana.com/mods/171736",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171729",
+   "title": "Rocket Raccoon",
+   "author": "panf3",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "rocket_raccoon_red",
+   "mdl": "models/player/custom_player/stenli/rocket_raccoon_red.mdl",
+   "name": "Rocket Raccoon: rocket_raccoon_red",
+   "url": "https://gamebanana.com/mods/171729",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171717",
+   "title": "The New 52 Flash pack",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "flash",
+   "mdl": "models/player/custom_player/kodua/flash52/flash.mdl",
+   "name": "The New 52 Flash pack: flash",
+   "url": "https://gamebanana.com/mods/171717",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171983",
+   "title": "Kantai Collection Hibiki",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "hibiki",
+   "mdl": "models/player/custom_player/toppiofficial/kancolle/hibiki_fix.mdl",
+   "name": "Kantai Collection Hibiki",
+   "url": "https://gamebanana.com/mods/171983",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171659",
+   "title": "Xmas skins red and blue.",
+   "author": "LnG-",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tm_tomte",
+   "mdl": "models/player/tomte/tm_tomte.mdl",
+   "name": "Xmas skins red and blue.",
+   "url": "https://gamebanana.com/mods/171659",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172008",
+   "title": "Kurumi Tokisaki [From Date A Live]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kuangsan",
+   "mdl": "models/player/custom_player/bbs_93x_net_2015/kuangsan/update_2015_11_05/kuangsan.mdl",
+   "name": "Kurumi Tokisaki [From Date A Live]",
+   "url": "https://gamebanana.com/mods/172008",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171979",
+   "title": "Remilia Scarlet Touhou",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "remilia",
+   "mdl": "models/player/custom_player/toppiofficial/touhou/toppi/remilia.mdl",
+   "name": "Remilia Scarlet Touhou",
+   "url": "https://gamebanana.com/mods/171979",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171978",
+   "title": "Flandre Scarlet Touhou",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "flandre",
+   "mdl": "models/player/custom_player/toppiofficial/touhou/toppi/flandre.mdl",
+   "name": "Flandre Scarlet Touhou",
+   "url": "https://gamebanana.com/mods/171978",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171661",
+   "title": "Isaac Clarke Security Suit",
+   "author": "Darnias",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "isaac_riot",
+   "mdl": "models/player/custom_player/darnias/isaac_riot.mdl",
+   "name": "Isaac Clarke Security Suit: isaac_riot",
+   "url": "https://gamebanana.com/mods/171661",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171661",
+   "title": "Isaac Clarke Security Suit",
+   "author": "Darnias",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "isaac_zealot",
+   "mdl": "models/player/custom_player/darnias/isaac_zealot.mdl",
+   "name": "Isaac Clarke Security Suit: isaac_zealot",
+   "url": "https://gamebanana.com/mods/171661",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171625",
+   "title": "Marauder Doom Eternal",
+   "author": "Ventoz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "marauder",
+   "mdl": "models/player/custom_player/ventoz/marauder/marauder.mdl",
+   "name": "Marauder Doom Eternal",
+   "url": "https://gamebanana.com/mods/171625",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb385871",
+   "title": "Anime Girl (from call of duty mobile)",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "anime_girl",
+   "mdl": "models/player/custom_player/kolka/anime_girl/anime_girl.mdl",
+   "name": "Anime Girl (from call of duty mobile)",
+   "url": "https://gamebanana.com/mods/385871",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb341424",
+   "title": "Seiran - Touhou - Nikumuni",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "seiran_u1",
+   "mdl": "models/player/custom_player/toppiofficial/touhou/seiran_u1.mdl",
+   "name": "Seiran - Touhou - Nikumuni",
+   "url": "https://gamebanana.com/mods/341424",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402579",
+   "title": "Chucky",
+   "author": "Kaesar",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "chucky",
+   "mdl": "models/player/custom_player/legacy/chucky/chucky.mdl",
+   "name": "Chucky",
+   "url": "https://gamebanana.com/mods/402579",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172014",
+   "title": "Kotori Itsuka",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "qinli",
+   "mdl": "models/player/custom_player/monsterko/qinli/qinli.mdl",
+   "name": "Kotori Itsuka",
+   "url": "https://gamebanana.com/mods/172014",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171993",
+   "title": "Ayanami Azur Lane Crosswave",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "ayanami",
+   "mdl": "models/player/custom_player/toppiofficial/azurlane/ayanami_v2.mdl",
+   "name": "Ayanami Azur Lane Crosswave: ayanami_v2",
+   "url": "https://gamebanana.com/mods/171993",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171663",
+   "title": "Sailor Moon CS:GO",
+   "author": "Natalya",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "sailor_moon",
+   "mdl": "models/player/natalya/sailor_moon/sailor_moon.mdl",
+   "name": "Sailor Moon CS:GO",
+   "url": "https://gamebanana.com/mods/171663",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172003",
+   "title": "Black Rock Shooter [From Black?Rock Shooter]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "brs",
+   "mdl": "models/maoling/player/custom_player/maoling/black_rock_shooter/brs/brs.mdl",
+   "name": "Black Rock Shooter [From Black?Rock Shooter]",
+   "url": "https://gamebanana.com/mods/172003",
+   "mode": "ownarms",
+   "possible_dupes": [
+    "insane_black_rock_shoote"
+   ]
+  },
+  {
+   "id": "gb171962",
+   "title": "Zeds pack",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "gore_fast",
+   "mdl": "models/player/kodua/gore_fast/gore_fast.mdl",
+   "name": "Zeds pack: gore_fast",
+   "url": "https://gamebanana.com/mods/171962",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171962",
+   "title": "Zeds pack",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "slasher",
+   "mdl": "models/player/kodua/slasher/slasher.mdl",
+   "name": "Zeds pack: slasher",
+   "url": "https://gamebanana.com/mods/171962",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb355911",
+   "title": "Koishi Komeiji - Touhou - Eboshi",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "koishi",
+   "mdl": "models/player/custom_player/toppiofficial/touhou_custom/koishi_fix1.mdl",
+   "name": "Koishi Komeiji - Touhou - Eboshi",
+   "url": "https://gamebanana.com/mods/355911",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb378113",
+   "title": "[Touhou Project] Daiyousei + arms",
+   "author": "nuclear silo",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "daiyousei",
+   "mdl": "models/player/custom_player/nuclearsilo/touhou/daiyousei/daiyousei.mdl",
+   "name": "[Touhou Project] Daiyousei + arms",
+   "url": "https://gamebanana.com/mods/378113",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb286732",
+   "title": "Nano girl sniper",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "nano_girl_sniper",
+   "mdl": "models/player/custom_player/kolka/nano_girl_sniper/nano_girl_sniper.mdl",
+   "name": "Nano girl sniper",
+   "url": "https://gamebanana.com/mods/286732",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171598",
+   "title": "Kate CS:GO PlayerModel",
+   "author": "C3ylon",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kate",
+   "mdl": "models/player/custom_player/ceylon/kate/kate.mdl",
+   "name": "Kate CS:GO PlayerModel",
+   "url": "https://gamebanana.com/mods/171598",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171710",
+   "title": "Tali'Zorah vas Normandy",
+   "author": "HekuT",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "talizorah",
+   "mdl": "models/player/custom_player/hekut/talizorah/talizorah.mdl",
+   "name": "Tali'Zorah vas Normandy",
+   "url": "https://gamebanana.com/mods/171710",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171638",
+   "title": "Kirbys Robber",
+   "author": "skillerzz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kirbys_robber2",
+   "mdl": "models/player/custom_player/kirby/kirbys_robber/kirbys_robber2.mdl",
+   "name": "Kirbys Robber",
+   "url": "https://gamebanana.com/mods/171638",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171966",
+   "title": "Hellknight (DOOM 2016)",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "hellknight",
+   "mdl": "models/player/custom_player/kodua/doom2016/hellknight.mdl",
+   "name": "Hellknight (DOOM 2016)",
+   "url": "https://gamebanana.com/mods/171966",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171972",
+   "title": "CS:S Prisoners Pack",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "t_leet_orange",
+   "mdl": "models/player/custom_player/eminem/css/t_leet_orange/t_leet_orange.mdl",
+   "name": "CS:S Prisoners Pack: t_leet_orange",
+   "url": "https://gamebanana.com/mods/171972",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171972",
+   "title": "CS:S Prisoners Pack",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "t_phoenix_orange",
+   "mdl": "models/player/custom_player/eminem/css/t_phoenix_orange/t_phoenix_orange.mdl",
+   "name": "CS:S Prisoners Pack: t_phoenix_orange",
+   "url": "https://gamebanana.com/mods/171972",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb305801",
+   "title": "UmbrellaForce2 CS:GO PlayerModel",
+   "author": "C3ylon",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "umbrellaforce2",
+   "mdl": "models/player/custom_player/ceylon/cs/zombieforce2/umbrellaforce2.mdl",
+   "name": "UmbrellaForce2 CS:GO PlayerModel",
+   "url": "https://gamebanana.com/mods/305801",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171654",
+   "title": "Gingerbread Mens (Killing Floor 2)",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "xmas_gorefast",
+   "mdl": "models/player/custom_player/kodua/xmas_gorefast/xmas_gorefast.mdl",
+   "name": "Gingerbread Mens (Killing Floor 2)",
+   "url": "https://gamebanana.com/mods/171654",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171969",
+   "title": "Bioshock Infinite Pack #1",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_fitzroy",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/daisy_fitzroy/fitzroy_v1f.mdl",
+   "name": "Bioshock Infinite Pack #1: fitzroy_v1f",
+   "url": "https://gamebanana.com/mods/171969",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171969",
+   "title": "Bioshock Infinite Pack #1",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_robert",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/robert_lutece/robert_v1.mdl",
+   "name": "Bioshock Infinite Pack #1: robert_v1",
+   "url": "https://gamebanana.com/mods/171969",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171969",
+   "title": "Bioshock Infinite Pack #1",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_rosalind",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/rosalind_lutece/rosalind_v1.mdl",
+   "name": "Bioshock Infinite Pack #1: rosalind_v1",
+   "url": "https://gamebanana.com/mods/171969",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172024",
+   "title": "Girl IA",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "ia",
+   "mdl": "models/player/custom_player/bbs_93x_net_2015/girl_ia/update_2015_11_05/ia.mdl",
+   "name": "Girl IA",
+   "url": "https://gamebanana.com/mods/172024",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171996",
+   "title": "Barbara (Genshin Impact)",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "barbara",
+   "mdl": "models/player/custom_player/toppiofficial/genshin/barbara.mdl",
+   "name": "Barbara (Genshin Impact)",
+   "url": "https://gamebanana.com/mods/171996",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172021",
+   "title": "Fox Miku",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "fox_miku",
+   "mdl": "models/player/custom_player/bbs_93x_net_2015/fox_miku/update_2015_11_29/fox_miku_hotfix.mdl",
+   "name": "Fox Miku",
+   "url": "https://gamebanana.com/mods/172021",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171688",
+   "title": "JackFrost (Killing Floor)",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "snowman2",
+   "mdl": "models/player/custom_player/kodua/snowman/snowman2.mdl",
+   "name": "JackFrost (Killing Floor)",
+   "url": "https://gamebanana.com/mods/171688",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171677",
+   "title": "Grinch Pack",
+   "author": "Kaesar",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "grinch_red",
+   "mdl": "models/player/custom_player/legacy/grinch_red/grinch_red.mdl",
+   "name": "Grinch Pack",
+   "url": "https://gamebanana.com/mods/171677",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171985",
+   "title": "Sucrose / Genshin Impact",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "sucrose",
+   "mdl": "models/player/custom_player/toppiofficial/genshin/sucrose.mdl",
+   "name": "Sucrose / Genshin Impact",
+   "url": "https://gamebanana.com/mods/171985",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171622",
+   "title": "cForce CT",
+   "author": "skillerzz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "cforce",
+   "mdl": "models/player/custom_player/kirby/cforce/cforce.mdl",
+   "name": "cForce CT",
+   "url": "https://gamebanana.com/mods/171622",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171640",
+   "title": "Marcus Reed",
+   "author": "HekuT",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "marcusreed",
+   "mdl": "models/player/custom_player/hekut/marcusreed/marcusreed.mdl",
+   "name": "Marcus Reed",
+   "url": "https://gamebanana.com/mods/171640",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171657",
+   "title": "Dingodile",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "dingodile",
+   "mdl": "models/player/custom_player/caleon1/dingodile/dingodile.mdl",
+   "name": "Dingodile",
+   "url": "https://gamebanana.com/mods/171657",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171958",
+   "title": "Failed FEV subject",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "fev_failed_subj",
+   "mdl": "models/player/custom_player/kodua/ffs/fev_failed_subj.mdl",
+   "name": "Failed FEV subject",
+   "url": "https://gamebanana.com/mods/171958",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_ddevil",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/clown_devil/ddevil_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: ddevil_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_slate",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/cornelius_slate/slate_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: slate_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_townman",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/man1/townman_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: townman_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_suitman",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/man2/suitman_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: suitman_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_silence",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/boy_of_silence/silence_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: silence_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_comstock",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/comstock/comstock_v1f.mdl",
+   "name": "Bioshock Infinite Pack #2: comstock_v1f",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_soldier3",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/founder_soldier3/soldier3_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: soldier3_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_beast",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/founder_soldier_beast/beast_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: beast_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_moc",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/man_of_crow/moc_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: moc_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171684",
+   "title": "Umbrella Leet",
+   "author": "skillerzz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "umbrella_leet3",
+   "mdl": "models/player/custom_player/kirby/umbrella_leet/umbrella_leet3.mdl",
+   "name": "Umbrella Leet",
+   "url": "https://gamebanana.com/mods/171684",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171690",
+   "title": "Venom",
+   "author": "skillerzz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "venom_small",
+   "mdl": "models/player/custom_player/kirby/venom/venom_small.mdl",
+   "name": "Venom",
+   "url": "https://gamebanana.com/mods/171690",
+   "mode": "ownarms",
+   "possible_dupes": [
+    "venom"
+   ]
+  },
+  {
+   "id": "gb171967",
+   "title": "Eliminator",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "eliminator",
+   "mdl": "models/player/custom_player/kodua/eliminator/eliminator.mdl",
+   "name": "Eliminator",
+   "url": "https://gamebanana.com/mods/171967",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171680",
+   "title": "Bunny Girl CS:GO",
+   "author": "Natalya",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bunny_girl",
+   "mdl": "models/player/custom_player/natalya/hhp227/bunny-girl.mdl",
+   "name": "Bunny Girl CS:GO",
+   "url": "https://gamebanana.com/mods/171680",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172007",
+   "title": "Kanzaki Ranko [From The iDOLM@STER]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kanzaki",
+   "mdl": "models/player/custom_player/maoling/idolm@ster/kanzaki_ranko/kanzaki.mdl",
+   "name": "Kanzaki Ranko [From The iDOLM@STER]",
+   "url": "https://gamebanana.com/mods/172007",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb295227",
+   "title": "Kamikaze - Kancolle",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kamikaze",
+   "mdl": "models/player/custom_player/toppiofficial/kancolle/kamikaze.mdl",
+   "name": "Kamikaze - Kancolle",
+   "url": "https://gamebanana.com/mods/295227",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172001",
+   "title": "Hoppou [From Kantai Collection]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "hoppou",
+   "mdl": "models/player/custom_player/bbs_93x_net_2015/hoppou/update_2015_12_27/hoppou.mdl",
+   "name": "Hoppou [From Kantai Collection]",
+   "url": "https://gamebanana.com/mods/172001",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb397455",
+   "title": "Rize (from tokyo ghoul)",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "rize",
+   "mdl": "models/player/custom_player/kolka/rize/rize.mdl",
+   "name": "Rize (from tokyo ghoul)",
+   "url": "https://gamebanana.com/mods/397455",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171650",
+   "title": "Egypt mummy",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "mummy",
+   "mdl": "models/player/custom_player/caleon1/mummy/mummy.mdl",
+   "name": "Egypt mummy",
+   "url": "https://gamebanana.com/mods/171650",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402585",
+   "title": "Summer Freak",
+   "author": "Kaesar",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "summer_freak",
+   "mdl": "models/player/custom_player/legacy/summer_freak/summer_freak.mdl",
+   "name": "Summer Freak",
+   "url": "https://gamebanana.com/mods/402585",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb469920",
+   "title": "Cameraman [CSGO]",
+   "author": "Levchik",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "cameraman",
+   "mdl": "models/player/custom_player/csgo/cameraman_ported_lev/cameraman_ported_csgo.mdl",
+   "name": "Cameraman [CSGO]",
+   "url": "https://gamebanana.com/mods/469920",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb405406",
+   "title": "Models pack for maniac server",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "genessa",
+   "mdl": "models/player/custom_player/kolka/genessa/genessa.mdl",
+   "name": "Models pack for maniac server: genessa",
+   "url": "https://gamebanana.com/mods/405406",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb405406",
+   "title": "Models pack for maniac server",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "okina",
+   "mdl": "models/player/custom_player/kolka/okina/okina.mdl",
+   "name": "Models pack for maniac server: okina",
+   "url": "https://gamebanana.com/mods/405406",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb405406",
+   "title": "Models pack for maniac server",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "steve_harrington",
+   "mdl": "models/player/custom_player/kolka/steve_harrington/steve_harrington.mdl",
+   "name": "Models pack for maniac server: steve_harrington",
+   "url": "https://gamebanana.com/mods/405406",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb654957",
+   "title": "demonessmiku+arms",
+   "author": "Z0rcH",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "demonessmiku3",
+   "mdl": "models/player/custom_player/olaf/miku/demonessmiku2/demonessmiku3.mdl",
+   "name": "demonessmiku+arms",
+   "url": "https://gamebanana.com/mods/654957",
+   "mode": "ownarms",
+   "skip_reason": "underage-looking character in a revealing outfit"
+  },
+  {
+   "id": "gb358005",
+   "title": "Dying Light - Zombie FIX",
+   "author": "Night Fighter",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "voleteile",
+   "mdl": "models/player/custom_player/night_fighter/dying_light/voleteile.mdl",
+   "name": "Dying Light - Zombie FIX",
+   "url": "https://gamebanana.com/mods/358005",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb368830",
+   "title": "Skullomania (From Fighting EX Layer)",
+   "author": "kolkazadrot",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "skullomania",
+   "mdl": "models/player/custom_player/kolka/skullomania/skullomania.mdl",
+   "name": "Skullomania (From Fighting EX Layer)",
+   "url": "https://gamebanana.com/mods/368830",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171591",
+   "title": "Candyman(+arms)",
+   "author": "Wcsnik",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "candyman_pm",
+   "mdl": "models/player/custom_player/llblaze/candyman_pm.mdl",
+   "name": "Candyman(+arms)",
+   "url": "https://gamebanana.com/mods/171591",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb435246",
+   "title": "Zombie Korin CS:GO",
+   "author": "wknd",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "miamikorin_zombie",
+   "mdl": "models/player/slow/miamikorin_zombie_v2/miamikorin_zombie.mdl",
+   "name": "Zombie Korin CS:GO",
+   "url": "https://gamebanana.com/mods/435246",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172012",
+   "title": "Haku Wedding Dress",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "haku",
+   "mdl": "models/player/custom_player/monsterko/haku_wedding_dress/haku_v3.mdl",
+   "name": "Haku Wedding Dress",
+   "url": "https://gamebanana.com/mods/172012",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb333835",
+   "title": "Popp QTpi | Xenoblade",
+   "author": "ToppiToppi",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "poppi_qtpi",
+   "mdl": "models/player/custom_player/toppiofficial/xenoblade/poppi_qtpi.mdl",
+   "name": "Popp QTpi | Xenoblade",
+   "url": "https://gamebanana.com/mods/333835",
+   "mode": "ownarms",
+   "skip_reason": "underage-looking character in a revealing outfit"
+  },
+  {
+   "id": "gb171998",
+   "title": "Felix from Re:zero",
+   "author": "Owston",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "felixtrap3",
+   "mdl": "models/player/custom_player/owston/rezero/felixtrap3.mdl",
+   "name": "Felix from Re:zero",
+   "url": "https://gamebanana.com/mods/171998",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171960",
+   "title": "Fleshpound",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "fleshpound",
+   "mdl": "models/player/custom_player/kodua/fleshpoundv2/fleshpound.mdl",
+   "name": "Fleshpound: fleshpound",
+   "url": "https://gamebanana.com/mods/171960",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171961",
+   "title": "Scrake (Killing Floor 2)",
+   "author": "Kodua",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "scrake",
+   "mdl": "models/player/custom_player/kodua/scrake/scrake.mdl",
+   "name": "Scrake (Killing Floor 2): scrake",
+   "url": "https://gamebanana.com/mods/171961",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171953",
+   "title": "Walrider - Outlast",
+   "author": "Ic3dM4n",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "walrider",
+   "mdl": "models/player/custom_player/ic3d/outlast/walrider/walrider.mdl",
+   "name": "Walrider - Outlast",
+   "url": "https://gamebanana.com/mods/171953",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172004",
+   "title": "Kirito [From Sword Art Online]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "kirito",
+   "mdl": "models/player/custom_player/cg/kirito/kirito.mdl",
+   "name": "Kirito [From Sword Art Online]",
+   "url": "https://gamebanana.com/mods/172004",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171620",
+   "title": "Nemesis Resident Evil 3 RMK",
+   "author": "Owston",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "nemesis_remake1",
+   "mdl": "models/player/custom_player/owston/re3/nemesis/nemesis_remake1.mdl",
+   "name": "Nemesis Resident Evil 3 RMK",
+   "url": "https://gamebanana.com/mods/171620",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171632",
+   "title": "L4D Tank",
+   "author": "Caleon1",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "l4d2_tank",
+   "mdl": "models/player/custom_player/caleon1/l4d2_tank/l4d2_tank.mdl",
+   "name": "L4D Tank",
+   "url": "https://gamebanana.com/mods/171632",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171951",
+   "title": "El Gigante - RE4",
+   "author": "CZE|EMINEM",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "el_gigante",
+   "mdl": "models/player/eminem/resident_evil_4/el_gigante.mdl",
+   "name": "El Gigante - RE4",
+   "url": "https://gamebanana.com/mods/171951",
+   "mode": "ownarms",
+   "skip_reason": "not a ValveBiped skeleton (no head bone)"
+  },
+  {
+   "id": "gb320979",
+   "title": "hachishaku sama",
+   "author": "Angel Queen",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "hachishaku_sama",
+   "mdl": "models/player/custom_player/angelqueen_models/hachishaku_sama/hachishaku_sama_zombie-2.mdl",
+   "name": "hachishaku sama",
+   "url": "https://gamebanana.com/mods/320979",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171668",
+   "title": "Thug Leet",
+   "author": "skillerzz",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "leetkumla",
+   "mdl": "models/player/custom_player/kirby/leetkumla/leetkumla.mdl",
+   "name": "Thug Leet",
+   "url": "https://gamebanana.com/mods/171668",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb460567",
+   "title": "Handicapped jungle raider",
+   "author": "CZE|EMINEM",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tm_jungle_raider_variant",
+   "mdl": "models/player/custom_player/eminem/handicapped/tm_jungle_raider_varianta.mdl",
+   "name": "Handicapped jungle raider",
+   "url": "https://gamebanana.com/mods/460567",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171943",
+   "title": "Santa Coming To Town",
+   "author": "A R E Z",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tm_leet_variantb",
+   "mdl": "models/player/custom_player/legacy/tm_leet_variantb.mdl",
+   "name": "Santa Coming To Town: tm_leet_variantb",
+   "url": "https://gamebanana.com/mods/171943",
+   "mode": "ownarms",
+   "skip_reason": "Santa on a large sleigh mesh, not a usable player model"
+  },
+  {
+   "id": "gb171670",
+   "title": "Christmas Zoey",
+   "author": "Natalya",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "zoey_christmas",
+   "mdl": "models/player/natalya/zoeys/zoey_christmas.mdl",
+   "name": "Christmas Zoey",
+   "url": "https://gamebanana.com/mods/171670",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "guard3",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/guard3/guard3.mdl",
+   "name": "Jailbreak pack: guard3",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb402587",
+   "title": "Jailbreak pack",
+   "author": "Kuristaja",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "prisoner3",
+   "mdl": "models/player/custom_player/kuristaja/jailbreak/prisoner3/prisoner3.mdl",
+   "name": "Jailbreak pack: prisoner3",
+   "url": "https://gamebanana.com/mods/402587",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171661",
+   "title": "Isaac Clarke Security Suit",
+   "author": "Darnias",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "isaac_soldier",
+   "mdl": "models/player/custom_player/darnias/isaac_soldier.mdl",
+   "name": "Isaac Clarke Security Suit: isaac_soldier",
+   "url": "https://gamebanana.com/mods/171661",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171661",
+   "title": "Isaac Clarke Security Suit",
+   "author": "Darnias",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "isaac_triage",
+   "mdl": "models/player/custom_player/darnias/isaac_triage.mdl",
+   "name": "Isaac Clarke Security Suit: isaac_triage",
+   "url": "https://gamebanana.com/mods/171661",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171727",
+   "title": "Server-Side ADMIN skins",
+   "author": "VJScope",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tm_janette_t",
+   "mdl": "models/player/puliukot/admin_janette/tm_janette_t.mdl",
+   "name": "Server-Side ADMIN skins: tm_janette_t",
+   "url": "https://gamebanana.com/mods/171727",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171727",
+   "title": "Server-Side ADMIN skins",
+   "author": "VJScope",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "tm_konala_t",
+   "mdl": "models/player/puliukot/admin_konala/tm_konala_t.mdl",
+   "name": "Server-Side ADMIN skins: tm_konala_t",
+   "url": "https://gamebanana.com/mods/171727",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171711",
+   "title": "Server-Side ADMIN CT skins",
+   "author": "VJScope",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "ctm_scope_ct",
+   "mdl": "models/player/puliukot/admin_scope/ctm_scope_ct.mdl",
+   "name": "Server-Side ADMIN CT skins",
+   "url": "https://gamebanana.com/mods/171711",
+   "mode": "ownarms",
+   "possible_dupes": [
+    "server_side_admin_ct_ski"
+   ]
+  },
+  {
+   "id": "gb171604",
+   "title": "UmbrellaForce CS:GO PlayerModel",
+   "author": "C3ylon",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "umbrellaforce",
+   "mdl": "models/player/custom_player/ceylon/cs/zombieforce/umbrellaforce.mdl",
+   "name": "UmbrellaForce CS:GO PlayerModel",
+   "url": "https://gamebanana.com/mods/171604",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171636",
+   "title": "Heavy Zombie",
+   "author": "RuFa804",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "heavy_origin",
+   "mdl": "models/player/custom_player/kodua/zombie_heavy/heavy_origin.mdl",
+   "name": "Heavy Zombie",
+   "url": "https://gamebanana.com/mods/171636",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171975",
+   "title": "Big Head",
+   "author": "CZE|EMINEM",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bighead_fbi",
+   "mdl": "models/player/custom_player/eminem/big_head/ctm_fbi.mdl",
+   "name": "Big Head: ctm_fbi",
+   "url": "https://gamebanana.com/mods/171975",
+   "mode": "ownarms",
+   "skip_reason": "materials missing from the item: renders untextured white"
+  },
+  {
+   "id": "gb171975",
+   "title": "Big Head",
+   "author": "CZE|EMINEM",
+   "chosen": false,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bighead_pirate",
+   "mdl": "models/player/custom_player/eminem/big_head/tm_pirate.mdl",
+   "name": "Big Head: tm_pirate",
+   "url": "https://gamebanana.com/mods/171975",
+   "mode": "ownarms",
+   "skip_reason": "materials missing from the item: renders untextured white"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_f_soldier",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/female_f_soldier1/f_soldier_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: f_soldier_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171968",
+   "title": "Bioshock Infinite Pack #2",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_police",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/columbia_police/police_v1.mdl",
+   "name": "Bioshock Infinite Pack #2: police_v1",
+   "url": "https://gamebanana.com/mods/171968",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_cohen",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/sander_cohen/cohen_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: cohen_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171970",
+   "title": "Bioshock Infinite Pack #3",
+   "author": "gxp",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "bsi_doctor",
+   "mdl": "models/player/custom_player/legacy/gxp/bioshock/doctor/doctor_v1.mdl",
+   "name": "Bioshock Infinite Pack #3: doctor_v1",
+   "url": "https://gamebanana.com/mods/171970",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb371362",
+   "title": "Chocola Nekopara",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "chocola",
+   "mdl": "models/player/custom_player/toppiofficial/nekopara/chocola.mdl",
+   "name": "Chocola Nekopara",
+   "url": "https://gamebanana.com/mods/371362",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb371154",
+   "title": "Vanilla Nekopara",
+   "author": "ToppiToppi",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "vanilla",
+   "mdl": "models/player/custom_player/toppiofficial/nekopara/vanilla.mdl",
+   "name": "Vanilla Nekopara",
+   "url": "https://gamebanana.com/mods/371154",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb172020",
+   "title": "Coconut [From Nekopara]",
+   "author": "Monsterak",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "coconut",
+   "mdl": "models/player/custom_player/bbs_93x_net_2016/coconut/update_2016_12_30/coconut.mdl",
+   "name": "Coconut [From Nekopara]",
+   "url": "https://gamebanana.com/mods/172020",
+   "mode": "ownarms"
+  },
+  {
+   "id": "gb171992",
+   "title": "Shigeo Kageyama (Explosion Fellings and School)",
+   "author": "Owston",
+   "chosen": true,
+   "batch": 16,
+   "looked_at": 16,
+   "slug": "shigeyoschool",
+   "mdl": "models/player/custom_player/owston/mobpsycho/shigeyoschool.mdl",
+   "name": "Shigeo Kageyama (Explosion Fellings and School)",
+   "url": "https://gamebanana.com/mods/171992",
+   "mode": "ownarms"
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "dew",
+   "mdl": "models/player/dew.mdl",
+   "name": "DewRitos: dew",
+   "batch": 16,
+   "looked_at": 16,
+   "possible_dupes": [
+    "dew_custom"
+   ]
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "blue_dew",
+   "mdl": "models/player/blue_dew.mdl",
+   "name": "DewRitos: blue_dew",
+   "batch": 16,
+   "looked_at": 16
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "red_dew",
+   "mdl": "models/player/red_dew.mdl",
+   "name": "DewRitos: red_dew",
+   "batch": 16,
+   "looked_at": 16
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "orange_dew",
+   "mdl": "models/player/orange_dew.mdl",
+   "name": "DewRitos: orange_dew",
+   "batch": 16,
+   "looked_at": 16
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "cool_ranch",
+   "mdl": "models/player/coolranch.mdl",
+   "name": "DewRitos: coolranch",
+   "batch": 16,
+   "note": "the chips are separate pieces on bones CS2 lacks: they float loose around the bag (skink52 keeps them, 6 Nov)",
+   "looked_at": 16
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "customritos",
+   "mdl": "models/player/customritos.mdl",
+   "name": "DewRitos: customritos",
+   "batch": 16,
+   "note": "the chips are separate pieces on bones CS2 lacks: they float loose around the bag (skink52 keeps them, 6 Nov)",
+   "looked_at": 16
+  },
+  {
+   "id": 232539187,
+   "title": "DewRitos Playermodels",
+   "author": "ellie",
+   "chosen": true,
+   "slug": "dew_custom",
+   "mdl": "models/player/dew_custom.mdl",
+   "name": "DewRitos: dew_custom",
+   "batch": 16,
+   "looked_at": 16,
+   "possible_dupes": [
+    "dew"
+   ]
+  },
+  {
+   "id": 3062759591,
+   "title": "Bird Citizen Playermodels + NPCs",
+   "author": "Serika",
+   "chosen": true,
+   "batch": 16,
+   "slug": "chicken_dude_hostile",
+   "mdl": "models/zekkriel/hostile/chickendude_b.mdl",
+   "name": "Bird Citizen: chicken dude (hostile)",
+   "fun": true,
+   "looked_at": 16,
+   "distinct": true
+  },
+  {
+   "id": 3062759591,
+   "title": "Bird Citizen Playermodels + NPCs",
+   "author": "Serika",
+   "chosen": true,
+   "batch": 16,
+   "slug": "crow_dude_hostile",
+   "mdl": "models/zekkriel/hostile/crowdude_b.mdl",
+   "name": "Bird Citizen: crow dude (hostile)",
+   "fun": true,
+   "looked_at": 16,
+   "distinct": true
+  },
+  {
+   "id": 3062759591,
+   "title": "Bird Citizen Playermodels + NPCs",
+   "author": "Serika",
+   "chosen": true,
+   "batch": 16,
+   "slug": "duck_dude_hostile",
+   "mdl": "models/zekkriel/hostile/duckdude_b.mdl",
+   "name": "Bird Citizen: duck dude (hostile)",
+   "fun": true,
+   "looked_at": 16,
+   "distinct": true
+  },
+  {
+   "id": 3062759591,
+   "title": "Bird Citizen Playermodels + NPCs",
+   "author": "Serika",
+   "chosen": true,
+   "batch": 16,
+   "slug": "pigeon_dude_hostile",
+   "mdl": "models/zekkriel/hostile/pigeondude_b.mdl",
+   "name": "Bird Citizen: pigeon dude (hostile)",
+   "fun": true,
+   "looked_at": 16,
+   "distinct": true
+  },
+  {
+   "id": 3062759591,
+   "title": "Bird Citizen Playermodels + NPCs",
+   "author": "Serika",
+   "chosen": true,
+   "batch": 16,
+   "slug": "seagull_dude_hostile",
+   "mdl": "models/zekkriel/hostile/seagulldude_b.mdl",
+   "name": "Bird Citizen: seagull dude (hostile)",
+   "fun": true,
+   "looked_at": 16,
+   "distinct": true
   }
  ]
 }
