@@ -92,6 +92,11 @@ tick late, but it can't miss a release. A missed release would leave a thruster 
 - `GiveNamedItem("weapon_knife")` / `"weapon_knife_t"` gives the player's inventory (loadout) knife, not the default one
   (skink52, cs16, 6 Dec 2026), so a script can't force the default knife back that way. cs16 gives `weapon_knife_css` (the Classic
   Knife) instead, with its vdata model swapped; whether CS2 gives that class as itself is not yet seen in game.
+- Spawn loadouts from `OnPlayerReset` alone can miss the map's first round: players who spawn while the map loads may do so before the
+  point_script is active, so no `OnPlayerReset` reaches the script for them (skink52: mg_balistic_course players often had no knife,
+  "especially in the first round", 14 Dec 2026; cause inferred, not yet seen in game). `tools/coursefinish.js` also sweeps every live player
+  0.5 / 2 / 5 s after round start and script start, giving the knife only to those without one. The pipeline's `SPAWN_EQUIP_JS`
+  (`gen_script.py`) has no such sweep yet.
 - There's no setter for a player's speed multiplier. Ground speed is set through velocity (above); servers running CounterStrikeSharp can
   use a plugin that sets `VelocityModifier` instead.
 
