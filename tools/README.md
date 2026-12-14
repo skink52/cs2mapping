@@ -100,7 +100,7 @@ steps aren't stage D passes: use `run_pass.py`.
 
 | File | Step / pass | What it does |
 |---|---|---|
-| `gen_script.py` | (end of stage C) | Builds `maps/scripts/<addon>_io.js`: `Cmd_`, `Score_`, `Speed_`, `Gravity_`, `Item_`/`ItemAll_` inputs, spawn equips, physics pushing, plus `push_tail.js` for push zones (`PushIn_`/`PushOut_`) |
+| `gen_script.py` | (end of stage C) | Builds `maps/scripts/<addon>_io.js`: `Cmd_`, `Score_`, `Speed_`, `Gravity_`, `Item_`/`ItemAll_` inputs, spawn equips (with a round-start sweep for players who got no `OnPlayerReset`), physics pushing, plus `push_tail.js` for push zones (`PushIn_`/`PushOut_`) |
 | `push_tail.js` | `push` | The trigger_push half of the generated io script (holds CS:GO "set speed" pushes, max 3500); appended by gen_script.py |
 | `gravity.py` | `gravity` | trigger_gravity → trigger_multiple + script `Gravity_<scale>`; stage D patches the existing `_io.js` |
 | `roundend.py` | `roundend` (D) | game_round_end EndRound_* → script `RoundEnd_<n>_<Draw|T|CT>` (FireWinCondition on an info_map_parameters, `port_map_params` added if none; fallback kills the losing team and runs the clock out; OnRoundEnded outputs fired from the script); player_weaponstrip Strip → script `WeaponStrip`. Both entities removed. Autoport runs it when the VMF has either class |

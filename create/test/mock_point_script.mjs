@@ -647,7 +647,7 @@ const api = {
   hudIds: () => hudRef.size,     // distinct panel ids referenced so far (CS2's cap is 1024 per layout)
   fire: (name, ev) => fire(name, ev), input: (name, ev) => inputs[name] && safe('input ' + name, () => inputs[name](ev || {})),
   endRound: (team, reason) => endRound(team, reason), get roundOver() { return roundOver; }, get rounds() { return rounds; },
-  connect: (slot, bot, team) => connect(slot, bot, team, false), disconnect: (c) => disconnect(c), teamChange: (c, t) => teamChange(c, t),
+  connect: (slot, bot, team, silent) => connect(slot, bot, team, !!silent), disconnect: (c) => disconnect(c), teamChange: (c, t) => teamChange(c, t),
   hurt: (victim, d) => hurt(victim, d),
 };
 if (kv.has('scenario')) {

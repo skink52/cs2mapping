@@ -65,7 +65,7 @@ random keys and before the think) and `check(api)` (at the end; returns failure 
 slots) get no random keys and are never picked for the random damage, chat or inputs. The api: `time`, `tick`, `players`, `ctrl(slot)`, `pawn(slot)`,
 `chat(slot, text)`, `keys(slot, mask)` (the held CSInputs), `hud(slot, panel)` (the Set of classes on), `fire(hook, ev)`, `input(name, ev)`,
 `endRound(team, reason)`, `roundOver`, `rounds`, `cvar(k)`, `cvars` (writable: e.g. a huge `mp_round_restart_delay` = CS2 never starts the next
-round), `connect`, `disconnect`, `teamChange`, `hurt`, `stats`, the enums `IN`, `RR`, `MT`, `ENUMS`, `flag(msg)`, `log(msg)`. Example:
+round), `connect(slot, bot, team, silent)` (`silent`: no OnPlayerConnect / OnPlayerReset, as for a player who spawned before the script was active), `disconnect`, `teamChange`, `hurt`, `stats`, the enums `IN`, `RR`, `MT`, `ENUMS`, `flag(msg)`, `log(msg)`. Example:
 `projects/ironframe-cs2/test/mock_flows.mjs` (chat commands, garage keys, round end, podium text read back from glyph classes).
 `Pawn.Reset()` is modelled (a dead pawn comes back with OnPlayerReset).
 

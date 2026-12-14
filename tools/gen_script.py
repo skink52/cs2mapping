@@ -63,27 +63,50 @@ def _build(mapname, script_name, push=None, commands=None, scores=None, speeds=N
 SPAWN_EQUIP_JS = r'''// ---------------------------------------------------------------- spawn equips (game_player_equip without "Use Only")
 // CS:GO ran these on every spawn ("Strip First" = start with nothing but their items). CS2 doesn't, so each (re)spawning
 // player is handled one tick after OnPlayerReset (after CS2 has handed out its default loadout).
+// Players who spawn while the map loads may do so before this script is active, so no OnPlayerReset reaches it for them
+// (first round). So 0.5, 2 and 5 s after round start and script start, every live player not equipped since then is too.
 /** @type {{ strip: boolean, items: string[] }[]} */
 const SPAWN_EQUIPS = __EQUIPS__;
+const EQUIP_SWEEPS = [0.5, 2, 5];
 /** @type {Set<CSPlayerPawn>} */
 const spawnQueue = new Set();
+/** @type {Map<CSPlayerPawn, number>} game time each pawn was last equipped */
+const equippedAt = new Map();
+let sweepBase = 0, sweepNext = 0;
+function spawnEquip(pawn) {
+    for (const eq of SPAWN_EQUIPS) {
+        if (eq.strip) pawn.DestroyWeapons();
+        for (const item of eq.items) {
+            if (!item.startsWith("item_") && (item === "weapon_knife" ? pawn.FindWeaponBySlot(CSGearSlot.KNIFE) : pawn.FindWeapon(item))) continue;
+            pawn.GiveNamedItem(item, false);
+        }
+    }
+    equippedAt.set(pawn, Instance.GetGameTime());
+}
+function startEquipSweeps() { sweepBase = Instance.GetGameTime(); sweepNext = 0; wakeThink(); }
 Instance.OnPlayerReset(({ player }) => {
     if (player && player.IsValid()) { spawnQueue.add(player); wakeThink(); }
 });
+Instance.OnRoundStart(startEquipSweeps);
 THINKERS.push(() => {
     for (const pawn of spawnQueue) {
         spawnQueue.delete(pawn);
-        if (!pawn.IsValid() || !pawn.IsAlive()) continue;
-        for (const eq of SPAWN_EQUIPS) {
-            if (eq.strip) pawn.DestroyWeapons();
-            for (const item of eq.items) {
-                if (!item.startsWith("item_") && (item === "weapon_knife" ? pawn.FindWeaponBySlot(CSGearSlot.KNIFE) : pawn.FindWeapon(item))) continue;
-                pawn.GiveNamedItem(item, false);
-            }
+        if (pawn.IsValid() && pawn.IsAlive()) spawnEquip(pawn);
+    }
+    const now = Instance.GetGameTime();
+    while (sweepNext < EQUIP_SWEEPS.length && now >= sweepBase + EQUIP_SWEEPS[sweepNext]) {
+        sweepNext++;
+        for (const p of equippedAt.keys()) if (!p.IsValid()) equippedAt.delete(p);
+        for (let slot = 0; slot < 64; slot++) {
+            const pawn = Instance.GetPlayerController(slot)?.GetPlayerPawn();
+            if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) continue;
+            if ((equippedAt.get(pawn) ?? -Infinity) >= sweepBase - 2) continue;   // equipped at this round's spawn: leave pickups alone
+            spawnEquip(pawn);
         }
     }
-    return false;
-});'''
+    return sweepNext < EQUIP_SWEEPS.length;
+});
+startEquipSweeps();'''
 
 ITEMS_HEAD = '//   Item_<equip> / ItemAll_<equip>  replaces item_* (armour) in game_player_equips: CS2 crashes on map load with an item in a weapon slot'
 ITEMS_JS = r'''// ---------------------------------------------------------------- game_player_equip items (item_assaultsuit, item_kevlar...)
