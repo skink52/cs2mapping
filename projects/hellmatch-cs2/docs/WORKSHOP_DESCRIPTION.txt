@@ -25,7 +25,7 @@ A retro 90s-style deathmatch that runs inside one CS2 map. Up to 64 players, spl
 [h2]Controls[/h2]
 W A S D move (always running), Shift walk, mouse aim, Mouse 1 fire, E or Space use (doors, lifts, switches), R or Mouse 2 next weapon, F previous weapon. While watching: Mouse 1 / Mouse 2 change player, E or Space change arena. End-of-round vote: Mouse 1 free for all, Mouse 2 team deathmatch, E team elimination, R last man standing, F Boss Battle.
 Music too loud or too quiet? It follows the [b]Main Menu Music[/b] slider in the audio settings (snd_menumusic_volume).
-Chat commands (! or /): [b]!ffa !tdm !elim !lms !boss[/b] vote for the next mode while the ballot is up, [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!hud scores[/b] hide the game HUD while the scoreboard is open, [b]!spec[/b] watch other arenas, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
+Chat commands: [b]!ffa !tdm !elim !lms !boss[/b] vote for the next mode while the ballot is up, [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!hud scores[/b] hide the game HUD while the scoreboard is open, [b]!spec[/b] watch other arenas, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
 
 [h2]How it was made[/h2]
 The code (the map script, the level converter, the build tools) and most of the engineering were done with an AI coding assistant (Claude, by Anthropic), directed, tested and tuned by skink52. The four "GEN" music tracks were generated for this map (original, CC0). Everything else you see and hear is the Freedoom project's work, used under its BSD licence (below). Source code: https://github.com/skink52/cs2mapping/tree/main/projects/hellmatch-cs2

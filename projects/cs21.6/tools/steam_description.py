@@ -39,7 +39,6 @@ To try it: subscribe, then Play > Workshop Maps, and add bots (bot_quota 10).
 [/list]
 
 [h2]Chat commands[/h2]
-Every command works with ! or /.
 [list]
 [*][b]!help[/b]: the commands. [b]!buy[/b] opens the buy menu, [b]!buy <item>[/b] or [b]!<item>[/b] buys it, [b]!rebuy[/b] repeats your last buy.
 [*][b]!class[/b]: pick your player model again.

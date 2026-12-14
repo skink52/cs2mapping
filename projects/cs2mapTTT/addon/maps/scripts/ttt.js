@@ -1129,8 +1129,8 @@ Instance.OnPlayerChat(({ player, text }) => {
         if (chatLog.length > 20) chatLog.shift();
     } catch (e) { }
     const t = text.trim().toLowerCase();
-    if (t === "!rules" || t === "/rules") tell(player.GetPlayerSlot(), RULES, 15);
-    if (t === "!ttt" || t === "/ttt") tell(player.GetPlayerSlot(), "Tap E on a body = identify (Shift+E = covert, not announced). Hold E on a prop or body = carry (E drop, R throw). Hold F = shop (traitor/detective): W/S pick, E buy, F close. Tab = scoreboard. Traitors: aim at a trap and press E. !rules = rules." + (CONFIG.HIDE_NATIVE_HUD ? " Tap F = next weapon. Ctrl+F = chat for " + CONFIG.CHAT_HUD_TIME + "s." : ""), 12);
+    if (t === "!rules") tell(player.GetPlayerSlot(), RULES, 15);
+    if (t === "!ttt") tell(player.GetPlayerSlot(), "Tap E on a body = identify (Shift+E = covert, not announced). Hold E on a prop or body = carry (E drop, R throw). Hold F = shop (traitor/detective): W/S pick, E buy, F close. Tab = scoreboard. Traitors: aim at a trap and press E. !rules = rules." + (CONFIG.HIDE_NATIVE_HUD ? " Tap F = next weapon. Ctrl+F = chat for " + CONFIG.CHAT_HUD_TIME + "s." : ""), 12);
 });
 
 function think() {

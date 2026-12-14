@@ -630,10 +630,10 @@ function info(p, title, lines, foot, secs) {
 function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], "Hold the fire trench.", "Kill streaks earn better weapons.",
-    "[SHIFT+E] or /swap: change weapon."], "/infantry: swap over at once when out of the fight.");
+    "[SHIFT+E] or !swap: change weapon."], "!infantry: swap over at once when out of the fight.");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube.", "[E] at the plotting table, [WASD] to aim.", "[MOUSE 1] set target, [SPACE] fire.", "[E] at the ammo box for a round."],
-    "/mortar: swap over at once when out of the fight.");
-  if (role === "air") return info(p, "PILOT", ["/air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
+    "!mortar: swap over at once when out of the fight.");
+  if (role === "air") return info(p, "PILOT", ["!air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
     CONFIG.AIR_ENABLED ? "Volunteered. You're first in line for the next aircraft." : "No aircraft on this front yet.");
 }
 function banner(p, title, sub, secs) { hText(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }
@@ -2659,7 +2659,7 @@ function thinkPlayer(s, t, dt) {
         : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
         : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      /infantry   /mortar   /air   /roles");
+      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) {
@@ -2817,7 +2817,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
     if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
-    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or /swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
+    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or !swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
   }
 });
 // damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
@@ -2883,7 +2883,7 @@ Instance.OnBulletImpact(({ weapon, hitEntity }) => {
 Instance.OnPlayerChat(({ player, text }) => {
   if (!player) return;
   const s = player.GetPlayerSlot(); const p = claim(s, player);
-  const t = String(text || "").trim().toLowerCase().replace(/^[/]/, "!");     // "/mortar" works like "!mortar" (skink52, 1 Dec 2026)
+  const t = String(text || "").trim().toLowerCase();     // ! commands only: CounterStrikeSharp servers hide / lines from the map (skink52, 14 Dec 2026)
   const role = t === "!mortar" || t === "!artillery" ? "mortar" : t === "!infantry" || t === "!rifle" ? "infantry" : t === "!air" || t === "!pilot" ? "air" : "";
   if (role) {
     p.pref = role; roleCard(p, role);
@@ -2913,9 +2913,9 @@ Instance.OnPlayerChat(({ player, text }) => {
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
-    info(p, "COMBAT ROLES", ["/infantry    Riflemen  " + cnt(p.team, "infantry"), "/mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
-      CONFIG.AIR_ENABLED ? "/air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "/swap    Change weapon"],
-      "/ or ! both work. Air waits for your next death.");
+    info(p, "COMBAT ROLES", ["!infantry    Riflemen  " + cnt(p.team, "infantry"), "!mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
+      CONFIG.AIR_ENABLED ? "!air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap    Change weapon"],
+      "Air waits for your next death.");
   }
 });
 // radar square of a point on the overview (resource/overviews: pos_x/pos_y = CONFIG.RADAR x0/y0, 1024 px x scale = span), lettered A-P

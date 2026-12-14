@@ -107,8 +107,7 @@ You start in the briefing room with your orders, then move up to your post. Afte
 [b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires the twin guns, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use). Two lives per posting, then back to the trench. Rifles can bring you down.
 
 [h2]Chat commands[/h2]
-[code]/ or ! before any command
-!infantry  !rifle        infantry, at once (from a mortar pit)
+[code]!infantry  !rifle        infantry, at once (from a mortar pit)
 !mortar  !artillery      a mortar crew, at once (if a seat is free)
 !air  !pilot             the aerodrome, after your next death
 !random                  let the map choose your role

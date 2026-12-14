@@ -249,13 +249,13 @@ Instance.OnKnifeAttack(({ weapon, attackType }) => { if (G.match) knifeHit(G, we
 Instance.OnPlayerChat(({ player, text }) => {
   if (!player) return;
   const p = playerFor(player); const t = text.trim().toLowerCase();
-  if (CONFIG.DEV_COMMANDS && /^[!\/](skip|nt skip)\b/.test(t)) {
+  if (CONFIG.DEV_COMMANDS && /^!(skip|nt skip)\b/.test(t)) {
     // testing: kill every guardian in the room you stand in (counts as your kills)
     const R = p.roomId >= 0 ? roomState(p.roomId) : null; let n = 0;
     if (R) { R.spawnQueue.length = 0; for (const en of R.enemies.slice()) if (en.alive) { hurtEnemy(G, en, 1e6, p, false); n++; } }
     msgTo([p.slot], n ? `SKIPPED ${n} GUARDIANS` : 'NOTHING TO SKIP HERE', 'dev command', 3); return;
   }
-  const m = t.match(/^[!\/](class|vector|warden|echo|ninja|monk|chrono|nt|help)\s*(\w*)/); if (!m) return;
+  const m = t.match(/^!(class|vector|warden|echo|ninja|monk|chrono|nt|help)\s*(\w*)/); if (!m) return;
   const word = m[1] === 'class' ? m[2] : m[1];
   const key = CLASS_BY_CHAT[word];
   if (!key) { msgTo([p.slot], `YOU ARE ${CLASSES[p.cls].name}`, 'chat !vector !warden !echo, or press E at a lobby kiosk', 6); return; }

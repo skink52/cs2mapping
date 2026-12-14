@@ -28,8 +28,7 @@ that brings the 1.6 rules, money, buy menu, HUD, radio, gun sounds, player model
   -$3300 for a teammate. Round money arrives when the next round starts, as in 1.6.
 - **Buying.** CS2's buy menu is off. Press **F** (inspect) in a buy zone during the buy time (freeze time + 90 s) for the
   1.6 buy menu, with 1.6 items, prices and pictures. Chat works too: `!buy`, `!ak47`, `!m4a1`, `!vesthelm`, `!primammo`,
-  `!rebuy` (all the 1.6 buy names). Every chat command works with `/` as well (`/buy ak47`); on a server with CounterStrikeSharp,
-  which hides `/` lines, the SlimeMG plugin passes them on (`MapChatCommands`). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
+  `!rebuy` (all the 1.6 buy names). A bought gun has one magazine, as in 1.6; one click on primary / secondary ammo fills it.
 - **Weapon models.** The 23 guns are the 1.6 models; the Elites, HE / flash / smoke grenades and C4 are Counter-Strike: Source's;
   the default CT and T knives are the 1.6 knife. A knife from a player's own inventory keeps its look (the `!knife` swap
   was removed 7 Dec 2026: CS2 took the knife away and gave nothing back). The P2000, which 1.6 doesn't have, is the 1.6 USP without its silencer. The AUG and SG 553

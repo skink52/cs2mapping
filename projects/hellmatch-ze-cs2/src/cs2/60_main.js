@@ -807,8 +807,7 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
   if (!CONFIG.CHAT_COMMANDS || !player) return;
   const slot = player.GetPlayerSlot();
   const pe = rm.person(slot);
-  let t = text.trim().toLowerCase();
-  if (t.startsWith("/")) t = "!" + t.slice(1);   // /help works the same as !help
+  const t = text.trim().toLowerCase();
   if (!player.IsBot()) sayHold();
   if (t.startsWith("!")) log(`chat command "${t}" from slot ${slot}`);
   if (t === "!spec" || t === "!spectate") {

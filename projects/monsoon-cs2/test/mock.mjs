@@ -2134,7 +2134,7 @@ for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
   }
   // chat: roles, kits, spawn choices, help, bots
   if (step === 64 * 2) for (const c of everyone()) { if (c.bot) continue; const j = jobOf(c); if (j === 'pilot') say(c, '!air'); if (j === 'crew') say(c, '!artillery'); if (j === 'walker' && !BAL) { if (c.slot % 8 !== 7) say(c, '!infantry'); say(c, ['!rifle', '!mg', '!rifle', '!spawn b'][c.slot % 4]); } if (j === 'walker' && BAL && c.slot % 4 < 3) say(c, c.slot % 4 === 2 ? '!at' : '!mg'); }
-  if (step === 64 * 4 && !BAL) { const c = everyone().find((x) => !x.bot); if (c) { say(c, '!roles'); say(c, '/uniform'); say(c, '!spawn zz'); say(c, 'hello there'); } }
+  if (step === 64 * 4 && !BAL) { const c = everyone().find((x) => !x.bot); if (c) { say(c, '!roles'); say(c, '!uniform'); say(c, '!spawn zz'); say(c, 'hello there'); } }
   if (LOWPOP && step === 64 * 5) { for (const c of everyone()) if (!c.bot) say(c, '!bots 14'); fillBots(); }      // a vote: more than half the humans
   if (step > 0 && step % (64 * 150) === 0) for (const c of everyone()) { if (!c.bot && !c.stunt && ['pilot', 'crew'].includes(jobOf(c)) && P(c) && P(c).role === 'infantry') say(c, jobOf(c) === 'pilot' ? '!air' : '!artillery'); }
   // low population, second half: the AI holds every helicopter, then a human asks for one and must get it

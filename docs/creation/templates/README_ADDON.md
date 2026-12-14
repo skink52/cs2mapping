@@ -22,7 +22,7 @@ Copy the folders into `content\csgo_addons\<addon>\` (map, scripts, models, mate
 
 ## Controls
 
-<Keys, spectator keys, chat commands (! or /).>
+<Keys, spectator keys, chat commands (!).>
 
 ## Settings
 

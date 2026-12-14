@@ -15,7 +15,7 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
       no grey or black patches where the sky was.
 - [ ] Bots leave spawn and play the map.
 - [ ] `bot_quota 10`, then join: a bot leaves as you take a team (`bot_quota_mode fill`).
-- [ ] `/buy ak47`, `/hud classic`, `/help` work like the `!` forms (on the Slime server too, through SlimeMG).
+- [ ] `!buy ak47`, `!hud classic`, `!help` work (on the Slime server too).
 - [ ] 1.6 gun models (23): first and third person, in the hand, mag drops on reload, dropped guns on the floor.
 - [ ] Galil and MAC-10: the mag comes out in the hand on reload and a mag drops.
 - [ ] (r12) FAMAS and Galil: no see-through gap on the handguard from the grip to the trigger (player's side), nor from any angle.

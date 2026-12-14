@@ -141,9 +141,9 @@ function think() {
   }
 }
 
-// ---- chat commands (start with ! or /)
+// ---- chat commands (start with !)
 const HELP = [
-  'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy). Every command works with / too (/buy)',
+  'CS 1.6: F in a buy zone = buy menu (or !buy, !ak47, !m4a1, !vesthelm, !rebuy)',
   ...(MAPS.length > 1 ? [MAPS.map((m) => '!' + m.key).join(' ') + (MAPS[0].arena ? ' = which arena you want' : ' = which map you want') + '   !maps = who plays where'] : []),
   '!class = player model',
 ].join('\n');
@@ -153,13 +153,13 @@ function onChat(ev) {
   if (!c) return;
   runCommand(c.GetPlayerSlot(), String(ev.text || '').trim());
 }
-// "!buy ak47" / "/buy ak47". The line reaches the map through OnPlayerChat (a local game, a server without CounterStrikeSharp)
-// or, on a server whose CounterStrikeSharp hides every "/" line, through the SlimeMG plugin: RunScriptInput cs16_cmd_buy_ak47 on
-// cs16_script, the player's pawn as the activator (CMD_INPUTS below; slime-mg-gm docs/map-integration.md, "/ chat commands").
+// "!buy ak47". The line reaches the map through OnPlayerChat. (Tips and help name only ! commands: a CounterStrikeSharp server hides
+// every "/" line from the map. The SlimeMG plugin may still pass one on as RunScriptInput cs16_cmd_buy_ak47 on cs16_script, the
+// player's pawn as the activator: CMD_INPUTS below; slime-mg-gm docs/map-integration.md.)
 function runCommand(s, text) {
   const rec = recOf(s);
   if (!rec) return;
-  if (!/^[!/]/.test(text)) return;
+  if (!text.startsWith('!')) return;
   const parts = text.slice(1).toLowerCase().split(/\s+/);
   const cmd = parts[0], arg = parts[1] || '';
   dlog(`chat command from slot ${s}: ${text}`);
@@ -255,7 +255,7 @@ Instance.OnModifyPlayerDamage((ev) => guard('damage', () => onModifyDamage(ev)))
 Instance.OnPlayerLand((ev) => guard('land', () => onLand(ev.player)));
 Instance.OnKnifeAttack((ev) => guard('knife', () => onKnifeAttack(ev)));
 Instance.OnPlayerChat((ev) => guard('chat', () => onChat(ev)));
-// "/" commands passed on by the server plugin: one input per command word and per word + argument (inputs carry no text)
+// commands passed on by the server plugin: one input per command word and per word + argument (inputs carry no text)
 const CMD_INPUTS = (() => {
   const words = ['buy', 'b', 'shop', 'rebuy', 'class', 'model', 'skin', 'close', 'help', 'cs16', 'commands', 'hud', 'maps', 'map'];
   const out = words.map((w) => [w, '']);
@@ -268,7 +268,7 @@ const CMD_INPUTS = (() => {
 for (const [w, arg] of CMD_INPUTS) {
   Instance.OnScriptInput('cs16_cmd_' + w + (arg ? '_' + arg : ''), (ev) => guard('cmd', () => {
     const s = slotOf(ev.activator);
-    if (s !== undefined) runCommand(s, '/' + w + (arg ? ' ' + arg : ''));
+    if (s !== undefined) runCommand(s, '!' + w + (arg ? ' ' + arg : ''));
   }));
 }
 Instance.OnCustomHudClicked((ev) => guard('click', () => { const rec = recs.get(ev.player.GetPlayerSlot()); if (rec) menuClick(rec, ev.buttonId); }));

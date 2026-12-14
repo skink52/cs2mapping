@@ -1148,12 +1148,12 @@ if (SCEN === 'edge') {
     }
     c.pawn.armor = 3; pr.lastFight = -99; pr.roleSwapAt = -99;
     const rifle = c.pawn.weapons.find((w) => w.n === CFG.INF_RIFLE[c.team]); if (rifle) rifle.clip = 2;
-    pr.lastFight = time; say(c, '/mortar');
-    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) > 1) fail('/mortar under fire was not refused'); else piece('role swap refused under fire');
-    pr.lastFight = -99; say(c, '/mortar');
-    if (pr.role !== 'mortar' || pr.crew < 0) fail('/mortar in the field did not swap (role ' + pr.role + ')');
-    else if (Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) < 500) fail('/mortar did not move the player to the pit');
-    else if (c.pawn.armor !== 3) fail('/mortar gave fresh armour'); else piece('rifleman -> mortar in one life');
+    pr.lastFight = time; say(c, '!mortar');
+    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) > 1) fail('!mortar under fire was not refused'); else piece('role swap refused under fire');
+    pr.lastFight = -99; say(c, '!mortar');
+    if (pr.role !== 'mortar' || pr.crew < 0) fail('!mortar in the field did not swap (role ' + pr.role + ')');
+    else if (Math.hypot(c.pawn.pos.x - pos.x, c.pawn.pos.y - pos.y) < 500) fail('!mortar did not move the player to the pit');
+    else if (c.pawn.armor !== 3) fail('!mortar gave fresh armour'); else piece('rifleman -> mortar in one life');
     say(c, '!infantry'); if (pr.role !== 'mortar') fail('the swap cooldown did not hold'); else piece('role swap cooldown');
     pr.roleSwapAt = -99; say(c, '!infantry');
     const back = c.pawn.weapons.find((w) => w.n === CFG.INF_RIFLE[c.team]);
@@ -1162,8 +1162,8 @@ if (SCEN === 'edge') {
     else if (rifle && (!back || back.clip !== 2)) fail('the swap back refilled the rifle (clip ' + (back && back.clip) + ')');
     else if (c.pawn.armor > 3) fail('the swap back gave armour'); else piece('mortar -> rifleman in one life');
     const pos2 = { ...c.pawn.pos };
-    say(c, '/air');
-    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos2.x, c.pawn.pos.y - pos2.y) > 1) fail('/air in the field did not wait for a death'); else piece('air only after a death');
+    say(c, '!air');
+    if (pr.role !== 'infantry' || Math.hypot(c.pawn.pos.x - pos2.x, c.pawn.pos.y - pos2.y) > 1) fail('!air in the field did not wait for a death'); else piece('air only after a death');
     pr.pref = 'mortar';
     c.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET });
     when(time + 6, () => { const q = PR(c.slot); if (q && q.role !== 'mortar' && dbg().crews[c.team].some((k) => k.a < 0 || k.b < 0)) fail('the preferred role was not applied at the next deploy'); else piece('deferred role applied'); });
@@ -1617,7 +1617,7 @@ function tickOnce() {
   if (!SCEN && !BAL && tick % 900 === 450) {                       // same-life role swaps: a rifleman (else a crewman) asks for the other ground role
     const h = humansOf().filter((c) => alive(c) && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air);
     const c = h.find((q) => PR(q.slot).role === 'infantry') || h.find((q) => PR(q.slot).role === 'mortar');
-    if (c) say(c, PR(c.slot).role === 'infantry' ? '/mortar' : '/infantry');
+    if (c) say(c, PR(c.slot).role === 'infantry' ? '!mortar' : '!infantry');
   }
   if (!SCEN && !BAL && tick % 640 === 3) { const h = humansOf(); if (h.length) say(h[(tick / 640 | 0) % h.length], ['!mortar', '!air', '!roles', '!pos', '!infantry', '!random', '!swap', '!uniform'][(tick / 640 | 0) % 8]); }
   if (Instance._next !== undefined && Instance._next <= time + 1e-9) {

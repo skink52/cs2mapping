@@ -77,7 +77,6 @@ def loading_screen():
             ('WATCHING', 'MOUSE 1/2 PLAYER, E/SPACE ARENA'), ('CHAT', '!HELP !HUD !SPEC !AFK !BACK')]
     for a, b in rows:
         paste_text(base, a, x0, y, 3, gold); paste_text(base, b, x1, y, 3, white); y += 36
-    paste_text(base, '(/HELP WORKS TOO)', x1, y, 3, grey)
     paste_text(base, DISCLAIMER, 130, 1040, 2, grey)
     path = os.path.join(OUT, 'panorama/images/map_icons/screenshots/1080p')
     os.makedirs(path, exist_ok=True)

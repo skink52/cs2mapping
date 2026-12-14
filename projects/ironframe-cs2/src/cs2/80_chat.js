@@ -1,5 +1,5 @@
 // ===================================================================================================================
-// IRONFRAME CS2 adapter, part 8: chat commands (! or /). Replies are per-player HUD lines, not say (the host's chat is
+// IRONFRAME CS2 adapter, part 8: chat commands (!). Replies are per-player HUD lines, not say (the host's chat is
 // rate limited and visible to all).
 // ===================================================================================================================
 // !help (11 Nov 2026, skink52: "The !help menu has a lot of text get cut off"): two static cards, the controls and beside them how to fight
@@ -47,8 +47,7 @@ function onChat(player, text) {
   if (!CONFIG.CHAT_COMMANDS || !player) return;
   let slot; try { slot = player.GetPlayerSlot(); } catch (err) { return; }
   const pe = person(slot); if (!pe) return;
-  let t = String(text || '').trim().toLowerCase();
-  if (t.startsWith('/')) t = '!' + t.slice(1);
+  const t = String(text || '').trim().toLowerCase();
   if (!t.startsWith('!')) {
     // a plain chat line: pilots whose CS2 HUD (and chat box) is hidden while they fly get it on the message line (90_main.js hudFeed)
     const said = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 90);

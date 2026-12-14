@@ -33,7 +33,7 @@ As a human: W A S D move (always running), Shift walk, mouse aim, Mouse 1 fire, 
 As a demon: Mouse 1 claw / bite, [b]Mouse 2 or R: your ability[/b] (imp fireball, flesh worm lunge, deadflare dash; the HUD shows when it is ready).
 While rising: R / Mouse 2 next class, F previous. Boss stage: press E in the first 5 s to become the boss yourself.
 Music volume: the [b]Main Menu Music[/b] slider (snd_menumusic_volume).
-Chat commands (! or /): [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!spec[/b] watch, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
+Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!spec[/b] watch, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
 
 [h2]Server notes[/h2]
 [list]

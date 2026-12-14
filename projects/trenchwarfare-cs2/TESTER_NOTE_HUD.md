@@ -7,7 +7,7 @@ joining. It should now always disappear when you move up to the trench, and neve
 1. Join the map. Wait in the briefing room until it says "Moving up in 0s". **The card should vanish as you're moved to the trench.**
 2. Disconnect and rejoin mid-round, and check the same thing again.
 3. Die a few times. After each respawn the card shows for a moment and then goes.
-4. Switch roles a couple of times (`/mortar`, `/air`, `/infantry` in chat), then die and respawn.
+4. Switch roles a couple of times (`!mortar`, `!air`, `!infantry` in chat), then die and respawn.
 5. While you're at it, check that nothing else stays on screen when it shouldn't:
    - cockpit dials after leaving or crashing a plane
    - the mortar plotting board after stepping away from the table

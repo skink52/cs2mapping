@@ -275,7 +275,7 @@ props, rifleman <-> mortar in one life, `/` commands. State: 1 Dec 19:17 gate PA
   helmets, debris, ~640 grass tufts, five smokes; ambient shell bursts every 3-9 s (was 4-13).
 - `tools/rng_airfields.json` = the global random state after the mortar pits on 18 Nov: everything generated later keeps its place (the
   user's Hammer edits name objects by position). The user's fallen log is now an `add` edit (no man's land was regenerated).
-- **Roles:** `!infantry` / `!mortar` (and `/infantry` ...) swap at once in the same life: not within 5 s of a fight, 15 s between swaps,
+- **Roles:** `!infantry` / `!mortar` swap at once in the same life: not within 5 s of a fight, 15 s between swaps,
   health kept, no armour or rounds gained. Air stays death only. Reverses the 12 Nov decision that commands wait for the next deploy.
 
 ## 1 Dec 2026: bots off (skink52)

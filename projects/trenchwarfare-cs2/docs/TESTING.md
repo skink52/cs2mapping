@@ -55,7 +55,7 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 - [ ] D2. Get 3 kills without dying (bots). Expect a MARKSMAN headline and the Mondragón (T) or Lewis (CT). SHIFT+E and `!swap` toggle back, ammo kept. Record: R.
 - [ ] D3. Stand at a dressing station (support trench by a shelter) while hurt. Expect health and armour to refill. Record: R.
 - [ ] D4. Walk the fire steps. Expect you can see over the parapet everywhere, CT x 1575, y -576..-320 included (M6: report if you can't). Record: R.
-- [ ] D5. `/mortar` in the field, out of combat (1 Dec 2026). Expect to be at a free tube at once, health and armour unchanged; `/infantry` after 15 s brings you back with the rifle rounds you left with (streak weapon kept). Within 5 s of a fight: a toast, no move. `/air` in the field: a toast, only after your next death. `!` works the same. Record: R.
+- [ ] D5. `!mortar` in the field, out of combat (1 Dec 2026). Expect to be at a free tube at once, health and armour unchanged; `!infantry` after 15 s brings you back with the rifle rounds you left with (streak weapon kept). Within 5 s of a fight: a toast, no move. `!air` in the field: a toast, only after your next death. Record: R.
 
 ## E. Mortar crews (`!mortar`, one human per seat or one human + a bot)
 

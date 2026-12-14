@@ -484,7 +484,7 @@ Instance.OnPlayerChat(({ player, text }) => {
   const s = player.GetPlayerSlot(), p = P(s);
   const words = String(text || "").trim().toLowerCase().split(/\s+/);
   let cmd = words[0] || "";
-  if (cmd[0] !== "!" && cmd[0] !== "/") return;
+  if (cmd[0] !== "!") return;
   cmd = cmd.slice(1);
   const pawn = toPawn(player), onTeam = p.team === T || p.team === CT;
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
