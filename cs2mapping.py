@@ -10,6 +10,10 @@
                                            each missing thing where to download it and which folder it goes in
   python cs2mapping.py check               what CI runs: ci/check_repo.py, then ci/check_links.py
   python cs2mapping.py test                the unit tests: tools/tests, then autoport/tests
+  python cs2mapping.py sync-pc [--apply] [--untracked] [--force] [--json]
+                                           the PC copy (workspace) against this clone, by content: new, changed, kept (meant to
+                                           differ: build_maps.ps1), edited on the PC, only on the PC. --apply copies new and changed
+                                           files and reads them back; it never deletes (tools/syncpc.py)
   python cs2mapping.py new-project <name> [--addon NAME] [--author NAME]
                                            a new original addon from the starter template (create/starter/) in projects/<name>/:
                                            a cs_script, run.py (check, deploy, compile, build), README, NOTES, licence files
@@ -19,7 +23,7 @@
                                            entities, references and wiring (tools/mapdigest.py), cross-checked: RunScriptInput
                                            names the map sends that no script answers. Static: "simulated", not "works in game".
 
-Only init (cs2mapping.toml) and new-project (projects/<name>/) write anything. doctor exit code: 0 = everything required is there,
+Only init (cs2mapping.toml), new-project (projects/<name>/) and sync-pc --apply (the PC copy) write anything. doctor exit code: 0 = everything required is there,
 1 = something required is missing (listed under PROBLEMS). Optional things that are missing are listed as notes and do not fail it.
 Paths: tools/cs2paths.py (argument, then environment variable, then cs2mapping.toml, then the built-in default; docs/porting/setup.md
 "Paths without editing files"). Python 3.9+, stdlib only.
@@ -214,7 +218,7 @@ def doctor():
                 differ.append(area + '/' + fn)
     rep['pc_copy'] = {'compared': n, 'differ': differ, 'missing': missing}
     if differ or missing:
-        notes.append('the PC copy under %s is not this clone: %d differ, %d missing (%s%s). Copy them across (docs/porting/setup.md)'
+        notes.append('the PC copy under %s is not this clone: %d differ, %d missing (%s%s). Run python cs2mapping.py sync-pc (docs/porting/setup.md)'
                      % (port, len(differ), len(missing), ', '.join((differ + missing)[:6]), ', ...' if len(differ + missing) > 6 else ''))
 
     fixes.sort(key=lambda f: not f['required'])                  # what blocks porting first, optional extras after
@@ -488,8 +492,8 @@ def new_project(name, addon=None, author=None, dest_root=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='cs2mapping', description='init, doctor, check, test, new-project, project-report (see the module docstring)')
-    ap.add_argument('cmd', choices=['init', 'doctor', 'check', 'test', 'new-project', 'project-report'])
+    ap = argparse.ArgumentParser(prog='cs2mapping', description='init, doctor, check, test, sync-pc, new-project, project-report (see the module docstring)')
+    ap.add_argument('cmd', choices=['init', 'doctor', 'check', 'test', 'sync-pc', 'new-project', 'project-report'])
     ap.add_argument('project', nargs='?', help='project-report: a folder under projects/ or ports/ (name or path); new-project: the new name')
     ap.add_argument('--vmap', help='project-report: a .vmap to digest as well (read only)')
     ap.add_argument('--json', action='store_true', help='doctor, project-report: print the report as JSON')
@@ -501,6 +505,10 @@ def main(argv=None):
     ap.add_argument('--offload', metavar='FOLDER', help='init, optional: keep the map backups in FOLDER on another drive (only to save space; one drive is the default)')
     ap.add_argument('--addon', help='new-project: the addon folder name, if not the project name')
     ap.add_argument('--author', help="new-project: the copyright holder in LICENSE (default skink52, the repo's standard)")
+    if argv is None: argv = sys.argv[1:]
+    if argv and argv[0] == 'sync-pc':                 # its own options (tools/syncpc.py)
+        import syncpc
+        return syncpc.main(argv[1:], repo=REPO)
     a = ap.parse_args(argv)
     py = sys.executable
     if a.cmd == 'init':

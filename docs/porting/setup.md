@@ -11,6 +11,9 @@ can read and write the PC's folders but can't start programs there. What differs
 
 ## Where the repo goes on the PC
 
+`python cs2mapping.py sync-pc` compares all of this with the PC by content and `--apply` copies what changed (14 Dec 2026; it never deletes,
+holds back files edited on the PC, and leaves `build_maps.ps1` alone: the PC copy bakes full builds at a 2048 lightmap).
+
 | Repo | PC |
 |---|---|
 | `tools/*` except `tools/weapons/` (a creation tool, not needed for porting) | `C:\source1\cs2port\tools\` (this includes `tools/README.md`, the tool index) |
@@ -224,7 +227,7 @@ PC copy of the tools matches the clone. For each missing tool it prints where to
 |---|---|
 | The importer fails straight away | `game\bin\win64\vpk.signatures` is back after a Steam update. `run_import.bat` renames it each run; run the import through it. |
 | `prep.py` stops with "addon_template" | `tools\addon_template\content` and `\game` are not next to `prep.py`. Copy them from the CS2 install (table above). |
-| autoport's launch check warns that tools differ from the repo | The PC copy under `cs2port\` is older or newer than the clone. Copy the changed files across and compare sizes. |
+| autoport's launch check warns that tools differ from the repo | The PC copy under `cs2port\` is older or newer than the clone. `python cs2mapping.py sync-pc` lists the files; `--apply` copies them and reads them back. |
 | A tool cannot find CS2 | The install is not in the default Steam folder: set `CS2_ROOT` (above). |
 | A built `.vpk` is not replaced | The map is loaded in CS2. Unload it, or close CS2, and build again. |
 | An edit made by a tool vanished | Hammer had the map open and saved over it. Close Hammer first; the tool's backup is listed in [file-safety.md](../reference/file-safety.md). |

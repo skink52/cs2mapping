@@ -74,6 +74,8 @@ New projects get their own folder under `projects/`, a README (with the AI discl
   Edit with `tools/vmapedit.py` (or the stage passes), after a backup (`docs/reference/file-safety.md`).
 - **The PC copy is what runs.** After changing anything in `tools/` or `scripts/`, copy the changed files to their PC paths
   (see `docs/porting/setup.md`) and say which ones you copied. Then check the sizes on the PC, because a stale copy has been delivered once before.
+  `python cs2mapping.py sync-pc` lists what differs (by content; it holds back PC-side edits and `build_maps.ps1`, which differs on
+  purpose) and `--apply` copies it and reads it back.
 - **No map content in git.** That means BSPs, VMFs, `.vmap`/`.vpk` files, and materials, models or sounds from the original maps. It also
   means no Valve scripts (`import_map_community.py`, `utils/`). `.gitignore` blocks the usual extensions. The two small template
   `.vmap` files in `tools/` (`box_template.vmap`, `laser_template.vmap`) are our own and are allowed. `tools/addon_template/` is Valve's and stays out of git.
