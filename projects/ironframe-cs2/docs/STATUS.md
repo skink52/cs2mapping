@@ -15,6 +15,8 @@
 - [ ] Further polish passes.
 
 ## Resume here
+
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: F12, 24 HUD copies for 64 pilots and the Dunes copy-test build; `tools/game_open.py` now sees a tools CS2 by its locked thumbnail cache: whole HUD with a full server, and game_open refusing to deploy into an open tools game.
 **24 Nov 2026, ~00:50 (skink52: the live JB box's crash report, OOM-kill 2 min 21 s into Dunes): [SERVER_READY.md](SERVER_READY.md) section F.**
 - GOTV was a pilot: fixed (F1). With GOTV on, Dunes still leaves ~300 MiB per visit on the server for good (F2, open: the script plus GOTV,
   at ~2 min of map time). `tools/mem_soak.py` measures it on the local server (`--map --tv --delay --restart-every --visit`; ~16 min).

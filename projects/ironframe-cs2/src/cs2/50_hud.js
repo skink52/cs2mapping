@@ -101,7 +101,8 @@ function ifrHudLog(msg) {
 // on that entity. A map may carry copies of the same layout (ifr_hud, ifr_hud2, ifr_hud3...); each player is put on the copy with the
 // fewest players and stays there, so N copies give N times the room. A copy shows nothing to a player it does not serve (the root is
 // hidden until stOn). One copy (no ifr_hud2 in the map) works as before.
-const IFR_HUD_MAX_COPIES = 8;
+// 1 Dec 2026: 8 -> 24 copies for 64 pilots (mock, 64 players: with 16 and 20 copies parts of some HUDs waited, with 24 none did, the fullest copy ~9.1 KB)
+const IFR_HUD_MAX_COPIES = 24;
 let ifrHudLays = [], ifrHudWarnedMissing = false;     // [{ ent, name, slots: Set, onTotal, varBytes, tableBytes, ids: Set, names: Set, capSaid }]
 function ifrHudLayNew(ent, name) { return { ent, name, slots: new Set(), onTotal: 0, varBytes: 0, tableBytes: 0, ids: new Set(), names: new Set(), capSaid: false }; }
 function ifrHudFindLays() {
