@@ -6,7 +6,7 @@
 What goes in: the map (and the 3D skybox maps its skybox_reference entities name), then every addon-local file reachable from it:
 entity keys and mesh materials, the map's asset references, and inside text resources (.vmat, .vmdl, .vpcf, .vsndevts, .vpost, .vsmart,
 .vdata, panorama .xml / .css / .js) any quoted path with a known extension, recursively; sources map to their compiled _c in the game
-folder. Also: soundevents_addon.vsndevts, the radar (resource/overviews/<map>.txt + materials/overviews/<map>_radar*), loading slides and
+folder. Also: soundevents_addon.vsndevts, the radar (resource/overviews/<map>.txt, panorama/images/overheadmaps/<map>_radar*, old materials/overviews/<map>_radar*), loading slides and
 icons (panorama/images/map_icons/**/<map>*), and addoninfo.txt. Stock files (in CS2's VPKs) stay out; files found nowhere are listed.
 The compiled .vpk and _c files are copied as they are: build the new addon again (rcompile.py map ... --preset final) if PUBLISH.md says
 compiled files are missing or older than their sources.
@@ -90,7 +90,8 @@ class Plan:
         s.walk_map(s.vmap, queue)
         for extra in ['soundevents/soundevents_addon.vsndevts', 'addoninfo.txt', 'resource/overviews/%s.txt' % s.map]:
             if os.path.isfile(os.path.join(s.content, extra)) and extra not in s.sources: s.sources.add(extra); queue.append(extra)
-        for pat in ['materials/overviews/%s_radar*' % s.map, 'panorama/images/map_icons/*%s*' % s.map,
+        for pat in ['panorama/images/overheadmaps/%s_radar*' % s.map, 'panorama/images/overheadmaps/%s_lower_radar*' % s.map,
+                    'materials/overviews/%s_radar*' % s.map, 'panorama/images/map_icons/*%s*' % s.map,
                     'panorama/images/map_icons/screenshots/*/%s*' % s.map, 'panorama/images/map_icons/screenshots/%s*' % s.map]:
             for p in glob.glob(os.path.join(s.content, pat)):
                 r = s.rel(p)

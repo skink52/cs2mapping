@@ -206,8 +206,9 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   spawn because a spawn can give the HUD back. It's a server-side pawn input, not a client cvar, so it shouldn't need `sv_cheats` (assumed; Dogfight's
   tests were standalone). Dogfight skips it when a server plugin owns the HUD bits. Confirmed in CS2's server.dll (29 Oct 2026 build) as a
   `CBasePlayerPawn` input next to `SetFogController` and `SetHealth`; the pawn's networked `m_iHideHUD` is what it sets. cs2mapTTT uses it to drop the killfeed and draws its own health/ammo/crosshair.
-- Without that input, the killfeed can't be removed: CS2's HUD draws over custom HUDs, and the client cvar `cl_drawhud_force_deathnotices -1` via
-  `ClientCommand` is unreliable and may persist on the player's client. A HUD mask over the feed area is untested.
+- Without that input, an opaque custom HUD panel over the feed area hides the killfeed: the kill feed and the Tab scoreboard draw under a
+  `custom_hud_layout` (cs2mapTTT, in-game verified 30 Oct 2026; [hud.md](../creation/hud.md)). The client cvar `cl_drawhud_force_deathnotices -1`
+  via `ClientCommand` is unreliable and may persist on the player's client.
 - Respawn only in some phases (prep/warmup): flip `mp_respawn_on_death_t/ct` from script per phase (cs2mapTTT).
 - Round winner without an `info_map_parameters`: `mp_default_team_winner_no_objective 2|3`, `mp_ignore_round_win_conditions 0`, `SetRoundRemainingTime(1)` (cs2mapTTT fallback, unverified).
 - A slot can change hands with no disconnect event: compare the controller object per slot each tick and reset per-player state when it changes (cs2mapTTT).

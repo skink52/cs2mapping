@@ -5,6 +5,7 @@
 import ast, json, os, shutil, subprocess, sys, tempfile, unittest, wave
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
+F.need_create()
 sys.path.append(F.CREATE)
 import numpy as np
 from PIL import Image

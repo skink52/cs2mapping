@@ -5,6 +5,7 @@
 import math, os, shutil, subprocess, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
+F.need_create()
 
 sys.path.append(F.CREATE)          # appended: tools/dmx.py stays first for vmapedit; primitives' shape code imports no dmx
 import primitives as P

@@ -6,6 +6,7 @@ placement. Skipped without Node. Runtime-checked on the mock engine only; none o
 import json, os, re, shutil, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
+F.need_create()
 sys.path.append(F.CREATE)
 import mechkit
 

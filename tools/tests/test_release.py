@@ -25,6 +25,8 @@ class Release(unittest.TestCase):
         F.write(os.path.join(c, 'sounds', 'test', 'a.wav'), 'wav')
         F.write(os.path.join(c, 'addoninfo.txt'), '"AddonInfo" { }')
         F.write(os.path.join(c, 'resource', 'overviews', 'test_map.txt'), '"test_map" { }')
+        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.png'), 'png')
+        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.vtex'), 'vtex')
         for rel in ('maps/test_map.vpk', 'models/test/crate.vmdl_c', 'materials/test/crate.vmat_c', 'soundevents/soundevents_addon.vsndevts_c'):
             F.write(os.path.join(g, *rel.split('/')), b'x' * 1000, 'wb')
         old = time.time() - 3600
@@ -39,7 +41,8 @@ class Release(unittest.TestCase):
     def test_sources(self):
         src = set(self.s['sources'])
         for rel in ('models/test/crate.vmdl', 'models/test/crate.fbx', 'materials/test/crate.vmat', 'materials/test/crate_color.png',
-                    'soundevents/soundevents_addon.vsndevts', 'sounds/test/a.wav', 'addoninfo.txt', 'resource/overviews/test_map.txt'):
+                    'soundevents/soundevents_addon.vsndevts', 'sounds/test/a.wav', 'addoninfo.txt', 'resource/overviews/test_map.txt',
+                    'panorama/images/overheadmaps/test_map_radar_psd.png', 'panorama/images/overheadmaps/test_map_radar_psd.vtex'):
             self.assertIn(rel, src)
         self.assertNotIn('materials/test/unused.vmat', src)
         self.assertEqual(self.s['maps'], ['maps/test_map.vmap'])

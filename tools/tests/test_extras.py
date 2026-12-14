@@ -101,6 +101,7 @@ class LightPhysics(unittest.TestCase):
     @unittest.skipUnless(__import__('fgdcat').fgd_paths(), 'CS2 not installed')
     def test_skies_and_keys_exist(self):
         import fgdcat, vpk
+        F.need_create()
         sys.path.append(F.CREATE); import gen_light
         v = vpk.VPK(os.path.join(fgdcat.cs2_root(), 'game', 'csgo', 'pak01_dir.vpk'))
         self.assertEqual([p['sky'] for p in gen_light.PRESETS.values() if p.get('sky') and not v.has(p['sky'] + '_c')], [])

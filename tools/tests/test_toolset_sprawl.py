@@ -6,6 +6,7 @@ mapops per-face materials, a clear error when cuts remove a whole shape, fxkit l
 import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
+F.need_create()
 sys.path.insert(0, F.CREATE)
 import mapops, primitives as P
 

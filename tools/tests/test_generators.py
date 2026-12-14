@@ -6,6 +6,7 @@ whose meshes pass create/check_mesh.py, the plan / timing maths, and (where CS2 
 import math, os, shutil, subprocess, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
+F.need_create()
 sys.path.append(F.CREATE)
 import primitives as P
 import gen_layout, gen_buildings, gen_world, gen_kits, gen_gameplay

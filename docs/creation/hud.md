@@ -97,10 +97,10 @@ pixel-text rows, `char_line`, `preload`, `hide_with_scoreboard`, `write` with it
 
 ### CS2's own HUD zones (keep clear)
 
-Whether a custom HUD draws **above** CS2's killfeed is being tested: cs2mapTTT puts an opaque panel over the kill feed zone (`HUD_IN_KILLFEED`) to use that
-space and hide the feed. Until it's confirmed in game, treat every zone below as drawn over yours.
-
-CS2's HUD draws over yours unless it's hidden with the pawn input `SetHUDVisibility` (all or nothing; [cs_script-notes](../reference/cs_script-notes.md#kills-rounds-and-score)). At 1080 high (as `create/hud_check.py` checks them):
+A custom HUD draws **above** CS2's kill feed and Tab scoreboard (cs2mapTTT, in-game verified 30 Oct 2026; see "The kill feed is drawn under
+a custom HUD" below): an opaque panel there hides them. The other zones below (chat, health, ammo, team bar, radar) haven't been tested
+either way: keep them clear, or hide CS2's HUD with the pawn input `SetHUDVisibility` (all or nothing;
+[cs_script-notes](../reference/cs_script-notes.md#kills-rounds-and-score)). At 1080 high (as `create/hud_check.py` checks them):
 
 | Zone | Area |
 |---|---|
@@ -185,8 +185,8 @@ model Panorama's alignment rules.
   sections; compiles as `<map>_radar_psd` with no `.vtex`, when preloaded; `loading.py radar`), or the port pipeline's `<map>_radar_psd.png` + `.vtex`
   (max 1024, `m_bNoLod 1`, `m_vClamp "0 0 0"`; `tools/radar.py`).
 - Overview: `resource/overviews/<map>.txt` in the **game** folder: `material`, `pos_x`/`pos_y` = world position of the image's top-left corner,
-  `scale` = world units per pixel, `rotate`, `zoom`; `"verticalsections"` for stacked maps. The `material` value differs between tools and is unverified
-  ([cs2-gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+  `scale` = world units per pixel, `rotate`, `zoom`; `"verticalsections"` for stacked maps. CS2 ignores the `material` value (the image is always
+  `panorama/images/overheadmaps/<map>_radar_psd`; [cs2-gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
 - Fit the region to the ground play space, not the whole terrain (mg_trenchwarfare: aerodromes left off, pos −4300/4700, scale 8.40 for 1024 px).
 - Don't place `cs_minimap_boundary` entities: CS2 then draws its own minimap instead of your image.
 - mg_trenchwarfare's painted radar adds a 16×16 lettered grid (A–P across, 1–16 down) and a `!pos` chat command that prints the player's grid square, to check

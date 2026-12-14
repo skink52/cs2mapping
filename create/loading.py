@@ -120,8 +120,8 @@ def radar_frame(minx, miny, maxx, maxy, size_px=1024):
 
 
 def write_overview(out_dir, map_name, pos_x, pos_y, scale, material=None):
-    """resource/overviews/<map>.txt. `material` defaults to overviews/<map> as Space Racer and Hellmatch write it
-    (the porting side's tools/radar.py writes overviews/<map>_radar; which one CS2 needs is not confirmed)"""
+    """resource/overviews/<map>.txt. `material` defaults to overviews/<map> as Space Racer and Hellmatch write it. CS2 doesn't use it:
+    the radar image is always panorama/images/overheadmaps/<map>_radar_psd (Valve's own files name images that don't exist)"""
     ov = os.path.join(out_dir, 'resource/overviews'); os.makedirs(ov, exist_ok=True)
     p = os.path.join(ov, map_name + '.txt')
     open(p, 'w', newline='\n').write(

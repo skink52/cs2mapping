@@ -135,8 +135,16 @@ vmapgen.finish(d, OUT, group='t', first_run_cleanup=True)
 '''
 
 
+def need_create():
+    """skip the calling test module (or test) where create/ is missing, as in the PC copy C:\\source1\\cs2port\\tools"""
+    if not os.path.isdir(CREATE):
+        import unittest
+        raise unittest.SkipTest('needs the repo checkout (create/ is missing next to tools/): run it from the repo')
+
+
 def make_map(out, build=None):
     """write the test map (or the map the `build` code makes; it sees CREATE, TOOLS, OUT, FGD_*) to out in a child process"""
+    need_create()                                 # the maps are built with create/primitives.py
     code = 'CREATE=%r\nTOOLS=%r\nOUT=%r\nFGD_CORE=%r\nFGD_GAME=%r\n' % (CREATE, TOOLS, out, FGD_CORE, FGD_GAME) + (build or BUILD)
     r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=CREATE, timeout=120)
     if r.returncode != 0: raise RuntimeError('map build failed:\n' + r.stdout + r.stderr)
