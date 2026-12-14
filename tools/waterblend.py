@@ -17,7 +17,7 @@ water itself is part of the method either way. The same guide: CS2 stops drawing
 one large light probe volume with no edge on the water, SSR on the main water, CMAA2 or no anti-aliasing (MSAA draws a horizon line).
 
   python3 waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <cs2 pak01_dir.vpk>
-                        [--scale 16] [--reach 130000] [--fade 0.1] [--sky <existing skybox.vmap>]
+                        [--scale 16] [--reach 130000] [--fade 0.1] [--sky <existing skybox.vmap>] [--sky-cubemap]
 
 Water to the horizon for a map whose skybox has no water (method from the community "kz_infinite_water_template", Slime JB mapping
 guide v1.4, Nov 2026): one flat water quad goes into the 3D skybox, `reach` world units from the map's water centre each way (130 000
@@ -25,7 +25,9 @@ at scale 16 is 8 125 skybox units), at the height of the main water, with a ligh
 skybox map is written (sky_camera at the origin, scale 16 = CS2's default in core/base.fgd and what skysplit.py writes; the KZ template
 used 100, our default is the standard 1:16; an existing skybox keeps its own sky_camera scale and --scale is ignored for it; copies of light_environment / env_sky / env_fog_controller, mapUsageType
 skybox) and the main map gets a skybox_reference to it; a map that has one passes it with --sky. Then the blend above runs. The skybox
-water reflects the cubemap only (F_REFLECTION_TYPE 1, as in the template; screen-space reflections belong to the main map's water).
+water is the main water's own material without the fade (skink52's rule: the same water texture in the skybox and the main map). --sky-cubemap
+makes it a `_skybox` variant that reflects the cubemap only (F_REFLECTION_TYPE 1, as the KZ template's `_skybox` water): allowed only when it
+keeps the same tone and players can't look down onto the skybox water (a low-perspective map).
 The skybox only shows through the main map's sky faces (toolsskybox): a map closed in by other walls shows none of it.
 """
 import os, sys
@@ -208,11 +210,13 @@ def add_horizon(main_in, main_out, sky_out, sky_in=None, scale=16.0, reach=13000
     return log
 
 
-def horizon(main_in, main_out, sky_out, content, name, dir_vpk, sky_in=None, scale=16.0, reach=130000.0, fade=0.1):
+def horizon(main_in, main_out, sky_out, content, name, dir_vpk, sky_in=None, scale=16.0, reach=130000.0, fade=0.1, sky_cubemap=False):
     log = add_horizon(main_in, main_out, sky_out, sky_in, scale, reach)
     files, more = run(main_out, sky_out, main_out, sky_out, content, name, dir_vpk, fade)
     sm = [k for k in files if k.endswith('_water_skybox.vmat')][0]
-    files[sm] = vmatc.set_param(files[sm], 'F_REFLECTION_TYPE', SKY_REFLECT)
+    if sky_cubemap:
+        files[sm] = vmatc.set_param(files[sm], 'F_REFLECTION_TYPE', SKY_REFLECT)
+        more.append('skybox water: _skybox variant, cubemap reflections only (--sky-cubemap): check it keeps the main water\'s tone')
     return files, log + more
 
 
@@ -224,8 +228,9 @@ if __name__ == '__main__':
         for k in ('main', 'main_out', 'sky_out', 'content', 'name', 'dir_vpk'): ap.add_argument(k)
         ap.add_argument('--sky'); ap.add_argument('--scale', type=float, default=16.0, help='sky_camera scale of a NEW skybox map (1:16, the CS2 default)')
         ap.add_argument('--reach', type=float, default=130000.0); ap.add_argument('--fade', type=float, default=0.1)
+        ap.add_argument('--sky-cubemap', action='store_true', help='skybox water reflects the cubemap only (a _skybox variant): only for maps where players cannot look down onto it')
         o = ap.parse_args(a[1:])
-        files, log = horizon(o.main, o.main_out, o.sky_out, o.content, o.name, o.dir_vpk, o.sky, o.scale, o.reach, o.fade)
+        files, log = horizon(o.main, o.main_out, o.sky_out, o.content, o.name, o.dir_vpk, o.sky, o.scale, o.reach, o.fade, o.sky_cubemap)
         a = [o.main, o.sky_out, o.main_out]
     else:
         files, log = run(a[0], a[1], a[2], a[3], a[4], a[5], a[6], float(a[7]) if len(a) > 7 else 0.1)

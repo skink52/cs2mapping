@@ -84,8 +84,12 @@ class Horizon(unittest.TestCase):
         self.assertIn('g_flSkyBoxScale "16.000000"', mv)
         self.assertIn('g_vMapUVMin "[-1000 -500', mv)
         self.assertIn('F_REFLECTION_TYPE 2', mv)                                    # main water keeps its reflections
-        self.assertIn('F_REFLECTION_TYPE 1', sv)
+        self.assertIn('F_REFLECTION_TYPE 2', sv)                                    # the same water texture in the skybox
         self.assertIn('g_flSkyBoxFadeRange "0.000000"', sv)
+        self.assertEqual(sv.split('\n', 1)[1].replace('g_flSkyBoxFadeRange "0.000000"', '').split('g_vMapUVMax')[0],
+                         mv.split('\n', 1)[1].replace('g_flSkyBoxFadeRange "0.100000"', '').split('g_vMapUVMax')[0])   # only the fade and MapUV differ
+        files, log = WB.horizon(self.main, self.out, self.sky + '2', self.content, 'test', None, sky_cubemap=True)
+        self.assertIn('F_REFLECTION_TYPE 1', files['materials/test/test_water_skybox.vmat'])   # the _skybox variant, opt-in
         self.assertFalse(any(l.startswith('warning') for l in log), log)
 
     def test_existing_skybox(self):

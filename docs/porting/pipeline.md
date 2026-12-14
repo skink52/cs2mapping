@@ -450,7 +450,8 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
   hides it like the main map's, and skybox probe volumes whose edges cross the water are grown over all of it.
   `waterblend.py --horizon <main.vmap> <main out> <skybox out> <addon content root> <name> <pak01_dir.vpk> [--sky <skybox.vmap>]` first puts one
   water quad into the 3D skybox (a new skybox map at 1:16, CS2's default sky_camera scale, unless the map has one), for a tall map with a sea edge and no skybox water (14 Dec 2026, unit tested).
-  The skybox water is part of infinite water. The cs2kz mapping guide says low-perspective maps "can get by with only water fade"; tall maps, where
+  The skybox water is part of infinite water and uses the main water's own material (minus the fade); `--sky-cubemap` makes it a cubemap-only
+  `_skybox` variant, only for maps where it keeps the same tone and players can't look down onto it. The cs2kz mapping guide says low-perspective maps "can get by with only water fade"; tall maps, where
   players look down onto the water, also give the main map's probe volume the skybox's cubemap ("Write Custom Cubemap"). Not done by the tool yet.
 - `skysplit.py <map.vmap in> <main out> <skybox out> <map name> [x0,y0,z0,x1,y1,z1]`: moves an old 3D skybox into `<map>_3dskybox.vmap` (everything inside
   the box, or the group of meshes around the sky_camera when no box is given), keeps light_environment / env_sky / env_fog_controller in both, sets
