@@ -289,3 +289,21 @@ Follow-up pass (2026-12-13): probefill, probedetail, colorcorrect, lightcal
 == stage D pbr (13 Dec 2026)
 - pbr: 0 ported materials given CS2 surface values: 0 by CS2 name, 0 by surface family, 0 importer default; 0 with CS:GO shine (0 per-texel masks), 0 normal maps restored, metallic: none; 1 two-layer blends
 - pbr: 50 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 5 detail textures restored
+
+== dh_review1 (skink52's in-game review, 13 Dec 2026; ports/mg_damons_headshot/scripts/dh_review1.py, after skink52's 21:57 Hammer save)
+- shadows: 922 meshes with drawn faces cast shadows again; 73 tool-only meshes (nodraw hulls) keep Disable Shadows
+- fog: func_dustmotes solid at [4372, 3342, 798] ([88, 12, 172]) -> particles/port_smoke/dustmotes_8f23598715.vpcf
+- fog: func_dustmotes solid at [4372, 4100, 650] ([168, 168, 20]) -> particles/port_smoke/dustmotes_e686d1853a.vpcf
+- fog: func_dustmotes solid at [4372, 4854, 798] ([88, 12, 172]) -> particles/port_smoke/dustmotes_8f23598715.vpcf
+- vent at [6718, 1940, -2110]: angles [0, 0, 0] -> [-90, 270, 0]
+- vent at [6616, 1940, -2238]: angles [90, 0, 0] -> [0, 0, -90]
+- vent at [5344, 1632, -2110]: angles [0, 0, 0] -> [-90, 270, 0]
+- vent at [5526, 1632, -2238]: angles [-90, 0, 0] -> [0, 180, 90]
+- logic_auto: 8 round-setup outputs (weapon / arena / music picks, fade, teleporters) -> RunScriptInput RoundSetup
+- arenashell: 7 sky-occluder shells (materials/tools/toolsskybox_occluder.vmat, 6 slabs of 16 u, 32 u outside each arena): [3856, 3216, -2232]..[4848, 4976, 1072]; [-1104, 3112, 784]..[1632, 4696, 1032]; [216, -1648, -384]..[2864, -336, 592]; [6644, 768, 126]..[8416, 3608, 1144]; [4352, -1848, -176]..[8056, 672, 1296]; [4720, 1232, -3664]..[7568, 2480, -1616]; [272, 688, -80]..[2608, 2640, 848]
+- visfit (16-unit voxels): 21.1 billion cubic units of playable air, 3.5 of it walkable band; hints 37 Medium, 59 Low, 49 Lower, 1 Lowest (replacing 78 Medium, 48 Low, 20 Lower, 1 Lowest)
+- visfit: 2 of 2 sky shell meshes set to Exclude from Vis, 0 kept because they close playable air
+- visfit: 200 Medium cells along 21998 long sight lines across gaps, so nothing pops out of view at the far end
+- TO CHECK: arenashell: check in game that each arena shows the sky through its shell and that vis culls the other arenas
+- TO CHECK: vis: 21 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
+- TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)

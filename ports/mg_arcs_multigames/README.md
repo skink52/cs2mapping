@@ -1,5 +1,7 @@
 # mg_arcs_multigames
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this port is worked on). Check in game before building on it: the round-reset brush fix (`1v1_deag_toggle` disabled not killed, `nope` gates and the toggle put back every round by `resetBrushes()`): play two or more rounds of each game.
+
 | | |
 |---|---|
 | Status | Built 9 Nov 2026, not yet tested in game or uploaded |
@@ -16,6 +18,7 @@
 - 2026-11-09: 43 `env_global` + 43 logic_autos reading them give each mini-game a 3-round cooldown (play it: its button locks for the next three rounds). CS2 has no env_global, so nothing ever locked: new pass `envglobal` (`tools/envglobal.py`) keeps the states in the io script (Global_On/Off/Toggle_<n>, 100 inputs) and triggers the logic_autos, now logic_relays `port_globalauto_<k>`, at round start.
 - 2026-11-09: removed 4 outputs that did nothing in CS:GO either (OnMapSpawn on an ambient_generic, a light/env_sprite carrying the godlike negev's OnPlayerPickup by copy-paste, ShowSprite on a func_breakable). The negev itself kept its outputs.
 - 2026-11-09: the first build spent over 20 min in vis, so it was rebuilt with visfit_lean hints: 555 compiled, 0 failed (29 min 19 s). Loading-screen and Steam description credit set to Arcaninesy.
+- 2026-12-13: **func_brushes kept across rounds** (the mg_yolo_multigames bug; [round-reset audit](../../docs/porting/round-reset-brush-audit.md)): CS:GO's func_wall_toggles respawned every round, their func_brush stand-ins don't. `1v1` OnBreak now Disables `1v1_deag_toggle` instead of killing it, and `mg_arcs_multigames_io.js` `resetBrushes()` puts `nope` (13 arena gates) and `1v1_deag_toggle` back to their start state every round start. **Not fixed:** `wall_toggle_shotguns` (its two brushes share the name, both at origin 0 0 0, and start in opposite states, so they need a rename before a reset by name can work; until then the shotgun arena loses both 122 s into its first play), and `spawnroomspotlight` (shares its name with two func_breakables). The deployed script also brings the 18 Nov current-API version, which had never been deployed. Backup: mapbackup pin "pre brush-kill fix". Checked: api.py --strict, tscheck, mock engine OK (resets fire every round start); deployed and built 13 Dec (entity-only for the maps, assets for minecraft); not seen in game.
 
 ## What the cleanup did
 

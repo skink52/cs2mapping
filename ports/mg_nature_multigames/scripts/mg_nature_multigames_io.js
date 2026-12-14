@@ -345,7 +345,18 @@ async function roundEnd(key) {
     GameRules.SetRoundRemainingTime(0);
 }
 for (const key of Object.keys(ROUNDEND)) Instance.OnScriptInput("RoundEnd_" + key, () => { roundEnd(key); });
-Instance.OnRoundStart(() => { roundEndOver = false; });
+// ---------------------------------------------------------------- func_brush start states
+// CS:GO's func_wall_toggles came back with every round; their CS2 stand-in, func_brush, is kept as it is across rounds (as CS:GO kept
+// its own func_brushes), so a Toggle carried into the next round and a Kill lasted for the rest of the map. The map now Disables the spawn fountain sides, spawn laser, pick lag block and
+// battleslider fountain / floor clip instead of killing them.
+// Every round starts with each one back in its Hammer start state (name, StartDisabled). (13 Dec 2026, as mg_yolo_multigames.)
+/** @type {[string, number][]} */
+const BRUSH_STARTS = [["battleslider_floor_clip",0],["battleslider_fountain",0],["deathrun_pit_blocker",1],["fountain_sides",0],["slider_3rd_stage_wall",1],["spawn_laser",0],["spawn_pick_lag_block",0]];
+function resetBrushes() {
+    for (const [name, startDisabled] of BRUSH_STARTS) Entities.FireInput({ name, input: startDisabled ? "Disable" : "Enable" });
+}
+
+Instance.OnRoundStart(() => { roundEndOver = false; resetBrushes(); });
 Instance.OnRoundEnd(() => {
     roundEndOver = true;
     if (roundEndCvar) { Console.ServerCommand("mp_default_team_winner_no_objective -1"); roundEndCvar = false; }

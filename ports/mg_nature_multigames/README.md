@@ -1,5 +1,7 @@
 # mg_nature_multigames
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this port is worked on). Check in game before building on it: the round-reset brush fix (the five Kill outputs on former func_wall_toggles; spawn fountain sides, spawn laser, picker block back each round): two or more rounds.
+
 | | |
 |---|---|
 | Status | Built 9 Nov 2026, not yet tested in game or uploaded |
@@ -18,6 +20,7 @@
 - 2026-11-09: the first build spent over 20 min in vis while it overlapped another worker's build, so it was rebuilt with visfit_lean hints (look for pop-in). Held after it for `flower_barrel`'s gibs (HL2's flower_barrel_p1-p11, never in CS:GO): `gibfix.py --csgo` swapped in the generic wood chunks (backup `flower_barrel.vmdl.bak_gibfix`); entities rebuild 234 compiled, 0 failed.
 - 2026-11-09: loading-screen and Steam description credit set to Punky.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-13: **func_brushes kept across rounds** (the mg_yolo_multigames bug; [round-reset audit](../../docs/porting/round-reset-brush-audit.md)): five Kill outputs removed CS:GO func_wall_toggles (now func_brushes, never respawned) for the rest of the map: the spawn fountain sides (×24), the spawn laser and `spawn_pick_lag_block` once someone reached the picker, and `battleslider_fountain` / `battleslider_floor_clip` after the battleslider explosion. They now Disable instead, and `mg_nature_multigames_io.js` `resetBrushes()` puts those 7 names, plus the toggled `deathrun_pit_blocker` and `slider_3rd_stage_wall`, back to their start state every round start. The deployed script also brings the 18 Nov current-API version, which had never been deployed. Backup: mapbackup pin "pre brush-kill fix". Checked: api.py --strict, tscheck, mock engine OK (resets fire every round start); deployed and built 13 Dec (entity-only for the maps, assets for minecraft); not seen in game.
 
 ## What the cleanup did
 

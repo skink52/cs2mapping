@@ -1,5 +1,7 @@
 # mg_minecraft_multigames
 
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this port is worked on). Check in game before building on it: the round-reset brush fix (picker walls `nope`, `boss_toggle`, `toggel_spawn_fight`, `toggle_breadge_awp` reset every round): pick each game in round 2 onwards.
+
 | | |
 |---|---|
 | Status | Built 9 Nov 2026 and rebuilt from scratch 11 Nov 2026 (compiled; not yet tested in game or uploaded) |
@@ -22,6 +24,7 @@
   textures' and marked ready. The built `.vpk` is 8 915 661 bytes against 8 915 386 on 9 Nov. Compiled only: not opened in Hammer, not loaded
   in game. The loading-screen credit and the Steam description were copied back from the 9 Nov addon (a fresh port resets both).
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-13: **func_brushes kept across rounds** (the mg_yolo_multigames bug; [round-reset audit](../../docs/porting/round-reset-brush-audit.md)): the game-picker walls `nope` (×5), `boss_toggle`, `toggel_spawn_fight` and `toggle_breadge_awp` (CS:GO func_wall_toggles, which respawned) kept their Toggle into the next round, so the next pick toggled them the wrong way. `mg_minecraft_multigames_io.js` `resetBrushes()` puts them back to their start state every round start. Script only, map unchanged. Checked: api.py --strict, tscheck, mock engine OK (resets fire every round start); deployed and built 13 Dec (entity-only for the maps, assets for minecraft); not seen in game.
 
 ## What the cleanup did
 

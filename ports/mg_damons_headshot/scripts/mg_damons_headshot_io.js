@@ -7,6 +7,8 @@ import { Instance, Console, Entities, CSPlayerPawn, CSPlayerController, CSGearSl
 //   (automatic) replaces game_player_equips without "Use Only" (CS:GO ran them on every spawn, CS2 does not)
 //   Weapon_<weapon> / Equip / SweepEquip   replace logic_case_weapon's AddOutput "weapon_x 1" on weapon_equip
 //   DestT_<dest> / DestCT_<dest> / TeleOn / TeleOff   replace random_arena_case's AddOutput "target ..." on the teleporters
+//   RoundSetup  (logic_auto OnMapSpawn, and the script's own round start) the round's weapon, song, fade and arena: was the logic_auto's
+//               PickRandom on three logic_cases plus timed outputs (skink52 13 Dec: players often not teleported, same arena every time)
 //   NoFall      backs up !activator SetDamageFilter falldmgoff (no fall damage after touching the spawn triggers)
 //   (automatic) round start: trigger states put back, songs stopped
 
@@ -17,11 +19,13 @@ const noFall = new Set();
 /** @type {(() => boolean)[]} each returns true while it still needs ticks */
 const THINKERS = [];
 let thinking = false;
-function wakeThink() { if (!thinking) { thinking = true; Instance.SetNextThink(Instance.GetGameTime()); } }
+let rewake = false;             // woken from inside a thinker (a pending step turning TeleOn on): keep the loop going
+function wakeThink() { if (!thinking) { thinking = true; Instance.SetNextThink(Instance.GetGameTime()); } else rewake = true; }
 Instance.SetThink(() => {
     let active = false;
+    rewake = false;
     for (const t of THINKERS) if (t()) active = true;
-    if (active) Instance.SetNextThink(Instance.GetGameTime()); else thinking = false;
+    if (active || rewake) Instance.SetNextThink(Instance.GetGameTime()); else thinking = false;
 });
 
 // ---------------------------------------------------------------- point_servercommand replacement
@@ -142,6 +146,7 @@ THINKERS.push(() => {
         for (const p of livePawns()) {
             if (p.GetTeamNumber() !== box.team || !touching(p, box.mins, box.maxs)) continue;
             p.Teleport({ position: target.GetAbsOrigin(), angles: target.GetAbsAngles(), velocity: { x: 0, y: 0, z: 0 } });
+            if (!teleported.has(p)) { teleported.add(p); Console.Log("[damons] teleported a " + side + " to " + name); }
         }
     }
     return true;
@@ -155,15 +160,65 @@ Instance.OnModifyPlayerDamage(({ player, damageTypes }) => {
     if ((damageTypes & CSDamageTypes.FALL) !== 0 && noFall.has(player)) return { abort: true };
 });
 
+// ---------------------------------------------------------------- round setup (weapon, song, fade, arena)
+// CS:GO: logic_auto OnMapSpawn -> logic_case_weapon / random_music_case PickRandom at 0 s, fade_1 + fade_sound at 7.1 s,
+// random_arena_case PickRandom at 8 s, teleporters on at 8.05 s. In CS2 that chain left players unteleported (worse on CT) and kept
+// picking the same arena (skink52, 13 Dec 2026), so the script runs it: on RunScriptInput RoundSetup from the logic_auto and on its own
+// round start, whichever comes first (once per round). The arena is sent to random_arena_case as InValue 1..7, so the case's own
+// outputs (DestT/DestCT, the spawn battle's triggers, alarm, SweepEquip) still run from the map; 1..6 also set the destination here.
+// No arena twice in a row. Each pick and each teleport is written to the console ("[damons]").
+const ARENAS = ["sonic_level", "rooftop_level", "kirby_level", "massive_level", "parking_level", "sa2_level", "spawn battle"];
+/** @type {{ at: number, fn: () => void }[]} */
+const pending = [];
+let lastSetup = -1e9;
+let lastArena = 0;
+/** @type {Set<CSPlayerPawn>} */
+const teleported = new Set();
+/** @param {number} delay @param {() => void} fn */
+function later(delay, fn) { pending.push({ at: Instance.GetGameTime() + delay, fn }); wakeThink(); }
+THINKERS.push(() => {
+    const now = Instance.GetGameTime();
+    for (let i = pending.length - 1; i >= 0; i--) {
+        if (pending[i].at > now) continue;
+        const fn = pending[i].fn; pending.splice(i, 1); fn();
+    }
+    return pending.length > 0;
+});
+/** @param {number} n @returns {number} 0..n-1 */
+function rand(n) { return Math.min(n - 1, Math.floor(Math.random() * n)); }
+/** @param {string} source */
+function roundSetup(source) {
+    const now = Instance.GetGameTime();
+    if (now - lastSetup < 5) return;
+    lastSetup = now;
+    roundWeapon = WEAPONS[rand(WEAPONS.length)];
+    const song = SONGS[rand(SONGS.length)];
+    Entities.FireInput({ name: song, input: "PlaySound" });
+    let arena = 1 + rand(ARENAS.length - 1);
+    if (arena >= lastArena && lastArena > 0) arena++;          // 1..7 without the last one
+    lastArena = arena;
+    Console.Log("[damons] round setup (" + source + "): " + roundWeapon + ", " + song + ", arena " + arena + " " + ARENAS[arena - 1]);
+    Entities.FireInput({ name: "fade_1", input: "Fade", delay: 7.1 });
+    Entities.FireInput({ name: "fade_sound", input: "PlaySound", delay: 7.1 });
+    later(8, () => {
+        if (arena <= 6) { dest.T = DESTS[arena - 1] + "_t"; dest.CT = DESTS[arena - 1] + "_ct"; }
+        Entities.FireInput({ name: "random_arena_case", input: "InValue", value: String(arena) });
+    });
+    later(8.05, () => { if (arena <= 6) { teleOn = true; wakeThink(); } });
+}
+Instance.OnScriptInput("RoundSetup", () => { roundSetup("logic_auto"); });
+
 // ---------------------------------------------------------------- round start
-// The logic_auto's OnMapSpawn runs every round start in CS2 too (skink52, 13 Dec 2026), so it still does the round setup (weapon pick,
-// music, fade, arena pick, teleporters). The script only puts the trigger states back (no-ops when CS2 respawned them) and stops the songs.
+// Round setup (above) runs from here and from the logic_auto. The script also puts the trigger states back (no-ops when CS2 respawned
+// them), stops the songs at round restart and cancels the previous round's pending steps.
 const SONGS = ["shadowsong", "kirbysong1", "kirbysong2", "shadowsong2", "ratchetsong", "nakedsong"];
 Instance.OnBeginRoundRestart(() => {
     teleOn = false; dest.T = ""; dest.CT = ""; roundWeapon = ""; noFall.clear();
     for (const s of SONGS) Entities.FireInput({ name: s, input: "StopSound" });
+    pending.length = 0; lastSetup = -1e9; teleported.clear();
 });
 Instance.OnRoundStart(() => {
+    roundSetup("round start");
     Entities.FireInput({ name: "weapontrigger", input: "Enable", delay: 0.1 });
     Entities.FireInput({ name: "weapontrigger_spawn", input: "Disable", delay: 0.1 });
     for (const n of ["teleporter_for_t", "teleporter_for_ct", "spawnbattle1"]) Entities.FireInput({ name: n, input: "Disable", delay: 0.1 });

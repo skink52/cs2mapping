@@ -1128,7 +1128,19 @@ GLOBAL_NAMES.forEach((_, i) => {
     Instance.OnScriptInput("Global_Off_" + i, () => { GLOBAL_ON.delete(i); });
     Instance.OnScriptInput("Global_Toggle_" + i, () => { if (GLOBAL_ON.has(i)) GLOBAL_ON.delete(i); else GLOBAL_ON.add(i); });
 });
+// ---------------------------------------------------------------- func_brush start states
+// CS:GO's func_wall_toggles came back with every round; their CS2 stand-in, func_brush, is kept as it is across rounds (as CS:GO kept
+// its own func_brushes), so a Toggle carried into the next round and a Kill lasted for the rest of the map. The map Disables 1v1_deag_toggle instead of killing it. wall_toggle_shotguns is left out: its two brushes share a name
+// and start in opposite states, so a reset by name would be wrong (it needs a rename first).
+// Every round starts with each one back in its Hammer start state (name, StartDisabled). (13 Dec 2026, as mg_yolo_multigames.)
+/** @type {[string, number][]} */
+const BRUSH_STARTS = [["1v1_deag_toggle",1],["nope",0]];
+function resetBrushes() {
+    for (const [name, startDisabled] of BRUSH_STARTS) Entities.FireInput({ name, input: startDisabled ? "Disable" : "Enable" });
+}
+
 Instance.OnRoundStart(() => {
+    resetBrushes();
     const on = GLOBAL_AUTOS.filter(([, i]) => GLOBAL_ON.has(i)).map(([relay]) => relay);   // states as the round began
     for (const relay of on) Entities.FireInput({ name: relay, input: "Trigger", delay: 0.1 });
 });
