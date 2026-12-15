@@ -4,6 +4,13 @@ Read this first when resuming. Newest state at the top.
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
 
+## Weapons handoff for the manager's dedicated server (15 Dec 2026)
+
+The map's `scripts/weapons.vdata` (6 classes: models + 47 changed keys) is not applied on the manager's dedicated server. Package for
+his AI agent to do it from the SlimeMG plugin while mg_trenchwarfare is on: `out/handoff/trenchwarfare_weapons/` (IMPLEMENT.md,
+weapons.json, compiled models, credits), zips `out/handoff/trenchwarfare_weapons_handoff_docs_only.zip` (22 KB; the models are in the
+Workshop map) and `..._with_models.zip` (31 MB). Not implemented or tested by us; the plugin is the manager's.
+
 ## Resume here: HUD failsafe, the stuck orders sheet (13 Dec 2026)
 
 skink52: "HUD stuck on screen upon joining map. Need hard delete after X amount of seconds as failsafe; check other possible HUD
