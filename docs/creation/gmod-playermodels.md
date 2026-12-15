@@ -393,4 +393,14 @@ CS2's player clips set every joint's position, so any mesh skinned to CS2's join
 Trial: 8 models (problem: peter_griffin_2, doctor_robotnik, luffy_gear, faith_connors; near-CS2 proportions: ellis, kirito,
 agent_smith, lbpp_mr_freeze) in `E:\offload\playermodels_shadow`, compiled into the separate addon `pm_shadow_test`. The library is untouched.
 In-game check: `INGAME_LIB=<game>\csgo_addons\pm_shadow_test INGAME_MODELS=<the 8 slugs> python ingame.py setup`.
-Still to confirm in game: that CS2 runs the orient constraints on a player model at all, the hands on the gun, and feet on the floor.
+In game (skink52, 16 Dec 2026): CS2 runs the orient constraints; all 8 looked right, the L4D2-style ones exact. The gun stayed in
+CS2's hidden hand, so it floated off short or long-armed models (Peter Griffin).
+Gun fix (compiled, in-game check pending): a `gm_wpn` joint under root_motion, Point-constrained to `wpn + gm_hand_R - hand_R`
+(input weights 1, 1, -1) and Orient-constrained to `wpn`; the vmdl's `weapon` attachment moves from `wpn` to `gm_wpn`. If CS2 normalises
+the Point weights differently, the gun will be visibly off, and only the vmdl text needs changing.
+The left hand still sits where its own arm puts it: `cs2view.py` reports the gap (`left_hand_gap`, u) per shadow model for the site.
+
+Review site layout (16 Dec 2026): three builds per model (NEW warp, SHADOW, OLD), each with the run loop (6 frames + 8 turntable angles),
+first-person hands (`fpview.py`; `make_arms.py` reads shadow bodies by moving CS2's joints onto their `gm_` twins), and one strip of
+crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=1 cs2view.py`, with an orange stand-in rifle on the
+`wpn` bone, turned with the aim layer); then the GMod original. Verdict 6, "Shadow build best", sets `rebuild: shadow` on `--apply`.

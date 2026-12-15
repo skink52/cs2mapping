@@ -13,7 +13,7 @@ Poses: frames of CS2's full-body clips (rifle idle, crouch walk, in air) and the
 Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
 is stored in the repo.
 """
-import os, sys, time
+import json, os, sys, time
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -29,6 +29,9 @@ POSES = (('rifle idle', A + 'rifle/_default_rifle/idle_rifle.vnmclip_c', 0.0),
          ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5))      # + look up / look down (aim(), below)
 RUN = A + 'knife/_default_knife/run_n_knife.vnmclip_c'     # --anim: RUN_FRAMES of the run loop + TURN_ANGLES of its paused pose
 RUN_FRAMES, TURN_ANGLES, ANIM_W, ANIM_H = 8, 12, 280, 400
+SITE = bool(os.environ.get('CS2VIEW_SITE'))      # --site (set before the workers start): the review site's smaller set
+if SITE: RUN_FRAMES, TURN_ANGLES = 6, 8
+STRIP = (('crouch walk', 'side'), ('look up', 'side'), ('look down + left', 'side'), ('rifle idle', 'neck'), ('rifle idle', 'neck_back'))
 NECK_ZOOM = 2.6      # the neck rows ('neck' = true profile, 'neck_back' = from behind, three-quarter): this much closer, centred on neck_0
 VIEWS = {'front': 200.0, 'side': 110.0, 'back': 20.0, 'profile': 90.0}     # camera yaw in degrees (model faces +X)
 TW, TH, SS = 230, 330, 2
@@ -71,7 +74,7 @@ def aim(sk, pose, pitch, yaw=0.0):
         p, y = np.radians(pitch * f), np.radians(yaw * f)
         Rl = np.array([[np.cos(p), 0, np.sin(p)], [0, 1, 0], [-np.sin(p), 0, np.cos(p)]]) @ \
              np.array([[np.cos(y), -np.sin(y), 0], [np.sin(y), np.cos(y), 0], [0, 0, 1]])
-        c = out[j][1]; stack = [j]
+        c = out[j][1]; stack = [j] + (['wpnPivot'] if 'wpnPivot' in out else [])   # the gun turns with the upper body (it hangs off root_motion)
         while stack:
             k = stack.pop(); R, t = out[k]; out[k] = (Rl @ R, Rl @ (t - c) + c); stack += kids.get(k, [])
     return out
@@ -127,6 +130,45 @@ def posed(part, pose):
     Q = np.einsum('vab,vb->va', M, P) + c
     Nw = np.einsum('vab,vb->va', M, N); Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-6)
     return Q, Nw, UV, fs
+
+
+# ------------------------------------------------------------------ stand-in gun
+# Boxes in the wpn bone's frame (x along the barrel, z up), sized like CS2's rifle bones: wpnEnd 17.2 u behind wpn, wpnTip 30.5 u ahead,
+# the right hand 7 u behind and 4.5 u below. Orange so the hands read against it. Shadow models (gm_ joints) carry the gun with
+# their visible right hand, as their vmdl does (gm_wpn = wpn + gm_hand_R - hand_R).
+GUN_BOXES = (((-4, -0.9, -1.2), (10, 0.9, 2.4)), ((10, -0.5, -0.2), (30.5, 0.5, 1.0)), ((-17.2, -0.8, -2.4), (-4, 0.8, 1.6)),
+             ((-8.5, -0.7, -5.5), (-5.5, 0.7, -1.2)), ((2, -0.7, -6.5), (5, 0.7, -1.2)))
+GUN_TEX = (np.array([[[235, 125, 30, 255]]], np.uint8), None, True)
+
+
+def gun(parts, pose):
+    if 'wpn' not in pose: return None
+    R, t = pose['wpn']
+    B, par = joints(parts[0][0])
+    if 'gm_hand_R' in B and 'hand_R' in pose:
+        A, b = skin_transforms(B, par, pose)['gm_hand_R']
+        t = t + (A @ B['gm_hand_R'][1] + b - pose['hand_R'][1])
+    V, F = [], []
+    for lo, hi in GUN_BOXES:
+        c = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])], float)
+        k = len(V) * 8
+        for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            F += [(k + q[0], k + q[1], k + q[2]), (k + q[0], k + q[2], k + q[3])]
+        V.append(c)
+    V = np.concatenate(V) @ R.T + t
+    F = np.array(F)
+    N = np.zeros_like(V)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    for k in range(3): np.add.at(N, F[:, k], fn)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    return V, N, np.zeros((len(V), 2)), [(F, GUN_TEX)]
+
+
+def posed_all(parts, pose):
+    """every part posed, plus the stand-in gun"""
+    out = [posed(p, pose) for p in parts]
+    g = gun(parts, pose)
+    return out + [g] if g is not None else out
 
 
 # ------------------------------------------------------------------ picture
@@ -245,7 +287,7 @@ def tile(pp, yaw, centre, scale, size=None):
 def sheet(parts, poses, out, label, views=('front', 'side')):
     cols = []
     for name, pose in poses:
-        pp = [posed(p, pose) for p in parts]
+        pp = posed_all(parts, pose)
         allq = np.concatenate([q for q, *_ in pp])
         root = pose.get('pelvis', (None, allq.mean(0)))[1]
         centre = np.array([root[0], root[1], 36.0])
@@ -271,7 +313,7 @@ def hands(parts, poses, out):
     """<slug>_hands.jpg: right hand (top row) and left hand (bottom row), close up, in the weapon poses"""
     cols = []
     for name, pose in poses[:HAND_POSES]:
-        pp = [posed(p, pose) for p in parts]
+        pp = posed_all(parts, pose)
         row = []
         for j, yaw in (('hand_R', 135.0), ('hand_L', 225.0)):
             c = pose.get(j, (None, np.zeros(3)))[1]
@@ -283,6 +325,39 @@ def hands(parts, poses, out):
         for r, t in enumerate(tiles): im.paste(t, (k * (TW + 4), 16 + r * (TH + 4)))
         dr.text((k * (TW + 4) + 4, 2), name + ' - right hand above, left below', fill=(200, 200, 200))
     im.save(out + '.tmp', 'JPEG', quality=80); os.replace(out + '.tmp', out)
+
+
+def strip(parts, poses, out):
+    """<slug>_strip.jpg (--site): one row, STRIP's poses and views, the neck close-ups centred on the neck the mesh follows"""
+    by = dict(poses); tiles = []
+    for name, v in STRIP:
+        pose = by[name]
+        pp = [posed(p, pose) for p in parts] if v.startswith('neck') else posed_all(parts, pose)     # no gun in front of the neck
+        s = TH / 92.0 * _G.get('fit', 1.0)
+        if v.startswith('neck'):
+            B, par = joints(parts[0][0])
+            if 'gm_neck_0' in B:
+                A, b = skin_transforms(B, par, pose)['gm_neck_0']; n = A @ B['gm_neck_0'][1] + b
+            else: n = pose['neck_0'][1]
+            tiles.append(tile(pp, VIEWS['profile' if v == 'neck' else 'back'], np.array([n[0], n[1], n[2] - 1.0]), s * NECK_ZOOM))
+        else:
+            root = pose.get('pelvis', (None, np.zeros(3)))[1]
+            tiles.append(tile(pp, VIEWS[v], np.array([root[0], root[1], 36.0]), s))
+    im = Image.new('RGB', (TW * len(tiles), TH))
+    for k, t in enumerate(tiles): im.paste(t, (k * TW, 0))
+    im.save(out + '.tmp', 'JPEG', quality=74); os.replace(out + '.tmp', out)
+
+
+def hand_gap(parts, poses):
+    """shadow builds: how far (u) the visible left hand is from the gun's fore grip in the rifle idle, the gun riding the visible
+    right hand (gm_wpn). None for other builds (their hands are CS2's)."""
+    pose = dict(poses)['rifle idle']
+    B, par = joints(parts[0][0])
+    if 'gm_hand_L' not in B or 'gm_hand_R' not in B: return None
+    S = skin_transforms(B, par, pose)
+    at = lambda j: S[j][0] @ B[j][1] + S[j][1]
+    shift = at('gm_hand_R') - pose['hand_R'][1]
+    return round(float(np.linalg.norm(at('gm_hand_L') - (pose['hand_L'][1] + shift))), 1)
 
 
 def fit(parts, poses, views, run=None):
@@ -314,8 +389,8 @@ def anim(parts, run, out):
     """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
     of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
     root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], 36.0])
-    tiles = [tile([posed(p, f) for p in parts], VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
-    pp = [posed(p, run[0]) for p in parts]
+    tiles = [tile(posed_all(parts, f), VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
+    pp = posed_all(parts, run[0])
     tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
     im = Image.new('RGB', (ANIM_W * len(tiles), ANIM_H))
     for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
@@ -345,6 +420,11 @@ def one(job):
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
         if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
+        if SITE:
+            strip(parts, _G['poses'], os.path.join(out, slug + '_strip.jpg'))
+            anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
+            json.dump({'fit': round(_G['fit'], 3), 'left_hand_gap': hand_gap(parts, _G['poses'])}, open(os.path.join(out, slug + '_info.json'), 'w'))
+            return slug, ''
         sheet(parts, _G['poses'], os.path.join(out, slug + '_cs2.png'), '%s - posed by CS2\'s own clips (joint positions from the clip)' % slug, _G['views'])
         if _G.get('run'):
             anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
@@ -361,7 +441,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     views = tuple(opt('--views', 'front,side,neck,neck_back').split(','))
     poses, run = load_poses(run=True)
-    run = run if '--anim' in a else None
+    run = run if ('--anim' in a or SITE) else None
     if '--stock' in a:
         tpl = os.environ.get('PM_TEMPLATE', r'C:\source1\playermodels\template')
         f = next(os.path.join(tpl, x) for x in os.listdir(tpl) if x.endswith('_thirdperson_body.dmx'))
@@ -372,7 +452,8 @@ def main():
         print(os.path.join(out, 'stock_cs2.png')); return
     ids = (opt('--models') or open(opt('--list')).read().replace('\n', ',')).split(',')
     ids = [i.strip() for i in ids if i.strip()]
-    fresh = lambda s: os.path.exists(os.path.join(out, s + '_cs2.png')) and os.path.getmtime(os.path.join(out, s + '_cs2.png')) > os.path.getmtime(body_path(addon, s))
+    mark = '_strip.jpg' if SITE else '_cs2.png'
+    fresh = lambda s: os.path.exists(os.path.join(out, s + mark)) and os.path.getmtime(os.path.join(out, s + mark)) > os.path.getmtime(body_path(addon, s))
     todo = [i for i in ids if os.path.exists(body_path(addon, i)) and ('--force' in a or not fresh(i))]
     print('%d models, %d to draw' % (len(ids), len(todo)), flush=True)
     from concurrent.futures import ProcessPoolExecutor, as_completed

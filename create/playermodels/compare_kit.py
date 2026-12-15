@@ -1,9 +1,11 @@
 """A review kit to hand to another reviewer (the server manager): old build against a trial rebuild, both posed by CS2, as one folder
 that opens in any browser with no server (index.html + JPEGs), zipped for a private release.
 
-usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--width 1166] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
-    reads <work>/compare/old|new/<slug>_cs2.png (cs2view.py), <work>/preview/<slug>_source.png, <work>/reports_<tag>/<slug>.json
-    writes <out dir>/index.html, models.js, pics/<slug>_{old,new,src}.jpg  (+ <out dir>.zip with --zip)
+usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
+    reads, per build (new = the <tag> trial, shadow = the GMod-proportions build, old = the library), <work>/compare/site/<build>/:
+      <slug>_anim.jpg, <slug>_strip.jpg, <slug>_info.json (CS2VIEW_SITE=1 cs2view.py) and <slug>_fp.png (fpview.py);
+    and <work>/preview/<slug>_source.png, <work>/reports_<tag>/<slug>.json
+    writes <out dir>/index.html, models.js, pics/  (+ <out dir>.zip with --zip)
 
 Models are ordered by how much the picture changed between the builds (most first), so the likely problems come first.
 Shared progress without a server: verdicts are posted as comments on one GitHub issue (--repo/--issue) and read back from it, so every
@@ -39,7 +41,7 @@ body{margin:0;font:14px system-ui,sans-serif;background:#1d2128;color:#dde}
 header{position:sticky;top:0;background:#262b34;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:2;border-bottom:1px solid #3a404c}
 header+header{top:auto;position:static}
 h1{font-size:16px;margin:0 6px 0 0} .meta{color:#9aa} button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #4a5160;background:#323845;color:#eef;cursor:pointer}
-button.on{outline:3px solid #fff} .good{background:#2e6b3a}.redo{background:#7a5a1e}.usable{background:#2c5577}.unusable{background:#7a2e2e}.keepold{background:#5a3a6e}
+button.on{outline:3px solid #fff} .good{background:#2e6b3a}.redo{background:#7a5a1e}.usable{background:#2c5577}.unusable{background:#7a2e2e}.keepold{background:#5a3a6e}.shadow{background:#2e6b6b} h3{font-size:14px;margin:14px 0 6px}
 input,select{font:inherit;padding:7px;border-radius:6px;border:1px solid #4a5160;background:#14171c;color:#eef} #note{width:100%;box-sizing:border-box;margin-bottom:8px}
 main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px 0} img{max-width:100%;border-radius:4px;background:#2c313a}
 #help{color:#9aa;max-width:900px;line-height:1.45} #sync{font-size:12px} .warn{color:#fb8} #by{color:#bdf} #anim{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px} .sp{width:280px;height:400px;border-radius:4px;background-color:#2c313a;background-repeat:no-repeat;cursor:grab;touch-action:none}
@@ -50,9 +52,11 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <select id="jump" onchange="i=+this.value;show()"></select><span class="meta" id="c"></span>
 <span style="flex:1"></span><span id="sync" class="meta"></span><button onclick="connect()" id="cb">Sign in to save</button><button onclick="exportV()">Export</button></header>
 <header id="vb"></header>
-<main><p id="help">Each model: the <b>old</b> build (in the library now) and the <b>new</b> __TAG__ build, both posed by Counter-Strike 2's own
-animations (front, side, and close-ups of the neck and shoulders in profile and from behind), with the run animation playing above (drag to turn), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
-wrong (where: neck, shoulders, back, hands, feet, see-through). Models whose pictures changed most come first.
+<main><p id="help">Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
+skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
+the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
+(the orange block is a stand-in rifle), and the Garry's Mod original. Pick a verdict (keys 1-6, arrows to move), tick any problems you see, and
+add a note when something is wrong. Models whose pictures changed most come first.
 <b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
 Personal access tokens &rarr; Tokens (classic), scope <code>public_repo</code>); it stays in this browser only. Without one you can still look, and
@@ -95,10 +99,13 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
  const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
- document.getElementById('pics').innerHTML=(m.oldA||m.newA?'<div id="anim">'+sp(m.oldA,'OLD')+sp(m.newA,'NEW')+'<div class="meta" style="max-width:260px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag either picture sideways to turn both all the way round (the paused run pose).</div></div>':'')
- +(m.oldH||m.newH?'<div style="display:flex;gap:12px;flex-wrap:wrap">'+[['oldH','OLD: hands'],['newH','NEW: hands']].map(([k,l])=>m[k]?'<figure style="flex:1;min-width:300px;max-width:700px"><figcaption>'+l+' (right above, left below)</figcaption><img loading="lazy" src="pics/'+m[k]+'"></figure>':'').join('')+'</div>':'')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+f(m.old,'OLD build (now in the library)')+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
+ const B=m.b||{},gap=m.gap==null?'':' - left hand '+m.gap+' u off the gun'+(m.gap>3?' <span class="warn">(needs the hand fix)</span>':'');
+ document.getElementById('pics').innerHTML='<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
+ +'<h3 class="meta">First-person hands (rifle, pistol, knife idle)</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).fp,l)).join('')
+ +'<h3 class="meta">Crouch, look up, look down, neck from the side and behind</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).strip,l)).join('')
+ +'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
  window.scrollTo(0,0);hook();frame()}
-const RUNF=8,TURN=12,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
+const BUILDS=[['new','NEW ('+TAG+')'],['shadow','SHADOW (GMod proportions)'],['old','OLD (library)']];const RUNF=__RUNF__,TURN=__TURN__,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
 function frame(){const k=PL?RF:RUNF+ANG;document.querySelectorAll('.sp').forEach(e=>e.style.backgroundPosition=(-k*280)+'px 0')}
 function play(on){PL=on;clearInterval(TM);if(on)TM=setInterval(()=>{RF=(RF+1)%RUNF;frame()},110);const b=document.getElementById('pb');if(b)b.textContent=on?'Pause':'Play';frame()}
 function hook(){document.querySelectorAll('.sp').forEach(e=>{let x0=null,a0=0;e.onpointerdown=v=>{x0=v.clientX;a0=ANG;play(false);e.setPointerCapture(v.pointerId)};
@@ -125,32 +132,41 @@ def main():
     if len(a) < 3: print(__doc__); sys.exit(2)
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
-    work = fetch.paths(cat)['work']; width = int(opt('--width', 1166))
+    work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
-    cdir, prev = os.path.join(work, 'compare'), os.path.join(work, 'preview')
+    site, prev = os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
     models = []
     items = [it for it in cat['items'] if it.get('chosen') and it.get('slug') and (not only or it['slug'] in only)]
     for n, it in enumerate(items, 1):
         s = it['slug']
-        o, w = os.path.join(cdir, 'old', s + '_cs2.png'), os.path.join(cdir, 'new', s + '_cs2.png')
-        if not (os.path.exists(o) and os.path.exists(w)): continue
-        io = jpg(o, os.path.join(pics, s + '_old.jpg'), width); iw = jpg(w, os.path.join(pics, s + '_new.jpg'), width)
-        anims = {}
-        for k, d, kind in (('oldA', 'old', 'anim'), ('newA', 'new', 'anim'), ('oldH', 'old', 'hands'), ('newH', 'new', 'hands')):
-            a_ = os.path.join(cdir, d, '%s_%s.jpg' % (s, kind))           # cs2view.py --anim: run/turntable sprite, hand close-ups
-            if os.path.exists(a_):
-                n_ = '%s_%s_%s.jpg' % (s, d, kind); shutil.copyfile(a_, os.path.join(pics, n_)); anims[k] = n_
+        b, gap = {}, None
+        for d in ('new', 'shadow', 'old'):
+            x = {}
+            for kind, ext in (('anim', 'jpg'), ('strip', 'jpg'), ('fp', 'png')):
+                p_ = os.path.join(site, d, '%s_%s.%s' % (s, kind, ext))
+                if not os.path.exists(p_): continue
+                n_ = '%s_%s_%s.jpg' % (s, d, kind)
+                if ext == 'png': jpg(p_, os.path.join(pics, n_), 1268)
+                else: shutil.copyfile(p_, os.path.join(pics, n_))
+                x[kind] = n_
+            inf = os.path.join(site, d, s + '_info.json')
+            if d == 'shadow' and os.path.exists(inf): gap = json.load(open(inf)).get('left_hand_gap')
+            if x: b[d] = x
+        if 'new' not in b or 'old' not in b: continue
         src = os.path.join(prev, s + '_source.png')
         has_src = os.path.exists(src)
         if has_src: jpg(src, os.path.join(pics, s + '_src.jpg'), 560)
         r = json.load(open(os.path.join(work, 'reports_' + tag, s + '.json'), encoding='utf-8')) if os.path.exists(os.path.join(work, 'reports_' + tag, s + '.json')) else {}
-        models.append(dict(slug=s, title='%s - by %s' % (it.get('title', ''), it.get('author', '')), old=s + '_old.jpg', new=s + '_new.jpg',
-                           src=s + '_src.jpg' if has_src else '', **anims, warn='; '.join(r.get('warnings', []))[:600], change=round(change(io, iw), 2)))
+        ch = change(Image.open(os.path.join(site, 'old', s + '_strip.jpg')), Image.open(os.path.join(site, 'new', s + '_strip.jpg'))) \
+            if os.path.exists(os.path.join(site, 'old', s + '_strip.jpg')) and os.path.exists(os.path.join(site, 'new', s + '_strip.jpg')) else 0.0
+        models.append(dict(slug=s, title='%s - by %s' % (it.get('title', ''), it.get('author', '')), b=b, gap=gap,
+                           src=s + '_src.jpg' if has_src else '', warn='; '.join(r.get('warnings', []))[:600], change=round(ch, 2)))
         if n % 100 == 0: print('%d/%d' % (n, len(items)), flush=True)
     models.sort(key=lambda m: -m['change'])
     open(os.path.join(out, 'models.js'), 'w', encoding='utf-8').write('const M=' + json.dumps(models, ensure_ascii=False) + ';\n')
     open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAGS__', json.dumps(TAGS)).replace('__TAG__', tag)
+                                                                     .replace('__RUNF__', str(int(opt('--runf', 6)))).replace('__TURN__', str(int(opt('--turn', 8))))
                                                                      .replace('__REPO__', opt('--repo', 'skink52/cs2mapping')).replace('__ISSUE__', str(int(opt('--issue', 1)))))
     print('%d models in %s' % (len(models), out))
     if '--zip' in a:

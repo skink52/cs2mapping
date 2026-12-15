@@ -49,6 +49,7 @@ VERDICTS = {
     'usable': 'Bad fit, model type - usable',
     'unusable': 'Bad fit, model type - unusable',
     'keepold': 'Old build better - keep old',
+    'shadow': 'Shadow build best',     # the GMod-proportions build (gmod2cs2 mode "shadow"), 15 Dec 2026
 }
 # problems a reviewer can tick (several per model): counted by --summary, so a common one gets a converter fix
 TAGS = {
@@ -178,7 +179,7 @@ def main():
             rv = {k: v[k] for k in ('verdict', 'note', 'time') if k in v}
             if tag:
                 it.setdefault('review_compare', {})[tag] = rv
-                it['rebuild'] = 'keep' if v['verdict'] in ('keepold', 'redo') else tag
+                it['rebuild'] = 'keep' if v['verdict'] in ('keepold', 'redo') else 'shadow' if v['verdict'] == 'shadow' else tag
             else: it['review'] = rv
             if v['verdict'] == 'unusable':
                 it['chosen'] = False; it['skip_reason'] = 'review: unusable fit' + (' (%s)' % v['note'] if v.get('note') else '')

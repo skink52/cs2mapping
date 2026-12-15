@@ -1014,6 +1014,21 @@ def add_shadow(dm, t, order, jidx):
         host['children'] = list(host['children'] or []) + [e]
         sk['jointList'] = list(sk['jointList']) + [e]
         made[j] = e; out[j] = len(sk['jointList']) - 1
+    if 'wpn' in joints and 'hand_R' in made:       # gm_wpn: the weapon's bone, moved with the visible hand (shadow_constraints)
+        R, pos = t.stock.W['wpn']; Rp, tp = t.stock.W['root_motion'] if 'root_motion' in joints else (np.eye(3), np.zeros(3))
+        host = joints['root_motion'] if 'root_motion' in joints else joints['pelvis']
+        e = Element('DmeJoint', SHADOW + 'wpn')
+        for k, (ty, v) in proto.attrs.items(): e.attrs[k] = [ty, copy.copy(v)]
+        tr = Element('DmeTransform', SHADOW + 'wpn')
+        for k, (ty, v) in proto['transform'].attrs.items(): tr.attrs[k] = [ty, v]
+        lp, lq = Rp.T @ (pos - tp), mat_quat(Rp.T @ R)
+        try: tr['position'] = type(proto['transform']['position'])(tuple(map(float, lp)))
+        except Exception: tr['position'] = tuple(map(float, lp))
+        try: tr['orientation'] = type(proto['transform']['orientation'])(lq)
+        except Exception: tr['orientation'] = lq
+        e['transform'] = tr; e['children'] = []
+        host['children'] = list(host['children'] or []) + [e]
+        sk['jointList'] = list(sk['jointList']) + [e]
     return out
 
 
@@ -1044,6 +1059,34 @@ def shadow_constraints(t, order):
 						up_vector = [ 0.0, 0.0, 0.0 ]
 					},
 ''' % ((SHADOW + j,) + tuple(map(float, pos)) + a + (j,)))
+    if 'hand_R' in order and 'wpn' in t.stock.W:
+        # the gun follows the visible right hand: gm_wpn = wpn + (gm_hand_R - hand_R) (weights 1, 1, -1), turned as wpn
+        R, pos = t.stock.W['wpn']; a = mat_angles(R)
+        inp = lambda b, w: '''							{
+								_class = "AnimConstraintBoneInput"
+								parent_bone = "%s"
+								weight = %.1f
+								relative_origin = [ 0.0, 0.0, 0.0 ]
+								relative_angles = [ 0.0, 0.0, 0.0 ]
+							},
+''' % (b, w)
+        slave = '''							{
+								_class = "AnimConstraintSlave"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ %.6f, %.6f, %.6f ]
+								relative_angles = [ %.6f, %.6f, %.6f ]
+							},
+''' % ((SHADOW + 'wpn',) + tuple(map(float, pos)) + a)
+        for cls, ins in (('AnimConstraintPoint', inp('wpn', 1) + inp(SHADOW + 'hand_R', 1) + inp('hand_R', -1)), ('AnimConstraintOrient', inp('wpn', 1))):
+            out.append('''					{
+						_class = "%s"
+						children = 
+						[
+%s%s						]
+						up_vector = [ 0.0, 0.0, 0.0 ]
+					},
+''' % (cls, slave, ins))
     return ''.join(out)
 
 
@@ -1428,6 +1471,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         txt = scale_all_capsules(txt, k_all)
     if shadow:
         txt = append_constraints(txt, shadow_constraints(t, sh_order))
+        if 'hand_R' in sh_order:                      # weapons ride gm_wpn (the visible hand), not CS2's wpn
+            txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
+            assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'
+            txt = txt2
     if mode in ('own', 'ownarms', 'gmod') and not shadow:            # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))

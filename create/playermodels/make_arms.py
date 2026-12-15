@@ -59,19 +59,51 @@ def load(body):
     jl = [j.name for j in dm.root['skeleton']['jointList']]
     ids = np.array(vd['blendindices$0']).reshape(n, jc)
     w = np.array(vd['blendweights$0']).reshape(n, jc)
+    # shadow-mode bodies (gmod2cs2 mode "shadow") are skinned to gm_<joint>: first person runs on CS2's own joint names
+    to_cs = np.array([jl.index(j[3:]) if j.startswith('gm_') and j[3:] in jl else i for i, j in enumerate(jl)])
+    ids = to_cs[ids]
     return dm, mesh, vd, jc, jl, ids, w
+
+
+def shadow_to_own(dm):
+    """shadow-mode body: each CS2 joint moves onto its gm_ twin (same turn, the model's own position), so the weights moved to CS2's
+    names (load()) keep the mesh where it is"""
+    W = {}
+
+    def walk(j, R, t):
+        tr = j['transform']
+        W[j.name] = (R @ quat_mat(tr['orientation']), R @ np.array(tr['position']) + t)
+        for c in j['children'] or []:
+            if c.type == 'DmeJoint': walk(c, *W[j.name])
+    for c in dm.root['skeleton']['children']:
+        if c.type == 'DmeJoint': walk(c, np.eye(3), np.zeros(3))
+    if not any(k.startswith('gm_') for k in W): return
+    new = {k: (W['gm_' + k][1] if 'gm_' + k in W else W[k][1]) for k in W}
+
+    def fix(j, parent):
+        if parent is not None and j.name in new:          # gm_ joints too: they keep their world place under a moved parent
+            Rp = W[parent][0]
+            pos = Rp.T @ (new[j.name] - new[parent])
+            old = j['transform']['position']
+            try: j['transform']['position'] = type(old)(tuple(map(float, pos)))
+            except Exception: j['transform']['position'] = tuple(map(float, pos))
+        for c in j['children'] or []:
+            if c.type == 'DmeJoint': fix(c, j.name)
+    for c in dm.root['skeleton']['children']:
+        if c.type == 'DmeJoint': fix(c, None)
 
 
 def cut(body, out, name, hands, upper):
     """writes the arm faces (the hand ones, or the rest) as a DMX on the body's own skeleton; returns (faces, vertices)"""
     dm, mesh, vd, jc, jl, ids, w = load(body)
+    shadow_to_own(dm)
     W = joint_positions(dm)
     P = np.array(vd['position$0'])
     arm_j = np.array([is_arm(j) for j in jl], float)
     hand_j = np.array([is_hand(j) for j in jl], float)
     arm, hand = (arm_j[ids] * w).sum(1), (hand_j[ids] * w).sum(1)
     for s in 'LR':                     # the upper arm is cut this far above the elbow: past it the shoulder would fill the view
-        e, sh = W.get('arm_lower_' + s), W.get('arm_upper_' + s)
+        e, sh = W.get('gm_arm_lower_' + s, W.get('arm_lower_' + s)), W.get('gm_arm_upper_' + s, W.get('arm_upper_' + s))   # shadow: the mesh's own joints
         if e is None or sh is None: raise SystemExit('%s: no arm_lower_%s / arm_upper_%s joint' % (body, s, s))
         ax = (sh - e) / np.linalg.norm(sh - e)
         arm[(P[:, 1] * e[1] > 0) & ((P - e) @ ax > upper)] = 0
