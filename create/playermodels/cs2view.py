@@ -246,8 +246,8 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
         def view(v):
             if v.startswith('neck'):   # close-up of neck and shoulders from the side: a hump or stretch shows in the outline
                 n = pose.get('neck_0', (None, centre + [0, 0, 22]))[1]
-                return tile(pp, VIEWS['profile' if v == 'neck' else v[5:]], np.array([n[0], n[1], n[2] - 1.0]), TH / 92.0 * NECK_ZOOM)
-            return tile(pp, VIEWS[v], centre, TH / 92.0)
+                return tile(pp, VIEWS['profile' if v == 'neck' else v[5:]], np.array([n[0], n[1], n[2] - 1.0]), TH / 92.0 * _G.get('fit', 1.0) * NECK_ZOOM)
+            return tile(pp, VIEWS[v], centre, TH / 92.0 * _G.get('fit', 1.0))
         cols.append((name, [view(v) for v in views]))
     im = Image.new('RGB', (TW * len(cols) + 4 * (len(cols) - 1), 16 + TH * len(views) + 4 * (len(views) - 1)), BG)
     dr = ImageDraw.Draw(im)
@@ -258,13 +258,38 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
     im.save(out + '.tmp', 'PNG'); os.replace(out + '.tmp', out)
 
 
+def fit(parts, poses, views, run=None):
+    """how much to shrink a model so it stays inside every frame (1.0 = the usual scale; only ever smaller): its outline in each still
+    pose as drawn from each full-body view, each run frame from the run's view, and the turntable pose from any direction"""
+    s0, f = TH / 92.0, 1.0
+
+    def rel(pose):
+        Q = np.concatenate([posed(p, pose)[0] for p in parts])
+        root = pose.get('pelvis', (None, Q.mean(0)))[1]
+        return Q - [root[0], root[1], 36.0]
+
+    def lim(R, half):                                    # half-width needed (u) -> largest allowed factor
+        return min(.49 * TW / (half * s0 + 1e-6), .50 * TH / (R[:, 2].max() * s0 + 1e-6), .47 * TH / (-R[:, 2].min() * s0 + 1e-6))
+
+    def across(R, yaw):
+        a = np.radians(yaw); return np.abs(R @ np.cross([np.cos(a), np.sin(a), 0.0], [0.0, 0.0, 1.0])).max()
+    for pose in poses:
+        R = rel(pose)
+        for v in views:
+            if v in VIEWS: f = min(f, lim(R, across(R, VIEWS[v])))
+    for k, pose in enumerate(run or []):
+        R = rel(pose)
+        f = min(f, lim(R, np.hypot(R[:, 0], R[:, 1]).max() if k == 0 else across(R, VIEWS['side'])))
+    return f
+
+
 def anim(parts, run, out):
     """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
     of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
     root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], 36.0])
-    tiles = [tile([posed(p, f) for p in parts], VIEWS['side'], centre, TH / 92.0, (ANIM_W, ANIM_H)) for f in run]
+    tiles = [tile([posed(p, f) for p in parts], VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
     pp = [posed(p, run[0]) for p in parts]
-    tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0, (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
+    tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
     im = Image.new('RGB', (ANIM_W * len(tiles), ANIM_H))
     for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
     im.save(out + ".tmp", "JPEG", quality=76); os.replace(out + '.tmp', out)
@@ -291,6 +316,8 @@ def one(job):
         dm = dmx9.DMX.load(body_path(addon, slug))
         nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
+        _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
+        if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
         sheet(parts, _G['poses'], os.path.join(out, slug + '_cs2.png'), '%s - posed by CS2\'s own clips (joint positions from the clip)' % slug, _G['views'])
         if _G.get('run'): anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
         return slug, ''
