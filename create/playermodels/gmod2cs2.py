@@ -1231,8 +1231,12 @@ def jig_settings(chain, r):
     n = depth(start[0])
     out = dict(JIGGLE_SET, **(JIGGLE_ROOT if first else {}))
     if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (JIGGLE_CURL - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
+    # long tails whip out sideways when running (Ahri, in game 16 Dec 2026: resting good, "still wild when running"): past six joints
+    # damping rises with the square of the length, stiffness with the 1.5 power, and the root's swing shrinks
     k = max(1.0, n / 6.0)
-    for d in ('yaw_damping', 'pitch_damping'): out[d] = '%.1f' % (float(out[d]) * k)
+    for d in ('yaw_damping', 'pitch_damping'): out[d] = '%.1f' % (float(out[d]) * k * k)
+    for d in ('yaw_stiffness', 'pitch_stiffness'): out[d] = '%.1f' % (float(out[d]) * k ** 1.5)
+    if first: out['angle_limit'] = '%.1f' % (float(out['angle_limit']) / k)
     return out
 
 
