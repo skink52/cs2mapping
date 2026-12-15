@@ -9,3 +9,4 @@ renders_test/
 out/
 out_test/
 __pycache__/
+out_worm/

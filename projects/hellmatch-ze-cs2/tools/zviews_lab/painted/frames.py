@@ -72,6 +72,13 @@ def zimf(cv, f):
 # palate sides and ragged teeth toward us, pink skin rolling over their outer rims. No two lobes alike, none evenly
 # spaced, the two sides never mirror images.
 def zdmn(cv, f):
+    # 16 Dec 2026: drawn by worm_maw.py (one continuous wet maw: rim, petals, throat, teeth rows); the old lobe
+    # layout below is kept unreachable for reference
+    import worm_maw
+    return worm_maw.zdmn(cv, f)
+
+
+def zdmn_old(cv, f):
     cv.oval = True
     if f == 'A':      # idle: the lower lip at rest, three petals of it rising, feelers twitching at the sides
         P.maw(cv, [(-4, 240), (34, 204), (70, 190), (150, 186), (244, 189), (290, 202), (324, 236)],
@@ -115,10 +122,10 @@ def zskl(cv, f):
         R, cy, hot, fh = 104, 240, 0.95, 46
     elif f == 'B':
         R, cy, hot, fh = 108, 236, 1.08, 60
-    else:
-        R, cy, hot, fh = 100, 256, 1.05, 0
+    else:             # dash: the same orb and legs as B (the skull does not move in its own view), fire streaming
+        R, cy, hot, fh = 108, 236, 1.1, 0
     cx = 160
-    P.orb(cv, (cx, cy, 0), R, 900, glow=0.6 if f == 'B' else 0.0)
+    P.orb(cv, (cx, cy, 0), R, 900, glow={'A': 0.0, 'B': 0.6}.get(f, 0.75))
     # the orb's outline: flames rise from behind it, strongest at the sides
     top = cy - np.sqrt(np.maximum(R * R - (X - cx) ** 2, 0))
     top = np.where(np.abs(X - cx) < R, top, 200 + (np.abs(X - cx) - R) * 0.3)
@@ -136,12 +143,17 @@ def zskl(cv, f):
                 [[248, 214, 60, 7.0], [266, 190, 56, 5.6], [282, 172, 52, 4.0], [279, 157, 50, 2.4],
                  [267, 153, 50, 0.6]]]
     else:
-        P.radial_fire(cv, (160, 100), 66, 103, 930, z=-20, hot=0.82, cell=7.0)
+        import skull_fire as SF       # the dash fire (skull_fire.py): B's flames blown back, streaming down the sides
+        SF.side_streams(cv, 930, z=-20, hot=hot)
+        SF.crown_blowback(cv, (cx, cy), R, 940, z=-10, hot=hot)
         for sx in (-1, 1):
-            cv.lights.append(((cx + sx * R * 1.0, cy - R * 0.7, 60), (1.1, 0.72, 0.35), 75))
+            cv.lights.append(((cx + sx * R * 0.95, cy - R * 0.75, 60), (1.2, 0.78, 0.36), 80))
+            cv.lights.append(((cx + sx * 150, 60, 40), (0.5, 0.3, 0.1), 110))
+        cv.lights.append(((cx, cy - R - 60, 30), (0.45, 0.24, 0.06), 100))
         cv.shade_kw = dict(key_col=(0.78, 0.72, 0.64), amb=0.16)
-        legs = [[[58, 214, 60, 6.5], [38, 196, 56, 5.0], [22, 190, 52, 3.4], [16, 198, 50, 0.6]],
-                [[264, 214, 60, 6.0], [284, 198, 56, 4.6], [300, 193, 52, 3.0], [305, 202, 50, 0.6]]]
+        legs = [[[74, 214, 60, 7.5], [52, 188, 56, 6.0], [38, 168, 52, 4.4], [42, 152, 50, 2.6], [55, 148, 50, 0.6]],
+                [[248, 214, 60, 7.0], [266, 190, 56, 5.6], [282, 172, 52, 4.0], [279, 157, 50, 2.4],
+                 [267, 153, 50, 0.6]]]
     for i, lp in enumerate(legs):
         P.leg(cv, lp, 950 + i)
     cv.idle = (f == 'A')

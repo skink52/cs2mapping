@@ -17,12 +17,19 @@ import frames as FR  # noqa: E402
 
 IDLE_TOP = 122
 DITHER = 0.62          # damped Floyd-Steinberg: the soft grain of a digitised photo, not a pattern
+def _no_pure_reds(ix):
+    """the flesh worm: keep Doom's pink-to-maroon flesh ramp (16-47) but drop the saturated pure reds (174-189):
+    dithered against the flesh ramp they make a red/pink checker"""
+    P = (E.PAL[ix] * 255).astype(int)
+    return [i for i, p in zip(ix, P) if not (p[0] > 90 and (p[1] < 10 or (p[0] == 255 and p[1] == 63)))]
+
+
 # (body sprites, drop the pure-red ramps from the body set, fire sprites): flesh and fire are quantised separately so
 # error diffusion never sprinkles fire reds into dark brown hide (the digitised originals have no such speckle)
 PALSETS = {
     'ZIMP': (['TROO', 'PUNG'], True, ['BAL1', 'FIRE']),
     'ZIMF': (['TROO', 'PUNG'], True, ['BAL1', 'FIRE']),
-    'ZDMN': (['SARG', 'PUNG', 'POL5'], False, ['BAL1']),
+    'ZDMN': (['SARG', 'PUNG', 'POL5'], _no_pure_reds, ['BAL1']),
     'ZSKL': (['SKUL', 'SARG'], False, ['FIRE', 'BAL1']),
 }
 _Q = {}
@@ -41,7 +48,9 @@ def quantiser(spr, fire=False):
             ix = E.sprite_indices(fs)
         else:
             ix = E.sprite_indices(body)
-            if nored:
+            if callable(nored):
+                ix = nored(ix)
+            elif nored:
                 ix = _no_reds(ix)
         _Q[key] = E.Quantiser(ix)
     return _Q[key]
