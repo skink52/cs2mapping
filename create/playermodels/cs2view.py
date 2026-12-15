@@ -132,6 +132,12 @@ def skin_transforms(B, par, pose):
                 k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
                 M = np.eye(3) + sn * K + (1 - cs) * K @ K
             S[j] = (M, pos - M @ tb)
+        elif j.startswith('gmJ_') and par[j] in S and _G.get('sim') is not None and _G['sim'].step and j in _G['sim'].P:
+            Rb, tb = B[j]; A, b = S[par[j]]; pos = A @ tb + b
+            M = _G['sim'].joint(j, A, Rb, pos) @ A; S[j] = (M, pos - M @ tb)
+        elif j.startswith('gmJ_') and par[j] in S and j in (_G.get('jigM') or {}):
+            Rb, tb = B[j]; A, b = S[par[j]]; pos = A @ tb + b
+            M = _G['jigM'][j] @ A; S[j] = (M, pos - M @ tb)
         elif j.startswith('gmJ_') and par[j] in S:
             # jiggle joint (gmod2cs2 add_jiggle): CS2 swings it as cloth in game. Here it settles the way gravity pulls it, each joint
             # turning from where its parent carries it towards straight down by JIG_SAG of the gap, at most its vmdl angle_limit;
@@ -152,6 +158,113 @@ def skin_transforms(B, par, pose):
 
 
 JIG_SAG, JIG_LAG = 0.85, 0.8      # share of the gap to "down" a jiggle joint gives up (within its limit); backward lean of "down" when running
+
+
+def _rot(u, v):
+    """the rotation turning unit vector u onto unit vector v"""
+    k = np.cross(u, v); sn = np.linalg.norm(k); cs = float(u @ v)
+    if sn < 1e-9: return np.eye(3)
+    k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + sn * K + (1 - cs) * K @ K
+
+
+def jiggle_params(vmdl):
+    """{gmJ_ joint: {setting: value}} from the model's JiggleBoneList (numbers as floats, true/false as bools)"""
+    if not os.path.exists(vmdl): return {}
+    t = open(vmdl, encoding='utf-8', errors='replace').read(); out = {}
+    for blk in re.findall(r'_class = "JiggleBone"(.*?)\}', t, re.S):
+        d = {}
+        for k, v in re.findall(r'(\w+) = ("[^"]*"|[-0-9.e]+|true|false)', blk):
+            d[k] = v.strip('"') if v.startswith('"') else v == 'true' if v in ('true', 'false') else float(v)
+        if 'jiggle_root_bone' in d: out[d['jiggle_root_bone']] = d
+    return out
+
+
+class JiggleSim:
+    """the Source jiggle bone, as CS2 runs a vmdl JiggleBone (Valve's Source 1 jigglebone code: a tip `length` along the joint's x axis
+    pulled back to where its parent carries it by yaw/pitch/along springs with damping, gravity pulling it down by tip_mass, then held
+    inside the angle / yaw / pitch limits). The preview steps it through time so a review shows the swing, not only the rest pose
+    (skink52 16 Dec 2026: "the preview didnt show any real physics movement, just resting position")."""
+    def __init__(self, params, dt=1.0 / 120):
+        self.P = params; self.dt = dt; self.st = {}; self.W = (np.eye(3), np.zeros(3)); self.M = {}; self.step = False
+
+    def joint(self, j, A, Rb, pos):
+        p = self.P[j]; Rw, Tw = self.W
+        G = Rw @ A @ Rb; f = G[:, 0]; base = Rw @ pos + Tw
+        if p.get('jiggle_type', 1.0) == 0.0: self.M[j] = np.eye(3); return np.eye(3)
+        L = max(float(p.get('length', 10.0)), 0.5)
+        goal = base + L * f
+        tip, vel = self.st.get(j, (goal.copy(), np.zeros(3)))
+        if self.step:
+            e = G.T @ (goal - tip); v = G.T @ vel
+            a = np.array([p.get('along_stiffness', 100.0) * e[0] - p.get('along_damping', 0.0) * v[0] if p.get('allow_flex_length') else 0.0,
+                          p.get('yaw_stiffness', 100.0) * e[1] - p.get('yaw_damping', 0.0) * v[1],
+                          p.get('pitch_stiffness', 100.0) * e[2] - p.get('pitch_damping', 0.0) * v[2]])
+            acc = G @ a - np.array([0.0, 0.0, p.get('tip_mass', 0.0)])
+            vel = vel + acc * self.dt; t0 = tip + vel * self.dt
+            d = t0 - base; n = np.linalg.norm(d); d = d / max(n, 1e-9)
+            if p.get('has_angle_constraint') and 'angle_limit' in p:
+                lim = np.radians(p['angle_limit']); ang = np.arccos(np.clip(d @ f, -1, 1))
+                if ang > lim: d = self._toward(f, t0 - base, lim)
+            dl = G.T @ d
+            for ax, i in (('yaw', 1), ('pitch', 2)):
+                if p.get('has_%s_constraint' % ax):
+                    a_ = np.degrees(np.arctan2(dl[i], dl[0])); c = np.clip(a_, p.get('min_' + ax, -180), p.get('max_' + ax, 180))
+                    if c != a_: dl[i] = np.tan(np.radians(c)) * dl[0]; dl /= np.linalg.norm(dl)
+            d = G @ dl
+            tip = base + d * (n if p.get('allow_flex_length') else L)
+            off = (t0 - tip); on = np.linalg.norm(off)
+            if on > 1e-9: k = off / on; vel = vel - max(0.0, float(vel @ k)) * k      # the limits stop the tip's speed into them
+        self.st[j] = (tip, vel)
+        R = _rot(f, (tip - base) / max(np.linalg.norm(tip - base), 1e-9))
+        Rm = Rw.T @ R @ Rw; self.M[j] = Rm
+        return Rm
+
+    @staticmethod
+    def _toward(f, d, lim):
+        d = d / max(np.linalg.norm(d), 1e-9); k = np.cross(f, d); sn = np.linalg.norm(k)
+        if sn < 1e-9: return f
+        k = k / sn; return f * np.cos(lim) + np.cross(k, f) * np.sin(lim)
+
+
+def jig_run(part, steps, record_every=0):
+    """steps: [(pose, yaw degrees, (x, y))] at 60 Hz; returns the jiggle turns ({joint: R}) after each recorded step (or the last)"""
+    sim = _G['sim']; B, par = joints(part[0]); out = []
+    for k, (pose, yaw, xy) in enumerate(steps):
+        a = np.radians(yaw); sim.W = (np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]]), np.array([xy[0], xy[1], 0.0]))
+        for _ in range(2):
+            sim.step = True; skin_transforms(B, par, pose)
+        if record_every and k % record_every == 0: out.append((pose, dict(sim.M)))
+    sim.step = False
+    return out or [(steps[-1][0], dict(sim.M))]
+
+
+def jig_settle(part, pose, secs=2.0):
+    """the jiggle turns of a still pose after it has hung for `secs`"""
+    if _G.get('sim') is None: return None
+    _G['sim'].st.clear()
+    r = jig_run(part, [(pose, 0.0, (0.0, 0.0))] * int(secs * 60))[-1][1]
+    return r
+
+
+def jig_demo(part, idle, run):
+    """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, turn 150 degrees, settle; DEMO_FPS frames"""
+    steps = []; x = 0.0; v = 0.0; yaw = 0.0; T = DEMO_SECS
+    for k in range(int(T * 60)):
+        t = k / 60.0
+        if 0.4 <= t < 1.8:
+            v = min(DEMO_SPEED, v + DEMO_SPEED / 0.25 / 60); pose = run[int((t - 0.4) / RUN_LOOP * len(run)) % len(run)]
+        else:
+            v = max(0.0, v - DEMO_SPEED / 0.12 / 60); pose = idle if v == 0 else run[int((t - 0.4) / RUN_LOOP * len(run)) % len(run)]
+        if 2.3 <= t < 2.55: yaw += 150.0 / (0.25 * 60)
+        a = np.radians(yaw); x += v / 60.0
+        steps.append((pose, yaw, (x * np.cos(a), x * np.sin(a))))
+    _G['sim'].st.clear()
+    jig_run(part, [(idle, 0.0, (0.0, 0.0))] * 90)                  # hang first
+    return jig_run(part, steps, 60 // DEMO_FPS)
+
+
+DEMO_SECS, DEMO_SPEED, DEMO_FPS, RUN_LOOP = 3.6, 250.0, 15, 0.75
 
 
 def jiggle_limits(vmdl):
@@ -377,6 +490,7 @@ def strip(parts, poses, out):
     by = dict(poses); tiles = []
     for name, v in STRIP:
         pose = by[name]
+        _G['jigM'] = jig_settle(parts[0], pose)
         pp = [posed(p, pose) for p in parts] if v.startswith('neck') else posed_all(parts, pose)     # no gun in front of the neck
         s = TH / 92.0 * _G.get('fit', 1.0)
         if v.startswith('neck'):
@@ -388,6 +502,7 @@ def strip(parts, poses, out):
         else:
             root = pose.get('pelvis', (None, np.zeros(3)))[1]
             tiles.append(tile(pp, VIEWS[v], np.array([root[0], root[1], _G.get('cz', 36.0)]), s))
+    _G['jigM'] = None
     im = Image.new('RGB', (TW * len(tiles), TH))
     for k, t in enumerate(tiles): im.paste(t, (k * TW, 0))
     im.save(out + '.tmp', 'JPEG', quality=74); os.replace(out + '.tmp', out)
@@ -434,13 +549,21 @@ def anim(parts, run, out):
     """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
     of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
     root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], _G.get('cz', 36.0)])
-    _G['move'] = True
-    tiles = [tile(posed_all(parts, f), VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
+    _G['move'] = True; s_ = TH / 92.0 * _G.get('fit', 1.0)
+    if _G.get('sim') is not None:          # the run loop with the jiggle swinging: two loops at speed, the second drawn
+        _G['sim'].st.clear(); per = max(1, round(RUN_LOOP * 60 / len(run)))
+        steps = [(run[(k // per) % len(run)], 0.0, (DEMO_SPEED * k / 60.0, 0.0)) for k in range(2 * per * len(run))]
+        rec = jig_run(parts[0], steps, per)[len(run):]
+        tiles = []
+        for f, M in rec: _G['jigM'] = M; tiles.append(tile(posed_all(parts, f), VIEWS['side'], centre, s_, (ANIM_W, ANIM_H)))
+        _G['jigM'] = jig_settle(parts[0], run[0])
+    else: tiles = [tile(posed_all(parts, f), VIEWS['side'], centre, s_, (ANIM_W, ANIM_H)) for f in run]
     pp = posed_all(parts, run[0])
     tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
     im = Image.new('RGB', (ANIM_W * len(tiles), ANIM_H))
     for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
     im.save(out + ".tmp", "JPEG", quality=76); os.replace(out + '.tmp', out)
+    _G['jigM'] = None
     run_gif(parts, run, centre, out.replace('_anim.jpg', '_run.gif'))
     _G['move'] = False
 
@@ -449,7 +572,13 @@ def run_gif(parts, run, centre, out):
     """<slug>_run.gif: the run loop turned RUN_GIF_YAW from the run view towards the face (skink52: "rotated right so face is visible"),
     cropped to the model and GIF_H tall: the gallery grid's picture"""
     from PIL import ImageChops
-    tiles = [tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
+    s_ = TH / 92.0 * _G.get('fit', 1.0); ms = 90
+    if _G.get('sim') is not None:          # models with jiggle bones: the physics demonstration (stand, run, stop, turn, settle)
+        tiles = []; ms = 1000 // DEMO_FPS
+        for f, M in jig_demo(parts[0], _G['poses'][0][1], run):
+            _G['jigM'] = M; tiles.append(tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, s_, (ANIM_W, ANIM_H)))
+        _G['jigM'] = None
+    else: tiles = [tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, s_, (ANIM_W, ANIM_H)) for f in run]
     bg = tiles[0].getpixel((1, 1)); box = None
     for t in tiles:
         b = ImageChops.difference(t, Image.new('RGB', t.size, bg)).convert('L').point(lambda v: 255 if v > 10 else 0).getbbox()
@@ -460,7 +589,7 @@ def run_gif(parts, run, centre, out):
     fr = [t.crop(box).resize((w, GIF_H), Image.LANCZOS) for t in tiles]
     pal = fr[0].quantize(colors=96, method=Image.MEDIANCUT)
     q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in fr]
-    q[0].save(out + '.tmp', 'GIF', save_all=True, append_images=q[1:], duration=90, loop=0, optimize=True, disposal=1)
+    q[0].save(out + '.tmp', 'GIF', save_all=True, append_images=q[1:], duration=ms, loop=0, optimize=True, disposal=1)
     os.replace(out + '.tmp', out)
 
 
@@ -488,6 +617,9 @@ def one(job):
         sj = body_path(addon, slug).replace('_body.dmx', '_shadow.json')
         _G['left'] = json.load(open(sj)).get('left_shares', {}) if os.path.exists(sj) else {}
         _G['jig'] = jiggle_limits(body_path(addon, slug).replace('_body.dmx', '.vmdl')); _G['move'] = False
+        jp = jiggle_params(body_path(addon, slug).replace('_body.dmx', '.vmdl'))
+        _G['sim'] = JiggleSim(jp) if jp and 'length' in next(iter(jp.values())) else None; _G['jigM'] = None
+        if _G['sim'] is not None: _G['sim'].step = False
         top = max(float(posed(p, _G['poses'][0][1])[0][:, 2].max()) for p in parts)
         _G['cz'] = min(36.0, 0.5 * top)          # short models (Ziggs, 40 u): frame round their middle, not above their heads
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))

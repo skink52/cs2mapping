@@ -1230,16 +1230,26 @@ def jig_settings(chain, r, J=None):
     while start[2] is not None and not hub(start[2]): start = next(x for x in chain if x[0] == start[2])
     n = depth(start[0])
     J = J or {}
-    out = dict(JIGGLE_SET, **(dict(JIGGLE_ROOT, **J.get('root', {})) if first else {}))
+    if r[0] in J.get('gmod', {}): return gmod_jiggle(J['gmod'][r[0]], J.get('size', 1.0))
+    seg = seg_len(chain, r)
+    if J.get('preset'):
+        P = JIG_PRESET[J['preset']]
+        out = {k: '%.1f' % v if isinstance(v, float) else v for k, v in P.items() if k != 'sag'}
+        out['tip_mass'] = '%.1f' % (P['sag'] * P['pitch_stiffness'] * seg); out['length'] = '%.2f' % seg
+        if first: out.update(J.get('root', {}))
+    else: out = dict(JIGGLE_SET, **(dict(JIGGLE_ROOT, **J.get('root', {})) if first else {}))
+    out.setdefault('jiggle_type', str(JIGGLE_TYPE))
     curl = J.get('curl') or (JIGGLE_CURL if n <= 6 else JIGGLE_CURL_LONG)       # Ahri's tails tucked under her legs on jumps at 190 (16 Dec 2026)
-    if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (curl - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
+    a0 = float(out['angle_limit']) if J.get('preset') else float(JIGGLE_SET['angle_limit'])
+    r0 = float((J.get('root') or {}).get('angle_limit', a0 if J.get('preset') else JIGGLE_ROOT['angle_limit']))
+    if not first and n > 1: out['angle_limit'] = '%.1f' % min(a0, (curl - r0) / (n - 1))
     # long tails whip out sideways when running (Ahri, in game 16 Dec 2026: resting good, "still wild when running"): past six joints
     # damping rises with the square of the length, stiffness with the 1.5 power, and the root's swing shrinks
     k = max(1.0, n / 6.0)
     for d in ('yaw_damping', 'pitch_damping'): out[d] = '%.1f' % (float(out[d]) * k * k)
     for d in ('yaw_stiffness', 'pitch_stiffness'): out[d] = '%.1f' % (float(out[d]) * k ** 1.5)
     if first: out['angle_limit'] = '%.1f' % (float(out['angle_limit']) / k)
-    if n > 6:       # long tails still tucked under the legs on jumps: they hold their fan up (pitch) more than they swing aside (yaw),
+    if n > 6 and not J.get('preset'):       # long tails still tucked under the legs on jumps: they hold their fan up (pitch) more than they swing aside (yaw),
                     # with a light tip ("would prefer if they splay out a little more than they tuck behind her", skink52 16 Dec 2026)
         out['pitch_stiffness'] = '%.1f' % (float(out['pitch_stiffness']) * JIGGLE_LONG_PITCH)
         out['yaw_stiffness'] = out['pitch_stiffness']        # ... and keep their spacing sideways too
@@ -1288,6 +1298,52 @@ def jig_settle(J, scale, g=(0.0, 0.0, -1.0)):
 
 
 JIG_CLEAR_MIN = 0.3
+
+# GMod's own jiggle (skink52 16 Dec 2026: "copy the properties and scale them to cs2 so that the jiggle bones will behave as they did in
+# gmod"; Pur's GMod tail - tip mass 250, stiffness 35/55, damping 7, 40 degrees, +-80 yaw/pitch - "was actually accurate"): a source
+# bone with a $jigglebone (mdljiggle.py reads it from the .mdl) gets the author's settings as they are, lengths and tip mass scaled with
+# the model. Kinds the converter can't place (boing) swing as flexible.
+def gmod_jiggle(d, size=1.0):
+    k = d['kind']; f = lambda v: '%.2f' % v
+    out = {'jiggle_type': '0' if 'rigid' in k and 'flexible' not in k else '1', 'length': f(d['length'] * size), 'tip_mass': f(d['tip_mass'] * size)}
+    if 'rigid' in k and 'flexible' not in k: return out
+    for a in ('yaw_stiffness', 'yaw_damping', 'pitch_stiffness', 'pitch_damping', 'along_stiffness', 'along_damping'): out[a] = f(d[a])
+    out['allow_flex_length'] = 'false' if 'length_constraint' in k else 'true'
+    out['has_angle_constraint'] = 'true' if 'angle_constraint' in k else 'false'
+    if 'angle_constraint' in k: out['angle_limit'] = f(d['angle_limit'])
+    for ax in ('yaw', 'pitch'):
+        on = ax + '_constraint' in k; out['has_%s_constraint' % ax] = 'true' if on else 'false'
+        if on:
+            for a in ('min_' + ax, 'max_' + ax, ax + '_friction', ax + '_bounce'): out[a] = f(d[a])
+    if 'base_spring' in k:
+        out['has_base_spring'] = 'true'
+        for a, b in (('base_mass', 'base_mass'), ('base_stiffness', 'base_stiffness'), ('base_damping', 'base_damping'),
+                     ('base_left_min', 'base_min_left'), ('base_left_max', 'base_max_left'), ('base_left_friction', 'base_left_friction'),
+                     ('base_up_min', 'base_min_up'), ('base_up_max', 'base_max_up'), ('base_up_friction', 'base_up_friction'),
+                     ('base_forward_min', 'base_min_forward'), ('base_forward_max', 'base_max_forward'), ('base_forward_friction', 'base_forward_friction')):
+            out[a] = f(d[b] * size if b in ('base_min_left', 'base_max_left', 'base_min_up', 'base_max_up', 'base_min_forward', 'base_max_forward') else d[b])
+    return out
+
+
+# Chains GMod gave no $jigglebone: GMod's typical settings for the kind of part (medians over the library's 9,582 GMod jiggle bones: hair
+# stiffness 50 / damping 8 / 25 degrees, cloth 100 / 7 / 15), tails Pur's. The tip mass is set so a joint rests `sag` radians below
+# where its parent carries it (static sag = tip mass / (stiffness x length)): Pur's tail 0.76 (her GMod values), hair 0.26, cloth 0.17.
+JIG_PRESET = {
+    'tail': {'sag': 0.76, 'yaw_stiffness': 35.0, 'yaw_damping': 7.0, 'pitch_stiffness': 55.0, 'pitch_damping': 7.0, 'along_stiffness': 100.0,
+             'along_damping': 0.0, 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': 40.0, 'has_yaw_constraint': 'true',
+             'min_yaw': -80.0, 'max_yaw': 80.0, 'has_pitch_constraint': 'true', 'min_pitch': -80.0, 'max_pitch': 80.0},
+    'hair': {'sag': 0.26, 'yaw_stiffness': 50.0, 'yaw_damping': 8.0, 'pitch_stiffness': 50.0, 'pitch_damping': 8.0, 'along_stiffness': 100.0,
+             'along_damping': 0.0, 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': 25.0},
+    'cloth': {'sag': 0.17, 'yaw_stiffness': 100.0, 'yaw_damping': 7.0, 'pitch_stiffness': 100.0, 'pitch_damping': 7.0, 'along_stiffness': 100.0,
+              'along_damping': 0.0, 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': 15.0}}
+
+
+def seg_len(chain, r):
+    """a chain joint's length: to the middle of its children, or for a tip the same as from its parent"""
+    kids = [x for x in chain if x[2] == r[0]]; p = np.asarray(r[3], float)
+    if kids: return max(0.5, float(np.linalg.norm(np.mean([x[3] for x in kids], 0) - p)))
+    par = next((x for x in chain if x[0] == r[2]), None)
+    return max(0.5, float(np.linalg.norm(p - np.asarray(par[3], float)))) if par else 4.0
 
 
 def jig_clear_scale(J, V, N, conv):
@@ -1344,6 +1400,8 @@ def swing_groups(conv, t):
     cand = {i for i, n in enumerate(names) if n in unk and kind[i] == '' and (SWING_NAME.search(n) or SWING_DUP.search(n))
             and not (SWING_NOT.search(n) and not SWING_DUP.search(n))}
     cand |= {i for i, n in enumerate(names) if kind[i] == 'P'}                 # ponytails swing again with these softer settings
+    gj = getattr(conv, 'gjig', {})
+    cand |= {i for i, n in enumerate(names) if n in gj and n in unk and kind[i] == ''}   # whatever the author gave a $jigglebone
     kids = {}
     for i in cand:
         if par[i] in cand: kids.setdefault(par[i], []).append(i)
@@ -1357,6 +1415,7 @@ def swing_groups(conv, t):
         while todo: x = todo.pop(); grp.append(x); todo += kids.get(x, [])
         n0 = names[r]                                 # how long a chain must be to count: a named one (hair, string) can be one bone
         need = 3 if SWING_DUP.search(n0) and not SWING_KEY.search(n0) else 1 if SWING_KEY.search(n0) else 2   # (Kazan's hair, strings);
+        if any(names[x] in gj for x in grp): need = 1
         if len(grp) < need: continue                  # a numbered one two; a Blender copy of a body bone's name (spine_1.001) three
         a = par[r]
         while a >= 0 and conv.cs_by_bone[a] not in t.W: a = par[a]
@@ -1381,9 +1440,8 @@ def add_jiggle_list(txt, jig):
 						_class = "JiggleBone"
 						name = "jiggle_%s_%s"
 						jiggle_root_bone = "%s"
-						jiggle_type = %d
 %s					},
-''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r, J).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
+''' % (c, r[1], JIG_PREFIX + r[1], ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r, J).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
@@ -1919,6 +1977,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
     conv.fixed_scale = scale
+    try:
+        import mdljiggle; conv.gjig = mdljiggle.read(mdl_path)       # the author's $jigglebone settings
+    except Exception as e: conv.gjig = {}; log('   ! GMod jiggle settings not read: %r' % e)
     shadow = mode == 'shadow'
     if shadow: mode = 'gmod'                # the mesh as in gmod mode (own joints); only the skeleton it's written onto differs
     conv.transforms(mode)
@@ -2048,11 +2109,15 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                     while q >= 0 and kind[q] != c: q = conv.m.bones[q]['parent']
                     chain.append((pb, jig_name(conv.names[pb]), q if q >= 0 else None, [float(x) for x in conv.move(conv.T[pb][None], conv.tr_by_bone[pb], conv.girth)[0]]))
                     have.add(pb); pb = q
-            jig[c] = {'host': host, 'chain': chain}
+            gj = getattr(conv, 'gjig', {})
+            jig[c] = {'host': host, 'chain': chain, 'size': float(getattr(conv, 'girth', 1.0)),
+                      'gmod': {x[0]: gj[conv.names[x[0]]] for x in chain if conv.names[x[0]] in gj}}
+            hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak|twin', conv.names[chain[0][0]]))
+            jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':
-                hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak', conv.names[chain[0][0]]))
                 jig[c].update(curl=HAIR_CURL if hairy else SWING_CURL, root=HAIR_ROOT if hairy else SWING_ROOT)
-            if len(chain) >= 2 and c != 'T':          # (tails were tuned in game: Pur, Ahri) hanging under gravity must not pass through the body (skink52 16 Dec 2026: Jinx's braids
+            if jig[c]['gmod']: log('   . %s: GMod jiggle settings on %d of %d joints' % (conv.names[chain[0][0]], len(jig[c]['gmod']), len(chain)))
+            if len(chain) >= 2 and c != 'T' and len(jig[c]['gmod']) < len(chain):          # (tails were tuned in game: Pur, Ahri) hanging under gravity must not pass through the body (skink52 16 Dec 2026: Jinx's braids
                 sc = jig_clear_scale(jig[c], np.asarray(V, float), np.asarray(N, float), conv)   # "go straight down and through her body")
                 if sc < 1.0:
                     jig[c]['scale'] = sc; log('   . %s: swing limits x%.2f so it rests outside the body' % (conv.names[chain[0][0]], sc))

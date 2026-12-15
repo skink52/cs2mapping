@@ -27,7 +27,7 @@ from review import VERDICTS, TAGS  # noqa: E402
 # review new fixed versions"): new = fixed, old = the build reviewed (its site/shadow pictures)
 BUILD_LABELS = {None: [['new', 'NEW (trial)'], ['shadow', 'SHADOW (GMod proportions)'], ['old', 'OLD (library)']],
                 'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']],
-                'fix2': [['new', 'JIGGLE (simulated: hangs under gravity, trails when running)'], ['old', 'FIRST REVIEW (shadow)']]}
+                'fix2': [['new', 'JIGGLE (GMod settings, physics simulated: stand, run, stop, turn)'], ['old', 'FIRST REVIEW (shadow)']]}
 
 
 # per kit tag: the verdict buttons (keys from review.VERDICTS, so --import-github still reads them), the problem boxes and the page's intro.
@@ -47,11 +47,11 @@ build you judged). From the top: the run loop (drag a picture sideways to turn b
 the neck from the side and behind, and the Garry's Mod original. The pictures show swinging parts at rest; how they move is for the in-game
 check. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note when something is wrong. Models whose pictures changed
 most come first.""",
-            'fix2': """The models with jiggle bones (tails, long hair, ponytails, capes, cloth, straps), after your re-review: <b>JIGGLE</b>, with the
-jiggle simulated the way the game moves it (each joint hangs under gravity as far as its in-game limit allows, and trails back while
-running), beside <b>FIRST REVIEW</b> (the shadow build you judged first). This is an approximation: the real swing is for the in-game
-check. Cloth now swings too, long hair may hang further, and the models you marked "as reviewed was better" have no swing. Pick a verdict
-(keys 1-4, arrows to move), tick any problems, and add a note."""}
+            'fix2': """The models with jiggle bones (tails, hair, capes, cloth, and whatever else the GMod author made jiggle), now with
+<b>GMod's own jiggle settings</b> copied over where the model had them (517 models), and settings estimated from GMod's typical ones
+where it didn't. The <b>JIGGLE</b> picture is a physics simulation of the jiggle the way the game runs it: the moving picture stands,
+runs, stops dead, turns sharply and settles, so the swing shows; the still poses show where it hangs at rest. <b>FIRST REVIEW</b> is the
+shadow build you judged first. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note."""}
 
 
 def jpg(src, dst, width):
