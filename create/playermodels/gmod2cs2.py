@@ -842,7 +842,19 @@ def save_png(arr, path, maxtex):
     im = Image.fromarray(arr)
     if max(im.size) > maxtex:
         s = maxtex / max(im.size); im = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
-    im.save(path)
+    # 84% of a conversion was writing these (profile, 16 Dec 2026): an unchanged texture isn't rewritten (hash of its pixels in
+    # <png>.sha1), and PNGs are written at zlib level 1 (resourcecompiler re-encodes them anyway)
+    import hashlib
+    h = hashlib.sha1(im.tobytes() + repr((im.mode, im.size)).encode()).hexdigest(); hp = path + '.sha1'
+    if os.path.exists(path) and os.path.exists(hp) and open(hp).read() == h: return im
+    if os.path.exists(path) and not os.path.exists(hp):        # written before the hashes: same pixels -> only the hash is written
+        try:
+            with Image.open(path) as old:
+                if old.mode == im.mode and old.size == im.size and old.tobytes() == im.tobytes():
+                    open(hp, 'w').write(h); return im
+        except Exception: pass
+    im.save(path, compress_level=1)
+    open(hp, 'w').write(h)
     return im
 
 
