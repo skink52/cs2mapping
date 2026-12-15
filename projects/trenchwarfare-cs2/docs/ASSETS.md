@@ -81,6 +81,30 @@ name (planes, `_dyn` twins, mortars, uniforms all keep their paths).
 Not rebuilt in step 6: `wreck_tank`, `ext/petrol_can` (both done in [step 14](#prop-rebuilds-step-14)), `ext/tank_renault_ft` LOD0 54.8k.
 Single-LOD props (`toolkit.json single_lod`: shattered trees, stumps, tunnel set, hangar ...) are single on purpose (lightmap charts).
 
+## Attached roots, buttress roots, small props rebuilt (step 27, 16 Dec 2026)
+
+skink52: "some of the models are still a bit lacklustre, and further visual improvement of the map would be good. The tree root ball
+also has some floating bits of root that are visible from the trench." Every placed model of ours was turntabled again
+(`out/step6/turntables/*_view.png`); the ones rebuilt are those that read worst at trench distance. Before / after:
+`out/step27/models_before_after.png` (software render, deployed left, rebuilt right).
+
+| What | Was | Now |
+|---|---|---|
+| `log_fallen` root plate | 4 of 33 roots in the air: each side root started 0.25 rad to the side of its parent, which past the rim is open air | every side root leaves from its parent's axis and turns away (checked: 0 of 30 roots start off the plate or off another root); roots past the rim sag; a snapped taproot stub in the middle of the face (also hides the face's pole); flat earth clods sunk in the face and torn out with the roots at the rim |
+| Roots of `tree_shattered_a..d`, `stump_a/b` | round tubes 9-15 u up the trunk, tapering to a point: from the trench they read as horns | flat buttress roots (oval, twice as wide as high) out of lobes on the trunk foot, a hump of about 3 u half way out, under the ground before they thin; forks leave from the parent's axis (the same 0.3 rad gap as the plate); trunk 20-sided at LOD0 for the lobes, foot flare 1.3 x (was 1.55 x) |
+| `tl_tins` | seven plain grey cylinders | jam tins with rolled rims and torn paper labels (red / cream / slate), one opened with its lid bent back, one dented, one on its side, one stacked; three tapered bully-beef tins with the key strip and key |
+| `tl_lantern` | a barrel with a cap | hurricane lantern: fount with filler cap and wick knob, the two air tubes into the top plenum, bulged globe in a wire guard, chimney cap, wire bail |
+| `tl_periscope` | a plain box | box periscope with a slant-topped head and its window, the eyepiece low on the back under a tin hood, five tin straps, a hessian camouflage wrap, a carrying cord |
+| `tl_bagpile` | five bags | the same five bags at LOD0 detail, two empty sacks draped over them, earth spilled from a split bag |
+| `shell_pile` | 16 two-part rounds | rounds with a case rim and primer, a copper driving band and a brass fuze, stacked on two battens; a wicker shell basket with a round drawn out of it; three loose |
+| `casings` | 14 plain cases | fired cases with struck primers, about half crushed flat at the mouth, some dented |
+
+Triangles (LOD0): trees 3,240-4,690, stumps 2,550 / 2,040, log 4,760, tins 3,210, lantern 1,476, periscope 1,348, bag pile 1,356,
+shell pile 8,644 (was about 7,600), casings 3,808. LODs: `lod_decimate.py --lightmapped-from out/step9/deployed_map.vmap` for the
+trees, stumps, log (now lod0 + lod3d / lod4d), tins and shell pile, as before; the others keep their generated LOD1. The `_dyn` twins of
+the lantern and bag pile were re-made from the new vmdls (`dyn_models.twin`). Shared stock materials are not redeployed (the rebuilt
+copies differ only in a comment line and PNG encoding). `tools/prop_bounds.json` unchanged: nothing moves.
+
 ## Trees, root plates and brown mud (step 26, 15 Dec 2026)
 
 skink52: "mud is a bit too reflective / not brown enough", "the generated trees are a bit odd on top (a bunch of cones going random

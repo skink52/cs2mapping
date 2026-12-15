@@ -281,6 +281,13 @@ I1-I6 apply only with `BOTS_ON: true`.
   screen hazes yellow-green (tw_gas) and they lose 8 hp a second; out of it the haze fades and the damage stops. Own side unhurt. Next gas
   bomb 120 s later (the sight shows "GAS 87s"). AI crews fire theirs at groups. Record: R, how the cloud looks (too thin, too thick, too
   bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
+- [ ] Y19. Roots and small props (16 Dec 2026, step 27). **Fallen trees:** from the trench and from no man's land, nothing hangs in the
+  air round a root plate: every root runs out of the plate or out of another root; the plate has a snapped taproot in the middle and
+  lumps of earth on its face. **Stumps and trees:** the foot spreads into low flat roots that sink into the ground a body-width out; none
+  stands up as a horn. **Small props** in the trench bays and at the posts: the tins (labels, an open one), the hurricane lanterns, the
+  box periscopes on the parapet, the loose sandbags with empty sacks, the shell piles (battens, wicker basket) and the casings look as in
+  `out/step27/models_before_after.png`; nothing floats or sinks more than before (lanterns hang from the frames as before). Record:
+  R + `!pos` and the model name of anything odd.
 - [ ] Y18. Mud, trees, grass (15 Dec 2026; skink52's visual list). **Mud:** the battlefield mud is brown (not grey) and matt: a soft
   sheen at most, no mirror-like glare from star shells or the moon; puddles and the trench pools still read wet. The revetment earth
   lips, the shelter and the fallen trees' root plates are the same brown. Grass on the trodden edges is unchanged. **Trees:** the tops of

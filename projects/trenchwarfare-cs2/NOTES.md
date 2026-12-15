@@ -4,6 +4,40 @@ Read this first when resuming. Newest state at the top.
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
 
+## Resume here: attached roots, buttress roots, small props rebuilt (16 Dec 2026, step 27)
+
+skink52: "some of the models are still a bit lacklustre, and further visual improvement of the map would be good. The tree root ball
+also has some floating bits of root that are visible from the trench." All **simulated** until seen in CS2 (TESTING Y19); before /
+after: `out/step27/models_before_after.png`; table in docs/ASSETS.md "Attached roots, buttress roots, small props rebuilt".
+- **Floating roots:** on the fallen tree's root plate each side root started 0.25 rad to the side of its parent root, so past the rim
+  it hung in the air (4 of 33 on `log_fallen`); the standing trees' root forks had the same 0.3 rad gap. Both now leave from the parent's
+  axis. Checked by building the plate and testing every root's start against the plate and the other roots (0 off of 30).
+- **Roots on trees / stumps** (the deployed ones read as horns): flat buttress roots out of lobes on the trunk foot, under the ground
+  before they thin. The root plate also got a snapped taproot, clods and sagging outer roots.
+- **Small props rebuilt** (worst on the turntable survey): tins, hurricane lantern, box periscope, loose sandbag pile, shell pile,
+  casings (`tools/p_trenchlife.py`, `tools/p_misc.py`). `_dyn` twins of the lantern and bag pile re-made from the new vmdls.
+- **Files:** models built with `TW_OUT=out/step27/addon tools/build_all_props.py <13 names>`, LODs by `lod_decimate.py` as before,
+  then `out/step27/stage27.py` (twins, `out/step27/deploy_files.txt` 96 files, `force_compile.txt` 21 vmdl / vmat, staged into
+  out/addon with backups in `out/backup_models/stage_20261216`). Shared stock materials are left out on purpose. deploy_tw STEP_LISTS +27.
+- **Gate:** the first dry run refused on check_float: one generated log in no man's land at (-673, 1740) lies across a shell hole with
+  both ends 16-24 u under the ground; the deployed log had the same placement (buried 0.71, under the 0.75 limit), the smaller root plate
+  made it 0.77. The chain's 8p_float raises buried props, so the fix is a chain run with the new models staged (`out/step27/float_log_probe.py`
+  measures that log with the step-26 and step-27 models). The chain rerun raised it 2 u and check_float passed, but check_seams then
+  found a slit in the bank at the CT support-trench dog-leg (2192, -258): patch_terrain freezes the ground under every prop by the
+  model it finds first in out/addon, and the rebuilt bag pile there (make_map's "corner bags", placed to cover that slit) was wider
+  (draped sacks, y +-14.5 instead of +-11). The five bags are now drawn exactly as before (same random draws) and the sacks / spilled
+  earth stay inside the old outline. **Lesson:** a rebuilt prop that patch_terrain sees must keep its old outline, or the ground
+  under it changes. `make_map` is not byte-deterministic (two runs on the same input: different CRC, identical geometry), so compare
+  chain stages by geometry, not by CRC.
+- **Deployed 16 Dec 06:50** at skink52's "deploy and compile when it passes, no vis or nav": chain + gate PASS (check_play's known
+  sightlines / clipping / water baseline), 12 created / 69 replaced (record `out/step9/deploy/mg_trenchwarfare_deploy_20261216_065045.json`,
+  map backup `backups/deploy_20261216_065045`). Forced compile `out/step27/force_compile.py`: 21 ok. It must run on the real addon
+  path (`C:\Program Files (x86)\...\content\csgo_addons\mg_trenchwarfare`): through the `links\` junction resourcecompiler says
+  "Unable to determine mod". Then `build_maps.ps1 lighting` (no vis / nav / phys): OK in 20.6 min, 627 compiled, 0 failed, vpk in
+  game maps 07:14 (log copy `out/step9/logs/mg_trenchwarfare_build_20261216_0714.log`). World physics still from 11 Dec until a `final` build.
+- **Map dressing beyond the models:** not done; the software scene renderer can't judge it (terrain only). Needs skink52's pointers
+  to the areas that look thin in game.
+
 ## Resume here: brown mud, rebuilt trees and root plates, grass on the ground (15 Dec 2026)
 
 skink52: "mud is a bit too reflective / not brown enough. some 2d sprites like grass float sometimes, mostly because they're on top

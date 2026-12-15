@@ -85,47 +85,101 @@ def crate(L=30, W=16, H=12, seed=0, mat='wood', lod=0, lid=True):
 
 
 def shell(seed=0, lod=0, case=True, scale=1.0):
-    """18-pdr style round lying along +x: brass case + steel projectile"""
+    """18-pdr style round lying along +x: brass case with its rim and primer, painted projectile with a copper driving band and a
+    brass fuze (16 Dec 2026: the plain two-part shell read as a toy)"""
     m = geo.Mesh()
-    sides = 14 if lod == 0 else 7
+    sides = 10 if lod == 0 else 6
     if case:
-        cp = [(0.01, 0), (1.85, 0), (1.85, 0.4), (1.65, 0.5), (1.65, 9.5), (1.55, 11.0), (1.45, 11.2)]
-        c = geo.lathe(cp, sides, 'brass', geo.frame(seed=seed)); m.add(c)
-    pp = [(1.48, 11.0), (1.5, 13.5), (1.6, 14.0), (1.6, 14.6), (1.5, 15.0), (1.45, 16.5), (1.25, 19.0), (0.8, 21.0), (0.35, 22.0), (0.01, 22.2)]
-    p = geo.lathe(pp, sides, 'proj', geo.frame(seed=seed + 1)); m.add(p)
+        cp = [(0.01, 0), (1.9, 0), (1.92, 0.12), (1.92, 0.38), (1.68, 0.45), (1.66, 0.6), (1.65, 9.4), (1.55, 10.8), (1.47, 11.2)]
+        m.add(geo.lathe(cp, sides, 'brass', geo.frame(seed=seed)))
+        if lod == 0:
+            m.add(geo.lathe([(0.01, -0.06), (0.42, -0.06), (0.45, 0.02)], 8, 'copper', geo.frame(seed=seed + 2)))
+    pp = [(1.46, 11.0), (1.49, 12.0), (1.49, 12.25)]
+    pp += [(1.62, 12.3), (1.62, 12.95), (1.49, 13.0)] if lod == 0 else []
+    pp += [(1.49, 16.0), (1.4, 17.6), (1.2, 19.0), (1.0, 19.6)]
+    m.add(geo.lathe(pp, sides, 'proj', geo.frame(seed=seed + 1)))
+    fz = [(1.0, 19.55), (1.02, 19.9), (0.95, 20.2), (0.85, 20.25), (0.82, 21.0), (0.6, 21.8), (0.3, 22.2), (0.01, 22.3)]
+    m.add(geo.lathe(fz, sides, 'brass', geo.frame(seed=seed + 3)))
     m.transform(geo.rot('y', 90), (0, 0, 0), s=scale)
     return m
 
 
+def wicker_basket(seed=0, lod=0, L=24.0, r=2.6):
+    """a German-style wicker shell basket on its side along +x: woven body, a hoop at each end, a rope handle"""
+    m = geo.Mesh()
+    sides = 14 if lod == 0 else 7
+    prof = [(0.01, 0), (r, 0), (r + 0.25, 0.4), (r + 0.25, L - 0.4), (r + 0.05, L)]
+    m.add(geo.lathe(prof, sides, 'wicker', geo.frame(seed=seed)))
+    m.add(geo.lathe([(r - 0.05, L - 0.1), (r - 0.05, L - 1.6)], sides, 'hole', geo.frame(seed=seed)))      # open end, dark inside
+    if lod == 0:
+        for z in (1.2, L - 1.2):
+            m.add(geo.lathe([(r + 0.25, z - 0.4), (r + 0.45, z - 0.3), (r + 0.45, z + 0.3), (r + 0.25, z + 0.4)], sides, 'wicker', geo.frame(seed=seed + 1)))
+        th = np.linspace(0.15, np.pi - 0.15, 9)
+        m.add(geo.tube(np.stack([np.zeros(9) + r + 0.35, np.cos(th) * 3.0, L * 0.5 + np.sin(th) * 0.0], 1) * np.array([1, 1, 1]) +
+                       np.stack([np.sin(th) * 1.6, np.zeros(9), np.zeros(9)], 1), 0.22, sides=4, mat='rope', part=geo.frame(seed=seed + 2)))
+    m.transform(geo.rot('y', 90))
+    return m
+
+
 def shell_pile(seed=0, lod=0):
+    """rounds stacked on two battens (3 rows), a wicker basket with a round half drawn out of it, and a few loose ones"""
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
     k = 0
+    for xb in (-8.0, 4.0):                                                   # battens under the stack
+        m.add(geo.plank(18, 2.2, 1.4, mat='wood', seg=1, div=(2, 1, 1), seed=seed + int(xb), R=geo.euler(90, 0, 0), t=(xb - 2.5, -1.0, 0.7), tone=0.5))
     for row in range(3):
         n = 5 - row
         for i in range(n):
             s = shell(seed + k, lod)
-            s.transform(geo.euler(rng.uniform(-6, 6), 0, rng.uniform(0, 360)), (rng.uniform(-1, 1) - 11, -n * 1.8 + i * 3.6 + row * 0.0, 1.8 + row * 3.0))
+            s.transform(geo.euler(rng.uniform(-3, 3), 0, rng.uniform(0, 360)), (rng.uniform(-0.6, 0.6) - 11, -n * 1.85 + i * 3.7 - 1.0, 1.4 + 1.9 + row * 3.25))
             m.add(s); k += 1
-    for i in range(4):
+    b = wicker_basket(seed + 70, lod); b.transform(geo.rot('z', 28), (-24.0, -26.0, 2.85)); m.add(b)
+    s = shell(seed + 71, lod); s.transform(geo.rot('z', 28), (-24.0 + np.cos(np.radians(28)) * 14, -26.0 + np.sin(np.radians(28)) * 14, 1.6)); m.add(s)
+    for i in range(3):
         s = shell(seed + 50 + i, lod, case=(i % 2 == 0))
-        s.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-8, 8), rng.uniform(0, 360)), (rng.uniform(-30, 25), rng.uniform(-22, 22), 1.6))
+        s.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-6, 6), rng.uniform(0, 360)), (rng.uniform(-6, 10), rng.uniform(8, 20), 1.6))
         m.add(s)
     return m
 
 
 def casings(seed=0, lod=0):
+    """fired 18-pdr cases thrown out of a gun pit: some crushed at the mouth, sooted inside the mouth, primers struck"""
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
-    cp = [(0.01, 0), (1.85, 0), (1.85, 0.4), (1.65, 0.5), (1.65, 9.5), (1.55, 11.0), (1.45, 11.2), (1.3, 11.2), (1.3, 1.0), (0.01, 1.0)]
+    cp = [(0.01, 0), (1.9, 0), (1.92, 0.12), (1.92, 0.38), (1.68, 0.45), (1.66, 0.6), (1.65, 9.4), (1.55, 10.8), (1.47, 11.2),
+          (1.33, 11.2), (1.33, 9.8), (1.5, 1.0), (0.01, 1.0)]
     for i in range(14):
-        c = geo.lathe(cp, 12 if lod == 0 else 6, 'brass', geo.frame(seed=seed + i))
+        c = geo.lathe(cp, 10 if lod == 0 else 5, 'brass', geo.frame(seed=seed + i))
+        if lod == 0:
+            c.add(geo.lathe([(0.01, -0.05), (0.42, -0.05), (0.45, 0.02)], 8, 'copper', geo.frame(seed=seed + 30 + i)))
+            if rng.rand() < 0.45:                                           # trodden on: the mouth squashed flat
+                k = np.clip((c.V[:, 2] - 6.0) / 5.2, 0, 1) ** 1.5 * rng.uniform(0.3, 0.55)
+                c.V[:, 0] *= 1 + k * 0.5; c.V[:, 1] *= 1 - k
+            if rng.rand() < 0.3:                                            # a dent in the side
+                a0 = rng.uniform(0, 6.28); z0 = rng.uniform(3, 8)
+                f = np.exp(-((np.angle(np.exp(1j * (np.arctan2(c.V[:, 1], c.V[:, 0]) - a0))) / 0.5) ** 2) - ((c.V[:, 2] - z0) / 1.3) ** 2) * 0.22
+                c.V[:, :2] *= (1 - f)[:, None]
+            c.recompute_normals(angle=60)
         if rng.rand() < 0.3:
-            c.transform(geo.euler(rng.uniform(0, 360), 0, 0), (rng.uniform(-24, 24), rng.uniform(-24, 24), 0))
+            c.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-4, 4), 0), (rng.uniform(-24, 24), rng.uniform(-24, 24), 0))
         else:
-            c.transform(geo.euler(rng.uniform(0, 360), 90 + rng.uniform(-5, 5), 0), (rng.uniform(-30, 30), rng.uniform(-30, 30), 1.75))
+            c.transform(geo.euler(rng.uniform(0, 360), 90 + rng.uniform(-5, 5), 0), (rng.uniform(-30, 30), rng.uniform(-30, 30), 1.9))
         m.add(c)
     return m
+
+
+def wicker(c):
+    """woven willow: an over-under weave on the part's own axes, weathered and muddy at the bottom"""
+    P = c.P
+    a = np.arctan2(P[:, 1], P[:, 2]) * 6.0; z = P[:, 0] * 1.6
+    weave = 0.5 + 0.5 * np.sin(a * 3.0) * np.sign(np.sin(z * 1.0 + 1e-3)) * np.abs(np.sin(z))
+    f = fbm(P[:, 0] * 0.4, P[:, 1] * 0.4, P[:, 2] * 0.4, 3, seed=31)
+    col = S.mix(S._c(0.34, 0.25, 0.14), S._c(0.62, 0.50, 0.32), np.clip(weave * 0.8 + 0.2 * f, 0, 1))
+    out = dict(color=col.astype(np.float32), rough=np.full(c.n, 0.85, np.float32), metal=np.zeros(c.n, np.float32), height=(0.25 * weave).astype(np.float32))
+    cc, r, h, _ = S.mud_layer(c, out['color'], out['rough'], out['height'], top=3, amount=0.7, splash=0.4)
+    out.update(color=S.ao_tint(cc, c, 0.4), rough=r, height=h)
+    return out
 
 
 def helmet(kind='brodie', seed=0, lod=0):
@@ -300,8 +354,12 @@ def specs():
                          hulls=[np.array([[x, y, z] for x in (-L / 2, L / 2) for y in (-Wd / 2, Wd / 2) for z in (0, H + 0.6)])], res=0.5)
     bst = {'brass': 'brass', 'proj': 'paint_khaki'}
     bsh = {'brass': S.brass, 'proj': lambda c: S.painted_steel(c, S._c(0.32, 0.34, 0.28), chip=0.3, mud_top=2, edge_k=0.2)}
+    bsh.update(copper=lambda c: dict(S.brass(c), color=S.brass(c)['color'] * np.array([1.0, 0.62, 0.55], np.float32)),
+               wicker=wicker, rope=lambda c: S.canvas(c, base=S._c(0.55, 0.47, 0.33), mud_top=0), wood=W,
+               hole=lambda c: dict(color=np.tile(S._c(0.03, 0.025, 0.02), (c.n, 1)), rough=np.full(c.n, 0.9, np.float32),
+                                   metal=np.zeros(c.n, np.float32), height=np.zeros(c.n, np.float32)))
     out['shell_pile'] = dict(lods=[shell_pile(1), shell_pile(1, 1)], size=1024, ground=0.0, metal=True, shaders=bsh, stock=bst, surface='metal',
-                             hulls=[np.array([[x, y, z] for x in (-12, 12) for y in (-9, 9) for z in (0, 9)])], res=0.4)
+                             hulls=[np.array([[x, y, z] for x in (-12, 12) for y in (-11, 6) for z in (0, 11)])], res=0.4)
     out['casings'] = dict(lods=[casings(2), casings(2, 1)], size=512, ground=0.0, metal=True, shaders=bsh, stock=bst, surface='metal', hulls=[], res=0.4)
     hsh = {'helmet': lambda c: S.painted_steel(c, S._c(0.30, 0.31, 0.22), chip=0.3, mud_top=2, edge_k=0.15)}
     out['helmet_brodie'] = dict(lods=[helmet('brodie', 1)], size=256, ground=0.0, metal=True, shaders=hsh, stock={'helmet': 'paint_khaki'}, surface='metal', hulls=[], res=0.25)

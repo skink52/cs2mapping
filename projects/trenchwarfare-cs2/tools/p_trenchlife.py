@@ -18,6 +18,25 @@ def glass(c):
     return dict(color=S.mix(S._c(0.42, 0.40, 0.33), S._c(0.10, 0.09, 0.08), soot * 0.8 + 0.2 * (c.P[:, 2] > 5.5)), rough=np.full(n, 0.15, np.float32), metal=np.zeros(n, np.float32), height=np.zeros(n, np.float32))
 
 
+def label(c):
+    """faded paper label: red, cream or slate by the part's tone, sun-bleached and stained, torn at the edges"""
+    P = c.P; n = c.n
+    tone = S.part_param(c, 'tone', 0.5)[:, None]
+    base = np.where(tone < 0.34, S._c(0.52, 0.16, 0.10), np.where(tone < 0.67, S._c(0.78, 0.71, 0.55), S._c(0.30, 0.36, 0.42)))
+    f = fbm(P[:, 0] * 0.9, P[:, 1] * 0.9, P[:, 2] * 0.9, 3, seed=91)
+    band = (np.abs(np.sin(P[:, 2] * 2.4)) > 0.9).astype(np.float32)[:, None] * 0.25        # printed bands
+    col = S.mix(base, S._c(0.80, 0.74, 0.60), np.clip(0.35 + 0.5 * f, 0, 1)[:, None] * 0.6) * (1 - band)
+    col = S.mix(col, S._c(0.22, 0.16, 0.10), np.clip(f - 0.35, 0, 1)[:, None] * 1.4)
+    return dict(color=col.astype(np.float32), rough=np.full(n, 0.88, np.float32), metal=np.zeros(n, np.float32), height=(0.02 * f).astype(np.float32))
+
+
+def mirror(c):
+    n = c.n
+    g = fbm(c.P[:, 0] * 1.5, c.P[:, 1] * 1.5, c.P[:, 2] * 1.5, 2, seed=77)
+    return dict(color=np.tile(S._c(0.10, 0.12, 0.14), (n, 1)) * (0.8 + 0.4 * g[:, None]).astype(np.float32), rough=np.full(n, 0.08, np.float32),
+                metal=np.full(n, 0.6, np.float32), height=np.zeros(n, np.float32))
+
+
 def coals(c):
     P = c.P
     g = fbm(P[:, 0] * 0.6, P[:, 1] * 0.6, P[:, 2] * 0.6, 3, seed=88)
@@ -123,33 +142,77 @@ def bench(lod=0, seed=0, L=56):
 
 
 def tins(lod=0, seed=0):
+    """ration tins (16 Dec 2026, skink52: some models still lacklustre): tapered bully-beef tins with their key strip, round jam tins
+    with rolled rims and faded paper labels, one opened with its lid bent back, one dented, one on its side; same footprint as before"""
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
-    spots = [(0, 0), (4.4, 0.6), (-4.2, 1.0), (1.0, 4.2), (-1.5, -4.0), (5.5, -4.5)]
-    for k, (x, y) in enumerate(spots):
-        h = rng.uniform(4.0, 5.5); r = rng.uniform(1.9, 2.3)
-        t = geo.lathe([(0.01, 0), (r, 0), (r + 0.1, 0.3), (r, 0.5), (r, h - 0.5), (r + 0.1, h - 0.3), (r, h), (0.01, h)], 14 if lod == 0 else 8,
-                      'tin', geo.frame(seed=seed + k))
-        if k == 5: t.transform(geo.rot('x', 90), (x, y, r))
-        else: t.transform(t=(x, y, 0))
+    sides = 14 if lod == 0 else 8
+    def jam(x, y, k, opened=False, dent=0.0, lying=False, z=0.0):
+        h = rng.uniform(4.2, 5.2); r = rng.uniform(1.9, 2.2)
+        prof = [(0.01, 0.05), (r - 0.15, 0.05), (r + 0.12, 0.2), (r + 0.12, 0.42), (r, 0.55), (r, h - 0.55), (r + 0.12, h - 0.42),
+                (r + 0.12, h - 0.2), (r - 0.15, h - 0.05)]
+        prof += [(r - 0.2, h - 0.25), (0.01, h - 0.3)] if not opened else [(r - 0.18, h - 0.4)]
+        t = geo.lathe(prof, sides, 'tin', geo.frame(seed=seed + k))
+        lab = geo.lathe([(r + 0.04, 0.75), (r + 0.04, h - 0.75)], sides, 'label', geo.frame(seed=seed + k, tone=rng.uniform(0, 1)))
+        if lod == 0:
+            seam = np.abs(np.angle(np.exp(1j * (np.arctan2(lab.V[:, 1], lab.V[:, 0]) - rng.uniform(0, 6.28))))) < 0.5   # torn label
+            lab.V[seam] *= np.array([0.985, 0.985, 1.0])
+        t.add(lab)
+        if opened:                                  # dark inside, the lid cut most of the way round and bent up on its hinge
+            t.add(disk(r - 0.2, h - 1.6, 'hole', seed + k, sides))
+            lid = disk(r - 0.25, 0.0, 'tin', seed + k + 1, sides); lid.add(disk(r - 0.25, -0.02, 'tin', seed + k + 2, sides, up=False))
+            lid.transform(geo.rot('y', -118), (r - 0.25, 0, h - 0.1)); t.add(lid)
+        if dent:
+            V = t.V; a = np.arctan2(V[:, 1], V[:, 0]); zz = V[:, 2] / h
+            f = np.exp(-((np.angle(np.exp(1j * (a - 0.6))) / 0.55) ** 2) - ((zz - 0.55) / 0.22) ** 2) * dent
+            V[:, :2] *= (1 - f)[:, None]; t.recompute_normals(angle=60)
+        if lying: t.transform(geo.rot('x', 90) @ geo.rot('z', rng.uniform(0, 360)), (x, y, r + 0.12))
+        else: t.transform(geo.rot('z', rng.uniform(0, 360)), (x, y, z))
         m.add(t)
-    t = geo.lathe([(0.01, 0), (2.1, 0), (2.1, 4.8), (0.01, 4.8)], 12, 'tin', geo.frame(seed=seed + 9))
-    t.transform(t=(0.5, 0.3, 5.5)); m.add(t)
+        return h
+    def bully(x, y, z, yaw, k, tilt=0.0):
+        L, Wd, H = 4.4, 3.0, 2.7
+        b = geo.rbox(L, Wd, H, r=0.45, seg=2 if lod == 0 else 1, mat='tin', part=geo.frame(seed=seed + 20 + k), center=(0, 0, H / 2))
+        b.V[:, :2] *= (1 - 0.16 * b.V[:, 2:3] / H)                        # tapered so they nest
+        lab = geo.rbox(L + 0.1, Wd + 0.1, H * 0.62, r=0.5, seg=1, mat='label', part=geo.frame(seed=seed + 20 + k, tone=0.1 + 0.15 * rng.rand()),
+                       center=(0, 0, H * 0.48))
+        lab.V[:, :2] *= (1 - 0.16 * lab.V[:, 2:3] / H)
+        b.add(lab)
+        if lod == 0:                                                         # the key strip round the top and the key on the end
+            b.add(geo.tube(np.array([[np.cos(a) * (L / 2 - 0.25) * 0.86, np.sin(a) * (Wd / 2 - 0.2) * 0.86, H - 0.55] for a in np.linspace(0, 2 * np.pi, 17)]),
+                           0.09, sides=4, mat='tin', part=geo.frame(seed=seed), caps=False))
+            b.add(geo.tube(np.array([[L / 2 * 0.85 + 0.3, 0, H - 0.55], [L / 2 * 0.85 + 0.9, 0, H - 0.4]]), 0.14, sides=4, mat='iron', part=geo.frame(seed=seed)))
+        b.transform(geo.euler(yaw, tilt, 0), (x, y, z)); m.add(b)
+    h0 = jam(0.0, 0.0, 0); jam(4.4, 0.6, 1, dent=0.12); jam(-4.2, 1.0, 2, opened=True); jam(5.5, -4.5, 3, lying=True)
+    bully(1.0, 4.4, 0, 20, 0); bully(-1.6, -4.0, 0, -35, 1); bully(1.2, 4.2, 2.7, 34, 2, tilt=4)
+    jam(0.3, 0.1, 5, z=h0 - 0.02)                                                # one stood on the first
     return m
-
 
 def periscope(lod=0, seed=0):
-    """box periscope leaning on the parapet: long wooden box with two mirror windows"""
+    """box periscope leaning on the parapet (16 Dec 2026 rebuild): a long wooden box with a slant-topped head and its window to the
+    front, the eyepiece window low on the back under a hood, tin corner straps, a strip of hessian wrapped round the middle for
+    camouflage, a cord for carrying"""
     m = geo.Mesh()
-    L = 42.0
-    m.add(geo.rbox(3.2, 4.0, L, r=0.3, seg=1, mat='wood', part=geo.frame(seed=seed, tone=0.6), center=(0, 0, L / 2), div=(1, 1, 4)))
-    m.add(geo.rbox(0.4, 3.0, 3.6, r=0.1, seg=1, mat='glass', part=geo.frame(seed=seed), center=(-1.65, 0, L - 3.0)))
-    m.add(geo.rbox(0.4, 3.0, 3.6, r=0.1, seg=1, mat='glass', part=geo.frame(seed=seed), center=(1.65, 0, 4.0)))
-    for z in (8, L - 10):
-        m.add(geo.rbox(3.5, 4.3, 0.6, r=0.1, seg=1, mat='tin', part=geo.frame(seed=seed + z), center=(0, 0, z)))
+    L, bx, by = 42.0, 3.2, 4.0
+    m.add(geo.rbox(bx, by, L - 4.5, r=0.3, seg=1, mat='wood', part=geo.frame(seed=seed, tone=0.6), center=(0, 0, (L - 4.5) / 2), div=(1, 1, 4)))
+    head = geo.rbox(bx, by, 5.0, r=0.3, seg=1, mat='wood', part=geo.frame(seed=seed + 1, tone=0.55), center=(0, 0, L - 2.5))
+    zt = head.V[:, 2] > L - 2.6
+    head.V[zt, 2] = L - 2.6 + (head.V[zt, 2] - (L - 2.6)) + (head.V[zt, 0] + bx / 2) * 0.55         # slanted top, high at the back
+    head.recompute_normals(angle=40); m.add(head)
+    m.add(geo.rbox(0.3, by * 0.72, 3.2, r=0.08, seg=1, mat='mirror', part=geo.frame(seed=seed), center=(-bx / 2 - 0.02, 0, L - 2.4)))     # top window
+    m.add(geo.rbox(0.3, by * 0.72, 3.0, r=0.08, seg=1, mat='mirror', part=geo.frame(seed=seed), center=(bx / 2 + 0.02, 0, 4.0)))          # eyepiece
+    if lod == 0:
+        hood = geo.rbox(1.4, by + 0.3, 0.35, r=0.1, seg=1, mat='tin', part=geo.frame(seed=seed + 2), center=(bx / 2 + 0.6, 0, 5.8))
+        m.add(hood)
+        for z in (0.6, 9.0, L - 13.0, L - 5.2, L - 0.6):                                                                          # tin straps
+            m.add(geo.rbox(bx + 0.3, by + 0.3, 0.7, r=0.12, seg=1, mat='tin', part=geo.frame(seed=seed + int(z)), center=(0, 0, z)))
+        wrap = geo.rbox(bx + 0.5, by + 0.5, 10.0, r=0.4, seg=1, mat='burlap', part=geo.frame(seed=seed + 3), center=(0, 0, 21.0), div=(1, 1, 3))
+        wrap.V[:, :2] *= (1 + 0.05 * np.sin(wrap.V[:, 2:3] * 1.7 + seed)); wrap.recompute_normals(angle=50); m.add(wrap)
+        cord = np.array([[bx / 2 - 0.1, by / 2 - 0.1, 8.0], [bx / 2 + 1.6, by / 2 + 0.3, 14.0], [bx / 2 + 1.8, by / 2 + 0.3, 22.0],
+                         [bx / 2 + 0.9, by / 2 + 0.2, 30.0], [bx / 2 - 0.1, by / 2 - 0.1, L - 10.0]])
+        m.add(geo.tube(cord, 0.18, sides=4, mat='rope', part=geo.frame(seed=seed + 4)))
     m.transform(geo.rot('y', -16))
     return m
-
 
 def gong(lod=0, seed=0):
     """gas alarm: an empty shell case hanging from a post, a striker on a cord"""
@@ -203,27 +266,67 @@ def planks_stack(lod=0, seed=0):
 
 
 def lantern(lod=0, seed=0):
+    """hurricane lantern (16 Dec 2026 rebuild): fount with filler cap and wick knob, the two air tubes up the sides into the top
+    plenum, a bulged globe inside a wire guard, chimney cap with its vent ring, wire bail"""
     m = geo.Mesh()
-    m.add(geo.lathe([(0.01, 0), (2.6, 0), (2.8, 1.0), (2.6, 1.8), (1.4, 2.2)], 14, 'tin', geo.frame(seed=seed)))
-    m.add(geo.lathe([(1.4, 2.0), (2.0, 3.0), (2.2, 5.0), (1.9, 7.0), (1.3, 7.6)], 14, 'glass', geo.frame(seed=seed + 1)))
-    m.add(geo.lathe([(1.4, 7.4), (2.2, 8.0), (1.5, 9.6), (0.6, 10.2), (0.01, 10.3)], 14, 'tin', geo.frame(seed=seed + 2)))
-    for s in (-1, 1):
-        m.add(geo.tube([(s * 2.8, 0, 1.0), (s * 3.2, 0, 5.0), (s * 1.6, 0, 9.0)], 0.18, sides=4, mat='tin', part=geo.frame(seed=seed)))
-    th = np.linspace(0, np.pi, 10)
-    m.add(geo.tube(np.stack([np.cos(th) * 2.6, np.zeros(10), 10.2 + np.sin(th) * 3.2], 1), 0.15, sides=4, mat='tin', part=geo.frame(seed=seed)))
+    sd = 18 if lod == 0 else 8
+    F = lambda k: geo.frame(seed=seed + k)
+    m.add(geo.lathe([(0.01, 0), (2.5, 0), (2.75, 0.25), (2.85, 0.9), (2.7, 1.6), (2.2, 1.95), (1.5, 2.1)], sd, 'tin', F(0)))       # fount
+    m.add(geo.lathe([(1.45, 2.0), (1.65, 2.35), (1.65, 2.55), (1.35, 2.6)], sd, 'tin', F(1)))                                   # burner collar
+    m.add(geo.lathe([(1.35, 2.5), (1.85, 3.2), (2.15, 4.6), (2.1, 5.9), (1.7, 7.0), (1.35, 7.5)], sd, 'glass', F(2)))           # globe
+    m.add(geo.lathe([(1.35, 7.3), (2.45, 7.75), (2.5, 8.5), (2.1, 8.9), (1.1, 9.2)], sd, 'tin', F(3)))                         # plenum
+    m.add(geo.lathe([(1.15, 9.1), (1.2, 9.9), (1.7, 10.2), (1.6, 10.6), (0.7, 11.0), (0.01, 11.05)], sd, 'tin', F(4)))          # chimney cap
+    for sg in (-1, 1):                                                                                                            # air tubes
+        m.add(geo.tube(np.array([[sg * 2.55, 0, 1.4], [sg * 2.95, 0, 2.6], [sg * 3.05, 0, 6.2], [sg * 2.55, 0, 7.9]]), 0.32,
+                       sides=8 if lod == 0 else 4, mat='tin', part=F(5), caps=True))
+    if lod == 0:
+        m.add(geo.tube(np.array([[0.0, 2.6, 1.2], [0.0, 3.2, 1.2]]), 0.3, sides=8, mat='tin', part=F(6)))                   # wick knob
+        m.add(geo.lathe([(0.01, 1.9), (0.55, 1.9), (0.55, 2.25), (0.01, 2.25)], 8, 'tin', F(7)).transform(t=(-1.2, -1.2, 0)))  # filler cap
+        for a in np.radians([45, 135, 225, 315]):                                                                                  # guard wires
+            m.add(geo.tube(np.array([[np.cos(a) * 2.0, np.sin(a) * 2.0, 2.4], [np.cos(a) * 2.45, np.sin(a) * 2.45, 4.6],
+                                     [np.cos(a) * 2.4, np.sin(a) * 2.4, 6.2], [np.cos(a) * 2.2, np.sin(a) * 2.2, 7.7]]), 0.09, sides=4, mat='iron', part=F(8)))
+        th = np.linspace(0, 2 * np.pi, 25)
+        m.add(geo.tube(np.stack([np.cos(th) * 2.45, np.sin(th) * 2.45, np.full(25, 4.9)], 1), 0.09, sides=4, mat='iron', part=F(9), caps=False))
+    th = np.linspace(0, np.pi, 12)                                                                                                # bail
+    m.add(geo.tube(np.stack([np.cos(th) * 3.05, np.zeros(12), 7.9 + np.sin(th) * 4.2], 1), 0.13, sides=5 if lod == 0 else 3, mat='iron', part=F(10)))
     return m
 
-
 def bag_pile(lod=0, seed=0):
+    """loose sandbags: five filled bags dumped in a heap; since 16 Dec 2026 two empty sacks draped over them and earth spilled from a
+    split bag"""
     import p_sandbag
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
+    # the five bags exactly as before (same draws): the pile at the CT support-trench dog-leg covers a slit in the bank (check_seams)
     spots = [(0, 0, 0, 10), (-11, 4, 0, -14), (10, -3, 0, 22), (-3, 1, 5.2, 4), (6, 2, 5.0, -18)]
     for k, (x, y, z, yaw) in enumerate(spots):
         b = p_sandbag.bag(seed=seed + k, squash=0.25 + 0.1 * rng.rand(), lod=1 if lod else 0)
         b.transform(geo.euler(yaw, rng.uniform(-4, 4), rng.uniform(-6, 6)), (x, y, z)); m.add(b)
+    if lod == 0:
+        # inside the old outline (x +-21.3, y +-11): patch_terrain freezes the bank under the pile by its model, and at the CT dog-leg a
+        # wider pile opened a slit in the bank (check_seams, 16 Dec 2026)
+        for k, (x, y, z, yaw) in enumerate([(-5, -2, 5.4, 20), (11, 2, 5.2, -35)]):       # empty sacks draped over the heap
+            nu, nv = 9, 6
+            u = np.linspace(-7, 7, nu + 1); v = np.linspace(-4.5, 4.5, nv + 1)
+            U, Vv = np.meshgrid(u, v, indexing='ij')
+            Z = (-0.016 * U ** 2 - 0.04 * Vv ** 2 + 0.8 * fbm(U * 0.2 + k * 7, Vv * 0.2, 0.3, 2, seed=seed + k)
+                 + 0.7 * np.sin(U * 0.9 + k) * np.exp(-(Vv / 3.0) ** 2))
+            P = np.stack([U, Vv, Z], -1)
+            top = geo.surface(P, 'burlap', geo.frame(seed=seed + 40 + k, tone=0.7))
+            if top.face_normals()[:, 2].mean() < 0: top.F = top.F[:, ::-1]
+            bot = geo.surface(P - np.array([0, 0, 0.12]), 'burlap', geo.frame(seed=seed + 40 + k, tone=0.7))
+            if bot.face_normals()[:, 2].mean() > 0: bot.F = bot.F[:, ::-1]
+            sk = geo.Mesh(); sk.add(top); sk.add(bot); sk.recompute_normals(angle=60)
+            sk.transform(geo.rot('z', yaw), (x, y, z)); m.add(sk)
+        th = np.linspace(0, 2 * np.pi, 13)                                                 # spilled earth from the split bag
+        for k, (x, y, r) in enumerate([(14.0, -5.5, 3.5), (16.5, -2.5, 2.4)]):
+            rr = r * (1 + 0.25 * np.sin(th * 3 + k))
+            P = np.stack([np.stack([x + np.cos(th) * rr * f, y + np.sin(th) * rr * f, np.full(13, (1 - f ** 2) * r * 0.32 - 0.1)], -1)
+                          for f in (1.0, 0.6, 0.25, 0.01)], 1)
+            sp = geo.surface(P, 'earth', geo.frame(seed=seed + 60 + k))
+            if sp.face_normals()[:, 2].mean() < 0: sp.F = sp.F[:, ::-1]
+            sp.recompute_normals(angle=60); m.add(sp)
     return m
-
 
 def wire_reel(lod=0, seed=0):
     m = geo.Mesh()
@@ -282,10 +385,11 @@ def _hull(m, pad=0.0):
 def specs():
     sh = dict(hole=lambda c: dict(color=np.tile(S._c(0.03, 0.02, 0.02), (c.n, 1)), rough=np.full(c.n, 0.9, np.float32), metal=np.zeros(c.n, np.float32), height=np.zeros(c.n, np.float32)),
               wood=W, iron=IRON, tin=TIN, rope=ROPE, brass=S.brass, glass=glass, coals=coals, bark=S.bark, wire=S.wire, burlap=S.burlap,
+              label=label, mirror=mirror, earth=S.earth,
               water=lambda c: dict(color=np.tile(S._c(0.16, 0.13, 0.09), (c.n, 1)), rough=np.full(c.n, 0.08, np.float32), metal=np.zeros(c.n, np.float32), height=np.zeros(c.n, np.float32)))
     out = {}
     table = [('tl_bucket', bucket, 512, 'wood'), ('tl_barrel', barrel, 1024, 'wood'), ('tl_brazier', brazier, 512, 'metal'),
-             ('tl_bench', bench, 512, 'wood'), ('tl_tins', tins, 256, 'metal'), ('tl_periscope', periscope, 256, 'wood'),
+             ('tl_bench', bench, 512, 'wood'), ('tl_tins', tins, 512, 'metal'), ('tl_periscope', periscope, 512, 'wood'),
              ('tl_gong', gong, 512, 'wood'), ('tl_tools', tools_lean, 512, 'wood'), ('tl_planks', planks_stack, 512, 'wood'),
              ('tl_lantern', lantern, 512, 'metal'), ('tl_bagpile', bag_pile, 512, 'dirt'), ('tl_wirereel', wire_reel, 512, 'wood')]
     for name, w in (('tl_telepole', True), ('tl_telepole_end', False)):
