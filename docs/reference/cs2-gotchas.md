@@ -485,3 +485,10 @@ A custom player model's own joint positions in its bind pose don't survive: CS2'
 stock agent has it, as Source 1 animations do. A mesh bound at different joints stretches by the difference (necks pulled to agent
 length, upper backs caved). Fit the mesh to the agent's joints instead, spreading the length differences along long bones
 ([gmod-playermodels.md](../creation/gmod-playermodels.md), mode `warp`).
+
+## Player model jiggle bones: one per joint, and aim constraints need an up input (16 Dec 2026)
+
+ModelDoc's `JiggleBone` (in a `JiggleBoneList`, "implemented through cloth") works on player models in game: the compiled model gets a
+FeModel. A jiggle bone on a chain's root only swings the whole chain as one rigid stick; put one on every joint, with `has_angle_constraint`
+and a per-joint `angle_limit` so a resting chain doesn't fold into the body. `AnimConstraintAim` with no up input is a no-op; with one
+(a weight-0 input, `up_vector [0,0,1]`, `up_type 2`) it ran but aimed 90 degrees off our axis. Details: `docs/creation/gmod-playermodels.md`.
