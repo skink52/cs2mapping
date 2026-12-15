@@ -1181,6 +1181,7 @@ def hank_R(d):
 
 
 JIGGLE = os.environ.get('PM_JIGGLE', '0') != '0'
+HAIR_AIM = os.environ.get('PM_HAIR_AIM', '0') != '0'   # long-hair aim joints: off (pointed the wrong way in game, 16 Dec 2026)
 JIG_PREFIX = 'gmJ_'
 
 
@@ -1213,9 +1214,8 @@ def add_jiggle(dm, t, jig):
 
 def jig_root(chain, r):
     """a jiggle bone starts at a chain's root and at each branch (Ahri's nine tails under Tail_Master)"""
-    if sum(1 for x in chain if x[2] == r[0]) > 1: return False      # a hub (Tail_Master): its branches carry the jiggle, not it
-    if r[2] is None: return True
-    return sum(1 for x in chain if x[2] == r[2]) > 1
+    # every joint of the chain: with one on the root only, the whole tail swung as one straight stick (skink52 16 Dec 2026)
+    return sum(1 for x in chain if x[2] == r[0]) <= 1               # but not a hub (Tail_Master): its branches carry it
 
 
 def add_jiggle_list(txt, jig):
@@ -1226,7 +1226,7 @@ def add_jiggle_list(txt, jig):
 						jiggle_root_bone = "%s"
 						jiggle_type = %d
 %s					},
-''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in JIGGLE_SET.items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
+''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in dict(JIGGLE_SET, **(JIGGLE_ROOT if r[2] is None or sum(1 for x in J['chain'] if x[0] == r[2] and x[2] is None and sum(1 for y in J['chain'] if y[2] == x[0]) > 1) else {})).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
@@ -1241,8 +1241,11 @@ def add_jiggle_list(txt, jig):
 JIGGLE_TYPE = int(os.environ.get('PM_JIGGLE_TYPE', '1'))
 # a soft, heavy-tipped chain that sags under gravity (the compiler's defaults were "super stiff and reactive, and don't naturally fall
 # back towards where gravity would logically move them", skink52 in game 16 Dec 2026). PM_JIGGLE_SET="key=value,..." overrides.
-JIGGLE_SET = {'tip_mass': '120.0', 'yaw_stiffness': '15.0', 'yaw_damping': '8.0', 'pitch_stiffness': '15.0', 'pitch_damping': '8.0',
-              'along_stiffness': '100.0', 'along_damping': '10.0', 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': '80.0'}
+# Per joint (16 Dec pm): a lighter tip and a 30 degree limit per joint (35 at the root) so a resting tail curves down behind instead of
+# falling into the buttocks.
+JIGGLE_SET = {'tip_mass': '40.0', 'yaw_stiffness': '25.0', 'yaw_damping': '8.0', 'pitch_stiffness': '25.0', 'pitch_damping': '8.0',
+              'along_stiffness': '100.0', 'along_damping': '10.0', 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': '30.0'}
+JIGGLE_ROOT = {'angle_limit': '35.0', 'yaw_stiffness': '40.0', 'pitch_stiffness': '40.0'}
 JIGGLE_SET.update(dict(kv.split('=', 1) for kv in os.environ.get('PM_JIGGLE_SET', '').split(',') if '=' in kv))     # 0 rigid, 1 flexible, 2 neither (the compiler's list order)
 
 
@@ -1836,7 +1839,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     # its head share goes to a gmH_ joint at the hank's top that an aim constraint keeps pointing at a gmT_ target below it on
     # root_motion (upright): the hank hangs down whatever the body does. From HAIR_HANG[0] u below the neck (none) to [1] (all).
     hair = {}
-    if shadow and 'neck_0' in t.W and 'head_0' in t.W:
+    if shadow and HAIR_AIM and 'neck_0' in t.W and 'head_0' in t.W:
         nz = t.W['neck_0'][1][2]; a0, a1 = HAIR_HANG; VV = np.asarray(V, float)
         pony = getattr(conv, 'pony_share', np.zeros(len(VV)))      # a ponytail with bones gets its own joint below
         hang = [i for i in np.nonzero(VV[:, 2] < nz - a0)[0] if pony[i] == 0 and any(j.startswith('head') for j, _ in weights[i])]
@@ -1862,7 +1865,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     # ... and a ponytail held straight out behind the head ("hair needs to be dynamic, sticks back in a straight line", Baiken): from
     # the head, PONY_DROOP degrees below the horizontal
     jig = {}
-    for c, attr, host, droop in (('T', 'tail_share', 'pelvis', TAIL_DROOP), ('P', 'pony_share', 'head_0', PONY_DROOP)):
+    # ponytails stay as modelled, stiff on the head: the aim joint and the jiggle bone both looked wrong (skink52 in game 16 Dec 2026:
+    # "the hair ponytail is no good, i think just keep it stiff as it was at first"). Tails: a jiggle chain (PM_JIGGLE) or the aim joint.
+    for c, attr, host, droop in (('T', 'tail_share', 'pelvis', TAIL_DROOP),):
         ts = getattr(conv, attr, None)
         if not (shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and host in t.W): continue
         VV = np.asarray(V, float); tv = VV[ts > 0.5]; hp = t.W[host][1]
