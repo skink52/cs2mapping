@@ -34,6 +34,10 @@ function buildCfg() {
     dropChance: Z.DROP_CHANCE, dropTics: Math.round(Z.DROP_SECONDS * TICRATE), holdResupply: Object.assign({}, Z.HOLD_RESUPPLY),
     upgradeLadder: JSON.parse(JSON.stringify(Z.UPGRADE_LADDER)), ammoFloor: Z.AMMO_FLOOR,
   });
+  const S = CONFIG.SURVIVAL;
+  c.ze.survivalChance = S.CHANCE || 0;
+  c.monsters = Object.assign({}, c.monsters, { waves: S.WAVES || 5, lives: S.LIVES !== undefined ? S.LIVES : 3, maxAlive: S.MAX_ALIVE || 36, difficulty: S.DIFFICULTY || 1 });
+  c.bossTimeLimitTics = (S.SECONDS || 480) * TICRATE;
   return c;
 }
 
@@ -104,6 +108,7 @@ function startDoomRound() {
     return;
   }
   phase = "running";
+  if (rm.survival) { startSurvivalRound(); return; }
   guard("music", () => musicStart("level", rm.base.id));
   cvars(["mp_ignore_round_win_conditions 1"]);
   // everyone respawns in CS2 after a scripted kill (a human comes back as a zombie, a zombie as a zombie); every kill
@@ -116,6 +121,27 @@ function startDoomRound() {
   for (const it of rm.plan) n[it.side] = it.grp.length;
   sayAll(`HELLMATCH ZE: ${rm.base.title} - T ${n[2]} vs CT ${n[3]}${rm.solo ? " (one side: survive the horde)" : ""}`);
   log(`round ${rm.roundNumber}: ze, ${rm.base.id} T ${n[2]} CT ${n[3]}${rm.solo ? " solo" : ""}`);
+  roundHook(CONFIG.ZE.TIME_LIMIT, "escape");
+}
+
+// tell a server plugin how long this round can run (15 Dec 2026; SlimeMG MapRound.cs): "echo mground <seconds> <mode>". echo is on
+// Valve's allow list for Workshop maps; without a plugin it only prints the line in the server console
+function roundHook(seconds, mode) {
+  if (CONFIG.ROUND_HOOK) guard("mground", () => Console.ServerCommand("echo mground " + Math.round(seconds) + " " + mode));
+}
+
+// a Survival round (co-op waves and a boss on the survival levels; MODES.boss in 75_ze.js)
+function startSurvivalRound() {
+  guard("music", () => musicStart("boss"));
+  cvars(["mp_ignore_round_win_conditions 1"]);
+  cvars(CONFIG.RESPAWN_CVARS_ON);
+  cvars(["mp_teammates_are_enemies 0"]);
+  guard("roundtime", () => GameRules.SetRoundRemainingTime(CONFIG.ROUND_SECONDS + CONFIG.ROUND_SLACK));
+  pendingKills.length = 0;
+  const desc = rm.plan.map((it) => `${it.L.title} (${it.grp.length})`).join(", ");
+  sayAll(`HELLMATCH ZE: SURVIVAL - everyone together against the waves - ${desc}`);
+  log(`round ${rm.roundNumber}: survival, arenas ${rm.plan.map((it) => it.L.id + ":" + it.grp.length).join(" ")}`);
+  roundHook(rm.cfg.bossTimeLimitTics / TICRATE, "survival");
 }
 
 function onArenaBuilt(a) {
@@ -384,6 +410,14 @@ function handleArenaEvents(a) {
       case "zeGive": for (const p of e.players) zeNote(p, "UPGRADE: " + e.weapons.join(" + ").toUpperCase()); break;
       case "zeResupply": for (const p of e.players) zeNote(p, "RESUPPLY"); break;
       case "zeSurge": centerMsgs.set(a, { text: "HERE THEY COME", until: Instance.GetGameTime() + 2.5 }); break;
+      // Survival rounds
+      case "wave": centerMsgs.set(a, { text: `WAVE ${e.wave} OF ${e.of}`, until: Instance.GetGameTime() + 3 }); break;
+      case "waveCleared": centerMsgs.set(a, { text: "WAVE CLEARED", until: Instance.GetGameTime() + 3 }); break;
+      case "bossWave":
+        centerMsgs.set(a, { text: "BOSS INCOMING", until: Instance.GetGameTime() + 4 });
+        sayAll(`${a.mapTitle}: the boss is here - ${String(e.name).toLowerCase()}`);
+        break;
+      case "bossDown": centerMsgs.set(a, { text: e.noBoss ? "WAVE CLEARED" : "BOSS DOWN!", until: Instance.GetGameTime() + 3 }); break;
       case "zeHold": statPlayers(e.players, "ze_holds"); break;
       case "zeEscaped": statPlayers(e.players, "ze_escapes"); break;
       case "zeReach": statPlayers(e.players, "best_ze_stage", e.stage); break;
@@ -475,6 +509,12 @@ function arenaLines(a, now) {
     line2 = (rm.solo ? `${ZE_SIDE_NAME[a.zeSide]} ${rm.humansAlive(a.zeSide)} ALIVE` : `T ${rm.humansAlive(2)} ALIVE  CT ${rm.humansAlive(3)} ALIVE`) + "  " + zeClock(left);
     if (st.boss) bar = (st.boss.name.length > 14 ? "BOSS" : st.boss.name) + " " + zeBar(st.boss.frac);
     else if (st.frac >= 0) bar = st.holding ? (st.escape ? "ESCAPE " : "HOLD ") + zeBar(st.frac) : "ZONE EMPTY - TIMER PAUSED";
+  } else if (a.coop && a.director) {
+    // a Survival arena: the wave and the clock, what is left to kill (the viewer's lives are added in infoFor)
+    const d = a.director;
+    const left = Math.ceil((rm.cfg.bossTimeLimitTics - a.time) / TICRATE);
+    line1 = (d.wave >= d.cfg.waves ? "BOSS" : d.wave > 0 ? `WAVE ${d.wave} OF ${d.cfg.waves}` : "SURVIVAL") + " - " + zeClock(left);
+    line2 = d.wave >= d.cfg.waves ? `${d.left()} TO KILL` : `${d.left()} MONSTERS`;
   } else if (a.zeFinale && rm.finale) {
     // the escape finale: who is in, both sides' live humans (the finale and their own arenas), the round's clock
     const F = rm.finale;
@@ -523,6 +563,11 @@ function infoFor(pe, now) {
     if (c.boss && pe.zeBossUntil > now) msg = c.melee ? "YOU ARE THE BOSS - MOUSE1 " + c.atkName + "  MOUSE2/R " + c.ability : "YOU ARE THE BOSS - MOUSE1/MOUSE2/R: " + c.ability;
     // a new boss is up for takeover: the first E near a zombie spawn takes it, else most human kills among who asked
     if (offer && !a.ze.offer.opted.has(me)) msg = "PRESS E TO BECOME THE BOSS";
+  } else if (me && a.coop) {
+    if (me.lives !== undefined) line2 += `  LIVES ${Math.max(0, me.lives)}`;
+    if (a.countdown > 0) spec = "SURVIVAL: EVERYONE AGAINST THE WAVES";
+    else if (me.playerstate === "dead") spec = me.lives !== undefined && me.lives <= 0 ? "OUT OF LIVES" : "RESPAWNING...";
+    else spec = zeNoteNow(pe, now);
   } else if (me && a.countdown > 0) spec = "HUMANS: HOLD THE ZONES, ESCAPE";
   else if (me) spec = zeNoteNow(pe, now);
   // !help: controls on the message line and chat commands at the bottom, over whatever was there
@@ -542,7 +587,8 @@ function lobbyInfo(pe, now) {
     const rem = guard("remaining", () => GameRules.GetRoundRemainingTime());
     const left = rem === undefined ? 0 : Math.max(0, Math.ceil(rem - CONFIG.ROUND_SLACK));
     info.line1 = `ROUND ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} LEFT`;
-    if (rm.base) info.line2 = (rm.solo ? rm.base.title : `${rm.base.title}: T ${rm.humansAlive(2)} CT ${rm.humansAlive(3)}`).slice(0, 32);
+    if (rm.survival) info.line2 = "SURVIVAL";
+    else if (rm.base) info.line2 = (rm.solo ? rm.base.title : `${rm.base.title}: T ${rm.humansAlive(2)} CT ${rm.humansAlive(3)}`).slice(0, 32);
     if (pe.afk) info.spec = "AFK - TYPE !BACK TO PLAY";
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
     else info.spec = rm.canJoin(pe) ? "JOINING..." : "YOU PLAY NEXT ROUND";
@@ -654,6 +700,7 @@ function frame(dt, now) {
   processKills(now);
   // world
   // who looks at each arena (players in it, spectators watching it): things far from all of them aren't drawn
+  if (selfHide && ran) viewerTags.clear();
   for (const v of views.values()) v.viewers.length = 0;
   for (const pe of rm.people.values()) {
     if (pe.bot || !parked.has(pe.slot)) continue;
@@ -662,6 +709,8 @@ function frame(dt, now) {
     else if (pe.status === "spectating" && pe.spec) { a = rm.arenas[pe.spec.arena]; t = a && a.players.get(pe.spec.target); }
     const v = a && views.get(a);
     if (v && t && t.mo) v.viewers.push(t.mo);
+    // (with the server plugin hiding the body someone looks out of: who looks out of whom, 20_render.js)
+    if (selfHide && ran && t) viewerTags.set(t, (viewerTags.get(t) || "") + "_" + pe.slot);
   }
   for (const v of views.values()) guard("render", () => v.update(alpha));
   // cameras and HUD
@@ -737,6 +786,9 @@ Instance.OnRoundEnd((ev) => guard("roundend", () => {
 Instance.OnBeginRoundRestart(() => guard("restart", () => cleanupRound(true)));
 Instance.OnPlayerDisconnect(({ playerSlot }) => guard("disconnect", () => dropPerson(playerSlot)));
 // a stats plugin switches SERVER_STATS on (or off) for this map: RunScriptInput "mgstat_on" / "mgstat_off" on fdm_script
+// a server plugin that hides each player's own body from them (CheckTransmit) switches the camera back to the eyes: 20_render.js
+Instance.OnScriptInput("selfhide_on", () => guard("selfhide", () => { if (!selfHide) log("own body hidden by the server: camera at the eyes"); setSelfHide(true); }));
+Instance.OnScriptInput("selfhide_off", () => guard("selfhide", () => setSelfHide(false)));
 Instance.OnScriptInput("mgstat_on", () => guard("stats", () => statsSwitch(true)));
 Instance.OnScriptInput("mgstat_off", () => guard("stats", () => statsSwitch(false)));
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
@@ -831,12 +883,13 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
     }
   } else if (t === "!hud" || t.startsWith("!hud ")) {
     // status bar size for this player: 85% (default) -> classic (full size) -> small (65%)
-    const order = ["centre", "classic", "small"];
-    const alias = { center: "centre", middle: "centre", normal: "centre", full: "classic", big: "classic" };
+    // small (65%, default since 15 Dec 2026) -> normal (85%) -> classic (full size)
+    const order = ["small", "normal", "classic"];
+    const alias = { centre: "normal", center: "normal", middle: "normal", full: "classic", big: "classic", default: "small" };
     const want = alias[t.slice(5).trim()] || t.slice(5).trim();
     if (pe) {
-      pe.hudPos = order.includes(want) ? want : order[(order.indexOf(pe.hudPos || "centre") + 1) % order.length];
-      if (pe.player) { pe.player.message = "STATUS BAR: " + ({ centre: "NORMAL", classic: "CLASSIC", small: "SMALL" })[pe.hudPos] + "  (!HUD TO CHANGE)"; pe.player.messageTime = pe.arena ? pe.arena.leveltime : 0; }
+      pe.hudPos = order.includes(want) ? want : order[(order.indexOf(pe.hudPos || "small") + 1) % order.length];
+      if (pe.player) { pe.player.message = "STATUS BAR: " + ({ normal: "NORMAL", classic: "CLASSIC", small: "SMALL" })[pe.hudPos] + "  (!HUD TO CHANGE)"; pe.player.messageTime = pe.arena ? pe.arena.leveltime : 0; }
     }
   } else if (t === "!text" || t.startsWith("!text ")) {
     // size of the Doom font text lines for this player: normal -> large -> huge -> small -> tiny -> normal

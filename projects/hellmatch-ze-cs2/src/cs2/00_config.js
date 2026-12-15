@@ -36,6 +36,17 @@ const CONFIG = {
     DRAW_DIST: 3000,             // Doom units: things farther than this from everyone looking at an arena are not drawn (props freed)
     HOLD_SCORE: 1, ESCAPE_SCORE: 3,          // CS2 score for each live human when a hold completes / for an escape
   },
+  // ---- Survival rounds (15 Dec 2026, Hellmatch's Boss Battle moved here): instead of an escape, everyone (T and CT together)
+  // against waves of monsters and then a boss, on a small FreeDM level (dm15, dm26, dm03), one arena per level at most
+  SURVIVAL: {
+    CHANCE: 0.25,                // chance that a round is a Survival round (never two in a row); 0 = off
+    WAVES: 5,                    // waves before the round is won; the last one is the boss, with an escort
+    LIVES: 3,                    // lives each; out of lives = watching
+    DIFFICULTY: 1.35,            // scales wave size, spawn pace, boss health and escort (1 = the 18 Oct Hellmatch balance)
+    MAX_ALIVE: 36,               // monsters alive at once per arena
+    SECONDS: 480,                // the monsters win after this
+  },
+  ROUND_HOOK: true,              // each round start sends "echo mground <seconds> <mode>" (escape / survival) for server plugins
   MIN_PLAYERS: 2,                // fewer than this on T/CT (bots count): no Doom round, players stay in the lobby
   ROUND_SECONDS: 660,            // the script sets the CS2 round timer to this at round start (above the ZE time limit)
   ITEMS_RESPAWN: true,           // Doom "deathmatch 2.0": items respawn, weapons are picked up
@@ -43,7 +54,8 @@ const CONFIG = {
   // red screen when hurt (Doom's palette shift, toned down after the 20 Nov playtest): MAX_STEP = strongest red class used
   // (1-8, about 11% opacity each; Doom goes to 8), SCALE = tint per point of damage taken (Doom 1), FADE = tint lost per
   // tic (Doom 1: a big hit stayed red for 3 s). Pickup gold, berserk and invulnerability tints are Doom's own.
-  DAMAGE_TINT: { MAX_STEP: 3, SCALE: 0.6, FADE: 1.25 },
+  // 15 Dec 2026 (skink52, both maps): half as long again (FADE 1.25 -> 2.5); the CSS steps are half as opaque too (tools/hud.py)
+  DAMAGE_TINT: { MAX_STEP: 3, SCALE: 0.6, FADE: 2.5 },
 
   // ---- monster kills on the CS2 scoreboard (Score column; the Kills column and rank plugins need a server plugin)
   MONSTER_SCORE: 1,              // points per AI zombie killed (a CS2 kill is worth 2); 0 = off

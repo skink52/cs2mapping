@@ -4,12 +4,14 @@
 
 const CONFIG = {
   // ---- game rules
-  MODE_WEIGHTS: { ffa: 30, tdm: 30, boss: 15, elim: 15, lms: 10 },   // boss = Boss Battle (co-op: waves of monsters, then a boss)
+  MODE_WEIGHTS: { ffa: 35, tdm: 35, boss: 0, elim: 18, lms: 12 },   // boss = Boss Battle (co-op waves, then a boss): off since 15 Dec 2026,
+                                 // it moved to Hellmatch ZE as its Survival round (0 also leaves a mode off the vote)
   FFA_FRAGS: 20,                 // first to this many (scaled down for small arenas)
   TDM_FRAGS: 32,                 // team total (scaled down for small arenas)
   ARENA_MAX: 16, ARENA_MIN: 8, MAX_ARENAS: 4,   // one arena until there are 2 x ARENA_MIN players, then 2, then 4, spread evenly
   MIN_PLAYERS: 2,                // fewer than this on T/CT (bots count): no Doom round, players stay in the lobby
   ROUND_SECONDS: 600,            // the script sets the CS2 round timer to this at round start
+  ROUND_HOOK: true,              // each round start sends "echo mground <seconds> <mode>" (the longest the round can run) for server plugins
   ELIM_SECONDS: 240,             // elimination / last man standing arenas end after this (most alive wins)
   REPLACE_BOTS: true,            // someone joining mid-round takes a bot's place when there is no free room
   FINISH_GRACE: 120,             // once the first arena finishes, the others have this many seconds left (0 = off)
@@ -114,4 +116,4 @@ const CONFIG = {
 };
 
 const ZSCALE = 1.2;
-const VERSION = "0.2.3";
+const VERSION = "0.2.4";

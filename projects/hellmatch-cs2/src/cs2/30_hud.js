@@ -365,7 +365,7 @@ function hudPlayer(slot, p, arena, info) {
   hudStatusOn.add(slot);
   hudSwap(slot, "fdm_root", "On");
   hudOptions(slot);
-  hudSwap(slot, "fdm_sbarbox", info && info.sbar && info.sbar !== "centre" ? info.sbar : null);
+  hudSwap(slot, "fdm_sbarbox", info && info.sbar && info.sbar !== "small" ? info.sbar : null);
   hudSwap(slot, "fdm_screen", info && info.text && info.text !== "normal" ? info.text : null);
   // weapon sprite + flash
   const wp = p.psprites[0], fp = p.psprites[1];
@@ -394,7 +394,11 @@ function hudPlayer(slot, p, arena, info) {
   hudSwap(slot, "fdm_faceb", HUD_FB[p.color & 15]);
   // screen tint (Doom's palette shifts)
   let tint = null;
-  let cnt = p.damagecount;
+  // the red damage flash lasts half as long as Doom's (15 Dec 2026): it fades 2 steps per tic from each new hit
+  const lt = arena ? arena.leveltime : 0;
+  if (p.damagecount > (p.flashLast || 0)) { p.flashFrom = p.damagecount; p.flashTic = lt; }
+  p.flashLast = p.damagecount;
+  let cnt = p.damagecount ? Math.max(0, (p.flashFrom || 0) - 2 * (lt - (p.flashTic || 0))) : 0;
   if (p.powers[PW_STRENGTH]) { const bzc = 12 - (p.powers[PW_STRENGTH] >> 6); if (bzc > cnt) cnt = bzc; }
   if (cnt) tint = HUD_RED[Math.min(8, (cnt + 7) >> 3)];
   else if (p.bonuscount) tint = HUD_GOLD[Math.min(4, (p.bonuscount + 7) >> 3)];

@@ -67,7 +67,7 @@ for c in ('Flash', 'Wpn', 'Team', 'SBar', 'MsgLine', 'XHair'):
     rule('.FdmRoot.Lobby .' + c, visibility='collapse')
 rule('.Flash', width='100%', height='100%', background_color='#00000000')
 for i in range(8):
-    rule('.Flash.red%d' % (i + 1), background_color='#ff0000%02x' % int(255 * (i + 1) * 0.9 / 8))
+    rule('.Flash.red%d' % (i + 1), background_color='#ff0000%02x' % int(255 * (i + 1) * 0.45 / 8))   # 15 Dec 2026: half as opaque as before (0.9)
 for i in range(4):
     rule('.Flash.gold%d' % (i + 1), background_color='#d7ba45%02x' % int(255 * (i + 1) * 0.5 / 4))
 rule('.Flash.invul', background_color='#ffffff30')
@@ -100,13 +100,13 @@ for name in WFRAMES:
          background_image='url("%s")' % url, background_size='100% 100%', background_repeat='no-repeat')
 
 # status bar
-# status bar: centred at 85% by default; each player can pick another size with !hud
+# status bar: centred, small (65%) by default since 15 Dec 2026; each player can pick another size with !hud
 # (moving it by class doesn't work: Panorama won't re-place a panel when only its alignment changes)
-SBAR_SCALE = 0.85
+SBAR_SCALE = 0.65
 rule('.SBarBox', width=px(320, SX), height=px(34, SY), horizontal_align='center', vertical_align='bottom',
      transform_origin='50% 100%', transform='scale3d(%.2f, %.2f, 1)' % (SBAR_SCALE, SBAR_SCALE))
 rule('.SBarBox.classic', transform='scale3d(1, 1, 1)')
-rule('.SBarBox.small', transform='scale3d(0.65, 0.65, 1)')
+rule('.SBarBox.normal', transform='scale3d(0.85, 0.85, 1)')
 rule('.SBar', width=px(320, SX), height=px(32, SY), margin_top=px(2, SY))
 stbar = img_rule('.SBarBg', 'STBAR', 0, 0)
 sbar_children = [P(None, 'SBarBg')]
@@ -199,11 +199,12 @@ for ti, text in enumerate(STRINGS):
 def line(prefix, n, cls):
     return P(None, 'Line ' + cls, [P(prefix + 'img', 'TImg')] + [P(prefix + str(i), 'Ch') for i in range(n)])
 
-rule('.MsgLine', margin_left=px(1, SX), margin_top=px(1, SY))
-rule('.MsgLine.MsgLine2', margin_top=px(10, SY))  # second line for long messages (the script wraps them)
+TOP_DROP = 18   # 15 Dec 2026: the top lines sit two line heights lower, clear of CS2's player-count bar
+rule('.MsgLine', margin_left=px(1, SX), margin_top=px(1 + TOP_DROP, SY))
+rule('.MsgLine.MsgLine2', margin_top=px(10 + TOP_DROP, SY))  # second line for long messages (the script wraps them)
 rule('.CtrLine', horizontal_align='center', margin_top=px(60, SY))
-rule('.InfLine1', horizontal_align='right', margin_right=px(2, SX), margin_top=px(10, SY))
-rule('.InfLine2', horizontal_align='right', margin_right=px(2, SX), margin_top=px(19, SY))
+rule('.InfLine1', horizontal_align='right', margin_right=px(2, SX), margin_top=px(10 + TOP_DROP, SY))
+rule('.InfLine2', horizontal_align='right', margin_right=px(2, SX), margin_top=px(19 + TOP_DROP, SY))
 rule('.SpecLine', horizontal_align='center', margin_top=px(158, SY))
 rule('.SpecLine.SpecLine2', margin_top=px(149, SY))  # the line above: who a spectator watches, or the !help keys
 # !text: per-player size of the Doom font lines (class on the screen panel). Each line scales from the edge it is

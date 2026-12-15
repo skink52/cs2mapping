@@ -42,8 +42,9 @@ const th = TRACE ? (str) => { if (traceFile) traceLine(str); for (let i = 0; i <
 const fp = (o) => o ? `${o.x !== undefined ? o.x.toFixed(3) + ',' + o.y.toFixed(3) + ',' + o.z.toFixed(3) : ''}` : '';
 const stats = { teamkills: 0, churn: { join: 0, kick: 0, kickDead: 0, swap: 0, leave: 0 }, moves: 0, teleports: 0, setModel: 0, hudCalls: 0, sounds: 0, skins: 0, spawned: 0, kills: 0, scriptKills: 0, errors: [], msgs: [], cvars: {}, says: [] };
 
+const allEntities = [];
 class Entity {
-  constructor(name, cls, pos) { this.name = name; this.cls = cls; this.pos = pos || { x: 0, y: 0, z: 0 }; this.ang = { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; }
+  constructor(name, cls, pos) { allEntities.push(this); this.name = name; this.cls = cls; this.pos = pos || { x: 0, y: 0, z: 0 }; this.ang = { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; }
   IsValid() { return this.valid; }
   GetAbsOrigin() { return { ...this.pos }; }
   GetAbsAngles() { return { ...this.ang }; }
@@ -369,6 +370,14 @@ function joinCheck() {
   }
 }
 while (time < SECONDS) {
+  // selfhide: the server plugin's RunScriptInput selfhide_on at 5 s (own marine named fdm_self_<slots>, camera at the eyes)
+  if (OPTS.includes('selfhide') && Math.abs(time - 5) < TICK / 2 && hooks['input:selfhide_on']) hooks['input:selfhide_on']({});
+  if (OPTS.includes('selfhide') && time > 6 && Math.abs((time % 10) - 3) < TICK / 2) {
+    const named = allEntities.filter((e) => e.valid && /^fdm_self_/.test(e.name));
+    const slots = named.flatMap((e) => e.name.slice(9).split('_').map(Number));
+    stats.selfhide = stats.selfhide || { checks: 0, props: 0, dupSlots: 0, sample: '' };
+    stats.selfhide.checks++; stats.selfhide.props += named.length; stats.selfhide.dupSlots += slots.length - new Set(slots).size; stats.selfhide.sample = named.slice(0, 4).map((e) => e.name).join(' ');
+  }
   if (OPTS.includes('hudflip') && [40, 70, 95].some((t) => Math.abs(time - t) < TICK / 2)) { if (hooks['input:hudflip']) hooks['input:hudflip']({}); }
   if (OPTS.includes('statsinput') && Math.abs(time - 5) < TICK / 2 && hooks['input:mgstat_on']) hooks['input:mgstat_on']({});
   time += TICK;
@@ -487,6 +496,7 @@ console.log('round end reasons', JSON.stringify(winReasons));
 console.log(`simulated ${SECONDS}s with ${HUMANS} humans + ${BOTS} bots: ${rounds} CS2 rounds ended`);
 console.log(`hud tables: ${hudNamesEver.size} class names (${[...hudNamesEver].reduce((n, x) => n + x.length + 1, 0)} bytes), ${hudIdsEver.size} panel ids (${[...hudIdsEver].reduce((n, x) => n + x.length + 1, 0)} bytes) used this run`);
 console.log(`hud active: peak ${hudOn.max} classes on at t=${hudOn.at.toFixed(0)} s, most on one player ${hudOn.perMax}: ${hudOn.by}`);
+if (OPTS.includes('selfhide')) console.log('selfhide', JSON.stringify(stats.selfhide || null));
 if (OPTS.includes('hudflip')) for (const m of stats.msgs.filter((x) => /HUD copies/.test(x))) console.log(m.slice(0, 160));
 console.log(`hud layouts: ${hudLayouts.map((h) => h.name + ' ' + h.slotsEver.size + ' slots, largest ~' + h.bytesMax + ' B').join('; ')}; players with classes on two at once: ${hudMixed}${hudMixed ? ' PROBLEM' : ''}`);
 console.log(`props spawned ${stats.spawned}, moves ${stats.moves}, teleports ${stats.teleports}, setModel ${stats.setModel}, skins ${stats.skins}, hud calls ${stats.hudCalls}, sounds ${stats.sounds}`);

@@ -65,7 +65,7 @@ def loading_screen():
     # modes, left
     y = 590
     paste_text(base, 'EVERY ROUND', 130, y, 4, gold); y += 56
-    for line in ['FREE FOR ALL', 'TEAM DEATHMATCH', 'BOSS BATTLE', 'TEAM ELIMINATION', 'LAST MAN STANDING', '', '32 DEATHMATCH LEVELS', 'UP TO 4 ARENAS AT ONCE']:
+    for line in ['FREE FOR ALL', 'TEAM DEATHMATCH', 'TEAM ELIMINATION', 'LAST MAN STANDING', '', '32 DEATHMATCH LEVELS', 'UP TO 4 ARENAS AT ONCE']:
         if line: paste_text(base, line, 130, y, 3, white)
         y += 36
     # controls, right
@@ -95,7 +95,7 @@ def overview_screen(radar_img):
     y = 440
     paste_text(base, '32 DEATHMATCH LEVELS', 110, y, 5, gold); y += 80
     for line in ['UP TO 64 PLAYERS, 4 ARENAS', 'SAME MODE IN EVERY ARENA', '', 'FREE FOR ALL', 'TEAM DEATHMATCH',
-                 'BOSS BATTLE: CO-OP VS MONSTERS', 'TEAM ELIMINATION', 'LAST MAN STANDING', '',
+                 'TEAM ELIMINATION', 'LAST MAN STANDING', '',
                  'WEAPON STARTS, STRAY MONSTERS', 'LATE JOINERS REPLACE BOTS', 'FAST SOUNDTRACK']:
         if line: paste_text(base, line, 110, y, 3, white)
         y += 38

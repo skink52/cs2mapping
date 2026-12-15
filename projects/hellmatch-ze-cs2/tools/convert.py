@@ -2,6 +2,7 @@
 
 usage: convert.py <addon_out> [e1m1,map01,...]   (default: every level with a sidecar in ze/)
        HZE_FINALE=dm03 (default; "none" leaves it out): the escape finale's deathmatch arena, a FreeDM level
+       HZE_SURVIVAL=dm15,dm26 (default; "none" leaves them out): FreeDM levels for the Survival round (15 Dec 2026)
 
 Every chosen level is converted ONCE (models/fdm/<base>/...) and placed TWICE: ids <base>t (T arena) and <base>c
 (CT arena), each with its own world offset and its own mover / animated-surface entity names (fdm_<id>_f12), sharing
@@ -12,6 +13,9 @@ and embedded as `ze` in both records.
 The escape finale (round 4) is one FreeDM level placed ONCE: id <base>f (dm03f), side "f", `finale: true`, no `ze`, all
 THINGS kept. Its models go to Hellmatch's folder for that level (dmNN -> models/fdm/mNN/, the same converter code), so the
 compiled models can be copied from the Hellmatch game addon when the sources come out identical (tools/hm_assets.py plan).
+Survival levels (15 Dec 2026, Boss Battle moved here from Hellmatch) are FreeDM levels placed ONCE the same way: id <base>s
+(dm15s), side "s", `survival: true`, no `ze`, all THINGS kept, models in Hellmatch's folder for the level. The finale level is
+also marked `survival: true` (between escapes its arena is free, so it is a third survival level).
 
 For every map: static geometry chunks + one rigid block model per moving floor/ceiling,
 .vmat materials (unlit, tinted per Doom light level), 4x upscaled textures, and the level data
@@ -380,6 +384,8 @@ PASS = 64              # an opening lower than this (above the floor) can't be w
 LEVEL_NAMES = ['e%dm%d' % (e, m) for e in range(1, 5) for m in range(1, 10)] + ['map%02d' % i for i in range(1, 33)]
 DM_NAMES = ['dm%02d' % i for i in range(1, 33)]     # FreeDM: only as the escape finale
 FINALE_DEFAULT = 'dm03'     # "Issues of Claveria": compact (1864 x 1824), 10 DM starts, one connected area, no keys
+# the Survival round's levels: small FreeDM levels that pass `zereach.py --finale` (>= 8 starts, one connected area, no keys)
+SURVIVAL_DEFAULT = 'dm15,dm26'   # MAP15 1808 x 1184, 8 starts; MAP26 1600 x 1472, 9 starts
 
 
 def level_credits():
@@ -729,7 +735,8 @@ class Level:
             an=[[q['name'], q['anim'], q['tics']] for q in props if q['anim']],
             bb=list(self.bbox),
         )
-        if self.finale: d['finale'] = True     # the escape finale: no `ze` field at all (Round 4 contract)
+        if getattr(self, 'survival', False): d['survival'] = True   # a Survival round level: no `ze`, not the finale
+        elif self.finale: d['finale'] = True; d['survival'] = True     # the escape finale: no `ze` field at all (Round 4 contract); also a Survival level
         else: d['ze'] = ze
         return d
 
@@ -787,6 +794,9 @@ if __name__ == '__main__':
     levels = [Level(n, mats) for n in names_]
     fin = os.environ.get('HZE_FINALE', FINALE_DEFAULT).strip().lower()
     finale = Level(fin, mats, finale=True) if fin and fin != 'none' else None
+    surv = os.environ.get('HZE_SURVIVAL', SURVIVAL_DEFAULT).strip().lower()
+    survival = [Level(n.strip(), mats, finale=True) for n in surv.split(',') if n.strip() and surv != 'none' and n.strip() != fin]
+    for L in survival: L.survival = True
     sidecars = {}
     for L in levels:
         p = os.path.join(ROOT, 'ze', L.tag + '.json')
@@ -795,13 +805,14 @@ if __name__ == '__main__':
             print('convert: %s has no sidecar (ze/%s.json); its records carry ze = null' % (L.tag, L.tag))
     items = [(L.tag + sd, L.bbox) for L in levels for sd in SIDES]
     if finale: items.append((finale.base + 'f', finale.bbox))
+    items += [(L.base + 's', L.bbox) for L in survival]
     offs = pack(items)
     allprops = []; rt = []
-    for L in levels + ([finale] if finale else []):
+    for L in levels + ([finale] if finale else []) + survival:
         texset(L.base)
         L.build()
         models = L.write(out)
-        for sd in (('f',) if L.finale else SIDES):
+        for sd in (('s',) if getattr(L, 'survival', False) else ('f',) if L.finale else SIDES):
             pid = L.base + sd
             ox, oy = offs[pid]
             off = (round(ox), round(oy), -2048)
@@ -813,7 +824,7 @@ if __name__ == '__main__':
                 raise SystemExit('convert: %s extends to %s, outside +-%d' % (pid, ext, WORLD))
             rt.append(r)
             print(pid, 'off', r['off'], 'extent', ext)
-        print(L.base + (' (finale, models/fdm/%s)' % L.tag if L.finale else ''), "backings", L.backings, ' '.join('%s %d/%d' % (k, v[1], v[0]) for k, v in L.faces.items()),
+        print(L.base + (' (survival, models/fdm/%s)' % L.tag if getattr(L, 'survival', False) else ' (finale, models/fdm/%s)' % L.tag if L.finale else ''), "backings", L.backings, ' '.join('%s %d/%d' % (k, v[1], v[0]) for k, v in L.faces.items()),
               "chunks", sum(1 for p in models if not p["mover"]), "movers", sum(1 for p in models if p["mover"]),
               'tris', sum(p['tris'] for p in models), 'things', len(L.m['things']))
     os.makedirs(os.path.join(out, '_gen'), exist_ok=True)

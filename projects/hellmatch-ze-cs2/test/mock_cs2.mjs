@@ -40,8 +40,9 @@ const th = TRACE ? (str) => { for (let i = 0; i < str.length; i++) H = Math.imul
 const fp = (o) => o ? `${o.x !== undefined ? o.x.toFixed(3) + ',' + o.y.toFixed(3) + ',' + o.z.toFixed(3) : ''}` : '';
 const stats = { teamkills: 0, churn: { join: 0, kick: 0, kickDead: 0, swap: 0, leave: 0 }, moves: 0, teleports: 0, setModel: 0, hudCalls: 0, sounds: 0, skins: 0, spawned: 0, kills: 0, scriptKills: 0, errors: [], msgs: [], cvars: {}, says: [] };
 
+const allEntities = [];
 class Entity {
-  constructor(name, cls, pos) { this.name = name; this.cls = cls; this.pos = pos || { x: 0, y: 0, z: 0 }; this.ang = { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; }
+  constructor(name, cls, pos) { allEntities.push(this); this.name = name; this.cls = cls; this.pos = pos || { x: 0, y: 0, z: 0 }; this.ang = { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; }
   IsValid() { return this.valid; }
   GetAbsOrigin() { return { ...this.pos }; }
   GetAbsAngles() { return { ...this.ang }; }
@@ -286,6 +287,10 @@ if (OPTS.includes('elimonly')) src = src.replace(/MODE_WEIGHTS: \{[^}]*\}/, 'MOD
 if (OPTS.includes('bossonly')) src = src.replace(/MODE_WEIGHTS: \{[^}]*\}/, 'MODE_WEIGHTS: { ffa: 0, tdm: 0, elim: 0, lms: 0, boss: 100 }');
 if (OPTS.includes('lmsonly')) src = src.replace(/MODE_WEIGHTS: \{[^}]*\}/, 'MODE_WEIGHTS: { ffa: 0, tdm: 0, elim: 0, lms: 100, boss: 0 }');
 if (OPTS.includes('noboss')) src = src.replace(/MODE_WEIGHTS: \{[^}]*\}/, 'MODE_WEIGHTS: { ffa: 35, tdm: 35, elim: 20, lms: 10, boss: 0 }');
+// survival: every round a Survival round (15 Dec 2026); survivalmix: the config's chance at 1 (they alternate with escapes)
+if (OPTS.includes('nosurvival')) src = src.replace('CHANCE: 0.25,', 'CHANCE: 0,');
+else if (OPTS.includes('survivalmix')) src = src.replace('CHANCE: 0.25,', 'CHANCE: 1,');
+else if (OPTS.includes('survival')) src = src.replace('c.ze.survivalChance = S.CHANCE || 0;', 'c.ze.survivalChance = 1; c.ze.survival = "always";');
 if (OPTS.includes('novote')) src = src.replace('VOTE: true', 'VOTE: false');
 if (/\bstats\b/.test(OPTS)) src = src.replace('SERVER_STATS: false', 'SERVER_STATS: true');
 // 'zemap=<id>': always that ZE level (CONFIG.ZE.MAP)
@@ -462,6 +467,14 @@ function joinCheck() {
 }
 while (time < SECONDS) {
   if (OPTS.includes('statsinput') && Math.abs(time - 5) < TICK / 2 && hooks['input:mgstat_on']) hooks['input:mgstat_on']({});
+  // selfhide: the server plugin's RunScriptInput selfhide_on at 5 s (each body someone looks out of named fdm_self_<slots>)
+  if (OPTS.includes('selfhide') && Math.abs(time - 5) < TICK / 2 && hooks['input:selfhide_on']) hooks['input:selfhide_on']({});
+  if (OPTS.includes('selfhide') && time > 6 && Math.abs((time % 10) - 3) < TICK / 2) {
+    const named = allEntities.filter((e) => e.valid && /^fdm_self_/.test(e.name));
+    const slots = named.flatMap((e) => e.name.slice(9).split('_').map(Number));
+    stats.selfhide = stats.selfhide || { checks: 0, props: 0, dupSlots: 0, sample: '' };
+    stats.selfhide.checks++; stats.selfhide.props += named.length; stats.selfhide.dupSlots += slots.length - new Set(slots).size; stats.selfhide.sample = named.slice(0, 4).map((e) => e.name).join(' ');
+  }
   time += TICK;
   for (const [at, text] of Object.entries(CHATS)) if (Math.abs(time - +at) < TICK / 2 && players[0] && hooks.OnPlayerChat) hooks.OnPlayerChat({ player: players[0], text, team: 0 });
   if (OPTS.includes('spec') && Math.floor(time) !== Math.floor(time - TICK)) specCheck();
@@ -583,6 +596,7 @@ console.log(`simulated ${SECONDS}s with ${HUMANS} humans + ${BOTS} bots: ${round
 console.log(`hud active: peak ${hudOn.max} classes on at t=${hudOn.at.toFixed(0)} s, most on one player ${hudOn.perMax}: ${hudOn.by}`);
 console.log(`props spawned ${stats.spawned}, moves ${stats.moves}, teleports ${stats.teleports}, setModel ${stats.setModel}, skins ${stats.skins}, hud calls ${stats.hudCalls}, sounds ${stats.sounds}`);
 console.log(`CS2 kills ${stats.kills} (scripted ${stats.scriptKills}), camera modes ${JSON.stringify(cams)}`);
+if (OPTS.includes('selfhide')) console.log('selfhide', JSON.stringify(stats.selfhide || null));
 console.log(`think time: avg ${(thinkMs / (SECONDS * 64)).toFixed(3)} ms, max ${maxThink.toFixed(1)} ms`);
 console.log('think ticks over 16 ms:', (stats.slow || []).length, (stats.slow || []).slice(0, 12).join(' '));
 console.log('cvars', JSON.stringify(stats.cvars));

@@ -7,7 +7,9 @@ NAME=${1:-hellescape}
 export MOCK_ASSETS=test/fixtures/fdm FDM_SCRIPT=test/out/$NAME.js
 fail=0
 run() {   # file humans bots seconds options
-  out=$(node test/mock_cs2.mjs "$2" "$3" "$4" "seed=7,nomodels,scenario=test/scenarios/$1.mjs${5:+,$5}" 2>&1)
+  # escape scenarios run with Survival rounds off (15 Dec 2026: a round may be a Survival round); survival.mjs passes "survival"
+  case "$5" in *survival*) surv= ;; *) surv=,nosurvival ;; esac
+  out=$(node test/mock_cs2.mjs "$2" "$3" "$4" "seed=7,nomodels,scenario=test/scenarios/$1.mjs${5:+,$5}$surv" 2>&1)
   line=$(printf '%s\n' "$out" | grep '^SCENARIO ' | tail -1)
   [ -n "$line" ] || line="SCENARIO $1.mjs: FAILED (no result line)"
   echo "$line"
@@ -45,4 +47,5 @@ run finale_fight 4 4 30 stats,warmup,zemap=map01
 run finale_fight 4 4 30 zemap=map01
 run finale_none 4 4 30 zemap=map01
 run finale_clock 4 4 30 zemap=map01
+run survival 4 4 540 survival
 exit $fail

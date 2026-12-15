@@ -25,6 +25,14 @@ Zombie escape for Counter-Strike 2, built on Hellmatch: Freedoom levels rebuilt 
   it escapes too, it joins them ("CTS TRACKED DOWN THE REMAINING TS - FIGHT TO BE THE FINAL SURVIVORS"): T against CT,
   weapons, ammo and health kept, the arena's own pickups to grab, and a death there is final. The last team standing wins
   the round; at the time limit the team with more live humans wins, a tie goes to the team that escaped first.
+- **Survival rounds** (15 Dec 2026; Hellmatch's Boss Battle, moved here): about one round in four (`CONFIG.SURVIVAL.CHANCE`
+  0.25; never the map's first round, never two in a row) is co-op instead of an escape: T and CT together against five
+  waves of creatures, the last one a boss with an escort, 3 lives each, a real weapon from the start, 8 minutes. Levels: small
+  FreeDM ones, MAP15 and MAP26 (`dm15s`, `dm26s`) and the finale's Issues of Claveria (`dm03f`), one arena per level at most.
+  A won arena counts for the team with more monster kills in it; monster kills add to the Score column.
+- 15 Dec 2026 HUD: the red damage flash is half as strong and half as long again; the top lines sit two line heights lower
+  (clear of CS2's player-count bar); the status bar is the small size by default (`!hud`: small, normal, classic). With the
+  SlimeMG server plugin (`selfhide_on`) the camera is at the body's eyes and the plugin hides your own body from you.
 - Playtest fixes (round 4): the deadflare floats like the monster; demons respawn only where they can walk to the humans
   and get through doors (stage files: spawns out of a sealed pit, route doors held open); a softer red damage flash; demon
   players pass through each other and through monster demons.

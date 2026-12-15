@@ -17,6 +17,31 @@ Copy, wait ~20 s, write, then stage the file back and compare sha1 before tellin
 After a script/HUD change Zach must fully reload (`disconnect`, run the map again) so the script
 and Panorama files recompile. Zach doesn't code: plain-language explanations, light code comments.
 
+## Update 15 Dec 2026 - v0.2.4: HUD, camera, Boss Battle moved to ZE, round hook (simulated, deployed + compiled 15 Dec, not uploaded, NOT SEEN IN GAME)
+skink52's list (screenshot: the top-right lines sat under CS2's player-count bar):
+- **Damage flash** half as opaque (tools/hud.py: red steps to 45% instead of 90%) and half as long (30_hud.js: fades 2 steps a tic
+  from each new hit; berserk, pickup and invulnerability tints unchanged).
+- **Top HUD lines** (message lines, top-right mode/score lines) 18 Doom px lower (two line heights, `TOP_DROP` in tools/hud.py).
+- **Status bar small by default** (65%); `!hud` cycles small -> normal (85%) -> classic; `!hud normal|classic|small`.
+- **Camera / own body**: the 15-unit-ahead eye was buggy on servers. A map script can't hide a prop from one player, so the SlimeMG
+  plugin does (`MapSelfHide.cs`, CheckTransmit, slime-mg-gm uncommitted on ironframe-test): it sends `RunScriptInput selfhide_on`
+  (MapScriptInputs); the script then keeps the camera at the marine's centre and names each marine someone looks out of
+  `fdm_self_<slot>_<slot>` (the player + their spectators); sounds from such a marine play from an anchor (a hidden prop's sound
+  might not reach that player). Without the plugin (local play, other servers) nothing changes: EYE_FORWARD 15 as before.
+  Mock: `node test/mock_cs2.mjs 6 4 90 selfhide` (1 name per watched player, none shared); 64 players +0.09 ms/tick.
+- **Boss Battle off** (`MODE_WEIGHTS.boss: 0`; code kept): moved to Hellmatch ZE as its Survival round. Monsters loose in 15% of
+  deathmatch arenas stay (skink52). Vote, README, Workshop description and both loading slides updated (slides regenerated).
+- **Round hook**: each round start sends `echo mground <seconds> <mode>` (CONFIG.ROUND_HOOK); SlimeMG `MapRound.cs` logs it and
+  `!timeleft` shows this round's time.
+- **Stairs**: probe (scratch stairprobe.cjs: a marine run at every riser of 1..24 on all 32 levels) found nothing Doom's 24-unit rule
+  refuses except ledges (rises 28-40, e.g. m08 sectors 6->8, m10 14->22, m17 43->21) and spots by walls. Need skink52 to name the
+  map and place to go further.
+- Reviewed, then deployed 15 Dec: maps/scripts/freedm.js, panorama/styles/custom_game/freedm.css, the three map_icons/screenshots/1080p
+  PNGs (they compile through freedm.css), README_HELLMATCH.md and a new `mg_freedm STEAM DESCRIPTION.txt` (there was none) in the
+  content addon; compiled with `tools/rcompile.py asset` (0 failed). Backup: backups/v024_mg_freedm.20261215_132029. Next: Workshop
+  update; in game: HUD positions, flash, `!hud`; on a server with the new SlimeMG (+ `selfhide_on` in its SlimeMG.json): own body
+  hidden, camera at the eyes, spectators, `mground` lines in the server log.
+
 ## Update 14 Dec 2026 - chat commands are ! only (deployed + compiled, not uploaded, NOT SEEN IN GAME)
 
 skink52: a CounterStrikeSharp server hides `/` lines from the map, so every tip names `!`. The chat hook no longer reads `/help` as

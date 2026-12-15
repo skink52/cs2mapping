@@ -41,7 +41,9 @@ function playSound(view, e) {
   let srcName = null;
   if (e.mo && !e.mo.removed) {
     const p = view.props.get(e.mo.id);
-    if (p && live(p.ent)) srcName = p.name;
+    // not a marine someone looks out of (renamed fdm_self_...: 20_render.js): the server doesn't send that prop to them, so a
+    // sound on it could go unheard by exactly that player; it plays from an anchor at the same spot instead
+    if (p && live(p.ent) && p.cur === p.name) srcName = p.name;
   }
   if (!srcName) {
     if (!view.anchors) view.anchors = new AnchorRing();

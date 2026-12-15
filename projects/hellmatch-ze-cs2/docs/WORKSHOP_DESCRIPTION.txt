@@ -9,6 +9,9 @@ Zombie escape inside one CS2 map, in the retro 90s look of Hellmatch. T and CT e
 [*]Die and you rise as a demon in the other team's level: an imp (fireball), a flesh worm (lunge) or a deadflare (dash). Demons respawn after a few seconds behind the humans. Every human killed by a demon player is a real CS2 kill for that player.
 [/list]
 
+[h2]Survival rounds[/h2]
+About one round in four (never the first, never two in a row) is a [b]Survival[/b] round: T and CT together against five waves and then a boss, three lives each, 8 minutes at most, on small FreeDM levels (Shallow Complex, Acidic Crypt, Issues of Claveria). The arena wins when the boss dies; a won arena counts for the team with more monster kills.
+
 [h2]Winning[/h2]
 [list]
 [*]A team that holds the exit to the end escapes into the [b]finale[/b], a small deathmatch arena (FreeDM's Issues of Claveria), weapons kept. If the other team is wiped, the escaped team wins. If it escapes too, it joins them: T against CT, a death there is final, last team standing wins.
@@ -17,15 +20,7 @@ Zombie escape inside one CS2 map, in the retro 90s look of Hellmatch. T and CT e
 [/list]
 
 [h2]Levels[/h2]
-A different level each round until all have been played:
-[list]
-[*][b]Hydroelectric Plant[/b] (MAP01): floodgate, pump station, a pain lord, out past the flooded cave.
-[*][b]Outer Prison[/b] (E1M1): atrium gate, flooded hall, a combat slug, drop into the pit and run.
-[*][b]Land of the Lost[/b] (E3M1): stairs, temple plaza, a technospider, run south to the gate.
-[*][b]Janus Terminal[/b] (MAP06): east gate, pillar hall, an assault tripod, run back to the exit.
-[*][b]Supply Depot[/b] (E1M4, long): two holds, a pain bringer, the nukage walkway, a pain lord.
-[*][b]Crude Processing Center[/b] (MAP03, long): two holds, a dark soldier, the crossroads, an assault tripod, the exit lift.
-[/list]
+A different level each round until all have been played: Hydroelectric Plant (MAP01), Outer Prison (E1M1), Land of the Lost (E3M1), Janus Terminal (MAP06), Supply Depot (E1M4, long) and Crude Processing Center (MAP03, long), each with its own holds, gates and guardian.
 Weapons upgrade as the stages fall, and every finished hold refills ammo and health.
 
 [h2]Controls[/h2]
@@ -33,16 +28,15 @@ As a human: W A S D move (always running), Shift walk, mouse aim, Mouse 1 fire, 
 As a demon: Mouse 1 claw / bite, [b]Mouse 2 or R: your ability[/b] (imp fireball, flesh worm lunge, deadflare dash; the HUD shows when it is ready).
 While rising: R / Mouse 2 next class, F previous. Boss stage: press E in the first 5 s to become the boss yourself.
 Music volume: the [b]Main Menu Music[/b] slider (snd_menumusic_volume).
-Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size, [b]!spec[/b] watch, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
+Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size (small, normal, classic), [b]!spec[/b] watch, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
 
 [h2]Server notes[/h2]
 [list]
 [*]Map: mg_hellescape, game type Custom. Load it by Workshop ID: host_workshop_map <this item's ID>.
 [*]Nothing to install. The map sets its own round rules (no buying or money, freeze time 0, its own round time; respawns are handled by the script). Set APPLY_CVARS to false in maps/scripts/hellescape.js to keep your own config.
-[*]Plugins that get in the way: AFK managers, no-respawn plugins, spawn protection, teamkill punishment, anything that blocks scripted damage.
+[*]Plugins that get in the way: AFK managers, no-respawn, spawn protection, teamkill punishment, anything blocking scripted damage.
 [*]CS2 bots play (bot_quota fills empty slots); up to 64 players.
-[*]The console prints "script time" once a minute. SERVER_STATS in the script's settings sends stats to a server stats plugin (mgstat commands; off by default).
-[*]Early build: please report problems in the discussions.
+[*]SERVER_STATS in the script's settings sends stats to a server stats plugin (mgstat commands; off by default).
 [/list]
 
 [h2]How it was made[/h2]
@@ -51,8 +45,8 @@ The code (map script, level converter, stage files, build tools) and most of the
 Hellmatch ZE is an unofficial fan project. It is not affiliated with or endorsed by the Freedoom project, id Software, Bethesda or Valve; Freedoom is named only to credit its content.
 
 [h2]Credits[/h2]
-Levels: Issues of Claveria (FreeDM DM03, the finale) by Luiz Henrique "Xindage" Gasparin Jeronimo; Outer Prison (E1M1) by Gabriel "YukiHerz" Antonio; Supply Depot (E1M4) by GeekMarine; Crude Processing Center (MAP03) by Jeremy "SgtCrispy" Elder; Land of the Lost (E3M1) and Janus Terminal (MAP06) by Jay "Jayextee" Trent; Hydroelectric Plant (MAP01) by Samuel "Blastfrog" Oliver, Luiz Henrique "Xindage" Gasparin Jeronimo and Jon Dowland. Textures, sprites, sounds and music: the Freedoom project (freedoom.github.io).
-Level music, rendered from Freedoom's MIDI files with the addon's own OPL2 model and Freedoom's GENMIDI instruments: E1M1 "Steel and Brass" by J.Astartes and Mr795; E3M1 "Intrare In Infernum" and MAP01 "Not My First Rodeo..." by Lola "BlueWorrior" Harvey; MAP06 "Refrigeration" by Korp, based on "Dark Trail" by Tyler "Picklehammer" P.; E1M4 "Flood the City" by Kevin "Velvetic" Martins and Jonathan "julnen" Martins; MAP03 "Demon Dance" by Discoholic Boss stages (rendered with libADLMIDI, Nuked OPL3, DMXOPL3 bank by Shannon "Sneakernets" Freeman, MIT): E1M8 "On the Next Day" by Kevin "Velvetic" Martins; E2M8 "Treble Dissension" by Korp; E3M8 "The Zenith" by Lola "BlueWorrior" Harvey. Theme: the Hellmatch trailer track by skink52.
+Levels: Issues of Claveria (FreeDM DM03, the finale), Shallow Complex (DM15) and Acidic Crypt (DM26, survival) by Luiz Henrique "Xindage" Gasparin Jeronimo; Outer Prison (E1M1) by Gabriel "YukiHerz" Antonio; Supply Depot (E1M4) by GeekMarine; Crude Processing Center (MAP03) by Jeremy "SgtCrispy" Elder; Land of the Lost (E3M1) and Janus Terminal (MAP06) by Jay "Jayextee" Trent; Hydroelectric Plant (MAP01) by Samuel "Blastfrog" Oliver, Luiz Henrique "Xindage" Gasparin Jeronimo and Jon Dowland. Textures, sprites, sounds and music: the Freedoom project (freedoom.github.io).
+Level music, rendered from Freedoom's MIDI files with the addon's own OPL2 model and Freedoom's GENMIDI instruments: E1M1 "Steel and Brass" by J.Astartes and Mr795; E3M1 "Intrare In Infernum" and MAP01 "Not My First Rodeo..." by Lola "BlueWorrior" Harvey; MAP06 "Refrigeration" by Korp, based on "Dark Trail" by Tyler "Picklehammer" P.; E1M4 "Flood the City" by Kevin "Velvetic" Martins and Jonathan "julnen" Martins; MAP03 "Demon Dance" by Discoholic; DM15 "Neat" by Ralph "Ralphis" Vickers; DM26 "World of Pain" by J.Astartes. Boss stages (rendered with libADLMIDI, Nuked OPL3, DMXOPL3 bank by Shannon "Sneakernets" Freeman, MIT): E1M8 "On the Next Day" by Kevin "Velvetic" Martins; E2M8 "Treble Dissension" by Korp; E3M8 "The Zenith" by Lola "BlueWorrior" Harvey. Theme: the Hellmatch trailer track by skink52.
 
 [h2]Freedoom licence[/h2]
 Copyright © 2001-2024
@@ -62,14 +56,14 @@ Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
 met:
 
-  * Redistributions of source code must retain the above copyright
-    notice, this list of conditions and the following disclaimer.
-  * Redistributions in binary form must reproduce the above copyright
-    notice, this list of conditions and the following disclaimer in the
-    documentation and/or other materials provided with the distribution.
-  * Neither the name of the Freedoom project nor the names of its
-    contributors may be used to endorse or promote products derived from
-    this software without specific prior written permission.
+* Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+* Neither the name of the Freedoom project nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS
 IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED

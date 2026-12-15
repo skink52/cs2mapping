@@ -93,7 +93,7 @@ function hudReset(slot) {
 
 // an arena result as the HUD shows it (short player name)
 function hudResult(r) {
-  if (r.ze) return r.text;
+  if (r.ze || r.coop) return r.text;
   return r.player && r.team === undefined ? hudName(r.player.name) + " WINS" : r.text;
 }
 
@@ -276,7 +276,7 @@ function hudPlayer(slot, p, arena, info) {
   hudStatusOn.add(slot);
   hudSwap(slot, "fdm_root", "On");
   hudOptions(slot);
-  hudSwap(slot, "fdm_sbarbox", info && info.sbar && info.sbar !== "centre" ? info.sbar : null);
+  hudSwap(slot, "fdm_sbarbox", info && info.sbar && info.sbar !== "small" ? info.sbar : null);
   hudSwap(slot, "fdm_screen", info && info.text && info.text !== "normal" ? info.text : null);
   // weapon sprite + flash
   const wp = p.psprites[0], fp = p.psprites[1];

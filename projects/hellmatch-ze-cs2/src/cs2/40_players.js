@@ -133,7 +133,8 @@ function placeCamera(pk, view, alpha, controlled) {
   // but always 6 units inside its own collision radius, so a wall it presses against (a lost soul's dash) never comes
   // closer to the camera than that and doesn't show through
   const fwd = mo.player && mo.player.zclass ? Math.min(mo.radius - 6, Math.max(CONFIG.EYE_FORWARD, mo.radius - 4)) : CONFIG.EYE_FORWARD;
-  if (fwd) { const a = mo.angle * Math.PI / 180; x += Math.cos(a) * fwd; y += Math.sin(a) * fwd; }
+  // (with the server plugin hiding each player's own body from them, the eye stays at the body's centre: 20_render.js)
+  if (fwd && !selfHide) { const a = mo.angle * Math.PI / 180; x += Math.cos(a) * fwd; y += Math.sin(a) * fwd; }
   const pos = v.world(x, y, z);
   // no IsValid() every tick: a camera removed under us makes the call throw (or do nothing); it is checked then
   try {

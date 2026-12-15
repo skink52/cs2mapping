@@ -10,6 +10,24 @@ Hellmatch (`projects/hellmatch-cs2`, addon `mg_freedm`) is never modified. skink
 control - do the problem solving independently ... AAA quality, with the hellmatch graphics").
 
 ## Resume here
+**15 Dec 2026: Survival rounds + Hellmatch's HUD/camera changes (simulated; built, deployed and compiled 15 Dec, not uploaded, NOT SEEN IN GAME).**
+skink52: Hellmatch was too PvE-heavy, so its Boss Battle moved here as ZE's **Survival round** (own round in rotation):
+`CONFIG.SURVIVAL` (CHANCE 0.25, never the map's first round, never two in a row; 5 waves, 3 lives, difficulty 1.35, 8 min).
+It is RoundManager's own Boss Battle (`MODES.boss`, renamed SURVIVAL) run by ZeRound while `modeKey === 'boss'` (75_ze.js
+"Survival rounds"), on records with `survival: true`: new FreeDM levels dm15s (MAP15) and dm26s (MAP26) from
+`tools/convert.py` (HZE_SURVIVAL, placed once in free space; existing placements unchanged) plus the finale's dm03f. CS2 side:
+waves/boss HUD lines and centre messages, boss music pool, round result (a won arena counts for the side with more monster
+kills), `echo mground <seconds> escape|survival` each round (SlimeMG MapRound.cs). HUD: damage flash half as strong and half as
+long again (DAMAGE_TINT FADE 2.5, CSS 45%), top lines 18 Doom px lower, small status bar by default; own body hidden by the
+SlimeMG plugin (`selfhide_on`, MapSelfHide.cs) with the camera at the eyes, else as before. Loading slides, README, Workshop
+description updated. Mock: `survival`, `survivalmix`, `selfhide` options. Built with `tools/build_all.sh` (1 m 45 s); the new vmap keeps every model the 21 Nov map had and adds dm15s/dm26s.
+Deployed by hand (CS2 was open, so not deploy.py): the 189 new and 522 changed content files (510 are renumbered HUD text
+pictures), 3 game-folder files; backup backups/v015dec_mg_hellescape.20261215_132904 (new_files.txt lists the additions). The
+installed Steam description had edits the repo lacked (no "script time" line, "Discoholic." fix, licence unindented): merged
+into docs/WORKSHOP_DESCRIPTION.txt, levels list cut to one line to stay under 8 000 characters (7 912), DM15/DM26 credits added.
+Map compiled with build_maps.ps1 (1.4 min, 0 failed, vpk 2.7 MB; existing_ports.txt restored). The stylesheet failed to compile at
+first (hud.py preloaded loading shots _9/_10 for the survival levels, which have none): fixed in tools/hud.py, recompiled (0 failed). **Next:** Workshop update; playtest a Survival round
+(`TESTING_HELLESCAPE.md`).
 **14 Dec 2026: chat commands are `!` only** (skink52: a CounterStrikeSharp server hides `/` lines from the map). The chat hook no
 longer reads `/help` as `!help`; the loading screen drops "(/HELP WORKS TOO)"; the Workshop description says `Chat commands:`. Mock
 clean but for the known missing-model lines; 29/29 scenarios OK. Deployed to the local addon: the script (chat lines patched in the

@@ -13,6 +13,14 @@ const ANIM_TICS = 8;
 // how a human player's own marine is placed: "move" (interpolated), "snap" (teleport each tick), "off" (not drawn)
 let OWN_BODY = CONFIG.OWN_BODY;
 function setOwnBody(mode) { OWN_BODY = mode; }
+// Own marine hidden from the player looking out of it (15 Dec 2026). A map script can't hide a prop from one player, so
+// a server plugin does it (SlimeMG MapSelfHide.cs: CheckTransmit). It sends RunScriptInput "selfhide_on" to fdm_script;
+// from then on the camera sits at the marine's eyes (no EYE_FORWARD) and the prop of every Doom player someone looks
+// out of is named fdm_self_<slot>_<slot>... (the CS2 player slots that must not see it: the player and anyone spectating
+// them). Without the plugin nothing changes: the camera stays EYE_FORWARD ahead, as before.
+let selfHide = false;
+const viewerTags = new Map();   // Doom player -> "_<slot>_<slot>"
+function setSelfHide(on) { selfHide = on; viewerTags.clear(); }
 let propSerial = 0;
 const freeProps = [];
 let spawnBudget = 0;
@@ -33,7 +41,7 @@ function newProp() {
   const ent = ents[0];
   const name = "fdm_p" + (++propSerial);
   try { ent.SetEntityName(name); } catch (err) { /* ignore */ }
-  return { ent, name, model: "", skin: 0, color: -1, hidden: true, placed: false, lx: 0, ly: 0, lz: 0, yaw: 0, stamp: 0, dead: false, fx: false };
+  return { ent, name, cur: name, model: "", skin: 0, color: -1, hidden: true, placed: false, lx: 0, ly: 0, lz: 0, yaw: 0, stamp: 0, dead: false, fx: false };
 }
 
 function takeProp() {
@@ -181,6 +189,11 @@ class ArenaView {
     const own = !!(mo.player && !mo.player.isBot);
     const model = (own && OWN_BODY === "off") ? NULL_MODEL : (spriteModel(mo.sprite, mo.frame) || NULL_MODEL);
     if (model !== p.model) { ent.SetModel(model); p.model = model; }
+    if (selfHide || p.cur !== p.name) {
+      const tag = selfHide && mo.player ? viewerTags.get(mo.player) : undefined;
+      const want = tag ? "fdm_self" + tag : p.name;
+      if (want !== p.cur) { try { ent.SetEntityName(want); } catch (err) { /* ignore */ } p.cur = want; }
+    }
     // colour: sector light, full bright frames, player colours as skins, invisibility as fuzz
     const pl = mo.player;
     let skin = 0;

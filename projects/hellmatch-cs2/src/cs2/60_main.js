@@ -120,6 +120,12 @@ function startDoomRound() {
   // any arena without teams: same-side kills there must not count as teamkills
   cvars([rm.plan.every((it) => MODES[it.mk].teams) ? "mp_teammates_are_enemies 0" : "mp_teammates_are_enemies 1"]);
   guard("roundtime", () => Instance.SetRoundRemainingTime(CONFIG.ROUND_SECONDS + CONFIG.ROUND_SLACK));
+  // tell a server plugin how long this round can run (15 Dec 2026; SlimeMG MapRound.cs): "echo mground <seconds> <mode>". echo is on
+  // Valve's allow list for Workshop maps; without a plugin it only prints the line in the server console
+  if (CONFIG.ROUND_HOOK) {
+    const lim = MODES[rm.modeKey].coop ? CONFIG.BOSS_SECONDS : MODES[rm.modeKey].respawn ? CONFIG.ROUND_SECONDS : Math.min(CONFIG.ROUND_SECONDS, CONFIG.ELIM_SECONDS);
+    guard("mground", () => Instance.ServerCommand("echo mground " + Math.round(lim) + " " + String(rm.modeKey).replace(/[^a-z0-9_]/gi, "")));
+  }
   pendingKills.length = 0; elimKills.length = 0;
   // the arenas themselves are built one per Doom tic (see arenaBuilt) so the server doesn't hitch
   const desc = rm.plan.map((it) => `${it.L.title} (${it.grp.length}${it.loadout ? ", " + LOADOUTS[it.loadout].name : ""}${it.monsters ? ", MONSTERS" : ""})`).join(", ");
@@ -605,12 +611,24 @@ function frame(dt, now) {
   const alpha = CONFIG.TICK_INTERP ? Math.min(1, acc * TICRATE) : 1;
   processKills(now);
   // world
+  if (selfHide && ran) tagViewers();
   for (const v of views.values()) guard("render", () => v.update(alpha));
   // cameras and HUD
   for (const pe of rm.people.values()) {
     const pk = parked.get(pe.slot);
     if (!pk) continue;
     try { personView(pe, pk, alpha, ran, now); } catch (err) { guard("view", () => { throw err; }); }
+  }
+}
+// who looks out of which Doom player's eyes (for the server plugin that hides that marine from them; 20_render.js)
+function tagViewers() {
+  viewerTags.clear();
+  for (const pe of rm.people.values()) {
+    let t = null;
+    if (pe.status === "playing") t = pe.player;
+    else if (pe.status === "spectating" && pe.spec) { const a = rm.arenas[pe.spec.arena]; t = a && a.players.get(pe.spec.target); }
+    if (!t || (pe.player && pe.player.isBot && pe.status === "playing")) continue;
+    viewerTags.set(t, (viewerTags.get(t) || "") + "_" + pe.slot);
   }
 }
 function personView(pe, pk, alpha, ran, now) {
@@ -681,6 +699,9 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => guard("disconnect", () => dropPe
 // a stats plugin switches SERVER_STATS on (or off) for this map: RunScriptInput "mgstat_on" / "mgstat_off" on fdm_script
 Instance.OnScriptInput("mgstat_on", () => guard("stats", () => statsSwitch(true)));
 Instance.OnScriptInput("mgstat_off", () => guard("stats", () => statsSwitch(false)));
+// a server plugin that hides each player's own marine from them (CheckTransmit) switches the camera back to the eyes: 20_render.js
+Instance.OnScriptInput("selfhide_on", () => guard("selfhide", () => { if (!selfHide) log("own marine hidden by the server: camera at the eyes"); setSelfHide(true); }));
+Instance.OnScriptInput("selfhide_off", () => guard("selfhide", () => setSelfHide(false)));
 Instance.OnScriptInput("hudflip", () => guard("hudflip", hudFlip));   // test: 30_hud.js
 // someone not in a game during a running round goes into one (or watches, if there's no place): their pawn is parked
 function placeLateJoiner(pe, needAlive) {
@@ -776,13 +797,13 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
       if (pe.player) { pe.player.message = "HUD UNDER SCOREBOARD: " + (pe.hideOnScores ? "HIDDEN" : "SHOWN"); pe.player.messageTime = pe.arena ? pe.arena.leveltime : 0; }
     }
   } else if (t === "!hud" || t.startsWith("!hud ")) {
-    // status bar size for this player: 85% (default) -> classic (full size) -> small (65%)
-    const order = ["centre", "classic", "small"];
-    const alias = { center: "centre", middle: "centre", normal: "centre", full: "classic", big: "classic" };
+    // status bar size for this player: small (65%, default since 15 Dec 2026) -> normal (85%) -> classic (full size)
+    const order = ["small", "normal", "classic"];
+    const alias = { centre: "normal", center: "normal", middle: "normal", full: "classic", big: "classic", default: "small" };
     const want = alias[t.slice(5).trim()] || t.slice(5).trim();
     if (pe) {
-      pe.hudPos = order.includes(want) ? want : order[(order.indexOf(pe.hudPos || "centre") + 1) % order.length];
-      if (pe.player) { pe.player.message = "STATUS BAR: " + ({ centre: "NORMAL", classic: "CLASSIC", small: "SMALL" })[pe.hudPos] + "  (!HUD TO CHANGE)"; pe.player.messageTime = pe.arena ? pe.arena.leveltime : 0; }
+      pe.hudPos = order.includes(want) ? want : order[(order.indexOf(pe.hudPos || "small") + 1) % order.length];
+      if (pe.player) { pe.player.message = "STATUS BAR: " + ({ normal: "NORMAL", classic: "CLASSIC", small: "SMALL" })[pe.hudPos] + "  (!HUD TO CHANGE)"; pe.player.messageTime = pe.arena ? pe.arena.leveltime : 0; }
     }
   } else if (t === "!text" || t.startsWith("!text ")) {
     // size of the Doom font text lines for this player: normal -> large -> huge -> small -> tiny -> normal

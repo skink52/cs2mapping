@@ -137,7 +137,8 @@ function placeCamera(pk, player, self, v, alpha, controlled) {
     z = pz + (z - pz) * alpha;
   }
   // the eye sits a little in front of the marine's chest so players never look out through their own model
-  if (CONFIG.EYE_FORWARD) { const a = mo.angle * Math.PI / 180; x += Math.cos(a) * CONFIG.EYE_FORWARD; y += Math.sin(a) * CONFIG.EYE_FORWARD; }
+  // (with the server plugin hiding each player's own marine from them, the eye stays at the marine's centre: see 20_render.js)
+  if (CONFIG.EYE_FORWARD && !selfHide) { const a = mo.angle * Math.PI / 180; x += Math.cos(a) * CONFIG.EYE_FORWARD; y += Math.sin(a) * CONFIG.EYE_FORWARD; }
   camPos.x = v.off[0] + x; camPos.y = v.off[1] + y; camPos.z = v.off[2] + z * ZSCALE;
   // no IsValid() every tick: a camera removed under us makes the call throw (or do nothing); it is checked then
   try {

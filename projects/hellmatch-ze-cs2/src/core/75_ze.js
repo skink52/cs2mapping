@@ -11,6 +11,11 @@
 // ===================================================================================
 
 MODES.ze = { name: 'ZOMBIE ESCAPE', teams: false, respawn: true, minPlayers: 1, ze: true };
+// Survival (15 Dec 2026, moved here from Hellmatch, where it was Boss Battle): some rounds, instead of an escape, everyone
+// (T and CT together, co-op) fights waves of monsters and then a boss on a small FreeDM level (records with survival: true:
+// dm15s, dm26s and the finale level dm03f). It is RoundManager's own Boss Battle round (MonsterDirector 'boss', lives,
+// coopResult) on ZE's survival levels; ZeRound hands every call to RoundManager while the round's mode is 'boss'.
+MODES.boss.name = 'SURVIVAL';
 const ZE_SIDE_NAME = { 2: 'T', 3: 'CT' };
 const ZE_FILL_SKIP = new Set(['CYBERDEMON', 'MASTERMIND', 'ARCHVILE', 'PAINELEMENTAL']);   // never part of the respawning horde
 const ZE_DEFAULT_ROSTER = [['ZOMBIE', 4], ['SHOTGUY', 2], ['IMP', 4], ['DEMON', 2]];
@@ -1259,7 +1264,51 @@ class ZeRound extends RoundManager {
 
   seenKey(pe) { return (pe.bot ? 'b:' : 'h:') + pe.name; }
 
+  // ---- Survival rounds (see MODES.boss above)
+  get survival() { return this.modeKey === 'boss'; }
+  survivalLevels() { return this.levels.filter((L) => L.survival); }
+  // this round a Survival round? zcfg.survivalChance (never two in a row); zcfg.survival 'always' / 'never' for tests
+  wantSurvival() {
+    const z = this.zcfg;
+    if (!this.survivalLevels().length || z.survival === 'never') return false;
+    if (z.survival === 'always') return true;
+    if (!this.roundNumber || this.modeHistory[this.modeHistory.length - 1] === 'boss') return false;   // the map's first round is an escape
+    return Math.random() < (z.survivalChance || 0);
+  }
+  startSurvival() {
+    this.zeResult = null; this.wipedAt = {}; this.seen = new Set(); this.zeStarted = false; this.finale = null; this.base = null; this.solo = false;
+    // one arena per survival level at most; RoundManager picks the mode ('boss'), the groups and (pickMap below) the levels
+    const save = this.cfg.maxArenas;
+    this.cfg.maxArenas = Math.max(1, Math.min(save || 4, this.survivalLevels().length));
+    try { return RoundManager.prototype.startRound.call(this, 'boss'); } finally { this.cfg.maxArenas = save; }
+  }
+  pickMap(players, used, large) {
+    if (!this.survival) return super.pickMap(players, used, large);
+    const pool = this.survivalLevels();
+    const free = pool.filter((L) => !used.has(L.id));
+    const fresh = free.filter((L) => L.id !== this.mapHistory[this.mapHistory.length - 1]);
+    const list = fresh.length ? fresh : free.length ? free : pool;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+  // the CS2 round's winner: each won arena counts for the side (T or CT) with more monster kills in it (as Hellmatch did)
+  survivalResult() {
+    const wins = { 2: 0, 3: 0 };
+    let won = 0, best = 0;
+    for (const a of this.arenas) {
+      const r = a.result;
+      if (!r || !r.coop) continue;
+      best = Math.max(best, r.wave || 0);
+      if (!r.won) continue;
+      won++;
+      if (r.sides[2] > r.sides[3]) wins[2]++; else if (r.sides[3] > r.sides[2]) wins[3]++;
+    }
+    const winner = wins[2] > wins[3] ? 2 : wins[3] > wins[2] ? 3 : 0;
+    const text = won ? `survivors win (${won} of ${this.arenas.length} arenas)` + (winner ? `, ${ZE_SIDE_NAME[winner]} killed the most` : '') : `overrun at wave ${best}`;
+    return { winner, why: 'survival', text };
+  }
+
   startRound() {
+    if (this.wantSurvival()) return this.startSurvival();
     this.endRoundCleanup();
     const eligible = [];
     for (const pe of this.people.values()) {
@@ -1301,6 +1350,7 @@ class ZeRound extends RoundManager {
   }
 
   buildNext() {
+    if (this.survival) return super.buildNext();
     const item = this.pending.shift();
     if (!item) return null;
     const L = item.L;
@@ -1340,6 +1390,7 @@ class ZeRound extends RoundManager {
   }
 
   joinArena(pe, arena, atStart, role) {
+    if (arena.coop) { pe.zeRole = null; return super.joinArena(pe, arena, atStart); }
     role = role || 'human';
     const human = role === 'human';
     const p = arena.addPlayer(pe.slot, pe.name, human ? 0 : 1, human ? this.colorFor(arena) : 0);
@@ -1475,10 +1526,11 @@ class ZeRound extends RoundManager {
     super.leaveArena(pe, why);
   }
 
-  joinCandidates() { return []; }
-  botToReplace() { return null; }
+  joinCandidates(pe) { return this.survival ? super.joinCandidates(pe) : []; }
+  botToReplace(pe) { return this.survival ? super.botToReplace(pe) : null; }
 
   canJoin(pe) {
+    if (this.survival) return super.canJoin(pe);
     if (this.state !== 'running' || pe.arena || this.zeResult) return false;
     if (pe.csTeam !== 2 && pe.csTeam !== 3) return false;
     if (pe.zeFinaleOut === this.roundNumber) return false;   // died in the finale: out for the round
@@ -1496,6 +1548,7 @@ class ZeRound extends RoundManager {
   }
 
   lateJoin(pe) {
+    if (this.survival) return super.lateJoin(pe);
     if (this.state !== 'running') return false;
     if (pe.arena) return true;
     if (this.pending.length) return false;   // arenas still being built: tried again a moment later
@@ -1653,6 +1706,11 @@ class ZeRound extends RoundManager {
   }
 
   tic(remainingSeconds) {
+    if (this.survival) {
+      super.tic(remainingSeconds);
+      if (this.state === 'over' && !this.zeResult) this.zeResult = this.survivalResult();
+      return;
+    }
     if (this.state !== 'running') return;
     this.time++;
     if (this.pending && this.pending.length) this.buildNext();

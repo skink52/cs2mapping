@@ -56,7 +56,7 @@ _LV = json.load(open(os.path.join(OUT, '_gen/levels.json')))
 LEVEL_CREDITS = []
 for _L in _LV:
     _au = ' '.join(re.sub(r'"[^"]*"', '', _L.get('author') or '').split())     # nicknames dropped to fit one line
-    _c = '%s %s%s%s' % (_L['name'], _L['title'].upper(), (' BY ' + _au.upper()) if _au else '', ' (FINALE)' if _L.get('finale') else '')
+    _c = '%s %s%s%s' % (_L['name'], _L['title'].upper(), (' BY ' + _au.upper()) if _au else '', ' (FINALE)' if _L.get('finale') else ' (SURVIVAL)' if _L.get('survival') else '')
     if _c not in LEVEL_CREDITS: LEVEL_CREDITS.append(_c)
 
 
@@ -87,7 +87,7 @@ def loading_screen():
     y = 560
     paste_text(base, 'EVERY ROUND', 130, y, 4, gold); y += 56
     for line in ['BOTH TEAMS RUN THE SAME LEVEL', 'HOLD ZONES TO OPEN GATES', 'DEFEAT THE GUARDIAN', 'ESCAPE, THEN WIN THE FINALE',
-                 'DIE AND YOU RISE AS A DEMON', "IN THE OTHER TEAM'S LEVEL", '']:
+                 'DIE AND YOU RISE AS A DEMON', "IN THE OTHER TEAM'S LEVEL", 'SOME ROUNDS: CO-OP SURVIVAL']:
         if line: paste_text(base, line, 130, y, 3, white)
         y += 36
     # level credits top right, between the tagline and the controls box (round 4: seven levels no longer fit under the
@@ -125,7 +125,8 @@ def overview_screen(radar_img):
     y = 440
     paste_text(base, 'ZOMBIE ESCAPE', 110, y, 5, gold); y += 80
     for line in ['T AND CT EACH RUN A COPY OF THE LEVEL', 'FIRST TEAM OUT WINS', '', 'TIMED HOLDS, A BOSS STAGE,', 'A LAST STAND AT THE EXIT', '',
-                 'THE DEAD COME BACK AS IMPS,', 'FLESH WORMS AND DEADFLARES', 'TO HUNT THE OTHER TEAM']:
+                 'THE DEAD COME BACK AS IMPS,', 'FLESH WORMS AND DEADFLARES', 'TO HUNT THE OTHER TEAM', '',
+                 'SURVIVAL ROUNDS: EVERYONE VS', 'WAVES OF MONSTERS AND A BOSS']:
         if line: paste_text(base, line, 110, y, 3, white)
         y += 38
     paste_text(base, DISCLAIMER, 110, 1040, 2, grey)
