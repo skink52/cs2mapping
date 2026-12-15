@@ -54,11 +54,13 @@ def P(id_=None, cls=None, children=None):
 
 # ---------------------------------------------------------------- base layout
 rule('.FdmWrap', width='100%', height='100%')
-rule('.FdmRoot', width='100%', height='100%', visibility='collapse')
+# overflow noclip down the weapon's parent chain: the zombie full-view frames (ZDMN B-D, ZSKL) are wider than the 4:3
+# Screen and run past it to the screen edges; Panorama would otherwise squish them back to the parent (cs2-gotchas)
+rule('.FdmRoot', width='100%', height='100%', visibility='collapse', overflow='noclip noclip')
 rule('.FdmRoot.On', visibility='visible')
 # CS2 sets these classes on an ancestor panel: players who chose it (!hud scores) get the Doom HUD out of the way
 # of the scoreboard; by default it stays
-rule('.FdmOpts', width='100%', height='100%')
+rule('.FdmOpts', width='100%', height='100%', overflow='noclip noclip')
 rule('.HUD_SCOREBOARD_VISIBLE .FdmOpts.hidescores', visibility='collapse')
 rule('.HUD_ENDOFMATCH_VISIBLE .FdmOpts.hidescores', visibility='collapse')
 # lobby: only the text lines
@@ -71,13 +73,13 @@ for i in range(8):
 for i in range(4):
     rule('.Flash.gold%d' % (i + 1), background_color='#d7ba45%02x' % int(255 * (i + 1) * 0.5 / 4))
 rule('.Flash.invul', background_color='#ffffff30')
-rule('.Screen', width='1440px', height='1080px', horizontal_align='center', vertical_align='bottom')
+rule('.Screen', width='1440px', height='1080px', horizontal_align='center', vertical_align='bottom', overflow='noclip noclip')
 
 # weapon (psprite): positioned for sx = 1, sy = WEAPONTOP; the script moves it with sy* classes
-rule('.Wpn', width='1440px', height='1080px', transition_property='transform', transition_duration='0.03s')
+rule('.Wpn', width='1440px', height='1080px', transition_property='transform', transition_duration='0.03s', overflow='noclip noclip')
 for n in range(25):
     rule('.Wpn.sy%d' % n, transform='translatey(%s)' % px(n * 4, SY))
-rule('.WBob', width='1440px', height='1080px')
+rule('.WBob', width='1440px', height='1080px', overflow='noclip noclip')
 def bob_frames(name, amp):
     ax, ay = px(amp, SX), px(amp, SY)
     css.append('@keyframes \'' + name + '\' { 0% { transform: translatex(' + ax + ') translatey(0px); } 25% { transform: translatex(0px) translatey(' + ay + '); } '

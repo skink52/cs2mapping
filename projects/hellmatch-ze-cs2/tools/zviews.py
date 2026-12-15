@@ -27,14 +27,26 @@ The build copies their checked-in palette frames from tools/zviews_lab/painted/s
 (1-2 min: run under the watchdog). --legacy draws the frames described above instead (the code below main()).
 
 usage: zviews.py <out_dir> [--sheet preview/zviews_sheet.png] [--ingame preview/zviews_ingame.png]
-                 [--preview out/preview_zviews.png] [--legacy | --render [--S 6] [--jobs 7]]
+                 [--ingame-wide preview/zviews_ingame_wide.png] [--preview out/preview_zviews.png]
+                 [--legacy | --render [--S 6] [--jobs 7]]
 writes <out_dir>/<SPR><F>0.png (RGBA, 1 pixel = 1 Doom pixel) and <out_dir>/offsets.json {name: [left, top]}, offsets in
-the weapon-sprite convention hud.py uses (screen x = 1 - left, screen y = 16 - top on the 320x200 screen; frames run on
-to y 200 so the bob never shows an edge; nothing touches the left/right edge of the 4:3 view, which would show as a
-hard cut on a 16:9 screen). The sheet shows every frame at 4x over a Freedoom wall (STARTAN3/FLOOR4_8) with PISGA,
-SHTGA and PUNGB placed the same way for comparison, the blue line marking the idle limit; a 2x copy is written next
-to it as zviews_zoom.png. --ingame writes four 1920x1080 mock screens (ZIMPA, ZIMFB, ZDMNA, ZSKLA) with the status
-bar at hud.py's 85% scale. --preview writes one review sheet: every frame at 1x and 3x, each beside a Freedoom weapon.
+the weapon-sprite convention hud.py uses (screen x = 1 - left, screen y = 16 - top, x 0..320 being the 4:3 view; frames
+run on to y 200 so the bob never shows an edge).
+
+CANVAS CONTRACT (16 Dec 2026; hud.py's weapon panels are overflow: noclip, so a frame may draw past the 4:3 panel):
+- narrow frames (the claws and hands, ZIMP / ZIMF, and the idle jaw ZDMNA): inside the 4:3 view, x 0..320, y 0..200,
+  nothing in the 3 columns at each side (that edge would show as a hard cut beside the world on a 16:9 screen).
+- wide frames (WIDE below: the full-view frames ZDMN B-D, ZSKL A-C): anywhere in x WX0..WX1 = -120..440, y 0..200.
+  That covers a 16:9 screen (x -53..373) and 21:9 ultrawide (x -120..440); no oval, no side rule: the flesh / fire
+  simply runs on off every screen edge, like the Freedoom fist runs off the bottom. Their left offsets reach 121.
+- idle (A) frames start no higher than y 122 on either canvas; every frame: hard alpha (0/255), PLAYPAL colours only.
+The sheet shows every frame at 3x on the whole wide canvas over a Freedoom view (STARTAN3/FLOOR4_8), with PISGA,
+SHTGA and PUNGB placed the same way for comparison; guides: blue = the idle limit, white = the 4:3 view's edges,
+magenta = a 16:9 screen's edges (the cell's edge is 21:9). A 1.5x copy is written next to it as zviews_zoom.png.
+--ingame writes 1920x1080 (16:9) mock screens (ZIMPA, ZIMFB, ZDMNA-D, ZSKLA, ZSKLC): the world across the whole screen,
+the 4:3 view centred, each frame placed exactly as hud.py places it (panel x = 240 + (1 - left) * 4.5 px,
+y = (16 - top) * 5.4 px), the status bar at hud.py's 85% scale; --ingame-wide the same at 2520x1080 (21:9).
+--preview writes one review sheet: every frame at 1x and 3x, each beside a Freedoom weapon.
 
 Frames (STATUS.md contract): ZIMP A-D imp claw (A idle, B wind-up, C swipe, D follow-through); ZIMF A-C imp fireball
 (A cupped hands, B bright fireball, C release); ZDMN A-D flesh-worm jaws (A idle, B open, C bite, D lunge);
@@ -50,6 +62,16 @@ import assets
 
 VW, VH = 320, 200
 FRAMES = {'ZIMP': 'ABCD', 'ZIMF': 'ABC', 'ZDMN': 'ABCD', 'ZSKL': 'ABC'}
+# the wide canvas of the full-view frames (Doom x; 21:9 at 1080p) and which frames use it (tools/zviews_lab/painted
+# draws these on the wide canvas: frames.is_wide reads this)
+WX0, WX1 = -120, 440
+WW = WX1 - WX0
+WIDE = {'ZDMN': 'ABCD', 'ZSKL': 'ABC'}
+SX, SY = 4.5, 5.4                   # screen px per Doom px at 1080p (hud.py)
+
+
+def is_wide(name):
+    return name[4] in WIDE.get(name[:4], '')
 IDLE_TOP = 122                      # idle frames stay below this line, like SHTGA (top at 123)
 PAL = assets.PAL
 LIGHT = np.array([-0.55, -0.62, 0.56]); LIGHT = LIGHT / np.linalg.norm(LIGHT)   # x right, y down, z to the viewer
@@ -95,9 +117,10 @@ def vnoise(cell, seed):
 
 
 # ---------------------------------------------------------------- frame + painting
-# the view panel is 4:3 inside a 16:9 screen, so anything reaching the left/right edge of the 320 frame would show a
-# hard vertical cut beside the world. Full-view frames therefore stay inside this oval (the screen top and bottom are
-# real screen edges and may be cut); the claws and hands simply keep off the sides.
+# LEGACY (the drawn frames below and the Blender lab): when the 4:3 panel still clipped, full-view frames stayed inside
+# this oval so the panel's left/right edge never showed as a hard cut. The shipped painted frames no longer use it:
+# full-view frames are now wide (WIDE, x -120..440) and run off the real screen edges; claws and hands keep off the
+# sides of the 4:3 view (SIDE).
 OVAL = np.hypot((PX - 160) / 157.0, (PY - 100) / 175.0)
 SIDE = (XX >= 3) & (XX < VW - 3)
 
@@ -697,10 +720,23 @@ def to_rgba(fr):
     return out
 
 
-def crop(img):
+def crop(img, ox=0):
+    """crop to the opaque pixels; ox = screen x of the image's column 0 (0 for a 320 image, WX0 for a wide one).
+    Returns (crop, (left, top), (x0, y0)) with x0, y0 in screen pixels: left = 1 - x0, top = 16 - y0"""
     ys, xs = np.nonzero(img[..., 3])
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    return img[y0:y1, x0:x1], (int(1 - x0), int(16 - y0)), (x0, y0)
+    sx0 = int(x0) + ox
+    return img[y0:y1, x0:x1], (int(1 - sx0), int(16 - y0)), (sx0, int(y0))
+
+
+def widen(img):
+    """a frame image on the wide canvas (WW x VH, column 0 = screen x WX0); 320-wide images are the 4:3 view"""
+    if img.shape[1] == WW:
+        return img
+    assert img.shape[1] == VW, img.shape
+    out = np.zeros((VH, WW) + img.shape[2:], img.dtype)
+    out[:, -WX0:-WX0 + VW] = img
+    return out
 
 
 # ---------------------------------------------------------------- the shipped frames: painted 2.5D renders
@@ -733,7 +769,9 @@ def render_painted(S=6, jobs=7):
 
 
 def load_painted():
-    """the cached frames, placed back on the 320x200 screen from their offsets (screen x = 1 - left, y = 16 - top)"""
+    """the cached frames placed back on the wide canvas (WW x VH, column 0 = screen x WX0) from their offsets
+    (screen x = 1 - left, y = 16 - top). Narrow frames must fit the 4:3 view (x 0..320), wide frames (WIDE) the wide
+    canvas (x -120..440); both y 0..200, hard alpha, PLAYPAL colours only"""
     offs = json.load(open(os.path.join(CACHE, 'offsets.json')))
     full = {}
     for n in frame_names():
@@ -741,16 +779,18 @@ def load_painted():
         left, top = offs[n + '0']
         x0, y0 = 1 - left, 16 - top
         h, w = c.shape[:2]
-        if x0 < 0 or y0 < 0 or x0 + w > VW or y0 + h > VH:
-            sys.exit('zviews: cached %s0 does not fit the 320x200 screen' % n)
+        lo, hi = (WX0, WX1) if is_wide(n) else (0, VW)
+        if x0 < lo or y0 < 0 or x0 + w > hi or y0 + h > VH:
+            sys.exit('zviews: cached %s0 (x %d..%d, y %d..%d) does not fit its %s canvas (x %d..%d, y 0..%d)'
+                     % (n, x0, x0 + w, y0, y0 + h, 'wide' if is_wide(n) else 'narrow 4:3', lo, hi, VH))
         a = c[..., 3]
         if not np.isin(a, (0, 255)).all():
             sys.exit('zviews: cached %s0 has soft alpha' % n)
         bad = {tuple(int(v) for v in px) for px in c[a > 0, :3]} - PAL_SET
         if bad:
             sys.exit('zviews: cached %s0 has %d colours outside PLAYPAL' % (n, len(bad)))
-        img = np.zeros((VH, VW, 4), np.uint8)
-        img[y0:y0 + h, x0:x0 + w] = c
+        img = np.zeros((VH, WW, 4), np.uint8)
+        img[y0:y0 + h, x0 - WX0:x0 - WX0 + w] = c
         img[img[..., 3] == 0] = 0
         full[n] = img
     return full
@@ -765,10 +805,11 @@ def main():
     out = sys.argv[1]
     arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
     sheet, ingame, prev = arg('--sheet'), arg('--ingame'), arg('--preview')
+    ingame_wide = arg('--ingame-wide')
     os.makedirs(out, exist_ok=True)
     if '--legacy' in sys.argv:          # the 16 Dec drawn frames (BUILD below), kept in case they are preferred
         print('zviews: legacy drawn frames')
-        full = {n: to_rgba(BUILD[n[:4]](n[4])) for n in frame_names()}
+        full = {n: widen(to_rgba(BUILD[n[:4]](n[4]))) for n in frame_names()}
     else:
         if '--render' in sys.argv or not have_cache():
             render_painted(int(arg('--S') or 6), int(arg('--jobs') or 7))
@@ -777,51 +818,58 @@ def main():
     offs = {}
     for n in frame_names():
         img = full[n]
-        c, o, (x0, y0) = crop(img)
+        c, o, (x0, y0) = crop(img, WX0)
         name = n + '0'
         Image.fromarray(c).save(os.path.join(out, name.lower() + '.png'))
         offs[name] = list(o)
-        cover = (img[..., 3] > 0).mean() * 100
-        print('%s %3dx%-3d at %3d,%3d offsets %s cover %4.1f%%' % (name, c.shape[1], c.shape[0], x0, y0, o, cover))
-        if n[4] == 'A' and y0 < IDLE_TOP:
+        view = img[:, -WX0:-WX0 + VW]
+        cover = (view[..., 3] > 0).mean() * 100          # of the 4:3 view
+        print('%s %3dx%-3d at %4d,%3d offsets %s cover %5.1f%% of 4:3 (%s)'
+              % (name, c.shape[1], c.shape[0], x0, y0, o, cover, 'wide' if is_wide(n) else 'narrow'))
+        if n[4] == 'A' and y0 < IDLE_TOP:          # the idle line holds on either canvas
             print('  WARNING: idle frame reaches y %d (limit %d)' % (y0, IDLE_TOP))
-        side = int(img[:180, :2, 3].astype(bool).sum() + img[:180, -2:, 3].astype(bool).sum())
-        if side:
-            print('  WARNING: %d pixels on the left/right edge would show a cut on a 16:9 screen' % side)
+        if not is_wide(n):                          # narrow frames: keep off the 4:3 view's sides
+            side = int(view[:180, :2, 3].astype(bool).sum() + view[:180, -2:, 3].astype(bool).sum())
+            if side:
+                print('  WARNING: %d pixels on the left/right edge would show a cut on a 16:9 screen' % side)
     json.dump(offs, open(os.path.join(out, 'offsets.json'), 'w'), indent=1)
     if sheet:
         contact(full, sheet)
     if ingame:
         mock_ingame(full, ingame)
+    if ingame_wide:
+        mock_ingame(full, ingame_wide, W=2520)
     if prev:
         preview(full, prev)
 
 
 # ---------------------------------------------------------------- previews
-def doom_bg():
-    """a Freedoom view: STARTAN3 wall, FLOOR4_8 floor in perspective, darkening with distance"""
+def doom_bg(x0=0, x1=VW):
+    """a Freedoom view: STARTAN3 wall, FLOOR4_8 floor in perspective, darkening with distance; columns for screen
+    x x0..x1 (default the 4:3 view; doom_bg(WX0, WX1) is the whole wide canvas, the perspective carried on)"""
     wall = assets.texture('STARTAN3'); flr = assets.flat('FLOOR4_8')
-    bg = np.zeros((VH, VW, 3), np.float32)
+    xs = np.arange(x0, x1)
+    bg = np.zeros((VH, len(xs), 3), np.float32)
     hor = 104
     for y in range(hor):
-        bg[y] = wall[(y + 20) % wall.shape[0], np.arange(VW) % wall.shape[1], :3] * 0.8
+        bg[y] = wall[(y + 20) % wall.shape[0], xs % wall.shape[1], :3] * 0.8
     for y in range(hor, VH):
         dist = 2200.0 / (y - hor + 4)
-        u = ((np.arange(VW) - 160) * dist / 160).astype(int) % 64
+        u = ((xs - 160) * dist / 160).astype(int) % 64
         v = int(dist) % 64
         bg[y] = flr[v, u, :3] * np.clip(1.15 - dist / 700, 0.35, 1)
     return bg.astype(np.uint8)
 
 
-def ref_frame(name):
-    """a Freedoom weapon sprite placed on the 320x200 screen the way hud.py places it"""
+def ref_frame(name, wide=False):
+    """a Freedoom weapon sprite placed on the 320x200 screen the way hud.py places it (wide: on the wide canvas)"""
     a, (lo, to) = assets.sprite(name)
     img = np.zeros((VH, VW, 4), np.uint8)
     x0, y0 = 1 - lo, 16 - to
     h, w = a.shape[:2]
     ys, xs = slice(max(0, y0), min(VH, y0 + h)), slice(max(0, x0), min(VW, x0 + w))
     img[ys, xs] = a[ys.start - y0:ys.stop - y0, xs.start - x0:xs.stop - x0]
-    return img
+    return widen(img) if wide else img
 
 
 def composite(bg, img):
@@ -829,23 +877,34 @@ def composite(bg, img):
     return c
 
 
-def contact(full, path, scale=4):
-    bg = doom_bg()
-    cells = [(n, ref_frame(n)) for n in ('PISGA0', 'SHTGA0', 'PUNGB0')] + list(full.items())
-    cols = 4
+def guides(dr, x, y, scale, sy=None):
+    """on a wide-canvas cell at (x, y): white = the 4:3 view's edges, magenta = a 16:9 screen's, blue = idle line"""
+    sy = sy or scale
+    for gx, colr in ((0, (255, 255, 255)), (VW, (255, 255, 255)), (VW / 2 - 640 / 3.0, (255, 0, 255)),
+                     (VW / 2 + 640 / 3.0, (255, 0, 255))):
+        px_ = x + int(round((gx - WX0) * scale))
+        dr.line((px_, y, px_, y + VH * sy - 1), fill=colr)
+    dr.line((x, y + IDLE_TOP * sy, x + WW * scale - 1, y + IDLE_TOP * sy), fill=(0, 140, 255))
+
+
+def contact(full, path, scale=3):
+    bg = doom_bg(WX0, WX1)
+    cells = [(n, ref_frame(n, wide=True)) for n in ('PISGA0', 'SHTGA0', 'PUNGB0')] + \
+        [(n, widen(img)) for n, img in full.items()]
+    cols = 3
     pad = 6 * scale
-    cw, ch = VW * scale, VH * scale
-    rows = 1 + (len(full) + cols - 1) // cols
+    cw, ch = WW * scale, VH * scale
+    rows = (len(cells) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * (cw + pad), rows * (ch + pad)), (20, 20, 24))
     dr = ImageDraw.Draw(sheet)
-    pos = [(0, 0), (1, 0), (2, 0)] + [(i % cols, 1 + i // cols) for i in range(len(full))]
-    for (name, img), (cx, cy) in zip(cells, pos):
+    for i, (name, img) in enumerate(cells):
         im = Image.fromarray(composite(bg, img)).resize((cw, ch), Image.NEAREST)
-        x, y = cx * (cw + pad), cy * (ch + pad)
+        x, y = (i % cols) * (cw + pad), (i // cols) * (ch + pad)
         sheet.paste(im, (x, y))
-        dr.rectangle((x, y, x + 200, y + 26), fill=(0, 0, 0))
-        dr.text((x + 6, y + 6), name + ('  (Freedoom reference)' if name.endswith('0') else ''), fill=(255, 255, 0))
-        dr.line((x, y + IDLE_TOP * scale, x + cw, y + IDLE_TOP * scale), fill=(0, 140, 255))
+        guides(dr, x, y, scale)
+        dr.rectangle((x, y, x + 260, y + 26), fill=(0, 0, 0))
+        label = '  (Freedoom reference)' if name.endswith('0') else ('  wide' if is_wide(name) else '  narrow 4:3')
+        dr.text((x + 6, y + 6), name + label, fill=(255, 255, 0))
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     sheet.save(path)
     zoom = os.path.join(os.path.dirname(path), 'zviews_zoom.png')
@@ -853,23 +912,32 @@ def contact(full, path, scale=4):
     print('sheet', path, sheet.size, '| overview', zoom)
 
 
-def mock_ingame(full, path):
-    """1920x1080: the view at Doom's 4:3 pixel aspect (4.5 x 5.4 screen px per Doom px) inside the 16:9 screen,
-    status bar as hud.py lays it out (85%)"""
-    W, H = 1920, 1080
-    SX, SY = 4.5, 5.4
-    # world: the Doom background stretched over the whole screen (CS2 draws the world full width)
-    bgw = np.zeros((VH, 427, 3), np.uint8)
-    b = doom_bg()
-    for x in range(427):
-        bgw[:, x] = b[:, (x - 53) % VW]
-    world = Image.fromarray(bgw).resize((W, H), Image.NEAREST)
-    shots = ['ZIMPA', 'ZIMFB', 'ZDMNA', 'ZSKLA']
+def frame_screen_x(left, W=1920):
+    """screen px of a frame's left edge as hud.py places it: the 1440 px 4:3 panel centred on a W x 1080 screen, the
+    frame at margin_left = (1 - left) * 4.5 inside it"""
+    return (W - int(VW * SX)) / 2.0 + (1 - left) * SX
+
+
+MOCK_SHOTS = ['ZIMPA', 'ZIMFB', 'ZDMNA', 'ZDMNB', 'ZDMNC', 'ZDMND', 'ZSKLA', 'ZSKLC']
+
+
+def mock_ingame(full, path, W=1920, shots=None):
+    """W x 1080 screens (1920 = 16:9, 2520 = 21:9): the world across the whole screen, the 4:3 view (1440 px, 4.5 x 5.4
+    screen px per Doom px) centred, each frame placed where hud.py puts it (frames may be 320 wide, the 4:3 view, or
+    WW wide, the wide canvas: they run past the 4:3 view to the screen edges), the status bar as hud.py lays it out
+    (85%); a thin line marks the 4:3 view's edges. Two screens per row."""
+    H = 1080
+    ox = (W - int(VW * SX)) / 2.0 + WX0 * SX               # screen px of the wide canvas' left edge (x WX0)
+    world = Image.new('RGB', (W, H))
+    world.paste(Image.fromarray(doom_bg(WX0, WX1)).resize((int(WW * SX), int(VH * SY)), Image.NEAREST),
+                (int(round(ox)), H - int(VH * SY)))
+    shots = [n for n in (shots or MOCK_SHOTS) if n in full]
     tiles = []
     for n in shots:
         scr = world.copy()
-        spr = Image.fromarray(full[n]).resize((int(VW * SX), int(VH * SY)), Image.NEAREST)
-        scr.paste(spr, ((W - int(VW * SX)) // 2, H - int(VH * SY)), spr)
+        img = widen(full[n])
+        spr = Image.fromarray(img).resize((int(WW * SX), int(VH * SY)), Image.NEAREST)
+        scr.paste(spr, (int(round(ox)), H - int(VH * SY)), spr)
         sb = assets.graphic('STBAR')[0]
         sbi = np.array(sb)
         face = assets.graphic('STFST01')[0]
@@ -884,11 +952,17 @@ def mock_ingame(full, path):
         d = ImageDraw.Draw(scr)
         d.line((W // 2 - 12, H // 2, W // 2 + 12, H // 2), fill=(0, 255, 0), width=3)
         d.line((W // 2, H // 2 - 12, W // 2, H // 2 + 12), fill=(0, 255, 0), width=3)
-        d.rectangle((0, 0, 260, 40), fill=(0, 0, 0)); d.text((10, 12), n + '0 in game (1920x1080)', fill=(255, 255, 0))
+        for gx in ((W - VW * SX) / 2, (W + VW * SX) / 2):           # the 4:3 view's edges (a guide, not in game)
+            for yy in range(0, 40, 4):
+                d.point((int(gx), yy), fill=(255, 255, 255))
+        d.rectangle((0, 0, 330, 40), fill=(0, 0, 0))
+        d.text((10, 12), '%s0 in game (%dx%d%s)' % (n, W, H, ', 21:9' if W > 1920 else ''), fill=(255, 255, 0))
         tiles.append(scr)
-    out = Image.new('RGB', (W * 2, H * 2))
+    cols = 2
+    out = Image.new('RGB', (W * cols, H * ((len(tiles) + cols - 1) // cols)))
     for i, t in enumerate(tiles):
-        out.paste(t, ((i % 2) * W, (i // 2) * H))
+        out.paste(t, ((i % cols) * W, (i // cols) * H))
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     out.save(path)
     print('ingame', path, out.size)
 
@@ -899,23 +973,24 @@ REF = {'ZIMP': 'PUNGB0', 'ZIMF': 'PISGA0', 'ZDMN': 'SHTGA0', 'ZSKL': 'CHGGA0'}
 def preview(full, path, only=None):
     """review sheet: each frame over the Freedoom view at 1x and 3x, beside a Freedoom weapon at 3x placed the same
     way (PUNGB for the claw, PISGA for the fireball, SHTGA for the worm, CHGGA for the deadflare)"""
-    bg = doom_bg()
+    bg = doom_bg(WX0, WX1)
     names = [n for n in full if only is None or n.startswith(only)]
     gap = 8
-    W = VW + gap + VW * 3 + gap + VW * 3
+    W = WW + gap + WW * 3 + gap + WW * 3
     H = len(names) * (VH * 3 + gap)
     sheet = Image.new('RGB', (W, H), (20, 20, 24))
     dr = ImageDraw.Draw(sheet)
     for i, n in enumerate(names):
         y = i * (VH * 3 + gap)
-        one = Image.fromarray(composite(bg, full[n]))
+        one = Image.fromarray(composite(bg, widen(full[n])))
         sheet.paste(one, (0, y))
-        sheet.paste(one.resize((VW * 3, VH * 3), Image.NEAREST), (VW + gap, y))
+        sheet.paste(one.resize((WW * 3, VH * 3), Image.NEAREST), (WW + gap, y))
+        guides(dr, WW + gap, y, 3)
         ref = REF[n[:4]]
-        sheet.paste(Image.fromarray(composite(bg, ref_frame(ref))).resize((VW * 3, VH * 3), Image.NEAREST),
-                    (VW + gap + VW * 3 + gap, y))
+        sheet.paste(Image.fromarray(composite(bg, ref_frame(ref, wide=True))).resize((WW * 3, VH * 3), Image.NEAREST),
+                    (WW + gap + WW * 3 + gap, y))
         dr.text((4, y + VH + 6), n + '0  1x / 3x', fill=(255, 255, 0))
-        dr.text((VW + gap + VW * 3 + gap + 6, y + 6), ref + ' (Freedoom)', fill=(255, 255, 0))
+        dr.text((WW + gap + WW * 3 + gap + 6, y + 6), ref + ' (Freedoom)', fill=(255, 255, 0))
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     sheet.save(path)
     print('preview', path, sheet.size)

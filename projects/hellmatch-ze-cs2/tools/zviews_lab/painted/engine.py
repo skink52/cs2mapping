@@ -9,6 +9,10 @@ cast shadows marched through the height field, and coloured point lights (fireba
 box-filtered to 320x200, given hard 0/255 alpha, and error-diffused onto a creature-specific subset of PLAYPAL.
 
 Units: x, y in Doom screen pixels (x right, y down), z in Doom pixels toward the viewer.
+Canvases: a narrow canvas spans the 4:3 view, x 0..320 (claws, hands, idle frames); a wide canvas (full-view frames,
+frames.is_wide) spans x WIDE_X0..WIDE_X1 = -120..440, which covers a 16:9 screen (x -53..373) and 21:9 (x -120..440):
+hud.py lets those frames draw past the 4:3 panel to the real screen edges. y is 0..200 on both. Drawing code works in
+screen x either way; cv.x0 / cv.x1 are the canvas bounds (window(cv.x0, 0, cv.x1, 200) covers all of it).
 """
 import os, sys, math
 import numpy as np
@@ -19,6 +23,7 @@ sys.path.insert(0, TOOLS)
 import assets  # noqa: E402
 
 VW, VH = 320, 200
+WIDE_X0, WIDE_X1 = -120, 440     # the wide canvas (full-view frames): 21:9 at 1080p, the 4:3 view centred in it
 PAL = assets.PAL.astype(np.float32) / 255.0
 BG = -1.0e4
 
@@ -95,9 +100,12 @@ def spline(P, per=10):
 
 # ------------------------------------------------------------------ canvas
 class Canvas:
-    def __init__(self, S=6):
+    def __init__(self, S=6, x0=0, x1=VW):
         self.S = S
-        self.H, self.W = VH * S, VW * S
+        self.x0, self.x1 = x0, x1                     # screen x of the canvas' left / right edge (Doom units)
+        self.vw = x1 - x0                             # canvas width in Doom pixels (320 narrow, 560 wide)
+        self.wide = (x0, x1) != (0, VW)
+        self.H, self.W = VH * S, self.vw * S
         H, W = self.H, self.W
         self.Z = np.full((H, W), BG, np.float32)
         self.alb = np.zeros((H, W, 3), np.float32)
@@ -112,13 +120,22 @@ class Canvas:
 
     # window helpers --------------------------------------------------
     def window(self, x0, y0, x1, y1):
+        """the canvas region covering screen x0..x1, y0..y1: (slices, X, Y) with X, Y in screen units"""
         S = self.S
-        ix0 = max(0, int(math.floor(x0 * S))); ix1 = min(self.W, int(math.ceil(x1 * S)))
+        ix0 = max(0, int(math.floor((x0 - self.x0) * S))); ix1 = min(self.W, int(math.ceil((x1 - self.x0) * S)))
         iy0 = max(0, int(math.floor(y0 * S))); iy1 = min(self.H, int(math.ceil(y1 * S)))
         if ix1 <= ix0 or iy1 <= iy0:
             return None
         ys, xs = np.mgrid[iy0:iy1, ix0:ix1]
-        return (slice(iy0, iy1), slice(ix0, ix1)), (xs + 0.5) / S, (ys + 0.5) / S
+        X = (xs + 0.5) / S
+        if self.x0:
+            X = X + self.x0
+        return (slice(iy0, iy1), slice(ix0, ix1)), X, (ys + 0.5) / S
+
+    def index(self, x, y):
+        """the canvas pixel (iy, ix) under screen point x, y, clamped to the canvas"""
+        ix = int(np.clip((x - self.x0) * self.S, 0, self.W - 1)); iy = int(np.clip(y * self.S, 0, self.H - 1))
+        return iy, ix
 
     def put(self, win, mask, h, alb, ks=0.1, pw=16.0, sss=(0, 0, 0), wrap=0.2, k=0.0, emis=None, emit=0.0):
         """z-buffer write; k > 0 blends smoothly (polynomial smooth max) with what is already there"""
@@ -270,7 +287,7 @@ def shade(cv, key=KEY, key_col=(1.22, 1.13, 1.0), fill_col=(0.15, 0.12, 0.11), a
     if cv.lights:
         Hs, Ws = Zf.shape
         ys, xs = np.mgrid[0:Hs, 0:Ws]
-        P = np.stack([(xs + 0.5) / S, (ys + 0.5) / S, Zf], -1)
+        P = np.stack([(xs + 0.5) / S + cv.x0, (ys + 0.5) / S, Zf], -1)
         for pos, rgb, rad in cv.lights:
             v = np.asarray(pos, np.float32) - P
             d = np.linalg.norm(v, axis=-1) + 1e-3

@@ -1,8 +1,27 @@
-"""The 14 zombie view frames, each a function filling a Canvas."""
+"""The 14 zombie view frames, each a function filling a Canvas.
+
+Wide frames: the full-view frames listed in WIDE are drawn on the wide canvas (engine.WIDE_X0..WIDE_X1 = x -120..440,
+y 0..200), with no oval and no side-column rule: their flesh / fire simply runs on off every screen edge (hud.py lets
+them draw past the 4:3 panel). Every other frame is drawn on the narrow 320 canvas and keeps the 4:3 rules (3 clear
+columns at each side, idle frames no higher than y 122). WIDE itself lives in tools/zviews.py (the contract the build
+checks); to make a frame wide, add its letter there. Idle frames (A) keep the idle line on either canvas.
+"""
 import math
 import numpy as np
 from engine import V, nrm, rot, sstep, noise, fbm, ridged
+import engine as E
 import parts as P
+from zviews import WIDE      # {sprite: frame letters drawn on the wide canvas}
+
+
+def is_wide(name):
+    """name: 'ZDMNB' (sprite + frame letter)"""
+    return name[4] in WIDE.get(name[:4], '')
+
+
+def canvas_bounds(name):
+    """(x0, x1) of the canvas the frame is drawn on, in screen x"""
+    return (E.WIDE_X0, E.WIDE_X1) if is_wide(name) else (0, E.VW)
 
 
 # ------------------------------------------------------------------ imp claw (ZIMP)
@@ -79,7 +98,6 @@ def zdmn(cv, f):
 
 
 def zdmn_old(cv, f):
-    cv.oval = True
     if f == 'A':      # idle: the lower lip at rest, three petals of it rising, feelers twitching at the sides
         P.maw(cv, [(-4, 240), (34, 204), (70, 190), (150, 186), (244, 189), (290, 202), (324, 236)],
               [(84, 38, 34, 0.3), (160, 52, 40, -0.1), (242, 34, 30, -0.4)], 500)
@@ -114,9 +132,11 @@ def zdmn_old(cv, f):
 
 
 # ------------------------------------------------------------------ deadflare (ZSKL)
+ZSKL_SIDE = {'A': 1.15, 'B': 1.4}        # flame height beside the orb, in units of the frame's fh
+
+
 def zskl(cv, f):
-    cv.oval = True
-    win = cv.window(0, 0, 320, 200)
+    win = cv.window(cv.x0, 0, cv.x1, 200)          # the whole (wide) canvas: the fire runs on off the screen edges
     sl, X, Y = win
     if f == 'A':
         R, cy, hot, fh = 104, 240, 0.95, 46
@@ -126,15 +146,12 @@ def zskl(cv, f):
         R, cy, hot, fh = 108, 236, 1.1, 0
     cx = 160
     P.orb(cv, (cx, cy, 0), R, 900, glow={'A': 0.0, 'B': 0.6}.get(f, 0.75))
-    # the orb's outline: flames rise from behind it, strongest at the sides
-    top = cy - np.sqrt(np.maximum(R * R - (X - cx) ** 2, 0))
-    top = np.where(np.abs(X - cx) < R, top, 200 + (np.abs(X - cx) - R) * 0.3)
-    side = sstep(18, 95, np.abs(X - cx))
+    import skull_fire as SF           # the deadflare's fire (skull_fire.py)
     if f in 'AB':
-        H = fh * (0.35 + 0.95 * side)
-        ov = np.hypot((X - 160) / 157.0, (Y - 100) / 175.0)
-        P.flame_sheet(cv, win, top + 10, H, 910 + ord(f), z=-20, hot=hot, cell=4.5,
-                      wmask=(0.55 + 0.6 * side) * (0.55 + 0.45 * sstep(1.0, 0.88, ov)), lean=0.0)
+        # flames rise from behind the orb and, beside it, from below the screen bottom out past both canvas sides:
+        # A low licks (the idle line holds), B the flare, higher from the edges
+        SF.rising_fire(cv, (cx, cy), R, 910 + ord(f), z=-20, hot=hot, h_orb=fh * 0.35, h_side=fh * ZSKL_SIDE[f],
+                       idle=(f == 'A'))
         for sx in (-1, 1):
             cv.lights.append(((cx + sx * R * 0.95, cy - R * 0.75, 60), (1.1 * hot, 0.72 * hot, 0.35 * hot), 75))
         cv.lights.append(((cx, cy - R - 40, 30), (0.4 * hot, 0.2 * hot, 0.05), 90))
@@ -142,8 +159,7 @@ def zskl(cv, f):
         legs = [[[74, 214, 60, 7.5], [52, 188, 56, 6.0], [38, 168, 52, 4.4], [42, 152, 50, 2.6], [55, 148, 50, 0.6]],
                 [[248, 214, 60, 7.0], [266, 190, 56, 5.6], [282, 172, 52, 4.0], [279, 157, 50, 2.4],
                  [267, 153, 50, 0.6]]]
-    else:
-        import skull_fire as SF       # the dash fire (skull_fire.py): B's flames blown back, streaming down the sides
+    else:                             # the dash fire: B's flames blown back, streaming in from beyond both sides
         SF.side_streams(cv, 930, z=-20, hot=hot)
         SF.crown_blowback(cv, (cx, cy), R, 940, z=-10, hot=hot)
         for sx in (-1, 1):

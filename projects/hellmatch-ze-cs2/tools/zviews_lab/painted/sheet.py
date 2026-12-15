@@ -1,6 +1,7 @@
 """Review sheets for the painted frames: sheet.png (every frame at 2x over a Freedoom view with PUNGA/PISGA/SHTGA
 placed the same way, and a 1x strip of all of them with the references), review_<SPR>.png (each frame at 1x and 3x
-beside a Freedoom weapon at 3x) and ingame.png (1920x1080 mocks with the status bar, via zviews.mock_ingame)."""
+beside a Freedoom weapon at 3x) and ingame.png (1920x1080 mocks with the status bar, via zviews.mock_ingame).
+Every cell is the whole wide canvas (x -120..440, zviews.WX0..WX1); guides: white = the 4:3 view, magenta = 16:9."""
 import os, sys, json
 import numpy as np
 from PIL import Image, ImageDraw
@@ -10,7 +11,7 @@ TOOLS = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, TOOLS)
 import zviews as ZV  # noqa: E402  (read only: its preview helpers)
 
-VW, VH = 320, 200
+VW, VH = ZV.WW, 200          # every frame is shown on the wide canvas (column 0 = screen x ZV.WX0)
 REFS = ['PUNGA0', 'PISGA0', 'SHTGA0']
 REVIEW_REF = {'ZIMP': 'PUNGB0', 'ZIMF': 'PISGA0', 'ZDMN': 'SHTGA0', 'ZSKL': 'CHGGA0'}
 
@@ -24,7 +25,7 @@ def load(out):
             continue
         a = np.array(Image.open(p).convert('RGBA'))
         img = np.zeros((VH, VW, 4), np.uint8)
-        x0, y0 = 1 - lo, 16 - to
+        x0, y0 = 1 - lo - ZV.WX0, 16 - to
         h, w = a.shape[:2]
         img[y0:y0 + h, x0:x0 + w] = a[:min(h, VH - y0), :min(w, VW - x0)]
         full[n[:-1]] = img
@@ -33,8 +34,8 @@ def load(out):
 
 def make(out, path):
     full = load(out)
-    bg = ZV.doom_bg()
-    cells = [(n, ZV.ref_frame(n)) for n in REFS] + list(full.items())
+    bg = ZV.doom_bg(ZV.WX0, ZV.WX1)
+    cells = [(n, ZV.ref_frame(n, wide=True)) for n in REFS] + list(full.items())
     cols, sc, pad = 4, 2, 10
     cw, ch = VW * sc, VH * sc
     rows = 1 + (len(full) + cols - 1) // cols
@@ -48,7 +49,7 @@ def make(out, path):
         sheet.paste(im, (x, y))
         dr.rectangle((x, y, x + 150, y + 16), fill=(0, 0, 0))
         dr.text((x + 4, y + 3), name + (' Freedoom' if name in REFS else ''), fill=(255, 255, 0))
-        dr.line((x, y + 122 * sc, x + cw, y + 122 * sc), fill=(0, 90, 160))
+        ZV.guides(dr, x, y, sc)
     # 1x strip: the refs and every frame at true size
     y = rows * (ch + pad)
     x = 0
@@ -75,7 +76,7 @@ def make(out, path):
             rv.paste(one, (0, yy))
             rv.paste(one.resize((VW * 3, VH * 3), Image.NEAREST), (VW + gap, yy))
             ref = REVIEW_REF[spr]
-            rv.paste(Image.fromarray(ZV.composite(bg, ZV.ref_frame(ref))).resize((VW * 3, VH * 3), Image.NEAREST),
+            rv.paste(Image.fromarray(ZV.composite(bg, ZV.ref_frame(ref, wide=True))).resize((VW * 3, VH * 3), Image.NEAREST),
                      (VW + gap + VW * 3 + gap, yy))
             d2.text((4, yy + VH + 6), n + '0  1x / 3x', fill=(255, 255, 0))
         rv.save(os.path.join(HERE, 'review_%s.png' % spr))
