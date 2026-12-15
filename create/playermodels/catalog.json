@@ -8541,7 +8541,7 @@
    "id": 3494100922,
    "title": "Kasane Teto (Playermodel/Ragdoll) (Half Life)",
    "author": "FarboД",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "hl1_kasane_teto",
    "mdl": "models/xinus22/tetohl1.mdl",
@@ -8551,7 +8551,8 @@
     "mesmerizer_kasane_teto",
     "kasane_teto",
     "kasane_teto_psp"
-   ]
+   ],
+   "removed": "skink52 16 Dec 2026, in game: \"this skin looks bad, just remove it\""
   },
   {
    "id": 1826106073,
@@ -24210,14 +24211,15 @@
    "id": "gb171663",
    "title": "Sailor Moon CS:GO",
    "author": "Natalya",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "sailor_moon",
    "mdl": "models/player/natalya/sailor_moon/sailor_moon.mdl",
    "name": "Sailor Moon CS:GO",
    "url": "https://gamebanana.com/mods/171663",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "removed": "skink52 16 Dec 2026, in game: \"this skin looks bad, just remove it\""
   },
   {
    "id": "gb172003",

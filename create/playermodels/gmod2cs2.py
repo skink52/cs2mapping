@@ -1202,9 +1202,17 @@ def hair_constraints(hair):
 								relative_origin = [ 0.0, 0.0, 0.0 ]
 								relative_angles = [ 0.0, 0.0, 0.0 ]
 							},
+							{
+								_class = "AnimConstraintBoneInput"
+								parent_bone = "root_motion"
+								weight = 0.0
+								relative_origin = [ 0.0, 0.0, 0.0 ]
+								relative_angles = [ 0.0, 0.0, 0.0 ]
+							},
 						]
 						aim_offset = [ 0.0, 0.0, 0.0 ]
-						up_vector = [ 0.0, 0.0, 0.0 ]
+						up_vector = [ 0.0, 0.0, 1.0 ]
+						up_type = 2
 					},
 ''' % ((HAIR_PREFIX + c,) + tuple(map(float, piv)) + a + (HAIR_TARGET + c,)))
     return ''.join(out)
