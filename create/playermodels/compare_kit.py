@@ -18,7 +18,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fetch  # noqa: E402
-from review import VERDICTS  # noqa: E402
+from review import VERDICTS, TAGS  # noqa: E402
 
 
 def jpg(src, dst, width):
@@ -42,7 +42,7 @@ h1{font-size:16px;margin:0 6px 0 0} .meta{color:#9aa} button{font:inherit;paddin
 button.on{outline:3px solid #fff} .good{background:#2e6b3a}.redo{background:#7a5a1e}.usable{background:#2c5577}.unusable{background:#7a2e2e}.keepold{background:#5a3a6e}
 input,select{font:inherit;padding:7px;border-radius:6px;border:1px solid #4a5160;background:#14171c;color:#eef} #note{width:100%;box-sizing:border-box;margin-bottom:8px}
 main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px 0} img{max-width:100%;border-radius:4px;background:#2c313a}
-#help{color:#9aa;max-width:900px;line-height:1.45} #sync{font-size:12px} .warn{color:#fb8} #by{color:#bdf}
+#help{color:#9aa;max-width:900px;line-height:1.45} #sync{font-size:12px} .warn{color:#fb8} #by{color:#bdf} #tags{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px} #tags label{cursor:pointer;color:#cdd}
 </style></head><body>
 <header><h1 id="t">Player model review</h1><span class="meta" id="m"></span>
 <button onclick="go(-1)">&larr;</button><button onclick="go(1)">&rarr;</button><button onclick="nextTodo()">Next to do</button>
@@ -50,28 +50,31 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <span style="flex:1"></span><span id="sync" class="meta"></span><button onclick="connect()" id="cb">Sign in to save</button><button onclick="exportV()">Export</button></header>
 <header id="vb"></header>
 <main><p id="help">Each model: the <b>old</b> build (in the library now) and the <b>new</b> __TAG__ build, both posed by Counter-Strike 2's own
-animations (front and side), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move) and add a note when something is
+animations (front and side), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
 wrong (where: neck, shoulders, back, hands, feet, see-through). Models whose pictures changed most come first.
 <b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
 Personal access tokens &rarr; Tokens (classic), scope <code>public_repo</code>); it stays in this browser only. Without one you can still look, and
 your verdicts wait in this browser until you sign in. The models belong to their workshop authors; these are pictures of a private test conversion, for review only.</p>
-<input id="note" placeholder="note (what is wrong, where)"><div id="by"></div><div id="pics"></div></main>
+<div id="tags"></div><input id="note" placeholder="note (what is wrong, where)"><div id="by"></div><div id="pics"></div></main>
 <script src="models.js"></script><script>
-const V=__VERDICTS__,TAG='__TAG__',REPO='__REPO__',ISSUE=__ISSUE__,K='review_'+TAG;
+const TAGS=__TAGS__;const V=__VERDICTS__,TAG='__TAG__',REPO='__REPO__',ISSUE=__ISSUE__,K='review_'+TAG;
 let R={},P=JSON.parse(localStorage.getItem(K+'_pending')||'{}'),TOK=localStorage.getItem(K+'_token')||'',ME=localStorage.getItem(K+'_me')||'',i=0,timer=null,busy=false;
 document.getElementById('vb').innerHTML=Object.keys(V).map((k,n)=>'<button class="v '+k+'" onclick="vote(\''+k+'\')">'+(n+1)+' '+V[k]+'</button>').join('');
+document.getElementById('tags').innerHTML=Object.entries(TAGS).map(([k,l])=>'<label><input type="checkbox" data-t="'+k+'" onchange="tag(this)"> '+l+'</label>').join('');
+function tag(cb){const s=M[i].slug,c=cur(s);const t=new Set((c&&c.tags)||(P[s]&&P[s].tags)||[]);cb.checked?t.add(cb.dataset.t):t.delete(cb.dataset.t);
+ if(c){P[s]=Object.assign({},c,{tags:[...t]});delete P[s].by;savePending();if(TOK)later();show(true)}else{window._tags=[...t]}}
 const api=(u,o={})=>fetch('https://api.github.com/repos/'+REPO+u,Object.assign({},o,{headers:Object.assign({'Accept':'application/vnd.github+json'},TOK?{'Authorization':'Bearer '+TOK}:{},o.headers||{})}));
 const cur=s=>P[s]||R[s];
 function status(t){document.getElementById('sync').innerHTML=t}
 function savePending(){localStorage.setItem(K+'_pending',JSON.stringify(P))}
 async function pull(){try{let page=1,all={};for(;;){const r=await api('/issues/'+ISSUE+'/comments?per_page=100&page='+page);if(!r.ok)throw new Error(r.status==403?'GitHub rate limit (sign in for more)':'HTTP '+r.status);
   const js=await r.json();for(const c of js){const m=/```json\n([\s\S]*?)\n```/.exec(c.body||'');if(!m)continue;try{const d=JSON.parse(m[1]);if(d.tag!=TAG)continue;
-   for(const [s,v] of Object.entries(d.v||{}))all[s]={verdict:v[0],note:v[1]||'',time:v[2]||c.created_at.slice(0,16).replace('T',' '),by:c.user.login}}catch(e){}}
+   for(const [s,v] of Object.entries(d.v||{}))all[s]={verdict:v[0],note:v[1]||'',time:v[2]||c.created_at.slice(0,16).replace('T',' '),tags:v[3]||[],by:c.user.login}}catch(e){}}
   if(js.length<100)break;page++}R=all;status('shared: '+Object.keys(R).length+' done'+(Object.keys(P).length?', <span class="warn">'+Object.keys(P).length+' not saved yet</span>':''));show(true)}
  catch(e){status('<span class="warn">could not read progress: '+e.message+'</span>')}}
 async function push(){if(busy||!TOK||!Object.keys(P).length)return;busy=true;const send=P;P={};savePending();
- const v={};for(const [s,x] of Object.entries(send))v[s]=[x.verdict,x.note,x.time];
+ const v={};for(const [s,x] of Object.entries(send))v[s]=[x.verdict,x.note,x.time,x.tags||[]];
  const body=Object.keys(v).length+' verdict(s) from '+ME+'\n```json\n'+JSON.stringify({tag:TAG,v})+'\n```';
  try{const r=await api('/issues/'+ISSUE+'/comments',{method:'POST',body:JSON.stringify({body})});if(!r.ok)throw new Error('HTTP '+r.status);
   for(const [s,x] of Object.entries(send))R[s]=Object.assign({},x,{by:ME});status('saved; shared: '+Object.keys(R).length+' done')}
@@ -86,7 +89,8 @@ function fillJump(){const done=Object.keys(R).length+Object.keys(P).filter(s=>!R
 function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encodeURIComponent(m.slug);document.getElementById('note').value=s.note||''}
  document.getElementById('t').textContent=m.slug;document.getElementById('m').textContent=m.title;
  document.querySelectorAll('button.v').forEach(b=>b.classList.toggle('on',b.classList.contains(s.verdict)));
- document.getElementById('by').textContent=s.verdict?(V[s.verdict]+' - '+(P[m.slug]?'you, not saved yet':(s.by||''))+(s.time?', '+s.time:'')+(s.note?': '+s.note:'')):'';
+ if(!keep)window._tags=null;const tg=s.tags||window._tags||[];document.querySelectorAll('#tags input').forEach(x=>x.checked=tg.includes(x.dataset.t));
+ document.getElementById('by').textContent=s.verdict?(V[s.verdict]+' - '+(P[m.slug]?'you, not saved yet':(s.by||''))+(s.time?', '+s.time:'')+(s.tags&&s.tags.length?' ['+s.tags.map(t=>TAGS[t]||t).join(', ')+']':'')+(s.note?': '+s.note:'')):'';
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
  document.getElementById('pics').innerHTML=f(m.old,'OLD build (now in the library)')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
@@ -94,7 +98,7 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
 function go(d){i=(i+d+M.length)%M.length;show()}
 function nextTodo(){for(let k=1;k<=M.length;k++){const j=(i+k)%M.length;if(!cur(M[j].slug)){i=j;show();return}}alert('Every model has a verdict.')}
 function vote(v){const n=new Date(),t=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')+' '+n.toTimeString().slice(0,5);
- P[M[i].slug]={verdict:v,note:document.getElementById('note').value,time:t};savePending();if(TOK)later();else status('<span class="warn">'+Object.keys(P).length+' kept in this browser: sign in to save</span>');nextTodo()}
+ const s0=M[i].slug,c0=cur(s0);P[s0]={verdict:v,note:document.getElementById('note').value,time:t,tags:(c0&&c0.tags)||window._tags||[]};window._tags=null;savePending();if(TOK)later();else status('<span class="warn">'+Object.keys(P).length+' kept in this browser: sign in to save</span>');show(true);nextTodo()}
 document.getElementById('note').oninput=e=>{const s=M[i].slug,c=cur(s);if(c){P[s]=Object.assign({},c,{note:e.target.value});delete P[s].by;savePending();if(TOK)later()}};
 function exportV(){const b=new Blob([JSON.stringify({tag:TAG,reviewer:ME||'reviewer',verdicts:Object.assign({},R,P)},null,1)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='review_'+TAG+'_'+(ME||'reviewer')+'.json';a.click()}
@@ -132,7 +136,7 @@ def main():
         if n % 100 == 0: print('%d/%d' % (n, len(items)), flush=True)
     models.sort(key=lambda m: -m['change'])
     open(os.path.join(out, 'models.js'), 'w', encoding='utf-8').write('const M=' + json.dumps(models, ensure_ascii=False) + ';\n')
-    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAG__', tag)
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAGS__', json.dumps(TAGS)).replace('__TAG__', tag)
                                                                      .replace('__REPO__', opt('--repo', 'skink52/cs2mapping')).replace('__ISSUE__', str(int(opt('--issue', 1)))))
     print('%d models in %s' % (len(models), out))
     if '--zip' in a:

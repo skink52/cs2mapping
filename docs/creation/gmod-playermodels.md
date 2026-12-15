@@ -345,6 +345,10 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
   (https://skink52.github.io/cs2mapping/, workflow `review-pages`, zip on the `review-warp-2026-12-15` pre-release; pictures only).
   Shared progress: the page posts verdicts as comments on issue #1 and reads them back (each reviewer pastes their own classic
   token, `public_repo`); `review.py --compare warp --import-github 1` pulls them for the follow-up work.
+- **Watch list from skink52's warp review** (15 Dec 2026, Faith Connors): her left shoulder is pulled out a little (not worth a
+  rebuild on its own), and limbs get squished with spiky bits, presumably from the rescale / warp. Both are tick boxes on the review
+  page (`review.py` TAGS; `--summary` counts them): if either turns out common across the library, fix it in the converter
+  (shoulder: the warp's clavicle / arm_upper pivot weights; spikes: the per-bone displacement along low-poly limbs) rather than per model.
 - **Spine skin by what the mesh carries** (15 Dec 2026): a rig with all four spine bones whose mesh uses only some of them
   (Robotnik: Spine and Spine2) left CS2's spine_3 turning nothing (his upper back caved in, in game). The spine spread now looks at
   the weights, not the bone list. And triangles wound against their own normals are turned round (Robotnik's boots: 47%).

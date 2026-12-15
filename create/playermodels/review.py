@@ -50,6 +50,13 @@ VERDICTS = {
     'unusable': 'Bad fit, model type - unusable',
     'keepold': 'Old build better - keep old',
 }
+# problems a reviewer can tick (several per model): counted by --summary, so a common one gets a converter fix
+TAGS = {
+    'shoulder_out_L': 'left shoulder pulled out', 'shoulder_out_R': 'right shoulder pulled out',
+    'limbs_spiky': 'limbs squished / spiky bits', 'neck': 'neck stretched or bulging', 'back': 'back caved or bulging',
+    'arms_wrists': 'arms or wrists bend oddly', 'hands': 'hands / fingers wrong', 'feet': 'feet or legs odd',
+    'see_through': 'see-through or missing parts', 'clipping': 'parts clip through the body',
+}
 PICS = (('source', 'GMod reference'), ('cs2', 'New: posed by CS2'), ('bind', 'New: bind pose'), ('poses', 'New: pose sheet'), ('hands', 'New: hands'), ('fp', 'New: first person'))
 
 
@@ -140,7 +147,7 @@ def main():
             for sl, v in d.get('v', {}).items():
                 if sl not in known or not v or v[0] not in VERDICTS: continue
                 verdicts[sl] = dict(verdict=v[0], note=(v[1] if len(v) > 1 else '') or '', time=v[2] if len(v) > 2 else c['created_at'][:16],
-                                    by=c['user']['login'], epoch=time.time())
+                                    tags=[t for t in (v[3] if len(v) > 3 else []) if t in TAGS], by=c['user']['login'], epoch=time.time())
                 if sl not in queue: queue.append(sl)
                 n += 1; who[c['user']['login']] = who.get(c['user']['login'], 0) + 1
         save(vpath, verdicts); save(qpath, queue)
@@ -155,6 +162,9 @@ def main():
         counts = {k: [s for s in queue if verdicts.get(s, {}).get('verdict') == k and not stale(s)] for k in VERDICTS}
         todo = [s for s in queue if s not in verdicts or stale(s)]
         for k, ss in counts.items(): print('%-9s %4d  %s' % (k, len(ss), ', '.join(ss[:20]) + (' ...' if len(ss) > 20 else '')))
+        for t, label in TAGS.items():
+            ss = [s for s in queue if t in verdicts.get(s, {}).get('tags', [])]
+            if ss: print('  ticked %-30s %4d  %s' % (label, len(ss), ', '.join(ss[:15]) + (' ...' if len(ss) > 15 else '')))
         print('%-9s %4d  %s' % ('to do', len(todo), ', '.join(todo[:20]) + (' ...' if len(todo) > 20 else '')))
         if '--check' in a and (todo or counts['redo']):
             print('NOT READY: %d to review, %d to redo' % (len(todo), len(counts['redo']))); sys.exit(1)
