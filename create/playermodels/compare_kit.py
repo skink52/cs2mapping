@@ -13,7 +13,7 @@ reviewer sees the same list (latest verdict per model wins). Saving needs the re
 pasted into the page and kept in that browser; reading needs none. `review.py catalog.json --compare <tag> --import-github <issue>`
 pulls the results; "Export" still saves a JSON file for --import. The kit holds pictures only (published by the review-pages workflow).
 """
-import json, os, shutil, sys, zipfile
+import json, os, re, shutil, sys, zipfile
 import numpy as np
 from PIL import Image
 
@@ -153,6 +153,16 @@ pull().then(()=>{if(k<0&&cur(M[i].slug))nextTodo();push()});setInterval(pull,180
 </script></body></html>"""
 
 
+MULTI_JIG = 3      # joints in one chain
+
+
+def multi_jiggle(slug):
+    """the model has a jiggle chain of MULTI_JIG or more joints (from its conversion log)"""
+    p = os.path.join(r'C:\source1\playermodels\logs\models', slug + '.log')
+    if not os.path.exists(p): return True
+    return any(int(n) >= MULTI_JIG for n in re.findall(r'kept as (\d+) jiggle joints', open(p, encoding='utf-8', errors='replace').read()))
+
+
 def main():
     a = sys.argv[1:]
     if len(a) < 3: print(__doc__); sys.exit(2)
@@ -160,6 +170,8 @@ def main():
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
+    if only and tag == 'fix2':          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
+        only = {s for s in only if multi_jiggle(s)}       # only 1 or a few jiggle bones manually reviewed, just multi bones")
     site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
     models = []
