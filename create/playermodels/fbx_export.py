@@ -176,8 +176,11 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
         if fold_rx and fold_rx.fullmatch(bones[r].name): continue
         hd = np.linalg.norm(c[:2] - axis)
         on_arm = pname is not None and any(k in pname for k in ('Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Finger'))
+        # a chain on the head or neck is the head's own (jaw, muzzle, ears): never "far out", Warwick's head sits 26 in forward of his
+        # hips and the whole of it was left out (skink52 16 Dec 2026: "no head?")
+        on_head = pname is not None and any(k in pname for k in ('Head', 'Neck'))
         prop = (par < 0 and (hd > 0.23 or lo[2] < -0.025 or (hi[2] < 0.25 and hi[2] - lo[2] < 0.2))) or lo[2] < -0.05 \
-            or (not on_arm and hd > 0.38)
+            or (not on_arm and not on_head and hd > 0.38)
         if prop:
             sub = [i for i in range(len(names)) if root_of(i) == r and not mapped[i]]
             props.update(bones[i].name for i in sub)
