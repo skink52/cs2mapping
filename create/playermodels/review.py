@@ -11,6 +11,8 @@
                                                            #   (--compare works with --summary / --check / --apply too)
     python review.py catalog.json --compare warp --import review_warp_<name>.json [--force]
                                                            # merge another reviewer's verdicts (compare_kit.py's export)
+    python review.py catalog.json --compare warp --import-github 1 [--repo skink52/cs2mapping]
+                                                           # the shared verdicts posted by the published review page (needs gh)
 
 --compare <tag>: every chosen model with both <work>/compare/old/<slug>_cs2.png and compare/new/<slug>_cs2.png (cs2view.py run on the
 current addon and on the trial's PM_OUT) is queued; its own queue and verdicts (review/compare_<tag>_*.json), its reports from
@@ -121,6 +123,28 @@ def main():
             if s not in queue: queue.append(s)
         save(vpath, verdicts); save(qpath, queue)
         print('imported %d verdicts from %s; %d already had one (theirs kept under "others" where different)' % (n, by_whom, kept))
+
+    if opt('--import-github'):   # the published page's shared log: one comment per save, ```json {"tag","v":{slug:[verdict,note,time]}}```
+        import re, subprocess
+        repo = opt('--repo') or 'skink52/cs2mapping'
+        r = subprocess.run(['gh', 'api', '--paginate', 'repos/%s/issues/%s/comments?per_page=100' % (repo, opt('--import-github'))],
+                           capture_output=True, text=True, encoding='utf-8')
+        if r.returncode: sys.exit('gh api failed: ' + r.stderr.strip())
+        comments = json.loads(r.stdout.replace('][', ','))  # --paginate joins pages
+        known, n, who = {it['slug'] for it in chosen}, 0, {}
+        for c in comments:                                   # oldest first: a later verdict for a model replaces an earlier one
+            m = re.search(r'```json\n(.*?)\n```', c.get('body') or '', re.S)
+            try: d = json.loads(m.group(1)) if m else None
+            except ValueError: d = None
+            if not d or d.get('tag') != tag: continue
+            for sl, v in d.get('v', {}).items():
+                if sl not in known or not v or v[0] not in VERDICTS: continue
+                verdicts[sl] = dict(verdict=v[0], note=(v[1] if len(v) > 1 else '') or '', time=v[2] if len(v) > 2 else c['created_at'][:16],
+                                    by=c['user']['login'], epoch=time.time())
+                if sl not in queue: queue.append(sl)
+                n += 1; who[c['user']['login']] = who.get(c['user']['login'], 0) + 1
+        save(vpath, verdicts); save(qpath, queue)
+        print('read %d verdicts from %s#%s (%s)' % (n, repo, opt('--import-github'), ', '.join('%s %d' % kv for kv in who.items()) or 'none yet'))
 
     def stale(s):
         v = verdicts.get(s)

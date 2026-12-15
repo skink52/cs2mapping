@@ -341,7 +341,10 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
   converts every chosen model in one mode without touching the library or its reports (`reports_warp/`). `cs2view.py` draws both builds
   into `<work>/compare/old|new/`; `review.py --compare warp --serve` puts them side by side with a fifth verdict (old build better), and
   `compare_kit.py` makes the same as a browser-only kit for another reviewer (verdicts come back as JSON: `review.py --import`).
-  The full warp run (all 1586) went to `E:\offload\playermodels_warp`, kit on a pre-release of the private slime-mg-models repo.
+  The full warp run (all 1586) went to `E:\offload\playermodels_warp`. Its kit is the repo's Pages site
+  (https://skink52.github.io/cs2mapping/, workflow `review-pages`, zip on the `review-warp-2026-12-15` pre-release; pictures only).
+  Shared progress: the page posts verdicts as comments on issue #1 and reads them back (each reviewer pastes their own classic
+  token, `public_repo`); `review.py --compare warp --import-github 1` pulls them for the follow-up work.
 - **Spine skin by what the mesh carries** (15 Dec 2026): a rig with all four spine bones whose mesh uses only some of them
   (Robotnik: Spine and Spine2) left CS2's spine_3 turning nothing (his upper back caved in, in game). The spine spread now looks at
   the weights, not the bone list. And triangles wound against their own normals are turned round (Robotnik's boots: 47%).
