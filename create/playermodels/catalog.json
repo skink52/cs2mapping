@@ -545,11 +545,12 @@
    "id": 3383431402,
    "title": "ERRORMAN [Playermodel + Ragdoll]",
    "author": "Davy",
-   "chosen": true,
+   "chosen": false,
    "batch": 3,
    "slug": "errorman",
    "mdl": "models/tfrepanman/errorman.mdl",
-   "name": "ERRORMAN"
+   "name": "ERRORMAN",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3606722829,
@@ -3786,11 +3787,12 @@
    "id": 2242241647,
    "title": "ENA[Joel G] Playermodel",
    "author": "엽떡 시켰는데 안 엽기적이라고 환불한 엔냥이",
-   "chosen": true,
+   "chosen": false,
    "batch": 8,
    "slug": "shepherd",
    "mdl": "models/player/ena/shepherd.mdl",
-   "name": "Shepherd(JoelG)"
+   "name": "Shepherd(JoelG)",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 2242241647,
@@ -4558,21 +4560,23 @@
    "id": 3640396751,
    "title": "SCP:CB STAFF PLAYERMODELS & NPCS",
    "author": "cool_dude1823",
-   "chosen": true,
+   "chosen": false,
    "batch": 8,
    "slug": "clerk",
    "mdl": "models/player/clerkpm.mdl",
-   "name": "SCP:CB Clerk"
+   "name": "SCP:CB Clerk",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3640396751,
    "title": "SCP:CB STAFF PLAYERMODELS & NPCS",
    "author": "cool_dude1823",
-   "chosen": true,
+   "chosen": false,
    "batch": 8,
    "slug": "clasedviejo",
    "mdl": "models/player/clasedviejopm.mdl",
-   "name": "SCP:CB 087-B Class-D"
+   "name": "SCP:CB 087-B Class-D",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3640396751,
@@ -6809,11 +6813,12 @@
    "id": 2253679214,
    "title": "Hollow Knight - Main Characters [PM]",
    "author": "Kermit the Frog",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "vessel",
    "mdl": "models/hollowknight/vessel/vessel.mdl",
-   "name": "Vessel"
+   "name": "Vessel",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 2253679214,
@@ -10867,11 +10872,12 @@
    "id": 1586714339,
    "title": "Spiderman: Far From Home Playermodel (Custom)",
    "author": "Kryptonite",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "spiderman_far_from_home",
    "mdl": "models/kryptonite/spiderman_ffh1/spiderman_ffh1.mdl",
-   "name": "[K] Spiderman: Far From Home (Custom)"
+   "name": "[K] Spiderman: Far From Home (Custom)",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1424378548,
@@ -10918,11 +10924,12 @@
    "id": 2870187909,
    "title": "(HL2) Headcrab Monster Girl V2 PM/RAGDOLL",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "lamarr_girl",
    "mdl": "models/player/lamarr_moe.mdl",
-   "name": "Lamarr Girl"
+   "name": "Lamarr Girl",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 640544506,
@@ -11089,11 +11096,12 @@
    "id": 544637389,
    "title": "Jenssons PacMan 2015 Playermodel",
    "author": "Jenssons",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "pac",
    "mdl": "models/player/jenssons/pac.mdl",
-   "name": "pac"
+   "name": "pac",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1431467857,
@@ -14020,24 +14028,26 @@
    "id": 699784388,
    "title": "Fnaf 2 | Withered Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "withered_golden_freddy",
    "mdl": "models/player/aileri_withered_golden_freddy.mdl",
    "name": "Withered Golden Freddy",
    "possible_dupes": [
     "golden_freddy"
-   ]
+   ],
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 699784388,
    "title": "Fnaf 2 | Withered Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "withered_chica",
    "mdl": "models/player/aileri_withered_chica.mdl",
-   "name": "Withered Chica"
+   "name": "Withered Chica",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1855801445,
@@ -14073,11 +14083,12 @@
    "id": 658731183,
    "title": "Fnaf 1 | Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "freddy",
    "mdl": "models/player/aileri_freddy.mdl",
-   "name": "Freddy"
+   "name": "Freddy",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 733881374,
@@ -14133,11 +14144,12 @@
    "id": 788031787,
    "title": "Fnaf 3 | Phantom Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "phantom_mangle",
    "mdl": "models/player/aileri_ph_mangle.mdl",
-   "name": "Phantom Mangle"
+   "name": "Phantom Mangle",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 788031787,
@@ -14163,11 +14175,12 @@
    "id": 775770264,
    "title": "Fnaf 2 | Misfits Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "mangle",
    "mdl": "models/player/aileri_mangle.mdl",
-   "name": "Mangle"
+   "name": "Mangle",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 572872442,
@@ -14589,11 +14602,12 @@
    "id": 1186994337,
    "title": "Halloween Clone Troopers Playermodels",
    "author": "Kralich/Gonzo",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "vampiretrooper",
    "mdl": "models/gonzo/halloweentroopers/vampiretrooper/vampiretrooper.mdl",
-   "name": "vampiretrooper"
+   "name": "vampiretrooper",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 915353728,
@@ -15073,21 +15087,23 @@
    "id": 815623528,
    "title": "Fnaf 4 | Nightmare Animatronics | Part 1 | NPCs and Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "nightmare_mangle",
    "mdl": "models/player/aileri_nightmare_mangle.mdl",
-   "name": "Nightmare Mangle"
+   "name": "Nightmare Mangle",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 815623528,
    "title": "Fnaf 4 | Nightmare Animatronics | Part 1 | NPCs and Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "nightmare_freddy",
    "mdl": "models/player/aileri_nightmare_freddy.mdl",
-   "name": "Nightmare Freddy"
+   "name": "Nightmare Freddy",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 760331637,
@@ -16007,11 +16023,12 @@
    "id": 3487456553,
    "title": "Sonic.EXE The Disasters 1.3 Characters [PM",
    "author": "xXElxan",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "eggman_td",
    "mdl": "models/td/playermodels/eggman.mdl",
-   "name": "Eggman_TD"
+   "name": "Eggman_TD",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1100477369,
@@ -16027,11 +16044,12 @@
    "id": 3544392594,
    "title": "TOE The Locust - Playermodel - Doctor Nowhere",
    "author": "Doumty",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "locust",
    "mdl": "models/doumty/locust/playermodel/locust_pm.mdl",
-   "name": "Locust"
+   "name": "Locust",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1567760820,
@@ -16410,11 +16428,12 @@
    "id": 1163295415,
    "title": "Family Guy - Joe Swanson Playermodel",
    "author": "General Gilroy",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "joe_swanson",
    "mdl": "models/players/joeswanson.mdl",
-   "name": "Joe Swanson"
+   "name": "Joe Swanson",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 760120358,
@@ -16485,7 +16504,7 @@
    "id": 172303156,
    "title": "Spider-Man Player Models",
    "author": "Littlefoot",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "spider_man_jammie",
    "mdl": "models/spiderman/spiderman.mdl",
@@ -16504,7 +16523,8 @@
     "symbiote_spider",
     "spectacular_spider_man",
     "superior_spider_man"
-   ]
+   ],
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 172303156,
@@ -16700,11 +16720,12 @@
    "id": 3783501201,
    "title": "[PM/RAGDOLL] FNaF: ANIMAIDS",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "animaid_freddie_low_poly",
    "mdl": "models/player/animaids/animaid_freddie_lp.mdl",
-   "name": "Animaid Freddie (Low-Poly)"
+   "name": "Animaid Freddie (Low-Poly)",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 237223649,
@@ -16770,11 +16791,12 @@
    "id": 3738396884,
    "title": "[COMM] [Re:Zero] Echidna - [Playermodel]",
    "author": "Alvaro",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "echidna_re_zero",
    "mdl": "models/alvaroports/rezero/echidnapm.mdl",
-   "name": "Echidna - RE:Zero"
+   "name": "Echidna - RE:Zero",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3313788058,
@@ -16790,11 +16812,12 @@
    "id": 3760743409,
    "title": "(OBSOLETE) DELTARUNE - Customizable VESSEL Playermodel",
    "author": "OmegaSoftware",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "goner_maker",
    "mdl": "models/omegasoftware/vessel/vessel.mdl",
-   "name": "GONER-MAKER"
+   "name": "GONER-MAKER",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3330392192,
@@ -16863,11 +16886,12 @@
    "id": 3602222305,
    "title": "Die of Death Killer Playermodels/NPCs {Roblox)",
    "author": "prion disease",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "killdroid_dod",
    "mdl": "models/dieofdeath/killdroid_pm.mdl",
-   "name": "Killdroid DoD"
+   "name": "Killdroid DoD",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3633925831,
@@ -17058,11 +17082,12 @@
    "id": 3825514777,
    "title": "[PM/RAGDOLL] FNaF: DOLLFACES",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "animaid_freida_low_poly",
    "mdl": "models/player/animaids/animaid_freida_lp.mdl",
-   "name": "Animaid Freida (Low-Poly)"
+   "name": "Animaid Freida (Low-Poly)",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3366513462,
@@ -17198,11 +17223,12 @@
    "id": 3718949503,
    "title": "(OUTDATED!!) DELTARUNE - Omegasoftware.straw.page Playermodels (Kris",
    "author": "OmegaSoftware",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "susiedeltarune",
    "mdl": "models/omegasoftware/lpsusie/lpsusie.mdl",
-   "name": "SusieDeltarune"
+   "name": "SusieDeltarune",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 2186161677,
@@ -17218,11 +17244,12 @@
    "id": 3718949503,
    "title": "(OUTDATED!!) DELTARUNE - Omegasoftware.straw.page Playermodels (Kris",
    "author": "OmegaSoftware",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "kris_omegasoftware",
    "mdl": "models/omegasoftware/kris/kris.mdl",
-   "name": "Kris (OmegaSoftware)"
+   "name": "Kris (OmegaSoftware)",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 3718949503,
@@ -17298,14 +17325,15 @@
    "id": 658731183,
    "title": "Fnaf 1 | Animatronics | NPCs + Playermodels",
    "author": "Sneglen",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "golden_freddy",
    "mdl": "models/player/aileri_golden_freddy.mdl",
    "name": "Golden Freddy",
    "possible_dupes": [
     "withered_golden_freddy"
-   ]
+   ],
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -17521,7 +17549,7 @@
    "id": 0,
    "title": "League of Legends - Azir",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_azir",
    "mdl": "lol_azir.npz",
@@ -17530,7 +17558,8 @@
    "url": "https://modelviewer.lol/model-viewer?id=268000",
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
-   "drop_bones": ".*Feathers.*"
+   "drop_bones": ".*Feathers.*",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -17858,7 +17887,7 @@
    "id": 0,
    "title": "League of Legends - Gragas",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_gragas",
    "mdl": "lol_gragas.npz",
@@ -17866,7 +17895,8 @@
    "fbx": "C:/source1/playermodels/league of legends/gragas.glb",
    "url": "https://modelviewer.lol/model-viewer?id=79000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -19138,7 +19168,7 @@
    "id": 0,
    "title": "League of Legends - Tryndamere",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_tryndamere",
    "mdl": "lol_tryndamere.npz",
@@ -19146,7 +19176,8 @@
    "fbx": "C:/source1/playermodels/league of legends/tryndamere.glb",
    "url": "https://modelviewer.lol/model-viewer?id=23000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -19166,7 +19197,7 @@
    "id": 0,
    "title": "League of Legends - Twitch",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_twitch",
    "mdl": "lol_twitch.npz",
@@ -19174,7 +19205,8 @@
    "fbx": "C:/source1/playermodels/league of legends/twitch.glb",
    "url": "https://modelviewer.lol/model-viewer?id=29000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -19253,7 +19285,7 @@
    "id": 0,
    "title": "League of Legends - Vex",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_vex",
    "mdl": "lol_vex.npz",
@@ -19263,7 +19295,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "mode": "ownall",
-   "scale": 1.25
+   "scale": 1.25,
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -19528,7 +19561,7 @@
    "id": 0,
    "title": "League of Legends - Zilean",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_zilean",
    "mdl": "lol_zilean.npz",
@@ -19536,7 +19569,8 @@
    "fbx": "C:/source1/playermodels/league of legends/zilean.glb",
    "url": "https://modelviewer.lol/model-viewer?id=26000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 0,
@@ -19810,14 +19844,15 @@
    "id": "gb172013",
    "title": "Emilia [From Re:Zero]",
    "author": "Monsterak",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "emilia",
    "mdl": "models/player/custom_player/maoling/re0/emilia_v2/emilia.mdl",
    "name": "Emilia [From Re:Zero]",
    "url": "https://gamebanana.com/mods/172013",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171974",
@@ -20457,14 +20492,15 @@
    "id": "gb289908",
    "title": "Five Nights at Freddy's 1 Pack",
    "author": "gxp",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "gfreddy_v1",
    "mdl": "models/player/custom_player/legacy/gxp/fnaf/golden_freddy/gfreddy_v1.mdl",
    "name": "Five Nights at Freddy's 1 Pack: gfreddy_v1",
    "url": "https://gamebanana.com/mods/289908",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb376835",
@@ -20535,14 +20571,15 @@
    "id": "gb322912",
    "title": "Tecna",
    "author": "Wcsnik",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "tecna",
    "mdl": "models/player/custom_player/wcsnik/wings_club/tecna/tecna.mdl",
    "name": "Tecna",
    "url": "https://gamebanana.com/mods/322912",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171595",
@@ -20890,14 +20927,15 @@
    "id": "gb171667",
    "title": "Pudge",
    "author": "Kodua",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "pudge_boxer",
    "mdl": "models/player/custom_player/kodua/pudge/pudge_boxer.mdl",
    "name": "Pudge: pudge_boxer",
    "url": "https://gamebanana.com/mods/171667",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb374546",
@@ -21268,14 +21306,15 @@
    "id": "gb171944",
    "title": "Among us - Playermodel White character",
    "author": "Owston",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "among_us_white_character",
    "mdl": "models/player/custom_player/owston/amongus/white.mdl",
    "name": "Among us - Playermodel White character",
    "url": "https://gamebanana.com/mods/171944",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171749",
@@ -21742,14 +21781,15 @@
    "id": "gb171969",
    "title": "Bioshock Infinite Pack #1",
    "author": "gxp",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "bouncer_v1",
    "mdl": "models/player/custom_player/legacy/gxp/bioshock/big_daddy_bouncer/bouncer_v1.mdl",
    "name": "Bioshock Infinite Pack #1: bouncer_v1",
    "url": "https://gamebanana.com/mods/171969",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb326805",
@@ -22044,13 +22084,14 @@
    "id": 2823461448,
    "title": "Counter Strike Online 2 - CT Emma [PM/NPC]",
    "author": "Nek",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "counter_strike_online_2",
    "mdl": "models/kyo/ct_emma_pm.mdl",
    "name": "Counter Strike Online 2 - CT Emma [PM/NPC]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 2058394457,
@@ -23314,13 +23355,14 @@
    "id": 2830967965,
    "title": "Guilty Gear Strive - Colin Vernon Player Model",
    "author": "Steam user 76561198208043825",
-   "chosen": true,
+   "chosen": false,
    "batch": 15,
    "looked_at": 15,
    "slug": "ggst_vernon",
    "mdl": "models/player/vernon.mdl",
    "name": "Guilty Gear Strive: Colin Vernon",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": 1763465285,
@@ -23559,14 +23601,15 @@
    "id": "gb385633",
    "title": "[Touhou Project] Cirno + arms",
    "author": "nuclear silo",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "cirno",
    "mdl": "models/player/custom_player/nuclearsilo/touhou/cirno/cirno.mdl",
    "name": "[Touhou Project] Cirno + arms",
    "url": "https://gamebanana.com/mods/385633",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171687",
@@ -23624,14 +23667,15 @@
    "id": "gb171974",
    "title": "Random Anime Cartoon Pack #3",
    "author": "gxp",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "applejack",
    "mdl": "models/player/custom_player/legacy/gxp/anime/applejack/applejack_v1.mdl",
    "name": "Random Anime Cartoon Pack #3: applejack_v1",
    "url": "https://gamebanana.com/mods/171974",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171974",
@@ -24397,14 +24441,15 @@
    "id": "gb171654",
    "title": "Gingerbread Mens (Killing Floor 2)",
    "author": "Kodua",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "xmas_gorefast",
    "mdl": "models/player/custom_player/kodua/xmas_gorefast/xmas_gorefast.mdl",
    "name": "Gingerbread Mens (Killing Floor 2)",
    "url": "https://gamebanana.com/mods/171654",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52) (left arm straight down)"
   },
   {
    "id": "gb171969",
@@ -24764,14 +24809,15 @@
    "id": "gb295227",
    "title": "Kamikaze - Kancolle",
    "author": "ToppiToppi",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "kamikaze",
    "mdl": "models/player/custom_player/toppiofficial/kancolle/kamikaze.mdl",
    "name": "Kamikaze - Kancolle",
    "url": "https://gamebanana.com/mods/295227",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb172001",
@@ -25105,14 +25151,15 @@
    "id": "gb460567",
    "title": "Handicapped jungle raider",
    "author": "CZE|EMINEM",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "tm_jungle_raider_variant",
    "mdl": "models/player/custom_player/eminem/handicapped/tm_jungle_raider_varianta.mdl",
    "name": "Handicapped jungle raider",
    "url": "https://gamebanana.com/mods/460567",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "review 16 Dec 2026: unusable fit (skink52)"
   },
   {
    "id": "gb171943",
