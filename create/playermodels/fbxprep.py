@@ -71,8 +71,11 @@ def prepare(work, it, log=print):
         m = str(m); b = safe(m)
         tx = mtl.get(m) or {k: os.path.join(root, v) for k, v in node_tex.get(m, {}).items()}
         vmt = os.path.join(md, b + '.vmt')
-        if os.path.exists(vmt) and os.path.getmtime(vmt) > os.path.getmtime(npz): continue
-        lines = ['"VertexLitGeneric"', '{']
+        # League of Legends draws every surface from both sides: its fur, spikes and capes are single sheets, see-through from behind
+        # in CS2 unless drawn two-sided (Volibear, skink52 16 Dec 2026)
+        twosided = slug.startswith('lol_')
+        if os.path.exists(vmt) and os.path.getmtime(vmt) > os.path.getmtime(npz) and (not twosided or '$nocull' in open(vmt).read()): continue
+        lines = ['"VertexLitGeneric"', '{'] + (['\t"$nocull" "1"'] if twosided else [])
         if tx.get('color'):
             im = Image.open(tx['color']).convert('RGBA')
             if tx.get('alpha'):

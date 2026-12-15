@@ -404,6 +404,13 @@ by the arm-length difference (Faith: 4.8 u past it, through the far side of the 
 `gm_` twin plus share x the miss (`LEFT_ELBOW_SHARE` 0.4 at the elbow, 1 at the hand and fingers) and Orient-constrained to its CS2
 joint; leaves, so it doesn't matter whether CS2 carries a constrained joint's children. Shares go to `<slug>_shadow.json` for the previews.
 `left_hand_gap` in `cs2view.py`'s info is the stretch the arm takes.
+Left hand in game OK (skink52, 16 Dec 2026). Flicker seen on the test server (16 Dec 2026): hands and feet snapping in and out at the
+wrist and mid-foot, many times a second and by camera angle, on frozen bots. It shows on CS2's own agent (Hogarth) too, so it isn't the
+conversion; big parts far from the spine (Luffy's smoke) only make it obvious. Not culling (`sc_no_cull 1`, `sc_mesh_backface_culling 0`
+and `sc_mesh_gpu_occlusion_culling 0` changed nothing), not view bounds (a "Bounds View" node, ModelDoc class name with the space,
+compiles but didn't help), not skin weights (3 per vertex at most). Cause open: check on a normal bot match before blaming the test setup.
+League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
+single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 
 Review site layout (16 Dec 2026): three builds per model (NEW warp, SHADOW, OLD), each with the run loop (6 frames + 8 turntable angles),
 first-person hands (`fpview.py`; `make_arms.py` reads shadow bodies by moving CS2's joints onto their `gm_` twins), and one strip of

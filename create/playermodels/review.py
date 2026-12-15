@@ -45,7 +45,7 @@ import fetch  # noqa: E402
 
 VERDICTS = {
     'shadow': 'Shadow build best',     # the GMod-proportions build (gmod2cs2 mode "shadow"): button 1 from 16 Dec 2026 (skink52)
-    'good': 'Good fit',
+    'good': 'NEW build best',
     'redo': 'Bad fit - redo',
     'usable': 'Bad fit, model type - usable',
     'unusable': 'Bad fit, model type - unusable',
