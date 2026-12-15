@@ -409,6 +409,10 @@ wrist and mid-foot, many times a second and by camera angle, on frozen bots. It 
 conversion; big parts far from the spine (Luffy's smoke) only make it obvious. Not culling (`sc_no_cull 1`, `sc_mesh_backface_culling 0`
 and `sc_mesh_gpu_occlusion_culling 0` changed nothing), not view bounds (a "Bounds View" node, ModelDoc class name with the space,
 compiles but didn't help), not skin weights (3 per vertex at most). Cause: the client's DirectX 11 renderer; with CS2 started with `-vulkan` it's gone (skink52, 16 Dec 2026).
+Hitboxes on the shadow skeleton (trial, `SHADOW_HITBOXES=1`): capsules fitted to the model's own limbs and hung off the `gm_` joints
+(left forearm and hand on the `gmL_` leaves). In game (Peter Griffin, Faith, skink52 16 Dec 2026) the server's hitboxes
+(`sv_showplayerhitboxes <player>`) sit on the visible body, so the server evaluates the orient and point constraints. Big heads
+(Peter) overhang the template's head capsule.
 League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
 single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 

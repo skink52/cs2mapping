@@ -1564,7 +1564,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
             assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'
             txt = txt2
-    if mode in ('own', 'ownarms', 'gmod') and not shadow:            # limb capsules stretched to the model's own limb lengths
+    # SHADOW_HITBOXES=1 (trial, 16 Dec 2026): shadow hitboxes follow the visible body: capsules fitted to the model's own limbs (as in
+    # gmod mode) and hung off the gm_ joints, which only works if the server evaluates the orient constraints (sv_skel_constraints_enable)
+    shadow_hits = shadow and os.environ.get('SHADOW_HITBOXES') == '1'
+    if mode in ('own', 'ownarms', 'gmod') and (not shadow or shadow_hits):   # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
@@ -1572,6 +1575,16 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     txt = shift_capsules(txt, t, 'neck_0', hd * 0.5)
     import hitboxes
     hit = hitboxes.fit(t, V, weights, hitboxes.capsules(txt))
+    if shadow_hits:
+        low = {j.lower(): SHADOW + j for j in sh_order}            # the template's hitboxes name some bones in lower case
+        if 'hand_R' in sh_order:                                    # the left forearm and hand are drawn on the gmL_ leaves (pinned to the gun)
+            low.update({j.lower(): LEFT_PREFIX + j for j, k in left_shares(t, sh_order).items() if k > 0})
+        def onto_gm(mo):
+            blk = mo.group(0)
+            return re.sub(r'(parent_bone\s*=\s*")([^"]+)(")', lambda m2: m2.group(1) + (low[m2.group(2).lower()] if m2.group(2).lower() in low else m2.group(2)) + m2.group(3), blk)
+        txt2 = re.sub(r'_class = "HitboxCapsule".*?\}', onto_gm, txt, flags=re.S)
+        assert txt2 != txt, 'no hitbox capsule moved onto a gm_ joint'
+        txt = txt2
     def swap(name, path):
         nonlocal txt
         t2 = re.sub(r'(name = "%s"\s*\n\s*filename = ")[^"]+(")' % re.escape(name), r'\g<1>%s\g<2>' % path, txt)
