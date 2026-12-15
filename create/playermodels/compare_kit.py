@@ -1,7 +1,7 @@
 """A review kit to hand to another reviewer (the server manager): old build against a trial rebuild, both posed by CS2, as one folder
 that opens in any browser with no server (index.html + JPEGs), zipped for a private release.
 
-usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--width 900] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
+usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--width 1300] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
     reads <work>/compare/old|new/<slug>_cs2.png (cs2view.py), <work>/preview/<slug>_source.png, <work>/reports_<tag>/<slug>.json
     writes <out dir>/index.html, models.js, pics/<slug>_{old,new,src}.jpg  (+ <out dir>.zip with --zip)
 
@@ -50,7 +50,7 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <span style="flex:1"></span><span id="sync" class="meta"></span><button onclick="connect()" id="cb">Sign in to save</button><button onclick="exportV()">Export</button></header>
 <header id="vb"></header>
 <main><p id="help">Each model: the <b>old</b> build (in the library now) and the <b>new</b> __TAG__ build, both posed by Counter-Strike 2's own
-animations (front and side), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
+animations (front, side, and close-ups of the neck and shoulders in profile and from behind), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
 wrong (where: neck, shoulders, back, hands, feet, see-through). Models whose pictures changed most come first.
 <b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
@@ -116,7 +116,7 @@ def main():
     if len(a) < 3: print(__doc__); sys.exit(2)
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
-    work = fetch.paths(cat)['work']; width = int(opt('--width', 900))
+    work = fetch.paths(cat)['work']; width = int(opt('--width', 1300))
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
     cdir, prev = os.path.join(work, 'compare'), os.path.join(work, 'preview')
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)

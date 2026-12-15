@@ -3,9 +3,10 @@ game, set every joint's turn AND position (as the game does: a model's own joint
 model's body DMX (exactly what was compiled) is skinned to them. What this shows is what players see, short of the engine's IK,
 aim layers and constraints (twist bones are taken from the clip as they are).
 
-usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side] [--cpu]
+usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side,neck,neck_back] [--cpu]
        python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
-           <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view
+           <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view; 'neck' / 'neck_back' are close-ups of neck and
+           shoulders in profile and from behind: a neck hump or stretch shows in the outline
 
 Poses: frames of CS2's full-body clips (world/rifle/_default_rifle idle_rifle, crouch walk, knife run, in-air, pistol idle, knife idle).
 Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
@@ -29,7 +30,8 @@ POSES = (('rifle idle', A + 'rifle/_default_rifle/idle_rifle.vnmclip_c', 0.0),
          ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5),
          ('pistol idle', A + 'pistol/pistol_glock/idle_glock.vnmclip+non_additive.vnmclip_c', 0.0),
          ('knife idle', A + 'knife/_default_knife/idle_knife.vnmclip_c', 0.0))
-VIEWS = {'front': 200.0, 'side': 110.0, 'back': 20.0}     # camera yaw in degrees (model faces +X)
+NECK_ZOOM = 2.6      # the neck rows ('neck' = true profile, 'neck_back' = from behind, three-quarter): this much closer, centred on neck_0
+VIEWS = {'front': 200.0, 'side': 110.0, 'back': 20.0, 'profile': 90.0}     # camera yaw in degrees (model faces +X)
 TW, TH, SS = 230, 330, 2
 BG = (46, 50, 58)
 
@@ -241,7 +243,12 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
         allq = np.concatenate([q for q, *_ in pp])
         root = pose.get('pelvis', (None, allq.mean(0)))[1]
         centre = np.array([root[0], root[1], 36.0])
-        cols.append((name, [tile(pp, VIEWS[v], centre, TH / 92.0) for v in views]))
+        def view(v):
+            if v.startswith('neck'):   # close-up of neck and shoulders from the side: a hump or stretch shows in the outline
+                n = pose.get('neck_0', (None, centre + [0, 0, 22]))[1]
+                return tile(pp, VIEWS['profile' if v == 'neck' else v[5:]], np.array([n[0], n[1], n[2] - 1.0]), TH / 92.0 * NECK_ZOOM)
+            return tile(pp, VIEWS[v], centre, TH / 92.0)
+        cols.append((name, [view(v) for v in views]))
     im = Image.new('RGB', (TW * len(cols) + 4 * (len(cols) - 1), 16 + TH * len(views) + 4 * (len(views) - 1)), BG)
     dr = ImageDraw.Draw(im)
     dr.text((4, 2), label, fill=(220, 220, 220))
@@ -283,7 +290,7 @@ def main():
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     addon, out = a[0], a[1]
     os.makedirs(out, exist_ok=True)
-    views = tuple(opt('--views', 'front,side').split(','))
+    views = tuple(opt('--views', 'front,side,neck,neck_back').split(','))
     poses = load_poses()
     if '--stock' in a:
         tpl = os.environ.get('PM_TEMPLATE', r'C:\source1\playermodels\template')
