@@ -29,9 +29,13 @@ is boring and unrealistic". All **simulated** until seen in CS2 (TESTING Y18); b
   their 11 Dec fences are `prop_dynamic` on static models (check_world archetypes) and 3 sit high (check_float). Their compiled
   11 Dec vpk has them in its entity lump, so they are kept as placed: check_world / check_float now treat any user_edits `add` as
   the user's own (listed, not failed). Rerun clean.
-- **Not deployed yet**: CS2 was open (pid 23392, command line hidden), so the deploy is held. To do: `python -u tools/deploy_tw.py
-  --apply` (gate reruns), then force-compile the step 26 vmat / vmdl, then the full compile (static props and the terrain material
-  changed; about 48 min last time).
+- **Deployed 16 Dec 01:47** with skink52's OK while the other session's player-model CS2 (gmod_playermodels, not this addon) was
+  open (`--allow-open`; gate PASS again; 14 created, 41 replaced; record `out/step9/deploy/mg_trenchwarfare_deploy_20261216_014701.json`,
+  the user map backed up in the addon's `backups/deploy_20261216_014701`). 25 step 26 vmat / vmdl force-compiled (0 failed).
+  **Lighting build** (skink52: "don't do vis or nav if not necessary"): `build_maps.ps1 lighting` = world + lighting, no vis, nav or
+  -phys; OK, **32.7 min**, 622 compiled, 0 failed. Nav and vis are the 11 Dec build's. World physics also stays from that build, so
+  static-prop collision (the rebuilt trees, the 37 removed cards) is the old one until the next full build: run `final` before the
+  Workshop upload. Log copy `out/step9/logs/mg_trenchwarfare_build_20261216_0227.log`. Not seen in game (TESTING Y18).
 
 ## Weapons handoff for the manager's dedicated server (15 Dec 2026)
 
