@@ -58,9 +58,9 @@ def unchosen(cat, p, dry):
     for slug in gone:
         targets = [os.path.join(a, *sub) for a in addons for sub in (('models', 'player', 'gmod', slug), ('materials', 'models', 'player', 'gmod', slug))]
         targets += [os.path.join(p['work'], 'reports', slug + x) for x in ('.json', '_compile.log')]
-        targets += [os.path.join(HERE, 'img', slug + '.jpg')]
+        targets += [os.path.join(HERE, 'img', slug + x) for x in ('.jpg', '.gif')] + [os.path.join(HERE, 'img', 'poses', slug + '.jpg')]
         for t in targets:
-            if not os.path.exists(t) or not t.rstrip(os.sep).endswith((slug, slug + '.json', slug + '_compile.log', slug + '.jpg')): continue
+            if not os.path.exists(t) or not t.rstrip(os.sep).endswith((slug, slug + '.json', slug + '_compile.log', slug + '.jpg', slug + '.gif')): continue
             n = size(t); freed += n
             print('%s %s (%.1f MB)' % ('would delete' if dry else 'delete', t, n / 1e6))
             if not dry: shutil.rmtree(t) if os.path.isdir(t) else os.remove(t)

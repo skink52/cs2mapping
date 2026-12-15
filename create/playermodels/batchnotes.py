@@ -35,7 +35,8 @@ def main():
             if m.get('glass'): notes.append('%s: dark see-through glass (no texture in the item)' % m['source'])
             if m.get('flat'): notes.append('%s: FLAT GREY (texture missing)' % m['source'])
         here = os.path.dirname(os.path.abspath(out))
-        pic = '<a href="img/poses/%s.jpg"><img src="img/%s.jpg" height="90" alt="%s"></a>' % ((it['slug'],) * 3) if os.path.exists(os.path.join(here, 'img', it['slug'] + '.jpg')) else ''
+        pic = '<img src="img/%s.gif" height="90" alt="%s">' % ((it['slug'],) * 2) if os.path.exists(os.path.join(here, 'img', it['slug'] + '.gif')) else ''
+        if pic and os.path.exists(os.path.join(here, 'img', 'poses', it['slug'] + '.jpg')): pic = '<a href="img/poses/%s.jpg">%s</a>' % (it['slug'], pic)
         rows.append('| %s | `%s` | [%s](%s) by %s | `%s` | %s | %s | %.1f | %s | %s | %s | %s | %s |' % (
             pic, it['slug'], it['title'].replace('|', '/'), it.get('url') or 'https://steamcommunity.com/sharedfiles/filedetails/?id=%s' % it['id'], it['author'], it['mdl'], r.get('triangles', ''), r.get('scale', ''), limb,
             r.get('chest_shift', ''), '%+.1f z' % hb[2] if hb else '', '/'.join('%.1f' % v for v in ff.values() if v is not None),
