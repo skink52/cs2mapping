@@ -1230,7 +1230,8 @@ def jig_settings(chain, r):
     while start[2] is not None and not hub(start[2]): start = next(x for x in chain if x[0] == start[2])
     n = depth(start[0])
     out = dict(JIGGLE_SET, **(JIGGLE_ROOT if first else {}))
-    if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (JIGGLE_CURL - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
+    curl = JIGGLE_CURL if n <= 6 else JIGGLE_CURL_LONG       # Ahri's tails tucked under her legs on jumps at 190 (16 Dec 2026)
+    if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (curl - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
     # long tails whip out sideways when running (Ahri, in game 16 Dec 2026: resting good, "still wild when running"): past six joints
     # damping rises with the square of the length, stiffness with the 1.5 power, and the root's swing shrinks
     k = max(1.0, n / 6.0)
@@ -1241,6 +1242,7 @@ def jig_settings(chain, r):
 
 
 JIGGLE_CURL = 190.0
+JIGGLE_CURL_LONG = 120.0    # tails of more than six joints
 
 
 def add_jiggle_list(txt, jig):
