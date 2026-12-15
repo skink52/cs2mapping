@@ -307,7 +307,7 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
         pp = posed_all(parts, pose)
         allq = np.concatenate([q for q, *_ in pp])
         root = pose.get('pelvis', (None, allq.mean(0)))[1]
-        centre = np.array([root[0], root[1], 36.0])
+        centre = np.array([root[0], root[1], _G.get('cz', 36.0)])
         def view(v):
             if v.startswith('neck'):   # close-up of neck and shoulders from the side: a hump or stretch shows in the outline
                 n = pose.get('neck_0', (None, centre + [0, 0, 22]))[1]
@@ -359,7 +359,7 @@ def strip(parts, poses, out):
             tiles.append(tile(pp, VIEWS['profile' if v == 'neck' else 'back'], np.array([n[0], n[1], n[2] - 1.0]), s * NECK_ZOOM))
         else:
             root = pose.get('pelvis', (None, np.zeros(3)))[1]
-            tiles.append(tile(pp, VIEWS[v], np.array([root[0], root[1], 36.0]), s))
+            tiles.append(tile(pp, VIEWS[v], np.array([root[0], root[1], _G.get('cz', 36.0)]), s))
     im = Image.new('RGB', (TW * len(tiles), TH))
     for k, t in enumerate(tiles): im.paste(t, (k * TW, 0))
     im.save(out + '.tmp', 'JPEG', quality=74); os.replace(out + '.tmp', out)
@@ -385,10 +385,10 @@ def fit(parts, poses, views, run=None):
     def rel(pose):
         Q = np.concatenate([posed(p, pose)[0] for p in parts])
         root = pose.get('pelvis', (None, Q.mean(0)))[1]
-        return Q - [root[0], root[1], 36.0]
+        return Q - [root[0], root[1], _G.get('cz', 36.0)]
 
     def lim(R, half):                                    # half-width needed (u) -> largest allowed factor
-        return min(.49 * TW / (half * s0 + 1e-6), .50 * TH / (R[:, 2].max() * s0 + 1e-6), .47 * TH / (-R[:, 2].min() * s0 + 1e-6))
+        return min(.49 * TW / (half * s0 + 1e-6), .50 * TH / (max(R[:, 2].max(), 1.0) * s0), .47 * TH / (max(-R[:, 2].min(), 1.0) * s0))
 
     def across(R, yaw):
         a = np.radians(yaw); return np.abs(R @ np.cross([np.cos(a), np.sin(a), 0.0], [0.0, 0.0, 1.0])).max()
@@ -405,7 +405,7 @@ def fit(parts, poses, views, run=None):
 def anim(parts, run, out):
     """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
     of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
-    root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], 36.0])
+    root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], _G.get('cz', 36.0)])
     tiles = [tile(posed_all(parts, f), VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
     pp = posed_all(parts, run[0])
     tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
@@ -437,6 +437,8 @@ def one(job):
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
         sj = body_path(addon, slug).replace('_body.dmx', '_shadow.json')
         _G['left'] = json.load(open(sj)).get('left_shares', {}) if os.path.exists(sj) else {}
+        top = max(float(posed(p, _G['poses'][0][1])[0][:, 2].max()) for p in parts)
+        _G['cz'] = min(36.0, 0.5 * top)          # short models (Ziggs, 40 u): frame round their middle, not above their heads
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
         if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
         if SITE:

@@ -239,12 +239,34 @@ def bone_map():
 
 
 VB2CS = bone_map()
+# CS:GO-rigged ports (eminem/css, bms) skin hands and fingers to CS:GO's own bone names next to a ValveBiped skeleton: those
+# ride the matching ValveBiped piece (t_phoenix_orange: "hands not on arms, floating next to hips", skink52 16 Dec 2026)
+CSGO2VB = {}
+for _k, _v in VB2CS.items(): CSGO2VB.setdefault(_v, _k)
+CSGO2VB.update({'spine_2': 'spine2', 'neck_0': 'neck1', 'head_0': 'head1', 'head_0_twist': 'head1'})
+for _s in 'LR':
+    _l = _s.lower()
+    CSGO2VB.update({f'arm_upper_{_s}_twist': f'{_l}_upperarm', f'arm_upper_{_s}_twist1': f'{_l}_upperarm', f'arm_lower_{_s}_twist': f'{_l}_forearm',
+                    f'arm_lower_{_s}_twist1': f'{_l}_forearm', f'leg_upper_{_s}_twist': f'{_l}_thigh', f'leg_upper_{_s}_twist1': f'{_l}_thigh',
+                    f'weapon_hand_{_s}': f'{_l}_hand', f'{_l}foot_lock': f'{_l}_foot'})
+    for _f in ('thumb', 'index', 'middle', 'ring', 'pinky'): CSGO2VB[f'finger_{_f}_meta_{_s}'] = f'{_l}_hand'; CSGO2VB[f'finger_{_f}_{_s}_end'] = f'{_l}_hand'
+CSGO2VB = {k.lower(): v for k, v in CSGO2VB.items()}
+VB_UP = {f'{l}_{a}': f'{l}_{b}' for l in 'lr' for a, b in (('hand', 'forearm'), ('forearm', 'upperarm'), ('upperarm', 'clavicle'), ('foot', 'calf'), ('toe0', 'foot'))}
+VB_UP.update({f'{l}_finger{f}{x}': f'{l}_hand' for l in 'lr' for f in range(5) for x in ('', '1', '2')})
 # helper bones some GMod models carry: which main bone's piece they move with
 HELPERS = [(r'_(l|r)_(bicep|shoulder|deltoid)', '{s}_upperarm'), (r'_(l|r)_(elbow|ulna|wrist|forearm_twist)', '{s}_forearm'),
            (r'_(l|r)_trapezius', '{s}_clavicle'), (r'_(l|r)_(knee|quad)', '{s}_thigh')]
 TWIST = {f'{b}_{s}': [f'{b}_{s}', f'{b}_{s}_TWIST', f'{b}_{s}_TWIST1'] for s in 'LR' for b in ('arm_upper', 'arm_lower', 'leg_upper')}
 TWIST_END = {f'arm_upper_{s}': f'arm_lower_{s}' for s in 'LR'}
 TWIST_END.update({f'arm_lower_{s}': f'hand_{s}' for s in 'LR'}); TWIST_END.update({f'leg_upper_{s}': f'leg_lower_{s}' for s in 'LR'})
+
+
+def helper_cs(s):
+    """the CS2 joint of a helper bone's main bone (l_ulna -> arm_lower_L), or None"""
+    for pat, main in HELPERS:
+        mm = re.search(pat, '_' + (s or ''))
+        if mm: return VB2CS.get(main.format(s=mm.group(1)))
+    return None
 
 
 def short(name):
@@ -257,6 +279,23 @@ class Converter:
     def __init__(self, mdl, tpl, log=print):
         self.m, self.t, self.log = mdl, tpl, log
         self.names = [b['name'] for b in mdl.bones]
+        low = [short(n) for n in self.names]
+        # a helper bone named for the wrong side (Jean Grey X2: her right ulna is "L_Ulna", the left one "L_Ulna.001"; skink52:
+        # "right arm near elbow stretches back super far", 16 Dec 2026): helpers take the side they sit on
+        if 'l_upperarm' in low and 'r_upperarm' in low:
+            pos = lambda i: np.asarray(mdl.bones[i]['world'])[:3, 3]
+            pl, pr = pos(low.index('l_upperarm')), pos(low.index('r_upperarm')); ax = pl - pr; mid = (pl + pr) / 2
+            for i, sh in enumerate(low):
+                mm = re.match(r'([lr])_(.*)', sh or '')
+                if not mm or sh in VB2CS: continue
+                d = float((pos(i) - mid) @ ax) / max(float(ax @ ax) ** 0.5, 1e-6)
+                if (mm.group(1) == 'l' and d < -2) or (mm.group(1) == 'r' and d > 2):
+                    o = 'r' if mm.group(1) == 'l' else 'l'; n = self.names[i]; k = n.lower().find('bip01_') + 6
+                    self.names[i] = n[:k] + (o.upper() if n[k].isupper() else o) + n[k + 1:]
+                    low[i] = short(self.names[i])
+        for l in 'lr':        # CS:GO-rigged ports with no ValveBiped hand (t_phoenix_orange's left): the wrist helper is the hand
+            if f'{l}_hand' not in low and f'{l}_wrist' in low:
+                i = low.index(f'{l}_wrist'); self.names[i] = self.names[i][:-len('wrist')] + 'Hand'
         self.idx = {}
         for i, n in enumerate(self.names):
             s = short(n)
@@ -563,11 +602,23 @@ class Converter:
                     mm = re.search(pat, '_' + s)
                     if mm and main.format(s=mm.group(1)) in tr:
                         key = main.format(s=mm.group(1)); cs = VB2CS[key]; break
+            if key is None and helper_cs(s):                  # a helper whose main bone has no piece (t_phoenix: no L_Hand / L_Forearm piece)
+                for pat, main in HELPERS:
+                    mm = re.search(pat, '_' + s)
+                    if mm:
+                        k = main.format(s=mm.group(1))
+                        while k not in tr and k in VB_UP: k = VB_UP[k]
+                        if k in tr: key = k; cs = helper_cs(s)
+                        break
+            if key is None and s is None and n.lower() in CSGO2VB:
+                k = CSGO2VB[n.lower()]
+                while k not in tr and k in VB_UP: k = VB_UP[k]       # no ValveBiped L_Hand (t_phoenix): ride the forearm piece
+                if k in tr: key = k; cs = n if n in self.t.W else VB2CS[CSGO2VB[n.lower()]]
             if key is None or cs is None:
                 p = i
                 while p >= 0 and (short(self.names[p]) not in tr): p = self.m.bones[p]['parent']
                 pk = short(self.names[p]) if p >= 0 else 'pelvis'
-                key = key or pk; cs = cs or VB2CS.get(pk, 'pelvis')
+                key = key or pk; cs = cs or VB2CS.get(pk) or helper_cs(pk) or 'pelvis'    # a helper piece (l_ulna): its main bone's joint
                 if s not in VB2CS: self.unknown.append(n)
             self.tr_by_bone.append(tr[key]); self.cs_by_bone.append(cs)
         self.tr = tr
@@ -633,8 +684,9 @@ class Converter:
             self.spine_spread(acc, V[i])
             self.back_off_clavicle(acc, V[i])
             weights.append(sorted(acc.items(), key=lambda x: -x[1])[:3])
-        tail_b = np.array([bool(re.search(r'(?i)tail', n)) for n in self.names])     # a tail's skin (its bones have no CS2 twin)
-        self.tail_share = (W * tail_b[B]).sum(1)
+        tail_b = np.array([bool(re.search(r'(?i)tail', n)) and not re.search(r'(?i)pony', n) for n in self.names])   # a tail's skin
+        pony_b = np.array([bool(re.search(r'(?i)pony', n)) for n in self.names])     # a ponytail's (Baiken, Samus)
+        self.tail_share = (W * tail_b[B]).sum(1); self.pony_share = (W * pony_b[B]).sum(1)
         return used, remap, V, N, weights
 
     # -------------------------------------------------- warp mode: CS2's joints, the mesh reshaped smoothly onto them
@@ -1016,6 +1068,7 @@ def left_shares(t, order):
     """{joint: share of the left hand's miss} for the left arm below the shoulder"""
     J = lambda n: t.W[n][1]
     if not all(n in t.W for n in ('arm_upper_L', 'arm_lower_L', 'hand_L')): return {}
+    if not all(n in order for n in ('hand_L', 'hand_R')): return {}     # no left hand to pin (Miami Korin's arm ends above the elbow)
     up, lo = np.linalg.norm(J('arm_lower_L') - J('arm_upper_L')), np.linalg.norm(J('hand_L') - J('arm_lower_L'))
     out = {}
     for j in order:
@@ -1561,10 +1614,14 @@ def scale_capsules(txt, bone, k):
     return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S)
 
 
+FLOOR_DROP = -1.0           # u: triangles with every corner below this are left out
+FEET_DROP = 4.0             # u: ... or below this and carried by the torso
+ISLAND_MAX, ISLAND_OUT = 64, 24.0   # ... or a loose piece of up to 64 vertices on the torso this far (u) out from the hips
 HAIR_HANG = (2.0, 10.0)    # head-weighted hair this far below the neck joint (u) moves onto its hank's aim joint: from none to all
 HAIR_SIDE, HAIR_MIN, HAIR_LONG = 2.5, 30, 12.0   # hank sides split at +-2.5 u; a hank needs 30 vertices reaching 12 u below the neck
 HAIR_PREFIX, HAIR_TARGET, HAIR_DROP = 'gmH_', 'gmT_', 48.0
 TAIL_DROOP = 55              # degrees below the horizontal a tail on its aim joint hangs
+PONY_DROOP = 70              # ... and a ponytail
 HEAD_FIT_MAX = 1.8          # a shadow model's head capsule grows with its head up to this; never shrinks (fair: a small head is no shield)
 HIT_FLOOR = 0.85            # a shadow model's capsules together never under this share of an agent's volume (radii grown to meet it)
 
@@ -1636,6 +1693,35 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         low = {d.lower() for d in drop}
         meshes = [me for me in meshes if m.textures[m.skins[0][me['material']] if me['material'] < len(m.skins[0]) else me['material']].lower() not in low]
     used, remap, V, N, weights = conv.convert_mesh(meshes)
+    # skin lying at the feet but carried by the hips or above (Ekko's sword flat on the floor on the pelvis: "something on the ground",
+    # skink52 16 Dec 2026): it would drag along the ground. Under the floor, anything goes.
+    torso = ('pelvis', 'spine', 'neck', 'head', 'clavicle')
+    swing = getattr(conv, 'tail_share', 0) + getattr(conv, 'pony_share', 0)          # a tail resting on the floor is still the tail (Pur)
+    under = np.array([z < FLOOR_DROP or (z < FEET_DROP and w and w[0][0].startswith(torso)) for z, w in zip(np.asarray(V)[:, 2], weights)]) & ~(np.asarray(swing) > 0)
+    # ... and a small loose piece carried by the torso far out to the side (Graves: "strange black square on right side of model",
+    # 30 u out on the pelvis)
+    if 'pelvis' in t.W:
+        VV = np.asarray(V); allt = np.concatenate([remap[me['tris']] for me in meshes])
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        _, key = np.unique(np.round(VV, 2), axis=0, return_inverse=True); key = key.ravel(); nk = int(key.max()) + 1
+        e = np.concatenate([allt[:, [0, 1]], allt[:, [1, 2]]])
+        _, lab = connected_components(coo_matrix((np.ones(len(e)), (key[e[:, 0]], key[e[:, 1]])), shape=(nk, nk)))
+        lab = lab[key]; size = np.bincount(lab)
+        hd = np.linalg.norm(VV[:, :2] - t.W['pelvis'][1][:2], axis=1)
+        for L in np.nonzero(size <= ISLAND_MAX)[0]:
+            v = np.nonzero(lab == L)[0]
+            if hd[v].mean() > ISLAND_OUT and all(weights[i] and weights[i][0][0].startswith(torso) for i in v): under[v] = True
+        under &= ~(np.asarray(swing) > 0)          # Pur's tail segments are loose pieces far out: still the tail
+    if under.any():
+        kept, gone = [], 0
+        for me in meshes:
+            tri = me['tris']; bad = under[remap[tri]].all(1)
+            gone += int(bad.sum()); me = dict(me); me['tris'] = tri[~bad]
+            if len(me['tris']): kept.append(me)
+        if gone:
+            log('   %d triangles left out (under the floor, lying at the feet or loose far out on the torso)' % gone)
+            meshes = kept; used, remap, V, N, weights = conv.convert_mesh(meshes)
     if mode == 'warp': conv.joint_offsets = conv.warp_residual       # what's left after the reshape: pivots off the model's creases
     # fit checks against a stock agent body: chest depth and hands in CS2's preview pose
     chest_t = t.chest(); chest_m = t.chest(V) or chest_t      # no chest mesh: no chest check
@@ -1676,7 +1762,8 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     hair = {}
     if shadow and 'neck_0' in t.W and 'head_0' in t.W:
         nz = t.W['neck_0'][1][2]; a0, a1 = HAIR_HANG; VV = np.asarray(V, float)
-        hang = [i for i in np.nonzero(VV[:, 2] < nz - a0)[0] if any(j.startswith('head') for j, _ in weights[i])]
+        pony = getattr(conv, 'pony_share', np.zeros(len(VV)))      # a ponytail with bones gets its own joint below
+        hang = [i for i in np.nonzero(VV[:, 2] < nz - a0)[0] if pony[i] == 0 and any(j.startswith('head') for j, _ in weights[i])]
         side = lambda y: 'L' if y > HAIR_SIDE else 'R' if y < -HAIR_SIDE else 'B'
         groups = {}
         for i in hang: groups.setdefault(side(VV[i, 1] - t.W['head_0'][1][1]), []).append(i)
@@ -1696,21 +1783,23 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         if hair: log('   hair hanks on aim joints: %s' % ', '.join('%s (%d u)' % (c, round(nz - VV[groups[c], 2].min())) for c in sorted(hair)))
     # a tail held straight out behind (Pur: "tail is stiff and points straight back", skink52 16 Dec 2026): its skin goes to an aim
     # joint at the tail's root on the pelvis, aimed TAIL_DROOP degrees below the horizontal behind the body (root_motion: upright)
-    ts = getattr(conv, 'tail_share', None)
-    if shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and 'pelvis' in t.W:
-        VV = np.asarray(V, float); tv = VV[ts > 0.5]; pel = t.W['pelvis'][1]
-        dist = np.linalg.norm(tv - pel, axis=1); root = tv[dist <= dist.min() + 2.0].mean(0)
+    # ... and a ponytail held straight out behind the head ("hair needs to be dynamic, sticks back in a straight line", Baiken): from
+    # the head, PONY_DROOP degrees below the horizontal
+    for c, attr, host, droop in (('T', 'tail_share', 'pelvis', TAIL_DROOP), ('P', 'pony_share', 'head_0', PONY_DROOP)):
+        ts = getattr(conv, attr, None)
+        if not (shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and host in t.W): continue
+        VV = np.asarray(V, float); tv = VV[ts > 0.5]; hp = t.W[host][1]
+        dist = np.linalg.norm(tv - hp, axis=1); root = tv[dist <= dist.min() + 2.0].mean(0)
         d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
         back = np.array([d0[0], d0[1], 0.0]); back = back / max(np.linalg.norm(back), 1e-9)
-        dr = np.radians(TAIL_DROOP); aim = back * np.cos(dr) + np.array([0, 0, -np.sin(dr)])
-        hair['T'] = {'piv': root, 'dir': [float(x) for x in d0], 'aim': [float(x) for x in aim], 'on': 'pelvis'}
+        dr = np.radians(droop); aim = back * np.cos(dr) + np.array([0, 0, -np.sin(dr)])
+        hair[c] = {'piv': root, 'dir': [float(x) for x in d0], 'aim': [float(x) for x in aim], 'on': host}
         for i in np.nonzero(ts > 0)[0]:
             acc = {}
-            for j_, w in weights[i]:
-                acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
-            acc['hair_T'] = acc.get('hair_T', 0.0) + float(ts[i])
+            for j_, w in weights[i]: acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
+            acc['hair_' + c] = acc.get('hair_' + c, 0.0) + float(ts[i])
             weights[i] = sorted(((j_, w) for j_, w in acc.items() if w > 1e-6), key=lambda x: -x[1])[:3]
-        log('   tail on an aim joint: %d vertices, drooped %d deg' % (int((ts > 0.5).sum()), TAIL_DROOP))
+        log('   %s on an aim joint: %d vertices, drooped %d deg' % ('tail' if c == 'T' else 'ponytail', int((ts > 0.5).sum()), droop))
     UV = m.UV[used].copy()
     fam = m.skins[skin] if skin < len(m.skins) else m.skins[0]
     by_mat, texs, infos = {}, {}, []

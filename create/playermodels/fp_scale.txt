@@ -1,2 +1,3 @@
-# first-person hands scaled about the wrist by make_arms.py (fpview.py draws them the same): <slug> <factor>
+# first-person hands scaled about the wrist by make_arms.py (fpview.py draws them the same): <slug> <hands, about the wrist> [<forearm with hands, about the elbow>]
 resident_evil_2_william 0.55   # G-form claws filled the view (skink52 16 Dec 2026)
+fleshpound 1.0 0.6   # forearm grinders: "hands are very large in view" (skink52 16 Dec 2026)

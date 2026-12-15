@@ -130,6 +130,12 @@ def fold(arm, rx, how='backdown', scale=1.0):
     print('  folded %d chains back and down (%s)' % (len(roots), rx.pattern))
 
 
+def anc_chain(k, parents):
+    out = []
+    while parents[k] >= 0: k = parents[k]; out.append(k)
+    return out
+
+
 def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
     """Unmapped skinned parts (a chain = the first unmapped bone below a mapped one or the root, with everything under it).
     A chain hung off the root or the torso that sits on a limb or the head is re-parented onto that bone (Riot helpers: Ezreal's
@@ -143,7 +149,7 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
         r = i
         while parents[r] >= 0 and not mapped[parents[r]]: r = parents[r]
         return r
-    pts = defaultdict(list)
+    pts, ptsb = defaultdict(list), defaultdict(list)
     for o in meshes:
         ev = o.evaluated_get(deps).data
         gname = {g.index: g.name for g in o.vertex_groups}
@@ -153,7 +159,7 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
             w, nm = max(gs)
             i = index[nm]
             if mapped[i]: continue
-            pts[root_of(i)].append(np.array(o.matrix_world @ ev.vertices[v.index].co))
+            pts[root_of(i)].append(np.array(o.matrix_world @ ev.vertices[v.index].co)); ptsb[i].append(pts[root_of(i)][-1])
     def head(i): return np.array(pb[bones[i].name].head)
     pel = next((i for i, n in enumerate(names) if n.endswith('_Pelvis')), None)
     axis = head(pel)[:2] if pel is not None else np.zeros(2)
@@ -207,6 +213,15 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
         if best[0] != par and d < 0.08 and names[best[0]].replace('ValveBiped.Bip01_', '') not in torso:
             parents[r] = best[0]
             print('  re-parented %s onto %s (%.1f in from it)' % (bones[r].name, names[best[0]].replace('ValveBiped.Bip01_', ''), d / 0.0254))
+    # a weapon left lying at the feet inside a bigger chain (Ekko's sword under Root: "something on the ground", skink52 16 Dec 2026):
+    # an unmapped Weapon* bone whose own skin stays below 0.3 m is a prop with everything under it
+    for i, n in enumerate(names):
+        if mapped[i] or bones[i].name in props or not re.search(r'(?i)weapon', bones[i].name) or not ptsb[i]: continue
+        P = np.array(ptsb[i])
+        if P[:, 2].max() < 0.3:
+            sub = [k for k in range(len(names)) if not mapped[k] and (k == i or any(q == i for q in anc_chain(k, parents)))]
+            props.update(bones[k].name for k in sub)
+            print('  weapon at the feet left out: %s (%d vertices)' % (bones[i].name, len(P)))
     return props
 
 

@@ -424,3 +424,16 @@ Review site layout (16 Dec 2026): three builds per model (NEW warp, SHADOW, OLD)
 first-person hands (`fpview.py`; `make_arms.py` reads shadow bodies by moving CS2's joints onto their `gm_` twins), and one strip of
 crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=1 cs2view.py`, with an orange stand-in rifle on the
 `wpn` bone, turned with the aim layer); then the GMod original. Verdict 6, "Shadow build best", sets `rebuild: shadow` on `--apply`.
+
+### 16 Dec 2026 review fixes (shadow mode, tested in previews)
+- **Swinging parts on aim joints.** Long hair skinned to the head (Sailor Moon), tails (Pur) and ponytail bones (Baiken, Samus) move to a `gmH_<c>` joint
+  that an `AnimConstraintAim` keeps pointed at a `gmT_<c>` target on root_motion: hair hangs straight down, tails droop 55°, ponytails 70°. The
+  preview emulates it (x axis aimed at the target); the in-game check is pending.
+- **CS:GO-rigged ports** (eminem/css, bms): hands and fingers skinned to CS:GO bone names ride the matching ValveBiped piece (`CSGO2VB`); a lone
+  `L_Wrist` stands in for a missing `L_Hand`; helper pieces (ulna, wrist) take their main bone's joint instead of the pelvis.
+- **Helpers named for the wrong side** (Jean Grey: right ulna named `L_Ulna`) take the side they sit on.
+- **No left hand, no left pin** (Miami Korin's arm ends above the elbow).
+- **Stray skin dropped:** triangles under the floor, torso-carried skin lying at the feet (Ekko's sword), and loose torso pieces of up to 64 vertices
+  24 u or more out from the hips (Graves). Tails and ponytails are exempt.
+- **First-person scale per model:** `fp_scale.txt` (hands about the wrist; optional forearm factor about the elbow).
+- **Preview framing:** short models (Ziggs) are framed round their middle; the fit no longer goes negative.
