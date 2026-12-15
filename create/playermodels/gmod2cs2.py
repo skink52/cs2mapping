@@ -1218,6 +1218,27 @@ def jig_root(chain, r):
     return sum(1 for x in chain if x[2] == r[0]) <= 1               # but not a hub (Tail_Master): its branches carry it
 
 
+def jig_settings(chain, r):
+    """a joint's jiggle settings: JIGGLE_ROOT on the first joint of a tail (or of a branch off a hub); the per-joint angle limit shrinks on
+    long tails so a whole tail curls at most JIGGLE_CURL degrees, and their damping rises (Ahri's nine-joint tails curled round to her toes
+    and were "a bit dramatic when running", skink52 16 Dec 2026; Pur's six-joint tail was "great")"""
+    kids = lambda b: [x for x in chain if x[2] == b]
+    hub = lambda b: len(kids(b)) > 1
+    def depth(b): return 1 + max((depth(x[0]) for x in kids(b)), default=0)
+    first = r[2] is None or hub(r[2])
+    start = r
+    while start[2] is not None and not hub(start[2]): start = next(x for x in chain if x[0] == start[2])
+    n = depth(start[0])
+    out = dict(JIGGLE_SET, **(JIGGLE_ROOT if first else {}))
+    if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (JIGGLE_CURL - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
+    k = max(1.0, n / 6.0)
+    for d in ('yaw_damping', 'pitch_damping'): out[d] = '%.1f' % (float(out[d]) * k)
+    return out
+
+
+JIGGLE_CURL = 190.0
+
+
 def add_jiggle_list(txt, jig):
     """a JiggleBoneList (cloth jiggle bones) before the AnimConstraintList: one per chain root"""
     items = ''.join('''					{
@@ -1226,7 +1247,7 @@ def add_jiggle_list(txt, jig):
 						jiggle_root_bone = "%s"
 						jiggle_type = %d
 %s					},
-''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in dict(JIGGLE_SET, **(JIGGLE_ROOT if r[2] is None or sum(1 for x in J['chain'] if x[0] == r[2] and x[2] is None and sum(1 for y in J['chain'] if y[2] == x[0]) > 1) else {})).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
+''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
