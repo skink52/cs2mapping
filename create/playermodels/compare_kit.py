@@ -26,14 +26,16 @@ from review import VERDICTS, TAGS  # noqa: E402
 # the builds side by side on the page, per kit tag. "fix1": re-review of the shipped shadow build's fixes (skink52 16 Dec 2026: "update page to
 # review new fixed versions"): new = fixed, old = the build reviewed (its site/shadow pictures)
 BUILD_LABELS = {None: [['new', 'NEW (trial)'], ['shadow', 'SHADOW (GMod proportions)'], ['old', 'OLD (library)']],
-                'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']]}
+                'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']],
+                'fix2': [['new', 'JIGGLE (simulated: hangs under gravity, trails when running)'], ['old', 'FIRST REVIEW (shadow)']]}
 
 
 # per kit tag: the verdict buttons (keys from review.VERDICTS, so --import-github still reads them), the problem boxes and the page's intro.
 # "fix1" (skink52 16 Dec 2026: "update the buttons to better reflect the new options")
-KIT_VERDICTS = {'fix1': {'good': 'Fixed - looks good', 'redo': 'Still wrong - redo (note what)', 'keepold': 'As reviewed was better',
+KIT_VERDICTS = {'fix2': {'good': 'Jiggle looks right', 'redo': 'Jiggle wrong - redo (note what)', 'keepold': 'Better without jiggle',
+                         'unusable': 'Unusable - remove it'}, 'fix1': {'good': 'Fixed - looks good', 'redo': 'Still wrong - redo (note what)', 'keepold': 'As reviewed was better',
                          'unusable': 'Unusable - remove it'}}
-KIT_TAGS = {'fix1': ['arms_wrists', 'hands', 'neck', 'back', 'feet', 'limbs_spiky', 'see_through', 'clipping', 'jiggle_rest', 'needs_jiggle']}
+KIT_TAGS = {'fix2': ['jiggle_rest', 'needs_jiggle', 'clipping', 'see_through', 'arms_wrists', 'hands', 'feet'], 'fix1': ['arms_wrists', 'hands', 'neck', 'back', 'feet', 'limbs_spiky', 'see_through', 'clipping', 'jiggle_rest', 'needs_jiggle']}
 KIT_HELP = {None: '''Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
 skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
 the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
@@ -44,7 +46,12 @@ review: jiggle bones on tails, long hair, ponytails, capes and straps; arm, hand
 build you judged). From the top: the run loop (drag a picture sideways to turn both), first-person hands, then crouch, look up, look down and
 the neck from the side and behind, and the Garry's Mod original. The pictures show swinging parts at rest; how they move is for the in-game
 check. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note when something is wrong. Models whose pictures changed
-most come first."""}
+most come first.""",
+            'fix2': """The models with jiggle bones (tails, long hair, ponytails, capes, cloth, straps), after your re-review: <b>JIGGLE</b>, with the
+jiggle simulated the way the game moves it (each joint hangs under gravity as far as its in-game limit allows, and trails back while
+running), beside <b>FIRST REVIEW</b> (the shadow build you judged first). This is an approximation: the real swing is for the in-game
+check. Cloth now swings too, long hair may hang further, and the models you marked "as reviewed was better" have no swing. Pick a verdict
+(keys 1-4, arrows to move), tick any problems, and add a note."""}
 
 
 def jpg(src, dst, width):
