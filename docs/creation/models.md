@@ -56,6 +56,10 @@ Learned on IRONFRAME's 20 GMod mech ports and 4 Tripo mechs (Nov 2026); tool: `c
   metalness 1, crevices rougher. Use the source's own masks when there are any (phong exponent maps, normal-map-alpha or base-alpha env-map masks):
   they are better than anything derived, but their absolute levels differ between packs, so stretch them to their own contrast and spread roughness
   about +-0.15 around the paint value.
+- **Placing converted Poly Haven models by script** (Skylark, Dec 2026; worked out from the files, not yet seen in game): read the bounds
+  from the render SMD, not the `.json` beside it (the json bounds disagreed with the mesh for some models, e.g. `wall_clock`). A converted
+  vertex `(sx, sy, sz)` sits at `(-sy, sx, sz)` in the model's own frame, and Poly Haven fronts face -y there, so the yaw that turns a front
+  to face `(fx, fy)` is `atan2(fy, fx) + 90`. At `--scale 4000` (u per metre) Poly Haven furniture is life size next to 1 cm = 40 u toys.
 - **What Valve's props use** (decompiled with `tools/vmatc.py`; feature list from `shaders_pc_dir.vpk` `csgo_complex_pc_50_features.vcs`): per-pixel
   `TextureMetalness` + `F_METALNESS_TEXTURE`, `TextureRoughness`, `TextureAmbientOcclusion` with `g_flAmbientOcclusionDirectDiffuse/Specular "0.000"`
   (AO darkens indirect light only, so put a little AO into the albedo as well), `F_TINT_MASK` + `TextureTintMask` (the dust car wreck): the model tint
