@@ -2,3 +2,4 @@
 fast_simplification   # create/glbrig.py: mesh decimation
 playwright            # create/playermodels/lol_export.py and two project preview scripts: a headless browser
 # bpy / mathutils are Blender's own modules: create/playermodels/fbx_export.py runs inside Blender, they are not pip installs here.
+moderngl>=5.13         # cs2view.py GPU drawing (falls back to the CPU without it)
