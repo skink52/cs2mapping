@@ -757,11 +757,12 @@
    "id": 3249363824,
    "title": "[PM] Simon - Cry Of Fear",
    "author": "salvare000",
-   "chosen": true,
+   "chosen": false,
    "batch": 4,
    "slug": "cof_simon",
    "mdl": "models/cryoffear/simon/simon.mdl",
-   "name": "Simon (Cry of Fear)"
+   "name": "Simon (Cry of Fear)",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3674111517,
@@ -4497,11 +4498,12 @@
    "id": 3640396751,
    "title": "SCP:CB STAFF PLAYERMODELS & NPCS",
    "author": "cool_dude1823",
-   "chosen": true,
+   "chosen": false,
    "batch": 8,
    "slug": "staffcience",
    "mdl": "models/player/staffciencepm.mdl",
-   "name": "SCP:CB Researchers/Security Staff"
+   "name": "SCP:CB Researchers/Security Staff",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3640396751,
@@ -6753,11 +6755,12 @@
    "id": 3512651104,
    "title": "X-Men (Marvel Comics) - Magneto (PM/Ragdoll)\n",
    "author": "?",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "magneto_jim_lee",
    "mdl": "models/player/purpl/comic/magneto.mdl",
-   "name": "Magneto (Jim Lee)"
+   "name": "Magneto (Jim Lee)",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3479012296,
@@ -7987,7 +7990,9 @@
    "possible_dupes": [
     "leon_s_kennedy_re4",
     "leon_re4"
-   ]
+   ],
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 667678266,
@@ -8237,11 +8242,12 @@
    "id": 3516647029,
    "title": "(PINK) [PM/RAGDOLL] DELTARUNE: SHADOWCRYSTAL",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "mad_mew_mew_pink_low_pol",
    "mdl": "models/player/deltarune_lp/mad_mew_mew_lp.mdl",
-   "name": "Mad Mew Mew / Pink (Low-Poly)"
+   "name": "Mad Mew Mew / Pink (Low-Poly)",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 722174342,
@@ -8378,11 +8384,12 @@
    "id": 2570511669,
    "title": "Ultrakill: Gabriel (PM&NPC + Ragdoll)",
    "author": "Kerosenn",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "ultrakill_gabriel_judge",
    "mdl": "models/kerosenn/ultrakill/angel/gabriel/playermodel/gabriel_pm.mdl",
-   "name": "Ultrakill - Gabriel - Judge of Hell"
+   "name": "Ultrakill - Gabriel - Judge of Hell",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 1723842951,
@@ -10265,11 +10272,12 @@
    "id": 1901381017,
    "title": "Fate/Extella Link - Tamamo no Mae Pack [PM & NPC]",
    "author": "RKiRra",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "tamamo_no_mae_blue_magic",
    "mdl": "models/pacagma/fate_extella/tamamo_no_mae_blue_magician_wear/tamamo_no_mae_blue_magician_wear_player.mdl",
-   "name": "Tamamo no Mae Blue Magician Wear"
+   "name": "Tamamo no Mae Blue Magician Wear",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 1269812661,
@@ -10449,7 +10457,9 @@
    "batch": 9,
    "slug": "jenny",
    "mdl": "models/nia/jenny/jenny_pm.mdl",
-   "name": "jenny_pm"
+   "name": "jenny_pm",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 963142080,
@@ -10809,11 +10819,12 @@
    "id": 1861614878,
    "title": "Spinel - Steven Universe The Movie (Playermodels and Ragdolls)",
    "author": "Estefanoida™",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "spinel",
    "mdl": "models/estefanoida/steven_universe/spinel/spinel_pm.mdl",
-   "name": "spinel_pm"
+   "name": "spinel_pm",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 1120572784,
@@ -14851,7 +14862,9 @@
    "batch": 10,
    "slug": "appearance_miku_default",
    "mdl": "models/player/dewobedil/vocaloid/appearance_miku/default_p.mdl",
-   "name": "Appearance Miku (Default)"
+   "name": "Appearance Miku (Default)",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 1182767918,
@@ -14921,7 +14934,9 @@
    "batch": 10,
    "slug": "appearance_miku_stroll",
    "mdl": "models/player/dewobedil/vocaloid/appearance_miku/stroll_p.mdl",
-   "name": "Appearance Miku (Stroll)"
+   "name": "Appearance Miku (Stroll)",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 466357313,
@@ -15001,7 +15016,9 @@
    "batch": 10,
    "slug": "batman",
    "mdl": "models/kryptonite/inj2_batman_jl/inj2_batman_jl.mdl",
-   "name": "[K] Batman"
+   "name": "[K] Batman",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 1542813882,
@@ -15242,11 +15259,12 @@
    "id": 2466084290,
    "title": "Mahito | Playermodel | Jujutsu no Kaisen |",
    "author": "Kuroso4",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "mahito_kuroso",
    "mdl": "models/mahito_kuroso.mdl",
-   "name": "Mahito Kuroso"
+   "name": "Mahito Kuroso",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3578348366,
@@ -16751,21 +16769,23 @@
    "id": 3783501201,
    "title": "[PM/RAGDOLL] FNaF: ANIMAIDS",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "animaid_chica_low_poly",
    "mdl": "models/player/animaids/animaid_chica_lp.mdl",
-   "name": "Animaid Chica (Low-Poly)"
+   "name": "Animaid Chica (Low-Poly)",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3783501201,
    "title": "[PM/RAGDOLL] FNaF: ANIMAIDS",
    "author": "mochi",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "animaid_foxy_low_poly",
    "mdl": "models/player/animaids/animaid_foxy_lp.mdl",
-   "name": "Animaid Foxy (Low-Poly)"
+   "name": "Animaid Foxy (Low-Poly)",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 431305857,
@@ -16781,11 +16801,12 @@
    "id": 1724104103,
    "title": "Hulk - Avengers: Endgame Playermodel",
    "author": "Kryptonite",
-   "chosen": true,
+   "chosen": false,
    "batch": 10,
    "slug": "endgame_hulk",
    "mdl": "models/kryptonite/hulk_endgame/hulk_endgame.mdl",
-   "name": "[K] Endgame: Hulk"
+   "name": "[K] Endgame: Hulk",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3738396884,
@@ -17474,7 +17495,7 @@
    "id": 0,
    "title": "League of Legends - Amumu",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_amumu",
    "mdl": "lol_amumu.npz",
@@ -17484,7 +17505,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "mode": "ownall",
-   "scale": 1.25
+   "scale": 1.25,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -18429,7 +18451,9 @@
    "fbx": "C:/source1/playermodels/league of legends/mel.glb",
    "url": "https://modelviewer.lol/model-viewer?id=800000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 0,
@@ -18566,7 +18590,7 @@
    "id": 0,
    "title": "League of Legends - Nidalee",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_nidalee",
    "mdl": "lol_nidalee.npz",
@@ -18574,7 +18598,8 @@
    "fbx": "C:/source1/playermodels/league of legends/nidalee.glb",
    "url": "https://modelviewer.lol/model-viewer?id=76000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -18653,7 +18678,7 @@
    "id": 0,
    "title": "League of Legends - Poppy",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_poppy",
    "mdl": "lol_poppy.npz",
@@ -18663,7 +18688,8 @@
    "note": "League of Legends model: private testing only",
    "mode": "ownall",
    "scale": 1.25,
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -18677,7 +18703,9 @@
    "fbx": "C:/source1/playermodels/league of legends/pyke.glb",
    "url": "https://modelviewer.lol/model-viewer?id=555000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 0,
@@ -19083,13 +19111,15 @@
    "fbx": "C:/source1/playermodels/league of legends/talon.glb",
    "url": "https://modelviewer.lol/model-viewer?id=91000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 0,
    "title": "League of Legends - Taric",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_taric",
    "mdl": "lol_taric.npz",
@@ -19099,7 +19129,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "fold_bones": "(J|L|R)_Cape.*",
-   "fold_dir": "down"
+   "fold_dir": "down",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -19255,7 +19286,7 @@
    "id": 0,
    "title": "League of Legends - Vayne",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_vayne",
    "mdl": "lol_vayne.npz",
@@ -19263,13 +19294,14 @@
    "fbx": "C:/source1/playermodels/league of legends/vayne.glb",
    "url": "https://modelviewer.lol/model-viewer?id=67000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
    "title": "League of Legends - Veigar",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_veigar",
    "mdl": "lol_veigar.npz",
@@ -19279,7 +19311,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "mode": "ownall",
-   "scale": 1.25
+   "scale": 1.25,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -19386,7 +19419,7 @@
    "id": 0,
    "title": "League of Legends - Wukong",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_wukong",
    "mdl": "lol_wukong.npz",
@@ -19396,7 +19429,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "mode": "ownall",
-   "scale": 1.25
+   "scale": 1.25,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -19458,7 +19492,7 @@
    "id": 0,
    "title": "League of Legends - Yone",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_yone",
    "mdl": "lol_yone.npz",
@@ -19466,7 +19500,8 @@
    "fbx": "C:/source1/playermodels/league of legends/yone.glb",
    "url": "https://modelviewer.lol/model-viewer?id=777000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -19891,7 +19926,9 @@
    "mdl": "models/player/custom_player/kolka/marci/marci.mdl",
    "name": "Marci(Dota 2)",
    "url": "https://gamebanana.com/mods/444633",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": "gb402587",
@@ -20421,7 +20458,9 @@
    "mdl": "models/player/custom_player/ventoz/azur_lane/prinz_eugen.mdl",
    "name": "Prinz Eugen Azur Lane Crosswave",
    "url": "https://gamebanana.com/mods/172015",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": "gb405406",
@@ -20598,14 +20637,15 @@
    "id": "gb426276",
    "title": "Karma(League of Legends Wild Rift)",
    "author": "Wcsnik",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "karma",
    "mdl": "models/player/custom_player/wcsnik/lol_wr/karma/default/v1.mdl",
    "name": "Karma(League of Legends Wild Rift)",
    "url": "https://gamebanana.com/mods/426276",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": "gb171590",
@@ -21570,14 +21610,15 @@
    "id": "gb171720",
    "title": "Samus Aran (Zero Suit)",
    "author": "Voikanaa",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "samus_aran",
    "mdl": "models/player/samus/samus.mdl",
    "name": "Samus Aran (Zero Suit)",
    "url": "https://gamebanana.com/mods/171720",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": "gb171724",
@@ -22650,7 +22691,9 @@
    "slug": "call_of_duty_modern_wa_2",
    "mdl": "models/kyo/ghost_azrael_pm.mdl",
    "name": "Call Of Duty : Modern Warfare 2019 - Ghost Azrael [Playermodel]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 2719416418,
@@ -22963,7 +23006,9 @@
    "slug": "amanda_young_dead_by_day",
    "mdl": "models/players/mj_dbd_pig_2.mdl",
    "name": "Amanda Young (The Pig) - Dead by Daylight - [Ragdoll/NPC/PM]",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "swing": false,
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
   },
   {
    "id": 2897013109,
@@ -22993,13 +23038,14 @@
    "id": 1260682890,
    "title": "Meg Thomas - Dead by Daylight - [Ragdoll/NPC/PM]",
    "author": "cassius",
-   "chosen": true,
+   "chosen": false,
    "batch": 13,
    "looked_at": 13,
    "slug": "mj_dbd_meg_e",
    "mdl": "models/players/mj_dbd_meg_e.mdl",
    "name": "Meg Thomas - Dead by Daylight - [Ragdoll/NPC/PM]: mj_dbd_meg_e",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 2535456936,
@@ -23289,7 +23335,7 @@
    "id": 3785837497,
    "title": "Robo-Ky (PM) from guilty gear strive",
    "author": "Steam user 76561199076368667",
-   "chosen": true,
+   "chosen": false,
    "batch": 15,
    "looked_at": 15,
    "slug": "ggst_robo_ky",
@@ -23298,7 +23344,8 @@
    "mode": "ownarms",
    "drop_materials": [
     "7_+Head.5_1"
-   ]
+   ],
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 3742562840,
@@ -24823,27 +24870,29 @@
    "id": "gb172001",
    "title": "Hoppou [From Kantai Collection]",
    "author": "Monsterak",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "hoppou",
    "mdl": "models/player/custom_player/bbs_93x_net_2015/hoppou/update_2015_12_27/hoppou.mdl",
    "name": "Hoppou [From Kantai Collection]",
    "url": "https://gamebanana.com/mods/172001",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": "gb397455",
    "title": "Rize (from tokyo ghoul)",
    "author": "kolkazadrot",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "rize",
    "mdl": "models/player/custom_player/kolka/rize/rize.mdl",
    "name": "Rize (from tokyo ghoul)",
    "url": "https://gamebanana.com/mods/397455",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": "gb171650",
@@ -25125,14 +25174,15 @@
    "id": "gb320979",
    "title": "hachishaku sama",
    "author": "Angel Queen",
-   "chosen": true,
+   "chosen": false,
    "batch": 16,
    "looked_at": 16,
    "slug": "hachishaku_sama",
    "mdl": "models/player/custom_player/angelqueen_models/hachishaku_sama/hachishaku_sama_zombie-2.mdl",
    "name": "hachishaku sama",
    "url": "https://gamebanana.com/mods/320979",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "skip_reason": "re-review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": "gb171668",

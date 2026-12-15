@@ -1263,11 +1263,15 @@ JIGGLE_CURL = 190.0
 # less than a tail (SWING_CURL over the whole chain, SWING_ROOT at the root) so hair stays off the face and capes off the legs.
 JIGGLE_SWING = os.environ.get('PM_JIGGLE_SWING', '1') != '0'
 SWING_MIN = 8                    # skinned vertices (Naruto's headband straps are small)
-SWING_KEY = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|skirt|scarf|strap|string|ribbon|streak|tassel|antenna|tail')
+SWING_KEY = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|cloth|skirt|scarf|strap|string|ribbon|streak|tassel|antenna|tail')
 SWING_DUP = re.compile(r'^[A-Za-z_]+\d?\.\d{3}$')       # spine_1.001 ... (antimage's tails), pelvis.001 ...
 SWING_CURL = 80.0
 SWING_ROOT = {'angle_limit': '20.0'}
-SWING_NAME = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|coat|skirt|scarf|strap|string|ribbon|band|antenna|streak|sash|tassel|'
+# long hair and ponytails held out straight back still ("hair ... mostly just needs to go down more - sticking straight back", Syndra;
+# DJ Sona's streaks, Miss Fortune, skink52's re-review 16 Dec 2026): they may bend further to hang
+HAIR_CURL = 150.0
+HAIR_ROOT = {'angle_limit': '35.0'}
+SWING_NAME = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|cloth|coat|skirt|scarf|strap|string|ribbon|band|antenna|streak|sash|tassel|'
                         r'chain|belt_?hang|robe|dress|tail|ear_?(tip|end)|^(bone|joint|head|head1)[ ._]?\d+([._]\d+)?$|^bone$')
 SWING_NOT = re.compile(r'(?i)breast|butt|boob|chest|weapon|ik_|driver|jnt|lean_root|cam_|forward|twist|buffbone|_loc$|knee|elbow|ankle|clav|'
                        r'pelvis|scapula|trapez|dorsi|mouth|nose|face|eye|jaw|lid|brow|lip|cheek|teeth|tongue|finger|toe|thumb|root|armor|pouch|holster')
@@ -1850,7 +1854,7 @@ def hit_floor(txt, stock_txt):
     return grown(hi), round(hi, 3)
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0):
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -1961,7 +1965,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     # ponytails stay as modelled, stiff on the head: the aim joint and the jiggle bone both looked wrong (skink52 in game 16 Dec 2026:
     # "the hair ponytail is no good, i think just keep it stiff as it was at first"). Tails: a jiggle chain (PM_JIGGLE) or the aim joint.
     groups = [('T', getattr(conv, 'tail_share', None), 'pelvis', TAIL_DROOP)]
-    if shadow and JIGGLE and JIGGLE_SWING: groups += swing_groups(conv, t)
+    if shadow and JIGGLE and JIGGLE_SWING and swing_ok: groups += swing_groups(conv, t)    # catalog "swing": false keeps hair and capes as modelled
     for c, ts, host, droop in groups:
         if not (shadow and ts is not None and ((ts > 0.5).sum() >= HAIR_MIN if c == 'T' else (ts > 0.2).sum() >= SWING_MIN) and host in t.W): continue
         VV = np.asarray(V, float); tv = VV[ts > (0.5 if c == 'T' else 0.2)]; hp = t.W[host][1]
@@ -1985,7 +1989,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                     chain.append((pb, jig_name(conv.names[pb]), q if q >= 0 else None, [float(x) for x in conv.move(conv.T[pb][None], conv.tr_by_bone[pb], conv.girth)[0]]))
                     have.add(pb); pb = q
             jig[c] = {'host': host, 'chain': chain}
-            if c != 'T': jig[c].update(curl=SWING_CURL, root=SWING_ROOT)
+            if c != 'T':
+                hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak', conv.names[chain[0][0]]))
+                jig[c].update(curl=HAIR_CURL if hairy else SWING_CURL, root=HAIR_ROOT if hairy else SWING_ROOT)
             for i in np.nonzero(ts > 0)[0]:
                 acc = {}
                 for j_, w in weights[i]: acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])

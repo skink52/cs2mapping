@@ -13,7 +13,7 @@ Poses: frames of CS2's full-body clips (rifle idle, crouch walk, in air) and the
 Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
 is stored in the repo.
 """
-import json, os, sys, time
+import json, os, re, sys, time
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -132,9 +132,36 @@ def skin_transforms(B, par, pose):
                 k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
                 M = np.eye(3) + sn * K + (1 - cs) * K @ K
             S[j] = (M, pos - M @ tb)
+        elif j.startswith('gmJ_') and par[j] in S:
+            # jiggle joint (gmod2cs2 add_jiggle): CS2 swings it as cloth in game. Here it settles the way gravity pulls it, each joint
+            # turning from where its parent carries it towards straight down by JIG_SAG of the gap, at most its vmdl angle_limit;
+            # while running (_G['move']) "down" leans back, as the chain trails (skink52 16 Dec 2026: "the jiggle bones don't move
+            # in the preview, so we need a way to simulate that for review")
+            Rb, tb = B[j]; A, b = S[par[j]]; pos = A @ tb + b
+            u = A @ Rb[:, 0]; g = np.array([-JIG_LAG if _G.get('move') else 0.0, 0.0, -1.0]); g /= np.linalg.norm(g)
+            k = np.cross(u, g); sn = np.linalg.norm(k)
+            ang = np.arctan2(sn, float(u @ g)); th = min(np.radians(_G.get('jig', {}).get(j, 30.0)), ang * JIG_SAG)
+            if sn < 1e-9 or th <= 0: M = A
+            else:
+                k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+                M = (np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K) @ A
+            S[j] = (M, pos - M @ tb)
         elif par[j] in S: S[j] = S[par[j]]
         else: S[j] = (np.eye(3), np.zeros(3))
     return S
+
+
+JIG_SAG, JIG_LAG = 0.85, 0.8      # share of the gap to "down" a jiggle joint gives up (within its limit); backward lean of "down" when running
+
+
+def jiggle_limits(vmdl):
+    """{gmJ_ joint: angle_limit} from the model's JiggleBoneList"""
+    if not os.path.exists(vmdl): return {}
+    t = open(vmdl, encoding='utf-8', errors='replace').read(); out = {}
+    for blk in re.findall(r'_class = "JiggleBone"(.*?)\}', t, re.S):
+        n = re.search(r'jiggle_root_bone = "([^"]+)"', blk); a = re.search(r'angle_limit = ([0-9.]+)', blk)
+        if n: out[n.group(1)] = float(a.group(1)) if a else 30.0
+    return out
 
 
 def posed(part, pose):
@@ -407,6 +434,7 @@ def anim(parts, run, out):
     """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
     of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
     root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], _G.get('cz', 36.0)])
+    _G['move'] = True
     tiles = [tile(posed_all(parts, f), VIEWS['side'], centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
     pp = posed_all(parts, run[0])
     tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
@@ -414,6 +442,7 @@ def anim(parts, run, out):
     for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
     im.save(out + ".tmp", "JPEG", quality=76); os.replace(out + '.tmp', out)
     run_gif(parts, run, centre, out.replace('_anim.jpg', '_run.gif'))
+    _G['move'] = False
 
 
 def run_gif(parts, run, centre, out):
@@ -458,6 +487,7 @@ def one(job):
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
         sj = body_path(addon, slug).replace('_body.dmx', '_shadow.json')
         _G['left'] = json.load(open(sj)).get('left_shares', {}) if os.path.exists(sj) else {}
+        _G['jig'] = jiggle_limits(body_path(addon, slug).replace('_body.dmx', '.vmdl')); _G['move'] = False
         top = max(float(posed(p, _G['poses'][0][1])[0][:, 2].max()) for p in parts)
         _G['cz'] = min(36.0, 0.5 * top)          # short models (Ziggs, 40 u): frame round their middle, not above their heads
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
