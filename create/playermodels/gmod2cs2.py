@@ -1542,7 +1542,7 @@ def hit_floor(txt, stock_txt):
     return grown(hi), round(hi, 3)
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=()):
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -1605,6 +1605,13 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         if n_sub: log('   . %d triangles added along low-poly limbs (twist spread)' % n_sub)
     else: n_sub = 0
     d = os.path.join(out, MODEL_DIR, slug); os.makedirs(d, exist_ok=True)
+    if head_yaw:          # catalog "head_yaw": the source's head is turned (Ashe, 30 deg): the head's skin turned back about the head joint
+        V, N = np.array(V, float), np.array(N, float)
+        hw = np.array([sum(w for j, w in ws if j.lower().startswith('head')) for ws in weights])
+        o = t.W['head_0'][1]
+        for i in np.nonzero(hw > 0)[0]:
+            a_ = np.radians(head_yaw) * hw[i]; c_, s_ = np.cos(a_), np.sin(a_); Rz = np.array([[c_, -s_, 0], [s_, c_, 0], [0, 0, 1]])
+            V[i] = Rz @ (V[i] - o) + o; N[i] = Rz @ N[i]
     sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
                               joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,

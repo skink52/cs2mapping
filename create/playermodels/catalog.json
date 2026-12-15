@@ -17499,7 +17499,8 @@
    "fbx": "C:/source1/playermodels/league of legends/ashe.glb",
    "url": "https://modelviewer.lol/model-viewer?id=22000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "head_yaw": 30.0
   },
   {
    "id": 0,
