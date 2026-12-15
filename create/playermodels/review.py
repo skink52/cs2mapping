@@ -44,12 +44,12 @@ sys.path.insert(0, HERE)
 import fetch  # noqa: E402
 
 VERDICTS = {
+    'shadow': 'Shadow build best',     # the GMod-proportions build (gmod2cs2 mode "shadow"): button 1 from 16 Dec 2026 (skink52)
     'good': 'Good fit',
     'redo': 'Bad fit - redo',
     'usable': 'Bad fit, model type - usable',
     'unusable': 'Bad fit, model type - unusable',
     'keepold': 'Old build better - keep old',
-    'shadow': 'Shadow build best',     # the GMod-proportions build (gmod2cs2 mode "shadow"), 15 Dec 2026
 }
 # problems a reviewer can tick (several per model): counted by --summary, so a common one gets a converter fix
 TAGS = {

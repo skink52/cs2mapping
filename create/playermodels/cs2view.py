@@ -114,6 +114,12 @@ def skin_transforms(B, par, pose):
             Rw = S[j[3:]][0] @ Rx @ (Rx.T @ Rb)                       # world turn = the CS2 joint's posed turn x bind offset
             A, b = S[par[j]]; pos = A @ tb + b
             M = Rw @ Rb.T; S[j] = (M, pos - M @ tb)
+        elif j.startswith('gmL_') and j[4:] in _G.get('left', {}) and all(x in S for x in ('gm_' + j[4:], 'gm_hand_R', 'gm_hand_L')):
+            # left-arm leaf (gmod2cs2 LEFT_ELBOW_SHARE): its gm_ twin moved by share x the left hand's miss of the gun's grip
+            at = lambda x: S[x][0] @ B[x][1] + S[x][1]
+            sh = _G['left'][j[4:]]; Rb, tb = B[j]
+            pos = at('gm_' + j[4:]) + sh * (pose['hand_L'][1] + at('gm_hand_R') - pose['hand_R'][1] - at('gm_hand_L'))
+            M = S['gm_' + j[4:]][0]; S[j] = (M, pos - M @ tb)
         elif par[j] in S: S[j] = S[par[j]]
         else: S[j] = (np.eye(3), np.zeros(3))
     return S
@@ -418,6 +424,8 @@ def one(job):
         dm = dmx9.DMX.load(body_path(addon, slug))
         nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
+        sj = body_path(addon, slug).replace('_body.dmx', '_shadow.json')
+        _G['left'] = json.load(open(sj)).get('left_shares', {}) if os.path.exists(sj) else {}
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
         if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
         if SITE:

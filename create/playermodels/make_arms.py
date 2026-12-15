@@ -60,7 +60,8 @@ def load(body):
     ids = np.array(vd['blendindices$0']).reshape(n, jc)
     w = np.array(vd['blendweights$0']).reshape(n, jc)
     # shadow-mode bodies (gmod2cs2 mode "shadow") are skinned to gm_<joint>: first person runs on CS2's own joint names
-    to_cs = np.array([jl.index(j[3:]) if j.startswith('gm_') and j[3:] in jl else i for i, j in enumerate(jl)])
+    base = lambda j: j[4:] if j.startswith('gmL_') else j[3:] if j.startswith('gm_') else None     # gmL_: the left arm's leaves
+    to_cs = np.array([jl.index(base(j)) if base(j) in jl else i for i, j in enumerate(jl)])
     ids = to_cs[ids]
     return dm, mesh, vd, jc, jl, ids, w
 

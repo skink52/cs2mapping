@@ -395,10 +395,15 @@ agent_smith, lbpp_mr_freeze) in `E:\offload\playermodels_shadow`, compiled into 
 In-game check: `INGAME_LIB=<game>\csgo_addons\pm_shadow_test INGAME_MODELS=<the 8 slugs> python ingame.py setup`.
 In game (skink52, 16 Dec 2026): CS2 runs the orient constraints; all 8 looked right, the L4D2-style ones exact. The gun stayed in
 CS2's hidden hand, so it floated off short or long-armed models (Peter Griffin).
-Gun fix (compiled, in-game check pending): a `gm_wpn` joint under root_motion, Point-constrained to `wpn + gm_hand_R - hand_R`
+Gun fix (in game OK, skink52 16 Dec 2026): a `gm_wpn` joint under root_motion, Point-constrained to `wpn + gm_hand_R - hand_R`
 (input weights 1, 1, -1) and Orient-constrained to `wpn`; the vmdl's `weapon` attachment moves from `wpn` to `gm_wpn`. If CS2 normalises
 the Point weights differently, the gun will be visibly off, and only the vmdl text needs changing.
-The left hand still sits where its own arm puts it: `cs2view.py` reports the gap (`left_hand_gap`, u) per shadow model for the site.
+Left hand (16 Dec 2026, compiled, not seen in game): with the gun on the visible right hand, the visible left hand missed the fore grip
+by the arm-length difference (Faith: 4.8 u past it, through the far side of the gun, seen in game; Peter Griffin 8.8 u short; 4 of the
+8 trial models over 2.5 u). Below the shoulder the left arm's skin now rides leaf joints `gmL_<joint>`, each Point-constrained to its
+`gm_` twin plus share x the miss (`LEFT_ELBOW_SHARE` 0.4 at the elbow, 1 at the hand and fingers) and Orient-constrained to its CS2
+joint; leaves, so it doesn't matter whether CS2 carries a constrained joint's children. Shares go to `<slug>_shadow.json` for the previews.
+`left_hand_gap` in `cs2view.py`'s info is the stretch the arm takes.
 
 Review site layout (16 Dec 2026): three builds per model (NEW warp, SHADOW, OLD), each with the run loop (6 frames + 8 turntable angles),
 first-person hands (`fpview.py`; `make_arms.py` reads shadow bodies by moving CS2's joints onto their `gm_` twins), and one strip of

@@ -55,7 +55,7 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <main><p id="help">Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
 skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
 the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
-(the orange block is a stand-in rifle), and the Garry's Mod original. Pick a verdict (keys 1-6, arrows to move), tick any problems you see, and
+(the orange block is a stand-in rifle; on the shadow build the gun rides the visible right hand and the left hand is pulled onto it), and the Garry's Mod original. Pick a verdict (keys 1-6, arrows to move; 1 = the shadow build is best), tick any problems you see, and
 add a note when something is wrong. Models whose pictures changed most come first.
 <b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
@@ -99,7 +99,7 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
  const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
- const B=m.b||{},gap=m.gap==null?'':' - left hand '+m.gap+' u off the gun'+(m.gap>3?' <span class="warn">(needs the hand fix)</span>':'');
+ const B=m.b||{},gap=m.gap==null?'':' - left arm stretched '+m.gap+' u to reach the gun'+(m.gap>4?' <span class="warn">(check the arm)</span>':'');
  document.getElementById('pics').innerHTML='<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
  +'<h3 class="meta">First-person hands (rifle, pistol, knife idle)</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).fp,l)).join('')
  +'<h3 class="meta">Crouch, look up, look down, neck from the side and behind</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).strip,l)).join('')

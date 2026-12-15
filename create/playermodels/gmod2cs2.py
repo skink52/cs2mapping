@@ -986,6 +986,91 @@ def shadow_joints(t, weights):
     return [j for j in t.order if j in need]
 
 
+# The left hand on the gun (16 Dec 2026). The gun rides the visible right hand (gm_wpn), but the visible left arm keeps its own length,
+# so its hand misses the fore grip: Faith's longer arms (24.5 u to CS2's 22.9) put it 4.8 u past the grip, through the far side of the
+# gun (skink52 in game); Peter Griffin's short arms and wide shoulders leave it 8.8 u short. The miss is
+#     m = (hand_L + gm_hand_R - hand_R) - gm_hand_L      (where CS2's left hand is, carried with the gun, minus the visible one)
+# Below the shoulder the left arm's skin rides leaf joints gmL_<joint>, each at its gm_ twin moved by share x m (Point constraint,
+# inputs gm_<j> 1, hand_L s, gm_hand_R s, hand_R -s, gm_hand_L -s) and turned as its CS2 joint (Orient). share: the elbow
+# LEFT_ELBOW_SHARE, rising to 1 at the wrist (hand and fingers 1), the upper arm's twist joints from 0 at the shoulder. Leaves, so
+# nothing depends on whether CS2 carries a constrained joint's children along. Written to <slug>_shadow.json for the previews.
+LEFT_ELBOW_SHARE = 0.4
+LEFT_PREFIX = 'gmL_'
+
+
+def left_shares(t, order):
+    """{joint: share of the left hand's miss} for the left arm below the shoulder"""
+    J = lambda n: t.W[n][1]
+    if not all(n in t.W for n in ('arm_upper_L', 'arm_lower_L', 'hand_L')): return {}
+    up, lo = np.linalg.norm(J('arm_lower_L') - J('arm_upper_L')), np.linalg.norm(J('hand_L') - J('arm_lower_L'))
+    out = {}
+    for j in order:
+        if j.startswith('arm_upper_L_TWIST'): out[j] = LEFT_ELBOW_SHARE * float(np.clip(np.linalg.norm(J(j) - J('arm_upper_L')) / max(up, 1e-6), 0, 1))
+        elif j.startswith('arm_lower_L'):
+            out[j] = LEFT_ELBOW_SHARE + (1 - LEFT_ELBOW_SHARE) * float(np.clip(np.linalg.norm(J(j) - J('arm_lower_L')) / max(lo, 1e-6), 0, 1))
+        elif j == 'hand_L' or (j.startswith('finger_') and j.endswith('_L')): out[j] = 1.0
+    return out
+
+
+def add_left(dm, t, shares):
+    """the gmL_ leaf joints (under root_motion, bind = their gm_ twin's); returns {CS2 joint: index}"""
+    sk = dm.root['skeleton']
+    joints = {j.name: j for j in sk['jointList'] if j.type == 'DmeJoint'}
+    proto, host = joints['pelvis'], joints.get('root_motion', joints['pelvis'])
+    Rp, tp = t.stock.W[host.name]
+    out = {}
+    for j in shares:
+        R, pos = t.W[j]
+        e = Element('DmeJoint', LEFT_PREFIX + j)
+        for k, (ty, v) in proto.attrs.items(): e.attrs[k] = [ty, copy.copy(v)]
+        tr = Element('DmeTransform', LEFT_PREFIX + j)
+        for k, (ty, v) in proto['transform'].attrs.items(): tr.attrs[k] = [ty, v]
+        lp, lq = Rp.T @ (pos - tp), mat_quat(Rp.T @ R)
+        try: tr['position'] = type(proto['transform']['position'])(tuple(map(float, lp)))
+        except Exception: tr['position'] = tuple(map(float, lp))
+        try: tr['orientation'] = type(proto['transform']['orientation'])(lq)
+        except Exception: tr['orientation'] = lq
+        e['transform'] = tr; e['children'] = []
+        host['children'] = list(host['children'] or []) + [e]
+        sk['jointList'] = list(sk['jointList']) + [e]
+        out[j] = len(sk['jointList']) - 1
+    return out
+
+
+def left_constraints(t, shares):
+    """vmdl text: Point + Orient per gmL_ joint (see LEFT_ELBOW_SHARE)"""
+    out = []
+    inp = lambda b, w: '''							{
+								_class = "AnimConstraintBoneInput"
+								parent_bone = "%s"
+								weight = %.4f
+								relative_origin = [ 0.0, 0.0, 0.0 ]
+								relative_angles = [ 0.0, 0.0, 0.0 ]
+							},
+''' % (b, w)
+    for j, sh in shares.items():
+        R, pos = t.W[j]; a = mat_angles(R)
+        slave = '''							{
+								_class = "AnimConstraintSlave"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ %.6f, %.6f, %.6f ]
+								relative_angles = [ %.6f, %.6f, %.6f ]
+							},
+''' % ((LEFT_PREFIX + j,) + tuple(map(float, pos)) + a)
+        pt = inp(SHADOW + j, 1) + (inp('hand_L', sh) + inp(SHADOW + 'hand_R', sh) + inp('hand_R', -sh) + inp(SHADOW + 'hand_L', -sh) if sh > 0 else '')
+        for cls, ins in (('AnimConstraintPoint', pt), ('AnimConstraintOrient', inp(j, 1))):
+            out.append('''					{
+						_class = "%s"
+						children = 
+						[
+%s%s						]
+						up_vector = [ 0.0, 0.0, 0.0 ]
+					},
+''' % (cls, slave, ins))
+    return ''.join(out)
+
+
 def add_shadow(dm, t, order, jidx):
     """add the gm_ joints to the DMX skeleton; returns {CS2 joint: index of its gm_ joint}"""
     sk = dm.root['skeleton']
@@ -1164,6 +1249,7 @@ def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None, shad
             if c.type == 'DmeJoint': place(c, None)
     if shadow is not None:            # (template with own joints, joint order): mesh on the gm_ chain, CS2's joints left where they are
         jidx = dict(jidx); jidx.update({j: i for j, i in add_shadow(dm, shadow[0], shadow[1], jidx).items()})
+        if len(shadow) > 2 and shadow[2]: jidx.update(add_left(dm, shadow[0], shadow[2]))     # the left arm's skin on its gmL_ leaves
     fs0 = mesh['faceSets'][0]
     n = len(V); jc = vd['jointCount']
     vd['position$0'] = [tuple(map(float, x)) for x in V]
@@ -1454,7 +1540,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
                               joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,
-                              shadow=(t, sh_order) if shadow else None)
+                              shadow=(t, sh_order, left_shares(t, sh_order) if 'hand_R' in sh_order else {}) if shadow else None)
+    if shadow:
+        json.dump({'left_shares': left_shares(t, sh_order) if 'hand_R' in sh_order else {}, 'left_prefix': LEFT_PREFIX},
+                  open(os.path.join(d, slug + '_shadow.json'), 'w'), indent=1)
     if os.environ.get('GMOD_STATIC_DUMP'):   # the skinned mesh and its skeleton as a pickle: a posed static prop is made from it (IRONFRAME tools/hangar_crew.py)
         import pickle
         pickle.dump(dict(slug=slug, V=V, N=N, UV=np.asarray(UV, float), mats=mats, sets=[np.asarray(f) for f in sets], weights=weights, texs=[texs[k] for k in names],
@@ -1470,7 +1559,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         k_all = float(np.clip(t.J('head_0')[2] / max(1e-6, t.stock.J('head_0')[2]), 0.25, 1.5))
         txt = scale_all_capsules(txt, k_all)
     if shadow:
-        txt = append_constraints(txt, shadow_constraints(t, sh_order))
+        txt = append_constraints(txt, shadow_constraints(t, sh_order) + (left_constraints(t, left_shares(t, sh_order)) if 'hand_R' in sh_order else ''))
         if 'hand_R' in sh_order:                      # weapons ride gm_wpn (the visible hand), not CS2's wpn
             txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
             assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'
