@@ -1964,7 +1964,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     if shadow and JIGGLE and JIGGLE_SWING: groups += swing_groups(conv, t)
     for c, ts, host, droop in groups:
         if not (shadow and ts is not None and ((ts > 0.5).sum() >= HAIR_MIN if c == 'T' else (ts > 0.2).sum() >= SWING_MIN) and host in t.W): continue
-        VV = np.asarray(V, float); tv = VV[ts > 0.5]; hp = t.W[host][1]
+        VV = np.asarray(V, float); tv = VV[ts > (0.5 if c == 'T' else 0.2)]; hp = t.W[host][1]
         dist = np.linalg.norm(tv - hp, axis=1); root = tv[dist <= dist.min() + 2.0].mean(0)
         d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
         back = np.array([d0[0], d0[1], 0.0]); back = back / max(np.linalg.norm(back), 1e-9)
