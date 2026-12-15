@@ -250,7 +250,7 @@ const Instance = {
   FindEntitiesByName: (n) => (lookup(n) ? [lookup(n)] : []),
   GetAllPlayerControllers: () => players.filter((p) => p.connected),
   GetPlayerController: (s) => players.find((p) => p.slot === s && p.connected),
-  ServerCommand: (c) => { const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else stats.cvars[k] = v; },
+  ServerCommand: (c) => { const [k, v] = c.split(' '); if (k === 'say') stats.says.push(c.slice(4)); else if (k === 'mgstat' || (k === 'echo' && v === 'mgstat')) mgstat(c); else if (k === 'echo' && v === 'mground') { (stats.mground = stats.mground || []).push(c.slice(13)); if (process.env.MOCK_MGROUND) console.log('mground ' + c.slice(13)); } else stats.cvars[k] = v; },
   ClientCommand: () => {},
   EntFireAtTarget: ({ target, input, value }) => fireAt(target, input, value),
   EntFireAtName: ({ name, input, value }) => fireName(name, input, value),

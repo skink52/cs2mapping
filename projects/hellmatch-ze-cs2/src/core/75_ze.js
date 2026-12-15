@@ -1582,6 +1582,14 @@ class ZeRound extends RoundManager {
     if (F) for (const p of F.players.values()) if (!p.spectating && p.playerstate === 'live' && p.mo && !p.mo.removed && p.person && p.person.zeSide === side) out.push(p);
     return out;
   }
+  // the longest this escape round can run, in seconds: the level's time limit (its sidecar's time_limit, else CONFIG.ZE.TIME_LIMIT)
+  // plus the start countdown (15 Dec 2026: the CS2 round clock and the server's round hook follow it; before, the clock was a fixed
+  // 660 s, which cut the 780 s / 840 s levels short)
+  zeRoundSeconds() {
+    const b = this.base, L = b && (b.t || b.c);
+    const lim = (L && L.ze && L.ze.time_limit) || this.zcfg.timeLimitTics / TICRATE;
+    return Math.ceil(lim + this.cfg.countdownTics / TICRATE);
+  }
   // tics left on the round's ZE clock (the shortest time limit of the two arenas, from the later fight start)
   zeTimeLeftTics() {
     let limit = Infinity, started = -Infinity;

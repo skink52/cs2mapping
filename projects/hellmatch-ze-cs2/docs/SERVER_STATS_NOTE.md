@@ -1,5 +1,9 @@
 # Note for the server project (slime-mg-gm / SlimeMG): Hellmatch ZE (`mg_hellescape`)
 
+**Superseded (15 Dec 2026):** the server side is done (slime-mg-gm release server-2026-12-15, mode Zombie Escape); the current,
+complete guide for both maps is slime-mg-gm `docs/hellmatch.md`. Kept for the stat definitions below (still accurate; Survival rounds,
+added 15 Dec, send `pve_kills` and `boss_kills`).
+
 Copy this into the server project (e.g. `docs/add-a-map.md` or a task note) and apply it there. Written 19 Nov 2026 from the
 map side (cs2mapping `projects/hellmatch-ze-cs2`). Nothing in it has been tested against SlimeMG yet.
 

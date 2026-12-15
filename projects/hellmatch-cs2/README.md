@@ -10,7 +10,7 @@ Formerly "FreeDM Arena" (renamed 17 Oct 2026). Internal names (the `mg_freedm` a
 `fdm_*` entities and asset folders) were kept so existing setups and the Workshop item keep working; the map
 itself is now `mg_hellmatch`.
 
-Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3820099820
+Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3821892329
 
 > **About the code:** the code in this repository (the converter, game logic and build tools) was written by an
 > AI coding agent (Claude, by Anthropic). skink52 directed the project, tested it in CS2, did the Hammer work and

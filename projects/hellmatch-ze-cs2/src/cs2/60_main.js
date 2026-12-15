@@ -115,13 +115,15 @@ function startDoomRound() {
   // between players is across T and CT (a zombie keeps its CS2 team), so teammates are never enemies
   cvars(CONFIG.RESPAWN_CVARS_ON);
   cvars(["mp_teammates_are_enemies 0"]);
-  guard("roundtime", () => GameRules.SetRoundRemainingTime(CONFIG.ROUND_SECONDS + CONFIG.ROUND_SLACK));
+  // the CS2 round clock: at least ROUND_SECONDS, and a minute above this level's own limit (E1M4 780 s, MAP03 840 s)
+  const zeSecs = rm.zeRoundSeconds();
+  guard("roundtime", () => GameRules.SetRoundRemainingTime(Math.max(CONFIG.ROUND_SECONDS, zeSecs + 60) + CONFIG.ROUND_SLACK));
   pendingKills.length = 0;
   const n = { 2: 0, 3: 0 };
   for (const it of rm.plan) n[it.side] = it.grp.length;
   sayAll(`HELLMATCH ZE: ${rm.base.title} - T ${n[2]} vs CT ${n[3]}${rm.solo ? " (one side: survive the horde)" : ""}`);
   log(`round ${rm.roundNumber}: ze, ${rm.base.id} T ${n[2]} CT ${n[3]}${rm.solo ? " solo" : ""}`);
-  roundHook(CONFIG.ZE.TIME_LIMIT, "escape");
+  roundHook(zeSecs, "escape");
 }
 
 // tell a server plugin how long this round can run (15 Dec 2026; SlimeMG MapRound.cs): "echo mground <seconds> <mode>". echo is on

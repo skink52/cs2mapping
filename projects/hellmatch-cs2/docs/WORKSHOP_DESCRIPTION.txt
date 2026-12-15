@@ -3,7 +3,7 @@ A retro 90s-style deathmatch that runs inside one CS2 map. Up to 64 players, spl
 
 [h2]Server requirements[/h2]
 [list]
-[*]Map: mg_hellmatch. Load it by Workshop ID: host_workshop_map 3820099820. Game type Custom.
+[*]Map: mg_hellmatch. Load it by Workshop ID: host_workshop_map 3821892329. Game type Custom.
 [*]Nothing to install. The map sets its own rules while arenas run: mp_ignore_round_win_conditions, respawn on/off per mode, mp_teammates_are_enemies in free-for-all rounds, buying and money off, radar off. Set APPLY_CVARS to false in maps/scripts/freedm.js to keep your own config instead.
 [*]Plugins that get in the way: AFK managers, no-respawn plugins, spawn protection, teamkill punishment and anything that blocks scripted damage (kills are applied through the map script so the killfeed and scoreboard work).
 [*]CS2 bots play using the game's own bot AI; bot_quota fills empty slots.

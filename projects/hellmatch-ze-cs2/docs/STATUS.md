@@ -26,7 +26,10 @@ pictures), 3 game-folder files; backup backups/v015dec_mg_hellescape.20261215_13
 installed Steam description had edits the repo lacked (no "script time" line, "Discoholic." fix, licence unindented): merged
 into docs/WORKSHOP_DESCRIPTION.txt, levels list cut to one line to stay under 8 000 characters (7 912), DM15/DM26 credits added.
 Map compiled with build_maps.ps1 (1.4 min, 0 failed, vpk 2.7 MB; existing_ports.txt restored). The stylesheet failed to compile at
-first (hud.py preloaded loading shots _9/_10 for the survival levels, which have none): fixed in tools/hud.py, recompiled (0 failed). **Next:** Workshop update; playtest a Survival round
+first (hud.py preloaded loading shots _9/_10 for the survival levels, which have none): fixed in tools/hud.py, recompiled (0 failed). **Later 15 Dec:** the CS2 round clock was a fixed 660 s, which cut E1M4 (780 s) and MAP03 (840 s) rounds short: it now
+follows the level's limit (`ZeRound.zeRoundSeconds()`, + 1 min; `mp_roundtime 16`), and `echo mground` reports it (543-843 s). 30/30
+scenarios OK; script redeployed and compiled 13:51. Server guide for the manager: slime-mg-gm `docs/hellmatch.md`.
+**Next:** Workshop update; playtest a Survival round
 (`TESTING_HELLESCAPE.md`).
 **14 Dec 2026: chat commands are `!` only** (skink52: a CounterStrikeSharp server hides `/` lines from the map). The chat hook no
 longer reads `/help` as `!help`; the loading screen drops "(/HELP WORKS TOO)"; the Workshop description says `Chat commands:`. Mock
