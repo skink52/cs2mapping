@@ -3,12 +3,13 @@ game, set every joint's turn AND position (as the game does: a model's own joint
 model's body DMX (exactly what was compiled) is skinned to them. What this shows is what players see, short of the engine's IK,
 aim layers and constraints (twist bones are taken from the clip as they are).
 
-usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side,neck,neck_back] [--cpu]
+usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side,neck,neck_back] [--cpu] [--anim]
        python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
+           --anim also writes <slug>_anim.jpg: the run loop and a turntable of its paused pose (anim())
            <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view; 'neck' / 'neck_back' are close-ups of neck and
            shoulders in profile and from behind: a neck hump or stretch shows in the outline
 
-Poses: frames of CS2's full-body clips (world/rifle/_default_rifle idle_rifle, crouch walk, knife run, in-air, pistol idle, knife idle).
+Poses: frames of CS2's full-body clips (rifle idle, crouch walk, in air) and the aim layer approximated (look up, look down + left).
 Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
 is stored in the repo.
 """
@@ -25,11 +26,9 @@ SKEL = 'animation/skeletons/characters/worldmodel.vnmskel_c'
 A = 'animation/anims/world/'
 POSES = (('rifle idle', A + 'rifle/_default_rifle/idle_rifle.vnmclip_c', 0.0),
          ('crouch walk', A + 'rifle/_default_rifle/crouch_n_rifle.vnmclip_c', 0.25),
-         ('knife run', A + 'knife/_default_knife/run_n_knife.vnmclip_c', 0.0),
-         ('knife run', A + 'knife/_default_knife/run_n_knife.vnmclip_c', 0.5),
-         ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5),
-         ('pistol idle', A + 'pistol/pistol_glock/idle_glock.vnmclip+non_additive.vnmclip_c', 0.0),
-         ('knife idle', A + 'knife/_default_knife/idle_knife.vnmclip_c', 0.0))
+         ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5))      # + look up / look down (aim(), below)
+RUN = A + 'knife/_default_knife/run_n_knife.vnmclip_c'     # --anim: RUN_FRAMES of the run loop + TURN_ANGLES of its paused pose
+RUN_FRAMES, TURN_ANGLES, ANIM_W, ANIM_H = 8, 12, 280, 400
 NECK_ZOOM = 2.6      # the neck rows ('neck' = true profile, 'neck_back' = from behind, three-quarter): this much closer, centred on neck_0
 VIEWS = {'front': 200.0, 'side': 110.0, 'back': 20.0, 'profile': 90.0}     # camera yaw in degrees (model faces +X)
 TW, TH, SS = 230, 330, 2
@@ -78,10 +77,10 @@ def aim(sk, pose, pitch, yaw=0.0):
     return out
 
 
-def load_poses(poses=POSES):
+def load_poses(poses=POSES, run=False):
     import kv3bin
     base = os.path.join(CS2, 'game', 'csgo')
-    want, raw = {SKEL} | {c for _, c, _ in poses}, {}
+    want, raw = {SKEL, RUN} | {c for _, c, _ in poses}, {}
     for p, a, off, n, pre in vpk.entries(os.path.join(base, 'pak01_dir.vpk')):
         if p in want:
             with open(os.path.join(base, 'pak01_%03d.vpk' % a), 'rb') as f: f.seek(off); raw[p] = kv3bin.decode_resource(pre + f.read(n))
@@ -94,6 +93,7 @@ def load_poses(poses=POSES):
         out.append((name, decode(sk, raw[path], frac)))
     idle = out[0][1]
     out += [('look up', aim(sk, idle, -70, 0)), ('look down + left', aim(sk, idle, 70, 50))]
+    if run: return out, [decode(sk, raw[RUN], k / RUN_FRAMES) for k in range(RUN_FRAMES)]
     return out
 
 
@@ -124,7 +124,7 @@ def posed(part, pose):
 
 
 # ------------------------------------------------------------------ picture
-def draw(parts_posed, yaw, centre, scale):
+def draw(parts_posed, yaw, centre, scale, size=None):
     """orthographic tile, camera turned yaw degrees about Z, looking at centre; z-buffer, textures, alpha test"""
     w, h = TW * SS, TH * SS
     img, zb = np.full((h, w, 3), BG, np.float32), np.full((h, w), -1e9)
@@ -169,7 +169,7 @@ def draw(parts_posed, yaw, centre, scale):
                     col, s = col[on], s[on]
                 sub[m] = z[m]
                 img[y0:y1 + 1, x0:x1 + 1][m] = col[:, :3] * s[:, None]
-    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((TW, TH), Image.LANCZOS)
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize(size or (TW, TH), Image.LANCZOS)
 
 
 # ------------------------------------------------------------------ the same picture on the GPU (moderngl, OpenGL 3.3): ~100x faster
@@ -203,7 +203,7 @@ class GPU:
             self.tex[k] = (t, img)              # keep img alive so its id stays unique
         return self.tex[k][0]
 
-    def draw(self, parts_posed, yaw, centre, scale):
+    def draw(self, parts_posed, yaw, centre, scale, size=None):
         ctx, pr = self.ctx, self.prog
         w, h = TW * SS, TH * SS
         a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.cross(fwd, [0.0, 0.0, 1.0])
@@ -225,15 +225,15 @@ class GPU:
                 va.render(self.mgl.TRIANGLES); va.release(); ib.release()
             vb.release()
         im = np.frombuffer(self.fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
-        return Image.fromarray(im).resize((TW, TH), Image.LANCZOS)
+        return Image.fromarray(im).resize(size or (TW, TH), Image.LANCZOS)
 
 
-def tile(pp, yaw, centre, scale):
+def tile(pp, yaw, centre, scale, size=None):
     g = _G.get('gpu')
     if g is None and _G.get('use_gpu', True):
         try: g = _G['gpu'] = GPU()
         except Exception as e: _G['use_gpu'] = False; print('GPU unavailable, drawing on the CPU:', repr(e)[:200], flush=True)
-    return g.draw(pp, yaw, centre, scale) if g else draw(pp, yaw, centre, scale)
+    return g.draw(pp, yaw, centre, scale, size) if g else draw(pp, yaw, centre, scale, size)
 
 
 def sheet(parts, poses, out, label, views=('front', 'side')):
@@ -258,11 +258,23 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
     im.save(out + '.tmp', 'PNG'); os.replace(out + '.tmp', out)
 
 
+def anim(parts, run, out):
+    """<slug>_anim.jpg: one row of ANIM_W x ANIM_H tiles, RUN_FRAMES of the run loop (front three-quarter) then TURN_ANGLES views
+    of its first frame all the way round (from the front, turning left): the review page plays the one and spins the other"""
+    root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], 36.0])
+    tiles = [tile([posed(p, f) for p in parts], VIEWS['side'], centre, TH / 92.0, (ANIM_W, ANIM_H)) for f in run]
+    pp = [posed(p, run[0]) for p in parts]
+    tiles += [tile(pp, VIEWS['front'] + 360.0 * k / TURN_ANGLES, centre, TH / 92.0, (ANIM_W, ANIM_H)) for k in range(TURN_ANGLES)]
+    im = Image.new('RGB', (ANIM_W * len(tiles), ANIM_H))
+    for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
+    im.save(out + ".tmp", "JPEG", quality=76); os.replace(out + '.tmp', out)
+
+
 # ------------------------------------------------------------------ run
 _G = {}
 
 
-def init(poses, views, use_gpu=True): _G['poses'] = poses; _G['views'] = views; _G['use_gpu'] = use_gpu
+def init(poses, views, use_gpu=True, run=None): _G['poses'] = poses; _G['views'] = views; _G['use_gpu'] = use_gpu; _G['run'] = run
 
 
 def body_path(addon, slug): return os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
@@ -280,6 +292,7 @@ def one(job):
         nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
         sheet(parts, _G['poses'], os.path.join(out, slug + '_cs2.png'), '%s - posed by CS2\'s own clips (joint positions from the clip)' % slug, _G['views'])
+        if _G.get('run'): anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
         return slug, ''
     except Exception as e: return slug, repr(e)[:300]
 
@@ -291,7 +304,8 @@ def main():
     addon, out = a[0], a[1]
     os.makedirs(out, exist_ok=True)
     views = tuple(opt('--views', 'front,side,neck,neck_back').split(','))
-    poses = load_poses()
+    poses, run = load_poses(run=True)
+    run = run if '--anim' in a else None
     if '--stock' in a:
         tpl = os.environ.get('PM_TEMPLATE', r'C:\source1\playermodels\template')
         f = next(os.path.join(tpl, x) for x in os.listdir(tpl) if x.endswith('_thirdperson_body.dmx'))
@@ -307,7 +321,7 @@ def main():
     print('%d models, %d to draw' % (len(ids), len(todo)), flush=True)
     from concurrent.futures import ProcessPoolExecutor, as_completed
     t, bad = time.time(), 0
-    with ProcessPoolExecutor(int(opt('--jobs', 8)), initializer=init, initargs=(poses, views, '--cpu' not in a)) as ex:
+    with ProcessPoolExecutor(int(opt('--jobs', 8)), initializer=init, initargs=(poses, views, '--cpu' not in a, run)) as ex:
         for n, f in enumerate(as_completed([ex.submit(one, (s, addon, out)) for s in todo]), 1):
             slug, why = f.result()
             if why: bad += 1; print('FAILED %s: %s' % (slug, why), flush=True)

@@ -1,7 +1,7 @@
 """A review kit to hand to another reviewer (the server manager): old build against a trial rebuild, both posed by CS2, as one folder
 that opens in any browser with no server (index.html + JPEGs), zipped for a private release.
 
-usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--width 1300] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
+usage: python compare_kit.py catalog.json <tag> <out dir> [--zip] [--width 1166] [--slugs a,b] [--repo skink52/cs2mapping --issue 1]
     reads <work>/compare/old|new/<slug>_cs2.png (cs2view.py), <work>/preview/<slug>_source.png, <work>/reports_<tag>/<slug>.json
     writes <out dir>/index.html, models.js, pics/<slug>_{old,new,src}.jpg  (+ <out dir>.zip with --zip)
 
@@ -11,7 +11,7 @@ reviewer sees the same list (latest verdict per model wins). Saving needs the re
 pasted into the page and kept in that browser; reading needs none. `review.py catalog.json --compare <tag> --import-github <issue>`
 pulls the results; "Export" still saves a JSON file for --import. The kit holds pictures only (published by the review-pages workflow).
 """
-import json, os, sys, zipfile
+import json, os, shutil, sys, zipfile
 import numpy as np
 from PIL import Image
 
@@ -42,7 +42,8 @@ h1{font-size:16px;margin:0 6px 0 0} .meta{color:#9aa} button{font:inherit;paddin
 button.on{outline:3px solid #fff} .good{background:#2e6b3a}.redo{background:#7a5a1e}.usable{background:#2c5577}.unusable{background:#7a2e2e}.keepold{background:#5a3a6e}
 input,select{font:inherit;padding:7px;border-radius:6px;border:1px solid #4a5160;background:#14171c;color:#eef} #note{width:100%;box-sizing:border-box;margin-bottom:8px}
 main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px 0} img{max-width:100%;border-radius:4px;background:#2c313a}
-#help{color:#9aa;max-width:900px;line-height:1.45} #sync{font-size:12px} .warn{color:#fb8} #by{color:#bdf} #tags{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px} #tags label{cursor:pointer;color:#cdd}
+#help{color:#9aa;max-width:900px;line-height:1.45} #sync{font-size:12px} .warn{color:#fb8} #by{color:#bdf} #anim{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px} .sp{width:280px;height:400px;border-radius:4px;background-color:#2c313a;background-repeat:no-repeat;cursor:grab;touch-action:none}
+#tags{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px} #tags label{cursor:pointer;color:#cdd}
 </style></head><body>
 <header><h1 id="t">Player model review</h1><span class="meta" id="m"></span>
 <button onclick="go(-1)">&larr;</button><button onclick="go(1)">&rarr;</button><button onclick="nextTodo()">Next to do</button>
@@ -50,7 +51,7 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <span style="flex:1"></span><span id="sync" class="meta"></span><button onclick="connect()" id="cb">Sign in to save</button><button onclick="exportV()">Export</button></header>
 <header id="vb"></header>
 <main><p id="help">Each model: the <b>old</b> build (in the library now) and the <b>new</b> __TAG__ build, both posed by Counter-Strike 2's own
-animations (front, side, and close-ups of the neck and shoulders in profile and from behind), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
+animations (front, side, and close-ups of the neck and shoulders in profile and from behind), with the run animation playing above (drag to turn), and the Garry's Mod original. Pick a verdict (keys 1-5, arrows to move), tick any problems you see, and add a note when something is
 wrong (where: neck, shoulders, back, hands, feet, see-through). Models whose pictures changed most come first.
 <b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
@@ -93,8 +94,15 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  document.getElementById('by').textContent=s.verdict?(V[s.verdict]+' - '+(P[m.slug]?'you, not saved yet':(s.by||''))+(s.time?', '+s.time:'')+(s.tags&&s.tags.length?' ['+s.tags.map(t=>TAGS[t]||t).join(', ')+']':'')+(s.note?': '+s.note:'')):'';
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
- document.getElementById('pics').innerHTML=f(m.old,'OLD build (now in the library)')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
- window.scrollTo(0,0)}
+ const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
+ document.getElementById('pics').innerHTML=(m.oldA||m.newA?'<div id="anim">'+sp(m.oldA,'OLD')+sp(m.newA,'NEW')+'<div class="meta" style="max-width:260px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag either picture sideways to turn both all the way round (the paused run pose).</div></div>':'')+f(m.old,'OLD build (now in the library)')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
+ window.scrollTo(0,0);hook();frame()}
+const RUNF=8,TURN=12,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
+function frame(){const k=PL?RF:RUNF+ANG;document.querySelectorAll('.sp').forEach(e=>e.style.backgroundPosition=(-k*280)+'px 0')}
+function play(on){PL=on;clearInterval(TM);if(on)TM=setInterval(()=>{RF=(RF+1)%RUNF;frame()},110);const b=document.getElementById('pb');if(b)b.textContent=on?'Pause':'Play';frame()}
+function hook(){document.querySelectorAll('.sp').forEach(e=>{let x0=null,a0=0;e.onpointerdown=v=>{x0=v.clientX;a0=ANG;play(false);e.setPointerCapture(v.pointerId)};
+ e.onpointermove=v=>{if(x0===null)return;ANG=((a0+Math.round((v.clientX-x0)/20))%TURN+TURN)%TURN;frame()};e.onpointerup=e.onpointercancel=()=>{x0=null}})}
+play(true);
 function go(d){i=(i+d+M.length)%M.length;show()}
 function nextTodo(){for(let k=1;k<=M.length;k++){const j=(i+k)%M.length;if(!cur(M[j].slug)){i=j;show();return}}alert('Every model has a verdict.')}
 function vote(v){const n=new Date(),t=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')+' '+n.toTimeString().slice(0,5);
@@ -116,7 +124,7 @@ def main():
     if len(a) < 3: print(__doc__); sys.exit(2)
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
-    work = fetch.paths(cat)['work']; width = int(opt('--width', 1300))
+    work = fetch.paths(cat)['work']; width = int(opt('--width', 1166))
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
     cdir, prev = os.path.join(work, 'compare'), os.path.join(work, 'preview')
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
@@ -127,12 +135,16 @@ def main():
         o, w = os.path.join(cdir, 'old', s + '_cs2.png'), os.path.join(cdir, 'new', s + '_cs2.png')
         if not (os.path.exists(o) and os.path.exists(w)): continue
         io = jpg(o, os.path.join(pics, s + '_old.jpg'), width); iw = jpg(w, os.path.join(pics, s + '_new.jpg'), width)
+        anims = {}
+        for k, d in (('oldA', 'old'), ('newA', 'new')):                 # run loop + turntable sprites (cs2view.py --anim)
+            a_ = os.path.join(cdir, d, s + '_anim.jpg')
+            if os.path.exists(a_): shutil.copyfile(a_, os.path.join(pics, '%s_%s_anim.jpg' % (s, d))); anims[k] = '%s_%s_anim.jpg' % (s, d)
         src = os.path.join(prev, s + '_source.png')
         has_src = os.path.exists(src)
         if has_src: jpg(src, os.path.join(pics, s + '_src.jpg'), 560)
         r = json.load(open(os.path.join(work, 'reports_' + tag, s + '.json'), encoding='utf-8')) if os.path.exists(os.path.join(work, 'reports_' + tag, s + '.json')) else {}
         models.append(dict(slug=s, title='%s - by %s' % (it.get('title', ''), it.get('author', '')), old=s + '_old.jpg', new=s + '_new.jpg',
-                           src=s + '_src.jpg' if has_src else '', warn='; '.join(r.get('warnings', []))[:600], change=round(change(io, iw), 2)))
+                           src=s + '_src.jpg' if has_src else '', **anims, warn='; '.join(r.get('warnings', []))[:600], change=round(change(io, iw), 2)))
         if n % 100 == 0: print('%d/%d' % (n, len(items)), flush=True)
     models.sort(key=lambda m: -m['change'])
     open(os.path.join(out, 'models.js'), 'w', encoding='utf-8').write('const M=' + json.dumps(models, ensure_ascii=False) + ';\n')
