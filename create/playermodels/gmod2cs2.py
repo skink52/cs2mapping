@@ -1244,6 +1244,7 @@ def jig_settings(chain, r, J=None):
         out['pitch_stiffness'] = '%.1f' % (float(out['pitch_stiffness']) * JIGGLE_LONG_PITCH)
         out['yaw_stiffness'] = out['pitch_stiffness']        # ... and keep their spacing sideways too
         out['tip_mass'] = JIGGLE_LONG_TIP
+    if J.get('scale', 1.0) < 1.0: out['angle_limit'] = '%.1f' % max(2.0, float(out['angle_limit']) * J['scale'])
     if first and r[2] is not None and hub(r[2]):     # a branch off a hub swings at most half the gap to its nearest sibling (Ahri's
         def way(b):                                  # nine tails crossed over each other: "get the tails to not overlap as much")
             e = next(x for x in chain if x[0] == b); k_ = kids(b)
@@ -1257,6 +1258,65 @@ def jig_settings(chain, r, J=None):
 
 
 JIGGLE_CURL = 190.0
+
+
+def jig_settle(J, scale, g=(0.0, 0.0, -1.0)):
+    """[(posed point, is the chain's attachment)] of a chain settled under gravity in the bind pose: each joint turns from where its parent
+    carries it towards straight down by JIG_SAG of the gap, at most its angle_limit x scale (cs2view's preview does the same)"""
+    chain = J['chain']; by = {e[0]: e for e in chain}; kids = {}
+    for e in chain: kids.setdefault(e[2], []).append(e)
+    pts, done, todo = [], {}, list(kids.get(None, []))
+    g = np.asarray(g, float); g = g / np.linalg.norm(g)
+    while todo:
+        e = todo.pop(0); bi, nm, pb, pos = e; pos = np.asarray(pos, float)
+        if pb is None: P, R = pos, np.eye(3)
+        else:
+            Pp, Rp = done[pb]; P = Pp + Rp @ (pos - np.asarray(by[pb][3], float)); R = Rp
+        ks = kids.get(bi, [])
+        d = (np.mean([x[3] for x in ks], 0) - pos) if ks else (pos - np.asarray(by[pb][3], float) if pb is not None else np.array([0, 0, -1.0]))
+        L = np.linalg.norm(d); u = R @ (d / max(L, 1e-9))
+        lim = np.radians(float(jig_settings(chain, e, dict(J, scale=1.0))['angle_limit']) * scale)
+        k = np.cross(u, g); sn = np.linalg.norm(k); ang = np.arctan2(sn, float(u @ g)); th = min(lim, ang * 0.85)
+        if sn > 1e-9 and th > 0:
+            k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+            R = (np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K) @ R
+        done[bi] = (P, R)
+        seg = R @ (d / max(L, 1e-9)) * L
+        pts += [(P + f * seg, pb is None and f < 0.5) for f in (0.33, 0.66, 1.0)]
+        todo += ks
+    return pts
+
+
+JIG_CLEAR_MIN = 0.3
+
+
+def jig_clear_scale(J, V, N, conv):
+    """the largest share (1 .. 0.1) of a chain's swing limits at which, hanging under gravity, it stays outside the body (skin that isn't
+    on any swinging chain): a point is inside when it sits more than 1.5 u behind its nearest body vertex's surface, and at least 1 u
+    deeper than at rest"""
+    from scipy.spatial import cKDTree
+    kind = conv.chain_kind; sw = (conv.chain_W * (kind[conv.chain_B] != '')).sum(1)
+    body = sw < 0.05
+    if body.sum() < 50: return 1.0
+    Vb, Nb = V[body], N[body]; tree = cKDTree(Vb)
+    def depth(scale, g):
+        P = np.array([p for p, root in jig_settle(J, scale, g) if not root])
+        if not len(P): return np.zeros(0)
+        _, ix = tree.query(P)
+        return np.einsum('ij,ij->i', P - Vb[ix], Nb[ix])
+    rest = depth(0.0, (0, 0, -1))     # hair lying on the back in the model's own pose is not a fault: only points the swing pushes in
+    # gravity straight down and tilted 35 degrees each way: a crouching or leaning body is gravity tilted against the bind pose (Jinx's
+    # braids were clear standing and went through her thigh crouched)
+    t = np.tan(np.radians(35)); G = [(0, 0, -1), (t, 0, -1), (-t, 0, -1), (0, t, -1), (0, -t, -1)]
+    def inside(scale):
+        for g in G:
+            d = depth(scale, g)
+            if len(d) and ((d < -1.5) & (d < rest - 1.0)).any(): return True
+        return False
+    if not inside(1.0): return 1.0
+    for sc in (0.8, 0.6, 0.45):
+        if not inside(sc): return sc
+    return JIG_CLEAR_MIN               # still swings a little: a rigid braid reads as broken (Miku's twin tails clip even at x0.1)
 # Swinging parts other than tails (skink52's review, 16 Dec 2026: Miku's hair, capes on Batman/Superman/The Foundation, DJ Sona's streaks,
 # Naruto's headband straps, Kazan's strings, tails rigged with plain names): a chain of two or more bones the converter has no CS2 joint for,
 # named like hair/cape/strap or plainly numbered (bone.004, joint83, head_0.010), hung from the CS2 joint its parent follows. They bend
@@ -1992,6 +2052,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             if c != 'T':
                 hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak', conv.names[chain[0][0]]))
                 jig[c].update(curl=HAIR_CURL if hairy else SWING_CURL, root=HAIR_ROOT if hairy else SWING_ROOT)
+            if len(chain) >= 2 and c != 'T':          # (tails were tuned in game: Pur, Ahri) hanging under gravity must not pass through the body (skink52 16 Dec 2026: Jinx's braids
+                sc = jig_clear_scale(jig[c], np.asarray(V, float), np.asarray(N, float), conv)   # "go straight down and through her body")
+                if sc < 1.0:
+                    jig[c]['scale'] = sc; log('   . %s: swing limits x%.2f so it rests outside the body' % (conv.names[chain[0][0]], sc))
             for i in np.nonzero(ts > 0)[0]:
                 acc = {}
                 for j_, w in weights[i]: acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
