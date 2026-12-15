@@ -179,8 +179,11 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
         # a chain on the head or neck is the head's own (jaw, muzzle, ears): never "far out", Warwick's head sits 26 in forward of his
         # hips and the whole of it was left out (skink52 16 Dec 2026: "no head?")
         on_head = pname is not None and any(k in pname for k in ('Head', 'Neck'))
+        # a cape's top pieces sit out behind wide shoulders: Darius's R_/L_Cape_1 at 15.3 in were left out and the rest hung loose
+        # ("cape appears detached", skink52 16 Dec 2026)
+        cape = bool(re.search(r'(?i)cape|cloak|mantle', bones[r].name))
         prop = (par < 0 and (hd > 0.23 or lo[2] < -0.025 or (hi[2] < 0.25 and hi[2] - lo[2] < 0.2))) or lo[2] < -0.05 \
-            or (not on_arm and not on_head and hd > 0.38)
+            or (not on_arm and not on_head and not cape and hd > 0.38)
         if prop:
             sub = [i for i in range(len(names)) if root_of(i) == r and not mapped[i]]
             props.update(bones[i].name for i in sub)
