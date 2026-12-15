@@ -268,7 +268,7 @@ def probe_volume(box, voxel=64, group='', name='', **keys):
     c, h = box_center_half(box)
     kv = dict(StartDisabled='0', box_mins='%g %g %g' % (-h[0], -h[1], -h[2]), box_maxs='%g %g %g' % h, voxel_size='%.1f' % voxel,
               flood_fill='1', voxelize='1', light_probe_volume_from_cubemap='0', storage='-1', indoor_outdoor_level='0',
-              edge_fade_dists='0 32 0', bakenearz='2.0', bakefarz='4096.0')
+              edge_fade_dists='0 32 0', bakenearz='2.0', bakefarz=str(keys.pop('bakefarz', '4096.0')))
     if name: kv['targetname'] = name
     kv.update({k: str(v) for k, v in keys.items()})
     return ent('env_combined_light_probe_volume', c, group=group, **kv)
@@ -556,15 +556,67 @@ def dump_entities(d, path):
     return len(out)
 
 
+# entity keys that hold lengths, for scale_world: key -> how many leading numbers are lengths (None = all of them)
+SCALE_KEYS = {'range': None, 'size_params': 2, 'box_mins': None, 'box_maxs': None, 'voxel_size': None, 'speed': None,
+              'startspeed': None, 'height': None, 'wheels': None, 'fogstart': None, 'fogend': None, 'farz': None,
+              'fadelength': None, 'radius': None, 'lightsourceradius': None, 'fadedistance': None, 'skirt': None,
+              'fogstartheight': None, 'fogendheight': None, 'bakefarz': None}
+# keys that hold an area-dependent brightness: light that keeps its lumens over a room scaled by s lights it 1/s^2 brighter
+SCALE_AREA_KEYS = ('brightness_lumens',)
+
+
+def scale_world(nodes, s, keys=SCALE_KEYS, skip=lambda c: False, keep_size=lambda ep: False):
+    """Scale a finished map uniformly by s about the origin: every node's origin, every mesh's vertex positions, every model's
+    scales, the length keys in SCALE_KEYS and lumens by s^2 (so illuminance is unchanged). Texture coordinates stay, so
+    textures shrink with the faces. Children's origins are relative to their parents and scale with them. Returns counts.
+    Negative lengths (a -1 'use the default') are left alone. keep_size(entity_properties) -> True keeps that model's size
+    (a script's own props whose size the script sets: vehicles, projectiles); its origin still moves."""
+    n = {'nodes': 0, 'verts': 0, 'models': 0, 'keys': 0}
+    def num(v, lead):
+        parts = str(v).split()
+        try: vals = [float(x) for x in parts]
+        except ValueError: return v
+        out = []
+        for i, x in enumerate(vals):
+            out.append(x * s if (lead is None or i < lead) and x > 0 else x)
+        n['keys'] += 1
+        return ' '.join('%g' % x for x in out)
+    def visit(c):
+        if skip(c): return
+        o = c.get('origin')
+        if o is not None:
+            c.set('origin', c.attr('origin')[1], tuple(float(x) * s for x in o)); n['nodes'] += 1
+        md = c.get('meshData') if c.type == 'CMapMesh' else None
+        if md is not None:
+            vd = md.get('vertexData')
+            for st in (vd.get('streams') or []) if vd is not None else []:
+                if st.get('standardAttributeName') == 'position' or str(st.get('semanticName', '')).startswith('position'):
+                    a = st.attr('data'); a[2] = [tuple(float(x) * s for x in v) for v in a[2]]; n['verts'] += len(a[2])
+        if c.type == 'CMapEntity':
+            ep = props_of(c)
+            if ep is not None:
+                if ep.get('model') and not keep_size(ep):
+                    sc = c.get('scales') or (1.0, 1.0, 1.0)
+                    c.set('scales', c.attr('scales')[1] if c.attr('scales') else vmaplib.T_VEC3, tuple(float(x) * s for x in sc)); n['models'] += 1
+                for a in ep.attrs:
+                    if a[0] in keys: a[2] = num(a[2], keys[a[0]])
+                    elif a[0] in SCALE_AREA_KEYS:
+                        try: a[2] = str(int(round(float(a[2]) * s * s))); n['keys'] += 1
+                        except ValueError: pass
+        for k in c.get('children') or []: visit(k)
+    for c in nodes: visit(c)
+    return n
+
+
 def finish(d, out_path, group=None, first_run_cleanup=True, sample_classes=SAMPLE_CLASSES, drop_classes=(), keep=None,
-           keeper=None, extra_refs=(), strip_refs=(), entities_json=None):
+           keeper=None, extra_refs=(), strip_refs=(), entities_json=None, before_save=None):
     """Put vmaplib.new_children into the world and save.
     group: our vis group; its old nodes are removed first (None = remove nothing, for delta patches).
     first_run_cleanup: when the map has no node of `group` yet, drop meshes with no vis group (Hammer's default box) and unnamed
       entities of sample_classes (the addon template's samples).
     drop_classes: classes removed whatever their group (see GENERATOR_OWNS_EXAMPLE; this removes the user's own copies too).
     keep(node) -> False removes other nodes of yours (e.g. props that must always match the current build).
-    keeper: an EditKeeper. Returns {classname: count}."""
+    keeper: an EditKeeper. before_save(d): last changes to the whole map (scale_world). Returns {classname: count}."""
     world = world_of(d)
     kids = world.attr('children')
     first_run = bool(group) and first_run_cleanup and not any(c.get('customVisGroup', '') == group for c in kids[2])
@@ -584,6 +636,7 @@ def finish(d, out_path, group=None, first_run_cleanup=True, sample_classes=SAMPL
         new = keeper.filter_new(new)
         kept = keeper.adopt(kept, new)
     kids[2] = kept + new
+    if before_save is not None: before_save(d)    # e.g. scale_world(world_of(d).get('children'), s)
     counts = rewrite_refs(d, extra_refs, strip_refs)
     d.elements = [d.root]
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)

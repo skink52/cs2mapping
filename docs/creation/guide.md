@@ -197,6 +197,9 @@ API facts and patterns live in [cs_script-notes.md](../reference/cs_script-notes
 |---|---|---|
 | Props from downloaded models (Sketchfab etc.) | GLB → SMD + `csgo_complex` vmats + PNGs + convex hulls | `create/glb2cs2_multi.py` ([models.md](models.md#static-props-from-downloaded-models-glbgltf)) |
 | Procedural props with baked PBR textures | geometry + procedural shaders baked to an atlas, LODs, hulls, turntable | `create/build_prop.py`, `create/build_all_props.py` ([models.md](models.md#procedural-props-with-baked-textures)) |
+| Props from Poly Haven (CC0, photoscanned) | `create/polyhaven.py list/fetch/pack` fetches a model's glTF at 1k-8k and packs it as a GLB; then `glb2cs2_multi.py --scale <u per m>`. Use 4K for props a player sees close (furniture, boxes), 2K for hand tools under 30 cm. Credit Poly Haven in the addon even though CC0 does not require it | `create/polyhaven.py` ([models.md](models.md#static-props-from-downloaded-models-glbgltf)) |
+| Stock kit pieces chained into runs (ducts, pipes) | measure each piece's end ports from its mesh, then place pieces port to port with non-uniform scale on the straights; prop_static angles from the piece frame | Skylark generator, not in the repo (`Duct`, `round_run`, `pipe_run`, `angles_of`) |
+| Lumber on a stock trim sheet | per-face uvs picking a board strip by face width and end grain for the ends of `de_train`'s timber framing sheet | Skylark generator, not in the repo (`lumber`) |
 | Props on real CS2 textures | charts mapped to stock Valve materials with real-scale UVs | `create/stock.py` |
 | Moving parts (propellers, wheels) | split out of a mesh with the origin on the hub | `create/split_parts.py` |
 | Self-lit effect models | tracer, ring marker, gunsight, emissive vmat | `create/fx_models.py` |

@@ -210,7 +210,9 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
 - **Don't `SetModel` a spawned `prop_ragdoll`, and don't `Teleport` it** (cs2mapTTT, server crash 29 Oct 2026, read from the minidump): the crash was a
   null read inside the ragdoll's Teleport (server.dll, a loop over its bone list), called from the script's `Teleport` right after `SetModel`.
   Spawn ragdolls with the right model in the template and leave them to physics.
-- **Hiding CS2's own HUD:** `Instance.EntFireAtTarget({ target: pawn, input: "SetHUDVisibility", value: false })` (`true` brings it back). All or nothing;
+- **Hiding CS2's own HUD:** `Instance.EntFireAtTarget({ target: pawn, input: "SetHUDVisibility", value: false })` (`true` brings it back). All or nothing,
+  **the chat included** (Skylark, 15 Dec 2026: players can't read or type chat, so `!` commands go blind; Skylark now leaves CS2's HUD on
+  and covers its team bar and health box with opaque panorama plates instead);
   the map's custom HUD stays. Used in game by the Dogfight addon (`flightNativeHud`, default on after a player test: "way better"); it re-sends it on every
   spawn because a spawn can give the HUD back. It's a server-side pawn input, not a client cvar, so it shouldn't need `sv_cheats` (assumed; Dogfight's
   tests were standalone). Dogfight skips it when a server plugin owns the HUD bits. Confirmed in CS2's server.dll (29 Oct 2026 build) as a

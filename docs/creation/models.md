@@ -26,6 +26,17 @@ in Hammer, or with `resourcecompiler -i <file.vmdl>` (`run_build.bat "assets <ad
   scrolling texture becomes its own anim prop whose frames are the texture shifted `max(2, w/32)` px (≤ 32 frames), because `g_vTexCoordScrollSpeed`
   doesn't scroll in CS2. The first version remapped from the SMD material name and never animated; the 19 Oct fix (remap from the default group's path)
   is **not yet confirmed in game**.
+- **Camouflage skins baked in 3D** (Skylark, 15 Dec 2026): rasterise the body material's
+  triangles into its own colour texture so each texel knows its 3D point and normal, then evaluate the pattern (blotch, splinter
+  Voronoi, digital blocks, stripes, two-tone) at that point. The camo runs on across UV seams, which a pattern drawn in UV space never
+  does. Paint only the outside skin: splat the body's points (and the canopy glass, as an occluder) into depth buffers from ~96
+  directions spread over a sphere, and a texel seen from one of them is outside; cockpit tubs and intake ducts keep their texture.
+  Keep the original's fine detail by multiplying in its brightness over its 3 px blur (panel lines, stencils), and leave saturated
+  markings, near black and bare metal alone. Traps met on four Sketchfab aircraft: some faces have flipped normals (make the
+  facing test two sided, or an inner tail fin stays factory grey), some UVs sit outside 0..1 (wrap each triangle back
+  into its tile), and the metalness map can sit at 0.3 to 0.5 over the whole skin (only above 0.6 is bare metal; write a
+  metalness map with the painted skin at ~0 so the paint isn't shiny). One `MaterialGroup` per camo remaps the body vmat only.
+  Simulated (point-splat previews); not seen in game.
 - The material-side alternative, `F_TEXTURE_ANIMATION` strips (Space Racer flames; `voxel.flame_frames`): keys in
   [cs2-gotchas](../reference/cs2-gotchas.md#lighting-materials-and-rendering); untested in CS2.
 
@@ -45,6 +56,10 @@ in Hammer, or with `resourcecompiler -i <file.vmdl>` (`run_build.bat "assets <ad
 - **Moving parts** (propellers, wheels): `python3 create/split_parts.py <model.smd> --name prop --axis x --min 120` moves every connected piece beyond the
   threshold into `<model>_prop.smd/.vmdl` with the origin on the hub, writes the hub offset to JSON, and keeps the unsplit SMD so re-runs are idempotent.
   The script places the part at body origin + hub rotated by the body's angles and spins it.
+- **Placing converted Poly Haven models by script** (Skylark, Dec 2026; worked out from the files, not yet seen in game): read the bounds
+  from the render SMD, not the `.json` beside it (the json bounds disagreed with the mesh for some models, e.g. `wall_clock`). A converted
+  vertex `(sx, sy, sz)` sits at `(-sy, sx, sz)` in the model's own frame, and Poly Haven fronts face -y there, so the yaw that turns a front
+  to face `(fx, fy)` is `atan2(fy, fx) + 90`. At `--scale 4000` (u per metre) Poly Haven furniture is life size next to 1 cm = 40 u toys.
 - Record the source and licence in the vmdl comment and the addon's `CREDITS.md`.
 
 ## Hard-surface materials (mechs, vehicles, armour)
@@ -56,10 +71,6 @@ Learned on IRONFRAME's 20 GMod mech ports and 4 Tripo mechs (Nov 2026); tool: `c
   metalness 1, crevices rougher. Use the source's own masks when there are any (phong exponent maps, normal-map-alpha or base-alpha env-map masks):
   they are better than anything derived, but their absolute levels differ between packs, so stretch them to their own contrast and spread roughness
   about +-0.15 around the paint value.
-- **Placing converted Poly Haven models by script** (Skylark, Dec 2026; worked out from the files, not yet seen in game): read the bounds
-  from the render SMD, not the `.json` beside it (the json bounds disagreed with the mesh for some models, e.g. `wall_clock`). A converted
-  vertex `(sx, sy, sz)` sits at `(-sy, sx, sz)` in the model's own frame, and Poly Haven fronts face -y there, so the yaw that turns a front
-  to face `(fx, fy)` is `atan2(fy, fx) + 90`. At `--scale 4000` (u per metre) Poly Haven furniture is life size next to 1 cm = 40 u toys.
 - **What Valve's props use** (decompiled with `tools/vmatc.py`; feature list from `shaders_pc_dir.vpk` `csgo_complex_pc_50_features.vcs`): per-pixel
   `TextureMetalness` + `F_METALNESS_TEXTURE`, `TextureRoughness`, `TextureAmbientOcclusion` with `g_flAmbientOcclusionDirectDiffuse/Specular "0.000"`
   (AO darkens indirect light only, so put a little AO into the albedo as well), `F_TINT_MASK` + `TextureTintMask` (the dust car wreck): the model tint
