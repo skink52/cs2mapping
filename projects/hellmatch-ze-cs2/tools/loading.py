@@ -125,7 +125,7 @@ def overview_screen(radar_img):
     y = 440
     paste_text(base, 'ZOMBIE ESCAPE', 110, y, 5, gold); y += 80
     for line in ['T AND CT EACH RUN A COPY OF THE LEVEL', 'FIRST TEAM OUT WINS', '', 'TIMED HOLDS, A BOSS STAGE,', 'A LAST STAND AT THE EXIT', '',
-                 'THE DEAD COME BACK AS IMPS,', 'FLESH WORMS AND DEADFLARES', 'TO HUNT THE OTHER TEAM', '',
+                 'THE DEAD RISE AS A RANDOM DEMON:', 'IMP, FLESH WORM OR DEADFLARE,', 'TO HUNT THE OTHER TEAM', '',
                  'SURVIVAL ROUNDS: EVERYONE VS', 'WAVES OF MONSTERS AND A BOSS']:
         if line: paste_text(base, line, 110, y, 3, white)
         y += 38

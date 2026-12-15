@@ -534,6 +534,9 @@ function arenaLines(a, now) {
   return m;
 }
 
+// the rising line per class (fixed text, so tools/hud_strings.py draws each as one picture); an unknown class gets the plain one
+const ZE_RISING_AS = { IMP: "RISING AS AN IMP", DEMON: "RISING AS A DEMON", LOSTSOUL: "RISING AS A LOST SOUL" };
+
 function infoFor(pe, now) {
   const spectating = pe.status === "spectating" && pe.spec;
   // a spectator sees the arena they are watching (after E / jump that can be another one than their own)
@@ -557,8 +560,8 @@ function infoFor(pe, now) {
     const rising = me.playerstate !== "live" || !me.mo;
     const offer = a.ze && a.ze.offer && a.ze.bossEligible(me);
     const recent = me.message && a.leveltime - me.messageTime < 4 * TICRATE;   // who killed them stays readable
-    // while dead / rising: the class of the next body, R (or right click) cycles it (F goes back)
-    if (rising) { spec = "CLASS: " + c.name + "  [R] NEXT"; if (!recent) msg = "RISING AS A ZOMBIE..."; }
+    // while dead / rising: the class of the next body (random each life, chosen by the core)
+    if (rising) { spec = ZE_RISING_AS[c.key] || "RISING AS A ZOMBIE"; if (!recent) msg = "RISING AS A ZOMBIE..."; }
     else spec = c.name + "  " + c.ability + (me.zcd > 0 ? " " + (me.zcd / TICRATE).toFixed(1) + "S" : " READY");
     if (pe.zeBannerUntil > now) msg = "YOU ARE A ZOMBIE - HUNT THE " + ZE_SIDE_NAME[a.zeSide] + " HUMANS";
     else if (pe.zeClassUntil > now && !rising && !c.boss) msg = "YOU ARE " + (c.key === "IMP" ? "AN " : "A ") + c.name + " - MOUSE2 / R: " + c.ability;

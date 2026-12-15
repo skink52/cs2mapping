@@ -4,8 +4,9 @@ Zombie escape for Counter-Strike 2, built on Hellmatch: Freedoom levels rebuilt 
 
 - **Two teams, two copies of the level.** T and CT each run their own copy of the same Freedoom level at the same time.
 - **Stages.** Hold zones while gates open, kill the stage guardian, then hold the exit. The first team to escape wins.
-- **Dying turns you.** A human who dies rises as a demon (serpentipede, flesh worm or deadflare) in the *other* team's
-  copy, and hunts them alongside the level's own monsters.
+- **Dying turns you.** A human who dies rises as a demon in the *other* team's copy, and hunts them alongside the level's
+  own monsters. You rise as a random demon each time (serpentipede, flesh worm or deadflare, never the same one twice in a
+  row), with a demon-mask face on the status bar.
 - Levels (a different one each round until all have been played), four stages each (six on the two long levels):
   - **Hydroelectric Plant** (Freedoom MAP01): hold the floodgate, hold the pump station, the turbine guardian (pain lord), escape
     through the flooded cave.
@@ -36,6 +37,8 @@ Zombie escape for Counter-Strike 2, built on Hellmatch: Freedoom levels rebuilt 
 - Playtest fixes (round 4): the deadflare floats like the monster; demons respawn only where they can walk to the humans
   and get through doors (stage files: spawns out of a sealed pit, route doors held open); a softer red damage flash; demon
   players pass through each other and through monster demons.
+- 16 Dec 2026: no more class choice while rising: each life is a random demon, different from the last; a demon-mask status
+  face while you are a demon; fewer demons appear behind walls or in parts of the level the humans can't reach yet.
 
 Controls: Hellmatch's (WASD, mouse, E/Space to use, R / Mouse 2 next weapon, F previous weapon). As a demon, Mouse 1 attacks
 (claw / bite) and Mouse 2 or R uses the ability (fireball / lunge / dash, with a cooldown shown on the HUD).

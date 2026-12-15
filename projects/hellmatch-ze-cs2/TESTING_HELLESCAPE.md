@@ -87,7 +87,11 @@ Load: `map mg_hellescape` from the tools build, then `bot_add` a few times (or `
       crossroads (MAP03) holds from the flank.
 
 ## Classes and the boss (Phase 2)
-- [ ] While dead / rising as a demon: R or right click = next class, F = previous; HUD "CLASS: IMP  [R] NEXT"; the pick sticks.
+- [ ] Each life a random class (imp / flesh worm / deadflare), different from the last; while dead the HUD names it ("RISING AS
+      AN IMP" / "A DEMON" / "A LOST SOUL", no key hint), and R / Mouse 2 / F do nothing until you rise (then Mouse 2 / R is the ability).
+- [ ] While a zombie the status-bar face is the demon mask (not the marine's face); back to the marine's face as a human.
+- [ ] Zombies never appear behind walls or in parts of the level (or the finale arena) the humans can't reach yet: watch
+      every stage of a level and the arena, and note where any demon shows up cut off.
 - [ ] Lunge (demon) and dash (deadflare) keep speed to the end and stop with a bump on walls; no seeing through walls as a deadflare.
 - [ ] Boss stage: demons see "PRESS E TO BECOME THE BOSS" for 5 s; the first E near a demon spawn takes it; HUD health in percent;
       Mouse 1 melee, Mouse 2 / R the boss's missile; leaving / AFK / 10 s idle hands it back to the AI.

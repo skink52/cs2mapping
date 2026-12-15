@@ -48,4 +48,5 @@ run finale_fight 4 4 30 zemap=map01
 run finale_none 4 4 30 zemap=map01
 run finale_clock 4 4 30 zemap=map01
 run survival 4 4 540 survival
+run ze_spawn_reach 4 12 60 zemap=e1m1
 exit $fail

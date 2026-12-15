@@ -186,7 +186,10 @@ function faceState(p) {
 }
 
 function calcPainOffset(p) {
-  const health = Math.min(100, p.health);
+  // a zombie (up to 3x Doom health) or player boss: pain as a share of its own full health, so the demon mask cracks as it is hurt
+  const zc = p.zclass && typeof ZCLASS !== "undefined" ? ZCLASS[p.zclass] : null;
+  const full = p.zbossMax || (zc && zc.hp) || 100;
+  const health = Math.min(100, full > 100 ? Math.ceil(100 * p.health / full) : p.health);
   return ST_FACESTRIDE * Math.floor(((100 - health) * ST_NUMPAINFACES) / 101);
 }
 
@@ -226,6 +229,16 @@ function updateFace(p) {
   f.count--;
   f.oldhealth = p.health;
   return f.index;
+}
+
+// a zombie player (boss bodies too) shows a demon mask instead of the Doomguy face (tools/hud.py: .Face.f42-f46 the mask at
+// pain 0-4, f47-f51 the same hit / raging, used where Doom shows OUCH, the evil grin or KILL, f52 the broken mask)
+const ZE_FACE_CALM = 42, ZE_FACE_RAGE = 47, ZE_FACE_DEAD = 52, HUD_FACE_LAST = 52;
+function zombieFace(idx) {
+  if (idx === ST_DEADFACE) return ZE_FACE_DEAD;
+  if (idx === ST_GODFACE) return ZE_FACE_CALM;
+  const pain = Math.max(0, Math.min(ST_NUMPAINFACES - 1, Math.floor(idx / ST_FACESTRIDE))), off = idx % ST_FACESTRIDE;
+  return (off >= ST_OUCHOFFSET ? ZE_FACE_RAGE : ZE_FACE_CALM) + pain;
 }
 
 // !text sizes (tools/hud.py TEXT_SIZES; "normal" has no class)
@@ -301,7 +314,11 @@ function hudPlayer(slot, p, arena, info) {
     hudNumber(slot, HUD_AMC[i], 3, p.ammo[i], "y");
     hudNumber(slot, HUD_AMM[i], 3, p.maxammo[i], "y");
   }
-  if (p.faceTic !== (arena ? arena.leveltime : 0)) { p.faceIdx = updateFace(p); p.faceTic = arena ? arena.leveltime : 0; }
+  if (p.faceTic !== (arena ? arena.leveltime : 0)) {
+    const idx = updateFace(p);
+    p.faceIdx = Math.max(0, Math.min(HUD_FACE_LAST, p.zclass ? zombieFace(idx) : idx));
+    p.faceTic = arena ? arena.leveltime : 0;
+  }
   hudSwap(slot, "fdm_face", HUD_FACE[p.faceIdx] || (HUD_FACE[p.faceIdx] = "f" + p.faceIdx));
   hudSwap(slot, "fdm_faceb", HUD_FB[p.color & 15]);
   // screen tint (Doom's palette shifts)

@@ -379,6 +379,7 @@ const SCEN = (OPTS.match(/scenario=([^,]+)/) || [])[1];
 const scen = SCEN ? (await import(pathToFileURL(path.resolve(SCEN)).href)).default : null;
 const sapi = {
   get time() { return time; }, players, hooks, manual, stats, winReasons, ctx, hudLine, mg, mgTruth,
+  hudClass: (slot, panel) => (hudState.get(slot) || new Map()).get(panel) || null,   // the class a panel shows now
   get rounds() { return rounds; }, get warmup() { return warmup; }, set warmup(v) { warmup = v; },
   dbg: () => ctx.__dbg(), log: (m) => console.log(`[scenario t=${time.toFixed(2)}] ${m}`),
   ctrl: (slot) => players.find((c) => c.slot === slot && c.connected),

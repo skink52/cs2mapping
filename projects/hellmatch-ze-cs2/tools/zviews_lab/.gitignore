@@ -1,0 +1,11 @@
+# renders, previews and logs are regenerated (tools/zviews.py --render, run.py, render.py); only the generators and the
+# small shipped frame cache painted/src/ are kept
+*.png
+!painted/src/*.png
+*.log
+*.txt
+renders/
+renders_test/
+out/
+out_test/
+__pycache__/

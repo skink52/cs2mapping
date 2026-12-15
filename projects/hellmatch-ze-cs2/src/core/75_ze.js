@@ -49,7 +49,6 @@ function zeHasAction(sc, key) {
 }
 const zeStageHas = (d, key) => (d.on_start || []).concat(d.on_done || []).some((act) => act && typeof act === 'object' && Object.keys(act)[0] === key);
 const ZE_BOSS_OFFER = 5 * TICRATE;   // how long a new stage boss is up for a zombie player to take over
-const ZE_CLASS_PICK_GUARD = 10;   // tics after a death in which the class keys don't change the class (they were the ability)
 
 // does the segment a->b cross line l (between its ends)?
 function zeSegCross(ax, ay, bx, by, l) {
@@ -89,6 +88,190 @@ function zeProgressMap(level, starts) {
   }
   return dist;
 }
+
+// Sector pieces (16 Dec 2026, skink52: "demons spawn in the arena but on the other side of walls that aren't accessible
+// yet"). A Doom sector need not be one room: MAP06's sector 5 is two thin strips either side of the never-opening west
+// doors, so the sector graph joined the hub to the shut west wing through it; and the BSP gives a point out in the void
+// behind an outer wall a sector too (the sample points of a sector spawn group in E1M1, E1M4, E3M1). A sector's boundary
+// lines fall into loops (lines joined at their ends); a loop inside another loop of the same sector is a hole in it (a
+// pillar, a raised platform) and belongs to that piece, any other loop is a piece of its own. The zombie reach is worked
+// out over pieces; a point inside no loop of its sector is in the void (piece -1). Geometry only: once per level.
+function zeInLoop(lines, x, y) {
+  let odd = false;
+  for (const l of lines) {
+    if ((l.y1 > y) === (l.y2 > y)) continue;
+    if (l.x1 + (y - l.y1) * (l.x2 - l.x1) / (l.y2 - l.y1) > x) odd = !odd;
+  }
+  return odd;
+}
+function zePieces(level) {
+  if (level.zePieces) return level.zePieces;
+  const ns = level.sectors.length;
+  const lineSide = new Int32Array(level.lines.length * 2).fill(-1);   // line id * 2 + (0 front, 1 back) -> piece
+  const secLoops = new Array(ns).fill(null);   // sector id -> its loops [{ lines, depth, piece }] (null: no void test)
+  const secPiece = new Int32Array(ns);          // sector id -> its first (outermost) piece
+  let n = 0;
+  for (const s of level.sectors) {
+    const bl = s.lines.filter((l) => l.frontsector !== l.backsector);
+    const parent = new Map(), deg = new Map();
+    const find = (k) => { while (parent.get(k) !== k) { const p = parent.get(parent.get(k)); parent.set(k, p); k = p; } return k; };
+    for (const l of bl) for (const k of [l.x1 + ',' + l.y1, l.x2 + ',' + l.y2]) { if (!parent.has(k)) parent.set(k, k); deg.set(k, (deg.get(k) || 0) + 1); }
+    for (const l of bl) { const a = find(l.x1 + ',' + l.y1), b = find(l.x2 + ',' + l.y2); if (a !== b) parent.set(a, b); }
+    const groups = new Map();
+    for (const l of bl) { const r = find(l.x1 + ',' + l.y1); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(l); }
+    let closed = bl.length > 0;
+    for (const d of deg.values()) if (d & 1) { closed = false; break; }
+    const sideOf = (l) => (l.frontsector === s ? 0 : 1);
+    if (!closed) {
+      // (an open outline, a broken map: one piece, no void test)
+      secPiece[s.id] = n;
+      for (const l of bl) lineSide[l.id * 2 + sideOf(l)] = n;
+      n++;
+      continue;
+    }
+    const loops = Array.from(groups.values()).map((lines) => ({ lines, depth: 0, piece: -1, parent: null }));
+    if (loops.length > 1) {
+      // depth: how many other loops of the sector hold this one; its parent: the deepest of them
+      const ins = loops.map((lp) => { const l0 = lp.lines[0], mx = (l0.x1 + l0.x2) / 2, my = (l0.y1 + l0.y2) / 2; return loops.filter((o) => o !== lp && zeInLoop(o.lines, mx, my)); });
+      loops.forEach((lp, i) => { lp.depth = ins[i].length; });
+      loops.forEach((lp, i) => { for (const o of ins[i]) if (!lp.parent || o.depth > lp.parent.depth) lp.parent = o; });
+    }
+    loops.sort((p, q) => p.depth - q.depth);
+    for (const lp of loops) lp.piece = (lp.depth & 1) && lp.parent ? lp.parent.piece : n++;
+    secPiece[s.id] = loops[0].piece;
+    for (const lp of loops) for (const l of lp.lines) lineSide[l.id * 2 + sideOf(l)] = lp.piece;
+    secLoops[s.id] = loops;
+  }
+  level.zePieces = { n, lineSide, secLoops, secPiece, tele: new Map() };
+  return level.zePieces;
+}
+// the piece (x, y) is in; -1: out in the void behind the walls
+function zePieceAt(level, x, y) {
+  const P = zePieces(level), s = level.sectorAt(x, y), ls = P.secLoops[s.id];
+  if (!ls) return P.secPiece[s.id];
+  let best = null;
+  for (const lp of ls) if ((!best || lp.depth > best.depth) && zeInLoop(lp.lines, x, y)) best = lp;
+  // (inside a hole of the sector, e.g. a solid pillar: not in it, out in the void)
+  return best && !(best.depth & 1) ? best.piece : -1;
+}
+// the same, never -1 (a body that is somewhere: a human, a teleport landing). mon: the AI's pieces (zeMonPieces)
+function zePieceOr(level, x, y, mon) {
+  const k = mon ? zeMonPieceAt(level, x, y) : zePieceAt(level, x, y);
+  if (k >= 0) return k;
+  const p = zePieces(level).secPiece[level.sectorAt(x, y).id];
+  return mon ? zeMonOf(level, p, x, y) : p;
+}
+// the piece on sector secId's side of line l (a line inside one sector: the piece at its middle)
+function zeLinePiece(level, l, secId, mon) {
+  const P = zePieces(level), ls = mon ? zeMonPieces(level).lineSide : P.lineSide;
+  const k = l.frontsector !== l.backsector ? ls[l.id * 2 + (l.frontsector && l.frontsector.id === secId ? 0 : 1)] : -1;
+  return k >= 0 ? k : zePieceOr(level, (l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2, mon);
+}
+// a teleport line's landing piece (the first landing in a sector with the line's tag, as buildNav takes it)
+function zeTelePiece(level, l, mon) {
+  const P = zePieces(level), memo = mon ? zeMonPieces(level).tele : P.tele;
+  if (memo.has(l.id)) return memo.get(l.id);
+  let k = -1;
+  for (const t of level.things) if (t[3] === 14 && level.sectorAt(t[0], t[1]).tag === l.tag) { k = zePieceOr(level, t[0], t[1], mon); break; }
+  memo.set(l.id, k);
+  return k;
+}
+
+// a sector whose floor or ceiling is on the move now, so the sector graph (built when the move started) can't be trusted
+// through it (16 Dec 2026: MAP03's lift was in the graph at the bottom of its travel while it rode back up, and AI came in
+// beyond it): a lift, floor or ceiling mover (not a perpetual lift: the graph knows both ends of those), or a door closing
+// that zombies can't open again (not a press-E door)
+function zeMovingNow(sec) {
+  const d = sec.specialdata;
+  if (!d || d.removed) return false;
+  if (d.kind === 'door') return d.direction === -1 && !sec.lines.some((l) => NAV_DOORS.has(l.special) && l.backsector === sec);
+  return d.type !== 'perpetualRaise';
+}
+
+// The AI's pieces (16 Dec 2026): a monster-blocking line inside one sector (both sides the same sector) is a fence the AI
+// can't cross, though zombie players can: E1M1's cave is fenced off that way, and AI that came in on the far side of the
+// fence never reached the humans in the pit. A piece with such a fence through it is split along it: the piece is sampled
+// on a 16-unit grid and flooded without crossing a fence; each part is a piece of its own for the AI, and each boundary
+// line side goes to the part just inside it. Pieces without a fence keep their ids. Geometry only: once per level.
+const ZE_MON_GRID = 16;
+function zeMonPieces(level) {
+  const P = zePieces(level);
+  if (P.mon) return P.mon;
+  const M = { n: P.n, lineSide: P.lineSide, split: new Map(), tele: new Map() };
+  P.mon = M;
+  for (const s of level.sectors) {
+    const fences = s.lines.filter((l) => l.frontsector === s && l.backsector === s && (l.flags & ML_BLOCKMONSTERS));
+    if (!fences.length) continue;
+    const bl = s.lines.filter((l) => l.frontsector !== l.backsector);
+    const pieces = new Set(P.secLoops[s.id] ? P.secLoops[s.id].map((lp) => lp.piece) : [P.secPiece[s.id]]);
+    for (const pc of pieces) {
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const l of bl) if (P.lineSide[l.id * 2 + (l.frontsector === s ? 0 : 1)] === pc) { x1 = Math.min(x1, l.x1, l.x2); y1 = Math.min(y1, l.y1, l.y2); x2 = Math.max(x2, l.x1, l.x2); y2 = Math.max(y2, l.y1, l.y2); }
+      if (x1 === Infinity) continue;
+      const g = ZE_MON_GRID, w = Math.ceil((x2 - x1) / g) + 1, h = Math.ceil((y2 - y1) / g) + 1;
+      const reg = new Int32Array(w * h).fill(-2);   // -2: not in the piece, -1: in it, not flooded yet, else the part's id
+      const cx = (i) => x1 + i * g + g / 2, cy = (j) => y1 + j * g + g / 2;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (level.sectorAt(cx(i), cy(j)) === s && zePieceAt(level, cx(i), cy(j)) === pc) reg[j * w + i] = -1;
+      const cross = (ax, ay, bx, by) => fences.some((l) => zeSegCross(ax, ay, bx, by, l)) || bl.some((l) => zeSegCross(ax, ay, bx, by, l));
+      const parts = [];
+      for (let c0 = 0; c0 < w * h; c0++) {
+        if (reg[c0] !== -1) continue;
+        const id = parts.length;
+        parts.push(0);
+        reg[c0] = id;
+        const q = [c0];
+        while (q.length) {
+          const c = q.pop(), i = c % w, j = (c / w) | 0;
+          parts[id]++;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const ni = i + di, nj = j + dj, nc = nj * w + ni;
+            if (ni < 0 || nj < 0 || ni >= w || nj >= h || reg[nc] !== -1) continue;
+            if (cross(cx(i), cy(j), cx(ni), cy(nj))) continue;
+            reg[nc] = id; q.push(nc);
+          }
+        }
+      }
+      if (parts.length < 2) continue;
+      if (M.lineSide === P.lineSide) M.lineSide = P.lineSide.slice();
+      const base = M.n;
+      M.n += parts.length;
+      const sp = { x1, y1, w, h, reg, base, fences };
+      M.split.set(pc, sp);
+      // each boundary line side of the piece: the part 8 units inside the line's middle
+      for (const l of bl) {
+        const sd = l.frontsector === s ? 0 : 1;
+        if (P.lineSide[l.id * 2 + sd] !== pc) continue;
+        const len = Math.hypot(l.dx, l.dy) || 1, k = sd === 0 ? 8 : -8;
+        M.lineSide[l.id * 2 + sd] = zeMonPart(sp, (l.x1 + l.x2) / 2 + l.dy / len * k, (l.y1 + l.y2) / 2 - l.dx / len * k);
+      }
+    }
+  }
+  return M;
+}
+// the AI piece id of the part of split piece sp at (x, y): the nearest sampled cell a straight line reaches without crossing
+// a fence (else the nearest at all)
+function zeMonPart(sp, x, y) {
+  const g = ZE_MON_GRID, i0 = Math.floor((x - sp.x1) / g), j0 = Math.floor((y - sp.y1) / g);
+  let best = -1, bd = Infinity, any = -1, ad = Infinity;
+  for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+    const i = i0 + di, j = j0 + dj;
+    if (i < 0 || j < 0 || i >= sp.w || j >= sp.h) continue;
+    const r = sp.reg[j * sp.w + i];
+    if (r < 0) continue;
+    const px = sp.x1 + i * g + g / 2, py = sp.y1 + j * g + g / 2, d = Math.hypot(px - x, py - y);
+    if (d < ad) { ad = d; any = r; }
+    if (d < bd && !sp.fences.some((l) => zeSegCross(x, y, px, py, l))) { bd = d; best = r; }
+  }
+  const r = best >= 0 ? best : any;
+  return r >= 0 ? sp.base + r : sp.base;
+}
+// the AI piece of piece p at (x, y)
+function zeMonOf(level, p, x, y) {
+  if (p < 0) return -1;
+  const sp = zeMonPieces(level).split.get(p);
+  return sp ? zeMonPart(sp, x, y) : p;
+}
+function zeMonPieceAt(level, x, y) { return zeMonOf(level, zePieceAt(level, x, y), x, y); }
 
 // where an AI zombie chasing a human heads for when Doom's straight line won't do: the next portal of the sector-graph
 // route to its target (a point just past it once there). Null: the target is near, in the same sector, or the route
@@ -162,7 +345,8 @@ class ZeArena {
     }
     for (const g of this.groups.values()) for (const p of g.points) pts.push({ x: p.x, y: p.y });
     const out = [];
-    for (const p of pts) if (!out.some((q) => Math.abs(q.x - p.x) < 96 && Math.abs(q.y - p.y) < 96)) out.push({ x: p.x, y: p.y, sec: L.sectorAt(p.x, p.y).id });
+    // (never a point out in the void behind the walls, 16 Dec 2026: zePieceAt)
+    for (const p of pts) if (zePieceAt(L, p.x, p.y) >= 0 && !out.some((q) => Math.abs(q.x - p.x) < 96 && Math.abs(q.y - p.y) < 96)) out.push({ x: p.x, y: p.y, sec: L.sectorAt(p.x, p.y).id });
     this.spotPts = out;
     this.layout();
   }
@@ -181,41 +365,72 @@ class ZeArena {
     this.layoutVer = (this.layoutVer || 0) + 1;
   }
 
-  // 4.2: the sectors a zombie can walk from to a live human of this arena now (sector id -> 1), over the bots' sector
+  // 4.2: the places a zombie can walk from to a live human of this arena now (sector piece id -> 1, zePieces), over the bots' sector
   // graph as it stands (blocked lines are out of it; doors a script opens or closes rebuild it, tic()): manual doors open
   // for zombies (zeBumpDoor, E), key doors only once the side holds the key when keys are kept, lifts that need a switch
   // don't count. Worked out at most every 16 tics (sooner after the graph or the layout changed). Null: no live human.
-  reachToHumans() {
+  // monster: for the AI, which can't cross a monster-blocking line (zombie players can): E1M1's south yard is fenced off
+  // from the corridors that way (16 Dec 2026)
+  reachToHumans(monster) {
     const a = this.a, L = a.level, nav = buildNav(L);
-    const m = this.reachMemo;
+    const m = monster ? this.reachMemoM : this.reachMemo;
     if (m && m.nav === nav && m.ver === this.layoutVer && m.keys === this.keys.size && a.leveltime - m.t < 16) return m.r;
     const hs = this.humans();
     let r = null;
     if (hs.length) {
-      const n = L.sectors.length;
-      // the reverse graph is built fresh each time (cheap: a few hundred sectors, at most every 16 tics): a copy cached on the
+      // over sector pieces (zePieces, 16 Dec 2026; the AI's own pieces for monster: zeMonPieces): each edge of the bots'
+      // sector graph runs from the piece on one side of its line to the piece on the other (a teleport: to the landing's)
+      const n = monster ? zeMonPieces(L).n : zePieces(L).n;
+      // the reverse graph is built fresh each time (cheap: a few hundred pieces, at most every 16 tics): a copy cached on the
       // nav went stale when doors / blocks changed its edges in place, and zombies came in cut off (MAP06, ze_respawn scenario)
       const rev = [];
       for (let i = 0; i < n; i++) rev.push([]);
-      for (let u = 0; u < n; u++) for (const e of nav[u]) if (this.zombiePasses(e)) rev[e.to].push(u);
+      for (let u = 0; u < nav.length; u++) for (const e of nav[u]) {
+        if (!this.zombiePasses(e, monster) || !e.line || zeMovingNow(L.sectors[u]) || zeMovingNow(L.sectors[e.to])) continue;
+        const from = zeLinePiece(L, e.line, u, monster), to = e.teleport ? zeTelePiece(L, e.line, monster) : zeLinePiece(L, e.line, e.to, monster);
+        if (from >= 0 && to >= 0) rev[to].push(from);
+      }
       r = new Uint8Array(n);
       const q = [];
-      for (const p of hs) { const id = p.mo.sector ? p.mo.sector.id : L.sectorAt(p.mo.x, p.mo.y).id; if (!r[id]) { r[id] = 1; q.push(id); } }
+      for (const p of hs) { const id = zePieceOr(L, p.mo.x, p.mo.y, monster); if (!r[id]) { r[id] = 1; q.push(id); } }
       while (q.length) { const v = q.pop(); for (const u of rev[v]) if (!r[u]) { r[u] = 1; q.push(u); } }
     }
-    this.reachMemo = { nav, ver: this.layoutVer, keys: this.keys.size, t: a.leveltime, r };
+    const memo = { nav, ver: this.layoutVer, keys: this.keys.size, t: a.leveltime, r };
+    if (monster) this.reachMemoM = memo; else this.reachMemo = memo;
     return r;
   }
-  zombiePasses(e) {
+  zombiePasses(e, monster) {
     if (e.lift) return false;
+    if (monster && e.line && (e.line.flags & ML_BLOCKMONSTERS)) return false;
     const kc = this.keysKept && e.line ? ZE_KEY_DOORS[e.line.special] : undefined;
     return !kc || this.keys.has(kc);
   }
-  // can a zombie at (x, y) (sector id sec, when known) walk to a live human now? (true when nobody is alive to check)
-  reachable(x, y, sec) {
-    const r = this.reachToHumans();
-    if (!r) return true;
-    return !!r[sec !== undefined ? sec : this.a.level.sectorAt(x, y).id];
+  // can a zombie at (x, y) (monster: an AI one) walk to a live human now? (true when nobody is alive to check; never from
+  // out in the void, or in a keep-out box of the sidecar)
+  reachable(x, y, monster) {
+    if (this.keptOut(x, y, monster)) return false;
+    const r = this.reachToHumans(monster), k = monster ? zeMonPieceAt(this.a.level, x, y) : zePieceAt(this.a.level, x, y);
+    return k >= 0 && (!r || !!r[k]);
+  }
+  // the same for a spot object, r from reachToHumans(monster) (null: only the void and keep-out tests); its pieces are
+  // remembered on it (spots and group points are fixed)
+  reachSpot(r, p, monster) {
+    if (p.piece === undefined) { p.piece = zePieceAt(this.a.level, p.x, p.y); p.mpiece = zeMonOf(this.a.level, p.piece, p.x, p.y); }
+    const k = monster ? p.mpiece : p.piece;
+    return k >= 0 && (!r || !!r[k]) && !this.keptOut(p.x, p.y, monster);
+  }
+  // zombies.keep_out in the sidecar: [{ box: [x1, y1, x2, y2], ai_only }] where no zombie (ai_only: no AI zombie) ever
+  // appears, for places the reach can't see are shut: E1M1's monster closet behind the south yard's bars, whose only way
+  // out is a passage narrower than a monster (16 Dec 2026)
+  keptOut(x, y, monster) {
+    const ko = (this.sc.zombies || {}).keep_out;
+    if (!ko || !ko.length) return false;
+    for (const k of ko) {
+      const b = k && k.box;
+      if (!b || (k.ai_only && !monster)) continue;
+      if (x >= Math.min(b[0], b[2]) && x <= Math.max(b[0], b[2]) && y >= Math.min(b[1], b[3]) && y <= Math.max(b[1], b[3])) return true;
+    }
+    return false;
   }
   // the mover thinkers running now (doors, lifts, floors, ceilings), as a number that changes when one starts or stops
   moverSig() {
@@ -224,9 +439,12 @@ class ZeArena {
     return h * 64 + n;
   }
 
+  // a spawn group's points: its own, or a grid over its sectors. 16 Dec 2026: only points really inside the level (the BSP
+  // puts a grid point beyond a sector's slanted outer wall in that sector too: E1M1's west atrium had zombies coming in
+  // out in the void behind its walls), and only in the sector's pieces, never in another room of the same sector number
   groupPoints(d) {
     const L = this.a.level, pts = [];
-    for (const p of d.points || []) pts.push({ x: p[0], y: p[1], angle: p[2] || 0 });
+    for (const p of d.points || []) if (zePieceAt(L, p[0], p[1]) >= 0) pts.push({ x: p[0], y: p[1], angle: p[2] || 0 });
     const secs = d.sector !== undefined ? [d.sector] : d.sectors || [];
     for (const si of secs) {
       const sec = L.sectors[si];
@@ -234,8 +452,11 @@ class ZeArena {
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (const l of sec.lines) { x1 = Math.min(x1, l.x1, l.x2); y1 = Math.min(y1, l.y1, l.y2); x2 = Math.max(x2, l.x1, l.x2); y2 = Math.max(y2, l.y1, l.y2); }
       const step = Math.max(48, Math.ceil(Math.max(x2 - x1, y2 - y1) / 6));
-      for (let x = x1 + step / 2; x < x2; x += step) for (let y = y1 + step / 2; y < y2; y += step) if (L.sectorAt(x, y) === sec) pts.push({ x, y, angle: 0 });
-      if (!pts.length && sec.lines.length) pts.push({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, angle: 0 });
+      const n0 = pts.length;
+      for (let x = x1 + step / 2; x < x2; x += step) for (let y = y1 + step / 2; y < y2; y += step) if (L.sectorAt(x, y) === sec && zePieceAt(L, x, y) >= 0) pts.push({ x, y, angle: 0 });
+      // a small or thin sector: a finer grid, else its middle
+      if (pts.length === n0) for (let x = x1 + 8; x < x2; x += 16) for (let y = y1 + 8; y < y2; y += 16) if (pts.length - n0 < 4 && L.sectorAt(x, y) === sec && zePieceAt(L, x, y) >= 0) pts.push({ x, y, angle: 0 });
+      if (pts.length === n0 && sec.lines.length && zePieceAt(L, (x1 + x2) / 2, (y1 + y2) / 2) >= 0) pts.push({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, angle: 0 });
     }
     return pts;
   }
@@ -704,7 +925,7 @@ class ZeArena {
   }
 
   // the AI takes the boss back from its player (who left, went AFK or sat idle): a monster of the boss's type where the
-  // body stood, with its health; the player (if still here) rises as their own class again in 2 s
+  // body stood, with its health; the player (if still here) rises in 2 s as a random class (ZeRound.pickClass)
   bossRelease(p, why) {
     if (this.bossPlayer !== p) return false;
     const a = this.a, mo = p.mo, cls = ZCLASS[p.zclass];
@@ -928,10 +1149,13 @@ class ZeDirector extends MonsterDirector {
   }
 
   // a map monster's own spot is in play: reachable from the human starts as the level is open now (4.2: not shut away
-  // for good, like MAP06's west wing behind its never-opening doors; an ambush below a drop ahead still counts)
+  // for good, like MAP06's west wing behind its never-opening doors) and, since 16 Dec 2026, a zombie there can walk to a
+  // live human now (ZeArena.reachable, by sector piece: the sector graph alone joined MAP06's west wing to the hub through
+  // the two halves of one sector). One in a pit it can't climb out of, or behind a door a stage opens later, waits in the
+  // reserve (an ambush below a drop no longer counts: it could never come for the humans)
   walkable(x, y) {
     const ze = this.ze;
-    return !ze.progress || ze.progress[this.a.level.sectorAt(x, y).id] !== Infinity;
+    return (!ze.progress || ze.progress[this.a.level.sectorAt(x, y).id] !== Infinity) && ze.reachable(x, y, true);
   }
 
   // how many of the level's own monsters may wait asleep at once (a big level would fill the whole cap with them)
@@ -977,8 +1201,10 @@ class ZeDirector extends MonsterDirector {
     else if (!(opts && opts.groups === false)) { const s = ze.active(); if (s) for (const n of s.d.zombie_spawns || []) groups.push(n); }
     // 4.2: only places a zombie can walk from to a live human now (a spawn group or spot cut off behind a shut door or a
     // block is skipped; nothing connected: no spot, a zombie player then rises near a human, ZeRound.spawnZombie)
-    const reach = hs.length ? ze.reachToHumans() : null;
-    const ok = reach ? (p) => !!reach[p.sec !== undefined ? p.sec : (p.sec = a.level.sectorAt(p.x, p.y).id)] : null;
+    // (16 Dec 2026: by sector piece, and never out in the void: ZeArena.reachSpot)
+    const mon = info.kind === 'monster';
+    const reach = hs.length ? ze.reachToHumans(mon) : null;
+    const ok = reach ? (p) => ze.reachSpot(reach, p, mon) : null;
     for (const n of groups) { const g = ze.groups.get(n); if (g) for (const p of g.points) if (!ok || ok(p)) cands.push(p); }
     const fromGroup = cands.length > 0;
     if (fromGroup) shuffle(cands);
@@ -1010,6 +1236,9 @@ class ZeDirector extends MonsterDirector {
       if (near < minDist) continue;
       const f = a.fitSpot(c.x, c.y, 96, null, info.radius, info.height, info.kind === 'monster' ? info : null);
       if (!f) continue;
+      // the place found must lead to a human too (fitSpot keeps to the candidate's sector, which may be two rooms)
+      // (a boss always comes, but never out in the void)
+      if (!ze.reachSpot(reach && !(opts && opts.boss) ? reach : null, { x: f.x, y: f.y }, mon)) continue;
       let seen = false;
       const probe = { x: f.x, y: f.y, z: a.level.sectorAt(f.x, f.y).floorheight, height: info.height, sector: null };
       for (const p of hs) if (Math.abs(p.mo.x - f.x) < 2500 && Math.abs(p.mo.y - f.y) < 2500 && checkSight(p.mo, probe)) { seen = true; break; }
@@ -1027,7 +1256,7 @@ class ZeDirector extends MonsterDirector {
     const a = this.a;
     const spot = a.run(() => this.zeSpot(info, opts));
     // (a stage boss always comes, even when no spot leads to the humans: else its stage would be skipped)
-    if (!spot || (!(opts && opts.boss) && !a.run(() => this.ze.reachable(spot.x, spot.y)))) return null;
+    if (!spot || (!(opts && opts.boss) && !a.run(() => this.ze.reachable(spot.x, spot.y, true)))) return null;
     return a.run(() => this.spawnAt(type, spot.x, spot.y, opts));
   }
 
@@ -1064,7 +1293,7 @@ class ZeDirector extends MonsterDirector {
         if (i) type = this.pickType(ai);
         const inf = MOBJINFO[MT[type]];
         const f = i === 0 ? spot : a.fitSpot(spot.base.x, spot.base.y, 192, null, inf.radius, inf.height, inf);
-        if (!f || !ze.reachable(f.x, f.y)) continue;   // 4.2: each member's own spot must still lead to a live human
+        if (!f || !ze.reachable(f.x, f.y, true)) continue;   // 4.2: each member's own spot must still lead to a live human
         if (this.spawnAt(type, f.x, f.y, { quiet: i > 0 })) made++;
       }
     });
@@ -1417,13 +1646,16 @@ class ZeRound extends RoundManager {
     return list.length ? list : ['IMP'];
   }
 
-  // the class of a zombie's next body: a person's own pick (kept across deaths and rounds; the first one by slot),
+  // the class of a zombie's next body: a person's is random each life (P_Random, so the mock stays reproducible), never the
+  // class of their previous life when there is a choice (16 Dec 2026: skink52 found picking it while dead unresponsive);
   // a bot's by what the horde in that arena lacks
   pickClass(pe, arena) {
     const list = this.classList(arena);
     if (pe.bot) return this.botClass(pe, arena, list);
-    if (pe.zeClassPick === undefined || !ZCLASS[pe.zeClassPick]) pe.zeClassPick = list[pe.slot % list.length];
-    return list.includes(pe.zeClassPick) ? pe.zeClassPick : list[0];
+    const from = list.length > 1 ? list.filter((k) => k !== pe.zeLastClass) : list;
+    const k = from[(P_Random() * from.length) >> 8] || list[0];
+    pe.zeLastClass = k;
+    return k;
   }
 
   // bots pick by need: each class has a share of the zombie players that suits the stage (holds want demons to break
@@ -1449,21 +1681,6 @@ class ZeRound extends RoundManager {
     return best;
   }
 
-  // a dead zombie player cycles their class (the weapon keys); the next body is that class. dir: +1 / -1
-  zeCycleClass(pe, dir) {
-    const p = pe && pe.player, a = pe && pe.arena;
-    if (!p || !a || !p.zclass || p.spectating || this.zeResult || (ZCLASS[p.zclass] && ZCLASS[p.zclass].boss)) return false;
-    if (p.playerstate === 'live' && p.mo && !p.mo.removed) return false;
-    if (a.leveltime - (p.deathTime || 0) < ZE_CLASS_PICK_GUARD) return false;   // an ability key pressed at the moment of death
-    const list = this.classList(a);
-    let i = list.indexOf(p.zclass);
-    i = i < 0 ? 0 : (i + (dir < 0 ? -1 : 1) + list.length) % list.length;
-    pe.zeClassPick = list[i];
-    makeZombie(p, list[i]);
-    this.events.push({ type: 'zeClass', person: pe, cls: list[i] });
-    return true;
-  }
-
   // a human dead for the kill delay becomes a zombie in the other arena; the corpse stays where it fell
   toZombie(pe) {
     const A = pe.arena, old = pe.player;
@@ -1481,34 +1698,46 @@ class ZeRound extends RoundManager {
   }
 
   spawnZombie(a, p) {
-    // a new body each time: the person's pick (changed while dead), a bot's by need, back from a boss body
-    if (p.zeSpawns > 0 || (ZCLASS[p.zclass] && ZCLASS[p.zclass].boss)) makeZombie(p, this.pickClass(p.person, a));
+    // a new body each time: a person's random class (drawn at death, zeArenaRules), a bot's by need, back from a boss body
+    const drawn = p.zeNextFor === p.deathTime && ZCLASS[p.zclass] && !ZCLASS[p.zclass].boss;
+    if (!drawn && (p.zeSpawns > 0 || (ZCLASS[p.zclass] && ZCLASS[p.zclass].boss))) makeZombie(p, this.pickClass(p.person, a));
     p.zbossMax = 0;
     const c = ZCLASS[p.zclass];
     const info = MOBJINFO[c.mt];
     let s = a.director.zeSpot(info, { minDist: 420 }) || a.director.zeSpot(info, { minDist: 250, close: true });
     if (!s) {
-      // a start a zombie can walk to the humans from; else a free spot 256-512 from a live human, in a sector connected to
-      // the humans (out of sight is not asked for here); else any start (the old fallback)
+      // a start a zombie can walk to the humans from; else a free spot 128-512 from a live human that leads to the humans
+      // (out of sight is not asked for here); else, with nobody alive to reach, any start. 16 Dec 2026: no longer any start
+      // while humans are alive (that put zombie players behind walls the humans had not opened yet): with no spot that leads
+      // to them, the zombie waits and tries again next tic. The close rings (192, 128) only after 2 s of waiting (review,
+      // 16 Dec 2026: else a zombie player could rise 130 units from a human, where HEAD never put one nearer than ~250)
+      const ok = (q) => !!q && a.ze.reachable(q.x, q.y);
+      if (p.zeWaitAt === undefined) p.zeWaitAt = a.leveltime;
+      const radii = a.leveltime - p.zeWaitAt >= 2 * TICRATE ? [512, 384, 256, 192, 128] : [512, 384, 256];
       const near = a.dmstarts.filter((q) => a.ze.reachable(q.x, q.y));
       let f = null;
-      if (near.length) { const st = near[(P_Random() * near.length) >> 8]; f = a.fitSpot(st.x, st.y, 128, null, info.radius, info.height); }
+      if (near.length) { const st = near[(P_Random() * near.length) >> 8]; f = a.fitSpot(st.x, st.y, 128, null, info.radius, info.height); if (!ok(f)) f = null; }
       const hs = a.ze.humans();
       if (!f && hs.length) {
-        const h = hs[(P_Random() * hs.length) >> 8].mo;
-        for (const r of [512, 384, 256]) {
-          for (let k = 0; k < 8 && !f; k++) {
-            const x = h.x + r * Math.cos(k * Math.PI / 4), y = h.y + r * Math.sin(k * Math.PI / 4);
-            if (!a.inside(x, y) || !a.ze.reachable(x, y)) continue;
-            f = a.fitSpot(x, y, 48, null, info.radius, info.height);
+        const h0 = (P_Random() * hs.length) >> 8;
+        for (const r of radii) {
+          for (let i = 0; i < hs.length && !f; i++) {
+            const h = hs[(h0 + i) % hs.length].mo;
+            for (let k = 0; k < 8 && !f; k++) {
+              const x = h.x + r * Math.cos(k * Math.PI / 4), y = h.y + r * Math.sin(k * Math.PI / 4);
+              if (!a.inside(x, y) || !a.ze.reachable(x, y)) continue;
+              f = a.fitSpot(x, y, 48, null, info.radius, info.height);
+              if (!ok(f)) f = null;
+            }
           }
           if (f) break;
         }
       }
-      if (!f && a.dmstarts.length) { const st = a.dmstarts[(P_Random() * a.dmstarts.length) >> 8]; f = a.fitSpot(st.x, st.y, 128, null, info.radius, info.height); }
+      if (!f && !hs.length && a.dmstarts.length) { const st = a.dmstarts[(P_Random() * a.dmstarts.length) >> 8]; f = a.fitSpot(st.x, st.y, 128, null, info.radius, info.height); }
       if (!f) return false;
       s = { x: f.x, y: f.y };
     }
+    p.zeWaitAt = undefined;
     // facing the nearest human
     let angle = 0, bd = 1e9;
     for (const h of a.ze.humans()) { const d = Math.hypot(h.mo.x - s.x, h.mo.y - s.y); if (d < bd) { bd = d; angle = pointToAngle(s.x, s.y, h.mo.x, h.mo.y); } }
@@ -1769,8 +1998,11 @@ class ZeRound extends RoundManager {
         if (p.playerstate !== 'dead') continue;
         if (p.zeSwapAt === undefined) p.zeSwapAt = this.time + this.zcfg.killDelayTics;
         else if (this.time >= p.zeSwapAt && p.person) (swaps || (swaps = [])).push(p.person);
-      } else if ((p.playerstate === 'dead' || !p.mo) && a.countdown <= 0 && p.respawnGate !== false && a.leveltime - p.deathTime >= this.zombieRespawnTics(a)) {
-        a.run(() => this.spawnZombie(a, p));
+      } else if (p.playerstate === 'dead' || !p.mo) {
+        // a person's next class is drawn as soon as they die, so the rising HUD line can name it (a boss body too: a rising
+        // zombie can take the boss before its first spawn, zeSpawns 0)
+        if (p.person && !p.person.bot && (p.zeSpawns > 0 || (ZCLASS[p.zclass] && ZCLASS[p.zclass].boss)) && p.zeNextFor !== p.deathTime) { makeZombie(p, this.pickClass(p.person, a)); p.zeNextFor = p.deathTime; }
+        if (a.countdown <= 0 && p.respawnGate !== false && a.leveltime - p.deathTime >= this.zombieRespawnTics(a)) a.run(() => this.spawnZombie(a, p));
       }
     }
     if (swaps) for (const pe of swaps) if (!this.zeResult) this.toZombie(pe);

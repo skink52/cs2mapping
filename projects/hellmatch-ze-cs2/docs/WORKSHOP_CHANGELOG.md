@@ -2,6 +2,13 @@
 
 Newest first. Each entry is the text pasted into the Workshop item's change notes when that build is uploaded.
 
+## 16 Dec 2026 (not yet uploaded)
+- Demons: you rise as a random demon each life (imp, flesh worm or deadflare), never the same one twice in a row; no more
+  class choice while dead.
+- A demon-mask status face while you are a demon.
+- Fewer demons appear in places they can't reach the humans from (behind walls, or parts of the level and the finale arena
+  that aren't open yet).
+
 ## First release (not yet uploaded)
 - Hellmatch ZE: zombie escape in one CS2 map. T and CT each run their own copy of the same Freedoom level; hold the zones,
   kill the guardian, hold the exit.

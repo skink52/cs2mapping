@@ -1,37 +1,46 @@
 """Zombie first-person view frames (the zombie's "weapon" psprites), drawn the way Doom's own weapon sprites are:
-on the 320x200 screen grid, one palette index per pixel (Freedoom PLAYPAL), hard edges, banded light ramps, dark
-1-pixel rims. Nothing is rendered at high resolution and nothing is anti-aliased; hud.py scales the result 6x nearest
-like PISG/SHTG/PUNG, so every pixel here is a pixel on screen.
+on the 320x200 screen grid, one palette index per pixel (Freedoom PLAYPAL), hard silhouettes, long smooth light ramps
+like the rendered Freedoom weapons (PUNG, PISG, SHTG). Nothing is anti-aliased against the background; hud.py scales
+the result 6x nearest like PISG/SHTG/PUNG, so every pixel here is a pixel on screen.
 
-The creatures' own sprites are the source of every colour and of the shapes:
-- serpentipede (TROO): its tentacle browns (palette 69-79, 238/239, 1/2) for the arm and finger-tentacles, the gold of
-  its body stripes and feet (160-167) for the stripes on the forearm and the talons. One clawed hand on the right, like
-  the fist in PUNG; two hands framing the fireball. The fireball is BAL1's own frames (A/B native, B also Scale2x'd for
-  the "held up close" frame), full bright.
-- flesh worm (SARG): its pink flesh ramp (17-47) and the six-petal star mouth from SARGE/SARGF, seen from inside: the
-  petals (with a dark central groove and bone teeth on the edges) close in from the screen edges, the throat (36-47 to
-  black) behind them.
-- deadflare (SKUL): the wrinkled orb flesh (52-79) as the lower rim of the view, its red hooked legs (20-47) curling up
-  from the bottom corners, and its flare: yellow crackle bolts like SKULC/SKULD and flame tongues in the fire yellows
-  and oranges (224-231, 161, 213-235).
+Redrawn 16 Dec 2026 ("a bit cheap, out of place next to the weapons"): the colours now come from the creatures' own
+sprites index by index, the forms are modelled (ribbed tentacles, ridged petals, wrinkled orb) and lit with one light
+from the upper left like the Freedoom weapons, quantised with a fixed 4x4 ordered dither (no random speckle, no noise
+blotches), and every part gets a contour a few tones darker than itself (darker still on its shadow side) instead of
+a black outline.
+- serpentipede (TROO): its near-black brown tentacle hide (72-79, 137-143, 238/239, 1/2) with TROOA1's gold body
+  chevrons (161-167) on the forearm, finger-tentacles ending in horn hooks. The fireball is drawn in BAL1's own
+  colours (4, 160-166, 224-227): white core, yellow, gold, a ragged rim of flame licks.
+- flesh worm (SARG): the star mouth seen from inside, its lobes rooted off the top/bottom screen edges and pointing
+  in on rays from the mouth's centre (A lower half leaning in, B gaping top and bottom, C snapped shut, D peeled
+  back). Lobes are broad notched leaves in SARGF's reds (19-47) with veins, a midrib groove, a wet pink sheen on the
+  lit edge, dark roots and small bone barbs; SARG's thin branching pink feelers at the sides.
+- deadflare (SKUL): the peach orb's crown below the view (52-78, SKULA5's broad soft diagonal folds, no crease
+  lines; B/C get SKULC's yellow sparks), its thin hooked pink-red legs at the corners, and banks of FIRE-style
+  tongues (ragged, yellow-white roots, gold-brown streaks, dark red edge pixels, loose wisps).
+16 Dec 2026 art-direction pass: worm and deadflare redesigned as above, imp darkened to TROO's hide with chevrons.
 
-Lighting: one light from the upper left in front (like the Freedoom weapons), quantised to the material's ramp; a
-fixed per-pixel grain and a soft mottle (seeded, so every run is identical) break the bands the way the hand-painted
-sprites do. Every part gets its own darkest-ramp rim where it meets the background or a part behind it.
+SHIPPED FRAMES (16 Dec 2026, "still lack the vibe of the main game ... look like a flash game"): the painted 2.5D
+renders from tools/zviews_lab/painted (lit geometry with AO, cast shadows, subsurface, specular and skin texture,
+rendered at 6x, downsampled and dithered into the creature's own PLAYPAL colours, like Freedoom's digitised hands).
+The build copies their checked-in palette frames from tools/zviews_lab/painted/src; --render re-renders that cache
+(1-2 min: run under the watchdog). --legacy draws the frames described above instead (the code below main()).
 
 usage: zviews.py <out_dir> [--sheet preview/zviews_sheet.png] [--ingame preview/zviews_ingame.png]
+                 [--preview out/preview_zviews.png] [--legacy | --render [--S 6] [--jobs 7]]
 writes <out_dir>/<SPR><F>0.png (RGBA, 1 pixel = 1 Doom pixel) and <out_dir>/offsets.json {name: [left, top]}, offsets in
 the weapon-sprite convention hud.py uses (screen x = 1 - left, screen y = 16 - top on the 320x200 screen; frames run on
 to y 200 so the bob never shows an edge; nothing touches the left/right edge of the 4:3 view, which would show as a
 hard cut on a 16:9 screen). The sheet shows every frame at 4x over a Freedoom wall (STARTAN3/FLOOR4_8) with PISGA,
 SHTGA and PUNGB placed the same way for comparison, the blue line marking the idle limit; a 2x copy is written next
 to it as zviews_zoom.png. --ingame writes four 1920x1080 mock screens (ZIMPA, ZIMFB, ZDMNA, ZSKLA) with the status
-bar at hud.py's 85% scale, which covers y 171-200 of the view the way Doom's covers the weapons' lower edge.
+bar at hud.py's 85% scale. --preview writes one review sheet: every frame at 1x and 3x, each beside a Freedoom weapon.
 
 Frames (STATUS.md contract): ZIMP A-D imp claw (A idle, B wind-up, C swipe, D follow-through); ZIMF A-C imp fireball
 (A cupped hands, B bright fireball, C release); ZDMN A-D flesh-worm jaws (A idle, B open, C bite, D lunge);
 ZSKL A-C deadflare (A idle, B flare, C dash). Idle frames start no higher than y 122 (SHTGA starts at 123), so above
-the status bar they show about as much as the shotgun does.
+the status bar they show about as much as the shotgun does. Held frames keep the middle of the view clear (ZDMN D is
+held 14 tics during the lunge, ZSKL C 12 tics during the dash).
 """
 import json, math, os, sys
 import numpy as np
@@ -43,22 +52,21 @@ VW, VH = 320, 200
 FRAMES = {'ZIMP': 'ABCD', 'ZIMF': 'ABC', 'ZDMN': 'ABCD', 'ZSKL': 'ABC'}
 IDLE_TOP = 122                      # idle frames stay below this line, like SHTGA (top at 123)
 PAL = assets.PAL
-LIGHT = np.array([-0.58, -0.68, 0.42]); LIGHT = LIGHT / np.linalg.norm(LIGHT)   # x right, y down, z to the viewer
+LIGHT = np.array([-0.55, -0.62, 0.56]); LIGHT = LIGHT / np.linalg.norm(LIGHT)   # x right, y down, z to the viewer
 
 # ---------------------------------------------------------------- ramps (palette indices, light -> dark)
-R_TENT = [68, 70, 72, 73, 74, 75, 76, 77, 78, 79, 238, 239, 1, 2]       # TROO tentacles
-R_GOLD = [160, 161, 162, 163, 164, 165, 166, 167, 239, 2]                 # TROO body stripes / feet
-R_HORN = [225, 160, 161, 162, 163, 164, 165, 166, 167, 238, 2]            # talons: pale point, gold, dark root
-R_FLESH = list(range(18, 48)) + [2]                                       # SARG flesh
-R_THROAT = [38, 40, 42, 44, 45, 46, 47, 2, 0]                             # SARG mouth inside
-R_BONE = [225, 50, 128, 130, 132, 134, 137, 140, 143, 2]                   # teeth
-R_SKIN = list(range(52, 76)) + [77, 79, 239]                              # SKUL orb
-R_LEG = [20, 22, 24, 26, 28, 30, 32, 35, 38, 41, 44, 47, 2]               # SKUL legs
-R_FIRE = [225, 226, 227, 229, 231, 161, 162, 213, 214, 215, 216, 218, 220, 222, 232, 234, 235, 167]
-R_GLOW = [225, 227, 231, 161, 213, 215, 218, 222, 232]                    # lit cracks
+# every index below occurs in the creature's own sprite (TROO*, SARG*, SKUL*, BAL1*, FIRE*)
+R_TENT = [137, 139, 72, 140, 141, 73, 74, 142, 75, 76, 77, 78, 238, 79, 239, 1, 2, 8]
+R_GOLD = [161, 162, 163, 164, 165, 166, 167, 235, 239, 1]
+R_CLAW = [80, 128, 130, 132, 134, 136, 138, 140, 142, 13, 14, 238, 239, 1, 2]
+R_BONE = [80, 82, 84, 128, 129, 131, 133, 135, 137, 139, 141, 143, 15, 2]
+R_SKIN = [52, 53, 54] + list(range(55, 76)) + [76, 77, 78]                          # SKUL orb
+R_LEG = [18, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 37, 39, 41, 44, 47]
+R_FIRE = [224, 225, 226, 227, 228, 229, 230, 231, 161, 162, 163, 164, 165, 166, 167, 235, 41, 43]
+R_BALL = [224, 225, 226, 227, 4, 160, 161, 162, 163, 164, 165, 166, 167]
 
 
-# ---------------------------------------------------------------- deterministic noise
+# ---------------------------------------------------------------- deterministic texture
 def _hash(x, y, seed):
     h = (x.astype(np.int64) * 374761393 + y.astype(np.int64) * 668265263 + seed * 2147483647) & 0xFFFFFFFF
     h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -67,6 +75,8 @@ def _hash(x, y, seed):
 
 YY, XX = np.mgrid[0:VH, 0:VW]
 PX, PY = XX + 0.5, YY + 0.5
+_B4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 + 1 / 32.0
+BAYER = _B4[YY % 4, XX % 4]          # fixed ordered dither: smooth ramps without random speckle
 
 
 def grain(seed):
@@ -89,12 +99,13 @@ def vnoise(cell, seed):
 # hard vertical cut beside the world. Full-view frames therefore stay inside this oval (the screen top and bottom are
 # real screen edges and may be cut); the claws and hands simply keep off the sides.
 OVAL = np.hypot((PX - 160) / 157.0, (PY - 100) / 175.0)
+SIDE = (XX >= 3) & (XX < VW - 3)
 
 
 class Frame:
     def __init__(self, oval=False):
         self.idx = np.full((VH, VW), -1, np.int16)
-        self.clip = OVAL < 1 if oval else np.ones((VH, VW), bool)
+        self.clip = (OVAL < 1 if oval else np.ones((VH, VW), bool)) & SIDE
 
 
 def border(mask):
@@ -104,32 +115,43 @@ def border(mask):
     return mask & ~inner
 
 
-def paint(fr, mask, v, ramp, seed=0, gr=0.05, mottle=0.07, cell=4.0, rim=1, rim_v=None):
-    """quantise light v (0 dark .. 1 light) to ramp with grain + mottle; rim: darkest-ramp outline pixels"""
+def shadow_edge(mask):
+    """contour pixels on the side away from the light (an outside neighbour below or to the right)"""
+    p = np.pad(mask, 1, mode='edge')
+    return mask & (~p[2:, 1:-1] | ~p[1:-1, 2:])
+
+
+def paint(fr, mask, v, ramp, seed=0, dith=0.85, gr=0.0, rim=2, rim_shadow=2, rim_bg=False, norim=None):
+    """quantise light v (0 dark .. 1 light) to ramp with the ordered dither; the contour goes rim tones darker,
+    rim + rim_shadow on the shadow side"""
     mask = mask & fr.clip
     if not mask.any():
         return
-    v = v + (grain(seed) - 0.5) * 2 * gr + (vnoise(cell, seed + 7) - 0.5) * 2 * mottle
     n = len(ramp)
-    k = np.clip(np.round((1 - v) * (n - 1)), 0, n - 1).astype(int)
-    col = np.asarray(ramp)[k]
+    k = (1 - np.clip(np.nan_to_num(v), 0, 1)) * (n - 1) + (BAYER - 0.5) * dith
+    if gr:
+        k = k + (grain(seed) - 0.5) * gr
     if rim:
         e = border(mask)
-        if rim == 'bg':
+        if rim_bg:      # contour only against empty pixels, so the part merges into what it overlaps
             p = np.pad(fr.idx < 0, 1, constant_values=False)
             e &= p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-        col = np.where(e, ramp[-1] if rim_v is None else np.asarray(ramp)[np.clip(np.round((1 - rim_v) * (n - 1)), 0, n - 1).astype(int)], col)
+        if norim is not None:
+            e &= ~norim
+        k = np.where(e, k + rim, k)
+        k = np.where(e & shadow_edge(mask), k + rim_shadow, k)
+    col = np.asarray(ramp)[np.clip(np.round(k), 0, n - 1).astype(int)]
     fr.idx[mask] = col[mask]
 
 
-def light(nx, ny, nz, amb=0.16, diff=0.84, spec=0.18, power=10):
+def light(nx, ny, nz, amb=0.14, diff=0.86, spec=0.2, power=12):
     d = np.clip(nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], 0, 1)
     h = LIGHT + np.array([0, 0, 1.0]); h = h / np.linalg.norm(h)
     s = np.clip(nx * h[0] + ny * h[1] + nz * h[2], 0, 1) ** power
     return amb + diff * d + spec * s
 
 
-# ---------------------------------------------------------------- swept tubes (arms, fingers, talons, petals, legs)
+# ---------------------------------------------------------------- swept tubes (arms, fingers, claws, petals, legs)
 def bez(ctrl, t):
     ctrl = np.asarray(ctrl, float); t = np.asarray(t, float)[:, None]
     n = len(ctrl) - 1
@@ -137,23 +159,25 @@ def bez(ctrl, t):
 
 
 class Tube:
-    """a tube swept along a bezier; per pixel: inside mask, s (-1..1 across), t (0..1 along), the unit direction"""
+    """a tube swept along a bezier; per pixel: inside mask, s (-1..1 across), t (0..1 along), the unit direction,
+    r (the radius there)"""
 
     def __init__(self, ctrl, r0, r1, taper=1.0, n=96, rfun=None):
         P = bez(ctrl, np.linspace(0, 1, n + 1))
         self.P = P
         self.length = float(np.hypot(*np.diff(P, axis=0).T).sum())
         rf = rfun or (lambda t: r0 + (r1 - r0) * t ** taper)
-        rmax = max(r0, r1) + 2
+        self.rf = rf
+        rmax = float(np.max(rf(np.linspace(0, 1, 50)))) + 2
         x0, x1 = int(max(0, P[:, 0].min() - rmax)), int(min(VW, P[:, 0].max() + rmax + 1))
         y0, y1 = int(max(0, P[:, 1].min() - rmax)), int(min(VH, P[:, 1].max() + rmax + 1))
         self.mask = np.zeros((VH, VW), bool)
-        self.s = np.zeros((VH, VW)); self.t = np.zeros((VH, VW))
+        self.s = np.zeros((VH, VW)); self.t = np.zeros((VH, VW)); self.r = np.ones((VH, VW))
         self.dx = np.zeros((VH, VW)); self.dy = np.zeros((VH, VW))
         if x0 >= x1 or y0 >= y1:
             return
         px, py = PX[y0:y1, x0:x1], PY[y0:y1, x0:x1]
-        best = np.full(px.shape, 1e9); bs = np.zeros(px.shape); bt = np.zeros(px.shape)
+        best = np.full(px.shape, 1e9); bs = np.zeros(px.shape); bt = np.zeros(px.shape); br = np.ones(px.shape)
         bdx = np.zeros(px.shape); bdy = np.zeros(px.shape); bin_ = np.zeros(px.shape, bool)
         for i in range(n):
             ax, ay = P[i]; bx, by = P[i + 1]
@@ -173,11 +197,11 @@ class Tube:
             cross = (abx * apy - aby * apx) / Ln
             best = np.where(upd, score, best)
             bs = np.where(upd, np.clip(cross / r, -1, 1), bs)
-            bt = np.where(upd, tt, bt)
+            bt = np.where(upd, tt, bt); br = np.where(upd, r, br)
             bdx = np.where(upd, abx / Ln, bdx); bdy = np.where(upd, aby / Ln, bdy)
             bin_ = np.where(upd, d < r, bin_)
         self.mask[y0:y1, x0:x1] = bin_
-        self.s[y0:y1, x0:x1] = bs; self.t[y0:y1, x0:x1] = bt
+        self.s[y0:y1, x0:x1] = bs; self.t[y0:y1, x0:x1] = bt; self.r[y0:y1, x0:x1] = br
         self.dx[y0:y1, x0:x1] = bdx; self.dy[y0:y1, x0:x1] = bdy
 
     def normal(self):
@@ -186,177 +210,169 @@ class Tube:
         nx, ny = -self.dy * s, self.dx * s
         return nx, ny, nz
 
-    def end(self, back=0.0):
-        """point and unit direction at the end of the curve (back: fraction of the curve before the end)"""
-        i = int(round((1 - back) * (len(self.P) - 1)))
-        i = max(1, i)
+    def at(self, t):
+        """point and unit direction at fraction t of the curve"""
+        i = int(round(t * (len(self.P) - 1)))
+        i = min(max(1, i), len(self.P) - 1)
         d = self.P[i] - self.P[i - 1]
         return self.P[i], d / (np.linalg.norm(d) + 1e-9)
 
+    def end(self, back=0.0):
+        return self.at(1 - back)
 
-def shade_tube(tb, amb=0.16, ridge=0.0, warm=None):
-    nx, ny, nz = tb.normal()
-    v = light(nx, ny, nz, amb=amb)
-    if ridge:
-        # the lighter streak along the TROO tentacles, on whichever side faces the light
-        pl = np.clip((-tb.dy * LIGHT[0] + tb.dx * LIGHT[1]) * 3, -1, 1)
-        v = v + ridge * np.exp(-((tb.s - 0.42 * pl) / 0.16) ** 2)
-    if warm is not None:
-        wx, wy, wpow = warm
-        lx, ly = wx - PX, wy - PY
-        dist = np.hypot(lx, ly) + 1e-6
-        lz = 0.35 * dist
-        ln = np.sqrt(lx * lx + ly * ly + lz * lz)
-        wd = np.clip((nx * lx + ny * ly + nz * lz) / ln, 0, 1) * np.clip(1 - dist / 70.0, 0, 1)
-        v = v + wpow * wd
-    return np.clip(v, 0, 1.3) ** 1.35        # Doom sprites keep their forms in strong light/dark contrast
+
+def warm_light(nx, ny, nz, warm):
+    """light from a fireball at (wx, wy), strength wpow, falling off over 80 px"""
+    if warm is None:
+        return 0
+    wx, wy, wpow = warm
+    lx, ly = wx - PX, wy - PY
+    dist = np.hypot(lx, ly) + 1e-6
+    lz = 0.3 * dist
+    ln = np.sqrt(lx * lx + ly * ly + lz * lz)
+    return wpow * np.clip((nx * lx + ny * ly + nz * lz) / ln, 0, 1) * np.clip(1 - dist / 80.0, 0, 1)
+
+
+def ribbed(tb, period, depth=0.22, bow=0.5, phase=0.0):
+    """ring segments across a tube (the TROO tentacles, the worm's body, the deadflare's legs): each ring is a
+    rounded band, lit on its upper side, with a narrow dark groove between rings. The rings bow with the roundness
+    of the tube so they read as rings, not stripes. Returns (shade offset, groove mask)."""
+    l = tb.t * tb.length + bow * tb.r * (1 - np.sqrt(np.clip(1 - tb.s ** 2, 0, 1))) + phase
+    per = period(tb) if callable(period) else period
+    ph = (l / per) % 1.0
+    band = np.sin(ph * math.pi)                      # 0 at the grooves, 1 mid-band
+    off = depth * (band - 0.65) + 0.08 * np.cos(ph * 2 * math.pi + 1.0)
+    groove = ph < 0.16
+    return off, groove
 
 
 # ---------------------------------------------------------------- serpentipede arm
-def finger(fr, base, ang, length, curl, r, warm=None, seed=0, talon=12):
-    """a finger-tentacle curling sideways (curl px), ending in a hooked gold talon"""
-    ca, sa = math.cos(ang), math.sin(ang)
-    px_, py_ = -sa, ca
+def claw(fr, base, d, length, hook, r, warm=None, seed=0):
+    """a horn hook: pale at the point, dark at the root, curving to the side hook (signed, px)"""
+    ux, uy = d; px_, py_ = -uy, ux
     bx, by = base
-    ctrl = [(bx, by), (bx + ca * length * 0.5 + px_ * curl * 0.2, by + sa * length * 0.5 + py_ * curl * 0.2),
-            (bx + ca * length * 0.9 + px_ * curl * 0.7, by + sa * length * 0.9 + py_ * curl * 0.7),
-            (bx + ca * length + px_ * curl * 1.4, by + sa * length + py_ * curl * 1.4)]
-    tb = Tube(ctrl, r, r * 0.55, n=48, rfun=lambda t: (r + (r * 0.55 - r) * t) * (1 + 0.12 * np.sin(t * math.pi * 3) ** 2))
-    v = shade_tube(tb, ridge=0.26, warm=warm)
-    paint(fr, tb.mask, v, R_TENT, seed=seed, mottle=0.05)
-    (ex, ey), (dx, dy) = tb.end()
-    pxx, pyy = -dy, dx
-    k = 1 if curl >= 0 else -1
-    tctrl = [(ex - dx * 2, ey - dy * 2), (ex + dx * talon * 0.55, ey + dy * talon * 0.55),
-             (ex + dx * talon * 0.85 + pxx * k * talon * 0.5, ey + dy * talon * 0.85 + pyy * k * talon * 0.5)]
-    tt = Tube(tctrl, r * 0.72, 0.3, taper=0.75, n=36)
-    v = shade_tube(tt, amb=0.22, warm=warm) * 0.85 + tt.t * 0.32
-    paint(fr, tt.mask, v, R_HORN, seed=seed + 1, gr=0.03, mottle=0.0)
+    ctrl = [(bx - ux * 2, by - uy * 2), (bx + ux * length * 0.55, by + uy * length * 0.55),
+            (bx + ux * length * 0.9 + px_ * hook * 0.55, by + uy * length * 0.9 + py_ * hook * 0.55),
+            (bx + ux * length * 0.95 + px_ * hook, by + uy * length * 0.95 + py_ * hook)]
+    tb = Tube(ctrl, r, 0.35, taper=0.8, n=40)
+    nx, ny, nz = tb.normal()
+    v = tube_light(nx, ny, nz, amb=0.06, spec=0.55, power=16) * 0.62 + 0.36 * tb.t ** 1.4 + warm_light(nx, ny, nz, warm) * 0.6
+    paint(fr, tb.mask, v, R_CLAW, seed=seed, rim=1, rim_shadow=2)
 
 
-def imp_arm(fr, ctrl, r0, r1, fingers, warm=None, seed=10, stripes=False, palm=1.45):
-    """a serpentipede tentacle-arm from off screen (muscle swell on the forearm, gold slashes like its body),
-    a knotted palm and finger-tentacles. fingers: (angle from the arm, length, curl, radius, talon)"""
-    rf = lambda t: (r0 + (r1 - r0) * t ** 0.9) * (1 + 0.16 * np.sin(np.clip(t, 0, 1) * math.pi * 1.6) ** 2)
-    tb = Tube(ctrl, r0, r1, n=120, rfun=rf)
-    v = shade_tube(tb, ridge=0.22, warm=warm)
-    l = tb.t * tb.length
-    # sinews running along the arm and darker blotches, so it reads as hide, not a hose
-    v = v + 0.07 * np.cos(tb.s * 7.0 + np.sin(l * 0.07) * 1.5) * (np.abs(tb.s) < 0.8)
-    v = v - 0.16 * np.clip(vnoise(9, seed + 9) - 0.55, 0, 1) * 3
-    paint(fr, tb.mask, v, R_TENT, seed=seed)
+# tubes take the light more from the side than the flat parts do, so a limb pointing up-left (into the light) still
+# shows a lit flank and a shadowed one, like the PUNG forearm
+LIGHT_T = np.array([-0.82, -0.38, 0.45]); LIGHT_T = LIGHT_T / np.linalg.norm(LIGHT_T)
+
+
+def tube_light(nx, ny, nz, amb=0.1, spec=0.3, power=10):
+    d = np.clip(nx * LIGHT_T[0] + ny * LIGHT_T[1] + nz * LIGHT_T[2], 0, 1)
+    h = LIGHT_T + np.array([0, 0, 1.0]); h = h / np.linalg.norm(h)
+    sp = np.clip(nx * h[0] + ny * h[1] + nz * h[2], 0, 1) ** power
+    return amb + (1 - amb) * d + spec * sp
+
+
+def tentacle(fr, ctrl, r0, r1, warm=None, seed=0, stripes=False, swell=0.12, amb=0.08, segs=0.0, rim_bg=False, root_norim=0.0):
+    """a TROO tentacle: smooth dark grey-brown hide, a pale streak along the lit flank, a dark seam on the shadow
+    side; segs > 0 adds the body's broad segment swellings (the forearm). Returns the tube"""
+    rf = lambda t: (r0 + (r1 - r0) * np.clip(t, 0, 1) ** 0.85) * (1 + swell * np.sin(np.clip(t, 0, 1) * math.pi * 1.5) ** 2)
+    tb = Tube(ctrl, r0, r1, n=max(40, int(np.hypot(*np.diff(np.asarray(ctrl, float), axis=0).T).sum() / 1.5)), rfun=rf)
+    nx, ny, nz = tb.normal()
+    v = tube_light(nx, ny, nz, amb=amb, spec=0.35, power=12)
+    # the pale streak: where the surface faces the light most, a narrow band two tones up
+    lit = nx * LIGHT_T[0] + ny * LIGHT_T[1]
+    v = v + 0.16 * np.exp(-((lit - 0.62) / 0.16) ** 2)
+    if segs:
+        off, groove = ribbed(tb, lambda tb: segs + tb.r * 0.35, depth=0.18, bow=0.7)
+        v = v + off * 0.6
+    v = v * 0.9 + warm_light(nx, ny, nz, warm)
+    if stripes:     # the striped body hide is near black between the chevrons (TROOA1)
+        v = v - 0.12 * np.clip((0.86 - tb.t) / 0.2, 0, 1)
+    paint(fr, tb.mask, np.clip(v, 0, None) ** 1.25, R_TENT, seed=seed, rim_bg=rim_bg,
+          norim=(tb.t < root_norim) if root_norim else None)
     if stripes:
-        # the body's gold chevrons: pairs of diagonal bars either side of the dark spine, near the root
-        ph = (l / 12.0 + np.abs(tb.s) * 0.85) % 1.0
-        st = tb.mask & (ph < 0.3) & (np.abs(tb.s) > 0.14) & (np.abs(tb.s) < 0.9) & (tb.t > 0.04) & (tb.t < 0.5)
+        # the body's gold chevrons (TROOA1's belly and back): broad bars slanting back from the spine on both
+        # flanks, a dark gap along the spine, fading out towards the wrist; shaded with the arm's own light
+        l = tb.t * tb.length
+        per = 9.0 + tb.r * 0.25
+        ph = (l / per - np.abs(tb.s) * 0.95) % 1.0
+        lo, hi = stripes if isinstance(stripes, tuple) else (0.08, 0.86)
+        fade = np.clip((hi - tb.t) / 0.12, 0, 1)
+        st = tb.mask & (ph < 0.36 * fade) & (np.abs(tb.s) > 0.14) & (np.abs(tb.s) < 0.9) & (tb.t > lo)
         st &= ~border(tb.mask)
-        paint(fr, st, v * 1.05 + 0.08, R_GOLD, seed=seed + 2, rim=1, mottle=0.04)
+        gv = np.clip(v, 0, None) ** 0.6 * 0.6 - 0.22 * (ph / 0.36) + 0.4
+        paint(fr, st, gv, R_GOLD, seed=seed + 2, rim=0)
+    return tb
+
+
+def imp_arm(fr, ctrl, r0, r1, fingers, warm=None, seed=10, palm=1.45):
+    """a serpentipede tentacle-arm from off screen (broad body segments), flaring into a palm, and
+    finger-tentacles ending in horn hooks. fingers: (angle from the arm, length, curl, radius, claw length)"""
+    tb = tentacle(fr, ctrl, r0, r1, warm=warm, seed=seed, segs=7.0, stripes=True)
     (hx, hy), (dx, dy) = tb.end()
     rp = r1 * palm
-    knot = Tube([(hx - dx * rp * 0.8, hy - dy * rp * 0.8), (hx + dx * rp * 0.25, hy + dy * rp * 0.25)], rp * 0.95, rp, n=16)
-    v = shade_tube(knot, ridge=0.1, warm=warm) - 0.04
-    paint(fr, knot.mask, v, R_TENT, seed=seed + 3, rim='bg')
+    # the palm: the arm flaring into the finger roots; its contour only on the outside, so it grows out of the arm
+    tentacle(fr, [(hx - dx * rp * 1.2, hy - dy * rp * 1.2), (hx - dx * rp * 0.5, hy - dy * rp * 0.5), (hx + dx * rp * 0.2, hy + dy * rp * 0.2)],
+             r1 * 1.02, rp * 0.95, warm=warm, seed=seed + 3, swell=0.0, rim_bg=True)
     base_ang = math.atan2(dy, dx)
-    for i, (da, ln, cu, rr, tal) in enumerate(fingers):
+    for i in sorted(range(len(fingers)), key=lambda i: -abs(fingers[i][0])):     # outer fingers first
+        da, ln, cu, rr, cl = fingers[i]
         a = base_ang + da
-        bx = hx + math.cos(a) * rp * 0.5; by = hy + math.sin(a) * rp * 0.5
-        finger(fr, (bx, by), a, ln, cu, rr, warm=warm, seed=seed + 10 + i * 3, talon=tal)
+        ca, sa = math.cos(a), math.sin(a)
+        px_, py_ = -sa, ca
+        bx = hx + ca * rp * 0.2; by = hy + sa * rp * 0.2
+        fctrl = [(bx, by), (bx + ca * ln * 0.45 + px_ * cu * 0.15, by + sa * ln * 0.45 + py_ * cu * 0.15),
+                 (bx + ca * ln * 0.85 + px_ * cu * 0.6, by + sa * ln * 0.85 + py_ * cu * 0.6),
+                 (bx + ca * ln + px_ * cu * 1.3, by + sa * ln + py_ * cu * 1.3)]
+        ft = tentacle(fr, fctrl, rr, rr * 0.5, warm=warm, seed=seed + 10 + i * 3, swell=0.22, root_norim=0.25)
+        (ex, ey), (ux, uy) = ft.end(0.02)
+        claw(fr, (ex - ux * 1.5, ey - uy * 1.5), (ux, uy), cl, (1 if cu >= 0 else -1) * cl * 0.55, rr * 0.62,
+             warm=warm, seed=seed + 40 + i)
 
 
-# ---------------------------------------------------------------- sprites from the WAD (fireball)
-_IDX = {tuple(c): i for i, c in reversed(list(enumerate(PAL.tolist())))}
-
-
-def sprite_idx(name):
-    a, _ = assets.sprite(name)
-    out = np.full(a.shape[:2], -1, np.int16)
-    m = a[..., 3] > 0
-    out[m] = [_IDX[tuple(c)] for c in a[m][:, :3].tolist()]
-    return out
-
-
-def scale2x(a):
-    """Scale2x/EPX on palette indices: doubles a pixel sprite and keeps its hard edges and its colours"""
-    h, w = a.shape
-    p = np.pad(a, 1, constant_values=-1)
-    B, D, F, H_ = p[0:h, 1:w + 1], p[1:h + 1, 0:w], p[1:h + 1, 2:w + 2], p[2:h + 2, 1:w + 1]
-    E = a
-    e0 = np.where((D == B) & (B != F) & (D != H_), D, E)
-    e1 = np.where((B == F) & (B != D) & (F != H_), F, E)
-    e2 = np.where((D == H_) & (D != B) & (H_ != F), D, E)
-    e3 = np.where((H_ == F) & (D != H_) & (B != F), F, E)
-    out = np.empty((h * 2, w * 2), a.dtype)
-    out[0::2, 0::2], out[0::2, 1::2], out[1::2, 0::2], out[1::2, 1::2] = e0, e1, e2, e3
-    return out
-
-
-def blit(fr, spr, cx, cy):
-    h, w = spr.shape
-    x0, y0 = int(round(cx - w / 2)), int(round(cy - h / 2))
-    for y in range(h):
-        yy = y0 + y
-        if not 0 <= yy < VH: continue
-        for x in range(w):
-            xx = x0 + x
-            if 0 <= xx < VW and spr[y, x] >= 0:
-                fr.idx[yy, xx] = spr[y, x]
-
-
-# ---------------------------------------------------------------- fire, crackle
-def bolt(fr, x, y, ang, length, rng, branches=2, depth=0):
-    """a jagged crackle bolt like SKULC/SKULD: white-yellow core, yellow/orange fringe"""
-    pts = [(x, y)]
-    a = ang
-    for _ in range(int(length / 3)):
-        a = ang + rng.uniform(-0.75, 0.75)
-        x += math.cos(a) * 3; y += math.sin(a) * 3
-        pts.append((x, y))
-    core = []
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
-        for k in range(n + 1):
-            core.append((int(round(x0 + (x1 - x0) * k / n)), int(round(y0 + (y1 - y0) * k / n))))
-    fringe = [227, 228, 231, 161, 213]
-    for (cx, cy) in core:
-        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if rng.random() < 0.45 and 0 <= cx + ox < VW and 0 <= cy + oy < VH and OVAL[cy + oy, cx + ox] < 0.97:
-                fr.idx[cy + oy, cx + ox] = fringe[rng.integers(len(fringe))]
-    for (cx, cy) in core:
-        if 0 <= cx < VW and 0 <= cy < VH and OVAL[cy, cx] < 0.97:
-            fr.idx[cy, cx] = 225 if depth == 0 else 227
-    if depth < 2:
-        for _ in range(branches):
-            if len(pts) > 3:
-                bx, by = pts[rng.integers(1, len(pts) - 1)]
-                bolt(fr, bx, by, ang + rng.choice([-1, 1]) * rng.uniform(0.6, 1.2), length * 0.4, rng, 1, depth + 1)
+# ---------------------------------------------------------------- fireball (BAL1's colours, drawn at hand size)
+def fireball(fr, cx, cy, R, seed, flicker=1.0, behind=None):
+    """a ball of fire: white-yellow core, yellow, gold, a ragged rim of flame licks curling up, a few loose embers.
+    behind: mask of pixels already drawn that the ball must stay behind"""
+    rng = np.random.default_rng(seed)
+    dx, dy = PX - cx, PY - cy
+    rr = np.hypot(dx, dy); th = np.arctan2(dy, dx)
+    ph = rng.uniform(0, 2 * math.pi, 3)
+    edge = R * (1 + 0.06 * flicker * np.sin(5 * th + ph[0]) + 0.05 * flicker * np.sin(9 * th + ph[1])
+                + 0.04 * np.sin(17 * th + ph[2]) + 0.14 * flicker * np.clip(-np.sin(th), 0, 1) ** 3)
+    m = rr < edge
+    q = rr / np.maximum(edge, 1e-3)
+    v = 1.05 - 0.95 * q ** 1.8 + 0.1 * np.sin(rr * 0.8 - th * 2 + ph[0]) * q ** 0.5 * (1 - q)
+    v = v - 0.1 * np.clip(dx + dy, 0, None) / (R * 2)          # a little darker away from the light
+    if behind is not None:
+        m &= ~behind
+    paint(fr, m, v, R_BALL, seed=seed, rim=2, rim_shadow=1)
+    for k in range(int(6 * flicker + 3)):                       # embers thrown off upwards
+        a = -math.pi / 2 + rng.uniform(-1.3, 1.3); d = R * rng.uniform(1.25, 1.9)
+        x, y = int(cx + math.cos(a) * d), int(cy + math.sin(a) * d)
+        if 0 <= x < VW and 0 <= y < VH and fr.idx[y, x] < 0 and (behind is None or not behind[y, x]):
+            fr.idx[y, x] = [226, 161, 163, 164][k % 4]
+            if k % 3 == 0 and y + 1 < VH and fr.idx[y + 1, x] < 0:
+                fr.idx[y + 1, x] = 165
 
 
 # ---------------------------------------------------------------- serpentipede: claw
-FINGERS_R = [  # (angle from the arm, length, curl, radius, talon) for the right hand
-    (-1.05, 26, -6, 7.5, 15), (-0.42, 36, -9, 8.5, 17), (0.18, 35, -9, 8.5, 17), (0.8, 25, -6, 7.2, 14)]
-
-
-def swoosh(fr, ctrl, r, seed):
-    """a claw streak: a thin pale tapering arc, brightest at the head"""
-    tb = Tube(ctrl, 0.4, r, taper=1.6, n=60)
-    v = 0.25 + 0.75 * tb.t + 0.15 * (1 - np.abs(tb.s))
-    paint(fr, tb.mask, v, [225, 4, 128, 130, 133, 136], seed=seed, gr=0.08, mottle=0, rim=0)
+FINGERS_R = [  # (angle from the arm, length, curl, radius, claw length) for the right hand
+    (-0.85, 28, -7, 7.6, 10), (-0.3, 38, -10, 8.6, 12), (0.22, 37, -10, 8.4, 12), (0.72, 27, -6, 7.2, 9)]
 
 
 def zimp(f):
     fr = Frame()
     if f == 'A':     # idle: the claw half-raised on the right, over the status bar like the pistol hand
-        imp_arm(fr, [(282, 246), (276, 210), (260, 186), (244, 172)], 30, 15, FINGERS_R)
+        imp_arm(fr, [(288, 254), (280, 218), (262, 192), (244, 177)], 36, 16, FINGERS_R)
     elif f == 'B':   # wind-up: drawn back and up to the right, talons cocked high
-        imp_arm(fr, [(270, 250), (288, 206), (290, 166), (278, 138)], 28, 15,
+        imp_arm(fr, [(272, 256), (292, 208), (292, 166), (280, 136)], 34, 16,
                 [(a - 0.2, l, c - 3, r, t) for a, l, c, r, t in FINGERS_R])
     elif f == 'C':   # swipe: across the screen to the upper left, three claw streaks behind the talons
-        for k in range(3):
-            swoosh(fr, [(296, 66 + k * 13), (250, 50 + k * 13), (186, 56 + k * 14)], 2.2, 70 + k)
-        imp_arm(fr, [(282, 252), (262, 180), (216, 130), (170, 108)], 32, 15,
+        imp_arm(fr, [(284, 258), (262, 182), (216, 130), (170, 108)], 38, 16,
                 [(a, l + 4, c, r, t + 2) for a, l, c, r, t in FINGERS_R])
     elif f == 'D':   # follow-through: low on the left, recovering
-        imp_arm(fr, [(250, 252), (196, 212), (140, 186), (100, 170)], 30, 15,
+        imp_arm(fr, [(254, 258), (198, 212), (142, 186), (104, 170)], 36, 16,
                 [(a + 0.25, l, c + 2, r, t) for a, l, c, r, t in FINGERS_R])
     return fr
 
@@ -364,224 +380,308 @@ def zimp(f):
 # ---------------------------------------------------------------- serpentipede: fireball
 def zimf(f):
     fr = Frame()
-    ball = {'A': (160, 146), 'B': (160, 136), 'C': (160, 78)}[f]
-    warm = (ball[0], ball[1], {'A': 0.35, 'B': 0.6, 'C': 0.2}[f])
+    ball = {'A': (160, 148, 9), 'B': (160, 134, 17), 'C': (160, 80, 7)}[f]
+    warm = (ball[0], ball[1], {'A': 0.4, 'B': 0.65, 'C': 0.18}[f])
     if f == 'A':     # cupped low round a small flame
-        wl, wr = (124, 168), (196, 168)
-        cup = [(-0.8, 20, 6, 6.2, 11), (-0.2, 24, 7, 6.6, 12), (0.4, 21, 7, 6.2, 11)]
+        wl, wr = (126, 170), (194, 170)
+        cup = [(-1.0, 20, 6, 5.0, 8), (-0.45, 26, 7, 5.6, 9), (0.1, 26, 7, 5.6, 9), (0.62, 21, 7, 5.0, 8)]
     elif f == 'B':   # raised, spread round the full fireball
-        wl, wr = (116, 160), (204, 160)
-        cup = [(-0.9, 21, 6, 6.2, 12), (-0.3, 25, 7, 6.6, 13), (0.3, 22, 7, 6.2, 12)]
+        wl, wr = (114, 160), (206, 160)
+        cup = [(-1.05, 21, 6, 5.0, 9), (-0.5, 27, 7, 5.6, 10), (0.05, 27, 7, 5.6, 10), (0.58, 22, 7, 5.0, 9)]
     else:            # release: flung apart, talons splayed
         wl, wr = (98, 178), (222, 178)
-        cup = [(-1.05, 22, -4, 6.2, 12), (-0.45, 26, -5, 6.6, 13), (0.15, 23, -5, 6.2, 12)]
-    if f == 'B':     # the ball sits behind the fingers
-        blit(fr, scale2x(sprite_idx('BAL1B0')), *ball)
-    imp_arm(fr, [(wl[0] - 56, 250), (wl[0] - 40, 214), (wl[0] - 16, wl[1] + 12), wl], 28, 14,
+        cup = [(-1.1, 22, -5, 5.0, 9), (-0.55, 28, -6, 5.6, 10), (0.0, 28, -6, 5.6, 10), (0.55, 23, -6, 5.0, 9)]
+    hands = Frame()
+    imp_arm(hands, [(wl[0] - 58, 252), (wl[0] - 40, 216), (wl[0] - 16, wl[1] + 12), wl], 26, 12,
             [(-a, l, -c, r, t) for a, l, c, r, t in cup], warm=warm, seed=40)
-    imp_arm(fr, [(wr[0] + 56, 250), (wr[0] + 40, 214), (wr[0] + 16, wr[1] + 12), wr], 28, 14, cup, warm=warm, seed=60)
-    if f == 'A':
-        blit(fr, sprite_idx('BAL1A0'), *ball)
-    elif f == 'B':
-        rng = np.random.default_rng(5)
-        for _ in range(16):      # sparks thrown off the ball
-            a = rng.uniform(0, 2 * math.pi); r = rng.uniform(17, 27)
-            x, y = int(ball[0] + math.cos(a) * r), int(ball[1] + math.sin(a) * r * 0.9)
-            if 0 <= x < VW and 0 <= y < VH and fr.idx[y, x] < 0:
-                fr.idx[y, x] = [225, 227, 161, 213][rng.integers(4)]
-    else:
-        blit(fr, sprite_idx('BAL1B0'), *ball)
-        rng = np.random.default_rng(6)
-        for i in range(12):      # a short trail back down to the hands
-            y = ball[1] + 10 + i * 4.5; x = ball[0] + rng.uniform(-2.5, 2.5)
-            if rng.random() < 0.9 - i * 0.05:
-                fr.idx[int(y), int(x)] = [225, 227, 161, 213, 215][min(4, i // 2)]
+    imp_arm(hands, [(wr[0] + 58, 252), (wr[0] + 40, 216), (wr[0] + 16, wr[1] + 12), wr], 26, 12, cup, warm=warm, seed=60)
+    if f == 'C':     # a short trail of sparks back down to the hands
+        for i in range(10):
+            y = ball[1] + ball[2] + 3 + i * 5; x = ball[0] + int(round(1.5 * math.sin(i * 1.9)))
+            if i < 9:
+                fr.idx[int(y), x] = [226, 227, 161, 162, 163, 164, 165, 165, 166][i]
+    fireball(fr, ball[0], ball[1], ball[2], seed={'A': 3, 'B': 4, 'C': 5}[f], flicker={'A': 0.8, 'B': 1.0, 'C': 0.5}[f])
+    m = hands.idx >= 0
+    fr.idx[m] = hands.idx[m]          # the hands are in front of the ball (the fingers cup round it)
     return fr
 
 
 # ---------------------------------------------------------------- flesh worm: the star mouth from inside
-def petal(fr, base, tip, width, bend, seed, teeth=3):
-    """one fleshy lobe of the star mouth: round-sided, a dark groove down the middle, ring folds like the worm's
-    body across it, darker towards the throat; a few big bone teeth on each edge near the point"""
+def fang(fr, root, tip, r, seed, bend=0.0):
+    """a bone tooth: round at the root, curving to a point, pale where it catches the light"""
+    root = np.asarray(root, float); tip = np.asarray(tip, float)
+    d = tip - root; L = np.linalg.norm(d) + 1e-9; pr = np.array([-d[1], d[0]]) / L
+    tt = Tube([tuple(root), tuple((root + tip) / 2 + pr * bend), tuple(tip)], r, 0.3, taper=0.9, n=16)
+    nx, ny, nz = tt.normal()
+    vv = tube_light(nx, ny, nz, amb=0.12, spec=0.45, power=14) * 0.78 + 0.18 * tt.t
+    paint(fr, tt.mask, vv, R_BONE, seed=seed, rim=1, rim_shadow=1)
+
+
+R_LOBE = [19, 21, 23, 25, 27, 28, 29, 31, 32, 33, 35, 37, 39, 41, 43, 45, 47]       # SARGF's mouth reds
+R_TENDRIL = [18, 20, 22, 24, 26, 27, 28, 29, 30, 31, 33, 35, 37, 39, 41, 44, 47]
+
+
+def lobe(fr, base, tip, width, bend, seed, hook=0.0):
+    """one lobe of SARG's star mouth, seen from inside the mouth: a broad fleshy leaf rooted behind the lip,
+    tapering to a hooked point; notched, ragged edges, veins running along it, wet highlights, dark red deepening
+    to the root and the point, pink where it catches the light (SARGF's own reds)"""
     bx, by = base; tx, ty = tip
     dx, dy = tx - bx, ty - by
     L = math.hypot(dx, dy); ux, uy = dx / L, dy / L
-    mid = (bx + dx * 0.55 - uy * bend, by + dy * 0.55 + ux * bend)
-    curve = [base, mid, tip]
-    rf = lambda t: 1.0 + (width - 1.0) * np.clip(1 - t, 0, 1) ** 0.8 * np.clip(0.8 + 1.0 * t, 0, 1)
-    tb = Tube(curve, width, 1.0, n=90, rfun=rf)
+    px_, py_ = -uy, ux
+    ctrl = [(bx, by), (bx + dx * 0.5 + px_ * bend, by + dy * 0.5 + py_ * bend),
+            (bx + dx * 0.88 + px_ * bend * 0.7, by + dy * 0.88 + py_ * bend * 0.7),
+            (tx + px_ * hook, ty + py_ * hook)]
+    rf = lambda t: 0.7 + width * np.clip(1 - t, 0, 1) ** 0.8 * (0.78 + 0.22 * np.sin(np.clip(t * 2.2, 0, 1) * math.pi))
+    tb = Tube(ctrl, width, 0.7, n=max(60, int(L)), rfun=rf)
+    s, t = tb.s, tb.t
+    ph = [((seed * 37 + k * 101) % 97) / 97.0 * 6.283 for k in range(4)]
+    l = t * tb.length
+    saw = ((l / 6.5 + ph[0] / 6.283 + (s > 0) * 0.5) % 1.0)
+    notch = 0.16 * saw ** 6 * (0.5 + 0.5 * np.sin(l / 11.0 + ph[3])) + 0.06 * (0.5 + 0.5 * np.sin(l / 3.1 + ph[1]))
+    keep = tb.mask & (np.abs(s) < 1 - notch * (t > 0.1))
     nx, ny, nz = tb.normal()
-    # wet flesh: dark red where it runs back into the throat, pink and glossy towards the lip/point
-    v = light(nx, ny, nz, amb=0.12, spec=0.45, power=14) * 0.8 + tb.t * 0.3 - 0.12
-    v = np.where(np.abs(tb.s) < 0.07 + 0.06 * (1 - tb.t), v - 0.3, v)               # central groove
-    v = v - 0.12 * np.clip(vnoise(6, seed + 3) - 0.5, 0, 1) * 2                       # blotches
-    paint(fr, tb.mask, v, R_FLESH, seed=seed, mottle=0.06)
-    for side in (-1, 1):
-        for k in range(teeth):
-            t = 0.52 + k * 0.12
-            P = bez(curve, [t])[0]; P2 = bez(curve, [t + 0.01])[0]
-            d = P2 - P; d = d / np.linalg.norm(d)
-            pr = np.array([-d[1], d[0]]) * side
-            r = float(rf(t))
-            root = P + pr * (r - 2.0)
-            ln = 7 + 5 * (1 - t)
-            tipp = root + (pr * 0.42 + d * 0.91) * ln
-            tt = Tube([tuple(root), tuple((root + tipp) / 2 + pr * 1.5), tuple(tipp)], 3.0 + 1.4 * (1 - t), 0.3, n=16)
-            vv = shade_tube(tt, amb=0.3) + 0.2 * tt.t
-            paint(fr, tt.mask, vv, R_BONE, seed=seed + 50 + k, mottle=0.0, gr=0.03)
+    nz = nz * 1.15 + 0.3
+    nn = np.sqrt(nx * nx + ny * ny + nz * nz)
+    v = tube_light(nx / nn, ny / nn, nz / nn, amb=0.1, spec=0.6, power=18) * 0.72 - 0.02
+    v = v + 0.13 * np.cos(s * math.pi * 2.6 + 0.9 * np.sin(l / 9.0 + ph[2]))            # veins along the lobe
+    v = v + 0.05 * np.sin(l / 2.8 + 2 * s + ph[3]) * (0.3 + 0.7 * np.abs(s))                 # cross wrinkles
+    v = v - 0.2 * np.exp(-(s / 0.13) ** 2) * (t < 0.92)                                 # the midrib groove
+    v = v + 0.1 * np.exp(-((s + 0.3) / 0.12) ** 2) * (t < 0.85)                         # its lit lip
+    v = v + 0.08 * (vnoise(5, seed) - 0.5) + 0.05 * (vnoise(2.5, seed + 1) - 0.5)       # fleshy mottling
+    v = v - 0.6 * np.clip(0.34 - t, 0, 1) / 0.34 - 0.18 * np.clip(t - 0.72, 0, 1) / 0.28  # dark root, darker point
+    lit_side = np.sign(-(tb.dy * LIGHT_T[0] - tb.dx * LIGHT_T[1]) + 1e-6)              # which edge faces the light
+    v = v + 0.22 * np.exp(-((s * lit_side - 0.8) / 0.12) ** 2) * (t > 0.12)             # wet pink sheen on that edge
+    paint(fr, keep, v, R_LOBE, seed=seed, rim=1, rim_shadow=1)
+    return tb
 
 
-def gum(fr, cy, rx, ry, seed):
-    """a jaw's gum: the wet, ridged inside of the worm's mouth, an elliptical mound on the top or bottom screen edge
-    (centre cy off screen), darker into the throat; its ends round off well before the sides of the view"""
-    nx = (PX - 160) / rx; ny = (PY - cy) / ry
-    e = np.hypot(nx, ny)
-    m = e < 1
-    nz = np.sqrt(np.clip(1 - e * e, 0, 1))
-    v = light(nx, ny, nz, amb=0.15) * 0.7 + 0.25 - np.clip(1 - e, 0, 1) * 0.6
-    ridge = np.sin(np.arctan2(PY - cy, PX - 160) * 30 + vnoise(9, seed) * 5)
-    v = v + 0.14 * ridge
-    paint(fr, m, v, R_THROAT, seed=seed, mottle=0.08, cell=5)
+def tendril(fr, ctrl, r0, seed, twigs=()):
+    """one of SARG's branching feelers: a thin dark-pink tentacle, faintly ringed, with small curling twigs.
+    twigs: (t along the feeler, side +-1, length)"""
+    tb = Tube(ctrl, r0, 0.7, taper=0.8, n=90)
+    for j, (bt, sd, ln) in enumerate(twigs):
+        (x, y), (dx, dy) = tb.at(bt)
+        a = math.atan2(dy, dx) + sd * 0.95
+        r = max(1.0, float(tb.rf(bt)) * 0.55)
+        tw = [(x, y), (x + math.cos(a) * ln * 0.6, y + math.sin(a) * ln * 0.6),
+              (x + math.cos(a + sd * 0.5) * ln * 0.95, y + math.sin(a + sd * 0.5) * ln * 0.95),
+              (x + math.cos(a + sd * 1.1) * ln * 1.05, y + math.sin(a + sd * 1.1) * ln * 1.05)]
+        bb = Tube(tw, r, 0.5, n=30)
+        bnx, bny, bnz = bb.normal()
+        paint(fr, bb.mask, tube_light(bnx, bny, bnz, amb=0.14, spec=0.4) * 0.8 + 0.06 - 0.15 * bb.t, R_TENDRIL,
+              seed=seed + j + 1, rim=1, rim_shadow=1)
+    nx, ny, nz = tb.normal()
+    off, groove = ribbed(tb, lambda tb: 3.0 + tb.r * 0.5, depth=0.14)
+    v = tube_light(nx, ny, nz, amb=0.14, spec=0.45) * 0.85 + off * 0.6 + 0.06 - 0.12 * tb.t
+    paint(fr, tb.mask, v, R_TENDRIL, seed=seed, rim=1, rim_shadow=1)
 
 
-# the two jaws of the star mouth: three petals each, rooted in the gum. (root x, tip dx, petal width scale)
-JAW = [(64, 44, 1.0), (160, 0, 1.15), (256, -44, 1.0)]
+def barbs(fr, tb, side, n, size, seed):
+    """small bone hooks along one edge of a lobe (side +-1), pointing to its tip"""
+    for k in range(n):
+        tt_ = 0.4 + k * (0.3 / max(1, n - 1))
+        (x, y), (dx, dy) = tb.at(tt_)
+        r = float(tb.rf(tt_))
+        pr = np.array([-dy, dx]) * side
+        root = np.array([x, y]) + pr * (r - 1.2)
+        ln = size * (1.1 - 0.4 * (tt_ - 0.4) / 0.3)
+        fang(fr, root, root + (pr * 0.55 + np.array([dx, dy]) * 0.85) * ln, 1.3 + ln * 0.13, seed + k, bend=0.7 * side)
 
 
-def jaw(fr, upper, gum_edge, tip_y, width, seed):
-    """gum_edge: how far the gum reaches into the screen from its edge; tip_y: where the petal points end"""
-    if upper:
-        gum(fr, gum_edge - 120, 168, 120, seed)
-    else:
-        gum(fr, VH - gum_edge + 120, 168, 120, seed)
-    order = (0, 2, 1)                                   # the middle petal overlaps its neighbours
-    for i in order:
-        rx, tdx, ws = JAW[i]
-        if upper:
-            base, tip = (rx, gum_edge - 46), (rx + tdx, tip_y + (6 if i != 1 else 0))
-        else:
-            base, tip = (rx, VH - gum_edge + 46), (rx + tdx, tip_y - (6 if i != 1 else 0))
-        petal(fr, base, tip, width * ws, (14 if rx < 160 else -14 if rx > 160 else 0) * (1 if upper else -1), seed + i * 3)
+def mirror_pt(ctrl):
+    return [(320 - x, y) for x, y in ctrl]
+
+
+def star(fr, cx, cy, lobes, seed, sq=0.82, barb=7):
+    """SARG's star mouth seen from inside: each lobe roots off the bottom (sg 1) or top (sg -1) edge of the screen
+    and curves in to its point on a ray from the mouth's centre (cx, cy). lobes: (root x, sg, angle deg (0 = right,
+    90 = down), r_in, width, bend); each mirrored across x = 160 unless its root is in the middle. Outer lobes are
+    drawn first so the middle ones overlap them"""
+    todo = []
+    for i, (rx_, sg, ang, rin, w, bend) in enumerate(lobes):
+        if rx_ < 158:            # the angle is given for the right-hand twin; this one points the other way
+            ang = 180 - ang
+        todo.append((rx_, sg, ang, rin, w, bend, seed + i * 7))
+        if abs(rx_ - 160) > 2:
+            todo.append((320 - rx_, sg, 180 - ang, rin, w, -bend, seed + i * 7 + 3))
+    todo.sort(key=lambda o: -abs(o[0] - 160))
+    for rx_, sg, ang, rin, w, bend, sd in todo:
+        c, sn = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        base = (rx_, VH + 16 if sg > 0 else -16)
+        tb = lobe(fr, base, (cx + c * rin, cy + sn * rin * sq), w, bend, sd, hook=bend * 0.35)
+        if barb:
+            barbs(fr, tb, 1 if (rx_ < 160) == (sg > 0) else -1, 2, barb, sd + 40)
+
+
+FEEL_A = [(40, 214), (30, 188), (44, 164), (36, 146), (50, 134), (64, 140)]
+FEEL_B = [(36, 214), (14, 178), (30, 146), (14, 116), (32, 98), (50, 106)]
+FEEL_D = [(30, 216), (48, 176), (86, 182), (104, 150), (134, 152), (142, 130)]
+TW_A = ((0.3, -1, 15), (0.52, 1, 13), (0.74, -1, 10))
+
+
+def tw_mirror(tw):
+    return tuple((t, -sd, ln) for t, sd, ln in tw)
 
 
 def zdmn(f):
-    fr = Frame()
-    if f == 'A':     # idle: the lower jaw, three petals standing up from the bottom edge
-        jaw(fr, False, 34, 132, 30, 1)
-    elif f == 'B':   # open: jaws gaping, the upper one showing at the top of the view
-        jaw(fr, True, 30, 50, 32, 4)
-        jaw(fr, False, 26, 148, 30, 7)
-    elif f == 'C':   # bite: the jaws snap shut, petals interlocking across the middle
-        jaw(fr, True, 70, 118, 46, 10)
-        jaw(fr, False, 70, 82, 46, 13)
-        rng = np.random.default_rng(9)
-        for _ in range(30):                             # spit and blood in the closing gap
-            x, y = int(rng.uniform(40, 280)), int(rng.uniform(88, 112))
-            fr.idx[y, x] = [176, 180, 184, 188][rng.integers(4)]
-    else:            # lunge: half closed, thrust forward
-        jaw(fr, True, 52, 82, 40, 16)
-        jaw(fr, False, 50, 118, 40, 19)
+    fr = Frame(oval=True)
+    if f == 'A':     # idle: the lower half of the star, lobes leaning in from below; feelers curled at the corners
+        tendril(fr, FEEL_A, 7, 71, twigs=TW_A)
+        tendril(fr, mirror_pt(FEEL_A), 7, 72, twigs=tw_mirror(TW_A))
+        star(fr, 160, 100, [(160, 1, 90, 58, 22, 0), (128, 1, 72, 44, 27, -5), (76, 1, 38, 64, 26, -10)], 1)
+    elif f == 'B':   # open: the star gapes, lobes peeled back, the upper ones showing at the top, feelers spread
+        tendril(fr, FEEL_B, 7.5, 73, twigs=TW_A)
+        tendril(fr, mirror_pt(FEEL_B), 7.5, 74, twigs=tw_mirror(TW_A))
+        star(fr, 160, 100, [(160, 1, 90, 92, 22, 0), (124, 1, 74, 84, 26, 7), (68, 1, 40, 104, 25, 9)], 4)
+        star(fr, 160, 100, [(160, -1, -90, 94, 21, 0), (124, -1, -74, 86, 25, -7), (68, -1, -40, 106, 24, -9)], 8)
+    elif f == 'C':   # bite: the star snaps shut, lobes from above and below meeting in the middle
+        star(fr, 160, 100, [(160, 1, 90, 10, 26, 0), (110, 1, 62, 14, 25, -6), (56, 1, 24, 20, 23, -12)], 10)
+        star(fr, 160, 100, [(160, -1, -90, 9, 26, 0), (110, -1, -62, 13, 25, 6), (56, -1, -24, 20, 23, 12)], 20)
+    else:            # lunge: mouth gaping, lobes peeled right back, the feelers thrust forward to grab
+        star(fr, 160, 100, [(112, 1, 66, 100, 26, 8), (54, 1, 30, 120, 24, 10)], 16)
+        star(fr, 160, 100, [(112, -1, -66, 102, 25, -8), (54, -1, -30, 122, 22, -10)], 26)
+        tendril(fr, FEEL_D, 8, 75, twigs=((0.35, -1, 13), (0.58, 1, 11), (0.8, -1, 8)))
+        tendril(fr, mirror_pt(FEEL_D), 8, 76, twigs=((0.35, 1, 13), (0.58, -1, 11), (0.8, 1, 8)))
     return fr
 
 
 # ---------------------------------------------------------------- deadflare
-def orb_rim(fr, cy, rx, ry, glow, seed):
-    """the front-bottom of the deadflare's wrinkled orb (the folds of SKULA5), a low dome at the screen bottom"""
+def orb_rim(fr, cy, rx, ry, seed, crackle=0):
+    """the top of the deadflare's own orb below the view: SKUL's peach hide covered in broad, soft, swirling folds
+    (SKULA5), each lit on its upper side and shaded below, no hard crease lines; crackle > 0 draws SKULC's yellow
+    sparks crawling over it"""
     nx = (PX - 160) / rx; ny = (PY - cy) / ry
     rr = nx * nx + ny * ny
     m = rr < 1
     nz = np.sqrt(np.clip(1 - rr, 0, 1))
-    v = light(nx, ny, nz + 0.1, amb=0.14) * 0.64
-    # folds like SKULA5: long snaking ridges round the dome, each lit on top with a dark groove between
-    N = vnoise(14, seed) * 0.7 + vnoise(6, seed + 1) * 0.3
-    a = 3.0 * nx + 1.3 * np.sin(4.0 * ny + 2.5 * nx + seed) + 1.6 * N
-    w = np.sin(2 * math.pi * a)
-    v = v + 0.16 * w + 0.1 * np.cos(2 * math.pi * a)       # rounded ridge, light from the upper left
-    groove = m & (w < -0.72)
-    v = np.where(groove, v - 0.3, v)
-    paint(fr, m, v, R_SKIN, seed=seed, mottle=0.04)
-    if glow:      # the fire inside showing through the folds
-        g = groove & ~border(m) & (rr < 0.97)
-        gv = np.clip(glow * (0.55 + 0.45 * (1 - rr)) + (grain(seed + 3) - 0.5) * 0.3, 0, 1)
-        paint(fr, g, gv, R_GLOW, seed=seed + 4, rim=0, mottle=0)
+    base = light(nx, ny, nz + 0.2, amb=0.2, spec=0.18)
+    warp = 2.0 * (vnoise(40, seed) - 0.5) + 0.5 * (vnoise(17, seed + 1) - 0.5)
+    a = (PX * 0.5 + PY * 1.0) / 16.0 + warp * 1.6 + 0.5 * np.sin(PX / 23.0 + seed)
+    ph = a % 1.0
+    fold = np.sin(ph * math.pi) ** 0.7                       # rounded ridge, soft groove between ridges
+    lit = -np.sin(ph * 2 * math.pi)                          # upper flank of each ridge faces the light
+    v = base * (0.45 + 0.4 * fold) + 0.13 * lit + 0.0
+    v = v + 0.05 * (vnoise(4, seed + 2) - 0.5)
+    v = v - 0.32 * np.clip((np.sqrt(rr) - 0.84) / 0.16, 0, 1)   # turning away at the rim
+    paint(fr, m, v, R_SKIN, seed=seed, rim=1, rim_shadow=1)
+    if crackle:
+        rng = np.random.default_rng(seed)
+        for k in range(crackle):
+            x, y = 160 + rng.uniform(-0.75, 0.75) * rx, cy - ry * rng.uniform(0.6, 0.95)
+            for j in range(rng.integers(14, 24)):
+                ang = rng.uniform(0, 2 * math.pi)
+                for _ in range(rng.integers(2, 4)):
+                    x += math.cos(ang) * 1.0; y += math.sin(ang) * 1.0
+                    xi, yi = int(x), int(y)
+                    if 0 <= xi < VW and 0 <= yi < VH and m[yi, xi] and fr.clip[yi, xi]:
+                        fr.idx[yi, xi] = [224, 227, 229, 231, 161][(j + k) % 5]
 
 
 def leg(fr, ctrl, r0, seed):
-    """a SKUL leg: pink-red, ringed, hooking to a point"""
-    tb = Tube(ctrl, r0, 1.2, taper=1.1, n=80)
-    v = shade_tube(tb, ridge=0.25, amb=0.2)
-    v = np.where(((tb.t * tb.length) % 6.0) < 1.0, v - 0.2, v)
-    paint(fr, tb.mask, v, R_LEG, seed=seed, mottle=0.05)
+    """a SKUL leg: thin, pink-red, faintly ringed, hooking to a point"""
+    tb = Tube(ctrl, r0, 0.8, taper=1.0, n=80)
+    nx, ny, nz = tb.normal()
+    off, groove = ribbed(tb, lambda tb: 3.0 + tb.r * 0.5, depth=0.16)
+    v = tube_light(nx, ny, nz, amb=0.14, spec=0.45) * 0.85 + off * 0.7 + 0.08 - 0.2 * np.clip(0.3 - tb.t, 0, 1) / 0.3
+    paint(fr, tb.mask, v, R_LEG, seed=seed, rim=1, rim_shadow=1)
 
 
-def fire(fr, specs, seed, gain=1.0, warp=9.0):
-    """mottled flame tongues like the BAL1/SKUL fire art: the screen is warped by noise first so the tongues lick
-    and break up, overlapping tongues merge into masses, yellow-white cores, orange to dark red rims.
-    specs: (base x, base y, angle, length, half width, sway, phase)"""
-    wx = PX + (vnoise(11, seed + 5) - 0.5) * 2 * warp
-    wy = PY + (vnoise(11, seed + 6) - 0.5) * 2 * warp
+def tongue_field(specs):
+    """FIRE-style flame tongues: each a wavering blade, wide and white-hot at its root, tapering to a flicking
+    point; returned as one heat field (max of the tongues, so overlaps merge without blooming)"""
     V = np.zeros((VH, VW))
     for (bx, by, ang, ln, hw, sway, ph) in specs:
         ca, sa = math.cos(ang), math.sin(ang)
-        lx, ly = wx - bx, wy - by
+        lx, ly = PX - bx, PY - by
         u = (lx * ca + ly * sa) / ln
         w = -lx * sa + ly * ca
-        c = sway * np.sin(u * 3.2 + ph) * u
-        half = hw * np.clip(1 - u, 0, 1) ** 0.45
-        inside = (u >= -0.3) & (u <= 1)
-        val = np.clip(1 - (np.abs(w - c) / np.maximum(half, 1e-3)) ** 2, 0, 1) * (1.0 - 0.7 * np.clip(u, 0, 1))
-        V = V + np.where(inside, val * gain, 0)
-    V = np.clip(V, 0, 1.2) * np.clip((1 - OVAL) * 9, 0, 1)
-    V = V * (0.72 + 0.4 * vnoise(4, seed) + 0.18 * vnoise(2, seed + 1))
-    m = V > 0.28
-    v = np.clip((V - 0.28) / 0.95, 0, 1)
-    paint(fr, m, v, R_FIRE, seed=seed + 2, gr=0.08, mottle=0.06, cell=3, rim=1)
+        c = sway * np.sin(u * 5.0 + ph) * np.clip(u, 0, 1) ** 1.1 * ln * 0.1
+        half = hw * np.clip(1 - u, 0, 1) ** 0.9 * np.clip(0.5 + 2.5 * u, 0, 1)
+        q = np.abs(w - c) / np.maximum(half, 1e-3)
+        val = np.clip(1 - q, 0, 1) ** 0.7 * (1.0 - 0.55 * np.clip(u, 0, 1)) * ((u > -0.3) & (u < 1))
+        V = np.maximum(V, val)
+    return V
+
+
+def wisps(specs):
+    """small detached flame licks above the main tongues (FIREA-E have them)"""
+    V = np.zeros((VH, VW))
+    for (x, y, ln, hw, ph) in specs:
+        u = (y - PY) / ln                      # upwards
+        c = 0.12 * ln * np.sin(u * 4 + ph)
+        half = hw * np.sin(np.clip(u, 0, 1) * math.pi) ** 0.8
+        q = np.abs(PX - x - c) / np.maximum(half, 1e-3)
+        V = np.maximum(V, np.clip(1 - q, 0, 1) ** 0.7 * ((u > 0) & (u < 1)) * (0.62 - 0.3 * np.clip(u, 0, 1)))
+    return V
+
+
+def flames(x0, x1, ybase, height, seed, lean=0.0, n=9):
+    """a bank of FIRE tongues between x0 and x1 at ybase: tallest towards the outside, leaning by lean (radians,
+    + outwards for the left bank), plus loose wisps above it"""
+    rng = np.random.default_rng(seed)
+    specs, ws = [], []
+    for i in range(n):
+        f = i / (n - 1)
+        bx = x0 + (x1 - x0) * f + rng.uniform(-3, 3)
+        ln = height * (1.0 - 0.55 * f) * rng.uniform(0.7, 1.1)
+        ang = -math.pi / 2 - lean * (1.1 - 0.6 * f) + rng.uniform(-0.12, 0.12)
+        specs.append((bx, ybase + rng.uniform(0, 8), ang, ln, rng.uniform(9, 14) * (1.1 - 0.3 * f),
+                      rng.choice([-1.0, 1.0]) * rng.uniform(0.6, 1.3), rng.uniform(0, 6.28)))
+        if rng.uniform() < 0.8:
+            tipx = bx + math.cos(ang) * ln; tipy = ybase + math.sin(ang) * ln
+            ws.append((tipx + rng.uniform(-6, 6), tipy - rng.uniform(2, 10), rng.uniform(7, 14), rng.uniform(1.6, 2.6), rng.uniform(0, 6)))
+    for i in range(4):          # the broad body of the fire at the base
+        f = i / 3
+        specs.append((x0 + (x1 - x0) * f, ybase + 6, -math.pi / 2 - lean * 0.5, height * 0.42, 20 - 4 * f,
+                      rng.uniform(-0.6, 0.6), rng.uniform(0, 6.28)))
+    return specs, ws
+
+
+def fire(fr, specs, wisp=(), cut=0.1, hot=1.0, seed=0):
+    V = np.maximum(tongue_field(specs), wisps(wisp))
+    V = V * (0.82 + 0.36 * vnoise(4, seed)) - 0.06 * vnoise(2, seed + 1)       # ragged, broken edges like FIRE*
+    m = V > cut
+    v = np.clip((V - cut) / (1 - cut) * hot, 0, 1) ** 0.9
+    v = v + 0.12 * (vnoise(3, seed + 2) - 0.5)                                   # gold-brown streaks inside
+    paint(fr, m, v, R_FIRE, seed=seed, rim=1, rim_shadow=0)
 
 
 def mirror(specs):
-    return [(320 - bx, by, -math.pi - ang, ln, hw, sway, ph + 0.9) for bx, by, ang, ln, hw, sway, ph in specs]
+    return [(320 - bx, by, -math.pi - ang, ln, hw, -sway, ph + 0.9) for bx, by, ang, ln, hw, sway, ph in specs]
+
+
+def mirror_w(ws):
+    return [(320 - x, y, ln, hw, ph + 1.1) for x, y, ln, hw, ph in ws]
+
+
+LEGS_A = [[(70, 206), (56, 184), (38, 180), (32, 198)], [(84, 212), (76, 196), (62, 192), (58, 206)]]
+
+
+def legs(fr, sets, r0, seed):
+    for i, c in enumerate(sets):
+        leg(fr, c, r0 - i * 0.8, seed + i)
+        leg(fr, mirror_pt(c), r0 - i * 0.8, seed + 10 + i)
 
 
 def zskl(f):
     fr = Frame(oval=True)
-    rng = np.random.default_rng({'A': 11, 'B': 12, 'C': 13}[f])
-    if f == 'A':     # idle: legs hooked up either side, the orb's brow below, flames licking behind the legs
-        side = [(56, 204, -1.75, 66, 14, 3, 0.0), (32, 204, -1.45, 54, 12, 3, 1.3), (84, 200, -1.6, 40, 10, 2, 2.0)]
-        fire(fr, side + mirror(side), seed=21)
-        leg(fr, [(74, 216), (66, 180), (86, 140), (112, 150)], 11, 31)
-        leg(fr, [(246, 216), (254, 180), (234, 140), (208, 150)], 11, 32)
-        orb_rim(fr, 246, 122, 102, 0.0, 41)
-    elif f == 'B':   # flare: flames climb high either side, the folds glow, crackle all over
-        side = []
-        for i in range(6):
-            side.append((14 + i * 9, 206 - i * 14, -1.3 - i * 0.04, 96 - i * 9, 17, 4, i * 1.7))
-        for i in range(4):
-            side.append((70 + i * 24, 210, -1.57 + 0.2 * math.sin(i * 1.9), 52 + 14 * math.sin(i * 2.3) ** 2, 15, 4, i))
-        fire(fr, side + mirror(side), seed=22)
-        leg(fr, [(70, 216), (54, 170), (72, 118), (102, 126)], 9.5, 33)
-        leg(fr, [(250, 216), (266, 170), (248, 118), (218, 126)], 9.5, 34)
-        orb_rim(fr, 250, 126, 104, 0.9, 42)
-        for _ in range(7):
-            sd = rng.random() < 0.5
-            x = rng.uniform(26, 70) if sd else rng.uniform(250, 294)
-            bolt(fr, x, rng.uniform(110, 170), -math.pi / 2 + rng.uniform(-0.6, 0.6), rng.uniform(30, 55), rng)
-    else:            # dash: flame streaming in from all round the view, legs swept back, orb thrust down
-        specs = []
-        for i in range(22):
-            a = i / 22 * 2 * math.pi
-            ex, ey = 160 + math.cos(a) * 160, 100 + math.sin(a) * 178
-            inward = math.atan2(100 - ey, 160 - ex)
-            specs.append((ex, ey, inward + 0.15 * math.sin(i * 2.7), 96 + 20 * math.sin(i * 1.7), 30, 6, i * 0.9))
-        fire(fr, specs, seed=23)
-        leg(fr, [(52, 222), (44, 192), (62, 170), (82, 176)], 9, 35)
-        leg(fr, [(268, 222), (276, 192), (258, 170), (238, 176)], 9, 36)
-        orb_rim(fr, 264, 130, 96, 0.6, 43)
-        for _ in range(10):      # speed streaks, radiating outwards
-            a = rng.uniform(0, 2 * math.pi); r0 = rng.uniform(50, 70)
-            for j in range(int(rng.uniform(6, 14))):
-                x = int(160 + math.cos(a) * (r0 + j * 2) * 1.3); y = int(100 + math.sin(a) * (r0 + j * 2) * 0.8)
-                if 0 <= x < VW and 0 <= y < VH and fr.idx[y, x] < 0:
-                    fr.idx[y, x] = [225, 227, 161][min(2, j // 4)]
+    if f == 'A':     # idle: flames licking up at both lower corners, the orb's crown below, legs hooked out over the fire
+        sp, ws = flames(16, 100, 210, 80, 21, lean=0.05, n=10)
+        ws = ws[::2]
+        fire(fr, sp + mirror(sp), ws + mirror_w(ws), seed=21)
+        orb_rim(fr, 252, 120, 100, 41)
+        legs(fr, LEGS_A, 5.5, 31)
+    elif f == 'B':   # flare: the fire roars up both sides, sparks crawl over the orb (SKULC)
+        sp, ws = flames(10, 112, 210, 108, 22, lean=0.1, n=12)
+        fire(fr, sp + mirror(sp), ws + mirror_w(ws), seed=22, hot=1.1)
+        orb_rim(fr, 252, 124, 102, 42, crackle=9)
+        legs(fr, [[(66, 204), (50, 176), (30, 168), (22, 186)], [(80, 210), (70, 188), (54, 182), (48, 198)]], 6, 33)
+    else:            # dash: the fire streams back up past both sides, the middle of the view clear; legs tucked in
+        sp, ws = flames(8, 90, 214, 150, 23, lean=-0.12, n=11)
+        fire(fr, sp + mirror(sp), ws + mirror_w(ws), seed=23, hot=1.15)
+        orb_rim(fr, 264, 128, 94, 43, crackle=3)
+        legs(fr, [[(74, 214), (66, 200), (54, 198), (52, 210)]], 5, 35)
     return fr
 
 
@@ -603,32 +703,98 @@ def crop(img):
     return img[y0:y1, x0:x1], (int(1 - x0), int(16 - y0)), (x0, y0)
 
 
+# ---------------------------------------------------------------- the shipped frames: painted 2.5D renders
+# Chosen 16 Dec 2026 over the drawn frames below and a Blender 3D set (tools/zviews_lab/blender, kept as a lab only):
+# tools/zviews_lab/painted renders every frame as lit geometry (height field, AO, cast shadows, subsurface, wet and
+# keratin specular, scaly hide / rugae / fire fields) at 6x, downsamples it and maps it to the creature's own PLAYPAL
+# indices with a damped Floyd-Steinberg dither. That takes 1-2 minutes, so its final palette frames are checked in as
+# a cache (tools/zviews_lab/painted/src, ~350 KB) and the normal build just copies them; --render re-renders the cache.
+LAB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'zviews_lab', 'painted')
+CACHE = os.path.join(LAB, 'src')
+PAL_SET = {tuple(int(v) for v in c) for c in PAL}
+
+
+def frame_names():
+    return [sp + f for sp, frames in FRAMES.items() for f in frames]
+
+
+def render_painted(S=6, jobs=7):
+    """re-render the painted frames (1-2 minutes at 6x on 7 workers: run it under the watchdog) and refresh CACHE"""
+    import shutil, subprocess
+    work = os.path.join(LAB, 'out')           # scratch (git-ignored): run.py also writes hi/ previews there
+    cmd = [sys.executable, os.path.join(LAB, 'run.py'), '--S', str(S), '--jobs', str(jobs), '--out', work,
+           '--sheet', os.path.join(LAB, 'sheet.png')]
+    print('rendering painted frames:', ' '.join(cmd), flush=True)
+    subprocess.run(cmd, check=True, cwd=LAB)
+    os.makedirs(CACHE, exist_ok=True)
+    for n in frame_names():
+        shutil.copyfile(os.path.join(work, n.lower() + '0.png'), os.path.join(CACHE, n.lower() + '0.png'))
+    shutil.copyfile(os.path.join(work, 'offsets.json'), os.path.join(CACHE, 'offsets.json'))
+
+
+def load_painted():
+    """the cached frames, placed back on the 320x200 screen from their offsets (screen x = 1 - left, y = 16 - top)"""
+    offs = json.load(open(os.path.join(CACHE, 'offsets.json')))
+    full = {}
+    for n in frame_names():
+        c = np.array(Image.open(os.path.join(CACHE, n.lower() + '0.png')).convert('RGBA'))
+        left, top = offs[n + '0']
+        x0, y0 = 1 - left, 16 - top
+        h, w = c.shape[:2]
+        if x0 < 0 or y0 < 0 or x0 + w > VW or y0 + h > VH:
+            sys.exit('zviews: cached %s0 does not fit the 320x200 screen' % n)
+        a = c[..., 3]
+        if not np.isin(a, (0, 255)).all():
+            sys.exit('zviews: cached %s0 has soft alpha' % n)
+        bad = {tuple(int(v) for v in px) for px in c[a > 0, :3]} - PAL_SET
+        if bad:
+            sys.exit('zviews: cached %s0 has %d colours outside PLAYPAL' % (n, len(bad)))
+        img = np.zeros((VH, VW, 4), np.uint8)
+        img[y0:y0 + h, x0:x0 + w] = c
+        img[img[..., 3] == 0] = 0
+        full[n] = img
+    return full
+
+
+def have_cache():
+    return os.path.exists(os.path.join(CACHE, 'offsets.json')) and all(
+        os.path.exists(os.path.join(CACHE, n.lower() + '0.png')) for n in frame_names())
+
+
 def main():
     out = sys.argv[1]
     arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
-    sheet, ingame = arg('--sheet'), arg('--ingame')
+    sheet, ingame, prev = arg('--sheet'), arg('--ingame'), arg('--preview')
     os.makedirs(out, exist_ok=True)
-    offs = {}; full = {}
-    for sp, frames in FRAMES.items():
-        for f in frames:
-            img = to_rgba(BUILD[sp](f))
-            full[sp + f] = img
-            c, o, (x0, y0) = crop(img)
-            name = sp + f + '0'
-            Image.fromarray(c).save(os.path.join(out, name.lower() + '.png'))
-            offs[name] = list(o)
-            cover = (img[..., 3] > 0).mean() * 100
-            print('%s %3dx%-3d at %3d,%3d offsets %s cover %4.1f%%' % (name, c.shape[1], c.shape[0], x0, y0, o, cover))
-            if f == 'A' and y0 < IDLE_TOP:
-                print('  WARNING: idle frame reaches y %d (limit %d)' % (y0, IDLE_TOP))
-            side = int(img[:180, :2, 3].astype(bool).sum() + img[:180, -2:, 3].astype(bool).sum())
-            if side:
-                print('  WARNING: %d pixels on the left/right edge would show a cut on a 16:9 screen' % side)
+    if '--legacy' in sys.argv:          # the 16 Dec drawn frames (BUILD below), kept in case they are preferred
+        print('zviews: legacy drawn frames')
+        full = {n: to_rgba(BUILD[n[:4]](n[4])) for n in frame_names()}
+    else:
+        if '--render' in sys.argv or not have_cache():
+            render_painted(int(arg('--S') or 6), int(arg('--jobs') or 7))
+        print('zviews: painted frames from', os.path.relpath(CACHE))
+        full = load_painted()
+    offs = {}
+    for n in frame_names():
+        img = full[n]
+        c, o, (x0, y0) = crop(img)
+        name = n + '0'
+        Image.fromarray(c).save(os.path.join(out, name.lower() + '.png'))
+        offs[name] = list(o)
+        cover = (img[..., 3] > 0).mean() * 100
+        print('%s %3dx%-3d at %3d,%3d offsets %s cover %4.1f%%' % (name, c.shape[1], c.shape[0], x0, y0, o, cover))
+        if n[4] == 'A' and y0 < IDLE_TOP:
+            print('  WARNING: idle frame reaches y %d (limit %d)' % (y0, IDLE_TOP))
+        side = int(img[:180, :2, 3].astype(bool).sum() + img[:180, -2:, 3].astype(bool).sum())
+        if side:
+            print('  WARNING: %d pixels on the left/right edge would show a cut on a 16:9 screen' % side)
     json.dump(offs, open(os.path.join(out, 'offsets.json'), 'w'), indent=1)
     if sheet:
         contact(full, sheet)
     if ingame:
         mock_ingame(full, ingame)
+    if prev:
+        preview(full, prev)
 
 
 # ---------------------------------------------------------------- previews
@@ -725,6 +891,34 @@ def mock_ingame(full, path):
         out.paste(t, ((i % 2) * W, (i // 2) * H))
     out.save(path)
     print('ingame', path, out.size)
+
+
+REF = {'ZIMP': 'PUNGB0', 'ZIMF': 'PISGA0', 'ZDMN': 'SHTGA0', 'ZSKL': 'CHGGA0'}
+
+
+def preview(full, path, only=None):
+    """review sheet: each frame over the Freedoom view at 1x and 3x, beside a Freedoom weapon at 3x placed the same
+    way (PUNGB for the claw, PISGA for the fireball, SHTGA for the worm, CHGGA for the deadflare)"""
+    bg = doom_bg()
+    names = [n for n in full if only is None or n.startswith(only)]
+    gap = 8
+    W = VW + gap + VW * 3 + gap + VW * 3
+    H = len(names) * (VH * 3 + gap)
+    sheet = Image.new('RGB', (W, H), (20, 20, 24))
+    dr = ImageDraw.Draw(sheet)
+    for i, n in enumerate(names):
+        y = i * (VH * 3 + gap)
+        one = Image.fromarray(composite(bg, full[n]))
+        sheet.paste(one, (0, y))
+        sheet.paste(one.resize((VW * 3, VH * 3), Image.NEAREST), (VW + gap, y))
+        ref = REF[n[:4]]
+        sheet.paste(Image.fromarray(composite(bg, ref_frame(ref))).resize((VW * 3, VH * 3), Image.NEAREST),
+                    (VW + gap + VW * 3 + gap, y))
+        dr.text((4, y + VH + 6), n + '0  1x / 3x', fill=(255, 255, 0))
+        dr.text((VW + gap + VW * 3 + gap + 6, y + 6), ref + ' (Freedoom)', fill=(255, 255, 0))
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    sheet.save(path)
+    print('preview', path, sheet.size)
 
 
 if __name__ == '__main__':

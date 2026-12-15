@@ -6,7 +6,7 @@ Zombie escape inside one CS2 map, in the retro 90s look of Hellmatch. T and CT e
 [*]Both teams start as humans at the start of their copy of the level (pistol and shotgun; the level's weapons and pickups are there to grab).
 [*]Stages run in order, shown on the HUD: [b]HOLD[/b] stages count down while a human stands in the zone (the timer pauses when nobody is in it); then a gate opens. A [b]BOSS[/b] stage spawns the level's guardian, with more health the more humans are alive. The last stage is the [b]ESCAPE[/b]: hold the exit to the end.
 [*]Side routes are shut; the way on is the way the stages open. Demons keep coming from behind.
-[*]Die and you rise as a demon in the other team's level: an imp (fireball), a flesh worm (lunge) or a deadflare (dash). Demons respawn after a few seconds behind the humans. Every human killed by a demon player is a real CS2 kill for that player.
+[*]Die and you rise as a random demon in the other team's level, a different one each life: an imp (fireball), a flesh worm (lunge) or a deadflare (dash). Demons respawn after a few seconds behind the humans. Every human killed by a demon player is a real CS2 kill for that player.
 [/list]
 
 [h2]Survival rounds[/h2]
@@ -26,7 +26,7 @@ Weapons upgrade as the stages fall, and every finished hold refills ammo and hea
 [h2]Controls[/h2]
 As a human: W A S D move (always running), Shift walk, mouse aim, Mouse 1 fire, E or Space use (doors, switches), R or Mouse 2 next weapon, F previous weapon.
 As a demon: Mouse 1 claw / bite, [b]Mouse 2 or R: your ability[/b] (imp fireball, flesh worm lunge, deadflare dash; the HUD shows when it is ready).
-While rising: R / Mouse 2 next class, F previous. Boss stage: press E in the first 5 s to become the boss yourself.
+Boss stage: press E in the first 5 s to become the boss yourself.
 Music volume: the [b]Main Menu Music[/b] slider (snd_menumusic_volume).
 Chat commands: [b]!help[/b] controls, [b]!hud[/b] status bar size (small, normal, classic), [b]!spec[/b] watch, [b]!afk[/b] sit out, [b]!back[/b] rejoin.
 

@@ -98,8 +98,7 @@ function sampleInput(slot, p, pk, sampleAll, now) {
 
 function applyEdges(p, pk) {
   if (p.zclass) {
-    // a zombie has no weapons: while it is dead / rising, the weapon keys (R, right click / F) pick the next body's class
-    if ((pk.edges.next || pk.edges.prev) && p.person && rm) rm.zeCycleClass(p.person, pk.edges.next ? 1 : -1);
+    // a zombie has no weapons (the weapon keys are its ability, read in the buttons above); its class is random each life
     pk.edges.next = pk.edges.prev = false;
     return;
   }

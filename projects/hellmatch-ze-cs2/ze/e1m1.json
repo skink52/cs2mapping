@@ -30,7 +30,19 @@
       "DEMON",
       "LOSTSOUL"
     ],
-    "respawn_seconds": 4
+    "respawn_seconds": 4,
+    "keep_out": [
+      {
+        "box": [
+          640,
+          -1060,
+          1520,
+          -836
+        ],
+        "ai_only": true,
+        "why": "the monster closet behind the south yard's bars (sectors 106, 65, 11 and the strip of 57 by them): its only way out for the AI is a 16-wide strip of sector 57 beside a 128-high ledge, and the bars (line 1090) and the monster-blocking line 971 shut the rest; zombie players get out over line 971"
+      }
+    ]
   },
   "spawn_groups": {
     "cell_block": {

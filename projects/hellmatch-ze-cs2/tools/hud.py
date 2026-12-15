@@ -30,7 +30,7 @@ def rule(sel, **props):
     css.append('%s { %s }' % (sel, body))
 
 def img_rule(sel, name, x=None, y=None, src='graphics'):
-    r = assets.graphic(name) if src == 'graphics' else assets.sprite(name)
+    r = src(name) if callable(src) else assets.graphic(name) if src == 'graphics' else assets.sprite(name)
     if r is None:
         print('missing', name); return None
     rgba, (lo, to) = r
@@ -168,6 +168,15 @@ for pain in range(5):
 faces += ['STFGOD0', 'STFDEAD0']
 for i, f in enumerate(faces):
     img_rule('.Face.f%d' % i, f, 143, 0)
+# zombie faces f42..f52: the demon mask (tools/zface.py draws them into art/zface/ in the STFST* format, Doom palette)
+import zface
+def zface_pic(name):
+    path = os.path.join(zface.ART, name.lower() + '.png')
+    if not os.path.exists(path): zface.write()
+    return assets.load_rgba(path), zface.OFFSETS
+for i, f in enumerate(zface.NAMES):
+    img_rule('.Face.f%d' % (len(faces) + i), f, 143, 0, src=zface_pic)
+faces += zface.NAMES
 sbar_children.append(P('fdm_face', 'Face'))
 
 # ---------------------------------------------------------------- Doom font lines

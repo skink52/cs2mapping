@@ -12,7 +12,12 @@ let push = null, samples = [], dashTop = -1e9, moved = null;
 const flash = (api, slot) => { const c = api.dbg().hudCache.get(slot); return (c && c.get('fdm_flash')) || null; };
 const soul = (api) => pe(api, 1).player;
 const steps = timeline([
-  [3, (api) => { killDoom(api, 1, null); pe(api, 1).zeClassPick = 'LOSTSOUL'; api.log('CT human 1 killed, picks the lost soul'); }],
+  [3, (api) => {
+    // a person's class is random each life (16 Dec 2026): this one is made a lost soul by hand
+    const r = rm(api), pick = r.pickClass;
+    r.pickClass = function (x, a) { return x.slot === 1 ? 'LOSTSOUL' : pick.call(this, x, a); };
+    killDoom(api, 1, null); api.log('CT human 1 killed, made to rise as the lost soul');
+  }],
   [10, (api) => {
     const z = soul(api);
     want(liveZombie(api, 1) && z.zclass === 'LOSTSOUL', 'slot 1 is a live lost soul: ' + (z && z.zclass));

@@ -1,6 +1,6 @@
 """Deliver the Hellmatch ZE build into the CS2 addon folders (content + game), reusing Hellmatch's compiled files.
 
-  python tools/deploy.py [--dry-run] [--cs2 "<CS2 install>"]
+  python tools/deploy.py [--dry-run] [--vmap] [--cs2 "<CS2 install>"]   (--vmap: also replace the installed vmap, which skink52 edits in Hammer)
 
 Reads build/copy_plan.json (tools/hm_assets.py plan) and copies, through tools/safepath.py (every overwritten file backed up and
 checked first, a manifest for rollback in build/deploy/):
@@ -69,6 +69,12 @@ plan = safepath.plan_pairs(pairs, [content, game])
 # so a deploy never swaps them back and forces a recompile; ZE's own build output is always updated
 hm_roots = tuple(os.path.normcase(os.path.normpath(r)) for r in (hm_c, hm_g))
 plan = [p for p in plan if not (p['op'] == 'modify' and os.path.normcase(os.path.normpath(p['src'])).startswith(hm_roots))]
+# skink52 edits the installed vmap in Hammer (16 Dec 2026: a light and a light probe volume), so a deploy never replaces an existing
+# content vmap unless asked with --vmap (diff it first: tools/mapdigest.py on both)
+if '--vmap' not in args:
+    held = [p for p in plan if p['op'] == 'modify' and p['dst'].lower().endswith('.vmap')]
+    for p in held: print('held back (Hammer edits; pass --vmap to replace): %s' % p['dst'])
+    plan = [p for p in plan if p not in held]
 s = safepath.summarise(plan)
 print('deploy %s: create %d, modify %d, same %d, %.1f MB to write%s' % (addon, s['create'], s['modify'], s['same'], s['bytes_written'] / 1e6, ' (dry run)' if dry else ''))
 bdir = os.path.join(ROOT, 'build', 'deploy')
