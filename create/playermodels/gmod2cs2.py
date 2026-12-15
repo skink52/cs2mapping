@@ -1180,7 +1180,7 @@ def hank_R(d):
     return np.stack([x, y, z], 1)
 
 
-JIGGLE = os.environ.get('PM_JIGGLE', '0') != '0'
+JIGGLE = os.environ.get('PM_JIGGLE', '1') != '0'      # tails on jiggle chains: on since 16 Dec 2026 (skink52: "roll it out")
 HAIR_AIM = os.environ.get('PM_HAIR_AIM', '0') != '0'   # long-hair aim joints: off (pointed the wrong way in game, 16 Dec 2026)
 JIG_PREFIX = 'gmJ_'
 
