@@ -29,6 +29,24 @@ BUILD_LABELS = {None: [['new', 'NEW (trial)'], ['shadow', 'SHADOW (GMod proporti
                 'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']]}
 
 
+# per kit tag: the verdict buttons (keys from review.VERDICTS, so --import-github still reads them), the problem boxes and the page's intro.
+# "fix1" (skink52 16 Dec 2026: "update the buttons to better reflect the new options")
+KIT_VERDICTS = {'fix1': {'good': 'Fixed - looks good', 'redo': 'Still wrong - redo (note what)', 'keepold': 'As reviewed was better',
+                         'unusable': 'Unusable - remove it'}}
+KIT_TAGS = {'fix1': ['arms_wrists', 'hands', 'neck', 'back', 'feet', 'limbs_spiky', 'see_through', 'clipping', 'jiggle_rest', 'needs_jiggle']}
+KIT_HELP = {None: '''Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
+skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
+the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
+(the orange block is a stand-in rifle; on the shadow build the gun rides the visible right hand and the left hand is pulled onto it), and the Garry's Mod original. Pick a verdict (keys 1-6, arrows to move; 1 = the shadow build is best), tick any problems you see, and
+add a note when something is wrong. Models whose pictures changed most come first.
+''', 'fix1': """Each model in two builds, both posed by Counter-Strike 2's own animations: <b>FIXED</b> (the shipped shadow build after your
+review: jiggle bones on tails, long hair, ponytails, capes and straps; arm, hand and stray-skin fixes) and <b>AS REVIEWED</b> (the shadow
+build you judged). From the top: the run loop (drag a picture sideways to turn both), first-person hands, then crouch, look up, look down and
+the neck from the side and behind, and the Garry's Mod original. The pictures show swinging parts at rest; how they move is for the in-game
+check. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note when something is wrong. Models whose pictures changed
+most come first."""}
+
+
 def jpg(src, dst, width):
     im = Image.open(src).convert('RGB')
     if im.width > width: im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
@@ -58,12 +76,7 @@ main{padding:10px 12px} figure{margin:0 0 12px} figcaption{color:#9aa;margin:4px
 <select id="jump" onchange="i=+this.value;show()"></select><span class="meta" id="c"></span>
 <span style="flex:1"></span><span id="sync" class="meta"></span><button onclick="connect()" id="cb">Sign in to save</button><button onclick="exportV()">Export</button></header>
 <header id="vb"></header>
-<main><p id="help">Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
-skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
-the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
-(the orange block is a stand-in rifle; on the shadow build the gun rides the visible right hand and the left hand is pulled onto it), and the Garry's Mod original. Pick a verdict (keys 1-6, arrows to move; 1 = the shadow build is best), tick any problems you see, and
-add a note when something is wrong. Models whose pictures changed most come first.
-<b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
+<main><p id="help">__HELP__<b>Shared progress:</b> verdicts are saved as comments on <a style="color:#9cf" href="https://github.com/__REPO__/issues/__ISSUE__" target="_blank">issue #__ISSUE__</a>,
 so every reviewer sees the same list. To save, press <i>Sign in to save</i> and paste a GitHub token (github.com &rarr; Settings &rarr; Developer settings &rarr;
 Personal access tokens &rarr; Tokens (classic), scope <code>public_repo</code>); it stays in this browser only. Without one you can still look, and
 your verdicts wait in this browser until you sign in. The models belong to their workshop authors; these are pictures of a private test conversion, for review only.</p>
@@ -171,7 +184,7 @@ def main():
         if n % 100 == 0: print('%d/%d' % (n, len(items)), flush=True)
     models.sort(key=lambda m: -m['change'])
     open(os.path.join(out, 'models.js'), 'w', encoding='utf-8').write('const M=' + json.dumps(models, ensure_ascii=False) + ';\n')
-    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAGS__', json.dumps(TAGS)).replace('__TAG__', tag).replace('__BUILDS__', json.dumps(BUILD_LABELS.get(tag, BUILD_LABELS[None])))
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__HELP__', KIT_HELP.get(tag, KIT_HELP[None])).replace('__VERDICTS__', json.dumps(KIT_VERDICTS.get(tag, VERDICTS))).replace('__TAGS__', json.dumps({k: TAGS[k] for k in KIT_TAGS.get(tag, TAGS)})).replace('__TAG__', tag).replace('__BUILDS__', json.dumps(BUILD_LABELS.get(tag, BUILD_LABELS[None])))
                                                                      .replace('__RUNF__', str(int(opt('--runf', 6)))).replace('__TURN__', str(int(opt('--turn', 8))))
                                                                      .replace('__REPO__', opt('--repo', 'skink52/cs2mapping')).replace('__ISSUE__', str(int(opt('--issue', 1)))))
     print('%d models in %s' % (len(models), out))

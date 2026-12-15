@@ -57,6 +57,7 @@ TAGS = {
     'limbs_spiky': 'limbs squished / spiky bits', 'neck': 'neck stretched or bulging', 'back': 'back caved or bulging',
     'arms_wrists': 'arms or wrists bend oddly', 'hands': 'hands / fingers wrong', 'feet': 'feet or legs odd',
     'see_through': 'see-through or missing parts', 'clipping': 'parts clip through the body',
+    'jiggle_rest': 'swinging part sits wrong at rest', 'needs_jiggle': 'something else should swing (hair, cape, strap)',
 }
 PICS = (('source', 'GMod reference'), ('cs2', 'New: posed by CS2'), ('bind', 'New: bind pose'), ('poses', 'New: pose sheet'), ('hands', 'New: hands'), ('fp', 'New: first person'))
 
