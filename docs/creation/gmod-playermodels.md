@@ -437,3 +437,27 @@ crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=
   24 u or more out from the hips (Graves). Tails and ponytails are exempt.
 - **First-person scale per model:** `fp_scale.txt` (hands about the wrist; optional forearm factor about the elbow).
 - **Preview framing:** short models (Ziggs) are framed round their middle; the fit no longer goes negative.
+
+### Jiggle bones and the 16 Dec 2026 rollout (shadow mode)
+
+- **Removed** (skink52 in game, 16 Dec): `sailor_moon` and `hl1_kasane_teto` ("looks bad, just remove"): `chosen: false` in the catalog,
+  compiled files moved to an offline backup.
+- **Aim joints don't work for tails.** An `AnimConstraintAim` on a tail joint does nothing without an up input (root_motion, weight 0,
+  `up_vector [0,0,1]`, `up_type 2`), and with one it pointed 90 degrees off (Pur's tail to her right). Off (`PM_HAIR_AIM=0`).
+- **Jiggle bones do** (`PM_JIGGLE`, on by default): the source chain is kept as `gmJ_` joints under the shadow joint it hangs from,
+  each joint with a `JiggleBone` in a `JiggleBoneList` (cloth: the compiled model holds a FeModel). One jiggle on the root swings the
+  whole chain as one stick; every joint needs one. Tuning from skink52's in-game clips (Pur, Ahri): soft and heavy-tipped
+  (`JIGGLE_SET`), a per-joint angle limit so a chain curls at most `JIGGLE_CURL` (190, 120 over six joints) and rests behind instead of
+  in the buttocks or at the toes, damping up with length, long tails stiffer in pitch, and a branch off a hub (Ahri's nine tails) held
+  to half the gap to its nearest sibling so they don't cross. Still tucks a little on jumps (gravity; accepted).
+- **Swinging parts beyond tails** (skink52's review asks: Miku's hair, capes, DJ Sona's streaks, Kazan's strings, tails rigged with
+  plain names): `swing_groups()` takes bones the converter has no CS2 joint for, named like hair/cape/strap/string/ribbon/tail or plainly
+  numbered (`bone.004`, `joint83`, `head_0.010`; Blender copies like `spine_1.001` need three in a row), hung from the CS2 joint their
+  parent follows. They curl less (`SWING_CURL` 80 over the chain, 20 at the root) so hair stays off the face. A ponytail swings again
+  with these settings (Baiken's was rejected with the earlier, stiffer ones: check her). Not covered: capes skinned straight to the
+  spine with no bones of their own (Darth Vader, Grim Reaper: would need cloth added), Naruto's headband straps (their skin is mostly
+  on the head bone). Pass 3 (16 Dec) rebuilt the library with this; the previews draw jiggle joints riding their parent, so how
+  they swing is only seen in game.
+- **Re-review**: `compare_kit.py catalog.json fix1 <out> --site <root>` with `<root>/old` (the build reviewed) and `<root>/new`
+  (the fix); its verdicts come back with `review.py --compare fix1 --import-github 1`.
+

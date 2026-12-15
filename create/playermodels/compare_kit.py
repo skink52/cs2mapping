@@ -23,6 +23,12 @@ import fetch  # noqa: E402
 from review import VERDICTS, TAGS  # noqa: E402
 
 
+# the builds side by side on the page, per kit tag. "fix1": re-review of the shipped shadow build's fixes (skink52 16 Dec 2026: "update page to
+# review new fixed versions"): new = fixed, old = the build reviewed (its site/shadow pictures)
+BUILD_LABELS = {None: [['new', 'NEW (trial)'], ['shadow', 'SHADOW (GMod proportions)'], ['old', 'OLD (library)']],
+                'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']]}
+
+
 def jpg(src, dst, width):
     im = Image.open(src).convert('RGB')
     if im.width > width: im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
@@ -105,7 +111,7 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  +'<h3 class="meta">Crouch, look up, look down, neck from the side and behind</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).strip,l)).join('')
  +'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
  window.scrollTo(0,0);hook();frame()}
-const BUILDS=[['new','NEW ('+TAG+')'],['shadow','SHADOW (GMod proportions)'],['old','OLD (library)']];const RUNF=__RUNF__,TURN=__TURN__,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
+const BUILDS=__BUILDS__;const RUNF=__RUNF__,TURN=__TURN__,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
 function frame(){const k=PL?RF:RUNF+ANG;document.querySelectorAll('.sp').forEach(e=>e.style.backgroundPosition=(-k*280)+'px 0')}
 function play(on){PL=on;clearInterval(TM);if(on)TM=setInterval(()=>{RF=(RF+1)%RUNF;frame()},110);const b=document.getElementById('pb');if(b)b.textContent=on?'Pause':'Play';frame()}
 function hook(){document.querySelectorAll('.sp').forEach(e=>{let x0=null,a0=0;e.onpointerdown=v=>{x0=v.clientX;a0=ANG;play(false);e.setPointerCapture(v.pointerId)};
@@ -134,7 +140,7 @@ def main():
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
-    site, prev = os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')
+    site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
     models = []
     items = [it for it in cat['items'] if it.get('chosen') and it.get('slug') and (not only or it['slug'] in only)]
@@ -165,7 +171,7 @@ def main():
         if n % 100 == 0: print('%d/%d' % (n, len(items)), flush=True)
     models.sort(key=lambda m: -m['change'])
     open(os.path.join(out, 'models.js'), 'w', encoding='utf-8').write('const M=' + json.dumps(models, ensure_ascii=False) + ';\n')
-    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAGS__', json.dumps(TAGS)).replace('__TAG__', tag)
+    open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(PAGE.replace('__VERDICTS__', json.dumps(VERDICTS)).replace('__TAGS__', json.dumps(TAGS)).replace('__TAG__', tag).replace('__BUILDS__', json.dumps(BUILD_LABELS.get(tag, BUILD_LABELS[None])))
                                                                      .replace('__RUNF__', str(int(opt('--runf', 6)))).replace('__TURN__', str(int(opt('--turn', 8))))
                                                                      .replace('__REPO__', opt('--repo', 'skink52/cs2mapping')).replace('__ISSUE__', str(int(opt('--issue', 1)))))
     print('%d models in %s' % (len(models), out))
