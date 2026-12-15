@@ -95,7 +95,8 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
  const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
- document.getElementById('pics').innerHTML=(m.oldA||m.newA?'<div id="anim">'+sp(m.oldA,'OLD')+sp(m.newA,'NEW')+'<div class="meta" style="max-width:260px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag either picture sideways to turn both all the way round (the paused run pose).</div></div>':'')+f(m.old,'OLD build (now in the library)')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
+ document.getElementById('pics').innerHTML=(m.oldA||m.newA?'<div id="anim">'+sp(m.oldA,'OLD')+sp(m.newA,'NEW')+'<div class="meta" style="max-width:260px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag either picture sideways to turn both all the way round (the paused run pose).</div></div>':'')
+ +(m.oldH||m.newH?'<div style="display:flex;gap:12px;flex-wrap:wrap">'+[['oldH','OLD: hands'],['newH','NEW: hands']].map(([k,l])=>m[k]?'<figure style="flex:1;min-width:300px;max-width:700px"><figcaption>'+l+' (right above, left below)</figcaption><img loading="lazy" src="pics/'+m[k]+'"></figure>':'').join('')+'</div>':'')+f(m.new,'NEW build ('+TAG+')')+'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+f(m.old,'OLD build (now in the library)')+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
  window.scrollTo(0,0);hook();frame()}
 const RUNF=8,TURN=12,SPN=RUNF+TURN;let PL=true,RF=0,ANG=0,TM=null;
 function frame(){const k=PL?RF:RUNF+ANG;document.querySelectorAll('.sp').forEach(e=>e.style.backgroundPosition=(-k*280)+'px 0')}
@@ -136,9 +137,10 @@ def main():
         if not (os.path.exists(o) and os.path.exists(w)): continue
         io = jpg(o, os.path.join(pics, s + '_old.jpg'), width); iw = jpg(w, os.path.join(pics, s + '_new.jpg'), width)
         anims = {}
-        for k, d in (('oldA', 'old'), ('newA', 'new')):                 # run loop + turntable sprites (cs2view.py --anim)
-            a_ = os.path.join(cdir, d, s + '_anim.jpg')
-            if os.path.exists(a_): shutil.copyfile(a_, os.path.join(pics, '%s_%s_anim.jpg' % (s, d))); anims[k] = '%s_%s_anim.jpg' % (s, d)
+        for k, d, kind in (('oldA', 'old', 'anim'), ('newA', 'new', 'anim'), ('oldH', 'old', 'hands'), ('newH', 'new', 'hands')):
+            a_ = os.path.join(cdir, d, '%s_%s.jpg' % (s, kind))           # cs2view.py --anim: run/turntable sprite, hand close-ups
+            if os.path.exists(a_):
+                n_ = '%s_%s_%s.jpg' % (s, d, kind); shutil.copyfile(a_, os.path.join(pics, n_)); anims[k] = n_
         src = os.path.join(prev, s + '_source.png')
         has_src = os.path.exists(src)
         if has_src: jpg(src, os.path.join(pics, s + '_src.jpg'), 560)

@@ -73,6 +73,7 @@ SHOULDER_BLEND = 7.0     # u: torso vertices this close to a snapped shoulder fo
 WARP_PIVOT = {'finger': 40.0, 'hand': 40.0, 'arm_lower': 30.0, 'arm_upper': 20.0, 'ankle': 4.0, 'ball': 4.0, 'leg_lower': 30.0, 'leg_upper': 20.0,
               'pelvis': 20.0, 'spine_0': 3.0, 'spine_1': 1.0, 'spine_2': 1.0, 'spine_3': 2.0, 'clavicle': 1.0, 'neck_0': 0.3, 'head_0': 0.6, 'default': 1.0}
 WARP_STIFF = 8.0
+BACK_CLAVICLE = (0.0, 1.0)      # off: tried 0.8 on Robotnik (15 Dec 2026), no visible change. back_off_clavicle(): reach as a fraction of the shoulder half-width; how far above neck_0 (u)
 WARP_FLOOR = 200.0      # CS2's ankles sit lower than most GMod models' (thick soles): following them down would sink the soles into the floor
 TRANSLUCENT_TO_TEST = True   # translucent hair/lashes and near-binary alpha -> alpha test (CS2 draws translucent hair see-through)
 HEAD_SNAP = False         # True: the head moves onto CS2's head joint (no sideways neck drag, ~4 u longer neck). Off: skink52 keeps the model's own head (6 Nov)
@@ -630,6 +631,7 @@ class Converter:
             self.wrist_blend(acc, V[i])
             self.soften_joint(acc, V[i])
             self.spine_spread(acc, V[i])
+            self.back_off_clavicle(acc, V[i])
             weights.append(sorted(acc.items(), key=lambda x: -x[1])[:3])
         return used, remap, V, N, weights
 
@@ -739,6 +741,24 @@ class Converter:
                 f = (x[2] - z[k]) / max(1e-6, z[k + 1] - z[k])
                 acc[js[k]] = acc.get(js[k], 0) + w * (1 - f); acc[js[k + 1]] = acc.get(js[k + 1], 0) + w * f
                 return
+
+    def back_off_clavicle(self, acc, x):
+        """The upper back between the shoulder blades follows the spine, not the collarbones. GMod rigs often skin it to the clavicles;
+        CS2's weapon poses swing the clavicles forward (the stock agent's back is on spine_2/spine_3, its scapula helpers are driven by
+        constraints, not the clips), so that skin is dragged forward and the upper back caves in (Robotnik: 38% on the clavicles,
+        skink52's review, 15 Dec 2026). Behind the spine, clavicle weight moves to spine_3: all of it on the centre line, none at
+        BACK_CLAVICLE[0] x the shoulder's half-width, over the height from spine_2 to the neck. Fades out over 2 u toward the chest."""
+        reach, top_pad = BACK_CLAVICLE
+        if reach <= 0 or not any(k.startswith('clavicle_') for k in acc): return
+        J = self.t.J
+        s2, s3, nk = J('spine_2'), J('spine_3'), J('neck_0')
+        behind = np.clip((s3[0] - x[0]) / 2.0, 0, 1)                         # model faces +X
+        if behind <= 0 or x[2] < s2[2] or x[2] > nk[2] + top_pad: return
+        half = reach * abs(J('arm_upper_L')[1] - s3[1])
+        f = behind * np.clip(1 - abs(x[1] - s3[1]) / max(half, 1e-6), 0, 1)
+        for c in ('clavicle_L', 'clavicle_R'):
+            if c in acc and f > 0:
+                m = acc[c] * f; acc[c] -= m; acc['spine_3'] = acc.get('spine_3', 0) + m
 
     def soften_joint(self, acc, x):
         """Hard-skinned rigs (every vertex 100% one bone, HL1/low-poly style) fold into a thin wedge when CS2 bends an elbow or knee.
@@ -929,7 +949,120 @@ def write_material(tex, cd, roots, out, slug, maxtex, log):
 
 
 # ---------------------------------------------------------------- writing the mesh into a copy of the template DMX
-def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None):
+def mat_quat(R):
+    """rotation matrix -> (x, y, z, w)"""
+    w = np.sqrt(max(0.0, 1 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
+    x = np.sqrt(max(0.0, 1 + R[0, 0] - R[1, 1] - R[2, 2])) / 2
+    y = np.sqrt(max(0.0, 1 - R[0, 0] + R[1, 1] - R[2, 2])) / 2
+    z = np.sqrt(max(0.0, 1 - R[0, 0] - R[1, 1] + R[2, 2])) / 2
+    x = np.copysign(x, R[2, 1] - R[1, 2]); y = np.copysign(y, R[0, 2] - R[2, 0]); z = np.copysign(z, R[1, 0] - R[0, 1])
+    return (float(x), float(y), float(z), float(w))
+
+
+def mat_angles(R):
+    """rotation matrix -> Source angles (pitch, yaw, roll) in degrees, as ModelDoc writes them"""
+    f, l, u = R[:, 0], R[:, 1], R[:, 2]
+    xy = np.hypot(f[0], f[1])
+    if xy > 1e-6: return (float(np.degrees(np.arctan2(-f[2], xy))), float(np.degrees(np.arctan2(f[1], f[0]))), float(np.degrees(np.arctan2(l[2], u[2]))))
+    return (float(np.degrees(np.arctan2(-f[2], xy))), float(np.degrees(np.arctan2(-l[0], l[1]))), 0.0)
+
+
+# ---------------------------------------------------------------- shadow skeleton (mode "shadow")
+# CS2's player clips set every joint's position, so a model skinned to CS2's joints is pulled to an agent's bone lengths. In shadow
+# mode the mesh is skinned to a second chain, gm_<joint>, laid out at the model's own joint positions (GMod proportions) with CS2's
+# bind orientations. The clips don't know these joints; each one copies only the turn of its CS2 joint (an orient constraint in the
+# vmdl), and its position follows from its own parent and bone length, as GMod animates. gm_pelvis hangs off CS2's pelvis.
+SHADOW = 'gm_'
+
+
+def shadow_joints(t, weights):
+    """the joints the mesh uses, and their parents up to the pelvis, parents first"""
+    need = set(j for w in weights for j, _ in w)
+    for j in list(need):
+        p = t.parent.get(j)
+        while p is not None and p not in need and p != 'root_motion':
+            need.add(p); p = t.parent.get(p)
+    need.discard('root_motion')
+    return [j for j in t.order if j in need]
+
+
+def add_shadow(dm, t, order, jidx):
+    """add the gm_ joints to the DMX skeleton; returns {CS2 joint: index of its gm_ joint}"""
+    sk = dm.root['skeleton']
+    joints = {j.name: j for j in sk['jointList'] if j.type == 'DmeJoint'}
+    proto = joints['pelvis']
+    made, out = {}, {}
+    for j in order:
+        p = t.parent.get(j)
+        if j == 'pelvis' or p not in made:              # gm_pelvis (or an orphan) hangs off CS2's pelvis, so it moves with the body
+            host, (Rp, tp) = joints['pelvis'], t.stock.W['pelvis']
+        else:
+            host, (Rp, tp) = made[p], t.W[p]
+        R, pos = t.W[j]
+        e = Element('DmeJoint', SHADOW + j)
+        for k, (ty, v) in proto.attrs.items(): e.attrs[k] = [ty, copy.copy(v)]
+        tr = Element('DmeTransform', SHADOW + j)
+        for k, (ty, v) in proto['transform'].attrs.items(): tr.attrs[k] = [ty, v]
+        lp, lq = Rp.T @ (pos - tp), mat_quat(Rp.T @ R)
+        old = proto['transform']['position']
+        try: tr['position'] = type(old)(tuple(map(float, lp)))
+        except Exception: tr['position'] = tuple(map(float, lp))
+        oq = proto['transform']['orientation']
+        try: tr['orientation'] = type(oq)(lq)
+        except Exception: tr['orientation'] = lq
+        e['transform'] = tr; e['children'] = []
+        host['children'] = list(host['children'] or []) + [e]
+        sk['jointList'] = list(sk['jointList']) + [e]
+        made[j] = e; out[j] = len(sk['jointList']) - 1
+    return out
+
+
+def shadow_constraints(t, order):
+    """vmdl text: one orient constraint per gm_ joint (copies its CS2 joint's turn)"""
+    out = []
+    for j in order:
+        R, pos = t.W[j]; a = mat_angles(R)
+        out.append('''					{
+						_class = "AnimConstraintOrient"
+						children = 
+						[
+							{
+								_class = "AnimConstraintSlave"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ %.6f, %.6f, %.6f ]
+								relative_angles = [ %.6f, %.6f, %.6f ]
+							},
+							{
+								_class = "AnimConstraintBoneInput"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ 0.0, 0.0, 0.0 ]
+								relative_angles = [ 0.0, 0.0, 0.0 ]
+							},
+						]
+						up_vector = [ 0.0, 0.0, 0.0 ]
+					},
+''' % ((SHADOW + j,) + tuple(map(float, pos)) + a + (j,)))
+    return ''.join(out)
+
+
+def append_constraints(txt, block):
+    """put block at the end of the vmdl's AnimConstraintList (after the template's twist constraints, which it reads)"""
+    i = txt.index('_class = "AnimConstraintList"'); i = txt.index('[', i)
+    depth, k = 0, i
+    while True:
+        c = txt[k]
+        if c == '[': depth += 1
+        elif c == ']':
+            depth -= 1
+            if depth == 0: break
+        k += 1
+    ls = txt.rfind('\n', 0, k) + 1
+    return txt[:ls] + block + txt[ls:]
+
+
+def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None, shadow=None):
     """the template's first mesh gets this geometry (one DMX vertex per input vertex), its other meshes go.
     weights: per vertex [(joint, w), ...]. Faces are re-wound counter-clockwise from the normals' side if needed."""
     agree = 0
@@ -986,6 +1119,8 @@ def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None):
                 if c.type == 'DmeJoint': place(c, joints.get(j.name))
         for c in dm.root['skeleton']['children']:
             if c.type == 'DmeJoint': place(c, None)
+    if shadow is not None:            # (template with own joints, joint order): mesh on the gm_ chain, CS2's joints left where they are
+        jidx = dict(jidx); jidx.update({j: i for j, i in add_shadow(dm, shadow[0], shadow[1], jidx).items()})
     fs0 = mesh['faceSets'][0]
     n = len(V); jc = vd['jointCount']
     vd['position$0'] = [tuple(map(float, x)) for x in V]
@@ -1215,6 +1350,8 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
     conv.fixed_scale = scale
+    shadow = mode == 'shadow'
+    if shadow: mode = 'gmod'                # the mesh as in gmod mode (own joints); only the skeleton it's written onto differs
     conv.transforms(mode)
     if mode in ('own', 'ownall', 'ownarms', 'gmod'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
         t = own_template(t, conv.own_joints); conv.t = t
@@ -1271,8 +1408,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         if n_sub: log('   . %d triangles added along low-poly limbs (twist spread)' % n_sub)
     else: n_sub = 0
     d = os.path.join(out, MODEL_DIR, slug); os.makedirs(d, exist_ok=True)
+    sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
-                              joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') else None)
+                              joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,
+                              shadow=(t, sh_order) if shadow else None)
     if os.environ.get('GMOD_STATIC_DUMP'):   # the skinned mesh and its skeleton as a pickle: a posed static prop is made from it (IRONFRAME tools/hangar_crew.py)
         import pickle
         pickle.dump(dict(slug=slug, V=V, N=N, UV=np.asarray(UV, float), mats=mats, sets=[np.asarray(f) for f in sets], weights=weights, texs=[texs[k] for k in names],
@@ -1287,7 +1426,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     if mode == 'ownall':                 # every joint the model's own (yordles, odd shapes): capsules ride their bones, sized to the body
         k_all = float(np.clip(t.J('head_0')[2] / max(1e-6, t.stock.J('head_0')[2]), 0.25, 1.5))
         txt = scale_all_capsules(txt, k_all)
-    if mode in ('own', 'ownarms', 'gmod'):            # limb capsules stretched to the model's own limb lengths
+    if shadow:
+        txt = append_constraints(txt, shadow_constraints(t, sh_order))
+    if mode in ('own', 'ownarms', 'gmod') and not shadow:            # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
@@ -1314,7 +1455,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     rep = {'slug': slug, 'source_mdl': m.name, 'mdl_version': m.version, 'vertices': int(len(V)),
            'triangles': int(sum(len(s) for s in sets)), 'materials': infos, 'source_height': round(conv.height, 1),
            'source_eye_height': round(conv.height_head, 1), 'scale': round(conv.girth, 3), 'yaw_turned_deg': round(-conv.yaw_deg, 1),
-           'mode': mode, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'warp_move': getattr(conv, 'warp_move', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
+           'mode': 'shadow' if shadow else mode, 'shadow_joints': len(sh_order) if shadow else 0, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'warp_move': getattr(conv, 'warp_move', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
            'vmdl': '%s/%s/%s.vmdl' % (MODEL_DIR, slug, slug)}
     if preview:
         from preview import render

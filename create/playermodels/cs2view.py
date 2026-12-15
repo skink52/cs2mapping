@@ -5,7 +5,7 @@ aim layers and constraints (twist bones are taken from the clip as they are).
 
 usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side,neck,neck_back] [--cpu] [--anim]
        python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
-           --anim also writes <slug>_anim.jpg: the run loop and a turntable of its paused pose (anim())
+           --anim also writes <slug>_anim.jpg: the run loop and a turntable of its paused pose (anim()), and <slug>_hands.jpg
            <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view; 'neck' / 'neck_back' are close-ups of neck and
            shoulders in profile and from behind: a neck hump or stretch shows in the outline
 
@@ -105,6 +105,12 @@ def skin_transforms(B, par, pose):
         if j in pose:
             Rp, tp = pose[j]; Rb, tb = B[j]
             M = Rp @ Rb.T; S[j] = (M, tp - M @ tb)
+        elif j.startswith('gm_') and j[3:] in S and par[j] in S:
+            # shadow joint (gmod2cs2 mode "shadow"): the orient constraint gives it its CS2 joint's turn; its position rides its parent
+            Rb, tb = B[j]; Rx, tx = B[j[3:]]
+            Rw = S[j[3:]][0] @ Rx @ (Rx.T @ Rb)                       # world turn = the CS2 joint's posed turn x bind offset
+            A, b = S[par[j]]; pos = A @ tb + b
+            M = Rw @ Rb.T; S[j] = (M, pos - M @ tb)
         elif par[j] in S: S[j] = S[par[j]]
         else: S[j] = (np.eye(3), np.zeros(3))
     return S
@@ -258,6 +264,27 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
     im.save(out + '.tmp', 'PNG'); os.replace(out + '.tmp', out)
 
 
+HAND_ZOOM, HAND_POSES = 3.4, 3      # hands(): the first HAND_POSES still poses, each hand close up from its own front quarter
+
+
+def hands(parts, poses, out):
+    """<slug>_hands.jpg: right hand (top row) and left hand (bottom row), close up, in the weapon poses"""
+    cols = []
+    for name, pose in poses[:HAND_POSES]:
+        pp = [posed(p, pose) for p in parts]
+        row = []
+        for j, yaw in (('hand_R', 135.0), ('hand_L', 225.0)):
+            c = pose.get(j, (None, np.zeros(3)))[1]
+            row.append(tile(pp, yaw, np.array([c[0], c[1], c[2] - 2.0]), TH / 92.0 * _G.get('fit', 1.0) * HAND_ZOOM))
+        cols.append((name, row))
+    im = Image.new('RGB', (TW * len(cols) + 4 * (len(cols) - 1), 16 + TH * 2 + 4), BG)
+    dr = ImageDraw.Draw(im)
+    for k, (name, tiles) in enumerate(cols):
+        for r, t in enumerate(tiles): im.paste(t, (k * (TW + 4), 16 + r * (TH + 4)))
+        dr.text((k * (TW + 4) + 4, 2), name + ' - right hand above, left below', fill=(200, 200, 200))
+    im.save(out + '.tmp', 'JPEG', quality=80); os.replace(out + '.tmp', out)
+
+
 def fit(parts, poses, views, run=None):
     """how much to shrink a model so it stays inside every frame (1.0 = the usual scale; only ever smaller): its outline in each still
     pose as drawn from each full-body view, each run frame from the run's view, and the turntable pose from any direction"""
@@ -319,7 +346,9 @@ def one(job):
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
         if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
         sheet(parts, _G['poses'], os.path.join(out, slug + '_cs2.png'), '%s - posed by CS2\'s own clips (joint positions from the clip)' % slug, _G['views'])
-        if _G.get('run'): anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
+        if _G.get('run'):
+            anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))
+            hands(parts, _G['poses'], os.path.join(out, slug + '_hands.jpg'))
         return slug, ''
     except Exception as e: return slug, repr(e)[:300]
 

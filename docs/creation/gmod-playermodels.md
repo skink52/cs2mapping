@@ -374,3 +374,23 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
   height (Hollow Knight's vessel, FragTrap) skip the chest check instead of crashing.
 - Some packs register their models in lua the scan doesn't read (Rogue, Marvel Rivals): add them by hand (`mdl` in the catalog).
 - A model's hands look fine in the bind pose even when they will break: the failures only show once CS2 poses them. Look at `_hands.png`.
+
+## Shadow skeleton trial (mode `shadow`, 15 Dec 2026, compiled, not seen in game)
+
+CS2's player clips set every joint's position, so any mesh skinned to CS2's joints is pulled to an agent's bone lengths
+(stretched necks, caved backs, distorted bellies). CS2 has no option to keep a model's own bone lengths (no retargeting in
+`resourcecompiler`/`animationsystem` beyond foot stride). Mode `shadow` in `gmod2cs2.py` works round it:
+
+- The mesh is built as in `gmod` mode (the model's own joints and proportions) and skinned to a second chain, `gm_<joint>`,
+  at the model's own joint positions with CS2's bind orientations. `gm_pelvis` hangs off CS2's pelvis.
+- The clips don't know the `gm_` joints. Each gets an `AnimConstraintOrient` (appended after the template's twist constraints)
+  that copies its CS2 joint's turn only; its position follows from its own parent and bone length, the way GMod animates.
+- It compiles: the compiled model holds 73 `COrientConstraint`s (slave base orientation = its bind world turn, target offset identity).
+- `cs2view.py` emulates the constraint, so the CS2-pose pictures show the result.
+- Expected costs: the visible hands can sit off the gun by the arm-length difference (weapons attach to CS2's hidden hand), and
+  hit boxes stay on CS2's joints.
+
+Trial: 8 models (problem: peter_griffin_2, doctor_robotnik, luffy_gear, faith_connors; near-CS2 proportions: ellis, kirito,
+agent_smith, lbpp_mr_freeze) in `E:\offload\playermodels_shadow`, compiled into the separate addon `pm_shadow_test`. The library is untouched.
+In-game check: `INGAME_LIB=<game>\csgo_addons\pm_shadow_test INGAME_MODELS=<the 8 slugs> python ingame.py setup`.
+Still to confirm in game: that CS2 runs the orient constraints on a player model at all, the hands on the gun, and feet on the floor.
