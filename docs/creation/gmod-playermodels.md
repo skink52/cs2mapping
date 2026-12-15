@@ -413,6 +413,10 @@ Hitboxes on the shadow skeleton (trial, `SHADOW_HITBOXES=1`): capsules fitted to
 (left forearm and hand on the `gmL_` leaves). In game (Peter Griffin, Faith, skink52 16 Dec 2026) the server's hitboxes
 (`sv_showplayerhitboxes <player>`) sit on the visible body, so the server evaluates the orient and point constraints. Big heads
 (Peter) overhang the template's head capsule.
+Default from 16 Dec 2026 (`SHADOW_HITBOXES=0` turns it off): the head capsule is centred on the model's own head and scaled with it
+(`HEAD_FIT_MAX` 1.8, never below 1: a small head is no shield), and if the capsules together come to under `HIT_FLOOR` (85%) of an
+agent's volume every radius grows until they don't. Report: `shadow_hitboxes` {head_scale, radius_floor}. skink52 then had shadow run
+on every model and shipped (library, skins repo, gallery) before review; site verdicts are fixed on top.
 League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
 single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 

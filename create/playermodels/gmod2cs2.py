@@ -1474,6 +1474,62 @@ def scale_capsules(txt, bone, k):
     return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S)
 
 
+HEAD_FIT_MAX = 1.8          # a shadow model's head capsule grows with its head up to this; never shrinks (fair: a small head is no shield)
+HIT_FLOOR = 0.85            # a shadow model's capsules together never under this share of an agent's volume (radii grown to meet it)
+
+
+def head_verts(P, W):
+    """the head-weighted vertices below the head's top fifth (hats and hair left out), or None"""
+    hs = np.array([bool(w) and max(w, key=lambda x: x[1])[0].lower().startswith('head') for w in W])
+    H = P[hs]
+    if len(H) < 4: return None
+    H = H[H[:, 2] < H[:, 2].max() - 0.2 * (H[:, 2].max() - H[:, 2].min())]
+    return H if len(H) >= 4 else None
+
+
+def fit_head_capsule(txt, t, V, weights):
+    """shadow hitboxes: the head_0 capsule centred on this model's head and scaled with it (k in 1..HEAD_FIT_MAX against the stock
+    agent's head mesh), keeping the capsule's offset and axis relative to the head as on an agent. Returns (txt, k or None)."""
+    H, Hs = head_verts(np.asarray(V, float), weights), head_verts(*t.mesh())
+    if H is None or Hs is None: return txt, None
+    Wst = t.stock.W if hasattr(t, 'stock') else t.W
+    size = lambda X: float(np.mean(X.max(0) - X.min(0)))
+    k = float(np.clip(size(H) / max(size(Hs), 1e-6), 1.0, HEAD_FIT_MAX))
+    (R, o), (Rs, os_) = t.W['head_0'], Wst['head_0']
+    c = R.T @ ((H.min(0) + H.max(0)) / 2 - o); cs = Rs.T @ ((Hs.min(0) + Hs.max(0)) / 2 - os_)
+    def fix(mo):
+        blk = mo.group(0)
+        if not re.search(r'name\s*=\s*"head_0"', blk) or not re.search(r'parent_bone\s*=\s*"head_0"', blk, re.I): return blk
+        p0, p1 = [np.array([float(x) for x in re.search(r'%s\s*=\s*\[\s*([^\]]+)\]' % n, blk).group(1).split(',')]) for n in ('point0', 'point1')]
+        r = float(re.search(r'radius\s*=\s*([\d.]+)', blk).group(1))
+        m = c + k * ((p0 + p1) / 2 - cs); h = k * (p1 - p0) / 2
+        for n, v in (('point0', m - h), ('point1', m + h)):
+            blk = re.sub(r'(%s\s*=\s*)\[[^\]]+\]' % n, lambda m2: '%s[ %s ]' % (m2.group(1), ', '.join('%.3f' % x for x in v)), blk)
+        return re.sub(r'(radius\s*=\s*)[\d.]+', lambda m2: '%s%.3f' % (m2.group(1), r * k), blk)
+    txt2 = re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S)
+    return txt2, (round(k, 2) if txt2 != txt else None)
+
+
+def capsule_volume(txt):
+    import hitboxes
+    return sum(np.pi * r * r * np.linalg.norm(p1 - p0) + 4 / 3 * np.pi * r ** 3 for _, _, p0, p1, r in hitboxes.capsules(txt))
+
+
+def hit_floor(txt, stock_txt):
+    """grow every capsule's radius until the set's volume is HIT_FLOOR of the stock agent's (a small model is no smaller a target).
+    Returns (txt, radius factor or None)."""
+    v, vs = capsule_volume(txt), capsule_volume(stock_txt)
+    if v >= HIT_FLOOR * vs: return txt, None
+    lo, hi = 1.0, 3.0
+    def grown(f):
+        return re.sub(r'(_class = "HitboxCapsule".*?radius\s*=\s*)([\d.]+)', lambda m2: '%s%.3f' % (m2.group(1), float(m2.group(2)) * f), txt, flags=re.S)
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if capsule_volume(grown(mid)) < HIT_FLOOR * vs: lo = mid
+        else: hi = mid
+    return grown(hi), round(hi, 3)
+
+
 def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=()):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
@@ -1564,15 +1620,21 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
             assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'
             txt = txt2
-    # SHADOW_HITBOXES=1 (trial, 16 Dec 2026): shadow hitboxes follow the visible body: capsules fitted to the model's own limbs (as in
-    # gmod mode) and hung off the gm_ joints, which only works if the server evaluates the orient constraints (sv_skel_constraints_enable)
-    shadow_hits = shadow and os.environ.get('SHADOW_HITBOXES') == '1'
+    # shadow hitboxes follow the visible body (default from 16 Dec 2026; SHADOW_HITBOXES=0 keeps the stock skeleton's): capsules fitted
+    # to the model's own limbs (as in gmod mode) and hung off the gm_ joints; the server evaluates the constraints, so its hitboxes sit
+    # on the visible body (sv_showplayerhitboxes, Peter Griffin and Faith in game, skink52 16 Dec 2026)
+    shadow_hits = shadow and os.environ.get('SHADOW_HITBOXES', '1') != '0'
+    stock_txt = txt
     if mode in ('own', 'ownarms', 'gmod') and (not shadow or shadow_hits):   # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
     txt = shift_capsules(txt, t, 'head_0', hd)
     txt = shift_capsules(txt, t, 'neck_0', hd * 0.5)
+    head_k = floor_k = None
+    if shadow_hits:
+        txt, head_k = fit_head_capsule(txt, t, V, weights)
+        txt, floor_k = hit_floor(txt, stock_txt)
     import hitboxes
     hit = hitboxes.fit(t, V, weights, hitboxes.capsules(txt))
     if shadow_hits:
@@ -1604,7 +1666,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     rep = {'slug': slug, 'source_mdl': m.name, 'mdl_version': m.version, 'vertices': int(len(V)),
            'triangles': int(sum(len(s) for s in sets)), 'materials': infos, 'source_height': round(conv.height, 1),
            'source_eye_height': round(conv.height_head, 1), 'scale': round(conv.girth, 3), 'yaw_turned_deg': round(-conv.yaw_deg, 1),
-           'mode': 'shadow' if shadow else mode, 'shadow_joints': len(sh_order) if shadow else 0, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'warp_move': getattr(conv, 'warp_move', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
+           'mode': 'shadow' if shadow else mode, 'shadow_joints': len(sh_order) if shadow else 0, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'shadow_hitboxes': {'on': bool(shadow_hits), 'head_scale': head_k, 'radius_floor': floor_k} if shadow else None, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'warp_move': getattr(conv, 'warp_move', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
            'vmdl': '%s/%s/%s.vmdl' % (MODEL_DIR, slug, slug)}
     if preview:
         from preview import render
