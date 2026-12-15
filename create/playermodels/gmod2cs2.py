@@ -687,6 +687,7 @@ class Converter:
         tail_b = np.array([bool(re.search(r'(?i)tail', n)) and not re.search(r'(?i)pony', n) for n in self.names])   # a tail's skin
         pony_b = np.array([bool(re.search(r'(?i)pony', n)) for n in self.names])     # a ponytail's (Baiken, Samus)
         self.tail_share = (W * tail_b[B]).sum(1); self.pony_share = (W * pony_b[B]).sum(1)
+        self.chain_W, self.chain_B, self.chain_kind = W, B, np.where(tail_b, 'T', np.where(pony_b, 'P', ''))
         return used, remap, V, N, weights
 
     # -------------------------------------------------- warp mode: CS2's joints, the mesh reshaped smoothly onto them
@@ -1179,6 +1180,60 @@ def hank_R(d):
     return np.stack([x, y, z], 1)
 
 
+JIGGLE = os.environ.get('PM_JIGGLE', '0') != '0'
+JIG_PREFIX = 'gmJ_'
+
+
+def jig_name(n):
+    return re.sub(r'[^A-Za-z0-9_]', '_', n)
+
+
+def add_jiggle(dm, t, jig):
+    """gmJ_<bone> joints for each kept chain, parents first; the chain root hangs off gm_<host>. returns {'jig_<bone>': index}"""
+    sk = dm.root['skeleton']
+    joints = {j.name: j for j in sk['jointList'] if j.type == 'DmeJoint'}
+    proto = joints['pelvis']; out = {}
+    for c, J in jig.items():
+        made = {}; left = list(J['chain'])
+        while left:
+            for e in list(left):
+                bi, nm, pb, pos = e
+                if pb is not None and pb not in made: continue
+                if pb is None: host = joints[SHADOW + J['host']]; Rh, th = t.W[J['host']]
+                else: host, (Rh, th) = made[pb]
+                kids = [x for x in J['chain'] if x[2] == bi]
+                d = (np.mean([x[3] for x in kids], 0) - np.asarray(pos)) if kids else (np.asarray(pos) - (th if pb is None else made[pb][1][1]))
+                Rw = hank_R(d if np.linalg.norm(d) > 1e-6 else [0, 0, -1])
+                idx = new_joint(proto, JIG_PREFIX + nm, host, Rh.T @ (np.asarray(pos) - th), mat_quat(Rh.T @ Rw), sk)
+                made[bi] = (sk['jointList'][idx], (Rw, np.asarray(pos)))
+                out['jig_' + nm] = idx; left.remove(e)
+            if left and not any(e[2] is None or e[2] in made for e in left): break
+    return out
+
+
+def add_jiggle_list(txt, jig):
+    """a JiggleBoneList (cloth jiggle bones) before the AnimConstraintList: one per chain root"""
+    items = ''.join('''					{
+						_class = "JiggleBone"
+						name = "jiggle_%s"
+						jiggle_root_bone = "%s"
+						jiggle_type = %d
+					},
+''' % (c, JIG_PREFIX + r[1], JIGGLE_TYPE) for c, J in jig.items() for r in J['chain'] if r[2] is None)
+    block = '''			{
+				_class = "JiggleBoneList"
+				children = 
+				[
+%s				]
+			},
+''' % items
+    i = txt.index('_class = "AnimConstraintList"'); ls = txt.rfind('{', 0, i); ls = txt.rfind('\n', 0, ls) + 1
+    return txt[:ls] + block + txt[ls:]
+
+
+JIGGLE_TYPE = int(os.environ.get('PM_JIGGLE_TYPE', '1'))     # 0 rigid, 1 flexible, 2 neither (the compiler's list order)
+
+
 def hair_constraints(hair):
     """vmdl text: an aim constraint per hair hank (gmH_<c> at gmT_<c>, x axis)"""
     out = []
@@ -1398,6 +1453,7 @@ def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None, shad
         jidx = dict(jidx); jidx.update({j: i for j, i in add_shadow(dm, shadow[0], shadow[1], jidx).items()})
         if len(shadow) > 2 and shadow[2]: jidx.update(add_left(dm, shadow[0], shadow[2]))     # the left arm's skin on its gmL_ leaves
         if len(shadow) > 3 and shadow[3]: jidx.update(add_hair(dm, shadow[0], shadow[3]))     # long hair on its gmH_ aim joints
+        if len(shadow) > 4 and shadow[4]: jidx.update(add_jiggle(dm, shadow[0], shadow[4]))   # tail / ponytail chains (gmJ_)
     fs0 = mesh['faceSets'][0]
     n = len(V); jc = vd['jointCount']
     vd['position$0'] = [tuple(map(float, x)) for x in V]
@@ -1793,6 +1849,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     # joint at the tail's root on the pelvis, aimed TAIL_DROOP degrees below the horizontal behind the body (root_motion: upright)
     # ... and a ponytail held straight out behind the head ("hair needs to be dynamic, sticks back in a straight line", Baiken): from
     # the head, PONY_DROOP degrees below the horizontal
+    jig = {}
     for c, attr, host, droop in (('T', 'tail_share', 'pelvis', TAIL_DROOP), ('P', 'pony_share', 'head_0', PONY_DROOP)):
         ts = getattr(conv, attr, None)
         if not (shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and host in t.W): continue
@@ -1801,6 +1858,31 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
         back = np.array([d0[0], d0[1], 0.0]); back = back / max(np.linalg.norm(back), 1e-9)
         dr = np.radians(droop); aim = back * np.cos(dr) + np.array([0, 0, -np.sin(dr)])
+        if JIGGLE:      # the source chain kept as gmJ_ joints with a cloth jiggle bone on its root (PM_JIGGLE=1, on trial 16 Dec 2026)
+            kind = conv.chain_kind; bones = sorted({int(x) for x in np.unique(conv.chain_B[conv.chain_W > 0]) if kind[x] == c})
+            chain = []
+            for bi in bones:
+                pb = conv.m.bones[bi]['parent']
+                while pb >= 0 and kind[pb] != c: pb = conv.m.bones[pb]['parent']
+                pos = conv.move(conv.T[bi][None], conv.tr_by_bone[bi], conv.girth)[0]
+                chain.append((bi, jig_name(conv.names[bi]), pb if pb >= 0 else None, [float(x) for x in pos]))
+            have = {x[0] for x in chain}
+            for k_, (bi, nm, pb, pos) in enumerate(chain):         # parents that carry no skin still join the chain
+                while pb is not None and pb not in have:
+                    q = conv.m.bones[pb]['parent']
+                    while q >= 0 and kind[q] != c: q = conv.m.bones[q]['parent']
+                    chain.append((pb, jig_name(conv.names[pb]), q if q >= 0 else None, [float(x) for x in conv.move(conv.T[pb][None], conv.tr_by_bone[pb], conv.girth)[0]]))
+                    have.add(pb); pb = q
+            jig[c] = {'host': host, 'chain': chain}
+            for i in np.nonzero(ts > 0)[0]:
+                acc = {}
+                for j_, w in weights[i]: acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
+                for k in range(3):
+                    bi = int(conv.chain_B[i, k]); w = float(conv.chain_W[i, k])
+                    if w > 0 and kind[bi] == c: acc['jig_' + jig_name(conv.names[bi])] = acc.get('jig_' + jig_name(conv.names[bi]), 0.0) + w
+                weights[i] = sorted(((j_, w) for j_, w in acc.items() if w > 1e-6), key=lambda x: -x[1])[:3]
+            log('   %s kept as %d jiggle joints' % ('tail' if c == 'T' else 'ponytail', len(chain)))
+            continue
         hair[c] = {'piv': root, 'dir': [float(x) for x in d0], 'aim': [float(x) for x in aim], 'on': host}
         for i in np.nonzero(ts > 0)[0]:
             acc = {}
@@ -1845,7 +1927,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
                               joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,
-                              shadow=(t, sh_order, left_shares(t, sh_order) if 'hand_R' in sh_order else {}, hair) if shadow else None)
+                              shadow=(t, sh_order, left_shares(t, sh_order) if 'hand_R' in sh_order else {}, hair, jig) if shadow else None)
     if shadow:
         json.dump({'left_shares': left_shares(t, sh_order) if 'hand_R' in sh_order else {}, 'left_prefix': LEFT_PREFIX, 'hair': {c: {k: [float(x) for x in v_] if k != 'on' else v_ for k, v_ in v.items()} for c, v in hair.items()}},
                   open(os.path.join(d, slug + '_shadow.json'), 'w'), indent=1)
@@ -1865,6 +1947,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         txt = scale_all_capsules(txt, k_all)
     if shadow:
         txt = append_constraints(txt, shadow_constraints(t, sh_order) + (left_constraints(t, left_shares(t, sh_order)) if 'hand_R' in sh_order else '') + hair_constraints(hair))
+        if jig: txt = add_jiggle_list(txt, jig)
         if 'hand_R' in sh_order:                      # weapons ride gm_wpn (the visible hand), not CS2's wpn
             txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
             assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'
