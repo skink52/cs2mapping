@@ -337,6 +337,7 @@ the original addons are in [../creation/](../creation/); cs_script API details a
 | `amb.looping.stereo.base` fades in from silence over 1 s, so one-shots based on it lose their start. | `use_time_volume_mapping_curve = false`. |
 | Rapid repeated sounds cut each other off. | Several `point_soundevent`s per source, round-robin. |
 | After fixing a sound it still doesn't play in Hammer. | Restart the tools: Hammer can keep a failed sound load cached. |
+| Every addon sound silent in the tools game right after a Hammer compile (lighting bake), though the entities, `.vsndevts` and `.vsnd_c` files are all intact (mg_hellescape, 16 Dec 2026). Hammer recompiled `soundevents_addon.vsndevts_c` during the build, and the next map load logged `On-demand recompile of asset soundevents/soundevents_addon.vsndevts`. | Not a map fault: load the map again (or restart CS2) and the sounds play. Most likely the sound system read the event file while it was still being recompiled. Before blaming the bake, check the console for that on-demand line. |
 | ambient_generic radius 0 | Source 1 plays it everywhere; stage C used to clamp it to a 64 u event. | Stage C `sounds`: radius 0 → the "play everywhere" event. (cs2-slop-porting also models Source 1 falloff; our linear curve sounds right on the ports so far, not changed.) |
 
 ## Scripts, players, rounds and plugins
