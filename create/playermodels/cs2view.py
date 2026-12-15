@@ -3,7 +3,7 @@ game, set every joint's turn AND position (as the game does: a model's own joint
 model's body DMX (exactly what was compiled) is skinned to them. What this shows is what players see, short of the engine's IK,
 aim layers and constraints (twist bones are taken from the clip as they are).
 
-usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side]
+usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side] [--cpu]
        python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
            <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view
 
@@ -170,6 +170,70 @@ def draw(parts_posed, yaw, centre, scale):
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((TW, TH), Image.LANCZOS)
 
 
+# ------------------------------------------------------------------ the same picture on the GPU (moderngl, OpenGL 3.3): ~100x faster
+VS = """#version 330
+in vec3 pos; in vec3 nrm; in vec2 uv; uniform vec3 C, R, F; uniform float sc, w, h;
+out vec3 vn; out vec2 vuv;
+void main(){ vec3 r = pos - C; float px = w*.5 + dot(r, R)*sc, py = h*.52 - r.z*sc;
+  gl_Position = vec4(px/w*2.-1., 1.-py/h*2., dot(r, F)/400., 1.); vn = nrm; vuv = uv; }"""
+FS = """#version 330
+in vec3 vn; in vec2 vuv; uniform sampler2D tex; uniform vec3 L; uniform float cut; out vec4 o;
+void main(){ vec4 c = texture(tex, vuv); if (cut >= 0. && c.a*255. < cut) discard;
+  float s = .45 + .55*clamp(dot(normalize(vn), L), 0., 1.); if (!gl_FrontFacing) s *= .7; o = vec4(c.rgb*s, 1.); }"""
+
+
+class GPU:
+    def __init__(self):
+        import moderngl
+        self.mgl = moderngl
+        self.ctx = moderngl.create_standalone_context()
+        self.prog = self.ctx.program(vertex_shader=VS, fragment_shader=FS)
+        w, h = TW * SS, TH * SS
+        self.fbo = self.ctx.framebuffer(self.ctx.renderbuffer((w, h)), self.ctx.depth_renderbuffer((w, h)))
+        self.tex = {}
+
+    def texture(self, img):
+        k = id(img)
+        if k not in self.tex:
+            t = self.ctx.texture((img.shape[1], img.shape[0]), 4, np.ascontiguousarray(img[..., :4] if img.shape[2] >= 4 else
+                                 np.dstack([img, np.full(img.shape[:2], 255, np.uint8)])).astype(np.uint8).tobytes())
+            t.repeat_x = t.repeat_y = True; t.build_mipmaps(); t.filter = (self.mgl.LINEAR_MIPMAP_LINEAR, self.mgl.LINEAR)
+            self.tex[k] = (t, img)              # keep img alive so its id stays unique
+        return self.tex[k][0]
+
+    def draw(self, parts_posed, yaw, centre, scale):
+        ctx, pr = self.ctx, self.prog
+        w, h = TW * SS, TH * SS
+        a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.cross(fwd, [0.0, 0.0, 1.0])
+        light = -fwd * .6 + np.array([0, 0, .8]) + right * .3; light /= np.linalg.norm(light)
+        self.fbo.use(); ctx.viewport = (0, 0, w, h); ctx.clear(*(np.array(BG) / 255.0), 1.0, depth=1.0)
+        ctx.enable(self.mgl.DEPTH_TEST); ctx.front_face = 'ccw'
+        pr['C'].value = tuple(centre); pr['R'].value = tuple(right); pr['F'].value = tuple(fwd)   # depth: farther = larger
+        pr['sc'].value = scale * SS; pr['w'].value = w; pr['h'].value = h; pr['L'].value = tuple(light)
+        for Q, Nw, UV, fs in parts_posed:
+            vb = ctx.buffer(np.hstack([Q, Nw, UV]).astype('f4').tobytes())
+            for faces, (tex, cut, both) in fs:
+                faces = np.asarray(faces, 'i4')
+                if not len(faces): continue
+                ib = ctx.buffer(faces.tobytes())
+                va = ctx.vertex_array(pr, [(vb, '3f 3f 2f', 'pos', 'nrm', 'uv')], ib)
+                if both: ctx.disable(self.mgl.CULL_FACE)
+                else: ctx.enable(self.mgl.CULL_FACE); ctx.cull_face = 'back'
+                self.texture(tex).use(0); pr['tex'].value = 0; pr['cut'].value = -1.0 if cut is None else float(cut)
+                va.render(self.mgl.TRIANGLES); va.release(); ib.release()
+            vb.release()
+        im = np.frombuffer(self.fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
+        return Image.fromarray(im).resize((TW, TH), Image.LANCZOS)
+
+
+def tile(pp, yaw, centre, scale):
+    g = _G.get('gpu')
+    if g is None and _G.get('use_gpu', True):
+        try: g = _G['gpu'] = GPU()
+        except Exception as e: _G['use_gpu'] = False; print('GPU unavailable, drawing on the CPU:', repr(e)[:200], flush=True)
+    return g.draw(pp, yaw, centre, scale) if g else draw(pp, yaw, centre, scale)
+
+
 def sheet(parts, poses, out, label, views=('front', 'side')):
     cols = []
     for name, pose in poses:
@@ -177,7 +241,7 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
         allq = np.concatenate([q for q, *_ in pp])
         root = pose.get('pelvis', (None, allq.mean(0)))[1]
         centre = np.array([root[0], root[1], 36.0])
-        cols.append((name, [draw(pp, VIEWS[v], centre, TH / 92.0) for v in views]))
+        cols.append((name, [tile(pp, VIEWS[v], centre, TH / 92.0) for v in views]))
     im = Image.new('RGB', (TW * len(cols) + 4 * (len(cols) - 1), 16 + TH * len(views) + 4 * (len(views) - 1)), BG)
     dr = ImageDraw.Draw(im)
     dr.text((4, 2), label, fill=(220, 220, 220))
@@ -191,7 +255,7 @@ def sheet(parts, poses, out, label, views=('front', 'side')):
 _G = {}
 
 
-def init(poses, views): _G['poses'] = poses; _G['views'] = views
+def init(poses, views, use_gpu=True): _G['poses'] = poses; _G['views'] = views; _G['use_gpu'] = use_gpu
 
 
 def body_path(addon, slug): return os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
@@ -201,6 +265,10 @@ def one(job):
     slug, addon, out = job
     try:
         _tex.clear()
+        g = _G.get('gpu')
+        if g:
+            for t, _ in g.tex.values(): t.release()
+            g.tex.clear()
         dm = dmx9.DMX.load(body_path(addon, slug))
         nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
@@ -223,7 +291,7 @@ def main():
         dm = dmx9.DMX.load(f)
         grey = (np.array([[[150, 150, 150, 255]]], np.uint8), None, False)
         parts = [meshes(f, addon, grey, k) for k in range(len([e for e in dm.elements if e.type == 'DmeMesh']))]
-        init(poses, views); sheet(parts, poses, os.path.join(out, 'stock_cs2.png'), 'stock agent (template) - posed by CS2\'s own clips', views)
+        init(poses, views, '--cpu' not in a); sheet(parts, poses, os.path.join(out, 'stock_cs2.png'), 'stock agent (template) - posed by CS2\'s own clips', views)
         print(os.path.join(out, 'stock_cs2.png')); return
     ids = (opt('--models') or open(opt('--list')).read().replace('\n', ',')).split(',')
     ids = [i.strip() for i in ids if i.strip()]
@@ -232,7 +300,7 @@ def main():
     print('%d models, %d to draw' % (len(ids), len(todo)), flush=True)
     from concurrent.futures import ProcessPoolExecutor, as_completed
     t, bad = time.time(), 0
-    with ProcessPoolExecutor(int(opt('--jobs', 8)), initializer=init, initargs=(poses, views)) as ex:
+    with ProcessPoolExecutor(int(opt('--jobs', 8)), initializer=init, initargs=(poses, views, '--cpu' not in a)) as ex:
         for n, f in enumerate(as_completed([ex.submit(one, (s, addon, out)) for s in todo]), 1):
             slug, why = f.result()
             if why: bad += 1; print('FAILED %s: %s' % (slug, why), flush=True)
