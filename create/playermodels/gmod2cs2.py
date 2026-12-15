@@ -1285,7 +1285,8 @@ def jig_settle(J, scale, g=(0.0, 0.0, -1.0)):
         ks = kids.get(bi, [])
         d = (np.mean([x[3] for x in ks], 0) - pos) if ks else (pos - np.asarray(by[pb][3], float) if pb is not None else np.array([0, 0, -1.0]))
         L = np.linalg.norm(d); u = R @ (d / max(L, 1e-9))
-        lim = np.radians(float(jig_settings(chain, e, dict(J, scale=1.0))['angle_limit']) * scale)
+        st = jig_settings(chain, e, dict(J, scale=1.0))   # GMod bones without an angle constraint: use the widest yaw/pitch limit, else 90
+        lim = np.radians(float(st.get('angle_limit', max([abs(float(st[k])) for k in ('min_yaw', 'max_yaw', 'min_pitch', 'max_pitch') if k in st] or [90]))) * scale)
         k = np.cross(u, g); sn = np.linalg.norm(k); ang = np.arctan2(sn, float(u @ g)); th = min(lim, ang * 0.85)
         if sn > 1e-9 and th > 0:
             k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
