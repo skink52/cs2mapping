@@ -120,6 +120,17 @@ def skin_transforms(B, par, pose):
             sh = _G['left'][j[4:]]; Rb, tb = B[j]
             pos = at('gm_' + j[4:]) + sh * (pose['hand_L'][1] + at('gm_hand_R') - pose['hand_R'][1] - at('gm_hand_L'))
             M = S['gm_' + j[4:]][0]; S[j] = (M, pos - M @ tb)
+        elif j.startswith('gmH_') and par[j] in S and 'gmT_' + j[4:] in B and par.get('gmT_' + j[4:]) in S:
+            # hair hank (gmod2cs2 hair_constraints): rides gm_head_0, its x axis aimed at gmT_<c> below it on root_motion
+            Rb, tb = B[j]; A, b = S[par[j]]; pos = A @ tb + b
+            T = S[par['gmT_' + j[4:]]]; tgt = T[0] @ B['gmT_' + j[4:]][1] + T[1]
+            u = Rb[:, 0]; v = tgt - pos; v = v / max(np.linalg.norm(v), 1e-9)
+            k = np.cross(u, v); sn, cs = np.linalg.norm(k), float(u @ v)
+            if sn < 1e-9: M = np.eye(3)
+            else:
+                k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+                M = np.eye(3) + sn * K + (1 - cs) * K @ K
+            S[j] = (M, pos - M @ tb)
         elif par[j] in S: S[j] = S[par[j]]
         else: S[j] = (np.eye(3), np.zeros(3))
     return S

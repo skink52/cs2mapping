@@ -633,6 +633,8 @@ class Converter:
             self.spine_spread(acc, V[i])
             self.back_off_clavicle(acc, V[i])
             weights.append(sorted(acc.items(), key=lambda x: -x[1])[:3])
+        tail_b = np.array([bool(re.search(r'(?i)tail', n)) for n in self.names])     # a tail's skin (its bones have no CS2 twin)
+        self.tail_share = (W * tail_b[B]).sum(1)
         return used, remap, V, N, weights
 
     # -------------------------------------------------- warp mode: CS2's joints, the mesh reshaped smoothly onto them
@@ -1083,6 +1085,78 @@ def left_constraints(t, shares):
     return ''.join(out)
 
 
+HAIR_R = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]])    # a gmH_ joint's world bind turn: its x axis points straight down
+
+
+def new_joint(proto, name, host, lp, lq, sk):
+    e = Element('DmeJoint', name)
+    for k, (ty, v) in proto.attrs.items(): e.attrs[k] = [ty, copy.copy(v)]
+    tr = Element('DmeTransform', name)
+    for k, (ty, v) in proto['transform'].attrs.items(): tr.attrs[k] = [ty, v]
+    try: tr['position'] = type(proto['transform']['position'])(tuple(map(float, lp)))
+    except Exception: tr['position'] = tuple(map(float, lp))
+    try: tr['orientation'] = type(proto['transform']['orientation'])(lq)
+    except Exception: tr['orientation'] = lq
+    e['transform'] = tr; e['children'] = []
+    host['children'] = list(host['children'] or []) + [e]
+    sk['jointList'] = list(sk['jointList']) + [e]
+    return len(sk['jointList']) - 1
+
+
+def add_hair(dm, t, hair):
+    """per hair hank: gmT_<c> on root_motion HAIR_DROP u below the hank's top, then gmH_<c> on gm_head_0 at the top (x down);
+    returns {'hair_<c>': index of gmH_<c>}"""
+    sk = dm.root['skeleton']
+    joints = {j.name: j for j in sk['jointList'] if j.type == 'DmeJoint'}
+    proto = joints['pelvis']; rm = joints.get('root_motion', joints['pelvis'])
+    Rr, tr_ = t.stock.W[rm.name]
+    out = {}
+    for c, h in hair.items():
+        piv = np.asarray(h['piv'], float); host = joints[SHADOW + h['on']]; Rh, th = t.W[h['on']]
+        new_joint(proto, HAIR_TARGET + c, rm, Rr.T @ (piv + HAIR_DROP * np.asarray(h['aim']) - tr_), mat_quat(Rr.T), sk)
+        out['hair_' + c] = new_joint(proto, HAIR_PREFIX + c, host, Rh.T @ (piv - th), mat_quat(Rh.T @ hank_R(h['dir'])), sk)
+    return out
+
+
+def hank_R(d):
+    """a world turn whose x axis is d (a hank's bind direction)"""
+    x = np.asarray(d, float); x = x / np.linalg.norm(x)
+    u = np.array([0.0, 1.0, 0.0]) if abs(x[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    z = np.cross(x, u); z /= np.linalg.norm(z); y = np.cross(z, x)
+    return np.stack([x, y, z], 1)
+
+
+def hair_constraints(hair):
+    """vmdl text: an aim constraint per hair hank (gmH_<c> at gmT_<c>, x axis)"""
+    out = []
+    for c, h in hair.items():
+        a = mat_angles(hank_R(h['dir'])); piv = h['piv']
+        out.append('''					{
+						_class = "AnimConstraintAim"
+						children = 
+						[
+							{
+								_class = "AnimConstraintSlave"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ %.6f, %.6f, %.6f ]
+								relative_angles = [ %.6f, %.6f, %.6f ]
+							},
+							{
+								_class = "AnimConstraintBoneInput"
+								parent_bone = "%s"
+								weight = 1.0
+								relative_origin = [ 0.0, 0.0, 0.0 ]
+								relative_angles = [ 0.0, 0.0, 0.0 ]
+							},
+						]
+						aim_offset = [ 0.0, 0.0, 0.0 ]
+						up_vector = [ 0.0, 0.0, 0.0 ]
+					},
+''' % ((HAIR_PREFIX + c,) + tuple(map(float, piv)) + a + (HAIR_TARGET + c,)))
+    return ''.join(out)
+
+
 def add_shadow(dm, t, order, jidx):
     """add the gm_ joints to the DMX skeleton; returns {CS2 joint: index of its gm_ joint}"""
     sk = dm.root['skeleton']
@@ -1262,6 +1336,7 @@ def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None, shad
     if shadow is not None:            # (template with own joints, joint order): mesh on the gm_ chain, CS2's joints left where they are
         jidx = dict(jidx); jidx.update({j: i for j, i in add_shadow(dm, shadow[0], shadow[1], jidx).items()})
         if len(shadow) > 2 and shadow[2]: jidx.update(add_left(dm, shadow[0], shadow[2]))     # the left arm's skin on its gmL_ leaves
+        if len(shadow) > 3 and shadow[3]: jidx.update(add_hair(dm, shadow[0], shadow[3]))     # long hair on its gmH_ aim joints
     fs0 = mesh['faceSets'][0]
     n = len(V); jc = vd['jointCount']
     vd['position$0'] = [tuple(map(float, x)) for x in V]
@@ -1486,6 +1561,10 @@ def scale_capsules(txt, bone, k):
     return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S)
 
 
+HAIR_HANG = (2.0, 10.0)    # head-weighted hair this far below the neck joint (u) moves onto its hank's aim joint: from none to all
+HAIR_SIDE, HAIR_MIN, HAIR_LONG = 2.5, 30, 12.0   # hank sides split at +-2.5 u; a hank needs 30 vertices reaching 12 u below the neck
+HAIR_PREFIX, HAIR_TARGET, HAIR_DROP = 'gmH_', 'gmT_', 48.0
+TAIL_DROOP = 55              # degrees below the horizontal a tail on its aim joint hangs
 HEAD_FIT_MAX = 1.8          # a shadow model's head capsule grows with its head up to this; never shrinks (fair: a small head is no shield)
 HIT_FLOOR = 0.85            # a shadow model's capsules together never under this share of an agent's volume (radii grown to meet it)
 
@@ -1578,6 +1657,60 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     for side in getattr(conv, 'unaligned_hands', []):
         warnings.append('hand_%s not aligned to CS2 (the rig has no index finger plus an outer finger): fingers will bend about the wrong points' % side)
     for w_ in warnings: log('   WARNING: ' + w_)
+    # a hand whose rig doesn't line up with CS2's fingers (a mitten: Kasane Teto's HL1 hand on two index bones) is held rigid on the
+    # hand bone: CS2's grip curls bent it about the wrong points ("L hand weird", skink52 16 Dec 2026). Shadow mode.
+    rigid_hands = sorted(getattr(conv, 'unaligned_hands', [])) if shadow else []
+    for side in rigid_hands:
+        hj = 'hand_' + side
+        for i, ws in enumerate(weights):
+            if any(j.startswith('finger_') and j.endswith('_' + side) for j, _ in ws):
+                acc = {}
+                for j, w in ws:
+                    k = hj if j.startswith('finger_') and j.endswith('_' + side) else j
+                    acc[k] = acc.get(k, 0.0) + w
+                weights[i] = sorted(acc.items(), key=lambda x: -x[1])
+    # long hair skinned to the head (no hair bones: Sailor Moon's pigtails) swung straight out when CS2 tilted the head and bent the body
+    # to look down ("redo", skink52 16 Dec 2026). Head-weighted skin hanging below the neck joint is a hair hank (left / right / back);
+    # its head share goes to a gmH_ joint at the hank's top that an aim constraint keeps pointing at a gmT_ target below it on
+    # root_motion (upright): the hank hangs down whatever the body does. From HAIR_HANG[0] u below the neck (none) to [1] (all).
+    hair = {}
+    if shadow and 'neck_0' in t.W and 'head_0' in t.W:
+        nz = t.W['neck_0'][1][2]; a0, a1 = HAIR_HANG; VV = np.asarray(V, float)
+        hang = [i for i in np.nonzero(VV[:, 2] < nz - a0)[0] if any(j.startswith('head') for j, _ in weights[i])]
+        side = lambda y: 'L' if y > HAIR_SIDE else 'R' if y < -HAIR_SIDE else 'B'
+        groups = {}
+        for i in hang: groups.setdefault(side(VV[i, 1] - t.W['head_0'][1][1]), []).append(i)
+        for c, idx in groups.items():
+            P = VV[idx]
+            if len(idx) < HAIR_MIN or nz - P[:, 2].min() < HAIR_LONG: continue      # a little hair at the nape stays on the head
+            top = P[P[:, 2] > nz - a0 - 3.0]
+            piv = np.array([*(top if len(top) else P)[:, :2].mean(0), nz - a0])
+            hair[c] = {'piv': piv, 'dir': [0.0, 0.0, -1.0], 'aim': [0.0, 0.0, -1.0], 'on': 'head_0'}
+            for i in idx:
+                f = float(np.clip((nz - VV[i, 2] - a0) / (a1 - a0), 0, 1))
+                acc = {}
+                for j_, w in weights[i]:
+                    if j_.startswith('head'): acc[j_] = acc.get(j_, 0.0) + w * (1 - f); acc['hair_' + c] = acc.get('hair_' + c, 0.0) + w * f
+                    else: acc[j_] = acc.get(j_, 0.0) + w
+                weights[i] = sorted(((j_, w) for j_, w in acc.items() if w > 1e-6), key=lambda x: -x[1])[:3]
+        if hair: log('   hair hanks on aim joints: %s' % ', '.join('%s (%d u)' % (c, round(nz - VV[groups[c], 2].min())) for c in sorted(hair)))
+    # a tail held straight out behind (Pur: "tail is stiff and points straight back", skink52 16 Dec 2026): its skin goes to an aim
+    # joint at the tail's root on the pelvis, aimed TAIL_DROOP degrees below the horizontal behind the body (root_motion: upright)
+    ts = getattr(conv, 'tail_share', None)
+    if shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and 'pelvis' in t.W:
+        VV = np.asarray(V, float); tv = VV[ts > 0.5]; pel = t.W['pelvis'][1]
+        dist = np.linalg.norm(tv - pel, axis=1); root = tv[dist <= dist.min() + 2.0].mean(0)
+        d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
+        back = np.array([d0[0], d0[1], 0.0]); back = back / max(np.linalg.norm(back), 1e-9)
+        dr = np.radians(TAIL_DROOP); aim = back * np.cos(dr) + np.array([0, 0, -np.sin(dr)])
+        hair['T'] = {'piv': root, 'dir': [float(x) for x in d0], 'aim': [float(x) for x in aim], 'on': 'pelvis'}
+        for i in np.nonzero(ts > 0)[0]:
+            acc = {}
+            for j_, w in weights[i]:
+                acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
+            acc['hair_T'] = acc.get('hair_T', 0.0) + float(ts[i])
+            weights[i] = sorted(((j_, w) for j_, w in acc.items() if w > 1e-6), key=lambda x: -x[1])[:3]
+        log('   tail on an aim joint: %d vertices, drooped %d deg' % (int((ts > 0.5).sum()), TAIL_DROOP))
     UV = m.UV[used].copy()
     fam = m.skins[skin] if skin < len(m.skins) else m.skins[0]
     by_mat, texs, infos = {}, {}, []
@@ -1615,9 +1748,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
                               joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,
-                              shadow=(t, sh_order, left_shares(t, sh_order) if 'hand_R' in sh_order else {}) if shadow else None)
+                              shadow=(t, sh_order, left_shares(t, sh_order) if 'hand_R' in sh_order else {}, hair) if shadow else None)
     if shadow:
-        json.dump({'left_shares': left_shares(t, sh_order) if 'hand_R' in sh_order else {}, 'left_prefix': LEFT_PREFIX},
+        json.dump({'left_shares': left_shares(t, sh_order) if 'hand_R' in sh_order else {}, 'left_prefix': LEFT_PREFIX, 'hair': {c: {k: [float(x) for x in v_] if k != 'on' else v_ for k, v_ in v.items()} for c, v in hair.items()}},
                   open(os.path.join(d, slug + '_shadow.json'), 'w'), indent=1)
     if os.environ.get('GMOD_STATIC_DUMP'):   # the skinned mesh and its skeleton as a pickle: a posed static prop is made from it (IRONFRAME tools/hangar_crew.py)
         import pickle
@@ -1634,7 +1767,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         k_all = float(np.clip(t.J('head_0')[2] / max(1e-6, t.stock.J('head_0')[2]), 0.25, 1.5))
         txt = scale_all_capsules(txt, k_all)
     if shadow:
-        txt = append_constraints(txt, shadow_constraints(t, sh_order) + (left_constraints(t, left_shares(t, sh_order)) if 'hand_R' in sh_order else ''))
+        txt = append_constraints(txt, shadow_constraints(t, sh_order) + (left_constraints(t, left_shares(t, sh_order)) if 'hand_R' in sh_order else '') + hair_constraints(hair))
         if 'hand_R' in sh_order:                      # weapons ride gm_wpn (the visible hand), not CS2's wpn
             txt2 = re.sub(r'(name = "weapon"\s*\n\s*ignore_rotation = \w+\s*\n\s*parent_bone = ")wpn(")', r'\g<1>%swpn\g<2>' % SHADOW, txt)
             assert txt2 != txt, 'template vmdl: no "weapon" attachment on wpn'

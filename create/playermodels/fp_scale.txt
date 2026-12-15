@@ -1,0 +1,2 @@
+# first-person hands scaled about the wrist by make_arms.py (fpview.py draws them the same): <slug> <factor>
+resident_evil_2_william 0.55   # G-form claws filled the view (skink52 16 Dec 2026)

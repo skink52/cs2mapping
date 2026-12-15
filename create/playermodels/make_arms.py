@@ -20,6 +20,9 @@ import dmx9
 from dmx9 import Element
 
 MODELS = 'models/player/gmod'
+# fp_scale.txt: "<slug> <factor>" a model's first-person hands scaled about the wrist (claws, giant hands)
+_fs = os.path.join(HERE, 'fp_scale.txt')
+FP_SCALE = {l.split()[0]: float(l.split()[1]) for l in (open(_fs, encoding='utf-8') if os.path.exists(_fs) else []) if l.strip() and not l.startswith('#')}
 ARRAYS = ('position$0', 'normal$0', 'texcoord$0', 'tangent$0')
 
 
@@ -103,6 +106,14 @@ def cut(body, out, name, hands, upper):
     arm_j = np.array([is_arm(j) for j in jl], float)
     hand_j = np.array([is_hand(j) for j in jl], float)
     arm, hand = (arm_j[ids] * w).sum(1), (hand_j[ids] * w).sum(1)
+    k = FP_SCALE.get(os.path.basename(body)[:-len('_body.dmx')])
+    if k:                              # fp_scale.txt: hands shrunk about their wrist (William's claws filled the view)
+        wr = {s: W.get('gm_hand_' + s, W.get('hand_' + s)) for s in 'LR'}
+        if all(v is not None for v in wr.values()):
+            side = np.where(np.linalg.norm(P - wr['L'], axis=1) < np.linalg.norm(P - wr['R'], axis=1), 0, 1)
+            C = np.array([wr['L'], wr['R']])[side]
+            P = P + (hand * (k - 1))[:, None] * (P - C)
+            vd['position$0'] = [tuple(map(float, x)) for x in P]
     for s in 'LR':                     # the upper arm is cut this far above the elbow: past it the shoulder would fill the view
         e, sh = W.get('gm_arm_lower_' + s, W.get('arm_lower_' + s)), W.get('gm_arm_upper_' + s, W.get('arm_upper_' + s))   # shadow: the mesh's own joints
         if e is None or sh is None: raise SystemExit('%s: no arm_lower_%s / arm_upper_%s joint' % (body, s, s))
