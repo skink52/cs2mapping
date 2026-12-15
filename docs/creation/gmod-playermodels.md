@@ -408,7 +408,7 @@ Left hand in game OK (skink52, 16 Dec 2026). Flicker seen on the test server (16
 wrist and mid-foot, many times a second and by camera angle, on frozen bots. It shows on CS2's own agent (Hogarth) too, so it isn't the
 conversion; big parts far from the spine (Luffy's smoke) only make it obvious. Not culling (`sc_no_cull 1`, `sc_mesh_backface_culling 0`
 and `sc_mesh_gpu_occlusion_culling 0` changed nothing), not view bounds (a "Bounds View" node, ModelDoc class name with the space,
-compiles but didn't help), not skin weights (3 per vertex at most). Cause open: check on a normal bot match before blaming the test setup.
+compiles but didn't help), not skin weights (3 per vertex at most). Cause: the client's DirectX 11 renderer; with CS2 started with `-vulkan` it's gone (skink52, 16 Dec 2026).
 League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
 single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 
