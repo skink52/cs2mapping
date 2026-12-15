@@ -1238,11 +1238,16 @@ def jig_settings(chain, r):
     for d in ('yaw_damping', 'pitch_damping'): out[d] = '%.1f' % (float(out[d]) * k * k)
     for d in ('yaw_stiffness', 'pitch_stiffness'): out[d] = '%.1f' % (float(out[d]) * k ** 1.5)
     if first: out['angle_limit'] = '%.1f' % (float(out['angle_limit']) / k)
+    if n > 6:       # long tails still tucked under the legs on jumps: they hold their fan up (pitch) more than they swing aside (yaw),
+                    # with a light tip ("would prefer if they splay out a little more than they tuck behind her", skink52 16 Dec 2026)
+        out['pitch_stiffness'] = '%.1f' % (float(out['pitch_stiffness']) * JIGGLE_LONG_PITCH)
+        out['tip_mass'] = JIGGLE_LONG_TIP
     return out
 
 
 JIGGLE_CURL = 190.0
 JIGGLE_CURL_LONG = 120.0    # tails of more than six joints
+JIGGLE_LONG_PITCH, JIGGLE_LONG_TIP = 3.0, '15.0'
 
 
 def add_jiggle_list(txt, jig):
