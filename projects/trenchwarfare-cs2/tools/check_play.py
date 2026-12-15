@@ -71,7 +71,7 @@ class Trench(CP.Adapter):
     vpk_dir = os.path.join(LINKS, 'cs2_root', 'game', 'csgo')
     cache_dir = os.path.join(REVIEW, 'cache')
     out_json = os.path.join(REVIEW, 'check_play.json')
-    terrain_mats = ('hr_ancient_blend_groundgrass01-grounddirt01', 'hr_ancient_blend_groundmud03-groundgrass')
+    terrain_mats = ('hr_ancient_blend_groundgrass01-grounddirt01', 'hr_ancient_blend_groundmud03-groundgrass', 'tw_blend_mud_grass')
     water_mats = ('water',)
     water_edge_tol = 3.0        # trench pools end at the wall foot under the revetments: a 1-3 u lip there is hidden
     removable = ('woodsopen', 'undergroundopen')

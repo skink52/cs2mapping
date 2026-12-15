@@ -11,8 +11,9 @@ usage:
       compares the addon's map (the user's save) with the map the last deploy wrote, node by node (nodeIDs survive a Hammer save),
       and appends what changed to user_edits.json as one capture: entities moved / rotated / scaled / keyvalues changed, removed,
       added. Exit 0 also when the save is already captured or has no entity changes. Exit 3 (nothing written) when the save changes
-      something this tool cannot replay: world geometry (a mesh added, removed or reshaped), vertex paint or visible texture
-      alignment, a brush entity, or I/O connections. --deployed defaults to the map whose sha256 the newest deploy record wrote
+      something this tool cannot replay: world geometry removed or reshaped, vertex paint or visible texture alignment, a brush
+      entity removed or changed, or I/O connections. Since 15 Dec 2026 an ADDED brush entity (func_brush etc., with its meshes) or
+      an added world mesh is recorded whole (op add_tree: its DMX subtree, inline in user_edits.json) and grafted back by apply. --deployed defaults to the map whose sha256 the newest deploy record wrote
       (out/step9/deployed_map.vmap, else the chain's stage outputs).
   python tools/user_edits.py apply --in <vmap> --out <vmap> [--targets T] [--report R]
       the chain stage 9_user: every recorded edit in order, matched by class, model, name and position (within 2 u); the guard
@@ -24,7 +25,7 @@ usage:
 What is not replayed: invisible tool-texture alignment (Hammer re-aligns nav / lightmap-resolution tool faces on save; these do not
 render). Level: "simulated" (patch_guard --strict); AI-generated (Claude) for skink52.
 """
-import argparse, glob, hashlib, json, math, os, sys, time, zlib
+import argparse, base64, glob, hashlib, json, math, os, random, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)
@@ -130,6 +131,76 @@ def load_edits():
     return json.load(open(EDITS, encoding='utf-8'))
 
 
+def _tree_refs(m, k):
+    for name, t, v in m.E[k]['attrs']:
+        if t == V.T_ELEM and isinstance(v, int) and v >= 0: yield v
+        elif t == V.ARR + V.T_ELEM:
+            for x in v:
+                if isinstance(x, int) and x >= 0: yield x
+
+
+def _enc(v):
+    if isinstance(v, bytes): return {'b': base64.b64encode(v).decode('ascii')}
+    if isinstance(v, (list, tuple)): return [_enc(x) for x in v]
+    return v
+
+
+def _dec(v):
+    if isinstance(v, dict) and 'b' in v: return base64.b64decode(v['b'])
+    if isinstance(v, list): return [_dec(x) for x in v]
+    return v
+
+
+def ser_tree(m, i):
+    """15 Dec 2026: the DMX subtree of node i (an added brush entity with its meshes, or an added world mesh) as JSON: elements in
+    visiting order, element references as {"el": n}, bytes base64. Root / world elements are never part of it."""
+    order, idx = [], {}
+    stack = [i]
+    while stack:
+        k = stack.pop()
+        if k in idx: continue
+        if m.E[k]['type'] in (b'CMapRootElement', b'CMapWorld'): raise ValueError('subtree reaches the root / world')
+        idx[k] = len(order); order.append(k)
+        stack.extend(reversed(list(_tree_refs(m, k))))
+    out = []
+    for k in order:
+        e = m.E[k]; attrs = []
+        for name, t, v in e['attrs']:
+            if t == V.T_ELEM: v = {'el': idx[v]} if isinstance(v, int) and v >= 0 else v
+            elif t == V.ARR + V.T_ELEM: v = [{'el': idx[x]} if isinstance(x, int) and x >= 0 else x for x in v]
+            else: v = _enc(v)
+            attrs.append([name.decode('utf-8', 'replace'), t, v])
+        out.append(dict(type=e['type'].decode(), name=_enc(e['name']), attrs=attrs))
+    return out
+
+
+class _Tree:
+    """a deserialised subtree, shaped like a Map for vmapedit's import_subtree"""
+    def __init__(s, data):
+        s.E = []
+        for e in data:
+            attrs = []
+            for name, t, v in e['attrs']:
+                if t == V.T_ELEM: v = v['el'] if isinstance(v, dict) else v
+                elif t == V.ARR + V.T_ELEM: v = [x['el'] if isinstance(x, dict) else x for x in v]
+                else: v = _dec(v)
+                attrs.append([name.encode(), t, v])
+            s.E.append({'type': e['type'].encode(), 'name': _dec(e['name']), 'guid': b'', 'attrs': attrs})
+
+
+def graft(m, data):
+    """copy a recorded subtree under the world; new node ids, guids and Hammer reference ids. -> (root element, [new node elements])"""
+    n0 = len(m.E)
+    j = m.import_subtree(_Tree(data), 0, {}, [m.next_node_id()])
+    dmx.geta(m.E[m.world], b'children')[2].append(j)
+    nodes = []
+    for k in range(n0, len(m.E)):
+        for at in m.E[k]['attrs']:
+            if at[0] == b'referenceID': at[2] = random.getrandbits(63)
+        if dmx.get(m.E[k], b'nodeID') is not None: nodes.append(k)
+    return j, nodes
+
+
 def capture(a):
     t0 = time.time()
     src = a.map
@@ -148,9 +219,20 @@ def capture(a):
     ea, ma = index(A); eb, mb = index(B)
     edits, refuse = [], []
     # world geometry
+    parB = B.parent_of()
+    def owner(n):                                       # the entity a mesh belongs to (None: world / groups)
+        p = parB.get(n)
+        while p is not None and B.type(p) != b'CMapEntity': p = parB.get(p)
+        return p
     for nid in sorted(set(ma) | set(mb), key=lambda x: (x is None, x)):
         if nid not in mb: refuse.append('mesh removed near %s' % centre(A, ma[nid])); continue
-        if nid not in ma: refuse.append('mesh added near %s' % centre(B, mb[nid])); continue
+        if nid not in ma:
+            ow = owner(mb[nid])
+            if ow is not None and node_id(B, ow) not in ea: continue          # part of an added brush entity: recorded with it below
+            if ow is not None: refuse.append('mesh added to an existing entity near %s' % centre(B, mb[nid])); continue
+            try: tree = ser_tree(B, mb[nid])
+            except ValueError as ex: refuse.append('mesh added near %s (%s)' % (centre(B, mb[nid]), ex)); continue
+            edits.append(dict(op='add_tree', kind='mesh', match=dict(cls='mesh', model='', name='', at=centre(B, mb[nid])), tree=tree)); continue
         if mesh_sig(A, ma[nid]) != mesh_sig(B, mb[nid]): refuse.append('mesh changed (shape, material, paint or texture) near %s' % centre(B, mb[nid]))
     # entities
     for nid in sorted(set(ea) | set(eb), key=lambda x: (x is None, x)):
@@ -160,8 +242,11 @@ def capture(a):
             edits.append(dict(op='remove', match=describe(A, i))); continue
         if nid not in ea:
             i = eb[nid]
-            if brushy(B, i): refuse.append('brush entity added: %s' % describe(B, i)); continue
             if B.conns(i): refuse.append('added entity has I/O connections: %s' % describe(B, i)); continue
+            if brushy(B, i):
+                try: tree = ser_tree(B, i)
+                except ValueError as ex: refuse.append('brush entity added: %s (%s)' % (describe(B, i), ex)); continue
+                edits.append(dict(op='add_tree', kind='brush entity', match=describe(B, i), tree=tree)); continue
             d = describe(B, i)
             edits.append(dict(op='add', keys={k: v for k, v in props(B, i).items()}, at=d['at'], angles=d['angles'], scales=d['scales'],
                               vg=(B.g(i, b'customVisGroup') or b'').decode('utf-8', 'replace'))); continue
@@ -252,6 +337,16 @@ def apply(a):
                 if k.get('targetname'): ent['name'] = k['targetname']      # the guard matches a missing name to an unnamed node
                 T['add'].append(ent); live.add(i); added[i] = ent
                 rep['applied'].append(dict(op='add', cls=cls, model=k.get('model', ''), at=e['at'])); continue
+            if e['op'] == 'add_tree':
+                j, nodes = graft(m, e['tree'])
+                for k in nodes:
+                    ent = dict(type=m.type(k).decode(), why='user edit (%s), %s' % (e['kind'], tag))
+                    if m.type(k) == b'CMapEntity':
+                        ent['class'] = m.cls(k)
+                        if m.name(k): ent['name'] = m.name(k)
+                    T['add'].append(ent)
+                if m.type(j) == b'CMapEntity': live.add(j); added[j] = T['add'][-len(nodes)]
+                rep['applied'].append(dict(op='add_tree', cls=e['match']['cls'], model='', at=e['match']['at'], nodes=len(nodes))); continue
             d = e['match']
             if e.get('absorbed'):                                  # 1 Dec 2026: the generator does it now; checked, not trusted
                 near = [q for q in live if props(m, q).get('model', '') == d.get('model', '') and math.dist(m.origin(q)[:2], d['at'][:2]) < 400.0] if e['op'] == 'remove' else []

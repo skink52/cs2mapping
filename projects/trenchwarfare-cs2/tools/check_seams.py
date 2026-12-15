@@ -93,7 +93,7 @@ def mesh_kind(mats, lo, hi):
     if all('/tools/' in x for x in mats): return 'tool'
     if 'water' in ms: return 'water'
     if 'floor_boards' in ms: return 'tunnel'
-    if 'hr_ancient_blend' in ms:
+    if 'hr_ancient_blend' in ms or 'tw_blend_mud_grass' in ms:
         span = hi[:2] - lo[:2]
         if np.all(np.abs(span - 512) < 1) and np.all(np.abs(lo[:2] / 512 - np.round(lo[:2] / 512)) < 1e-3): return 'terrain'
         return 'parapet'

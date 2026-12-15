@@ -147,6 +147,14 @@ def export_custom(outdir, maxsize=1024, only=None):
 GENERATORS = {}      # vmat path -> fn(outdir) writing it and its textures (procedural tiling materials of a project)
 _GENERATED = set()   # written by this process (regenerated once per run so a changed generator takes effect)
 
+# 15 Dec 2026: a project's own overrides, kept out of this shared file: tools/stock_local.py next to the copy, with
+# apply(STOCK, GENERATORS, PREFIX) changing STOCK entries / registering generators (trench warfare: its brown mud)
+_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stock_local.py')
+if os.path.isfile(_LOCAL):
+    import importlib.util as _ilu
+    _sp = _ilu.spec_from_file_location('stock_local', _LOCAL); _lm = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_lm)
+    _lm.apply(STOCK, GENERATORS, PREFIX)
+
 
 def ensure(outdir, vmats):
     """write the stock copies (export_custom / export_bark) when a vmat a prop uses under materials/models/<PREFIX>/stock is

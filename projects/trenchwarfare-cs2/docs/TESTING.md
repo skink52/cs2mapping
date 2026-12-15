@@ -281,6 +281,18 @@ I1-I6 apply only with `BOTS_ON: true`.
   screen hazes yellow-green (tw_gas) and they lose 8 hp a second; out of it the haze fades and the damage stops. Own side unhurt. Next gas
   bomb 120 s later (the sight shows "GAS 87s"). AI crews fire theirs at groups. Record: R, how the cloud looks (too thin, too thick, too
   bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
+- [ ] Y18. Mud, trees, grass (15 Dec 2026; skink52's visual list). **Mud:** the battlefield mud is brown (not grey) and matt: a soft
+  sheen at most, no mirror-like glare from star shells or the moon; puddles and the trench pools still read wet. The revetment earth
+  lips, the shelter and the fallen trees' root plates are the same brown. Grass on the trodden edges is unchanged. **Trees:** the tops of
+  the shattered trees and stumps are torn trunk walls (bark outside, pale wood inside, one or two long slivers, a few peeled out), not a
+  cone of spikes; broken branches end in a torn face with a sliver or two along them. The roots spread over the ground as half-buried
+  humps that dive under; none sticks up as a peg. **Fallen trees:** the root end is a ragged disc of earth on edge with roots over its
+  face and through its rim, fine roots hanging off it; the snapped end is torn staves round a raw face. **Grass / weeds / leaves:**
+  walk no man's land, the pit banks and the rears: no card hangs in the air over a slope, a shell-hole lip or a pit edge (they now lie
+  tilted with the ground), and none sits on a spike of ground. Check FPS across no man's land against before (the trees have more
+  triangles but LODs at 120 / 240). Your 11 Dec fences and clip brushes near (-430, 1610) and (350, 1526) are still there after the
+  full compile (they are prop_dynamic on static models; a full compile might drop them). Record: R + `!pos` of any floating card or
+  odd tree (model name if you can).
 - [ ] Y17. Dawn / dusk, dressing, sweeps (11 Dec evening). Console at each round start: "[tw] weather: night | dawn (a .. b s) | dusk".
   Dawn: a thick pale mist on the wire at the start that thins over ~3 min to a light haze; no star shells and no gun flashes all round.
   Dusk: a clear, warm-tinted start, the night mist closing in over ~3 min, then star shells and distant gun flashes. Night: as before.

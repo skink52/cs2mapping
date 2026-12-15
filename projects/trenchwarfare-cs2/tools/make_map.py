@@ -122,7 +122,7 @@ WATER = 'materials/de_aztec/hr_aztec/hr_aztec_water_shallow.vmat'
 for m in MATS.values(): vmesh.TEX_SIZE[m] = (1024, 1024)
 
 
-BLEND_BATTLE = 'materials/de_ancient/hr_ancient_blend_groundmud03-groundgrass_01_wet.vmat'   # A mud, B grass
+BLEND_BATTLE = 'materials/tw/ground/tw_blend_mud_grass.vmat'   # A mud, B grass: Valve's groundmud03-groundgrass_01_wet with a brown, rougher mud layer (tools/mud_brown.py, 15 Dec 2026)
 BLEND_FOREST = 'materials/de_ancient/hr_ancient_blend_groundgrass01-grounddirt01-wet.vmat'    # A grass, B dirt
 for m in (BLEND_BATTLE, BLEND_FOREST): vmesh.TEX_SIZE[m] = (1024, 1024)
 

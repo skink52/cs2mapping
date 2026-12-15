@@ -110,6 +110,19 @@ def measure(ctx, pi, p, o, eps=2.0):
                 hang=round(hang, 2), buried=round(bur, 2), height=float(zmax - zmin))
 
 
+def user_added():
+    """15 Dec 2026: (model path, position) of every object skink52 added in Hammer (user_edits.json 'add'); they count as the user's
+    own whatever vis group they carry (a copy of a generated prop keeps tw_gen)"""
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'user_edits.json')
+    if not os.path.isfile(p): return []
+    return [(e['keys'].get('model', ''), e['at']) for c in json.load(open(p, encoding='utf-8')).get('captures', []) for e in c['edits'] if e['op'] == 'add']
+
+
+def is_user_added(ua, model, at, tol=2.0):
+    m = model.replace('\\', '/').rsplit('/', 1)[-1]
+    return any(um.rsplit('/', 1)[-1] in (m, m + '.vmdl') and math.dist(ua_at, at) <= tol for um, ua_at in ua)
+
+
 def where_of(o):
     return 'pit' if any(math.hypot(abs(o[0]) - 3200, o[1] - my) < 520 for my in (-560, 560)) else 'trench' if abs(o[0]) > 1480 else 'nml'
 
@@ -130,6 +143,9 @@ def main(argv=None):
             o = p['o']
             rows.append(dict(state=r['state'], model=p['model'].rsplit('/', 1)[-1][:-5], at=[round(v, 1) for v in o], vg=p.get('vg') or '', least=r['least'],
                              median=r['median'], hang=r['hang'], buried=r['buried'], where=where_of(o)))
+    ua = user_added()
+    for r in rows:
+        if r['vg'] in GENERATED and is_user_added(ua, r['model'], r['at']): r['vg'] = 'tw_user (user_edits add, vis group %s)' % r['vg']
     gen = [r for r in rows if r['state'] and r['vg'] in GENERATED]
     from collections import Counter
     c = Counter((r['where'], r['state'], r['model']) for r in gen)

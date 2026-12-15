@@ -96,6 +96,19 @@ def vpk_index():
     return idx
 
 
+def user_added():
+    """15 Dec 2026: (model path, position) of every object skink52 added in Hammer (user_edits.json 'add'); they count as the user's
+    own whatever vis group they carry (a copy of a generated prop keeps tw_gen)"""
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'user_edits.json')
+    if not os.path.isfile(p): return []
+    return [(e['keys'].get('model', ''), e['at']) for c in json.load(open(p, encoding='utf-8')).get('captures', []) for e in c['edits'] if e['op'] == 'add']
+
+
+def is_user_added(ua, model, at, tol=2.0):
+    m = model.replace('\\', '/').rsplit('/', 1)[-1]
+    return any(um.rsplit('/', 1)[-1] in (m, m + '.vmdl') and math.dist(ua_at, at) <= tol for um, ua_at in ua)
+
+
 def main(path, out_json=None, verbose=False):
     t0 = time.time()
     m = V.Map(path)
@@ -264,9 +277,16 @@ def main(path, out_json=None, verbose=False):
         if mm not in arch:
             vf = CP.vmdl_files(A_, mm); arch[mm] = vf[2] if vf else None
         if arch[mm] not in (None, '', 'animated_model'): arch_bad.append(dict(who(r), archetype=arch[mm]))
-    res['7b'] = dict(dynamic_models=len(arch), wrong=arch_bad)
-    print('7b archetypes: %d prop_dynamic models of ours, %d entities on a static_prop_model' % (len(arch), len(arch_bad)))
+    # 15 Dec 2026: skink52's own Hammer adds are theirs to choose (their 11 Dec wire fences are prop_dynamic on static models and
+    # survived their compile: they are in that vpk's entity lump); listed, not failed
+    ua = user_added()
+    arch_user = [b for b in arch_bad if is_user_added(ua, b['model'], b['o'])]
+    arch_bad = [b for b in arch_bad if b not in arch_user]
+    res['7b'] = dict(dynamic_models=len(arch), wrong=arch_bad, user=arch_user)
+    print('7b archetypes: %d prop_dynamic models of ours, %d entities on a static_prop_model (+%d of the user\'s own, listed only)' % (len(arch), len(arch_bad), len(arch_user)))
     for b in arch_bad[:10]: print('    ', b)
+    for b in arch_user[:10]: print('     user:', b)
+    if arch_user: warn.append('%d of the user\'s own prop_dynamic on a static_prop_model (kept as placed)' % len(arch_user))
     if arch_bad: fails.append('archetypes')
     res['fails'] = fails; res['warnings'] = warn; res['seconds'] = round(time.time() - t0, 1)
     for w in warn: print('WARNING ' + w)

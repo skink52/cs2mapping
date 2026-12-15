@@ -16,7 +16,7 @@ What it changes (only nodes it finds and verifies; everything is declared in the
             its heights and paint change. --no-dense keeps every grid.
   protect   a hard mask on a 16-u lattice: trenches and banks (layout trench distance < 170 and the parapet sheets), saps and galleries,
             mortar pits, spawns / deploy posts / heal points / seats, the airfield runway and the plane lanes, ladder volumes and props,
-            every prop footprint (trees by trunk disc), the user's 13 env_explosions, water sheets, clips, nav markup, the woods skirmish,
+            every prop footprint (trees by trunk disc; not our grass cards since 15 Dec 2026), the user's 13 env_explosions, water sheets, clips, nav markup, the woods skirmish,
             the user's objects and the terrain edge. Any face that touches the mask keeps every vertex exactly (bit for bit), and the
             layer fades in over FEATHER units outside those faces, so there is no seam or step at a mask edge.
   lightmap  the battlefield toolslightmapres shell (tw_gen) follows the new ground where it went lower or higher than its band.
@@ -43,7 +43,7 @@ fy, WDY = LY.fy, LY.WOOD_DY   # short front (18 Nov 2026): literals at / beyond 
 
 OUT = os.path.join(PROJ, 'out')
 STEP = os.path.join(OUT, 'step7')
-BLEND_BATTLE = 'materials/de_ancient/hr_ancient_blend_groundmud03-groundgrass_01_wet.vmat'   # x channel: 0 mud .. 1 grass
+BLEND_BATTLE = 'materials/tw/ground/tw_blend_mud_grass.vmat'   # x channel: 0 mud .. 1 grass (tools/mud_brown.py; was de_ancient groundmud03-groundgrass_01_wet before 15 Dec 2026)
 BLEND_FOREST = 'materials/de_ancient/hr_ancient_blend_groundgrass01-grounddirt01-wet.vmat'    # x channel: 0 grass .. 1 dirt
 BLENDS = (BLEND_BATTLE, BLEND_FOREST)
 LMRES = 'materials/tools/toolslightmapres.vmat'
@@ -190,6 +190,7 @@ def disc_fill(M, x, y, r):
 
 
 TREES = ('models/foliage/trees/', 'tree_poplar', 'maple_tree', 'tree_small_beech')
+GRASS_CARDS = ('weed_cluster_', 'ground_mid_grass', 'ground_tall_grass', 'tall_weeds_', 'ground_leaves_')   # flat / low foliage cards (stock)
 
 
 def protect_mask(m, sc, tiles, log):
@@ -247,6 +248,9 @@ def protect_mask(m, sc, tiles, log):
     for p in sc['props']:
         if p['o'][2] < -1000: continue
         mdl = p['model']
+        if p['vg'] == 'tw_gen' and any(k in mdl for k in GRASS_CARDS):
+            continue                                   # 15 Dec 2026: a frozen pad under each grass card left it on a spike once the craters and
+                                                       # erosion moved the ground round it; chain stage 8p_float seats the cards on the final ground
         if any(k in mdl for k in TREES) and 'shattered' not in mdl:
             disc_fill(Ltr, p['o'][0], p['o'][1], 48.0 * max(p['s'][0], 0.5) + 16.0)
         else:

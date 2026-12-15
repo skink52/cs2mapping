@@ -81,6 +81,27 @@ name (planes, `_dyn` twins, mortars, uniforms all keep their paths).
 Not rebuilt in step 6: `wreck_tank`, `ext/petrol_can` (both done in [step 14](#prop-rebuilds-step-14)), `ext/tank_renault_ft` LOD0 54.8k.
 Single-LOD props (`toolkit.json single_lod`: shattered trees, stumps, tunnel set, hangar ...) are single on purpose (lightmap charts).
 
+## Trees, root plates and brown mud (step 26, 15 Dec 2026)
+
+skink52: "mud is a bit too reflective / not brown enough", "the generated trees are a bit odd on top (a bunch of cones going random
+directions) and the uprooted base is boring and unrealistic".
+
+| What | Was | Now |
+|---|---|---|
+| Battlefield ground (`materials/tw/ground/tw_blend_mud_grass.vmat`) | Valve's `hr_ancient_blend_groundmud03-groundgrass_01_wet`: grey-beige mud (mean colour 0.42 0.40 0.37), roughness 0.49, full wetness, puddle roughness 0.02; the vertex tint never reached the mud (tint mask 0) | the same blend with the mud layer recoloured brown (0.33 0.27 0.20), roughness 0.70, wetness 0.4, puddles 0.12 / 0.8, tint mask 1 (the generator's darker wet patches now show on the mud); grass layer unchanged (`tools/mud_brown.py`, from the decompiled vmat_c, so the normal / height / AO are Valve's) |
+| Prop mud (stock key `mud`: revetment earth lips, shelter, root plates) | `hr_ancient_ground_mud_03_wet` | `materials/models/tw/stock/mud_brown.vmat` (csgo_complex, the same textures); 16 deployed vmdls re-pointed in step 26 |
+| Crown of `tree_shattered_a..d`, `stump_a/b` | a pale cone with noise spikes inside the top, 3-6 four-sided cone shards pointing up and out at random | the trunk wall torn into 5-10 staves (bark outside, raw wood inside and on the torn edges), one long, most near upright, about 1 in 8 peeled out; gaps where a piece went; a ragged break face; 1-4 flat heartwood slivers |
+| Broken branches | 3 random cones at the tip | a capped torn end and 1-2 flat slivers along the branch |
+| Roots | 5-6 straight tubes from 12 u up to 14 u down, ending in the air at the flare (read as pegs) | buttress roots: out of the trunk 9-15 u up, a half-buried hump over the ground, a fork on most, diving under at the end |
+| `log_fallen` root end | a grey ellipsoid of earth with 7 straight tubes | a lumpy earth plate (radius about 3 x the trunk) standing on edge, its lower part in the ground; 11 roots over its face and through its rim (snapped or running on thin), side roots, 10-15 fine roots hanging off it |
+| `log_fallen` broken end | a flat disc with 6 cone shards | torn staves round a raw face and 3 slivers |
+
+Triangles (LOD0): tree a 3,270 (was 1,972), b 2,628, c 2,428, d 3,676, stumps 1,694 / 1,600, log 3,444 (was 1,096). The trees and
+stumps are light-probed, so `lod_decimate.py --lightmapped-from` gave them lod3d / lod4d at 120 / 240 (before: a and d only); the log is
+lightmapped and stays single-LOD (`toolkit.json single_lod`, lightmap charts). Placement (`tools/prop_bounds.json`) is unchanged on
+purpose, so no generated tree or log moves and skink52's edit of the airfield-road log still replays. Previews: render with a ground
+plane (the turntable has none, so buried roots looked like pegs in the air).
+
 ## Prop rebuilds (step 14)
 
 14 Nov 2026. Every prop the final map places was turntabled (72 models of our own; contact sheets `out/step14/turntables/survey_all_props_*.png`, triangles and LODs per model `out/step14/survey_tris_lods.txt`, made with

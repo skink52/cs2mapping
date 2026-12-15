@@ -23,52 +23,140 @@ def splinter_shard(base, direction, length, width, seed, lod=0):
                     rnoise=lambda th, s: 1 + 0.4 * np.cos(th * 2))
 
 
+def _orient(m, inside_fn):
+    """flip the whole surface so its faces point away from inside_fn(face centres) -> (n, 3) points"""
+    if not len(m.F): return m
+    cen = m.V[m.F].mean(1)
+    if np.einsum('ij,ij->i', m.face_normals(), cen - inside_fn(cen)).mean() < 0: m.F = m.F[:, ::-1]
+    m.recompute_normals(angle=60)
+    return m
+
+
+def blade(base, up, out, length, width, thick, seed, lod=0, bend=0.0, droop=0.0, mat='splinter'):
+    """a flat wood sliver: a thin board section tapering to a ragged point, rising along up and curling toward out by bend
+    (15 Dec 2026, skink52: the old shards were 4-sided cones pointing every way)"""
+    rng = np.random.RandomState(seed)
+    up = np.asarray(up, float); up /= np.linalg.norm(up)
+    out = np.asarray(out, float); out = out - up * (out @ up); out /= max(np.linalg.norm(out), 1e-9)
+    side = np.cross(up, out)
+    n = 5 if lod == 0 else 2
+    s = np.linspace(0, 1, n + 1)
+    path = (np.asarray(base, float) + np.outer(s * length, up) + np.outer(bend * length * s ** 2, out)
+            - np.outer(droop * length * s ** 2, [0, 0, 1]))
+    tipoff = rng.uniform(-0.45, 0.45)                       # the point is off centre: torn, not whittled
+    w = width * (1 - s ** 1.4) ** 0.8 + 0.04; t = thick * (1 - 0.6 * s) + 0.03
+    cx = tipoff * width * s ** 1.5
+    loop = [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)]
+    P = np.stack([path + side * (cx + a * w / 2)[:, None] + out * (b * t / 2)[:, None] for a, b in loop])
+    m = geo.surface(P, mat, geo.frame(seed=seed), closed_u=True)
+    return _orient(m, lambda c: path[np.clip(np.searchsorted(s * length, (c - base) @ up), 0, n)])
+
+
+def stave(c, r_out, thick, th0, th1, z0, L, peel, seed, lod=0, part=None):
+    """one torn piece of the trunk wall above the break: an annular sector (bark outside, raw wood inside and on its torn edges)
+    narrowing to a point, leaning out by peel"""
+    rng = np.random.RandomState(seed)
+    n = 6 if lod == 0 else 2; k = 3 if lod == 0 else 2
+    s = np.linspace(0, 1, n + 1)
+    tt = rng.uniform(0.2, 0.8); tip = th0 + (th1 - th0) * tt
+    ta = th0 + (tip - th0) * s ** 1.25; tb = th1 + (tip - th1) * s ** 1.25
+    r = r_out + peel * L * s ** 2
+    th_ = thick * (1 - 0.55 * s)
+    z = z0 + L * s + 2.0 * perlin(s * 3 + seed, 0.3, 0.7)
+    A = np.stack([ta + (tb - ta) * q for q in np.linspace(0, 1, k + 1)])             # (k+1, n+1) angles, th0 -> th1
+    def pt(a, rr): return np.stack([c[0] + np.cos(a) * rr, c[1] + np.sin(a) * rr, np.broadcast_to(z, a.shape)], -1)
+    outer = pt(A, r[None, :])
+    inner = pt(A[::-1], (r - th_)[None, :])
+    bark = geo.surface(outer, 'bark', part or geo.frame(o=c))
+    raw = geo.surface(np.concatenate([outer[-1:], inner, outer[:1]]), 'splinter', geo.frame(seed=seed))
+    mid = lambda q: np.stack([c[0] + np.cos(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0])) * np.interp(q[:, 2], z, r - th_ / 2),
+                              c[1] + np.sin(np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0])) * np.interp(q[:, 2], z, r - th_ / 2), q[:, 2]], -1)
+    m = geo.Mesh()
+    m.add(_orient(bark, lambda q: np.stack([np.full(len(q), c[0]), np.full(len(q), c[1]), q[:, 2]], -1)))
+    m.add(_orient(raw, mid))
+    return m
+
+
+def root(m, R, a, L, z0, seed, lod, part, fork=True):
+    """a buttress root: grows out of the trunk well above the ground, drops to a half-buried hump that wanders out over the ground,
+    and dives under at its end"""
+    rng = np.random.RandomState(seed)
+    n = 9 if lod == 0 else 3
+    t = np.linspace(0, 1, n + 1)
+    rr = R * rng.uniform(0.38, 0.5) * (1 - t) ** 1.1 + 0.8
+    d = R * 0.35 + L * t
+    ang = a + 0.2 * np.sin(t * 3.1 + seed) + rng.uniform(-0.15, 0.15) * t
+    z = z0 * (1 - np.clip(t / 0.4, 0, 1)) ** 2 - rr * 0.05 - (rr + 3.0) * t ** 4
+    P = np.stack([np.cos(ang) * d, np.sin(ang) * d, z], 1)
+    m.add(geo.tube(P, rr, sides=8 if lod == 0 else 4, mat='bark', part=part, caps=False,
+                   rnoise=lambda th, s_: 1 + 0.1 * np.cos(th * 2)))
+    if fork and lod == 0:
+        i = int(n * rng.uniform(0.4, 0.6)); sg = rng.choice([-1, 1])
+        t2 = np.linspace(0, 1, 6)
+        a2 = ang[i] + sg * (0.3 + 0.45 * t2)
+        d2 = d[i] + L * 0.5 * t2
+        r2 = rr[i] * 0.6 * (1 - t2) ** 1.1 + 0.6
+        z2 = P[i, 2] - rr[i] * 0.3 + r2 * 0.1 - (r2 + 2.5) * t2 ** 3
+        m.add(geo.tube(np.stack([np.cos(a2) * d2, np.sin(a2) * d2, z2], 1), r2, sides=5, mat='bark', part=part, caps=False))
+
+
 def shattered_tree(H=360, R=12.0, seed=0, lod=0, branches=4, roots=5, crown=True, stripped=0.3):
+    """15 Dec 2026 (skink52: "a bunch of cones going random directions on top", "the uprooted base is boring"): the break is now the
+    trunk wall torn into staves of bark and raw wood (a few long, one or two peeled back), round a ragged break face with flat
+    heartwood slivers; broken branches end in a torn face and slivers along the branch; roots hump over the ground and dive under."""
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
     pts = trunk_path(H, seed, n=max(6, int(H / (12 if lod == 0 else 40))))
     z = pts[:, 2]
     rad = R * (1 - 0.35 * np.clip(z / max(H, 1), 0, 1)) * (1 + 0.55 * np.exp(-np.clip(z, 0, None) / 14.0))
     sides = 14 if lod == 0 else 7
-    jag = rng.uniform(0, 2 * np.pi)
     part = geo.frame(seed=seed, stripped=stripped)
     def rn(th, s):
         # fluted trunk, buttresses near the ground
         base = 1 + 0.06 * np.sin(th * 5 + seed) + 0.04 * np.sin(th * 11 + seed * 2)
-        flare = np.exp(-max(s - 10, 0) / 18.0)
-        return base + flare * 0.25 * np.maximum(np.sin(th * roots + seed), 0) ** 2
+        return base
     tr = geo.tube(pts, rad, sides=sides, mat='bark', part=part, caps=False, rnoise=rn)
-    # jagged top rim: lift the top rings by an angle-dependent tear
-    top_z = pts[-1, 2]
-    zr = tr.V[:, 2]
-    near_top = np.clip((zr - (top_z - 24)) / 24.0, 0, 1)
-    ang = np.arctan2(tr.V[:, 1] - pts[-1, 1], tr.V[:, 0] - pts[-1, 0])
-    tear = np.abs(perlin(np.cos(ang + jag) * 1.7 + seed, np.sin(ang + jag) * 1.7, 0.5)) * 34 * (1 if crown else 0.3)
-    tr.V[:, 2] += near_top ** 2 * (tear - 10)
-    tr.recompute_normals(angle=70)
     m.add(tr)
-    # broken core: a splintered cone inside the top
-    c = pts[-1].copy()
-    nth = sides
-    th = np.linspace(0, 2 * np.pi, nth + 1)
-    rho = np.linspace(0, 1, 5 if lod == 0 else 2)
-    TH, RH = np.meshgrid(th, rho, indexing='ij')
-    rtop = rad[-1] * 0.94
-    spikes = np.abs(perlin(np.cos(TH + jag) * 2.3 + seed * 1.1, np.sin(TH + jag) * 2.3, RH * 1.5)) * 40
-    Z = top_z - 8 + (1 - RH) * 6 + spikes * np.sin(RH * np.pi) * 0.9 + 10 * RH
-    P = np.stack([c[0] + np.cos(TH) * rtop * (1 - RH * 0.97), c[1] + np.sin(TH) * rtop * (1 - RH * 0.97), Z], -1)
-    core = geo.surface(P, 'splinter', geo.frame(seed=seed + 1))
-    cen = core.V[core.F].mean(1)
-    if (core.face_normals()[:, 2]).mean() < 0: core.F = core.F[:, ::-1]
-    core.recompute_normals(angle=75)
-    m.add(core)
-    if crown and lod == 0:
-        for k in range(rng.randint(3, 7) if H > 100 else rng.randint(2, 4)):
-            a = rng.uniform(0, 2 * np.pi)
-            base = c + np.array([np.cos(a), np.sin(a), 0]) * rtop * rng.uniform(0.3, 0.9) + np.array([0, 0, rng.uniform(-8, 4)])
-            d = np.array([np.cos(a) * rng.uniform(0.05, 0.5), np.sin(a) * rng.uniform(0.05, 0.5), 1])
-            m.add(splinter_shard(base, d, rng.uniform(8, 40) * (1 if H > 100 else 0.45), rng.uniform(1.2, 3.0), seed * 31 + k))
-    # broken branches
+    big = H > 100
+    sc = 1.0 if big else 0.45
+    c = pts[-1].copy(); top_z = c[2]; rtop = rad[-1]
+    # ---- the break face: the top ring of the trunk, filled with a ragged, mostly level face of raw wood
+    T_end = pts[-1] - pts[-2]; T_end /= np.linalg.norm(T_end)
+    rel = tr.V - c
+    ring = tr.V[(np.abs(rel @ T_end) < 0.5) & (np.linalg.norm(rel, axis=1) < rtop * 1.6)]
+    ang = np.arctan2(ring[:, 1] - c[1], ring[:, 0] - c[0])
+    ring = ring[np.argsort(ang)]
+    ring = np.unique(np.round(ring, 4), axis=0); ring = ring[np.argsort(np.arctan2(ring[:, 1] - c[1], ring[:, 0] - c[0]))]
+    ring = np.vstack([ring, ring[:1]])
+    rho = np.linspace(1, 0, 5 if lod == 0 else 2)
+    TH = np.arctan2(ring[:, 1] - c[1], ring[:, 0] - c[0])
+    P = ring[:, None, :] * rho[None, :, None] + c[None, None, :] * (1 - rho[None, :, None])
+    jag = np.abs(perlin(np.cos(TH)[:, None] * 2.1 + seed, np.sin(TH)[:, None] * 2.1, rho[None, :] * 1.7)) * 9 * sc
+    P[..., 2] += (1 - rho[None, :] ** 3) * (jag - 2.0 * sc)
+    face = geo.surface(P, 'splinter', geo.frame(seed=seed + 1))
+    m.add(_orient(face, lambda q: q - np.array([0, 0, 1.0])))
+    # ---- staves: the trunk wall torn upward
+    if crown:
+        nst = (rng.randint(7, 11) if big else rng.randint(5, 8)) if lod == 0 else 4
+        cuts = np.sort(rng.uniform(0, 2 * np.pi, nst)); cuts = np.append(cuts, cuts[0] + 2 * np.pi)
+        longest = rng.randint(nst)
+        for k in range(nst):
+            if lod == 0 and k != longest and rng.rand() < 0.22: continue          # a gap: that piece was blown away
+            th0, th1 = cuts[k] + 0.03, cuts[k + 1] - 0.03
+            if th1 - th0 < 0.15: continue
+            if k == longest: L = min(rng.uniform(0.12, 0.22) * H, 85.0) if big else rng.uniform(14, 22)
+            else: L = rng.uniform(10, 46) * sc + rng.uniform(0, 1) ** 3 * 40 * sc
+            peel = rng.choice([rng.uniform(0.0, 0.06), rng.uniform(0.06, 0.16), rng.uniform(0.22, 0.4)], p=[0.55, 0.33, 0.12])
+            if k == longest: peel = rng.uniform(0.0, 0.06)
+            m.add(stave(c, rtop * 1.002, rtop * rng.uniform(0.18, 0.3), th0, th1, top_z - 5, L, peel, seed * 53 + k, lod, part))
+        if lod == 0:                                                            # heartwood slivers standing out of the break
+            for k in range(rng.randint(2, 5) if big else rng.randint(1, 3)):
+                a = rng.uniform(0, 2 * np.pi); rr_ = rtop * rng.uniform(0.1, 0.6)
+                b = c + np.array([np.cos(a) * rr_, np.sin(a) * rr_, rng.uniform(-3, 3) * sc])
+                up = np.array([rng.normal(0, 0.12), rng.normal(0, 0.12), 1])
+                m.add(blade(b, up, [np.cos(a), np.sin(a), 0], rng.uniform(10, 34) * sc, rng.uniform(2.0, 4.5), rng.uniform(0.7, 1.4),
+                            seed * 37 + k, lod, bend=rng.uniform(0.0, 0.25)))
+    # ---- broken branches: torn end, slivers along the branch
     for k in range(branches):
         zb = rng.uniform(0.35, 0.92) * H
         i = np.searchsorted(z, zb); i = min(i, len(pts) - 1)
@@ -78,23 +166,90 @@ def shattered_tree(H=360, R=12.0, seed=0, lod=0, branches=4, roots=5, crown=True
         d = np.array([np.cos(a), np.sin(a), rng.uniform(0.2, 0.9)]); d /= np.linalg.norm(d)
         p0 = pts[i] + np.array([np.cos(a), np.sin(a), 0]) * rad[i] * 0.6
         bp = np.array([p0 + d * L * t + np.array([0, 0, -L * 0.1 * t * t]) for t in np.linspace(0, 1, 5 if lod == 0 else 2)])
-        m.add(geo.tube(bp, rb * np.linspace(1, 0.55, len(bp)), sides=7 if lod == 0 else 4, mat='bark', part=geo.frame(seed=seed * 7 + k, stripped=stripped),
-                       caps=False))
+        rads = rb * np.linspace(1, 0.55, len(bp))
+        m.add(geo.tube(bp, rads, sides=7 if lod == 0 else 4, mat='bark', part=geo.frame(seed=seed * 7 + k, stripped=stripped), caps=True))
         if lod == 0:
-            tip = bp[-1]
-            for j in range(3):
-                dd = d + rng.normal(0, 0.25, 3)
-                m.add(splinter_shard(tip - d * 1.5, dd, rng.uniform(4, 12), rb * 0.45, seed * 91 + k * 5 + j))
-    # roots spreading into the ground
+            dt = bp[-1] - bp[-2]; dt /= np.linalg.norm(dt)
+            sd = np.cross(dt, [0, 0, 1.0]); sd /= max(np.linalg.norm(sd), 1e-9)
+            for j in range(rng.randint(1, 3)):
+                o = sd * rng.uniform(-0.5, 0.5) * rads[-1] + np.cross(sd, dt) * rng.uniform(-0.4, 0.4) * rads[-1]
+                m.add(blade(bp[-1] - dt * 2 + o, dt + rng.normal(0, 0.06, 3), o if np.linalg.norm(o) > 1e-3 else sd,
+                            rng.uniform(3, 10), rads[-1] * rng.uniform(0.5, 0.9), rads[-1] * 0.35, seed * 91 + k * 5 + j, lod))
+    # ---- roots
+    rpart = geo.frame(seed=seed * 13)
     for k in range(roots):
         a = 2 * np.pi * k / roots + rng.uniform(-0.3, 0.3) + seed
-        L = rng.uniform(14, 26) * (R / 12)
-        rp = np.array([[np.cos(a) * (R * 0.55 + L * t), np.sin(a) * (R * 0.55 + L * t), 12 - 26 * t ** 0.8]
-                       for t in np.linspace(0, 1, 5 if lod == 0 else 2)])
-        m.add(geo.tube(rp, R * 0.5 * np.linspace(1, 0.3, len(rp)), sides=7 if lod == 0 else 4, mat='bark', part=geo.frame(seed=seed * 13 + k), caps=False))
+        root(m, R, a, rng.uniform(1.6, 2.9) * R, rng.uniform(9, 15), seed * 13 + k, lod, rpart, fork=rng.rand() < 0.6)
     hull = [np.vstack([pts[0] + np.array([np.cos(t) * R * 1.1, np.sin(t) * R * 1.1, 10]) for t in np.linspace(0, 2 * np.pi, 9)]
                       + [pts[-1] + np.array([np.cos(t) * rad[-1], np.sin(t) * rad[-1], 0]) for t in np.linspace(0, 2 * np.pi, 9)])]
     return m, hull
+
+
+def root_plate(end, R, seed, lod=0):
+    """the torn-up root plate of a fallen tree at the trunk's -x end: a lumpy disc of earth standing on edge (its lower part still in
+    the pit), thick at the middle and ragged at the rim, roots radiating over its face and through its rim (snapped there, or
+    running on thin), fine roots hanging off it"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    nth = 24 if lod == 0 else 10; nph = 10 if lod == 0 else 4
+    th = np.linspace(0, 2 * np.pi, nth + 1)
+    ph = np.linspace(0, np.pi, nph + 1)                 # 0: the face (away from the trunk) .. pi: the back, round the trunk
+    TH, PH = np.meshgrid(th, ph, indexing='ij')
+    RP = R * 3.1
+    def rim(a): return RP * (1 + 0.2 * perlin(np.cos(a) * 1.6 + seed, np.sin(a) * 1.6, 0.4) + 0.1 * perlin(np.cos(a) * 5 + seed, np.sin(a) * 5, 2.1))
+    lump = 1 + 0.22 * perlin(np.cos(TH) * 3 + seed, np.sin(TH) * 3, PH * 1.8) + 0.1 * perlin(np.cos(TH) * 8, np.sin(TH) * 8 + seed, PH * 4)
+    front, back = R * 1.0, R * 0.45
+    sx = np.where(PH < np.pi / 2, front, back)
+    x = end[0] - 3 - sx * np.sign(np.cos(PH)) * np.abs(np.cos(PH)) ** 0.75 * lump
+    rr = rim(TH) * np.sin(PH) ** 0.45 * (1 + 0.5 * (lump - 1))
+    P = np.stack([x, end[1] + rr * np.cos(TH), end[2] + rr * np.sin(TH)], -1)
+    ball = geo.surface(P, 'earth', geo.frame(seed=seed + 99))
+    ctr = np.array([end[0] - 3 - front * 0.2, end[1], end[2]])
+    m.add(_orient(ball, lambda q: np.broadcast_to(ctr, q.shape)))
+    from scipy.interpolate import griddata
+    Fr = P[:, PH[0] <= np.pi / 2 + 1e-6].reshape(-1, 3)
+    def face_x(rr_, a):                                 # x of the plate's face (the old underside) at radius rr_ along angle a
+        q = np.stack([end[1] + np.cos(a) * rr_, end[2] + np.sin(a) * rr_], -1)
+        xv = griddata(Fr[:, 1:], Fr[:, 0], q, method='linear')
+        return np.where(np.isfinite(xv), xv, end[0] - 3)
+    rpart = geo.frame(seed=seed + 7)
+    # main roots: out from the trunk over the face (half sunk in it), past the rim
+    nr = 11 if lod == 0 else 5
+    for k in range(nr):
+        a = 2 * np.pi * k / nr + rng.uniform(-0.2, 0.2)
+        Lr = rim(a) * rng.uniform(1.05, 1.5)
+        n = 7 if lod == 0 else 2
+        t = np.linspace(0, 1, n + 1)
+        d = R * 1.1 + (Lr - R * 1.1) * t
+        aa = a + 0.2 * np.sin(t * 2.7 + k + seed)
+        r0 = R * rng.uniform(0.17, 0.3)
+        rad_ = r0 * (1 - 0.75 * t) + 0.4
+        xx = np.minimum(face_x(d, aa) - rad_ * 0.15 + rad_ * 0.8 * (1 - t) ** 3, end[0] - 1) - np.where(d > rim(aa), (d - rim(aa)) * rng.uniform(0.1, 0.5), 0)
+        P = np.stack([xx, end[1] + np.cos(aa) * d, end[2] + np.sin(aa) * d], 1)
+        snapped = rng.rand() < 0.6
+        m.add(geo.tube(P, rad_, sides=6 if lod == 0 else 4, mat='bark', part=rpart, caps=snapped))
+        if lod == 0 and not snapped:                                          # runs on thin past the rim, drooping
+            t2 = np.linspace(0, 1, 5); dv = P[-1] - P[-2]; dv /= np.linalg.norm(dv)
+            L2 = rng.uniform(10, 24)
+            P2 = P[-1] + np.outer(t2 * L2, dv) - np.outer(t2 ** 2 * L2 * 0.4, [0, 0, 1])
+            m.add(geo.tube(P2, rad_[-1] * (1 - 0.85 * t2) + 0.12, sides=4, mat='bark', part=rpart, caps=False))
+        if lod == 0 and rng.rand() < 0.6:                                      # a side root off it, over the face
+            i = rng.randint(2, n); sg = rng.choice([-1, 1])
+            t2 = np.linspace(0, 1, 5)
+            a2 = aa[i] + sg * (0.25 + 0.35 * t2); d2 = d[i] + Lr * 0.35 * t2
+            r2 = rad_[i] * 0.55 * (1 - 0.7 * t2) + 0.3
+            x2 = np.minimum(face_x(d2, a2) - r2 * 0.1, end[0] - 1)
+            m.add(geo.tube(np.stack([x2, end[1] + np.cos(a2) * d2, end[2] + np.sin(a2) * d2], 1), r2, sides=4, mat='bark', part=rpart, caps=False))
+    if lod == 0:                                                             # fine roots hanging off the face, curling down
+        for k in range(rng.randint(10, 15)):
+            a = rng.uniform(0, 2 * np.pi); rr_ = rim(a) * rng.uniform(0.25, 0.9)
+            b = np.array([float(face_x(rr_, a)) + 0.5, end[1] + np.cos(a) * rr_, end[2] + np.sin(a) * rr_])
+            L = rng.uniform(7, 20)
+            t = np.linspace(0, 1, 7)
+            sw = rng.uniform(-1, 1, 2)
+            P = b + np.stack([-L * 0.3 * np.sin(t * 1.4), sw[0] * L * 0.25 * np.sin(t * 2.5), -L * t ** 1.5 + sw[1] * 1.5 * np.sin(t * 6)], 1)
+            m.add(geo.tube(P, rng.uniform(0.45, 1.0) * (1 - 0.8 * t) + 0.12, sides=4, mat='bark', part=rpart, caps=False))
+    return m
 
 
 def fallen_log(L=260, R=10, seed=0, lod=0):
@@ -103,37 +258,33 @@ def fallen_log(L=260, R=10, seed=0, lod=0):
     n = int(L / (14 if lod == 0 else 50))
     x = np.linspace(-L / 2, L / 2, n + 1)
     pts = np.stack([x, 4 * np.sin(x * 0.01 + seed), R * 0.75 + 2 * np.sin(x * 0.02)], 1)
-    rad = R * (1 - 0.3 * (x + L / 2) / L)
+    rad = R * (1 - 0.3 * (x + L / 2) / L) * (1 + 0.35 * np.exp(-(x + L / 2) / 16.0))      # the butt flares into the root plate
     tr = geo.tube(pts, rad, sides=12 if lod == 0 else 6, mat='bark', part=geo.frame(seed=seed, stripped=0.5), caps=False,
                   rnoise=lambda th, s: 1 + 0.05 * np.sin(th * 5) + 0.04 * np.sin(th * 9 + s * 0.05))
     m.add(tr)
-    # splintered break at +x, root plate at -x
-    for end, sgn in ((pts[-1], 1), (pts[0], -1)):
-        if sgn > 0:
-            for k in range(6 if lod == 0 else 0):
-                a = rng.uniform(0, 2 * np.pi)
-                b = end + np.array([0, np.cos(a), np.sin(a)]) * rad[-1] * rng.uniform(0.2, 0.8)
-                m.add(splinter_shard(b, [1, rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)], rng.uniform(8, 26), rng.uniform(1.0, 2.2), seed * 7 + k))
-            th = np.linspace(0, 2 * np.pi, 13)
-            ring = end + np.stack([np.zeros_like(th), np.cos(th), np.sin(th)], 1)[:-1] * rad[-1]
-            m.add(geo.disk(end + np.array([4, 0, 0]), ring, [1, 0, 0], 'splinter'))
-        else:
-            for k in range(7):
-                a = 2 * np.pi * k / 7
-                rp = np.array([end + np.array([-t * 8, np.cos(a) * (R * 0.6 + 16 * t), np.sin(a) * (R * 0.6 + 16 * t)]) for t in np.linspace(0, 1, 4)])
-                rp[:, 2] = np.maximum(rp[:, 2], -6)
-                m.add(geo.tube(rp, R * 0.45 * np.linspace(1, 0.35, 4), sides=6 if lod == 0 else 4, mat='bark', part=geo.frame(seed=seed + 40 + k), caps=False))
-            # root ball of earth
-            th = np.linspace(0, 2 * np.pi, 17)
-            ph = np.linspace(-np.pi / 2, np.pi / 2, 9)
-            TH, PH = np.meshgrid(th, ph, indexing='ij')
-            rr = R * 2.3 * (1 + 0.25 * perlin(np.cos(TH) * 2 + seed, np.sin(TH) * 2, PH))
-            P = np.stack([end[0] - 6 + rr * np.sin(PH) * 0.35, end[1] + rr * np.cos(PH) * np.cos(TH), np.maximum(end[2] + rr * np.cos(PH) * np.sin(TH), -6)], -1)
-            ball = geo.surface(P, 'earth', geo.frame(seed=seed + 99))
-            c = ball.V[ball.F].mean(1) - (end + np.array([-6, 0, 0]))
-            if np.einsum('ij,ij->i', ball.face_normals(), c).mean() < 0: ball.F = ball.F[:, ::-1]
-            ball.recompute_normals()
-            m.add(ball)
+    # splintered break at +x: a torn end face and slivers along the trunk
+    end = pts[-1]
+    th = np.linspace(0, 2 * np.pi, 13)
+    ring = end + np.stack([np.zeros_like(th), np.cos(th), np.sin(th)], 1)[:-1] * rad[-1]
+    m.add(geo.disk(end + np.array([5, 0, 0]), ring, [1, 0, 0], 'splinter'))
+    # torn staves round the break, built along z and turned onto the trunk (+x)
+    Rx = np.array([[0, 0, 1.0], [1.0, 0, 0], [0, 1.0, 0]])                    # local z -> x, x -> y, y -> z
+    nst = 9 if lod == 0 else 3
+    cuts = np.sort(rng.uniform(0, 2 * np.pi, nst)); cuts = np.append(cuts, cuts[0] + 2 * np.pi)
+    for k in range(nst):
+        if lod == 0 and rng.rand() < 0.25: continue
+        th0, th1 = cuts[k] + 0.03, cuts[k + 1] - 0.03
+        if th1 - th0 < 0.2: continue
+        st = stave(np.zeros(3), rad[-1] * 1.002, rad[-1] * rng.uniform(0.2, 0.32), th0, th1, -3.0, rng.uniform(8, 24) + rng.uniform(0, 1) ** 3 * 22,
+                   rng.choice([rng.uniform(0, 0.08), rng.uniform(0.15, 0.32)], p=[0.8, 0.2]), seed * 59 + k, lod)
+        m.add(st.transform(Rx, end))
+    if lod == 0:
+        for k in range(3):
+            a = rng.uniform(0, 2 * np.pi); o = np.array([0, np.cos(a), np.sin(a)])
+            b = end + o * rad[-1] * rng.uniform(0.1, 0.5)
+            m.add(blade(b, [1, rng.normal(0, 0.08), rng.normal(0, 0.08)], o, rng.uniform(5, 13), rng.uniform(2.0, 3.5), rng.uniform(0.6, 1.0),
+                        seed * 7 + k, lod, bend=rng.uniform(0.0, 0.2)))
+    m.add(root_plate(pts[0], R, seed + 40, lod))
     hull = [np.array([[xx, yy, zz] for xx in (-L / 2, L / 2) for yy in (-R, R) for zz in (0, R * 1.6)])]
     return m, hull
 

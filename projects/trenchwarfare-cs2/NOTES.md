@@ -4,6 +4,35 @@ Read this first when resuming. Newest state at the top.
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
 
+## Resume here: brown mud, rebuilt trees and root plates, grass on the ground (15 Dec 2026)
+
+skink52: "mud is a bit too reflective / not brown enough. some 2d sprites like grass float sometimes, mostly because they're on top
+of a spike of terrain, also the generated trees are a bit odd on top (a bunch of cones going random directions) and the uprooted base
+is boring and unrealistic". All **simulated** until seen in CS2 (TESTING Y18); before / after: `out/step26/trees_before_after.png`.
+- **Mud** (`tools/mud_brown.py`, step 26): the terrain blend is now `materials/tw/ground/tw_blend_mud_grass.vmat`, Valve's
+  groundmud03 / grass blend (decompiled with Source2Viewer-CLI) with the mud layer recoloured brown and rougher (0.49 -> 0.70), wetness
+  0.4, puddles 0.12 / 0.8, tint mask on. make_map / patch_terrain / check_play / check_seams know the new name. Prop mud (stock key
+  `mud`) points at `materials/models/tw/stock/mud_brown.vmat` through `tools/stock_local.py` (new: the shared `create/stock.py` loads
+  a project's overrides from there, so libsync no longer fights the change); 16 revetment / shelter vmdls re-pointed.
+- **Trees** (`tools/p_trees.py`): the crown is the trunk wall torn into staves (bark outside, raw wood inside), no cones; branches end
+  torn; buttress roots that dive under the ground; `log_fallen` has a root plate (earth disc on edge, roots over and through it) and a
+  torn break. LODs re-made with lod_decimate (trees and stumps 3 LODs, log single). `tools/prop_bounds.json` unchanged on purpose.
+- **Grass cards** (chain stage 8p_float, `tools/patch_float.py`): every generated weed / grass / leaf card is fitted to the ground
+  under its footprint (tilt up to 25 deg, sunk 1 u), turned, shrunk or moved up to 28 u when the ground under it is too rough, removed
+  when nothing fits (38 of about 1,550 in the trial on the old terrain). patch_terrain no longer freezes the ground under grass cards
+  (it did for every prop footprint, which left the cards on spikes while craters moved the ground round them).
+- **skink52's 11 Dec Hammer save** (barbed-wire fences, a cliff piece, 8 player-clip func_brushes near (-430, 1610)) stopped the chain:
+  `user_edits.py` could not replay brush entities. It now records an added brush entity or world mesh whole (`op add_tree`, the DMX
+  subtree inline in user_edits.json; round trip checked identical on all 8) and grafts it back in 9_user. Capture 6.
+- **Chain 15 Dec 22:21** (36 min): every stage's guard PASS; grass cards 1,508 seated (1,319 tilted, 299 turned, 112 shrunk),
+  37 removed; 9_user replayed all 73 recorded edits (8 add_tree), 0 missing. Gate first refused on two of skink52's own objects:
+  their 11 Dec fences are `prop_dynamic` on static models (check_world archetypes) and 3 sit high (check_float). Their compiled
+  11 Dec vpk has them in its entity lump, so they are kept as placed: check_world / check_float now treat any user_edits `add` as
+  the user's own (listed, not failed). Rerun clean.
+- **Not deployed yet**: CS2 was open (pid 23392, command line hidden), so the deploy is held. To do: `python -u tools/deploy_tw.py
+  --apply` (gate reruns), then force-compile the step 26 vmat / vmdl, then the full compile (static props and the terrain material
+  changed; about 48 min last time).
+
 ## Weapons handoff for the manager's dedicated server (15 Dec 2026)
 
 The map's `scripts/weapons.vdata` (6 classes: models + 47 changed keys) is not applied on the manager's dedicated server. Package for
