@@ -1211,15 +1211,22 @@ def add_jiggle(dm, t, jig):
     return out
 
 
+def jig_root(chain, r):
+    """a jiggle bone starts at a chain's root and at each branch (Ahri's nine tails under Tail_Master)"""
+    if sum(1 for x in chain if x[2] == r[0]) > 1: return False      # a hub (Tail_Master): its branches carry the jiggle, not it
+    if r[2] is None: return True
+    return sum(1 for x in chain if x[2] == r[2]) > 1
+
+
 def add_jiggle_list(txt, jig):
     """a JiggleBoneList (cloth jiggle bones) before the AnimConstraintList: one per chain root"""
     items = ''.join('''					{
 						_class = "JiggleBone"
-						name = "jiggle_%s"
+						name = "jiggle_%s_%s"
 						jiggle_root_bone = "%s"
 						jiggle_type = %d
-					},
-''' % (c, JIG_PREFIX + r[1], JIGGLE_TYPE) for c, J in jig.items() for r in J['chain'] if r[2] is None)
+%s					},
+''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in JIGGLE_SET.items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
@@ -1231,7 +1238,12 @@ def add_jiggle_list(txt, jig):
     return txt[:ls] + block + txt[ls:]
 
 
-JIGGLE_TYPE = int(os.environ.get('PM_JIGGLE_TYPE', '1'))     # 0 rigid, 1 flexible, 2 neither (the compiler's list order)
+JIGGLE_TYPE = int(os.environ.get('PM_JIGGLE_TYPE', '1'))
+# a soft, heavy-tipped chain that sags under gravity (the compiler's defaults were "super stiff and reactive, and don't naturally fall
+# back towards where gravity would logically move them", skink52 in game 16 Dec 2026). PM_JIGGLE_SET="key=value,..." overrides.
+JIGGLE_SET = {'tip_mass': '120.0', 'yaw_stiffness': '15.0', 'yaw_damping': '8.0', 'pitch_stiffness': '15.0', 'pitch_damping': '8.0',
+              'along_stiffness': '100.0', 'along_damping': '10.0', 'allow_flex_length': 'false', 'has_angle_constraint': 'true', 'angle_limit': '80.0'}
+JIGGLE_SET.update(dict(kv.split('=', 1) for kv in os.environ.get('PM_JIGGLE_SET', '').split(',') if '=' in kv))     # 0 rigid, 1 flexible, 2 neither (the compiler's list order)
 
 
 def hair_constraints(hair):
