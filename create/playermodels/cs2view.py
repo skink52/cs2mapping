@@ -126,7 +126,7 @@ def draw(parts_posed, yaw, centre, scale):
     """orthographic tile, camera turned yaw degrees about Z, looking at centre; z-buffer, textures, alpha test"""
     w, h = TW * SS, TH * SS
     img, zb = np.full((h, w, 3), BG, np.float32), np.full((h, w), -1e9)
-    a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.array([-np.sin(a), np.cos(a), 0.0])
+    a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.cross(fwd, [0.0, 0.0, 1.0])   # forward x up (was up x forward: a mirror image, 15 Dec 2026)
     light = -fwd * .6 + np.array([0, 0, .8]) + right * .3; light /= np.linalg.norm(light)
     for Q, Nw, UV, fs in parts_posed:
         rel = Q - centre
@@ -136,11 +136,15 @@ def draw(parts_posed, yaw, centre, scale):
         sh = .45 + .55 * np.clip(Nw @ light, 0, 1)
         for faces, (tex, cut, both) in fs:
             th, tw = tex.shape[:2]
-            for t in faces:
+            faces = np.asarray(faces)
+            if not len(faces): continue
+            # a face is seen from its front when its winding (counter-clockwise from the front, as the engine culls) faces the camera
+            front = (np.cross(Q[faces[:, 1]] - Q[faces[:, 0]], Q[faces[:, 2]] - Q[faces[:, 0]]) @ -fwd) > 0
+            for t, fr in zip(faces, front):
                 X, Y = sx[t], sy[t]
                 d = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
                 if abs(d) < 1e-9: continue
-                if d > 0 and not both: continue
+                if not fr and not both: continue
                 x0, x1 = max(0, int(X.min())), min(w - 1, int(X.max()) + 1)
                 y0, y1 = max(0, int(Y.min())), min(h - 1, int(Y.max()) + 1)
                 if x1 < x0 or y1 < y0: continue
@@ -155,7 +159,7 @@ def draw(parts_posed, yaw, centre, scale):
                 k = np.stack([l0[m], l1[m], l2[m]], 1)
                 uv = (k @ UV[t]) % 1.0
                 col = tex[np.clip((uv[:, 1] * th).astype(int), 0, th - 1), np.clip((uv[:, 0] * tw).astype(int), 0, tw - 1)]
-                s = k @ (sh[t] if d < 0 else sh[t] * .7)
+                s = k @ (sh[t] if fr else sh[t] * .7)
                 if cut is not None:
                     on = col[:, 3] >= cut
                     if not on.any(): continue
