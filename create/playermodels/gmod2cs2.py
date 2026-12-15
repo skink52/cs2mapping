@@ -1241,7 +1241,17 @@ def jig_settings(chain, r):
     if n > 6:       # long tails still tucked under the legs on jumps: they hold their fan up (pitch) more than they swing aside (yaw),
                     # with a light tip ("would prefer if they splay out a little more than they tuck behind her", skink52 16 Dec 2026)
         out['pitch_stiffness'] = '%.1f' % (float(out['pitch_stiffness']) * JIGGLE_LONG_PITCH)
+        out['yaw_stiffness'] = out['pitch_stiffness']        # ... and keep their spacing sideways too
         out['tip_mass'] = JIGGLE_LONG_TIP
+    if first and r[2] is not None and hub(r[2]):     # a branch off a hub swings at most half the gap to its nearest sibling (Ahri's
+        def way(b):                                  # nine tails crossed over each other: "get the tails to not overlap as much")
+            e = next(x for x in chain if x[0] == b); k_ = kids(b)
+            d = (np.asarray(k_[0][3]) - np.asarray(e[3])) if k_ else np.asarray(e[3]) - np.asarray(next(x for x in chain if x[0] == e[2])[3])
+            return d / max(np.linalg.norm(d), 1e-9)
+        sib = [x for x in kids(r[2]) if x[0] != r[0]]
+        if sib:
+            gap = min(np.degrees(np.arccos(np.clip(way(r[0]) @ way(x[0]), -1, 1))) for x in sib)
+            out['angle_limit'] = '%.1f' % max(4.0, min(float(out['angle_limit']), gap / 2))
     return out
 
 
