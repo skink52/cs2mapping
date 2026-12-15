@@ -687,7 +687,7 @@ class Converter:
         tail_b = np.array([bool(re.search(r'(?i)tail', n)) and not re.search(r'(?i)pony', n) for n in self.names])   # a tail's skin
         pony_b = np.array([bool(re.search(r'(?i)pony', n)) for n in self.names])     # a ponytail's (Baiken, Samus)
         self.tail_share = (W * tail_b[B]).sum(1); self.pony_share = (W * pony_b[B]).sum(1)
-        self.chain_W, self.chain_B, self.chain_kind = W, B, np.where(tail_b, 'T', np.where(pony_b, 'P', ''))
+        self.chain_W, self.chain_B, self.chain_kind = W, B, np.where(tail_b, 'T', np.where(pony_b, 'P', '')).astype(object)
         return used, remap, V, N, weights
 
     # -------------------------------------------------- warp mode: CS2's joints, the mesh reshaped smoothly onto them
@@ -1218,7 +1218,7 @@ def jig_root(chain, r):
     return sum(1 for x in chain if x[2] == r[0]) <= 1               # but not a hub (Tail_Master): its branches carry it
 
 
-def jig_settings(chain, r):
+def jig_settings(chain, r, J=None):
     """a joint's jiggle settings: JIGGLE_ROOT on the first joint of a tail (or of a branch off a hub); the per-joint angle limit shrinks on
     long tails so a whole tail curls at most JIGGLE_CURL degrees, and their damping rises (Ahri's nine-joint tails curled round to her toes
     and were "a bit dramatic when running", skink52 16 Dec 2026; Pur's six-joint tail was "great")"""
@@ -1229,8 +1229,9 @@ def jig_settings(chain, r):
     start = r
     while start[2] is not None and not hub(start[2]): start = next(x for x in chain if x[0] == start[2])
     n = depth(start[0])
-    out = dict(JIGGLE_SET, **(JIGGLE_ROOT if first else {}))
-    curl = JIGGLE_CURL if n <= 6 else JIGGLE_CURL_LONG       # Ahri's tails tucked under her legs on jumps at 190 (16 Dec 2026)
+    J = J or {}
+    out = dict(JIGGLE_SET, **(dict(JIGGLE_ROOT, **J.get('root', {})) if first else {}))
+    curl = J.get('curl') or (JIGGLE_CURL if n <= 6 else JIGGLE_CURL_LONG)       # Ahri's tails tucked under her legs on jumps at 190 (16 Dec 2026)
     if not first and n > 1: out['angle_limit'] = '%.1f' % min(float(JIGGLE_SET['angle_limit']), (curl - float(JIGGLE_ROOT['angle_limit'])) / (n - 1))
     # long tails whip out sideways when running (Ahri, in game 16 Dec 2026: resting good, "still wild when running"): past six joints
     # damping rises with the square of the length, stiffness with the 1.5 power, and the root's swing shrinks
@@ -1256,6 +1257,56 @@ def jig_settings(chain, r):
 
 
 JIGGLE_CURL = 190.0
+# Swinging parts other than tails (skink52's review, 16 Dec 2026: Miku's hair, capes on Batman/Superman/The Foundation, DJ Sona's streaks,
+# Naruto's headband straps, Kazan's strings, tails rigged with plain names): a chain of two or more bones the converter has no CS2 joint for,
+# named like hair/cape/strap or plainly numbered (bone.004, joint83, head_0.010), hung from the CS2 joint its parent follows. They bend
+# less than a tail (SWING_CURL over the whole chain, SWING_ROOT at the root) so hair stays off the face and capes off the legs.
+JIGGLE_SWING = os.environ.get('PM_JIGGLE_SWING', '1') != '0'
+SWING_MIN = 8                    # skinned vertices (Naruto's headband straps are small)
+SWING_KEY = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|skirt|scarf|strap|string|ribbon|streak|tassel|antenna|tail')
+SWING_DUP = re.compile(r'^[A-Za-z_]+\d?\.\d{3}$')       # spine_1.001 ... (antimage's tails), pelvis.001 ...
+SWING_CURL = 80.0
+SWING_ROOT = {'angle_limit': '20.0'}
+SWING_NAME = re.compile(r'(?i)hair|pony|bang|fringe|braid|cape|cloak|coat|skirt|scarf|strap|string|ribbon|band|antenna|streak|sash|tassel|'
+                        r'chain|belt_?hang|robe|dress|tail|ear_?(tip|end)|^(bone|joint|head|head1)[ ._]?\d+([._]\d+)?$|^bone$')
+SWING_NOT = re.compile(r'(?i)breast|butt|boob|chest|weapon|ik_|driver|jnt|lean_root|cam_|forward|twist|buffbone|_loc$|knee|elbow|ankle|clav|'
+                       r'pelvis|scapula|trapez|dorsi|mouth|nose|face|eye|jaw|lid|brow|lip|cheek|teeth|tongue|finger|toe|thumb|root|armor|pouch|holster')
+
+
+def swing_groups(conv, t):
+    """[(c, share, host, droop)] for each chain of swinging bones that has no CS2 joint (see SWING_NAME); marks conv.chain_kind with c"""
+    names = conv.names; par = [b['parent'] for b in conv.m.bones]; unk = set(conv.unknown)
+    kind = conv.chain_kind
+    cand = {i for i, n in enumerate(names) if n in unk and kind[i] == '' and (SWING_NAME.search(n) or SWING_DUP.search(n))
+            and not (SWING_NOT.search(n) and not SWING_DUP.search(n))}
+    cand |= {i for i, n in enumerate(names) if kind[i] == 'P'}                 # ponytails swing again with these softer settings
+    kids = {}
+    for i in cand:
+        if par[i] in cand: kids.setdefault(par[i], []).append(i)
+    roots = [i for i in cand if par[i] not in cand]
+    if os.environ.get('PM_SWING_DEBUG'):
+        for i, n in enumerate(names):
+            if n in unk: sys.stderr.write('SWING %s <- %s cand=%s\n' % (n, names[par[i]] if par[i] >= 0 else '-', i in cand))
+    out, B, W = [], conv.chain_B, conv.chain_W
+    for k, r in enumerate(sorted(roots)):
+        grp, todo = [], [r]
+        while todo: x = todo.pop(); grp.append(x); todo += kids.get(x, [])
+        n0 = names[r]                                 # how long a chain must be to count: a named one (hair, string) can be one bone
+        need = 3 if SWING_DUP.search(n0) and not SWING_KEY.search(n0) else 1 if SWING_KEY.search(n0) else 2   # (Kazan's hair, strings);
+        if len(grp) < need: continue                  # a numbered one two; a Blender copy of a body bone's name (spine_1.001) three
+        a = par[r]
+        while a >= 0 and conv.cs_by_bone[a] not in t.W: a = par[a]
+        host = conv.cs_by_bone[a] if a >= 0 else 'pelvis'
+        if host not in t.W: continue
+        c = 'G%d' % k
+        for x in grp: kind[x] = c
+        m = np.zeros(len(names), bool); m[grp] = True
+        sh_ = (W * m[B]).sum(1)
+        if os.environ.get("PM_SWING_DEBUG"): sys.stderr.write("SWINGGRP %s %d bones, %d verts >0.5, %d >0\n" % (n0, len(grp), (sh_ > 0.5).sum(), (sh_ > 0).sum()))
+        out.append((c, sh_, host, 0))
+    return out
+
+
 JIGGLE_CURL_LONG = 120.0    # tails of more than six joints
 JIGGLE_LONG_PITCH, JIGGLE_LONG_TIP = 3.0, '15.0'
 
@@ -1268,7 +1319,7 @@ def add_jiggle_list(txt, jig):
 						jiggle_root_bone = "%s"
 						jiggle_type = %d
 %s					},
-''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
+''' % (c, r[1], JIG_PREFIX + r[1], JIGGLE_TYPE, ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r, J).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
@@ -1909,9 +1960,10 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     jig = {}
     # ponytails stay as modelled, stiff on the head: the aim joint and the jiggle bone both looked wrong (skink52 in game 16 Dec 2026:
     # "the hair ponytail is no good, i think just keep it stiff as it was at first"). Tails: a jiggle chain (PM_JIGGLE) or the aim joint.
-    for c, attr, host, droop in (('T', 'tail_share', 'pelvis', TAIL_DROOP),):
-        ts = getattr(conv, attr, None)
-        if not (shadow and ts is not None and (ts > 0.5).sum() >= HAIR_MIN and host in t.W): continue
+    groups = [('T', getattr(conv, 'tail_share', None), 'pelvis', TAIL_DROOP)]
+    if shadow and JIGGLE and JIGGLE_SWING: groups += swing_groups(conv, t)
+    for c, ts, host, droop in groups:
+        if not (shadow and ts is not None and ((ts > 0.5).sum() >= HAIR_MIN if c == 'T' else (ts > 0.2).sum() >= SWING_MIN) and host in t.W): continue
         VV = np.asarray(V, float); tv = VV[ts > 0.5]; hp = t.W[host][1]
         dist = np.linalg.norm(tv - hp, axis=1); root = tv[dist <= dist.min() + 2.0].mean(0)
         d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
@@ -1933,6 +1985,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                     chain.append((pb, jig_name(conv.names[pb]), q if q >= 0 else None, [float(x) for x in conv.move(conv.T[pb][None], conv.tr_by_bone[pb], conv.girth)[0]]))
                     have.add(pb); pb = q
             jig[c] = {'host': host, 'chain': chain}
+            if c != 'T': jig[c].update(curl=SWING_CURL, root=SWING_ROOT)
             for i in np.nonzero(ts > 0)[0]:
                 acc = {}
                 for j_, w in weights[i]: acc[j_] = acc.get(j_, 0.0) + w * (1 - ts[i])
@@ -1940,7 +1993,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                     bi = int(conv.chain_B[i, k]); w = float(conv.chain_W[i, k])
                     if w > 0 and kind[bi] == c: acc['jig_' + jig_name(conv.names[bi])] = acc.get('jig_' + jig_name(conv.names[bi]), 0.0) + w
                 weights[i] = sorted(((j_, w) for j_, w in acc.items() if w > 1e-6), key=lambda x: -x[1])[:3]
-            log('   %s kept as %d jiggle joints' % ('tail' if c == 'T' else 'ponytail', len(chain)))
+            log('   %s kept as %d jiggle joints on %s' % ('tail' if c == 'T' else 'swinging part (%s)' % conv.names[chain[0][0]], len(chain), host))
             continue
         hair[c] = {'piv': root, 'dir': [float(x) for x in d0], 'aim': [float(x) for x in aim], 'on': host}
         for i in np.nonzero(ts > 0)[0]:
