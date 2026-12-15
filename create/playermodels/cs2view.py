@@ -29,6 +29,7 @@ POSES = (('rifle idle', A + 'rifle/_default_rifle/idle_rifle.vnmclip_c', 0.0),
          ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5))      # + look up / look down (aim(), below)
 RUN = A + 'knife/_default_knife/run_n_knife.vnmclip_c'     # --anim: RUN_FRAMES of the run loop + TURN_ANGLES of its paused pose
 RUN_FRAMES, TURN_ANGLES, ANIM_W, ANIM_H = 8, 12, 280, 400
+RUN_GIF_YAW, GIF_H = 45.0, 170     # the gallery's running GIF
 SITE = bool(os.environ.get('CS2VIEW_SITE'))      # --site (set before the workers start): the review site's smaller set
 if SITE: RUN_FRAMES, TURN_ANGLES = 6, 8
 STRIP = (('crouch walk', 'side'), ('look up', 'side'), ('look down + left', 'side'), ('rifle idle', 'neck'), ('rifle idle', 'neck_back'))
@@ -412,6 +413,26 @@ def anim(parts, run, out):
     im = Image.new('RGB', (ANIM_W * len(tiles), ANIM_H))
     for k, t in enumerate(tiles): im.paste(t, (k * ANIM_W, 0))
     im.save(out + ".tmp", "JPEG", quality=76); os.replace(out + '.tmp', out)
+    run_gif(parts, run, centre, out.replace('_anim.jpg', '_run.gif'))
+
+
+def run_gif(parts, run, centre, out):
+    """<slug>_run.gif: the run loop turned RUN_GIF_YAW from the run view towards the face (skink52: "rotated right so face is visible"),
+    cropped to the model and GIF_H tall: the gallery grid's picture"""
+    from PIL import ImageChops
+    tiles = [tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, TH / 92.0 * _G.get('fit', 1.0), (ANIM_W, ANIM_H)) for f in run]
+    bg = tiles[0].getpixel((1, 1)); box = None
+    for t in tiles:
+        b = ImageChops.difference(t, Image.new('RGB', t.size, bg)).convert('L').point(lambda v: 255 if v > 10 else 0).getbbox()
+        if b: box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    box = box or (0, 0, ANIM_W, ANIM_H)
+    box = (max(0, box[0] - 4), max(0, box[1] - 4), min(ANIM_W, box[2] + 4), min(ANIM_H, box[3] + 4))
+    w = max(1, round((box[2] - box[0]) * GIF_H / (box[3] - box[1])))
+    fr = [t.crop(box).resize((w, GIF_H), Image.LANCZOS) for t in tiles]
+    pal = fr[0].quantize(colors=96, method=Image.MEDIANCUT)
+    q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in fr]
+    q[0].save(out + '.tmp', 'GIF', save_all=True, append_images=q[1:], duration=90, loop=0, optimize=True, disposal=1)
+    os.replace(out + '.tmp', out)
 
 
 # ------------------------------------------------------------------ run
