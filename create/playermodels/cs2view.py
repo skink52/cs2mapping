@@ -1,0 +1,240 @@
+"""Third-person preview of a compiled player model the way CS2 animates it: CS2's own world-model animation clips, read from the installed
+game, set every joint's turn AND position (as the game does: a model's own joint positions don't survive, 15 Dec 2026), and the
+model's body DMX (exactly what was compiled) is skinned to them. What this shows is what players see, short of the engine's IK,
+aim layers and constraints (twist bones are taken from the clip as they are).
+
+usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side]
+       python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
+           <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view
+
+Poses: frames of CS2's full-body clips (world/rifle/_default_rifle idle_rifle, crouch walk, knife run, in-air, pistol idle, knife idle).
+Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
+is stored in the repo.
+"""
+import os, sys, time
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')]
+import dmx9, make_arms, vpk
+from fpview import CS2, quat48, qmat, joints, meshes, material, _tex  # noqa: F401  (material cache shared)
+
+SKEL = 'animation/skeletons/characters/worldmodel.vnmskel_c'
+A = 'animation/anims/world/'
+POSES = (('rifle idle', A + 'rifle/_default_rifle/idle_rifle.vnmclip_c', 0.0),
+         ('crouch walk', A + 'rifle/_default_rifle/crouch_n_rifle.vnmclip_c', 0.25),
+         ('knife run', A + 'knife/_default_knife/run_n_knife.vnmclip_c', 0.0),
+         ('knife run', A + 'knife/_default_knife/run_n_knife.vnmclip_c', 0.5),
+         ('in air', A + 'rifle/_default_rifle/inair_n_rifle.vnmclip_c', 0.5),
+         ('pistol idle', A + 'pistol/pistol_glock/idle_glock.vnmclip+non_additive.vnmclip_c', 0.0),
+         ('knife idle', A + 'knife/_default_knife/idle_knife.vnmclip_c', 0.0))
+VIEWS = {'front': 200.0, 'side': 110.0, 'back': 20.0}     # camera yaw in degrees (model faces +X)
+TW, TH, SS = 230, 330, 2
+BG = (46, 50, 58)
+
+
+# ------------------------------------------------------------------ CS2's clips
+def decode(sk, c, frac):
+    """{bone: (R, t)} in model space for the frame at fraction frac of clip c: each bone's local turn and position from the clip"""
+    n = len(c['m_compressedPoseOffsets'])
+    f = min(n - 1, int(round(frac * (n - 1))))
+    data = np.frombuffer(c['m_compressedPoseData'], '<u2')
+    at = c['m_compressedPoseOffsets'][f]
+    P = []
+    for i, par in enumerate(sk['m_parentIndices']):
+        t = c['m_trackCompressionSettings'][i]
+        rng = [t['m_translationRange' + a] for a in 'XYZ']
+        if t['m_bIsRotationStatic']: q = np.array(t['m_constantRotation'], float)
+        else: q = quat48([int(x) for x in data[at:at + 3]]); at += 3
+        pos = np.array([r['m_flRangeStart'] for r in rng])
+        if not t['m_bIsTranslationStatic']:
+            pos = pos + data[at:at + 3] / 65535.0 * np.array([r['m_flRangeLength'] for r in rng]); at += 3
+        if not t['m_bIsScaleStatic']: at += 1
+        R, T = qmat(q), pos
+        if par >= 0: R, T = P[par][0] @ R, P[par][0] @ T + P[par][1]
+        P.append((R, T))
+    return dict(zip(sk['m_boneIDs'], P))
+
+
+def aim(sk, pose, pitch, yaw=0.0):
+    """the aim layer, approximated: CS2 turns the upper body toward where the player looks, spread over spine_1..spine_3 and the neck
+    (the clips don't hold it). pitch > 0 looks down. A body whose upper back isn't skinned to every spine bone creases here."""
+    kids = {}
+    for i, par in enumerate(sk['m_parentIndices']):
+        if par >= 0: kids.setdefault(sk['m_boneIDs'][par], []).append(sk['m_boneIDs'][i])
+    out = dict(pose)
+    share = {'spine_1': .25, 'spine_2': .25, 'spine_3': .3, 'neck_0': .2}
+    for j, f in share.items():
+        if j not in out: continue
+        p, y = np.radians(pitch * f), np.radians(yaw * f)
+        Rl = np.array([[np.cos(p), 0, np.sin(p)], [0, 1, 0], [-np.sin(p), 0, np.cos(p)]]) @ \
+             np.array([[np.cos(y), -np.sin(y), 0], [np.sin(y), np.cos(y), 0], [0, 0, 1]])
+        c = out[j][1]; stack = [j]
+        while stack:
+            k = stack.pop(); R, t = out[k]; out[k] = (Rl @ R, Rl @ (t - c) + c); stack += kids.get(k, [])
+    return out
+
+
+def load_poses(poses=POSES):
+    import kv3bin
+    base = os.path.join(CS2, 'game', 'csgo')
+    want, raw = {SKEL} | {c for _, c, _ in poses}, {}
+    for p, a, off, n, pre in vpk.entries(os.path.join(base, 'pak01_dir.vpk')):
+        if p in want:
+            with open(os.path.join(base, 'pak01_%03d.vpk' % a), 'rb') as f: f.seek(off); raw[p] = kv3bin.decode_resource(pre + f.read(n))
+    missing = want - set(raw)
+    if missing: sys.exit('not in pak01: %s' % sorted(missing))
+    sk = raw[SKEL]
+    out = []
+    for name, path, frac in poses:
+        if raw[path].get('m_bIsAdditive'): sys.exit('%s is additive (pick its +non_additive clip)' % path)
+        out.append((name, decode(sk, raw[path], frac)))
+    idle = out[0][1]
+    out += [('look up', aim(sk, idle, -70, 0)), ('look down + left', aim(sk, idle, 70, 50))]
+    return out
+
+
+# ------------------------------------------------------------------ skinning: the game's way
+def skin_transforms(B, par, pose):
+    """{joint: (A, b)}: skinned = A @ v + b, with the joint where the clip puts it (turn and position). Joints the clip lacks ride their parent."""
+    S = {}
+    for j in B:                                   # joints() lists parents first
+        if j in pose:
+            Rp, tp = pose[j]; Rb, tb = B[j]
+            M = Rp @ Rb.T; S[j] = (M, tp - M @ tb)
+        elif par[j] in S: S[j] = S[par[j]]
+        else: S[j] = (np.eye(3), np.zeros(3))
+    return S
+
+
+def posed(part, pose):
+    dm, P, N, UV, ids, wt, jl, fs = part
+    B, par = joints(dm)
+    S = skin_transforms(B, par, pose)
+    I = (np.eye(3), np.zeros(3))                  # jointList can hold the mesh's own transform too: it doesn't move
+    Am = np.array([S.get(j, I)[0] for j in jl]); bm = np.array([S.get(j, I)[1] for j in jl])
+    wt = wt / np.maximum(wt.sum(1, keepdims=True), 1e-6)
+    M = np.einsum('vj,vjab->vab', wt, Am[ids]); c = np.einsum('vj,vja->va', wt, bm[ids])
+    Q = np.einsum('vab,vb->va', M, P) + c
+    Nw = np.einsum('vab,vb->va', M, N); Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-6)
+    return Q, Nw, UV, fs
+
+
+# ------------------------------------------------------------------ picture
+def draw(parts_posed, yaw, centre, scale):
+    """orthographic tile, camera turned yaw degrees about Z, looking at centre; z-buffer, textures, alpha test"""
+    w, h = TW * SS, TH * SS
+    img, zb = np.full((h, w, 3), BG, np.float32), np.full((h, w), -1e9)
+    a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.array([-np.sin(a), np.cos(a), 0.0])
+    light = -fwd * .6 + np.array([0, 0, .8]) + right * .3; light /= np.linalg.norm(light)
+    for Q, Nw, UV, fs in parts_posed:
+        rel = Q - centre
+        sx = w / 2 + (rel @ right) * scale * SS
+        sy = h * .52 - rel[:, 2] * scale * SS
+        dep = -(rel @ fwd)                          # larger = nearer the camera
+        sh = .45 + .55 * np.clip(Nw @ light, 0, 1)
+        for faces, (tex, cut, both) in fs:
+            th, tw = tex.shape[:2]
+            for t in faces:
+                X, Y = sx[t], sy[t]
+                d = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
+                if abs(d) < 1e-9: continue
+                if d > 0 and not both: continue
+                x0, x1 = max(0, int(X.min())), min(w - 1, int(X.max()) + 1)
+                y0, y1 = max(0, int(Y.min())), min(h - 1, int(Y.max()) + 1)
+                if x1 < x0 or y1 < y0: continue
+                gx, gy = np.arange(x0, x1 + 1) + .5, (np.arange(y0, y1 + 1) + .5)[:, None]
+                l0 = ((Y[1] - Y[2]) * (gx - X[2]) + (X[2] - X[1]) * (gy - Y[2])) / d
+                l1 = ((Y[2] - Y[0]) * (gx - X[2]) + (X[0] - X[2]) * (gy - Y[2])) / d
+                l2 = 1 - l0 - l1
+                z = l0 * dep[t[0]] + l1 * dep[t[1]] + l2 * dep[t[2]]
+                sub = zb[y0:y1 + 1, x0:x1 + 1]
+                m = (l0 >= -1e-4) & (l1 >= -1e-4) & (l2 >= -1e-4) & (z > sub)
+                if not m.any(): continue
+                k = np.stack([l0[m], l1[m], l2[m]], 1)
+                uv = (k @ UV[t]) % 1.0
+                col = tex[np.clip((uv[:, 1] * th).astype(int), 0, th - 1), np.clip((uv[:, 0] * tw).astype(int), 0, tw - 1)]
+                s = k @ (sh[t] if d < 0 else sh[t] * .7)
+                if cut is not None:
+                    on = col[:, 3] >= cut
+                    if not on.any(): continue
+                    idx = np.argwhere(m); m = np.zeros_like(m); m[tuple(idx[on].T)] = True
+                    col, s = col[on], s[on]
+                sub[m] = z[m]
+                img[y0:y1 + 1, x0:x1 + 1][m] = col[:, :3] * s[:, None]
+    return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((TW, TH), Image.LANCZOS)
+
+
+def sheet(parts, poses, out, label, views=('front', 'side')):
+    cols = []
+    for name, pose in poses:
+        pp = [posed(p, pose) for p in parts]
+        allq = np.concatenate([q for q, *_ in pp])
+        root = pose.get('pelvis', (None, allq.mean(0)))[1]
+        centre = np.array([root[0], root[1], 36.0])
+        cols.append((name, [draw(pp, VIEWS[v], centre, TH / 92.0) for v in views]))
+    im = Image.new('RGB', (TW * len(cols) + 4 * (len(cols) - 1), 16 + TH * len(views) + 4 * (len(views) - 1)), BG)
+    dr = ImageDraw.Draw(im)
+    dr.text((4, 2), label, fill=(220, 220, 220))
+    for k, (name, tiles) in enumerate(cols):
+        for r, t in enumerate(tiles): im.paste(t, (k * (TW + 4), 16 + r * (TH + 4)))
+        dr.text((k * (TW + 4) + 4, 18), name, fill=(200, 200, 200))
+    im.save(out + '.tmp', 'PNG'); os.replace(out + '.tmp', out)
+
+
+# ------------------------------------------------------------------ run
+_G = {}
+
+
+def init(poses, views): _G['poses'] = poses; _G['views'] = views
+
+
+def body_path(addon, slug): return os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
+
+
+def one(job):
+    slug, addon, out = job
+    try:
+        _tex.clear()
+        dm = dmx9.DMX.load(body_path(addon, slug))
+        nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
+        parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
+        sheet(parts, _G['poses'], os.path.join(out, slug + '_cs2.png'), '%s - posed by CS2\'s own clips (joint positions from the clip)' % slug, _G['views'])
+        return slug, ''
+    except Exception as e: return slug, repr(e)[:300]
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) < 2: print(__doc__); sys.exit(2)
+    opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
+    addon, out = a[0], a[1]
+    os.makedirs(out, exist_ok=True)
+    views = tuple(opt('--views', 'front,side').split(','))
+    poses = load_poses()
+    if '--stock' in a:
+        tpl = os.environ.get('PM_TEMPLATE', r'C:\source1\playermodels\template')
+        f = next(os.path.join(tpl, x) for x in os.listdir(tpl) if x.endswith('_thirdperson_body.dmx'))
+        dm = dmx9.DMX.load(f)
+        grey = (np.array([[[150, 150, 150, 255]]], np.uint8), None, False)
+        parts = [meshes(f, addon, grey, k) for k in range(len([e for e in dm.elements if e.type == 'DmeMesh']))]
+        init(poses, views); sheet(parts, poses, os.path.join(out, 'stock_cs2.png'), 'stock agent (template) - posed by CS2\'s own clips', views)
+        print(os.path.join(out, 'stock_cs2.png')); return
+    ids = (opt('--models') or open(opt('--list')).read().replace('\n', ',')).split(',')
+    ids = [i.strip() for i in ids if i.strip()]
+    fresh = lambda s: os.path.exists(os.path.join(out, s + '_cs2.png')) and os.path.getmtime(os.path.join(out, s + '_cs2.png')) > os.path.getmtime(body_path(addon, s))
+    todo = [i for i in ids if os.path.exists(body_path(addon, i)) and ('--force' in a or not fresh(i))]
+    print('%d models, %d to draw' % (len(ids), len(todo)), flush=True)
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    t, bad = time.time(), 0
+    with ProcessPoolExecutor(int(opt('--jobs', 8)), initializer=init, initargs=(poses, views)) as ex:
+        for n, f in enumerate(as_completed([ex.submit(one, (s, addon, out)) for s in todo]), 1):
+            slug, why = f.result()
+            if why: bad += 1; print('FAILED %s: %s' % (slug, why), flush=True)
+            elif n % 25 == 0 or n == len(todo): print('%d/%d drawn (%.0f s)' % (n, len(todo), time.time() - t), flush=True)
+    print('done: %d drawn, %d failed' % (len(todo) - bad, bad))
+
+
+if __name__ == '__main__':
+    main()

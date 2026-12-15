@@ -478,3 +478,9 @@ big generated town map and was checked in CS2 there; not yet seen in our maps.
 | Emissive window cards: glow 14 is blinding white; a card set back in a recess is black under baked light. | Glow about 2.5; keep the card emissive. |
 | A generator gives a different result on every run. | No loops over sets (or run with `PYTHONHASHSEED=0`), seeded randomness, comments on their own line (an inline `#` once emptied a map). |
 | A light bake and a game holding a big map at once fill 32 GB. | Close the game before a full bake. |
+
+## Player model animations set joint positions, not just rotations (15 Dec 2026)
+A custom player model's own joint positions in its bind pose don't survive: CS2's (world model) animations put every joint where the
+stock agent has it, as Source 1 animations do. A mesh bound at different joints stretches by the difference (necks pulled to agent
+length, upper backs caved). Fit the mesh to the agent's joints instead, spreading the length differences along long bones
+([gmod-playermodels.md](../creation/gmod-playermodels.md), mode `warp`).

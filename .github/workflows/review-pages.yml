@@ -1,0 +1,42 @@
+# Publishes a player model review kit (create/playermodels/compare_kit.py) as the repo's GitHub Pages site.
+# The kit's pictures are too big for git: they live as a zip on a pre-release; this unpacks it and deploys it.
+# Run by hand: Actions > review-pages > Run workflow (release tag and zip name).
+name: review-pages
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release holding the kit zip
+        default: review-warp-2026-12-15
+      asset:
+        description: kit zip name (unzips to one folder holding index.html)
+        default: playermodels_review_warp.zip
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Fetch the kit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p "${{ inputs.asset }}"
+          unzip -q "${{ inputs.asset }}" -d kit
+          dir=$(dirname "$(find kit -name index.html | head -1)")
+          mkdir site && mv "$dir"/* site/ && touch site/.nojekyll
+          du -sh site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

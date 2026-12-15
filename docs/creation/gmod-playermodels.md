@@ -309,6 +309,52 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
   - **Shoulder blend** (`SHOULDER_BLEND` 7 u): torso vertices near a moved shoulder follow the arm's move, fading out.
   - Neck and head stay on CS2's joints (own neck joints stretched the NCR ranger's neck); torso recentring as before.
   - Rejected in game: everything on own joints (hands converge in front of the chest), the head snapped onto CS2's head joint.
+- **Mode `gmod` (15 Dec 2026, skink52 in game: "we want them to look exactly as they do on GMod"):** every joint on the model's own
+  position (pelvis, spine, neck, head, arms, legs), one uniform scale, and the clavicle not turned to CS2's clavicle direction, so the
+  shoulders stay as modelled. No arm snap onto CS2's shoulders, no shoulder blend, no torso recentring, no hand rescale. What it fixes,
+  from skink52's screenshots: necks stretched and bulging at the back (`own` kept neck and head on CS2's joints, 2.5-4 u from the
+  model's, so the head turned about the wrong pivot), shoulders dropped or sloped (Lara: the clavicle turned onto CS2's) and bulgy
+  (Agent Smith: arms moved 1.4 u out onto CS2's shoulders, the 7 u shoulder blend dragging the torso with them, hands enlarged 1.2x).
+  CS2's world model graph has hand IK (`flHandIK`, `WPN_DISABLE_HAND_IK`) and foot IK, which should keep the hands on the gun with
+  the model's own arms; `ownall` was turned down on 6 Nov because the hands met in front of the chest, so check that in game.
+  **In game the same day it failed:** necks were pulled up to an agent's neck length and Robotnik's upper back caved in.
+- **CS2's animations set every joint's position, not only its turn** (15 Dec 2026, skink52's screenshot with `gmod`-mode models): a
+  model's own joint positions in the bind pose are overridden by the agent's, like Source 1 animations without the proportion trick,
+  and there is no per-model retarget setting. So a mesh bound at its own joints is stretched or squashed by the difference at
+  every joint. The 6 Nov skeleton test (knees 8 u lower) didn't show it: the knee crease follows the joint either way. Every own-joint
+  mode (`own` legs, `ownall`, `ownarms`, `gmod`) has this in game, and their previews, which pose the model's own joints, can't show it.
+- **Mode `warp`** (15 Dec 2026): CS2's joints in the bind pose (what the game uses anyway) and the mesh reshaped onto them. Each
+  joint's move is solved together: a joint wants its full move (`WARP_PIVOT`: hands, fingers, elbows, knees strongly; neck and head
+  weakly), a bone wants both ends to move alike (`WARP_STIFF` / length: the neck resists stretching most), the soles hold their height
+  (`WARP_FLOOR`: CS2's ankles are lower than thick GMod boots). Length differences spread over the spine and limbs; what's left is a
+  pivot a little off the model's crease (Robotnik: head 3.4 u, the rest under 2.5 u; report `joint_offsets`, `warp_move`). The scale
+  is fitted from the floor up (the centred fit made Robotnik 5 u too tall). Previews pose CS2's own joints, as the game does.
+  Faith Connors, Lara Croft, Agent Smith and Doctor Robotnik rebuilt this way, compiled, **not seen in game**.
+- **`cs2view.py`: the game's own posing, offline** (15 Dec 2026): CS2's world-model clips (rifle idle, crouch walk, knife run, in air,
+  pistol and knife idle; `worldmodel.vnmskel_c` and the `.vnmclip_c` decoded from pak01 at run time) set every joint's turn and position,
+  and the compiled body DMX is skinned to them: `<slug>_cs2.png`, front and side. It reproduced skink52's in-game screenshot (the
+  `gmod`-mode Robotnik's stretched neck) and shows the `warp` build without it, so skin checks no longer need the server. Not covered:
+  the engine's hand/foot IK, aim layers and constraint-driven bones (twist bones come from the clip as they are). `pipeline.py` runs it
+  for every model it converts; the review page shows it. `--stock` draws the template agent (the decoding check).
+  The aim layer is approximated by two extra poses (look up, look down + left: the turn spread over spine_1..3 and the neck).
+- **Trial rebuild beside the library** (15 Dec 2026): `PM_OUT=<other folder> PM_TAG=warp PM_MODE=warp pipeline.py ... --no-preview`
+  converts every chosen model in one mode without touching the library or its reports (`reports_warp/`). `cs2view.py` draws both builds
+  into `<work>/compare/old|new/`; `review.py --compare warp --serve` puts them side by side with a fifth verdict (old build better), and
+  `compare_kit.py` makes the same as a browser-only kit for another reviewer (verdicts come back as JSON: `review.py --import`).
+  The full warp run (all 1586) went to `E:\offload\playermodels_warp`, kit on a pre-release of the private slime-mg-models repo.
+- **Spine skin by what the mesh carries** (15 Dec 2026): a rig with all four spine bones whose mesh uses only some of them
+  (Robotnik: Spine and Spine2) left CS2's spine_3 turning nothing (his upper back caved in, in game). The spine spread now looks at
+  the weights, not the bone list. And triangles wound against their own normals are turned round (Robotnik's boots: 47%).
+  Not explained yet: limbs vanishing from some angles and a foot snapping toe-down in skink52's clip (Faith, knife out, in the air).
+- **Translucent hair -> alpha test** (`TRANSLUCENT_TO_TEST`): CS2 doesn't sort a translucent mesh's own triangles, so `$translucent`
+  hair with back faces showed the far side through the near side (Faith). Materials named hair/lash/brow/fur/beard/ponytail/..., or
+  whose alpha is at least 85% fully on or off, become `F_ALPHA_TEST` at 0.5; soft see-through layers and glass stay translucent.
+- **Manual fit review before repackaging** (`review.py`): every changed model is queued (`--slugs`, `--batch`, `--mode`), reviewed on
+  a local page (`--serve`, http://127.0.0.1:8765: GMod reference beside the new bind pose, pose sheet, hands, first person) with one of
+  four verdicts, keys 1-4: good fit / bad fit, redo / bad fit from the model type, usable / bad fit from the model type, unusable.
+  Verdicts in `<work>/review/verdicts.json`; one older than the model's last conversion counts as not reviewed. `--check` must pass
+  (all reviewed, none to redo) before the model library is repackaged; `--apply` drops the unusable ones from the catalog and notes
+  the usable ones (`fit_note`).
 - **Pose sheets:** every model's previews include `<slug>_poses.png`: CS2's shooting pose, a running stride, a deep crouch, arms
   raised overhead (shoulders, armpits) and a body twist with the head turned (neck), textured, in one fixed frame (`poses.py`).
 - **Backup:** the library as it was before the 6 Nov shoulder-fix reconversion (content + game addon, reports) is on

@@ -739,7 +739,8 @@
    "possible_dupes": [
     "agent_smith_2",
     "matrix_neo"
-   ]
+   ],
+   "mode": "warp"
   },
   {
    "id": 3485116477,
@@ -1232,7 +1233,8 @@
    "possible_dupes": [
     "rottr_lara_croft_leather",
     "lara_croft_2"
-   ]
+   ],
+   "mode": "warp"
   },
   {
    "id": 271967400,
@@ -1242,7 +1244,8 @@
    "batch": 4,
    "slug": "faith_connors",
    "mdl": "models/player/faith.mdl",
-   "name": "Faith Connors (Mirror's Edge)"
+   "name": "Faith Connors (Mirror's Edge)",
+   "mode": "warp"
   },
   {
    "id": 905397141,
@@ -15625,7 +15628,8 @@
    "batch": 10,
    "slug": "doctor_robotnik",
    "mdl": "models/sonicthemovie/characters/doctorrobotnikpm.mdl",
-   "name": "Doctor Robotnik"
+   "name": "Doctor Robotnik",
+   "mode": "warp"
   },
   {
    "id": 2616803370,

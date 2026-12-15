@@ -69,6 +69,12 @@ OWN_PARTS = ('leg_', 'ankle_', 'ball_')                     # own-joints mode: o
                                                              # (in game 6 Nov: own arms broke weapon poses, own neck stretched)
 ARM_KEEP_HEIGHT = True   # own mode: arms keep the model's shoulder height (CS2's arm joints raised/lowered to it)
 SHOULDER_BLEND = 7.0     # u: torso vertices this close to a snapped shoulder follow the arm's snap (fading out); 0 = off
+# warp mode: how strongly each joint wants its full move onto CS2's joint (prefix match, first wins) and how stiff a bone is per unit length
+WARP_PIVOT = {'finger': 40.0, 'hand': 40.0, 'arm_lower': 30.0, 'arm_upper': 20.0, 'ankle': 4.0, 'ball': 4.0, 'leg_lower': 30.0, 'leg_upper': 20.0,
+              'pelvis': 20.0, 'spine_0': 3.0, 'spine_1': 1.0, 'spine_2': 1.0, 'spine_3': 2.0, 'clavicle': 1.0, 'neck_0': 0.3, 'head_0': 0.6, 'default': 1.0}
+WARP_STIFF = 8.0
+WARP_FLOOR = 200.0      # CS2's ankles sit lower than most GMod models' (thick soles): following them down would sink the soles into the floor
+TRANSLUCENT_TO_TEST = True   # translucent hair/lashes and near-binary alpha -> alpha test (CS2 draws translucent hair see-through)
 HEAD_SNAP = False         # True: the head moves onto CS2's head joint (no sideways neck drag, ~4 u longer neck). Off: skink52 keeps the model's own head (6 Nov)
 GMOD_PLAYER_COLOR = (0.24, 0.34, 0.41)   # GMod's default player colour (PlayerColor proxy), baked into tint-masked textures
 HEAD_HITBOX_MIN = 1.0      # a head this close to a stock agent's keeps the stock head/neck hit boxes exactly (skink52, 6 Nov)
@@ -287,7 +293,11 @@ class Converter:
         """rigid (default): pieces keep their own lengths and shape; fit: pieces stretched onto CS2's bone lengths (old method)"""
         self.mode = mode
         if mode == 'own': return self.transforms_rigid(own=True)
-        if mode in ('ownall', 'ownarms'): self.own_all = True; self.cs2_arms = mode == 'ownarms'; return self.transforms_rigid(own=True)
+        if mode in ('ownall', 'ownarms', 'gmod', 'warp'):
+            self.own_all = True; self.cs2_arms = mode == 'ownarms'
+            self.keep_clavicle = mode in ('gmod', 'warp')     # shoulders as modelled (the clavicle isn't turned to CS2's)
+            self.warp = mode == 'warp'
+            return self.transforms_rigid(own=True)
         return self.transforms_rigid() if mode == 'rigid' else self.transforms_fit()
 
     def rotations(self, spine=False):
@@ -309,7 +319,11 @@ class Converter:
                                  (f'{l}_forearm', f'{l}_hand', f'arm_lower_{s}', f'hand_{s}'),
                                  (f'{l}_thigh', f'{l}_calf', f'leg_upper_{s}', f'leg_lower_{s}'),
                                  (f'{l}_calf', f'{l}_foot', f'leg_lower_{s}', f'ankle_{s}')):
-                if self.has(a) and self.has(b): R[a] = arc(d(a, b), unit(J(cb) - J(ca)))
+                if self.has(a) and self.has(b):
+                    # gmod mode: the clavicle stays as modelled. Turning it onto CS2's clavicle direction raised or dropped the
+                    # shoulders (Lara's sloped, Agent Smith's hunched: skink52 in game, 15 Dec 2026); CS2's animations turn it
+                    # about its own joint either way.
+                    R[a] = np.eye(3) if (a.endswith('_clavicle') and getattr(self, 'keep_clavicle', False)) else arc(d(a, b), unit(J(cb) - J(ca)))
             outer = next((k for k in (4, 3, 2) if self.has(f'{l}_finger{k}')), None)   # 3-finger rigs have no ring/pinky
             have_f = self.has(f'{l}_finger1') and outer is not None
             latcs = J(f'finger_index_0_{s}') - J('finger_%s_0_%s' % (FINGERS.get(outer, 'pinky'), s))
@@ -373,6 +387,9 @@ class Converter:
         Q = np.array([fk(1.0)[n]['pcs'] for n in fit]); P = np.array([J(VB2CS[n]) for n in fit])
         Qc, Pc = Q - Q.mean(0), P - P.mean(0)
         sc = float((Qc * Pc).sum() / (Qc * Qc).sum())           # least-squares uniform scale
+        if getattr(self, 'warp', False):     # warp: the feet stay on the floor, so heights are fitted from the floor (z not centred)
+            Qf, Pf = Qc.copy(), Pc.copy(); Qf[:, 2], Pf[:, 2] = Q[:, 2], P[:, 2]
+            sc = float((Qf * Pf).sum() / (Qf * Qf).sum())
         if getattr(self, 'fixed_scale', None): sc = float(self.fixed_scale)       # catalog "scale": the model's own size kept
         own_all = getattr(self, 'own_all', False)
         tr = fk(sc)
@@ -589,6 +606,8 @@ class Converter:
                 V[sel] += W[sel, k:k + 1] * self.move(V0[sel], t, g)
                 N[sel] += W[sel, k:k + 1] * (N0[sel] @ t['R'].T)
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+        if getattr(self, 'warp', False):
+            V = V + self.warp_displacement(V, W, B)
         # Shoulder blend: the arm moved onto CS2's shoulder as one piece, but chest, trap and armpit vertices skinned to the torso
         # stayed put, so the skin between stretched or caved in (skink52, in game: the NCR ranger's traps, Rogue's armpit). Torso
         # vertices near the shoulder follow the arm's move, fading to nothing SHOULDER_BLEND u away; joints and weapon poses as before.
@@ -614,12 +633,100 @@ class Converter:
             weights.append(sorted(acc.items(), key=lambda x: -x[1])[:3])
         return used, remap, V, N, weights
 
+    # -------------------------------------------------- warp mode: CS2's joints, the mesh reshaped smoothly onto them
+    # CS2's animations set every joint's position as well as its turn (skink52 in game, 15 Dec 2026: with the model's own joints in
+    # the bind pose, Agent Smith's and Robotnik's necks were pulled up to an agent's neck length and Robotnik's upper back caved in).
+    # So the bind pose keeps CS2's joints and the mesh is moved so its joints sit on them. Each joint's move is solved together
+    # (least squares): a joint wants its full move onto CS2's (WARP_PIVOT: limbs strongly, neck and head weakly), each bone wants
+    # its two ends to move alike (WARP_STIFF / bone length: short bones like the neck resist stretching hardest). The length
+    # differences spread along the long bones (spine, limbs) instead of piling into the neck or a shoulder; what's left is a pivot
+    # a little off the model's crease. Every vertex moves with its bones, interpolated along each bone.
+    MAIN_CHILD = {'pelvis': 'spine', 'spine': 'spine1', 'spine1': 'spine2', 'spine2': ('spine3', 'spine4', 'neck1'), 'spine3': ('spine4', 'neck1'),
+                  'spine4': 'neck1', 'neck1': 'head1'}
+
+    def warp_targets(self):
+        J = self.t.J
+        keys, seen = [], set()
+        for n, t in self.tr.items():
+            cs = VB2CS.get(n)
+            if cs and cs not in seen and cs in self.t.W: keys.append(n); seen.add(cs)
+        idx = {n: i for i, n in enumerate(keys)}
+        P = np.array([self.tr[n]['pcs'] for n in keys]); D = np.array([J(VB2CS[n]) for n in keys]) - P
+        child = {}
+        for n in keys:
+            c = self.MAIN_CHILD.get(n)
+            if c is None:
+                l = n[:2]
+                c = {'clavicle': 'upperarm', 'upperarm': 'forearm', 'forearm': 'hand', 'hand': 'finger2', 'thigh': 'calf', 'calf': 'foot',
+                     'foot': 'toe0'}.get(n[2:])
+                c = l + c if c else None
+                if c is None and 'finger' in n and len(n) == len(l) + 7: c = n + '1'
+                elif c is None and 'finger' in n and n[-1] == '1' and len(n) == len(l) + 8: c = n[:-1] + '2'
+                if n.endswith('_hand') and l + 'finger2' not in idx: c = l + 'finger1'
+            for cc in (c if isinstance(c, tuple) else (c,)):
+                if cc in idx: child[n] = cc; break
+        k = len(keys); A = np.zeros((k, k)); b = np.zeros((k, 3))
+        for n, i in idx.items():
+            a = WARP_PIVOT.get(VB2CS[n], WARP_PIVOT['default'])
+            for pre, v in WARP_PIVOT.items():
+                if VB2CS[n].startswith(pre) and pre != 'default': a = v; break
+            A[i, i] += a; b[i] += a * D[i]
+        segs = [(idx[n], idx[c]) for n, c in child.items()]
+        for n in ('l_clavicle', 'r_clavicle', 'l_thigh', 'r_thigh'):       # side chains hang off the spine / pelvis
+            par = {'l_clavicle': 'spine4', 'r_clavicle': 'spine4', 'l_thigh': 'pelvis', 'r_thigh': 'pelvis'}[n]
+            par = par if par in idx else next((x for x in ('spine3', 'spine2') if x in idx), None) if n.endswith('clavicle') else par
+            if n in idx and par in idx: segs.append((idx[par], idx[n]))
+        for i, j in segs:
+            w = WARP_STIFF / max(1.0, float(np.linalg.norm(P[j] - P[i])))
+            A[i, i] += w; A[j, j] += w; A[i, j] -= w; A[j, i] -= w
+        E = np.zeros((k, 3))
+        for ax in range(3):            # the soles stay on the floor: ankles and balls of the feet hold their height (WARP_FLOOR)
+            Aa, ba = A.copy(), b[:, ax].copy()
+            if ax == 2:
+                for n, i in idx.items():
+                    if VB2CS[n].startswith(('ankle', 'ball')): Aa[i, i] += WARP_FLOOR
+            E[:, ax] = np.linalg.solve(Aa, ba)
+        self.warp_info = dict(keys=keys, idx=idx, P=P, E=E, child=child)
+        self.warp_residual = {VB2CS[n]: round(float(np.linalg.norm(D[i] - E[i])), 2) for n, i in idx.items()}
+        self.warp_move = {VB2CS[n]: round(float(np.linalg.norm(E[i])), 2) for n, i in idx.items()}
+        return self.warp_info
+
+    def warp_displacement(self, V, W, B):
+        wi = self.warp_targets(); idx, P, E, child = wi['idx'], wi['P'], wi['E'], wi['child']
+        name_of = {id(t): n for n, t in self.tr.items()}
+        out = np.zeros_like(V)
+        for k in range(3):
+            for bi in np.unique(B[:, k]):
+                sel = (B[:, k] == bi) & (W[:, k] > 0)
+                if not sel.any(): continue
+                n = name_of.get(id(self.tr_by_bone[bi]))
+                if n not in idx:          # helper bones ride their main bone; anything unmapped its nearest mapped parent
+                    n = next((x for x in idx if VB2CS.get(x) == self.cs_by_bone[bi]), None)
+                if n is None: continue
+                i = idx[n]
+                if n in child:
+                    j = idx[child[n]]; ax = P[j] - P[i]; L2 = max(1e-9, float(ax @ ax))
+                    tt = np.clip((V[sel] - P[i]) @ ax / L2, 0, 1)[:, None]
+                    d = E[i] * (1 - tt) + E[j] * tt
+                else:
+                    d = np.broadcast_to(E[i], (int(sel.sum()), 3))
+                out[sel] += W[sel, k:k + 1] * d
+        return out
+
     def spine_spread(self, acc, x):
         """A rig with fewer spine bones than CS2's four (Riot: Spine1/Spine2) leaves spine_1/spine_2 unskinned: CS2's poses turn the
         body there, so the whole twist lands at one crease (Neeko's waist folded in the shooting pose). Such a rig's spine skin is
         spread over spine_0..spine_3 by height (linear between the two joints either side). Rigs with all four are left alone."""
         if getattr(self, '_spine_full', None) is None:
-            self._spine_full = all(self.has(n) for n in ('spine', 'spine1', 'spine2'))
+            # by the skin the mesh actually carries, not the bones the rig has: Robotnik's rig has all four but his mesh is weighted to
+            # Spine and Spine2 only, so CS2's spine_3 turned nothing and his upper back caved in (skink52, in game, 15 Dec 2026)
+            m, carried = self.m, {}
+            for k in range(m.B.shape[1]):
+                for bi in np.unique(m.B[:, k]):
+                    cs = self.cs_by_bone.get(bi) if isinstance(self.cs_by_bone, dict) else self.cs_by_bone[bi]
+                    if cs: carried[cs] = carried.get(cs, 0) + float(m.W[m.B[:, k] == bi, k].sum())
+            tot = sum(carried.get(j, 0) for j in ('spine_0', 'spine_1', 'spine_2', 'spine_3')) or 1.0
+            self._spine_full = all(carried.get(j, 0) / tot > 0.04 for j in ('spine_0', 'spine_1', 'spine_2', 'spine_3'))
         if self._spine_full: return
         js = ['spine_0', 'spine_1', 'spine_2', 'spine_3']
         w = sum(acc.pop(j) for j in js if j in acc)
@@ -774,6 +881,16 @@ def write_material(tex, cd, roots, out, slug, maxtex, log):
         log('   ! %s: no base texture found (%s), flat grey' % (tex, 'no vmt' if rel is None else shader))
     alphatest = prm.get('$alphatest', '0').strip('"') == '1'
     translucent = glass or prm.get('$translucent', '0').strip('"') == '1'
+    if translucent and not glass and not alphatest and TRANSLUCENT_TO_TEST:
+        # CS2 doesn't sort a translucent mesh's own triangles (Source mostly got away with it), so translucent hair with back faces
+        # showed the scalp and the far side through the near side (Faith's hair, skink52 in game 15 Dec 2026). Hair, lashes, fur and
+        # any texture whose alpha is nearly all on/off become alpha-tested (solid, no sorting); soft see-through layers stay translucent.
+        a8 = col[..., 3]
+        onoff = float(((a8 < 16) | (a8 > 239)).mean())
+        if re.search(r'hair|lash|brow|fur|beard|bang|fringe|feather|ponytail|braid', base_name) or onoff >= 0.85:
+            alphatest, translucent = True, False
+            prm = dict(prm); prm.setdefault('$alphatestreference', '0.5')
+            info['translucent_to_test'] = round(onoff, 2)
     nocull = prm.get('$nocull', '0').strip('"') == '1'
     lines = ['// GMod material %s (%s)' % (tex, shader), 'Layer0', '{']
     cutout = alphatest or translucent
@@ -823,6 +940,17 @@ def write_dmx(tpl, path, name, V, N, cuv, mats, sets, weights, joints=None):
         agree += int(np.sign((np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) * n).sum(1)).sum())
     flipped = agree < 0
     if flipped: sets = [np.asarray(f)[:, [0, 2, 1]] for f in sets]
+    # then triangle by triangle: one wound against its own corners' normals faces inward. GMod lights by the normals (and $nocull
+    # draws it anyway); CS2 culls it, or with F_RENDER_BACKFACES lights it as a back face (Robotnik's boots: 47% of them, 15 Dec 2026)
+    out = []
+    for faces in sets:
+        f = np.asarray(faces)
+        if len(f):
+            p = V[f]; n = N[f].sum(1)
+            bad = (np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]) * n).sum(1) < 0
+            if bad.any(): f = f.copy(); f[bad] = f[bad][:, [0, 2, 1]]
+        out.append(f)
+    sets = out
     UV = np.asarray(cuv, float)
     tan = np.zeros((len(V), 3))
     for faces in sets:
@@ -1088,13 +1216,14 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     conv = Converter(m, t, log)
     conv.fixed_scale = scale
     conv.transforms(mode)
-    if mode in ('own', 'ownall', 'ownarms'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
+    if mode in ('own', 'ownall', 'ownarms', 'gmod'):        # CS2's joints move to the model's own (skin weights, checks, previews, the DMX)
         t = own_template(t, conv.own_joints); conv.t = t
     meshes = m.default_meshes(choices)
     if drop:                                        # catalog "drop_materials": whole layers left out (A.B.A's second full-body mesh for faint lines)
         low = {d.lower() for d in drop}
         meshes = [me for me in meshes if m.textures[m.skins[0][me['material']] if me['material'] < len(m.skins[0]) else me['material']].lower() not in low]
     used, remap, V, N, weights = conv.convert_mesh(meshes)
+    if mode == 'warp': conv.joint_offsets = conv.warp_residual       # what's left after the reshape: pivots off the model's creases
     # fit checks against a stock agent body: chest depth and hands in CS2's preview pose
     chest_t = t.chest(); chest_m = t.chest(V) or chest_t      # no chest mesh: no chest check
     hands = t.hands_in_torso(V, weights)
@@ -1105,7 +1234,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     for side in 'LR':
         if hands[side] is not None and hands[side] > HAND_WARN:
             warnings.append('hand_%s inside the torso in the CS2 preview pose (chest surface %.1f u in front of the wrist)' % (side, hands[side]))
-    far = {j: d for j, d in (getattr(conv, 'joint_offsets', None) or {}).items() if j.startswith(('arm_', 'leg_', 'hand_', 'ankle_')) and d > LIMB_WARN and mode not in ('own', 'ownall', 'ownarms')}
+    far = {j: d for j, d in (getattr(conv, 'joint_offsets', None) or {}).items() if j.startswith(('arm_', 'leg_', 'hand_', 'ankle_')) and d > LIMB_WARN and mode not in ('own', 'ownall', 'ownarms', 'gmod')}
     if far: warnings.append('skeleton does not match CS2 (limb joints more than %.0f u off: %s): CS2 will bend the limbs away from the joints of the model'
                             % (LIMB_WARN, ', '.join('%s %.1f' % kv for kv in sorted(far.items()))))
     fingers = finger_fit(t, V, weights)
@@ -1143,7 +1272,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     else: n_sub = 0
     d = os.path.join(out, MODEL_DIR, slug); os.makedirs(d, exist_ok=True)
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
-                              joints=t.W if mode in ('own', 'ownall', 'ownarms') else None)
+                              joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') else None)
     if os.environ.get('GMOD_STATIC_DUMP'):   # the skinned mesh and its skeleton as a pickle: a posed static prop is made from it (IRONFRAME tools/hangar_crew.py)
         import pickle
         pickle.dump(dict(slug=slug, V=V, N=N, UV=np.asarray(UV, float), mats=mats, sets=[np.asarray(f) for f in sets], weights=weights, texs=[texs[k] for k in names],
@@ -1154,11 +1283,11 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         if not os.path.exists(os.path.join(sh, dst)): shutil.copy(t.file(sfx), os.path.join(sh, dst))
     txt = open(t.vmdl, encoding='utf-8').read()
     hd, hhow = head_hitbox_shift(conv, t, V, weights)
-    if mode in ('ownall', 'ownarms'): hd = np.zeros(3); hhow = 'ownall: the head capsule rides head_0 (the model\'s own head joint)'
+    if mode in ('ownall', 'ownarms', 'gmod'): hd = np.zeros(3); hhow = 'ownall: the head capsule rides head_0 (the model\'s own head joint)'
     if mode == 'ownall':                 # every joint the model's own (yordles, odd shapes): capsules ride their bones, sized to the body
         k_all = float(np.clip(t.J('head_0')[2] / max(1e-6, t.stock.J('head_0')[2]), 0.25, 1.5))
         txt = scale_all_capsules(txt, k_all)
-    if mode in ('own', 'ownarms'):                    # limb capsules stretched to the model's own limb lengths
+    if mode in ('own', 'ownarms', 'gmod'):            # limb capsules stretched to the model's own limb lengths
         for b, c in LIMB_SEGMENTS.items():
             k = np.linalg.norm(t.J(c) - t.J(b)) / max(1e-6, np.linalg.norm(t.stock.J(c) - t.stock.J(b)))
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
@@ -1185,7 +1314,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     rep = {'slug': slug, 'source_mdl': m.name, 'mdl_version': m.version, 'vertices': int(len(V)),
            'triangles': int(sum(len(s) for s in sets)), 'materials': infos, 'source_height': round(conv.height, 1),
            'source_eye_height': round(conv.height_head, 1), 'scale': round(conv.girth, 3), 'yaw_turned_deg': round(-conv.yaw_deg, 1),
-           'mode': mode, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
+           'mode': mode, 'warnings': warnings, 'twist_subdivided_tris': n_sub, 'finger_fit': fingers, 'head_hitbox_shift': [round(float(x), 2) for x in hd], 'head_hitbox_from': hhow, 'hitbox_fit': hit, 'chest_front_vs_stock': round(extra, 2), 'chest_shift': round(getattr(conv, 'chest_shift', 0.0), 2), 'hands_in_torso': hands, 'joint_offsets': getattr(conv, 'joint_offsets', None), 'warp_move': getattr(conv, 'warp_move', None), 'hand_scale': getattr(conv, 'hand_scale', None), 'bones_following_parent': conv.unknown, 'winding_flipped': bool(flipped),
            'vmdl': '%s/%s/%s.vmdl' % (MODEL_DIR, slug, slug)}
     if preview:
         from preview import render

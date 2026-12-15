@@ -1,5 +1,6 @@
 """Batch: every chosen catalog item -> downloaded, extracted, converted to a CS2 player model, previewed, compiled, reported.
 
+env: PM_OUT (content addon), PM_TAG (reports_<tag>/, preview_<tag>/), PM_MODE (every item in this mode, e.g. warp: a trial run)
 usage: python3 -I pipeline.py <catalog.json> [--only slug,slug] [--batch=N] [--no-download] [--no-preview] [--compile] [--rc <exe>]
                               [--jobs N] [--timeout S]
 
@@ -9,6 +10,8 @@ Writes (paths from the catalog's "paths" block):
   <work>/reports/<slug>.json and summary.md  (sizes, scale, materials, missing textures, compile result)
 Mode per model: the catalog's "mode", else 'own' (the model's own leg joints; arms, torso and head on CS2's), or 'rigid' for
 "fun": true models (cartoon feet came out wrong with own legs; skink52's in-game check, 6 Nov 2026).
+'gmod' (15 Dec 2026, under test): every joint the model's own and the shoulders as modelled; changed models go through review.py
+before the library is repackaged.
 Every converted vmdl gets the stock agent's ragdoll body markup (ragdoll_fix.py; without it the body flies off on death).
 Prints one progress line per step; each model is independent (a failure is reported and the batch carries on).
 --jobs N: N models at once, each in its own process (the converter is single-threaded: a 6-core PC ran 6 at ~60% CPU, 3-4x faster),
@@ -97,8 +100,10 @@ def main():
         if a.startswith('--batch='): batch = int(a[8:]) if ',' not in a else None; batches = [int(x) for x in a[8:].split(',')]
         if a == '--rc': rc = args[i + 1]
     items = [it for it in cat['items'] if it.get('chosen') and (not only or it['slug'] in only) and (batches is None or it.get('batch') in batches)]
-    rep_dir = os.path.join(p['work'], 'reports'); os.makedirs(rep_dir, exist_ok=True)
-    prev = None if '--no-preview' in sys.argv else os.path.join(p['work'], 'preview')
+    # a trial run beside the library (PM_TAG=warp: reports_warp/, preview_warp/; with PM_OUT it touches none of the current models)
+    tag = os.environ.get('PM_TAG', ''); sfx = '_' + tag if tag else ''
+    rep_dir = os.path.join(p['work'], 'reports' + sfx); os.makedirs(rep_dir, exist_ok=True)
+    prev = None if '--no-preview' in sys.argv else os.path.join(p['work'], 'preview' + sfx)
     jobs = int(args[args.index('--jobs') + 1]) if '--jobs' in args else 1
     timeout = float(args[args.index('--timeout') + 1]) if '--timeout' in args else 1800.0
     results, loop_items = [], items
@@ -121,7 +126,7 @@ def main():
             print('   converting %s' % it['mdl'], flush=True)
             r = gmod2cs2.convert(os.path.join(root, *it['mdl'].split('/')), slug, roots, tpl, p['out'], it.get('skin', 0),
                                  it.get('bodygroups'), it.get('maxtex', 2048), prev, log=lambda s: print(s, flush=True),
-                                 mode=it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()))
+                                 mode=os.environ.get('PM_MODE') or it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()))
             rep.update(r)
             # stock agent ragdoll mass / damping / joint friction (ragdoll_fix.py): without it the body flies across the room on death
             global RAGDOLL
@@ -164,6 +169,12 @@ def main():
             r['slug'], r['title'], r['workshop'], r['author'], r.get('vertices', ''), r.get('triangles', ''), r.get('scale', ''), jtxt,
             len(r.get('materials', [])), flat, 'OK' if r.get('compile', {}).get('ok') else ('-' if 'compile' not in r else 'FAILED'), r['status']))
     open(os.path.join(rep_dir, 'summary%s.md' % ('_batch%d' % batch if batch else '')), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    if prev:                 # CS2's own clips pose the compiled body DMX as the game does (cs2view.py): <slug>_cs2.png, the skin check
+        import subprocess
+        okd = [r['slug'] for r in results if r['status'].startswith(('ok', 'WARN'))]
+        if okd:
+            subprocess.call([sys.executable, '-I', os.path.join(HERE, 'cs2view.py'), p['out'], prev, '--models', ','.join(okd), '--force',
+                             '--jobs', str(min(8, max(1, len(okd))))])
     if prev: print('contact sheet:', contact_sheet(p['work'], [r['slug'] for r in results if r['status'].startswith(('ok', 'WARN'))], 'contact_sheet' + ('_batch%d' % batch if batch else '')))
     print('\n'.join(lines))
 
