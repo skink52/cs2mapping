@@ -684,8 +684,10 @@ class Converter:
             self.spine_spread(acc, V[i])
             self.back_off_clavicle(acc, V[i])
             weights.append(sorted(acc.items(), key=lambda x: -x[1])[:3])
-        tail_b = np.array([bool(re.search(r'(?i)tail', n)) and not re.search(r'(?i)pony', n) for n in self.names])   # a tail's skin
-        pony_b = np.array([bool(re.search(r'(?i)pony', n)) for n in self.names])     # a ponytail's (Baiken, Samus)
+        hairy = lambda n: re.search(r'(?i)pony|hair|twin|pig_?tail|braid', n)   # "tailhair", "twintail": hair on the head, not a tail on the pelvis (Miku, jiggle review 16 Dec 2026)
+        on_head = np.array([str(self.cs_by_bone[i]).startswith(('head', 'neck')) for i in range(len(self.names))])   # White Rock Shooter's "LtailB" is her twin tails, under the head
+        tail_b = np.array([bool(re.search(r'(?i)tail', n)) and not hairy(n) and not on_head[i] for i, n in enumerate(self.names)])   # a tail's skin
+        pony_b = np.array([bool(re.search(r'(?i)pony', n) or (re.search(r'(?i)tail', n) and (hairy(n) or on_head[i]))) for i, n in enumerate(self.names)])     # a ponytail's (Baiken, Samus, Miku's twin tails)
         self.tail_share = (W * tail_b[B]).sum(1); self.pony_share = (W * pony_b[B]).sum(1)
         self.chain_W, self.chain_B, self.chain_kind = W, B, np.where(tail_b, 'T', np.where(pony_b, 'P', '')).astype(object)
         return used, remap, V, N, weights
@@ -1219,6 +1221,18 @@ def jig_root(chain, r):
 
 
 def jig_settings(chain, r, J=None):
+    """_jig_settings, then the catalog's per-model "jiggle_tune" for this chain (jiggle review 16 Dec 2026): {"<regex on the chain's root bone, or *>":
+    {"stiff": x, "tip": x, "damp": x, "angle": x}} multiplies the stiffnesses, tip mass, damping and every swing limit"""
+    out = _jig_settings(chain, r, J)
+    for k, t in ((J or {}).get('tune') or {}).items():
+        if k != '*' and not re.search(k, (J or {}).get('root_name', '')): continue
+        f = lambda keys, m: [out.__setitem__(x, '%.2f' % (float(out[x]) * m)) for x in keys if x in out]
+        f(('yaw_stiffness', 'pitch_stiffness', 'along_stiffness'), t.get('stiff', 1.0)); f(('tip_mass',), t.get('tip', 1.0))
+        f(('yaw_damping', 'pitch_damping', 'along_damping'), t.get('damp', 1.0)); f(('angle_limit', 'min_yaw', 'max_yaw', 'min_pitch', 'max_pitch'), t.get('angle', 1.0))
+    return out
+
+
+def _jig_settings(chain, r, J=None):
     """a joint's jiggle settings: JIGGLE_ROOT on the first joint of a tail (or of a branch off a hub); the per-joint angle limit shrinks on
     long tails so a whole tail curls at most JIGGLE_CURL degrees, and their damping rises (Ahri's nine-joint tails curled round to her toes
     and were "a bit dramatic when running", skink52 16 Dec 2026; Pur's six-joint tail was "great")"""
@@ -1973,7 +1987,7 @@ def hit_floor(txt, stock_txt):
     return grown(hi), round(hi, 3)
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True):
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -2087,7 +2101,8 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     # ponytails stay as modelled, stiff on the head: the aim joint and the jiggle bone both looked wrong (skink52 in game 16 Dec 2026:
     # "the hair ponytail is no good, i think just keep it stiff as it was at first"). Tails: a jiggle chain (PM_JIGGLE) or the aim joint.
     groups = [('T', getattr(conv, 'tail_share', None), 'pelvis', TAIL_DROOP)]
-    if shadow and JIGGLE and JIGGLE_SWING and swing_ok: groups += swing_groups(conv, t)    # catalog "swing": false keeps hair and capes as modelled
+    if shadow and JIGGLE and jiggle_ok and JIGGLE_SWING:     # catalog "swing": false keeps hair and capes as modelled, but not twin tails named "tail" (they swung as tails before; Miku)
+        groups += [g for g in swing_groups(conv, t) if swing_ok or any(re.search(r'(?i)tail', conv.names[i]) for i in np.nonzero(conv.chain_kind == g[0])[0])]
     for c, ts, host, droop in groups:
         if not (shadow and ts is not None and ((ts > 0.5).sum() >= HAIR_MIN if c == 'T' else (ts > 0.2).sum() >= SWING_MIN) and host in t.W): continue
         VV = np.asarray(V, float); tv = VV[ts > (0.5 if c == 'T' else 0.2)]; hp = t.W[host][1]
@@ -2095,7 +2110,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         d0 = tv.mean(0) - root; d0 = d0 / max(np.linalg.norm(d0), 1e-9)
         back = np.array([d0[0], d0[1], 0.0]); back = back / max(np.linalg.norm(back), 1e-9)
         dr = np.radians(droop); aim = back * np.cos(dr) + np.array([0, 0, -np.sin(dr)])
-        if JIGGLE:      # the source chain kept as gmJ_ joints with a cloth jiggle bone on its root (PM_JIGGLE=1, on trial 16 Dec 2026)
+        if JIGGLE and jiggle_ok:      # catalog "jiggle": false (review fix2 "better without jiggle"); the source chain kept as gmJ_ joints with a cloth jiggle bone on its root (PM_JIGGLE=1, on trial 16 Dec 2026)
             kind = conv.chain_kind; bones = sorted({int(x) for x in np.unique(conv.chain_B[conv.chain_W > 0]) if kind[x] == c})
             chain = []
             for bi in bones:
@@ -2112,7 +2127,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                     have.add(pb); pb = q
             gj = getattr(conv, 'gjig', {})
             jig[c] = {'host': host, 'chain': chain, 'size': float(getattr(conv, 'girth', 1.0)),
-                      'gmod': {x[0]: gj[conv.names[x[0]]] for x in chain if conv.names[x[0]] in gj}}
+                      'gmod': {x[0]: gj[conv.names[x[0]]] for x in chain if conv.names[x[0]] in gj}, 'tune': jiggle_tune or {}, 'root_name': conv.names[chain[0][0]]}
             hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak|twin', conv.names[chain[0][0]]))
             jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':

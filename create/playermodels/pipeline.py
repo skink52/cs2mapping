@@ -126,7 +126,7 @@ def main():
             print('   converting %s' % it['mdl'], flush=True)
             r = gmod2cs2.convert(os.path.join(root, *it['mdl'].split('/')), slug, roots, tpl, p['out'], it.get('skin', 0),
                                  it.get('bodygroups'), it.get('maxtex', 2048), prev, log=lambda s: print(s, flush=True),
-                                 mode=os.environ.get('PM_MODE') or it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()), head_yaw=float(it.get('head_yaw', 0.0)), swing_ok=it.get('swing', True))
+                                 mode=os.environ.get('PM_MODE') or it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()), head_yaw=float(it.get('head_yaw', 0.0)), swing_ok=it.get('swing', True), jiggle_ok=it.get('jiggle', True), jiggle_tune=it.get('jiggle_tune'))
             rep.update(r)
             # stock agent ragdoll mass / damping / joint friction (ragdoll_fix.py): without it the body flies across the room on death
             global RAGDOLL

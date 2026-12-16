@@ -6810,7 +6810,8 @@
    "batch": 9,
    "slug": "ddlc_yuri",
    "mdl": "models/player/ddlc__yuri.mdl",
-   "name": "DDLC__Yuri"
+   "name": "DDLC__Yuri",
+   "jiggle": false
   },
   {
    "id": 2253679214,
@@ -6851,7 +6852,8 @@
    "batch": 9,
    "slug": "re_zero_ram",
    "mdl": "models/maximo/rezero/ram_playermodel.mdl",
-   "name": "Re Zero - Ram"
+   "name": "Re Zero - Ram",
+   "jiggle": false
   },
   {
    "id": 783254539,
@@ -6861,7 +6863,8 @@
    "batch": 9,
    "slug": "re_zero_rem",
    "mdl": "models/maximo/rezero/rem_playermodel.mdl",
-   "name": "Re Zero - Rem"
+   "name": "Re Zero - Rem",
+   "jiggle": false
   },
   {
    "id": 2859700228,
@@ -6871,7 +6874,8 @@
    "batch": 9,
    "slug": "call_of_duty_modern_warf",
    "mdl": "models/bread/cod/characters/milsim/shadow_company.mdl",
-   "name": "Call of Duty Modern Warfare 2019 - Shadow Compan"
+   "name": "Call of Duty Modern Warfare 2019 - Shadow Compan",
+   "jiggle": false
   },
   {
    "id": 1173213662,
@@ -6881,7 +6885,8 @@
    "batch": 9,
    "slug": "astolfo",
    "mdl": "models/cyanblue/fate/astolfo/astolfo.mdl",
-   "name": "Astolfo"
+   "name": "Astolfo",
+   "jiggle": false
   },
   {
    "id": 638229249,
@@ -10480,7 +10485,8 @@
    "batch": 9,
    "slug": "karin_asuka",
    "mdl": "models/player/gpd/karin/female_01.mdl",
-   "name": "Karin Asuka"
+   "name": "Karin Asuka",
+   "jiggle": false
   },
   {
    "id": 3730029277,
@@ -10534,7 +10540,8 @@
    "batch": 9,
    "slug": "closers_tina",
    "mdl": "models/player/closers_tina.mdl",
-   "name": "Closers Tina"
+   "name": "Closers Tina",
+   "jiggle": false
   },
   {
    "id": 1478903778,
@@ -14109,7 +14116,8 @@
    "batch": 10,
    "slug": "unwithered_bonnie",
    "mdl": "models/player/aileri_unwithered_bonnie.mdl",
-   "name": "Unwithered Bonnie"
+   "name": "Unwithered Bonnie",
+   "jiggle": false
   },
   {
    "id": 733881374,
@@ -14119,7 +14127,8 @@
    "batch": 10,
    "slug": "fredbear",
    "mdl": "models/player/aileri_fredbear.mdl",
-   "name": "Fredbear"
+   "name": "Fredbear",
+   "jiggle": false
   },
   {
    "id": 733881374,
@@ -14129,7 +14138,8 @@
    "batch": 10,
    "slug": "unwithered_freddy",
    "mdl": "models/player/aileri_unwithered_freddy.mdl",
-   "name": "Unwithered Freddy"
+   "name": "Unwithered Freddy",
+   "jiggle": false
   },
   {
    "id": 2175750122,
@@ -15785,7 +15795,8 @@
    "batch": 10,
    "slug": "4go_nepgear",
    "mdl": "models/loyalists/hdn/nepgear/nepgear_n04cos00_mp_pm.mdl",
-   "name": "4GO Nepgear [Sailor Uniform]"
+   "name": "4GO Nepgear [Sailor Uniform]",
+   "jiggle": false
   },
   {
    "id": 3781996675,
@@ -16137,7 +16148,8 @@
    "batch": 10,
    "slug": "closers_seulbi_sylvi_lee",
    "mdl": "models/player/closers_sylvi.mdl",
-   "name": "Closers Seulbi (Sylvi) Lee"
+   "name": "Closers Seulbi (Sylvi) Lee",
+   "jiggle": false
   },
   {
    "id": 3580006023,
@@ -16197,7 +16209,8 @@
    "batch": 10,
    "slug": "closers_seulbi_sylvi_lee_2",
    "mdl": "models/player/closers_sylvi_maid.mdl",
-   "name": "Closers Seulbi (Sylvi) Lee Maid"
+   "name": "Closers Seulbi (Sylvi) Lee Maid",
+   "jiggle": false
   },
   {
    "id": 3685998993,
@@ -17946,7 +17959,8 @@
    "fbx": "C:/source1/playermodels/league of legends/gwen.glb",
    "url": "https://modelviewer.lol/model-viewer?id=887000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "jiggle": false
   },
   {
    "id": 0,
@@ -18481,7 +18495,13 @@
    "fbx": "C:/source1/playermodels/league of legends/missfortune.glb",
    "url": "https://modelviewer.lol/model-viewer?id=21000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "jiggle_tune": {
+    "(?i)hair": {
+     "tip": 2.5,
+     "stiff": 0.7
+    }
+   }
   },
   {
    "id": 0,
@@ -18584,7 +18604,8 @@
    "drop_weapons": true,
    "fold_bones": "C_Tail.*",
    "fold_dir": "backdown",
-   "fold_scale": 0.5
+   "fold_scale": 0.5,
+   "jiggle": false
   },
   {
    "id": 0,
@@ -18634,7 +18655,7 @@
    "id": 0,
    "title": "League of Legends - Olaf",
    "author": "Riot Games (export: modelviewer.lol)",
-   "chosen": true,
+   "chosen": false,
    "batch": 12,
    "slug": "lol_olaf",
    "mdl": "lol_olaf.npz",
@@ -18642,7 +18663,8 @@
    "fbx": "C:/source1/playermodels/league of legends/olaf.glb",
    "url": "https://modelviewer.lol/model-viewer?id=2000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "skip_reason": "jiggle review 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 0,
@@ -18672,7 +18694,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "fold_bones": "C_Cape.*",
-   "fold_dir": "down"
+   "fold_dir": "down",
+   "jiggle": false
   },
   {
    "id": 0,
@@ -18792,7 +18815,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "fold_bones": "tail.*",
-   "fold_dir": "back"
+   "fold_dir": "back",
+   "jiggle": false
   },
   {
    "id": 0,
@@ -19179,7 +19203,8 @@
    "note": "League of Legends model: private testing only",
    "drop_weapons": true,
    "mode": "ownall",
-   "scale": 1.25
+   "scale": 1.25,
+   "jiggle": false
   },
   {
    "id": 0,
@@ -20460,7 +20485,8 @@
    "url": "https://gamebanana.com/mods/172015",
    "mode": "ownarms",
    "swing": false,
-   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)"
+   "swing_note": "re-review 16 Dec 2026: as reviewed was better (no swing chains)",
+   "jiggle": false
   },
   {
    "id": "gb405406",
@@ -20486,7 +20512,8 @@
    "mdl": "models/player/custom_player/voikanaa/mirainikki/gasaiyono.mdl",
    "name": "Skin Pack 1: gasaiyono",
    "url": "https://gamebanana.com/mods/171724",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": "gb385084",
@@ -20591,7 +20618,13 @@
    "mdl": "models/player/custom_player/night_fighter/fortnite/kepler/kepler.mdl",
    "name": "Kepler Xenomorph + ARMS (Fortnite)",
    "url": "https://gamebanana.com/mods/365929",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle_tune": {
+    "^bone$": {
+     "stiff": 0.4,
+     "damp": 0.5
+    }
+   }
   },
   {
    "id": "gb171613",
@@ -22762,7 +22795,8 @@
    "slug": "cod_modern_warfare_ghost",
    "mdl": "models/kuma96/codmw/characters/ghost/ghost_pm.mdl",
    "name": "CoD: Modern Warfare - Ghost (Playermodel & NPC)",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": 1253850852,
@@ -23141,7 +23175,14 @@
    "slug": "jinx_arcane",
    "mdl": "models/eradium/jinx.mdl",
    "name": "(COMMISSION) Jinx Arcane (Fortnite) | PM & Ragdoll",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle_tune": {
+    "(?i)braid": {
+     "stiff": 1.8,
+     "tip": 0.6,
+     "angle": 0.5
+    }
+   }
   },
   {
    "id": 1366624470,
@@ -23201,7 +23242,8 @@
    "slug": "ggst_jack_o",
    "mdl": "models/cyanblue/gg/jack_o/jack_o.mdl",
    "name": "Guilty Gear Strive: Jack-O'",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": 3617506218,
@@ -23228,7 +23270,8 @@
    "slug": "ggst_may",
    "mdl": "models/cyanblue/gg/may/may.mdl",
    "name": "Guilty Gear Strive: May",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": 2995093577,
@@ -23297,7 +23340,8 @@
    "mode": "ownarms",
    "drop_materials": [
     "bodyline"
-   ]
+   ],
+   "jiggle": false
   },
   {
    "id": 3591394865,
@@ -23445,7 +23489,8 @@
    "slug": "ggxrd_millia",
    "mdl": "models/player/xrd/milia/milia_p.mdl",
    "name": "Guilty Gear Xrd: Millia Rage",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": 600596739,
@@ -24257,7 +24302,8 @@
    "mdl": "models/player/custom_player/toppiofficial/touhou/seiran_u1.mdl",
    "name": "Seiran - Touhou - Nikumuni",
    "url": "https://gamebanana.com/mods/341424",
-   "mode": "ownarms"
+   "mode": "ownarms",
+   "jiggle": false
   },
   {
    "id": "gb402579",

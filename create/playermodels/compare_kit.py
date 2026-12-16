@@ -27,15 +27,17 @@ from review import VERDICTS, TAGS  # noqa: E402
 # review new fixed versions"): new = fixed, old = the build reviewed (its site/shadow pictures)
 BUILD_LABELS = {None: [['new', 'NEW (trial)'], ['shadow', 'SHADOW (GMod proportions)'], ['old', 'OLD (library)']],
                 'fix1': [['new', 'FIXED (16 Dec: jiggle hair/capes/tails, arm fixes)'], ['old', 'AS REVIEWED (shadow)']],
-                'fix2': [['new', 'JIGGLE (GMod settings, physics simulated: stand, run, stop, turn)'], ['old', 'FIRST REVIEW (shadow)']]}
+                'fix2': [['new', 'JIGGLE (GMod settings, physics simulated: stand, run, stop, turn)'], ['old', 'FIRST REVIEW (shadow)']],
+                'fix3': [['new', 'JIGGLE FIXED (hair that hung from the hips now on the head; per-model tuning)'], ['old', 'AS REVIEWED (jiggle)']]}
 
 
 # per kit tag: the verdict buttons (keys from review.VERDICTS, so --import-github still reads them), the problem boxes and the page's intro.
 # "fix1" (skink52 16 Dec 2026: "update the buttons to better reflect the new options")
-KIT_VERDICTS = {'fix2': {'good': 'Jiggle looks right', 'redo': 'Jiggle wrong - redo (note what)', 'keepold': 'Better without jiggle',
+KIT_VERDICTS = {'fix3': {'good': 'Jiggle looks right', 'redo': 'Jiggle wrong - redo (note what)', 'keepold': 'Better without jiggle',
+                         'unusable': 'Unusable - remove it'}, 'fix2': {'good': 'Jiggle looks right', 'redo': 'Jiggle wrong - redo (note what)', 'keepold': 'Better without jiggle',
                          'unusable': 'Unusable - remove it'}, 'fix1': {'good': 'Fixed - looks good', 'redo': 'Still wrong - redo (note what)', 'keepold': 'As reviewed was better',
                          'unusable': 'Unusable - remove it'}}
-KIT_TAGS = {'fix2': ['jiggle_rest', 'needs_jiggle', 'clipping', 'see_through', 'arms_wrists', 'hands', 'feet'], 'fix1': ['arms_wrists', 'hands', 'neck', 'back', 'feet', 'limbs_spiky', 'see_through', 'clipping', 'jiggle_rest', 'needs_jiggle']}
+KIT_TAGS = {'fix3': ['jiggle_rest', 'needs_jiggle', 'clipping', 'see_through', 'arms_wrists', 'hands', 'feet'], 'fix2': ['jiggle_rest', 'needs_jiggle', 'clipping', 'see_through', 'arms_wrists', 'hands', 'feet'], 'fix1': ['arms_wrists', 'hands', 'neck', 'back', 'feet', 'limbs_spiky', 'see_through', 'clipping', 'jiggle_rest', 'needs_jiggle']}
 KIT_HELP = {None: '''Each model in three builds, all posed by Counter-Strike 2's own animations: <b>NEW</b> (the __TAG__ rebuild, CS2's
 skeleton), <b>SHADOW</b> (keeps the Garry's Mod proportions; the gun rides its visible right hand) and <b>OLD</b> (in the library now). From the top:
 the run loop (drag a picture sideways to turn all three), first-person hands, then crouch, look up, look down and the neck from the side and behind
@@ -47,6 +49,10 @@ build you judged). From the top: the run loop (drag a picture sideways to turn b
 the neck from the side and behind, and the Garry's Mod original. The pictures show swinging parts at rest; how they move is for the in-game
 check. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note when something is wrong. Models whose pictures changed
 most come first.""",
+            'fix3': """The jiggle models changed after your jiggle review: hair named "tail" (twin tails: Miku, White Rock Shooter and others)
+hung from the hips and now hangs from the head; Jinx (Arcane), Miss Fortune and the xenomorph's tail have their own tuning. <b>JIGGLE FIXED</b> is
+the new build, simulated the way the game runs it (stands, runs, stops dead, turns, settles); <b>AS REVIEWED</b> is the jiggle build you judged.
+Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note.""",
             'fix2': """The models with jiggle bones (tails, hair, capes, cloth, and whatever else the GMod author made jiggle), now with
 <b>GMod's own jiggle settings</b> copied over where the model had them (517 models), and settings estimated from GMod's typical ones
 where it didn't. The <b>JIGGLE</b> picture is a physics simulation of the jiggle the way the game runs it: the moving picture stands,
@@ -170,7 +176,7 @@ def main():
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
-    if only and tag == 'fix2':          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
+    if only and tag in ('fix2', 'fix3'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
         only = {s for s in only if multi_jiggle(s)}       # only 1 or a few jiggle bones manually reviewed, just multi bones")
     site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
