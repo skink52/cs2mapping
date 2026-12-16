@@ -519,36 +519,73 @@ depth level. It returns each recorded step's joint turns and the final state, so
   settle, the hang plus demo) into one dispatch (`jig_batch`). The outputs are the same lists of `(pose, {joint: R})` as before.
   Cheap CPU wins taken at the same time: `demo_steps` / `runloop_steps` are built once per worker (the poses are global), `pose_mix` makes
   one batched scipy call per pose pair (25x faster, identical results), and the DMX's joints are read once per model, not per frame.
-- **Fallback.** `--cpu` (or `CS2VIEW_JIG_CPU=1` for the jiggle alone) keeps `JiggleSim`. No OpenGL 4.3, or a skeleton that fails the
-  structure check (an ordinary joint under a gmJ_ joint, a gmJ_ root without a parent, or root parents that read a gmJ_ joint), falls
-  back to the CPU with one line on stderr.
-- **Parity** (`create/playermodels/test_gpujiggle.py`; every recorded joint turn of every run, CPU float64 against GPU float32, 125
-  records per model): scp_5 max 0.008 / mean 0.0002 degrees, Bismarck (flexible hair, static-sag joints, branching) 0.009 / 0.0003,
-  ggst_elphelt (170 gmJ_ joints) 0.007 / 0.00003, hatsune_miku_no_transpar (depth 12, yaw and pitch limits) 0.031 / 0.0003,
-  deathstroke (rigid jiggle_type 0) 0.0008 / 0.00003, jinx_arcane 6.9 / 0.032. Jinx's straps (3.7 u long, tip_mass 63 against springs of
-  100, a 4.5 degree cone) are chaotic during the run and stop: the float64 reference itself moves 0.24 degrees with 1e-12 u of noise
-  added to its tips each substep and 5.8 with 1e-9 u, so no other arithmetic can follow it pointwise; its run GIF differs from the CPU
-  one by 0.012 grey levels per pixel. Three float32 traps were found and fixed on the way (same maths, different arithmetic): positions
-  are kept relative to the model's place in the world (precision no longer falls as it runs off), the joint's x axis is normalised (a
-  1e-7 short axis doubled at each chain level, shrinking scp_5's tail by 3e-5), and the push into the limits is taken from the limited
-  direction, not as a difference of positions (rounding of 1e-5 u in a random direction passed JiggleSim's 1e-9 threshold and the
-  velocity along it was removed: Bismarck's 217 u flexible hair was 16 degrees off).
-- **Speed.** The jiggle runs alone (all seven of a model's runs, 125 records): scp_5 14.4 s on the CPU against 0.22 s on the GPU,
-  Bismarck 24.8 / 0.16, ggst_elphelt 78.7 / 0.24, Miku 44.4 / 0.19, Jinx 29.8 / 0.10 (measured with the gallery's 8 workers loading
-  the CPU). Whole `one()` per model (`--site` set: strip, anim, run GIF; two interleaved rounds, machine idle, drawing on the GPU
-  both times), CPU jiggle against GPU jiggle:
+- **Fallback.** `--cpu` (or `CS2VIEW_JIG_CPU=1` for the jiggle alone) keeps `JiggleSim`. No OpenGL 4.3, a failed or unverified GPU
+  run, or a skeleton that fails the structure check (an ordinary joint under a gmJ_ joint, a gmJ_ root without a parent, or root parents
+  that read a gmJ_ joint), falls back to the CPU with one line on stderr per worker process. A GPU reset (a Windows TDR, caused by any
+  process) gives no error: reads return stale memory. So every dispatch ends with a per-work-group completion word carrying a fresh
+  nonce, and `run()` checks it, the GL error state and that every turn read back is a finite rotation, else raises `GPUJiggleError`
+  (the CPU takes over). Dispatches are cut at 240 steps (state kept on the GPU between them), far below the 2 s TDR limit. The renderer
+  checks its GL error state too, and a tile with nothing on it is drawn again on the CPU: if the CPU draws something, the GPU is taken
+  to have failed and the worker draws on the CPU from then on. gpujiggle's constants come from cs2view (`JIG_SAG`, `JIG_LAG`,
+  `JiggleSim.dt`, `JIG_SUBSTEPS`), so retuning them moves both paths.
+- **Precision: doubles in the shader.** The first version ran float32 and matched most models to a few thousandths of a degree, but
+  review found real divergence (17 Dec): chloe_skull's straps drawn turned 180 degrees (a tip exactly behind its joint: float32 rounding
+  made a turn the reference treats as none), and about 5% of jiggle models (37 of 698) with a yaw or pitch bound of exactly 0 degrees,
+  where the rest direction sits on the bound, moved 2-12 degrees off within a few frames (zenless_zone_zero_ellen, hoshim,
+  girlfrontline_negev, ggxrd_baiken). On ellen even rounding only the inputs to float32 moved the float64 reference 4.5 degrees, so no
+  float32 version can follow it. The shader now runs in doubles (GL 4.0 core; the Arc B580 does them exactly to IEEE): inputs passed as
+  doubles, atan2 refined from a float first guess by two Newton steps and sin / cos by Taylor series (GLSL has no double trigonometry),
+  and every step written in the same form as `JiggleSim`, because a deep chain of near-straight joints doubles rounding at every level
+  (yyb_hatsune_miku_10th_an's 15-joint hair, each turned about 1e-6 rad): normalising the joint's axis there, harmless in exact maths,
+  took the result 2 degrees from the reference. The GPU time hardly changed (0.1-0.3 s per model's whole batch). float32 stays as the
+  automatic fallback where doubles fail to compile (`CS2VIEW_JIG_PRECISION=fp32` forces it), with the review's fixes (turns between
+  near-antiparallel axes taken as none, pushes into a limit below float32 resolution ignored, the cone tested by sine below 90 degrees,
+  the sag turn without `1 - cos`); it still diverges on the 0-degree-bound models.
+- **Parity** (`create/playermodels/test_gpujiggle.py --all`: every recorded joint turn of every run the gallery makes, CPU float64 against
+  the GPU, 125 records per model, 20 models: the first 6 and the reviewers' 14), max / mean degrees:
 
-  | model | gmJ_ joints | CPU jiggle | GPU jiggle | speed-up | run GIF pixel diff |
-  |---|---|---|---|---|---|
-  | scp_5 | 15 | 16.7 s | 7.5 s | 2.2x | 0.011 |
-  | bismarck_from_azur_lane | 43 | 23.8 s | 5.5 s | 4.3x | 0.001 |
-  | ggst_elphelt | 170 | 62.9 s | 9.8 s | 6.4x | 0.000 |
-  | hatsune_miku_no_transpar | 75 | 39.9 s | 5.1 s | 7.9x | 0.140 |
-  | deathstroke | 10 | 10.9 s | 4.9 s | 2.2x | 0.000 |
-  | jinx_arcane | 61 | 29.3 s | 4.8 s | 6.1x | 0.012 |
+  | model | gmJ_ | what it tests | fp64 (default) | fp32 fallback |
+  |---|---|---|---|---|
+  | scp_5 | 15 | tail | 3e-10 / 6e-12 | 0.008 / 0.0001 |
+  | bismarck_from_azur_lane | 43 | flexible hair, static sag, branching | 7e-11 / 7e-13 | 0.009 / 0.0001 |
+  | ggst_elphelt | 170 | most joints | 1e-8 / 7e-12 | 0.010 / 5e-5 |
+  | hatsune_miku_no_transpar | 75 | depth 12, yaw + pitch limits | 3e-9 / 3e-11 | 0.042 / 0.0004 |
+  | deathstroke | 10 | rigid jiggle_type 0 | 4e-11 / 1e-12 | 0.0008 / 3e-5 |
+  | jinx_arcane | 61 | chaotic straps | 4e-5 / 2e-7 | 6.9 / 0.033 (chaotic) |
+  | zenless_zone_zero_hoshim | 138 | 0-degree bounds | 0.0007 / 7e-7 | 1.03 / 0.004 (chaotic) |
+  | zenless_zone_zero_ellen | 127 | 0-degree bounds | 0.0003 / 7e-7 | 11.7 / 0.059 FAIL |
+  | girlfrontline_negev | 103 | 0-degree bounds | 7e-5 / 2e-7 | 0.39 / 0.003 |
+  | yyb_hatsune_miku_10th_an | 127 | 0-degree bounds, deep near-straight hair | 1.08 / 0.003 (sensitive) | 2.17 / 0.013 (chaotic) |
+  | ggxrd_baiken | 126 | 0-degree bounds, ponytail | 2e-6 / 2e-9 | 2.63 / 0.003 FAIL |
+  | chloe_skull | 19 | tip behind its joint | 2e-11 / 4e-13 | 0.002 / 6e-5 |
+  | viper | 36 | angle_limit 0 | 3e-9 / 1e-11 | 0.0004 / 2e-5 |
+  | meme_chan | 135 | | 2e-6 / 4e-10 | 0.23 / 0.0003 |
+  | g11 | 125 | | 5e-9 / 1e-11 | 0.039 / 0.0001 |
+  | asuna | 18 | | 1e-8 / 6e-11 | 0.49 / 0.002 |
+  | giorno | 54 | | 7e-10 / 2e-12 | 0.079 / 0.0008 |
+  | sas_assault_william | 3 | | 5e-11 / 1e-12 | 7e-5 / 1e-5 |
+  | ib3_collector_female | 2 | | 5e-11 / 5e-12 | 0.004 / 0.0005 |
+  | glados_humanoid_rw22 | 2 | | 1e-9 / 2e-11 | 0.078 / 0.002 |
 
-  (pixel diff: mean absolute difference per channel, 0-255, over every GIF frame). What is left of a GPU `one()` is loading the DMX,
-  CPU skinning, the fit pass and drawing.
+  Pass is max < 1 and mean < 0.05; a model over that is checked against the reference's own spread at the GPU's precision (fp64: 1e-12 u
+  of noise on every tip each substep, and the same run in another float64 order, the axis normalised before each turn; fp32: inputs
+  rounded to float32 and 1e-6 x length of noise) and counts as explained only within 1.5x of it. fp64: PASS, yyb_hatsune_miku_10th_an
+  explained (1.08 against the reference's own 1.76 in another order; run loop). fp32: FAIL on ellen and baiken, as expected. The run
+  GIFs drawn with the CPU and the GPU jiggle are now identical (pixel difference 0.000 on scp_5, Bismarck, elphelt).
+- **Speed.** The jiggle runs alone (all seven of a model's runs, 125 records, fp64): scp_5 8.7 s on the CPU against 0.10 s on the GPU,
+  Bismarck 19.4 / 0.14, ggst_elphelt 62.8 / 0.20, meme_chan 66.1 / 0.23, Jinx 24.5 / 0.15. Whole `one()` per model (`--site` set:
+  strip, anim, run GIF; drawing on the GPU both times; two interleaved rounds, order swapped in the second, the machine otherwise idle;
+  the first round is warm-up, so both are shown):
+
+  | model | gmJ_ joints | CPU jiggle (round 1, 2) | GPU jiggle (round 1, 2) | speed-up, round 2 |
+  |---|---|---|---|---|
+  | scp_5 | 15 | 16.7 s, 13.4 s | 14.4 s, 6.5 s | 2.1x |
+  | bismarck_from_azur_lane | 43 | 48.7 s, 23.9 s | 11.0 s, 5.1 s | 4.7x |
+  | ggst_elphelt | 170 | 72.2 s, 70.6 s | 9.7 s, 10.1 s | 7.0x |
+
+  End to end, `cs2view.py <addon> <out> --models scp_5,bismarck_from_azur_lane,11thdoctor --force --jobs 3` with `CS2VIEW_SITE=1`
+  (11thdoctor has no jiggle): 15 s, against 455 s with `--cpu` (CPU drawing and CPU jiggle); every file written both ways, no stderr
+  line. What is left of a GPU `one()` is loading the DMX, CPU skinning, the fit pass and drawing.
 - **Two GL contexts in one process.** gpujiggle makes its own OpenGL 4.3 context, and creating it leaves it current: the renderer's
   context (3.3) then drew into the wrong one, every tile black, whenever the renderer was created first (a worker whose first model has
   no jiggle). The renderer now enters its own context for every draw (`with self.ctx:`), and gpujiggle enters its own.

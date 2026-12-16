@@ -173,6 +173,7 @@ def skin_transforms(B, par, pose, only=None):
 
 
 JIG_SAG, JIG_LAG = 0.85, 0.8      # share of the gap to "down" a jiggle joint gives up (within its limit); backward lean of "down" when running
+JIG_SUBSTEPS = 2                  # JiggleSim substeps per 60 Hz step (dt = 1/120); the GPU path is given these same constants
 
 
 def _rot(u, v):
@@ -254,7 +255,7 @@ def _jig_run_cpu(part, steps, record_every=0):
     sim = _G['sim']; B, par = _joints(part[0]); out = []
     for k, (pose, yaw, xy) in enumerate(steps):
         a = np.radians(yaw); sim.W = (np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]]), np.array([xy[0], xy[1], 0.0]))
-        for _ in range(2):
+        for _ in range(JIG_SUBSTEPS):
             sim.step = True; skin_transforms(B, par, pose)
         if record_every and k % record_every == 0: out.append((pose, dict(sim.M)))
     sim.step = False
@@ -264,7 +265,8 @@ def _jig_run_cpu(part, steps, record_every=0):
 # ------------------------------------------------------------------ the jiggle on the GPU (gpujiggle.py: one compute dispatch per batch)
 # Per 60 Hz step the CPU only works out the transforms of the jiggle roots' parents (the skeleton they hang from, walked once per step,
 # not per substep, and without the jiggle joints); every substep of every jiggle joint runs in the shader. _G['jig_cpu'] (or
-# CS2VIEW_JIG_CPU=1, or --cpu) keeps JiggleSim on the CPU; a GPU or structure failure falls back to it with one line on stderr.
+# CS2VIEW_JIG_CPU=1, or --cpu) keeps JiggleSim on the CPU; a GPU or structure failure falls back to it with one line on stderr (per
+# worker process). gpujiggle checks what it reads back (a GPU reset returns stale memory without an error) and raises; that falls back too.
 def _warn(msg):
     if msg not in _G.setdefault('warned', set()): _G['warned'].add(msg); print(msg, file=sys.stderr, flush=True)
 
@@ -274,7 +276,7 @@ def _jig_gpu():
     if _G.get('jgpu') is None:
         try:
             import gpujiggle
-            _G['jgpu'] = gpujiggle.JiggleGPU()
+            _G['jgpu'] = gpujiggle.JiggleGPU(precision=os.environ.get('CS2VIEW_JIG_PRECISION', 'auto'))
         except Exception as e:
             _G['jig_cpu'] = True; _warn('jiggle physics on the CPU: GPU compute unavailable (%s)' % repr(e)[:200]); return None
     return _G['jgpu']
@@ -353,7 +355,7 @@ def _jig_timeline(m, steps, key, state):
             t = seen[id(pose)] = (np.array([T[j][0] for j in m.rp]), np.array([T[j][1] for j in m.rp]))
         A[k], b[k] = t
     return gpujiggle.Timeline(A, b, [s[1] for s in steps], [s[2] for s in steps], move=bool(_G.get('move')),
-                              record=_jig_mask(key, S), state=state)
+                              record=_jig_gpu_mask(key, S), state=state)
 
 
 def _jig_state(m):
@@ -365,23 +367,35 @@ def _jig_state(m):
     return tip, vel, live
 
 
+def _jig_gpu_mask(key, n):
+    """the steps the GPU records: the run's own, and the last (JiggleSim.M holds the last step's turns when a run ends)"""
+    r = _jig_mask(key, n).copy(); r[-1] = True
+    return r
+
+
 def _jig_unpack(m, steps, key, res):
     """gpujiggle's result as jig_run's [(pose, {joint: R})], and the sim's state and M set as JiggleSim leaves them"""
-    sim = _G['sim']; rec = np.nonzero(_jig_mask(key, len(steps)))[0]
+    sim = _G['sim']; want = _jig_mask(key, len(steps)); rec = np.nonzero(_jig_gpu_mask(key, len(steps)))[0]
     idx = {j: i for i, j in enumerate(m.J)}; cols = [idx[j] for j in m.simj]
-    rot = res.rot.astype(float)
-    out = [(steps[k][0], {j: rot[n, c] for j, c in zip(m.simj, cols)}) for n, k in enumerate(rec)]
+    rot = res.rot
+    allr = [(steps[k][0], {j: rot[n, c] for j, c in zip(m.simj, cols)}) for n, k in enumerate(rec)]
+    out = [r for r, k in zip(allr, rec) if want[k]]
     tip, vel, live = res.state
     sim.st.clear(); sim.st.update({m.J[i]: (tip[i].copy(), vel[i].copy()) for i in m.live if live[i]})
-    sim.M.clear(); sim.M.update(out[-1][1]); sim.step = False
+    sim.M.clear(); sim.M.update(allr[-1][1]); sim.step = False
     return out
 
 
+def _jig_args():
+    """cs2view's own constants for gpujiggle.run, so retuning them here moves both paths"""
+    return dict(substeps=JIG_SUBSTEPS, dt=_G['sim'].dt, sag=JIG_SAG, lag=JIG_LAG)
+
+
 def _jig_gpu_run(part, m, steps, key):
-    c = _G.setdefault('jigcache', {}); k = (id(steps), key, bool(_G.get('move')))
+    c = _G.setdefault('jigcache', {}); k = (id(m), id(steps), key, bool(_G.get('move')))
     if not _G['sim'].st and k in c: res = c[k][1]                  # batched ahead by jig_prefetch (from a cleared state, as here)
     else:
-        try: res = _G['jgpu'].run([(m.forest, _jig_timeline(m, steps, key, _jig_state(m)))])[0]
+        try: res = _G['jgpu'].run([(m.forest, _jig_timeline(m, steps, key, _jig_state(m)))], **_jig_args())[0]
         except Exception as e:                                       # the GPU failed mid-run: this and every later run on the CPU
             _G['jig_cpu'] = True; _warn('jiggle physics on the CPU: GPU run failed (%s)' % repr(e)[:200])
             if key[0] == 'every': return _jig_run_cpu(part, steps, key[1])
@@ -391,16 +405,17 @@ def _jig_gpu_run(part, m, steps, key):
 
 def jig_prefetch(part, runs):
     """runs: [(steps, key, move)], each from a cleared state: all of them in one GPU dispatch, kept for jig_run / jig_settle / jig_demo
-    to pick up (the call's steps object, record key and move flag must match). Does nothing on the CPU path."""
+    to pick up (the same model, and the call's steps object, record key and move flag must match). Does nothing on the CPU path."""
     m = _jig_model(part)
     if m is None or not runs: return
     c = _G.setdefault('jigcache', {}); mv = _G.get('move'); jobs = []
     for steps, key, move in runs:
         _G['move'] = move; jobs.append((m.forest, _jig_timeline(m, steps, key, None)))
     _G['move'] = mv
-    try: res = _G['jgpu'].run(jobs)
-    except Exception as e: _warn('jiggle batch failed on the GPU, running each on its own (%s)' % repr(e)[:200]); return
-    for (steps, key, move), r in zip(runs, res): c[(id(steps), key, bool(move))] = (steps, r)
+    try: res = _G['jgpu'].run(jobs, **_jig_args())
+    except Exception as e:                                           # the GPU failed: this and every later run on the CPU
+        _G['jig_cpu'] = True; _warn('jiggle physics on the CPU: GPU batch failed (%s)' % repr(e)[:200]); return
+    for (steps, key, move), r in zip(runs, res): c[(id(m), id(steps), key, bool(move))] = (steps, r)
 
 
 def settle_steps(pose, secs=2.0):
@@ -674,6 +689,8 @@ class GPU:
                 va.render(self.mgl.TRIANGLES); va.release(); ib.release()
             vb.release()
         im = np.frombuffer(self.fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
+        e = ctx.error
+        if e != 'GL_NO_ERROR': raise RuntimeError('OpenGL error while drawing: %s' % e)
         return Image.fromarray(im).resize(size or (TW, TH), Image.LANCZOS)
 
 
@@ -681,8 +698,20 @@ def tile(pp, yaw, centre, scale, size=None):
     g = _G.get('gpu')
     if g is None and _G.get('use_gpu', True):
         try: g = _G['gpu'] = GPU()
-        except Exception as e: _G['use_gpu'] = False; print('GPU unavailable, drawing on the CPU:', repr(e)[:200], flush=True)
-    return g.draw(pp, yaw, centre, scale, size) if g else draw(pp, yaw, centre, scale, size)
+        except Exception as e: _G['use_gpu'] = False; print('GPU unavailable, drawing (and the jiggle) on the CPU:', repr(e)[:200], flush=True)
+    if g:
+        try:
+            im = g.draw(pp, yaw, centre, scale, size)
+            if np.asarray(im).std() > 0.0: return im
+            # nothing drawn: what a lost context (a GPU reset, from any process) gives back without an error. Checked on the CPU:
+            # only if that draws something is the GPU taken to have failed
+            c = draw(pp, yaw, centre, scale, size)
+            if np.asarray(c).std() == 0.0: return c
+            raise RuntimeError('the GPU drew an empty tile where the CPU draws the model (a GPU reset?)')
+        except Exception as e:
+            _G['use_gpu'] = False; _G['gpu'] = None
+            print('GPU drawing failed, drawing (and the jiggle) on the CPU from here:', repr(e)[:200], flush=True)
+    return draw(pp, yaw, centre, scale, size)
 
 
 def sheet(parts, poses, out, label, views=('front', 'side')):
