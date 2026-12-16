@@ -198,6 +198,8 @@ foreach ($q in $queue) {
     $in = ($vmap -replace '\\', '/').ToLower()
     if ($mode -in @('full', 'final')) {
         $lmRes = $(if ($mode -eq 'final') { '2048' } else { '1024' }); $lmQ = $(if ($mode -eq 'final') { '2' } else { '1' })
+        # BUILD_LMRES / BUILD_LMQ override a full build's lightmap size and quality (a fast bake, e.g. 1024 / 1, 16 Dec 2026)
+        if ($mode -eq 'full' -and $env:BUILD_LMRES) { $lmRes = $env:BUILD_LMRES }; if ($mode -eq 'full' -and $env:BUILD_LMQ) { $lmQ = $env:BUILD_LMQ }
         $rcArgs = @('-threads', $Threads, '-fshallow', '-maxtextureres', '256', '-quiet', '-unbufferedio', '-i', $in,
             '-noassert', '-world', '-rebake_surfacegraph', '-bakelighting', '-lightmapMaxResolution', $lmRes,
             '-lightmapVRadQuality', $lmQ, '-phys', '-vis', '-nav', '-sareverb', '-sareverb_threads', $Threads, '-sapaths',
