@@ -64,6 +64,10 @@ for _d in (BUILD_LABELS, KIT_VERDICTS, KIT_TAGS):     # fix4: the fix3 redos aga
 _d = None
 for _d in (BUILD_LABELS, KIT_VERDICTS, KIT_TAGS): _d['fix5'] = _d['fix3']
 BUILD_LABELS['fix5'] = [['new', 'FIXED AGAIN (braids tipped back 28 deg)'], ['old', 'AS REVIEWED (fix4, 18 deg)']]
+for _d in (BUILD_LABELS, KIT_VERDICTS, KIT_TAGS): _d['fix6'] = _d['fix3']
+BUILD_LABELS['fix6'] = [['new', 'FIXED AGAIN (braids 5 u further back from the neck down)'], ['old', 'AS REVIEWED (fix5)']]
+KIT_HELP['fix6'] = """Jinx again: her braids are moved 5 units further back, from nothing where they leave her head to the full 5 units by the base of
+her neck, so they clear her upper back and right shoulder. <b>FIXED AGAIN</b> is the new build; <b>AS REVIEWED</b> is the fix5 build."""
 BUILD_LABELS['fix4'] = [['new', 'FIXED AGAIN (Jinx braids tipped back; tails and scrolls kept)'], ['old', 'AS REVIEWED (fix3)']]
 KIT_HELP['fix5'] = """Jinx again: her braids now leave the head tipped 28 degrees back (18 before), so the top quarter clears her back from the
 base of the neck down. <b>FIXED AGAIN</b> is the new build (simulated: stands, runs, stops, turns, settles); <b>AS REVIEWED</b> is the fix4 build."""
@@ -188,7 +192,7 @@ def main():
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
-    if only and tag in ('fix2', 'fix3', 'fix4', 'fix5'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
+    if only and tag in ('fix2', 'fix3', 'fix4', 'fix5', 'fix6'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
         only = {s for s in only if multi_jiggle(s)} | set((opt('--also') or '').split(',')) - {''}   # --also: on the page whatever their jiggle (non-jiggle redos)       # only 1 or a few jiggle bones manually reviewed, just multi bones")
     site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)

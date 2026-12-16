@@ -2150,6 +2150,16 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                 for i in np.nonzero(ts > 0)[0]:
                     R_ = Ry(min(1.0, float(ts[i]))); V[i] = R_ @ (V[i] - o) + o; N[i] = R_ @ N[i]
                 log('   . %s: tipped back %g deg' % (conv.names[chain[0][0]], rb))
+            pb_ = next((t_.get('rest_push') for k_, t_ in (jiggle_tune or {}).items() if t_.get('rest_push') and (k_ == '*' or re.search(k_, conv.names[chain[0][0]]))), None)
+            if pb_:     # catalog jiggle_tune "rest_push": units the chain is moved back (-x), from nothing at its root to all of it 6 u lower, so it stays on
+                        # the head (Jinx: "pin each one back another 5 units", jiggle review fix5 16 Dec 2026)
+                o = np.asarray(next(x[3] for x in chain if x[2] is None), float)
+                sh = lambda P_: np.array([-float(pb_) * min(1.0, max(0.0, (o[2] - P_[2]) / 6.0)), 0.0, 0.0])
+                chain = [(bi, nm, pb, [float(x) for x in np.asarray(pos) + sh(pos)]) for bi, nm, pb, pos in chain]
+                jig[c]['chain'] = chain
+                V = np.array(V, float)
+                for i in np.nonzero(ts > 0)[0]: V[i] = V[i] + min(1.0, float(ts[i])) * sh(V[i])
+                log('   . %s: moved back %g u' % (conv.names[chain[0][0]], pb_))
             hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak|twin', conv.names[chain[0][0]]))
             jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':
