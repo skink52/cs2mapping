@@ -135,7 +135,7 @@ so every reviewer sees the same list. To save, press <i>Sign in to save</i> and 
 Personal access tokens &rarr; Tokens (classic), scope <code>public_repo</code>); it stays in this browser only. Without one you can still look, and
 your verdicts wait in this browser until you sign in. The models belong to their workshop authors; these are pictures of a private test conversion, for review only.</p>
 <div id="tags"></div><input id="note" placeholder="note (what is wrong, where)"><div id="by"></div><div id="pics"></div></main>
-<script src="models.js"></script><script>
+<script src="models.js?v=__TAG__"></script><script>
 const TAGS=__TAGS__;const V=__VERDICTS__,TAG='__TAG__',REPO='__REPO__',ISSUE=__ISSUE__,K='review_'+TAG;
 let R={},P=JSON.parse(localStorage.getItem(K+'_pending')||'{}'),TOK=localStorage.getItem(K+'_token')||'',ME=localStorage.getItem(K+'_me')||'',i=0,timer=null,busy=false;
 document.getElementById('vb').innerHTML=Object.keys(V).map((k,n)=>'<button class="v '+k+'" onclick="vote(\''+k+'\')">'+(n+1)+' '+V[k]+'</button>').join('');
@@ -170,10 +170,10 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  if(!keep)window._tags=null;const tg=s.tags||window._tags||[];document.querySelectorAll('#tags input').forEach(x=>x.checked=tg.includes(x.dataset.t));
  document.getElementById('by').textContent=s.verdict?(V[s.verdict]+' - '+(P[m.slug]?'you, not saved yet':(s.by||''))+(s.time?', '+s.time:'')+(s.tags&&s.tags.length?' ['+s.tags.map(t=>TAGS[t]||t).join(', ')+']':'')+(s.note?': '+s.note:'')):'';
  fillJump();if(keep){const n=document.getElementById('note');if(!n.value&&document.activeElement!==n)n.value=s.note||'';return}
- const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
- const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
+ const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'?v=__TAG__"></figure>':'';
+ const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+'?v=__TAG__);background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
  const B=m.b||{},gap=m.gap==null?'':' - left arm stretched '+m.gap+' u to reach the gun'+(m.gap>4?' <span class="warn">(check the arm)</span>':'');
- document.getElementById('pics').innerHTML=(BUILDS.some(([k])=>(B[k]||{}).run)?'<h3 class="meta">Physics: stands, runs, stops dead, turns sharply, settles (as in the gallery; skink52 17 Dec 2026: "so i can see if the bones go crazy when velocity changes suddenly")</h3><div id="runs" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px">'+BUILDS.map(([k,l])=>(B[k]||{}).run?'<figure><figcaption>'+l+'</figcaption><img src="pics/'+B[k].run+'" style="height:340px"></figure>':'').join('')+'</div>':'')+'<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
+ document.getElementById('pics').innerHTML=(BUILDS.some(([k])=>(B[k]||{}).run)?'<h3 class="meta">Physics: stands, runs, stops dead, turns sharply, settles (as in the gallery; skink52 17 Dec 2026: "so i can see if the bones go crazy when velocity changes suddenly")</h3><div id="runs" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px">'+BUILDS.map(([k,l])=>(B[k]||{}).run?'<figure><figcaption>'+l+'</figcaption><img src="pics/'+B[k].run+'?v=__TAG__" style="height:340px"></figure>':'').join('')+'</div>':'')+'<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
  +'<h3 class="meta">First-person hands (rifle, pistol, knife idle)</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).fp,l)).join('')
  +'<h3 class="meta">Crouch, look up, look down, neck from the side and behind</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).strip,l)).join('')
  +'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
