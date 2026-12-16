@@ -247,24 +247,48 @@ def jig_settle(part, pose, secs=2.0):
     return r
 
 
+def pose_mix(a, b, w):
+    """the pose w of the way from a to b: each joint's turn slerped, its position lerped (joints in one only: as there)"""
+    if w <= 0.0: return a
+    if w >= 1.0: return b
+    from scipy.spatial.transform import Rotation
+    out = dict(a)
+    for j, (Rb_, tb_) in b.items():
+        if j not in a: out[j] = (Rb_, tb_); continue
+        Ra_, ta_ = a[j]
+        out[j] = (Ra_ @ Rotation.from_rotvec(w * Rotation.from_matrix(Ra_.T @ Rb_).as_rotvec()).as_matrix(), (1 - w) * np.asarray(ta_) + w * np.asarray(tb_))
+    return out
+
+
+def run_at(run, t):
+    """the run loop at t seconds, between its RUN_FRAMES samples: the game plays the clip continuously; stepping the 8 samples jolted
+    the jiggle every 5.6 steps (skink52 17 Dec 2026: "when stopping jumping etc the jiggle bones all behave strange and jerky")"""
+    x = (t / RUN_LOOP % 1.0) * len(run); i = int(x)
+    return pose_mix(run[i % len(run)], run[(i + 1) % len(run)], x - i)
+
+
 def jig_demo(part, idle, run):
-    """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, turn 150 degrees, settle; DEMO_FPS frames"""
-    steps = []; x = 0.0; v = 0.0; yaw = 0.0; T = DEMO_SECS
+    """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, turn 150 degrees, settle; DEMO_FPS frames.
+    The pose blends from standing to running by speed, as CS2's locomotion does (a cut from the run pose to standing at the stop was a
+    jolt the game doesn't have), and the run clip plays between its samples (run_at)."""
+    steps = []; px = py = 0.0; v = 0.0; yaw = 0.0; T = DEMO_SECS
     for k in range(int(T * 60)):
         t = k / 60.0
-        if 0.4 <= t < 1.8:
-            v = min(DEMO_SPEED, v + DEMO_SPEED / 0.25 / 60); pose = run[int((t - 0.4) / RUN_LOOP * len(run)) % len(run)]
-        else:
-            v = max(0.0, v - DEMO_SPEED / 0.12 / 60); pose = idle if v == 0 else run[int((t - 0.4) / RUN_LOOP * len(run)) % len(run)]
+        if 0.4 <= t < 1.8: v = min(DEMO_SPEED, v + DEMO_SPEED / 0.25 / 60)
+        else: v = max(0.0, v - DEMO_SPEED / 0.12 / 60)
+        pose = pose_mix(idle, run_at(run, max(0.0, t - 0.4)), v / DEMO_SPEED) if v > 0 else idle
         if 2.3 <= t < 2.55: yaw += 150.0 / (0.25 * 60)
-        a = np.radians(yaw); x += v / 60.0
-        steps.append((pose, yaw, (x * np.cos(a), x * np.sin(a))))
+        # the turn is on the spot: the position was (distance run) x (heading), so turning swung the model round the start point,
+        # ~60 u a frame after a 350 u run, and every jiggle tip was left far behind (skink52 17 Dec 2026: the snapping on scp_5)
+        a = np.radians(yaw); px += v / 60.0 * np.cos(a); py += v / 60.0 * np.sin(a)
+        steps.append((pose, yaw, (px, py)))
     _G['sim'].st.clear()
     jig_run(part, [(idle, 0.0, (0.0, 0.0))] * 90)                  # hang first
     return jig_run(part, steps, 60 // DEMO_FPS)
 
 
-DEMO_SECS, DEMO_SPEED, DEMO_FPS, RUN_LOOP = 3.6, 250.0, 15, 0.75
+DEMO_SECS, DEMO_SPEED, RUN_LOOP = 3.6, 250.0, 0.75
+DEMO_FPS = int(os.environ.get('CS2VIEW_DEMO_FPS', '15'))     # 30 for a review page (the gallery stays at 15: its GIFs are in git)
 
 
 def jiggle_limits(vmdl):
@@ -552,7 +576,7 @@ def anim(parts, run, out):
     _G['move'] = True; s_ = TH / 92.0 * _G.get('fit', 1.0)
     if _G.get('sim') is not None:          # the run loop with the jiggle swinging: two loops at speed, the second drawn
         _G['sim'].st.clear(); per = max(1, round(RUN_LOOP * 60 / len(run)))
-        steps = [(run[(k // per) % len(run)], 0.0, (DEMO_SPEED * k / 60.0, 0.0)) for k in range(2 * per * len(run))]
+        steps = [(run_at(run, k * RUN_LOOP / (per * len(run))), 0.0, (DEMO_SPEED * k / 60.0, 0.0)) for k in range(2 * per * len(run))]   # played between the samples, recorded on them
         rec = jig_run(parts[0], steps, per)[len(run):]
         tiles = []
         for f, M in rec: _G['jigM'] = M; tiles.append(tile(posed_all(parts, f), VIEWS['side'], centre, s_, (ANIM_W, ANIM_H)))

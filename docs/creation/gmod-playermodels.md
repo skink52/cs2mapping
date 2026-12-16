@@ -488,3 +488,11 @@ or a 12 degree ceiling with damping raised to half critical, still let 10-13 joi
 each joint to what it needs to hang brought the flailing back; 50 in all looked no better still than 30 and trailed further. Cost of 30:
 when the body leans far (looking down, crouching) a chain keeps more of its shape instead of falling straight down. 220 of the 700 jiggle
 models have a long run; review page `fix8` (old = as shipped, new = held in). The release is not rebuilt until that review is in.
+
+**The preview's own snapping (17 Dec 2026, review fix9).** skink52: the jiggle "behave strange and jerky" when stopping. Traced at 60 fps
+on Bismarck and scp_5 (`cs2view.jig_demo`), three faults in the preview, none in the game: the run clip was stepped through its 8 samples
+(a jolt every 5.6 steps, 2.3x the usual joint jump), standing cut straight to running and back (the biggest jolts, at the start and the
+stop), and the 150 degree turn rotated the model's position about the start point, a 60 u teleport a frame after a 350 u run (tips left
+53-66 u from their joints; a 66 degree one-step jump on scp_5). Now the clip plays between samples (`run_at`), the pose blends from
+standing to running by speed (`pose_mix`), and the turn is on the spot; scp_5's worst one-step jump fell to 28 degrees as shipped, 14 held
+in. `CS2VIEW_DEMO_FPS=30` draws the demo GIF at 30 fps for a review. Every gallery GIF drawn before this has the faults.
