@@ -2041,24 +2041,65 @@ PONY_DROOP = 70              # ... and a ponytail
 HEAD_FIT_MAX = 1.8          # a shadow model's head capsule grows with its head up to this; never shrinks (fair: a small head is no shield)
 HIT_FLOOR = 0.85            # a shadow model's capsules together never under this share of an agent's volume (radii grown to meet it)
 # Torso and head cover (skink52 17 Dec 2026: "expand hitboxes in the torso and head to minimum 80% of skin volume ... Tails and hair and
-# cloaks dont need hitboxes, just around the hips to shoulders"). The head, neck and spine/pelvis capsules grow until at least
-# TORSO_HIT_COVER of the model's own head / chest / stomach volume lies inside the hit boxes (torso_cover): a slide onto the body
-# first (HIT_COVER_SHIFT), then radius (one factor per
-# group, by bisection, at most HIT_COVER_CAP x), then length (at most HIT_COVER_LEN_CAP x) only if the radius cap can't reach it;
-# never shrunk. Only core body counts: skin whose source bones are the ValveBiped pelvis / spine / neck / head (or face and body
-# helpers: breasts, jaw ...), not hair, tails, capes, coats' tails, ears, wings, props (their own bones, or hair / cape materials).
-# PM_HIT_COVER=0 switches it off; any other value is the target share.
-TORSO_HIT_COVER = float(os.environ.get('PM_HIT_COVER', '0.80'))
-HIT_COVER_CAP = 1.6         # a capsule's radius grows at most this much (a big prop or coat left on the spine can't blow the box up)
+# cloaks dont need hitboxes, just around the hips to shoulders"). The head and spine/pelvis capsules grow until at least TORSO_HIT_COVER of
+# the model's own head / chest / stomach volume lies inside the capsules of a fitting hit group (torso_cover; hitboxes.COVERED_BY): a slide
+# onto the body first (HIT_COVER_SHIFT), then radius (one factor per group, by bisection, at most HIT_COVER_CAP x), then length (at most
+# HIT_COVER_LEN_CAP x) only if the radius cap can't reach it; never shrunk. Groups follow CS2's hit groups (vmdl group_id): head = head_0,
+# chest = spine_1..3, stomach = pelvis + spine_0; neck_0 (its own neck group) is never grown. Only core body counts: skin whose source bones
+# are the ValveBiped pelvis / spine / neck / head (or face and body helpers: breasts, jaw ...), not hair, tails, capes, coats' tails,
+# ears, wings, props (their own bones, or hair / cape materials), torso body no further out than HIT_COVER_REACH of a radius from its
+# capsules and none below the crotch. Every step is checked against what a shot from the front or side hits first in CS2's rifle idle
+# and crouch walk (hitboxes.hit_areas): growth stops where it would hide more than HIT_COVER_HEAD_LOSS of the head's area or take more
+# than HIT_COVER_LIMB_LOSS of the arms' or legs'. PM_HIT_COVER=0 (or off / no / false) switches it all off (the conversion is then as
+# before 17 Dec 2026); any other value is the target share.
+def _env_share(name, default):
+    v = os.environ.get(name, default).strip().lower()
+    if v in ('', '0', 'off', 'no', 'false', 'none'): return 0.0
+    try: return float(v)
+    except ValueError: raise SystemExit('%s=%r: a share (0.8) or 0 / off' % (name, v))
+TORSO_HIT_COVER = _env_share('PM_HIT_COVER', '0.80')
+HIT_COVER_CAP = 1.6         # a capsule's radius grows at most this much over the fitted set (a big prop or coat left on the spine can't blow the box up)
 HIT_COVER_LEN_CAP = 1.4     # ... and then its length (torso capsules lie sideways: longer = wider shoulders / hips)
 HIT_COVER_SHIFT = {'head': 6.0, 'chest': 4.0, 'stomach': 4.0}   # u: before growing, a group's capsules may slide this far onto its body
                             # (torso: front / back only; head: front / back and up / down) when that alone raises the cover (Peter Griffin's belly)
-HIT_COVER_MARK = 'hit_cover:'    # vmdl header line: the cover was applied (fit_hitboxes.py --cover leaves such a model alone)
-HIT_COVER_LIMB_WARN = 0.25  # warn when the grown torso capsules take this much more of the upper arms' or thighs' skin (bind pose)
+HIT_COVER_REACH = 1.0       # torso body further out than this many radii beyond the fitted torso capsules is clothing or a prop
+                            # (a ball gown, a coat's flare, a pack): left out of the measure (the caps could never reach it anyway)
+HIT_COVER_GIVE_UP = 0.5     # a group still this far under the target with both caps (under 30%) is mostly not body: not grown (the
+                            # crotch cut and HIT_COVER_REACH already take a dress or a coat out; this is the last stop for a prop on a spine bone)
+HIT_COVER_HEAD_LOSS = 0.10  # growth may hide at most this share of the head's first-hit area (front / side, rifle idle / crouch walk)
+HIT_COVER_LIMB_LOSS = 0.20  # ... and take at most this share of the arms' or the legs' first-hit area (a fat pelvis box over the thighs)
+HIT_COVER_MIN = 50          # a cover group with fewer interior cells (0.75 u) than this is missing: warned, no hit_cover mark
+HIT_COVER_MARK = 'hit_cover:'    # vmdl header line: the cover was applied, with per capsule the move / factors (fit_hitboxes.py --cover
+                            # leaves such a model alone; --force undoes them first, so the caps stay relative to the fitted set)
 CORE_CS = ('pelvis', 'spine_0', 'spine_1', 'spine_2', 'spine_3', 'neck_0', 'head_0')
-CORE_HELPER = re.compile(r'(?i)breast|boob|pec|belly|butt|glute|chest|stomach|abdom|jaw|lip|eye|brow|cheek|nose|tongue|teeth|mouth|face|chin')
-NOT_CORE = re.compile(r'(?i)hair|pony|braid|tail|cape|cloak|coat|skirt|scarf|wing|weapon|sword|gun|strap|band|lash|ear(?![a-z])')
-NOT_CORE_MAT = re.compile(r'(?i)hair|bangs?(?![a-z])|fringe|pony|braid|wig|cape|cloak|scarf|skirt|tail|lash')
+# names are matched by whole words (split on _ - . digits spaces and camelCase): 'detail' is no tail, 'm_med_clash' no lash
+CORE_HELPER = ('breast', 'boob', 'pec', 'pectoral', 'belly', 'butt', 'buttock', 'glute', 'chest', 'stomach', 'abdomen', 'abs', 'jaw', 'lip',
+               'eye', 'eyelid', 'brow', 'eyebrow', 'cheek', 'nose', 'tongue', 'teeth', 'tooth', 'mouth', 'face', 'chin')
+NOT_CORE = ('hair', 'pony', 'ponytail', 'pigtail', 'twintail', 'braid', 'tail', 'cape', 'cloak', 'coat', 'skirt', 'scarf', 'wing',
+            'weapon', 'sword', 'gun', 'strap', 'band', 'lash', 'eyelash', 'ear', 'veil', 'mantle')
+NOT_CORE_MAT = ('hair', 'bang', 'fringe', 'pony', 'ponytail', 'pigtail', 'twintail', 'braid', 'wig', 'cape', 'cloak', 'scarf', 'skirt',
+                'tail', 'lash', 'eyelash', 'veil')
+BODY_MAT = ('body', 'head', 'face', 'torso', 'skin', 'base', 'chest')   # a material named for the body too ('uproar_braids_body') stays
+
+
+def name_words(s):
+    """lower-case words of a bone / material name: split on non-letters and camelCase ('Bip01_L_Ear' -> bip l ear, 'BaseAndHairborder' ->
+    base and hairborder)"""
+    s = re.sub(r'([a-z])([A-Z])', r'\1 \2', os.path.basename(str(s)))
+    return [w for w in re.split(r'[^a-z]+', s.lower()) if w]
+
+
+def has_word(s, words):
+    """a word of s is one of `words`, its plural, or one of them with an l / r side letter in front ('lbreast'); hair compounds too
+    ('longhair', 'hairband', not 'chair')"""
+    ws = set(words)
+    for w in name_words(s):
+        for x in (w, w[:-1] if w.endswith('s') else w, w[:-2] if w.endswith('es') else w):
+            if x in ws or (len(x) > 3 and x[0] in 'lr' and x[1:] in ws): return True
+        if 'hair' in ws and ('hair' in w) and not w.endswith('chair'): return True
+        if 'tail' in ws and w.endswith(('ponytail', 'pigtail', 'twintail')): return True
+        if 'lash' in ws and w.startswith('eyelash'): return True
+    return False
 
 
 def head_verts(P, W):
@@ -2073,7 +2114,7 @@ def head_verts(P, W):
 def fit_head_capsule(txt, t, V, weights, keep=None):
     """shadow hitboxes: the head_0 capsule centred on this model's head and scaled with it (k in 1..HEAD_FIT_MAX against the stock
     agent's head mesh), keeping the capsule's offset and axis relative to the head as on an agent. keep: the vertices that may count
-    (core_groups: without long hair skinned to the head, which put Fox Miku's head box 20 u low, between her twin tails). Returns
+    (head_keep: without long hair hanging below the neck, which put Fox Miku's head box 20 u low, between her twin tails). Returns
     (txt, k or None)."""
     V = np.asarray(V, float)
     H = head_verts(V[keep], [weights[i] for i in np.flatnonzero(keep)]) if keep is not None and np.sum(keep) >= 4 else None
@@ -2126,16 +2167,16 @@ def core_source_bones(conv):
         cs = str(conv.cs_by_bone[i]); s = short(n)
         main = (s is not None and VB2CS.get(s) in CORE_CS) or (s is None and n.lower() in CSGO2VB and CSGO2VB[n.lower()] in VB2CS
                                                              and VB2CS[CSGO2VB[n.lower()]] in CORE_CS)
-        helper = bool(CORE_HELPER.search(n)) and not NOT_CORE.search(n)
+        helper = has_word(n, CORE_HELPER) and not has_word(n, NOT_CORE)
         out.append(cs in CORE_CS and (main or helper))
     return np.array(out, bool)
 
 
 def core_groups(conv, t, V, weights, tri_sets, tex_names):
     """per vertex: 'head' / 'chest' / 'stomach' (hitboxes.COVER_GROUPS, by its heaviest CS2 joint) when it is core body, else None.
-    Core: at least half its source weight on core_source_bones, its heaviest joint a CS2 head/neck/spine/pelvis joint (so tails and
-    capes moved onto gmJ_ jiggle joints and hair on gmH_ are out), not on a hair / cape material, and head skin not hanging below the
-    neck joint (long hair skinned to the head)."""
+    Core: at least half its source weight on core_source_bones, its heaviest joint a CS2 head/spine/pelvis joint (so tails and capes
+    moved onto gmJ_ jiggle joints and hair on gmH_ are out; neck skin is no group), not on a hair / cape material (by whole words, and
+    not when the name says body too), and head skin not hanging below the neck joint (long hair skinned to the head)."""
     import hitboxes
     V = np.asarray(V, float); n0 = len(conv.chain_B)
     core_b = core_source_bones(conv)
@@ -2147,109 +2188,160 @@ def core_groups(conv, t, V, weights, tri_sets, tex_names):
     ncore = max(1, int((grp != None).sum()))
     for f, tex in zip(tri_sets, tex_names):     # a hair / cape material, unless it carries much of the body too (Robotnik's "BaseAndHairborder")
         vs = np.unique(np.asarray(f))
-        if NOT_CORE_MAT.search(os.path.basename(str(tex))) and (grp[vs] != None).sum() < 0.4 * ncore: grp[vs] = None
+        if has_word(tex, NOT_CORE_MAT) and not has_word(tex, BODY_MAT) and (grp[vs] != None).sum() < 0.4 * ncore: grp[vs] = None
     if 'neck_0' in t.W:
         grp[(grp == 'head') & (V[:, 2] < t.W['neck_0'][1][2])] = None
     return grp
 
 
-def torso_cover(txt, t, V, tris, vgroup, weights=None, target=None):
-    """grow the head / chest / stomach capsules (hitboxes.COVER_GROUPS) until `target` of each group's body volume is inside the hit boxes
-    (any capsule). Per group: first a slide onto the body (HIT_COVER_SHIFT, kept only if it raises the cover by 2 points), then one radius
-    factor in 1..HIT_COVER_CAP (bisection), then one length factor in 1..HIT_COVER_LEN_CAP if the radius alone falls short. Never shrinks.
-    Returns (txt, report)."""
+def head_keep(t, V, weights):
+    """the vertices the head fit may measure: head-weighted skin above the neck joint, whatever its material (scalp hair and hats on the
+    skull count, head_verts drops the top fifth); long hair hanging below the neck is out (Fox Miku's head box sat 20 u low)"""
+    V = np.asarray(V, float)
+    hs = np.array([bool(w) and max(w, key=lambda x: x[1])[0].lower().startswith('head') for w in weights] + [False] * (len(V) - len(weights)))
+    return hs & (V[:, 2] >= t.W['neck_0'][1][2]) if 'neck_0' in t.W else hs
+
+
+def _cap_points(blk):
+    return [np.array([float(x) for x in re.search(r'%s\s*=\s*\[\s*([^\]]+)\]' % k, blk).group(1).split(',')]) for k in ('point0', 'point1')]
+
+
+def _set_capsule(blk, p0, p1, rk):
+    for k, v in (('point0', p0), ('point1', p1)):
+        blk = re.sub(r'(%s\s*=\s*)\[[^\]]+\]' % k, lambda m2: '%s[ %s ]' % (m2.group(1), ', '.join('%.3f' % x for x in v)), blk)
+    return re.sub(r'(radius\s*=\s*)([\d.]+)', lambda m2: '%s%.3f' % (m2.group(1), float(m2.group(2)) * rk), blk)
+
+
+def apply_cover_ops(txt, ops, undo=False):
+    """ops {capsule name: [dx, dy, dz, radius factor, length factor]} (bone space): each capsule moved by d, its points scaled about their
+    middle by the length factor, its radius by the radius factor; undo=True reverses it (fit_hitboxes --force)"""
+    def fix(mo):
+        blk = mo.group(0); nm = re.search(r'name\s*=\s*"([^"]+)"', blk)
+        if not nm or nm.group(1) not in ops: return blk
+        dx, dy, dz, f, l = ops[nm.group(1)]; dl = np.array([dx, dy, dz]); p0, p1 = _cap_points(blk); m = (p0 + p1) / 2
+        if undo: m0 = m - dl; return _set_capsule(blk, m0 + (p0 - m) / l, m0 + (p1 - m) / l, 1.0 / f)
+        return _set_capsule(blk, m + dl + l * (p0 - m), m + dl + l * (p1 - m), f)
+    return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S) if ops else txt
+
+
+def cover_mark(txt):
+    """the hit_cover header line's json of a vmdl, or None"""
+    mo = re.search(r'^// %s (.*)$' % re.escape(HIT_COVER_MARK), txt, re.M)
+    if not mo: return None
+    try: return json.loads(mo.group(1))
+    except ValueError: return {}
+
+
+def torso_cover(txt, t, V, tris, vgroup, target=None):
+    """grow the head / chest / stomach capsules (hitboxes.COVER_GROUPS) until `target` of each group's body volume is inside capsules of a
+    fitting hit group (hitboxes.COVERED_BY). Body: hitboxes.body_samples (solid cells inside the mesh nearest to the group's core skin),
+    torso cells no further than HIT_COVER_REACH radii out from the fitted torso capsules and none below the crotch. Per group: first a
+    slide onto the body (HIT_COVER_SHIFT, kept only if it raises the cover by 2 points), then one radius factor in 1..HIT_COVER_CAP
+    (bisection), then one length factor in 1..HIT_COVER_LEN_CAP if the radius alone falls short; a group still HIT_COVER_GIVE_UP under the
+    target at both caps is left as it is (mostly clothing). Every step must keep the head's and limbs' first-hit areas (hitboxes.hit_areas,
+    HIT_COVER_HEAD_LOSS / HIT_COVER_LIMB_LOSS). Never shrinks. Returns (txt, report); report['ops'] holds the per-capsule changes."""
     import hitboxes
     target = TORSO_HIT_COVER if target is None else target
-    caps = hitboxes.capsules(txt)
+    caps = hitboxes.capsules(txt); gid = hitboxes.group_ids(txt)
     wc = hitboxes.world_caps(caps, t.W)
-    S = hitboxes.body_samples(V, tris, vgroup)
     V = np.asarray(V, float); vg = np.asarray(vgroup, object)
-    rep = {'target': target, 'before': {}, 'after': {}, 'shift': {}, 'radius': {}, 'length': {}, 'volume_u3': {}, 'short': []}
+    s = t.J('head_0')[2] / max(1e-6, (t.stock if hasattr(t, 'stock') else t).J('head_0')[2])
+    hips = [t.W[j][1][2] for j in ('leg_upper_L', 'leg_upper_R') if j in t.W]
+    crotch = (np.mean(hips) - 2.0 * s) if hips else -np.inf
+    fitted = {g: [c for c in wc if hitboxes.cover_group(c[1]) == g] for g in hitboxes.COVER_GROUPS}
+    near = lambda P, cs: np.any([hitboxes.seg_dist(P, a, b) <= (1 + HIT_COVER_REACH) * r for _, _, a, b, r in cs], axis=0) if cs else np.ones(len(P), bool)
+    def keep(g, P):
+        if g == 'head': return near(P, fitted['head'])
+        return near(P, fitted['chest'] + fitted['stomach']) & (P[:, 2] >= crotch if g == 'stomach' else True)
+    S = hitboxes.body_samples(V, tris, vg, keep=keep)
+    rep = {'target': target, 'before': {}, 'after': {}, 'shift': {}, 'radius': {}, 'length': {}, 'volume_u3': {}, 'short': {},
+           'core_vertices': {g: int((vg == g).sum()) for g in hitboxes.COVER_GROUPS}, 'missing': []}
     def grow(c, d, f, l):
         name, bone, a, b, r = c; m = (a + b) / 2
         return (name, bone, m + d + l * (a - m), m + d + l * (b - m), r * f)
     cur = list(wc)
-    cov = lambda P, cs: float(hitboxes.inside(P, cs).mean()) if len(P) else 1.0
-    act = {}
+    cov = lambda g, cs: float(hitboxes.inside(S[g], hitboxes.covering(cs, g)).mean())
+    A0 = hitboxes.hit_areas(wc, gid, t.W, t.parent, t.order)
+    def guard(cs):
+        """None, or the hit group whose first-hit area this capsule set cuts too far"""
+        A = hitboxes.hit_areas(cs, gid, t.W, t.parent, t.order)
+        for v, a0 in A0.items():
+            for g, loss in (('head', HIT_COVER_HEAD_LOSS), ('arms', HIT_COVER_LIMB_LOSS), ('legs', HIT_COVER_LIMB_LOSS)):
+                if a0.get(g, 0) > 4 and A[v].get(g, 0) < (1 - loss) * a0[g]: return g
+        return None
+    def largest(ok, lo, hi):
+        """the largest x in lo..hi with ok(x) (ok(lo) true, ok monotone)"""
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            if ok(mid): lo = mid
+            else: hi = mid
+        return lo
+    def bisect(ok, lo, hi):
+        """the smallest x in lo..hi with ok(x) (ok(hi) true, ok monotone)"""
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            if ok(mid): hi = mid
+            else: lo = mid
+        return hi
+    ops = {}
     for g in hitboxes.COVER_GROUPS:
-        P = S.get(g)
-        if P is None or len(P) < 50: continue
-        rep['volume_u3'][g] = round(len(P) * 0.75 ** 3, 1)
-        rep['before'][g] = round(cov(P, cur), 3)
+        if g not in S or len(S[g]) < HIT_COVER_MIN: rep['missing'].append(g); continue
+        rep['volume_u3'][g] = round(len(S[g]) * 0.75 ** 3, 1)
+        rep['before'][g] = round(cov(g, cur), 3)
         mine = [k for k, c in enumerate(cur) if hitboxes.cover_group(c[1]) == g]
         if rep['before'][g] >= target or not mine: continue
         trial = lambda d, f, l: [grow(c, d, f, l) if k in mine else c for k, c in enumerate(cur)]
-        # slide: the best of a grid of moves (x front/back; the head also z), kept when it gains 2 points and leaves every other
-        # group's cover where it was (or at the target)
+        # slide: the best of a grid of moves (x front/back; the head also z) that gains 2 points, leaves every other group's cover where
+        # it was (or at the target) and passes the first-hit guard
         lim = HIT_COVER_SHIFT.get(g, 0.0); d = np.zeros(3)
-        others = {h: (S[h], min(cov(S[h], cur), target) - 0.005) for h in S if h != g and len(S[h]) >= 50}
+        others = {h: min(cov(h, cur), target) - 0.005 for h in S if h != g and len(S[h]) >= HIT_COVER_MIN}
         if lim > 0:
             xs = np.arange(-lim, lim + 1e-6, 0.5); zs = np.arange(-lim, lim + 1e-6, 1.0) if g == 'head' else [0.0]
-            best = (rep['before'][g], 0.0, 0.0)
-            for z in zs:
-                for x in xs:
-                    if x * x + z * z > lim * lim + 1e-6: continue
-                    tr_ = trial(np.array([x, 0.0, z]), 1.0, 1.0)
-                    c_ = cov(P, tr_)
-                    if not (c_ > best[0] + 1e-9 or (abs(c_ - best[0]) < 1e-9 and np.hypot(x, z) < np.hypot(best[1], best[2]))): continue
-                    if any(cov(Q, tr_) < floor_ for Q, floor_ in others.values()): continue
-                    best = (c_, x, z)
-            if best[0] >= rep['before'][g] + 0.02: d = np.array([best[1], 0.0, best[2]])
-        f, l = 1.0, 1.0
-        if cov(P, trial(d, 1.0, 1.0)) < target:
-            f = HIT_COVER_CAP
-            if cov(P, trial(d, HIT_COVER_CAP, 1.0)) >= target:
-                lo, hi = 1.0, HIT_COVER_CAP
-                for _ in range(14):
-                    mid = (lo + hi) / 2
-                    if cov(P, trial(d, mid, 1.0)) < target: lo = mid
-                    else: hi = mid
-                f = hi
-            elif cov(P, trial(d, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) >= target:
-                lo, hi = 1.0, HIT_COVER_LEN_CAP
-                for _ in range(14):
-                    mid = (lo + hi) / 2
-                    if cov(P, trial(d, HIT_COVER_CAP, mid)) < target: lo = mid
-                    else: hi = mid
-                l = hi
+            cand = [(cov(g, trial(np.array([x, 0.0, z]), 1.0, 1.0)), -np.hypot(x, z), x, z) for z in zs for x in xs if x * x + z * z <= lim * lim + 1e-6]
+            for c_, _, x, z in sorted(cand, reverse=True):
+                if c_ < rep['before'][g] + 0.02: break
+                tr_ = trial(np.array([x, 0.0, z]), 1.0, 1.0)
+                if any(cov(h, tr_) < fl for h, fl in others.items()) or guard(tr_): continue
+                d = np.array([x, 0.0, z]); break
+        f, l, why = 1.0, 1.0, None
+        reach = lambda f_, l_: cov(g, trial(d, f_, l_)) >= target
+        ok = lambda f_, l_: guard(trial(d, f_, l_)) is None
+        if not reach(1.0, 1.0):
+            if cov(g, trial(d, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) < target - HIT_COVER_GIVE_UP: why = 'not body'
+            elif reach(HIT_COVER_CAP, 1.0):
+                f = bisect(lambda x: reach(x, 1.0), 1.0, HIT_COVER_CAP)
             else:
-                l = HIT_COVER_LEN_CAP; rep['short'].append(g)
+                f = HIT_COVER_CAP
+                l = bisect(lambda x: reach(HIT_COVER_CAP, x), 1.0, HIT_COVER_LEN_CAP) if reach(HIT_COVER_CAP, HIT_COVER_LEN_CAP) else HIT_COVER_LEN_CAP
+            if why is None and not ok(f, l):      # the first-hit guard: back off to the most it allows (length first, then radius)
+                why = guard(trial(d, f, l))
+                if l > 1.0 and ok(f, 1.0): l = largest(lambda x: ok(f, x), 1.0, l)
+                else: l = 1.0; f = largest(lambda x: ok(x, 1.0), 1.0, f)
         cur = trial(d, f, l)
         if d.any(): rep['shift'][g] = [round(float(x), 2) for x in d]
         if f > 1.0: rep['radius'][g] = round(f, 3)
         if l > 1.0: rep['length'][g] = round(l, 3)
+        if why: rep['short'][g] = why
         if d.any() or f > 1.0 or l > 1.0:
+            J = {n.lower(): v for n, v in t.W.items()}
             for c in caps:
-                if hitboxes.cover_group(c[1]) == g: act[c[0]] = (c[1], d, f, l)
-    for g, P in S.items():
-        if len(P) >= 50: rep['after'][g] = round(cov(P, cur), 3)
-    rep['short'] = [g for g in rep['short'] if rep['after'][g] < target]     # a later group's growth may have closed the gap
+                if hitboxes.cover_group(c[1]) == g:
+                    dl = J[hitboxes.plain(c[1]).lower()][0].T @ d
+                    ops[c[0]] = [round(float(x), 3) for x in dl] + [round(f, 4), round(l, 4)]
+    for g in rep['before']: rep['after'][g] = round(cov(g, cur), 3)
+    for g in rep['after']:              # under the target: say why (a later group's growth may have closed the gap)
+        if rep['after'][g] >= target: rep['short'].pop(g, None)
+        elif g not in rep['short']: rep['short'][g] = 'caps'
     # surface proxy (core vertices, 0.5 u grace as hitboxes.fit): kept beside the volume figures to show how far apart the two read
     pad = lambda cs: [(n, b, a, c, r + 0.5) for n, b, a, c, r in cs]
-    rep['surface_before'] = {g: round(cov(V[vg == g], pad(wc)), 3) for g in rep['before']}
-    rep['surface_after'] = {g: round(cov(V[vg == g], pad(cur)), 3) for g in rep['after']}
-    # how much of the upper arms (bind A-pose) the torso capsules take: CS2 scores a hit by the capsule it hits, so a fat chest
-    # capsule over the upper arm turns arm hits into chest hits
-    if weights is not None:
-        tor = lambda cs: [c for c in cs if hitboxes.cover_group(c[1]) in ('chest', 'stomach')]
-        for key, pre in (('upper_arm_in_torso', 'arm_upper'), ('thigh_in_torso', 'leg_upper')):
-            sel = np.array([bool(w) and max(w, key=lambda x: x[1])[0].lower().startswith(pre) for w in weights] + [False] * (len(V) - len(weights)))
-            if sel.sum() > 20: rep[key] = [round(cov(V[sel], tor(wc)), 3), round(cov(V[sel], tor(cur)), 3)]
-    # back into the vmdl, in bone space: moved by R^T d, points scaled about the capsule's middle, radius scaled
-    J = {n.lower(): v for n, v in t.W.items()}
-    def fix(mo):
-        blk = mo.group(0)
-        nm = re.search(r'name\s*=\s*"([^"]+)"', blk)
-        if not nm or nm.group(1) not in act: return blk
-        bone, d, f, l = act[nm.group(1)]
-        dl = J[hitboxes.plain(bone).lower()][0].T @ d
-        p0, p1 = [np.array([float(x) for x in re.search(r'%s\s*=\s*\[\s*([^\]]+)\]' % k, blk).group(1).split(',')]) for k in ('point0', 'point1')]
-        m = (p0 + p1) / 2
-        for k, v in (('point0', m + dl + l * (p0 - m)), ('point1', m + dl + l * (p1 - m))):
-            blk = re.sub(r'(%s\s*=\s*)\[[^\]]+\]' % k, lambda m2: '%s[ %s ]' % (m2.group(1), ', '.join('%.3f' % x for x in v)), blk)
-        return re.sub(r'(radius\s*=\s*)([\d.]+)', lambda m2: '%s%.3f' % (m2.group(1), float(m2.group(2)) * f), blk)
-    txt2 = re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S) if act else txt
-    return txt2, rep
+    sv = lambda g, cs: round(float(hitboxes.inside(V[vg == g], pad(hitboxes.covering(cs, g))).mean()), 3) if (vg == g).any() else None
+    rep['surface_before'] = {g: sv(g, wc) for g in rep['before']}
+    rep['surface_after'] = {g: sv(g, cur) for g in rep['after']}
+    # what a shot from the front / side hits first, CS2's rifle idle and crouch walk: area (u^2) per hit group, before -> after
+    A1 = hitboxes.hit_areas(cur, gid, t.W, t.parent, t.order) if ops else A0
+    rep['hit_area'] = {v: {g: [round(A0[v].get(g, 0.0)), round(A1[v].get(g, 0.0))] for g in sorted(set(A0[v]) | set(A1[v]))} for v in A0}
+    rep['ops'] = ops
+    return apply_cover_ops(txt, ops), rep
 
 
 def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None, trim_ok=True, head_pitch=0.0):
@@ -2540,24 +2632,28 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     txt = shift_capsules(txt, t, 'head_0', hd)
     txt = shift_capsules(txt, t, 'neck_0', hd * 0.5)
     head_k = floor_k = None
-    vgrp = core_groups(conv, t, V, weights, sets, names)     # core body per vertex: head / chest / stomach (no hair, tails, capes, limbs)
     if shadow_hits:
-        txt, head_k = fit_head_capsule(txt, t, V, weights, vgrp == 'head')
+        # head fit on the head-weighted skin above the neck (long hair hanging below it is out); PM_HIT_COVER=0: as before 17 Dec 2026
+        txt, head_k = fit_head_capsule(txt, t, V, weights, head_keep(t, V, weights) if TORSO_HIT_COVER > 0 else None)
         txt, floor_k = hit_floor(txt, stock_txt)
     cover = None
     if TORSO_HIT_COVER > 0 and (shadow_hits or not shadow):   # head and torso capsules grown to hold TORSO_HIT_COVER of the body's volume
-        txt, cover = torso_cover(txt, t, V, np.vstack(sets), vgrp, weights)
-        log('   hit box cover (head / chest / stomach volume inside): %s -> %s; radius x %s%s' % (
-            ' '.join('%.0f%%' % (100 * v) for v in cover['before'].values()), ' '.join('%.0f%%' % (100 * v) for v in cover['after'].values()),
+        vgrp = core_groups(conv, t, V, weights, sets, names)     # core body per vertex: head / chest / stomach (no hair, tails, capes, limbs)
+        txt, cover = torso_cover(txt, t, V, np.vstack(sets), vgrp)
+        log('   hit box cover (volume inside, %s): %s -> %s; radius x %s%s' % (
+            ' / '.join(cover['before']), ' '.join('%.0f%%' % (100 * v) for v in cover['before'].values()),
+            ' '.join('%.0f%%' % (100 * v) for v in cover['after'].values()),
             cover['radius'] or '-', (', length x %s' % cover['length'] if cover['length'] else '') + (', moved %s' % cover['shift'] if cover['shift'] else '')))
-        for key, what in (('upper_arm_in_torso', 'upper arms'), ('thigh_in_torso', 'thighs')):
-            o = cover.get(key)
-            if o and o[1] - o[0] > HIT_COVER_LIMB_WARN:
-                warnings.append('grown torso hit boxes take %.0f%% of the %s (was %.0f%%): hits there count as chest / stomach' % (100 * o[1], what, 100 * o[0]))
-        for g in cover['short']:
-            log('   WARNING: %s hit boxes at their cover cap short of %.0f%%' % (g, 100 * TORSO_HIT_COVER))
-            warnings.append('%s hit boxes at their cap (radius x%.1f, length x%.1f) hold only %.0f%% of the %s volume (target %.0f%%)'
-                            % (g, HIT_COVER_CAP, HIT_COVER_LEN_CAP, 100 * cover['after'][g], g, 100 * TORSO_HIT_COVER))
+        for g in cover['missing']:
+            log('   WARNING: no %s body found for the hit box cover' % g)
+            warnings.append('hit box cover: no %s body found (core vertices %d): that region was not measured or grown' % (g, cover['core_vertices'].get(g, 0)))
+        for g, why in cover['short'].items():
+            msg = {'caps': 'at their caps (radius x%.1f, length x%.1f)' % (HIT_COVER_CAP, HIT_COVER_LEN_CAP),
+                   'not body': 'not grown: even at the caps far under the target, so mostly clothing',
+                   'head': 'stopped where they would hide the head', 'arms': 'stopped where they would take the arms\' hit area',
+                   'legs': 'stopped where they would take the legs\' hit area'}.get(why, why)
+            log('   WARNING: %s hit boxes hold %.0f%% of the %s volume (target %.0f%%): %s' % (g, 100 * cover['after'][g], g, 100 * TORSO_HIT_COVER, msg))
+            warnings.append('%s hit boxes hold %.0f%% of the %s volume (target %.0f%%): %s' % (g, 100 * cover['after'][g], g, 100 * TORSO_HIT_COVER, msg))
     import hitboxes
     hit = hitboxes.fit(t, V, weights, hitboxes.capsules(txt))
     if shadow_hits:
@@ -2584,7 +2680,8 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         MODEL_DIR + '/shared/firstperson_sleeves.dmx', MODEL_DIR + '/shared/tools_preview.dmx'})
     assert not stray, 'template vmdl still points at %s' % stray
     head = '// %s: converted from the GMod model %s by create/playermodels/gmod2cs2.py\n' % (slug, m.name)
-    if cover: head += '// %s %s\n' % (HIT_COVER_MARK, json.dumps({k: cover[k] for k in ('shift', 'radius', 'length')}))
+    if cover:       # the per-capsule changes (fit_hitboxes --force undoes them); 'missing': a region had no body, the cover isn't complete
+        head += '// %s %s\n' % (HIT_COVER_MARK, json.dumps({'caps': cover['ops'], 'missing': cover['missing']}))
     vm = txt.split('\n', 1)
     open(os.path.join(d, slug + '.vmdl'), 'w', encoding='utf-8', newline='\n').write(vm[0] + '\n' + head + vm[1])
     rep = {'slug': slug, 'source_mdl': m.name, 'mdl_version': m.version, 'vertices': int(len(V)),

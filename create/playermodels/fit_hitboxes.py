@@ -8,8 +8,10 @@ usage: python3 -I fit_hitboxes.py <catalog.json> [--only slug,slug] [--batch N] 
 --cover: the torso / head cover rule of gmod2cs2.torso_cover (TORSO_HIT_COVER of the head, chest and stomach volume inside the hit
 boxes) applied to models converted before it, in place: the vmdl's own capsules (shadow models: on the gm_ joints) are grown, nothing
 else changes. The mesh is rebuilt from the source .mdl as the converter builds it (gmod mode on the model's own joints for a shadow
-model). A vmdl whose header has the hit_cover line is left alone (--force: grow again from what it has now). --dry measures and prints,
-writes nothing (no vmdl, no report). Reports go to <work>/reports<_PM_TAG>/<slug>.json (key hit_cover).
+model). A vmdl whose header has a complete hit_cover line is left alone; --force (or a line naming a missing region) first undoes the
+capsule changes the line lists, then grows again from the fitted set, so the caps never compound. --dry measures and prints, writes
+nothing (no vmdl, no report). Reports go to <work>/reports<_PM_TAG>/<slug>.json (key hit_cover). Refit is not a reconversion: the
+shipped head box is kept unless the new head fit holds 5 points more of the head (see docs/creation/gmod-playermodels.md).
 
 The converted models keep the stock agent's hit box set, capsules on CS2's bones. Because a model keeps its own neck length, its head
 isn't where a stock agent's is (batch 1: 2.5-3.3 u off), so aiming at the visible head could miss. This moves the head capsule onto the
@@ -70,25 +72,26 @@ def capsule_block(txt, name):
     return None
 
 
-def refit_head(hb, tpl, t, V, W, vg, tris):
-    """the head_0 capsule as gmod2cs2 now fits it (fit_head_capsule on the core head only, radius x the vmdl's hit floor factor, read
-    off the neck capsule), put in place of the vmdl's when that raises the head volume inside by 5 points. Returns (hb, info or None)."""
+def refit_head(hb, tpl, t, V, W, tris):
+    """the head_0 capsule as gmod2cs2 now fits it (fit_head_capsule on the head-weighted skin above the neck, radius x the vmdl's hit
+    floor factor, read off the neck capsule: torso_cover never grows neck_0), put in place of the vmdl's when that raises the share of
+    the above-neck head skin inside it by 5 points. Returns (hb, info or None)."""
     import hitboxes
     tt = open(tpl.vmdl, encoding='utf-8').read()
-    t1, k = g.fit_head_capsule(tt, t, V, W, vg == 'head')
+    keep = g.head_keep(t, V, W)
+    t1, k = g.fit_head_capsule(tt, t, V, W, keep)
     neck = lambda x: next((c[4] for c in hitboxes.capsules(x) if c[0] == 'neck_0'), None)
     floor_k = (neck(hb) or 1.0) / (neck(tt) or 1.0)
     new = next((c for c in hitboxes.capsules(t1) if c[0] == 'head_0'), None)
     old_span = capsule_block(hb, 'head_0')
-    if new is None or old_span is None: return hb, None
+    if new is None or old_span is None or keep.sum() < 20: return hb, None
     blk = hb[old_span[0]:old_span[1]]
     for kk, v in (('point0', new[2]), ('point1', new[3])):
         blk = re.sub(r'(%s\s*=\s*)\[[^\]]+\]' % kk, lambda m2: '%s[ %s ]' % (m2.group(1), ', '.join('%.3f' % x for x in v)), blk)
     blk = re.sub(r'(radius\s*=\s*)[\d.]+', lambda m2: '%s%.3f' % (m2.group(1), new[4] * floor_k), blk)
     hb2 = hb[:old_span[0]] + blk + hb[old_span[1]:]
-    P = hitboxes.body_samples(V, tris, vg).get('head')
-    if P is None or len(P) < 50: return hb, None
-    cov = lambda x: float(hitboxes.inside(P, hitboxes.world_caps(hitboxes.capsules(x), t.W)).mean())
+    P = V[keep]
+    cov = lambda x: float(hitboxes.inside(P, [c for c in hitboxes.world_caps(hitboxes.capsules(x), t.W) if c[0] == 'head_0']).mean())
     c0, c1 = cov(hb), cov(hb2)
     if c1 < c0 + 0.05: return hb, None
     return hb2, {'head_before': round(c0, 3), 'head_after': round(c1, 3), 'head_scale': k, 'radius_floor': round(floor_k, 3)}
@@ -96,26 +99,30 @@ def refit_head(hb, tpl, t, V, W, vg, tris):
 
 def cover_one(mdl_path, vmdl_path, tpl, choices=None, scale=None, drop=(), dry=False, force=False):
     """grow the head / torso capsules of a converted vmdl in place (gmod2cs2.torso_cover). Returns the hit_cover report, or None when
-    the vmdl already carries the hit_cover header line (and not force)."""
+    the vmdl already carries a complete hit_cover header line (and not force). force, or a mark with a missing region: the capsule
+    changes the mark lists are undone first, so the caps stay relative to the fitted set and a second run gives the same capsules."""
     txt = open(vmdl_path, encoding='utf-8').read()
-    if g.HIT_COVER_MARK in txt and not force: return None
+    mark = g.cover_mark(txt)
+    if mark is not None and not mark.get('missing') and not force: return None
     a, b = section(txt, 'HitboxSetList')
     hb = txt[a:b]
+    if mark: hb = g.apply_cover_ops(hb, mark.get('caps', {}), undo=True)
     shadow = 'gm_' in hb
     cv, t, V, W, sets, names = rebuild(mdl_path, tpl, choices, 'gmod' if shadow else 'rigid', scale, drop)
     vg = g.core_groups(cv, t, V, W, sets, names)
     head_refit = None
     if shadow:          # converted before the head fit left long hair out (Fox Miku's head box sat 20 u low): fit it again if that helps
-        hb, head_refit = refit_head(hb, tpl, t, V, W, vg, np.vstack(sets))
-    hb2, rep = g.torso_cover(hb, t, V, np.vstack(sets), vg, W)
+        hb, head_refit = refit_head(hb, tpl, t, V, W, np.vstack(sets))
+    hb2, rep = g.torso_cover(hb, t, V, np.vstack(sets), vg)
     if head_refit: rep['head_refit'] = head_refit
     rep['changed'] = hb2 != txt[a:b]
-    if rep['changed'] and not dry:
+    if (rep['changed'] or mark is None) and not dry:
         out = txt[:a] + hb2 + txt[b:]
-        lines = out.split('\n')
+        lines = [l for l in out.split('\n') if not l.startswith('// ' + g.HIT_COVER_MARK)]
         k = next((i + 1 for i, l in enumerate(lines[:4]) if l.startswith('// ') and 'gmod2cs2' in l), 1)
-        lines.insert(k, '// %s %s' % (g.HIT_COVER_MARK, json.dumps({kk: rep[kk] for kk in ('shift', 'radius', 'length')})))
-        open(vmdl_path, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines))
+        lines.insert(k, '// %s %s' % (g.HIT_COVER_MARK, json.dumps({'caps': rep['ops'], 'missing': rep['missing']})))
+        out = '\n'.join(lines)          # 'changed' stays the capsules' (a new header line alone needs no recompile)
+        if out != txt: open(vmdl_path, 'w', encoding='utf-8', newline='\n').write(out)
     return rep
 
 
@@ -171,16 +178,18 @@ def main():
             if c is None: print('%-22s already covered (hit_cover line in the vmdl)' % slug, flush=True); continue
             print('%-22s %svolume inside before %s after %s moved %s radius x %s length x %s%s%s' % (
                 slug, 'head refit %(head_before)s -> %(head_after)s; ' % c['head_refit'] if c.get('head_refit') else '',
-                c['before'], c['after'], c['shift'] or '-', c['radius'] or '-', c['length'] or '-', ' SHORT: ' + ','.join(c['short']) if c['short'] else '',
+                c['before'], c['after'], c['shift'] or '-', c['radius'] or '-', c['length'] or '-', ' SHORT: ' + ','.join('%s (%s)' % kv for kv in c['short'].items()) if c['short'] else '',
                 '' if c['changed'] else ' (unchanged)'), flush=True)
             if '--dry' in args: continue
+            if '--compile' in args and c['changed']:
+                cc = subprocess.run([opt('--rc') or RC_DEFAULT, '-i', vm, '-nop4'], capture_output=True, text=True, errors='replace')
+                c['compile_ok'] = ' 1 compiled, 0 failed' in cc.stdout
+                if not c['compile_ok']: print('%-22s COMPILE FAILED' % slug, flush=True)
             rp = os.path.join(p['work'], 'reports' + ('_' + os.environ['PM_TAG'] if os.environ.get('PM_TAG') else ''), slug + '.json')
-            if os.path.exists(rp):
-                rep = json.load(open(rp, encoding='utf-8')); rep['hit_cover'] = {k: v for k, v in c.items() if k != 'changed'}
-                if '--compile' in args and c['changed']:
-                    cc = subprocess.run([opt('--rc') or RC_DEFAULT, '-i', vm, '-nop4'], capture_output=True, text=True, errors='replace')
-                    rep['compile'] = dict(rep.get('compile', {}), ok=' 1 compiled, 0 failed' in cc.stdout)
-                json.dump(rep, open(rp, 'w'), indent=1)
+            if not os.path.exists(rp): print('%-22s (no report at %s: hit_cover not recorded)' % (slug, rp), flush=True); continue
+            rep = json.load(open(rp, encoding='utf-8')); rep['hit_cover'] = {k: v for k, v in c.items() if k not in ('changed', 'compile_ok')}
+            if 'compile_ok' in c: rep['compile'] = dict(rep.get('compile', {}), ok=c['compile_ok'])
+            json.dump(rep, open(rp, 'w'), indent=1)
             continue
         try: r = fit_one(mdl, vm, tpl, it.get('bodygroups'))
         except ValueError as ex: print('%-22s skipped: %s' % (slug, ex), flush=True); continue
