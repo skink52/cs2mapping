@@ -468,14 +468,23 @@ crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=
   (the fix); its verdicts come back with `review.py --compare fix1 --import-github 1`.
 
 
-### Long jiggle chains held in (17 Dec 2026, review fix7)
+### Long jiggle chains held in (17 Dec 2026, review fix8)
 
 skink52, from the gallery's run-stop-turn GIFs: models with multi-bone jiggle "go completely crazy when pausing" (Jinx's Arcane braids
 flew out flat). Cause: each joint of a chain swings within its own limit relative to its parent, so the limits add up along the chain
 (Jinx: 7 joints at GMod's 10 degrees; many GMod chains have +-90 yaw/pitch or no limit at all, 300-500 degrees in all), and GMod's damping
-is low. `gmod2cs2.jig_settings` now holds every run of `LONG_JIG_MIN` (4) or more swinging joints to `LONG_JIG_BUDGET` (30) degrees in all:
-each joint's angle, yaw and pitch limits become 30 / joints, never more than it had (`PM_JIG_LONG="budget,min,frac"`; budget 0 = off).
-Tried first in cs2view's simulation (Miku, Sona, Cardigan, the tiger, Jinx): keeping 40% of each joint's own limit, or a 12 degree
-ceiling with damping raised to half critical, still let 10-13 joint hair fly out flat on the turn; 30 in all held them, and hair and tails
-still hang as modelled at rest. 210 of the 700 jiggle models change; review page `fix7` (old = as shipped, new = held in). The release is
-not rebuilt until that review is in.
+is low. Two parts in `gmod2cs2`:
+
+- **Cap** (`jig_settings`): every run of `LONG_JIG_MIN` (4) or more swinging joints is held to `LONG_JIG_BUDGET` (30) degrees in all;
+  each joint's angle, yaw and pitch limits become 30 / joints, never more than it had (`PM_JIG_LONG="budget,min,frac"`; budget 0 = off).
+- **Hang first** (`bake_hang`): a jiggle bone's limits are round its modelled direction, so under the bare cap a chain modelled sticking
+  out stayed out (Baiken's ponytail stuck out flat, review fix7 build, not reviewed). Before the cap, each long chain's joints and skin are
+  posed where it rests under its own weight: per joint, the angle where its spring (stiffness x tip length x sin) balances the tip mass
+  (stiff GMod hair made to float, DJ Sona's, stays up), within its own old limits and as far as it stays outside the body
+  (`jig_clear_scale`). Chains set by hand with `rest_back` / `rest_push` (Jinx) are left as set.
+
+Tried in cs2view's simulation (Miku, Sona, Cardigan, the tiger, Superman, Shyvana, Baiken, Jinx): keeping 40% of each joint's own limit,
+or a 12 degree ceiling with damping raised to half critical, still let 10-13 joint hair fly out flat on the turn and stay out; widening
+each joint to what it needs to hang brought the flailing back; 50 in all looked no better still than 30 and trailed further. Cost of 30:
+when the body leans far (looking down, crouching) a chain keeps more of its shape instead of falling straight down. 220 of the 700 jiggle
+models have a long run; review page `fix8` (old = as shipped, new = held in). The release is not rebuilt until that review is in.

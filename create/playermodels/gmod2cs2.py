@@ -1225,16 +1225,16 @@ def jig_root(chain, r):
 # limit (angle, yaw, pitch) becomes LONG_JIG_BUDGET / joints, never more than it had. Jinx's braids (7 joints at GMod's 10 degrees,
 # 70 in all) whipped out flat on the turn; at 30 in all they hang and trail. Tried in cs2view's simulation on Miku, Sona, Cardigan, the
 # tiger and Jinx: keeping 40% of each joint's own limit, or a 12 degree ceiling with damping raised to half critical, still let 10-13 joint
-# hair fly out flat on the turn and stay out; 30 in all holds every one, and the hair and tails still hang as modelled at rest.
+# hair fly out flat on the turn and stay out; 30 in all holds every one. The cap is round the modelled pose, so a chain modelled sticking
+# out (Baiken's ponytail) stayed out: such a chain is first posed hanging under gravity (bake_hang; not Jinx's, set by hand with rest_back).
 # LONG_JIG_FRAC > 0 keeps that share of the old limit. PM_JIG_LONG="budget,min joints,frac" overrides; budget 0 turns it off.
 LONG_JIG_BUDGET, LONG_JIG_MIN, LONG_JIG_FRAC = [float(x) for x in os.environ.get('PM_JIG_LONG', '30,4,0').split(',')]
 
 
-def jig_settings(chain, r, J=None):
-    """_tuned_settings, then long swinging runs held in (LONG_JIG_*)"""
-    out = _tuned_settings(chain, r, J)
-    if not LONG_JIG_BUDGET or out.get('jiggle_type', '1') == '0': return out
+def long_run(chain, r, J=None):
+    """how many swinging joints in a row the run through joint r has (branches and rigid joints end a run)"""
     flex = lambda x: x is not None and jig_root(chain, x) and _tuned_settings(chain, x, J).get('jiggle_type', '1') != '0'
+    if not flex(r): return 0
     by = {x[0]: x for x in chain}; kids = lambda x: [y for y in chain if y[2] == x[0]]
     a = r
     while flex(by.get(a[2])) and len(kids(by[a[2]])) == 1: a = by[a[2]]
@@ -1243,6 +1243,14 @@ def jig_settings(chain, r, J=None):
         n += 1; k = [y for y in kids(b) if flex(y)]
         if len(k) != 1: break
         b = k[0]
+    return n
+
+
+def jig_settings(chain, r, J=None):
+    """_tuned_settings, then long swinging runs held in (LONG_JIG_*)"""
+    out = _tuned_settings(chain, r, J)
+    if not LONG_JIG_BUDGET or out.get('jiggle_type', '1') == '0' or (J or {}).get('_nocap'): return out
+    n = long_run(chain, r, J)
     if n < LONG_JIG_MIN: return out
     lim = lambda v: max(LONG_JIG_BUDGET / n, LONG_JIG_FRAC * v)
     wide = float(out['angle_limit']) if 'angle_limit' in out else max([abs(float(out[k])) for k in ('min_yaw', 'max_yaw', 'min_pitch', 'max_pitch') if k in out] or [90.0])
@@ -1252,6 +1260,60 @@ def jig_settings(chain, r, J=None):
             for s in ('min_', 'max_'):
                 v = float(out[s + ax]); out[s + ax] = '%.2f' % (np.sign(v) * min(abs(v), lim(abs(v))))
     return out
+
+
+def jig_hang_pose(J, scale=1.0):
+    """{bone: (R, old position, new position)}: the chain settled under gravity from the model's own pose with its own (uncapped) limits
+    x scale, each joint where its spring balances the tip's weight. A long chain is baked into this pose before its swing is capped (bake_hang), so the cap holds it
+    round where it hangs, not round how it was modelled (Baiken's ponytail, modelled sticking up and back, stuck out flat under the bare
+    cap: skink52 17 Dec 2026, review fix7 check)."""
+    chain = J['chain']; by = {e[0]: e for e in chain}; kids = {}
+    for e in chain: kids.setdefault(e[2], []).append(e)
+    out, todo = {}, list(kids.get(None, []))
+    g = np.array([0.0, 0.0, -1.0]); J0 = dict(J, scale=1.0, _nocap=True)
+    while todo:
+        e = todo.pop(0); bi, nm, pb, pos = e; pos = np.asarray(pos, float)
+        if pb is None: P, R = pos, np.eye(3)
+        else: Rp, Pp0, Pp = out[pb]; P = Pp + Rp @ (pos - Pp0); R = Rp
+        ks = kids.get(bi, [])
+        d = (np.mean([x[3] for x in ks], 0) - pos) if ks else (pos - np.asarray(by[pb][3], float) if pb is not None else np.array([0, 0, -1.0]))
+        u = R @ (d / max(np.linalg.norm(d), 1e-9))
+        st = _tuned_settings(chain, e, J0) if jig_root(chain, e) else {'jiggle_type': '0'}
+        if st.get('jiggle_type', '1') != '0':
+            lim = np.radians(float(st.get('angle_limit', max([abs(float(st[k])) for k in ('min_yaw', 'max_yaw', 'min_pitch', 'max_pitch') if k in st] or [90])))) * scale
+            k = np.cross(u, g); sn = np.linalg.norm(k); phi = np.arctan2(sn, float(u @ g))
+            # the jiggle bone's rest: its spring (stiffness x tip offset, the offset L sin th) against gravity on the tip (tip_mass,
+            # the part across the joint, sin(phi - th)); stiff GMod hair stays up as its author made it (DJ Sona), soft hair hangs
+            ks_ = 0.5 * (float(st.get('yaw_stiffness', 100.0)) + float(st.get('pitch_stiffness', 100.0))) * max(float(st.get('length', 10.0)), 0.5)
+            m_ = float(st.get('tip_mass', 0.0)); lo, hi = 0.0, min(lim, phi)
+            for _ in range(30):
+                mid = 0.5 * (lo + hi)
+                if ks_ * np.sin(mid) < m_ * np.sin(phi - mid): lo = mid
+                else: hi = mid
+            th = lo
+            if sn > 1e-9 and th > 0:
+                k = k / sn; K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+                R = (np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K) @ R
+        out[bi] = (R, pos, P); todo += ks
+    return out
+
+
+def bake_hang(J, V, N, conv, c, scale=1.0):
+    """the chain's joints and skin moved into jig_hang_pose (linear blend by the chain's skin weights); returns (chain, V, N, degrees
+    the tip moved)"""
+    pose = jig_hang_pose(J, scale)
+    chain = [(bi, nm, pb, [float(x) for x in pose[bi][2]]) for bi, nm, pb, pos in J['chain']]
+    V, N = np.array(V, float), np.array(N, float); kind = conv.chain_kind
+    for i in np.nonzero((conv.chain_W > 0).any(1))[0]:
+        dv, R_ = np.zeros(3), np.zeros((3, 3)); wsum = 0.0
+        for k in range(conv.chain_W.shape[1]):
+            bi = int(conv.chain_B[i, k]); w = float(conv.chain_W[i, k])
+            if w <= 0 or kind[bi] != c or bi not in pose: continue
+            R, P0, P1 = pose[bi]; dv += w * (R @ (V[i] - P0) + P1 - V[i]); R_ += w * R; wsum += w
+        if wsum <= 0: continue
+        V[i] = V[i] + dv; R_ += (1.0 - min(1.0, wsum)) * np.eye(3); n_ = R_ @ N[i]; N[i] = n_ / max(np.linalg.norm(n_), 1e-9)
+    moved = max((float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)))) for R, _, _ in pose.values()), default=0.0)
+    return chain, V, N, moved
 
 
 def _tuned_settings(chain, r, J=None):
@@ -2211,6 +2273,12 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':
                 jig[c].update(curl=HAIR_CURL if hairy else SWING_CURL, root=HAIR_ROOT if hairy else SWING_ROOT)
+            if LONG_JIG_BUDGET and not (rb or pb_) and max((long_run(chain, r_, jig[c]) for r_ in chain), default=0) >= LONG_JIG_MIN:
+                # a long chain is posed hanging under gravity before its swing is capped (LONG_JIG_*), as far as it stays outside the body
+                sc_ = jig_clear_scale(dict(jig[c], _nocap=True), np.asarray(V, float), np.asarray(N, float), conv)
+                chain, V, N, mv_ = bake_hang(jig[c], V, N, conv, c, sc_)
+                jig[c]['chain'] = chain
+                if mv_ > 0.5: log('   . %s: posed hanging (up to %.0f deg a joint%s) before its swing is capped' % (conv.names[chain[0][0]], mv_, ', x%.2f to stay outside the body' % sc_ if sc_ < 1.0 else ''))
             if jig[c]['gmod']: log('   . %s: GMod jiggle settings on %d of %d joints' % (conv.names[chain[0][0]], len(jig[c]['gmod']), len(chain)))
             if len(chain) >= 2 and c != 'T' and len(jig[c]['gmod']) < len(chain):          # (tails were tuned in game: Pur, Ahri) hanging under gravity must not pass through the body (skink52 16 Dec 2026: Jinx's braids
                 sc = jig_clear_scale(jig[c], np.asarray(V, float), np.asarray(N, float), conv)   # "go straight down and through her body")
