@@ -202,6 +202,29 @@ proxy, not frames per second.
 `r_drawparticles 0` (particle cost) and `r_shadows 0` (shadow cost). If fading props pop at 2,400 u in the fog, raise `FADE_LOW` in
 `mv_places.py`. If they never fade at all, CS2 ignores the keys and only the shadow and instancing savings are real.
 
+### Overhaul 2 (16 Dec 2026): shadow band, low dressing, what is still open
+
+AI-generated (Claude) for skink52. Generated offline; not compiled, not seen in game. The numbers are in REVIEW_WORLD_1.md
+"Overhaul 2, world track".
+- **Shadow budget.** In-play banyans more than 700 u (`BAND_SHADOW`) from every road, trail, flag zone, base and river bank cast no
+  sun shadow; they still fade only past `BAND_FAR` (1,500 u). That is 154 trees. Sun-shadow triangles drop from 11.05 M to 9.87 M,
+  and from 4.11 M to 3.82 M within 4,000 u of the flags and bases.
+- **Low dressing fade.** Props 40-120 u across and under 30 u tall fade at 3,600-4,400 u (`FADE_DRESS`) and cast no shadow. These
+  are baskets, logs, rubble and low crates. Anything 30 u or taller stays: a crouched man behind it must not be left on bare ground
+  at range. Few props fall in this band, so this is a small saving.
+- **Still not done:**
+  - LOD'd banyans: they have the same blockers as before. A decimated leaf card breaks up, and the stock models have no physics
+    to carry over.
+  - One water render sheet per body: the water is mv_terrain's and the look track's.
+  - Particles: 18 always on, already cut in overhaul 1.
+- **The A/B test in game is unchanged:** `cl_showfps 1` at the firebase, the bridge and flag C, with and without `r_shadows 0`.
+- **What this pass is, plainly (fix pass after the review of overhaul 2):** a **shadow-only** pass. Shadow casters fell 10.7 % (11.05 M
+  to 9.87 M triangles), but LOD0 triangles rose (18.61 M to 18.76 M) and the average drawn rose too (15.45 M to 15.59 M), from the
+  new aid posts, tunnels, mirrored guns and PSP pads. With `r_shadows 0` the pass saves nothing. Feedback point 11's performance half
+  is therefore **open**: the real items are banyan impostors / LODs (the largest LOD0 contributor) or an in-play fade distance on the
+  dense jungle, and one water sheet per body. Expect FPS at the firebase, the bridge and flag C to be the same as Playtest 3 or a
+  little lower.
+
 ## Files
 
 - `tools/make_sky.py`: the new tree bands, card heights and tint, palm scale fix, karst back cull, crown line-of-sight test.

@@ -30,9 +30,11 @@ Playtest 1 ran on the stage 4 build; nothing since is Hammer verified or in-game
 | 2 | Apache (CC-BY, US helicopters) | `python apache_setup.py ../out/addon` | under 1 min | `out/apache.json`; 60 MB under `models/vehicles/apache` |
 | 3 | GMod conversions | `python -I gmod_assets.py fetch`, `convert`, `view`, `report` | fetch: download speed (several GB); convert about 30 s per model, 53 models | `out/gmod_models.json`; `out/gmod/view/_sheet*.png` |
 | 4 | Map | `python -u make_map.py <template or live .vmap> ../out/addon/maps/mg_monsoon.vmap ../out/addon [<previous generated .vmap>]` | 10-14 min (12 Nov 2026: 588 s and 823 s; about 23 min when other builds share the CPU, 16 Dec 2026) | last line `vmap: N entities ...`; then `python check_mesh.py <vmap>` (0 bad: it also catches the two faults that hang the map compile) and `python check_world.py <vmap>` (exit 0) |
-| 5 | Sounds | `python sounds.py ../out/addon "C:/source1/links/content_addons/addon_template/soundevents/soundevents_addon.vsndevts"` | 8 s | exit 0; `out/sounds_report.json` |
-| 6 | Radar, board, slides, skybox | `python make_radar.py ../out/addon ../out/game`; `python render_board.py ../out/addon`; `python make_sky.py` | 1-2.5 min, 2 min, 1 min | `out/radar_preview.png`; `out/sky.json`, check_mesh 0 bad |
+| 5 | Sounds | `python sounds.py ../out/addon "C:/source1/links/content_addons/addon_template/soundevents/soundevents_addon.vsndevts"` | about 45 s (overhaul 2; was 8 s) | exit 0 (blade-pass and round checks); `out/sounds_report.json`. It reads `C:/source1/links/csgo/pak01_dir.vpk` for the recorded layers (`tools/snd_stock.py`) and falls back to synthesis without it. Optional look: `python snd_check.py` → `out/sounds_board.png` |
+| 5b | Ground, waterfall, post, PSP (overhaul 2) | `python mv_ground.py ../out/addon` (terrain blends; run before step 4, `mv_terrain` uses them when present, `MV_VALVE_GROUND=1` forces Valve's), `python mv_tiles.py waterfall`, `python mv_post.py` (→ `postprocess/mg_monsoon.vpost`, preview `out/review/post_ov2.png`) | seconds each | `mv_post` asserts mid-grey moves < 3 % |
+| 6 | Radar, board, slides, Workshop art, skybox | `python make_radar.py ../out/addon ../out/game`; `python render_board.py ../out/addon --workshop` (`--no-board` for the slides alone, `--workshop-only` for the two Workshop pictures); `python make_sky.py` | 1-2.5 min, 2-3 min, 1 min | `out/radar_preview.png`; 4 slides (title + how a round runs, classes + pilot kit, flying, the ground) with CS2 overlays in `out/slides/` (look at the `*_cs2.png`: content inside the red / blue edges and left of the orange line); `out/workshop/mg_monsoon_preview.jpg` (1920 x 1080) and `mg_monsoon_thumb.jpg` (1080 x 1080), each under 1 MB; `out/sky.json`, check_mesh 0 bad. The slides print numbers read from `src/` (render_board.py `facts()`): re-run after a rule change. The HUD css (step 7, `mv_hud.py SLIDES = 4`) preloads every slide; after step 7, `python render_board.py ../out/addon --no-board --css-check` confirms it |
 | 7 | HUD | `python mv_hud.py ../out/addon` | 1 min | exit 0 (contract + `hud_check.py` gate); `out/hud/hud_<state>.png` |
+| 7b | Asset checks (overhaul 2) | `python mv_mesh_audit.py ../out/addon [--hulls]`; `python mv_asset_check.py ../out/addon/maps/mg_monsoon.vmap` | 1-3 min | mesh audit: only the known far-LOD folds (ASSETS.md); asset check: 0 missing |
 | 8 | Script + tests | from the project folder: `node tools/build_script.mjs`; `node test/mock.mjs 32 600`; `node test/mock.mjs 4 600`; `tsc -p test/tsconfig.json`; from `cs2mapping`: `python create/test/api.py --strict --check projects/monsoon-cs2/out/addon/maps/scripts/mg_monsoon.js` | under 2 min | both mock runs PASS, nothing invalid or deprecated |
 | 9 | Deploy | from the project folder: `python -I tools/deploy_monsoon.py` then `--apply` | dry run seconds; first apply about 1.2 GB copied, 1-3 min | see "Deploy" |
 | 10 | Compile assets, HUD, script | see "Compile" | first time 9 min (measured 12 Nov 2026) | `logs\mg_monsoon_assets.log` |
@@ -46,7 +48,9 @@ picture from step 6; the script build (8) bakes in `out/layout.json` (written by
 Step 1c list (rebuilding one of these overwrites its vmdl, so re-run `lod_decimate.py` on it): bunker_large, bunker_small,
 cargo_pallet, checkpoint, culvert_bunker, fdc_bunker, fuel_bladder, gp_tent, guard_tower, truss_span, and the sandbag walls
 (`tools/p_sandbag_mv.py`, since playtest 1): sandbag_w_h1, sandbag_w_h2, sandbag_w_h3, sandbag_w_h4, sandbag_a118_h1, sandbag_a118_h2,
-sandbag_a232_h1, sandbag_a232_h2, and (playtest 1 batch P) the sculpted guardian_statue and naga_balustrade. The old sandbag_wall, sandbag_wall_b, sandbag_wall_128, sandbag_low, sandbag_low_128 are no longer
+sandbag_a232_h1, sandbag_a232_h2, and (playtest 1 batch P) the sculpted guardian_statue and naga_balustrade. Overhaul 2 added: supply_crate, khmer_tower, khmer_gate, c123_fuselage, c123_engine, french_bunker, stone_stairs, root_wall,
+paving_slabs, enclosure_wall_ruin, fallen_blocks, khmer_pillar_broken, parachute_silk and psp_pad; the converted `ext/*` models get theirs
+from `python -I gmod_assets.py lods`. The old sandbag_wall, sandbag_wall_b, sandbag_wall_128, sandbag_low, sandbag_low_128 are no longer
 placed. vine_drape (playtest 1) is a single-LOD card prop.
 
 Step 1, texture size (playtest 1 batch P, 13 Nov 2026): atlas sizes come from `toolkit.json` `texel_density` (512 px/m, 256..2048), not
@@ -58,7 +62,9 @@ use in a run, which adds about 2 min). `python tools/tex_budget.py [names]` repo
 Step 4, first run and later runs: the first run takes `out/template.vmap` (a copy of
 `content\csgo_addons\addon_template\maps\xxx_mapname_xxx.vmap`). Once the map has been opened and edited in Hammer, pass the
 **live** `content\csgo_addons\mg_monsoon\maps\mg_monsoon.vmap` as the first argument and the previous generated vmap as the
-fourth, so Hammer edits survive (vis groups `mv_gen` / `mv_user`). Back the live map up first
+fourth, so Hammer edits survive (vis groups `mv_gen` / `mv_user`). **Never** combine `out/template.vmap` as the first argument with a previous build as the fourth: the EditKeeper then reads every
+generated object as deleted by the user (8,590 of them in overhaul 2's first try) and writes them to `out/addon/user_edits.json`.
+With no Hammer edits, pass the previous generated vmap as both the first and the fourth argument. Back the live map up first
 (`python C:\source1\cs2port\tools\mapbackup.py`, or copy it).
 
 Step 3 is optional for a rebuild: the conversions are already in `out/addon/models/mv/ext` (264 MB) and

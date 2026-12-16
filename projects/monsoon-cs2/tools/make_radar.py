@@ -165,6 +165,9 @@ def text_halo(d, xy, s, f, fill, halo=(0, 0, 0, 200), anchor='mm', w=2):
     d.text(xy, s, font=f, fill=fill, anchor=anchor, stroke_width=w, stroke_fill=halo)
 
 
+LABEL_BOXES = []                  # every spaced() label's box since the last reset (radar_marks keeps the square names off them)
+
+
 def spaced(img, xy, s, f, fill, spacing=0.25, halo=(0, 0, 0, 170), rot=0, w=2):
     """letter-spaced text centred on xy (optionally rotated), composited on an RGBA image"""
     ws = [f.getlength(c) for c in s]; sp = f.size * spacing
@@ -175,6 +178,7 @@ def spaced(img, xy, s, f, fill, spacing=0.25, halo=(0, 0, 0, 170), rot=0, w=2):
         dt.text((x, H / 2), c, font=f, fill=fill, anchor='lm', stroke_width=w, stroke_fill=halo); x += cw + sp
     if rot: t = t.rotate(rot, expand=True, resample=Image.BICUBIC)
     img.alpha_composite(t, (int(xy[0] - t.size[0] / 2), int(xy[1] - t.size[1] / 2)))
+    LABEL_BOXES.append((xy[0] - t.size[0] / 2, xy[1] - t.size[1] / 2, xy[0] + t.size[0] / 2, xy[1] + t.size[1] / 2))
 
 
 def village_huts():
@@ -193,8 +197,10 @@ def rect_pts(x, y, w, d, yaw):
 
 
 # ================================================================ the "from the air" picture (radar)
-def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=True, label_scale=1.0):
-    """the valley as seen from above, painted for a minimap: returns an RGB image v.W x v.H"""
+def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=True, label_scale=1.0, radar=False):
+    """the valley as seen from above, painted for a minimap: returns an RGB image v.W x v.H
+    radar=True (the shipped minimap, overhaul 2): the grid and the flags come from radar_marks() instead, drawn crisp over the
+    finished picture (no vignette / grain on them): every square named, flags as letter discs with a name plate."""
     V = View(v.x0, v.y0, v.upp / ss, v.W * ss, v.H * ss)
     F = fields(V)
     X, Y, Z, J, G, PW = F['X'], F['Y'], F['Z'], F['J'], F['G'], F['PW']
@@ -258,6 +264,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
 
     def sh_poly(P, off=30.0, a=150): dsh.polygon([px(p[0] + off, p[1] - off) for p in P], fill=a)
     lw = max(1, int(round(ss)))
+    del LABEL_BOXES[:]
     # bridge: deck, truss shadows, the burnt truck
     bx, by = LY.BRIDGE_X, LY.BRIDGE_Y; hl = LY.BRIDGE_LEN / 2
     deck = [(bx - 62, by - hl), (bx + 62, by - hl), (bx + 62, by + hl), (bx - 62, by + hl)]
@@ -457,7 +464,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     for cen, r_, colr in ((LY.CT_BASE, LY.CT_PLATEAU_R + 60, CT_COL), (LY.T_BASE, LY.T_PLATEAU_R + 60, T_COL)):
         c_ = px(*cen); rr = plen(r_)
         dr.ellipse([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], outline=colr + (230,), width=3 * lw)
-    if flag_badges:
+    if flag_badges and not radar:
         for l, name, (fx, fy) in LY.FLAGS:
             c_ = px(fx, fy); rr = plen(LY.FLAG_R)
             for k in range(0, 36, 2):                         # dashed capture radius
@@ -468,7 +475,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     out = Image.alpha_composite(out, ov)
     if labels:
         fs = lambda s_: font(s_ * ss * label_scale)
-        for l, name, (fx, fy) in LY.FLAGS:
+        for l, name, (fx, fy) in (() if radar else LY.FLAGS):
             dy = -LY.FLAG_R - 150 if l in ('a', 'e') else LY.FLAG_R + 150
             spaced(out, px(fx, fy + dy), name.upper(), fs(12), ink + (235,), 0.14, w=ss)
         spaced(out, px(LY.CT_BASE[0], LY.CT_BASE[1] - LY.CT_PLATEAU_R - 190), 'FIREBASE', fs(14), CT_COL + (255,), 0.22, w=ss)
@@ -479,7 +486,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
         spaced(out, px(5650, float(LY.river_y(5650)) - 560), 'MARSH', fs(10), ink + (200,), 0.2, w=ss)
         for k in LY.KARST:
             if k[4] in LY.KARST_LANDABLE: spaced(out, px(k[0], k[1] - k[2] - 110), 'LZ %d' % (LY.gz(k[0], k[1]) + k[3]), fs(9), ink + (210,), 0.1, w=ss)
-    if grid:
+    if grid and not radar:
         dr = ImageDraw.Draw(out)
         fG = font(11 * ss * label_scale)
         for k in range(17):
@@ -490,7 +497,81 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
             wx = -EXT + 2 * EXT * (k + 0.5) / 16
             c_ = px(wx, EXT); dr.text((c_[0], max(c_[1], 0) + 9 * ss), chr(65 + k), font=fG, fill=ink + (190,), anchor='mm', stroke_width=ss, stroke_fill=(0, 0, 0, 150))
             c_ = px(-EXT, -wx); dr.text((max(c_[0], 0) + 9 * ss, c_[1]), str(k + 1), font=fG, fill=ink + (190,), anchor='mm', stroke_width=ss, stroke_fill=(0, 0, 0, 150))
+    if radar:
+        marks = radar_marks(V, ss, grid=grid, flags=flag_badges).resize((v.W, v.H), Image.LANCZOS)
+        return Image.alpha_composite(finish(out, v, ss).convert('RGBA'), marks).convert('RGB'), finish(clean, v, ss)
     return finish(out, v, ss), finish(clean, v, ss)
+
+
+GRID_N = 16                       # the script's gridRef() / !pos grid: A-P across (west -> east), 1-16 down (north -> south)
+FLAG_PLATE_BELOW = ('a', 'e')     # flags whose name plate goes under the disc (the rest above), clear of roads and the river
+
+
+def radar_marks(V, ss, grid=True, flags=True):
+    """overhaul 2: the grid squares and the flags on a transparent layer (V.W x V.H, ss x the shipped size), drawn after finish()
+    so the grain and vignette never touch them. Sizes below are in shipped (1024) pixels.
+    - grid: every line a cream 1 px stroke on a 3 px dark halo (reads on jungle and on paddy alike), every 4th line heavier;
+      each square named in its lower-right corner ("F7", 12 px, outlined) so the minimap, zoomed in, always shows where you are;
+      A..P along a dark band at the top and 1..16 down a band at the left (the big overview).
+    - flags: a 19 px disc with the letter (24 px) and a white ring, the dashed capture radius, and a dark plate with
+      "A  PADDIES" in 15 px outlined text; squares under a disc or plate skip their own name."""
+    M, Hh = V.W, V.H; px, plen = V.px, V.plen
+    k_ = lambda a: int(round(a * ss))
+    lay = Image.new('RGBA', (M, Hh), (0, 0, 0, 0)); dr = ImageDraw.Draw(lay)
+    ink = (240, 232, 200); dark = (8, 10, 6)
+    cell = M / GRID_N
+    taken = [tuple(b) for b in LABEL_BOXES]                       # boxes the square names keep clear of: the map's own labels,
+    bases = [(px(*LY.CT_BASE), plen(LY.CT_PLATEAU_R * 0.85)), (px(*LY.T_BASE), plen(LY.T_PLATEAU_R * 0.6))]   # the firebase pads
+
+    def hit(b): return any(not (b[2] < t[0] or b[0] > t[2] or b[3] < t[1] or b[1] > t[3]) for t in taken)
+    if grid:
+        for k in range(GRID_N + 1):
+            major = k % 4 == 0
+            q = int(round(k * cell))
+            for w, col in ((k_(3.2 if major else 2.6), dark + (120 if major else 85,)), (k_(1.6 if major else 1.0), ink + (175 if major else 120,))):
+                dr.line([(q, 0), (q, Hh)], fill=col, width=w); dr.line([(0, q), (M, q)], fill=col, width=w)
+    if flags:
+        fL = font(24 * ss, weight='Bold'); fN = font(15 * ss, weight='Bold SemiCondensed')
+        for l, name, (fx, fy) in LY.FLAGS:
+            c_ = px(fx, fy); rr = plen(LY.FLAG_R)
+            for a in range(0, 360, 20):                          # dashed capture radius, dark under light
+                dr.arc([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], a, a + 11, fill=dark + (150,), width=k_(3.4))
+                dr.arc([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], a, a + 11, fill=(255, 255, 255, 235), width=k_(1.6))
+            q = k_(19)
+            dr.ellipse([c_[0] - q - k_(2), c_[1] - q - k_(2), c_[0] + q + k_(2), c_[1] + q + k_(2)], fill=dark + (200,))
+            dr.ellipse([c_[0] - q, c_[1] - q, c_[0] + q, c_[1] + q], fill=(22, 26, 20, 240), outline=(255, 255, 255, 255), width=k_(2.2))
+            dr.text((c_[0], c_[1] + k_(1)), l.upper(), font=fL, fill=(255, 255, 255, 255), anchor='mm', stroke_width=k_(1), stroke_fill=dark + (255,))
+            taken.append((c_[0] - q - k_(4), c_[1] - q - k_(4), c_[0] + q + k_(4), c_[1] + q + k_(4)))
+            s_ = '%s  %s' % (l.upper(), name.upper())
+            tw = fN.getlength(s_) + k_(1.4) * (len(s_) - 1); ph = k_(22); pw = tw + k_(16)
+            cy = c_[1] + (q + k_(8) + ph / 2) * (1 if l in FLAG_PLATE_BELOW else -1)
+            box = (c_[0] - pw / 2, cy - ph / 2, c_[0] + pw / 2, cy + ph / 2)
+            dr.rounded_rectangle(box, radius=k_(4), fill=(14, 18, 12, 215), outline=ink + (230,), width=k_(1.2))
+            x = c_[0] - tw / 2
+            for i, ch in enumerate(s_):                          # letter-spaced, the flag letter in amber
+                dr.text((x, cy + k_(0.5)), ch, font=fN, fill=(246, 196, 90, 255) if i == 0 else (255, 255, 255, 255), anchor='lm',
+                        stroke_width=k_(1), stroke_fill=dark + (255,))
+                x += fN.getlength(ch) + k_(1.4)
+            taken.append((box[0] - k_(2), box[1] - k_(2), box[2] + k_(2), box[3] + k_(2)))
+    if grid:
+        fC = font(12 * ss, weight='Bold SemiCondensed'); fE = font(14 * ss, weight='Bold')
+        band = k_(16)
+        dr.rectangle([0, 0, M, band], fill=dark + (165,)); dr.rectangle([0, band, band, Hh], fill=dark + (165,))
+        dr.line([(0, band), (M, band)], fill=ink + (150,), width=k_(1)); dr.line([(band, band), (band, Hh)], fill=ink + (150,), width=k_(1))
+        for k in range(GRID_N):
+            m = (k + 0.5) * cell
+            dr.text((m, band / 2 + k_(0.5)), chr(65 + k), font=fE, fill=ink + (255,), anchor='mm')
+            dr.text((band / 2, m), str(k + 1), font=font((14 if k < 9 else 11) * ss, weight='Bold SemiCondensed'), fill=ink + (255,), anchor='mm')
+        for j in range(GRID_N):
+            for i in range(GRID_N):
+                s_ = '%s%d' % (chr(65 + i), j + 1)
+                x1, y1 = (i + 1) * cell - k_(4), (j + 1) * cell - k_(3)
+                tw = fC.getlength(s_)
+                b = (x1 - tw - k_(1), y1 - k_(12), x1 + k_(1), y1 + k_(1))
+                cx_, cy_ = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+                if hit(b) or any(math.hypot(cx_ - c[0], cy_ - c[1]) < r for c, r in bases): continue
+                dr.text((x1, y1), s_, font=fC, fill=ink + (215,), anchor='rd', stroke_width=k_(1.3), stroke_fill=dark + (200,))
+    return lay
 
 
 def finish(img, v, ss, vignette=0.30):
@@ -694,7 +775,7 @@ def main(argv):
     out = argv[0] if len(argv) > 0 else os.path.join(HERE, '..', 'out', 'addon')
     game = argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'out', 'game')
     v = View(X0, Y0, SCALE, OUT_N, OUT_N)
-    final, clean = render_sat(v, ss=2)
+    final, clean = render_sat(v, ss=2, radar=True)
     dst = os.path.join(out, 'panorama/images/overheadmaps'); os.makedirs(dst, exist_ok=True)
     final.save(os.path.join(dst, MAP + '_radar_psd.png'), optimize=True)
     open(os.path.join(dst, MAP + '_radar_psd.vtex'), 'w', newline='\n').write(VTEX % dict(map=MAP))
@@ -721,7 +802,7 @@ def main(argv):
 	"TSpawn_y"	"%.2f"
 }
 ''' % (MAP, MAP, MAP, X0, Y0, SCALE, ctx, cty, tx, ty))
-    json.dump(dict(x0=X0, y0=Y0, span=2 * EXT, scale=SCALE, size=OUT_N, grid=16), open(os.path.join(od, 'radar_region.json'), 'w'))
+    json.dump(dict(x0=X0, y0=Y0, span=2 * EXT, scale=SCALE, size=OUT_N, grid=GRID_N), open(os.path.join(od, 'radar_region.json'), 'w'))
     # self-check: the flags must land where the overview says they are
     for l, name, (fx, fy) in LY.FLAGS:
         u, w_ = (fx - X0) / SCALE, (Y0 - fy) / SCALE

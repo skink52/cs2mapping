@@ -7,10 +7,34 @@ import vmaplib, vmesh, vmapgen as G
 import layout as L
 import terrain_img as TI
 from noise import fbm, smoothstep
+DRY_H = (3.0, 12.0)      # overhaul 2: u above the neighbourhood mean where raised dirt starts / is fully dry (paint)
+DRY_R = 50.0             # fix pass: the neighbourhood is a fixed 100-u box (+-DRY_R) sampled from the global height, DRY_N x DRY_N points
+DRY_N = 5
+
+
+def local_mean(X, Y):
+    """the mean ground height of the 100-u box round each point, from the global height function (fix pass, review of overhaul 2:
+    a per-tile uniform_filter padded each 512-u tile with its own edge rows, so a vertex shared by two tiles got two different
+    'raised' values and the dike crowns showed hard grass / mud seams along the tile lines; its window also changed with the cell size)"""
+    off = np.linspace(-DRY_R, DRY_R, DRY_N)
+    DX, DY = np.meshgrid(off, off, indexing='ij')
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    Hs = L.height(X[None] + DX.ravel()[:, None, None], Y[None] + DY.ravel()[:, None, None])     # one call for all DRY_N^2 offsets
+    return np.asarray(Hs, float).mean(axis=0)
 
 # Valve blend materials (A = layer at weight 0, B = layer at weight 1)
 BLEND_VALLEY = 'materials/de_ancient/hr_ancient_blend_groundmud03-groundgrass_01_wet.vmat'     # A mud, B grass
 BLEND_ROCK = 'materials/de_ancient/hr_ancient_blend_groundrock01-groundmoss02-wet-b.vmat'        # A rock, B moss
+# overhaul 2 (skink52 12: "dirt shines too much from wetness, especially the raised bits round the paddies"): our own copies of the two
+# blends (tools/mv_ground.py: mud roughness 0.49 -> 0.80, wetness 0.30 with puddles only in the height map's hollows, rock +0.15). The
+# Valve names stay above as the fallback when mv_ground has not written its files (MV_VALVE_GROUND=1 forces them).
+try:
+    import mv_ground as _MG
+    if not os.environ.get('MV_VALVE_GROUND') and all(os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'addon', v))
+                                                     for v in _MG.GROUND.values()):
+        BLEND_VALLEY = _MG.GROUND[BLEND_VALLEY]; BLEND_ROCK = _MG.GROUND[BLEND_ROCK]
+except ImportError:
+    pass
 # playtest 1: the river was hr_river_water_001, a de_nuke surface with no mapbuilder.water / mapbuilder.nonsolid attributes: a solid
 # floor at the water line over a 32-u bed. Rush's river water is csgo_water_fancy with both attributes (PhysicsSurfaceProperties water),
 # a murky tan-green fog (0.74 0.71 0.52, strength 3.1) and caustics; the paddies keep Aztec's shallow water (the same attributes).
@@ -69,12 +93,23 @@ def img_at(name, x, y, default=1.0):
 
 def paint(X, Y, Z):
     cell = float(X[1, 0] - X[0, 0]) if X.shape[0] > 1 else 32.0
-    sl = L.grid_slope(Z, cell)
+    # (fix pass) central differences of the global height at the cell size: the same as L.grid_slope inside a tile, but its one-sided
+    # differences on the tile's edge rows gave each side of a shared edge its own slope (and paint): grass / mud seams on 512-u lines
+    Hc = L.height(np.stack([X + cell, X - cell, X, X]), np.stack([Y, Y, Y + cell, Y - cell]))
+    dzdx = (Hc[0] - Hc[1]) / (2 * cell)
+    dzdy = (Hc[2] - Hc[3]) / (2 * cell)
+    sl = np.degrees(np.arctan(np.hypot(dzdx, dzdy)))
     w, tint = L.paint_weight(X, Y, Z, sl)
     if img('mud') is not None:
         free = np.abs(L.detail(X, Y)) > 0.5                       # only where the erosion worked: designed ground keeps its paint
         w = np.where(free, np.clip(w - 0.8 * img('mud')(X, Y) - 0.6 * img('rock')(X, Y), 0, 1), w)
         tint = np.where(free, np.clip(tint * (1.12 - 0.24 * img('cavity')(X, Y)), 0.55, 1.0), tint)
+    # overhaul 2 (skink52 12): raised ground (paddy dike crowns, banks, berms) dries out: grass (layer B) and a paler tint where the
+    # point stands DRY_H or more above the mean of a ~100-u neighbourhood. Paddy dikes are 22 u over their cell floors: their crowns
+    # go grassy (the dikes are footpaths), their wet feet stay mud.
+    raised = Z - local_mean(X, Y)
+    dry = smoothstep(DRY_H[0], DRY_H[1], raised)
+    w = np.clip(w + 0.65 * dry, 0, 1); tint = np.clip(tint + 0.06 * dry, 0.55, 1.0)
     pa = np.zeros(X.shape + (4,)); pa[..., 0] = w; pa[..., 2] = 0.35
     ti = np.ones(X.shape + (4,)); ti[..., 0] = ti[..., 1] = ti[..., 2] = tint
     return pa, ti

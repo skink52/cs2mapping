@@ -11,7 +11,7 @@ function P(slot) {
           heli: null, seat: -1, cam: null, camParent: undefined, camKind: "", camBack: 0, camSentBack: 0, camSentAt: -99, hidden: false, moveNone: false,
           mount: -1, crew: -1, board: false, u: 0.5, v: 0.5, msnSel: -1, carrying: "", carryEnt: -1, shellSel: 0,
           holdT: 0, holdKind: "", holdShow: false, atReadyAt: 0, atGiveAt: 0, ropeUntil: 0, noFallUntil: 0,
-          uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "", kitNext: "", protectUntil: 0, sane: false,
+          uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "", skinKey: "", skinModel: "", aidAt: -999, aidBotAt: 0, kitNext: "", protectUntil: 0, sane: false,
           afk: false, afkAt: 0, afkEye: 0, afkPos: null, afkCheck: 0, statusAt: 0,
           fired: 0, hits: 0, missions: 0, here: "",
           // requisition and the armory (25_weapons): points, this round's unlocks, damage taken per enemy (assists), the card, grenades held
@@ -200,11 +200,39 @@ function pickClass(p, dir) {
     if (!classFree(p, c)) continue;
     const C = classOf(c);
     p.cls = c; p.clsPick = true; p.kitNext = C.kit === p.kit ? "" : C.kit;
-    toast(p, "CLASS: " + C.label + " - " + (CONFIG.KITS[C.kit] ? CONFIG.KITS[C.kit].name[p.team] || "" : "") + "  (" + C.duty + ")", 3);
+    classCard(p, c, "");
     return true;
   }
   toast(p, "Every other class is full on your side", 2);
   return false;
+}
+// the class popup (overhaul 2: bottom centre via uiClass; the toast it replaces was cut off). One class: weapon, duty, what it carries free,
+// how many the side may have; footer = how to change. note = an extra first line ("At your next deploy").
+function classCard(p, c, note) {
+  if (p.bot) return;
+  const C = classOf(c), K = CONFIG.KITS[C.kit], team = p.team;
+  const lines = [];
+  if (note) lines.push(note);
+  lines.push((K ? K.name[team] || K.label : C.kit.toUpperCase()) + "  +  " + (CONFIG.PISTOL_NAME[team] || "PISTOL"));
+  lines.push(C.duty);
+  if (C.grant && CONFIG.UNLOCKS[C.grant]) lines.push("Carries the " + CONFIG.UNLOCKS[C.grant].label.toLowerCase() + " free");
+  if (C.smoke) lines.push("Smoke grenade issued");
+  const lim = classLimit(team, c), now = teamCount(team, (q) => q.cls === c && q.role === "infantry" && !q.afk);
+  lines.push(lim >= 99 ? "No limit  (" + now + " on your side)" : "Limit " + lim + " on your side  (" + now + " now)");
+  // (fix pass) all CLS.LINES (6) lines: the 6th, the limit line, was cut for ASSAULT with a note. uiClass cuts to 5 for the fallback popup.
+  const maxL = (CONFIG.HUDCFG && CONFIG.HUDCFG.CLS && CONFIG.HUDCFG.CLS.LINES) || 5;
+  if (lines.length > maxL && C.smoke && C.grant) { const sm = lines.indexOf("Smoke grenade issued"); if (sm > 0) { lines.splice(sm, 1); lines[sm - 1] += ", smoke"; } }
+  uiClass(p, "CLASS: " + C.label, lines.slice(0, maxL), p.deployed ? "!class <name> changes it at the next deploy" : "MOUSE1 / MOUSE2: next / previous class", CONFIG.GAME.CLASS_POPUP_SECS);
+}
+// !class with no name (or a full class): every class with its count / limit on this side
+function classListPopup(p, title) {
+  if (p.bot) return;
+  const lines = CONFIG.GAME.CLASS_ORDER.map((c) => {
+    const C = classOf(c), n = teamCount(p.team, (q) => q.cls === c && q.role === "infantry" && !q.afk);
+    const lim = classLimit(p.team, c);
+    return (p.cls === c ? "> " : "   ") + C.label + "  " + n + (lim >= 99 ? "" : "/" + lim) + "   !class " + c;
+  });
+  uiClass(p, title || "CLASSES", lines, "!class <name>   (in the briefing: MOUSE1 / MOUSE2)", CONFIG.GAME.CLASS_POPUP_SECS + 2);
 }
 // at the deploy: a grant the class no longer has goes back, the picked class's grant comes in, and its kit is asked for
 function applyClass(p) {
@@ -288,8 +316,12 @@ function give(pawn, cls, deployIt) { try { if (!pawn.FindWeapon(cls)) pawn.GiveN
 // fresh = a new issue (deploy, kit change at a rack): armour and a loaded launcher. Otherwise the weapons come back as they were
 // (leaving a seat does not reload the AT launcher or mend armour). deployIssue: the frag pouch is filled (deploy only, not at every
 // kit change: the racks are no grenade refill); otherwise the grenades the player still had come back.
-const NADES = ["weapon_hegrenade", "weapon_smokegrenade"];
+// (overhaul 2: the medi-shot rides along with the grenades: a seat's stow / equip and a kit change at a rack keep it)
+const NADES = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_healthshot"];
 function nadesOf(pawn) { const out = []; for (const c of NADES) { try { if (pawn.FindWeapon(c)) out.push(c); } catch (e) {} } return out; }
+// the side arm: a pilot (role "air") carries the better pistol (overhaul 2, playtest feedback 5: Five-SeveN / Tec-9), the rest the era one
+function pistolOf(p, team) { return (p.role === "air" && CONFIG.PILOT_PISTOL && CONFIG.PILOT_PISTOL[team]) || CONFIG.PISTOL[team] || "weapon_p250"; }
+function pistolName(p, team) { return (p.role === "air" && CONFIG.PILOT_PISTOL_NAME && CONFIG.PILOT_PISTOL_NAME[team]) || CONFIG.PISTOL_NAME[team] || "PISTOL"; }
 function equip(p, pawn, fresh, deployIssue) {
   if (!p.stowed) p.nadesHeld = nadesOf(pawn);
   p.stowed = false;
@@ -300,7 +332,9 @@ function equip(p, pawn, fresh, deployIssue) {
   if (fresh && kit === "at") p.atReadyAt = TNOW + (p.bot ? CONFIG.AI.AT_FIRST : 0);
   if (p.bot && kit === "at") kit = "rifle";
   const atWait = p.role !== "air" && kit === "at" && TNOW < p.atReadyAt;
-  give(pawn, CONFIG.PISTOL[team] || "weapon_p250", p.role === "air" || atWait);
+  const pc = pistolOf(p, team);
+  give(pawn, pc, p.role === "air" || atWait);
+  if (pc !== CONFIG.PISTOL[team]) { let ok = false; try { ok = !!pawn.FindWeapon(pc); } catch (e) {} if (!ok) give(pawn, CONFIG.PISTOL[team] || "weapon_p250", p.role === "air" || atWait); }   // (a class the server refuses: the era pistol)
   if (p.role !== "air") {
     if (atWait) p.atGiveAt = p.atReadyAt;
     else { give(pawn, CONFIG.KITS[kit].weapon[team], true); if (kit === "at") p.atGiveAt = 0; }
@@ -308,7 +342,8 @@ function equip(p, pawn, fresh, deployIssue) {
   if (p.role === "infantry") {
     if (deployIssue) { givePerks(p, pawn); if (classOf(p.cls).smoke) give(pawn, "weapon_smokegrenade", false); }     // the class's smoke (ASSAULT, RTO marker)
     else for (const c of p.nadesHeld) give(pawn, c, false);
-  }
+  } else if (!deployIssue) { for (const c of p.nadesHeld) if (c === aidItem()) give(pawn, c, false); }     // a pilot keeps his medi-shot through the seat
+  if (deployIssue && p.role === "air" && CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.PILOT) { give(pawn, aidItem(), false); stats.aidPilot = (stats.aidPilot || 0) + 1; }
   p.nadesHeld = [];
   if (fresh) { try { pawn.SetArmor(CONFIG.INF_ARMOR); pawn.SetHasHelmet(CONFIG.INF_HELMET); } catch (e) {} }
 }
@@ -349,7 +384,10 @@ function tickAT(p, pawn, pressed) {
   }
 }
 
-// ------------------------------------------------------------------ uniforms (only models a cache prop holds)
+// ------------------------------------------------------------------ skins and uniforms (only models the map has precached)
+// A model is used only when the map holds it (a cache prop mv_cache_N has it as its model, or LAYOUT.precache / LAYOUT.skins lists it):
+// SetModel on a model the map never loaded shows the error model. Overhaul 2: CONFIG.SKINS (06_cfg_skins.js) by side and class, PILOT for
+// a pilot; an empty list or one with no usable model falls back on CONFIG.UNIFORMS (the overhaul 1 uniforms), then on the agent model.
 const cachedModels = new Set();
 function loadUniforms() {
   cachedModels.clear();
@@ -357,19 +395,59 @@ function loadUniforms() {
     const e = /** @type {any} */ (ent("mv_cache_" + i)); if (!e) continue;
     try { const m = e.GetModelName(); if (m) cachedModels.add(m); } catch (err) {}
   }
+  // the generator's own list of precached models (world-geo / skins tracks), if it exports one
+  const add = (v) => { if (typeof v === "string" && /\.vmdl$/.test(v)) cachedModels.add(v); else if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === "object") Object.values(v).forEach(add); };
+  add(LAYOUT.precache); add(LAYOUT.skins);
 }
-function uniform(p, pawn, team) {
-  if (!CONFIG.UNIFORMS_ON || p.noUniform || p.uniformDone || TNOW < p.uniformAt) return;
-  p.uniformDone = true;
-  const list = (CONFIG.UNIFORMS[team] || []).filter((m) => cachedModels.has(m));
-  if (!list.length) return;
+// a model one of the skin / uniform lists names (so it is not the player's own agent model)
+function isSkinModel(m) {
+  for (const S of Object.values(CONFIG.SKINS || {})) if (S && Object.values(S).some((l) => Array.isArray(l) && l.includes(m))) return true;
+  return Object.values(CONFIG.UNIFORMS || {}).some((l) => Array.isArray(l) && l.includes(m));
+}
+function modelUsable(m) { return typeof m === "string" && cachedModels.has(m); }
+// the list a player wears now: "PILOT" for an aircrew pilot (role air) or anyone in a pilot seat, else his class's list
+function skinKey(p) {
+  if (p.role === "air" || (p.heli && p.heli.seats[p.seat] && p.heli.seats[p.seat].kind === "pilot")) return "PILOT";
+  if (p.role === "artillery") return "ARTILLERY";
+  return (CONFIG.SKIN_KEY || {})[p.cls] || "RIFLEMAN";
+}
+function skinList(team, key) {
+  const S = CONFIG.SKINS && CONFIG.SKINS[team];
+  const pick = (k) => (S && Array.isArray(S[k]) ? S[k].filter(modelUsable) : []);
+  let list = pick(key);
+  if (!list.length && key !== "RIFLEMAN" && key !== "PILOT") list = pick("RIFLEMAN");      // AT, ARTILLERY (no list of their own)
+  if (!list.length) list = (CONFIG.UNIFORMS[team] || []).filter(modelUsable);
+  return list;
+}
+// put the right model on p's pawn (spawn, class change, pilot seat in and out): idempotent, SetModel only when the wanted model changes.
+// Returns the model set or "" (nothing usable / not yet: UNIFORM_DELAY after a reset).
+function applySkin(p, pawnIn) {
+  if (!CONFIG.UNIFORMS_ON || p.noUniform || (p.team !== T && p.team !== CT) || TNOW < p.uniformAt) return "";
+  const pawn = pawnIn || pawnOf(p.slot); if (!pawn) return "";
+  const key = skinKey(p), sk = p.team + ":" + key;
+  if (p.uniformDone && p.skinKey === sk) return p.skinModel || "";
+  p.uniformDone = true; p.skinKey = sk;
+  const list = skinList(p.team, key);
+  if (!list.length) { p.skinModel = ""; return ""; }
+  const m = list[p.slot % list.length];
   try {
     const cur = pawn.GetModelName();
-    if (!list.includes(cur)) p.stockModel = cur;
-    const m = list[p.slot % list.length];
-    if (cur !== m) pawn.SetModel(m);
-  } catch (e) { log("uniform: " + e); }
+    // the agent model, for !uniform: taken again at every spawn that shows one (fix pass: it was kept from the first life, so after a team
+    // switch !uniform put the old side's agent on; 90_main clears it on a switch)
+    if (!list.includes(cur) && !isSkinModel(cur)) p.stockModel = cur;
+    if (cur !== m) {
+      pawn.SetModel(m); stats.skinSets = (stats.skinSets || 0) + 1;
+      // (integration pass, skins track: a model change may reset the render colour and the model scale; put back what the script had
+      // set: a seated pawn stays shrunk inside the airframe, a tinted one keeps its tint)
+      if (p.hidden) { try { pawn.SetModelScale(0.02); } catch (e) {} }
+      if (p.tint >= 0 && p.tint !== 255) { const a = p.tint; p.tint = -1; setTint(p, pawn, a); }
+    }
+  } catch (e) { log("skin: " + e); return ""; }
+  p.skinModel = m;
+  return m;
 }
+// (overhaul 1 name, kept for callers): the uniform is the skin now
+function uniform(p, pawn, team) { if (p.team === team) applySkin(p, pawn); }
 // a pawn this script has not seen before (new player, a slot that changed hands, the script reloaded in the tools): make sure nothing
 // an earlier script state did to it is left (shrunk, frozen, a seat camera)
 function sanitise(p, pawn) {
@@ -396,7 +474,7 @@ function freeze(p, pawn, on) {
 let points = null;
 function listOf(prefix, max) { const out = []; for (let i = 1; i <= max; i++) { const e = ent(prefix + i); if (e) out.push({ pos: e.GetAbsOrigin(), ang: e.GetAbsAngles(), used: 0 }); } return out; }
 function loadPoints() {
-  points = { spawn: {}, flagspawn: {}, kit: [], tunnels: listOf("mv_tunnel_", 3) };
+  points = { spawn: {}, flagspawn: {}, kit: [], tunnels: listOf("mv_tunnel_", 6) };
   for (const team of TEAMS) {
     const tg = tagOf(team);
     points.spawn[team] = listOf("mv_spawn_" + tg + "_", 16);
@@ -476,7 +554,9 @@ function deploy(p, pawn) {
     const B = angleBasis({ pitch: 0, yaw: h.pad.yaw, roll: 0 });
     place(pawn, { pos: local(h.pad.pos, B, [0, 190, 0]), ang: { pitch: 0, yaw: h.pad.yaw, roll: 0 } }, 8);
     if (h.state === "parked") enterHeli(p, pawn, h, 0);
-    sub = h.state === "dead" ? "Your helicopter is being replaced - wait at the pad." : "SPACE up, CTRL down, mouse turns, WASD moves. E gets out when landed.";
+    // (a HUD text line holds 96 characters)
+    sub = (h.state === "dead" ? "Your helicopter is being replaced: wait at the pad." : "SPACE up, CTRL down, mouse turns, WASD moves. E out when landed.") +
+          " " + pistolName(p, team) + (CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.PILOT ? " + MEDI-SHOT" : "");
   } else {
     if (!p.bot && p.spawnSel === "heli") {
       const h = (helis[team] || []).find((x) => x.state === "parked" && !x.engineOut && x.ent && freeSeat(x, false) >= 0 && x.seats[0].slot >= 0);

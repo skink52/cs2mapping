@@ -54,7 +54,12 @@ def expected(n_mounts):
         for i in range(1, K + 1):
             e['mv_gun_%s_%d' % (tg, i)] = D; e['mv_tube_%s_%d' % (tg, i)] = D; e['mv_rack_%s_%d' % (tg, i)] = I
             e['mv_boardseat_%s_%d' % (tg, i)] = T; e['mv_gun_snd_%s_%d' % (tg, i)] = Sn; e['mv_gun_fx_%s_%d' % (tg, i)] = Fx
-    for i in range(1, 4): e['mv_rotor_t_%d' % i] = D; e['mv_tail_t_%d' % i] = D; e['mv_tunnel_%d' % i] = T
+    for i in range(1, 4): e['mv_rotor_t_%d' % i] = D; e['mv_tail_t_%d' % i] = D
+    for i in range(1, len(L.TUNNEL_PORTALS) + 1): e['mv_tunnel_%d' % i] = T            # overhaul 2: 6 (the village gallery, the CT sap)
+    import mv_entities as _EN
+    for tg in ('ct', 't'):                                         # overhaul 2: the helicopter sound emitters, one set a side (mv_entities.HELI_SND)
+        for role in _EN.HELI_SND: e['mv_heli_%s_snd_%s' % (tg, role)] = Sn
+    for l in 'abcde': e['mv_aid_' + l] = D; e['mv_aid_%s_use' % l] = I     # overhaul 2: aid stations
     for i in range(1, 5): e['mv_round_t_%d' % i] = D
     for l in 'abcde':
         e['mv_flag_' + l] = I; e['mv_flagpole_' + l] = D; e['mv_kit_' + l] = I; e['mv_flag_snd_' + l] = Sn
@@ -99,7 +104,11 @@ def main(path, plot=None, box=None, budget_only=False):
     ncache = len([n for n in names if n.startswith('mv_cache_')]); nnav = len([n for n in names if n.startswith('mv_nav_')])
     if ncache < 1: bad.append(('mv_cache_*', 0))
     if nnav < 8: bad.append(('mv_nav_*', nnav))
-    print('1 contract: %d names expected, %d wrong; mounts %d, mv_cache_ %d, mv_nav_ %d' % (len(exp), len(bad), nm, ncache, nnav))
+    # overhaul 2 (skink52 9): no bomb site / hostage entity may come back (the template's func_bomb_target pair survived every build before)
+    bomb = [(r['cls'], [round(v) for v in r['o']]) for r in rows if r['cls'] in ('func_bomb_target', 'info_bomb_target', 'func_hostage_rescue', 'info_hostage_spawn', 'hostage_entity')]
+    for b_ in bomb: print('CONTRACT  bomb site / hostage entity left in the map: %s at %s' % b_)
+    bad += [('bomb site', b_) for b_ in bomb]
+    print('1 contract: %d names expected, %d wrong; mounts %d, mv_cache_ %d, mv_nav_ %d, bomb sites %d' % (len(exp), len(bad), nm, ncache, nnav, len(bomb)))
     if bad: fails.append('contract')
     # ---- 2 props on a surface
     exc = set()
@@ -134,6 +143,9 @@ def main(path, plot=None, box=None, budget_only=False):
     for r in rows:
         if not r['model'].endswith('.vmdl') or r['cls'] not in ('prop_static', 'prop_dynamic') or r['o'][2] < L.LOBBY_Z + 1000: continue
         if r['solid'] == '0' and r['cls'] == 'prop_static': continue
+        # overhaul 2: the aid stations' medi-shots (non-solid prop_dynamic, a stock weapon model with no bounds in the table: the 24-u
+        # default box) lie on their crate by design
+        if r['solid'] == '0' and r['model'].startswith('weapons/'): continue
         m = r['model']; nm_ = m.split('/')[-1][:-5]
         tr = S.TRUNK.get(m, S.TRUNK_MV.get(nm_, M.TRUNK.get(m, 344.0 if nm_ == 'rotor_hip' else 418.0 if nm_ == 'hip_rotor' else None)))   # trunks and the rotor disc are round
         if nm_ == 'apache':

@@ -20,3 +20,9 @@ CONFIG.HUDCFG.STARVED_SHARE = 0.5;
 CONFIG.HUDCFG.SIGHT_STALE = 0.5;
 CONFIG.HUDCFG.ANNOUNCE_SECS = 4;
 CONFIG.HUDCFG.HELP_SECS = 12;
+// ---- overhaul 2 (hud track, 16 Dec 2026). CLS: the class popup (classPopup; mv_hud.py CLS_LINES / CLS_CHARS): LINES lines of at most
+// CHARS characters (longer ones end in ".."), the title and footer likewise. AID_STALE: the aid pill hides this long after the status box
+// was last drawn (in a helicopter, at the board, dead). MSL_STALE: a missile cue nobody redrew for this long is cleared.
+CONFIG.HUDCFG.CLS = { LINES: 6, CHARS: 56, TITLE_CHARS: 34, FOOT_CHARS: 72 };
+CONFIG.HUDCFG.AID_STALE = 1.5;
+CONFIG.HUDCFG.MSL_STALE = 0.6;

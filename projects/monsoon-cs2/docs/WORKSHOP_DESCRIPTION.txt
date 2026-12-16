@@ -1,65 +1,78 @@
-[h1]mg_monsoon - Conquest in a monsoon valley[/h1]
+[h1]mg_monsoon - Conquest in a monsoon valley, 1968[/h1]
 
-A river valley in the monsoon season, 1968. Two bases, five flags, and three ways to fight: on foot, in the air, or on the guns. Up to 64 players, with bots that fill the empty roles when the server is quiet. Everything runs inside the map's own script: [b]no plugins needed[/b].
-
-[i]Status: version mv-0.5, an early test build. The rules were developed on a test harness; this version has not been through a public playtest yet. Expect rough edges and please report them.[/i]
+Five flags, two bases and one helicopter a side: fight on foot through paddies, tunnels and a jungle temple while an Apache and an armed Mi-8 hunt each other overhead with rockets and guided missiles. Rounds with reinforcement waves, classes, aid stations and a simulated flight model, all inside the map's own script: [b]no plugins needed[/b].
 
 [h2]The valley[/h2]
 [list]
-[*][b]A Paddies[/b] - terraced rice fields and dikes, a farm on a terrace
-[*][b]B Bridge[/b] - a steel truss bridge, a checkpoint and an old concrete bunker
-[*][b]C Village[/b] - huts, a school, a well, narrow alleys
-[*][b]D Temple[/b] - an overgrown stone ruin on a knoll with a tower to climb
-[*][b]E Crash Site[/b] - a downed transport plane in a rubber plantation
+[*][b]A Paddies[/b] - terraced rice fields and dikes
+[*][b]B Bridge[/b] - a steel truss bridge over the river
+[*][b]C Village[/b] - huts, a school, narrow alleys
+[*][b]D Temple[/b] - an overgrown stone ruin on a knoll
+[*][b]E Crash Site[/b] - a downed transport plane
 [/list]
-US firebase on the south-east hill, PAVN camp under the jungle canopy in the north-west with tunnels toward the front. Limestone towers you can only reach by helicopter. A waterfall gorge, a marsh, rain over the flags and thunder in the hills.
+US firebase on the hill, PAVN camp under the jungle canopy. The PAVN tunnel network runs from the camp, with a gallery that comes up in the village's west yard near C. The US side has a covered timber sap with fighting positions from the firebase wire to the crash-site terrace near E. Limestone karst towers, a waterfall gorge, a marsh, rain over the flags and thunder in the hills. The minimap carries grid squares A-P / 1-16 and the flag names.
 
-[h2]Conquest[/h2]
-Each team starts with 400 tickets. A death costs one. Hold three or more flags and the enemy bleeds tickets. Held flags are spawn points. Zero tickets or 20 minutes ends the round.
-
-[h2]Roles[/h2]
-[b]Infantry[/b] ([b]!infantry[/b]) - Rifleman, machine gunner, anti-tank or marksman kits from the arms rack or a held flag's supply crate ([b]!rifle !mg !at[/b]). Capture flags, ride helicopters, man the heavy machine guns, and [b]call fire missions[/b]: hold E while looking at open ground and your team's battery gets the target.
-
-[b]Aircrew[/b] ([b]!air[/b]) - Three helicopters per team. SPACE climbs, CTRL descends, the mouse turns the nose, WASD tilts the way you want to go. Carry riders to the flags and the karst tops, fast-rope them in from a low hover, fire rocket pairs from the gunships, and get back to your pad to repair and re-arm. Full instrument panel: horizon, airspeed, altimeter, heading. Gunners get their own gun camera.
-
-[b]Artillery[/b] ([b]!artillery[/b]) - The US side has three howitzers, the PAVN side four rocket launchers. Carry rounds from the rack, load, sit at the plotting board, move the reticle onto a fire mission, lock, and fire when the gun has turned onto the target. HE, smoke and a close-defence round for the howitzers; salvoes of up to four rockets for the launchers. A hit near an enemy gun silences it until someone repairs it, so batteries hunt each other and helicopters hunt batteries.
-
-[b]Mounted guns[/b] - Eight heavy machine guns at the bases, the bridge and the temple. E to man one. They overheat.
-
-[h2]Chat commands[/h2]
-[code]!infantry  !artillery  !air      ask for a role
-!rifle  !mg  !at               kit
-!spawn a-e | base              where you deploy next
-!swap                          next seat in a helicopter / next kit at a rack
-!roles                         the role card
-!pos                           your position and grid square
-!bots <0-24>                   vote for a bot quota[/code]
-/ works as well as !
-
-[h2]Bots[/h2]
-Bots play as infantry. When a team has fewer than four humans, bots also fly a helicopter, man guns and crew one battery gun; they always give the seat up to a human who asks for the role, and a player who takes over a bot gets it on foot. Default quota 10; change it with [b]!bots[/b]: more than half of the players on the server must ask for the same number within 30 seconds (alone, you decide).
-
-[h2]Server requirements[/h2]
+[h2]How a round runs[/h2]
 [list]
-[*]Map name [b]mg_monsoon[/b], game type Custom. [code]host_workshop_map <id>[/code]
-[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, no buying or money, [b]mp_ignore_round_win_conditions 1[/b] (the script ends the round), [b]mp_respawn_immunitytime 0[/b], [b]mp_autoteambalance 1[/b], [b]bot_quota_mode fill[/b]. They are one list (CVARS) at the top of the script.
-[*]The script parks players (frozen and hidden) while they sit in a helicopter, on a gun or at the plotting board, and gives them a custom camera. Plugins likely to conflict: AFK managers that judge by position, anti-stuck / noblock, third-person or FOV changers, loadout givers, no-respawn modes, spawn protection, team-kill punishment, and anything that blocks scripted damage.
-[*]Server load has not been measured on a live server yet. The console prints [b][mv] perf: ... ms/tick avg[/b] once a minute; under about 5 ms is comfortable. Bot navigation is kept to the bases, flags, roads and routes to keep the nav mesh small.
-[*]The US helicopter is a modern AH-64 in a 1968 setting. We know. It is a good model with a licence that lets us use it.
+[*][b]Prep:[/b] 15 seconds in the briefing room, flags locked. MOUSE1 / MOUSE2 picks your class, R picks your deploy point.
+[*][b]Battle:[/b] all five flags start neutral. Stand in a flag's circle to take it; up to three men fill the bar faster. A defender in the circle [b]blocks[/b] a held flag; both sides on a neutral flag [b]contest[/b] it. Bridge and Temple need two men (one when your side has fewer than six infantry).
+[*][b]Waves:[/b] the dead deploy together in waves a few seconds apart, at the base or a flag your side holds.
+[*][b]Tickets:[/b] 500 a side, a death costs one. Hold three or more flags and the enemy bleeds tickets.
+[*][b]Win:[/b] the enemy at zero tickets, or after 20 minutes the side with more tickets (a tie goes to more flags held).
 [/list]
 
-[h2]How it was made[/h2]
-The terrain, props, textures, HUD, radar, sounds (all synthesised) and the game script are generated by code. That code was written by an AI coding agent (Claude, by Anthropic) under skink52's direction. Second map of the series that began with mg_trenchwarfare.
+[h2]Classes and skins[/h2]
+RIFLEMAN, ASSAULT (carbine, smoke), SUPPORT MG (crouch still to deploy the bipod: +20 % damage), SNIPER, RTO (smoke, fire missions) and ANTI-TANK. Some classes have a limit per side. Each side is dressed by class, with separate lists for pilots and gun crews; [b]!uniform[/b] puts your own CS2 agent back on. Kills, assists and captures earn REQ to spend in the [b]!armory[/b] (grenades, shotgun, carbine, sniper).
+Hold E on far ground to call a fire mission: three US howitzers (HE, smoke, beehive) against four PAVN rocket launchers. Ten emplaced M2 / DShK / quad .50 guns; the bridge and temple guns belong to whoever holds the flag. Long bursts overheat.
 
-Source: https://github.com/skink52/cs2mapping (projects/monsoon-cs2)
+[h2]Helicopters[/h2]
+One a side, back on its pad 60 seconds after it is lost: the US [b]AH-64[/b] (chin gun, rockets, four AGM-22) and the PAVN [b]Mi-8TV[/b] (nose gun, rocket pods, four 9M17 Falanga). Both have a door or front gunner seat and room for riders, who fast-rope out from a low, slow hover. Land on your own pad to repair and re-arm.
+Simulated flight: the collective stays where you leave it, the cyclic holds its trim at speed, SAS levels a hover, and the rotor can droop. Shot down to zero by gunfire rather than a big hit, the engine quits and you can [b]autorotate[/b] down. Pilots carry a [b]Five-SeveN[/b] (US) or [b]Tec-9[/b] (PAVN) and a medi-shot, so a downed or bailed-out pilot can still fight.
+[list]
+[*]SPACE / CTRL - collective up / down
+[*]W / S - nose down / up, A / D - bank; the mouse is the pedals
+[*]SHIFT - free look; SHIFT + SPACE / CTRL - fine control
+[*]R - hover hold; F - cockpit / chase view
+[*]MOUSE1 - rockets; MOUSE2 - the nose gun (the Apache's chin gun while its front seat is empty)
+[*]SHIFT + MOUSE1 - a homing missile once LOCKED (the target must be within 35 degrees of your nose); otherwise rockets
+[*]Double-tap SHIFT - MSL ARMED: MOUSE1 fires a command-guided missile onto your crosshair
+[*]E - get out (fast-rope when low and slow, jump when not)
+[/list]
+A locked target hears the lock tone and sees MSL LOCK on its sight.
+
+[h2]Aid stations[/h2]
+Every flag has an aid crate. Walk onto it at a flag your side holds for a [b]medi-shot[/b], once every 60 seconds; everyone who captures a flag gets one too.
+
+[h2]Commands[/h2]
+[code]!help [page]            every command (HUD popup)
+!infantry !artillery !air      choose a role
+!class <name>          rifleman assault support sniper rto at
+!rifle !mg !at !marksman       kit at an arms rack
+!spawn a-e | base | heli       where you deploy next
+!swap                  next helicopter seat / next kit
+!armory [item]  !req   upgrades for REQ
+!controls              keys for your seat or gun
+!roles  !pos  !uniform  !nohud
+!bots <0-24>           vote the bot count[/code]
+
+[h2]Server setup[/h2]
+[list]
+[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. No plugins: the map sets its own cvars on load (respawn on death, no freeze time, no money or buying, [b]mp_ignore_round_win_conditions 1[/b]; the script ends the round).
+[*]Bots: quota 10 by default (fill mode). When a team has fewer than four humans, bots also fly its helicopter, man guns and crew a battery gun, and give the seat up to a human. [b]!bots <n>[/b] needs more than half of the humans to ask for the same number within 30 seconds.
+[*]Plugins likely to conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection, and anything that blocks scripted damage.
+[*]The console prints [b][mv] perf[/b] once a minute; under about 5 ms/tick is comfortable.
+[/list]
 
 [h2]Credits[/h2]
-Map, script and original assets: skink52.
+Map, script and original assets: skink52. Code written by an AI coding agent (Claude, by Anthropic) under skink52's direction. Second map of the series that began with mg_trenchwarfare. Source: https://github.com/skink52/cs2mapping (projects/monsoon-cs2)
 
-This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-models/ah-64e-apache-guardian-9eb641f9179d413e87367ebd9b96347a) by Jeyhun1985 (https://sketchfab.com/Jeyhun1985) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-models/ah-64e-apache-guardian-9eb641f9179d413e87367ebd9b96347a) by Jeyhun1985 (https://sketchfab.com/Jeyhun1985) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). The US AH-64 is a modern helicopter in a 1968 valley; we know.
+"Colt M1911" by Ole Gunnar Isager (Sketchfab), CC BY 4.0.
+Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwitch (2165664559, 2125035846, 1391460275), Kally (127682564), Moon. (740797619), Zackrovich (1671748726), Ryuunosuke (3366544842), Hugh Tamlin / Piggo (1978220591, 1920174934), Quarantine (887209835), GenericName (3677941897), huan.bb (1923196118), Neiremberg (933819302, 944539940); player models by Blue_Skies (129903045) and Giga Sigma Goon (754145149) and [CZ] Colonel Clanny (669868438); player skins from Fritz's Rising Storm 2 Vietnam GI Playermodels with Mr. Blue's fix (3706952186), PAVN & ARVN Playermodels (2383318576), Sleeping Sootman's Rising Storm 2 Vietcong pack (2385459724) and the PAVN pack 3177224435. Waterfall texture from the mg_kohztec_course port. Helicopter and gun sounds layer Counter-Strike: Global Offensive recordings under synthesised parts. Trees, foliage, ground and water materials, particles, weapons and agents are Counter-Strike 2 stock assets (Valve). Full list: CREDITS.md in the addon folder.
 
-Jungle trees and foliage, the skybox tree cards, ground materials, water, particles, weapons and player agents are Counter-Strike 2 stock assets (Valve). All other art, sound and code is original. Full credits: CREDITS.md in the addon folder.
+Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
-Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map itself is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52".
+[h2]Status[/h2]
+[i]Version mv-0.9 (overhaul 2, 16 Dec 2026). The rules, helicopters and missiles were tested on a simulated server; this version has not been playtested in game yet. Expect rough edges and please report them.[/i]
 
-Not affiliated with or endorsed by Valve.
+[i]Private server build: shared with friends only, not for public release.[/i]

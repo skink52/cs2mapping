@@ -47,6 +47,11 @@ Class commands `!rifle` `!mg` `!at` `!marksman` (also E at an arms rack). Limits
 | Marksman | **M14**, semi-auto, 20 rd, iron sights (one 55 deg zoom, no scope) | `weapon_scar20` | **SKS**, semi-auto, 10 rd, iron sights | `weapon_galilar` | M14: **remodel** (BC2 mesh on the SCAR-20 skeleton); SKS: vdata, stock Galil model (no SKS mesh on disk) |
 | Pistol | **M1911A1**, 7 rd, .45 | `weapon_hkp2000` | **TT-33**, 8 rd, no burst | `weapon_glock` | M1911: **remodel** (the Colt, rebuilt at `models/weapons/mv/m1911/`); TT-33: vdata, stock Glock model |
 
+**Overhaul 2:** pilots (role `air`) carry a better side arm instead of the era pistol, so a downed pilot stands a chance (playtest
+feedback): US **Five-SeveN** (`weapon_fiveseven`), PAVN **Tec-9** (`weapon_tec9`), stock models and stats (`CONFIG.PILOT_PISTOL`,
+`05_cfg_game2.js`; no era remodel, an anachronism asked for by name). Everyone may carry one **medi-shot** (`weapon_healthshot`): from the
+aid crate at a flag his side holds (one every 60 s), one per capture, pilots deploy with one. It is kept through seats like the grenades.
+
 The marksman kit was the scoped SVD / M21 (flag crates only); scoped rifles are now earned (below) and the starting marksman carries
 the iron-sighted service rifle of the period, at any rack.
 

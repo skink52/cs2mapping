@@ -623,3 +623,159 @@ its four quarter points before it counts as uncovered.
 ### Changed files
 `tools/mv_places.py`, `tools/mv_models.py`, `tools/mv_entities.py`, `tools/make_map.py`, `tools/check_play.py`,
 `tools/check_world.py`, `tools/mv_flag_anim.py`, `tools/p_jungle.py`, `tools/sounds.py`, `docs/SKYBOX_PERF.md` (Main map), this file.
+
+## Overhaul 2, world track (16 Dec 2026)
+
+AI-generated (Claude) for skink52. Generated offline with `make_map.py` and checked with check_mesh, check_world and check_play.
+**Not compiled and not seen in game.** The previous build is backed up at `E:/offload/monsoon_o2_world_20261216/mg_monsoon_before.vmap`.
+
+### Bomb sites removed
+The template's two `func_bomb_target` brushes, at (256, 640) and (768, 640), were carried into every build. They were not in
+`vmapgen.GENERATOR_OWNS_EXAMPLE`. `make_map.py` now also drops `mv_entities.DROP_CLASSES` (bomb targets, hostage entities and
+rescue zones). Nothing in the script referenced them: the script only sets `mp_give_player_c4 0`. check_world 1 now fails if any of
+these classes is back in the map. Result: 0.
+
+### Collision round the buildings (flag A's farm and every hut)
+New **check_play 12 "building collision"** covers 154 props of 43 models (huts, buildings, vehicles, farm props):
+- At feet, hip and chest height it slices each prop's collision and its LOD0 render mesh. Collision more than 10 u from anything
+  drawn is an invisible wall. It is split into the model's own hull (reported) and the prop's own footprint clip (fails the check).
+- It walks a player box through every hut door; a door the box cannot get through counts as a sham door.
+- It sweeps a 32-u box round each footprint to find snags.
+
+Root cause on the world side: `World.prop` put a player clip over every hooch's whole bounds, from the ground up, 2 u outside the roof
+overhang. A player stopped 24-44 u short of every wall and of the door. It is a roof cap now (from the eave at 88 / 96 u up to 320).
+- The pig pens' lid is inside the fence line and 64 u high (it was 110 u high and 2 u outside).
+- The gate M113's clip is a roof cap (it was a wall from the ground, 41 u off the glacis).
+- `W.park` now needs the ground under a vehicle's four corners to lie within 16 u. Before, a jeep's corner could hang over the
+  firebase plateau edge.
+
+check_play 12 on the same current model hulls:
+
+| | before | after |
+|---|---|---|
+| models with a world-clip invisible wall | 5: hooch_a 50 u, hooch_b 54, hooch_c 51, m113 41, pig pen 120 | 1: the pig pen's lid, 114 u, kept on purpose (it was a stuck pocket) |
+| sham doors | 15 (hooch_a 7, hooch_b 6, hooch_c 2) | 3 (hooch_a 2, hooch_b 1) |
+| snags (a gap under 32 u, 32+ u long) | 361 | 286 |
+
+- The 3 remaining doors are blocked by things placed in front of them or inside: the T camp hooches at (-3990, 3500) and
+  (-4280, 3720), and the village hooch at (8, 1874).
+- 32 models still have hulls more than 10 u from the drawn mesh, for example the t54 (164 u), school (65 u), bunkers (44-60 u),
+  m35 (51 u), ox_cart (50 u), market_stall (48 u) and ural (47 u). These are model-side fixes for the look track.
+
+### Underground
+- **T network** (`layout.TUNNEL_SYSTEMS['t']`):
+  - New: a fourth gallery from the far junction `_J2` (-2650, 2725) east under the valley side to a mouth on the village's west yard
+    (-1000, 2280). That mouth is 712 u from flag C's centre.
+  - The gallery is 1,770 u long. Its floor is 200 u under the ground (`depth`): at 150 u the void's top bent the surface and cut
+    terrain cells all along it.
+  - Mouths are now mv_tunnel_1..4, plus 21 Low vis hints per gallery segment. Totals: 39,839 mesh faces, 554 terrain cells cut,
+    316 timber pieces, 23 lamps, 25 frames.
+- **CT sap** (`layout.TUNNEL_SYSTEMS['ct']`, new):
+  - A timber-framed covered communication trench, 2,297 u long. It runs from just outside the firebase wire (2770, -2455), 150 u
+    north of the gate, under the spur road, to the crash-site terrace (720, -2760), 553 u from flag E.
+  - Floor 210 u under the ground on the first gallery. 20,677 faces, 240 cells cut, 189 timber pieces, 14 lamps, 21 frames,
+    10 Low hints. Mouths are mv_tunnel_5..6.
+  - Beyond the crash-site mouth, `sap_positions` places 3 sandbagged fighting positions (half rings, r 118, 2 courses), each with
+    an ammo can and a pack.
+- check_play 11 now runs per system, on 6 galleries and 890 samples (773 under a roof):
+
+  | | worst clearance | steepest centre floor |
+  |---|---|---|
+  | all galleries (want >= 76 u standing; crouch needs 54) | 76.3 u, at the sap's firebase mouth | 35.5 deg (want <= 42) |
+  | village gallery | 80.9 u | 34.5 deg |
+  | CT sap | 76.3 u | 35.2 deg |
+
+  - 26 samples have a floor face over 45.6 deg under the hull; none is a ramp rising over the 18-u step.
+  - The known 55.3-deg face at (-2337, 2836) is unchanged, a warning.
+- Route balance (check_play 1b, walking metres from the base spawns, CT / T):
+
+  | flag | before | after |
+  |---|---|---|
+  | A | 6846 / 4676 | 6846 / 4676 |
+  | B | 5445 / 5164 | 5445 / 5164 |
+  | C | 7216 / 3497 | 7215 / 3497 |
+  | D | 4753 / 6885 | 4726 / 6885 |
+  | E | 3465 / 6797 | 3505 / 6797 |
+
+  - Mirror balance: AD 1.01 → 1.00, CE 1.05 → 1.06, BB 1.05.
+  - The tunnels add routes without moving the shortest walks. The CT sap is a covered approach, not a shortcut.
+- Nav: about 14,628 areas estimated (was 13,753). There are 97,063 walk cells; the new galleries account for most of the rise.
+  Bot routes on the nav are unchanged within 2 %.
+
+### Aid stations (contract `mv_aid_<letter>` / `mv_aid_<letter>_use`)
+`mv_places.aid_stations` places an aid post at each flag:
+- A medical chest (the supply crate model for now: an `aid_crate` model is asked of the look track), plus a cot and a pack.
+- Rings run from r 140 to 620 round the pole, with 4 facings each. The crate keeps clear of the lowered flag cloth, of roads
+  (36 u past the edge) and of spawns.
+- The USE spot is 36 u in front of the lid and clear of solid props.
+
+| flag | r from pole | crate | USE spot |
+|---|---|---|---|
+| A | 290 u | (-2474, -1383, 20) | (-2409, -1433, 20) |
+| B | 260 u (on the bank beside the bridge: the deck's sandbag walls leave no room) | (150, 11, 11) | (225, 42, 7) |
+| C | 200 u | (-174, 2282, 120) | (-185, 2363, 120) |
+| D | 560 u (the temple court is built up) | (2967, 934, 173) | (2999, 859, 173) |
+| E | 200 u | (175, -2454, 110) | (251, -2485, 110) |
+
+- `mv_aid_<l>` is a non-solid prop_dynamic medi-shot on the crate lid, with a second unnamed one beside it.
+- `mv_aid_<l>_use` is an info_target at the USE spot.
+- `out/aid.json` and layout.json's `aid` key hold {letter: {pos, yaw, prompt, r: 80}}.
+- layout.json also gets `tunnel_systems` (name, team, portals).
+
+### Helicopter sound emitters
+There is one set per side, `mv_heli_<t|ct>_snd_<role>`: 16 roles × 2 = 32 point_soundevents at the side's first pad. They follow the
+contract in docs/HELI_SIM.md "Sound": a side has one live helicopter, and the script binds the set to it with SetSourceEntity.
+
+The roles are those of `src/30_heli.js` HELI_SND_ROLES: rotor, cockpit, start, spool, lowrpm, overtq, gun_a-c, door_a-c, rkt_a-b, msl,
+lock. Each uses the CT or T event from the table there.
+
+### Performance (check_world 10; LOD0 triangles, a proxy and not FPS)
+| | overhaul 1 final | overhaul 2 |
+|---|---|---|
+| prop_static | 6,899 | 6,875 |
+| LOD0 triangles | 18.61 M (8.83 M single-LOD) | 18.76 M (8.64 M single-LOD) |
+| casting sun shadows | 1,542 props, 11.05 M | 1,378 props, 9.87 M (-10.7 %) |
+| shadow casters within 4,000 u of the 7 eye points | avg 4.11 M | avg 3.82 M (-7 %) |
+| with a distance fade | 5,526, 8.04 M | 5,537, 8.12 M |
+| drawn from the 7 eye points | avg 15.45 M, max 17.31 M | avg 15.56 M, max 17.40 M |
+| always-on particles | 18 | 18 |
+| func_water / render pieces | 21 / 498 | 21 / 498 |
+
+What changed:
+- In-play banyans more than 700 u from where people walk cast no sun shadow (154 trees). They still fade at the old 1,500-u band.
+- Mid-size dressing 40-120 u across and under 30 u tall (too low to be cover) fades at 3,600-4,400 u and casts no shadow
+  (`FADE_DRESS`). Few props fall in this band.
+- The LOD0 total rose by 0.15 M with the aid stations, the sap's fighting positions and the new galleries' timbers.
+
+Not done, and why (also in SKYBOX_PERF.md "Main map"):
+- **LOD'd banyans:** the stock models carry no exportable physics, and the leaf cards break up under decimation.
+- **One water render sheet per body:** the sheets belong to mv_terrain's water pass and the look track's water shader.
+- **Particles:** already at 18 always-on, nothing left to cut without losing the set dressing.
+- **Nav cost:** the rise is the new galleries; NONAV stays at 256 boxes.
+
+### Checks on the final build
+| check | result |
+|---|---|
+| check_mesh | 1,880 meshes, 0 bad |
+| check_world | clean. Contract: 455 names, 0 wrong. Bomb sites 0. Overlaps 0 (the medi-shots on their crates are skipped). Spawns 0 bad. Probes 0 outside. Lighting clean. |
+| check_play | clean (12 checks), with the before/after above. 8 stuck pockets, all left by a jump: 7 at the firebase from the look track's new hulls (7 on the old map with the same hulls), and 1 new at (2973, 1074) near the temple. |
+| node tools/build_script.mjs | OK |
+| hud_check.py | 17 states, 0 problems |
+| mock_heli_sim | PASS |
+| mock.mjs 32 600 | the working-tree script FAILS 6, all script-side (a rocket kill in "flight envelope", no AT kit at the rack, "two on one seat", 3 players on foot with 1 weapon). The committed (HEAD) script with this world data PASSES, so these come from the other tracks' script work in progress. The 34 heli emitter lookups that failed against the first per-heli emitters pass with the per-side set. |
+
+### Build note (the EditKeeper)
+- Build with `make_map.py <the live or previous generated vmap> ../out/addon/maps/mg_monsoon.vmap ../out/addon <previous generated vmap>`.
+  The live content vmap was byte-identical to the previous build, so there are no Hammer edits.
+- Do **not** pass `out/template.vmap` as argv[1] together with a previous build as argv[4]. The keeper then reads every generated
+  object as deleted by the user, writes all 8,590 of them to `out/addon/user_edits.json`, and skips them. The first regen of this
+  pass did that: it gave 28.6 MB and 3,911 of 6,860 props.
+  - The bad map and file are kept in `E:/offload/monsoon_o2_world_20261216/`.
+  - `user_edits.json` is now `[]`.
+- Regen times this pass: 12.4-16.6 min.
+
+### Only CS2 can confirm
+- Walk every hut door (standing) and every tunnel gallery, standing and crouched. That includes the village gallery and the CT sap.
+- Check the aid posts' USE spots. The script side belongs to the game track.
+- Check that the bomb-site markers are gone from the radar and HUD.
+- Check the heli sound states once the heli track's script is in.

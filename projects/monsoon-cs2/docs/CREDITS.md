@@ -77,8 +77,16 @@ of them and the original source of their art is not recorded; they are credited 
 | `nva_soldier`, `vietcong_soldier` | Vietnam Player Models | Blue_Skies | 129903045 | T |
 | `soldier2_woodland` | Early 2000s U.S. Military [P.M. Version] | Giga Sigma Goon | 754145149 | CT |
 | `us` | U.S. Army Military {Playermodels & NPC's | [CZ] Colonel Clanny | 669868438 | CT |
+| `ms_us_army_1`, `ms_us_army_3`, `ms_usmc_1`, `ms_usmc_2`, `ms_us_pilot_1` (mv-0.9 class skins) | Fritz's Rising Storm 2 Vietnam GI Playermodels \| Mr. Blue's Fix | Fritz (fix repost by Mr. Blue) | 3706952186 | CT |
+| `ms_pavn_infantry`, `ms_pavn_officer`, `ms_pavn_sf` | PAVN & ARVN Playermodels | (not recorded) | 2383318576 | T |
+| `ms_vc_1`, `ms_vc_5` | Rising Storm 2 Vietcong Playermodel Pack | Sleeping Sootman | 2385459724 | T |
+| `ms_pavn_airforce` (T pilot) | [PM] People's Army Of Vietnam (PAVN) Playermodels | (not recorded) | 3177224435 | T |
 
-Changes: re-rigged onto the CS2 agent skeleton and animation graph, with CS2's own first-person arms (below).
+The four mv-0.9 packs are rips: Rising Storm 2: Vietnam (Tripwire Interactive / Antimatter Games) for the first three, Military
+Conflict: Vietnam for the last. Private-server builds only.
+
+Changes: re-rigged onto the CS2 agent skeleton and animation graph, with CS2's own first-person arms (below). The mv-0.9 skins use
+the shadow skeleton (the model's own proportions; hit boxes fitted to its limbs) and share identical textures between variants.
 
 ### Stock Counter-Strike 2 assets (Valve)
 
@@ -96,6 +104,16 @@ rice baskets).
 Copied into the addon from the game files: the `default_cloth001` colour and normal textures (`materials/models/mv/stock/`, tinted
 for the sandbag hessian and tent canvas, and since playtest 1 the olive-drab GP tent canvas), the de_train floor boards (timbers), the `hr_conc_d` weathered concrete (darkened; bridge pier, French bunker) and, with the player models, the CS2 agent's first-person arms, sleeves and preview meshes
 (`models/player/gmod/shared/`).
+
+### Overhaul 2 (16 Dec 2026)
+
+- **Sounds:** the helicopter rotor and cockpit loops, the helicopter guns (M230, A-12.7, M60, PK), the rocket and missile launches and
+  the emplaced-gun round layer recordings from Valve's **Counter-Strike: Global Offensive** (its own `pak01`: the Danger Zone helicopter
+  loop and pass, the .50 cal, AWP, M249 and Negev shots, a missile pass) under synthesised parts. They are read from the CS:GO install
+  at build time (`tools/snd_stock.py`), as mg_trenchwarfare does; none of them is in git. Without the VPK the build is all synthesised.
+- **Waterfall texture:** from the mg_kohztec_course port (a CS:GO community map), rotated and set scrolling down for the de_anubis
+  waterfall model. Private use; ask before a Workshop release (WORKSHOP_COMPLIANCE.md).
+- **CT sniper skins:** CS2's own agents `ctm_st6_variantn` and `ctm_diver_variantc` (Valve), set on the pawn by the script.
 
 ## Licence
 

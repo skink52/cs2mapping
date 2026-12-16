@@ -22,7 +22,9 @@ Code:
 | R | Hover hold on or off: holds position and height. Any cyclic key cancels it. CTRL under hold lets it down gently. | |
 | F (LOOK_AT_WEAPON) | Switches between cockpit and chase view (pilot seat only) | Same |
 | MOUSE1 | Human pilots fire rockets along the nose (CCIP pip), or the slewing nose gun (Mi-8 slick) | Rockets on the crosshair |
-| MOUSE2 | Apache chin gun when nobody is in the front seat | Same |
+| MOUSE2 | Apache chin gun when nobody is in the front seat; Mi-8TV nose gun (overhaul 2) | Same |
+| SHIFT + MOUSE1 | At a missile LOCK: a homing missile. Otherwise rockets, as before overhaul 2 (fix pass). See "Missiles". | Same |
+| SHIFT twice (double-tap) | MSL ARMED / safe (fix pass): armed, MOUSE1 fires a command-guided missile onto the crosshair point. | Same |
 
 Gunners: MOUSE1 fires and the mouse aims. Rounds converge on the reticle point, because the camera ray is traced and the gun fires from its muzzle at the hit point.
 - Reticle states: `limit` when the gun is at its stop, `hot` when it is overheated or reloading.
@@ -128,7 +130,115 @@ Users of velHold:
 
   Run it with `'cfg.HELI.MODEL="arcade"' 'cfg.HELI.GUNNER_HELD="off"'` for the old behaviour. Changes are requested from the test owner.
 
+## Overhaul 2 (heli track, 16 Dec 2026): simulated, not compiled
+
+Config: `src/04_cfg_heli2.js`. Code: `src/30_heli.js` (`activePads`, `parkSpare`, `onOwnPad`, `pilotKit`, the "sound" section).
+
+- **One live helicopter a side** (`CONFIG.HELI.PER_SIDE = 1`). `loadHelis` ranks the pads by `CONFIG.HELI.PREFER[team]`
+  (T: `hip_gun` then `hip`; CT: `apache`), then by pad number. A pad whose prop is missing goes last. With today's layout the live ones are
+  `mv_heli_t_3` (Mi-8TV, pods) and `mv_heli_ct_1` (AH-64). The other pads' hull, wreck, rotor and tail props are parked out of the
+  world each round. The rotor and tail are parked only for models that are not animated, so the Apache's missing rotor props are never
+  looked up. Their pads stay as landing spots (`h.pads`): repair and re-arm work on any of the side's pads that has no live helicopter.
+  `helis[team]` holds only the live one, so spawn-aboard, the AI and `!air` see one airframe. `RESPAWN` went from 45 to 60 s.
+  `cfg.HELI.PER_SIDE=3 cfg.HELI.RESPAWN=45` gives back the old setup. With it, the whole-game mock produces exactly the same results as
+  the build without this track's changes.
+- **Apache pilot eye** (`HELI_MODELS.apache.EYE_ABS = [158, 0, 112]`, nose frame, wins over `EYE_REL`). It sits just outside the front
+  windscreen on the centre line, 27 u above the nose top. It was measured from `apache_lod0.smd`: the windscreen is x 132..140 at
+  z 90..103, the nose top z 82..85, and the tip x 197. The nearest vertex is 26 u away, clear of the ~15 u near clip. The gunner's sight
+  eye (`GUN.EYE = [114, 0, 92]`) is unchanged.
+- **Pilot kit out of the airframe** (`pilotKit`, called from `leaveHeli` for the "air" role after `equip`). It swaps the default pistol
+  for `PILOT_PISTOL` (T `weapon_tec9`, CT `weapon_fiveseven`), plus one `weapon_healthshot` a life (`p.pilotMedLife` = `p.deployedAt`).
+  A crash death gets nothing.
+- **Guided missiles and the Mi-8TV nose gun: added in the integration pass** (see "Missiles" below). The heli track did not finish them.
+
+### Missiles (integration pass, 16 Dec 2026)
+
+Config: `CONFIG.HELI.MSL` (shared numbers) and `HELI_MODELS.<kind>.MSL = { name, COUNT }` in `src/04_cfg_heli2.js`. Code: the missile
+block in `src/30_heli.js` (`mslCfg`, `mslSeek`, `mslTrack`, `fireMissile`, `steerMissile`, `tickMissileSeat`, `tickMissileAI`,
+`tickMissileTones`). The flying missile is a pooled `mv_rocket_N` prop like the rockets. It is an ordinary game mechanic, tuned for play,
+not a model of any real weapon.
+
+Both live airframes carry 4: the Apache `AGM-22` and the Mi-8TV `9M17 FALANGA` (names only).
+
+| Key (pilot) | What happens |
+|---|---|
+| (always, in flight with missiles left) | The seeker looks along the pilot's view (the same camera ray as the sights; without free look that is the nose). An enemy helicopter inside `CONE` 8° between `MIN` 350 and `RANGE` 6500 u with a clear line is tracked: `MSL SEEKING` + amber diamond (HUD `missileState`, seek tone `mv.heli_missile_seek`). Held `LOCK_TIME` 1.2 s **inside `GATE` 35° of the nose** it locks: red box, `LOCK - FIRE`, lock tone. Outside the gate it stays at seek, the cue reads `NOSE ON TARGET` and the lock clock restarts. The mouse keeps the pedals, so the pilot turns the nose onto the target while seeking. |
+| SHIFT + MOUSE1 | At LOCK: one homing missile (every `INTERVAL` 1.5 s, rails alternate). Not locked: rockets, as before overhaul 2 (a glance with SHIFT + MOUSE1 no longer spends a missile). |
+| SHIFT, SHIFT (two presses inside `TAP` 0.35 s) | MSL ARMED (toast, the seat line reads `MSL ARMED n`, the cue `MSL ARMED`). Armed, MOUSE1 fires a missile (homing at a lock, else command guided) and no rockets. The same double-tap makes it safe again; an empty rail or leaving the seat disarms it. |
+| Command guided | It flies toward the point under the pilot's crosshair until he leaves the seat (then to the last point). It leaves the rail up to `CMD_RAIL` 35° off the nose toward that point; a point more than `CMD_GATE` 60° off the nose is refused with `TOO STEEP: nose toward target` and the missile is kept. |
+| Guidance | Homing leads the target by `LEAD` 0.8; it loses the target after `LOS_LOSE` 0.6 s behind terrain and flies on straight. The turn rate comes from a lateral acceleration budget, `LAT` / `CMD_LAT` 2100 u/s², capped at `TURN_MAX` 140°/s: about 120°/s off the rail, 55°/s at full speed (it was a flat 30 / 35°/s, a 4,200 u turn circle that missed anything 30° off the nose). The nose turns with a missile-only slew that limits the turn at any angle (the gun slew handed back the target direction at once past 170°, so a lock straight behind left the rail backwards). A homing shot leaves at most `RAIL` 10° off the nose. |
+| MOUSE1 (no SHIFT, not armed) | Rockets, as before. |
+| MOUSE2 | Mi-8TV: the A-12.7 nose gun (`PILOT_GUN.key = "alt"`). Apache: the chin gun as before. |
+
+Speed builds from `LAUNCH` 700 + the airframe's own speed at `ACCEL` 2600 u/s² to `SPEED` 2200. A proximity fuze bursts it `PROX` 110 u
+from the locked helicopter. Effects: `HELI` 70 hp to a helicopter hit (the Apache has 100, the Mi-8TV 160: two hits down either, one plus gunfire the Apache), `DAMAGE` 170 / `BLAST` 240 on
+men, emplaced guns inside `GUN_DISABLE` 220 u knocked out. Life `LIFE` 7 s. Re-arm on any own pad: `COUNT` missiles in `REARM_TIME` 40 s,
+one at a time ("PAD: MISSILES n/4").
+
+The target is told: `MSL LOCK` while someone holds a lock on it, `MISSILE` while one homes on it (both lead the helmet sight's warning
+lamps). AI pilots fire only locked missiles, after holding the enemy inside `AI_CONE` 6° of the nose for `LOCK_TIME x AI_LOCK` (1.8 s).
+They never fly command-guided ones. A bot-flown airframe now also sets the seeker state, so its seek / lock tones play (fix pass).
+
+CS2 limit (fix pass, review of overhaul 2): the seek and lock tones are `point_soundevent`s on the **shooter's** hull, so they are heard
+by whoever is near the shooter (his crew, infantry under him), not by the target's crew. CS2 has no per-player sound. The target's
+warning is the helmet lamp (`MSL LOCK` / `MISSILE`). An optional role `mslwarn` is read (the script loops it on the target's own hull while it
+is locked or a missile is inbound), but no emitter or sound exists for it yet: a request to world-geo / audio. The pilot's cue is
+turned off when he leaves the seat (`leaveHeli`), so a bail-out mid-lock leaves no LOCK cue on foot.
+
+Sound roles: `msl` / `msl_b` (`mv.heli_missile`, alternating rails; falls back to `rkt`), `seek` and `lock` loops on their edges, and
+`stop` (`mv.heli_turbine_stop`) when the engine goes off with the airframe alive.
+
+Stats in `__mvDebug().stats`: `missiles`, `mslLocked`, `mslCommand`, `mslHits`, `mslHeliHits`, `mslProx`, `mslLost`, `mslRearms`,
+`mslArm` (double-taps), `mslSteep` (refused command shots).
+
+Tests: `mock_heli_sim.mjs` "overhaul 2: missiles" (AI lock and homing hit on a crossing target, command guidance following a moved
+crosshair point, pad re-arm in 40 s), and `mock.mjs ... scenario=overhaul2` (seek → lock time, the target's warning, the HUD cue, a homing
+hit on a helicopter sliding sideways, a command-guided hit on the crosshair point, the re-arm, the Mi-8TV's MOUSE2 gun).
+Fix pass: `mock_heli_sim.mjs` "fix pass: missile gate, off-boresight homing, steep command shots" (a target 90° off the nose is never
+locked; 18/18 homing shots hit at 0 / 20 / 30° off the nose, 800-3,000 u, crossing at 0 / 500 u/s; a forced shot at a target behind
+leaves at most 10° off the nose and turns at most 2.2°/tick; command shots 37° and 51° below the nose land 3 u and 11 u off, inside the
+240-u blast), and in `scenario=overhaul2`: SHIFT + MOUSE1 with no lock fires rockets, not a missile; a double-tap arms; armed MOUSE1 fires
+a command-guided missile and no rockets.
+
+### Sound
+
+Each emitter is a `point_soundevent` named `mv_heli_<t|ct>_snd_<role>`. One set covers a side, because a side has one live
+helicopter; a per-pad name `mv_heli_<tag>_snd_<role>` also works. At load, `SetSourceEntity` binds each one to the live hull.
+`tickHeliAudio` drives them with `StartSound` / `StopSound`, and fires only when a state changes. CS2 has no per-player sound and no
+script-set pitch or volume on a `point_soundevent`, so the engine is a set of states:
+
+| role | soundevent (contract) | when |
+|---|---|---|
+| rotor | `mv.heli_mi8_rotor_loop` (t) / `mv.heli_uh_rotor_loop` (ct) | fix pass: from `START_LOOP` 3.0 s after the turbine start (the start's last 1.2 s fade into it, SOUNDS.md), at once on a warm restart; on a commanded shutdown on the ground it stops `STOP_OVERLAP` 0.35 s into the stop sound (which carries the blades running down); airborne without the engine (autorotation) it runs while the rotor turns above `ROTOR_OFF` 0.15 |
+| cockpit | `mv.heli_cockpit_loop_ru` / `_us` | loop while the engine runs and someone is aboard |
+| start | `mv.heli_turbine_start` | once, when the engine is commanded on from cold (rotorSpeed < 0.5) |
+| stop | `mv.heli_turbine_stop` | once, when the engine is commanded off (pilot out on the ground, flame-out), not when the rotor has nearly stopped |
+| spool | `mv.heli_turbine_spool` | torque up by 0.25 within 0.6 s (a collective pull), or at lift-off; at most every 2.5 s |
+| lowrpm / overtq | `mv.heli_warn_lowrpm` / `mv.heli_warn_overtq` | loop while the LOW RPM / OVERTORQUE warning has held 0.4 s |
+| gun_a, gun_b, gun_c | `mv.heli_gun_m230` (ct) / `mv.heli_gun_a127` (t) | pilot or chin gun, round robin, every `SOUND_EVERY` (2) rounds |
+| door_a, door_b, door_c | `mv.heli_gun_pk_door` (t) / `mv.heli_gun_m60_door` | door gun, round robin |
+| rkt_a, rkt_b | `mv.heli_rocket` | rocket pair, round robin |
+
+The round robin moves on only on rounds that make a sound, so two emitters also alternate. Samples should be 0.5-0.7 s, tails
+included. Without the new emitters, the overhaul-1 ones are used as before (`mv_heli_eng / gun / gun2 / rkt_<tag>`).
+`CONFIG.HELI.SOUND.ON = false` turns the new states off. Only CS2 can confirm whether a loop restart is heard as a click, and whether
+the listener is the parked pawn or the custom camera.
+
+"Commanded" (fix pass, review of overhaul 2) is the flight model's spin request `h.wantSpin`: a pilot aboard, or airborne, and no
+flame-out on the ground. Before the fix the states followed the rotor speed: the loop came in 0.9 s after light-off over the start sound
+(double level for 2-3 s), and on a shutdown the loop cut out about 2.5 s after the pilot left with the 7 s stop starting only once the rotor
+had nearly stopped. `respawnHeli` and `recallHeli` call `heliAudioOff`, so a round reset no longer plays a shutdown whine on the pads.
+
+Tests: `node test/mock_heli_sim.mjs` runs the flight scenarios with `PER_SIDE = COUNT`, plus the scenarios "overhaul 2: one a side,
+pilot kit, Apache eye, sound states" and "fix pass: engine sound timing" (the rotor loop 3.0 s after the start, the stop as the pilot gets
+out with the loop off within `STOP_OVERLAP`, no stop from a respawned airframe).
+
 ## Only CS2 can confirm
+
+- Overhaul 2: the Apache view from outside the windscreen (nose in view, no clipping at speed, the camera keeping up with the hull),
+  the sound states, and the Five-SeveN, Tec-9 and medi-shot on bail-out.
+- Missiles: the seeker cue on the target at 16:9 and 4:3, the lock time feeling fair (1.2 s), whether a locked missile can be
+  out-turned at speed, the command-guided missile following the crosshair, and the MISSILE / MSL LOCK lamps on the target.
 
 - Eye points: no clipping into the cabin, and the canopy not inside the near clip.
 - Whether a `CONTROLLED_POSITION` camera moved every tick looks smooth.

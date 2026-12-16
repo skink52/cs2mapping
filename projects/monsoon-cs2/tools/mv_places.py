@@ -14,6 +14,7 @@ ramps, pit berms (swept rings), tunnel portal arches, waterfall boulders (noise-
 tiles over the flags and bases only, one lightning timer.
 """
 import os, sys, json, math, heapq
+from collections import Counter
 import numpy as np
 import vmaplib, vmesh, vmapgen as G, placer
 from vmaplib import ent
@@ -63,6 +64,12 @@ FOLIAGE_KEYS = ('foliage', 'fern', 'grass', 'reeds', 'rice_clump', 'taro', 'yucc
 # the fog has nearly closed (cubemap fog 300-9,000 u, max 0.88: make_map): a door gunner 2,000 u up and 4,800 u out, or a scoped
 # sniper, saw the grass vanish at 5,000-6,000 and the man in it stand on bare ground. Ground cover under 60 u and clutter keep their fade.
 FADE_LOW, FADE_MID, FADE_CLUTTER = ('2400', '3200'), ('8500', '9000'), ('2600', '3200')
+# overhaul 2 perf pass: mid-size dressing (40-120 u across) that is too low to be cover (under 30 u: baskets, jars, low crates, logs,
+# rubble) faded only at the far plane; it now fades with the clutter's far band and casts no sun shadow (it has a baked / probe shadow).
+# Anything 30 u or taller stays (a man crouched behind it must not stand on bare ground at range: the fix pass 16 Dec rule).
+FADE_DRESS = ('3600', '4400')
+DRESS_COVER_H = 30.0
+BAND_SHADOW = 700.0          # overhaul 2: in-play banyans this far from where people walk cast no sun shadow (they still fade at BAND_FAR)
 
 
 def gz(x, y):
@@ -137,6 +144,7 @@ class World:
             if h < 450.0: return ('1' if h < 160.0 else '0'), FADE_MID
             return '0', None
         if dim < 40.0: return '1', FADE_CLUTTER
+        if dim < 120.0 and h < DRESS_COVER_H and not any(k in model for k in BUILDING_KEYS): return '1', FADE_DRESS
         return '0', None
 
     def ground(self, model, x, y, yaw, scale, fit):
@@ -188,8 +196,15 @@ class World:
             return None
         kw.pop('_quiet', None)
         if any(k in model for k in BUILDING_KEYS): self.bld.append(f)
-        if model.endswith('/pig_pen.vmdl'): self.clip_footprint(f)          # pass 2 review: the pens were stuck pockets (step in over the trough, no way out)
-        if model.endswith(('/hooch_a.vmdl', '/hooch_b.vmdl', '/hooch_c.vmdl')): self.clip_footprint(f, h=320.0)    # pass 3 review: a hut roof was a stuck pocket
+        # pass 2 review: the pens were stuck pockets (step in over the trough, no way out). Overhaul 2 (collision audit, check_play 12): the
+        # clip stood 2 u outside the pen's whole bounds up to 110 u, an invisible wall 74 u over a 36-u fence; now inside the fence line
+        # (no grow) and 6 u over the lean-to's thatch (58)
+        if model.endswith('/pig_pen.vmdl'): self.clip_footprint(f, h=64.0, grow=-2.0)
+        # pass 3 review: a hut roof was a stuck pocket. Overhaul 2 (skink52: "collision around the buildings near flag A is dodgy"): the
+        # clip was the hut's whole bounds (roof overhang + 2 u) from the ground up, so a player stopped 24 u short of every wattle wall and
+        # of the door, at any height. It is a roof cap now: from the eave (the hull's roof box starts at 88 / 96) to 320 u
+        if model.endswith(('/hooch_a.vmdl', '/hooch_b.vmdl', '/hooch_c.vmdl')):
+            self.clip_footprint(f, h=320.0, z_from=96.0 if model.endswith('/hooch_c.vmdl') else 88.0)
         if reg:
             if pad:
                 f = dict(f); f['h'] = (f['h'][0] - pad, f['h'][1] - pad)
@@ -223,6 +238,12 @@ class World:
             px, py = x + dx, y + dy
             if within is not None and math.hypot(px - within[0], py - within[1]) > within[2]: continue
             if slv > max_slope or self.taken(M.static(logical), px, py, yaw, 10.0): continue
+            # overhaul 2: the centre's slope alone let a jeep's corner hang over the firebase plateau's edge (check_play 6: 43 % buried, after
+            # the CT sap's mouth took its old spot): the ground under the footprint's corners must lie within 16 u
+            f_ = self.PL.footprint(M.static(logical), px, py, 0.0, yaw, (1.0, 1.0, 1.0)); c_, s_ = math.cos(f_['a']), math.sin(f_['a']); hx_, hy_ = f_['h']
+            zc_ = L.height(np.array([f_['c'][0] + c_ * sx * hx_ - s_ * sy * hy_ for sx in (-1, 1) for sy in (-1, 1)]),
+                           np.array([f_['c'][1] + s_ * sx * hx_ + c_ * sy * hy_ for sx in (-1, 1) for sy in (-1, 1)]))
+            if float(np.max(zc_) - np.min(zc_)) > 16.0: continue
             if self.sprop(logical, px, py, None, yaw, fit='min', check=True, pad=10.0, _quiet=True, **kw) is not None: return (px, py)
         self.big_skips.append('%s: no free level spot within %.0f of (%.0f, %.0f)' % (logical, search, x, y))
         return None
@@ -261,10 +282,11 @@ class World:
         try: self.clip(P.sweep(path, [(-hw, 16.0), (hw, 16.0), (hw, top), (-hw, top)], mat=TER.CLIP))
         except ValueError: pass
 
-    def clip_footprint(self, f, h=110.0, grow=2.0):
-        """a player clip box over a placed footprint (an enclosure nobody should drop into: pig pens)"""
+    def clip_footprint(self, f, h=110.0, grow=2.0, z_from=None):
+        """a player clip box over a placed footprint (an enclosure nobody should drop into: pig pens); z_from: start this far over the
+        footprint's base instead of under it (a roof cap that leaves the walls to the model's own hull)"""
         hx, hy = f['h'][0] + grow, f['h'][1] + grow; cx, cy = f['c']; z0 = f['z'][0]
-        b = P.box((cx - hx, cy - hy, z0 - 6.0), (cx + hx, cy + hy, z0 + h), mat=TER.CLIP)
+        b = P.box((cx - hx, cy - hy, z0 - 6.0 if z_from is None else z0 + z_from), (cx + hx, cy + hy, z0 + h), mat=TER.CLIP)
         self.clip(P.rotate_z(b, math.degrees(f['a']), (cx, cy, 0.0)))
 
     def scan(self, name, cx, cy, rmax, yaws, stock=None, step=40.0, max_slope=10.0, pad=8.0, rmin=0.0, ok=None, **kw):
@@ -367,6 +389,35 @@ class World:
         lo = np.array([x - r, y - r, z0]); hi = np.array([x + r, y + r, z1])
         c = np.nonzero((tmax >= lo).all(1) & (tmin <= hi).all(1))[0]
         return bool(len(c)) and bool(tri_box(T[c], lo, hi).any())
+
+    def hit_soft(self, f, why=None, tag='', ignore=(), soft=('keepout/',)):
+        """overhaul 2: the first recorded footprint f touches, skipping models that start with one of `soft` (placement reservations)
+        or contain one of `ignore`; -> the footprint or None. why: a Counter of what was in the way"""
+        PL = self.PL; seen = set()
+        for k in PL._keys(f):
+            for idx in PL.grid.get(k, ()):
+                if idx in seen: continue
+                seen.add(idx); g = PL.items[idx]; m_ = g.get('model', '')
+                if m_.startswith(soft) or any(k_ in m_ for k_ in ignore): continue
+                if PL.overlap(f, g, PL.skip_degenerate):
+                    if why is not None: why[tag + m_.split('/')[-1][:-5]] += 1
+                    return g
+        return None
+
+    def free_solid(self, x, y, r=18.0, z=None, h=72.0, why=None, ignore=()):
+        """overhaul 2: like free(), but keep-out discs (roads, spawns, seeds: placement reservations, nothing a player bumps into) do not
+        count: for a spot a player only stands on (the aid station's USE prompt). why: a Counter of what was in the way"""
+        if z is None: z = gz(x, y)
+        f = dict(c=(x, y), h=(r, r), a=0.0, z=(z + 1.0, z + h), model='probe'); PL = self.PL; seen = set()
+        for k in PL._keys(f):
+            for idx in PL.grid.get(k, ()):
+                if idx in seen: continue
+                seen.add(idx); g = PL.items[idx]
+                if g.get('model', '').startswith('keepout/') or any(k in g.get('model', '') for k in ignore): continue
+                if PL.overlap(f, g, PL.skip_degenerate):
+                    if why is not None: why['prompt: ' + g.get('model', '?').split('/')[-1][:-5]] += 1
+                    return False
+        return True
 
     def free(self, x, y, r=18.0, z=None, h=72.0):
         if z is None: z = gz(x, y)
@@ -559,22 +610,30 @@ def _dijkstra(n, adj, init, k=1.0):
     return np.array(val)
 
 
-def tunnel_plan():
-    """the gallery plan: samples every 16 u with their floors (graded from the portals), a 16-u grid of occupied cells with floor /
-    roof heights (nav markup, checks); then tunnel_field() makes the mesh, the terrain cells it replaces, frames and lamps.
-    Depends on layout only."""
+def tunnel_plans():
+    """overhaul 2: one plan per connected tunnel system (layout.TUNNEL_SYSTEMS: the T network, the CT sap)"""
+    return [tunnel_plan(i) for i in range(len(L.TUNNEL_SYSTEMS))]
+
+
+def tunnel_plan(si=0):
+    """the gallery plan of tunnel system si: samples every 16 u with their floors (graded from the portals), a 16-u grid of occupied
+    cells with floor / roof heights (nav markup, checks); then tunnel_field() makes the mesh, the terrain cells it replaces, frames and
+    lamps. Depends on layout only. (Overhaul 2: one field per system, so the CT sap 6,000 u away does not grow the T field's box.)"""
     global _TUN
-    if _TUN is not None: return _TUN
+    if _TUN is None: _TUN = {}
+    if si in _TUN: return _TUN[si]
+    SYS = L.TUNNEL_SYSTEMS[si]; GALS = SYS['galleries']; PORTS = SYS['portals']; CHB = SYS['chamber']
+    stub_gi = len(GALS) - 1 if CHB is not None else -1
     galleries_ext = []
     pts = []; adj = []; gal = []; ext = []
     def node(p, g):
         pts.append(p); adj.append([]); gal.append(g); ext.append(False); return len(pts) - 1
-    for gi, g in enumerate(L.TUNNEL_GALLERIES):
+    for gi, g in enumerate(GALS):
         g = list(g)
         # a shallow lead-in trench 56 u beyond each portal, so the cut always ends in a step a player walks over
-        if g[0] in L.TUNNEL_PORTALS:
+        if g[0] in PORTS:
             d = math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]); g.insert(0, (g[0][0] - (g[1][0] - g[0][0]) / d * 56.0, g[0][1] - (g[1][1] - g[0][1]) / d * 56.0))
-        if g[-1] in L.TUNNEL_PORTALS:
+        if g[-1] in PORTS:
             d = math.hypot(g[-2][0] - g[-1][0], g[-2][1] - g[-1][1]); g.append((g[-1][0] - (g[-2][0] - g[-1][0]) / d * 56.0, g[-1][1] - (g[-2][1] - g[-1][1]) / d * 56.0))
         galleries_ext.append(g)
         prev = None; seg_i = -1
@@ -584,7 +643,7 @@ def tunnel_plan():
             for t in range(n + 1):
                 if t == 0 and prev is not None: continue
                 i = node((a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n), gi)
-                if (seg_i == 0 and a not in L.TUNNEL_GALLERIES[gi] and t < n) or (b not in L.TUNNEL_GALLERIES[gi] and t > 0): ext[i] = True
+                if (seg_i == 0 and a not in GALS[gi] and t < n) or (b not in GALS[gi] and t > 0): ext[i] = True
                 if prev is not None:
                     dd = math.hypot(pts[i][0] - pts[prev][0], pts[i][1] - pts[prev][1])
                     adj[i].append((prev, dd)); adj[prev].append((i, dd))
@@ -599,12 +658,15 @@ def tunnel_plan():
                 # field (the blended floor in tunnel_field), so their floors are graded against each other as well as along the graph
                 dd_ = math.hypot(Pn[i, 0] - Pn[j, 0], Pn[i, 1] - Pn[j, 1])
                 if dd_ < TUN_NEAR: adj[i].append((j, dd_)); adj[j].append((i, dd_))
-    juncs_ = [q for q in {tuple(map(float, q)) for g_ in L.TUNNEL_GALLERIES for q in g_} if sum(1 for g_ in L.TUNNEL_GALLERIES if tuple(map(float, q)) in [tuple(map(float, r)) for r in g_]) > 1]
+    juncs_ = [q for q in {tuple(map(float, q)) for g_ in GALS for q in g_} if sum(1 for g_ in GALS if tuple(map(float, q)) in [tuple(map(float, r)) for r in g_]) > 1]
     dj = np.min([np.hypot(Pn[:, 0] - q[0], Pn[:, 1] - q[1]) for q in juncs_], axis=0) if juncs_ else np.full(n, 1e9)
-    portal_idx = [int(np.argmin(np.hypot(Pn[:, 0] - p[0], Pn[:, 1] - p[1]))) for p in L.TUNNEL_PORTALS]
+    portal_idx = [int(np.argmin(np.hypot(Pn[:, 0] - p[0], Pn[:, 1] - p[1]))) for p in PORTS]
     dp = _dijkstra(n, adj, [0.0 if i in portal_idx else 1e18 for i in range(n)])
     g = np.min([L.height(Pn[:, 0] + ox, Pn[:, 1] + oy) for ox, oy in ((0, 0), (40, 0), (-40, 0), (0, 40), (0, -40))], axis=0)
-    cap = np.where(np.array(gal) == len(L.TUNNEL_GALLERIES) - 1, 240.0, 150.0)      # the stub runs on down so the chamber keeps its roof
+    cap = np.where(np.array(gal) == stub_gi, 240.0, 150.0)      # the stub runs on down so the chamber keeps its roof
+    # overhaul 2: per gallery depth (layout.TUNNEL_SYSTEMS 'depth'): at 150 u the void's top is ~45 u under the ground, where the smooth
+    # union with the ground already bends the surface (terrain cells cut all along: a 64-u tile under the CT sap failed the hole assert)
+    for gi_, dep_ in (SYS.get('depth') or {}).items(): cap = np.where(np.array(gal) == gi_, float(dep_), cap)
     # playtest 1: the entrance is a steep stepped shaft (TUN_K_ENTRY for the first TUN_ENTRY u from each portal, log treads on it), so
     # the roof starts about 140 u in instead of 250 (the old 25-degree ramp made a 100-u deep open cut most of a gallery long)
     target = g - np.minimum(cap, 8.0 + np.minimum(dp, TUN_ENTRY) * TUN_K_ENTRY + np.maximum(dp - TUN_ENTRY, 0.0) * TUN_K)
@@ -614,9 +676,11 @@ def tunnel_plan():
         return min(k_, TUN_K_JUNC) if min(dj[i], dj[j]) < TUN_JUNC_R else k_
     adj_k = [[(j, d * _k(i, j)) for j, d in adj[i]] for i in range(n)]
     f = _dijkstra(n, adj_k, list(target), k=1.0)
-    ch = np.array(L.TUNNEL_CHAMBER); f_ch = float(f[int(np.argmin(np.hypot(Pn[:, 0] - ch[0], Pn[:, 1] - ch[1])))])
+    if CHB is not None:
+        ch = np.array(CHB, float); f_ch = float(f[int(np.argmin(np.hypot(Pn[:, 0] - ch[0], Pn[:, 1] - ch[1])))]); R = float(SYS['chamber_r'])
+    else:
+        ch = Pn.mean(0); f_ch = None; R = 0.0           # no chamber: the grid box from the galleries alone, nothing 'in the chamber'
     # grid
-    R = L.TUNNEL_CHAMBER_R
     x0 = math.floor((min(Pn[:, 0].min(), ch[0] - R) - 96) / 32) * 32; x1 = math.ceil((max(Pn[:, 0].max(), ch[0] + R) + 96) / 32) * 32
     y0 = math.floor((min(Pn[:, 1].min(), ch[1] - R) - 96) / 32) * 32; y1 = math.ceil((max(Pn[:, 1].max(), ch[1] + R) + 96) / 32) * 32
     gx = np.arange(x0, x1 + 1, 16.0); gy = np.arange(y0, y1 + 1, 16.0)
@@ -625,15 +689,15 @@ def tunnel_plan():
     occ = np.zeros((nx, ny), bool)
     for gl in galleries_ext:
         d, _ = L.seg_dist(CX, CY, gl); occ |= d <= L.TUNNEL_HW
-    occ |= np.hypot(CX - ch[0], CY - ch[1]) <= R
+    if CHB is not None: occ |= np.hypot(CX - ch[0], CY - ch[1]) <= R
     VX, VY = np.meshgrid(gx, gy, indexing='ij')
     near = np.zeros(VX.shape, np.int64); best = np.full(VX.shape, 1e18)
     for i in range(n):
         d2 = (VX - Pn[i, 0]) ** 2 + (VY - Pn[i, 1]) ** 2
         m = d2 < best; best[m] = d2[m]; near[m] = i
     FZ = np.round(f[near] * 2) / 2
-    in_ch = np.hypot(VX - ch[0], VY - ch[1]) <= R + 12.0
-    FZ[in_ch] = round(f_ch * 2) / 2
+    in_ch = (np.hypot(VX - ch[0], VY - ch[1]) <= R + 12.0) if CHB is not None else np.zeros(VX.shape, bool)
+    if CHB is not None: FZ[in_ch] = round(f_ch * 2) / 2
     # pass 2 review: the floor took each grid vertex from its nearest gallery sample, so where the stub leaves the junction two galleries
     # at different depths met in one cell (a 32-u drop over 16 u: a stuck pocket at (-3176, 2280)). Limit the floor's grade between
     # neighbouring vertices of the passages to 0.75 (lowering the higher side; the chamber stays flat)
@@ -653,10 +717,11 @@ def tunnel_plan():
     # playtest 1 (p1, p6): the galleries, the chamber and the three mouths are one smooth field now (tunnel_field), meshed by surface
     # nets; the plan above (samples, floors, the 16-u grid) is kept for the floors, the nav markup and the checks
     CZ = FZ + np.where(in_ch, TUN_CH_H, TUN_TOP)
-    _TUN = dict(gx=gx, gy=gy, occ=occ, FZ=FZ, CZ=CZ, f_ch=f_ch, samples=Pn, floor=f, gal=np.array(gal), galleries=galleries_ext, portal_idx=portal_idx,
-                in_ch=in_ch)
-    tunnel_field(_TUN)
-    return _TUN
+    t_ = dict(gx=gx, gy=gy, occ=occ, FZ=FZ, CZ=CZ, f_ch=f_ch, samples=Pn, floor=f, gal=np.array(gal), galleries=galleries_ext, portal_idx=portal_idx,
+              in_ch=in_ch, si=si, name=SYS['name'], portals=list(PORTS), chamber=CHB, chamber_r=float(SYS['chamber_r']))
+    _TUN[si] = t_
+    tunnel_field(t_)
+    return t_
 
 
 # ---------------------------------------------------------------- the tunnel field (playtest 1)
@@ -701,6 +766,39 @@ def _gal_tables(t):
     return out
 
 
+TUN_PP_MAXEXP = 2.0     # fix pass: auto exposure may lift a gallery 2.0x (the valley's master volume stops at 1.35)
+TUN_PP_STEP = 256.0     # gallery pieces per volume (u along the gallery)
+
+
+def tunnel_exposure(t, G_, Hm):
+    """fix pass (review of overhaul 2): the master post_processing_volume caps auto exposure at 1.35 (the canopy shade reads as shade), which
+    leaves the two new galleries (200 u down, a lamp every ~210 u) and the old network about 21 % darker between lamps than in overhaul 1.
+    Non-master volumes with the same film grade and maxexposure TUN_PP_MAXEXP, one per TUN_PP_STEP of roofed gallery, from 16 u under its
+    floor to 12 u over its roof; a box is kept only where the ground over its whole footprint stands 8 u or more above its top, so no
+    surface ground falls inside one (the mouths' ramps keep the valley exposure: the eye adapts on the way in)."""
+    n = skip = 0
+    for G in G_:
+        s_end = float(G['cum'][-1]); s0 = 0.0
+        while s0 < s_end - 1.0:
+            s1 = min(s_end, s0 + TUN_PP_STEP)
+            sel = (G['cum'] >= s0) & (G['cum'] <= s1); s0 = s1
+            if sel.sum() < 2: continue
+            P_ = G['P'][sel]; fz_ = G['f'][sel]; tz_ = (G['f'] + np.maximum(G['top'], G['frtop']))[sel]
+            deep = np.asarray(Hm(P_[:, 0], P_[:, 1]), float) - tz_ > 30.0
+            if not deep.any(): continue
+            P_, fz_, tz_ = P_[deep], fz_[deep], tz_[deep]
+            lo_ = np.array([P_[:, 0].min() - 56.0, P_[:, 1].min() - 56.0, float(fz_.min()) - 16.0])
+            hi_ = np.array([P_[:, 0].max() + 56.0, P_[:, 1].max() + 56.0, float(tz_.max()) + 12.0])
+            gx_, gy_ = np.meshgrid(np.linspace(lo_[0], hi_[0], 5), np.linspace(lo_[1], hi_[1], 5))
+            if float(np.min(Hm(gx_.ravel(), gy_.ravel()))) < hi_[2] + 8.0: skip += 1; continue
+            e = ent('post_processing_volume', tuple((lo_ + hi_) / 2), group=W.group, StartDisabled='0', spawnflags='4097',
+                    postprocessing='postprocess/mg_monsoon.vpost', master='0', minexposure='0.6', maxexposure='%.2f' % TUN_PP_MAXEXP,
+                    enableexposure='1', fadetime='1.0')
+            e.attr('children')[2].append(vmesh.mesh_node(vmesh.box_mesh(*lo_, *hi_, TER.NODRAW), W.group, attach=False, bake=False, shadows=False))
+            n += 1
+    print('tunnels %s: %d exposure volumes (max %.2f), %d pieces skipped (ground too close over the box)' % (t['name'], n, TUN_PP_MAXEXP, skip))
+
+
 def _frtop(G, s):
     return float(np.interp(s, G['cum'], G['frtop']))
 
@@ -732,7 +830,8 @@ def tunnel_field(t):
     from scipy import ndimage
     import snets
     G_ = _gal_tables(t); t['gtab'] = G_
-    ch = np.array(L.TUNNEL_CHAMBER, float); fch = t['f_ch']
+    HASCH = t['chamber'] is not None
+    ch = np.array(t['chamber'] if HASCH else (1e7, 1e7), float); fch = t['f_ch']
     Pn = t['samples']
     # terrain mesh heights (bilinear in its 32-u cells: the tiles round the portals are 32-u grids of layout.height)
     gx0, gy0 = float(Pn[:, 0].min() - 320), float(Pn[:, 1].min() - 320)
@@ -787,8 +886,9 @@ def tunnel_field(t):
             if math.hypot(p[0] - ch[0], p[1] - ch[1]) < CH_R + 40.0: continue
             if Hm(p[0], p[1]) - (float(np.interp(s, G['cum'], G['f'])) + float(np.interp(s, G['cum'], G['top']))) < 20.0: continue     # only under a roof
             G['frames'].append(float(s))
-    stub = G_[-1]; Ls = float(stub['cum'][-1])
-    stub['frames'].append(Ls - CH_R * 0.93 - 6.0)
+    if HASCH:
+        stub = G_[-1]; Ls = float(stub['cum'][-1])
+        stub['frames'].append(Ls - CH_R * 0.93 - 6.0)
     # spoil: the earth dug out, heaped beside each mouth (a larger heap on one side, a smaller one across)
     heaps = []
     for m in mouths:
@@ -813,7 +913,7 @@ def tunnel_field(t):
     xs = np.arange(x0, x1 + 0.1, SN_H); ys = np.arange(y0, y1 + 0.1, SN_H)
     XC, YC = np.meshgrid(xs, ys, indexing='ij')
     Hc = Hm(XC, YC) + spoil(XC, YC)
-    z0 = math.floor((min(float(t['floor'].min()), fch) - 30.0) / 8) * 8 + 2.0; z1 = math.ceil((float(Hc.max()) + 30.0) / 8) * 8 + 2.0
+    z0 = math.floor((min(float(t['floor'].min()), fch if HASCH else 1e9) - 30.0) / 8) * 8 + 2.0; z1 = math.ceil((float(Hc.max()) + 30.0) / 8) * 8 + 2.0
     zs = np.arange(z0, z1 + 0.1, SN_H)
     Z = zs[None, None, :]
     # ---- the void: each gallery's ovoid (or the frame's flat-sided section), the chamber's dome, smooth union, noise on the walls
@@ -828,7 +928,7 @@ def tunnel_field(t):
         m_ = d < dmin; dmin[m_] = d[m_]; fnear[m_] = F[m_]
     Fb = np.where(wsum > 1e-9, fsum / np.maximum(wsum, 1e-12), fnear)
     # distance to the nearest portal (no roof or floor noise near the mouths, where people walk in and out)
-    dport = np.min([np.hypot(XC - p_[0], YC - p_[1]) for p_ in L.TUNNEL_PORTALS], axis=0)
+    dport = np.min([np.hypot(XC - p_[0], YC - p_[1]) for p_ in t['portals']], axis=0)
     for G, (d, ds_, s, F, _) in zip(G_, cols_):
         a = TUN_A * (1.0 + 0.07 * fbm(s / 160.0, G['gi'] * 3.1, 0.5, 2, seed=93))
         v = Z - Fb[:, :, None]
@@ -839,9 +939,10 @@ def tunnel_field(t):
         fr = np.maximum(np.maximum(np.abs(d)[:, :, None] - FR_U, v - np.interp(s, G['cum'], G['frtop'])[:, :, None]), -v)
         w = _frame_w(G, s)[:, :, None]
         sds.append(sg * (1 - w) + fr * w); vv.append(v); ww.append(np.broadcast_to(w, v.shape))
-    rc = np.hypot(XC - ch[0], YC - ch[1])[:, :, None]; vc = Z - fch
-    e = (np.sqrt((rc / CH_R) ** 2 + ((vc - CH_VC) / CH_B) ** 2) - 1.0) * CH_B * 0.92
-    sds.append(np.maximum(e, -vc)); vv.append(np.broadcast_to(vc, e.shape)); ww.append(np.zeros(e.shape))
+    if HASCH:
+        rc = np.hypot(XC - ch[0], YC - ch[1])[:, :, None]; vc = Z - fch
+        e = (np.sqrt((rc / CH_R) ** 2 + ((vc - CH_VC) / CH_B) ** 2) - 1.0) * CH_B * 0.92
+        sds.append(np.maximum(e, -vc)); vv.append(np.broadcast_to(vc, e.shape)); ww.append(np.zeros(e.shape))
     S_ = np.stack(sds, 0); sel = S_.argmin(0)
     sd = S_[0]
     for k_ in range(1, len(sds)): sd = -_smax(-sd, -S_[k_], 10.0)
@@ -860,6 +961,7 @@ def tunnel_field(t):
     phi = _smax(phi_t, -sd, SN_K)
     # ---- the terrain cells the field changes near the surface (+ the spoil): cut from the terrain, meshed here instead
     infl = (np.abs(phi - phi_t) > 0.02) & (np.abs(phi_t) < 20.0)          # the void (or its blend) changes the ground's own surface here
+    if os.environ.get("MV_TUN_DEBUG") == t["name"]: np.savez(os.environ.get("MV_TUN_DEBUG_OUT", "tun_debug.npz"), infl=infl.any(2), XC=XC, YC=YC, sdmin=np.where(Z > Hc[:, :, None] - 40.0, sd, 1e9).min(2), Hc=Hc)
     flag_col = (infl & (np.abs(phi_t) < 14.0)).any(2) | (spoil(XC, YC) > 0.01)
     bx0 = int(math.floor(x0 / 32)); by0 = int(math.floor(y0 / 32))
     nbx = int(math.floor(x1 / 32)) - bx0 + 1; nby = int(math.floor(y1 / 32)) - by0 + 1
@@ -940,8 +1042,9 @@ def tunnel_field(t):
 
 
 def tunnel_floor(x, y):
-    t = tunnel_plan(); i = int(np.argmin(np.hypot(t['samples'][:, 0] - x, t['samples'][:, 1] - y)))
-    if math.hypot(x - L.TUNNEL_CHAMBER[0], y - L.TUNNEL_CHAMBER[1]) <= L.TUNNEL_CHAMBER_R + 12: return t['f_ch']
+    t = min(tunnel_plans(), key=lambda t_: float(np.min(np.hypot(t_['samples'][:, 0] - x, t_['samples'][:, 1] - y))))
+    i = int(np.argmin(np.hypot(t['samples'][:, 0] - x, t['samples'][:, 1] - y)))
+    if t['chamber'] is not None and math.hypot(x - t['chamber'][0], y - t['chamber'][1]) <= t['chamber_r'] + 12: return t['f_ch']
     return float(t['floor'][i])
 
 
@@ -957,8 +1060,8 @@ def terrain_holes(CX, CY, r):
     """cells left out of the terrain: the ground round the tunnel mouths (the tunnel mesh carries it) and the dug floors inside the
     firebase bunkers"""
     cut = np.zeros(CX.shape, bool)
-    t = tunnel_plan()
-    if t['holes']:
+    for t in tunnel_plans():
+        if not t['holes']: continue
         bx = np.floor(CX / 32.0).astype(np.int64); by = np.floor(CY / 32.0).astype(np.int64)
         x0, y0, _, x1, y1, _ = t['box']
         if CX.max() >= x0 and CX.min() <= x1 and CY.max() >= y0 and CY.min() <= y1:
@@ -966,7 +1069,7 @@ def terrain_holes(CX, CY, r):
             if sel.any():
                 hit = np.array([(int(a), int(b)) in t['holes'] for a, b in zip(bx[sel], by[sel])])
                 if hit.any(): assert r <= 32, 'tunnel portal in a coarse terrain tile (see mv_terrain.tile_res)'
-                cut[sel] = hit
+                cut[sel] |= hit
     for (x, y, yaw, hl, hw) in bunker_rects():
         if abs(CX - x).min() > 200 or abs(CY - y).min() > 200: continue
         c, s = rot(yaw)
@@ -990,10 +1093,15 @@ def _beam(c, along, half, mat=TIMBER):
 
 
 def tunnels():
-    rng = np.random.RandomState(4104)
-    t = tunnel_plan()
+    """overhaul 2: every tunnel system (the T network with the village gallery, the CT sap)"""
+    for t in tunnel_plans(): _tunnel_system(t, np.random.RandomState(4104 + 7 * t['si']))
+    sap_positions()
+
+
+def _tunnel_system(t, rng):
     V, faces = t['mesh']; Hm = t['Hm']; spoil = t['spoil']; G_ = t['gtab']
-    ch = np.array(L.TUNNEL_CHAMBER, float); fch = t['f_ch']
+    HASCH = t['chamber'] is not None
+    ch = np.array(t['chamber'] if HASCH else (1e7, 1e7), float); fch = t['f_ch']
     # ---- per face: ground round the mouths (valley blend, painted) or the dug earth (dirt walls / roof, mud floor, uvs along the gallery)
     Vf = [V[lp] for lp in faces]
     cen = np.array([p.mean(0) for p in Vf])
@@ -1106,7 +1214,8 @@ def tunnels():
         W.shape(sh, smoothing=35.0)
     # ---- lamps (unshadowed, baked): along the galleries, two in the chamber, one under each entrance's inner cap
     for (x, y, z) in t['lamps']: W.lamp(x, y, z, 380, rng_=170.0)
-    for dx, dy in ((-50, 30), (50, -30)): W.lamp(ch[0] + dx, ch[1] + dy, fch + TUN_CH_H - 16, 620, '255 180 104', 190.0)
+    if HASCH:
+        for dx, dy in ((-50, 30), (50, -30)): W.lamp(ch[0] + dx, ch[1] + dy, fch + TUN_CH_H - 16, 620, '255 180 104', 190.0)
     for m in t['mouths']:
         G = G_[m['gi']]; s = m['frames'][-1]
         W.lamp(float(np.interp(s, G['cum'], G['P'][:, 0])), float(np.interp(s, G['cum'], G['P'][:, 1])), float(np.interp(s, G['cum'], G['f'])) + _frtop(G, s) - 16.0, 300, rng_=150.0)
@@ -1122,7 +1231,7 @@ def tunnels():
                                  ('rice_basket', 20, 88, 0, 1), ('rice_basket', -14, 92, 0, 1), ('water_jar', -88, -30, 0, 1), ('cot', 70, -40, 60, 1),
                                  ('cot', 30, -78, 20, 1), ('plot_table_t', -30, -70, 200, 1), ('radio_prc25', 96, 0, 0, 1), ('rucksack', -50, -40, 0, 1),
                                  ('ammo_can', 40, 20, 30, 1), ('jerry_can', -80, -62, 0, 1)):
-        tp(nm, dx, dy, yaw, n)
+        if HASCH: tp(nm, dx, dy, yaw, n)
     # ---- the mouths: leash targets, keep-outs; vines and roots hanging over the earth lip above each entrance frame; ferns on the lip;
     # a root tangle half buried in the bigger spoil heap
     for k, m in enumerate(t['mouths']):
@@ -1153,11 +1262,59 @@ def tunnels():
         W.keep(x_, y_, 18.0, z=float(Hm(np.array([x_]), np.array([y_]))[0]), name='tunnel')
     x0, y0, z0, x1, y1, z1 = t['box']
     W.clone('env_combined_light_probe_volume', ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), box_mins='%g %g %g' % (-(x1 - x0) / 2, -(y1 - y0) / 2, -(z1 - z0) / 2 - 8),
-            box_maxs='%g %g %g' % ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2 + 8), voxel_size='32.0', targetname='tunnel_probe', indoor_outdoor_level='2')
+            box_maxs='%g %g %g' % ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2 + 8), voxel_size='32.0', targetname='tunnel_probe' if t['si'] == 0 else 'tunnel_probe_' + t['name'], indoor_outdoor_level='2')
     import vmapgen as VG
-    VG.hint((x0, y0, z0 - 16, x1, y1, z1 + 8), 'Low', W.group)
+    # overhaul 2: Low vis hints per gallery segment (from under its floor to just over its roof) and over each mouth and the chamber, not
+    # one box over the whole system: the T system now reaches the village, and a box over it would put 3,000 x 1,300 u of open valley
+    # surface under a Low hint (more vis clusters, compile time) for nothing
+    nh = 0
+    for G in G_:
+        for a_, b_ in zip(G['poly'][:-1], G['poly'][1:]):
+            sel_ = L.seg_dist(G['P'][:, 0], G['P'][:, 1], [tuple(a_), tuple(b_)])[0] < 24.0
+            if not sel_.any(): continue
+            fz_ = G['f'][sel_]; tz_ = (G['f'] + np.maximum(G['top'], G['frtop']))[sel_]
+            VG.hint((min(a_[0], b_[0]) - 80.0, min(a_[1], b_[1]) - 80.0, float(fz_.min()) - 16.0, max(a_[0], b_[0]) + 80.0, max(a_[1], b_[1]) + 80.0,
+                     float(tz_.max()) + 12.0), 'Low', W.group); nh += 1
+    for m in t['mouths']:
+        VG.hint((m['pos'][0] - 140.0, m['pos'][1] - 140.0, m['pos'][2] - 24.0, m['pos'][0] + 140.0, m['pos'][1] + 140.0, m['pos'][2] + 140.0), 'Low', W.group); nh += 1
+    if HASCH:
+        R_ = CH_R + 24.0
+        VG.hint((ch[0] - R_, ch[1] - R_, fch - 16.0, ch[0] + R_, ch[1] + R_, fch + TUN_CH_H + 24.0), 'Low', W.group); nh += 1
+    print('tunnels %s: %d Low hints' % (t['name'], nh))
+    tunnel_exposure(t, G_, Hm)
     print('tunnels: %d mesh faces (%d terrain cells cut), %d timber pieces, %d lamps, %d frames' % (nb, len(t['holes']), len(tim), len(t['lamps']) + 5,
                                                                                                    sum(len(G2['frames']) for G2 in G_) + 3 * len(t['mouths'])))
+
+
+def sap_positions():
+    """overhaul 2: the CT trench line beyond the sap's crash-site mouth: three sandbagged fighting positions (half rings, r 118, 38 u: cover
+    for a crouched rifleman) stepping from the mouth toward flag E's zone edge, each open at the back toward the mouth, with an ammo can
+    and a rucksack. Placed with the tunnels (before the crash site) so its dressing keeps clear of them."""
+    rng = np.random.RandomState(4150)
+    mx, my = L.CT_SAP_PORTALS[1]; fx, fy = [c for l, _, c in L.FLAGS if l == 'e'][0]
+    a = math.atan2(fy - my, fx - mx); dist = math.hypot(fx - mx, fy - my)
+    ux, uy = math.cos(a), math.sin(a); n = 0
+    for (t_, lat) in ((0.20, 175.0), (0.26, -160.0), (0.06, 270.0)):
+        bx, by = mx + ux * dist * t_ - uy * lat, my + uy * dist * t_ + ux * lat
+        # the first free spot within 160 u of the planned one (the regen of 16 Dec placed none: every planned centre had something
+        # recorded within 120 u: the mouth's spoil heaps and keep-outs). Free = nothing recorded within 100 u
+        spot = None
+        for rr in (0.0, 40.0, 80.0, 120.0, 160.0):
+            for k in range(max(1, int(rr / 20.0))):
+                aa = 2.0 * math.pi * k / max(1, int(rr / 20.0)); cx, cy = bx + math.cos(aa) * rr, by + math.sin(aa) * rr
+                if math.hypot(cx - fx, cy - fy) < L.FLAG_R + 40.0 or math.hypot(cx - mx, cy - my) < 170.0: continue
+                if float(L.slope(cx, cy)) > 14.0 or not W.free(cx, cy, 100.0): continue
+                spot = (cx, cy); break
+            if spot: break
+        if spot is None: print('sap: no free spot near (%.0f, %.0f)' % (bx, by)); continue
+        cx, cy = spot
+        face = math.degrees(math.atan2(fy - cy, fx - cx))
+        W.bag_arc(cx, cy, 118.0, face - 62.0, face + 62.0, layers=2, model='sandbag_wall')
+        for nm, off in (('ammo_can', (-40.0, 30.0)), ('rucksack', (-60.0, -34.0))):
+            W.prop(nm, *local(cx, cy, face, *off), None, rng.uniform(0, 360), check=True, pad=2.0)
+        W.keep(cx - math.cos(math.radians(face)) * 40.0, cy - math.sin(math.radians(face)) * 40.0, 70.0, name='foxhole')
+        n += 1
+    print('sap: %d fighting positions beyond the crash-site mouth' % n)
 
 
 def ndimage_edt(mask):
@@ -1379,7 +1536,10 @@ def firebase():
     if M.is_ext(M.static('apc') or ''):
         gate_['m113'] = W.scan(None, *L.pol(c, 1240.0, ga + 30.0), 260.0, (ga, ga + 180.0, ga + 90.0), stock=M.static('apc'), step=20.0, max_slope=7.0, pad=40.0, ok=apron)
         if gate_['m113']:          # build 1 of pass 3: its roof was a stuck pocket (nobody climbs the APC): a clip over its footprint
-            q_ = gate_['m113']; W.clip_footprint(W.PL.footprint(M.static('apc'), q_[0], q_[1], gz(q_[0], q_[1]), q_[2]), h=150.0)
+            # overhaul 2 (check_play 12): from the ground up the clip was a wall 2 u outside the APC's bounds, 41 u off its sloped glacis;
+            # a roof cap now (from 12 u under its top: nobody stands on it, the hull handles the sides)
+            q_ = gate_['m113']; fq_ = W.PL.footprint(M.static('apc'), q_[0], q_[1], gz(q_[0], q_[1]), q_[2])
+            W.clip_footprint(fq_, h=150.0, z_from=max(40.0, fq_['z'][1] - fq_['z'][0] - 12.0))
     print('firebase gate (pass 3): %s' % ', '.join('%s %s' % (k, 'placed' if v else 'no spot') for k, v in gate_.items()))
     W.sites['seeds'] += [(c[0], c[1]), fb['rack']]
     G.lmres_box((c[0] - 200, c[1] - 200, z, c[0] + 200, c[1] + 200, z + 160), W.group)
@@ -1542,6 +1702,98 @@ def cloth_clear(letter, px, py, pz, yaw, cx, cy, cz, cyaw, model='supply_crate')
 
 
 ZONE_STEP = 15.0            # degrees between the capture-zone stakes
+
+
+AID_MARK = 'weapons/models/healthshot/weapon_healthshot.vmdl'
+AID_TOP = 45.0          # the supply crate's top crate (p_jungle.supply_crate; its bounds reach 88 with the tarp)      # CS2's own medi-shot model (stock), laid on the crate as the readable marker
+
+
+def aid_stations():
+    """overhaul 2 (skink52 10: an aid station at each flag; contract: mv_aid_<letter>): a supply crate (the medical chest) with a cot
+    beside it and a rucksack, 140-300 u from the flag pole on flat dry ground or a platform top, never in the lowered cloth's fly line,
+    with a clear standing spot 52 u in front of the crate for the USE prompt. The entities (mv_aid_<l>: the medi-shot marker on the
+    crate lid; mv_aid_<l>_use: where a player stands) are made by mv_entities from W.sites['aid']. Nearest to r 200 first."""
+    rng = np.random.RandomState(4160)
+    lo, hi = W.B(S.mv('supply_crate'))
+    W.sites['aid'] = {}
+    if os.environ.get('MV_AID_DUMP'):                                  # debug: the placer state here, for tools-side iteration
+        import pickle
+        try: pickle.dump(dict(items=W.PL.items, sites=W.sites), open(os.environ['MV_AID_DUMP'], 'wb'))
+        except Exception as e_: print('aid dump failed: %s' % e_)
+    for letter, (px, py, pz, pyaw) in sorted(W.sites['flagpole'].items()):
+        cands = []
+        for r in (200.0, 170.0, 230.0, 140.0, 260.0, 290.0, 320.0, 350.0, 380.0, 410.0, 440.0, 470.0, 500.0, 530.0, 560.0, 590.0, 620.0):   # 320-620: fallback (16 Dec: the flags are built up; the village's C)
+            for k in range(24):
+                a = math.radians(k * 15.0 + 7.5); cands.append((px + r * math.cos(a), py + r * math.sin(a), r))
+        done = None; why = Counter()
+        for (x, y, r) in cands:
+            z = surf_z(x, y); g = gz(x, y); on_plat = abs(z - g) > 2.0
+            if not on_plat and (g < L.WATER_Z + 6.0 or float(L.slope(x, y)) > 9.0): why['wet/slope'] += 1; continue
+            # the bridge flag: on the deck or at a bridge head (overhaul 2 regen: the deck's sandbag walls leave no room for the crate)
+            if math.hypot(x - px, y - py) < 120.0: continue
+            for dyaw in (0.0, 90.0, -90.0, 180.0):                          # the crate's front (+x) toward the pole first, then the other sides
+                yaw = math.degrees(math.atan2(py - y, px - x)) + dyaw
+                done = _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why)
+                if done: break
+            if done: break
+        if done is None:
+            W.big_skips.append('aid station %s: no spot (%s)' % (letter, ', '.join('%s %d' % kv for kv in why.most_common(8)))); continue
+        _aid_dress(letter, done, hi, rng)
+    print('aid stations: %s' % ', '.join('%s r %.0f' % (l, math.hypot(v['pos'][0] - W.sites['flagpole'][l][0], v['pos'][1] - W.sites['flagpole'][l][1]))
+                                          for l, v in sorted(W.sites['aid'].items())))
+
+
+def _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why):
+    try: cloth_clear(letter, px, py, pz, pyaw, x, y, z, yaw)
+    except RuntimeError: why['cloth'] += 1; return None
+    fx_, fy_ = local(x, y, yaw, hi[0] + 36.0, 0.0)              # the standing spot in front of the lid
+    zf_ = surf_z(fx_, fy_)
+    if abs(zf_ - z) > 8.0: why['step at prompt'] += 1; return None
+    if (not on_plat and gz(fx_, fy_) < L.WATER_Z + 6.0) or not W.free_solid(fx_, fy_, 18.0, zf_, why=why, ignore=('truss_span',)): why['prompt not free'] += 1; return None
+    fc_ = W.PL.footprint(S.mv('supply_crate'), x, y, 0.0, yaw, (1.0, 1.0, 1.0), 6.0); fc_['z'] = (-1e6, 1e6)
+    # the crate may stand in a soft reservation (the flag's zone, a nav seed, a tunnel gallery under it, a foxhole's back) but not on a
+    # road, a spawn, a seat, a pad, a ladder foot or a stair, and not in another prop (any height: the old W.taken test)
+    if W.hit_soft(fc_, why, 'crate: ', ignore=('truss_span',),             # the bridge truss's box covers the deck it frames
+                  soft=('keepout/zone', 'keepout/seed', 'keepout/flag.', 'keepout/gallery', 'keepout/tunnel', 'keepout/foxhole', 'keepout/road')) is not None:
+        why['crate taken'] += 1; return None
+    # the road keep-outs carry a wide margin (the village's C has a road at half the bearings): the crate may stand on the verge, its
+    # centre 36 u past the road's edge (its own half-width is ~44: the crate's corner may touch the worn edge)
+    rd_, hw_ = L.road_dist(np.array([x]), np.array([y]))
+    if float(rd_[0] - hw_[0]) < 36.0: why['crate: on the road'] += 1; return None
+    if on_plat:                                                              # the whole crate on the platform (the bridge deck's edge)
+        c_, s_ = math.cos(fc_['a']), math.sin(fc_['a']); hx_, hy_ = fc_['h']
+        if any(abs(surf_z(fc_['c'][0] + c_ * sx * hx_ - s_ * sy * hy_, fc_['c'][1] + s_ * sx * hx_ + c_ * sy * hy_) - z) > 2.0 for sx in (-1, 1) for sy in (-1, 1)):
+            why['crate off the platform'] += 1; return None
+    if W.prop('supply_crate', x, y, z, yaw, check=False, pad=4.0, tag='platform' if on_plat else None, _quiet=True) is None: why['crate prop refused'] += 1; return None
+    return (x, y, z, yaw, fx_, fy_, zf_)
+
+
+AID_COT_CLEAR = 72.0
+
+
+def _aid_dress(letter, done, hi, rng):
+    x, y, z, yaw, fx_, fy_, zf_ = done
+    W.keep(fx_, fy_, 22.0, z=zf_, name='aid')                         # the prompt spot stays clear of later dressing
+    # a cot beside the crate (the stretcher of the aid post) and the medic's pack; optional
+    cot = False
+    for (nm, lx, ly, dyaw) in (('cot', -10.0, 70.0, 0.0), ('cot', -10.0, -70.0, 0.0), ('rucksack', -46.0, 0.0, 30.0)):
+        if nm == 'cot' and cot: continue                                 # one cot: the second side is the fallback
+        # (fix pass, review of overhaul 2: at D the cot closed the gap between the crate and a temple pillar and left a 48 x 224 u slot
+        # behind the crate, check_play 1's new pocket) a cot only where a man can still walk past its far side: a free 64-u disc
+        # AID_COT_CLEAR u further out than the cot
+        if nm == 'cot':
+            ox_, oy_ = local(x, y, yaw, lx, ly + math.copysign(AID_COT_CLEAR, ly))
+            if not W.free_solid(ox_, oy_, 32.0, z if on_plat_(x, y, z) else None, ignore=('truss_span',)): continue
+            # and on the crate's own floor: the fallback side at D stood inside the temple platform (check_play 6: buried 100 %)
+            cx_, cy_ = local(x, y, yaw, lx, ly)
+            if any(abs(surf_z(*local(cx_, cy_, yaw, ax_, ay_)) - z) > 6.0 for ax_ in (-40.0, 0.0, 40.0) for ay_ in (-16.0, 16.0)): continue
+        if W.prop(nm, *local(x, y, yaw, lx, ly), z if on_plat_(x, y, z) else None, yaw + dyaw + rng.uniform(-6, 6), check=True, pad=2.0,
+                  tag='platform' if on_plat_(x, y, z) else None, _quiet=True) is not None and nm == 'cot': cot = True
+    W.sites['aid'][letter] = dict(pos=(x, y, z + AID_TOP), yaw=yaw, prompt=(fx_, fy_, zf_), crate=(x, y, z))
+
+
+def on_plat_(x, y, z):
+    return abs(z - gz(x, y)) > 2.0
 
 
 def zone_rings():
@@ -2411,6 +2663,7 @@ def jungle():
         sink = 7.0 + math.tan(math.radians(s_)) * tr * sc * 0.6
         far_ = (not inside[i]) or band[i] > BAND_FAR
         kw_ = dict(disableshadows='1', fademindist='6500', fademaxdist='7500') if far_ and inside[i] else dict(disableshadows='1') if far_ else {}
+        if not kw_ and band[i] > BAND_SHADOW: kw_ = dict(disableshadows='1'); cnt['canopy_noshadow'] = cnt.get('canopy_noshadow', 0) + 1
         if W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - min(sink, 8.0) if sink <= 8.0 else float(Z[i]) - sink, rng.uniform(0, 360), stock=m, trunk=tr,
                   check=True, pad=22.0, scale=sc, tag='tree' if sink > 8.0 else None, **kw_) is not None:
             cnt['canopy'] += 1; cnt['canopy_far'] += int(far_)
@@ -2561,6 +2814,43 @@ def weather():
 
 
 # ================================================================ build
+
+def mirror_guns():
+    """overhaul 2 (game track balance, docs/SCRIPT.md "Overhaul 2 balance"): the two free guns either side can take (the bridge M2 at B,
+    the temple DShK at D) both stood on CT's half of the map; one seed put all 1,431 emplaced-gun rounds of a round on the bridge M2.
+    Their point mirrors give T's half the same: an M2 at the bridge's north head (the bridge gun mirrored through the bridge centre,
+    beside the north ramp as the original stands beside the south one) and a DShK near flag A (the temple gun mirrored through the map
+    centre). The mirror point is a wish: the gun goes on the nearest dry, level, free spot within SEARCH u that is still within
+    TIE u of its flag (60_conquest / 50_mounted tie a free gun to a flag within CONFIG.MOUNT.FLAG_TIE = 1200). Simulated: mixed-set T
+    win rate 33 % -> 40-45 %, emplaced-gun deaths even (sim_balance, 40 seeds)."""
+    (_, k0, (bx_, by_), byaw), (_, k1, (tx_, ty_), tyaw) = L.mounted_guns()
+    cx, cy = L.BRIDGE_X, L.BRIDGE_Y
+    wants = [('m2', (2 * cx - bx_, 2 * cy - by_), (byaw + 180.0) % 360.0, L.FLAGS[1][2], 'bridge north'),
+             ('dshk', (-tx_, -ty_), (tyaw + 180.0) % 360.0, L.FLAGS[0][2], 'flag A')]
+    SEARCH, TIE = 520.0, 1050.0
+    for kind, (wx, wy), yaw, (fx, fy), what in wants:
+        best = None
+        for r in np.arange(0.0, SEARCH + 1.0, 40.0):
+            for k in range(max(1, int(r / 40.0) * 6)):
+                a = 2 * math.pi * k / max(1, int(r / 40.0) * 6)
+                x, y = wx + r * math.cos(a), wy + r * math.sin(a)
+                if math.hypot(x - fx, y - fy) > TIE: continue
+                z = gz(x, y)
+                if z < L.WATER_Z + 16.0 or float(L.slope(x, y)) > 9.0: continue
+                if bool(L.in_paddies(np.array([x]), np.array([y]))[0]) and math.hypot(x - L.ISLAND[0], y - L.ISLAND[1]) > L.ISLAND[2]: continue
+                if abs(surf_z(x, y) - z) > 2.0: continue                       # not on a platform / deck
+                # the stand, the gunner behind it and the sandbag horseshoe in front: a 90-u disc, man height, free of everything
+                if not W.free(x, y, r=90.0, h=90.0): continue
+                g_ = M.pick(kind); sx_, sy_ = local(x, y, yaw, -g_['seat_back'], 0.0)
+                if not W.free(sx_, sy_, r=24.0, h=72.0) or float(L.slope(sx_, sy_)) > 12.0: continue
+                best = (x, y); break
+            if best: break
+        if best is None:
+            W.big_skips.append('mirror gun %s (%s) near (%.0f, %.0f)' % (kind, what, wx, wy)); continue
+        W.mount(kind, 'any', best[0], best[1], yaw)
+        print('  mirror gun %s (%s): (%.0f, %.0f) yaw %.0f, %.0f u from the wish, %.0f u from its flag' % (
+            kind, what, best[0], best[1], yaw, math.hypot(best[0] - wx, best[1] - wy), math.hypot(best[0] - fx, best[1] - fy)))
+
 def build(d, group, out, T, karst, clone):
     global W
     W = World(d, group, out, T, karst, clone)
@@ -2576,6 +2866,8 @@ def build(d, group, out, T, karst, clone):
     paddies(); bridge(); village(); crash_site()
     waterfall(); marsh(); karst_dressing()
     roads_and_craters()
+    aid_stations()                                   # overhaul 2: before the jungle and the stakes take the flat spots
+    mirror_guns()                                    # overhaul 2: mv_mount_9 / 10, after every other gun (the numbers stay)
     cnt = jungle()
     zone_rings()                                     # overhaul 1: after the jungle (placed first they cost the flags trunk cover: check_play 3)
     weather()

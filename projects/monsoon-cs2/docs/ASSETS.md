@@ -241,6 +241,8 @@ Already converted there: `nva_soldier`, `vietcong_soldier`, `soldier2_woodland`,
   "by ?" for some packs; `out/gmod_models.json` has the right credit.
 - Disk: `out/gmod` holds the kept extracts (materials of every converted addon) so a re-convert works; `prune` after the catalog
   settles, or delete `out/gmod/<id>/x` by hand to reclaim it.
+- (overhaul 2) m113, heli_wreck and m101 collide as one box each (hull fit 65-71 % far): split them into a few convex pieces
+  (mdl2cs2 multi-hull) so players can stand on the tracks / wheels and fire under the barrel.
 
 ## Weapons (playtest 1 batch G, 13 Nov 2026; docs/WEAPONS.md)
 
@@ -261,3 +263,63 @@ nothing is taken. Candidates for the next remodels (none downloaded; each downlo
 M16A1/M16A2 Pack" (RIP), 2377172653 "[TFA] Rising Storm 2: Vietnam Rifles 1" (RIP), 2798978081 "RS2 RPG-7" (RIP), and the Objaverse
 CC index (`C:\source1\gmod_assets\trenchwarfare\weapons\objaverse_index`): M16 243, SKS 726 (most are not the rifle), M60 52, RPD 40,
 RPG-7 39, M79 51, TT-33 29, SVD 90, Mosin 79 hits by name. Each also needs its stock skeleton exported (WEAPONS.md "Next").
+
+## Overhaul 2: world look (16 Dec 2026, track world-look; simulated / unit tested only, nothing compiled or seen in game)
+
+**To test next time (in game, after the compile list below):** sandbag walls show their outside faces from every side; walk through the
+hooch / camp hut doorways near A (78 u door now, the player is 72) and bump along their walls and roofs; the gp_tent and culvert bunker
+are open inside; dikes and mounds no longer shine; paddy water still looks wet; the waterfall at the west end of the upper river shows
+water (no pink / black checker); the film grade and haze leave the far flags readable; the helipads' steel planking.
+
+New checks (run from the project folder):
+
+| Tool | What it checks | Result 16 Dec |
+|---|---|---|
+| `python -I tools/mv_mesh_audit.py [--hulls] [--json f] [--strict] [names]` | every SMD of every model under out/addon/models/mv: inverted closed parts (negative volume), manifold edges wound the same way, normals against the winding, zero-area tris, models over 1,500 tris with no LODs; `--hulls`: share of each hull's surface more than 10 u from the LOD0 render mesh (warning over 15 %). Two-sided (F_RENDER_BACKFACES) materials and models/mv/fx are skipped | before: 76 bad, 22 warnings; after: 197 models / 1,025 SMDs, 19 bad, 9 warnings (see below) |
+| `python -I tools/mv_asset_check.py [vmap] [--json f]` | every model / material / particle / postprocess / lighting path the map names (entity keys and mesh faces), followed through vmdl, vmat, vpcf and the game's compiled files down to the textures; flags paths that are nowhere (addon or pak01), addon sources with no compiled copy, and compiled addon materials whose textures are gone. Reads the live vmap, read only | 218 assets, 0 missing after the waterfall fix (skybox vmap: 19, 0) |
+
+What was wrong and what changed:
+
+- **Sandbags drawn inside out**: `p_sandbag_mv.bag` wound its faces du x dv, which points into the bag; 63-165 inverted bags per wall in
+  sandbag_w_* (and the a118 / a232 walls). `geo.surface(..., flip=True)`; all 8 walls and their LODs rebuilt, 0 inverted parts now.
+- **Converted (ext) models' LODs** were stale from an older decimator: `python tools/gmod_assets.py lods` re-decimates every LOD through
+  `mdl2cs2.make_lods`. Still flagged (far LODs of thin parts that the clustering folds, and GMod source triangles of zero area, which
+  draw nothing): hind / hip rotors and tails, skyraider, m114, m40, m60, pbr_mcv, wood_tower, dshk_tripod lod4, tent_gp far LODs, and the
+  procedural fallbacks m113_hulk / truck_wreck (2-3 % flipped normals; not placed while the ext models are). None of these is a back-face
+  render; if one shows in game, raise its LOD switch distance.
+- **Missing LODs** made for supply_crate, khmer_tower, khmer_gate, c123_fuselage, c123_engine, french_bunker, stone_stairs, root_wall,
+  paving_slabs, enclosure_wall_ruin, fallen_blocks, khmer_pillar_broken, parachute_silk (none is lightmapped in the live vmap). Left
+  without: flag_pole_* (animated), wreck_hip / wreck_huey / pbr_wreck / m113_hulk / truck_wreck (fallbacks).
+- **Physics hulls** (hull fit before -> after): hooch_a/b/c 52/47/49 % -> 9/8/9 % (`p_village.hut_hulls`: floor and stilts, walls with the
+  door gap, lintel, gables, two roof slabs, table, loft), camp_hut 57 -> 3 %, haystack 67 -> 0 % (lathe hull), gp_tent 63 -> 24 %,
+  bunker_large / small 42 / 41 -> 16 / 18 % (main block + parapet + berm hulls, `p_base.bunker_hulls`), culvert_bunker 47 -> 35 % (seven
+  arch shell pieces and two blast walls: open inside now; the 35 % left is where the convex arch pieces bridge the shell's corrugation and earth cover). No model uses its render
+  mesh as collision. Converted heavy models (m113, heli_wreck, m101) still carry one box hull each: see Open points.
+- **Lustrous dirt**: `python tools/mv_ground.py` writes our copies of Valve's two terrain blends (materials/mv/ground/): mud roughness
+  0.49 -> 0.80, a drier, browner mud, wetness 0.30 (was Valve's full wet), puddles only in hollows (`g_bWetnessUseHeightmapAdjustments`),
+  rock +0.15 roughness; a matching props mud (materials/models/mv/stock/mv_mud.vmat). `mv_shaders.earth` wetness 0.8 -> 0.3, and the top
+  40 % of earth props (dike crowns, berms, mounds) goes rougher and a little paler. The paddy water materials are untouched.
+  Compare sheet: out/review/ground_ov2.png. The terrain picks the new blends when world-geo points `mv_terrain.BLEND_VALLEY / BLEND_ROCK`
+  at `mv_ground.GROUND`.
+- **Pink / black at the waterfall** (east end of the wide upper river, FALL_X): the curtain is 7 x Valve's
+  `models/de_anubis/unique/water_wall02`, whose compiled material names two `hr_massive/liquids/survival_river_*` textures CS2 no longer
+  ships. `python tools/mv_tiles.py waterfall` writes an addon material at the same path (it mounts over the game's), so the placed props
+  need no change: mg_kohztec_course's waterfall texture (CS:GO's watersource waterfallfull_1024_clear, already seen working in game on
+  kohztec 1 Dec), unlit, translucent, turned to the anubis model's uv (U runs up the curtain) and scrolling down at 0.45 /s. A copy sits at
+  materials/mv/water/mv_waterfall.vmat. The texture is a CS:GO community map's: fine for this private map, ask before a Workshop release.
+- **Film look**: `python tools/mv_post.py` writes postprocess/mg_monsoon.vpost: bloom (1.25, threshold 2.2, warm), filmic tone mapping
+  (soft toe and shoulder) and a 32^3 LUT grade (teal shadows, amber highlights, greens kept, other colours a little flatter, blues 0.82,
+  black 0.025 / white 0.975). Mid-grey moves under 3 % (1.97 %, asserted), so far targets stay as visible as before. Preview from the
+  playtest 1 shots: out/review/post_ov2.png. In make_map.py the env_volumetric_fog_controller (not in CS2's fgd: it did nothing) is now an
+  `env_gradient_fog` haze (start 450, end 9000, max 42 %, grey-green), and the exposure range is 0.6-1.35 (was 0.55-1.7, which flared in
+  shade and darkened open paddies). No film grain or vignette: no .vpost layer for them is known to compile.
+- **Low-res props**: `tools/tex_budget.py` ranks props by texel density; the helipad PSP (80 px/m, the most-seen flat surface at the
+  firebase) now uses a generated tiling steel-planking material (`mv_tiles.psp`: holes with flanges, ribs, joints, mud; 360 px/m), its
+  planks laid with staggered ends. Next in line: c123_fuselage (56 px/m), wreck_hip / heli_hip (75-87), camo_net, school.
+
+Compile list (resourcecompiler on out/addon, after deploy): the 8 sandbag walls; every models/mv/ext model (LODs); the 13 props with new
+LODs; hooch_a/b/c, camp_hut, haystack, gp_tent, culvert_bunker, bunker_large, bunker_small, pig_pen, punji_stakes, psp_pad;
+materials/mv/ground/*.vmat + textures, materials/models/mv/stock/mv_mud.vmat, materials/models/mv/tile/mv_psp.vmat,
+materials/de_anubis/models/unique/water_falling02.vmat, materials/mv/water/mv_waterfall.vmat, postprocess/mg_monsoon.vpost; then a map
+build for the fog / exposure entities (make_map step 4 + compile).
+Backups of everything replaced: out/backup_ov2_world/ (tars per batch, props.json and the GMod reports).

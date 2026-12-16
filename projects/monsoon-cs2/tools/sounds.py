@@ -7,18 +7,24 @@ usage: sounds.py <addon content out> <template soundevents_addon.vsndevts> [--no
           ../out/sounds_report.json                       the numeric listen-check (peak, RMS, loop seam, spectrum)
   exits 1 if a check fails (clipping, a loop seam that would click, a spectrum that is not what the sound should be).
 
-Events (docs/CONTRACT.md "Sound events"):
-  mv.heli_rotor      loop, 3D 9000   blade slap (11 Hz blade pass) + rotor wash + tail rotor
+Events (docs/CONTRACT.md "Sound events"; overhaul 2 helicopter / gun set: tools/snd_heli.py, docs/SOUNDS.md):
+  mv.heli_uh_rotor_loop / mv.heli_mi8_rotor_loop   loops, 3D 9000   exterior rotor (recorded Danger Zone loop / a recorded pass +
+                     beat-locked synthesised blade crack, sub thump, tail rotor, whine)
+  mv.heli_cockpit_loop_us / _ru   loops, 3D 800   interior (hull-muffled, felt blade pass, gearbox, rattle, airflow)
+  mv.heli_turbine_start / _spool / _stop          cold start 4.5 s, spool up 3.0 s, shutdown 7 s
+  mv.heli_warn_lowrpm / _overtq, mv.heli_missile_lock / _seek   cockpit tone loops, 3D 700 (the crew)
+  mv.heli_gun_m230 / _a127 / _m60_door / _pk_door 3D 6500-8000  two rounds per event (CONFIG.HELI.SOUND_EVERY 2), recorded + synth
+  mv.heli_gun_tail_heavy / _light                 burst end rolling round the valley (play on trigger release)
+  mv.heli_rocket, mv.heli_missile, mv.heli_missile_motor (loop)
+  mv.heli_rotor / mv.heli_gun / mv.rocket_launch  overhaul 1 names, re-pointed at the new files (uh rotor, a127, heli_rocket)
   mv.heli_turbine    loop, 3D 3500   turbine whine + gearbox + exhaust hiss (close-in layer)
-  mv.heli_gun        3D 8000         chain gun / door gun shot, 3 variants, pitch 0.96-1.04
-  mv.rocket_launch   3D 7000         air rocket leaving the pod (2 variants)
   mv.rocket_fly      3D 4500         4 s motor roar for a flying rocket (one-shot, fades out; start it on the rocket prop)
   mv.howitzer_fire   3D 14000        105 mm: crack, boom, breech ring, valley echo tail (2 variants)
   mv.rocket_fire     3D 14000        122 mm rail launch: ignition crack + tearing roar (2 variants)
   mv.shell_whistle   3D 4200         2.0 s falling whistle, loudest at the end = the impact moment
   mv.shell_impact    3D 11000        HE burst: crack, boom, debris, tail (3 variants)
-  mv.mount_gun       3D 7500         emplaced MG shot: CS2's own M249 report (sounds/weapons/m249/m249_01..03 from the game's pak01;
-                                     playtest 1 found the synthesised one tinny), pitch 0.93-1.02, one per round
+  mv.mount_gun       3D 7500         emplaced 12.7 mm shot, one per round (overhaul 2: recorded .50 cal + M249 + synth crack / thump /
+                                     action, 4 variants; without the CS:GO VPK CS2's own M249 report by path as before)
   mv.capture / mv.flag_lost / mv.radio_blip   heard everywhere at the same volume (flat csgo_mega, no fall-off)
   mv.cap_us / mv.cap_pavn, mv.round_prep, mv.round_go_us / mv.round_go_pavn, mv.last_tickets, mv.win_us / mv.win_pavn
                      (overhaul 1) flat stingers too. US: bugle + parade snare, B-flat major. PAVN: reed horn (ken) + gong + trong drum,
@@ -31,6 +37,8 @@ import numpy as np
 from scipy import signal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sndevents as E
+import snd_stock as K
+import snd_heli as H
 
 SR = 44100
 TAG = 'mg_monsoon'
@@ -745,11 +753,12 @@ def make_far_guns(rng, v):
 # ================================================================ build all
 def build():
     R = np.random.RandomState
-    add('heli_rotor', make_rotor(R(11)), loop=True, low=(0.55, 40, 500), centroid=(90, 900))
+    # overhaul 2: rotor, cockpit, turbine, warnings, guns, rockets, missiles (tools/snd_heli.py). The overhaul 1 heli_rotor / heli_gun /
+    # rocket_launch files are gone: their events play the new ones (make_rotor / make_heli_gun / make_rocket_launch stay as the
+    # recipes' synthesised parts and no-VPK fallbacks)
+    rows, BUILT['stock'] = H.build(sys.modules[__name__])
+    for name, x, loop, expect in rows: add(name, x, loop=loop, **expect)
     add('heli_turbine', make_turbine(R(12)), loop=True, centroid=(1500, 6500), high=(0.25, 2000, 12000))
-    for v in range(3): add('heli_gun_%d' % (v + 1), make_heli_gun(R(20 + v), v), centroid=(200, 3500), mid=(0.15, 500, 8000), dur=(0.5, 1.1))
-    # mount_gun: no longer synthesised; mv.mount_gun plays the game's M249 (STOCK_M249 below)
-    for v in range(2): add('rocket_launch_%d' % (v + 1), make_rocket_launch(R(40 + v), v), centroid=(500, 3500), dur=(1.4, 2.2))
     add('rocket_fly', make_rocket_fly(R(45)), centroid=(500, 4000), dur=(3.9, 4.1))
     for v in range(2): add('howitzer_fire_%d' % (v + 1), make_howitzer(R(50 + v), v), low=(0.5, 20, 200), mid=(0.04, 400, 8000), dur=(4.0, 5.2), tail=0.02)
     for v in range(2): add('rocket_fire_%d' % (v + 1), make_rocket_fire(R(55 + v), v), centroid=(200, 2500), dur=(4.0, 5.2))
@@ -776,6 +785,7 @@ def build():
     for v in range(4): add('amb_guns_%d' % (v + 1), make_far_guns(R(90 + v), v), low=(0.85, 15, 300), centroid=(20, 260))
 
 
+BUILT = {}
 TEAM_CHECK = (('cap_us', 'cap_pavn'), ('round_go_us', 'round_go_pavn'), ('win_us', 'win_pavn'))
 
 
@@ -832,6 +842,27 @@ def analyse(name, x, loop, expect):
         q = np.sqrt(np.mean(mono[-n // 4:] ** 2)) / (np.sqrt(np.mean(mono[:n // 4] ** 2)) + 1e-9)
         row['late_ratio'] = round(float(q), 1)
         if q < 3: prob.append('does not swell toward the end (%.1f x)' % q)
+    if 'beat' in expect:                                                # rotor loops: the blade pass is there, at the right rate
+        f, prom = K.beat_hz(np.tile(mono, 2) if loop else mono)
+        row.update(beat_hz=round(f, 2), beat_prominence=round(prom, 1))
+        if not (expect['beat'][0] <= f <= expect['beat'][1]): prob.append('blade pass %.2f Hz outside %s' % (f, expect['beat']))
+        if prom < 4: prob.append('blade pass barely there (envelope peak %.1f x the median)' % prom)
+    if 'rounds' in expect:                                              # gun events: N distinct rounds at the gun's interval
+        cnt, iv = expect['rounds']
+        e = signal.sosfilt(signal.butter(2, 300, 'highpass', fs=SR, output='sos'), mono)
+        e = np.convolve(np.abs(e), np.ones(int(0.004 * SR)) / int(0.004 * SR), 'same')
+        w = 20 * np.log10(e[:int((iv * cnt + 0.08) * SR)] + 1e-6)           # onsets = jumps of 6 dB or more in 10 ms
+        j = int(0.01 * SR); w = np.concatenate([np.full(j, w.min()), w])    # silence before the file: a round at 0 s counts
+        d = np.maximum(w[j:] - w[:-j], 0)
+        pk_, _ = signal.find_peaks(d, height=6.0, distance=int(0.6 * iv * SR) if cnt > 1 else int(0.05 * SR))
+        top = w.max()                                                   # a round is a jump that lands within 8 dB of the loudest
+        pk_ = [i - j // 2 for i in pk_ if w[min(len(w) - 1, i + j + int(0.004 * SR))] > top - 8.0]
+        on = [round(float(i) / SR, 3) for i in pk_]
+        row['onsets'] = on
+        if len(on) != cnt: prob.append('%d rounds heard in the first %.2f s, want %d (%s)' % (len(on), iv * cnt + 0.08, cnt, on))
+        elif cnt > 1 and max(abs(b - a - iv) for a, b in zip(on, on[1:])) > 0.015: prob.append('rounds %s not %.2f s apart' % (on, iv))
+        a = np.argmax(np.abs(mono) > 0.5 * peak); row['attack_ms'] = round(a / SR * 1000, 1)
+        if a / SR > 0.02: prob.append('slow attack: half the peak only at %.0f ms (no punch)' % (a / SR * 1000))
     if 'tail' in expect:                                                # a long tail: still audible 2 s in
         i = int(2.0 * SR); lvl = float(np.sqrt(np.mean(mono[i:i + SR // 4] ** 2))) if n > i + SR // 4 else 0.0
         row['rms_at_2s'] = round(lvl, 4)
@@ -887,16 +918,13 @@ def far(r, full=0.1, mid=0.35, midv=0.5):
 
 def events():
     ev = []
-    ev.append(ev3d('mv.heli_rotor', files('heli_rotor'), 1.0, far(9000, 0.12, 0.4, 0.45)))
+    ev += H.events(sys.modules[__name__], 'mount_gun_1' in SOUNDS)
     ev.append(ev3d('mv.heli_turbine', files('heli_turbine'), 0.55, [(0, 1), (500, 1), (1600, 0.35), (3500, 0)]))
-    ev.append(ev3d('mv.heli_gun', files('heli_gun', 3), 1.0, far(8000), pitch=(0.96, 1.04)))
-    ev.append(ev3d('mv.rocket_launch', files('rocket_launch', 2), 1.0, far(7000), pitch=(0.95, 1.05)))
     ev.append(ev3d('mv.rocket_fly', files('rocket_fly'), 0.85, [(0, 1), (600, 1), (2000, 0.4), (4500, 0)]))
     ev.append(ev3d('mv.howitzer_fire', files('howitzer_fire', 2), 1.0, [(0, 1), (1400, 1), (4500, 0.55), (9000, 0.26), (14000, 0)], pitch=(0.97, 1.03)))
     ev.append(ev3d('mv.rocket_fire', files('rocket_fire', 2), 1.0, [(0, 1), (1400, 1), (4500, 0.5), (9000, 0.22), (14000, 0)], pitch=(0.96, 1.04)))
     ev.append(ev3d('mv.shell_whistle', files('shell_whistle'), 0.9, [(0, 1), (700, 1), (2000, 0.45), (4200, 0)], pitch=(0.95, 1.06)))
     ev.append(ev3d('mv.shell_impact', files('shell_impact', 3), 1.0, [(0, 1), (1200, 1), (3800, 0.55), (7500, 0.22), (11000, 0)], pitch=(0.94, 1.05)))
-    ev.append(ev3d('mv.mount_gun', STOCK_M249, 1.0, far(7500), pitch=(0.93, 1.02)))
     ev.append(ev2d('mv.capture', files('capture'), 0.60))
     ev.append(ev2d('mv.flag_lost', files('flag_lost'), 0.60))
     ev.append(ev2d('mv.radio_blip', files('radio_blip'), 0.45))
@@ -925,7 +953,7 @@ def check_events(text):
     names = set(E.event_names(E.body_of(text, TAG)))
     want = ['mv.heli_rotor', 'mv.heli_turbine', 'mv.heli_gun', 'mv.rocket_launch', 'mv.rocket_fly', 'mv.howitzer_fire', 'mv.rocket_fire',
             'mv.shell_whistle', 'mv.shell_impact', 'mv.mount_gun', 'mv.capture', 'mv.flag_lost', 'mv.radio_blip', 'mv.amb.valley',
-            'mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn']
+            'mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn'] + H.CONTRACT
     prob += ['contract event missing: %s' % w for w in want if w not in names]
     idx = os.path.join(HERE, '..', 'out', 'vpk_index', 'cs2_index.pkl')
     if os.path.exists(idx):                                  # stock sounds an event names must be in the game
@@ -976,12 +1004,12 @@ def main(argv):
         if abs(a['bands']['sub_120'] + a['bands']['low_500'] - b['bands']['sub_120'] - b['bands']['low_500']) < 0.1:
             bad.append('%s / %s: low-end shares too alike' % (us, pv))
     rp = os.path.join(HERE, '..', 'out', 'sounds_report.json')
-    json.dump(dict(sounds=report, events=names, problems=bad), open(rp, 'w'), indent=1)
-    print('%-18s %6s %2s %7s %7s %6s %8s  %s' % ('sound', 'sec', 'ch', 'peak dB', 'rms dB', 'crest', 'centroid', 'sub/low/mid/high/air   loop seam (step, kink, level dB)'))
+    json.dump(dict(sounds=report, events=names, problems=bad, stock_vpk=BUILT.get('stock'), stock=K.USED), open(rp, 'w'), indent=1)
+    print('%-20s %6s %2s %7s %7s %6s %8s  %s' % ('sound', 'sec', 'ch', 'peak dB', 'rms dB', 'crest', 'centroid', 'sub/low/mid/high/air   loop seam (step, kink, level dB)'))
     for name, r in report.items():
         b = r['bands']
         seam = '   seam %.2f %.2f %+.2f' % (r['seam_step_vs_p999'], r['seam_kink_vs_p999'], r['seam_level_db']) if r['loop'] else ''
-        print('%-18s %6.2f %2d %7.2f %7.2f %6.1f %8d  %.2f/%.2f/%.2f/%.2f/%.2f%s' % (name, r['seconds'], r['channels'], r['peak_dbfs'], r['rms_dbfs'],
+        print('%-20s %6.2f %2d %7.2f %7.2f %6.1f %8d  %.2f/%.2f/%.2f/%.2f/%.2f%s' % (name, r['seconds'], r['channels'], r['peak_dbfs'], r['rms_dbfs'],
               r['crest_db'], r['centroid_hz'], b['sub_120'], b['low_500'], b['mid_2k'], b['high_8k'], b['air'], seam))
     print('sounds: %d wavs, %d events (%s) -> %s' % (len(SOUNDS), len(names), TAG, dst))
     if bad and '--no-check' not in argv:

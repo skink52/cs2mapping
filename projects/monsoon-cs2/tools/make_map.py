@@ -62,11 +62,19 @@ def main(src, out_vmap, out_addon, prev=None):
     clone('env_cubemap_fog', (128, 0, 3000), cubemapfogstartdistance='300', cubemapfogenddistance='9000', cubemapfogfalloffexponent='1.3',
           cubemapheightfog='1', cubemapfogheightstart='-40.0', cubemapfogheightend='1900.0', cubemapfogheightexponent='1.2', cubemapfogmaxopacity='0.88',
           cubemapfogskyentity='sky')
-    ent('env_volumetric_fog_controller', (192, 0, 3000), group=GROUP, targetname='mv_vfog', IsMaster='1', FogStrength='0.7', TintColor='214 206 186',
-        DrawDistance='1800', FadeInStart='40', FadeInEnd='340', FadeSpeed='2', IndirectEnabled='1', IndirectStrength='1.0', IndirectVoxelDim='256',
-        NoiseSpeed='0.12', NoiseStrength='0.6', NoiseScale='.003 .003 .008', volume_depth_override='0', volume_first_slice_thickness='0')
-    clone('post_processing_volume', (256, 0, 3000), postprocessing='postprocess/%s.vpost' % NAME, master='1', minexposure='0.55', maxexposure='1.7',
-          enableexposure='1', fadetime='1.0', spawnflags='4097')
+    # overhaul 2 (world-look, playtest finding 11: period look, humid, alive): CS2 has NO volumetric fog (cs2-gotchas, 18 Nov 2026: csgo.fgd
+    # excludes env_volumetric_fog_controller), so the mv_vfog that stood here never rendered. The humid haze is now an env_gradient_fog,
+    # distance only (heightfog 0: the form seen in game in Hellmatch / Valve maps; height fog's dense end is undocumented), a damp
+    # green-grey that reads as moisture in the air rather than smoke, thin near the player (fair sight lines: a 2,000-u flag-to-flag
+    # look is ~5 % fogged: 0.18^1.25 of the 0.42 cap) and closing the far valley (0.42 max at 9,000 u). The cubemap fog keeps the sky-coloured far haze.
+    ent('env_gradient_fog', (192, 0, 3000), group=GROUP, targetname='mv_haze', fogcolor='150 158 138', fogstrength='1.0', fogmaxopacity='0.42',
+        fogstart='450', fogend='9000', fogfalloffexponent='1.25', heightfog='0', fogstartheight='-100', fogendheight='1600',
+        fogverticalexponent='1.0', fadetime='1.0', farz='-1', StartDisabled='0')
+    # the grade, bloom and tone map are tools/mv_post.py's postprocess/mg_monsoon.vpost (1968 colour film). Exposure: the jungle floor
+    # under canopy is dark and the paddies are bright; the old 0.55..1.7 let auto exposure lift the shade by 1.7x and flatten it. 0.6..1.35
+    # keeps shade darker than sun (it reads as canopy) without making a dark corner unplayable
+    clone('post_processing_volume', (256, 0, 3000), postprocessing='postprocess/%s.vpost' % NAME, master='1', minexposure='0.6', maxexposure='1.35',
+          enableexposure='1', fadetime='1.5', spawnflags='4097')
     # light probes: the valley (64), the bases (48), far slopes (108), the lobby (48); tunnels/bunkers come with the places
     # playtest 1 (p2, p5): this volume was centred at z 300 with box -200..1200, so it covered z 100..1500 only. Everything probe-lit
     # below z 100 (grass, palms, slim trees, sandbags near the river: the ground there is -30..60) sat outside every volume and was lit
@@ -114,7 +122,7 @@ def main(src, out_vmap, out_addon, prev=None):
 
     # ---------------------------------------------------------------- finish
     stamp('finish')
-    counts = G.finish(d, out_vmap, group=GROUP, keeper=keeper, drop_classes=G.GENERATOR_OWNS_EXAMPLE,
+    counts = G.finish(d, out_vmap, group=GROUP, keeper=keeper, drop_classes=G.GENERATOR_OWNS_EXAMPLE + EN.DROP_CLASSES,     # overhaul 2: + the template's bomb sites
                       extra_refs=[G.NAVATTR, G.LMRES, TER.CLIP, TER.NODRAW, TER.SKYBOX],
                       entities_json=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(out_vmap)), '..', '..', 'entities.json')))      # out/entities.json (the mock reads it)
     L.export(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(out_vmap)), '..', '..', 'layout.json')))

@@ -95,18 +95,21 @@ def thatch_roof(L, W, ridge_z, eave_z, part, overhang=18, hip=False, lod=0, cour
     return m
 
 
+DOOR_H = 78.0      # overhaul 2: was 70, under the 72-u standing player: every hut door had to be crouched through
+
+
 def wattle_wall(x0, x1, y, z0, z1, part, seed, door=None, window=None):
     """woven bamboo matting wall between x0..x1 at y, from z0..z1; door/window: (x centre, width[, sill, height]) openings"""
     m = geo.Mesh()
     pan = MG.plate((x0, y, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0), 'wattle', part, thick=1.6)
     cen_pred = []
-    if door: cen_pred.append(lambda c, d=door: (np.abs(c[:, 0] - d[0]) < d[1] / 2) & (c[:, 2] < z0 + 70))
+    if door: cen_pred.append(lambda c, d=door: (np.abs(c[:, 0] - d[0]) < d[1] / 2) & (c[:, 2] < z0 + DOOR_H))
     if window: cen_pred.append(lambda c, w=window: (np.abs(c[:, 0] - w[0]) < w[1] / 2) & (c[:, 2] > w[2]) & (c[:, 2] < w[2] + w[3]))
     # the plate is a box; openings are made by splitting into strips: simpler = build strips
     m = geo.Mesh()
     strips = [(x0, x1)]
     cuts = []
-    if door: cuts.append((door[0] - door[1] / 2, door[0] + door[1] / 2, z0, z0 + 70))
+    if door: cuts.append((door[0] - door[1] / 2, door[0] + door[1] / 2, z0, z0 + DOOR_H))
     if window: cuts.append((window[0] - window[1] / 2, window[0] + window[1] / 2, window[2], window[2] + window[3]))
     xs = sorted({x0, x1} | {c[0] for c in cuts} | {c[1] for c in cuts})
     for a, b in zip(xs[:-1], xs[1:]):
@@ -117,6 +120,46 @@ def wattle_wall(x0, x1, y, z0, z1, part, seed, door=None, window=None):
             if cut[2] > z0: m.add(MG.plate((a, y, z0), (b - a, 0, 0), (0, 0, cut[2] - z0), 'wattle', part, thick=1.6))
             if cut[3] < z1: m.add(MG.plate((a, y, cut[3]), (b - a, 0, 0), (0, 0, z1 - cut[3]), 'wattle', part, thick=1.6))
     return m
+
+
+def roof_hulls(L, W, ridge_z, eave_z, overhang, thick=10.0):
+    """the two slopes of a gabled thatch roof (thatch_roof's geometry) as two convex slabs: the top through the ridge bundle and the
+    eave, `thick` under it. The old roof hull was one box from the eave to over the ridge, so the air above both slopes and past the
+    eaves was solid (grenades and players stopped on nothing)"""
+    span = W / 2 + overhang; xr = L / 2 + overhang
+    out = []
+    for s in (-1, 1):
+        top = [(0.0, ridge_z + 12.0), (s * span, eave_z + 2.0)]
+        pts = []
+        for x in (-xr, xr):
+            for (y, z) in top: pts += [(x, y, z), (x, y, z - thick)]
+        out.append(np.array(pts, float))
+    return out
+
+
+def hut_hulls(L, W, wall_h, floor_z=10.0, door_w=44.0, overhang=22.0, ridge_k=0.42, loft=False, table=True, wall_t=4.0):
+    """hooch collision that follows the hut (overhaul 2, skink52: "collision around the buildings near flag A is dodgy"): the old hull
+    was a solid box over the whole hut and another over the roof, so the door and the inside were solid and the walls stood out at the
+    stilts. Now: the raised floor (stilts included, nobody crawls under), four wattle walls as slabs with the +x door open (DOOR_H x
+    door_w), the gable ends, the two roof slopes, the low table, the loft floor of hooch_c. The windows stay solid (40 x 30: no player
+    fits). Every piece is convex."""
+    top = floor_z + wall_h; ridge_z = top + W * ridge_k; eave_z = top - 6.0
+    x0, x1, y0, y1 = -L / 2, L / 2, -W / 2, W / 2
+    h = [MG.pts_box(x0, y0, -4.0, x1, y1, floor_z)]                                     # floor + stilts
+    h.append(MG.pts_box(x0, y0, floor_z, x0 + wall_t, y1, top + 8.0))                    # back wall
+    h.append(MG.pts_box(x0, y0, floor_z, x1, y0 + wall_t, top + 8.0))                    # side walls
+    h.append(MG.pts_box(x0, y1 - wall_t, floor_z, x1, y1, top + 8.0))
+    dz = floor_z + DOOR_H
+    h.append(MG.pts_box(x1 - wall_t, y0, floor_z, x1, -door_w / 2, top + 8.0))           # front wall, either side of the door
+    h.append(MG.pts_box(x1 - wall_t, door_w / 2, floor_z, x1, y1, top + 8.0))
+    h.append(MG.pts_box(x1 - wall_t, -door_w / 2, dz, x1, door_w / 2, top + 8.0))        # lintel
+    for sx in (-1, 1):                                                                   # gable triangles
+        xa, xb = (x0, x0 + wall_t) if sx < 0 else (x1 - wall_t, x1)
+        h.append(np.array([(x, y, z) for x in (xa, xb) for (y, z) in ((y0, top), (y1, top), (0.0, ridge_z))], float))
+    h += roof_hulls(L, W, ridge_z, eave_z, overhang)
+    if table: h.append(MG.pts_box(-20, 10, floor_z, 30, 50, floor_z + 20))
+    if loft: h.append(MG.pts_box(x0 + 4, y0 + 4, top - 2, -10, y1 - 4, top + 2))
+    return h
 
 
 def hooch(lod=0, seed=91, L=220, W=160, wall_h=84, loft=False, open_front=False):
@@ -189,6 +232,18 @@ def camp_hut(lod=0, seed=92):
     m.add(MG.lathe_x([(0, 0), (5, 0), (6, 6), (4, 12), (2, 16), (0, 16)], 'gunsteel', sides=10, part=p).transform(geo.rot('y', -90), (20, 0, ridge_z - 56)))
     m.recompute_normals(angle=50)
     return m
+
+
+def camp_hut_hulls(L=260.0, W=180.0, H=92.0):
+    """overhaul 2 hull audit (57 % of the old hull surface floated): the old set had a 10-u slab over the whole earth floor (an invisible
+    step into a hut that has no floor) and one box from the eaves to over the ridge. Now: the three half walls, the bench, the six
+    posts and the two roof slopes (camp_hut's own numbers)"""
+    h = [MG.pts_box(-L / 2 + 2, -W / 2 + 2, 0, L / 2 - 2, -W / 2 + 10, 46), MG.pts_box(-L / 2 + 2, W / 2 - 10, 0, L / 2 - 2, W / 2 - 2, 46),
+         MG.pts_box(-L / 2 + 2, -W / 2 + 10, 0, -L / 2 + 10, W / 2 - 10, 46), MG.pts_box(-L / 2 + 14, -60, 0, -L / 2 + 34, 60, 18)]
+    for xx in (-L / 2 + 6, 0, L / 2 - 6):
+        for sy in (-1, 1):
+            h.append(MG.pts_box(xx - 4, sy * (W / 2 - 6) - 4, 0, xx + 4, sy * (W / 2 - 6) + 4, H))
+    return h + roof_hulls(L, W, H + W * 0.38, H - 8, 26)
 
 
 def school(lod=0, seed=93):
@@ -427,6 +482,14 @@ def haystack(lod=0, seed=100):
         m.add(straw_card(c, rng.uniform(16, 24), rng.uniform(9, 12), a, rng.uniform(25, 45), seed * 19 + i))
     m.recompute_normals(angle=60)
     return m
+
+
+def haystack_hull():
+    """the stack's own dome (the lathe profile, 12 sides) instead of its bounding box: the box's top corners stood 40 u clear of the
+    straw (overhaul 2 hull audit: 67 % of the box surface over 10 u from the stack)"""
+    prof = [(43, 0), (47, 10), (48, 26), (46, 42), (41, 58), (33, 72), (22, 84), (11, 92), (4, 96)]
+    a = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+    return np.array([(r * np.cos(t) + 2.0, r * np.sin(t), z) for r, z in prof for t in a] + [(0.0, 0.0, 99.0)], float)
 
 
 def pig_pen(lod=0, seed=101):
@@ -692,10 +755,10 @@ def _two(fn, size=1024, hulls=None, ground=0.0, thr=30.0, surface='wood', cut=Fa
 
 def specs():
     return {
-        'hooch_a': lambda: _two(hooch, 2048, hulls=[MG.pts_box(-110, -80, -4, 110, 80, 96), MG.pts_box(-132, -102, 88, 132, 102, 170)], L=220, W=160),
-        'hooch_b': lambda: _two(hooch, 2048, hulls=[MG.pts_box(-90, -70, -4, 90, 70, 96), MG.pts_box(-112, -92, 88, 112, 92, 160)], L=180, W=140, seed=111),
-        'hooch_c': lambda: _two(hooch, 2048, hulls=[MG.pts_box(-130, -90, -4, 130, 90, 104), MG.pts_box(-152, -112, 96, 152, 112, 190)], L=260, W=180, loft=True, seed=112),
-        'camp_hut': lambda: _two(camp_hut, 2048, hulls=[MG.pts_box(-136, -92, 0, 136, 92, 10), MG.pts_box(-156, -116, 84, 156, 116, 170), MG.pts_box(-136, -92, 0, -126, 92, 44), MG.pts_box(-136, -92, 0, 136, -82, 44), MG.pts_box(-136, 82, 0, 136, 92, 44)]),
+        'hooch_a': lambda: _two(hooch, 2048, hulls=hut_hulls(220, 160, 84), L=220, W=160),
+        'hooch_b': lambda: _two(hooch, 2048, hulls=hut_hulls(180, 140, 84), L=180, W=140, seed=111),
+        'hooch_c': lambda: _two(hooch, 2048, hulls=hut_hulls(260, 180, 84, loft=True), L=260, W=180, loft=True, seed=112),
+        'camp_hut': lambda: _two(camp_hut, 2048, hulls=camp_hut_hulls()),
         'school': lambda: _two(school, 2048, hulls=[MG.pts_box(-150, -100, 0, 150, -94, 110), MG.pts_box(-150, 94, 0, 150, 100, 110), MG.pts_box(-150, -100, 0, -144, 100, 110), MG.pts_box(144, -100, 0, 150, -26, 110), MG.pts_box(144, 26, 0, 150, 100, 110), MG.pts_box(-175, -125, 104, 175, 125, 160), MG.pts_box(206, -74, 0, 214, -66, 120)], surface='concrete'),
         'shrine': lambda: _two(shrine, 1024, hulls=[MG.pts_box(-24, -20, 0, 24, 20, 104)], surface='concrete'),
         'well': lambda: _two(well, 1024, hulls=[MG.pts_box(-38, -38, 0, 38, 38, 36), MG.pts_box(-4, -40, 0, 4, 40, 96)], surface='concrete'),
@@ -704,7 +767,7 @@ def specs():
         'rice_basket': lambda: _two(rice_basket, 256),
         'water_jar': lambda: _two(water_jar, 256, surface='concrete'),
         'drying_rack': lambda: _two(drying_rack, 512, hulls=[MG.pts_box(-52, -4, 0, -48, 0, 70), MG.pts_box(48, -4, 0, 52, 0, 70)]),
-        'haystack': lambda: _two(haystack, 512),
+        'haystack': lambda: _two(haystack, 512, hulls=[haystack_hull()]),
         'pig_pen': lambda: _two(pig_pen, 1024, hulls=[MG.pts_box(-72, -52, 0, 72, -48, 36), MG.pts_box(-72, 48, 0, 72, 52, 36), MG.pts_box(68, -52, 0, 72, 52, 36), MG.pts_box(-72, -52, 0, -68, 52, 36)]),
         'ox_cart': lambda: _two(ox_cart, 1024, hulls=[MG.pts_box(-60, -40, 0, 50, 40, 62), MG.pts_box(-60, -30, 40, 50, 30, 92)]),
         'sampan': lambda: _two(sampan, 1024, hulls=[MG.pts_box(-120, -30, 0, 120, 30, 30), MG.pts_box(-60, -30, 22, 40, 30, 56)]),

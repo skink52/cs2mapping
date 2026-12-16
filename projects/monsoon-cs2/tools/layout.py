@@ -570,10 +570,35 @@ _J1 = (T_BASE[0] + 640.0, T_BASE[1] - 600.0)
 TUNNEL_PORTALS = [(T_BASE[0] + 520.0, T_BASE[1] - 300.0),          # camp (inside the base, east edge)
                   (-3100.0, 1750.0),                                # south slope exit toward the paddies trail
                   (-2300.0, 2850.0)]                                # exit toward the village road
-TUNNEL_GALLERIES = [[TUNNEL_PORTALS[0], _J1, (-3300.0, 2050.0), (-3100.0, 1750.0)],
-                    [_J1, (-3000.0, 2600.0), (-2300.0, 2850.0)],
-                    [(-3300.0, 2050.0), (-3000.0, 2600.0)],        # cross cut
-                    [_J1, (_J1[0] + 300.0, _J1[1] - 60.0)]]        # stub into the chamber
+# overhaul 2 (playtest feedback 10, "expand the underground"): a fourth T gallery, Cu Chi style, from J2 on the village gallery 1,700 u
+# east under the valley side to a mouth on the village's west yard (flag C, 712 u from the flag's centre), and for CT a timber-framed
+# sap (covered communication trench) from just outside the firebase gate, under the spur road, to a mouth on the crash-site terrace
+# (flag E, 553 u from its centre). Each connected network is its own system (its own field and mesh: mv_places.tunnel_plan(i)).
+_J2 = (-2650.0, 2725.0)                                             # on gallery 1, halfway from (-3000, 2600) to the village-road exit
+T_VILLAGE_PORTAL = (-1000.0, 2280.0)
+CT_SAP_PORTALS = [(2770.0, -2455.0),                                # outside the firebase wire, 150 u north of the gate (z 620)
+                  (720.0, -2760.0)]                                 # the crash-site terrace, south-east of flag E (z 110)
+TUNNEL_SYSTEMS = [
+    dict(name='t', team='t',
+         portals=[(T_BASE[0] + 520.0, T_BASE[1] - 300.0),           # camp (inside the base, east edge)
+                  (-3100.0, 1750.0),                                # south slope exit toward the paddies trail
+                  (-2300.0, 2850.0),                                # exit toward the village road
+                  T_VILLAGE_PORTAL],                                # overhaul 2: the village (flag C)
+         galleries=[[(T_BASE[0] + 520.0, T_BASE[1] - 300.0), _J1, (-3300.0, 2050.0), (-3100.0, 1750.0)],
+                    [_J1, (-3000.0, 2600.0), _J2, (-2300.0, 2850.0)],
+                    [(-3300.0, 2050.0), (-3000.0, 2600.0)],          # cross cut
+                    [_J2, (-2250.0, 2580.0), (-1750.0, 2470.0), (-1350.0, 2330.0), T_VILLAGE_PORTAL],    # overhaul 2: the village gallery
+                    [_J1, (_J1[0] + 300.0, _J1[1] - 60.0)]],        # stub into the chamber (always the last gallery of its system)
+         chamber=(_J1[0] + 300.0, _J1[1] - 60.0), chamber_r=120.0,
+         depth={3: 200.0}),                                         # gallery index: floor depth under the ground (default 150)
+    dict(name='ct', team='ct',
+         portals=list(CT_SAP_PORTALS),
+         galleries=[[CT_SAP_PORTALS[0], (2560.0, -2620.0), (2150.0, -2585.0), (1650.0, -2500.0), (1250.0, -2480.0), (950.0, -2640.0), CT_SAP_PORTALS[1]]],
+         chamber=None, chamber_r=0.0, depth={0: 210.0}),
+]
+# every portal (mv_tunnel_1.. in this order: the three camp exits, the village, the firebase sap, the crash-site sap) and every gallery
+TUNNEL_PORTALS = [p for s_ in TUNNEL_SYSTEMS for p in s_['portals']]
+TUNNEL_GALLERIES = [g for s_ in TUNNEL_SYSTEMS for g in s_['galleries']]
 # 12 Nov review: the chamber stood 183 u from the junction and on the cross cut: its flat floor swallowed the ramp of the stub (a 64-u drop
 # in, 90 u from the cross cut, no way out). It is 306 u out now, clear of every gallery: the 25-degree ramp ends before the chamber wall.
 TUNNEL_CHAMBER = (_J1[0] + 300.0, _J1[1] - 60.0)
@@ -628,6 +653,11 @@ def export(path):
         ms = json.load(open(mj))
         data['mountinfo'] = {str(m['n']): m for m in ms}
         data['mounts'] = ms
+    # overhaul 2: aid stations as the map built them (mv_entities writes aid.json): {letter: {pos: [x, y, z], yaw, prompt: [x, y, z]}};
+    # pos is the mv_aid_<letter> entity (the medical crate), prompt the spot a player stands at to take a medi-shot
+    aj = os.path.join(os.path.dirname(os.path.abspath(path)), 'aid.json')
+    if os.path.exists(aj): data['aid'] = json.load(open(aj))
+    data['tunnel_systems'] = [dict(name=s_['name'], team=s_['team'], portals=[list(p) for p in s_['portals']]) for s_ in TUNNEL_SYSTEMS]
     # the models the map is built with (tools/mv_models.py): seats, hubs, trunnions, pintles for the script
     import mv_models
     data['models'] = mv_models.export(out=os.path.dirname(os.path.abspath(path)))

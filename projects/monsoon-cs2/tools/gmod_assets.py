@@ -8,6 +8,7 @@ usage (always with -I: the downloads are untrusted data and nothing in them is e
   python -I tools/gmod_assets.py report                         out/gmod_models.json from the per-model reports
   python -I tools/gmod_assets.py prune   [--gma]                delete extracts of addons with no items, unused model files, rejected outputs (--gma: archives too)
   python -I tools/gmod_assets.py normals [--only name,name]     vertex normals turned to agree with the winding, LODs decimated again (convert does it too)
+  python -I tools/gmod_assets.py lods    [--only name,name]     as normals, and every LOD1-4 decimated again from LOD0 (stale LODs: tools/mv_mesh_audit.py)
 
 Catalog (tools/gmod_assets.json): {"addons": [{id, title, author, license_note, rip, status, roots: [other ids whose materials it needs],
   items: [{name, mdl (path inside the addon; several sharing a skeleton joined by commas), role (the procedural prop it replaces, or "new"),
@@ -249,9 +250,9 @@ def smooth_normals(P, G):
     return out.reshape(n, 3, 3)
 
 
-def fix_normals(name, rep, vdir):
+def fix_normals(name, rep, vdir, relod=False):
     """orient_normals on every LOD0 mesh of a converted item; a mesh that changed gets its LOD1-4 decimated again (they were built from
-    the bad normals). -> {mesh: (tris, flipped)}"""
+    the bad normals); relod=True decimates them again whatever (the `lods` command). -> {mesh: (tris, flipped)}"""
     import numpy as np, mdl2cs2
     res = {}
     for key, e in rep['models'].items():
@@ -259,8 +260,8 @@ def fix_normals(name, rep, vdir):
         f = os.path.join(vdir, mname + '.smd')
         if not os.path.exists(f): continue
         n, fl = orient_normals(f)
-        res[mname] = (n, fl)
-        if fl:
+        res[mname] = (n, fl or relod)
+        if fl or relod:
             for g in glob.glob(os.path.join(vdir, mname + '_lod*d.smd')): os.remove(g)
             P = smd_points(f)
             counts, notes = mdl2cs2.make_lods(ADDON, '%s/%s' % (SUB, name), mname, float((P.max(0) - P.min(0)).max()))
@@ -269,15 +270,18 @@ def fix_normals(name, rep, vdir):
     return res
 
 
-def cmd_normals(only):
-    """orient_normals over converted items already in out/addon (the conversion now does it itself)"""
+def cmd_normals(only, relod=False):
+    """orient_normals over converted items already in out/addon (the conversion now does it itself). relod (the `lods` command): every
+    item's LOD1-4 decimated again from its LOD0 with the current lod_decimate. Overhaul 2 (16 Dec 2026): the LODs written in Nov came from
+    an older decimator and had 5-44 % of their edges wound against a neighbour (tools/mv_mesh_audit.py), i.e. back faces and holes
+    from LOD1 out; decimated again they are under 1 %."""
     for ad in catalog()['addons']:
         for it in ad.get('items', []):
             if only and it['name'] not in only: continue
             rp = os.path.join(GM, 'reports', it['name'] + '.json'); vdir = os.path.join(ADDON, SUB, it['name'])
             if not os.path.exists(rp) or not os.path.isdir(vdir): continue
             rep = json.load(open(rp, encoding='utf-8'))
-            res = fix_normals(it['name'], rep, vdir)
+            res = fix_normals(it['name'], rep, vdir, relod)
             if any(fl for _, fl in res.values()):
                 json.dump(rep, open(rp, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
             else: log('  %s: normals agree with the winding' % it['name'])
@@ -559,6 +563,7 @@ def main():
     elif a[0] == 'view': cmd_view(only)
     elif a[0] == 'prune': cmd_prune('--gma' in a)
     elif a[0] == 'normals': cmd_normals(only)
+    elif a[0] == 'lods': cmd_normals(only, relod=True)
     else: print(__doc__)
 
 

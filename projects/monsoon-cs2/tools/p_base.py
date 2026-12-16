@@ -7,6 +7,7 @@ import numpy as np
 import geo
 import mv_geo as MG
 import mv_shaders as M
+import mv_tiles  # noqa: F401  (registers the generated tiling materials: mv_psp)
 import shaders as S
 from noise import fbm
 import p_sandbag
@@ -28,6 +29,31 @@ def log_wall(x0, x1, y, z0, z1, mat, seed, r=4.2, lod=0):
         m.add(geo.tube(pts, r * rng.uniform(0.9, 1.08), sides=10 if lod == 0 else 6, mat=mat, part=geo.frame(seed=seed + k, tone=rng.rand())))
         z += 2 * r * 0.92; k += 1
     return m
+
+
+def bunker_berm(L, W, H, seed):
+    bp = geo.frame(seed=seed + 50)
+    berm = MG.loft([(-L / 2 - 40, MG.rrect_section(W / 2 + 44, -6, H - 30, 2.4, n=16)), (-L / 2 + 10, MG.rrect_section(W / 2 + 30, -6, H - 8, 2.8, n=16)),
+                    (L / 2 - 10, MG.rrect_section(W / 2 + 30, -6, H - 8, 2.8, n=16)), (L / 2 + 30, MG.rrect_section(W / 2 + 40, -6, H - 34, 2.4, n=16))],
+                   'earth', bp, n=16, cap_front=False, cap_back=False)
+    MG.remove_faces(berm, lambda c: (c[:, 2] < 2) | ((np.abs(c[:, 1]) < W / 2 - 2) & (c[:, 2] > 10)) | ((c[:, 0] > L / 2 - 20) & (np.abs(c[:, 1]) < W / 2 - 20)) | ((c[:, 0] < -L / 2 + 20) & (np.abs(c[:, 1]) < 30)))
+    return berm
+
+
+def bunker_hulls(kind='large', seed=61):
+    """overhaul 2 hull audit: the third hull was a 24-u slab over the whole berm footprint (-150..150 x -126..126 on the large one),
+    so an invisible ledge ran round every bunker 20-50 u out from where the earth visibly starts (69 % of that box over 10 u from any
+    surface). Now the berm is the convex hull of its own vertices on each side (a mound side is convex), the block and the slit
+    parapet as before"""
+    L, W, H = (200, 150, 96) if kind == 'large' else (150, 120, 90)
+    V = bunker_berm(L, W, H, seed).V
+    V = V[V[:, 2] > -4.0]
+    out = [MG.pts_box(-L / 2, -W / 2 - 2, -26, L / 2, W / 2 + 2, H + 14)]
+    out.append(MG.pts_box(L / 2, -W / 2 - 10, -2, L / 2 + 42, W / 2 + 10, 40))
+    for sy in (-1, 1):
+        side = V[sy * V[:, 1] > W / 2 - 4]
+        if len(side) >= 8: out.append(np.concatenate([side, [[side[:, 0].min(), sy * (W / 2 - 2), -4.0], [side[:, 0].max(), sy * (W / 2 - 2), -4.0]]]))
+    return out
 
 
 def bunker(lod=0, seed=61, kind='large', gun=False):
@@ -72,12 +98,7 @@ def bunker(lod=0, seed=61, kind='large', gun=False):
     if gun:
         m.add(MG.box(L / 2 - 30, -16, floor_z, L / 2 - 8, 16, floor_z + 2, 'gunsteel', p))
     # sand/earth berm around the outside up to the roof line
-    bp = geo.frame(seed=seed + 50)
-    berm = MG.loft([(-L / 2 - 40, MG.rrect_section(W / 2 + 44, -6, H - 30, 2.4, n=16)), (-L / 2 + 10, MG.rrect_section(W / 2 + 30, -6, H - 8, 2.8, n=16)),
-                    (L / 2 - 10, MG.rrect_section(W / 2 + 30, -6, H - 8, 2.8, n=16)), (L / 2 + 30, MG.rrect_section(W / 2 + 40, -6, H - 34, 2.4, n=16))],
-                   'earth', bp, n=16, cap_front=False, cap_back=False)
-    MG.remove_faces(berm, lambda c: (c[:, 2] < 2) | ((np.abs(c[:, 1]) < W / 2 - 2) & (c[:, 2] > 10)) | ((c[:, 0] > L / 2 - 20) & (np.abs(c[:, 1]) < W / 2 - 20)) | ((c[:, 0] < -L / 2 + 20) & (np.abs(c[:, 1]) < 30)))
-    m.add(berm)
+    m.add(bunker_berm(L, W, H, seed))
     m.recompute_normals(angle=50)
     return m
 
@@ -119,11 +140,19 @@ def psp_pad(lod=0, seed=63, size=600):
     check 4); it is its own prop now (windsock), placed outside the cylinder"""
     p = geo.frame(seed=seed)
     m = geo.Mesh()
+    # overhaul 2 (AAA pass): the planks are laid as real PSP is, side by side with the ends staggered half a plank between neighbours
+    # (was: rows of 120 u with every other row shifted 20 u sideways), and they carry the tiling mv_psp texture (tools/mv_tiles.py
+    # psp: holes, flanges, ribs, mud) on uvs that put its plank edges on the planks' own edges, 360 px/m instead of the baked 80
     n = int(size / 38)
     for i in range(n):
-        for j in range(int(size / 120)):
-            x0 = -size / 2 + i * 38 + (20 if j % 2 else 0)
-            m.add(MG.box(x0, -size / 2 + j * 120, 0, x0 + 38, -size / 2 + (j + 1) * 120, 1.6, 'psp', p, r=0.2))
+        x0 = -size / 2 + i * 38
+        cuts = sorted({-size / 2, size / 2} | {float(c) for c in np.arange(-size / 2 + (60.0 if i % 2 else 120.0), size / 2, 120.0)})
+        for y0, y1 in zip(cuts[:-1], cuts[1:]):
+            if y1 - y0 > 1.0: m.add(MG.box(x0, y0, 0, x0 + 38, y1, 1.6, 'psp', p, r=0.2))
+    PSP_S = 228.0
+    fp = np.array([m.charts[c]['mat'] == 'psp' for c in m.FC]) if len(m.FC) else np.zeros(0, bool)
+    vs = np.unique(m.F[fp].ravel())
+    m.T[vs] = np.stack([(m.V[vs, 0] + size / 2) / PSP_S, (m.V[vs, 1] + size / 2) / PSP_S], 1)
     H = MG.text_img(['H'], 256, 256, color=(0.9, 0.88, 0.8), fonts=MG.SANS, size=230)
     m.add(geo.decal('H', (-110, -130, 1.6), (1, 0, 0), (0, 1, 0), (220, 260)))
     m.recompute_normals(angle=50)
@@ -175,6 +204,30 @@ def gp_tent(lod=0, seed=64):
         m.add(cot(lod, seed + int(yy)).transform(None, (-40, yy, 0)))
     m.recompute_normals(angle=50)
     return m
+
+
+def gp_tent_hulls(L=320.0, W=200.0, H=150.0, wall=60.0):
+    """overhaul 2 hull audit (63 % of the old two boxes floated: the ridge box stood 40 u clear of both slopes): the tent's own
+    pentagonal prism, plus the sandbag skirts along both sides"""
+    sec = [(-W / 2 - 1, 0), (W / 2 + 1, 0), (W / 2 + 1, wall), (0, H + 2), (-W / 2 - 1, wall)]
+    out = [np.array([(x, y, z) for x in (-L / 2 - 1, L / 2 + 1) for (y, z) in sec], float)]
+    for s in (-1, 1):
+        out.append(MG.pts_box(-L / 2, s * (W / 2 + 2) if s > 0 else -(W / 2 + 26), 0, L / 2, (W / 2 + 26) if s > 0 else -(W / 2 + 2), 16))
+    return out
+
+
+def culvert_hulls(L=180.0, R=56.0, cover=16.0, nseg=7):
+    """overhaul 2 hull audit: the old hull was a solid 180 x 128 x 70 box, so the sleeping culvert (open at both ends) could not be
+    entered. Now the arch is nseg convex shell segments (steel + the sandbag cover over it), open inside, and the two blast walls at
+    the ends as before (lower: two courses)"""
+    out = []
+    th = np.linspace(0, np.pi, nseg + 1)
+    for a, b in zip(th[:-1], th[1:]):
+        pts = [(x, r * np.cos(t), max(r * np.sin(t), 0.0)) for x in (-L / 2, L / 2) for t in (a, b) for r in (R - 1.0, R + cover)]
+        out.append(np.array(pts, float))
+    for sx in (-1, 1):
+        out.append(MG.pts_box(sx * (L / 2 + 30) - 12, -R - 20, 0, sx * (L / 2 + 30) + 12, R + 20, 24))
+    return out
 
 
 def cot(lod=0, seed=65):
@@ -516,12 +569,12 @@ def _two(fn, size=1024, hulls=None, ground=0.0, thr=30.0, surface='default', met
 
 def specs():
     return {
-        'bunker_large': lambda: _two(bunker, 2048, hulls=[MG.pts_box(-100, -77, -26, 100, 77, 110), MG.pts_box(100, -85, -2, 142, 85, 40), MG.pts_box(-150, -126, -2, 150, 126, 24)], kind='large', gun=True, stock=BSTOCK),
-        'bunker_small': lambda: _two(bunker, 2048, hulls=[MG.pts_box(-75, -62, -26, 75, 62, 104), MG.pts_box(75, -70, -2, 118, 70, 40), MG.pts_box(-120, -110, -2, 120, 110, 24)], kind='small', gun=False, seed=62, stock=BSTOCK),
+        'bunker_large': lambda: _two(bunker, 2048, hulls=bunker_hulls('large', 61), kind='large', gun=True, stock=BSTOCK),
+        'bunker_small': lambda: _two(bunker, 2048, hulls=bunker_hulls('small', 62), kind='small', gun=False, seed=62, stock=BSTOCK),
         'fdc_bunker': lambda: _two(fdc_bunker, 2048, hulls=[MG.pts_box(-120, -52, 0, 44, 52, 92), MG.pts_box(40, -66, 0, 176, -50, 96), MG.pts_box(40, 50, 0, 176, 66, 96), MG.pts_box(36, -68, 88, 176, 68, 96)], metal=True, stock=BSTOCK),
-        'psp_pad': lambda: _two(psp_pad, 2048, hulls=[MG.pts_box(-300, -300, 0, 300, 300, 1.6)], metal=True),
+        'psp_pad': lambda: _two(psp_pad, 2048, hulls=[MG.pts_box(-300, -300, 0, 300, 300, 1.6)], metal=True, stock={'psp': 'mv_psp'}),
         'windsock': lambda: _two(windsock, 512, metal=True, hulls=[MG.pts_box(-3, -3, 0, 3, 3, 130)]),
-        'gp_tent': lambda: _two(gp_tent, 2048, hulls=[MG.pts_box(-160, -100, 0, 160, 100, 60), MG.pts_box(-160, -60, 60, 160, 60, 150)], stock=BSTOCK),
+        'gp_tent': lambda: _two(gp_tent, 2048, hulls=gp_tent_hulls(), stock=BSTOCK),
         'conex': lambda: _two(conex, 1024, metal=True),
         'guard_tower': lambda: _two(guard_tower, 2048, hulls=tower_hulls(), stock=BSTOCK),
         'fuel_bladder': lambda: _two(fuel_bladder, 1024, hulls=[MG.pts_box(-75, -55, 0, 75, 55, 34), MG.pts_box(-100, -84, 0, 100, 84, 12)], stock=BSTOCK),
@@ -542,6 +595,6 @@ def specs():
         'mines_sign': lambda: _two(mines_sign, 256, hulls=[MG.pts_box(-2, -2, 0, 2, 2, 60)]),
         'fsb_sign': lambda: _two(fsb_sign, 1024, hulls=[MG.pts_box(-4, -84, 0, 4, 84, 130)]),
         'lz_sign': lambda: _two(lz_sign, 512, hulls=[MG.pts_box(-2, -2, 0, 2, 2, 66)]),
-        'culvert_bunker': lambda: _two(culvert_bunker, 2048, hulls=[MG.pts_box(-90, -64, 0, 90, 64, 70), MG.pts_box(-120, -60, 0, -90, 60, 30), MG.pts_box(90, -60, 0, 120, 60, 30)], stock=BSTOCK),
+        'culvert_bunker': lambda: _two(culvert_bunker, 2048, hulls=culvert_hulls(), stock=BSTOCK),
         'cot': lambda: _two(cot, 256),
     }

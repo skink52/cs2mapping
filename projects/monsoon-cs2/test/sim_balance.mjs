@@ -8,6 +8,8 @@
 //     fwd=<0-1>             share of the mixed set's human deploys made at the front flag (default 0 = always the base, as before; 0.6 = a forward-deploying crowd)
 //     seed0=<n>             first seed (default 101; seeds are seed0 + 7 i): a second seed set to check a tuning on
 //     script=<file>         run that built script (e.g. out/review3/before_review3.js) instead of building src/
+// Each worker's mock tag carries this process's pid (overhaul 2: two sim_balance runs at once in one tree, from two sessions, shared the
+// tags _bal_<set><seed>, overwrote each other's test/_run<tag>.mjs and 30 of 40 matches crashed).
 // What is real and what is assumed: helicopters, their guns and rockets, artillery, emplaced guns, AT rockets, flags, tickets and the
 // AI roles are the script's own code. The infantry fight is a rate model (CS2's bots and players cannot be run here), and in "mixed"
 // the humans are the test's drivers. Numbers that depend mostly on the model are marked (model).
@@ -25,7 +27,7 @@ const SRC = ['rifle', 'mg', 'at', 'heligun', 'helirocket', 'arty', 'mount'];
 
 function run(set, seed) {
   return new Promise((resolve) => {
-    const args = [path.join(here, 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : Math.round(N * 22 / 32)), 'tag=_bal_' + set + seed, ...pass];
+    const args = [path.join(here, 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : Math.round(N * 22 / 32)), 'tag=_bal_' + set + seed + '_' + process.pid, ...pass];
     const ch = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { err += d; });

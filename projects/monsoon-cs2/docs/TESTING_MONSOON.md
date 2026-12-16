@@ -6,6 +6,7 @@ weapons, requisition, armory)**, map build stage 5 (the playtest 1 fixes; nav ar
 skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playtest 2 checklist" below.
 **Playtest 3 (overhaul 1, mv-0.8, 16 Dec 2026): start with "Playtest 3 checklist" below; the rest of this page still applies (the
 helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
+**Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -19,6 +20,108 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 4 checklist (overhaul 2, mv-0.9, 16 Dec 2026)
+
+What changed and why: [OVERHAUL_2.md](OVERHAUL_2.md) (your 14 points, one row each). Before you start:
+- `version` in the console says **mv-0.9**.
+- The compile list in OVERHAUL_2.md is all compiled (the map is a full compile).
+- The console is logged to a file (`-condebug` or `con_logfile`).
+
+Report only what fails. The number in brackets is your feedback point.
+
+**1. Load and the world (alone, `map mg_monsoon`)**
+- [ ] No Panorama css / layout error at load; no `[mv]` script error lines.
+- [ ] (9) No bomb-site markers, no plant zone, no C4 anywhere.
+- [ ] (12) Dikes, mounds and berms around the paddies look matte dirt, not glossy; paddy water and puddles in hollows still look wet.
+- [ ] (13) The waterfall at the east end of the wide upper river (west half of the map) shows falling water scrolling **down**, no
+  pink/black checker. If it runs sideways or up, say so (one sign to flip).
+- [ ] (11) The film look: warm highlights, teal shadows, a light haze; nothing crushed to black in the jungle shade. Enemies at
+  3,000-6,000 u still readable. Exposure does not flare going into shade.
+- [ ] (11) FPS at the firebase, the bridge and flag C against Playtest 3 (`cl_showfps 1`); any pop-in of low dressing at 3,600-4,400 u.
+- [ ] (8) Sandbag walls show their outside from every side and at every distance (the dark inside-out bags are gone).
+- [ ] (8) Near flag A and in the village: walk through every hut doorway standing, rub along the walls, climb the haystack. No
+  invisible walls 24-44 u short of a wall, no snag at a door. gp_tent and culvert_bunker can be entered.
+- [ ] (8) The jump-out pocket at about (2973, 1074) near the temple (`!pos`): can you get out?
+
+**2. Minimap (14)**
+- [ ] At default radar zoom and on the big overview (scoreboard): grid lines readable over jungle and paddies, every square's name
+  (F7 etc.) in its lower-right corner, A..P along the top and 1..16 down the left.
+- [ ] Each flag has its disc with letter and a plate "A  PADDIES" … "E  CRASH SITE" beside it. Standing on flag B puts you on the B disc.
+- [ ] `!pos` gives the same square the minimap shows under you.
+
+**3. Tunnels (10)**
+- [ ] The T village gallery: from the T camp junction to the mouth in the village west yard (-1000, 2280), standing and crouched.
+- [ ] The CT sap: from just outside the firebase wire (2770, -2455) to the crash-site terrace (720, -2760). Tightest spot 76 u at its
+  firebase mouth. The 3 fighting positions beyond the crash-site mouth give cover and nothing snags.
+
+**4. Aid stations (7)**
+- [ ] Each flag A-E has an aid crate with medi-shots on the lid (B on the bank beside the bridge, D in the temple court 560 u from
+  the pole). Walk onto it at a flag your side holds: a medi-shot, a toast, then the prompt "next medi-shot in n s" and the
+  grey HUD pill counting down from 60 (green MEDI-SHOT READY when ready).
+- [ ] Nothing at an enemy or neutral flag's crate; E at the arms rack still cycles kits.
+- [ ] Take a flag with a friend: each of you gets a medi-shot.
+- [ ] Hurt bots standing in a circle their side holds recover health about once a minute.
+
+**5. Classes and skins (4, 6)**
+- [ ] `!class`: a popup low at the bottom centre lists 6 classes, your own lit amber, nothing cut off at 1080p, and it is gone after
+  about 6-8 s. **Nothing in chat.** `!class sniper` shows the sniper card.
+- [ ] Each class wears its own model per side (T: NVA soldier / Viet Cong; CT: woodland soldier). No CT player is ever in the white
+  shirt and tie.
+- [ ] CT sniper: the stock SEAL boonie agent (ctm_st6 or ctm_diver) with normal-size weapons, correct first-person arms and ragdoll. If
+  not, report it (`CONFIG.SKINS_STOCK = false` turns them off).
+- [ ] `!uniform` gives your own agent back; again puts the skin back.
+
+**6. Helicopters: one a side, sounds, the Apache view (1, 2, 3)**
+- [ ] Only the Mi-8TV with pods (T pad 3) and the Apache (CT pad 1) exist; the other pads are empty but still repair and re-arm.
+- [ ] A shot-down helicopter is back on its pad after 60 s. A bot pilot does not stand waiting on a wreck.
+- [ ] Apache cockpit view (F toggles): the camera just ahead of the windscreen, nose low in view, no clipping at speed or in banks.
+- [ ] Sound from cold: turbine start, then the rotor loop (no click at the wrap), the cockpit loop inside, a spool on a collective
+  pull, the shutdown when the engine stops. Low-RPM horn and overtorque beep audible over the cabin.
+- [ ] Rotor heard close, at about 2,500 u and across the valley (6,000 u+): blade slap still there at range.
+- [ ] Guns: a held burst is separate rounds, not a buzz, nothing cut off. M230 deep, A-12.7 and the emplaced guns cracking, PK and M60
+  lighter. Is the emplaced gun better than Playtest 3's?
+
+**7. Missiles and guns (2)**
+- [ ] Both helicopters: MOUSE1 rockets, MOUSE2 a gun (the Apache's chin gun, the Mi-8TV's A-12.7 nose gun), SHIFT + MOUSE1 a missile
+  (4, the helmet line shows "MSL n").
+- [ ] Hold SHIFT with the enemy helicopter near the centre of view: MSL SEEKING and an amber diamond on it, a seek tone; after about
+  1.2 s a red box, blinking LOCK - FIRE and the lock tone. The mark sits on the target (16:9 and 4:3 if you can). Off screen: an edge
+  chevron.
+- [ ] Fire locked: the missile homes and hits (about 70 hp). The target's pilot sees MSL LOCK and then MISSILE on his warning lamps.
+  Can a target break it by diving behind a ridge?
+- [ ] Fire with no lock: the missile flies to where your crosshair is and follows it as you move it.
+- [ ] Land on your pad: the rails re-arm one missile at a time ("PAD: MISSILES n/4", about 40 s for 4).
+- [ ] Bot pilots use missiles on your helicopter only after holding you in front of them, not instantly.
+
+**8. Pilots (5)**
+- [ ] A pilot deploys with the Five-SeveN (US) or Tec-9 (PAVN) plus a medi-shot. After landing and getting out, or bailing out, both
+  are still there, and the medi-shot survives a door-gun seat too.
+
+**9. Emplaced guns (balance)**
+- [ ] Two new free guns: a DShK at flag A (about (-2850, -780)) and an M2 on the north bank at B (about (-459, 918)). The bridge M2,
+  the temple DShK and these two can be manned only by the side holding their flag (either side while it is neutral); the gunner is
+  pushed off with a toast when the enemy takes it.
+- [ ] Firebase M2s firing at men at D / E (about 2,800 u) do about a quarter damage; helicopters still take full damage.
+- [ ] Balance feel: does T still lose most rounds? (The simulation says T now wins about 40 %.)
+
+**10. Fix pass (after the review of overhaul 2; same build mv-0.9)**
+- [ ] (2) Missile keys: SHIFT + MOUSE1 with nothing locked fires **rockets**. Nose on an enemy helicopter: `MSL SEEKING`, then
+  `LOCK - FIRE` after about 1.2 s; SHIFT + MOUSE1 then fires a homing missile. Looking at a helicopter off to the side with SHIFT shows
+  `NOSE ON TARGET` and never locks. The mouse still turns the nose while seeking.
+- [ ] (2) Double-tap SHIFT: toast and seat line `MSL ARMED`; MOUSE1 then fires a wire-guided missile to the crosshair point, no rockets.
+  Double-tap again: rockets back. Aiming more than about 60° below the nose: `TOO STEEP`, no missile spent. A shot about 40-50° down from
+  a hover lands on the crosshair point.
+- [ ] (2) A locked missile at a helicopter 20-30° off the nose turns onto it and hits; none ever leaves backwards.
+- [ ] (1) Start-up: the turbine start, then the rotor loop fades in about 3 s later, never both loud at once. Get out on the pad: the
+  shutdown spool-down starts at once and the rotor loop stops with it. After a round restart, no spool-down sound on the pads.
+- [ ] (5) If the server refuses the Five-SeveN / Tec-9 (weapon restrictions), a pilot out of his helicopter still holds the normal pistol.
+- [ ] (7) The aid pill is hidden while you carry a medi-shot and when your side holds no flag; it shows the countdown / READY otherwise.
+  At flag D (the temple), walk round the medical crate: no slot behind it that you have to jump out of.
+- [ ] (10) In the tunnel galleries between lamps you can see an enemy at 15-20 m (exposure lifts up to 2.0 there); coming out of a
+  mouth the valley is not blown out for long.
+- [ ] (12) Along the paddies, no straight grass / mud lines every 512 u (about 13 m) across the dikes.
+- [ ] `!uniform` after switching team puts on your own agent for the new side (or nothing), never the other side's.
 
 ## Playtest 3 checklist (overhaul 1, mv-0.8, 16 Dec 2026)
 

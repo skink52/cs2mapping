@@ -25,6 +25,81 @@ function loadFlags() {
     log("flag " + f.id.toUpperCase() + " at " + Math.round(pos.x) + " " + Math.round(pos.y) + " " + Math.round(pos.z) + " (" + from + "), radius " + (f.r || 350) + ", needs " + R.need);
   }
   for (const f of flags) drawPole(f, true);
+  loadAid();
+}
+// ------------------------------------------------------------------ aid stations (overhaul 2, playtest feedback 7; CONFIG.AID in 05_cfg_game2.js)
+// One per flag, for the side holding it: a medi-shot every AID.COOLDOWN s per player, one free for each capturer, pilots deploy with one.
+// Where: LAYOUT.aid[letter].pos (the world-geo export of the mv_aid_<letter> prop, contract), else the flag's arms rack. (The entity is
+// not looked up by name: its position is in the export, and a station must never depend on one more name lookup.)
+function aidItem() { return (CONFIG.AID && CONFIG.AID.ITEM) || "weapon_healthshot"; }
+function loadAid() {
+  const A = CONFIG.AID; if (!A || !A.ON) return;
+  const L = LAYOUT.aid || {};
+  let n = 0;
+  for (const f of flags) {
+    let pos, from = "";
+    const a = L[f.id];
+    let prompt = null;
+    if (a && Array.isArray(a.pos) && a.pos.length >= 3 && a.pos.every(Number.isFinite)) { pos = v3(a.pos[0], a.pos[1], a.pos[2]); from = "layout"; }
+    // (integration pass: world-geo also exports the spot a player stands on, facing the crate, 80 u off its centre: either counts)
+    if (pos && a && Array.isArray(a.prompt) && a.prompt.length >= 3 && a.prompt.every(Number.isFinite)) prompt = v3(a.prompt[0], a.prompt[1], a.prompt[2]);
+    if (!pos && A.FALLBACK_RACK) { const e = ent("mv_kit_" + f.id); if (e) { try { pos = e.GetAbsOrigin(); from = "rack"; } catch (err) {} } }
+    f.aid = pos && finiteV(pos) ? { pos, from, prompt } : null;
+    if (f.aid) n++; else log("aid station " + f.id.toUpperCase() + ": no LAYOUT.aid entry and no rack: none at this flag");
+  }
+  log("aid stations: " + n + "/" + flags.length + " (" + flags.map((f) => f.id + ":" + (f.aid ? f.aid.from : "-")).join(" ") + ")");
+}
+function aidHeld(pawn) { try { return !!pawn.FindWeapon(aidItem()); } catch (e) { return false; } }
+function aidLeft(p) { return Math.max(0, CONFIG.AID.COOLDOWN - (TNOW - (p.aidAt === undefined ? -999 : p.aidAt))); }
+// the station of a flag p's side holds within reach of pos, or null
+function aidNear(p, pos) {
+  const A = CONFIG.AID; if (!A || !A.ON || !pos) return null;
+  const at = (q) => !!q && Math.abs(pos.z - q.z) <= A.Z && dist2(pos, q) <= A.RADIUS;
+  for (const f of flags) if (f.aid && f.owner === p.team && (at(f.aid.pos) || at(f.aid.prompt))) return f;
+  return null;
+}
+// a medi-shot into p's hands (not a second one: CS2 would stack it). why: "station" starts the cooldown; "capture" and "pilot" do not
+function giveAid(p, pawn, why) {
+  if (!pawn || aidHeld(pawn)) return false;
+  give(pawn, aidItem(), false);
+  if (!aidHeld(pawn)) return false;
+  if (why === "station") p.aidAt = TNOW;
+  stats.aidGiven = (stats.aidGiven || 0) + 1; const by = stats.aidBy || (stats.aidBy = {}); by[why] = (by[why] || 0) + 1;
+  return true;
+}
+// a human on foot (infantry or a pilot out of his helicopter) at a station takes a medi-shot by walking up to it (no key: the station
+// may stand at the flag's arms rack, whose E cycles the kits; E or F there would fight the rack and the armory). Returns the prompt
+// ("" = none: nothing near, or a rack in reach, which keeps the prompt line)
+function tickAid(p, pawn, pos, pressed, rackNear) {
+  const A = CONFIG.AID; if (!A || !A.ON) return "";
+  const f = aidNear(p, pos);
+  if (!f) return "";
+  if (aidHeld(pawn)) return rackNear ? "" : "AID STATION: you carry a medi-shot";
+  const left = aidLeft(p);
+  if (left > 0) return rackNear ? "" : "AID STATION: next medi-shot in " + Math.ceil(left) + " s";
+  if (giveAid(p, pawn, "station")) toast(p, "MEDI-SHOT from the " + f.id.toUpperCase() + " aid station: select it, MOUSE1 heals (next in " + A.COOLDOWN + " s)", 4);
+  return "";
+}
+// the AID indicator (hud track aidState, when the build has it): seconds to the next medi-shot, 0 = ready. Sent on a change only.
+// (fix pass) -1 hides the pill: the player already carries a medi-shot (a station refuses a second), or his side holds no flag with a station
+function drawAid(p, pawn) {
+  if (p.bot || !CONFIG.AID || !CONFIG.AID.ON) return;
+  let s = Math.ceil(aidLeft(p));
+  if ((pawn && aidHeld(pawn)) || !flags.some((f) => f.aid && f.owner === p.team)) s = -1;
+  if (p.aidShown === s) return;
+  p.aidShown = s;
+  uiAid(p, s);
+}
+// bots: CS2 bots are not walked to the crate, so a hurt bot standing in a flag circle his side holds (with a station) is healed there
+function botAid(p, pawn) {
+  const A = CONFIG.AID; if (!A || !A.ON || !p.here || TNOW < (p.aidBotAt || 0)) return;
+  p.aidBotAt = TNOW + A.BOT_EVERY;
+  const f = flagById(p.here);
+  if (!f || !f.aid || f.owner !== p.team || aidLeft(p) > 0) return;
+  let hp = 100, max = 100; try { hp = pawn.GetHealth(); max = pawn.GetMaxHealth() || 100; } catch (e) {}
+  if (!(hp > 0) || hp >= A.BOT_HP) return;
+  try { pawn.SetHealth(Math.round(Math.min(max, hp + A.BOT_HEAL))); } catch (e) { return; }
+  p.aidAt = TNOW; stats.aidBot = (stats.aidBot || 0) + 1;
 }
 // the flag on its pole: which team's cloth, and how high (pose 0 = at the foot, POSES-1 = at the top). The owner's flag comes down over
 // the first half of an enemy capture and the taker's goes up over the second, so it reaches the top in the taker's colour at the flip;
@@ -151,7 +226,13 @@ function captureFlag(f, team) {
   stats.captures++; stats.capturesBy[f.id] = (stats.capturesBy[f.id] || 0) + 1;
   if (to) { feed(team, "We took " + label, "good", true); feed(otherTeam(team), prev ? "We lost " + label : "The enemy took " + label, "bad", true); }
   else { feed(team, label + " neutralised", "good", true); feed(prev, "We lost " + label, "bad", true); }
-  for (const p of players.values()) if (p.team === team && p.here === f.id) { if (!p.bot) p.merit++; p.caps++; reqEarn(p, CONFIG.REQ.CAPTURE, "capture"); }
+  for (const p of players.values()) {
+    if (p.team !== team || p.here !== f.id) continue;
+    if (!p.bot) p.merit++;
+    p.caps++; reqEarn(p, CONFIG.REQ.CAPTURE, "capture");
+    // a medi-shot for each capturer (overhaul 2): the flag's aid station is theirs now
+    if (to && CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.CAPTURE) { const pw = pawnOf(p.slot); let up = false; try { up = !!pw && pw.IsAlive(); } catch (e) {} if (up && giveAid(p, pw, "capture") && !p.bot) toast(p, "MEDI-SHOT for the capture", 3); }
+  }
   log(TEAM_NAME[team] + (to ? " took " : " neutralised ") + label);
 }
 // a capture line in chat only for humans whose HUD is not up (it would not show the announcement), and not more than every GAP s

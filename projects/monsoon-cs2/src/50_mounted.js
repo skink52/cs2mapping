@@ -18,6 +18,20 @@ function mountInfo(n, pos) {
   if (!kind) kind = team === CT ? "m2" : "dshk";
   return { kind, team };
 }
+// a base gun's damage on men at this aim distance (1 = full; MOUNT.BASE_FALLOFF); guns either side can take: always 1
+function mountFalloff(m, d) {
+  const F = CONFIG.MOUNT.BASE_FALLOFF;
+  if (!m.base || !F || !F.ON || !(d > F.FULL)) return 1;
+  return Math.max(F.MIN, 1 - (1 - F.MIN) * Math.min(1, (d - F.FULL) / Math.max(1, F.FAR - F.FULL)));
+}
+// the gun's numbers with the damage on men scaled (cached per 5 % step: no object a shot)
+function mountK(m, f) {
+  if (f >= 1) return m.K;
+  const k = Math.round(f * 20);
+  let K = m.kAt.get(k);
+  if (!K) { K = Object.assign({}, m.K, { damage: m.K.damage * k / 20 }); m.kAt.set(k, K); }
+  return K;
+}
 function mountMuzzle(kind) {
   const g = LAYOUT.models && LAYOUT.models[kind];
   return g && Number.isFinite(g.muzzle) && g.muzzle > 0 ? g.muzzle : CONFIG.MOUNT.MUZZLE;
@@ -33,6 +47,7 @@ function loadMounts() {
   mounts.length = 0;
   for (let n = 1; n <= CONFIG.MOUNT.MAX; n++) {
     const e = ent("mv_mount_" + n); if (!e) continue;
+    if ((CONFIG.MOUNT.SKIP || []).includes(n)) continue;      // (fix pass) a gun out of play by config (balance lever; the prop stays as dressing)
     const pos = e.GetAbsOrigin(), ang = e.GetAbsAngles(), seat = poseOf("mv_mountseat_" + n), inf = mountInfo(n, pos);
     const B = angleBasis({ pitch: 0, yaw: ang.yaw, roll: 0 });
     need("mv_mount_snd_" + n);
@@ -40,7 +55,10 @@ function loadMounts() {
                 kind: inf.kind, K: CONFIG.MOUNT.KINDS[inf.kind], muzzle: mountMuzzle(inf.kind), team: inf.team, user: -1, st: gunFresh(),
                 aimYaw: ang.yaw, aimPitch: 0, sentYaw: ang.yaw, sentPitch: 0, cone: inf.team ? CONFIG.MOUNT.CONE : CONFIG.MOUNT.CONE_ANY,
                 // overhaul 1: where the gunner stands (at the grips, on the ground, behind the gun as it traverses) and his camera
-                geo: mountGeom(inf.kind), standYaw: ang.yaw, gz: new Map(), aimPt: null, boreAt: 0, limit: false };
+                geo: mountGeom(inf.kind), standYaw: ang.yaw, gz: new Map(), aimPt: null, boreAt: 0, limit: false,
+                // overhaul 2: a base gun (one side only) loses damage on men past MOUNT.BASE_FALLOFF.FULL (05_cfg_game2.js)
+                base: !!inf.team, kAt: new Map() };
+    m.flag = mountFlag(m);
     mounts.push(m);
     const z = mountGround(m, ang.yaw);
     log("mount " + n + " " + inf.kind + ": gunner " + m.geo.standBack + " u behind the pintle, feet " + Math.round(m.pos.z - z) + " u below it" + (m.geo.hide ? " (hidden)" : ""));
@@ -92,8 +110,22 @@ function mountNear(p, pos) {
   }
   return best;
 }
+// overhaul 2: a gun either side can take ("any") that stands at a flag (within MOUNT.FLAG_TIE u) belongs to that flag: only the side
+// holding the flag may man it (either side while it is neutral), and its gunner lets go when the enemy takes it. Overhaul 1's balance gap (T won
+// 23 % of the mixed matches) was mostly this: both neutral guns stand on the CT half of the valley (the bridge M2 south of B, the temple
+// DShK at D), and the CT gunner at the bridge M2 killed about 30 T a round (sim_balance, overhaul 2 bisection in docs/SCRIPT.md).
+function mountFlag(m) {
+  const R = CONFIG.MOUNT.FLAG_TIE;
+  if (m.team || !(R > 0)) return null;
+  let best = null, bd = R;
+  for (const f of flags) { const d = dist2(f.pos, m.pos); if (d < bd) { bd = d; best = f; } }
+  return best;
+}
+// the side that may man m now (0 = either: a free gun, or a flag gun while its flag is neutral)
+function mountSide(m) { return m.team ? m.team : m.flag ? m.flag.owner || 0 : 0; }
 function mountFree(m, p) {
-  if (m.team && m.team !== p.team) return false;
+  const side = mountSide(m);
+  if (side && side !== p.team) return false;
   if (m.user < 0) return true;
   const q = players.get(m.user);
   return !p.bot && !!q && q.bot;
@@ -149,7 +181,7 @@ function mountAimPoint(m, eye, pawn) {
 }
 // aim (clamped to the cone around the gun's rest direction), move the gun part and the gunner, fire. aimPt (humans): the converged point;
 // bots aim with their eye angles directly.
-function mountAim(m, eye, firing, pawn, team, dt, spread, aimPt) {
+function mountAim(m, eye, firing, pawn, team, dt, spread, aimPt, tgtPt) {
   const C = CONFIG.MOUNT;
   const want = aimPt ? angOf(vnorm(vsub(aimPt, m.pos))) : eye;
   const aim = clampAim(want, m.yaw0, m.cone, C.UP, C.DOWN);
@@ -166,7 +198,9 @@ function mountAim(m, eye, firing, pawn, team, dt, spread, aimPt) {
   }
   if (gunTick(m.st, m.K, firing, dt)) {
     const dir = dirOf(aim);
-    gunRound(m.st, m.K, vadd(m.pos, dir, m.muzzle), dir, pawn, team, "mv_mount_snd_" + m.n, C.RANGE, spread, "mount");
+    const at = aimPt || tgtPt, f = m.base && at ? mountFalloff(m, dist3(m.pos, at)) : 1;
+    if (f < 1) stats.mountFalloff = (stats.mountFalloff || 0) + 1;
+    gunRound(m.st, mountK(m, f), vadd(m.pos, dir, m.muzzle), dir, pawn, team, "mv_mount_snd_" + m.n, C.RANGE, spread, "mount");
   }
 }
 // where the bore really points (the pip): the clamped barrel line traced, every few ticks
@@ -178,6 +212,7 @@ function mountBorePoint(m, pawn) {
 function tickMount(p, pawn, dt, pressed, held) {
   const m = mounts[p.mount];
   if (!m || m.user !== p.slot) { leaveMount(p, pawn); return; }
+  if (m.flag && m.flag.owner && m.flag.owner !== p.team) { toast(p, m.flag.id.toUpperCase() + " " + m.flag.name.toUpperCase() + " has fallen: the gun is theirs", 3); stats.mountFlagLost = (stats.mountFlagLost || 0) + 1; leaveMount(p, pawn); return; }
   if (pressed & CSInputs.RELOAD) gunReload(m.st, m.K);
   const eye = eyeOf(pawn);
   m.aimPt = mountAimPoint(m, eye, pawn);

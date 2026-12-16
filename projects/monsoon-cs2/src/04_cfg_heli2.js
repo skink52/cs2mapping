@@ -1,0 +1,65 @@
+// ------------------------------------------------------------------ 04_cfg_heli2: helicopters, overhaul 2 (heli track; docs/HELI_SIM.md "Overhaul 2")
+// Extends CONFIG (00_config.js, 01_cfg_heli.js) without editing them. Playtest 3 feedback: one helicopter a side, an Apache pilot view
+// that works, helicopter sound that feels like flying, pilots who can fight after bailing out.
+
+// ---- one live helicopter a side. loadHelis keeps the first PER_SIDE pads whose airframe comes first in PREFER (then by pad number) and
+// parks the others' props out of the world (their pads stay as landing spots: any own pad repairs and re-arms). A lost helicopter is
+// back on its pad after RESPAWN s (was 45 with three a side: one airframe has to matter, but nobody should wait a minute and a half).
+CONFIG.HELI.PER_SIDE = 1;
+CONFIG.HELI.PREFER = { 2: ["hip_gun", "hip"], 3: ["apache"] };
+CONFIG.HELI.RESPAWN = 60;
+
+// ---- the pilot's kit outside the airframe (bail-out, landing): a better pistol than the side's default, and once a life a medi-shot.
+// Given in leaveHeli to anyone in the "air" role (30_heli pilotKit); the game track gives the same at a pilot deploy (equip).
+CONFIG.HELI.PILOT_PISTOL = { 2: "weapon_tec9", 3: "weapon_fiveseven" };
+CONFIG.HELI.PILOT_PISTOL_NAME = { 2: "TEC-9", 3: "FIVE-SEVEN" };
+CONFIG.HELI.PILOT_MEDI = "weapon_healthshot";
+
+// ---- Apache pilot view (playtest 3: "the cockpit camera does not work"). The camera sits just outside the front windscreen, on the
+// centre line above the nose: EYE_ABS is absolute in the nose frame and wins over EYE_REL. Measured from apache_lod0.smd (tools/apache_setup.py
+// axes): front windscreen x 132..140 at z 90..103, the nose top z 82..85 from x 156 to its tip at x 197, canopy top z 130.5. At (158, 0, 112)
+// the nearest vertex is 26 u away (the windscreen frame, behind the camera) and the nose top 27 u below: clear of CS2's ~15 u near clip with
+// the mouse looking anywhere but straight back. The nose and the sensor turret stay in the lower part of the view as a reference.
+CONFIG.HELI_MODELS.apache.EYE_ABS = [158, 0, 112];
+
+// ---- sound (docs/HELI_SIM.md "Sound"). One set of point_soundevent emitters per side (one live helicopter a side), named
+// mv_heli_<t|ct>_snd_<role> (or per pad mv_heli_<tag>_snd_<role>); each is bound to the live hull with SetSourceEntity at load and driven
+// with StartSound / StopSound. Missing emitters fall back on the overhaul-1 ones (mv_heli_eng / gun / gun2 / rkt_<tag>), else stay silent.
+// Roles: rotor (exterior loop), cockpit (interior loop), start (turbine start, once from cold), spool (turbine spool on a collective pull),
+// lowrpm / overtq (warning loops), gun_a.._c (pilot / chin gun, round robin), door_a.._c (door gun), rkt_a / rkt_b (msl / lock reserved, not driven yet).
+// SPOOL: a spool sound when the torque rises by DTQ within WIN s (a pull), at most every GAP s, and at lift-off.
+// (fix pass) the engine states follow the engine command: the rotor loop starts START_LOOP s after the 4.5 s turbine start (its last 1.2 s
+// fade, docs/SOUNDS.md); on a shutdown on the ground it ends STOP_OVERLAP s into the 7 s stop (which carries the blades running down).
+// ROTOR_OFF: airborne without the engine (autorotation) the loop runs while the rotor is above it. ROTOR_ON is no longer used.
+CONFIG.HELI.SOUND = { ON: true, ROTOR_ON: 0.3, ROTOR_OFF: 0.15, START_LOOP: 3.0, STOP_OVERLAP: 0.35, SPOOL: { DTQ: 0.25, WIN: 0.6, GAP: 2.5 }, WARN_HOLD: 0.4 };
+// which emitter set a model's guns sound on: the Apache's GUN is the chin M230 (role gun); the Mi-8's GUN is the PK in the door (door)
+CONFIG.HELI_MODELS.apache.GUN.snd = "gun";
+CONFIG.HELI_MODELS.hip.GUN.snd = "door";
+CONFIG.HELI_MODELS.hip_gun.GUN.snd = "door";
+
+// ---- guided missiles (integration pass, overhaul 2; playtest feedback 2: "both helicopters get missiles AND guns"). docs/HELI_SIM.md
+// "Missiles". Both live airframes carry four, period wire / command guided types: the US AGM-22 (the SS.11 the UH-1B fired in 1965-66)
+// on the Apache, the 9M17 Falanga on the Mi-8TV. The seeker looks along the look line, held LOCK_TIME s on an enemy helicopter it locks
+// (MSL LOCK on the target's helmet sight); a locked missile homes on the helicopter, an armed unlocked one is command guided
+// onto the pilot's crosshair point (any ground target; keys: the fix-pass note below). A homing missile that loses sight of its target for LOS_LOSE s flies on straight.
+// Numbers: SPEED u/s after a LAUNCH kick and ACCEL; it leaves the rail at most RAIL deg off the nose; TURN / CMD_TURN deg/s; CONE / AI_CONE deg; RANGE / MIN u; PROX u proximity fuze on
+// the target helicopter; LEAD = share of the target's travel led; HELI = direct damage to a helicopter (Apache 100 hp, Mi-8TV 160: two /
+// three hits), BLAST / DAMAGE = the warhead on the ground (infantry, GUN_DISABLE: guns); INTERVAL s between launches; REARM_TIME s for a
+// full load on a pad; AI pilots fire only locked missiles at helicopters, after LOCK_TIME x AI_LOCK s.
+CONFIG.HELI.MSL = { SPEED: 2200, LAUNCH: 700, ACCEL: 2600, TURN: 30, CMD_TURN: 35, RAIL: 10, CONE: 8, AI_CONE: 6, RANGE: 6500, MIN: 350,
+                    LOCK_TIME: 1.2, AI_LOCK: 1.5, LOS_LOSE: 0.6, PROX: 110, LEAD: 0.8, LIFE: 7, INTERVAL: 1.5, SEEK_EVERY: 4,
+                    BLAST: 240, DAMAGE: 170, HELI: 70, GUN_DISABLE: 220, REARM_TIME: 40 };
+// (fix pass, review of overhaul 2; docs/HELI_SIM.md "Missiles"):
+// - keys: the seeker is always on in flight; SHIFT + MOUSE1 fires only at a LOCK (else SHIFT + MOUSE1 stays rockets); a double-tap of
+//   SHIFT inside TAP s arms the missiles (MSL ARMED: MOUSE1 = a command-guided missile) and disarms them again.
+// - GATE: a lock needs the target inside GATE deg of the nose as well as in the look-line CONE (off the nose: NOSE ON TARGET).
+// - turn: a lateral acceleration budget, LAT (homing) / CMD_LAT (command) u/s^2, capped at TURN_MAX deg/s: about 120 deg/s off the rail,
+//   55 deg/s at full SPEED (TURN / CMD_TURN were a flat 30 / 35 deg/s, a 4,200 u turn circle, that missed anything 30 deg off the nose).
+// - CMD_RAIL: a command shot leaves up to that far off the nose toward the crosshair (a steep shot from a hover); past CMD_GATE deg off the
+//   nose the launch is refused with TOO STEEP (the missile is kept).
+Object.assign(CONFIG.HELI.MSL, { GATE: 35, TAP: 0.35, LAT: 2100, CMD_LAT: 2100, TURN_MAX: 140, CMD_RAIL: 35, CMD_GATE: 60 });
+CONFIG.HELI_MODELS.apache.MSL = { name: "AGM-22", COUNT: 4 };
+CONFIG.HELI_MODELS.hip_gun.MSL = { name: "9M17 FALANGA", COUNT: 4 };
+// the Mi-8TV's pilot gets the slick's flexible A-12.7 nose gun too, on MOUSE2 (MOUSE1 is its rockets): "missiles AND guns" for both.
+// (the slick hip keeps it on MOUSE1; the Apache's pilot has the chin gun on MOUSE2 while the gunner seat is empty)
+CONFIG.HELI_MODELS.hip_gun.PILOT_GUN = Object.assign({}, CONFIG.HELI_MODELS.hip.PILOT_GUN, { key: "alt" });

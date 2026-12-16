@@ -36,7 +36,8 @@ Teams: T = 2, CT = 3. Coordinates/POIs come from `tools/layout.py` (`out/layout.
 | `mv_heli_<tg>_1..3` | prop_dynamic (`model_archetype ""`; the Apache's map key should be `IdleAnim idle`, not CS:GO's `DefaultAnim`) | CT: Apache x3. T: 1,2 = Mi-8 slick, 3 = Mi-8 gunship (models from `tools/mv_models.py`: converted `ext/hip_slick`, `ext/hip/hip_upper`; procedural `heli_hip`, `heli_hip_gun` when the conversions are absent) |
 | `mv_rotor_t_1..3`, `mv_tail_t_1..3` | prop_dynamic `ext/hip/hip_rotor`, `ext/hip/hip_tail` (fallback `rotor_hip`, `tailrotor_hip`) | T only (the Apache animates its own rotors); placed on the hubs from the model table |
 | `mv_pad_<tg>_1..3` | info_target | pad centre on the ground (park pose: pad yaw from layout) |
-| `mv_heli_eng_<tg>_N`, `mv_heli_gun_<tg>_N`, `mv_heli_gun2_<tg>_N`, `mv_heli_rkt_<tg>_N` | point_soundevent | `mv.heli_rotor` loop, `mv.heli_gun`, `mv.rocket_launch` |
+| `mv_heli_eng_<tg>_N`, `mv_heli_gun_<tg>_N`, `mv_heli_gun2_<tg>_N`, `mv_heli_rkt_<tg>_N` | point_soundevent | `mv.heli_rotor` loop, `mv.heli_gun`, `mv.rocket_launch` (overhaul 1; used only when the set below is missing) |
+| `mv_heli_<t\|ct>_snd_<role>` (overhaul 2) | point_soundevent, one set per side (one live helicopter a side) | 19 roles: rotor, cockpit, start, spool, stop, lowrpm, overtq, gun_a..c, door_a..c, rkt_a..b, msl, msl_b, seek, lock. The script binds each to the live hull with `SetSourceEntity` and fires `StartSound` / `StopSound`; events per role in [HELI_SIM.md](HELI_SIM.md) "Sound" (`tools/mv_entities.py` `HELI_SND`). Optional: a missing one is skipped |
 | `mv_heli_smoke_<tg>_N`, `mv_heli_dust_<tg>_N` | info_particle_system | damage smoke (parented by script Move), ground dust |
 | `mv_wreck_<tg>_1..3` | prop_dynamic `ext/heli_wreck/heli_wreck_dyn` for both sides (fallback `wreck_hip` / `wreck_huey`) | parked at PARK_Z until a crash; put down at nose yaw + `models.wreck.yaw` |
 | `mv_gun_<tg>_1..K` | prop_dynamic carriage: CT `ext/m101` (fallback `howitzer_m102`) K=3, T `rocket_tripod` K=4 | yawed by script |
@@ -45,20 +46,21 @@ Teams: T = 2, CT = 3. Coordinates/POIs come from `tools/layout.py` (`out/layout.
 | `mv_rack_<tg>_1..K` | info_target | ammo pick-up station per gun |
 | `mv_board_<tg>` | info_target at the plotting table | sit point; `mv_boardseat_<tg>_1..K` info_teleport_destination |
 | `mv_gun_snd_<tg>_N`, `mv_gun_fx_<tg>_N` | point_soundevent `mv.howitzer_fire` / `mv.rocket_fire`, info_particle_system | |
-| `mv_mount_1..M` | prop_dynamic gun part (`ext/m2_gun`, `ext/dshk_gun`, `quad50_gun`; stands `ext/m2_tripod`, `ext/dshk_tripod`, `quad50_mount` are prop_static) | pivot = pintle; + `mv_mountseat_N` info_teleport_destination behind it, `mv_mount_snd_N` |
+| `mv_mount_1..M` (M = 10 since overhaul 2: 9 and 10 are the mirrored free guns, a DShK at flag A and an M2 on the north bank at B) | prop_dynamic gun part (`ext/m2_gun`, `ext/dshk_gun`, `quad50_gun`; stands `ext/m2_tripod`, `ext/dshk_tripod`, `quad50_mount` are prop_static) | pivot = pintle; + `mv_mountseat_N` info_teleport_destination behind it, `mv_mount_snd_N` |
 | `mv_mountinfo_N` | info_target | key `message` = `"<kind>:<team>"` kind m2/dshk/quad50, team t/ct/any |
 | pools `mv_boom_fx_1..16`, `mv_dirt_fx_1..16`, `mv_boom_snd_1..16`, `mv_whistle_snd_1..16`, `mv_shake_1..16` | particles / soundevents / env_shake | impacts |
 | `mv_tracer_1..24`, `mv_rocket_1..16`, `mv_marker_1..10`, `mv_smoke_fx_1..6`, `mv_pip_<slot 0..63>` not used: `mv_pip_1..12` | prop_dynamic fx models / particle | parked at PARK_Z |
 | `mv_shell_1..12` | prop_dynamic `shell_105` | visible falling shell / carried round |
-| `mv_cache_1..N` (N <= 16) | prop_dynamic | one per model the script SetModels: the crash hulks, rocket, shell, then the paths in `out/cache_models.json` (the four uniforms `models/player/gmod/{nva_soldier,vietcong_soldier,soldier2_woodland,us}`); the script reads each prop's model name |
+| `mv_cache_1..N` (N <= 64, `CONFIG.CACHE_PROPS`, since overhaul 2) | prop_dynamic | one per model the script SetModels: the crash hulks, rocket, shell, then the paths in `out/cache_models.json` (overhaul 2: the four uniforms `models/player/gmod/{nva_soldier,vietcong_soldier,soldier2_woodland,us}` and the stock CT sniper agents `agents/models/ctm_st6/ctm_st6_variantn`, `agents/models/ctm_diver/ctm_diver_variantc`: 10 props). The skins (`CONFIG.SKINS`) use only models one of these props holds; the script reads each prop's model name |
 | `mv_ambience` | point_soundevent `mv.amb.valley` startOnSpawn | |
-| `mv_tunnel_<1..3>` | info_teleport_destination | tunnel portals (bot leash targets) |
+| `mv_tunnel_<1..6>` | info_teleport_destination | tunnel portals (bot leash targets). 1..4 the T network (4 = the village mouth since overhaul 2), 5..6 the CT sap (5 firebase, 6 crash-site terrace); layout.json `tunnel_systems` |
+| `mv_aid_<a..e>`, `mv_aid_<a..e>_use` (overhaul 2) | prop_dynamic medi-shot marker on the aid crate lid (non-solid); info_target at the pickup spot | the script reads layout.json `aid` = `{l: {pos, yaw, prompt, r: 80}}`, not the names: walk within 80 u of the crate or the prompt spot of a flag your side holds |
 | `mv_nav_*` | func_nav_markup | WALKABLESEED at bases/flags/roads (`mv_nav_seed_N`), NONAV over slopes, karst, deep river (`mv_nav_no_N`) |
 | `mv_rain_1..7`, `mv_lightning` (+ `_flash`) | logic_relay + info_particle_system `mv_rain_N_0_0`; logic_timer + env_fade | rain over the flags and bases (FireUser1 / FireUser2 = start / stop), faint lightning flash |
 
 layout.json (from `layout.export`, written by make_map to `out/layout.json`) also carries: `terrain` = `{x0, y0, cell, nx, ny, z[]}` (128-u ground
 heights, `z[j * nx + i]` at `(x0 + i * cell, y0 + j * cell)`), `mountinfo` = `{"N": {n, kind, team, x, y, z, yaw}}` matching `mv_mount_N`
-(the same entries as the list `mounts`), `tunnels`, `bridge` (`deck_z`: flag B stands on the deck), and `models` (from
+(the same entries as the list `mounts`), `tunnels`, `tunnel_systems` (overhaul 2: `[{name, team, portals}]`), `aid` (overhaul 2, above), `bridge` (`deck_z`: flag B stands on the deck), and `models` (from
 `tools/mv_models.py`, the one table that says which model stands for what): `hip`, `hip_gun`, `apache` = `{variant, model, nose_yaw,
 rotor_r, hub, tail_hub?, seats[{kind, off}], exits[], pods[], gun{muzzle, cam, yaw, cone, up, down}}` in the nose frame; `howitzer`,
 `rocket` = `{trunnion, muzzle, rest_pitch}`; `m2`, `dshk`, `quad50` = `{pintle, muzzle, seat_back}`; `wreck` = `{t, ct, yaw}`;
@@ -86,7 +88,8 @@ Bots: infantry by default; when a team has fewer than `CONFIG.AI.MIN_HUMANS_FOR_
 
 ## Sound events
 `mv.heli_rotor` (loop), `mv.heli_turbine` (loop), `mv.heli_gun`, `mv.rocket_launch`, `mv.rocket_fly`, `mv.howitzer_fire`,
-`mv.rocket_fire`, `mv.shell_whistle`, `mv.shell_impact`, `mv.mount_gun` (CS2's own M249 report, `sounds/weapons/m249/m249_01..03`, one per
+`mv.rocket_fire`, `mv.shell_whistle`, `mv.shell_impact`, `mv.mount_gun` (overhaul 2: a heavy 12.7 mm round, 4 variants, layered from CS:GO recordings; CS2's own M249 report when the CS:GO VPK is absent, one per
 round), `mv.capture`, `mv.flag_lost`, `mv.radio_blip`,
+`mv.heli_*` (overhaul 2 helicopter rotor / cockpit / turbine / warning / gun / rocket / missile events: [SOUNDS.md](SOUNDS.md), [HELI_SIM.md](HELI_SIM.md) "Sound"),
 `mv.cap_us`, `mv.cap_pavn`, `mv.round_prep`, `mv.round_go_us`, `mv.round_go_pavn`, `mv.last_tickets`, `mv.win_us`, `mv.win_pavn` (overhaul 1 team calls: US bugle / snare, PAVN reed horn / gong / trong),
 `mv.amb.valley` (soundscape parent: cicadas, birds, river, distant guns, thunder).

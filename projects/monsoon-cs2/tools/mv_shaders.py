@@ -200,7 +200,16 @@ def grass_card(ctx, img):
 def sandbag_wet(ctx): return S.burlap(ctx)
 def wood(ctx): return S.wood(ctx, weather=0.6, mud_top=10.0, wet=0.6)
 def wood_dark(ctx): return S.wood(ctx, weather=0.95, mud_top=12.0, wet=0.7)
-def earth(ctx): return S.earth(ctx, wet=0.8)
+def earth(ctx):
+    """bunker berms, pig-pen mud, the punji pit: overhaul 2 (playtest finding 12, raised dirt too shiny). wet 0.8 took the roughness
+    down to ~0.54 over most of a berm; 0.3 keeps it at 0.77-0.9 (S.earth already puts the wet at the foot), and the crest of a mound
+    is made drier still: roughness lifted toward 0.92 over the top 40 % of the prop's height"""
+    out = S.earth(ctx, wet=0.3)
+    z = ctx.P[:, 2]; lo, hi = float(ctx.lo[2]), float(ctx.hi[2])
+    crest = smoothstep(0.6, 1.0, (z - lo) / max(hi - lo, 1e-3)) * np.clip(ctx.N[:, 2], 0, 1)
+    out['rough'] = np.clip(out['rough'] + (0.92 - out['rough']) * crest, 0, 1)
+    out['color'] = np.clip(out['color'] * (1 + 0.06 * crest)[:, None], 0, 1)     # dried crust a shade paler
+    return out
 def steel(ctx): return S.rust_steel(ctx, paint=_c(0.36, 0.37, 0.36), chip=0.3, mud_top=10.0)
 def rust(ctx): return S.rust_steel(ctx, mud_top=14.0)
 def burnt_steel(ctx): return S.rust_steel(ctx, paint=OD, chip=0.4, burnt=0.9, mud_top=12.0)

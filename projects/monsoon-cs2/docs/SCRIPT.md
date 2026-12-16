@@ -48,6 +48,13 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
   need, n (number or { 2, 3 }), att, contested. Also runs the panel timers (`hudTimers`).
 - `drawBrief(p, team)`: p.deployAt ("REINFORCEMENTS IN 7", "ASSAULT IN 12" in prep), class from p.cls -> CONFIG.GAME.CLASSES.
 - `drawEnd(p, data)`: data = 60_conquest `endData(p)` ({ winner, tickets, flags, top: [{ name, team, kills, caps }], me }).
+- `classPopup(p, title, lines, footer, secs)` (overhaul 2): `mv_cls`, bottom centre (700 x 252 at y 740), at most 6 lines of 56
+  characters (a line starting with `>` is lit amber), title 34, footer 72; replaces the help popup while up, hidden after secs.
+- `aidState(p, secs)` (overhaul 2): `mv_aid` pill under the requisition row: 0 = MEDI-SHOT READY, > 0 = cooldown seconds, < 0 = hidden.
+  Only shown while the status box is drawn; cleared when not refreshed for AID_STALE s.
+- `missileState(p, s)` (overhaul 2): s = `{ state: 'off'|'seek'|'lock', pip: world point or null, label? }`: tone box `mv_msl` and
+  the sight mark `mv_pmsl` (projected from the camera drawSight stored, so call it after drawSight in the same tick). Cleared when not
+  redrawn for MSL_STALE s; `{ state: 'off' }` or null clears it at once.
 - Budget: `hudRoom(p, need)` (CONFIG.HUDCFG.BUDGET calls a tick; held-back players go first next tick). drawFlight and drawSight ask it.
 
 <!-- HUD-CONTRACT-BEGIN (machine-read by test/mock.mjs: | id | kind | classes | meaning |) -->
@@ -302,6 +309,28 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_pbore | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
 | mv_pborey | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
 | mv_pborea | class | far | far = dimmed |
+| mv_cls | class | show | class popup (overhaul 2, classPopup): bottom centre, 700 x 252 at y 740, never clipped |
+| mv_cls | swap | hl1..hl6 | the lit line (the reader's own class in the list: a line starting with ">") |
+| mv_cls_title | text | | popup title ("CLASSES", "CLASS: ASSAULT", "SUPPORT MG IS FULL (4)") |
+| mv_cls_l1 | text | | popup line 1 (at most 56 characters; longer ones are cut) |
+| mv_cls_l2 | text | | popup line 2 |
+| mv_cls_l3 | text | | popup line 3 |
+| mv_cls_l4 | text | | popup line 4 |
+| mv_cls_l5 | text | | popup line 5 |
+| mv_cls_l6 | text | | popup line 6 |
+| mv_cls_foot | text | | popup footer |
+| mv_aid | class | show | aid station indicator (overhaul 2, aidState): left, under the requisition row; shown while the status box is |
+| mv_aid | swap | aid_ready, aid_wait | medi-shot ready (green cross) / cooldown running (grey) |
+| mv_aid_txt | text | | "MEDI-SHOT READY" / "MEDI-SHOT  42 s" |
+| mv_msl | class | show | missile tone box over the crosshair (overhaul 2, missileState) |
+| mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
+| mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |
+| mv_pmsl | class | on | sight mark: the missile seeker / lock cue (missileState, the shared sight grid) |
+| mv_pmsl | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_pmsly | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pmsla | class | far, edge | far = dimmed, edge = off-screen arrow |
+| mv_pmsla | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
+| mv_pmsla | swap | ms_seek, ms_lock | dashed amber diamond (seeking) / red box and diamond (locked) |
 <!-- HUD-CONTRACT-END -->
 
 Total: 183 panel ids since overhaul 1 (CS2 limit 1024 per layout); the additions at the end of this file are included in the layout.
@@ -319,6 +348,7 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 |---|---|
 | `00_config.js` | `VERSION`, the one `CONFIG` object |
 | `03_cfg_game.js` | overhaul 1, game track: `CONFIG.GAME` (phases, per-flag `FLAGS` need / time, `WAVE`, `CLASSES`, `BIPOD`, stings, `MOUNT_GEOM`) |
+| `05_cfg_game2.js` | overhaul 2, game track: `CONFIG.AID` (aid stations), `PILOT_PISTOL`, `SKIN_KEY` / `SKIN_EVERY` / `CACHE_PROPS`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE`, `GAME.CLASS_POPUP_SECS` |
 | `10_util.js` | vectors, angle bases (`angleBasis`, `anglesFromBasis`, `anglesNear`), entity cache (`ent`, `need`, `fire`), HUD cache (`hText`, `hClass`, `hSwap`), effect pools, tracers, smoke screens, `hitscan`, `groundZ` / `approxGround` |
 | `20_players.js` | player state `P(slot)`, roles (`chooseRole`, `requestRole`), kits (upgrade kits only once unlocked) and the AT rocket trigger (`atCfg`: per side), grenades kept through seats, uniforms, deploy points, `deploy` |
 | `25_weapons.js` | batch G (docs/WEAPONS.md): requisition points (`reqEarn`, assists from `OnPlayerDamage`, bounty), `reqBuy`, the armory card at a rack (F / E), the frag pouch, `botBuy`, the REQ HUD row, round / disconnect ledger (`reqNewRound`, `reqRemember`, `reqRestore`) |
@@ -401,7 +431,8 @@ Things worth knowing:
 | `LOBBY_*`, `ROLES` | briefing time; chance of being drawn into the battery / an air slot |
 | `KITS`, `PISTOL`, `AT`, `AT_TEAM`, `BULLET_VS_HELI` | weapon classes per team, kit limits (`share`, `per`, `unlock`), the AT rocket (`AT_TEAM[3]`: the US M79's speed, gravity, blast, reload), rifle damage to helicopters |
 | `REQ`, `UNLOCKS`, `UNLOCK_ORDER`, `UNLOCK_ALIAS`, `BOT_BUY` | batch G: points per deed, cap, carry into the next round, catch-up, disconnect keep time; the upgrades (cost, kit or perk); bot purchases |
-| `UNIFORMS*` | models per team; only applied when an `mv_cache_N` prop holds that model |
+| `UNIFORMS*` | models per team; only applied when an `mv_cache_N` prop holds that model. Overhaul 2: the fallback of `CONFIG.SKINS` (see "Overhaul 2") |
+| `AID`, `PILOT_PISTOL`, `SKIN_*`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE` (`05_cfg_game2.js`) | overhaul 2: aid stations (cooldown, capture gift, pilots, bots' heal, reach), the pilots' side arm per side, which skin list a class wears, base guns' damage on men by range, flag guns (see "Overhaul 2") |
 | `CONQUEST` | tickets, bleed, capture time, round length, round-end fallbacks; `POSES`, `POSE_RATE`, `POSE_ANIM` / `POSE_IDLE`: the flag on its pole |
 | `CHAT`, `HUDRUN` | chat pacing, legacy chat (`CAPTURES`, `HELP`); HUD readiness and back-off after a failed call |
 | `GAME` (`03_cfg_game.js`) | overhaul 1: `PREP_SECONDS` / `PREP_FIRST`, announcement times, `LAST_TICKETS`, `FINAL_WARN`; `FLAGS` (per-flag `need`, `time`), `NEED_FULL`, `DEFEND_*`; `WAVE`; `CLASSES` / `CLASS_ORDER` / `RTO_ONLY_ARTY` / `BOT_RTO`; `BIPOD`; `STINGS`; `MOUNT_GEOM` (per kind `standBack`, `camBack`, `camUp`, `hide`; `LAYOUT.models.<kind>.stand_back / cam_back / cam_up / hide` override it), `MOUNT_FOLLOW`, `MOUNT_SIGHT_EVERY` |
@@ -427,6 +458,95 @@ gunner (CONTRACT); tickets 500 and bleed 1 per 6 s per flag over 2 (DESIGN 400 /
 Apache (170 / 160 / 100) because they carry the riders and land at flags; a flag with an enemy in its circle is not a deploy
 point; the AT rocket does 45 to a helicopter (DESIGN 60).
 
+## Overhaul 2 (game track, 16 Dec 2026)
+
+Playtest feedback items 2 (pilot role), 4, 5, 6, 7, 9 and the balance finding F13 of overhaul 1. Simulated only.
+
+- **Skins** (`applySkin(p)` in `20_players.js`). `CONFIG.SKINS[team][LIST]` (`06_cfg_skins.js`, skins track), LIST = `RIFLEMAN`,
+  `ASSAULT`, `SUPPORT`, `SNIPER`, `RTO`, `PILOT` (`CONFIG.SKIN_KEY` maps the classes; AT and the artillery crews wear `AT` / `ARTILLERY`
+  if the skins file has them, else RIFLEMAN). `PILOT` = role `air` (walking to the pad, seated, bailed out, until he deploys as anything
+  else) or anyone in a pilot seat; the contract said "seated as pilot", but a seated pawn is shrunk out of sight, so only the role shows
+  the skin anyone sees. A model is used only when the map has it: a cache prop `mv_cache_1..64` holds it, or `LAYOUT.precache` /
+  `LAYOUT.skins` (any nesting of `.vmdl` strings) lists it. An empty or unusable list falls back on `CONFIG.UNIFORMS`, then the agent.
+  Checked every `SKIN_EVERY` (8) ticks per player as a string compare; `SetModel` only when the wanted model changes (death resets it:
+  `UNIFORM_DELAY` after the reset). `!uniform` still takes it off. The model of a slot: `list[slot % list.length]`.
+- **Pilots' side arm**: role `air` gets `PILOT_PISTOL` (CT `weapon_fiveseven`, T `weapon_tec9`) instead of the era pistol, at every
+  issue (`equip`): the deploy, and after leaving the seat. If the class is refused, the era pistol.
+- **Aid stations** (`60_conquest.js`: `loadAid`, `tickAid`, `giveAid`, `botAid`, `drawAid`). One per flag, at `LAYOUT.aid[letter].pos`
+  (world-geo exports the `mv_aid_<letter>` props), else at the flag's arms rack. The side holding the flag picks a `weapon_healthshot` up by
+  walking within 80 u (no key: the contract said E or F, but the fallback spot is the arms rack, whose E is the kits and F the armory),
+  once every 60 s per player (not a second one while he carries one). A capture gives each
+  capturer one (no cooldown). A pilot deploys with one. The medi-shot rides through seats like the grenades (`NADES`). Bots: a bot
+  under 60 health in a circle his side holds is healed 50 there, on the same 60 s cooldown. The prompt shows the cooldown; the HUD's
+  `aidState(p, secs)` (hud track) gets the seconds left (0 = ready) when it changes. A new round makes every station ready again.
+- **Class popup**: `!class` (no name: every class with count / limit; a name: that class's card) and the briefing picker (MOUSE1 / 2)
+  call `uiClass` -> the hud track's `classPopup(p, title, lines, footer, secs)` (bottom centre); without it, `helpPopup`, then the
+  info card. The long class toasts (cut off) are gone. The list has 6 lines (6 classes); the fallback shows 5.
+- **Bomb sites**: the script never referenced them (no `func_bomb_target` / `bombsite` name anywhere in `src/`); `mp_give_player_c4 0`
+  stays. Removing the entities is world-geo's.
+- **Emplaced guns and the balance (F13)**: see "Overhaul 2 balance" below. `MOUNT.FLAG_TIE` 1200: a gun either side can take that stands
+  at a flag belongs to that flag (only its holder mans it, either side while it is neutral; the gunner lets go when the enemy takes it;
+  the prompt says "hold B BRIDGE to man it").
+  `MOUNT.BASE_FALLOFF`: a base gun's damage on men falls from full at 1,800 u to 25 % at 3,000 u (helicopters always full).
+
+### Overhaul 2 balance (F13 of overhaul 1)
+
+`node test/sim_balance.mjs 40 32 set=mixed` (seeds 101 + 7i unless noted; 1 seed = 2.5 points, seed sets differ by about 3). "Game
+only" = this track's files on the overhaul-1 tree (the other tracks' work left out); "full tree" = every track's work as it stood at
+16:30 on 16 Dec (heli track: one helicopter a side, both armed; still in progress, its missing sound emitters flag every match).
+
+| Run | T win rate | T : CT | T / CT deaths to emplaced guns a round | T / CT deaths to helicopter rockets |
+|---|---|---|---|---|
+| Overhaul 1 (HEAD a249975c) | 23 % | 9 : 31 | 28 / 6 | 19 / 8 |
+| Other tracks only (no game-track change) | 25 % | 10 : 30 | | |
+| Game only, before the flag guns (aid, skins, pistols, base-gun falloff) | 25 % | 10 : 30 | 28 / 1 | 18 / 9 |
+| Game only: + flag guns (`FLAG_TIE`) | 33 % | 13 : 27 | 18 / 1 | 18 / 9 |
+| Full tree (game + heli + hud as they stood) | 30 % | 12 : 28 | 15 / 1 | 8 / 11 |
+| Game only + the two mirrored flag guns (world-geo request) | 40 % | 16 : 24 | 13 / 10 | 18 / 9 |
+| the same, second seed set (`seed0=1001`) | 45 % | 18 : 22 | 11 / 12 | 18 / 11 |
+| **Full tree + the two mirrored flag guns** | **45 %** | 18 : 22 | 9 / 3 | 10 / 11 |
+| Bots set, game only (was 57 % / 55 %) | 55 % | 22 : 18 | 4 / 0 | |
+
+What it showed:
+- The emplaced-gun gap was not the firebase: a debug count of shots per gun (one seed) put all 1,431 mount rounds and 60 T deaths on
+  **mv_mount_8, the bridge M2**, a gun either side could take, standing on the CT (south) bank. The other free gun, the temple DShK,
+  stands at D, on the CT half too. T's half of the valley has no free gun. Tying a free gun to its flag (`FLAG_TIE`) took 10 T deaths
+  a round off it and 8 points onto T; the base-gun falloff measured nothing in the sim (its humans pick the bridge gun) and stays as a
+  guard for real players on the firebase hill, who can see D and E from 2,700-3,000 u.
+- The helicopter-rocket gap (T 19, CT 8) was the three CT Apaches against one armed Mi-8: the heli track's one-a-side, both-armed change
+  closes it (10 / 11 in the full tree).
+- What is left is the map: T loses about 15 men a round to emplaced guns and CT none, because every free gun is on CT's half. Mirroring
+  the two through the valley's centre (the map is point-symmetric between the bases) gives T a DShK at A and an M2 on the north bank of
+  B: 40-45 % on both seed sets, the emplaced-gun deaths even. That is a world-geo change (requested), not a script number.
+- The bots set stays at 55 %.
+
+**Fix pass (16 Dec, review of overhaul 2): the bots-only set at 65-68 % T.** The reviewer blamed the late additions (mv_mount_9, `FLAG_TIE`,
+`botAid`). Each was switched off alone, 40 seeds each (`node test/sim_balance.mjs 40 32 set=bots ...`, logs `out/logs/fix_bal_*.log`):
+
+| Run (bots set, 40 seeds) | T win rate |
+|---|---|
+| as shipped (integration) | 68 % (27 : 13) |
+| `cfg.AID.BOT_HEAL=0` (no bot heal) | 73 % |
+| `cfg.MOUNT.SKIP=[9]` (no DShK at A; new lever, `50_mounted.loadMounts`) | 65 % |
+| `cfg.MOUNT.FLAG_TIE=0` | 65 % |
+| **`cfg.HELI.PER_SIDE=3 cfg.HELI.RESPAWN=45` (three helicopters a side, as overhaul 1)** | **53 %** |
+| Apache 140 hp + 24 rockets | 63 % |
+| CT respawn 35 s (`cfg.HELI.RESPAWN_TEAM={"3":35}`; new lever, default off) | 68 % |
+
+None of the three suspects moves it (one seed set is about 7 points of noise). The **one-a-side rule** (playtest point 2) does: with one
+airframe and a 60 s respawn the single AI pilot is grounded for about a third of each round (balance report "no AI pilot 33 %"), and the
+CT side, whose bots lean on the helicopter for D and E, loses more by it. The two retunes tried did not bring it back. It is left as is:
+the mixed set, the closest to a real server, is in band (53 %), and the rule is skink52's. Playtest 4 decides; the next levers are the
+Apache's numbers against the Mi-8TV's (100 hp / 12 rockets against 160 hp / 40) and `RESPAWN_TEAM`.
+
+**Fix pass: other game-side changes.**
+- `applySkin` takes `p.stockModel` again at every spawn that shows a non-skin model, and a team switch clears it: `!uniform` no longer
+  puts the other side's agent on (90_main also checks the pawn's team before SetModel).
+- `drawAid(p, pawn)` sends `aidState(p, -1)` (pill hidden) while the player carries a medi-shot or his side holds no flag with a station.
+- `classCard` passes `CONFIG.HUDCFG.CLS.LINES` (6) lines: ASSAULT with a note kept its limit line cut before.
+- `pilotKit` swaps the era pistol for the pilot pistol only when the pilot pistol is really held (a refused class keeps the era pistol).
+- Missiles and engine sounds: docs/HELI_SIM.md "Missiles" and "Sound" (fix pass rows).
+
 ## Tests
 
 ```
@@ -444,6 +564,7 @@ node test/mock.mjs 14 300 scenario=weapons humans=6         # batch G (docs/FIX_
 node test/mock.mjs 32 450 scenario=review3 humans=4 script=out/review3/before_review3.js   # the same against the build before
 node test/mock.mjs 12 240 scenario=pt1 humans=4 cfg.CHAT.HELP=true cfg.CHAT.CAPTURES=true cfg.GAME.STINGS=false   # overhaul 1: pt1 with the legacy chat
 node test/mock.mjs 32 200 scenario=overhaul1 humans=20       # overhaul 1 (docs/OVERHAUL_1.md): round phases, waves, DoD capture rules, !help popup, HUD budget, emplaced gun, door gunner, autorotation, end screen
+node test/mock.mjs 32 420 scenario=overhaul2 humans=20      # overhaul 2 (docs/OVERHAUL_2.md): one helicopter a side + respawn, missiles (lock, homing, command guidance, re-arm), Mi-8TV MOUSE2 gun, pilot pistols / medi-shot, aid stations, class skins, !class popup with no chat
 node test/mock.mjs 1 1 scenario=heli                        # the sim flight model's own harness (test/mock_heli_sim.mjs; also runs on its own)
 node test/mock.mjs 32 600 'cfg.HELI.MODEL="arcade"'         # overhaul 1: the old flight model still runs (the fallback switch)
 node test/sim_balance.mjs 40 32                             # many seeded rounds, real CONFIG: balance report (about 1 min per set)

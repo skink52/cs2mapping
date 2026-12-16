@@ -50,23 +50,51 @@ function heliKind(team, n) {
   return k && CONFIG.HELI_MODELS[k] ? k : CONFIG.HELI_KINDS[team][n - 1];
 }
 function wreckYaw() { const w = LAYOUT.models && LAYOUT.models.wreck; return w && Number.isFinite(w.yaw) ? w.yaw : CONFIG.WRECK_YAW; }
+// overhaul 2: one live helicopter a side (CONFIG.HELI.PER_SIDE). The pads are ranked by how early their airframe comes in
+// CONFIG.HELI.PREFER[team] (then by pad number; a pad whose prop is missing last); the first PER_SIDE are live, the others' hull / rotor /
+// tail / wreck props are parked out of the world and their pads are kept as landing spots (any own pad repairs and re-arms: h.pads).
+function activePads(team) {
+  const H = CONFIG.HELI, per = Math.max(1, Math.min(H.COUNT, H.PER_SIDE || H.COUNT)), pref = (H.PREFER || {})[team] || [];
+  const all = [];
+  for (let n = 1; n <= H.COUNT; n++) {
+    const kind = heliKind(team, n), r = pref.indexOf(kind);
+    all.push({ n, kind, has: !!ent("mv_heli_" + tagOf(team) + "_" + n), rank: r < 0 ? 99 : r });
+  }
+  const order = all.slice().sort((a, b) => (a.has === b.has ? 0 : a.has ? -1 : 1) || a.rank - b.rank || a.n - b.n);
+  return { live: order.slice(0, per).map((q) => q.n).sort((a, b) => a - b), all: all.map((q) => q.n) };      // (live ones in pad order)
+}
+function padPosOf(team, n) {
+  const tag = tagOf(team) + "_" + n, padE = ent("mv_pad_" + tag), e = ent("mv_heli_" + tag), lay = LAYOUT[tagOf(team)];
+  return padE ? padE.GetAbsOrigin() : e ? e.GetAbsOrigin() : lay.pads && lay.pads[n - 1] ? v3(lay.pads[n - 1][0], lay.pads[n - 1][1], lay.z) : null;
+}
+function parkSpare(team, n) {
+  const tag = tagOf(team) + "_" + n, M = heliModel(heliKind(team, n));
+  parkEnt(ent("mv_heli_" + tag), 20 + n + team * 4); parkEnt(ent("mv_wreck_" + tag), 50 + n + team * 4);
+  if (M && !M.ANIMATED) { parkEnt(ent("mv_rotor_" + tag), 30 + n + (team === CT ? 8 : 0)); parkEnt(ent("mv_tail_" + tag), 40 + n + (team === CT ? 8 : 0)); }
+  stats.heliSpares = (stats.heliSpares || 0) + 1;
+}
 function loadHelis() {
   const H = CONFIG.HELI;
   helis[T] = []; helis[CT] = []; allHelis = []; heliByName.clear();
   const ign = [];
   for (const team of TEAMS) {
-    for (let n = 1; n <= H.COUNT; n++) {
+    const AP = activePads(team);
+    for (const n0 of AP.all) if (!AP.live.includes(n0)) parkSpare(team, n0);
+    for (const n of AP.live) {
       const tag = tagOf(team) + "_" + n, name = "mv_heli_" + tag;
       const e = need(name), padE = need("mv_pad_" + tag);
       const kind = heliKind(team, n), M = heliModel(kind);
       const lay = LAYOUT[tagOf(team)];
       const padPos = padE ? padE.GetAbsOrigin() : (e ? e.GetAbsOrigin() : v3(lay.pads[n - 1][0], lay.pads[n - 1][1], lay.z));
       const yaw = Number.isFinite(lay.pad_yaw) ? lay.pad_yaw : 0;
-      const h = { team, n, tag, name, ent: e, kind, M, pad: { pos: padPos, yaw }, groundOff: 0,
+      const spare = AP.all.filter((k) => !AP.live.includes(k)).map((k) => padPosOf(team, k)).filter((q) => !!q);   // pads with no live airframe
+      const h = { team, n, tag, name, ent: e, kind, M, pad: { pos: padPos, yaw }, pads: [padPos].concat(spare), groundOff: 0,
+                  snd: null, aud: null,
                   rotor: M.ANIMATED ? undefined : need("mv_rotor_" + tag), tail: M.ANIMATED ? undefined : need("mv_tail_" + tag), hubOff: M.HUB, tailOff: M.TAIL,
                   wreck: need("mv_wreck_" + tag), owner: -1, yieldTo: -1,
                   state: "parked", landed: true, pos: v3(padPos.x, padPos.y, padPos.z), vel: v3(0, 0, 0), yaw, pitch: 0, roll: 0,
                   hp: M.HEALTH || H.HEALTH, maxHp: M.HEALTH || H.HEALTH, rockets: M.ROCKETS, rearmAcc: 0, rocketAt: 0, podI: 0,
+                  msl: M.MSL ? M.MSL.COUNT | 0 : 0, mslAt: 0, mslI: 0, mslAcc: 0, mslTgt: null, mslSince: 0, mslSt: "off", mslStAt: 0, mslAim: null, lockedAt: 0, mslInAt: 0,
                   seats: M.SEATS.map((s) => ({ kind: s.kind, off: s.off, slot: -1 })),
                   gun: gunFresh(),
                   rotorSpeed: 0, spin: 0, anim: "", rateSent: -1, pgun: gunFresh(), engine: false, engineSet: false, smoking: false, dust: false,
@@ -86,6 +114,7 @@ function loadHelis() {
         ign.push(e); if (h.rotor) ign.push(h.rotor); if (h.tail) ign.push(h.tail); if (h.wreck) ign.push(h.wreck);
         placeHeli(h, true);
         setAnim(h, true);
+        heliSoundLoad(h);
       }
       helis[team].push(h); allHelis.push(h);
     }
@@ -139,6 +168,7 @@ function placeRiders(h, snap) {
 // eye points in the airframe (01_cfg_heli.js): the pilot's cockpit eye = pilot seat (feet) + EYE_REL; the gunner's sight eye = GUN.EYE
 // (behind the door gun / the Apache front seat), falling back to the old GUN.cam
 function pilotEye(h) {
+  if (isV3(h.M.EYE_ABS)) return local(heliOrigin(h), h.B, h.M.EYE_ABS);      // overhaul 2: the Apache's eye outside the windscreen
   const s = h.seats[0].off, e = h.M.EYE_REL || [0, 0, 60];
   return local(heliOrigin(h), h.B, [s[0] + e[0], s[1] + e[1], s[2] + e[2]]);
 }
@@ -162,11 +192,94 @@ function setAnim(h, force) {
 function setEngine(h, on) {
   if (h.engine === on) return;
   h.engine = on;
+  if (h.snd && h.snd.rotor) return;                // overhaul 2 emitters: tickHeliAudio runs the engine sounds
   const snd = "mv_heli_eng_" + h.tag;
   if (on) {
     if (!h.engineSet) { h.engineSet = true; for (const k of ["eng", "gun", "gun2", "rkt"]) fire("mv_heli_" + k + "_" + h.tag, "SetSourceEntity", h.name); }
     fire(snd, "StartSound", undefined, 0.05);
   } else fire(snd, "StopSound");
+}
+
+// ------------------------------------------------------------------ sound (overhaul 2; docs/HELI_SIM.md "Sound")
+// One emitter set per side: point_soundevent mv_heli_<t|ct>_snd_<role> (or per pad mv_heli_<tag>_snd_<role>), bound to the live hull with
+// SetSourceEntity at load, driven with StartSound / StopSound. CS2 has no per-player sound and no script-set pitch or volume on a
+// point_soundevent, so the engine is a set of states (start-up, rotor loop, cockpit loop, spool on a pull, warning loops) switched on
+// their edges; guns go round robin over three emitters so a repeat does not cut the last one off. Without the new emitters the
+// overhaul-1 ones (mv_heli_eng / gun / gun2 / rkt_<tag>) are used as before.
+// (integration pass: msl_b, the second launch emitter; seek, the seeker growl; stop, the turbine shutdown: all optional)
+// (fix pass: mslwarn, the TARGET's own warning loop while it is locked / a missile is inbound; optional, no emitter in the map yet)
+const HELI_SND_ROLES = ["rotor", "cockpit", "start", "spool", "lowrpm", "overtq", "gun_a", "gun_b", "gun_c", "door_a", "door_b", "door_c", "rkt_a", "rkt_b", "msl", "msl_b", "lock", "seek", "stop", "mslwarn"];
+function heliSoundLoad(h) {
+  const S = {}, side = tagOf(h.team);
+  for (const role of HELI_SND_ROLES) {
+    S[role] = "";
+    for (const nm of ["mv_heli_" + side + "_snd_" + role, "mv_heli_" + h.tag + "_snd_" + role]) if (ent(nm)) { S[role] = nm; break; }
+  }
+  const legacy = (k) => (ent("mv_heli_" + k + "_" + h.tag) ? "mv_heli_" + k + "_" + h.tag : "");
+  // round-robin lists per weapon (the old pair gun / gun2 when the new ones are missing)
+  const rr = (roles, fb) => { const l = roles.map((r) => S[r]).filter((x) => !!x); return l.length ? l : fb.filter((x) => !!x); };
+  h.snd = S;
+  h.sndRR = { gun: rr(["gun_a", "gun_b", "gun_c"], [legacy("gun"), legacy("gun2")]), door: rr(["door_a", "door_b", "door_c"], [legacy("gun"), legacy("gun2")]),
+              rkt: rr(["rkt_a", "rkt_b"], [legacy("rkt")]) };
+  if (!h.sndRR.door.length) h.sndRR.door = h.sndRR.gun;
+  if (!h.sndRR.gun.length) h.sndRR.gun = h.sndRR.door;
+  h.aud = { eng: false, rot: false, ck: false, low: false, ot: false, lowT: 0, otT: 0, tq: [], spoolAt: -99, rr: 0, locked: false };
+  const bound = new Set();
+  for (const role of HELI_SND_ROLES) if (S[role] && !bound.has(S[role])) { bound.add(S[role]); fire(S[role], "SetSourceEntity", h.name); }
+  if (S.rotor) h.engineSet = true;
+  stats.heliSndEmitters = (stats.heliSndEmitters || 0) + bound.size;
+}
+function sndPlay(h, role) { const n = h.snd && h.snd[role]; if (n) { fire(n, "StartSound"); return true; } return false; }
+function sndLoop(h, role, on) { const n = h.snd && h.snd[role]; if (n) fire(n, on ? "StartSound" : "StopSound"); }
+// the next emitter of a weapon's round robin ("gun", "door", "rkt"); "" when there is none
+function sndNext(h, which) {
+  const l = h.sndRR && h.sndRR[which]; if (!l || !l.length) return "";
+  h.aud.rr = (h.aud.rr + 1) % 1024;
+  return l[h.aud.rr % l.length];
+}
+// every tick of a live helicopter: the engine's sound states, switched only on their edges
+function tickHeliAudio(h) {
+  const S = h.snd, A = h.aud, C = CONFIG.HELI.SOUND || {};
+  if (!S || !S.rotor || C.ON === false) return;
+  const alive = h.state !== "dead";
+  // (fix pass) the engine sounds follow the COMMAND (h.wantSpin: a pilot aboard or airborne, no flame-out), not the rotor speed: the start
+  // plays on the commanded light-off from cold and the rotor loop comes in START_LOOP s later, as the 4.5 s start fades (docs/SOUNDS.md);
+  // the stop plays on the commanded shutdown and the rotor loop ends STOP_OVERLAP s into it on the ground (the stop carries the blades
+  // running down); airborne (a flame-out, autorotation) the loop runs on while the rotor does.
+  const eng = alive && !!h.wantSpin && !h.engineOut;
+  if (eng && !A.eng) {
+    if (h.rotorSpeed < 0.5) { sndPlay(h, "start"); A.startAt = TNOW; } else A.startAt = -99;   // a warm restart: straight to the loop
+  }
+  if (!eng && A.eng && alive) { sndPlay(h, "stop"); A.offAt = TNOW; }      // shut down / flamed out (the optional stop emitter)
+  A.eng = eng;
+  const rot = alive && (eng ? TNOW - (A.startAt === undefined ? -99 : A.startAt) >= (C.START_LOOP || 3.0)
+                            : (!h.landed && h.rotorSpeed > (C.ROTOR_OFF || 0.15)) || (A.rot && TNOW - (A.offAt || -99) < (C.STOP_OVERLAP || 0.35)));
+  if (rot !== A.rot) { A.rot = rot; sndLoop(h, "rotor", rot); }
+  const ck = eng && crewCount(h) > 0;
+  if (ck !== A.ck) { A.ck = ck; sndLoop(h, "cockpit", ck); }
+  // spool: the torque coming up fast (a collective pull), or the lift-off
+  const SP = C.SPOOL || { DTQ: 0.25, WIN: 0.6, GAP: 2.5 };
+  A.tq.push([TNOW, h.tq || 0]);
+  while (A.tq.length > 2 && TNOW - A.tq[0][0] > SP.WIN) A.tq.shift();
+  const pull = eng && !h.landed && A.tq.length > 1 && (h.tq || 0) - Math.min(...A.tq.map((q) => q[1])) > SP.DTQ;
+  if ((pull || (eng && h.landed === false && A.wasLanded)) && TNOW - A.spoolAt > SP.GAP) { A.spoolAt = TNOW; sndPlay(h, "spool"); A.tq.length = 0; }
+  A.wasLanded = h.landed;
+  // warnings: a loop while the warning holds WARN_HOLD s (no flicker on a one-tick blip)
+  const W = h.warns || [], hold = C.WARN_HOLD || 0.4;
+  const lowOn = alive && W.includes("LOW RPM"), otOn = alive && W.includes("OVERTORQUE");
+  A.lowT = lowOn ? A.lowT + 1 / 64 : 0; A.otT = otOn ? A.otT + 1 / 64 : 0;
+  const low = lowOn && A.lowT >= hold, ot = otOn && A.otT >= hold;
+  if (low !== A.low && (low || !lowOn)) { A.low = low; sndLoop(h, "lowrpm", low); }
+  if (ot !== A.ot && (ot || !otOn)) { A.ot = ot; sndLoop(h, "overtq", ot); }
+}
+// everything off (destroyed, round reset): loops stopped, states cleared
+function heliAudioOff(h) {
+  const A = h.aud; if (!A || !h.snd || !h.snd.rotor) return;
+  for (const [k, role] of [["rot", "rotor"], ["ck", "cockpit"], ["low", "lowrpm"], ["ot", "overtq"]]) { if (A[k]) sndLoop(h, role, false); A[k] = false; }
+  if (A.mslSt === "seek") sndLoop(h, "seek", false); else if (A.mslSt === "lock") sndLoop(h, "lock", false);
+  if (A.mslWarn) { sndLoop(h, "mslwarn", false); A.mslWarn = false; }
+  A.mslSt = "off"; h.mslSt = "off"; h.mslTgt = null;
+  A.eng = false; A.tq.length = 0; A.startAt = -99; A.offAt = -99;
 }
 function setSmoke(h, on) {
   if (h.smoking === on) return;
@@ -258,6 +371,7 @@ function leaveHeli(p, pawn, why) {
   restoreCamera(p);
   hClass(p, "mv_fly", "show", false); hClass(p, "mv_gun", "show", false);
   sendSight(p, { xhair: "off" });
+  if (idx === 0) { uiMissile(p, { state: "off", pip: null }); h.mslArmed = false; }   // (fix pass) no LOCK cue lingering on foot
   if (!pawn || !live(pawn)) { p.hidden = false; return; }
   hidePawn(p, pawn, false);
   let alive = false; try { alive = pawn.IsAlive(); } catch (e) {}
@@ -281,7 +395,26 @@ function leaveHeli(p, pawn, why) {
       if (!p.bot) toast(p, "Too high or too fast for the rope: you jumped", 3);
     }
   } catch (e) {}
-  if (why !== "role") equip(p, pawn, false);
+  if (why !== "role") { equip(p, pawn, false); if (p.role === "air") pilotKit(p, pawn); }
+}
+// overhaul 2: a pilot out of his helicopter (landed, roped, jumped) carries the side's pilot pistol (Five-SeveN / Tec-9) instead of the
+// default one, and once a life a medi-shot (CONFIG.HELI.PILOT_PISTOL / PILOT_MEDI). Idempotent: nothing is given twice.
+function pilotKit(p, pawn) {
+  const H = CONFIG.HELI, team = p.team, pc = (H.PILOT_PISTOL || {})[team];
+  if (!pawn || !live(pawn)) return;
+  if (pc) {
+    // (fix pass) equip already gave pistolOf(p) with the era-pistol fallback. Only when the pilot pistol is really in hand is the era one
+    // taken away: when CS2 refuses the class (a server weapon restriction) the bailed-out pilot keeps the era pistol, not a knife alone.
+    give(pawn, pc, true);
+    let have = false; try { have = !!pawn.FindWeapon(pc); } catch (e) {}
+    const std = (CONFIG.PISTOL || {})[team];
+    if (have && std && std !== pc) { try { const w = pawn.FindWeapon(std); if (w) pawn.DestroyWeapon(w); } catch (e) {} }
+  }
+  // (integration pass: the aid stations' pilot medi-shot is given at the deploy by equip, and equip keeps it through the seats; only a
+  // build without CONFIG.AID.PILOT gives it here, once a life)
+  if (H.PILOT_MEDI && !(CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.PILOT) && p.pilotMedLife !== p.deployedAt) {
+    p.pilotMedLife = p.deployedAt; give(pawn, H.PILOT_MEDI, false); stats.pilotMedi = (stats.pilotMedi || 0) + 1;
+  }
 }
 // a human gunner holds a real gun (GUNNER_HELD "dummy"): the side's MG with an empty clip and no reserve, so CS2 draws a gun in his hands
 // and MOUSE1 only dry-clicks; the script's hitscan stays the only damage. Taken away in leaveHeli on every path (exit, swap, role, death,
@@ -379,7 +512,10 @@ function gunRound(st, G, muzzle, dir, pawn, team, snd, range, spread, src) {
   const d = vnorm(v3(dir.x + gauss() * s, dir.y + gauss() * s, dir.z + gauss() * s));
   const dist = hitscan(muzzle, d, range, pawn, team, G.damage, G.heli, hitIgnore, src);
   if (st.shots % (G.tracer || CONFIG.HELI.TRACER_EVERY) === 0) tracer(muzzle, d, Math.max(60, dist));
-  if (st.shots % (src === "mount" ? CONFIG.MOUNT.SOUND_EVERY : CONFIG.HELI.SOUND_EVERY) === 0) fire(snd, "StartSound");
+  if (snd && st.shots % (src === "mount" ? CONFIG.MOUNT.SOUND_EVERY : G.sndEvery || CONFIG.HELI.SOUND_EVERY) === 0) {
+    const sn = typeof snd === "function" ? snd() : snd;          // (a round robin advances only on the rounds that sound)
+    if (sn) fire(sn, "StartSound");
+  }
   if (dist < range - 1 && TNOW - (st.impactAt || 0) >= CONFIG.HELI.IMPACT_EVERY) { st.impactAt = TNOW; puff(vadd(muzzle, d, Math.max(0, dist - 6))); stats.impactPuffs++; }
   stats.gunShots++;
 }
@@ -403,6 +539,22 @@ function slewDir(cur, want, maxDeg) {
   const t = maxDeg / ang;
   return vnorm(v3(cur.x + (want.x - cur.x) * t, cur.y + (want.y - cur.y) * t, cur.z + (want.z - cur.z) * t));
 }
+// (fix pass) a missile's nose turning toward a direction at most maxDeg this tick at ANY angle: slewDir hands back `want` at once past 170 deg
+// (right for a gun mount, wrong for a missile: a lock straight behind left the rail backwards). Antiparallel turns about a perpendicular axis.
+function mslSlew(cur, want, maxDeg) {
+  if (!cur || !finiteV(cur)) return want;
+  const ang = Math.acos(clampN(vdot(cur, want), -1, 1)) * R2D;
+  if (ang <= maxDeg) return want;
+  const cx = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+  let ax = cx(cur, want);
+  if (vlen(ax) < 1e-4) { ax = cx(cur, v3(0, 0, 1)); if (vlen(ax) < 1e-4) ax = cx(cur, v3(1, 0, 0)); }
+  ax = vnorm(ax);
+  const t = maxDeg * D2R;
+  return vnorm(vadd(vscale(cur, Math.cos(t)), cx(ax, cur), Math.sin(t)));
+}
+// a missile's turn rate (deg/s) at speed sp: a lateral acceleration budget LAT u/s^2, at most MAX deg/s (slow off the rail it turns hard,
+// at full speed about LAT / SPEED rad/s). Older configs without LAT keep the flat rate.
+function mslTurn(MS, sp, lat, flat) { return lat ? Math.min(MS.TURN_MAX || 140, lat / Math.max(sp, 1) * R2D) : flat; }
 // a world point along a camera ray: the first thing it hits (helicopters and players looked through), else `far` along it
 function rayPoint(from, dir, len, far) {
   let tr; try { tr = Instance.TraceLine({ start: from, end: vadd(from, dir, len), ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) {}
@@ -423,7 +575,7 @@ function tickHeliGun(h, pawn, team, eye, firing, dt, spread, camPos) {
   const c = clampAimBody(want, h.B, G.yaw, G.cone, G.up, G.down);
   h.gun.dir = c.dir; h.gun.clamped = c.clamped;
   if (gunTick(h.gun, G, firing && h.state !== "crashing", dt)) {
-    gunRound(h.gun, G, muzzle, c.dir, pawn, team, "mv_heli_" + (h.gun.shots % 4 < 2 ? "gun_" : "gun2_") + h.tag, G.range, spread, "heligun");
+    gunRound(h.gun, G, muzzle, c.dir, pawn, team, () => sndNext(h, G.snd || "door"), G.range, spread, "heligun");
   }
   return { hit, muzzle, dir: c.dir, clamped: c.clamped };
 }
@@ -435,12 +587,13 @@ function launchRocket(o) {
   const e = need("mv_rocket_" + i);
   for (let k = rockets.length - 1; k >= 0; k--) if (rockets[k].ent && rockets[k].ent === e) rockets[k].ent = undefined;
   rockets.push({ pos: o.pos, vel: o.vel, team: o.team, slot: o.slot, grav: o.grav, blast: o.blast, damage: o.damage, heli: o.heli, until: TNOW + o.life,
-                 gunRadius: o.gunRadius || 0, ent: e, i, first: true, src: o.src || "helirocket" });
+                 gunRadius: o.gunRadius || 0, ent: e, i, first: true, src: o.src || "helirocket", guide: o.guide || null, prox: null });
   stats.rockets++;
 }
 function tickRockets(dt) {
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
+    if (r.guide) steerMissile(r, dt);
     r.vel.z -= r.grav * dt;
     const np = vadd(r.pos, r.vel, dt);
     const seg = vsub(np, r.pos), L = vlen(seg) || 1e-6, dir = vscale(seg, 1 / L);
@@ -461,11 +614,13 @@ function tickRockets(dt) {
       const d = raySphere(r.pos, dir, L, v3(q.pos.x, q.pos.y, q.pos.z + 40), 44);
       if (d >= 0 && (hitAt < 0 || d < hitAt)) { hitAt = d; heli = null; }
     }
+    if (hitAt < 0 && r.prox) { hitAt = 0; heli = r.prox; stats.mslProx++; }       // a guided missile's proximity fuze (steerMissile)
     if (hitAt >= 0) {
       const at = vadd(r.pos, dir, hitAt);
       if (r.ent) parkEnt(r.ent, r.i);
       rockets.splice(i, 1);
-      if (heli) { damageHeli(heli, r.heli, r.slot, r.src); stats.rocketHeliHits++; }
+      if (heli) { damageHeli(heli, r.heli, r.slot, r.src); stats.rocketHeliHits++; if (r.guide) stats.mslHeliHits++; }
+      if (r.guide) stats.mslHits++;
       blast({ pos: at, radius: r.blast, damage: r.damage, team: r.team, slot: r.slot, loader: -1, fo: -1, heliRadius: heli ? 0 : r.blast * 0.6, heliDamage: r.heli * 0.5,
               gunRadius: r.gunRadius, skipHeli: heli, src: r.src });
       continue;
@@ -492,7 +647,7 @@ function fireRockets(h, pawn, aimDir, spread, fixed) {
     launchRocket({ pos: vadd(local(org, h.B, M.PODS[pair + k]), d, 30), vel: vadd(vscale(d, R.SPEED), h.vel, 0.5), team: h.team, slot: h.seats[0].slot, grav: R.GRAVITY,
                    blast: R.BLAST, damage: R.DAMAGE, heli: R.HELI, life: R.LIFE, gunRadius: R.GUN_DISABLE, src: "helirocket" });
   }
-  fire("mv_heli_rkt_" + h.tag, "StartSound");
+  const rs = sndNext(h, "rkt"); if (rs) fire(rs, "StartSound");
   return true;
 }
 // the pods' line for a human pilot: the nose pitched BORE down, converging at most GIMBAL deg on the crosshair point
@@ -519,6 +674,167 @@ function rocketCCIP(h, dir) {
     pos = np;
   }
   return null;
+}
+// ------------------------------------------------------------------ guided missiles (overhaul 2, playtest feedback 2: "both helicopters get
+// missiles and guns"). CONFIG.HELI.MSL (04_cfg_heli2.js) and per model M.MSL { name, COUNT }. A missile is a rocket (the same pool, props,
+// hit and blast code) with a guide: { tgt: an enemy helicopter it homes on (locked at launch) } or { by: the launching helicopter, whose
+// pilot's crosshair point it follows (command guidance: the wire-guided SS.11 / AGM-22 and 9M17 of the period) }.
+// Seeker (pilot; fix pass: always on while the rails are loaded in flight): every SEEK_EVERY ticks the nearest enemy helicopter inside
+// CONE deg of the look line, within RANGE and in sight; held LOCK_TIME s on the same one, inside GATE deg of the nose, it locks.
+// Keys (tickMissileSeat): SHIFT + MOUSE1 at a LOCK = homing; double-tap SHIFT = MSL ARMED, then MOUSE1 = command guided onto the crosshair.
+// A homing missile that loses sight of its target for LOS_LOSE s (terrain, a karst tower between) flies on straight: that is the
+// counter, with the target's warnings (MSL LOCK while a seeker holds it, MISSILE while one is inbound).
+function mslCfg(h) { const M = h && h.M && h.M.MSL; return M && M.COUNT > 0 ? Object.assign({}, CONFIG.HELI.MSL || {}, M) : null; }
+function mslSeek(h, from, dir, MS, cone) {
+  let best = null, ba = cone;
+  for (const x of allHelis) {
+    if (x.team === h.team || !x.ent || x.state === "dead" || x.state === "crashing") continue;
+    const c = heliCentre(x), v = vsub(c, from), d = vlen(v);
+    if (d > MS.RANGE || d < MS.MIN) continue;
+    const a = Math.acos(clampN(vdot(v, dir) / (d || 1), -1, 1)) * R2D;
+    if (a > ba) continue;
+    let tr; try { tr = Instance.TraceLine({ start: from, end: c, ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) { tr = undefined; }
+    if (tr && tr.didHit && tr.fraction < 0.98) continue;
+    best = x; ba = a;
+  }
+  return best;
+}
+// the seeker of a helicopter for this tick: from / dir = the pilot's camera and look line (AI: the nose). Returns "off" | "seek" | "lock"
+// (fix pass) the lock needs the target inside GATE deg of the NOSE too (the seeker looks along the look line, which free look can point
+// anywhere): off the nose the seeker stays at "seek" (h.mslOff: the cue says NOSE ON TARGET) and the lock clock restarts.
+// Returns "off" (nothing in the cone and not armed), "seek" or "lock".
+function mslTrack(h, from, dir, MS, cone, armed) {
+  if (h.tick % (MS.SEEK_EVERY || 4) === 0) {
+    const t = mslSeek(h, from, dir, MS, cone);
+    if (t !== h.mslTgt) { h.mslTgt = t; h.mslSince = TNOW; }
+  }
+  if (h.mslTgt && (h.mslTgt.state === "dead" || h.mslTgt.state === "crashing")) h.mslTgt = null;
+  h.mslOff = false;
+  if (h.mslTgt && MS.GATE) {
+    const v = vsub(heliCentre(h.mslTgt), heliCentre(h)), d = vlen(v) || 1;
+    if (Math.acos(clampN(vdot(v, h.B.f) / d, -1, 1)) * R2D > MS.GATE) { h.mslOff = true; h.mslSince = TNOW; }
+  }
+  const lock = !!h.mslTgt && !h.mslOff && TNOW - h.mslSince >= MS.LOCK_TIME;
+  if (lock) h.mslTgt.lockedAt = TNOW;
+  return lock ? "lock" : h.mslTgt || armed ? "seek" : "off";
+}
+function fireMissile(h, slot, homing) {
+  const MS = mslCfg(h);
+  if (!MS || h.msl < 1 || TNOW < h.mslAt || h.landed || h.state !== "flying") return false;
+  h.mslAt = TNOW + MS.INTERVAL; h.msl--;
+  const org = heliOrigin(h), P = h.M.PODS && h.M.PODS.length ? h.M.PODS : [[60, 0, 40]], side = h.mslI++ % 2;
+  const rail = P[Math.min(P.length - 1, side)], from = local(org, h.B, rail);
+  const tgt = homing && h.mslTgt && h.mslTgt.state !== "dead" ? h.mslTgt : null;
+  // off the rail toward the target / the crosshair point, at most RAIL deg off the nose (then the guidance takes it)
+  // (fix pass) command shots leave up to CMD_RAIL deg off the nose (a steep shot from a hover reaches its point); mslSlew, never backwards
+  const want = tgt ? vnorm(vsub(heliCentre(tgt), from)) : h.mslAim ? vnorm(vsub(h.mslAim, from)) : vnorm(vadd(h.B.f, h.B.u, -0.04));
+  const d = mslSlew(h.B.f, want, tgt ? MS.RAIL || 10 : MS.CMD_RAIL || MS.RAIL || 10);
+  launchRocket({ pos: vadd(from, d, 40), vel: vadd(vscale(d, MS.LAUNCH), h.vel, 1), team: h.team, slot, grav: 0, blast: MS.BLAST, damage: MS.DAMAGE,
+                 heli: MS.HELI, life: MS.LIFE, gunRadius: MS.GUN_DISABLE, src: "helimissile",
+                 guide: { MS, tgt, by: tgt ? null : h, lost: 0, n: 0, aim: h.mslAim || null } });
+  stats.missiles++; if (tgt) stats.mslLocked++; else stats.mslCommand++;
+  if (!sndPlay(h, side ? "msl_b" : "msl")) { if (!sndPlay(h, "msl")) { const rs = sndNext(h, "rkt"); if (rs) fire(rs, "StartSound"); } }
+  if (tgt) tgt.mslInAt = TNOW;
+  return true;
+}
+// a guided missile's flight (tickRockets, before the move): speed builds to SPEED; the nose turns at most TURN (homing) or CMD_TURN
+// (command) deg/s toward a lead point on the target / the guider's crosshair point. Proximity fuze PROX u from the target helicopter.
+function steerMissile(r, dt) {
+  const g = r.guide, MS = g.MS;
+  let sp = vlen(r.vel); const cur = sp > 1 ? vscale(r.vel, 1 / sp) : v3(1, 0, 0);
+  sp = Math.min(MS.SPEED, sp + MS.ACCEL * dt);
+  let want = null, turn = mslTurn(MS, sp, MS.CMD_LAT, MS.CMD_TURN);
+  if (g.tgt) {
+    const t = g.tgt;
+    if (t.state === "dead" || t.state === "crashing" || !t.ent) g.tgt = null;
+    else {
+      const c = heliCentre(t), dd = dist3(c, r.pos);
+      if ((g.n++ & 3) === 0) {
+        let tr; try { tr = Instance.TraceLine({ start: r.pos, end: c, ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) { tr = undefined; }
+        g.lost = tr && tr.didHit && tr.fraction < 0.97 ? g.lost + 4 / 64 : 0;
+        if (g.lost >= MS.LOS_LOSE) { g.tgt = null; stats.mslLost++; }
+      }
+      if (g.tgt) {
+        if (dd < MS.PROX) r.prox = t;
+        t.mslInAt = TNOW;
+        want = vnorm(vsub(vadd(c, t.vel, MS.LEAD * dd / Math.max(sp, 1)), r.pos)); turn = mslTurn(MS, sp, MS.LAT, MS.TURN);
+      }
+    }
+  } else if (g.by) {
+    const h = g.by;
+    // the guider's crosshair while its pilot is seated and the airframe flies; else the last point (it flies on to it)
+    if (h.state === "flying" && h.seats[0].slot >= 0 && h.mslAim) g.aim = h.mslAim;
+    else if (h.state === "dead" || h.state === "crashing") g.by = null;
+    if (g.aim) want = vnorm(vsub(g.aim, r.pos));
+  }
+  const dir = want ? mslSlew(cur, want, turn * dt) : cur;
+  r.vel = vscale(dir, sp);
+}
+// the pilot's missile controls and cue, every tick in the seat (tickSeat). (fix pass, review of overhaul 2: SHIFT was free look, fine
+// collective AND missile mode, so a glance + MOUSE1 lost a missile, and seeking froze the pedals.) Now:
+//  - the seeker runs whenever the rails are loaded and the airframe flies, along the look line (cockpit / chase: the nose unless SHIFT
+//    looks round); it locks only with the target inside GATE deg of the nose;
+//  - SHIFT + MOUSE1 with the seeker at LOCK: a homing missile. Otherwise SHIFT + MOUSE1 is rockets, as before overhaul 2;
+//  - double-tap SHIFT: MSL ARMED. Armed, MOUSE1 fires a command-guided missile onto the crosshair point (homing when locked); rockets
+//    are off until a double-tap disarms it (or the rails are empty, or the pilot leaves). A crosshair more than CMD_GATE deg off the
+//    nose says TOO STEEP and keeps the missile.
+// launch: MOUSE1 pressed this tick; shift: SHIFT held. Returns true when MOUSE1 belongs to the missiles this tick (no rockets).
+function tickMissileSeat(p, h, look, launch, camPos, eye, aimPt, shift) {
+  const MS = mslCfg(h);
+  if (!MS) return false;
+  h.mslAim = aimPt || null;
+  const ready = h.msl > 0 && !h.landed && h.state === "flying";
+  if (!ready || p.afk) { if (h.mslArmed && h.msl < 1) toast(p, "Missiles empty: re-arm on your pad", 2); h.mslArmed = h.mslArmed && h.msl > 0; }
+  const st = ready && !p.afk ? mslTrack(h, camPos, dirOf(eye), MS, MS.CONE, !!h.mslArmed) : "off";
+  if (st === "off") h.mslTgt = null;
+  h.mslSt = st; h.mslStAt = TNOW;
+  const own = !!h.mslArmed || (shift && st === "lock");
+  if (launch && !p.afk) {                          // (launch: MOUSE1 pressed while tickSeat gave it to the missiles, the same rule as `own`)
+    const off = !h.mslArmed || st === "lock" || !aimPt ? 0 : Math.acos(clampN(vdot(vnorm(vsub(aimPt, heliOrigin(h))), h.B.f), -1, 1)) * R2D;
+    if (off > (MS.CMD_GATE || 180)) { if (TNOW - p.gunNote > 1.5) { p.gunNote = TNOW; toast(p, "TOO STEEP: nose toward target", 2); } stats.mslSteep = (stats.mslSteep || 0) + 1; }
+    else if (fireMissile(h, p.slot, st === "lock")) toast(p, st === "lock" ? MS.name + " away - locked" : MS.name + " away - steer it with the crosshair", 2);
+    else if (TNOW - p.gunNote > 2) { p.gunNote = TNOW; toast(p, h.landed ? "Weapons fire in the air" : h.msl < 1 ? "Missiles empty: re-arm on your pad" : "Missile rail reloading", 2); }
+  }
+  // the cue's text (hud missileState label): NOSE ON TARGET while the seeker holds a helicopter off the nose, MSL ARMED with nothing in it
+  const label = st === "seek" ? (h.mslOff && h.mslTgt ? "NOSE ON TARGET" : !h.mslTgt && h.mslArmed ? "MSL ARMED" : "") : "";
+  uiMissile(p, st === "off" ? { state: "off", pip: null } : { state: st, pip: h.mslTgt ? heliCentre(h.mslTgt) : aimPt || null, label });
+  return own;
+}
+// double-tap SHIFT (two presses inside TAP s) arms / disarms the missiles (tickSeat)
+function mslArmTap(p, h, pressedShift) {
+  const MS = mslCfg(h);
+  if (!MS || !pressedShift) return;
+  if (TNOW - (p.shiftTapAt || -9) < (MS.TAP || 0.35)) {
+    p.shiftTapAt = -9;
+    h.mslArmed = !h.mslArmed && h.msl > 0;
+    toast(p, h.mslArmed ? "MSL ARMED: MOUSE1 = " + MS.name : h.msl > 0 ? "Missiles safe: MOUSE1 rockets" : "Missiles empty: re-arm on your pad", 2.5);
+    stats.mslArm = (stats.mslArm || 0) + 1;
+  } else p.shiftTapAt = TNOW;
+}
+// AI pilots: a missile at an enemy helicopter held inside AI_CONE of the nose for LOCK_TIME x AI_LOCK s (never command guided)
+function tickMissileAI(h) {
+  const MS = mslCfg(h);
+  if (!MS || h.msl < 1 || h.landed || h.state !== "flying" || TNOW < h.mslAt) return;
+  const st = mslTrack(h, local(heliOrigin(h), h.B, [200, 0, 60]), h.B.f, MS, MS.AI_CONE, false);
+  h.mslSt = st; h.mslStAt = TNOW;                  // (fix pass) a bot-flown airframe has its seek / lock tones too
+  if (st === "lock" && TNOW - h.mslSince >= MS.LOCK_TIME * MS.AI_LOCK) fireMissile(h, h.seats[0].slot, true);
+}
+// the seeker tones (point_soundevent loops, on their edges) and the target's warnings; tickHeli, every tick of a live airframe
+function tickMissileTones(h) {
+  const st = h.mslStAt && TNOW - h.mslStAt < 0.1 ? h.mslSt : "off", A = h.aud || (h.aud = {});
+  if (A.mslSt === undefined) A.mslSt = "off";
+  if (st !== A.mslSt) {
+    if (A.mslSt === "seek") sndLoop(h, "seek", false); else if (A.mslSt === "lock") sndLoop(h, "lock", false);
+    if (st === "seek") sndLoop(h, "seek", true); else if (st === "lock") sndLoop(h, "lock", true);
+    A.mslSt = st;
+  }
+  const warn = h.state !== "dead" && ((h.mslInAt && TNOW - h.mslInAt < 0.3) || (h.lockedAt && TNOW - h.lockedAt < 0.3));
+  if (!!warn !== !!A.mslWarn) { A.mslWarn = !!warn; sndLoop(h, "mslwarn", !!warn); }      // the target's own warning (optional emitter)
+  if (Array.isArray(h.warns)) {
+    if (h.mslInAt && TNOW - h.mslInAt < 0.3) h.warns.unshift("MISSILE"); else if (h.lockedAt && TNOW - h.lockedAt < 0.3) h.warns.unshift("MSL LOCK");
+  } else if (!h.warn) {
+    if (h.mslInAt && TNOW - h.mslInAt < 0.3) h.warn = "MISSILE"; else if (h.lockedAt && TNOW - h.lockedAt < 0.3) h.warn = "MSL LOCK";
+  }
 }
 // where the pilot's camera is: the cockpit eye, or the FOLLOW_POSITION chase camera rebuilt from the eye angles
 function pilotCam(p, h, eye) {
@@ -555,7 +871,7 @@ function tickPilotGun(h, inp, dt) {
   const c = clampAimBody(want, h.B, G.yaw, G.cone, G.up, G.down);
   st.dir = clampAimBody(slewDir(st.dir, c.dir, (G.slew || 360) * dt), h.B, G.yaw, G.cone, G.up, G.down).dir;
   st.clamped = c.clamped;
-  if (gunTick(st, G, firing, dt)) stats.pilotGunShots++, gunRound(st, G, muzzle, st.dir, pawnOf(h.seats[0].slot), h.team, "mv_heli_" + (st.shots % 4 < 2 ? "gun_" : "gun2_") + h.tag, G.range, undefined, "heligun");
+  if (gunTick(st, G, firing, dt)) stats.pilotGunShots++, gunRound(st, G, muzzle, st.dir, pawnOf(h.seats[0].slot), h.team, () => sndNext(h, pg.G === h.M.GUN ? G.snd || "gun" : "gun"), G.range, undefined, "heligun");
 }
 // the sight marks for a seat (drawSight contract): reticle state from the gun's heat / belt / arc, the camera pose they are projected from,
 // and the pips. Pilot: gun pipper (the slewed, clamped gun line's hit, traced every GUN_EVERY ticks), rocket CCIP (every CCIP_EVERY),
@@ -585,8 +901,10 @@ function gunnerSight(p, h, eye, camPos, r) {
 function seatHint(h, kind) {
   const M = h.M, pg = M.PILOT_GUN, sim = simOn();
   if (kind === "pilot") {
-    const w = (M.ROCKETS ? "MOUSE1 RKT " + h.rockets + "  " : pg && typeof pg === "object" ? "MOUSE1 GUN  " : "") + (pg === "chin" && pilotGun(h) ? "MOUSE2 GUN  " : "");
-    return w + (sim ? "SPC/CTRL COLL  R " + (h.hold ? "HOLD ON" : "HOLD") + "  F VIEW  E OUT" : "SPACE / CTRL   F VIEW   E OUT");
+    const w = (M.ROCKETS ? "MOUSE1 RKT " + h.rockets + "  " : pg && typeof pg === "object" && pg.key !== "alt" ? "MOUSE1 GUN  " : "") + ((pg === "chin" && pilotGun(h)) || (pg && pg.key === "alt") ? "MOUSE2 GUN  " : "")
+            + (M.MSL ? (h.mslArmed ? "MSL ARMED " : "2xSHIFT MSL ") + h.msl + "  " : "");
+    // (the info line is kept to about 56 characters: with missiles the collective / hover-hold keys go to the boarding card and !controls)
+    return w + (sim ? (M.MSL ? (h.hold ? "HOLD ON  " : "") : "SPC/CTRL COLL  R " + (h.hold ? "HOLD ON" : "HOLD") + "  ") + "F VIEW  E OUT" : "SPACE / CTRL   F VIEW   E OUT");
   }
   if (kind === "gunner") return "MOUSE1 FIRE   R BELT   E OUT   !swap";
   return "RIDING   E OUT   !swap SEAT";
@@ -594,7 +912,7 @@ function seatHint(h, kind) {
 function seatToast(h, kind) {
   if (kind === "pilot") {
     if (!simOn()) return h.M.ROCKETS ? "You fly. MOUSE1 fires rockets" : "You fly. !controls for the keys";
-    return h.M.ROCKETS ? "SPACE: collective up. Rockets: nose" : "SPACE raises the collective";
+    return h.M.MSL ? "Lock: SHIFT+MOUSE1 missile" : h.M.ROCKETS ? "SPACE: collective up. Rockets: nose" : "SPACE raises the collective";
   }
   if (kind === "gunner") return "MOUSE1 fires. R belt. E out";
   return "Aboard. E gets out";
@@ -605,6 +923,8 @@ function heliKeyHelp(h, kind) {
   if (kind === "pilot") {
     if (!simOn()) return ["SPACE climbs, CTRL descends", "Mouse turns, WASD moves", M.ROCKETS ? "MOUSE1: rocket pair (" + M.ROCKETS + ")" : PG && typeof PG === "object" ? "MOUSE1: nose gun" : "No pilot weapon",
       PG === "chin" ? "MOUSE2: chin gun (no gunner)" : "F: cockpit / chase view", "Land slow and level. E: out"];
+    if (M.MSL) return ["SPACE/CTRL collective. R hold", "W/S nose (holds), A/D bank", "MOUSE1 rockets  MOUSE2 " + (PG === "chin" ? "chin" : "nose") + " gun",
+      "Nose on helo, LOCK: SHIFT+MOUSE1", "2x SHIFT: MSL ARMED, MOUSE1 wire"];
     return ["SPACE/CTRL collective (it stays)", "W/S nose (holds), A/D bank", "Mouse: pedals. SHIFT: free look",
       (M.ROCKETS ? "MOUSE1 rockets (aim the nose)" : PG && typeof PG === "object" ? "MOUSE1 nose gun (slews)" : "R hover hold  F view"),
       M.ROCKETS || (PG && typeof PG === "object") ? (PG === "chin" ? "MOUSE2 chin gun. R hold F view" : "R hover hold  F view  E out") : "Land slow and level. E: out"];
@@ -674,9 +994,9 @@ function explodeHeli(h, quiet) {
     if (q) { leaveHeli(q, pw, "crash"); if (pw) victims.push([q, pw]); }
     s.slot = -1;
   }
-  h.state = "dead"; h.landed = true; h.respawnAt = TNOW + H.RESPAWN; h.wreckUntil = TNOW + H.WRECK_TIME; h.vel = v3(0, 0, 0);
+  h.state = "dead"; h.landed = true; h.respawnAt = TNOW + ((H.RESPAWN_TEAM && H.RESPAWN_TEAM[h.team]) || H.RESPAWN); h.wreckUntil = TNOW + H.WRECK_TIME; h.vel = v3(0, 0, 0);
   h.rotorSpeed = 0; h.pitch = 0; h.roll = 0; h.ai = null; h.inp = null;
-  setEngine(h, false); setDust(h, false); setAnim(h, false);
+  setEngine(h, false); setDust(h, false); setAnim(h, false); heliAudioOff(h);
   stats.heliLost++;
   effects(pos, false);
   if (h.wreck) { try { h.wreck.Teleport({ position: v3(h.pos.x, h.pos.y, h.pos.z), angles: { pitch: 0, yaw: h.yaw + wreckYaw(), roll: 0 } }); h.wreckOut = true; } catch (e) {} }
@@ -706,15 +1026,19 @@ function explodeHeli(h, quiet) {
 function respawnHeli(h) {
   const H = CONFIG.HELI;
   h.state = "parked"; h.landed = true; h.hp = h.maxHp; h.rockets = h.M.ROCKETS; h.rearmAcc = 0;
+  h.msl = h.M.MSL ? h.M.MSL.COUNT | 0 : 0; h.mslAcc = 0; h.mslAt = 0; h.mslTgt = null; h.lockedAt = 0; h.mslInAt = 0; h.pgun = gunFresh();
   h.pos = v3(h.pad.pos.x, h.pad.pos.y, h.pad.pos.z); h.vel = v3(0, 0, 0); h.yaw = h.pad.yaw; h.pitch = 0; h.roll = 0; h.spin = 0;
   h.lastHitBy = -1; h.padT = 0; h.gun = gunFresh(); h.alt = 0; h.speed = 0;
   h.guardUntil = TNOW + H.SPAWN_GUARD; h.idleT = 0; h.firstFlightAt = 0; h.overWater = false;
   simReset(h);
   setSmoke(h, false);
+  heliAudioOff(h); h.wantSpin = 0;               // (fix pass) a fresh airframe is silent: no shutdown whine on the pad after a round reset
   placeHeli(h, true);
   setAnim(h, true);
   if (h.owner >= 0) toastSlot(h.owner, "A new " + h.M.label + " is on your pad", 4);
 }
+// on one of the side's pads (the live one or a spare: overhaul 2 keeps the spare pads as landing spots)
+function onOwnPad(h) { for (const q of h.pads || [h.pad.pos]) if (dist2(h.pos, q) < CONFIG.HELI.PAD_RADIUS) return true; return false; }
 function hideWreck(h) {
   if (!h.wreckOut) return;
   h.wreckOut = false; stats.wrecksCleared++;
@@ -726,7 +1050,7 @@ function recallHeli(h) {
   h.pos = v3(h.pad.pos.x, h.pad.pos.y, h.pad.pos.z); h.vel = v3(0, 0, 0); h.yaw = h.pad.yaw; h.pitch = 0; h.roll = 0;
   h.idleT = 0; h.padT = 0; h.rotorSpeed = 0; h.alt = 0; h.speed = 0;
   simReset(h);
-  setEngine(h, false); setDust(h, false);
+  setEngine(h, false); setDust(h, false); heliAudioOff(h); h.wantSpin = 0;
   placeHeli(h, true); setAnim(h, true);
   placeRiders(h, true);                          // an AI gunner still aboard comes with it
   stats.recalls++;
@@ -979,7 +1303,15 @@ function tickDowned(h) {
   }
   explodeHeli(h, true);
 }
+// the airframe's tick and, after it, the missile tones / warnings (flightSim rebuilt h.warns) and an AI pilot's missile
 function tickHeli(h, dt) {
+  tickHeliCore(h, dt);
+  if (!h.ent || h.state === "dead") return;
+  tickMissileTones(h);
+  const q = h.seats[0].slot >= 0 ? players.get(h.seats[0].slot) : null;
+  if (q && q.bot && h.ai && h.state === "flying") tickMissileAI(h);
+}
+function tickHeliCore(h, dt) {
   const H = CONFIG.HELI, sim = simOn();
   if (!h.ent) return;
   h.tick++;
@@ -994,9 +1326,11 @@ function tickHeli(h, dt) {
   if (!inp) inp = h.landed ? { fwd: 0, side: 0, coll: 0, yaw: h.yaw, fire: false, aim: null, spread: 0 } : letDown(h);
   // rotor
   const wantSpin = (piloted || !h.landed) && !(h.engineOut && h.landed) ? 1 : 0;
+  h.wantSpin = wantSpin;                                                     // the engine command (tickHeliAudio)
   h.rotorSpeed += clampN(wantSpin - h.rotorSpeed, -dt / H.SPOOL, dt / H.SPOOL);
   if (sim && !h.landed) h.rotorSpeed = clampN(h.nr, 0, 1);
   setEngine(h, h.rotorSpeed > 0.05 && !h.engineOut);
+  tickHeliAudio(h);
   setAnim(h, false);
   if (h.rotorSpeed > 0) h.spin = (h.spin + H.ROTOR_RPM * h.rotorSpeed * dt) % 360;
   h.warn = "";
@@ -1010,11 +1344,14 @@ function tickHeli(h, dt) {
       if (!h.firstFlightAt) h.firstFlightAt = TNOW;
     } else {
       // on the own pad: repair and re-arm
-      if (dist2(h.pos, h.pad.pos) < H.PAD_RADIUS && !h.engineOut) {
+      if (onOwnPad(h) && !h.engineOut) {
         h.padT += dt;
         if (h.padT >= H.REPAIR_TIME && h.hp < h.maxHp) { h.hp = h.maxHp; stats.padRepairs++; setSmoke(h, false); for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "Repaired", 2); }
         if (h.rockets < h.M.ROCKETS) { h.rearmAcc += h.M.ROCKETS * dt / (h.M.REARM_TIME || H.REARM_TIME); if (h.rearmAcc >= 2) { h.rearmAcc -= 2; h.rockets = Math.min(h.M.ROCKETS, h.rockets + 2); stats.padRearms++; } }
-        h.warn = h.hp < h.maxHp ? "PAD: REPAIR " + Math.max(0, H.REPAIR_TIME - h.padT).toFixed(0) + " s" : h.rockets < h.M.ROCKETS ? "PAD: RE-ARMING " + h.rockets + "/" + h.M.ROCKETS : "";
+        const MSc = mslCfg(h);
+        if (MSc && h.msl < MSc.COUNT) { h.mslAcc += MSc.COUNT * dt / MSc.REARM_TIME; if (h.mslAcc >= 1) { h.mslAcc -= 1; h.msl = Math.min(MSc.COUNT, h.msl + 1); stats.mslRearms++; } }
+        h.warn = h.hp < h.maxHp ? "PAD: REPAIR " + Math.max(0, H.REPAIR_TIME - h.padT).toFixed(0) + " s" : h.rockets < h.M.ROCKETS ? "PAD: RE-ARMING " + h.rockets + "/" + h.M.ROCKETS
+               : MSc && h.msl < MSc.COUNT ? "PAD: MISSILES " + h.msl + "/" + MSc.COUNT : "";
         h.idleT = 0;
       } else {
         if (h.engineOut) h.warn = "ENGINE OUT - GET OUT (E)";
@@ -1173,7 +1510,12 @@ function tickSeat(p, pawn, dt, pressed, held) {
   if (s.kind === "pilot") {
     const fireKey = (held & CSInputs.ATTACK) !== 0, altKey = (held & CSInputs.ATTACK2) !== 0, PG = h.M.PILOT_GUN;
     // MOUSE1 = rockets (gunships) or the nose gun (the slick); MOUSE2 = the chin gun (Apache, gunner seat empty)
-    const gunKey = PG === "chin" ? altKey : PG ? fireKey : false;
+    // (overhaul 2: the Mi-8TV's A-12.7 nose gun is on MOUSE2, MOUSE1 being its rockets: PILOT_GUN.key "alt"). SHIFT + MOUSE1 = a missile
+    // (fix pass) the missiles own MOUSE1 only while armed (double-tap SHIFT) or with SHIFT held at a LOCK: see tickMissileSeat
+    const look0 = (held & CSInputs.WALK) !== 0;
+    mslArmTap(p, h, (pressed & CSInputs.WALK) !== 0);
+    const mslMode = !!mslCfg(h) && h.msl > 0 && (!!h.mslArmed || (look0 && h.mslSt === "lock" && TNOW - h.mslStAt < 0.1));
+    const gunKey = PG === "chin" ? altKey : PG ? (PG.key === "alt" ? altKey : fireKey && !mslMode) : false;
     // F: cockpit <-> chase (only in the pilot seat: on foot F is the armory)
     if (pressed & CSInputs.LOOK_AT_WEAPON) {
       p.heliView = p.camKind === "cockpit" ? "chase" : "cockpit";
@@ -1200,16 +1542,17 @@ function tickSeat(p, pawn, dt, pressed, held) {
       if (h.tick % H.SIGHT.CCIP_EVERY === 0 || !h.ccip) h.ccip = rocketCCIP(h, rdir);
     } else h.ccip = null;
     if (!p.afk) h.inp = { mode: "keys", fwd, side, coll: ((held & CSInputs.JUMP) ? 1 : 0) - ((held & CSInputs.DUCK) ? 1 : 0), fine,
-              yaw: h.lookYaw !== undefined ? h.lookYaw : eye.yaw, fire: fireKey && h.M.ROCKETS > 0,
-              aim: fireKey && h.M.ROCKETS && aimPt ? (rdir || pilotAim(p, h, eye)) : null, fixed: !!rdir, spread: 0,
+              yaw: h.lookYaw !== undefined ? h.lookYaw : eye.yaw, fire: fireKey && !mslMode && h.M.ROCKETS > 0,
+              aim: fireKey && !mslMode && h.M.ROCKETS && aimPt ? (rdir || pilotAim(p, h, eye)) : null, fixed: !!rdir, spread: 0,
               gun: gunKey, gunAt: aimPt };
     // an AFK pilot (no key, no look for AFK.TIME): the stick is let go so it does not fly on with the last keys held. It settles and
     // lets down; over the river it creeps to the bank first (a landing on water is a ditching). tickAfk takes him out once it is down.
     else { h.inp = letDown(h); h.hold = false; }
     // a trigger that does nothing says why, now and then (playtest 1: "helicopters need weapons")
     if ((pressed & (CSInputs.ATTACK | CSInputs.ATTACK2)) && TNOW - p.gunNote > 4) {
-      const why = h.landed && (fireKey || gunKey) ? "Weapons fire in the air"
-                : fireKey && !h.M.ROCKETS && !(PG && PG !== "chin") ? "No pilot gun: the door gunner fires"
+      const why = mslMode && fireKey ? ""                                         // (the missile's own notes: tickMissileSeat)
+                : h.landed && (fireKey || gunKey) ? "Weapons fire in the air"
+                : fireKey && !h.M.ROCKETS && !(PG && PG !== "chin" && PG.key !== "alt") ? "No pilot gun: the door gunner fires"
                 : fireKey && h.M.ROCKETS && h.rockets < 2 ? "Rockets empty: re-arm on your pad"
                 : altKey && PG === "chin" && !pilotGun(h) ? "Your gunner has the chin gun" : "";
       if (why) { p.gunNote = TNOW; toast(p, why, 3); }
@@ -1221,6 +1564,7 @@ function tickSeat(p, pawn, dt, pressed, held) {
       toast(p, sim ? "Land first: CTRL lowers the collective" : "Land first: CTRL takes you down", 2);
     }
     pilotSight(p, h, eye, camPos);
+    tickMissileSeat(p, h, look, mslMode && (pressed & CSInputs.ATTACK) !== 0, camPos, eye, aimPt, look0);
   } else {
     if (s.kind === "gunner") {
       if (pressed & CSInputs.RELOAD) gunReload(h.gun, h.M.GUN);

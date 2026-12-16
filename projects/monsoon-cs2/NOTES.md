@@ -2,7 +2,83 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (16 Dec 2026, overhaul 1 + fix pass: simulated, NOT compiled)
+## Resume here (16 Dec 2026 evening: mv-0.9 COMPILED and deployed; not seen in game)
+
+**State.** Overhaul 2 + its fix pass, the 11 class skins and the new presentation were deployed (`deploy_monsoon.py --apply`) and compiled
+16 Dec 20:46-21:42: assets OK, panorama css 440 / xml / js compiled 0 failed, map final 1105 compiled 0 failed in 52 min, nav 15,562
+areas, vpk 216 MB. Nothing committed yet (overhaul 1 is local commit a249975c, not pushed).
+- **Skins shipped** (point 4 now delivered): 11 Rising Storm 2 shadow conversions per class + pilots; docs/SKINS.md "Shipped (mv-0.9)".
+  Compiled skins + shared textures: 50 MB. Mock overhaul2: 27 players in their class skin.
+- **Presentation:** 4 loading slides + Workshop preview / thumbnail (`out/workshop/`) from `tools/render_board.py`; Steam description
+  rewritten for mv-0.9 (both copies identical, 7,849 chars). Every claim checked against src by a reviewer agent.
+- **Next in game (Playtest 4, docs/TESTING_MONSOON.md):** `sv_showplayerhitboxes` on a bot in each skin; US GIs' right hand vs the vest;
+  missiles (lock gate, command shots); engine sounds; aid stations; tunnels; launch with `-condebug` for panorama errors.
+- Still open: bots-only T win 65 % (one heli a side), collision row 8 partial, performance beyond shadows.
+
+## Earlier: overhaul 2 fix pass (16 Dec 2026, before the skins and the compile)
+
+**What this pass did.** 30 reviewer findings on overhaul 2 (four lenses: heli, game, world, look; several repeat each other). Each is
+answered in [docs/OVERHAUL_2.md](docs/OVERHAUL_2.md) "Fix pass". Fixed in code:
+- **Missiles:** a missile-only slew (no backwards launch, no one-tick flip), turn rate from a lateral-acceleration budget, a lock only
+  inside 35° of the nose (`NOSE ON TARGET` cue), command shots up to 35° off the rail with `TOO STEEP` past 60°. **New keys:** the seeker
+  is always on; SHIFT + MOUSE1 fires a missile only at a LOCK (else rockets, as before overhaul 2); a double-tap of SHIFT arms the missiles
+  (MSL ARMED: MOUSE1 = a command-guided missile). Bot pilots get their seek / lock tones; the cue goes off when a pilot leaves the seat.
+- **Engine sounds** follow the engine command: rotor loop 3.0 s after the start, stop on shutdown, no shutdown whine after a round reset.
+- **Pilot pistol fallback** (a refused Five-SeveN / Tec-9 leaves the era pistol), **`!uniform`** after a team switch, the **aid pill**
+  hidden while a medi-shot is carried, the **ASSAULT class card**'s 6th line.
+- **World:** terrain paint seams on the 512-u tile lines (dry dirt and slope from the global height), the aid D slot (cot placement rule),
+  tunnel exposure volumes (max 2.0 in the galleries; the valley keeps 1.35). The vmap was regenerated.
+- **Housekeeping:** `test/mock_point_script.mjs` reverted to HEAD (the hard rule; nothing used the change), 30 stale `test/_run_bal_*.mjs`
+  deleted and `test/_run*.mjs` ignored.
+
+**Open, said plainly:**
+- **Point 4 (skins) is not delivered.** Same models as overhaul 1, pilots in infantry models. Next without downloads: convert / ship the
+  on-disk Vietnam pilot / marine / bill / aviator / soviet models with review.py verdicts, then `SKINS_NEXT_ON`. Downloads wait for skink52.
+- **Point 8 (collision) is partial:** 32 hulls still more than 10 u off, 3 sham doors, solid bunker interiors (OVERHAUL_2.md row 8).
+- **Point 11 (performance) was a shadow-only pass;** LOD0 and drawn triangles went up. Banyan LODs / a jungle fade are the real item.
+- **Bots-only balance** stays at T 63-73 %: the cause is the one-a-side rule (three a side gives 53 %), not the bot heal, the DShK at A
+  or `FLAG_TIE`. The mixed set is in band. SCRIPT.md "Overhaul 2 balance" has the table.
+- `create/libsync.py check`: monsoon's `check_play.py` (check 12) and `gmod_assets.py lods` changed their forked origins; port / ack in
+  `create/` before the commit (outside this project folder: a request).
+
+**Loading screen and Workshop art (16 Dec 2026, later):** 4 new slides for mv-0.9 replace the mv-0.5 three (title + how a round
+runs, classes + pilot kit, flying keys + helmet sight + missiles, the ground: flags, aid stations, tunnels / sap, grid), drawn by
+`tools/render_board.py` with their numbers read from `src/`; overlays in `out/slides/*_cs2.png`. `mv_hud.py SLIDES = 4` (css
+regenerated with `--no-art`, hud_check 0 problems; `hud.json` unchanged). Workshop pictures `out/workshop/mg_monsoon_preview.jpg` /
+`_thumb.jpg` (drawn map + gunship silhouette, no converted model art). `docs/WORKSHOP_DESCRIPTION.txt` rewritten for mv-0.9 with a
+"private server build" footer. To compile with the rest: the 4 slides, the css and the layout xml.
+
+**Next:** compile per the OVERHAUL_2.md list (the map needs a full compile), then Playtest 4 with the checklist in
+[docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md) (fix-pass lines added). Nothing was compiled, deployed or committed.
+
+## Earlier: overhaul 2 integrated (16 Dec 2026: simulated + generated, NOT compiled)
+
+**What overhaul 2 is.** Script mv-0.9. It answers skink52's 14 playtest points:
+- one helicopter a side, with guided missiles (SHIFT + MOUSE1) and a gun on MOUSE2 for both
+- rebuilt helicopter and gun sounds (CS:GO recordings layered under synthesis), the Apache eye ahead of the windscreen
+- class skins per side, the pilots' Five-SeveN / Tec-9 and medi-shot, the bottom-centre `!class` popup with no chat
+- an aid station at each flag
+- sandbag back faces and hut collision fixed, the bomb sites removed
+- a T gallery to the village and a CT sap to the crash site
+- the 1968 film grade and haze, dry raised dirt, the waterfall texture fixed
+- grid squares and flag names readable on the minimap
+
+The tracker, the exact compile list and the test results are in [docs/OVERHAUL_2.md](docs/OVERHAUL_2.md). The Playtest 4 checklist is in
+[docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md); sounds are in [docs/SOUNDS.md](docs/SOUNDS.md), skins in [docs/SKINS.md](docs/SKINS.md).
+
+**State:**
+- The vmap was regenerated offline (16 Dec 18:45, 7,912 entities). All checks are clean and every mock scenario passes.
+- Balance: the mixed sim set has T at 53 %; the bots-only set has T at 65-68 % (not retuned; see OVERHAUL_2.md).
+
+**Next:**
+1. Compile per the OVERHAUL_2.md list. This includes a full map compile of about 55 min. First check that no tools game has the addon
+   open and that there is no server lock.
+2. Playtest 4.
+3. The skins downloads: SKINS.md shortlist, awaiting skink52's OK.
+
+Nothing was compiled, deployed or committed.
+
+## Earlier: overhaul 1 + fix pass (16 Dec 2026, simulated, NOT compiled)
 
 **What overhaul 1 is.** Script mv-0.8: simulator helicopters (persistent collective, rotor RPM / torque, rate cyclic with SAS and
 now attitude trim, autorotation), cockpit view with a helmet sight, aimable Mi-8 guns, held guns and a reticle for door gunners,
@@ -390,7 +466,8 @@ Details, regenerate commands and the in-game checklist: [docs/HUD.md](docs/HUD.m
   sample step. Stingers (`mv.capture`, `mv.flag_lost`, `mv.radio_blip`) are flat events: everyone hears them. `mv.rocket_fly` is a 4 s one-shot.
 - `tools/make_radar.py`: radar 1024 px from layout.py, square +-6400 (pos -6400 / 6400, scale 12.5), vtex + `out/game/resource/overviews/mg_monsoon.txt`.
   Also the map renderer (`render_sat`, `render_topo`) the board and slides use. Terrain raster cached in `out/cache` by layout.py's hash.
-- `tools/render_board.py`: `mv/board.png` (north up, 640 px on screen, 4 px per step), 3 loading slides, helicopter map icon.
+- `tools/render_board.py`: `mv/board.png` (north up, 640 px on screen, 4 px per step), the loading slides (4 since 16 Dec 2026:
+  title + round, classes + pilots, flying, the ground; numbers read from `src/`), helicopter map icon, Workshop art (`--workshop`).
 - `tools/make_sky.py`: `maps/mg_monsoon_3dskybox.vmap` (64 terrain sheets, 33 far karst towers, 2212 trees), check_mesh 0 bad.
 - `tools/mv_hud.py`: 103 panel ids = docs/SCRIPT.md's HUD contract exactly; `hud_check.py` clean over 8 states at 1920 and 2333;
   `node test/mock.mjs 32 300` PASS with the xml / css / `out/hud.json`.

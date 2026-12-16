@@ -29,8 +29,9 @@ function aiGunSpot(team) {
   }
   // emplaced guns: one at a flag we hold (the front) before the ones at the base, and of those the one whose arc covers a flag (review 3:
   // the first T gun in the list faces the map edge, so the T AI gunner sat at it all round while the CT one covered flag D)
-  const ours = (m) => { if (m.team === team) return 1; if (m.team) return 0; let f = null, bd = 1200; for (const q of flags) { const d = dist2(q.pos, m.pos); if (d < bd) { bd = d; f = q; } } return f && f.owner === team ? 2 : 0; };
-  const covers = (m) => { let n = 0; for (const f of flags) { const d = dist2(f.pos, m.pos); if (d > 150 && d < CONFIG.AI.GUN_RANGE && Math.abs(wrap180(Math.atan2(f.pos.y - m.pos.y, f.pos.x - m.pos.x) * R2D - m.yaw0)) < m.cone) n++; } return n; };
+  // (overhaul 2: a flag gun is manned only by the flag's holder, mountSide in 50_mounted.js)
+  const ours = (m) => { if (m.team === team) return 1; if (m.team) return 0; const side = mountSide(m); if (side === 0) { let f = null, bd = 1200; for (const q of flags) { const d = dist2(q.pos, m.pos); if (d < bd) { bd = d; f = q; } } return f && f.owner === team ? 2 : 0; } return side === team ? 2 : 0; };
+  const covers = (m) => { let n = 0; for (const f of flags) { const d = dist2(f.pos, m.pos); if (d > 150 && d < (m.base ? Math.min(CONFIG.AI.GUN_RANGE, CONFIG.MOUNT.BASE_FALLOFF.FULL) : CONFIG.AI.GUN_RANGE) && Math.abs(wrap180(Math.atan2(f.pos.y - m.pos.y, f.pos.x - m.pos.x) * R2D - m.yaw0)) < m.cone) n++; } return n; };
   let best = null, bs = 0;
   for (const m of mounts) { if (m.user >= 0 || taken((g) => g.mount === m)) continue; const o = ours(m); if (!o) continue; const s = o + 0.4 * Math.min(2, covers(m)); if (s > bs) { bs = s; best = m; } }
   return best ? { heli: null, mount: best, tgt: null, since: 0, next: 0 } : null;
@@ -55,7 +56,9 @@ function tickDirector() {
       const free = () => bots.find((q) => !q.aiRole && !q.deployed) || bots.find((q) => !q.aiRole && q.role === "infantry" && !q.heli && q.mount < 0);
       while (have.pilot < A.PILOTS && total < cap) {
         const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0);
-        const h = list.find((x) => x.M.ROCKETS > 0 && x.state !== "dead") || list.find((x) => x.state !== "dead") || list[0];
+        // (overhaul 2 integration: one airframe a side; a pilot is never handed a dead one to wait 60 s for: the director comes back
+        // when it is on its pad again)
+        const h = list.find((x) => x.M.ROCKETS > 0 && x.state !== "dead" && x.state !== "crashing") || list.find((x) => x.state !== "dead" && x.state !== "crashing");
         const q = free(); if (!h || !q) break;
         h.owner = q.slot; q.aiRole = "pilot"; setRole(q, "air", team);
         if (q.role !== "air") { q.aiRole = ""; h.owner = -1; break; }
@@ -80,7 +83,9 @@ function tickDirector() {
         if (q.heli) continue;                                  // still aboard the one going down
         const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.state === "parked" && !h.engineOut && h.seats[0].slot < 0 && dist2(h.pos, h.pad.pos) < CONFIG.HELI.PAD_RADIUS);
         const h = list.find((x) => x.M.ROCKETS > 0) || list[0];
-        if (!h) continue;
+        // (overhaul 2 integration: no other airframe on the side, one a side: he fights on foot until his is back, and the director
+        // gives it to a pilot again then, instead of a bot standing on the pad through the whole respawn)
+        if (!h) { if (own && own.state === "dead" && (CONFIG.HELI.PER_SIDE || 3) <= 1) { own.owner = -1; aiRelease(q, true); stats.aiPilotsReleased = (stats.aiPilotsReleased || 0) + 1; } continue; }
         if (own) own.owner = -1;
         h.owner = q.slot; stats.aiHeliSwaps++;
       }
@@ -322,9 +327,9 @@ function tickAISeat(p, pawn, dt) {
 }
 function tickAIMount(p, pawn, dt) {
   const m = mounts[p.mount], C = CONFIG.MOUNT;
-  if (!m || m.user !== p.slot || !p.aiGun) { leaveMount(p, pawn); return; }
+  if (!m || m.user !== p.slot || !p.aiGun || (m.flag && m.flag.owner && m.flag.owner !== p.team)) { leaveMount(p, pawn); return; }
   const a = aiGunner(p.aiGun, m.pos, m.yaw0, m.cone, C.UP, C.DOWN, p.team);
-  mountAim(m, a.eye, a.firing, pawn, p.team, dt, CONFIG.AI.GUN_SPREAD);
+  mountAim(m, a.eye, a.firing, pawn, p.team, dt, CONFIG.AI.GUN_SPREAD, undefined, p.aiGun.tgt ? p.aiGun.tgt.pos : undefined);
   if (a.firing) stats.aiGunTicks++;
 }
 

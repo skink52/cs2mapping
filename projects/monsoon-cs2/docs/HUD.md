@@ -94,6 +94,9 @@ sand = PAVN (T), blue = US (CT).
 | `mv_obj` | top centre, y 72, 580 wide (inside W/2 +-290, under CS2's team counter) | tickets + bars, five flag badges with ring and state tag, phase + clock on a tab under the bar (to y 202). Each `mv_flag_x` is a transparent 580 x 256 panel holding its badge slot and a capture box under the tab (y 212) that shows with `here` |
 | `mv_announce` | centre, y 336, 680 x 132 | announcement: badge, title, subtitle, team-relative tone |
 | `mv_help` | right 20, y 290, 380 x 236 | help / controls popup |
+| `mv_cls` | centre, y 740, 700 x 252 (overhaul 2) | class popup: title, 6 lines (one lit), footer |
+| `mv_aid` | left 24, y 538, 250 x 36 (overhaul 2) | aid station pill: medic cross, MEDI-SHOT READY / 42 s |
+| `mv_msl`, `mv_pmsl` | centre, y 446, 236 x 30 / projected (overhaul 2) | missile tone box (SEEKING / LOCK) and the seeker / lock mark |
 | `mv_end` | centre, y 216, 700 x 430 | win screen |
 | `mv_xhair`, `mv_p*` | centre / projected | shared sight (SightLayer, hidden with the scoreboard) |
 | `mv_feed_1..3` | right 24, y 198 / 226 / 254, 460 x 26 (under CS2's kill feed, which ends ~y 190) | event feed, newest on top: right-aligned 18 px Label on a dark band that fades out to the left, a 4 px tone tick at the right end; `feed_good` green, `feed_bad` red-orange, none = cream |
@@ -164,7 +167,8 @@ The loops are built from noise that is periodic over the file and whole numbers 
 
 - **Radar**: 1024 px, the square x, y in [-6400, 6400] (`pos_x -6400`, `pos_y 6400`, `scale 12.50`), the valley sides outside the
   play space dimmed. Drawn from `layout.py` only: hill shade, river / paddies / marsh, roads, a crown per tree from the jungle
-  mask, karst towers with long shadows, bases, bridge, flags A-E with capture radius, and the 16 x 16 grid `!pos` reports.
+  mask, karst towers with long shadows, bases, bridge, flags A-E with capture radius and name plates, and the 16 x 16 grid `!pos`
+  reports with every square named (overhaul 2, see below).
   Village huts are stand-ins (the real footprints live in `mv_places.py`).
 - **Board**: the same square as a printed 1:25 000 map, `out/board.json` = `{ext 6400, steps 160, px 640}`.
 - **Slides**: `mg_monsoon.png` (title + roles), `_1` (five flags), `_2` (fire mission), content inside CS2's safe area
@@ -186,3 +190,91 @@ The loops are built from noise that is periodic over the file and whole numbers 
 6. 64 players: the one layout entity's packed size (cs2-gotchas: a 16 KB packed-entity overflow crashed servers).
 7. Banyans at 1/16 scale in the skybox (no vista LOD exists for them: watch the frame time looking at the valley sides).
 8. Sound levels against stock weapons, and whether the flat stingers are too loud for players far from the action.
+
+## Overhaul 2 (16 Dec 2026, hud track): what changed
+
+Status: **simulated** (hud_check gate: 17 states at 1920 / 2333, 0 problems including css_lint and the new text-fit check; pictures at
+1440 too; a harness drove the three new functions against the generated xml / css; mock runs identical with and without these changes).
+Not compiled, not seen in CS2. The helicopter HUD's look is kept (playtest: liked).
+
+- **Class popup** (`classPopup(p, title, lines, footer, secs)`, playtest feedback 6: the class card in the right column cut its lines
+  off): `mv_cls`, 700 x 252 at y 740 centred (ends y 992: under the toast 680-732, above CS2's money / health row at y 1000). A 24 px
+  green title, up to 6 lines of 20 px (`CONFIG.HUDCFG.CLS`: 56 characters, longer ones end in ".."), a 16 px footer; alternate rows
+  shaded; a line starting with ">" (the reader's own class in the list) is lit amber (`hl1..hl6`). Replaces the help popup while up;
+  times out after `secs` (`CONFIG.GAME.CLASS_POPUP_SECS`). Without `mv_cls` in `out/hud.json` it falls back on `helpPopup` (5 lines).
+  On 4:3 (1440) it spans x 370-1070, so CS2's chat box crosses its left 200 px while someone types (as the toast, prompt and dash do).
+- **Missile cue** (`missileState(p, { state: 'off' | 'seek' | 'lock', pip, label })`, both helicopters now carry missiles): a tone box
+  `mv_msl` (236 x 30 at y 446, between the warning lamps and the crosshair) reading MSL SEEKING (amber) or LOCK - FIRE (red plate,
+  blinking text), and a fifth mark on the shared sight grid, `mv_pmsl` (`mv_pmsly`, `mv_pmsla`): a dashed amber diamond while the seeker
+  hunts, a red box round a diamond with four ticks once locked, a red double chevron on the screen edge when the target is off screen
+  or behind (`edge` + `d0..d7`, as the gun and rocket marks). Projected from the camera `drawSight` last had (draw the sight first in
+  the same tick). A cue not redrawn for `CONFIG.HUDCFG.MSL_STALE` (0.6 s) is cleared. The tone itself is the audio track's
+  `mv.heli_missile_lock` event (the heli track plays it); the box text is the visual tone state.
+- **Aid indicator** (`aidState(p, secs)`, the aid stations): `mv_aid`, a 250 x 36 pill at left 24, y 538 (under the requisition row,
+  above the chat): a red-on-white medic cross and MEDI-SHOT READY in green at 0, a grey cross and MEDI-SHOT 42 s while the cooldown
+  runs, hidden for secs < 0. It shows only while the status box is drawn (`drawStatus` marks it; `hudTimers` hides it 1.5 s after,
+  and the helicopter dash / board hide it at once).
+- **Text-fit gate** (`hud_check.py --text-fit`, mastered in `create/hud_check.py`; `mv_hud.py` passes it): a shown Label whose state
+  text is wider than its box (letter-spacing counted, measured in Arial Bold, which runs wider than Stratum2) or whose font is taller
+  than the box fails the gate. It found three clipped labels already in the HUD, now fixed: the flag state tag (`BLOCKED 1/2`, 78 px
+  in a 74 px cell: letter-spacing dropped), the phase tab (`ROUND OVER`, 121 px in 104: 112 wide, 1 px spacing) and the status role
+  line (`INFANTRY  /  MACHINE GUNNER`, 337 in 330: 0.5 px spacing).
+- **Plates**: the win screen's shaded rows were drawn straight onto the plate, which replaced its alpha and punched lighter holes; they
+  (and the class popup's rows) are drawn on their own layer now.
+- New states drawn by the gate: `class_list` (the !class list at its fullest, a full class, the toast over it, aid ready), `class_card`
+  (6 lines, the longest the game writes, aid cooldown), `fly_missile` (seeker), `fly_missile_lock` (lock, with the rocket mark as an
+  edge arrow), `fly_missile_edge` (lock off screen). 200 panel ids (183 before), 437 pictures (12 new), 1861 css rules.
+- **Radar / minimap** (playtest feedback 14: grid squares and flag names must read on the minimap). The grid and the flags are drawn on
+  their own layer after the vignette and grain (`radar_marks()` in `make_radar.py`), so they stay crisp:
+  - the 16 x 16 grid of `gridRef()` / `!pos` / the board (A-P west to east, 1-16 north to south, 800 u squares): every line a cream
+    1 px stroke on a 2.6 px dark halo, every 4th line heavier, so it reads over jungle and paddy alike;
+  - **every square named** in its lower-right corner (`F7`, 12 px, outlined): the in-game minimap shows a zoomed piece of the picture
+    with no edges in view, so the square under the player must carry its own name. Names under a flag disc or name plate, another
+    label (LZ heights, FALLS, MARSH, SONG MUA, CAMP / FIREBASE) or the firebase pads are left out;
+  - A..P along a dark band at the top, 1..16 down a band at the left (the full overview);
+  - flags: a 19 px disc with the letter (24 px, white ring), the dashed capture radius dark under light, and a dark plate with
+    "A  PADDIES" (15 px, letter in amber, name in white, outlined).
+  Kept: the 1024 px picture, `pos_x -6400`, `pos_y 6400`, `scale 12.50` (the square the board and `gridRef` use); the play space
+  (+-6400 x +-5120 from `layout.py`) sits inside it, and `make_radar.py` asserts every flag lands on the picture. The overview txt was
+  regenerated (unchanged). Previews: `out/radar_preview.png` (as shipped), `out/radar_zoom_preview.png` (a 320 px piece at 2x, about
+  what the minimap shows), `out/radar_clean.png` (no lettering). `render_board.py` still calls `render_sat(..., radar=False)`: the board
+  and slides keep their own lettering.
+
+Overhaul 2 checks in CS2: the class popup's lines at 1080p (Stratum2 is narrower than the stand-in, so they should have room), the
+missile marks over a target (FOCAL as for the other pips), whether the 12 px square names read on the minimap at the default radar
+zoom (`cl_radar_scale`) and on the big overview (they are 64 px squares on the 1024 picture; a 0.4 radar scale may need 14 px).
+
+## Overhaul 2 panel rows (hud track, 16 Dec 2026)
+
+`mv_hud.py` builds and checks these like the contract in [SCRIPT.md](SCRIPT.md#hud-contract). They reach `out/hud.json` `ids`
+(what the script's `hudHas()` reads) only once `docs/SCRIPT.md` lists them too, because `test/mock.mjs` reads its contract from
+SCRIPT.md alone and throws on any panel it does not list. Until then they wait in `out/hud.json` `ids_pending` and the three
+functions fall back (classPopup -> helpPopup, aidState / missileState draw nothing). To switch them on: copy the table rows below into
+SCRIPT.md's HUD contract table (between `HUD-CONTRACT-BEGIN` / `-END`), then rerun `python mv_hud.py ../out/addon` and `node tools/build_script.mjs`.
+
+<!-- HUD-O2-BEGIN (machine-read by tools/mv_hud.py: | id | kind | classes | meaning |, the columns of SCRIPT.md's contract) -->
+| id | kind | classes | meaning |
+|---|---|---|---|
+| mv_cls | class | show | class popup (overhaul 2, classPopup): bottom centre, 700 x 252 at y 740, never clipped |
+| mv_cls | swap | hl1..hl6 | the lit line (the reader's own class in the list: a line starting with ">") |
+| mv_cls_title | text | | popup title ("CLASSES", "CLASS: ASSAULT", "SUPPORT MG IS FULL (4)") |
+| mv_cls_l1 | text | | popup line 1 (at most 56 characters; longer ones are cut) |
+| mv_cls_l2 | text | | popup line 2 |
+| mv_cls_l3 | text | | popup line 3 |
+| mv_cls_l4 | text | | popup line 4 |
+| mv_cls_l5 | text | | popup line 5 |
+| mv_cls_l6 | text | | popup line 6 |
+| mv_cls_foot | text | | popup footer |
+| mv_aid | class | show | aid station indicator (overhaul 2, aidState): left, under the requisition row; shown while the status box is |
+| mv_aid | swap | aid_ready, aid_wait | medi-shot ready (green cross) / cooldown running (grey) |
+| mv_aid_txt | text | | "MEDI-SHOT READY" / "MEDI-SHOT  42 s" |
+| mv_msl | class | show | missile tone box over the crosshair (overhaul 2, missileState) |
+| mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
+| mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |
+| mv_pmsl | class | on | sight mark: the missile seeker / lock cue (missileState, the shared sight grid) |
+| mv_pmsl | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_pmsly | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pmsla | class | far, edge | far = dimmed, edge = off-screen arrow |
+| mv_pmsla | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
+| mv_pmsla | swap | ms_seek, ms_lock | dashed amber diamond (seeking) / red box and diamond (locked) |
+<!-- HUD-O2-END -->

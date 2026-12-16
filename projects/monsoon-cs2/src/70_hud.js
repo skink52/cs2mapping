@@ -47,6 +47,11 @@ function hudTimers(p) {
   if (p.helpUntil && (TNOW >= p.helpUntil || p.infoUntil > p.helpInfo)) { p.helpUntil = 0; hClass(p, "mv_help", "show", false); }
   if (p.endOn && game.phase !== "end" && !game.over) { p.endOn = false; hClass(p, "mv_end", "show", false); }
   if (p.sightShown && TNOW - (p.sightAt || 0) > (CONFIG.HUDCFG.SIGHT_STALE || 0.5)) drawSight(p, { xhair: "off" });
+  // overhaul 2: the class popup's timer; the aid pill goes with the status box (drawStatus marks it seen); a missile cue nobody
+  // redrew for MSL_STALE s is cleared (a caller that forgets it on death / leaving the seat)
+  if (p.clsUntil && TNOW >= p.clsUntil) { p.clsUntil = 0; hClass(p, "mv_cls", "show", false); }
+  if (p.aidHud >= 0 && TNOW - (p.statusSeen || -99) > (CONFIG.HUDCFG.AID_STALE || 1.5)) hClass(p, "mv_aid", "show", false);
+  if (p.mslOn && TNOW - (p.mslAt || 0) > (CONFIG.HUDCFG.MSL_STALE || 0.6)) missileState(p, null);
 }
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
 // the objective strip (always on: briefing room, alive, dead). Reads game.phase ('prep' | 'battle' | 'end'), game.phaseEnd, and per
@@ -126,6 +131,62 @@ function helpPopup(p, title, lines, footer, secs) {
   hClass(p, "mv_help", "show", true);
   p.helpUntil = TNOW + (secs || CONFIG.HUDCFG.HELP_SECS || 12);
 }
+// ------------------------------------------------------------------ overhaul 2: classPopup / aidState / missileState (docs/HUD.md "Overhaul 2")
+// The panels are switched on by out/hud.json (hudHas): until docs/SCRIPT.md lists them each one falls back (classPopup -> helpPopup) or
+// draws nothing, so a build with an older HUD never sends a panel the layout lacks.
+// the class popup: bottom centre (y 740-992), a title, up to 6 lines of CLS_CHARS, a footer; a line starting with ">" (the reader's
+// own class in the list) is lit. Replaces the help popup while it is up (one card at a time).
+function classPopup(p, title, lines, footer, secs) {
+  if (!p || p.bot) return;
+  const sec = secs || (CONFIG.GAME && CONFIG.GAME.CLASS_POPUP_SECS) || 6;
+  if (!hudHas("mv_cls")) { helpPopup(p, title, (lines || []).slice(0, 5), footer, sec); return; }
+  const C = CONFIG.HUDCFG.CLS, L = lines || [];
+  const cut = (v, n) => { const t = String(v === undefined || v === null ? "" : v); return t.length > n ? t.slice(0, n - 2) + ".." : t; };
+  hText(p, "mv_cls_title", cut(title, C.TITLE_CHARS));
+  let hl = 0;
+  for (let k = 0; k < C.LINES; k++) {
+    const t = cut(L[k], C.CHARS);
+    if (!hl && /^\s*>/.test(t)) hl = k + 1;
+    hText(p, "mv_cls_l" + (k + 1), t);
+  }
+  hText(p, "mv_cls_foot", cut(footer, C.FOOT_CHARS));
+  hSwap(p, "mv_cls", "hl", hl ? "hl" + hl : "");
+  if (p.helpUntil) { p.helpUntil = 0; hClass(p, "mv_help", "show", false); }
+  hClass(p, "mv_cls", "show", true);
+  p.clsUntil = TNOW + sec;
+}
+// the aid station pill (left, under the requisition row): secs = seconds to the next medi-shot, 0 = ready, < 0 (or not a number) = hide.
+// It shows while the status box does (drawStatus marks the box seen; hudTimers hides the pill AID_STALE s after the box stops).
+function aidState(p, secs) {
+  if (!p || p.bot || !hudHas("mv_aid")) return;
+  const s = typeof secs === "number" && isFinite(secs) ? Math.max(-1, Math.round(secs)) : -1;
+  p.aidHud = s;
+  if (s < 0) { hClass(p, "mv_aid", "show", false); return; }
+  hSwap(p, "mv_aid", "st", s === 0 ? "aid_ready" : "aid_wait");
+  hText(p, "mv_aid_txt", s === 0 ? "MEDI-SHOT READY" : "MEDI-SHOT  " + s + " s");
+  hClass(p, "mv_aid", "show", TNOW - (p.statusSeen || -99) <= (CONFIG.HUDCFG.AID_STALE || 1.5));
+}
+// the missile seeker cue (heli track): s = { state: 'off' | 'seek' | 'lock', pip: world point | { pos, far } | null, label?: string }.
+// The tone box over the crosshair (MSL SEEKING amber / LOCK - FIRE red, blinking) and a fifth mark on the shared sight grid, projected
+// from the camera drawSight last had (so draw the sight first in the same tick): a dashed amber diamond while the seeker hunts, a red
+// box round a diamond once locked, an edge arrow when the target is off screen. Call it every tick the cue changes (or at least every
+// MSL_STALE s while it is up); state 'off' or null clears it.
+function missileState(p, s) {
+  if (!p || p.bot || !hudHas("mv_msl")) return;
+  const st = s && (s.state === "seek" || s.state === "lock") ? s.state : "off";
+  if (st === "off") {
+    if (p.mslOn) { p.mslOn = false; hClass(p, "mv_msl", "show", false); hClass(p, "mv_pmsl", "on", false); }
+    return;
+  }
+  p.mslAt = TNOW;
+  if (!hudRoom(p, 12)) return;
+  p.mslOn = true;
+  hSwap(p, "mv_msl", "ms", "ms_" + st); hSwap(p, "mv_pmsla", "ms", "ms_" + st);
+  hText(p, "mv_msl_txt", typeof s.label === "string" && s.label ? s.label.slice(0, 18) : st === "lock" ? "LOCK  -  FIRE" : "MSL  SEEKING");
+  hClass(p, "mv_msl", "show", true);
+  const cam = p.sightCam && TNOW - (p.sightCamAt || 0) < 0.5 ? p.sightCam : null;
+  placePip(p, "msl", s.pip || null, cam, cam ? angleBasis(cam.ang) : null);
+}
 // the win screen. data: { winner, title, sub, tickets: { 2, 3 }, flags: { 2, 3 }, top: [{ name, team, kills, caps }], me, team }
 // (60_conquest endData). Redrawn by its caller about once a second: only the countdown changes then.
 function drawEnd(p, data) {
@@ -172,7 +233,7 @@ function drawSight(p, s) {
   for (const k of SIGHT_PIPS) placePip(p, k, pips[k], cam, B);
 }
 function placePip(p, k, pt, cam, B) {
-  const S = CONFIG.HUDCFG.SIGHT, id = "mv_p" + k, pos = pt && (pt.pos || pt), arrows = k === "gun" || k === "rkt";
+  const S = CONFIG.HUDCFG.SIGHT, id = "mv_p" + k, pos = pt && (pt.pos || pt), arrows = k === "gun" || k === "rkt" || k === "msl";
   if (!cam || !pos || typeof pos.x !== "number") { hClass(p, id, "on", false); return; }
   const d = v3(pos.x - cam.pos.x, pos.y - cam.pos.y, pos.z - cam.pos.z);
   const z = vdot(d, B.f), x = -vdot(d, B.l), y = vdot(d, B.u);
@@ -244,6 +305,7 @@ function drawHmd(p, h, phase) {
     const pg = pilotGun(h), parts = [];
     if (h.M.ROCKETS) parts.push(h.rockets < 2 ? "RE-ARM" : "RKT " + h.rockets);
     if (pg && pg.G && pg.G.belt) parts.push(pg.st.reloadAt ? "GUN RELOAD" : "GUN " + Math.ceil((pg.st.ammo === undefined ? pg.G.belt : pg.st.ammo) / 10) * 10);
+    if (h.M.MSL && h.M.MSL.COUNT) parts.push(h.msl > 0 ? "MSL " + h.msl : "MSL RE-ARM");          // (overhaul 2 integration: guided missiles)
     hText(p, "mv_hm_wpn", parts.join("   "));
   }
 }
@@ -252,6 +314,7 @@ function drawFlight(p, h, seat) {
   hClass(p, "mv_fly", "show", true);
   hClass(p, "mv_status", "show", false);
   hSwap(p, "mv_fly", "seat", "seat_" + seat.kind);
+  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", false);
   const pg = pilot ? pilotGun(h) : null;
   if (seat.kind === "gunner") drawGun(p, h.M.GUN.name, h.gun, h.M.GUN); else if (pg) drawGun(p, pg.name, pg.st, pg.G); else hClass(p, "mv_gun", "show", false);
   const phase = h.tick + p.slot, M = CONFIG.HUDCFG.HMD;
@@ -300,6 +363,7 @@ function drawBoard(p, g) {
   const A = CONFIG.ARTY, C = CONFIG.BOARD, team = p.team;
   hClass(p, "mv_board", "show", true);
   hClass(p, "mv_status", "show", false);
+  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", false);
   hSwap(p, "mv_board", "lay", gunDisabled(g) ? "lay_disabled" : "lay_" + g.lay);
   placeMarkerUV(p, "mv_ret", p.u, p.v, true);
   placeMarker(p, "mv_lock", g.target);
@@ -329,6 +393,8 @@ function drawBoard(p, g) {
 }
 function drawStatus(p, team) {
   hClass(p, "mv_status", "show", true);
+  p.statusSeen = TNOW;                            // (overhaul 2: the aid pill shows while the status box does)
+  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", true);
   if (p.role === "infantry") {
     const K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle;
     hText(p, "mv_st_role", "INFANTRY - " + K.label);

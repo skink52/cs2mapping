@@ -1,18 +1,25 @@
-"""The artillery board picture, the loading-screen slides and the map icon for mg_monsoon, all drawn from tools/layout.py
-through make_radar.py's renderers.
+"""The artillery board picture, the loading-screen slides, the map icon and the Workshop pictures for mg_monsoon, all drawn from
+tools/layout.py through make_radar.py's renderers.
 
-usage: render_board.py [<addon content out>] [--no-slides] [--no-board]         default ../out/addon
+usage: render_board.py [<addon content out>] [--no-slides] [--no-board] [--workshop | --workshop-only] [--css-check]   default ../out/addon
   writes <addon>/panorama/images/custom_game/mv/board.png        the plotting-table map (printed 1:25 000 look), 1280 px for a
                                                                  640 px panel: the square x, y in [-6400, 6400], NORTH UP,
                                                                  16 x 16 lettered grid = 10 reticle steps per square
          <addon>/panorama/images/custom_game/mv/board_t.png, board_ct.png   the same map turned so the enemy base is at the
                                                                  top (not used by the HUD yet: docs/SCRIPT.md's HUD contract
                                                                  positions markers north-up for both teams; see docs/HUD.md)
-         <addon>/panorama/images/map_icons/screenshots/1080p/mg_monsoon.png, _1.png, _2.png    loading slides (1920 x 1080)
+         <addon>/panorama/images/map_icons/screenshots/1080p/mg_monsoon.png, _1, _2, _3.png    loading slides (1920 x 1080):
+                 0 title + how a round runs, 1 classes + the pilot kit, 2 flying (keys, helmet sight, missiles), 3 the ground (flags,
+                 aid stations, tunnels / sap, grid). Their numbers and names are read from src/ (facts()): a renamed key fails the run.
+                 --css-check: fail if the HUD css does not preload every slide (tools/mv_hud.py SLIDES; run mv_hud.py after this)
          <addon>/panorama/images/map_icons/map_icon_mg_monsoon.svg
          ../out/board.json    {ext, steps, px, grid}: what the HUD generator and the script agree on
-         ../out/slides/*.png  the slides with CS2's loading column and the 4:3 / 21:9 edges drawn on (loading.py overlay)
+         ../out/slides/*.png  the slides, and *_cs2.png with CS2's loading column and the 4:3 / 21:9 edges drawn on (loading.py overlay)
+         ../out/workshop/mg_monsoon_preview.jpg (1920 x 1080), mg_monsoon_thumb.jpg (1080 x 1080)   --workshop / --workshop-only:
+                 key art (the operations map, a drawn gunship silhouette, the title; no converted model art) through loading.py
+                 workshop (JPEG under 1 MB); the *_src.png beside them are the unshaded sources
 
+Safe area for slide content: x 252-1348 (the 4:3 cut and CS2's column at 4:3), y 128-952 (the 21:9 cut).
 The board's step grid (docs/SCRIPT.md "HUD contract"): step x = floor((worldX + 6400) / 12800 * 160) left to right,
 step y = floor((6400 - worldY) / 12800 * 160) top to bottom. mv_hud.py places step k at (k + 0.5) * 640 / 160 px.
 """
@@ -106,8 +113,8 @@ def tracked(d, xy, s, f, fill, track=0.0, anchor='l'):
 
 def wrap(d, xy, s, f, fill, width, lead=1.32):
     x, y = xy; line = ''
-    for w in s.split():
-        t = (line + ' ' + w).strip()
+    for w in s.split(' '):
+        t = (line + ' ' + w).strip(' ')
         if f.getlength(t) > width and line:
             d.text((x, y), line, font=f, fill=fill, anchor='ls'); y += f.size * lead; line = w
         else: line = t
@@ -137,23 +144,90 @@ def table_light(im, cx=0.42, cy=0.45, strength=0.62):
 
 
 TITLE_F = lambda s: font(s, weight='Bold')
-ROLE_TXT = [
-    ('INFANTRY', (236, 226, 192), ['Stand inside a flag ring to take it.', 'Kits at every arms rack: rifle, MG, anti-tank.',
-                                   'Hold USE on open ground: call a fire mission.']),
-    ('ARTILLERY', (240, 176, 84), ['Sit at the plotting board, lay on a mark.', 'Fetch a round, load, fire.  Watch for SPLASH.',
-                                   'Enemy guns flash on the board: hit back.']),
-    ('AIR', (132, 214, 150), ['SPACE climbs, CTRL descends, mouse turns.', 'Land by a flag: riders hop out or fast-rope.',
-                              'The pad repairs and re-arms the gunship.']),
-]
+REG_F = lambda s: font(s, weight='Regular')
+SEMI_F = lambda s: font(s, weight='SemiBold')
+CREAM, KHAKI, GREEN, AMBER, BODY, DIM = (240, 232, 204), (196, 186, 150), (160, 200, 150), (240, 176, 84), (226, 220, 198), (150, 156, 132)
+RED = (214, 64, 48)
+SAFE = (252, 128, 1348, 952)          # x 252-1348 (4:3 cut + CS2's column at 4:3), y 128-952 (21:9 cut): loading.py overlay
 
 
-def slide_title():
-    W, H = loading.W, loading.H
-    v_upp = 2 * BOARD_EXT / W                                  # the whole valley across the slide, no ground beyond the raster
-    v = R.View(-BOARD_EXT, 540 * v_upp, v_upp, W, H)
+# ---------------------------------------------------------------- the numbers the slides print, read from the script source
+# (the slides follow the script: a changed number in src/ changes the slide; a renamed key fails here instead of printing a stale one)
+def _src():
+    d = os.path.join(HERE, '..', 'src')
+    return ''.join(open(os.path.join(d, f), encoding='utf-8').read() for f in sorted(os.listdir(d)) if f.endswith('.js'))
+
+
+def facts():
+    import re
+    s = _src()
+    def num(key, after=None):
+        t = s[s.index(after):] if after else s
+        m = re.search(r'(?<![A-Z_])%s\s*[:=]\s*([\d.]+)' % key, t)
+        assert m, 'render_board: %s not found in src/' % key
+        v = float(m.group(1)); return int(v) if v == int(v) else v
+    F = dict(tickets=num('TICKETS', 'CONQUEST: {'), death=num('DEATH_COST'), bleed_flags=num('BLEED_FLAGS'), bleed_s=num('BLEED_SECONDS'),
+             round_min=num('ROUND_SECONDS') // 60, cap_s=num('CAPTURE_SECONDS'), cap_max=num('CAPTURE_MAX'),
+             prep=num('PREP_SECONDS'), wave_min=num('MIN', 'WAVE: {'), wave_cap=num('CAP', 'WAVE: {'),
+             aid_cd=num('COOLDOWN', 'CONFIG.AID = {'), gate=num('GATE', 'Object.assign(CONFIG.HELI.MSL'), lock_s=num('LOCK_TIME'),
+             msl=num('COUNT', 'CONFIG.HELI_MODELS.apache.MSL'), respawn=num('CONFIG.HELI.RESPAWN'),
+             need=num('need', 'FLAGS: { b:'))
+    # names printed on the slides that must still be in the source
+    for w in ('"M16A1"', '"AK-47"', '"M60"', '"RPD"', '"XM177E2"', '"K-50M"', '"M21"', '"MOSIN PU"', '"M79"', '"RPG-7"', '"TT-33"', '"M1911A1"',
+              '"TEC-9"', '"FIVE-SEVEN"', 'PILOT_MEDI = "weapon_healthshot"', 'PER_SIDE = 1', 'CAPTURE: true', 'PILOT: true',
+              'label: "RIFLEMAN"', 'label: "ASSAULT"', 'label: "SUPPORT MG"', 'label: "SNIPER"', 'label: "RTO"', 'label: "ANTI-TANK"',
+              'CONFIG.HELI.MODEL = "sim"', 'b: { need: 2', 'd: { need: 2', 'name: { 2: "RPD", 3: "M60" }, share: 0.25',
+              'name: { 2: "RPG-7", 3: "M79" }, share: 0.25', 'per: 4, smoke: true', 'per: 6, smoke: true', 'grant: "sniper", per: 8'):
+        assert w in s, 'render_board: the slides print %s, which src/ no longer has' % w
+    return F
+
+
+# ---------------------------------------------------------------- drawing helpers
+def keycap(d, x, ym, label, f=None, col=CREAM):
+    """a key outline with its name; returns the width"""
+    f = f or TITLE_F(17); w = f.getlength(label) + 20
+    d.rounded_rectangle((x, ym - 16, x + w, ym + 16), 5, outline=col + (255,), width=2)
+    d.text((x + w / 2, ym), label, font=f, fill=col + (255,), anchor='mm')
+    return w
+
+
+def keys(d, x, ym, combo, f=None):
+    """'SHIFT + MOUSE1' -> two caps with a plus between"""
+    f = f or TITLE_F(17); parts = combo.split(' + ')
+    for i, k in enumerate(parts):
+        if i: d.text((x + 4, ym), '+', font=TITLE_F(18), fill=DIM + (255,), anchor='lm'); x += 20
+        x += keycap(d, x, ym, k, f) + 4
+    return x
+
+
+def numdisc(d, x, y, n, col=AMBER, r=22):
+    d.ellipse((x, y, x + 2 * r, y + 2 * r), outline=col + (255,), width=3)
+    d.text((x + r, y + r + 1), str(n), font=TITLE_F(int(r * 1.25)), fill=col + (255,), anchor='mm')
+
+
+def darken(im, k=0.62, tint=(1.0, 0.98, 0.92)):
+    a = np.asarray(im.convert('RGB'), np.float32) * np.array(tint) * k
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert('RGBA')
+
+
+def full_view():
+    upp = 2 * BOARD_EXT / loading.W                            # the whole valley across the slide, no ground beyond the raster
+    return R.View(-BOARD_EXT, 540 * upp, upp, loading.W, loading.H)
+
+
+def title_plate(im, box, title, sub, size=60, subcol=GREEN):
+    plate(im, box)
+    d = ImageDraw.Draw(im); x0, y0, x1, y1 = box
+    tracked(d, (x0 + 30, y0 + 24 + size), title, TITLE_F(size), CREAM + (255,), 0.04)
+    tracked(d, (x0 + 32, y1 - 26), sub, font(17), subcol + (255,), 0.10)
+    return d
+
+
+# ---------------------------------------------------------------- slide 1: the title and how a round runs
+def slide_round(F):
+    v = full_view()
     im = table_light(R.render_topo(v, ss=1, label_scale=1.7, grid_labels=False, age=1.0))
     px = v.px
-    # the plan of attack in grease pencil
     B = dict((l, c) for l, n, c in LY.FLAGS)
     blue, red = (38, 84, 190), (190, 44, 34)
     grease(im, [px(*LY.pol(LY.CT_BASE, 900, 150)), px(2100, -2300), px(900, -2500), px(B['e'][0] + 420, B['e'][1] - 40)], blue, 9)
@@ -162,103 +236,304 @@ def slide_title():
     grease(im, [px(*LY.pol(LY.T_BASE, 800, -70)), px(-3100, 1300), px(-2800, 200), px(B['a'][0] - 60, B['a'][1] + 430)], red, 9)
     c = px(*B['b']); d = ImageDraw.Draw(im)
     for r_ in (62, 70): d.ellipse([c[0] - r_, c[1] - r_ * 0.86, c[0] + r_, c[1] + r_ * 0.86], outline=(20, 20, 20, 220), width=3)
-    stamp(im, (1150, 640), 'OPERATIONS MAP  1:25 000', rot=-5, size=24)
-    # title plate (safe area: x 252-1348, y 104-948)
-    plate(im, (268, 116, 1040, 318))
+    stamp(im, (1170, 600), 'OPERATIONS MAP  1:25 000', rot=-5, size=24)
+    plate(im, (268, 134, 1040, 330))
     d = ImageDraw.Draw(im)
-    tracked(d, (300, 166), 'SONG MUA VALLEY  /  1968', font(22), (196, 186, 150, 255), 0.22)
-    tracked(d, (298, 250), 'MONSOON VALLEY', TITLE_F(80), (240, 232, 204, 255), 0.02)
-    d.line([(300, 268), (1008, 268)], fill=(196, 186, 150, 150), width=2)
-    tracked(d, (300, 298), 'CONQUEST   5 FLAGS   400 TICKETS   HOLD 3 TO BLEED THE ENEMY', font(17), (160, 200, 150, 255), 0.10)
-    # role strip
-    x0, y0, cw = 268, 716, 352
-    plate(im, (x0, y0, x0 + cw * 3 + 24, 936))
+    tracked(d, (300, 182), 'SONG MUA VALLEY  /  1968', font(22), KHAKI + (255,), 0.22)
+    tracked(d, (298, 264), 'MONSOON VALLEY', TITLE_F(80), CREAM + (255,), 0.02)
+    d.line([(300, 282), (1008, 282)], fill=KHAKI + (150,), width=2)
+    tracked(d, (300, 312), 'CONQUEST   5 FLAGS   %d TICKETS A SIDE   %d-MINUTE ROUNDS' % (F['tickets'], F['round_min']), font(17), GREEN + (255,), 0.10)
+    # how a round runs: four steps
+    nb = '\u00a0'                                              # no break inside "15 s"
+    steps = [('PREP', '%d%ss in the briefing room. MOUSE1 / MOUSE2 picks your class, R your deploy point. Flags are locked.' % (F['prep'], nb)),
+             ('WAVES', 'The battle opens for both sides at once. The dead redeploy together in waves every %d-%d%ss.' % (F['wave_min'], F['wave_cap'], nb)),
+             ('CAPTURE', 'Stand in the ring on foot: %d%ss alone, faster with up to%s%d. Bridge and Temple need%s%d men. An enemy inside freezes it.'
+              % (F['cap_s'], nb, nb, F['cap_max'], nb, F['need'])),
+             ('TICKETS', '%d a side, a death costs %d. Hold %d of 5 flags and the enemy bleeds. 0 tickets or %d%sminutes ends it.'
+              % (F['tickets'], F['death'], F['bleed_flags'], F['round_min'], nb))]
+    x0, y0, x1, y1 = 268, 628, 1340, 936; cw = (x1 - x0 - 24) / 4
+    plate(im, (x0, y0, x1, y1))
     d = ImageDraw.Draw(im)
-    for i, (name, col, lines) in enumerate(ROLE_TXT):
-        x = x0 + 26 + i * cw
-        if i: d.line([(x - 16, y0 + 22), (x - 16, 936 - 22)], fill=(196, 186, 150, 90), width=1)
-        tracked(d, (x, y0 + 50), name, TITLE_F(30), col + (255,), 0.12)
-        tracked(d, (x + cw - 46, y0 + 50), '!' + name.lower(), font(16, weight='Regular'), (150, 156, 132, 255), 0.04, 'r')
-        y = y0 + 84
-        for ln in lines:
-            d.rectangle((x, y - 9, x + 5, y - 4), fill=col + (255,))
-            y = wrap(d, (x + 14, y), ln, font(17, weight='Regular'), (226, 220, 198, 255), cw - 62) + 5
+    tracked(d, (x0 + 28, y0 + 44), 'HOW A ROUND RUNS', font(18), AMBER + (255,), 0.20)
+    d.line([(x0 + 28, y0 + 58), (x1 - 28, y0 + 58)], fill=KHAKI + (90,), width=1)
+    for i, (name, txt) in enumerate(steps):
+        x = x0 + 28 + i * cw
+        if i: d.line([(x - 14, y0 + 78), (x - 14, y1 - 24)], fill=KHAKI + (90,), width=1)
+        numdisc(d, x, y0 + 76, i + 1, r=19)
+        tracked(d, (x + 50, y0 + 108), name, TITLE_F(28), CREAM + (255,), 0.08)
+        wrap(d, (x, y0 + 154), txt, REG_F(19), BODY + (255,), cw - 26, lead=1.36)
     return im.convert('RGB')
 
 
-def slide_flags():
-    W, H = loading.W, loading.H
-    upp = 2 * BOARD_EXT / W
-    v = R.View(-BOARD_EXT, 540 * upp, upp, W, H)
-    sat, _ = R.render_sat(v, ss=1, labels=False, grid=False, dim_outside=False, flag_badges=True, label_scale=1.9)
-    a = np.asarray(sat, np.float32) / 255.0
+# ---------------------------------------------------------------- slide 2: classes and the pilot kit
+CLASS_ROWS = [  # label, US, PAVN, note (each name is checked against src/ in facts())
+    ('RIFLEMAN', 'M16A1', 'AK-47', 'Take and hold the flags'),
+    ('ASSAULT', 'XM177E2', 'K-50M', 'Carbine free, smoke: clear the flag'),
+    ('SUPPORT MG', 'M60', 'RPD', 'Crouch and stand still: bipod +20 %'),
+    ('SNIPER', 'M21', 'MOSIN PU', 'Pick off MGs, RTOs and gunners'),
+    ('RTO', 'M16A1', 'AK-47', 'Smoke. Hold E on far ground: fire mission'),
+    ('ANTI-TANK', 'M79', 'RPG-7', 'Launcher for helicopters and guns'),
+]
+
+
+def slide_classes(F):
+    upp = 5.0
+    cx, cy = -2000.0, 1700.0                                  # the camp's tunnels, the village and the paddies behind the table
+    v = R.View(cx - 960 * upp, cy + 540 * upp, upp, loading.W, loading.H)
+    im = table_light(R.render_topo(v, ss=1, label_scale=2.4, grid_labels=False, age=1.0), cx=0.55, cy=0.5, strength=0.7)
+    im = darken(im, 0.8)
+    title_plate(im, (268, 134, 1040, 282), 'CLASSES AND PILOTS', 'BRIEFING ROOM: MOUSE1 / MOUSE2 PICKS A CLASS   OR   !class <name>')
+    x0, y0, x1, y1 = 268, 304, 1340, 900
+    plate(im, (x0, y0, x1, y1))
+    d = ImageDraw.Draw(im)
+    cols = [x0 + 30, x0 + 262, x0 + 432, x0 + 600]
+    hy = y0 + 46
+    for x, h, col in zip(cols, ('CLASS', 'US', 'PAVN', 'ON THE GROUND'), (AMBER, R.CT_COL, R.T_COL, AMBER)):
+        tracked(d, (x, hy), h, font(17), col + (255,), 0.18)
+    d.line([(x0 + 28, hy + 14), (x1 - 28, hy + 14)], fill=KHAKI + (120,), width=1)
+    rh = 60; y = hy + 56
+    for i, (lab, us, pavn, note) in enumerate(CLASS_ROWS):
+        if i % 2 == 0:
+            lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).rectangle((x0 + 22, y - 38, x1 - 22, y + 18), fill=(255, 255, 230, 13))
+            im.alpha_composite(lay); d = ImageDraw.Draw(im)
+        tracked(d, (cols[0], y), lab, TITLE_F(26), CREAM + (255,), 0.06)
+        d.text((cols[1], y), us, font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
+        d.text((cols[2], y), pavn, font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
+        d.text((cols[3], y), note, font=REG_F(21), fill=BODY + (255,), anchor='ls')
+        y += rh
+    # the pilot row, set apart
+    y += 10
+    d.line([(x0 + 28, y - 40), (x1 - 28, y - 40)], fill=KHAKI + (120,), width=1)
+    tracked(d, (cols[0], y), 'PILOT', TITLE_F(26), GREEN + (255,), 0.06)
+    d.text((cols[0] + 104, y), '!air', font=REG_F(18), fill=DIM + (255,), anchor='ls')
+    d.text((cols[1], y), 'FIVE-SEVEN', font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
+    d.text((cols[2], y), 'TEC-9', font=SEMI_F(22), fill=BODY + (255,), anchor='ls')
+    d.text((cols[3], y), '+ a medi-shot.  Flies the Apache / Mi-8TV', font=REG_F(21), fill=BODY + (255,), anchor='ls')
+    y += 58
+    d.line([(x0 + 28, y - 30), (x1 - 28, y - 30)], fill=KHAKI + (90,), width=1)
+    for ln in ('Every class carries its side\'s pistol: M1911A1 (US), TT-33 (PAVN).',
+               'Per side: one ASSAULT, SUPPORT MG or ANTI-TANK per 4 men, one RTO per 6, one SNIPER per 8.'):
+        d.text((cols[0], y), ln, font=REG_F(19), fill=(176, 180, 156, 255), anchor='ls'); y += 29
+    return im.convert('RGB')
+
+
+# ---------------------------------------------------------------- slide 3: flying
+def sight(im, cx, cy):
+    """a schematic of the pilot's helmet sight (our own drawing of the parts docs/HUD.md lists), about 420 x 440 px round (cx, cy)"""
+    G = (120, 232, 140); lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    g = G + (235,); gd = G + (150,); f13 = SEMI_F(14); f22 = TITLE_F(24); redc = (236, 60, 46, 255)
+    # warning lamp
+    d.rectangle((cx - 66, cy - 206, cx + 66, cy - 180), fill=(200, 52, 40, 235))
+    d.text((cx, cy - 193), 'LOW RPM', font=TITLE_F(17), fill=(255, 236, 226, 255), anchor='mm')
+    # bank scale: an arc over the top with ticks, the pointer under it
+    R_, oy = 170, cy + 44
+    d.arc((cx - R_, oy - R_, cx + R_, oy + R_), 232, 308, fill=g, width=2)
+    for a in (235, 250, 260, 270, 280, 290, 305):
+        L = 14 if a in (235, 270, 305) else 8
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        d.line([(cx + ca * R_, oy + sa * R_), (cx + ca * (R_ + L), oy + sa * (R_ + L))], fill=g, width=2)
+    d.polygon([(cx, oy - R_ + 4), (cx - 8, oy - R_ + 18), (cx + 8, oy - R_ + 18)], fill=g)
+    # one pitch rung above, the horizon line, boresight and flight-path marker
+    yy = cy - 66
+    for sgn in (-1, 1):
+        d.line([(cx + sgn * 34, yy), (cx + sgn * 96, yy)], fill=gd, width=2); d.line([(cx + sgn * 96, yy), (cx + sgn * 96, yy + 8)], fill=gd, width=2)
+        d.text((cx + sgn * 112, yy), '10', font=f13, fill=gd, anchor='mm')
+        d.line([(cx + sgn * 40, cy), (cx + sgn * 112, cy)], fill=g, width=2)
+    d.line([(cx - 14, cy), (cx + 14, cy)], fill=g, width=2); d.line([(cx, cy - 14), (cx, cy + 14)], fill=g, width=2)
+    d.ellipse((cx - 24, cy + 20, cx - 10, cy + 34), outline=g, width=2)
+    d.line([(cx - 36, cy + 27), (cx - 24, cy + 27)], fill=g, width=2); d.line([(cx - 10, cy + 27), (cx + 2, cy + 27)], fill=g, width=2)
+    # IAS and radar altitude
+    for bx, lab, val, sub in ((cx - 202, 'IAS KM/H', '118', ''), (cx + 122, 'RALT M', '42', '+2.4 M/S')):
+        d.text((bx + 1, cy - 46), lab, font=f13, fill=g, anchor='ls')
+        d.rectangle((bx, cy - 40, bx + 80, cy + 2), outline=g, width=2)
+        d.text((bx + 40, cy - 19), val, font=f22, fill=(236, 240, 226, 255), anchor='mm')
+        if sub: d.text((bx + 80, cy + 24), sub, font=f13, fill=g, anchor='rs')
+    # a lock on a helicopter low and right of the nose
+    tx, ty = cx + 82, cy + 56
+    d.rectangle((tx - 22, ty - 22, tx + 22, ty + 22), outline=redc, width=3)
+    d.polygon([(tx, ty - 11), (tx + 11, ty), (tx, ty + 11), (tx - 11, ty)], outline=redc, width=2)
+    d.rectangle((tx - 60, ty + 30, tx + 60, ty + 54), fill=(176, 36, 28, 235))
+    d.text((tx, ty + 42), 'LOCK - FIRE', font=TITLE_F(15), fill=(255, 238, 228, 255), anchor='mm')
+    # torque / rotor rpm / collective
+    for i, (lab, v_) in enumerate((('TQ', 0.82), ('NR', 0.97), ('COL', 0.6))):
+        bx, by = cx - 200 + i * 30, cy + 66
+        d.rectangle((bx, by, bx + 16, by + 106), outline=g, width=2)
+        d.rectangle((bx + 4, by + 102 - 98 * v_, bx + 12, by + 102), fill=gd)
+        d.text((bx + 8, by + 126), lab, font=f13, fill=g, anchor='ms')
+    # slip ball, the two lamps, the airframe bar and weapons line
+    d.rounded_rectangle((cx - 50, cy + 142, cx + 30, cy + 160), 9, outline=g, width=2); d.ellipse((cx - 18, cy + 143, cx - 2, cy + 159), fill=g)
+    d.rounded_rectangle((cx + 54, cy + 128, cx + 206, cy + 154), 3, outline=gd, width=2)
+    d.text((cx + 130, cy + 142), '[R] HOVER HOLD', font=f13, fill=gd, anchor='mm')
+    d.rounded_rectangle((cx + 54, cy + 162, cx + 206, cy + 188), 3, outline=g, width=2)
+    d.text((cx + 130, cy + 176), '[F] VIEW COCKPIT', font=f13, fill=g, anchor='mm')
+    d.text((cx - 202, cy + 224), 'AIRFRAME', font=f13, fill=g, anchor='ls')
+    for k in range(10):
+        x = cx - 128 + k * 15; d.rectangle((x, cy + 212, x + 11, cy + 224), fill=(G + (220,)) if k < 7 else None, outline=gd, width=1)
+    d.text((cx + 206, cy + 224), 'MSL 4', font=SEMI_F(16), fill=g, anchor='rs')
+    im.alpha_composite(lay)
+
+
+CTRL_ROWS = [
+    ('SPACE / CTRL', 'collective up / down: it stays put'),
+    ('W / S', 'nose down / up: trim holds it'),
+    ('A / D', 'bank: the SAS levels you'),
+    ('MOUSE', 'pedals: the nose follows your view'),
+    ('SHIFT', 'held: free look'),
+    ('R', 'hover hold on / off'),
+    ('F', 'cockpit / chase view'),
+    ('MOUSE1', 'rockets along the nose'),
+    ('MOUSE2', 'gun: Mi-8 nose, Apache chin (no gunner)'),
+    ('SHIFT + MOUSE1', 'guided missile at a LOCK'),
+    ('2x SHIFT', 'MSL ARMED: MOUSE1 = command-guided'),
+]
+
+
+def slide_flying(F):
+    upp = 4.2
+    cx, cy = LY.CT_BASE[0] - 900, LY.CT_BASE[1] + 500      # the firebase pads under the plates
+    v = R.View(cx - 960 * upp, cy + 540 * upp, upp, loading.W, loading.H)
+    im = table_light(R.render_topo(v, ss=1, label_scale=2.2, grid_labels=False, age=1.0), cx=0.62, cy=0.5, strength=0.7)
+    im = darken(im, 0.78)
+    title_plate(im, (268, 134, 1340, 266), 'FLYING',
+                'ONE A SIDE:  US AH-64 APACHE  /  PAVN Mi-8TV,  EACH WITH A GUN, ROCKETS AND %d GUIDED MISSILES' % F['msl'])
+    # the keys
+    x0, y0, x1, y1 = 268, 290, 878, 936
+    plate(im, (x0, y0, x1, y1))
+    d = ImageDraw.Draw(im)
+    tracked(d, (x0 + 28, y0 + 42), 'PILOT KEYS  (SIMULATED FLIGHT)', font(17), AMBER + (255,), 0.16)
+    d.line([(x0 + 28, y0 + 56), (x1 - 28, y0 + 56)], fill=KHAKI + (90,), width=1)
+    y = y0 + 88
+    for k, txt in CTRL_ROWS:
+        keys(d, x0 + 28, y, k)
+        d.text((x0 + 214, y + 1), txt, font=REG_F(20), fill=BODY + (255,), anchor='lm')
+        y += 42
+    d.line([(x0 + 28, y - 14), (x1 - 28, y - 14)], fill=KHAKI + (90,), width=1)
+    y += 14
+    notes = ['LOCK: an enemy helicopter in the sight, nose within %d°.' % F['gate'],
+             'Engine out: collective down, flare to land.',
+             'Your pad repairs and re-arms. Lost: back in %d s.' % F['respawn']]
+    for ln in notes:
+        d.text((x0 + 28, y), ln, font=REG_F(19), fill=GREEN + (255,), anchor='ls'); y += 28
+    # the helmet sight
+    sx0, sy0, sx1, sy1 = 896, 290, 1340, 936
+    plate(im, (sx0, sy0, sx1, sy1), fill=(14, 20, 16, 236))
+    d = ImageDraw.Draw(im)
+    tracked(d, (sx0 + 28, sy0 + 42), 'HELMET SIGHT', font(17), AMBER + (255,), 0.16)
+    d.line([(sx0 + 28, sy0 + 56), (sx1 - 28, sy0 + 56)], fill=KHAKI + (90,), width=1)
+    sight(im, (sx0 + sx1) / 2, sy0 + 272)
+    d = ImageDraw.Draw(im)
+    y = sy0 + 532
+    d.line([(sx0 + 28, y - 26), (sx1 - 28, y - 26)], fill=KHAKI + (90,), width=1)
+    for col, ln in ((BODY, 'Airspeed, radar altitude, torque, rotor'), (BODY, 'rpm, collective and warning lamps.'),
+                    (AMBER, 'Amber diamond: MSL SEEKING.'), ((240, 106, 90), 'Red box: LOCK - FIRE.'),
+                    (BODY, 'Locked on you: MSL LOCK / MISSILE.')):
+        d.text((sx0 + 28, y), ln, font=REG_F(18), fill=col + (255,), anchor='ls'); y += 25
+    return im.convert('RGB')
+
+
+# ---------------------------------------------------------------- slide 4: the ground
+def dashed(d, pts, col, width, dash=16, gap=10):
+    """a dashed polyline through pixel points"""
+    left = float(dash); on = True                              # what is left of the current dash or gap
+    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
+        L = math.hypot(bx - ax, by - ay); t = 0.0
+        while L - t > 1e-6:
+            step = min(left, L - t); t1 = t + step
+            if on: d.line([(ax + (bx - ax) * t / L, ay + (by - ay) * t / L), (ax + (bx - ax) * t1 / L, ay + (by - ay) * t1 / L)], fill=col, width=width)
+            left -= step; t = t1
+            if left <= 1e-6: on = not on; left = float(dash if on else gap)
+
+
+def aid_cross(d, c, s=13):
+    x, y = c
+    d.rounded_rectangle((x - s - 4, y - s - 4, x + s + 4, y + s + 4), 4, fill=(244, 238, 222, 245), outline=(30, 30, 30, 255), width=2)
+    d.rectangle((x - s + 2, y - 4, x + s - 2, y + 4), fill=(196, 30, 30, 255)); d.rectangle((x - 4, y - s + 2, x + 4, y + s - 2), fill=(196, 30, 30, 255))
+
+
+def slide_ground(F):
+    # framed on the fighting ground (bases, tunnels and the sap inside the safe area); the right edge, beyond the 12 800-u square,
+    # fades to dark (it only shows under CS2's column at 16:9)
+    upp = 7.8
+    v = R.View(-4400 - SAFE[0] * upp, 3300 + SAFE[1] * upp, upp, loading.W, loading.H); px = v.px
+    sat, _ = R.render_sat(v, ss=1, labels=False, grid=False, dim_outside=False, flag_badges=True, label_scale=1.6)
+    a = np.asarray(sat.convert('RGB'), np.float32) / 255.0
     h, w = a.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]
-    # dusk grade: warm low sun from the west, haze, dark frame
     a = a * np.array([1.06, 0.98, 0.84]) + np.array([0.05, 0.035, 0.0])
-    r = np.hypot((xx - w * 0.44) / (w * 0.66), (yy - h * 0.5) / (h * 0.80))
-    a *= np.clip(1.08 - 0.62 * r ** 1.8, 0.14, 1.08)[..., None]
+    r = np.hypot((xx - 800) / (w * 0.62), (yy - h * 0.5) / (h * 0.80))
+    a *= np.clip(1.04 - 0.62 * r ** 1.8, 0.14, 1.04)[..., None] * 0.9
+    a *= np.clip(1.0 - (xx - 1480) / 260.0, 0.25, 1.0)[..., None]          # fade out toward CS2's column / the raster's edge
     im = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8)).convert('RGBA')
-    d = ImageDraw.Draw(im); px = v.px
+    # the 16 x 16 grid (800 u squares): the minimap's and !pos's
+    lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+    sq = 2 * BOARD_EXT / 16
+    for k in range(17):
+        X = px(-BOARD_EXT + k * sq, 0)[0]; Y = px(0, BOARD_EXT - k * sq)[1]
+        dl.line([(X, 0), (X, h)], fill=(250, 244, 220, 64), width=1); dl.line([(0, Y), (w, Y)], fill=(250, 244, 220, 64), width=1)
+    im.alpha_composite(lay)
+    # tunnels and the sap
+    lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+    tcol, ccol = (238, 128, 64), (120, 178, 255)
+    for sysd in LY.TUNNEL_SYSTEMS:
+        col = tcol if sysd['team'] == 't' else ccol
+        for g in sysd['galleries']:
+            P = [px(*p) for p in g]
+            dashed(dl, P, (0, 0, 0, 210), 9); dashed(dl, P, col + (255,), 5)
+        for p in sysd['portals']:
+            c = px(*p); dl.rectangle((c[0] - 7, c[1] - 7, c[0] + 7, c[1] + 7), fill=col + (255,), outline=(0, 0, 0, 255), width=2)
+        if sysd.get('chamber'):
+            c = px(*sysd['chamber']); dl.ellipse((c[0] - 10, c[1] - 10, c[0] + 10, c[1] + 10), fill=(0, 0, 0, 160), outline=col + (255,), width=3)
+    im.alpha_composite(lay)
+    d = ImageDraw.Draw(im)
+    # aid stations (the crate of LAYOUT.aid in out/layout.json, written by make_map)
+    try: aid = json.load(open(os.path.join(HERE, '..', 'out', 'layout.json')))['aid']
+    except Exception: aid = {}
+    for l, pd in sorted(aid.items()):
+        c = px(pd['pos'][0], pd['pos'][1]); aid_cross(d, c, 9)
+    # flag names: a plate at a set offset from the badge, kept inside the safe area
+    off = {'a': (0, 70), 'b': (150, 60), 'c': (0, 72), 'd': (0, -70), 'e': (-170, 0)}
     for l, name, (fx, fy) in LY.FLAGS:
-        c = px(fx, fy)
-        up = l in ('c', 'd', 'b')
-        yy_ = c[1] - 78 if up else c[1] + 92
-        f = TITLE_F(26); wd = f.getlength(name.upper()) * 1.14 + 24
+        c = px(fx, fy); ox, oy = off.get(l, (0, 70))
+        f = TITLE_F(23); txt = l.upper() + '  ' + name.upper(); wd = f.getlength(txt) * 1.12 + 26
+        xc = min(max(c[0] + ox, SAFE[0] + wd / 2 + 6), SAFE[2] - wd / 2 - 6); yc = c[1] + oy
         lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
-        dl.rounded_rectangle((c[0] - wd / 2, yy_ - 28, c[0] + wd / 2, yy_ + 10), 4, fill=(18, 22, 16, 205))
+        dl.rounded_rectangle((xc - wd / 2, yc - 18, xc + wd / 2, yc + 18), 4, fill=(18, 22, 16, 220), outline=KHAKI + (160,), width=1)
         im.alpha_composite(lay); d = ImageDraw.Draw(im)
-        tracked(d, (c[0], yy_), name.upper(), f, (240, 232, 204, 255), 0.10, 'm')
-    for cen, name, col, dy in ((LY.CT_BASE, 'US FIREBASE', R.CT_COL, -160), (LY.T_BASE, 'PAVN CAMP', R.T_COL, 150)):
-        c = px(cen[0], cen[1]); f = TITLE_F(24)
-        tracked(d, (c[0] + 2, c[1] + dy + 2), name, f, (0, 0, 0, 220), 0.14, 'm'); tracked(d, (c[0], c[1] + dy), name, f, col + (255,), 0.14, 'm')
-    plate(im, (268, 116, 800, 262))
+        tracked(d, (xc, yc + 8), txt, f, CREAM + (255,), 0.08, 'm')
+    for cen, name, col, o in ((LY.CT_BASE, 'US FIREBASE', R.CT_COL, (-130, -118)), (LY.T_BASE, 'PAVN CAMP', R.T_COL, (40, 150))):
+        c = px(cen[0], cen[1]); f = TITLE_F(22); x_, y_ = c[0] + o[0], c[1] + o[1]
+        tracked(d, (x_ + 2, y_ + 2), name, f, (0, 0, 0, 230), 0.14, 'm'); tracked(d, (x_, y_), name, f, col + (255,), 0.14, 'm')
+    # grid letters / numbers along the safe edges
+    fg = TITLE_F(16)
+    for k in range(16):
+        X = px(-BOARD_EXT + (k + 0.5) * sq, 0)[0]
+        if SAFE[0] + 40 < X < SAFE[2] - 14:
+            d.rounded_rectangle((X - 12, SAFE[1] + 4, X + 12, SAFE[1] + 28), 3, fill=(18, 22, 16, 210))
+            d.text((X, SAFE[1] + 16), chr(65 + k), font=fg, fill=CREAM + (255,), anchor='mm')
+        Y = px(0, BOARD_EXT - (k + 0.5) * sq)[1]
+        if SAFE[1] + 40 < Y < SAFE[3] - 14:
+            d.rounded_rectangle((SAFE[0] + 4, Y - 12, SAFE[0] + 34, Y + 12), 3, fill=(18, 22, 16, 210))
+            d.text((SAFE[0] + 19, Y), str(k + 1), font=fg, fill=CREAM + (255,), anchor='mm')
+    # title (top right) and the legend (left, between the tunnels and the paddies)
+    plate(im, (930, 150, 1340, 262))
     d = ImageDraw.Draw(im)
-    tracked(d, (298, 196), 'FIVE FLAGS', TITLE_F(64), (240, 232, 204, 255), 0.04)
-    tracked(d, (300, 236), 'HOLD THREE AND THE ENEMY BLEEDS TICKETS', font(17), (160, 200, 150, 255), 0.10)
-    plate(im, (268, 838, 1316, 936))
+    tracked(d, (956, 214), 'THE GROUND', TITLE_F(52), CREAM + (255,), 0.04)
+    tracked(d, (958, 244), 'FLAGS, AID, TUNNELS, GRID', font(16), GREEN + (255,), 0.12)
+    x0, y0, x1, y1 = 300, 376, 664, 696
+    plate(im, (x0, y0, x1, y1))
     d = ImageDraw.Draw(im)
-    x = 296
-    for key, txt in (('E', 'kit rack  /  board a helicopter  /  man a gun'), ('HOLD E', 'mark a fire mission'), ('R', 'next deploy point')):
-        f = TITLE_F(20); kw = f.getlength(key) + 22
-        d.rounded_rectangle((x, 872, x + kw, 906), 5, outline=(240, 232, 204, 255), width=2)
-        d.text((x + kw / 2, 890), key, font=f, fill=(240, 232, 204, 255), anchor='mm')
-        x += kw + 12
-        d.text((x, 890), txt, font=font(18, weight='Regular'), fill=(214, 208, 186, 255), anchor='lm')
-        x += font(18, weight='Regular').getlength(txt) + 34
-    return im.convert('RGB')
-
-
-def slide_fire():
-    """the fire-mission loop on a close-up of the map"""
-    W, H = loading.W, loading.H
-    upp = 3.6
-    v = R.View(-1650 - 800 * upp + 1650, 300 + 540 * upp, upp, W, H)
-    im = table_light(R.render_topo(v, ss=1, label_scale=2.6, grid_labels=False, age=1.0), cx=0.5, cy=0.5, strength=0.55)
-    px = v.px; d = ImageDraw.Draw(im)
-    # a plotted mission: target cross, 50 % circle, the gun-target line running off toward the firebase
-    tgt = (LY.FLAGS[1][2][0] + 520, LY.FLAGS[1][2][1] + 760)
-    c = px(*tgt); g = px(*LY.firebase()['guns'][0])
-    red = (186, 40, 30, 235)
-    d.line([c, g], fill=(30, 30, 30, 200), width=3)
-    for r_ in (46, 96): d.ellipse([c[0] - r_, c[1] - r_, c[0] + r_, c[1] + r_], outline=red, width=5)
-    for a_ in range(4):
-        ang = a_ * math.pi / 2; d.line([(c[0] + 30 * math.cos(ang), c[1] + 30 * math.sin(ang)), (c[0] + 130 * math.cos(ang), c[1] + 130 * math.sin(ang))], fill=red, width=5)
-    f = font(26); d.text((c[0] + 112, c[1] - 96), 'MSN 2   GRID %s' % grid_ref(*tgt), font=f, fill=(150, 30, 24, 255), anchor='ls')
-    plate(im, (268, 116, 880, 262))
-    d = ImageDraw.Draw(im)
-    tracked(d, (298, 196), 'FIRE MISSION', TITLE_F(64), (240, 232, 204, 255), 0.04)
-    tracked(d, (300, 236), 'THE FIELD CALLS IT.  THE BATTERY ANSWERS.', font(17), (240, 176, 84, 255), 0.10)
-    steps = [('1', 'MARK', 'Infantry: hold USE on open ground beyond 10 m.'), ('2', 'LAY', 'Crew: pick the mark on the board, MOUSE1 locks.'),
-             ('3', 'LOAD', 'Round from the rack to the breech. MOUSE2 picks the shell.'), ('4', 'FIRE', 'LAID and LOADED: fire. Two seconds of whistle, then SPLASH.')]
-    x0, y0 = 268, 748; cw = 262
-    plate(im, (x0, y0, x0 + cw * 4 + 24, 936))
-    d = ImageDraw.Draw(im)
-    for i, (n, name, txt) in enumerate(steps):
-        x = x0 + 26 + i * cw
-        d.ellipse((x, y0 + 26, x + 46, y0 + 72), outline=(240, 176, 84, 255), width=3)
-        d.text((x + 23, y0 + 50), n, font=TITLE_F(28), fill=(240, 176, 84, 255), anchor='mm')
-        tracked(d, (x + 60, y0 + 62), name, TITLE_F(34), (240, 232, 204, 255), 0.10)
-        wrap(d, (x, y0 + 110), txt, font(17, weight='Regular'), (226, 220, 198, 255), cw - 40)
+    y = y0 + 44; lx = x0 + 62; fr, fs = REG_F(18), SEMI_F(18)
+    aid_cross(d, (x0 + 34, y - 7), 9)
+    d.text((lx, y), 'AID STATION AT EVERY FLAG', font=fs, fill=CREAM + (255,), anchor='ls'); y += 25
+    for ln in ('a medi-shot every %d s at a flag' % F['aid_cd'], 'you hold, one free on capture'):
+        d.text((lx, y), ln, font=fr, fill=BODY + (255,), anchor='ls'); y += 25
+    y += 8
+    for col, head, rest in ((tcol, 'PAVN TUNNELS', ['from the camp: paddies trail,', 'village road, village yard (C)']),
+                            (ccol, 'US SAP', ['firebase wire to the crash', 'site (E), with fighting positions'])):
+        dashed(d, [(x0 + 20, y - 7), (x0 + 50, y - 7)], col + (255,), 5, 10, 6)
+        d.text((lx, y), head, font=fs, fill=col + (255,), anchor='ls'); y += 25
+        for ln in rest: d.text((lx, y), ln, font=fr, fill=BODY + (255,), anchor='ls'); y += 25
+        y += 8
+    d.text((x0 + 22, y), 'GRID A-P / 1-16: the minimap, !pos', font=fr, fill=GREEN + (255,), anchor='ls')
     return im.convert('RGB')
 
 
@@ -274,9 +549,12 @@ ICON = ('M4 13 H60 V16 H35 V21 H40 C46 21 50 24 52 28 L61 27 L62 20 H64 V33 L52 
 
 
 def slides(out):
-    ims = [slide_title(), slide_flags(), slide_fire()]
-    names = loading.write_slides(out, MAP, ims)
+    F = facts()
+    ims = [slide_round(F), slide_classes(F), slide_flying(F), slide_ground(F)]
+    names = loading.write_slides(out, MAP, ims, css_check='--css-check' in sys.argv)
     od = os.path.join(HERE, '..', 'out', 'slides'); os.makedirs(od, exist_ok=True)
+    for f in os.listdir(od):                                     # no stale overlay previews from a longer set
+        if f.startswith(MAP) and f.endswith('.png'): os.remove(os.path.join(od, f))
     for n, im in zip(names, ims):
         loading.cs2_overlay(im).save(os.path.join(od, n.replace('.png', '_cs2.png')))
         im.save(os.path.join(od, n))
@@ -284,11 +562,95 @@ def slides(out):
     print('loading screen: %d slides (%s), icon %s' % (len(names), ' '.join(names), p))
 
 
+# ---------------------------------------------------------------- Workshop pictures (key art; no converted model art in them)
+def heli_plan(S, heading, blur_rotor=True):
+    """a gunship seen from above, drawn from simple shapes (our own silhouette, nose toward `heading` degrees, 0 = right, + = clockwise).
+    Returns an RGBA square of S px: the airframe dark, the rotor a translucent disc with four blades."""
+    k = 4; N = S * k
+    lay = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    def P(x, y): return (N / 2 + x * N, N / 2 + y * N)
+    body = (18, 22, 18, 255)
+    d.ellipse([P(-0.06, -0.052), P(0.40, 0.052)], fill=body)                                   # fuselage
+    d.ellipse([P(0.20, -0.040), P(0.44, 0.040)], fill=body)                                    # nose / front seat
+    for s_ in (-1, 1):
+        d.ellipse([P(-0.07, s_ * 0.045 - 0.030), P(0.13, s_ * 0.045 + 0.030)], fill=body)      # engines
+        y0, y1 = sorted((s_ * 0.035, s_ * 0.175))
+        d.rectangle([P(0.0, y0), P(0.07, y1)], fill=body)                                       # stub wing
+        for yy in (0.12, 0.165):
+            y0, y1 = sorted((s_ * (yy - 0.018), s_ * (yy + 0.018)))
+            d.rounded_rectangle([P(-0.025, y0), P(0.105, y1)], 6, fill=body)                   # pods
+    d.polygon([P(-0.05, -0.034), P(-0.52, -0.014), P(-0.52, 0.014), P(-0.05, 0.034)], fill=body)    # tail boom
+    d.rectangle([P(-0.48, -0.085), P(-0.43, 0.085)], fill=body)                                 # stabiliser
+    d.rectangle([P(-0.585, 0.022), P(-0.46, 0.034)], fill=body)                                 # tail rotor edge-on
+    d.ellipse([P(-0.02, -0.022), P(0.13, 0.022)], fill=(36, 42, 36, 255))                       # mast fairing
+    rot = Image.new('RGBA', (N, N), (0, 0, 0, 0)); dr = ImageDraw.Draw(rot)
+    rc = P(0.06, 0.0); R_ = 0.47 * N
+    if blur_rotor: dr.ellipse([rc[0] - R_, rc[1] - R_, rc[0] + R_, rc[1] + R_], fill=(18, 22, 18, 70))
+    for a in (24, 114, 204, 294):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a)); wb = 0.014 * N
+        dr.polygon([(rc[0] - sa * wb, rc[1] + ca * wb), (rc[0] + ca * R_ - sa * wb, rc[1] + sa * R_ + ca * wb),
+                    (rc[0] + ca * R_ + sa * wb, rc[1] + sa * R_ - ca * wb), (rc[0] + sa * wb, rc[1] - ca * wb)], fill=(18, 22, 18, 215))
+    dr.ellipse([rc[0] - 0.03 * N, rc[1] - 0.03 * N, rc[0] + 0.03 * N, rc[1] + 0.03 * N], fill=body)
+    lay.alpha_composite(rot)
+    lay = lay.rotate(-heading, resample=Image.BICUBIC)
+    return lay.resize((S, S), Image.LANCZOS)
+
+
+def put_heli(im, xy, S, heading, alt=0.16):
+    """the silhouette with its ground shadow (offset down-right, softer and lighter as it flies higher)"""
+    hl = heli_plan(S, heading)
+    a = np.asarray(hl).copy(); a[..., :3] = 0; a[..., 3] = (a[..., 3] * 0.55).astype(np.uint8)
+    sh = Image.fromarray(a).filter(ImageFilter.GaussianBlur(S * 0.012))
+    x, y = int(xy[0] - S / 2), int(xy[1] - S / 2)
+    im.alpha_composite(sh, (x + int(S * alt * 0.8), y + int(S * alt)))
+    im.alpha_composite(hl, (x, y))
+
+
+def workshop():
+    """out/workshop/mg_monsoon_preview.jpg (1920 x 1080) and mg_monsoon_thumb.jpg (1080 x 1080), each through loading.py workshop
+    (cover, shade, JPEG under 1 MB). The source PNGs stay next to them."""
+    import subprocess
+    od = os.path.join(HERE, '..', 'out', 'workshop'); os.makedirs(od, exist_ok=True)
+    B = dict((l, c) for l, n, c in LY.FLAGS)
+    # preview: the operations map, two gunships crossing it, the title plate in the unshaded middle band
+    v = full_view()
+    im = table_light(R.render_topo(v, ss=1, label_scale=1.7, grid_labels=False, age=1.0), cx=0.5, cy=0.5, strength=0.55)
+    im = darken(im, 0.9); px = v.px
+    blue, red = (38, 84, 190), (190, 44, 34)
+    grease(im, [px(*LY.pol(LY.CT_BASE, 900, 120)), px(3050, -900), px(2900, 200), px(B['d'][0] + 60, B['d'][1] - 430)], blue, 10)
+    grease(im, [px(*LY.pol(LY.T_BASE, 800, -20)), px(-2300, 2800), px(-1300, 2650), px(B['c'][0] - 430, B['c'][1] + 30)], red, 10)
+    put_heli(im, (1500, 300), 720, -150, alt=0.20)
+    put_heli(im, (1730, 830), 300, -140, alt=0.12)
+    plate(im, (150, 420, 1200, 690))
+    d = ImageDraw.Draw(im)
+    tracked(d, (190, 484), 'SONG MUA VALLEY  /  1968', font(28), KHAKI + (255,), 0.22)
+    tracked(d, (186, 600), 'MONSOON VALLEY', TITLE_F(112), CREAM + (255,), 0.02)
+    d.line([(190, 626), (1160, 626)], fill=KHAKI + (150,), width=2)
+    tracked(d, (190, 664), 'CONQUEST  /  5 FLAGS  /  SIMULATED HELICOPTERS  /  GUIDED MISSILES', font(22), GREEN + (255,), 0.08)
+    src = os.path.join(od, 'mg_monsoon_preview_src.png'); im.convert('RGB').save(src)
+    # thumbnail: the middle of the valley, one big gunship, the title stacked large (readable at 200 px)
+    upp = 9.0
+    v = R.View(B['b'][0] - 540 * upp, B['b'][1] + 540 * upp, upp, 1080, 1080)
+    th = table_light(R.render_topo(v, ss=1, label_scale=2.0, grid_labels=False, age=1.0), cx=0.5, cy=0.45, strength=0.55)
+    th = darken(th, 0.88)
+    put_heli(th, (700, 245), 520, -150, alt=0.18)
+    plate(th, (80, 500, 1000, 800))
+    d = ImageDraw.Draw(th)
+    tracked(d, (540, 650), 'MONSOON', TITLE_F(150), CREAM + (255,), 0.04, 'm')
+    tracked(d, (540, 770), 'VALLEY  1968', TITLE_F(96), (226, 206, 150, 255), 0.10, 'm')
+    tsrc = os.path.join(od, 'mg_monsoon_thumb_src.png'); th.convert('RGB').save(tsrc)
+    lp = os.path.join(HERE, 'loading.py')
+    for s_, o, wh in ((src, 'mg_monsoon_preview.jpg', '1920x1080'), (tsrc, 'mg_monsoon_thumb.jpg', '1080x1080')):
+        subprocess.check_call([sys.executable, lp, 'workshop', s_, os.path.join(od, o), wh])
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith('--')]
     out = args[0] if args else os.path.join(HERE, '..', 'out', 'addon')
+    if '--workshop-only' in argv: workshop(); return
     if '--no-board' not in argv: board(out)
     if '--no-slides' not in argv: slides(out)
+    if '--workshop' in argv: workshop()
 
 
 if __name__ == '__main__':

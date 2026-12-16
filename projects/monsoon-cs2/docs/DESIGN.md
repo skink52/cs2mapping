@@ -155,9 +155,17 @@ Infantry extras:
 and torque, rate cyclic with SAS, mouse pedals, autorotation), with a cockpit camera, a helmet sight and aimable guns. Keys and the
 model: [HELI_SIM.md](HELI_SIM.md). `"arcade"` keeps the model described below.
 
+**Overhaul 2 (mv-0.9):** one live helicopter a side (`CONFIG.HELI.PER_SIDE = 1`, back 60 s after a loss): the T Mi-8TV with pods on
+pad 3 and the CT AH-64 on pad 1; the other pads stay as landing / repair spots. Both carry rockets (MOUSE1), a gun (MOUSE2) and 4
+guided missiles (SHIFT + MOUSE1: homing when locked, else steered to the crosshair). The Apache's pilot eye sits just ahead of the
+windscreen. Pilots carry a Five-SeveN (US) / Tec-9 (PAVN) and a medi-shot. Details: [OVERHAUL_2.md](OVERHAUL_2.md),
+[HELI_SIM.md](HELI_SIM.md) "Missiles".
+
 Per team 3 helicopters at the base pads: 2 transports (slicks) and 1 gunship. CT: UH-1H slick, UH-1C gunship (rocket
 pods + nose minigun). T: Mi-8 slick, Mi-8 gunship (rocket pods). All procedural models; main and tail rotors are split
 props spun by the script; skids/wheels, open doors, door guns modelled. 3 pilot slots per team.
+(Overhaul 2: one live helicopter per side, both armed: heli track, docs/HELI_SIM.md. A pilot carries the Five-SeveN (US) / Tec-9 (PAVN)
+and a medi-shot, so he can fight after bailing out.)
 
 Flight model (`CONFIG.HELI`, see the script):
 - Collective: SPACE climbs, CTRL (DUCK) descends: a target vertical speed (+-380 u/s) eased in 0.4 s. Nothing pressed = hold
@@ -241,6 +249,12 @@ at you.
   deploy countdown), or aboard a friendly slick waiting at the pad with a free seat.
 - The HUD objective bar (top centre, under CS2's round timer) shows A..E ownership, capture progress and both tickets.
 - Round start: the prep phase in the lobby with the briefing card; helicopters and guns reset.
+- **Aid stations** (overhaul 2): a medi-shot crate at every flag, for the side holding it: one medi-shot per player every 60 s (picked up by
+  walking to the crate), one free for each man who takes the flag, and pilots deploy with one. Bots standing hurt in a flag circle their side holds
+  are healed there on the same cooldown (`CONFIG.AID`, docs/SCRIPT.md "Overhaul 2").
+- **Emplaced guns and flags** (overhaul 2): a gun either side can take that stands at a flag (the bridge M2 at B, the temple DShK at D)
+  belongs to the flag's holder (either side while it is neutral); a base gun keeps full damage on men to 45 m and falls to a quarter at 75 m (air targets always full),
+  so the uncontestable firebase guns defend the base and the sky over it, not the capture zones (`MOUNT.FLAG_TIE`, `MOUNT.BASE_FALLOFF`).
 - Chat (overhaul 1): `say` is server-wide, so nothing per player goes to chat any more (help, hints, `!pos`, the armory list go to the
   HUD; captures to the announcement panel); chat is the fallback only for a player whose HUD is not up, rate-limited.
 
@@ -287,6 +301,8 @@ mg_trenchwarfare did, everything else synthesised (rotor slap, turbine, howitzer
 GMod ports already converted in `create/playermodels` (local/server use; author permission needed before the Workshop):
 T `nva_soldier`, `vietcong_soldier`; CT `soldier2_woodland`, `us`. Applied as mg_trenchwarfare's uniforms (`CONFIG.UNIFORMS`,
 `!uniform` opt-out, cache props). If first-person issues appear, `UNIFORMS_ON false` falls back to stock agents.
+Overhaul 2: per side and class skins (`CONFIG.SKINS`, skins track) with a PILOT list for aircrew; the four uniforms are the fallback.
+Every skin model needs a cache prop (or a `LAYOUT.precache` entry) so the map loads it before `SetModel`.
 
 ## 5. Terrain and world construction (tools/make_map.py)
 

@@ -314,6 +314,12 @@ function uiHas(name) {
   if (name === "drawSight") return typeof drawSight === "function";
   // @ts-ignore
   if (name === "drawEnd") return typeof drawEnd === "function";
+  // @ts-ignore (overhaul 2 hud API)
+  if (name === "classPopup") return typeof classPopup === "function";
+  // @ts-ignore
+  if (name === "aidState") return typeof aidState === "function";
+  // @ts-ignore
+  if (name === "missileState") return typeof missileState === "function";
   return false;
 }
 // a big centre announcement for p (null = every human); kind: cap_t cap_ct lost_t lost_ct round warn info
@@ -336,6 +342,34 @@ function uiHelp(p, title, lines, footer, secs) {
     try { helpPopup(p, title, lines, footer, secs); return; } catch (e) { logErr("helpPopup", e); }
   }
   info(p, title, lines, footer, secs);
+}
+// the class popup (overhaul 2, playtest feedback 6: the class card was cut off at the top right): bottom centre, never clipped. Without
+// classPopup in the build: the help popup (5 lines), then the info card
+function uiClass(p, title, lines, footer, secs) {
+  if (p.bot || !hudReady(p)) return;
+  const s = secs || CONFIG.GAME.CLASS_POPUP_SECS || 6;
+  if (uiHas("classPopup")) {
+    // @ts-ignore
+    try { classPopup(p, title, lines, footer, s); return; } catch (e) { logErr("classPopup", e); }
+  }
+  uiHelp(p, title, lines.slice(0, 5), footer, s);
+}
+// the aid station indicator (overhaul 2): seconds to the next medi-shot, 0 = ready. Nothing without aidState in the build
+function uiAid(p, secs) {
+  if (p.bot || !uiHas("aidState")) return;
+  // @ts-ignore
+  try { aidState(p, secs | 0); } catch (e) { logErr("aidState", e); }
+}
+// the missile seeker / lock cue (overhaul 2): s = { state: "off"|"seek"|"lock", pip }. Sent only on a change of state or every few ticks
+// while it is up (missileState clears itself after MSL_STALE s), and after drawSight (it projects from the camera drawSight stored)
+function uiMissile(p, s) {
+  if (p.bot || !uiHas("missileState")) return;
+  const st = s && s.state || "off";
+  if (st === "off" && p.mslSent === "off") return;
+  if (st !== "off" && st === p.mslSent && TNOW - (p.mslSentAt || 0) < 0.045) return;
+  p.mslSent = st; p.mslSentAt = TNOW;
+  // @ts-ignore
+  try { missileState(p, s); } catch (e) { logErr("missileState", e); }
 }
 // the shared gun sight (xhair off / show / hot / limit, the camera pose it is projected from, the pips); p.sightOn remembers it is up
 function uiSight(p, s) {

@@ -29,6 +29,10 @@ options:
   --allow-outside CLS / --allow-nosize CLS / --allow-valign   relax a rule for panels with class CLS (repeatable)
   --glyph-class g%d   class pattern the "glyphs" state key sets on each character panel
   --css-allow PROP    a css property seen to load in CS2 that the lint does not list yet (repeatable); --no-css-lint skips the lint
+  --text-fit          also fail a shown Label whose state text is wider than its box (letter-spacing counted) or whose font is
+                      taller than the box: Panorama cuts such a line off (mg_monsoon's class card, playtest 16 Dec 2026). Measured in
+                      the --label-font for its family, else the bold stand-in (Arial Bold / DejaVu Sans Condensed Bold), which runs
+                      wider than Stratum2, so a pass here has some room in game. TEXT_FIT_SLACK px of overhang is allowed.
   --label-font "Family=file.ttf"   draw Labels whose font-family starts with Family in that font (repeatable); without it a bold sans
                       stands in, so a Label preview shows the layout, not the look. Labels are drawn upper-cased when the css says so,
                       with their text-shadow as a glow, and clipped to their own box like Panorama clips them.
@@ -529,12 +533,32 @@ class Hud:
         return img
 
     def check(self, W, state_name='', chat_top=600):
-        """layout rules (collected while laying out) and CS2's own HUD zones"""
+        """layout rules (collected while laying out), CS2's own HUD zones, and with --text-fit the Labels' text against their boxes"""
         items = self.layout(W)
         zone_check(self, items, W, state_name, chat_top)
+        if self.opts.get('text_fit'): text_fit(self, items, state_name)
 
 
 # ---------------------------------------------------------------- CS2's own HUD: ours keeps out of its places
+TEXT_FIT_SLACK = 2
+
+
+def text_fit(hud, items, state=''):
+    """shown Labels whose text is wider than their box, or whose font is taller than it (--text-fit)"""
+    for (k, x, y, w, h, bw, op, st) in items:
+        if k.tag != 'Label' or not k.text or op <= 0.01: continue
+        size = int(pxv(st.get('font-size', '18px'), 0) or 18)
+        f = label_font(st.get('font-family'), size)
+        s = k.text.upper() if st.get('text-transform') == 'uppercase' else k.text
+        ls = pxv(st.get('letter-spacing', '0px'), 0) or 0
+        tw = f.getlength(s) + ls * max(0, len(s) - 1)
+        nm = k.id or '.'.join(sorted(k.base))
+        if tw > w - 2 * bw + TEXT_FIT_SLACK:
+            hud.problems.append('%s: Label %s is cut off: "%s" needs %d px, its box is %d' % (state or 'layout', nm, s, tw, w - 2 * bw))
+        if size > h - 2 * bw + TEXT_FIT_SLACK:
+            hud.problems.append('%s: Label %s: a %d px font in a %d px high box' % (state or 'layout', nm, size, h - 2 * bw))
+
+
 def cs2_zones(W, chat_top=600):
     """CS2 draws chat, the team counter and the money / health row on top of a custom HUD; the kill feed is drawn under it
     (an opaque panel there hides it: cs2mapTTT, verified 30 Oct 2026), so cover it on purpose or keep clear of it (numbers from
@@ -599,6 +623,7 @@ def main(argv=None):
     ap.add_argument('--glyph-class', default='g%d'); ap.add_argument('--glyph-space', action='store_true'); ap.add_argument('--screen-class', default='Screen')
     ap.add_argument('--css-allow', action='append', default=[], help='a css property seen to load in CS2 that the lint does not know yet')
     ap.add_argument('--no-css-lint', action='store_true')
+    ap.add_argument('--text-fit', action='store_true', help='fail a shown Label whose text does not fit its box')
     a = ap.parse_args(argv)
     if a.addon:
         if not a.name: ap.error('--addon needs --name')
@@ -614,7 +639,7 @@ def main(argv=None):
         if os.path.exists(path): LABEL_FONTS[fam.strip().lower()] = path
         else: print('hud_check: --label-font file not found, using the stand-in font: ' + path)
     hud = Hud(xml, css, images, dict(allow_outside=a.allow_outside, allow_nosize=a.allow_nosize, allow_valign=a.allow_valign, glyph_space=a.glyph_space,
-                                     glyph_class=a.glyph_class, screen_class=a.screen_class))
+                                     glyph_class=a.glyph_class, screen_class=a.screen_class, text_fit=a.text_fit))
     if not a.no_css_lint:
         lp, ln = css_lint(open(hud.css_path, encoding='utf-8').read(), open(xml, encoding='utf-8').read(), a.css_allow)
         hud.problems += ['CSS: ' + p for p in lp]; hud.notes += ln

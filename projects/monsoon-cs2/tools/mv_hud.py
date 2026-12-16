@@ -7,6 +7,8 @@ usage: mv_hud.py [<addon content out>] [--no-art] [--no-check]          default 
 
 Every panel id, class and swap group is the one in docs/SCRIPT.md "HUD contract" (the table is parsed here and the build
 fails on a missing id, a class with no css rule, or an id the contract does not list). Static art has no id.
+Overhaul 2's rows live in docs/HUD.md (HUD-O2-BEGIN / -END): built and checked the same way, but listed in out/hud.json "ids" only
+once SCRIPT.md has them too (until then "ids_pending"; test/mock.mjs reads its contract from SCRIPT.md alone).
 Layout rules: docs/creation/hud.md (fixed sizes pinned from the top, show / hide by opacity, positions by transform classes,
 clear of CS2's own HUD zones). Design notes and the state list: docs/HUD.md.
 """
@@ -21,7 +23,7 @@ from panorama import P, px
 NAME = 'mg_monsoon'
 IMG = 'file://{images}/custom_game/mv/'
 FONT = 'Stratum2, "Stratum2 Bold", Arial'
-SLIDES = 3
+SLIDES = 4                               # loading slides the css preloads (render_board.py draws 4: mg_monsoon.png, _1 .. _3)
 # ---- numbers shared with the script (docs/SCRIPT.md) and render_board.py
 BOARD_EXT, BOARD_STEPS, BOARD_PX = 6400, 160, 640
 STEP = BOARD_PX / BOARD_STEPS            # 4 px per reticle step
@@ -59,6 +61,17 @@ HMD_PITCH, HMD_ROLL_STEPS = 35, 144                          # ladder y0..y70 (+
 HMD_BANK_R = 210                                             # bank scale radius about the screen centre (px at 1080 high)
 BOARD_Y = 208
 PIPS = ('gun', 'rkt', 'fpm', 'bore')
+# overhaul 2 (16 Dec 2026, playtest feedback 6 / 7 / heli missiles):
+# class popup: bottom centre, under the toast (680-732) and above CS2's money / health row (y 1000): 700 x 252 at y 740 (ends 992).
+#   6 lines of CLS_CHARS at 20 px (the class list has 6 classes), a 24 px title, a footer. 700 wide: x 610-1310 at 1920, 370-1070 at
+#   4:3 (there it crosses the chat box only while someone types, like the toast and the dash). classPopup cuts longer lines.
+CLS_W, CLS_H, CLS_Y, CLS_LINES, CLS_CHARS = 700, 252, 740, 6, 56
+CLS_LY, CLS_DY = 52, 27                                     # first line's top, line pitch
+# missile seeker cue (missileState): the seeker / lock mark is a fifth sight mark 'msl' on the shared grid (an edge arrow off screen),
+# and a tone box over the crosshair: MSL_Y (y 446-476: under the warning lamps 292-322, over the crosshair 504-576, clear of the prompt 612)
+MSL_Y, MSL_W, MSL_H = 446, 236, 30
+# the aid station indicator (aidState): left column under the requisition row (480-530), above the chat (600)
+AID_Y, AID_W, AID_H = 538, 250, 36
 FLAGS = [('a', 'PADDIES'), ('b', 'BRIDGE'), ('c', 'VILLAGE'), ('d', 'TEMPLE'), ('e', 'CRASH SITE')]
 FB = ['C:/Windows/Fonts/bahnschrift.ttf', 'C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf']
 
@@ -377,6 +390,59 @@ def art_objective(D):
     c.save(D, 'cap_contest')
 
 
+def art_o2(D):
+    """overhaul 2 pictures: the class popup plate and its line highlight, the missile seeker / lock marks and tone boxes, the aid pill"""
+    a = plate(CLS_W, CLS_H, 44, None, GREEN, 232)
+    a.line([(18, CLS_H - 38), (CLS_W - 18, CLS_H - 38)], KEY + (60,), 1)
+    rows = Art(CLS_W, CLS_H)                                    # faint darker alternate rows so a 6-line list reads across 640 px
+    for k in range(CLS_LINES):                                  # (on their own layer: a draw on the plate would replace its alpha)
+        if k % 2 == 1: rows.rect(14, CLS_LY + k * CLS_DY - 1, CLS_W - 14, CLS_LY + k * CLS_DY + CLS_DY - 2, 2, fill=(0, 0, 0, 70))
+    a.paste(rows)
+    a.save(D, 'pl_cls')
+    b = Art(CLS_W - 28, CLS_DY - 1)                             # the highlighted line ("> RIFLEMAN  3/99"): an amber band, brighter at the left
+    im = np.zeros((int((CLS_DY - 1) * b.s), int((CLS_W - 28) * b.s), 4), np.float32); xx = np.linspace(0, 1, im.shape[1])[None, :]
+    im[..., 0:3] = AMBER; im[..., 3] = np.clip(0.42 - xx * 0.34, 0, 1) * 255
+    b.im = Image.fromarray(im.astype(np.uint8), 'RGBA'); b.d = ImageDraw.Draw(b.im)
+    b.rect(0, 0, 4, CLS_DY - 1, fill=AMBER + (255,))
+    b.save(D, 'cls_hl')
+    # ---------------- missile cue: seeker (amber dashed diamond, the seeker hunting) / lock (red box + diamond, solid) / off-screen arrow
+    dark = (16, 14, 10, 220); c = SB / 2; LK = (255, 70, 52)
+    p = Art(SB, SB)
+    for w, cc in ((5.0, dark), (2.2, AMBER + (255,))):
+        pts = [(c, c - 30), (c + 30, c), (c, c + 30), (c - 30, c)]
+        for i in range(4):                                        # dashed: each side in two dashes
+            a0, a1 = pts[i], pts[(i + 1) % 4]
+            for t0, t1 in ((0.08, 0.40), (0.60, 0.92)):
+                p.line([(a0[0] + (a1[0] - a0[0]) * t0, a0[1] + (a1[1] - a0[1]) * t0), (a0[0] + (a1[0] - a0[0]) * t1, a0[1] + (a1[1] - a0[1]) * t1)], cc, w)
+        p.circ(c, c, 3.0, fill=cc)
+    p.glow(1.4, 0.5, AMBER); p.save(D, 'pip_msl_seek')
+    p = Art(SB, SB)
+    for w, cc in ((5.4, dark), (2.6, LK + (255,))):
+        p.rect(c - 34, c - 34, c + 34, c + 34, outline=cc, width=w)
+        p.poly([(c, c - 16), (c + 16, c), (c, c + 16), (c - 16, c)], outline=cc, width=w)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): p.line([(c + dx * 34, c + dy * 34), (c + dx * 44, c + dy * 44)], cc, w)
+    p.glow(1.8, 0.8, LK); p.save(D, 'pip_msl_lock')
+    p = Art(SB, SB)
+    for w, cc in ((5.0, dark), (2.6, LK + (255,))):
+        p.line([(c - 10, c - 20), (c + 14, c), (c - 10, c + 20)], cc, w); p.line([(c - 20, c - 20), (c + 4, c), (c - 20, c + 20)], cc, w)
+    p.save(D, 'pip_edge_msl')
+    for nm, col, fill in (('seek', AMBER, (12, 10, 6, 200)), ('lock', LK, (120, 18, 10, 225))):
+        t = Art(MSL_W, MSL_H)
+        t.rect(0, 0, MSL_W, MSL_H, 4, fill=fill, outline=col + (255,), width=1.6)
+        for x in (10, MSL_W - 10): t.poly([(x, MSL_H / 2 - 5), (x + 5, MSL_H / 2), (x, MSL_H / 2 + 5), (x - 5, MSL_H / 2)], fill=col + (255,))
+        t.glow(2.0, 0.6, col); t.save(D, 'msl_' + nm)
+    # ---------------- aid pill: dark plate, a medic cross (green when a medi-shot waits, grey while the cooldown runs)
+    a = plate(AID_W, AID_H, 0, None, KEY, 214, tick=False)
+    a.save(D, 'pl_aid')
+    for nm, col in (('ready', (120, 230, 120)), ('wait', GREY)):
+        t = Art(28, 28)
+        t.circ(14, 14, 13, fill=(240, 236, 220, 255) if nm == 'ready' else (60, 62, 56, 255), outline=col + (255,), width=1.4)
+        cc = (200, 34, 30, 255) if nm == 'ready' else (150, 154, 140, 255)
+        t.rect(11, 5, 17, 23, fill=cc); t.rect(5, 11, 23, 17, fill=cc)
+        if nm == 'ready': t.glow(2.0, 0.6, col)
+        t.save(D, 'aid_' + nm)
+
+
 def emblem(team, size=96):
     """side emblems: PAVN = the NLF's red-over-blue field with the gold star; US = a white star on a navy roundel with bars;
     neutral = a brass compass star (round / phase calls)"""
@@ -441,9 +507,11 @@ def art_overhaul(D):
     a.line([(18, 186), (END_W - 18, 186)], KEY + (80,), 1)
     a.text(40, 204, 'TOP SOLDIERS', 11, GREY + (255,), 'lm', 0.24)
     a.text(530, 204, 'KILLS', 10, GREY + (255,), 'mm', 0.2); a.text(630, 204, 'CAPS', 10, GREY + (255,), 'mm', 0.2)
+    rows = Art(END_W, END_H)                                    # (o2: on their own layer; drawn on the plate they punched lighter holes)
     for k in range(5):
         y = 218 + k * 34
-        if k % 2 == 0: a.rect(24, y, END_W - 24, y + 32, 2, fill=(0, 0, 0, 70))
+        if k % 2 == 0: rows.rect(24, y, END_W - 24, y + 32, 2, fill=(0, 0, 0, 70))
+    a.paste(rows)
     a.line([(18, END_H - 40), (END_W - 18, END_H - 40)], KEY + (60,), 1)
     for x0, tm in ((24, 't'), (END_W - 24 - 300, 'ct')):
         col = TCOL if tm == 't' else CTCOL
@@ -905,7 +973,7 @@ KEYFRAMES = {
 def build(out, art=True):
     D = os.path.join(out, 'panorama/images/custom_game/mv'); os.makedirs(D, exist_ok=True)
     if art:
-        art_common(D); art_objective(D); art_overhaul(D); art_fly(D); art_board(D)
+        art_common(D); art_objective(D); art_overhaul(D); art_o2(D); art_fly(D); art_board(D)
         for f in os.listdir(D):
             if RETIRED.match(f): os.remove(os.path.join(D, f))
     h = panorama.Hud(img_url=IMG, img_dir=D, place_prefix='q')
@@ -962,7 +1030,7 @@ def build(out, art=True):
             P('mv_tkbar_t', 'Pic TkT ' + pic('tk_t_20') + ' ' + pin(12, 62, 84, 8)),
             P('mv_tkbar_ct', 'Pic TkCT ' + pic('tk_ct_20') + ' ' + pin(TX + 4, 62, 84, 8)),
             img('obj_me', 8, 92, 92, 12, 'ObjMe ObjMeT'), img('obj_me', TX, 92, 92, 12, 'ObjMe ObjMeCT'),
-            lab('mv_phase', (OBJ_W - 220) // 2 + 6, OBJ_TAB_Y + 5, 104, 22, 15, CREAM, 'right', 'Phase', letter_spacing='2px'),
+            lab('mv_phase', (OBJ_W - 220) // 2, OBJ_TAB_Y + 5, 112, 22, 15, CREAM, 'right', 'Phase', letter_spacing='1px'),     # (o2: ROUND OVER fits)
             lab('mv_clock', OBJ_W // 2 + 8, OBJ_TAB_Y + 3, 96, 26, 20, CREAM, 'left', letter_spacing='1px')]
     R('.Tk.bleed', color=HEXC(RED), animation_duration='0.9s', **BLINK)
     for n in range(21):
@@ -992,7 +1060,7 @@ def build(out, art=True):
             P(None, 'Pic FlagRing ' + pin(7, 6, 60, 60)), img('fl_l_' + l, 7, 6, 60, 60),
             img('fr_warn', 7, 6, 60, 60, 'FlagWarn'), img('fr_here', 7, 6, 60, 60, 'FlagHere'),
             img('fn_' + l, 0, 68, OBJ_CELL, 14),
-            lab('mv_fst_' + l, 0, 84, OBJ_CELL, 16, 11, CREAM, 'center', 'FSt', letter_spacing='0.5px')])
+            lab('mv_fst_' + l, 0, 84, OBJ_CELL, 16, 11, CREAM, 'center', 'FSt')])          # (o2: no letter-spacing: BLOCKED 1/2 fits 74 px)
         capbox = P(None, 'CapBox ' + pin((OBJ_W - 160) // 2, OBJ_CAP_Y, 160, 116), [
             P(None, 'Pic CapRing ' + pin(38, 0, 84, 84)), img('cap_core_' + l, 38, 0, 84, 84),
             img('cap_name_' + l, 0, 90, 160, 24), img('cap_contest', 0, 90, 160, 24, 'CapWarn')])
@@ -1026,6 +1094,27 @@ def build(out, art=True):
         img('pl_help', 0, 0, HELP_W, HELP_H), lab('mv_help_title', 24, 6, HELP_W - 70, 30, 22, GREEN, 'left', letter_spacing='2px')] +
         [lab('mv_help_l%d' % k, 20, 48 + (k - 1) * 30, HELP_W - 36, 26, 18, CREAM) for k in range(1, 6)] +
         [lab('mv_help_foot', 20, HELP_H - 30, HELP_W - 36, 22, 15, GREY)]))
+    # ---------------------------------------------------------------- class popup (overhaul 2): bottom centre, never clipped
+    # (playtest: the class card in the right column cut its lines off). hl1..hl6 light the line of the reader's own class.
+    R('.ClsHl', opacity='0')
+    for k in range(1, CLS_LINES + 1): R('.Cls.hl%d .ClsHl%d' % (k, k), opacity='1')
+    body.append(P('mv_cls', 'Box Cls ' + pin(None, CLS_Y, CLS_W, CLS_H, center=True), [
+        img('pl_cls', 0, 0, CLS_W, CLS_H), lab('mv_cls_title', 28, 7, CLS_W - 56, 32, 24, GREEN, 'left', letter_spacing='2px')] +
+        [img('cls_hl', 14, CLS_LY + (k - 1) * CLS_DY - 1, CLS_W - 28, CLS_DY - 1, 'ClsHl ClsHl%d' % k) for k in range(1, CLS_LINES + 1)] +
+        [lab('mv_cls_l%d' % k, 28, CLS_LY + (k - 1) * CLS_DY, CLS_W - 56, CLS_DY - 2, 20, CREAM) for k in range(1, CLS_LINES + 1)] +
+        [lab('mv_cls_foot', 24, CLS_H - 32, CLS_W - 48, 24, 16, GREY, 'center', letter_spacing='0.5px')]))
+    # ---------------------------------------------------------------- aid station indicator (overhaul 2): left, under the requisition row
+    R('.Aid.aid_ready .AidIco', background_image=url('aid_ready')); R('.Aid.aid_wait .AidIco', background_image=url('aid_wait'))
+    R('.Aid.aid_ready .AidTxt', color=HEXC((150, 236, 140))); R('.Aid.aid_wait .AidTxt', color=HEXC(GREY))
+    body.append(P('mv_aid', 'Box Aid ' + pin(24, AID_Y, AID_W, AID_H), [
+        img('pl_aid', 0, 0, AID_W, AID_H), P(None, 'Pic AidIco ' + pic('aid_wait') + ' ' + pin(8, 4, 28, 28)),
+        lab('mv_aid_txt', 46, 7, AID_W - 56, 24, 18, CREAM, 'left', 'AidTxt', letter_spacing='1px')]))
+    # ---------------------------------------------------------------- missile tone box (overhaul 2): SEEKER / LOCK over the crosshair
+    R('.Msl.ms_seek .MslBg', background_image=url('msl_seek')); R('.Msl.ms_lock .MslBg', background_image=url('msl_lock'))
+    R('.Msl.ms_seek .MslTxt', color=HEXC(AMBER)); R('.Msl.ms_lock .MslTxt', color=HEXC((255, 244, 236)), animation_duration='0.5s', **BLINK)
+    body.append(P('mv_msl', 'Box Msl ' + pin(None, MSL_Y, MSL_W, MSL_H, center=True), [
+        P(None, 'Pic MslBg ' + pic('msl_seek') + ' ' + pin(0, 0, MSL_W, MSL_H)),
+        lab('mv_msl_txt', 20, 4, MSL_W - 40, 24, 18, AMBER, 'center', 'MslTxt', letter_spacing='3px')]))
     # ---------------------------------------------------------------- banner, announcement, toast, prompt, hold
     body.append(P('mv_banner', 'Box ' + pin(None, 300, 640, 100, center=True), [
         img('pl_banner', 0, 0, 640, 100),
@@ -1059,7 +1148,7 @@ def build(out, art=True):
         P('mv_hold_bar', 'Pic HoldFill ' + pic('hold_0') + ' ' + pin(30, 27, 260, 8))]))
     # ---------------------------------------------------------------- status box (left, under CS2's radar)
     body.append(P('mv_status', 'Box ' + pin(24, 336, ST_W, 136), [
-        img('pl_status', 0, 0, ST_W, 136), lab('mv_st_role', 18, 8, ST_W - 30, 30, 20, AMBER, 'left', letter_spacing='1px'),
+        img('pl_status', 0, 0, ST_W, 136), lab('mv_st_role', 18, 8, ST_W - 30, 30, 20, AMBER, 'left', letter_spacing='0.5px'),
         lab('mv_st_l1', 18, 50, ST_W - 30, 24, 18), lab('mv_st_l2', 18, 77, ST_W - 30, 24, 18), lab('mv_st_l3', 18, 104, ST_W - 30, 24, 17, GREY)]))
     # ---------------------------------------------------------------- requisition row (batch G, docs/WEAPONS.md): points, next upgrade
     R('.ReqReady', opacity='0', transition_property='opacity', transition_duration='0.3s')
@@ -1234,21 +1323,33 @@ def build(out, art=True):
     for k in PIPS: R('.SArt.P_' + k, background_image=url('pip_' + k))
     R('.SArt.far', opacity='0.45')
     R('.SArt.P_gun.edge', background_image=url('pip_edge')); R('.SArt.P_rkt.edge', background_image=url('pip_edge_rkt'))
+    R('.SArt.P_msl.ms_seek', background_image=url('pip_msl_seek')); R('.SArt.P_msl.ms_lock', background_image=url('pip_msl_lock'))
+    R('.SArt.P_msl.edge', background_image=url('pip_edge_msl'))       # (after ms_*: the same weight, the later rule wins)
     for k in range(8): R('.SArt.edge.d%d' % k, transform='rotateZ(%ddeg)' % (k * 45))
     marks_ = [P('mv_xhair', 'Xhair ' + pin(None, 540 - 36, 72, 72, center=True))]
-    for k in PIPS: marks_.append(P('mv_p' + k, 'SCol', [P('mv_p%sy' % k, 'SRow', [P('mv_p%sa' % k, 'SArt P_' + k)])]))
+    for k in PIPS + ('msl',): marks_.append(P('mv_p' + k, 'SCol', [P('mv_p%sy' % k, 'SRow', [P('mv_p%sa' % k, 'SArt P_' + k)])]))
     body.append(P(None, 'SightLayer', marks_))
 
     body.append(h.preload(NAME, slides=SLIDES, radar=False, icon=True, prefix='MvPre'))
     h.hide_with_scoreboard('Box'); h.hide_with_scoreboard('SightLayer')
     dyn = r'^(show|on|me|hot|bleed|contest|here|sel|far|edge|own_\w+|capt_\w+|cap\d+|p\d+|w\d+|a\d+|h\d+|d\d+|pit\d+|hp\d+|ht\d+|x\d+|y\d+|cep\d+|' \
-          r'lay_\w+|seat_\w+|feed_\w+|xh_\w+|pop\d|an_\w+|bd_\w+|ltr_\w+|win_\w+|res_\w+|tm_\w+|fs_\w+|ph_\w+|me_\w+|v_\w+)$'
+          r'lay_\w+|seat_\w+|feed_\w+|xh_\w+|pop\d|an_\w+|bd_\w+|ltr_\w+|win_\w+|res_\w+|tm_\w+|fs_\w+|ph_\w+|me_\w+|v_\w+|hl\d+|ms_\w+|aid_\w+)$'
     xp, cp = h.write(out, NAME, P(None, 'Screen', body), dynamic=dyn)
     return h, xp, cp
 
 
 # ================================================================ the contract (docs/SCRIPT.md) and out/hud.json
-def contract():
+def o2_rows():
+    """overhaul 2's panel rows (docs/HUD.md between HUD-O2-BEGIN / HUD-O2-END, the same columns as SCRIPT.md's table): built and
+    checked like the contract; the script is only told about them (out/hud.json ids) once docs/SCRIPT.md lists them too, because
+    test/mock.mjs reads its contract from SCRIPT.md alone and throws on a panel it does not list."""
+    p = os.path.join(HERE, '..', 'docs', 'HUD.md')
+    if not os.path.exists(p): return ''
+    m = re.search(r'HUD-O2-BEGIN[^\n]*\n(.*?)<!-- HUD-O2-END', open(p, encoding='utf-8').read(), re.S)
+    return m.group(1) if m else ''
+
+
+def contract(o2=True):
     p = os.path.join(HERE, '..', 'docs', 'SCRIPT.md')
     if not os.path.exists(p): return None
     md = open(p, encoding='utf-8').read()
@@ -1257,6 +1358,7 @@ def contract():
     rows = m.group(1)
     m2 = re.search(r'HUD-ADDITIONS-BEGIN[^\n]*\n(.*?)<!-- HUD-ADDITIONS-END', md, re.S)    # "HUD additions (pass 1)": built too
     if m2: rows += '\n' + m2.group(1)
+    if o2: rows += '\n' + o2_rows()
     c = {}
     for line in rows.split('\n'):
         f = [s.strip() for s in line.split('|')]
@@ -1300,6 +1402,10 @@ def write_hud_json(con, n_ids):
                 sight=dict(SIGHT), hmd=dict(pitch=HMD_PITCH, roll_steps=HMD_ROLL_STEPS, ppd=round(HMD_PPD, 4), bar_steps=20, vsi_steps=21, slip_steps=21),
                 help_lines=5, end_rows=5, panel_ids=n_ids, layout=NAME)
     if con:
+        script = contract(o2=False) or {}
+        held = sorted(i for i in con if i not in script)              # overhaul 2 rows SCRIPT.md does not list yet (o2_rows())
+        con = {i: e for i, e in con.items() if i in script}
+        data['ids_pending'] = held
         data['ids'] = sorted(con)
         data['text_ids'] = sorted(i for i, e in con.items() if e['text'])
         data['swap_counts'] = {i: [len(g) for g in e['swaps']] for i, e in con.items() if e['swaps']}
@@ -1321,6 +1427,10 @@ def cfg_problems():
     for k, v in (('PITCH', HMD_PITCH), ('ROLL_STEPS', HMD_ROLL_STEPS)):
         q = re.search(r'\b%s:\s*(\d+)' % k, m.group(1)) if m else None
         if not q or int(q.group(1)) != v: prob.append('02_cfg_hud.js HMD.%s differs from mv_hud.py (%s)' % (k, v))
+    m = re.search(r'CLS\s*=\s*\{([^}]*)\}', js)                   # overhaul 2: the class popup's line count and length
+    for k, v in (('LINES', CLS_LINES), ('CHARS', CLS_CHARS)):
+        q = re.search(r'\b%s:\s*(\d+)' % k, m.group(1)) if m else None
+        if not q or int(q.group(1)) != v: prob.append('02_cfg_hud.js CLS.%s differs from mv_hud.py (%s)' % (k, v))
     if SIGHT['EDGE_X'] + SIGHT['STEP'] / 2 + 24 > 720: prob.append('SIGHT.EDGE_X %s puts the edge arrows (24 px art) off a 4:3 screen (1440 wide: half 720)' % SIGHT['EDGE_X'])
     return prob
 
@@ -1393,6 +1503,36 @@ def states():
                              'mv_xhair': {'add': ['xh_show']}}),
         'fly_pilot': pilot,
         'fly_pilot_2': pilot2,
+        # overhaul 2: the class popup at its fullest (6 lines, the reader's class lit, the longest lines the game writes), the aid
+        # indicator both ways, the missile seeker and lock (on screen and as an edge arrow)
+        'class_list': dict(obj, **{
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY - SUPPORT MG'}, 'mv_st_l1': {'text': 'M60'},
+            'mv_st_l2': {'text': 'Hold E on far ground: fire mission'}, 'mv_st_l3': {'text': 'Kills 3   Merit 12'},
+            'mv_aid': {'add': ['show', 'aid_ready']}, 'mv_aid_txt': {'text': 'MEDI-SHOT READY'},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'Next deploy: B BRIDGE'},
+            'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT MG IS FULL (4)'},
+            'mv_cls_l1': {'text': '   RIFLEMAN  11   !class rifleman'}, 'mv_cls_l2': {'text': '   ASSAULT  4/4   !class assault'},
+            'mv_cls_l3': {'text': '> SUPPORT MG  4/4   !class support'}, 'mv_cls_l4': {'text': '   SNIPER  2/2   !class sniper'},
+            'mv_cls_l5': {'text': '   RTO  3/3   !class rto'}, 'mv_cls_l6': {'text': '   ANTI-TANK  6   !class at'},
+            'mv_cls_foot': {'text': '!class <name>   (in the briefing: MOUSE1 / MOUSE2)'}}),
+        'class_card': dict(obj, **{
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY - ASSAULT'}, 'mv_st_l1': {'text': 'CAR-15'},
+            'mv_st_l2': {'text': 'Hold E on far ground: fire mission'}, 'mv_st_l3': {'text': 'Deploy cover 3 s'},
+            'mv_aid': {'add': ['show', 'aid_wait']}, 'mv_aid_txt': {'text': 'MEDI-SHOT  42 s'},
+            'mv_cls': {'add': ['show']}, 'mv_cls_title': {'text': 'CLASS: ASSAULT'},
+            'mv_cls_l1': {'text': 'At your next deploy'}, 'mv_cls_l2': {'text': 'CAR-15 carbine  +  M1911A1 pistol'},
+            'mv_cls_l3': {'text': 'Close in, smoke and clear the flag'}, 'mv_cls_l4': {'text': 'Carries the CAR-15 carbine free'},
+            'mv_cls_l5': {'text': 'Smoke grenade issued'}, 'mv_cls_l6': {'text': 'Limit 4 on your side  (3 now)  -  2 more after the next cap'},
+            'mv_cls_foot': {'text': '!class <name> changes it at the next deploy'}}),
+        'fly_missile': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_seek']}, 'mv_msl_txt': {'text': 'MSL  SEEKING'},
+                                      'mv_pmsl': {'add': ['on', gx(-84)]}, 'mv_pmsly': {'add': [gy(-36)]}, 'mv_pmsla': {'add': ['ms_seek']},
+                                      'mv_hm_wpn': {'text': 'MSL 2   RKT 14'}}),
+        'fly_missile_lock': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'LOCK  -  FIRE'},
+                                           'mv_pmsl': {'add': ['on', gx(120)]}, 'mv_pmsly': {'add': [gy(-96)]}, 'mv_pmsla': {'add': ['ms_lock']},
+                                           'mv_prkt': {'add': ['on', gx(-S['EDGE_X'])]}, 'mv_prkty': {'add': [gy(-24)]}, 'mv_prkta': {'add': ['edge', 'd4']},
+                                           'mv_hm_wpn': {'text': 'MSL 1   GUN 320'}}),
+        'fly_missile_edge': dict(pilot2, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'LOCK  -  FIRE'},
+                                            'mv_pmsl': {'add': ['on', gx(S['EDGE_X'])]}, 'mv_pmsly': {'add': [gy(120)]}, 'mv_pmsla': {'add': ['ms_lock', 'edge', 'd1']}}),
         'fly_gunner': dict(obj, **{
             'mv_fly': {'add': ['show', 'seat_gunner']}, 'mv_ai_roll': {'add': ['x34']}, 'mv_ai_pitch': {'add': ['pit12']}, 'mv_n_alt': {'add': ['a9']},
             'mv_hdg': {'add': ['h40']}, 'mv_hdg_txt': {'text': '200'}, 'mv_alt_txt': {'text': '45'}, 'mv_heli_hp': {'add': ['hp17']},
@@ -1545,6 +1685,9 @@ def main(argv):
     prob, con = check_contract(xp, cp)
     bad += prob + cfg_problems()
     hp = write_hud_json(con, n_ids)
+    pend = json.load(open(hp)).get('ids_pending') or []
+    if pend: print('hud: NOTE %d overhaul-2 panel ids are built but held back from out/hud.json "ids" until docs/SCRIPT.md lists them '
+                   '(copy the HUD-O2 table of docs/HUD.md into its HUD contract, then rerun): %s' % (len(pend), ' '.join(pend)))
     od = os.path.join(HERE, '..', 'out'); os.makedirs(os.path.join(od, 'hud'), exist_ok=True)
     sp = os.path.join(od, 'hud_states.json'); json.dump(states(), open(sp, 'w'), indent=1)
     fly_preview(D, os.path.join(od, 'hud', 'fly_preview_gunner.png'), roll=-10, pitch=4, alt=45, hdg=200, hp=17, pilot=False)
@@ -1558,7 +1701,7 @@ def main(argv):
     rc = 0
     if '--no-check' not in argv:
         rc = subprocess.call([sys.executable, '-I', os.path.join(HERE, 'hud_check.py'), '--addon', out, '--name', NAME, '--states', sp,
-                              '--out', os.path.join(od, 'hud', 'hud')])
+                              '--out', os.path.join(od, 'hud', 'hud'), '--text-fit'])
     sys.exit(1 if (bad or rc) else 0)
 
 

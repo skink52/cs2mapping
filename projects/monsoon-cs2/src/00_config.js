@@ -2,7 +2,7 @@
 // battery, five flags, tickets. cs_script only, no plugins. Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-0.8 (16 Dec 2026, overhaul 1: sim helicopters, cockpit + sights, DoD rounds and classes, HUD rework)";
+const VERSION = "mv-0.9 (16 Dec 2026, overhaul 2: one helicopter a side, missiles, heli sounds, aid stations, class skins, tunnels, film look)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",

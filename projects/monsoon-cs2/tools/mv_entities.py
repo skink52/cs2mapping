@@ -29,6 +29,41 @@ CACHE_DEFAULT = [S.mv('rocket_122'), S.mv('shell_105_dyn')]            # + the c
 # (mv.flag_lost added in the fix pass, 16 Dec: the game track stings it on every lost / neutralised flag; the event already existed)
 SND_CALLS = ('mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn', 'mv.flag_lost')
 
+# overhaul 2 (skink52 9: "delete the A and B bomb sites"): the addon template's two func_bomb_target brushes (template bombsites A and B at
+# (256, 640) and (768, 640), 512 x 512 x 64 each, in the valley floor south of the bridge) were never in GENERATOR_OWNS_EXAMPLE, so every
+# build carried them (and the compile baked bomb damage for them: 53 s). make_map.py drops these classes whatever their group (the user's
+# own copies too); the script never used them (mp_give_player_c4 0). check_world fails if any comes back.
+DROP_CLASSES = ('func_bomb_target', 'info_bomb_target', 'func_hostage_rescue', 'info_hostage_spawn', 'hostage_entity')
+
+# overhaul 2: helicopter sound emitters for the heli track (contract: mv_heli<N>_snd_<role>, N = the helicopter's tag ct_1 .. t_3, so the
+# names read mv_heli_ct_1_snd_rotor). One point_soundevent per role, parented to the hull (parentname = mv_heli_<tag>) at the place
+# the sound comes from, startOnSpawn 0; the script fires StartSound / StopSound (and may SetSourceEntity). Guns and rockets have an _a and
+# a _b emitter for round-robin (a rapid repeat on one emitter cuts the last shot off). Events per team from the audio track's list.
+HELI_SND = {  # role (src/30_heli.js HELI_SND_ROLES): (CT event, T event); docs/HELI_SIM.md "Sound" is the contract
+    'rotor': ('mv.heli_uh_rotor_loop', 'mv.heli_mi8_rotor_loop'),
+    'cockpit': ('mv.heli_cockpit_loop_us', 'mv.heli_cockpit_loop_ru'),
+    'start': ('mv.heli_turbine_start', 'mv.heli_turbine_start'),
+    'spool': ('mv.heli_turbine_spool', 'mv.heli_turbine_spool'),
+    'lowrpm': ('mv.heli_warn_lowrpm', 'mv.heli_warn_lowrpm'),
+    'overtq': ('mv.heli_warn_overtq', 'mv.heli_warn_overtq'),
+    'gun_a': ('mv.heli_gun_m230', 'mv.heli_gun_a127'),
+    'gun_b': ('mv.heli_gun_m230', 'mv.heli_gun_a127'),
+    'gun_c': ('mv.heli_gun_m230', 'mv.heli_gun_a127'),
+    'door_a': ('mv.heli_gun_m60_door', 'mv.heli_gun_pk_door'),
+    'door_b': ('mv.heli_gun_m60_door', 'mv.heli_gun_pk_door'),
+    'door_c': ('mv.heli_gun_m60_door', 'mv.heli_gun_pk_door'),
+    'rkt_a': ('mv.heli_rocket', 'mv.heli_rocket'),
+    'rkt_b': ('mv.heli_rocket', 'mv.heli_rocket'),
+    'msl': ('mv.heli_missile', 'mv.heli_missile'),
+    'lock': ('mv.heli_missile_lock', 'mv.heli_missile_lock'),
+    # integration pass (overhaul 2): the second launch emitter (a pair fired 0.8 s apart must not cut the first's 3.2 s launch), the
+    # seeker growl (missileState 'seek') and the turbine shutdown (engine off / out), from the audio track's optional events
+    'msl_b': ('mv.heli_missile', 'mv.heli_missile'),
+    'seek': ('mv.heli_missile_seek', 'mv.heli_missile_seek'),
+    'stop': ('mv.heli_turbine_stop', 'mv.heli_turbine_stop'),
+}
+
+
 def nav_markup(box, prop='NONAV', name='', group=''):
     """func_nav_markup over box (x0, y0, z0, x1, y1, z1): prop = WALKABLESEED (a seed just above a floor), NONAV, NONAVNONSOLID
     or NONAVSPACE. The closed toolsnavattribute box is its child mesh."""
@@ -130,6 +165,12 @@ def build(d, group, out, T, clone):
                 dyn('mv_wreck_t_%d' % i, wreck, (-600.0 + 700.0 * k, 1400.0, L.PARK_Z), wyaw, solid='6')
             for nm, ev in (('eng', 'mv.heli_rotor'), ('gun', 'mv.heli_gun'), ('gun2', 'mv.heli_gun'), ('rkt', 'mv.rocket_launch')):
                 snd('mv_heli_%s_%s_%d' % (nm, tg, i), (px, py, pz + 120.0), ev)
+            # overhaul 2: the helicopter sound states (docs/HELI_SIM.md "Sound"): ONE emitter set per side, mv_heli_<t|ct>_snd_<role>, at
+            # the side's first pad; a side has one live helicopter and the script binds the set to it with SetSourceEntity at load
+            if k == 0:
+                for role, (ev_ct, ev_t) in HELI_SND.items():
+                    E('point_soundevent', (px, py, pz + 120.0), targetname='mv_heli_%s_snd_%s' % (tg, role), soundName=ev_ct if tg == 'ct' else ev_t,
+                      startOnSpawn='0', toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')
             fx('mv_heli_smoke_%s_%d' % (tg, i), (px, py, pz + 150.0), PL.SMOKE_DARK)
             fx('mv_heli_dust_%s_%d' % (tg, i), (px, py, pz + 4.0), DUST)
     # ---------------------------------------------------------------- batteries: carriage, elevating part, racks, board
@@ -177,6 +218,17 @@ def build(d, group, out, T, clone):
     cache = [M.static('wreck_t'), M.static('wreck_ct')] + list(CACHE_DEFAULT) + (json.load(open(cj)) if os.path.exists(cj) else [])
     for k, m in enumerate(dict.fromkeys(cache)):
         dyn('mv_cache_%d' % (k + 1), m, (-700.0 + 120.0 * (k % 12), -1500.0 - 120.0 * (k // 12), pz))
+    # ---------------------------------------------------------------- aid stations (overhaul 2): the marker on the crate lid and the USE spot
+    aid = {}
+    for l, a_ in sorted(S_.get('aid', {}).items()):
+        x, y, z = a_['pos']
+        # the two medi-shots lie 22 u apart on the crate's raised top (x -26..22, y -22..10; check_world 3: 6 u apart they interpenetrated)
+        dyn('mv_aid_' + l, PL.AID_MARK, (*PL.local(x, y, a_['yaw'], -10.0, -12.0), z + 1.5), a_['yaw'] + 90.0)
+        dyn('', PL.AID_MARK, (*PL.local(x, y, a_['yaw'], 8.0, 2.0), z + 1.5), a_['yaw'] + 120.0)
+        px_, py_, pz_ = a_['prompt']
+        E('info_target', (px_, py_, pz_ + 8.0), (0, (a_['yaw'] + 180.0) % 360.0, 0), targetname='mv_aid_%s_use' % l)
+        aid[l] = dict(pos=[round(x, 1), round(y, 1), round(z, 1)], yaw=round(a_['yaw'] % 360.0, 1), prompt=[round(px_, 1), round(py_, 1), round(pz_, 1)], r=80.0)
+    json.dump(aid, open(os.path.join(os.path.dirname(os.path.abspath(out)), 'aid.json'), 'w'), indent=1)
     snd('mv_ambience', (0.0, 0.0, L.LOBBY_Z + 200.0), 'mv.amb.valley', start='1')
     # overhaul 1: the team calls (tools/sounds.py). Flat stingers (no fall-off), so the emitters sit in the lobby with the ambience;
     # 60_conquest fires StartSound on them (targetname mv_snd_<event without 'mv.'>)
@@ -198,7 +250,9 @@ def build(d, group, out, T, clone):
     for k, b in enumerate(nonav): nav_markup(b, 'NONAV', 'mv_nav_no_%d' % (k + 1), group)
     n['func_nav_markup'] = seeds + len(nonav)
     json.dump(dict(surfaces=S_['surfaces'], exceptions=W.exc, spawns=spawn_log, nonav=[list(map(float, b)) for b in nonav],
-                   tunnel=dict(samples=PL.tunnel_plan()['samples'].tolist(), floor=PL.tunnel_plan()['floor'].tolist(), chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan()['f_ch']]),
+                   tunnel=dict(samples=np.concatenate([t_['samples'] for t_ in PL.tunnel_plans()]).tolist(), floor=np.concatenate([t_['floor'] for t_ in PL.tunnel_plans()]).tolist(),
+                               chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan(0)['f_ch']]),
+                   aid=S_.get('aid', {}),
                    mounts=len(S_['mounts']), karst=[dict(x=k['x'], y=k['y'], r=k['r'], top=k['top']) for k in W.karst], waypoints=S_.get('waypoints', []),
                    landing=S_.get('landing', [])),
               open(os.path.join(os.path.dirname(os.path.abspath(out)), 'world_sites.json'), 'w'))
@@ -265,13 +319,14 @@ def nav_play_mask(CX, CY, sites=None):
 
 def tunnel_roof(cell=NAV_CELL):
     """{(i, j) of the nonav grid: highest tunnel ceiling (or open cut) z inside that cell}"""
-    t = PL.tunnel_plan(); gx, gy, occ, CZ = t['gx'], t['gy'], t['occ'], t['CZ']
     X0, Y0 = -L.MAP_X - 256.0, -L.MAP_Y - 256.0
     out = {}
-    for i, j in zip(*np.nonzero(occ)):
-        cz = float(CZ[i:i + 2, j:j + 2].max()) + (400.0 if t['open'][i, j] else 0.0)
-        k = (int((gx[i] + 8.0 - X0) // cell), int((gy[j] + 8.0 - Y0) // cell))
-        out[k] = max(out.get(k, -1e9), cz)
+    for t in PL.tunnel_plans():                    # overhaul 2: every tunnel system
+        gx, gy, occ, CZ = t['gx'], t['gy'], t['occ'], t['CZ']
+        for i, j in zip(*np.nonzero(occ)):
+            cz = float(CZ[i:i + 2, j:j + 2].max()) + (400.0 if t['open'][i, j] else 0.0)
+            k = (int((gx[i] + 8.0 - X0) // cell), int((gy[j] + 8.0 - Y0) // cell))
+            out[k] = max(out.get(k, -1e9), cz)
     return out
 
 

@@ -70,7 +70,10 @@ def bag(L=21.0, Wd=11.2, H=6.0, seed=0, lod=0, quad=0):
     n = fbm(P[..., 0] * 0.21 + seed * 0.37, P[..., 1] * 0.21, P[..., 2] * 0.21, 3, seed=seed % 89)
     rad = np.stack([x / a1, y / a2, z / a3], -1); rad /= np.linalg.norm(rad, axis=-1, keepdims=True) + 1e-9
     P = P + rad * (n * 0.45 * (1 - t ** 2))[..., None]
-    m = geo.surface(P, 'burlap', geo.frame(seed=seed, tone=rng.rand()))
+    # flip: geo.surface winds du x dv, and on this (latitude E, longitude O) grid du x dv points INTO the bag (at the top, d/dE ~ +x
+    # and d/dO ~ -y: x cross -y = -z). Unflipped, every bag was wound inside-out and recompute_normals followed the winding, so the
+    # walls drew their back faces (overhaul 2, playtest finding 8: dark, hollow-looking bags). tools/mv_mesh_audit.py catches this.
+    m = geo.surface(P, 'burlap', geo.frame(seed=seed, tone=rng.rand()), flip=True)
     m.T = np.stack([(qx + U.ravel()) / 2.0, (qy + V.ravel()) / 2.0], 1)
     return m, (a1, a2, a3)
 
