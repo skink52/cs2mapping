@@ -193,6 +193,59 @@ def ensure_dyn(addon=None):
     return dst
 
 
+# ---------------------------------------------------------------- overhaul 1: pre-scaled tall elephant grass (uniform scales instance)
+TALL_GRASS = (1.7, 2.1)           # z factors of the copies; placed with a uniform scale (the old (s, s, 2-2.5) did not instance)
+for _k in TALL_GRASS:
+    _lo, _hi = EXT_BOUNDS[ext('rs_elephant_grass')]
+    EXT_BOUNDS[ext('rs_elephant_grass_t%02d' % round(_k * 10), 'rs_elephant_grass')] = (_lo, (_hi[0], _hi[1], round(_hi[2] * _k, 1)))
+
+
+def tall_grass(ratio, addon=None):
+    """(model, z factor) of the pre-scaled copy nearest a height / width ratio, None when the copies are not in the addon"""
+    k = min(TALL_GRASS, key=lambda k_: abs(k_ - ratio))
+    m = ext('rs_elephant_grass_t%02d' % round(k * 10), 'rs_elephant_grass')
+    return (m, k) if have(m, addon) else None
+
+
+def _scale_smd_z(src, dst, k):
+    """an SMD with every vertex z (and the normals to match) scaled by k"""
+    out = []; tri = False
+    for l in open(src):
+        q = l.split()
+        if l.strip() == 'triangles': tri = True
+        elif tri and len(q) >= 9 and q[0].lstrip('-').isdigit():
+            x, y, z, nx, ny, nz = (float(v) for v in q[1:7])
+            n = (nx, ny, nz / k); ln = max((n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5, 1e-9)
+            q[3] = '%.4f' % (z * k); q[4:7] = ['%.4f' % (c / ln) for c in n]
+            l = ' '.join(q) + '\n'
+        out.append(l)
+    open(dst, 'w', newline='\n').write(''.join(out))
+
+
+def ensure_tall_grass(addon=None):
+    """write models/mv/ext/rs_elephant_grass/rs_elephant_grass_tNN.vmdl (+ its four LOD SMDs scaled in z, no physics: placed non-solid)
+    for each TALL_GRASS factor, when the converted grass is in the addon. Returns the models written or up to date."""
+    import re
+    addon = addon or ADDON
+    d = os.path.join(addon, 'models', 'mv', 'ext', 'rs_elephant_grass'); src = os.path.join(d, 'rs_elephant_grass.vmdl')
+    if not os.path.isfile(src): return []
+    txt = open(src, encoding='utf-8').read()
+    txt = re.sub(r'\t\t\t\{\n\t\t\t\t_class = "PhysicsShapeList".*?\n\t\t\t\},\n', '', txt, flags=re.S)
+    done = []
+    for k in TALL_GRASS:
+        tag = 't%02d' % round(k * 10); v = txt
+        for stem in ('rs_elephant_grass', 'rs_elephant_grass_lod2d', 'rs_elephant_grass_lod3d', 'rs_elephant_grass_lod4d'):
+            a = os.path.join(d, stem + '.smd'); b = os.path.join(d, stem.replace('rs_elephant_grass', 'rs_elephant_grass_' + tag) + '.smd')
+            if not os.path.isfile(b) or os.path.getmtime(b) < os.path.getmtime(a): _scale_smd_z(a, b, k)
+            v = v.replace('models/mv/ext/rs_elephant_grass/%s.smd' % stem, 'models/mv/ext/rs_elephant_grass/%s.smd' % stem.replace('rs_elephant_grass', 'rs_elephant_grass_' + tag))
+            v = v.replace('name = "%s"' % stem, 'name = "%s"' % stem.replace('rs_elephant_grass', 'rs_elephant_grass_' + tag))
+            v = v.replace('mesh_name = "%s"' % stem, 'mesh_name = "%s"' % stem.replace('rs_elephant_grass', 'rs_elephant_grass_' + tag))
+        dst = os.path.join(d, 'rs_elephant_grass_%s.vmdl' % tag)
+        if not os.path.isfile(dst) or open(dst, encoding='utf-8').read() != v: open(dst, 'w', encoding='utf-8', newline='\n').write(v)
+        done.append(ext('rs_elephant_grass_' + tag, 'rs_elephant_grass'))
+    return done
+
+
 def apache(out=None):
     """the Apache block from out/apache.json (tools/apache_setup.py), in the same shape as a HELIS variant; None without the file"""
     p = os.path.join(out or OUT, 'apache.json')

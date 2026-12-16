@@ -1,6 +1,6 @@
 """mg_monsoon world checks on the generated vmap.
 
-usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]]
+usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget]
 
 1 every name in docs/CONTRACT.md is present with the right class and count
 2 no prop origin more than 8 u below or 6 u above a surface under it (terrain, a platform top, the bridge deck, a tunnel floor,
@@ -12,6 +12,11 @@ usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]]
 7 every entity model exists: models/mv, models/vehicles, models/player as a .vmdl under out/addon; stock models as <path>_c in
   out/vpk_index/cs2_index.pkl; 7b every prop_dynamic of ours names a .vmdl whose model_archetype is "" or animated_model (a
   static_prop_model on a prop_dynamic is deleted by the map compile)
+10 render budget (overhaul 1, informational, never fails): prop_static triangles (LOD0; ours from the SMDs, stock from the game's
+  pak01 through sky_meshes.mjs, cached in out/sky_cache), how many have LODs / fade / cast sun shadows / are unique geometry (baked or
+  non-uniformly scaled: neither is instanced), triangles a player would draw at 7 eye points (5 flags, 2 bases: inside the fog end
+  and each prop's fademaxdist) and the shadow casters within 4,000 u of them; always-on particle systems; func_water render pieces.
+  -> out/render_budget.json. `--budget` runs only this check.
 --plot draws a top-down picture (terrain shade, roads, prop footprints, spawns) of the whole map or a box, to look at.
 Exit code 1 when a check fails.
 """
@@ -63,12 +68,16 @@ def expected(n_mounts):
     for i in range(1, 11): e['mv_marker_%d' % i] = D
     for i in range(1, 7): e['mv_smoke_fx_%d' % i] = Fx
     for i in range(1, 13): e['mv_pip_%d' % i] = D; e['mv_shell_%d' % i] = D
+    for ev_ in ('cap_us', 'cap_pavn', 'round_prep', 'round_go_us', 'round_go_pavn', 'last_tickets', 'win_us', 'win_pavn', 'flag_lost'):
+        e['mv_snd_' + ev_] = Sn                                   # overhaul 1: team calls (mv_entities.SND_CALLS)
     return e
 
 
-def main(path, plot=None, box=None):
+def main(path, plot=None, box=None, budget_only=False):
     d = dmx.DMX.load(path)
     ents = G.entities(d)
+    if budget_only:
+        render_budget(d, ents); return 0
     sites = json.load(open(os.path.join(OUT, 'world_sites.json'))) if os.path.exists(os.path.join(OUT, 'world_sites.json')) else {}
     fails = []
     rows = []
@@ -142,6 +151,8 @@ def main(path, plot=None, box=None):
         else:
             f = PLc.footprint(m, r['o'][0], r['o'][1], r['o'][2], r['a'][1], r['s'])
             f['z'] = (f['z'][0] + 1.0, f['z'][1] - 1.0)
+            if nm_.startswith('flag_pole'):                     # overhaul 1: the 400-u pole is audited by its physics (pole + cairn, +-20); the
+                f['c'] = (r['o'][0], r['o'][1]); f['h'] = (20.0, 20.0)   # 140-u cloth flies at z 280-400, non-solid (mv_places keeps trees out of it)
             if nm_.startswith(('sandbag_w_', 'sandbag_a')):       # playtest 1: a wall segment's core (80 u x 34, the toothed end bags belong to the
                 f['c'] = (r['o'][0], r['o'][1]); f['h'] = (40.0 * r['s'][0], 17.0)      # joint with the next one); its full bounds box a curved one
         f['name'] = r['name']
@@ -275,9 +286,110 @@ def main(path, plot=None, box=None):
     ps = cc.get('prop_static', 0)
     print('  prop_static %d (target < 9000)%s' % (ps, '' if ps < 9000 else '  TOO MANY'))
     if ps >= 9000: fails.append('prop count')
+    render_budget(d, ents)
     if plot: draw(rows, PLc, plot, box)
     print('RESULT: ' + ('clean' if not fails else 'FAILED: ' + ', '.join(fails)))
     return 1 if fails else 0
+
+
+# ================================================================ 10 render budget
+_TRIS = {}
+short = lambda m: m.split('/')[-1][:-5]
+
+
+def _smd_tris(path):
+    n = 0; on = False
+    with open(path) as f:
+        for l in f:
+            t = l.strip()
+            if t == 'triangles': on = True; continue
+            if on:
+                if t == 'end': break
+                n += 1
+    return n // 4
+
+
+def model_info(model):
+    """-> (LOD0 triangles, number of LODs) of a model, or (None, 0) when it cannot be read"""
+    if model in _TRIS: return _TRIS[model]
+    r = (None, 0)
+    if model.startswith('models/') and os.path.exists(os.path.join(OUT, 'addon', model.replace('/', os.sep))):
+        txt = open(os.path.join(OUT, 'addon', model.replace('/', os.sep)), encoding='utf-8', errors='replace').read()
+        meshes = dict(re.findall(r'_class = "RenderMeshFile"\s*name = "([^"]+)"\s*filename = "([^"]+)"', txt))
+        groups = re.findall(r'_class = "LODGroup"\s*mesh_references =\s*\[(.*?)\]', txt, re.S)
+        lod0 = re.findall(r'mesh_name = "([^"]+)"', groups[0]) if groups else list(meshes)
+        n = 0
+        for nm in lod0:
+            fn = os.path.join(OUT, 'addon', meshes.get(nm, '').replace('/', os.sep))
+            if meshes.get(nm) and os.path.exists(fn): n += _smd_tris(fn)
+        r = (n, max(1, len(groups)))
+    else:
+        f = os.path.join(OUT, 'sky_cache', model.replace('/', '__') + '.json')
+        if os.path.exists(f):
+            j = json.load(open(f)); r = (sum(len(dw['I']) // 3 for dw in j['draws']), int(j.get('lods', 1) or 1))
+    _TRIS[model] = r
+    return r
+
+
+def render_budget(d, ents):
+    rows = []
+    for c in ents:
+        ep = c.get('entity_properties')
+        rows.append(dict(cls=ep.get('classname'), name=ep.get('targetname') or '', model=ep.get('model') or '', o=tuple(c.get('origin')),
+                         s=tuple(c.get('scales') or (1, 1, 1)), bake=ep.get('bakelighting') or '', shad=ep.get('disableshadows') or '0',
+                         fmax=float(ep.get('fademaxdist') or 0) if (ep.get('fademaxdist') or '').lstrip('-').replace('.', '').isdigit() else 0.0,
+                         fx=ep.get('effect_name') or '', act=ep.get('start_active') or ''))
+    ps = [r for r in rows if r['cls'] == 'prop_static' and r['model'].endswith('.vmdl') and r['o'][2] > L.LOBBY_Z + 1000]
+    stock = sorted({r['model'] for r in ps if not os.path.exists(os.path.join(OUT, 'addon', r['model'].replace('/', os.sep)))})
+    miss = [m for m in stock if not os.path.exists(os.path.join(OUT, 'sky_cache', m.replace('/', '__') + '.json'))]
+    if miss:
+        import subprocess
+        r_ = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sky_meshes.mjs'), os.path.join(OUT, 'sky_cache')] + miss,
+                            capture_output=True, text=True)
+        if r_.returncode: print('  10 budget: sky_meshes.mjs failed (%s); stock models it could not read count 0' % r_.stderr.strip()[-200:])
+    tri = np.array([model_info(r['model'])[0] or 0 for r in ps], float)
+    lods = np.array([model_info(r['model'])[1] for r in ps])
+    unknown = sorted({r['model'] for r in ps if model_info(r['model'])[0] is None})
+    shadow = np.array([r['shad'] != '1' for r in ps]); fade = np.array([r['fmax'] for r in ps])
+    sc = np.array([r['s'] for r in ps], float)
+    nonuni = (np.abs(sc - sc[:, :1]) > 1e-3).any(1)
+    baked = np.array([r['bake'] == '1' for r in ps])
+    O = np.array([r['o'] for r in ps], float)
+    eyes = [(c[0], c[1], float(L.gz(c[0], c[1])) + 64.0) for _, _, c in L.FLAGS] + [(L.CT_BASE[0], L.CT_BASE[1], float(L.gz(*L.CT_BASE)) + 64.0),
+                                                                                (L.T_BASE[0], L.T_BASE[1], float(L.gz(*L.T_BASE)) + 64.0)]
+    drawn = []; shad_near = []
+    for e in eyes:
+        dd = np.linalg.norm(O - np.array(e), axis=1)
+        vis = (dd < 9000.0) & ((fade <= 0) | (dd < fade))
+        drawn.append(float(tri[vis].sum())); shad_near.append(float(tri[vis & shadow & (dd < 4000.0)].sum()))
+    fam = Counter(); famn = Counter()
+    for r, t in zip(ps, tri):
+        k = short(r['model']); k = re.sub(r'_0\d$', '', k); fam[k] += t; famn[k] += 1
+    parts = Counter(r['fx'].split('/')[-1] for r in rows if r['cls'] == 'info_particle_system' and r['act'] == '1' and r['o'][2] > L.LOBBY_Z + 1000)
+    nwater = sum(1 for c in ents if (c.get('entity_properties').get('classname') == 'func_water'))
+    def _meshes(e):
+        k = 0
+        for ch in (e.get('children') or []):
+            if getattr(ch, 'type', '') == 'CMapMesh': k += 1
+        return k
+    water_pieces = sum(_meshes(c) for c in ents if c.get('entity_properties').get('classname') == 'func_water')
+    res = dict(props=len(ps), tris_lod0=int(tri.sum()), tris_single_lod=int(tri[lods <= 1].sum()), shadow_casters=int(shadow.sum()),
+               shadow_tris=int(tri[shadow].sum()), faded=int((fade > 0).sum()), faded_tris=int(tri[fade > 0].sum()),
+               baked=int(baked.sum()), baked_tris=int(tri[baked].sum()), nonuniform=int(nonuni.sum()), nonuniform_tris=int(tri[nonuni].sum()),
+               drawn_tris_avg=int(np.mean(drawn)), drawn_tris_max=int(np.max(drawn)), shadow_tris_near_avg=int(np.mean(shad_near)),
+               particles_on=dict(parts), particles_on_total=int(sum(parts.values())), func_water=nwater, water_pieces=water_pieces,
+               top=[(k, famn[k], int(v)) for k, v in fam.most_common(12)], unknown_models=unknown)
+    json.dump(res, open(os.path.join(OUT, 'render_budget.json'), 'w'), indent=1)
+    M_ = lambda v: '%.2f M' % (v / 1e6)
+    print('10 render budget: %d prop_static, %s triangles at LOD0 (%s in single-LOD models); %d cast sun shadows (%s tris); %d fade (%s); '
+          '%d baked (unique, %s); %d non-uniform scale (%s)' % (len(ps), M_(tri.sum()), M_(res['tris_single_lod']), res['shadow_casters'], M_(res['shadow_tris']),
+                                                               res['faded'], M_(res['faded_tris']), res['baked'], M_(res['baked_tris']), res['nonuniform'], M_(res['nonuniform_tris'])))
+    print('    drawn from 7 eye points (flags, bases; fog end 9,000, fade): avg %s, max %s; shadow casters within 4,000 u: avg %s' % (
+        M_(res['drawn_tris_avg']), M_(res['drawn_tris_max']), M_(res['shadow_tris_near_avg'])))
+    print('    always-on particles: %d (%s); func_water %d, render pieces %d' % (res['particles_on_total'], ', '.join('%s %d' % kv for kv in parts.most_common()), nwater, water_pieces))
+    print('    heaviest: ' + ', '.join('%s %d x = %s' % (k, n, M_(v)) for k, n, v in res['top'][:8]))
+    if unknown: print('    not counted (unreadable): ' + ', '.join(short(m) for m in unknown[:10]))
+    return res
 
 
 def draw(rows, PLc, dst, box=None):
@@ -324,5 +436,5 @@ if __name__ == '__main__':
     plot = box = None
     if '--plot' in sys.argv:
         i = sys.argv.index('--plot'); plot = sys.argv[i + 1]
-        if len(sys.argv) > i + 2: box = [float(v) for v in sys.argv[i + 2].split(',')]
-    sys.exit(main(sys.argv[1], plot, box))
+        if len(sys.argv) > i + 2 and not sys.argv[i + 2].startswith('--'): box = [float(v) for v in sys.argv[i + 2].split(',')]
+    sys.exit(main(sys.argv[1], plot, box, '--budget' in sys.argv))

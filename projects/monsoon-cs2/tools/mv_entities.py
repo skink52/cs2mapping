@@ -26,6 +26,9 @@ FX = lambda n: 'models/mv/fx/mv_%s/mv_%s.vmdl' % (n, n)
 CACHE_DEFAULT = [S.mv('rocket_122'), S.mv('shell_105_dyn')]            # + the crash hulks (mv_models.static('wreck_*'))
 
 
+# (mv.flag_lost added in the fix pass, 16 Dec: the game track stings it on every lost / neutralised flag; the event already existed)
+SND_CALLS = ('mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn', 'mv.flag_lost')
+
 def nav_markup(box, prop='NONAV', name='', group=''):
     """func_nav_markup over box (x0, y0, z0, x1, y1, z1): prop = WALKABLESEED (a seed just above a floor), NONAV, NONAVNONSOLID
     or NONAVSPACE. The closed toolsnavattribute box is its child mesh."""
@@ -175,6 +178,10 @@ def build(d, group, out, T, clone):
     for k, m in enumerate(dict.fromkeys(cache)):
         dyn('mv_cache_%d' % (k + 1), m, (-700.0 + 120.0 * (k % 12), -1500.0 - 120.0 * (k // 12), pz))
     snd('mv_ambience', (0.0, 0.0, L.LOBBY_Z + 200.0), 'mv.amb.valley', start='1')
+    # overhaul 1: the team calls (tools/sounds.py). Flat stingers (no fall-off), so the emitters sit in the lobby with the ambience;
+    # 60_conquest fires StartSound on them (targetname mv_snd_<event without 'mv.'>)
+    for k, ev_ in enumerate(SND_CALLS):
+        snd('mv_snd_' + ev_[3:].replace('.', '_'), (-300.0 + 60.0 * k, 300.0, L.LOBBY_Z + 200.0), ev_)
     for k, (x, y, z) in enumerate(S_['tunnels']):
         n['info_teleport_destination'] = n.get('info_teleport_destination', 0) + 1
         ent('info_teleport_destination', (x, y, z + 8.0), group=group, targetname='mv_tunnel_%d' % (k + 1))

@@ -24,6 +24,11 @@
 //                     weapons batch G (humans=6): requisition earned by kills / assists / bounty / captures, spent at a rack (F, E) and by
 //                             chat, kept through death, a team switch (the other side's weapon), a round restart (cleared, CARRY
 //                             kept), a disconnect and rejoin (by name), a script reload; bots buy; the M79 / RPG-7 per side
+//                     overhaul1  overhaul 1 (docs/OVERHAUL_1.md; 32 players, humans=20): prep -> battle -> end and the win screen kept
+//                             until the new round, wave reinforcements, capture need 2 / blocked / contested, !help popup with no chat,
+//                             the HUD call budget, an emplaced gun (stand, alpha, convergence, sight), a door gunner's held gun and the
+//                             damage guard, a sim autorotation in the whole world
+//                     heli    runs test/mock_heli_sim.mjs (the sim flight model, cockpit camera, sights, guns) and exits with its result
 //   hudthrow=1        HUD calls for a client still loading throw instead of being lost (on in scenario=pt1)
 //   piece=<text>      only the set pieces whose name contains <text> (one bug class at a time, e.g. scenario=edge piece="shot down")
 //   script=<file>     run that built script instead of building src/ (e.g. out/review2/before_review2.js: the build before pass 2)
@@ -46,6 +51,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => a.split('=')));
 const N = +(posArgs[0] || 32), SECONDS = +(posArgs[1] || 600);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
+if (SCEN === 'heli') {                             // the helicopter sim model's own harness (overhaul 1): same exit code
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./mock_heli_sim.mjs', import.meta.url)), ...argv.filter((a) => !a.startsWith('scenario=') && a.includes('='))], { stdio: 'inherit' });
+  process.exit(r.status === null ? 1 : r.status);
+}
 const HUDTHROW = opt.hudthrow === '1' || SCEN === 'pt1';
 const LOWPOP = N < 16 && opt.humans === undefined;
 let HUDNEW = opt.hudnew === '1' || SCEN === 'edge';     // also turned on below when out/hud.json already lists every addition
@@ -174,6 +184,8 @@ class Ent {
   Move(o) { this.use(); if (o.position) { checkPos(o.position, 'Move ' + (this.name || this.cls)); this.pos = { ...o.position }; } if (o.angles) { checkAng(o.angles, this.name); this.ang = { ...o.angles }; } if (o.velocity) { if (!fin(o.velocity)) throw new Error('bad velocity'); this.vel = { ...o.velocity }; } stats.moves++; }
   SetParent(p) { this.parent = p; } GetParent() { return this.parent; }
   GetTeamNumber() { return 0; }
+  // overhaul 1: render alpha (the emplaced gunner is drawn at 254, the quad .50 gunner at 0)
+  SetColor(c) { this.use(); if (!c || ![c.r, c.g, c.b, c.a === undefined ? 255 : c.a].every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) throw new Error('bad colour ' + JSON.stringify(c)); this.alpha = c.a === undefined ? 255 : c.a; }
   FireInput(o) {
     this.use();
     if (!inputOk(this.cls, o.input)) {
@@ -302,7 +314,8 @@ const hooks = {};
 const WEAPONS = new Set(['weapon_knife', 'weapon_glock', 'weapon_hkp2000', 'weapon_ak47', 'weapon_m4a1', 'weapon_negev', 'weapon_m249', 'weapon_taser', 'weapon_scar20', 'weapon_g3sg1', 'weapon_p250',
   // batch G: the marksman SKS, the upgrades and the frag pouch (docs/WEAPONS.md)
   'weapon_galilar', 'weapon_mac10', 'weapon_m4a1_silencer', 'weapon_nova', 'weapon_ssg08', 'weapon_awp', 'weapon_hegrenade', 'weapon_smokegrenade']);
-class Weapon { constructor(n, owner) { this.n = n; this.owner = owner; } GetClassName() { return this.n; } GetOwner() { return this.owner; } GetData() { return { GetDamage: () => 30 }; } IsValid() { return true; } }
+class Weapon { constructor(n, owner) { this.n = n; this.owner = owner; this.clip = 30; this.reserve = 90; this.removed = false; } GetClassName() { return this.n; } GetOwner() { return this.owner; } GetData() { return { GetDamage: () => 30 }; } IsValid() { return !this.removed; } Remove() { this.removed = true; }
+  SetClipAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad clip ' + v); this.clip = v; } SetReserveAmmo(v) { if (!Number.isInteger(v) || v < 0) throw new Error('bad reserve ' + v); this.reserve = v; } }
 class Cam extends Ent {
   constructor(p) { super('', 'camera', { x: 0, y: 0, z: 0 }); this.p = p; this.mode = 0; this.parent = p; }
   SetMode(m) { if (![0, 1, 2, 3].includes(m)) throw new Error('bad camera mode'); this.mode = m; stats.cam++; } GetMode() { return this.mode; }
@@ -324,6 +337,7 @@ class Pawn extends Ent {
   DestroyWeapons() { this.weapons = []; this.active = null; } DestroyWeapon(w) { this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0] || null; }
   GiveNamedItem(n, dep) { if (!WEAPONS.has(n)) throw new Error('unknown weapon ' + n); if (this.weapons.find((w) => w.n === n)) throw new Error('duplicate weapon ' + n); const w = new Weapon(n, this); this.weapons.push(w); if (dep || !this.active) this.active = w; }
   FindWeapon(n) { return this.weapons.find((w) => w.n === n); } GetActiveWeapon() { return this.active || undefined; }
+  SwitchToWeapon(w) { if (this.weapons.includes(w)) this.active = w; }
   Reset() { spawn(this.ctl, true); }
   // weapon: this stand-in's own extension (CS2 names the weapon of a bullet kill itself)
   TakeDamage(d) {
@@ -332,10 +346,10 @@ class Pawn extends Ent {
     if (d.attacker !== undefined && !(d.attacker instanceof Ent)) throw new Error('bad attacker');
     if (this.ctl.god && !((d.damageFlags || 0) & DF.FORCE_DEATH)) return 0;
     let dmg = d.damage;
-    if (hooks.mod) { const r = hooks.mod({ player: this, damage: dmg, damageTypes: d.damageTypes || 0, damageFlags: d.damageFlags || 0, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor });
+    if (hooks.mod) { const r = hooks.mod({ player: this, damage: dmg, damageTypes: d.damageTypes || 0, damageFlags: d.damageFlags || 0, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor, weapon: d.weapon });
       if (r && r.abort) { stats.blocked++; if ((d.damageTypes || 0) & DT.FALL) stats.fallBlocked++; return 0; } if (r && r.damage !== undefined) dmg = r.damage; }
     stats.dmg++;
-    hooks.damage && hooks.damage({ player: this, damage: dmg, damageTypes: d.damageTypes || 0, damageFlags: d.damageFlags || 0, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor });
+    hooks.damage && hooks.damage({ player: this, damage: dmg, damageTypes: d.damageTypes || 0, damageFlags: d.damageFlags || 0, hitGroup: 0, attacker: d.attacker, inflictor: d.inflictor, weapon: d.weapon });
     this.hp -= Math.round(dmg); if ((d.damageFlags || 0) & DF.FORCE_DEATH) this.hp = 0;
     if (this.hp <= 0) { this.hp = 0; die(this, d.attacker, d.weapon); }
     return dmg;
@@ -417,16 +431,25 @@ function traceLine(o) {
 }
 const strict = (name, obj) => new Proxy(obj, { get(t, k) { if (k in t || typeof k === 'symbol') return t[k]; throw new Error(name + '.' + String(k) + ' is not in the current API (deprecated or misspelt)'); } });
 const lookedUpMissing = new Set();
-const OPTIONAL = [/^mv_flag_snd_/, /^mv_cache_\d+$/, /^mv_mount_\d+$/, /^mv_tunnel_\d+$/];
+// mv_snd_*: the round stings (overhaul 1); the script tolerates a missing emitter (and its _a / _b pair)
+const OPTIONAL = [/^mv_flag_snd_/, /^mv_cache_\d+$/, /^mv_mount_\d+$/, /^mv_tunnel_\d+$/, /^mv_snd_/];
 const Instance = strict('Instance', {
   _think: null, _next: undefined,
   GetGameTime: () => time, SetThink: (f) => { Instance._think = f; }, SetNextThink: (t) => { if (!Number.isFinite(t)) throw new Error('bad think time'); Instance._next = t; },
   OnActivate: (f) => { hooks.activate = f; }, OnRoundStart: (f) => { hooks.round = f; }, OnPlayerReset: (f) => { hooks.reset = f; }, OnPlayerDisconnect: (f) => { hooks.disc = f; },
   OnPlayerKill: (f) => { hooks.kill = f; }, OnPlayerChat: (f) => { hooks.chat = f; }, OnBulletImpact: (f) => { hooks.bullet = f; }, OnModifyPlayerDamage: (f) => { hooks.mod = f; },
   OnPlayerDamage: (f) => { hooks.damage = f; }, OnGunFire: (f) => { hooks.gunfire = f; }, OnScriptReload: (c) => { hooks.reloadCfg = c; },
-  OnPlayerActivate: (f) => { hooks.pactivate = f; }, OnBotControl: (f) => { hooks.botctl = f; },
+  OnPlayerActivate: (f) => { hooks.pactivate = f; }, OnBotControl: (f) => { hooks.botctl = f; }, OnWeaponDrop: (f) => { hooks.wdrop = f; },
   GetPlayerController: (s) => ctls[s], TraceLine: traceLine,
+  // a box: the stand-in world has no props, so only the terrain and the test's own blocks (mockBlocks: { x, y, r }) are solid
+  TraceBox: (o) => {
+    stats.traces++;
+    for (const v of [o.start, o.end, o.mins, o.maxs]) if (!fin(v)) throw new Error('bad TraceBox ' + JSON.stringify(o));
+    const solid = o.start.z + o.mins.z < ground(o.start.x, o.start.y) - 1 || mockBlocks.some((b) => Math.hypot(o.start.x - b.x, o.start.y - b.y) < b.r);
+    return { didHit: solid, startedInSolid: solid, fraction: solid ? 0 : 1, end: { ...(solid ? o.start : o.end) }, normal: { x: 0, y: 0, z: 1 } };
+  },
 });
+const mockBlocks = [];
 const Entities = strict('Entities', {
   FindByName: (n) => { const e = world.get(n); if (!e) { lookedUpMissing.add(n); return []; } return [e]; },
   FindByClass: (c) => [...world.values()].filter((e) => e.cls === c),
@@ -443,11 +466,13 @@ const Console = strict('Console', {
     if (w === 'say') { (stats.chat || (stats.chat = [])).push({ t: time, text: String(c).slice(4) }); if (process.env.MOCK_LOG) console.log(time.toFixed(2), 'CHAT', String(c).slice(4)); }
   },
 });
-let restartAt = -1, reloadNow = false;
+let restartAt = -1, reloadNow = false, endReload = null;
+function redeployWait() { const W = CONFIG.GAME && CONFIG.GAME.WAVE; return 12 + (W && W.ON ? CONFIG.LOBBY_RESPAWN + W.CAP - 10 + 3 : 0); }
 const NORESTART = () => !!process.env.MOCK_NORESTART || (SCEN === 'restart' && stats.terminate % 2 === 0);
 const GameRules = strict('GameRules', {
   TerminateRound: (reason, delay) => { if (![2, 8, 9].includes(reason)) throw new Error('bad round end reason ' + reason); stats.terminate++; if (!NORESTART()) restartAt = time + (delay || 0) + 4; },
-  AddTeamScore: (team, n) => { if (![2, 3].includes(team) || n !== 1) throw new Error('bad AddTeamScore'); stats.score = (stats.score || 0) + 1; },
+  AddTeamScore: (team, n) => { if (![2, 3].includes(team) || n !== 1) throw new Error('bad AddTeamScore'); stats.score = (stats.score || 0) + 1; (stats.teamScore || (stats.teamScore = { 2: 0, 3: 0 }))[team]++; },
+  GetTeamScore: (team) => { if (![2, 3].includes(team)) throw new Error('bad GetTeamScore ' + team); return (stats.teamScore || { 2: 0, 3: 0 })[team]; },
   SetRoundRemainingTime: (t) => { if (!Number.isFinite(t)) throw new Error('bad round time'); }, GetRoundRemainingTime: () => 600, IsWarmupPeriod: () => false,
 });
 const dest = path.join(root, 'test/_run' + (opt.tag || (BAL ? '_' + process.pid : '')) + '.mjs');
@@ -468,7 +493,7 @@ async function loadScript() {
     o[pth[pth.length - 1]] = JSON.parse(opt[k]);
   }
   if (BAL) return;
-  CONFIG.CONQUEST.TICKETS = +(process.env.MOCK_TICKETS || (SCEN === 'restart' ? 5 : 40));        // rounds must end inside the run
+  CONFIG.CONQUEST.TICKETS = +(process.env.MOCK_TICKETS || (SCEN === 'restart' ? 5 : SCEN === 'overhaul1' ? 400 : 30));        // rounds must end inside the run (overhaul1 ends its own; 40 -> 30 with overhaul 1's longer rounds)
   if (SCEN !== 'pt1') CONFIG.CONQUEST.CAPTURE_SECONDS = 8;      // pt1 runs the real capture time (playtest 1: a lone man at the pole)
   if (SCEN === 'pt1') CONFIG.AI.GUNNERS = 0;                          // its pilots test the pilot guns with the gunner seat empty
   CONFIG.AFK.TIME = 40;
@@ -497,6 +522,43 @@ function tap(c, key) { c.pawn.keys |= key; }
 function press(c, key, ticks) { c.q.push({ k: 0, n: 1 }, { k: key, n: ticks || 2 }, { k: 0, n: 1 }); }      // a clean key edge, whatever the driver does
 function putAt(c, pos, dz) { c.pawn.pos = { x: pos.x, y: pos.y, z: (pos.z !== undefined ? pos.z : ground(pos.x, pos.y)) + (dz || 0) }; c.pawn.vel = { x: 0, y: 0, z: 0 }; }
 function lookAt(c, pt) { const p = c.pawn, d = Math.max(1, d2(p.pos, pt)); p.eye = { pitch: Math.atan2(p.pos.z + 64 - pt.z, d) * 180 / Math.PI, yaw: yawTo(p.pos, pt), roll: 0 }; }
+// ---- overhaul 1: the sim flight model (CONFIG.HELI.MODEL "sim", docs/HELI_SIM.md). A stand-in pilot asks for a world velocity
+// { vx, vy, vz, yaw } and presses the keys a player would to fly it: the script's own velHold says which attitude and collective fly that
+// request; the keys chase them (W/S and A/D are rate commands with a TAU lag, so the attitude is led by rate x TAU; SPACE / CTRL move a
+// collective that stays where it is left). opts.vzLoop: the collective chases the climb rate itself (a hard landing or a dive, which
+// velHold would cushion). Returns the key bits; the eye yaw is the pedal heading.
+const SIMON = () => !!(D.fn.simOn && D.fn.simOn());
+function simKeys(c, h, want, opts) {
+  const S = CONFIG.HELI.SIM, o = opts || {}, t = D.fn.velHold(h, want);
+  let k = 0;
+  if (o.vzLoop) { if (h.vel.z < want.vz - 25) k |= IN.JUMP; else if (h.vel.z > want.vz + 25) k |= IN.DUCK; }
+  else { const dc = (o.coll !== undefined ? o.coll : t.coll) - h.coll; if (dc > 0.015) k |= IN.JUMP; else if (dc < -0.015) k |= IN.DUCK; }
+  const pt = o.pitch !== undefined ? o.pitch : t.pitch, rt = o.roll !== undefined ? o.roll : t.roll;
+  const pp = h.pitch + (h.pRate || 0) * S.TAU, rr = h.roll + (h.rRate || 0) * S.TAU;
+  if (pt > pp + 1.5) k |= IN.FORWARD; else if (pt < pp - 1.5) k |= IN.BACK;
+  if (rt > rr + 2) k |= IN.RIGHT; else if (rt < rr - 2) k |= IN.LEFT;
+  if (Number.isFinite(want.yaw)) c.pawn.eye = { pitch: c.pawn.eye.pitch, yaw: want.yaw, roll: 0 };
+  return k;
+}
+// a body-frame request (forward / right u/s, the heading frame of the helicopter) -> world
+function bodyVel(h, vf, vr) { const cy = Math.cos(h.yaw * Math.PI / 180), sy = Math.sin(h.yaw * Math.PI / 180); return { vx: cy * vf + sy * vr, vy: sy * vf - cy * vr }; }
+// the arcade drivers' altitude band and goal, as a sim velocity request (climb toward alt, settle when `land`)
+function simFly(c, h, wf, wr, agl, alt, yaw, land) {
+  const v = bodyVel(h, wf, wr);
+  const vz = land ? -160 : Math.max(-250, Math.min(250, (alt - agl) * 1.2));
+  return simKeys(c, h, { vx: v.vx, vy: v.vy, vz, yaw });
+}
+// engine out (a human pilot shot to 0 hp, sim): what a trained pilot does: collective down, nose a little down for speed, flare at
+// 350-900 u, cushion with the collective near the ground (test/mock_heli_sim.mjs autorotation). Returns true while it is in charge.
+function autoRotKeys(c, h) {
+  if (!SIMON() || !h.engineOut || h.landed || h.state !== 'flying') return false;
+  const att = (want) => (h.pitch < want - 2 ? IN.FORWARD : h.pitch > want + 2 ? IN.BACK : 0), dv = c.drv;
+  if (h.alt > 900 && dv.arPhase !== 'flare') { dv.arPhase = 'down'; c.pawn.keys = (h.coll > 0.03 ? IN.DUCK : 0) | att(10); }
+  else if (h.alt > 350 && h.speed > 150) { dv.arPhase = 'flare'; c.pawn.keys = (h.coll > 0.03 ? IN.DUCK : 0) | att(-25); }
+  else { dv.arPhase = 'cushion'; c.pawn.keys = (h.alt < 380 ? IN.JUMP : 0) | att(-5); }
+  stats.autoRot = (stats.autoRot || 0) + 1;
+  return true;
+}
 function drivePilot(c, pr, step) {
   const p = c.pawn, dv = c.drv, h = pr.heli;
   if (!h) {      // walk to the own helicopter and climb in
@@ -506,9 +568,11 @@ function drivePilot(c, pr, step) {
   }
   if (pr.seat !== 0) return;
   stats.flyTicks = (stats.flyTicks || 0) + 1;
+  if (autoRotKeys(c, h)) return;
   if (h.landed) {
     if (dv.landedAt === undefined) { dv.landedAt = time; dv.sortie = (dv.sortie || 0) + 1; }
     if (time - dv.landedAt > (d2(h.pos, h.pad.pos) < 200 ? 14 : 6)) { p.keys |= IN.JUMP; dv.tookOff = time; }
+    else if (SIMON()) p.keys |= IN.DUCK;                 // sim: the collective goes down and stays down on the ground
     p.eye = { pitch: 0, yaw: h.yaw, roll: 0 };
     if (dv.sortie % 4 === 3 && time - dv.landedAt > 3 && time - dv.landedAt < 3.05) tap(c, IN.USE);      // gets out for a moment, climbs back in
     return;
@@ -524,10 +588,13 @@ function drivePilot(c, pr, step) {
   const vf = h.vel.x * cy + h.vel.y * sy, vr = h.vel.x * sy - h.vel.y * cy;
   const dxl = (goal.x - h.pos.x) * cy + (goal.y - h.pos.y) * sy, dyl = (goal.x - h.pos.x) * sy - (goal.y - h.pos.y) * cy;
   const wf = Math.max(-300, Math.min(700, dxl * 0.5)), wr = Math.max(-300, Math.min(300, dyl * 0.5));
+  if (SIMON()) { const pe = p.eye.pitch; p.keys |= simFly(c, h, wf, wr, agl, home && d < 600 ? 220 : 520, wantYaw, home && d < 120 && Math.hypot(vf, vr) < 110); p.eye.pitch = pe; }
+  else {
   if (wf > vf + 30) p.keys |= IN.FORWARD; else if (wf < vf - 30) p.keys |= IN.BACK;
   if (wr > vr + 30) p.keys |= IN.RIGHT; else if (wr < vr - 30) p.keys |= IN.LEFT;
   if (home && d < 120 && Math.hypot(vf, vr) < 110) p.keys |= IN.DUCK;
   else { const want = home && d < 600 ? 220 : 520; if (agl < want - 40) p.keys |= IN.JUMP; else if (agl > want + 120) p.keys |= IN.DUCK; }
+  }
   if (!home && d < 2600 && d > 500 && Math.abs(wrap(wantYaw - h.yaw)) < 6) p.keys |= IN.ATTACK;
   if (process.env.DEBUGFLY && +process.env.DEBUGFLY === c.slot && step % 64 === 0) console.log('t', time.toFixed(1), 'pos', h.pos.x.toFixed(0), h.pos.y.toFixed(0), h.pos.z.toFixed(0), 'agl', agl.toFixed(0), 'v', vf.toFixed(0), vr.toFixed(0), h.vel.z.toFixed(0), 'd', d.toFixed(0), 'hp', h.hp.toFixed(0), 'rk', h.rockets, home ? 'home' : 'out', h.warn);
 }
@@ -664,12 +731,14 @@ function gunAim(c, origin, centreYaw, cone, range) {      // a human gunner: nea
   if (time % 2.2 < 1.5) p.keys |= IN.ATTACK;
   return true;
 }
-function flyTo(c, h, goal, alt, vmax) {
+function flyTo(c, h, goal, alt, vmax, land) {
   const p = c.pawn, d = d2(h.pos, goal), agl = h.pos.z - Math.max(ground(h.pos.x, h.pos.y), ground(h.pos.x + h.vel.x, h.pos.y + h.vel.y), ground(h.pos.x + h.vel.x * 2.5, h.pos.y + h.vel.y * 2.5));
   const cy = Math.cos(h.yaw * Math.PI / 180), sy = Math.sin(h.yaw * Math.PI / 180);
   const vf = h.vel.x * cy + h.vel.y * sy, vr = h.vel.x * sy - h.vel.y * cy;
   const dxl = (goal.x - h.pos.x) * cy + (goal.y - h.pos.y) * sy, dyl = (goal.x - h.pos.x) * sy - (goal.y - h.pos.y) * cy;
   const wf = Math.max(-300, Math.min(vmax, dxl * 0.5)), wr = Math.max(-300, Math.min(300, dyl * 0.5));
+  // (sim: the eye yaw the caller sets afterwards is the pedal heading; the request flies the same goal and height band)
+  if (SIMON()) { const e = p.eye; p.keys |= simFly(c, h, wf, wr, agl, alt, d > 200 ? yawTo(h.pos, goal) : h.yaw, !!land); p.eye = e; return d; }
   if (wf > vf + 30) p.keys |= IN.FORWARD; else if (wf < vf - 30) p.keys |= IN.BACK;
   if (wr > vr + 30) p.keys |= IN.RIGHT; else if (wr < vr - 30) p.keys |= IN.LEFT;
   if (agl < alt - 40) p.keys |= IN.JUMP; else if (agl > alt + 120) p.keys |= IN.DUCK;
@@ -679,20 +748,24 @@ function drivePilotBal(c, pr, step) {
   const p = c.pawn, dv = c.drv, h = pr.heli;
   if (!h) { const own = D.helis[c.team].find((x) => x.owner === c.slot); if (own && own.state === 'parked' && own.seats[0].slot < 0 && step % 64 === 0) { putAt(c, { x: own.pos.x + 150, y: own.pos.y + 40, z: own.pos.z }); tap(c, IN.USE); } return; }
   if (pr.seat !== 0) return;
+  if (autoRotKeys(c, h)) return;
   const armed = h.M.ROCKETS > 0, onPad = d2(h.pos, h.pad.pos) < 200;
   if (h.landed) {
     p.eye = { pitch: 0, yaw: h.yaw, roll: 0 };
     if (dv.landedAt === undefined) dv.landedAt = time;
     const ready = onPad ? h.hp >= h.maxHp && h.rockets >= h.M.ROCKETS && time - dv.landedAt > 6 : time - dv.landedAt > 4;
     if (ready) { p.keys |= IN.JUMP; dv.tookOff = time; dv.rtb = false; dv.phase = 'in'; }
+    else if (SIMON()) p.keys |= IN.DUCK;
     return;
   }
   dv.landedAt = undefined;
   if (!dv.rtb && (h.hp < 45 || (armed && h.rockets < 2) || time - (dv.tookOff || time) > 110)) dv.rtb = true;
   if (dv.rtb) {
-    const d = flyTo(c, h, h.pad.pos, d2(h.pos, h.pad.pos) < 600 ? 200 : 480, 700);
+    const near = d2(h.pos, h.pad.pos) < 120 && h.speed < 110;
+    if (SIMON() && near) p.keys &= ~(IN.JUMP | IN.DUCK | IN.FORWARD | IN.BACK | IN.LEFT | IN.RIGHT);
+    const d = flyTo(c, h, h.pad.pos, d2(h.pos, h.pad.pos) < 600 ? 200 : 480, 700, near);
     p.eye = { pitch: 0, yaw: d > 200 ? yawTo(h.pos, h.pad.pos) : h.pad.yaw, roll: 0 };
-    if (d < 120 && h.speed < 110) { p.keys &= ~IN.JUMP; p.keys |= IN.DUCK; }
+    if (d < 120 && h.speed < 110 && !SIMON()) { p.keys &= ~IN.JUMP; p.keys |= IN.DUCK; }
     return;
   }
   if (!dv.tgt || step % 128 === 0) dv.tgt = hotSpot(c.team, h.pos) || { ...D.flags[(c.slot + Math.floor(time / 40)) % 5].pos, n: 0 };
@@ -840,14 +913,17 @@ const pieces = [];
 function piece(name, t0, make) { if (opt.piece && !name.includes(opt.piece)) return; pieces.push({ name, t0, make, gen: null, wake: 0, cond: null, what: '', deadline: 0, done: false, actors: [] }); }
 let curPiece = null;
 function free(c) { const pr = P(c); return c && !c.bot && !c.stunt && !c.spec && c.pawn.hp > 0 && pr && pr.deployed; }
+// fix pass 16 Dec: the test actor() applies, so a piece can wait for one (waves keep more men in the briefing room at a time)
+const canAct = (x) => free(x) && jobOf(x) === 'walker' && P(x) && P(x).role === 'infantry' && !P(x).heli && P(x).mount < 0;
 function actor(team, pred) {      // a walking human of that team who is doing nothing special
-  const c = humans(team).find((x) => free(x) && jobOf(x) === 'walker' && P(x).role === 'infantry' && !P(x).heli && P(x).mount < 0 && (!pred || pred(x)));
+  const c = humans(team).find((x) => canAct(x) && (!pred || pred(x)));
   if (!c) return null;
   c.stunt = curPiece.name; c.q = []; c.hold = 0; curPiece.actors.push(c);
   return c;
 }
 const need = (c, what) => { if (!c) throw new Error('no ' + what); return c; };
 function release(pc) { for (const c of pc.actors) { c.stunt = ''; c.god = false; c.hold = 0; c.q = []; } pc.actors = []; }
+const ACTOR_WAIT = 20;
 function runPieces() {
   for (const pc of pieces) {
     if (pc.done || time < pc.t0) continue;
@@ -856,11 +932,17 @@ function runPieces() {
       if (!pc.gen) pc.gen = pc.make();
       if (pc.cond) { if (pc.cond()) pc.cond = null; else if (time > pc.deadline) throw new Error('timed out waiting for: ' + pc.what); else continue; }
       if (time < pc.wake) continue;
+      if (!pc.first) pc.first = time;
+      pc.steps = (pc.steps || 0) + 1;
       const r = pc.gen.next();
       if (r.done) { pc.done = true; release(pc); continue; }
       if (typeof r.value === 'number') pc.wake = time + r.value;
       else { pc.cond = r.value.until; pc.what = r.value.what || '?'; pc.deadline = time + (r.value.timeout || 30); }
-    } catch (e) { fail('set piece "' + pc.name + '": ' + (e && e.message ? e.message : e) + ' (t ' + time.toFixed(0) + ')'); pc.done = true; release(pc); }
+    } catch (e) {
+      // (overhaul 1, the game track's request: wave respawns make a free walker a matter of seconds, so a piece that finds none on its
+      // very first step starts over a second later, for up to ACTOR_WAIT s, instead of failing at once)
+      if (pc.steps === 1 && e && /^no (T |CT )?walker|^no .*walker/.test(e.message || '') && time - pc.first < ACTOR_WAIT) { release(pc); pc.gen = null; pc.steps = 0; pc.cond = null; pc.wake = time + 1; pc.retries = (pc.retries || 0) + 1; continue; }
+      fail('set piece "' + pc.name + '": ' + (e && e.message ? e.message : e) + ' (t ' + time.toFixed(0) + ')'); pc.done = true; release(pc); }
   }
   curPiece = null;
 }
@@ -1056,6 +1138,7 @@ if (FEATURES) {
   });
   // ---- flight envelope: ceiling, the soft wall, a hard landing, a crash, the wreck, the new helicopter's guard
   piece('flight envelope', 24, function* () {
+    if (SIMON()) { yield* flightEnvelopeSim(); return; }
     const H = CONFIG.HELI, AIR = L.map.air;
     let h = D.helis[3].find((x) => x.owner < 0), f;
     if (h) { f = need(actor(3), 'CT walker'); putAt(f, baseSpot(3, 2)); yield 0.1; say(f, '!air'); yield 0.3; }
@@ -1125,6 +1208,107 @@ if (FEATURES) {
     D.fn.damageHeli(h, 30, foe.slot, 'helirocket');
     if (!(h.hp < H.HEALTH)) throw new Error('the pad guard never ends'); h.hp = H.HEALTH;
   });
+  // the same envelope under the sim model (overhaul 1): keys a player would press, through simKeys; rockets fly along the nose, so the
+  // rocket kill is a dive with the target where the CCIP says; hover hold (R) holds; ceiling and soft wall take the stick over
+  function* flightEnvelopeSim() {
+    const H = CONFIG.HELI, AIR = L.map.air;
+    let h = D.helis[3].find((x) => x.owner < 0), f;
+    if (h) { f = need(actor(3), 'CT walker'); putAt(f, baseSpot(3, 2)); yield 0.1; say(f, '!air'); yield 0.3; }
+    else {
+      h = need(D.helis[3].find((x) => ctls[x.owner] && !ctls[x.owner].bot && jobOf(ctls[x.owner]) !== 'pilot'), 'a CT helicopter no pilot driver flies');
+      f = ctls[h.owner]; f.stunt = curPiece.name; f.q = []; f.hold = 0; curPiece.actors.push(f);
+    }
+    f.god = true;
+    yield until(() => alive(f) && P(f).role === 'air' && P(f).heli && P(f).seat === 0 && P(f).heli.state === 'parked', 'the pilot seat', 70);
+    h = P(f).heli; h.hp = H.HEALTH;
+    const dead = () => { if (h.state === 'dead' || h.state === 'crashing') throw new Error('the helicopter was lost (' + h.warn + ', last hit by ' + h.lastSrc + ')'); };
+    const fly = (want, opts) => { dead(); f.hold = simKeys(f, h, want, opts); };
+    const yaw0 = h.yaw;
+    if (P(f).camKind !== 'cockpit' || f.pawn.cam.mode !== 2) throw new Error('the pilot does not start in the cockpit view (' + P(f).camKind + ')');
+    // take-off on the collective alone: SPACE held until it lifts, then a climb to 600
+    f.pawn.eye = { pitch: 0, yaw: yaw0, roll: 0 }; f.hold = IN.JUMP;
+    yield until(() => { dead(); return !h.landed; }, 'lift-off on the collective', 12);
+    hit('sim: lift-off on the collective (' + Math.round(h.coll * 100) + ' %)');
+    yield until(() => { fly({ vx: 0, vy: 0, vz: 250, yaw: yaw0 }); return h.alt > 600; }, 'the climb to 600', 20);
+    h.guardUntil = time + 400;                       // nothing else shoots it during the test
+    // hover hold: R, hands off for 8 s, it stays within 80 u
+    f.hold = 0; press(f, IN.RELOAD); yield 0.2;
+    if (!h.hold) throw new Error('R did not engage hover hold');
+    const hp0 = { ...h.pos }; let drift = 0;
+    for (let i = 0; i < 8 * 8; i++) { dead(); drift = Math.max(drift, Math.hypot(h.pos.x - hp0.x, h.pos.y - hp0.y, h.pos.z - hp0.z)); yield 0.125; }
+    if (drift > 120) throw new Error('hover hold drifted ' + Math.round(drift) + ' u in 8 s');
+    hit('sim: hover hold (R), 8 s hands off, drift ' + Math.round(drift) + ' u');
+    press(f, IN.RELOAD); yield 0.2;
+    // rockets: nose down, the CCIP on a man on the ground, a pair (rockets fly along the nose: the target goes where the CCIP is)
+    const tgt = need(actor(2), 'T walker'); P(tgt).protectUntil = 0;
+    const kr0 = D.stats.killsBy.helirocket || 0, tp = tgt.pawn, r0 = D.stats.rockets;
+    let spot = null, firedAt = 0;
+    yield until(() => {
+      dead();
+      if (!spot) {                                    // dive at 25 deg, collective low, until the CCIP sits 500..2200 u ahead on the ground
+        f.hold = simKeys(f, h, { vx: 0, vy: 0, vz: 0, yaw: yaw0 }, { pitch: 25, coll: 0.35 });
+        if (h.ccip && h.pitch > 18 && d2(h.ccip, h.pos) > 500 && d2(h.ccip, h.pos) < 2200 && h.alt > 250) spot = { x: h.ccip.x, y: h.ccip.y, z: h.ccip.z };
+        if (h.alt < 250) throw new Error('the dive reached ' + Math.round(h.alt) + ' u without a rocket CCIP on the ground');
+      }
+      if (spot && tgt.pawn === tp && tp.hp > 0) { putAt(tgt, spot); P(tgt).protectUntil = 0; }
+      if (spot) {
+        if (!firedAt) { f.hold = simKeys(f, h, { vx: 0, vy: 0, vz: 0, yaw: yaw0 }, { pitch: 25, coll: 0.35 }) | IN.ATTACK; if (D.stats.rockets > r0) firedAt = time; }
+        else f.hold = simKeys(f, h, { vx: 0, vy: 0, vz: 150, yaw: yaw0 });       // pull out
+      }
+      return (D.stats.killsBy.helirocket || 0) > kr0;
+    }, 'a rocket kill', 20);
+    hit('helicopter rockets kill');
+    yield until(() => { fly({ vx: 0, vy: 0, vz: 250, yaw: yaw0 }); return h.alt > 500 && h.speed < 200; }, 'recovered from the dive', 20);
+    // the ceiling: climb at full request until the warning, then 6 s more
+    const ceil0 = D.stats.softWall;
+    yield until(() => { fly({ vx: 0, vy: 0, vz: 600, yaw: yaw0 }); return h.warn === 'CEILING'; }, 'the ceiling warning', 40);
+    for (let i = 0; i < 6 * 4; i++) { fly({ vx: 0, vy: 0, vz: 600, yaw: yaw0 }); yield 0.25; }
+    dead();
+    if (h.pos.z > AIR[2] + H.BOUNDS.HARD) throw new Error('above the hard ceiling');
+    hit('bounds: ceiling', D.stats.softWall - ceil0);
+    // the soft wall: east at full speed
+    const w0 = D.stats.softWall;
+    yield until(() => { fly({ vx: 900, vy: 0, vz: -150, yaw: 0 }); return h.warn.startsWith('LEAVING'); }, 'the soft wall warning', 40);
+    for (let i = 0; i < 12 * 4; i++) { fly({ vx: 900, vy: 0, vz: 0, yaw: 0 }); yield 0.25; }
+    dead();
+    if (Math.abs(h.pos.x) > AIR[0] + H.BOUNDS.HARD || Math.abs(h.pos.y) > AIR[1] + H.BOUNDS.HARD) throw new Error('through the hard wall');
+    hit('bounds: soft wall', D.stats.softWall - w0);
+    // back inside, down to 700 and slow, over flat ground
+    yield until(() => { fly({ vx: -700, vy: 0, vz: 0, yaw: 180 }); return h.pos.x < AIR[0] - 1500; }, 'back inside', 30);
+    yield until(() => { fly({ vx: 0, vy: 0, vz: -250, yaw: h.yaw }); return h.alt < 700 && h.speed < 120; }, 'down to 700', 40);
+    let yaw = flatYaw(h, 2600);
+    yield until(() => { fly({ vx: 0, vy: 0, vz: 0, yaw }); return Math.abs(wrap(h.yaw - yaw)) < 5; }, 'the turn', 12);
+    // a hard landing: 250 u/s along the ground, sinking at 280 (the collective chases the sink rate; velHold would cushion it)
+    const hl0 = D.stats.hardLandings, cl0 = D.stats.crashLandings, hpL = h.hp;
+    yield until(() => { const v = bodyVel(h, 250, 0); fly({ vx: v.vx, vy: v.vy, vz: -280, yaw }, { vzLoop: true }); return D.stats.hardLandings > hl0 || h.landed || D.stats.crashLandings > cl0; }, 'a hard landing', 40);
+    if (D.stats.hardLandings <= hl0) throw new Error('touched down at ' + Math.round(h.speed) + ' u/s, sink ' + Math.round(-h.vel.z) + ' without a hard landing');
+    if (!(h.hp < hpL) || h.hp <= 0) throw new Error('a hard landing should cost airframe health (hp ' + h.hp + ')');
+    hit('landing: hard (damage, bounce)', D.stats.hardLandings - hl0);
+    // again, a dive at full speed: destroyed
+    h.hp = H.HEALTH;
+    yield until(() => { if (h.landed) f.hold = IN.JUMP; else fly({ vx: 0, vy: 0, vz: 250, yaw }); return !h.landed && h.alt > 400; }, 'climb', 20);
+    yaw = flatYaw(h, 3400);
+    yield until(() => { fly({ vx: 0, vy: 0, vz: 0, yaw }); return Math.abs(wrap(h.yaw - yaw)) < 5; }, 'the turn', 12);
+    yield until(() => { if (h.state === 'dead') return true; const v = bodyVel(h, 1000, 0); f.hold = simKeys(f, h, { vx: v.vx, vy: v.vy, vz: h.speed > 600 ? -600 : 0, yaw }, { vzLoop: h.speed > 600 }); return false; }, 'the crash', 40);
+    if (D.stats.crashLandings <= cl0) throw new Error('lost, but not by the crash landing rule');
+    hit('landing: crash (destroyed)', D.stats.crashLandings - cl0);
+    f.hold = 0; f.god = false;
+    const wreck = world.get('mv_wreck_' + h.tag), tDead = time;
+    if (!(wreck.pos.z > PARK_Z + 500)) throw new Error('no wreck at the crash');
+    yield until(() => wreck.pos.z < PARK_Z + 100, 'the wreck to be cleared', H.WRECK_TIME + 3);
+    if (time - tDead < H.WRECK_TIME - 1) throw new Error('the wreck went after ' + (time - tDead).toFixed(0) + ' s, WRECK_TIME is ' + H.WRECK_TIME);
+    hit('wreck lifetime', 1);
+    yield until(() => h.state === 'parked', 'the new helicopter', H.RESPAWN - H.WRECK_TIME + 4);
+    const foe = need(enemyOf(3), 'an enemy'), g0 = D.stats.heliGuard;
+    D.fn.damageHeli(h, 30, foe.slot, 'helirocket');
+    if (h.hp < H.HEALTH || D.stats.heliGuard <= g0) throw new Error('a helicopter just rolled out was damaged');
+    hit('pad guard (new helicopter)', D.stats.heliGuard - g0);
+    yield H.SPAWN_GUARD + 0.3;
+    D.fn.damageHeli(h, 30, foe.slot, 'helirocket');
+    if (!(h.hp < H.HEALTH)) throw new Error('the pad guard never ends'); h.hp = H.HEALTH;
+  }
+  // fix pass 16 Dec: waves group the dead (a man deploys at the first wave at least LOBBY_RESPAWN after his death), so a redeploy
+  // takes up to LOBBY_RESPAWN + one wave period (CAP), not the 12 s these pieces waited before (redeployWait, by the globals)
   // ---- deploy choices: a held flag, the deploy cover, aboard a waiting helicopter
   piece('spawn modes', 210, function* () {
     const team = 2;
@@ -1143,8 +1327,8 @@ if (FEATURES) {
       clear();
       yield until(() => !!enemyOf(team) && alive(a) && P(a).deployed, 'an enemy in the field (a round restart puts everyone in the briefing room)', 30);
       const n0 = D.stats.flagSpawns; kill(a);
-      yield until(() => { clear(); return alive(a) && P(a).deployed; }, 'the redeploy', 12);
-      yield until(() => alive(a) && P(a).deployed, 'the redeploy', 12);
+      yield until(() => { clear(); return alive(a) && P(a).deployed; }, 'the redeploy', redeployWait());
+      yield until(() => alive(a) && P(a).deployed, 'the redeploy', redeployWait());
       ok = D.stats.flagSpawns > n0 && d2(a.pawn.pos, f.pos) < 500;
     }
     if (!ok) throw new Error('never deployed at the chosen flag');
@@ -1170,7 +1354,7 @@ if (FEATURES) {
       const n0 = D.stats.spawnAboard; a.god = false; if (P(a).heli) { press(a, IN.USE); yield 0.2; }
       yield until(() => !!enemyOf(team) && alive(a) && P(a).deployed, 'an enemy in the field', 30);
       kill(a);
-      yield until(() => alive(a) && P(a).deployed, 'the redeploy', 12);
+      yield until(() => alive(a) && P(a).deployed, 'the redeploy', redeployWait());
       ok = D.stats.spawnAboard > n0 && !!P(a).heli;
     }
     if (!ok) throw new Error('never deployed aboard a helicopter');
@@ -1179,22 +1363,23 @@ if (FEATURES) {
   });
   // ---- fast-rope: out of a helicopter in a low, slow hover: a capped fall, no fall damage
   piece('fast-rope', 140, function* () {
-    const H = CONFIG.HELI, ok = (h) => h.state === 'flying' && h.alt > 150 && h.alt < H.ROPE_ALT - 40 && h.speed < H.ROPE_SPEED - 60 && h.seats.some((s, i) => i > 0 && s.slot < 0);
+    const H = CONFIG.HELI, ok = (h) => h.state === 'flying' && !h.engineOut && h.alt > 150 && h.alt < H.ROPE_ALT - 40 && h.speed < H.ROPE_SPEED - 60 && h.seats.some((s, i) => i > 0 && s.slot < 0);
     yield until(() => D.helis[2].some(ok) && humans(2).some((x) => free(x) && jobOf(x) === 'walker' && P(x).role === 'infantry' && !P(x).heli && P(x).mount < 0), 'a T helicopter in a low hover', 300);      // the walker test actor() makes
     const h = D.helis[2].find(ok), a = need(actor(2), 'T walker'), n0 = D.stats.ropes, f0 = stats.falls;
     seatHack(a, h, h.seats.findIndex((s, i) => i > 0 && s.slot < 0)); a.pawn.hp = 100;
+    h.guardUntil = Math.max(h.guardUntil || 0, time + 10);     // (the stand-in's random fire must not bring it down on him meanwhile)
     press(a, IN.USE); yield 0.15;
     if (D.stats.ropes <= n0 || P(a).heli) throw new Error('E in a low hover did not rope down');
     const pw = a.pawn;
     yield until(() => a.pawn !== pw || a.pawn.pos.z <= ground(a.pawn.pos.x, a.pawn.pos.y) + 2, 'the ground', 6);
-    if (a.pawn !== pw || a.pawn.hp < 100 || stats.falls > f0 + 5) { if (a.pawn !== pw || a.pawn.hp < 100) throw new Error('hurt by the rope descent'); }
+    if (a.pawn !== pw || a.pawn.hp < 100 || stats.falls > f0 + 5) { if (a.pawn !== pw || a.pawn.hp < 100) throw new Error('hurt by the rope descent (hp ' + pw.hp + (a.pawn !== pw ? ', new pawn' : '') + ', heli alt ' + Math.round(h.alt) + ' vz ' + Math.round(h.vel.z) + ' state ' + h.state + ', falls ' + (stats.falls - f0) + ')'); }
     if (a.pawn.mt !== 2 || (a.pawn.scale || 1) < 1 || a.pawn.weapons.length < 2) throw new Error('roped down frozen, shrunk or unarmed');
     hit('fast-rope (set piece)', D.stats.ropes - n0);
   });
   // ---- AFK: a crewman who does nothing loses the seat and stops counting; a key brings him back
   // ---- a helicopter's own gun: a gunner in a parked Apache shoots a man in front of the nose
   piece('helicopter gun', 300, function* () {
-    yield until(() => D.helis[3].some((h) => h.state === 'parked' && d2(h.pos, h.pad.pos) < 100 && h.seats[1].slot < 0 && h.seats[0].slot < 0) && humans(3).some((x) => free(x) && jobOf(x) === 'walker'), 'a parked CT helicopter with a free gun seat', 200);
+    yield until(() => D.helis[3].some((h) => h.state === 'parked' && d2(h.pos, h.pad.pos) < 100 && h.seats[1].slot < 0 && h.seats[0].slot < 0) && humans(3).some(canAct) && humans(2).some(canAct), 'a parked CT helicopter with a free gun seat', 200);
     const h = D.helis[3].find((x) => x.state === 'parked' && d2(x.pos, x.pad.pos) < 100 && x.seats[1].slot < 0 && x.seats[0].slot < 0);
     const a = need(actor(3), 'CT walker'), v = need(actor(2), 'T walker'); a.god = true;
     putAt(a, { x: h.pos.x + 60, y: h.pos.y + 150, z: h.pos.z }); yield 0.1; press(a, IN.USE); yield 0.3;
@@ -1232,9 +1417,16 @@ if (FEATURES) {
     for (let tries = 0; tries < 4; tries++) {          // a round that ends meanwhile (everyone respawns) starts it over
       yield until(() => everyone().some(fly), 'a human pilot in the air', 200);
       const a = everyone().find(fly), h = P(a).heli, n0 = D.stats.afk;
-      a.stunt = curPiece.name; a.q = []; a.hold = IN.FORWARD | IN.JUMP; curPiece.actors.push(a); a.god = true;
+      // (sim: SPACE is the persistent collective, so a second of it would leave the lever up and climb him for the whole AFK wait;
+      // a sim pilot's last input is the cyclic alone)
+      a.stunt = curPiece.name; a.q = []; a.hold = SIMON() ? IN.FORWARD : IN.FORWARD | IN.JUMP; curPiece.actors.push(a); a.god = true;
       yield 1;
       a.hold = 0;                                                  // hands off: the helicopter hovers (holds altitude) until the AFK flag
+      if (SIMON()) {                                               // (sim: hands off is R first)
+        for (let k = 0; k < 4 && !h.hold && P(a).heli === h && !h.landed && !h.engineOut; k++) { yield 0.25; press(a, IN.RELOAD); yield 0.25; }
+        if (P(a).heli !== h || h.landed || h.engineOut || h.state !== 'flying') { release(curPiece); continue; }
+        if (!h.hold) throw new Error('sim: R did not engage the hover hold');
+      }
       yield until(() => { h.hp = h.maxHp; return P(a).afk || P(a).heli !== h; }, 'the pilot to go AFK', CONFIG.AFK.TIME + 5);
       if (P(a).heli !== h) { release(curPiece); continue; }
       let zMax = h.pos.z;
@@ -1299,7 +1491,7 @@ if (SCEN === 'edge') {
     if (P(foe) && P(foe).kills - k0 < stayed.length) throw new Error('the killer got ' + (P(foe).kills - k0) + ' kills for ' + stayed.length + ' aboard');
     if (t0 - D.game.tickets[2] < stayed.length) throw new Error('tickets not paid for the crew');
     hit('shot down with ' + aboard.length + ' aboard');
-    yield until(() => aboard.every((c) => alive(c) && P(c).deployed), 'everyone to deploy again', 15);
+    yield until(() => aboard.every((c) => alive(c) && P(c).deployed), 'everyone to deploy again', redeployWait() + 3);
     for (const c of aboard) if ((c.pawn.scale || 1) < 1 || (c.pawn.mt !== 2 && !P(c).heli)) throw new Error('slot ' + c.slot + ' came back shrunk or frozen');
   });
   // the pilot quits in the air: the helicopter settles by itself, the riders can get out, the ground crew fetch it home
@@ -1342,7 +1534,7 @@ if (SCEN === 'edge') {
     a.pawn.TakeDamage({ damage: 500, damageTypes: DT.BULLET, attacker: need(enemyOf(2), 'an enemy').pawn });
     if (m.user >= 0 || P(a).mount >= 0) throw new Error('death on the emplaced gun left it taken');
     hit('death on an emplaced gun');
-    yield until(() => alive(a) && P(a).deployed, 'the redeploy', 12);
+    yield until(() => alive(a) && P(a).deployed, 'the redeploy', redeployWait());
     if (a.pawn.mt !== 2 || (a.pawn.cam && a.pawn.cam.mode !== 0)) throw new Error('came back frozen or on the gun camera');
   });
   // flags: contested = frozen; three count, a fourth adds nothing; tickets never go below zero and the round ends once
@@ -1391,7 +1583,9 @@ if (SCEN === 'review2') {
   piece('say: control characters in a name', 3, function* () {
     const c = need(everyone().find((x) => !x.bot && x.pawn.hp > 0), 'a human');
     const n0 = stats.cmds.say || 0, keep = c.name;
+    const legacy = CONFIG.CHAT.HELP; CONFIG.CHAT.HELP = true;      // (overhaul 1: !pos goes to his HUD; the chat path is what this tests)
     c.name = 'Tom";quit;"\x1b[2J\x00\tx'; say(c, '!pos'); c.name = keep;
+    CONFIG.CHAT.HELP = legacy;
     if ((stats.cmds.say || 0) <= n0) throw new Error('!pos said nothing');
     hit('say strips control characters');
   });
@@ -1462,7 +1656,20 @@ if (SCEN === 'review2') {
   // (4) a pilot gone in the air over the river: the helicopter holds its height and creeps to the bank before it lets down
   piece('pilot gone over the river', 100, function* () {
     const team = 2, fly = (c) => c.team === team && !c.bot && !c.stunt && P(c) && P(c).heli && P(c).seat === 0 && P(c).heli.state === 'flying' && P(c).heli.alt > 100;
-    yield until(() => everyone().some(fly), 'a T human pilot in the air', 200);
+    // (overhaul 1: if the side has no human aircrew left, by the run's own role changes or the earlier set pieces, the side's free
+    // pilot-job human asks for a helicopter again and the pilot driver flies him up: the sim model's longer turnarounds left none in the air in the window)
+    let ask = time + 40;
+    yield until(() => {
+      if (everyone().some(fly)) return true;
+      if (time >= ask) {
+        ask = time + 30;
+        if (!everyone().some((c) => c.team === team && !c.bot && P(c) && P(c).role === 'air')) {
+          const r = everyone().find((c) => c.team === team && !c.bot && !c.stunt && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli && P(c).mount < 0 && jobOf(c) === 'pilot');
+          if (r) { putAt(r, baseSpot(team)); say(r, '!air'); }
+        }
+      }
+      return false;
+    }, 'a T human pilot in the air', 200);
     const c = grab(everyone().find(fly)), h = P(c).heli;
     const x = -1500, y = riverY(x); h.pos = { x, y, z: L.map.water_z + 260 }; h.vel = { x: 0, y: 0, z: 0 }; h.guardUntil = time + 120;
     yield 0.1;
@@ -1694,7 +1901,11 @@ function invariants() {
     const parked = seated || pr.mount >= 0 || pr.board || pr.aiRole === 'crew';
     if (!parked && p.mt !== 2) fail('pawn ' + slot + ' is frozen with no seat (' + (pr.deployed ? pr.role : 'lobby') + ', t ' + time.toFixed(0) + ')');
     if (p.cam && p.cam.mode !== 0 && !seated && pr.mount < 0) fail('pawn ' + slot + ' is on a seat camera with no seat');
-    if (!c.bot && pr.deployed && (seated || pr.mount >= 0 || pr.board) && p.weapons.length !== 1) fail('player ' + slot + ' holds ' + p.weapons.length + ' weapons in a seat');
+    // (overhaul 1: a human door / chin gunner also holds the side's MG with an empty clip, CONFIG.HELI.GUNNER_HELD "dummy")
+    const heldOk = seated && pr.heldGun && CONFIG.HELI.GUNNER_HELD && CONFIG.HELI.GUNNER_HELD !== 'off' && pr.heli.seats[pr.seat] && pr.heli.seats[pr.seat].kind === 'gunner';
+    if (!c.bot && pr.deployed && (seated || pr.mount >= 0 || pr.board) && p.weapons.length !== (heldOk ? 2 : 1)) fail('player ' + slot + ' holds ' + p.weapons.length + ' weapons in a seat' + (heldOk ? ' (knife + held gun expected)' : '') + ' [' + p.weapons.map((w) => w.n).join(',') + (seated ? ' ' + pr.heli.seats[pr.seat].kind : pr.mount >= 0 ? ' mount' : ' board') + (pr.heldGun ? ' held ' + pr.heldGun : '') + ']');
+    if (heldOk) { const w = p.FindWeapon(pr.heldGun); if (!w) fail('player ' + slot + ': heldGun ' + pr.heldGun + ' not in his hands'); else if (w.clip !== 0 || w.reserve !== 0) fail('player ' + slot + ': the held gunner MG has ammo (' + w.clip + '/' + w.reserve + ')'); }
+    if (!seated && pr.heldGun) fail('player ' + slot + ' left the seat with heldGun ' + pr.heldGun + ' still set');
     if (!c.bot && pr.deployed && !parked && p.weapons.length < 2) fail('player ' + slot + ' on foot holds ' + p.weapons.length + ' weapon(s)');
     for (const k of ['carbine', 'shotgun', 'sniper']) { const cls = CONFIG.KITS[k].weapon[c.team]; if (cls && p.FindWeapon(cls) && !pr.unlocks.has(k)) fail('player ' + slot + ' holds ' + cls + ' (' + k + ') without the unlock'); }
     // (a client still loading has no HUD yet; one whose HUD call failed is sent everything again after its short wait: playtest 1)
@@ -1738,7 +1949,12 @@ if (SCEN === 'weapons') {
   const after = (name) => until(() => pieces.every((x) => x.name !== name || x.done), 'set piece "' + name + '" to finish', 400);
   const R = () => CONFIG.REQ, U = (id) => CONFIG.UNLOCKS[id];
   const onFootInf = (c) => { const q = P(c); return !!q && q.deployed && q.role === 'infantry' && !q.heli && q.mount < 0 && !q.board && !q.carrying && c.pawn.hp > 0; };
-  const anyHuman = (team, not) => everyone().find((c) => !c.bot && c.team === team && !c.stunt && c !== not && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli && P(c).role !== 'air');
+  // (fix pass 16 Dec: with waves and the team-switch piece a side can be left with only aircrew humans; one on foot, out of any
+  // helicopter, is made an infantryman too, after the others)
+  const anyHuman = (team, not) => {
+    const ok = (c) => !c.bot && c.team === team && !c.stunt && c !== not && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli;
+    return everyone().find((c) => ok(c) && P(c).role !== 'air') || everyone().find((c) => ok(c) && P(c).mount < 0 && !P(c).board);
+  };
   function* infantryman(team, not) {
     yield until(() => anyHuman(team, not), 'a deployed human of team ' + team, 90);
     const a = grab(anyHuman(team, not)); a.god = true;
@@ -1987,7 +2203,7 @@ if (SCEN === 'pt1') {
     clear(); f.prog = 0; f.capTeam = 0; f.owner = 0;
     pole.anims = []; const t0 = time;
     putAt(a, { x: pole.pos.x + 70, y: pole.pos.y + 20, z: pole.pos.z });
-    let promptSeen = '', ringSeen = false;
+    let promptSeen = '', ringSeen = false, annSeen = '';
     while (f.owner !== team) {
       clear(); putAt(a, { x: pole.pos.x + 70, y: pole.pos.y + 20, z: pole.pos.z });
       const tx = textOf(a.slot, 'mv_prompt_text'); if (/CAPTUR/.test(tx) && shows(a.slot, 'mv_prompt')) promptSeen = tx;
@@ -1996,6 +2212,7 @@ if (SCEN === 'pt1') {
       yield 0.25;
     }
     const took = time - t0;
+    for (let i = 0; i < 8 && !annSeen; i++) { if (shows(a.slot, 'mv_announce') && /CAPTURED/.test(textOf(a.slot, 'mv_an_title'))) annSeen = textOf(a.slot, 'mv_an_title'); else if (/CAPTURED/.test(textOf(a.slot, 'mv_banner_title'))) annSeen = textOf(a.slot, 'mv_banner_title'); else yield 0.125; }
     if (took < C.CAPTURE_SECONDS * 0.8) throw new Error('taken in ' + took.toFixed(1) + ' s, faster than CAPTURE_SECONDS');
     if (!ringSeen) throw new Error('the HUD never showed him inside the flag circle (mv_flag_' + f.id + ' .here)');
     if (!promptSeen) throw new Error('no "CAPTURING ..." prompt on his screen');
@@ -2005,26 +2222,36 @@ if (SCEN === 'pt1') {
     if (poses[poses.length - 1] !== CONFIG.CONQUEST.POSES - 1) throw new Error('the flag did not end at the top (last pose ' + poses[poses.length - 1] + ')');
     for (let i = 1; i < poses.length; i++) if (poses[i] < poses[i - 1] - 0 && poses[i - 1] !== 0) {}   // (a neutral flag only rises)
     if (pole.skin !== 2) throw new Error('the pole shows skin ' + pole.skin + ', not CT (2)');
-    if (!chatSince(t0, new RegExp('took ' + f.id.toUpperCase())).length) throw new Error('nobody was told in chat');
-    hit('lone capture at the pole: ' + took.toFixed(1) + ' s, ' + poses.length + ' poses, prompt "' + promptSeen + '"');
+    // overhaul 1: the taker sees a big announcement; chat carries it only with CHAT.CAPTURES (legacy) or for a screen not up yet
+    if (!annSeen) throw new Error('no "' + f.name.toUpperCase() + ' CAPTURED" announcement on his screen');
+    const capChat = chatSince(t0, new RegExp('took ' + f.id.toUpperCase())).length;
+    if (CONFIG.CHAT.CAPTURES && !capChat) throw new Error('CHAT.CAPTURES is on but nobody was told in chat');
+    if (!CONFIG.CHAT.CAPTURES && capChat && everyone().every((c) => c.bot || loading.has(c.slot) === false)) throw new Error('a capture line went to chat although every screen is up (CHAT.CAPTURES off)');
+    hit('lone capture at the pole: ' + took.toFixed(1) + ' s, ' + poses.length + ' poses, prompt "' + promptSeen + '", announcement "' + annSeen + '"');
   });
   // (3) !help / !commands: the command list on the HUD card and in chat; an unknown command answers
+  // overhaul 1: !help is a small HUD popup (mv_help, the info card when the HUD has no popup) in pages; chat only with CHAT.HELP (legacy)
   piece('!help and !commands', 20, function* () {
     const a = yield* infantryman(2), t0 = time;
+    const card = () => (shows(a.slot, 'mv_help') ? textOf(a.slot, 'mv_help_title') : shows(a.slot, 'mv_info') ? textOf(a.slot, 'mv_info_title') : '');
     say(a, '!help'); yield 0.3;
-    if (!shows(a.slot, 'mv_info') || !/COMMAND/.test(textOf(a.slot, 'mv_info_title'))) throw new Error('!help put no command card on the HUD (title "' + textOf(a.slot, 'mv_info_title') + '")');
+    if (!/COMMANDS 1\//.test(card())) throw new Error('!help put no command popup on the HUD (shows "' + card() + '")');
+    for (let k = 1; k <= 5; k++) { const l = textOf(a.slot, shows(a.slot, 'mv_help') ? 'mv_help_l' + k : 'mv_info_l' + k); if (l.length > 34) throw new Error('help line ' + k + ' is ' + l.length + ' characters: ' + l); }
+    say(a, '!help 2'); yield 0.3;
+    if (!/COMMANDS 2\//.test(card())) throw new Error('!help 2 showed "' + card() + '"');
     yield 7;
     const lines = chatSince(t0, /^\[mv\]/);
-    if (lines.length < 5 || !lines.some((m) => /!infantry/.test(m.text)) || !lines.some((m) => /!spawn/.test(m.text))) throw new Error('!help sent ' + lines.length + ' chat lines: ' + lines.map((m) => m.text).join(' | ').slice(0, 200));
+    if (CONFIG.CHAT.HELP) { if (lines.length < 5 || !lines.some((m) => /!infantry/.test(m.text)) || !lines.some((m) => /!spawn/.test(m.text))) throw new Error('CHAT.HELP on: !help sent ' + lines.length + ' chat lines: ' + lines.map((m) => m.text).join(' | ').slice(0, 200)); }
+    else if (lines.length) throw new Error('!help wrote ' + lines.length + ' chat line(s) although his HUD is up: ' + lines.map((m) => m.text).join(' | ').slice(0, 200));
     const n0 = (stats.chat || []).length; say(a, '!commands'); yield 0.3;
-    if (!/COMMAND/.test(textOf(a.slot, 'mv_info_title'))) throw new Error('!commands showed no card');
+    if (!/COMMAND/.test(card())) throw new Error('!commands showed no card');
     yield 3;
-    if ((stats.chat || []).length > n0) throw new Error('!commands right after !help repeated the list in chat (no rate limit)');
+    if ((stats.chat || []).length > n0) throw new Error('!commands right after !help wrote to chat');
     say(a, '!flibber'); yield 0.3;
     if (!/Unknown command/.test(textOf(a.slot, 'mv_toast_text'))) throw new Error('an unknown command got no answer');
     say(a, '!controls'); yield 0.3;
-    if (!/INFANTRY/.test(textOf(a.slot, 'mv_info_title'))) throw new Error('!controls on foot showed "' + textOf(a.slot, 'mv_info_title') + '"');
-    hit('!help, !commands, !controls, unknown command');
+    if (!/INFANTRY/.test(card())) throw new Error('!controls on foot showed "' + card() + '"');
+    hit('!help pages, !commands, !controls, unknown command' + (CONFIG.CHAT.HELP ? ' (legacy chat)' : ', no chat'));
   });
   // (4) a pilot in each helicopter: the Apache's rotor sequences play (SetAnimationLooping, the idle kept, spooled by playback rate);
   // the slick's pilot fires a nose gun; the Apache pilot fires the chin gun with MOUSE2 while the gunner seat is empty; tracers and
@@ -2074,6 +2301,357 @@ if (SCEN === 'pt1') {
     hit('emplaced gun: ' + rounds + ' rounds, ' + reports + ' reports');
   });
 }
+// ------------------------------------------------------------------ scenario overhaul1 (docs/OVERHAUL_1.md): the integrated overhaul's game
+// flow and HUD contract in the whole game. 32 players (humans=20): prep -> battle -> end with the win screen kept until CS2's new round,
+// wave reinforcements, DoD capture rules (need 2, blocked, contested, an owned flag blocked by a defender), !help as a popup with no chat,
+// the HUD call budget, an emplaced gun (gunner at the grips, render alpha, rounds converging on the screen centre, the sight), a door
+// gunner holding the dummy MG with the sight up, and a sim autorotation in the whole world. The helicopter flight model itself
+// (hover, take-off, landing, VRS, autorotation, nose gun 30 down / 15 left, CCIP, gunner convergence) is test/mock_heli_sim.mjs
+// (scenario=heli runs it).
+if (SCEN === 'overhaul1') {
+  const grab = (c) => { c.stunt = curPiece.name; c.q = []; c.hold = 0; curPiece.actors.push(c); return c; };
+  const after = (name) => until(() => pieces.every((x) => x.name !== name || x.done), 'set piece "' + name + '" to finish', 400);
+  const chatSince = (t0, rx) => (stats.chat || []).filter((m) => m.t >= t0 && rx.test(m.text));
+  const ready = (c) => !c.bot && !loading.has(c.slot) && !!P(c);
+  const onFoot = (team, not) => everyone().find((c) => !c.bot && c.team === team && !c.stunt && c.pawn.hp > 0 && P(c) && P(c).deployed && !loading.has(c.slot) && !P(c).heli && P(c).mount < 0 && !P(c).board && P(c).role !== 'air' && P(c).role !== 'artillery' && !(not || []).includes(c));
+  function* soldier(team, not) {
+    yield until(() => onFoot(team, not), 'a deployed human of team ' + team + ' on foot', 60);
+    const a = grab(onFoot(team, not)); a.god = true;
+    if (P(a).role !== 'infantry') { putAt(a, baseSpot(team)); say(a, '!infantry'); yield until(() => P(a).role === 'infantry' && P(a).deployed, 'human ' + a.slot + ' as infantry', 40); }
+    return a;
+  }
+  const snd = (ev) => { const e = world.get('mv_snd_' + ev) || world.get('mv_snd_' + ev + '_a'); return e ? (e.inputs.StartSound || 0) : -1; };
+  const xhairUp = (c) => ['xh_show', 'xh_hot', 'xh_limit'].some((k) => shows(c.slot, 'mv_xhair', k));
+  // (1) prep: flags locked, nobody deploys, "ROUND 1"; battle: everyone goes at once, "ASSAULT BEGINS", the side calls
+  piece('round phases: prep -> battle', 0.5, function* () {
+    const G = CONFIG.GAME;
+    if (D.game.phase !== 'prep') throw new Error('the first round opens in phase "' + D.game.phase + '", not prep');
+    const end = D.game.phaseEnd;
+    if (!(end > time + 3 && end <= time + Math.max(G.PREP_FIRST, G.PREP_SECONDS) + 1)) throw new Error('prep ends at ' + end.toFixed(1) + ' (now ' + time.toFixed(1) + ')');
+    // (the map's first prep overlaps the clients' loading: the "ROUND 1" announcement reaches only screens already up; every screen
+    // shows the briefing card's "ASSAULT IN n" countdown)
+    let early = 0, annRound = 0;
+    yield until(() => {
+      for (const c of everyone()) {
+        if (!c.bot && P(c) && P(c).deployed && time < end - 0.05) early++;
+        if (!c.bot && ((/ROUND 1/.test(textOf(c.slot, 'mv_an_title')) && shows(c.slot, 'mv_announce')) || /ASSAULT IN \d/.test(textOf(c.slot, 'mv_brief_count')))) annRound++;
+      }
+      return D.game.phase === 'battle';
+    }, 'the battle', 30);
+    if (early) throw new Error(early + ' deployed-human ticks before the end of prep');
+    // (no screen is up yet in the map's first prep, so "ROUND 1" may reach nobody; round 2's prep is checked in the end piece)
+    stats.round1Seen = annRound;
+    if (Math.abs(time - end) > 0.2) throw new Error('the battle began at ' + time.toFixed(2) + ', prep ended at ' + end.toFixed(2));
+    if (D.flags.some((f) => f.prog > 0)) throw new Error('a flag moved during prep');
+    yield 1.5;
+    const hs = everyone().filter((c) => !c.bot && P(c) && P(c).team);
+    const dep = hs.filter((c) => P(c).deployed).length;
+    if (dep < hs.length * 0.8) throw new Error('only ' + dep + ' of ' + hs.length + ' humans deployed when the assault began');
+    if (!hs.some((c) => ready(c) && /ASSAULT BEGINS/.test(textOf(c.slot, 'mv_an_title')))) throw new Error('no "ASSAULT BEGINS" announcement');
+    if (snd('round_go_us') === 0 || snd('round_go_pavn') === 0) throw new Error('the round-start calls did not play (us ' + snd('round_go_us') + ', pavn ' + snd('round_go_pavn') + ')');
+    if (snd('round_prep') === 0) throw new Error('the prep call did not play');
+    hit('phases: prep until ' + end.toFixed(1) + ' s, ' + dep + '/' + hs.length + ' humans out at the assault');
+  });
+  // (2) !help: the small popup in pages, no chat
+  piece('!help popup, no chat', 14, function* () {
+    const a = yield* soldier(2), t0 = time;
+    const card = () => (shows(a.slot, 'mv_help') ? textOf(a.slot, 'mv_help_title') : '');
+    say(a, '!help'); yield 0.3;
+    if (!/COMMANDS 1\//.test(card())) throw new Error('!help: no popup on mv_help ("' + card() + '", info card "' + textOf(a.slot, 'mv_info_title') + '")');
+    say(a, '!help 3'); yield 0.3;
+    if (!/COMMANDS 3\//.test(card())) throw new Error('!help 3 showed "' + card() + '"');
+    for (let k = 1; k <= 5; k++) if (textOf(a.slot, 'mv_help_l' + k).length > 34) throw new Error('popup line ' + k + ' too long');
+    yield CONFIG.GAME.HELP_SECS + 1;
+    if (shows(a.slot, 'mv_help')) throw new Error('the help popup did not time out');
+    if (chatSince(t0, /./).length) throw new Error('!help wrote to chat: ' + chatSince(t0, /./).map((m) => m.text).join(' | ').slice(0, 160));
+    hit('!help: popup pages, timed out, 0 chat lines');
+  });
+  // (3) DoD capture rules on a need-2 flag
+  piece('capture rules: need 2, contested, blocked', 22, function* () {
+    yield after('round phases: prep -> battle');
+    const f = D.flags.find((x) => (CONFIG.GAME.FLAGS[x.id] || {}).need === 2);
+    if (!f) throw new Error('no need-2 flag in CONFIG.GAME.FLAGS');
+    const a1 = yield* soldier(3), a2 = yield* soldier(3, [a1]), b1 = yield* soldier(2);
+    const mine = [a1, a2, b1], t0 = time;
+    const spot = (k) => ({ x: f.pos.x + 60 + 30 * k, y: f.pos.y + 20, z: f.pos.z });
+    const clear = (keep) => {
+      for (const c of everyone()) if (!mine.includes(c) && c.pawn.hp > 0 && d2(c.pawn.pos, f.pos) < f.r + 200) putAt(c, { x: f.pos.x + f.r + 900, y: f.pos.y + f.r + 900 });
+      for (const c of mine) if (!keep.includes(c)) putAt(c, { x: f.pos.x + f.r + 700 + 40 * mine.indexOf(c), y: f.pos.y });
+    };
+    function* hold(keep, secs) { for (let i = 0; i < secs * 8; i++) { clear(keep); keep.forEach((c, k) => putAt(c, spot(k))); yield 0.125; } }
+    f.owner = 0; f.prog = 0; f.capTeam = 0;
+    yield* hold([], 1);
+    // one man: blocked, 1/2, the bar does not move
+    yield* hold([a1], 1.5);
+    if (f.need !== 2) throw new Error('flag ' + f.id + ' need ' + f.need);
+    if (f.state !== 'blocked' || f.prog > 0) throw new Error('one man at a need-2 flag: state ' + f.state + ', progress ' + f.prog.toFixed(2));
+    if (!/BLOCKED 1\/2/.test(textOf(a1.slot, 'mv_fst_' + f.id))) throw new Error('the strip shows "' + textOf(a1.slot, 'mv_fst_' + f.id) + '", not BLOCKED 1/2');
+    if (!/NEEDS 2 MEN/.test(textOf(a1.slot, 'mv_prompt_text'))) throw new Error('prompt "' + textOf(a1.slot, 'mv_prompt_text') + '"');
+    // two men: capturing
+    yield* hold([a1, a2], 1);
+    if (f.state !== 'capturing' || !(f.prog > 0) || f.capTeam !== 3) throw new Error('two men: state ' + f.state + ', progress ' + f.prog.toFixed(2));
+    if (!/CAPTURING/.test(textOf(a1.slot, 'mv_fst_' + f.id))) throw new Error('the strip shows "' + textOf(a1.slot, 'mv_fst_' + f.id) + '", not CAPTURING');
+    // an enemy walks in: contested, frozen
+    yield* hold([a1, a2, b1], 0.5);
+    const pr0 = f.prog;
+    yield* hold([a1, a2, b1], 1.5);
+    if (f.state !== 'contested' || Math.abs(f.prog - pr0) > 1e-6) throw new Error('contested: state ' + f.state + ', progress ' + pr0.toFixed(3) + ' -> ' + f.prog.toFixed(3));
+    if (!/CONTESTED/.test(textOf(a1.slot, 'mv_fst_' + f.id)) || !shows(a1.slot, 'mv_flag_' + f.id, 'contest')) throw new Error('the strip does not show CONTESTED ("' + textOf(a1.slot, 'mv_fst_' + f.id) + '")');
+    // he leaves: the two take it
+    const tc = time;
+    for (let i = 0; i < 120 && f.owner !== 3; i++) yield* hold([a1, a2], 0.125);
+    if (f.owner !== 3) throw new Error('two men did not take ' + f.id + ' (progress ' + f.prog.toFixed(2) + ')');
+    const took = time - tc;
+    yield 0.5;
+    if (!/CAPTURED/.test(textOf(a1.slot, 'mv_an_title')) || !shows(a1.slot, 'mv_announce')) throw new Error('no CAPTURED announcement ("' + textOf(a1.slot, 'mv_an_title') + '")');
+    if (!/LOST|TOOK/.test(textOf(b1.slot, 'mv_an_title'))) throw new Error('the other side was not told ("' + textOf(b1.slot, 'mv_an_title') + '")');
+    if (!CONFIG.CHAT.CAPTURES && chatSince(t0, /took/).length && everyone().every((c) => c.bot || !loading.has(c.slot))) throw new Error('a capture went to chat with every screen up');
+    if (snd('cap_us') === 0) throw new Error('the US capture call did not play');
+    // an owned flag: one defender blocks an attacker
+    yield* hold([b1, a1], 0.25);
+    yield* hold([b1, a1], 1.5);
+    if (f.state !== 'blocked' || f.prog > 0.001) throw new Error('a defender on his flag: state ' + f.state + ', progress ' + f.prog.toFixed(3));
+    if (!/DEFENDED/.test(textOf(a1.slot, 'mv_fst_' + f.id))) throw new Error('a defender on his flag: the strip shows "' + textOf(a1.slot, 'mv_fst_' + f.id) + '", not DEFENDED');
+    hit('capture rules: blocked 1/2, capturing, contested, taken in ' + took.toFixed(1) + ' s by 2, defender blocks');
+    for (const c of mine) putAt(c, baseSpot(c.team, mine.indexOf(c)));
+  });
+  // (4) waves: two men killed a second apart go with the side's first real wave at or after their death + LOBBY_RESPAWN, and together
+  // when no wave falls between them. Fix pass 16 Dec: run with the shipped WAVE values (it used to force BASE = CAP = 14, which hid
+  // that max(death + 5, next wave) sent most men alone at the shipped 4-10 s period).
+  piece('wave reinforcements', 40, function* () {
+    yield after('capture rules: need 2, contested, blocked');
+    const LR = CONFIG.LOBBY_RESPAWN, TICK = 1 / 64;
+    const a = yield* soldier(2), b = yield* soldier(2, [a]);
+    a.god = false; b.god = false;
+    const waves = []; let last = D.game.wave[2];
+    const watch = () => { if (D.game.wave[2] !== last) { waves.push(time); last = D.game.wave[2]; } };
+    yield until(() => { watch(); return waves.length >= 1; }, 'a T wave', 20);
+    const period = D.game.wave[2] - time;
+    const pa = a.pawn; pa.TakeDamage({ damage: 500, damageTypes: DT.BULLET });
+    const t1 = time; yield until(() => { watch(); return time >= t1 + 1; }, 'a second', 3);
+    const pb = b.pawn; pb.TakeDamage({ damage: 500, damageTypes: DT.BULLET });
+    yield until(() => { watch(); return a.pawn !== pa && b.pawn !== pb; }, 'both respawned in the briefing room', 6);
+    const ea = P(a).waveFrom, eb = P(b).waveFrom;
+    yield 0.25;
+    if (!/REINFORCEMENTS IN/.test(textOf(a.slot, 'mv_brief_count'))) throw new Error('the briefing card showed "' + textOf(a.slot, 'mv_brief_count') + '"');
+    let ta = 0, tb = 0;
+    yield until(() => { watch(); if (!ta && P(a).deployed) ta = time; if (!tb && P(b).deployed) tb = time; return ta && tb; }, 'both deployed', 30);
+    const first = (e) => waves.find((w) => w >= e - 2 * TICK);
+    const wa = first(ea), wb = first(eb);
+    if (wa === undefined || wb === undefined) throw new Error('no wave after the deaths (waves ' + waves.map((w) => w.toFixed(2)).join(' ') + ')');
+    if (Math.abs(ta - wa) > 0.06 || Math.abs(tb - wb) > 0.06) throw new Error('deployed at ' + ta.toFixed(2) + ' / ' + tb.toFixed(2) + ', their first waves at ' + wa.toFixed(2) + ' / ' + wb.toFixed(2) + ' (earliest ' + ea.toFixed(2) + ' / ' + eb.toFixed(2) + ')');
+    if (wa === wb && Math.abs(ta - tb) > 0.06) throw new Error('same wave, deployed apart: ' + ta.toFixed(2) + ' / ' + tb.toFixed(2));
+    if (ta < ea - 0.05 || tb < eb - 0.05) throw new Error('deployed before death + LOBBY_RESPAWN');
+    // a man who dies with the next wave too close waits for the first wave after his LOBBY_RESPAWN
+    const c = yield* soldier(3);
+    c.god = false;
+    yield until(() => D.game.wave[3] - time < 1.5 && D.game.wave[3] - time > 0.5, 'a CT wave about to go', 20);
+    const pc = c.pawn; pc.TakeDamage({ damage: 500, damageTypes: DT.BULLET });
+    yield until(() => c.pawn !== pc, 'his respawn', 6);
+    const rs = time, dc = P(c).deployAt, Pc = Math.max(CONFIG.GAME.WAVE.MIN, Math.min(CONFIG.GAME.WAVE.CAP, CONFIG.GAME.WAVE.BASE + 64 * CONFIG.GAME.WAVE.PER));
+    if (dc < rs + LR - 0.05 || dc > rs + LR + Pc + 0.05) throw new Error('late death: deployAt ' + dc.toFixed(2) + ', reset ' + rs.toFixed(2) + ', next wave ' + D.game.wave[3].toFixed(2));
+    hit('waves (shipped WAVE, period ' + period.toFixed(1) + ' s): deaths 1 s apart deployed at ' + (ta - t1).toFixed(1) + ' / ' + (tb - t1).toFixed(1) + ' s' + (wa === wb ? ', together' : ' (a wave fell between them)') + '; a late death waited ' + (dc - rs).toFixed(1) + ' s');
+  });
+  // (5) an emplaced gun: at the grips on the ground, drawn at alpha 254 (0 on the quad), the rounds meet the screen centre, the sight
+  piece('emplaced gun: stand, convergence, sight', 30, function* () {
+    yield after('round phases: prep -> battle');
+    const m = need(D.mounts.find((x) => x.kind !== 'quad50' && (x.team === 3 || x.team === 0) && x.user < 0), 'a free CT / neutral M2 or DShK');
+    const a = yield* soldier(3);
+    putAt(a, m.seat.pos); press(a, IN.USE); yield 0.4;
+    if (P(a).mount !== D.mounts.indexOf(m)) throw new Error('could not man ' + m.name);
+    const G = m.geo, back = (yaw) => { const r = yaw * Math.PI / 180; return { x: m.pos.x - Math.cos(r) * G.standBack, y: m.pos.y - Math.sin(r) * G.standBack }; };
+    const stand = (yaw, what) => {
+      const s = back(yaw), p = a.pawn.pos, off = Math.hypot(p.x - s.x, p.y - s.y);
+      if (off > 3 + G.standBack * Math.sin(CONFIG.GAME.MOUNT_FOLLOW * Math.PI / 180)) throw new Error(what + ': the gunner stands ' + Math.round(off) + ' u from the grips (' + G.standBack + ' u behind the pintle)');
+      if (p.z > m.pos.z || p.z < m.pos.z - 120) throw new Error(what + ': feet at z ' + Math.round(p.z) + ', the pintle at ' + Math.round(m.pos.z));
+    };
+    stand(m.aimYaw, 'on the gun');
+    if (a.pawn.alpha !== (G.hide ? 0 : 254)) throw new Error('render alpha ' + a.pawn.alpha + ' on the gun');
+    if (a.pawn.mt !== 0) throw new Error('the gunner is not frozen');
+    // traverse: he walks round behind it
+    const yaw = m.yaw0 + Math.min(20, m.cone - 5);
+    a.pawn.eye = { pitch: 4, yaw, roll: 0 }; yield 0.5;
+    stand(m.aimYaw, 'after a ' + Math.round(yaw - m.yaw0) + ' degree traverse');
+    // fix pass 16 Dec: a stand point inside something solid (the sandbag horseshoe) is not used; he stays at the last clear one
+    const yb = m.yaw0 - Math.min(20, m.cone - 5), sb = back(yb), before = { ...a.pawn.pos };
+    mockBlocks.push({ x: sb.x, y: sb.y, r: 14 });
+    a.pawn.eye = { pitch: 4, yaw: yb, roll: 0 }; yield 0.5;
+    mockBlocks.length = 0;
+    if (Math.hypot(a.pawn.pos.x - sb.x, a.pawn.pos.y - sb.y) < 10) throw new Error('the gunner was put on a blocked stand point');
+    if (Math.abs(wrap(m.aimYaw - yb)) > 1) throw new Error('the gun did not turn on while the stand point was blocked (aim ' + m.aimYaw.toFixed(1) + ')');
+    if (!(D.stats.mountStandBlocked > 0)) throw new Error('the blocked stand point was not detected');
+    a.pawn.eye = { pitch: 4, yaw, roll: 0 }; yield 0.5;
+    stand(m.aimYaw, 'back on a clear traverse');
+    // convergence: the screen centre (the FOLLOW camera ray) and the barrel line hit the same point (the first pitch that meets ground inside 2700 u, the gun not at a stop)
+    let rc = null;
+    for (const pit of [4, 7, 10, 14, 18, 24, 30]) {
+      a.pawn.eye = { pitch: pit, yaw, roll: 0 };
+      const r = yaw * Math.PI / 180, pr = pit * Math.PI / 180, f3 = { x: Math.cos(pr) * Math.cos(r), y: Math.cos(pr) * Math.sin(r), z: -Math.sin(pr) };
+      const cam = { x: m.pos.x - f3.x * G.camBack, y: m.pos.y - f3.y * G.camBack, z: m.pos.z + G.camUp - f3.z * G.camBack };
+      const at3 = (s) => ({ x: cam.x + f3.x * s, y: cam.y + f3.y * s, z: cam.z + f3.z * s });
+      rc = traceLine({ start: at3(G.camBack + 60), end: at3(CONFIG.MOUNT.RANGE), ignorePlayers: true });
+      yield 0.25;
+      if (rc.didHit && rc.fraction > 0 && Math.hypot(rc.end.x - m.pos.x, rc.end.y - m.pos.y) < 2700 && !m.limit) break;
+      rc = null;
+    }
+    if (!rc) throw new Error('no pitch inside the arc puts the screen centre on the ground within 2700 u');
+    const ar = m.aimYaw * Math.PI / 180, ap = m.aimPitch * Math.PI / 180, b3 = { x: Math.cos(ap) * Math.cos(ar), y: Math.cos(ap) * Math.sin(ar), z: -Math.sin(ap) };
+    const L3 = Math.hypot(rc.end.x - m.pos.x, rc.end.y - m.pos.y, rc.end.z - m.pos.z);
+    const miss = Math.hypot(m.pos.x + b3.x * L3 - rc.end.x, m.pos.y + b3.y * L3 - rc.end.y, m.pos.z + b3.z * L3 - rc.end.z);
+    if (miss > Math.max(12, L3 * 0.006)) throw new Error('the barrel line misses the screen-centre point by ' + Math.round(miss) + ' u at ' + Math.round(L3) + ' u');
+    // a man standing at the screen-centre point is hit
+    const foe = need(everyone().find((c) => c.team === 2 && c.bot && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli && P(c).mount < 0), 'a T bot');
+    const fp = foe.pawn, hp0 = fp.hp;
+    a.hold = IN.ATTACK;
+    for (let i = 0; i < 16 && fp.hp >= hp0 && foe.pawn === fp; i++) { putAt(foe, { x: rc.end.x, y: rc.end.y, z: rc.end.z - 40 }); yield 0.125; }
+    a.hold = 0;
+    if (foe.pawn === fp && fp.hp >= hp0) throw new Error('2 s of fire at the screen centre did not hit a man standing there (' + Math.round(L3) + ' u)');
+    // the sight: reticle up and the bore pip on screen
+    yield 0.1;
+    if (!xhairUp(a)) throw new Error('no reticle on the emplaced gun');
+    if (!shows(a.slot, 'mv_pbore', 'on')) throw new Error('no bore pip on the emplaced gun');
+    // the view past the arc: "limit"
+    a.pawn.eye = { pitch: 4, yaw: m.yaw0 + m.cone + 25, roll: 0 }; yield 0.5;
+    if (!shows(a.slot, 'mv_xhair', 'xh_limit')) throw new Error('looking past the arc: the reticle is not "limit"');
+    press(a, IN.USE); yield 0.5;
+    if (P(a).mount >= 0) throw new Error('E did not let go');
+    if (d2(a.pawn.pos, m.seat.pos) > 4 || a.pawn.alpha !== 255 || a.pawn.mt !== 2) throw new Error('after the gun: ' + Math.round(d2(a.pawn.pos, m.seat.pos)) + ' u from the seat spot, alpha ' + a.pawn.alpha + ', move type ' + a.pawn.mt);
+    if (xhairUp(a)) throw new Error('the reticle stayed up after the gun');
+    hit('emplaced gun: at the grips, barrel ' + miss.toFixed(1) + ' u off the screen centre at ' + Math.round(L3) + ' u, hit, limit reticle, clean exit');
+  });
+  // (6) the HUD call budget: with BUDGET 1 every sight draw waits (counted); back at 600 the held sight catches up within a few ticks
+  // fix pass 16 Dec (finding 18): the class limit is enforced again at deploy (applyClass) and at a rack (setKit), not only at the pick
+  piece('class limits held after the pick', 50, function* () {
+    const team = 2, inf = everyone().filter((c) => !c.bot && c.team === team && P(c) && P(c).role === 'infantry');
+    const n = everyone().filter((c) => c.team === team).length, lim = Math.max(1, Math.floor(n / CONFIG.GAME.CLASSES.sniper.per));
+    if (inf.length <= lim) throw new Error('only ' + inf.length + ' T infantry humans for a SNIPER limit of ' + lim);
+    const keep = inf.map((c) => { const q = P(c); return [q, q.cls, q.clsPick, q.kitNext, new Set(q.granted), new Set(q.unlocks)]; });
+    const d0 = D.stats.classDenied || 0;
+    for (const c of inf) { P(c).cls = 'sniper'; P(c).clsPick = true; }
+    for (const c of inf) D.fn.applyClass(P(c));
+    const left = inf.filter((c) => P(c).cls === 'sniper').length;
+    for (const [q, cls, pick, kn, gr, un] of keep) { q.cls = cls; q.clsPick = pick; q.kitNext = kn; q.granted = gr; q.unlocks = un; }
+    if (left > lim) throw new Error(left + ' SNIPERs kept on a side allowed ' + lim);
+    if ((D.stats.classDenied || 0) <= d0) throw new Error('nobody was put back to RIFLEMAN');
+    hit('class limits: ' + inf.length + ' asked for SNIPER, ' + left + ' kept (limit ' + lim + ')');
+    yield 0;
+  });
+  piece('HUD call budget', 60, function* () {
+    yield after('emplaced gun: stand, convergence, sight');
+    const m = need(D.mounts.find((x) => x.kind !== 'quad50' && (x.team === 2 || x.team === 0) && x.user < 0), 'a free T / neutral gun');
+    const a = yield* soldier(2);
+    putAt(a, m.seat.pos); press(a, IN.USE); yield 0.4;
+    if (P(a).mount !== D.mounts.indexOf(m)) throw new Error('could not man ' + m.name);
+    a.pawn.eye = { pitch: 2, yaw: m.yaw0, roll: 0 }; yield 0.5;
+    if (!shows(a.slot, 'mv_xhair', 'xh_show')) throw new Error('no "show" reticle before the budget test');
+    const B = CONFIG.HUDCFG.BUDGET, h0 = D.stats.hudHeld || 0;
+    CONFIG.HUDCFG.BUDGET = 1;
+    a.pawn.eye = { pitch: 2, yaw: m.yaw0 + m.cone + 25, roll: 0 };          // the reticle would go "limit": a change that must wait
+    yield 1;
+    const held = (D.stats.hudHeld || 0) - h0, stuck = !shows(a.slot, 'mv_xhair', 'xh_limit');
+    CONFIG.HUDCFG.BUDGET = B;
+    if (held < 10) throw new Error('BUDGET 1: only ' + held + ' draws held back');
+    if (!stuck) throw new Error('BUDGET 1: the reticle still changed (the sight is not budgeted)');
+    yield 0.25;
+    if (!shows(a.slot, 'mv_xhair', 'xh_limit')) throw new Error('budget restored: the held sight did not catch up within 0.25 s');
+    press(a, IN.USE); yield 0.4;
+    hit('HUD budget: ' + held + ' draws held at BUDGET 1, caught up after');
+  });
+  // (7) a door gunner: the dummy MG in his hands (empty), the sight up while he fires, both gone when he swaps to a rider seat / gets out
+  piece('door gunner: held gun, sight, swap', 75, function* () {
+    yield after('HUD call budget');
+    const free2 = (x) => x.ent && x.state === 'parked' && x.seats.some((s) => s.kind === 'gunner' && s.slot < 0) && x.seats.some((s) => s.kind === 'rider' && s.slot < 0);
+    yield until(() => D.helis[2].some(free2), 'a parked T helicopter with a free gunner and rider seat', 120);
+    const h = D.helis[2].find(free2), a = yield* soldier(2);
+    h.guardUntil = time + 30;
+    const gi = h.seats.findIndex((s) => s.kind === 'gunner' && s.slot < 0);
+    putAt(a, { x: h.pos.x - 60, y: h.pos.y + 170, z: h.pos.z }); press(a, IN.USE); yield 0.4;
+    if (!P(a).heli) throw new Error('could not board');
+    for (let k = 0; k < 6 && P(a).heli && P(a).seat !== gi && P(a).heli.seats[P(a).seat].kind !== 'gunner'; k++) { say(a, '!swap'); yield 0.3; }
+    if (!P(a).heli || P(a).heli.seats[P(a).seat].kind !== 'gunner') throw new Error('not in the gunner seat');
+    const W = CONFIG.HELI.GUNNER_WEAPON[2], w = a.pawn.FindWeapon(W);
+    if (CONFIG.HELI.GUNNER_HELD !== 'off' && (!w || w.clip !== 0 || w.reserve !== 0)) throw new Error('the gunner holds no empty ' + W);
+    if (P(a).camKind !== 'gun' || a.pawn.cam.mode !== 2) throw new Error('the gunner camera is not at the gun eye (' + P(a).camKind + ')');
+    a.pawn.eye = { pitch: 15, yaw: h.yaw + h.M.GUN.yaw, roll: 0 }; a.hold = IN.ATTACK; yield 0.5; a.hold = 0;
+    if (!xhairUp(a)) throw new Error('no gunner reticle');
+    // the dummy gun never hurts anyone: a knife / MG "hit" from a seated attacker is aborted by the damage guard
+    const foe = everyone().find((c) => c.team === 3 && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).heli);
+    if (foe) { const hp0 = foe.pawn.hp; foe.pawn.TakeDamage({ damage: 30, damageTypes: DT.BULLET, attacker: a.pawn, weapon: w || new Weapon(W, a.pawn) }); if (foe.pawn.hp < hp0) throw new Error('a seated gunner\'s own weapon did damage'); }
+    let swapped = false;
+    for (let k = 0; k < 6 && P(a).heli && P(a).heli.seats[P(a).seat].kind !== 'rider'; k++) { say(a, '!swap'); yield 0.3; }
+    if (P(a).heli && P(a).heli.seats[P(a).seat].kind === 'rider') {
+      swapped = true;
+      if (a.pawn.FindWeapon(W)) throw new Error('a rider still holds the gunner MG');
+      yield 0.75;
+      if (xhairUp(a)) throw new Error('a rider still sees the gun reticle');
+    }
+    press(a, IN.USE); yield 0.4;
+    if (P(a).heli) throw new Error('E did not get him out');
+    if (P(a).heldGun) throw new Error('heldGun still set on foot');
+    hit('door gunner: empty ' + W + ' held, reticle, damage guard' + (swapped ? ', swap to a rider seat clears both' : ''));
+  });
+  // (8) sim autorotation in the whole world: a human pilot at 1300 u, engine shot out, collective down / flare / cushion, crew out, scuttled
+  piece('sim autorotation in game', 90, function* () {
+    yield after('door gunner: held gun, sight, swap');
+    if (!SIMON()) { hit('autorotation: arcade model, skipped'); return; }
+    // a human pilot of either side (the pilot drivers' own): taken over by the test in his seat or as he climbs in
+    const pil = (c) => !c.bot && !c.stunt && c.pawn.hp > 0 && P(c) && P(c).role === 'air' && P(c).deployed && P(c).heli && P(c).seat === 0 && P(c).heli.state !== 'dead' && !P(c).heli.engineOut;
+    yield until(() => everyone().some(pil), 'a human in a pilot seat', 90);
+    const a = grab(everyone().find(pil)); a.god = true;
+    const hh = P(a).heli;
+    hh.guardUntil = time + 120; hh.hp = hh.maxHp;
+    if (hh.landed) { a.hold = IN.JUMP; yield until(() => !hh.landed, 'lift-off', 15); }
+    const yaw = flatYaw(hh, 3000);
+    yield until(() => { a.hold = simKeys(a, hh, { vx: 0, vy: 0, vz: 300, yaw }); return hh.alt > 1300; }, 'climb to 1300', 40);
+    yield until(() => { const v = bodyVel(hh, 450, 0); a.hold = simKeys(a, hh, { vx: v.vx, vy: v.vy, vz: (1300 - hh.alt) * 1.2, yaw }); return hh.speed > 380; }, 'cruise', 25);
+    const foe = need(enemyOf(a.team), 'an enemy'), lost0 = D.stats.heliLost;
+    hh.guardUntil = 0; hh.hp = 10; D.fn.damageHeli(hh, 20, foe.slot, 'rifle');
+    if (!hh.engineOut || hh.state !== 'flying') throw new Error('a hit to 0 hp: engine out expected (state ' + hh.state + ', engineOut ' + hh.engineOut + ')');
+    hh.guardUntil = time + 60;
+    let phase = 'down';
+    yield until(() => {
+      if (hh.landed || hh.state !== 'flying') { a.hold = 0; return true; }
+      const att = (want) => (hh.pitch < want - 2 ? IN.FORWARD : hh.pitch > want + 2 ? IN.BACK : 0);
+      if (hh.alt > 900 && phase === 'down') a.hold = (hh.coll > 0.03 ? IN.DUCK : 0) | att(10);
+      else if (hh.alt > 350 && hh.speed > 150) { phase = 'flare'; a.hold = (hh.coll > 0.03 ? IN.DUCK : 0) | att(-25); }
+      else { phase = 'cushion'; a.hold = (hh.alt < 380 ? IN.JUMP : 0) | att(-5); }
+      return false;
+    }, 'the autorotation', 60);
+    if (!hh.landed) throw new Error('autorotation lost (state ' + hh.state + ')');
+    yield until(() => !P(a).heli, 'the crew out', CONFIG.HELI.SIM.ENGINE.SCUTTLE + 4);
+    yield until(() => D.stats.heliLost > lost0 || hh.state === 'dead', 'the airframe scuttled', 6);
+    hit('sim autorotation: landed, crew out, scuttled');
+  });
+  // (9) the end: the win screen with the round's data stays up until CS2's new round, then ROUND 2 and a new prep
+  piece('end screen until the new round', 110, function* () {
+    yield after('sim autorotation in game');
+    const r0 = stats.rounds, C = CONFIG.CONQUEST;
+    D.game.tickets[2] = 0;
+    yield until(() => D.game.phase === 'end', 'the round end', 3);
+    const e = D.game.end;
+    if (!e || e.winner !== 3 || !e.top || !e.top.length || e.tickets[2] !== 0) throw new Error('game.end ' + JSON.stringify(e).slice(0, 200));
+    yield 1.2;
+    const hs = everyone().filter((c) => ready(c) && P(c).team);
+    for (const c of hs) {
+      if (!shows(c.slot, 'mv_end')) throw new Error('human ' + c.slot + ' has no win screen');
+      const want = c.team === 3 ? 'VICTORY' : 'DEFEAT';
+      if (textOf(c.slot, 'mv_end_title') !== want) throw new Error('human ' + c.slot + ' (team ' + c.team + ') sees "' + textOf(c.slot, 'mv_end_title') + '"');
+      if (!/NEXT ROUND IN/.test(textOf(c.slot, 'mv_end_foot'))) throw new Error('win screen foot "' + textOf(c.slot, 'mv_end_foot') + '"');
+    }
+    if (snd('win_us') === 0) throw new Error('the US win call did not play');
+    const over = D.game.overAt;
+    let gone = -1;
+    yield until(() => { if (stats.rounds > r0) return true; for (const c of hs) if (ctls[c.slot] === c && !shows(c.slot, 'mv_end') && gone < 0) gone = time; return false; }, 'CS2 starting the next round', C.END_DELAY + 10);
+    if (gone >= 0) throw new Error('the win screen went at ' + (gone - over).toFixed(1) + ' s, before the new round (END_DELAY ' + C.END_DELAY + ')');
+    const kept = time - over;
+    yield 0.5;
+    if (D.game.phase !== 'prep' || D.game.round !== 2) throw new Error('after the restart: phase ' + D.game.phase + ', round ' + D.game.round);
+    yield 1;
+    if (!hs.some((c) => ctls[c.slot] === c && /ROUND 2/.test(textOf(c.slot, 'mv_an_title')))) throw new Error('nobody saw "ROUND 2"');
+    if (hs.some((c) => ctls[c.slot] === c && shows(c.slot, 'mv_end'))) throw new Error('the win screen is still up in round 2');
+    hit('end screen: ' + hs.length + ' screens, kept ' + kept.toFixed(1) + ' s until the new round, ROUND 2 announced');
+  });
+}
 const thinkTimes = [];
 for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
   time += DTICK;
@@ -2085,6 +2663,14 @@ for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
   }
   fillBots();
   if (SCEN === 'churn' && step > 64 * 20) churn(step);
+  // fix pass 16 Dec: a reload on the win screen keeps the end phase and the round count (the next round is not numbered twice)
+  if (SCEN === 'reload' && step === 64 * 240 && !D.game.over) D.game.tickets[2] = 0;      // a round end to reload on (the win screen)
+  if (SCEN === 'reload' && D.game.over && !endReload) { endReload = { round: D.game.round, rounds: D.game.rounds, done: false }; reloadNow = true; }
+  if (endReload && !endReload.done && endReload.checkNext && !D.game.over && D.game.phase === 'prep') {
+    endReload.done = true;
+    if (D.game.round !== endReload.round + 1) fail('a reload on the win screen: the next round is ROUND ' + D.game.round + ' after ROUND ' + endReload.round);
+    else hit('script reload on the win screen');
+  }
   if ((SCEN === 'reload' && (step === 64 * 100 || step === 64 * 200)) || reloadNow) {
     reloadNow = false;      // the tools reload the script: new module state, same world and pawns
     const mem = hooks.reloadCfg && hooks.reloadCfg.before ? hooks.reloadCfg.before() : undefined;
@@ -2094,9 +2680,13 @@ for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
     if (!hooks.reloadCfg || !hooks.reloadCfg.after) fail('the reloaded script has no OnScriptReload after()'); else hooks.reloadCfg.after(mem);
     if (D.game.tickets[2] !== tk[2] || D.game.tickets[3] !== tk[3]) fail('tickets not carried over a script reload');
     if (D.flags.map((f) => f.owner).join() !== owners.join()) fail('flag owners not carried over a script reload');
+    if (endReload && !endReload.checkNext) {
+      endReload.checkNext = true;
+      if (!D.game.over || D.game.phase !== 'end' || D.game.rounds !== endReload.rounds) fail('a reload on the win screen left the end phase (over ' + D.game.over + ', phase ' + D.game.phase + ', rounds ' + D.game.rounds + ' was ' + endReload.rounds + ')');
+    }
     hit('script reload');
   }
-  if (FEATURES || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons') runPieces();
+  if (FEATURES || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons' || SCEN === 'overhaul1') runPieces();
   for (const c of everyone()) {
     const p = c.pawn; p.keys = 0;
     if (c.spec || p.hp <= 0) continue;
@@ -2249,6 +2839,9 @@ else if (aiWhenCrowded) fail('AI roles were handed out although both teams had e
 if (SCEN === 'restart') { if (stats.rounds < 2) fail('restart scenario: fewer than two CS2 restarts (' + stats.rounds + ')'); if (!stats.msgs.some((m) => m.includes('restarts its own'))) fail('restart scenario: the script never restarted its own round'); if (S.rounds < 4) fail('restart scenario: only ' + S.rounds + ' rounds'); }
 if (SCEN === 'churn') { const n = Object.values(stats.churn).reduce((a, b) => a + b, 0); if (n < 20) fail('churn scenario: only ' + n + ' events'); for (const k of ['pilot-air', 'aboard', 'crew']) if (!Object.keys(stats.churn).some((x) => x.endsWith(':' + k))) fail('churn scenario: nobody left from "' + k + '"'); }
 if (SCEN === 'reload' && (cov['script reload'] || 0) < 2) fail('reload scenario: the script was not reloaded twice');
+if (SCEN === 'reload' && endReload && !endReload.done) fail('reload scenario: no reload on the win screen was followed into the next round');
+// fix pass 16 Dec: a human stepping into a capture circle is told so once (the stake rings have gaps at C and D)
+if (SCEN === 'overhaul1') { if (!(D.stats.zoneToasts > 0)) fail('overhaul1: no IN THE ZONE toast for a human entering a circle'); else hit('in-zone toast: ' + D.stats.zoneToasts + ' entries told'); }
 if (!SYNTH) for (const [id, c] of contract) if (xmlIds && !c.added && !xmlIds.has(id)) fail('HUD xml lacks contract panel ' + id);
 if (HUDNEW) for (const id of ADDED_IDS) if (SCEN === 'edge' && !opt.piece && !stats.panelIds.has(id)) fail('HUD addition ' + id + ' was never used although the HUD lists it');
 const unusedIds = [...contract].filter(([, c]) => !c.added && !c.textUsed && !c.used.size).map(([id]) => id);
@@ -2260,7 +2853,7 @@ console.log(JSON.stringify({ script: { ...S, heliLives: S.heliLives.length, resu
   cmds: stats.cmds, setModel: stats.setmodel, maxAlt: Math.round(maxAlt), tickets: D.game.tickets, flags: D.flags.map((f) => f.id + ':' + f.owner).join(' '), churn: stats.churn } }));
 if (unusedIds.length) console.log('HUD contract ids never used in this run: ' + unusedIds.join(' '));
 // ---- coverage: feature -> times exercised. Set pieces fill cov; the rest comes from the script's own counters.
-if (FEATURES || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons') {
+if (FEATURES || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons' || SCEN === 'overhaul1') {
   const used = (id) => { const c = contract.get(id); return c && (c.textUsed || c.used.size) ? 1 : 0; };
   const table = FEATURES ? {
     ...cov,
@@ -2272,7 +2865,7 @@ if (FEATURES || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || S
     'REQ earned (points)': S.reqEarned, 'upgrades requisitioned': S.unlocks, 'upgrades bought by bots': S.botBuys, 'assists': S.assists,
     'helicopter lost with riders (crash kills)': Object.entries(S.killsBy).filter(([k]) => !['rifle', 'mg', 'other'].includes(k)).reduce((a, [, v]) => a + v, 0),
   } : cov;
-  const need0 = !opt.piece && (SECONDS >= 600 || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons');
+  const need0 = !opt.piece && (SECONDS >= 600 || SCEN === 'edge' || SCEN === 'review2' || SCEN === 'review3' || SCEN === 'pt1' || SCEN === 'weapons' || SCEN === 'overhaul1');
   console.log('coverage (feature -> times exercised):');
   for (const [k, v] of Object.entries(table)) { console.log('  ' + String(Math.round(v * 10) / 10).padStart(6) + '  ' + k); if (need0 && !(v > 0)) fail('coverage: "' + k + '" was never exercised'); }
   for (const pc of pieces) if (!pc.done && need0) fail('set piece "' + pc.name + '" did not finish (waiting for: ' + (pc.what || 'its start') + ')');

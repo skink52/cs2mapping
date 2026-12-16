@@ -86,7 +86,9 @@ The weapons are the stock CS2 ones under period names; no custom weapon models s
 | E behind an M2 / DShK / quad-50 | man the gun |
 | Hold E 6 s at a silenced friendly gun | repair it |
 
-**Helicopter, pilot**
+**Helicopter, pilot** (overhaul 1, mv-0.8: the default is the simulator model, keys in [HELI_SIM.md](HELI_SIM.md): SPACE / CTRL
+collective, W / S / A / D cyclic, mouse pedals, SHIFT fine + free look, R hover hold, F cockpit / chase. The table below is the
+`arcade` model)
 
 | Key | Does |
 |---|---|

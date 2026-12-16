@@ -9,7 +9,11 @@ and draws them with the real HUD pictures. Then it checks:
     top panel (CS2's CustomHud validation refuses it);
   - CS2's own HUD zones: nothing of ours under the kill feed, the team counter, the money / health row or the chat
     (CS2 draws those on top of a custom HUD, except the kill feed: an opaque custom panel hides it, cs2mapTTT 30 Oct 2026). See cs2_zones().
-It prints every problem as "LAYOUT: ..." and exits 1 if there is any, so a build script can stop on it.
+    A child is clipped to its parents (Panorama does, unless overflow: noclip) for the zones and the pictures.
+  - the stylesheet (css_lint, 16 Dec 2026): only properties HUDs that load clean in CS2 use (CSS_PROPS), animation-name a bare name
+    with a single-quoted @keyframes of that name in the file, no quoted values outside font-family / url(), known enum values,
+    transform functions and colours, balanced braces. Panorama only reports css errors in the client console, never at compile time.
+It prints every problem as "LAYOUT: ..." (css ones as "LAYOUT: CSS: ...") and exits 1 if there is any, so a build script can stop on it.
 
 usage:
   hud_check.py <layout.xml> [options]
@@ -24,6 +28,7 @@ options:
   --picture-widths 1920,2333,1440
   --allow-outside CLS / --allow-nosize CLS / --allow-valign   relax a rule for panels with class CLS (repeatable)
   --glyph-class g%d   class pattern the "glyphs" state key sets on each character panel
+  --css-allow PROP    a css property seen to load in CS2 that the lint does not list yet (repeatable); --no-css-lint skips the lint
   --label-font "Family=file.ttf"   draw Labels whose font-family starts with Family in that font (repeatable); without it a bold sans
                       stands in, so a Label preview shows the layout, not the look. Labels are drawn upper-cased when the css says so,
                       with their text-shadow as a glow, and clipped to their own box like Panorama clips them.
@@ -38,7 +43,7 @@ From space-racer-cs2/preview/hud_render.py (MIT), made project-neutral.
 """
 import os, re, sys, json, argparse
 import xml.etree.ElementTree as ET
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 H = 1080                                    # Panorama lays every screen out 1080 high
 SUPPORTED = ('Panel', 'Label', 'Image', 'Button')
@@ -113,6 +118,95 @@ def parse_css(text):
             rules.append(dict(sel=s, parts=parts, spec=spec, order=order, props=props))
             order += 1
     return rules
+
+
+# ---------------------------------------------------------------- css lint
+# Panorama parses a custom HUD's css on the client at map load; resourcecompiler says "1 compiled" whatever is in it, so a bad property
+# or value only shows as an error in the client console. The lint keeps a stylesheet to what HUDs that load clean in CS2 use
+# (mg_trenchwarfare, Hellmatch freedm, cs16, cs2mapTTT, Space Racer; surveyed 16 Dec 2026). A property outside the list is a problem
+# until it has been seen to load in game (then add it here, or pass --css-allow).
+CSS_PROPS = {
+    'width', 'height', 'margin-left', 'margin-right', 'margin-top', 'padding', 'horizontal-align', 'vertical-align', 'flow-children',
+    'overflow', 'opacity', 'visibility', 'color', 'background-color', 'background-image', 'background-size', 'background-position',
+    'background-repeat', 'border', 'border-bottom', 'border-radius', 'font-family', 'font-size', 'font-weight', 'letter-spacing',
+    'text-align', 'text-shadow', 'text-transform', 'transform', 'transform-origin', 'transition-property', 'transition-duration',
+    'transition-timing-function', 'animation-name', 'animation-duration', 'animation-iteration-count', 'animation-timing-function',
+    'animation-delay'}
+CSS_ENUMS = {
+    'overflow': {'noclip', 'clip', 'squish', 'scroll'}, 'horizontal-align': {'left', 'center', 'right'},
+    'vertical-align': {'top', 'center', 'bottom'}, 'flow-children': {'none', 'right', 'down', 'right-wrap', 'down-wrap', 'left', 'up'},
+    'visibility': {'visible', 'collapse'}, 'background-repeat': {'repeat', 'no-repeat', 'repeat-x', 'repeat-y'},
+    'text-align': {'left', 'center', 'right'}, 'text-transform': {'none', 'uppercase', 'lowercase'},
+    'font-weight': {'normal', 'bold', 'thin', 'light', 'medium', 'black', 'semi-bold'},
+    'transition-timing-function': {'linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'},
+    'animation-timing-function': {'linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'}}
+CSS_TRANSFORMS = {'translatex', 'translatey', 'translate3d', 'rotatez', 'scale3d'}
+CSS_QUOTES_OK = {'font-family', 'background-image'}        # the only properties whose values may carry quotes
+
+
+def css_lint(text, xml_text=None, allow=()):
+    """problems (list of str) and notes in a Panorama stylesheet: unknown properties, quoted or undefined animation names, @keyframes
+    names not single-quoted, values outside the known sets, bad colours, unbalanced braces; with the layout xml also classes the layout
+    uses that no rule names (a note: Panorama does not mind)"""
+    ok = CSS_PROPS | set(allow)
+    prob, notes = [], []
+    t = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    if t.count('{') != t.count('}'): prob.append('css braces do not balance: %d { against %d }' % (t.count('{'), t.count('}')))
+    frames, anims, i, rules = set(), [], 0, []
+    while True:                                             # top-level blocks: selector or @keyframes
+        j = t.find('{', i)
+        if j < 0: break
+        head = t[i:j].strip(); depth, k = 1, j + 1
+        while k < len(t) and depth:
+            depth += {'{': 1, '}': -1}.get(t[k], 0); k += 1
+        inner = t[j + 1:k - 1]; i = k
+        if head.startswith('@keyframes'):
+            name = head[len('@keyframes'):].strip()
+            m = re.match(r"^'([A-Za-z_][\w-]*)'$", name)
+            if not m: prob.append('@keyframes %s: write the name in single quotes (@keyframes \'name\'), as every HUD that loads clean does' % name)
+            frames.add(m.group(1) if m else name.strip('"\''))
+            for blk in re.finditer(r'([^{}]+)\{([^{}]*)\}', inner):
+                if not re.match(r'^\s*(from|to|\d+(\.\d+)?%)\s*$', blk.group(1)): prob.append('@keyframes %s: odd step "%s"' % (name, blk.group(1).strip()))
+                rules.append(('@keyframes %s %s' % (name, blk.group(1).strip()), blk.group(2)))
+        elif head.startswith('@'): prob.append('at-rule not used by any HUD known to load: ' + head[:40])
+        else: rules.append((head, inner))
+    for sel, body in rules:
+        for decl in body.split(';'):
+            if not decl.strip(): continue
+            if ':' not in decl: prob.append('%s: "%s" is not a property: value pair' % (sel[:60], decl.strip()[:40])); continue
+            a, v = decl.split(':', 1); a = a.strip().lower(); v = v.replace('!important', '').strip()
+            where = '%s { %s }' % (sel[:60], a)
+            if a not in ok: prob.append('%s: property not used by any HUD known to load clean in CS2' % where); continue
+            if not v: prob.append(where + ': empty value'); continue
+            if ('"' in v or "'" in v) and a not in CSS_QUOTES_OK: prob.append('%s: quoted value %s (only font-family / url() take quotes)' % (where, v)); continue
+            if a == 'animation-name':
+                if not re.match(r'^[A-Za-z_][\w-]*$', v): prob.append('%s: %s is not a bare name' % (where, v))
+                else: anims.append((where, v))
+            if a in CSS_ENUMS:
+                bad = [w for w in v.replace(',', ' ').split() if w.lower() not in CSS_ENUMS[a]]
+                if bad or len(v.split()) > 2: prob.append('%s: value "%s" not one of %s' % (where, v, '/'.join(sorted(CSS_ENUMS[a]))))
+            if a == 'transform':
+                for fn in re.findall(r'([A-Za-z]+\d?d?)\s*\(', v):
+                    if fn.lower() not in CSS_TRANSFORMS: prob.append('%s: transform function %s() not used by a HUD known to load' % (where, fn))
+            if a == 'transition-property':
+                for w in [w.strip() for w in v.split(',')]:
+                    if w not in ok: prob.append('%s: transition of unknown property %s' % (where, w))
+            if a == 'animation-iteration-count' and not re.match(r'^(infinite|\d+(\.\d+)?)$', v): prob.append('%s: %s' % (where, v))
+            for c in re.findall(r'#[0-9A-Za-z]+', v):
+                if a in CSS_QUOTES_OK: break
+                if not re.match(r'^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$', c): prob.append('%s: bad colour %s' % (where, c))
+            if a in ('width', 'height', 'margin-left', 'margin-right', 'margin-top', 'font-size', 'letter-spacing') and \
+                    not re.match(r'^-?[\d.]+(px|%)$|^fit-children$|^fill-parent-flow\([\d.]+\)$|^height-percentage\([\d.]+%\)$|^width-percentage\([\d.]+%\)$', v):
+                prob.append('%s: value %s (px or %%)' % (where, v))
+            if a in ('transition-duration', 'animation-duration', 'animation-delay') and not re.match(r'^[\d.]+s(\s*,\s*[\d.]+s)*$', v): prob.append('%s: duration %s' % (where, v))
+    for where, v in anims:
+        if v not in frames: prob.append('%s: animation %s has no @keyframes \'%s\' in this file' % (where, v, v))
+    if xml_text is not None:
+        have = set(re.findall(r'\.([A-Za-z_][\w-]*)', t))
+        used = set(c for cl in re.findall(r'class="([^"]*)"', xml_text) for c in cl.split())
+        miss = sorted(c for c in used if c not in have)
+        if miss: notes.append('layout classes with no css rule (harmless): ' + ' '.join(miss[:20]) + (' ...' if len(miss) > 20 else ''))
+    return prob, notes
 
 
 def compound(s):
@@ -283,10 +377,11 @@ class Hud:
         """lays the whole HUD out on a W x 1080 screen; returns draw items (node, x, y, w, h, border, opacity, style)"""
         self.root.st = self.style(self.root)
         items = []
-        self._layout(self.root, 0, 0, W, H, float(self.root.st.get('opacity', '1') or 1), items, W, '')
+        self.clip = {}                          # id(node) -> (x0, y0, x1, y1): what of it can show (Panorama clips a child to its parent)
+        self._layout(self.root, 0, 0, W, H, float(self.root.st.get('opacity', '1') or 1), items, W, '', (0, 0, W, H))
         return items
 
-    def _layout(self, node, x, y, w, h, op, out, W, path):
+    def _layout(self, node, x, y, w, h, op, out, W, path, clip=None):
         flow = node.st.get('flow-children', 'none')
         cx, cy = x, y
         for k in node.kids:
@@ -332,7 +427,11 @@ class Hud:
             try: o = op * float(st.get('opacity', '1'))
             except ValueError: o = op
             out.append((k, kx + tx, ky + ty, ow, oh, bw, o, st))
-            self._layout(k, kx + bw + tx, ky + bw + ty, kw, kh, o, out, W, p)
+            c = clip or (0, 0, W, H)
+            self.clip[id(k)] = c
+            kc = c if 'noclip' in st.get('overflow', '') else \
+                (max(c[0], kx + tx), max(c[1], ky + ty), min(c[2], kx + tx + ow), min(c[3], ky + ty + oh))
+            self._layout(k, kx + bw + tx, ky + bw + ty, kw, kh, o, out, W, p, kc)
 
     # ------------------------------------------------ pictures
     def picture(self, url):
@@ -410,6 +509,11 @@ class Hud:
                 d.text((tx0, bw), s, font=f, fill=col)
             if op < 1:
                 layer.putalpha(layer.getchannel('A').point(lambda v: int(v * op)))
+            c = getattr(self, 'clip', {}).get(id(k))
+            if c:                                   # what the parents clip away is not drawn
+                m = Image.new('L', layer.size, 0)
+                ImageDraw.Draw(m).rectangle([c[0] - round(x), c[1] - round(y), c[2] - round(x) - 1, c[3] - round(y) - 1], fill=255)
+                layer.putalpha(ImageChops.multiply(layer.getchannel('A'), m))
             img.alpha_composite(layer, (int(round(x)), int(round(y))))
 
     def render(self, W, bg=None):
@@ -460,6 +564,9 @@ def zone_check(hud, items, W, state='', chat_top=600):
         for it in items:
             if not hud.drawn(it, W): continue
             k, x, y, w, h = it[:5]
+            c = getattr(hud, 'clip', {}).get(id(k))
+            if c: x, y, w, h = max(x, c[0]), max(y, c[1]), min(x + w, c[2]) - max(x, c[0]), min(y + h, c[3]) - max(y, c[1])
+            if w <= 0 or h <= 0: continue
             if x < x1 and x + w > x0 and y < y1 and y + h > y0:
                 t = top_of(hud, k)
                 if t not in hit: hit.append(t)
@@ -490,6 +597,8 @@ def main(argv=None):
     ap.add_argument('--allow-valign', action='store_true')
     ap.add_argument('--label-font', action='append', default=[], help='"Family=file.ttf": the font Labels of that font-family are drawn in')
     ap.add_argument('--glyph-class', default='g%d'); ap.add_argument('--glyph-space', action='store_true'); ap.add_argument('--screen-class', default='Screen')
+    ap.add_argument('--css-allow', action='append', default=[], help='a css property seen to load in CS2 that the lint does not know yet')
+    ap.add_argument('--no-css-lint', action='store_true')
     a = ap.parse_args(argv)
     if a.addon:
         if not a.name: ap.error('--addon needs --name')
@@ -506,6 +615,9 @@ def main(argv=None):
         else: print('hud_check: --label-font file not found, using the stand-in font: ' + path)
     hud = Hud(xml, css, images, dict(allow_outside=a.allow_outside, allow_nosize=a.allow_nosize, allow_valign=a.allow_valign, glyph_space=a.glyph_space,
                                      glyph_class=a.glyph_class, screen_class=a.screen_class))
+    if not a.no_css_lint:
+        lp, ln = css_lint(open(hud.css_path, encoding='utf-8').read(), open(xml, encoding='utf-8').read(), a.css_allow)
+        hud.problems += ['CSS: ' + p for p in lp]; hud.notes += ln
     states = json.load(open(a.states, encoding='utf-8')) if a.states else {'default': {}}
     cw = [int(v) for v in a.check_widths.split(',') if v]
     pw = [int(v) for v in a.picture_widths.split(',') if v] if a.out else []

@@ -1,5 +1,8 @@
 // ------------------------------------------------------------------ 70_hud: role cards, objective bar, instruments, board (ids: docs/SCRIPT.md "HUD contract")
 const NEEDLE = (deg) => "a" + (((Math.round(deg / 5) % 72) + 72) % 72);
+// a signed needle for the horizon's roll (x0..x72 = -180..+180, x36 level): swinging through level never crosses the 0 / 360 seam,
+// which the css transition would spin a whole turn (fix pass 16 Dec; mv_hud.py ".Rot.xN")
+const NEEDLE_S = (deg) => "x" + clampN(Math.round(wrap180(deg) / 5) + 36, 0, 72);
 function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   // (the card's lines are 320 px of 19 px text: about 34 characters; playtest 1 found pass 1's 70-character lines would not fit)
@@ -22,58 +25,264 @@ function drawGun(p, name, st, G) {
   else hText(p, "mv_gun_name", ammo ? name + "   " + (st.reloadAt ? ammo : "BELT " + Math.ceil((st.ammo === undefined ? G.belt : st.ammo) / 5) * 5) : name);
   hSwap(p, "mv_gun_heat", "heat", "ht" + clampN(Math.round(st.heat * 10), 0, 10));
 }
+// ------------------------------------------------------------------ HUD call budget (Hellmatch style): CONFIG.HUDCFG.BUDGET calls a tick for
+// everyone. A draw asks hudRoom first; one that would go over waits a tick (its panels keep what they show) and that player is served
+// first next tick (STARVED_SHARE of the budget is kept for the players held back). hudCalls is 10_util's counter (90_main zeroes it
+// once a minute: a smaller number than the tick's base means it was zeroed this tick).
+let hudTickAt = -1, hudTickBase = 0, hudStarved = new Set(), hudStarvedNext = new Set(), hudHeld = 0;
+function hudRoom(p, need) {
+  if (tickNo !== hudTickAt) { hudTickAt = tickNo; hudTickBase = hudCalls; hudStarved = hudStarvedNext; hudStarvedNext = new Set(); }
+  if (hudCalls < hudTickBase) hudTickBase = hudCalls;
+  const B = CONFIG.HUDCFG.BUDGET || 600, used = hudCalls - hudTickBase;
+  const cap = hudStarved.has(p.slot) || !hudStarved.size ? B : B * (1 - (CONFIG.HUDCFG.STARVED_SHARE || 0.5));
+  if (used + (need || 0) <= cap) return true;
+  hudStarvedNext.add(p.slot); hudHeld++; stats.hudHeld = hudHeld;      // (the perf line and the mock's budget test read it)
+  return false;
+}
+// timers of the overhaul panels: the announcement, the help popup (gone as soon as the info card is posted over it), the win screen
+// outside the end phase, and a sight nobody redrew for SIGHT_STALE s. Run with the objective strip (every 16 ticks per player).
+function hudTimers(p) {
+  if (p.bot) return;
+  if (p.annUntil && TNOW >= p.annUntil) { p.annUntil = 0; hClass(p, "mv_announce", "show", false); }
+  if (p.helpUntil && (TNOW >= p.helpUntil || p.infoUntil > p.helpInfo)) { p.helpUntil = 0; hClass(p, "mv_help", "show", false); }
+  if (p.endOn && game.phase !== "end" && !game.over) { p.endOn = false; hClass(p, "mv_end", "show", false); }
+  if (p.sightShown && TNOW - (p.sightAt || 0) > (CONFIG.HUDCFG.SIGHT_STALE || 0.5)) drawSight(p, { xhair: "off" });
+}
+const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
+// the objective strip (always on: briefing room, alive, dead). Reads game.phase ('prep' | 'battle' | 'end'), game.phaseEnd, and per
+// flag owner / prog / capTeam / contested / state ('idle' | 'capturing' | 'blocked' | 'contested' | 'reverting') / need / n (a number
+// or { 2, 3 }) / att. Every field may be missing (an older 60_conquest): the strip falls back on what the flag has.
 function drawObjective(p) {
-  const C = CONFIG.CONQUEST;
+  if (p.bot) return;
+  hudTimers(p);                                  // (not budgeted: every 16 ticks per player, and the cache makes a steady strip free)
+  const C = CONFIG.CONQUEST, ph = game.phase || (game.over ? "end" : "battle");
   hClass(p, "mv_obj", "show", true);
+  hSwap(p, "mv_obj", "me", p.team === T ? "me_t" : p.team === CT ? "me_ct" : "");
   for (const f of flags) {
     const id = "mv_flag_" + f.id;
     hSwap(p, id, "own", f.owner === T ? "own_t" : f.owner === CT ? "own_ct" : "own_n");
     hSwap(p, id, "cap", "cap" + clampN(Math.round(f.prog * 10), 0, 10));
     if (f.capTeam) hSwap(p, id, "capt", f.capTeam === T ? "capt_t" : "capt_ct");
-    hClass(p, id, "contest", f.contested);
+    const st = f.state || (f.contested ? "contested" : f.prog > 0 && f.capTeam ? "capturing" : "idle");
+    hClass(p, id, "contest", st === "contested" || (st === "blocked" && f.contested) || (!f.state && f.contested));
     hClass(p, id, "here", p.here === f.id);
+    // the effective rule for the side that is at it (or the reader's side): 60_conquest lowers it to 1 while that side is small
+    // (fix pass 16 Dec: the strip read the static f.need and said NEED 2 where one man captures)
+    const by = f.capTeam || 0, at = by || (f.n && f.n[T] > 0 ? T : f.n && f.n[CT] > 0 ? CT : 0) || p.team;
+    const need = typeof flagNeed === "function" && (at === T || at === CT) ? flagNeed(f, at) : f.need || 1;
+    const men = typeof f.att === "number" ? f.att : typeof f.n === "number" ? f.n : f.n && by ? f.n[by] | 0 : 0;
+    let tag = "", tone = "";
+    if (st === "capturing") { tag = "CAPTURING"; tone = by === T ? "fs_t" : by === CT ? "fs_ct" : "fs_dim"; }
+    // a defender in the circle freezes his side's flag whatever the count: DEFENDED; too few attackers alone: BLOCKED men/need
+    else if (st === "blocked") { tag = f.contested ? "DEFENDED" : need > 1 && men < need ? "BLOCKED " + men + "/" + need : "BLOCKED"; tone = "fs_warn"; }
+    else if (st === "contested") { tag = "CONTESTED"; tone = "fs_warn"; }
+    else if (st === "reverting") { tag = "REVERTING"; tone = "fs_dim"; }
+    else if (f.owner !== p.team && (p.team === T || p.team === CT) && (typeof flagNeed === "function" ? flagNeed(f, p.team) : f.need || 1) > 1) tag = "NEED " + (typeof flagNeed === "function" ? flagNeed(f, p.team) : f.need);
+    hText(p, "mv_fst_" + f.id, tag);
+    hSwap(p, "mv_fst_" + f.id, "fs", tone);
   }
   for (const team of TEAMS) {
     const tg = tagOf(team);
-    hText(p, "mv_tk_" + tg, String(game.tickets[team]));
+    hText(p, "mv_tk_" + tg, String(Math.max(0, Math.round(game.tickets[team]))));
     hClass(p, "mv_tk_" + tg, "bleed", game.bleeding[team]);
     hSwap(p, "mv_tkbar_" + tg, "w", "w" + clampN(Math.round(20 * game.tickets[team] / Math.max(1, C.TICKETS)), 0, 20));
   }
-  const left = game.over ? 0 : Math.max(0, C.ROUND_SECONDS - (TNOW - game.start));
-  hText(p, "mv_clock", Math.floor(left / 60) + ":" + ("0" + Math.floor(left % 60)).slice(-2));
+  hText(p, "mv_phase", ph === "prep" ? "PREPARE" : ph === "end" ? "ROUND OVER" : "BATTLE");
+  hSwap(p, "mv_phase", "ph", "ph_" + ph);
+  const left = ph === "prep" || ph === "end" ? (game.phaseEnd || TNOW) - TNOW : game.over ? 0 : C.ROUND_SECONDS - (TNOW - game.start);
+  hText(p, "mv_clock", mmss(left));
 }
-// instruments for everyone aboard: needles every other tick, texts and the seat list a few times a second
+// ------------------------------------------------------------------ announce / helpPopup / drawEnd (overhaul 1 contract)
+// a big centre announcement for p (null = every human). kind: cap_t cap_ct (that side took a flag) lost_t lost_ct (that side lost one)
+// round warn info. Tone and badge are as the reader sees it; a title starting with a flag letter ("B BRIDGE CAPTURED") puts that letter
+// on the badge. Each one flips pop1 / pop2 so the drop-in plays again (a Panorama animation replays only when its name changes).
+function announce(p, title, sub, kind, secs) {
+  if (!p) { for (const q of players.values()) if (!q.bot && hudReady(q)) announce(q, title, sub, kind, secs); return; }
+  if (p.bot) return;
+  const m = /^(cap|lost)_(t|ct)$/.exec(kind || ""), mine = p.team === T || p.team === CT ? tagOf(p.team) : "";
+  let tone = "an_neutral", badge = "bd_n";
+  if (m) {
+    const side = m[2], other = side === "t" ? "ct" : "t";
+    badge = "bd_" + (m[1] === "cap" ? side : other);
+    tone = !mine ? "an_neutral" : (m[1] === "cap") === (mine === side) ? "an_good" : "an_bad";
+  } else if (kind === "warn") tone = "an_warn";
+  const L = /^([A-E])\s/.exec(String(title || ""));
+  hText(p, "mv_an_title", title || ""); hText(p, "mv_an_sub", sub || "");
+  hSwap(p, "mv_announce", "tone", tone); hSwap(p, "mv_announce", "bd", badge);
+  hSwap(p, "mv_announce", "ltr", L && m ? "ltr_" + L[1].toLowerCase() : "");
+  p.annPop = p.annPop === 1 ? 2 : 1;
+  hSwap(p, "mv_announce", "pop", "pop" + p.annPop);
+  hClass(p, "mv_announce", "show", true);
+  p.annUntil = TNOW + (secs || CONFIG.HUDCFG.ANNOUNCE_SECS || 4);
+}
+// the help / controls popup: at most 5 lines of at most 34 characters, a footer; over the info card (which it hides)
+function helpPopup(p, title, lines, footer, secs) {
+  if (!p || p.bot) return;
+  hText(p, "mv_help_title", title || "");
+  for (let k = 0; k < 5; k++) hText(p, "mv_help_l" + (k + 1), String((lines || [])[k] || "").slice(0, 34));
+  hText(p, "mv_help_foot", footer || "");
+  if (p.infoUntil > TNOW) p.infoUntil = TNOW;
+  p.helpInfo = p.infoUntil || 0;
+  hClass(p, "mv_help", "show", true);
+  p.helpUntil = TNOW + (secs || CONFIG.HUDCFG.HELP_SECS || 12);
+}
+// the win screen. data: { winner, title, sub, tickets: { 2, 3 }, flags: { 2, 3 }, top: [{ name, team, kills, caps }], me, team }
+// (60_conquest endData). Redrawn by its caller about once a second: only the countdown changes then.
+function drawEnd(p, data) {
+  if (!p || p.bot || !data) return;
+  const w = data.winner | 0, mine = p.team === T || p.team === CT;
+  hSwap(p, "mv_end", "win", w === T ? "win_t" : w === CT ? "win_ct" : "win_n");
+  hSwap(p, "mv_end", "res", !w ? "res_draw" : !mine ? "" : w === p.team ? "res_win" : "res_lose");
+  hText(p, "mv_end_title", !w ? "STALEMATE" : !mine ? TEAM_NAME[w] + " WINS" : w === p.team ? "VICTORY" : "DEFEAT");
+  hText(p, "mv_end_sub", w === CT ? "US FORCES HOLD THE VALLEY" : w === T ? "THE PAVN HOLDS THE VALLEY" : "NO SIDE HOLDS THE VALLEY");
+  for (const team of TEAMS) {
+    const tg = tagOf(team);
+    hText(p, "mv_end_tk_" + tg, String(Math.max(0, Math.round(((data.tickets || {})[team]) | 0))));
+    hText(p, "mv_end_fl_" + tg, String(((data.flags || {})[team]) | 0));
+  }
+  const top = data.top || [];
+  for (let k = 0; k < 5; k++) {
+    const r = top[k], n = k + 1;
+    hText(p, "mv_end_n" + n, r ? n + ".  " + r.name : ""); hSwap(p, "mv_end_n" + n, "tm", r ? (r.team === T ? "tm_t" : r.team === CT ? "tm_ct" : "") : "");
+    hText(p, "mv_end_k" + n, r ? String(r.kills | 0) : ""); hText(p, "mv_end_c" + n, r ? String(r.caps | 0) : "");
+  }
+  const me = data.me, next = game.phaseEnd ? Math.max(0, Math.ceil(game.phaseEnd - TNOW)) : 0;
+  hText(p, "mv_end_foot", (me ? "YOU  " + me.kills + " KILLS  " + me.caps + " CAPS     " : "") + (next ? "NEXT ROUND IN " + next : ""));
+  hClass(p, "mv_end", "show", true); p.endOn = true;
+  hClass(p, "mv_announce", "show", false); p.annUntil = 0;
+}
+// ------------------------------------------------------------------ drawSight: the shared sight (heli pilot / gunner, emplaced guns)
+// s = { xhair: 'off' | 'show' | 'hot' | 'limit', cam: { pos, ang }, pips: { gun, rkt, fpm, bore } } (a pip: a world point, or
+// { pos, far }; null = none). Each pip is projected from the camera (mg_trenchwarfare sightProject: d = pt - cam, z = d.f, x = -d.l,
+// y = d.u; screen = FOCAL x / z, -FOCAL y / z at 1080 high) and snapped to the shared grid (x0..x159 / y0..y90, STEP px). Past
+// EDGE_X / EDGE_Y or behind the camera the gun and rocket pips become an edge arrow (d0..d7, N x 45 degrees clockwise from right),
+// the others go off. The hX helpers send only what changed.
+const SIGHT_PIPS = ["gun", "rkt", "fpm", "bore"];
+function drawSight(p, s) {
+  if (!p || p.bot) return;
+  const xh = s && s.xhair && s.xhair !== "off" ? s.xhair : "";
+  p.sightAt = TNOW; p.sightShown = !!xh;
+  if (s && s.cam && s.cam.pos && s.cam.ang) { p.sightCam = s.cam; p.sightCamAt = TNOW; }
+  // reserve what a moving sight really sends: the crosshair, then per pip on, x (2: hSwap), y (2), far / edge / arrow (fix pass 16 Dec:
+  // it reserved 6 and spent 20-30, so the cap could be overshot several times over)
+  let nPip = 0; if (xh && s.pips) for (const k of SIGHT_PIPS) if (s.pips[k]) nPip++;
+  if (xh && !hudRoom(p, 3 + 7 * nPip)) return;
+  hSwap(p, "mv_xhair", "xh", xh ? "xh_" + xh : "");
+  const cam = xh && s.cam && s.cam.pos && s.cam.ang ? s.cam : null, B = cam ? angleBasis(cam.ang) : null, pips = (xh && s.pips) || {};
+  for (const k of SIGHT_PIPS) placePip(p, k, pips[k], cam, B);
+}
+function placePip(p, k, pt, cam, B) {
+  const S = CONFIG.HUDCFG.SIGHT, id = "mv_p" + k, pos = pt && (pt.pos || pt), arrows = k === "gun" || k === "rkt";
+  if (!cam || !pos || typeof pos.x !== "number") { hClass(p, id, "on", false); return; }
+  const d = v3(pos.x - cam.pos.x, pos.y - cam.pos.y, pos.z - cam.pos.z);
+  const z = vdot(d, B.f), x = -vdot(d, B.l), y = vdot(d, B.u);
+  let sx, sy, edge = false;
+  if (z > 1) { sx = S.FOCAL * x / z; sy = -S.FOCAL * y / z; edge = Math.abs(sx) > S.EDGE_X || Math.abs(sy) > S.EDGE_Y; }
+  else { sx = x; sy = -y; edge = true; if (!sx && !sy) sy = -1; }
+  if (edge && !arrows) { hClass(p, id, "on", false); return; }
+  let dir = 0;
+  if (edge) {
+    const sc = Math.min(S.EDGE_X / Math.max(1e-6, Math.abs(sx)), S.EDGE_Y / Math.max(1e-6, Math.abs(sy)));
+    sx *= sc; sy *= sc;
+    dir = ((Math.round(Math.atan2(sy, sx) * R2D / 45) % 8) + 8) % 8;
+  }
+  hClass(p, id, "on", true);
+  hSwap(p, id, "x", "x" + clampN(Math.round(sx / S.STEP) + S.NX, 0, 2 * S.NX - 1));
+  hSwap(p, id + "y", "y", "y" + clampN(Math.round(sy / S.STEP) + S.NY, 0, 2 * S.NY));
+  hClass(p, id + "a", "far", !!(pt && pt.far) && !edge);
+  if (arrows) { hClass(p, id + "a", "edge", edge); hSwap(p, id + "a", "d", edge ? "d" + dir : ""); }
+}
+// ------------------------------------------------------------------ drawFlight: the pilot's helmet sight, the crew's dash
+// Pilot: a helmet-mounted sight over the world (not a cockpit picture): a conformal pitch ladder rolled with the view, IAS / radar
+// altitude boxes, VSI, torque / rotor rpm / collective bars, slip ball, hover-hold and view lamps, up to three warning lamps, airframe
+// and weapons. Gunner / rider: the dash (horizon, radar altimeter, airframe). Everyone: heading tape, crew list, the info line.
+// Reads h.ias / h.vs (u/s), h.alt (u), h.hdg, h.pitch / h.roll, h.coll (0-1), h.nr / h.tq (1 = 100 %), h.slip (deg), h.view, h.hold,
+// h.warns (array; h.warn as an array or a short string is taken too). Attitude: the camera the sight was last drawn from (cockpit view,
+// conformal) or the airframe (chase view).
+const HM_WARN_SHORT = { "LEAVING THE VALLEY - TURNING BACK": "BOUNDARY", "GOING DOWN": "GOING DOWN" };
+function hmdWarns(h) {
+  let w = Array.isArray(h.warns) ? h.warns.slice() : Array.isArray(h.warn) ? h.warn.slice() : [];
+  if (!w.length && typeof h.warn === "string" && h.warn) w.push(HM_WARN_SHORT[h.warn] || (h.warn.length <= 12 ? h.warn : ""));
+  if (h.hp < CONFIG.HELI.SMOKE_HP && !w.includes("RTB")) w.push("RTB");
+  return w.filter(Boolean).slice(0, 3);
+}
+function drawHmd(p, h, phase) {
+  const M = CONFIG.HUDCFG.HMD, H = CONFIG.HELI;
+  if (phase % (M.ATT_EVERY || 2) === 0) {
+    // one reference frame per view (fix pass 16 Dec). Cockpit: the camera never rolls (CONTROLLED_POSITION takes the eye angles with
+    // roll 0), so the ladder is conformal with what is on screen: the camera's pitch, the camera's roll (0); the airframe's bank reads
+    // off the bank scale. Chase: an attitude indicator, the airframe's pitch and roll. The ladder hides when the view is pitched past it.
+    const camOk = h.view === "cockpit" && p.sightCam && TNOW - (p.sightCamAt || 0) < 0.5;
+    const pitch = camOk ? p.sightCam.ang.pitch : h.pitch * (H.PITCH_SIGN || 1);
+    const roll = camOk ? (typeof p.sightCam.ang.roll === "number" ? p.sightCam.ang.roll : 0) : h.roll * (H.ROLL_SIGN || 1);
+    const RS = M.ROLL_STEPS || 144, half = RS >> 1, step = 360 / RS;
+    hSwap(p, "mv_hm_roll", "x", "x" + clampN(Math.round(-wrap180(roll) / step) + half, 0, RS - 1));
+    hSwap(p, "mv_hm_pitch", "y", "y" + clampN(Math.round(-pitch) + M.PITCH, 0, 2 * M.PITCH));
+    hClass(p, "mv_hm_pitch", "hide", Math.abs(pitch) > M.PITCH + 0.5);
+    if (hudHas("mv_hm_bank")) hSwap(p, "mv_hm_bank", "x", "x" + clampN(Math.round(wrap180(h.roll) / step) + half, 0, RS - 1));
+    hSwap(p, "mv_hdg", "hdg", "h" + (((Math.round((90 - h.yaw) / 5) % 72) + 72) % 72));
+  }
+  if (phase % (M.TXT_EVERY || 4) === 0) {
+    const ias = (typeof h.ias === "number" ? h.ias : Math.hypot(h.speed || 0, h.vel.z)) * 0.0254 * 3.6;
+    const vs = (typeof h.vs === "number" ? h.vs : h.vel.z) * 0.0254;
+    hText(p, "mv_hm_ias", String(Math.round(ias)));
+    hText(p, "mv_hm_alt", String(Math.round((h.alt || 0) * 0.0254)));
+    hText(p, "mv_hm_vs", (vs >= 0 ? "+" : "-") + Math.abs(vs).toFixed(1) + " M/S");
+    hSwap(p, "mv_hm_vsi", "p", "p" + clampN(Math.round(10 + 10 * vs / (M.VSI_MAX || 10)), 0, 20));
+    const tq = h.tq || 0, nr = h.nr || 0;
+    hSwap(p, "mv_hm_tq", "w", "w" + clampN(Math.round(20 * tq / M.TQ_MAX), 0, 20)); hText(p, "mv_hm_tq_txt", String(Math.round(tq * 100)));
+    hSwap(p, "mv_hm_nr", "w", "w" + clampN(Math.round(20 * nr / M.NR_MAX), 0, 20)); hText(p, "mv_hm_nr_txt", String(Math.round(nr * 100)));
+    hSwap(p, "mv_hm_coll", "w", "w" + clampN(Math.round(20 * (h.coll || 0)), 0, 20));
+    hSwap(p, "mv_hm_slip", "p", "p" + clampN(Math.round(10 + 10 * (h.slip || 0) / (M.SLIP_MAX || 10)), 0, 20));
+  }
+  if (phase % (M.LAMP_EVERY || 8) === 0) {
+    hClass(p, "mv_hm_hold", "on", !!h.hold);
+    hSwap(p, "mv_hm_view", "v", h.view === "cockpit" ? "v_cockpit" : "v_chase");
+    const w = hmdWarns(h);
+    for (let k = 0; k < 3; k++) { hText(p, "mv_hm_warn" + (k + 1), w[k] || ""); hClass(p, "mv_hm_warn" + (k + 1), "on", !!w[k]); }
+    hSwap(p, "mv_hm_hp", "hp", "hp" + clampN(Math.round(h.hp / h.maxHp * 20), 0, 20));
+    const pg = pilotGun(h), parts = [];
+    if (h.M.ROCKETS) parts.push(h.rockets < 2 ? "RE-ARM" : "RKT " + h.rockets);
+    if (pg && pg.G && pg.G.belt) parts.push(pg.st.reloadAt ? "GUN RELOAD" : "GUN " + Math.ceil((pg.st.ammo === undefined ? pg.G.belt : pg.st.ammo) / 10) * 10);
+    hText(p, "mv_hm_wpn", parts.join("   "));
+  }
+}
 function drawFlight(p, h, seat) {
-  const H = CONFIG.HELI;
+  const H = CONFIG.HELI, pilot = seat.kind === "pilot";
   hClass(p, "mv_fly", "show", true);
   hClass(p, "mv_status", "show", false);
   hSwap(p, "mv_fly", "seat", "seat_" + seat.kind);
-  const pg = seat.kind === "pilot" ? pilotGun(h) : null;
+  const pg = pilot ? pilotGun(h) : null;
   if (seat.kind === "gunner") drawGun(p, h.M.GUN.name, h.gun, h.M.GUN); else if (pg) drawGun(p, pg.name, pg.st, pg.G); else hClass(p, "mv_gun", "show", false);
-  const phase = h.tick + p.slot;
-  if (phase % 2 === 0) {
+  const phase = h.tick + p.slot, M = CONFIG.HUDCFG.HMD;
+  // reserve what this tick's draw sends (fix pass 16 Dec, counted from drawHmd with every field changing: the helmet sight's lamp tick sends ~40 calls, a text
+  // tick ~20, an attitude tick ~6; the crew dash ~10, its 8th tick ~20)
+  const need = pilot ? (phase % (M.LAMP_EVERY || 8) === 0 ? 44 : phase % (M.TXT_EVERY || 4) === 0 ? 22 : 8) : (phase % 8 === 0 ? 22 : 10);
+  if (!hudRoom(p, need)) return;
+  if (pilot) drawHmd(p, h, phase);
+  else if (phase % 2 === 0) {
     const kmh = Math.hypot(h.speed, h.vel.z) * 0.0254 * 3.6, altm = h.alt * 0.0254, vs = h.vel.z * 0.0254;
     hSwap(p, "mv_n_asi", "rot", NEEDLE(300 * Math.min(1, kmh / CONFIG.HUDCFG.ASI_MAX_KMH)));
     hSwap(p, "mv_n_alt", "rot", NEEDLE((altm % 100) / 100 * 360));
     hSwap(p, "mv_n_vsi", "rot", NEEDLE(clampN(vs / 10, -1, 1) * 135));
-    hSwap(p, "mv_ai_roll", "rot", NEEDLE(-h.roll));
+    hSwap(p, "mv_ai_roll", "rot", NEEDLE_S(-h.roll));
     hSwap(p, "mv_ai_pitch", "pit", "pit" + clampN(Math.round(10 - h.pitch / 2), 0, 20));
     hSwap(p, "mv_hdg", "hdg", "h" + (((Math.round((90 - h.yaw) / 5) % 72) + 72) % 72));
   }
   if (phase % 8 !== 0) return;
   const hdg = ((90 - h.yaw) % 360 + 360) % 360;
   hText(p, "mv_hdg_txt", ("00" + (Math.round(hdg) % 360)).slice(-3));
-  hText(p, "mv_alt_txt", String(Math.round(h.alt * 0.0254)));
-  hText(p, "mv_spd_txt", String(Math.round(h.speed * 0.0254 * 3.6)));
-  hSwap(p, "mv_heli_hp", "hp", "hp" + clampN(Math.round(h.hp / h.maxHp * 20), 0, 20));
-  hClass(p, "mv_rtb", "on", h.hp < H.SMOKE_HP);
-  hText(p, "mv_rkt_txt", h.M.ROCKETS ? (h.rockets < 2 ? "RE-ARM" : "RKT " + h.rockets) : "");
+  if (!pilot) {
+    hText(p, "mv_alt_txt", String(Math.round(h.alt * 0.0254)));
+    hSwap(p, "mv_heli_hp", "hp", "hp" + clampN(Math.round(h.hp / h.maxHp * 20), 0, 20));
+    hClass(p, "mv_rtb", "on", h.hp < H.SMOKE_HP);
+  }
   for (let i = 0; i < 6; i++) {
     const s = h.seats[i], id = "mv_seat_" + (i + 1);
     hText(p, id, s ? s.kind.toUpperCase() + "  " + (s.slot >= 0 ? nameOf(s.slot) : "-") : "");
     hClass(p, id, "me", !!s && s.slot === p.slot);
   }
-  hText(p, "mv_fly_info", h.state === "crashing" ? "GOING DOWN" : h.warn || seatHint(h, seat.kind));
+  hText(p, "mv_fly_info", h.state === "crashing" ? "GOING DOWN" : (typeof h.warn === "string" && h.warn) || seatHint(h, seat.kind));
 }
 function stepOf(t) { return clampN(Math.floor(t * BOARD_STEPS), 0, BOARD_STEPS - 1); }
 function placeMarkerUV(p, id, u, v, on) {
@@ -149,16 +358,23 @@ function drawHold(p, text, frac) {
   hText(p, "mv_hold_text", text);
   hSwap(p, "mv_hold_bar", "p", "p" + clampN(Math.round(frac * 20), 0, 20));
 }
+// the briefing room: role and class, three lines, the deploy point, the reinforcement countdown (p.deployAt; the assault in the prep phase)
 function drawBrief(p, team) {
   hClass(p, "mv_brief", "show", true);
-  hText(p, "mv_brief_role", (ROLE_NAME[p.role] || "") + (p.role === "infantry" ? " - " + CONFIG.KITS[p.kit].label : ""));
+  const G = CONFIG.GAME || {}, K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle;
+  const cls = p.role === "infantry" ? (p.cls && G.CLASSES && G.CLASSES[p.cls] ? G.CLASSES[p.cls] : null) : null;
+  hText(p, "mv_brief_role", (ROLE_NAME[p.role] || "") + (p.role === "infantry" ? " - " + (cls ? cls.label : K.label) : ""));
   let lines;
   if (p.role === "artillery") { const g = guns[team][p.crew]; lines = ["Gun " + (g ? g.k + 1 : "?") + " of " + guns[team].length + ". Answer the fire missions on the board.", "Rounds from the rack, load at the gun, plot, fire.", "Enemy shells can silence your gun: hold E to repair."]; }
   else if (p.role === "air") { const h = ownHeli(p); lines = [(h ? h.M.label + " on pad " + h.n : "Helicopter") + ". Carry the infantry, support the flags.", "SPACE up, CTRL down, mouse turns, WASD tilts.", "The pad repairs and re-arms. Riders board with E."]; }
-  else lines = [CONFIG.KITS[p.kit].name[team] + ". Hold 3 of the 5 flags to bleed their tickets.", "Hold E on far ground to call the battery. E boards a helicopter.", "Kits !rifle !mg !at !marksman. Upgrades: !armory (REQ)"];
+  else lines = [K.name[team] + (cls && cls.duty ? ". " + cls.duty + "." : ". Hold 3 of the 5 flags to bleed their tickets."),
+                cls ? "Hold 3 of the 5 flags to bleed their tickets." : "Hold E on far ground to call the battery. E boards a helicopter.",
+                cls ? "MOUSE 1 / MOUSE 2: change class." : "Kits !rifle !mg !at !marksman. Upgrades: !armory (REQ)"];
   hText(p, "mv_brief_l1", lines[0]); hText(p, "mv_brief_l2", lines[1]); hText(p, "mv_brief_l3", lines[2]);
   const open = p.role === "infantry" && spawnChoices(p).includes(p.spawnSel);
   hText(p, "mv_brief_spawn", p.role === "infantry" ? "DEPLOY: " + (open ? spawnLabel(p.spawnSel) : "BASE  (" + (p.spawnSel === "heli" ? "no helicopter waiting" : spawnLabel(p.spawnSel) + ((flagById(p.spawnSel) || {}).owner === p.team ? " is under attack" : " is not ours")) + ")") + "   [R] next"
                                                    : p.role === "air" ? "DEPLOY: HELIPAD" : "DEPLOY: BATTERY");
-  hText(p, "mv_brief_count", "Moving out in " + Math.max(0, p.deployAt - TNOW).toFixed(0) + " s    chat: !help  !infantry  !artillery  !air");
+  const left = Math.max(0, Math.ceil(p.deployAt - TNOW));
+  hText(p, "mv_brief_count", game.phase === "prep" && !game.over && p.deployAt <= (game.phaseEnd || 0) + 0.01 ? "ASSAULT IN " + left : left > 0 ? "REINFORCEMENTS IN " + left : "DEPLOYING");
+  if (hudHas("mv_brief_hint")) hText(p, "mv_brief_hint", "!help  commands      !controls  keys      !swap  team");
 }

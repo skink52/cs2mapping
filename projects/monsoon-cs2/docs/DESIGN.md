@@ -112,8 +112,27 @@ Custom weapon models come through `tools/weapons` (cs2mapping) from GLB/FBX, or 
 `mdl` input added for this map (a `WEAPONS.md` for it is not written yet). Until a model is built, the stock CS2 weapon stands in; the
 loadout logic never depends on a model existing.
 
+**Classes (overhaul 1, Day of Defeat style).** In the briefing room MOUSE1 / MOUSE2 cycle the class and R the deploy point
+(`!class <name>` works anywhere and applies at the next deploy). A class is a kit plus, for two of them, the upgrade that kit needs,
+granted free while the player is that class (REQ still buys every upgrade; a grant is not kept, not carried in the ledger and earns no
+bounty):
+
+| Class | Kit | Limit | Extra |
+|---|---|---|---|
+| RIFLEMAN | rifle | none | default |
+| ASSAULT | carbine (granted) | 1 per 4 | smoke grenade |
+| SUPPORT MG | mg | the mg kit's limit (1 in 4) | bipod: crouched and still for 0.6 s with the MG in hand = DEPLOYED, damage x1.2 |
+| SNIPER | sniper (granted) | 1 per 8 | |
+| RTO | rifle | 1 per 6 | smoke grenade (the marker); fire missions stay open to everyone (`GAME.RTO_ONLY_ARTY` false; true makes them RTO-only) |
+| ANTI-TANK | at | the at kit's limit | kept as a sixth class: the only answer to a helicopter on foot |
+
+The kit commands and the racks still work and set the class their kit belongs to. Bots wear the class of their kit (some riflemen are RTOs).
+
 Infantry extras:
-- **Capture**: stand within 350 u of a flag (not in a vehicle). 15 s per player, up to 3 counting. Contested = frozen.
+- **Capture** (overhaul 1, DoD rules): stand within 350 u of a flag (not in a vehicle). Bridge (B) and Temple (D) need 2 men in the
+  circle before the bar moves (1 while the side has under 6 infantry); the rest need 1. 15 s per man, up to 3 counting (x2 / x3 on the
+  prompt). Each flag shows a state: idle, capturing, blocked (one defender on his own flag, or too few attackers), contested (both sides on
+  a neutral flag), reverting (the bar running back). A kill within 450 u of a flag your side holds is a defence (REQ 5, on the win screen).
 - **Call a fire mission**: hold USE 1.2 s while looking at open ground beyond 400 u (not at a station or a prop you can
   use). A smoke-marker ring appears at the traced point and a mission with your name and the grid reference appears on
   your artillery crews' board for 45 s. One per player; 5 per team. If an enemy dies within 320 u of your mark within 15 s
@@ -122,12 +141,19 @@ Infantry extras:
   (gunner seats first, then rider seats). E again leaves. Leaving below 450 u with the helicopter slower than 300 u/s =
   fast-rope: you are placed 60 u below the door with a capped fall speed and no fall damage for 3 s. Higher = you jump
   (fall damage applies: don't).
-- **Mounted guns**: E behind an M2 / DShK / quad-50 / the bridge MG takes it (pawn hidden and parked, FOLLOW_POSITION
-  camera behind the gun, mouse aims inside a 60 deg cone, ATTACK fires hitscan with tracers, overheats after 6 s of fire,
-  cools in 4 s). 40 damage to infantry, 7 to a helicopter per round. E or moving away leaves.
+- **Mounted guns**: E behind an M2 / DShK / quad-50 / the bridge MG takes it. Overhaul 1: the gunner stands at the grips on the
+  ground (M2 46 u, DShK 42 u behind the pintle; in the quad-50's turret, hidden), walks round behind the gun as it traverses and is
+  drawn for everyone else; the FOLLOW_POSITION camera sits at the sights (at least 42 u back, the near clip); the rounds converge on
+  what the screen centre points at, and the sight shows the cross (limit when the view leaves the 60 deg cone, hot when the barrel is
+  locked) and a pip where the bore really points. ATTACK fires hitscan with tracers, overheats after 6 s of fire, cools in 4 s. 40 damage
+  to infantry, 7 to a helicopter per round. E or moving away leaves (back to the clear spot behind the gun).
 - **Repair**: hold E 6 s on a disabled friendly gun to bring it back early.
 
 ### 3.2 Air (pilots, gunners, riders)
+
+**Overhaul 1 (mv-0.8):** the helicopters fly a simulator model by default (`CONFIG.HELI.MODEL = "sim"`: persistent collective, rotor RPM
+and torque, rate cyclic with SAS, mouse pedals, autorotation), with a cockpit camera, a helmet sight and aimable guns. Keys and the
+model: [HELI_SIM.md](HELI_SIM.md). `"arcade"` keeps the model described below.
 
 Per team 3 helicopters at the base pads: 2 transports (slicks) and 1 gunship. CT: UH-1H slick, UH-1C gunship (rocket
 pods + nose minigun). T: Mi-8 slick, Mi-8 gunship (rocket pods). All procedural models; main and tail rotors are split
@@ -199,13 +225,24 @@ at you.
 
 ### 3.4 Conquest rules
 
-- 5 flags, 400 tickets each. A team holding 3+ flags bleeds the other 1 ticket per 3 s per flag over 2 (3 flags = 1/3 s,
-  4 = 2/3 s, 5 = 1/s). A death costs 1 ticket. 0 tickets or the 20 min clock = round over (`FireWinCondition`).
-- Flags start neutral except none; capture 15 s / player (max 3). Owned flags are spawn points (the base always is).
+- 5 flags, **500 tickets** each. A team holding 3+ flags bleeds the other **1 ticket per 6 s per flag over 2** (3 flags = 1/6 s,
+  4 = 2/6 s, 5 = 3/6 s). A death costs 1 ticket. 0 tickets or the 20 min clock = round over. (Decided in overhaul 1: the first draft's
+  400 / 3 s gave 8 min rounds in simulation; 500 / 6 s is what review pass 1 tuned and the script runs, `CONQUEST.TICKETS` / `BLEED_SECONDS`.)
+- **Round flow** (overhaul 1, DoD): **prep** (15 s; 10 s on the map's first round, while clients load): flags locked, everyone held
+  in the briefing room picking class and deploy point, "ROUND n" with the match score; **battle**: "ASSAULT BEGINS", the sides' bugles,
+  the clock (20 min) starts; announcements are team-relative (CAPTURED / LOST / UNDER ATTACK / WE ARE BLEEDING / LAST 50 TICKETS /
+  FINAL 2 MINUTES); **end**: the win screen for `END_DELAY` (14 s): winner and why, tickets, flags held, captures per side, the top 3
+  players (kills, captures, defences), the reader's own line.
+- **Wave reinforcements**: a dead man deploys at max(death + 5 s, his side's next wave). Waves come every 6 s + 0.2 s per living
+  teammate (at most 10 s), 2 s sooner while the side holds 3+ flags (never under 4 s). The briefing card counts down to the wave.
+  (The brief proposed 0.4 s / man and 14 s: the shorter waves keep the stand-in's set pieces and the balance runs readable; raise after a playtest.)
+- Flags start neutral; capture 15 s / man (max 3), with each flag's `need` (above). Owned flags are spawn points (the base always is).
 - Spawn choice at deploy: base (default), any held flag (`!spawn a..e` or the HUD prompt cycled with RELOAD during the
   deploy countdown), or aboard a friendly slick waiting at the pad with a free seat.
 - The HUD objective bar (top centre, under CS2's round timer) shows A..E ownership, capture progress and both tickets.
-- Round start: 10 s freeze in the lobby with the briefing card; helicopters and guns reset.
+- Round start: the prep phase in the lobby with the briefing card; helicopters and guns reset.
+- Chat (overhaul 1): `say` is server-wide, so nothing per player goes to chat any more (help, hints, `!pos`, the armory list go to the
+  HUD; captures to the announcement panel); chat is the fallback only for a player whose HUD is not up, rate-limited.
 
 ## 4. Assets
 

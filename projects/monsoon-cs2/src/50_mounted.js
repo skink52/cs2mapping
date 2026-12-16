@@ -22,6 +22,13 @@ function mountMuzzle(kind) {
   const g = LAYOUT.models && LAYOUT.models[kind];
   return g && Number.isFinite(g.muzzle) && g.muzzle > 0 ? g.muzzle : CONFIG.MOUNT.MUZZLE;
 }
+// the gunner's geometry for a kind: CONFIG.GAME.MOUNT_GEOM, overridden by what the generator exports in LAYOUT.models[kind]
+function mountGeom(kind) {
+  const G = CONFIG.GAME.MOUNT_GEOM[kind] || {}, L = (LAYOUT.models && LAYOUT.models[kind]) || {}, C = CONFIG.MOUNT.CAM;
+  const num = (a, b, c) => (Number.isFinite(a) ? a : Number.isFinite(b) ? b : c);
+  return { standBack: num(L.stand_back, G.standBack, 46), camBack: Math.max(42, num(L.cam_back, G.camBack, C.back)), camUp: num(L.cam_up, G.camUp, C.up),
+           hide: typeof L.hide === "boolean" ? L.hide : !!G.hide };
+}
 function loadMounts() {
   mounts.length = 0;
   for (let n = 1; n <= CONFIG.MOUNT.MAX; n++) {
@@ -29,10 +36,52 @@ function loadMounts() {
     const pos = e.GetAbsOrigin(), ang = e.GetAbsAngles(), seat = poseOf("mv_mountseat_" + n), inf = mountInfo(n, pos);
     const B = angleBasis({ pitch: 0, yaw: ang.yaw, roll: 0 });
     need("mv_mount_snd_" + n);
-    mounts.push({ n, name: "mv_mount_" + n, ent: e, pos, yaw0: ang.yaw, seat: seat || { pos: local(pos, B, [-50, 0, -30]), ang: { pitch: 0, yaw: ang.yaw, roll: 0 } },
-                  kind: inf.kind, K: CONFIG.MOUNT.KINDS[inf.kind], muzzle: mountMuzzle(inf.kind), team: inf.team, user: -1, st: gunFresh(),
-                  aimYaw: ang.yaw, aimPitch: 0, sentYaw: ang.yaw, sentPitch: 0, cone: inf.team ? CONFIG.MOUNT.CONE : CONFIG.MOUNT.CONE_ANY });
+    const m = { n, name: "mv_mount_" + n, ent: e, pos, yaw0: ang.yaw, seat: seat || { pos: local(pos, B, [-50, 0, -30]), ang: { pitch: 0, yaw: ang.yaw, roll: 0 } },
+                kind: inf.kind, K: CONFIG.MOUNT.KINDS[inf.kind], muzzle: mountMuzzle(inf.kind), team: inf.team, user: -1, st: gunFresh(),
+                aimYaw: ang.yaw, aimPitch: 0, sentYaw: ang.yaw, sentPitch: 0, cone: inf.team ? CONFIG.MOUNT.CONE : CONFIG.MOUNT.CONE_ANY,
+                // overhaul 1: where the gunner stands (at the grips, on the ground, behind the gun as it traverses) and his camera
+                geo: mountGeom(inf.kind), standYaw: ang.yaw, gz: new Map(), aimPt: null, boreAt: 0, limit: false };
+    mounts.push(m);
+    const z = mountGround(m, ang.yaw);
+    log("mount " + n + " " + inf.kind + ": gunner " + m.geo.standBack + " u behind the pintle, feet " + Math.round(m.pos.z - z) + " u below it" + (m.geo.hide ? " (hidden)" : ""));
   }
+}
+// the ground under the gunner's feet when the gun points along yaw (one trace per 5 degrees of traverse, cached): never floating, never
+// sunk. Without a hit (or a hit far off the seat's height) the seat marker's ground, which the generator checked.
+function mountGround(m, yaw) {
+  const k = Math.round(wrap180(yaw) / 5), c = m.gz.get(k);
+  if (c !== undefined) return c;
+  const sp = mountStandXY(m, yaw), seatZ = m.seat.pos.z - 8;
+  let z = seatZ;
+  try {
+    const tr = Instance.TraceLine({ start: v3(sp.x, sp.y, m.pos.z + 10), end: v3(sp.x, sp.y, m.pos.z - 260), ignoreEntity: m.ent, ignorePlayers: true });
+    if (tr && tr.didHit && finiteV(tr.end) && tr.end.z - seatZ < 16 && tr.end.z - seatZ > -24) z = tr.end.z + 1;     // (a tripod leg or a sandbag top is not ground)
+  } catch (e) {}
+  m.gz.set(k, z);
+  return z;
+}
+function mountStandXY(m, yaw) { const b = m.geo.standBack, r = yaw * D2R; return { x: m.pos.x - Math.cos(r) * b, y: m.pos.y - Math.sin(r) * b }; }
+function mountStandPos(m, yaw) { const s = mountStandXY(m, yaw); return v3(s.x, s.y, mountGround(m, yaw)); }
+// is the stand point at this traverse clear for a standing hull? (fix pass 16 Dec: swung far round, an "any" mount put the gunner inside
+// the sandbag horseshoe in front of it, half buried and covered by the bags.) One player trace per 5 degree step, cached with the ground.
+// Not clear: the gunner stays at the last clear stand point while the gun turns on.
+function mountStandClear(m, yaw) {
+  if (!m.clear) m.clear = new Map();
+  const k = Math.round(wrap180(yaw) / 5), c = m.clear.get(k);
+  if (c !== undefined) return c;
+  // world only (players never count: a team-mate standing there must not block the step for the rest of the map), from knee height
+  // (STEP: a tripod leg or a kerb is no wall), 24 wide, to head height. The rest direction is the generator's checked seat: always clear.
+  const at = mountStandPos(m, yaw);
+  let ok = true;
+  if (Math.abs(wrap180(yaw - m.yaw0)) > 1) {
+    try {
+      const tr = Instance.TraceBox({ start: v3(at.x, at.y, at.z + 18), end: v3(at.x, at.y, at.z + 19), mins: v3(-12, -12, 0), maxs: v3(12, 12, 52), ignoreEntity: m.ent, ignorePlayers: true });
+      ok = !(tr && (tr.startedInSolid || tr.didHit));
+    } catch (e) { ok = true; }
+  }
+  if (!ok) stats.mountStandBlocked = (stats.mountStandBlocked || 0) + 1;
+  m.clear.set(k, ok);
+  return ok;
 }
 function mountNear(p, pos) {
   let best = null, bd = CONFIG.MOUNT.USE_RADIUS;
@@ -56,12 +105,14 @@ function takeMount(p, pawn, m) {
   m.user = p.slot; p.mount = mounts.indexOf(m);
   stow(pawn);
   freeze(p, pawn, true);
-  try { pawn.Teleport({ position: v3(m.seat.pos.x, m.seat.pos.y, m.seat.pos.z + 2), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 0, yaw: m.yaw0, roll: 0 }); } catch (e) {}
+  // at the grips, feet on the ground, facing down the gun's rest direction (playtest 1: he stood 60 u back, 10 u in the air)
+  m.standYaw = m.aimYaw;
+  try { pawn.Teleport({ position: mountStandPos(m, m.standYaw), angles: { pitch: 0, yaw: m.standYaw, roll: 0 }, velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 0, yaw: m.aimYaw, roll: 0 }); } catch (e) {}
+  setTint(p, pawn, m.geo.hide ? 0 : 254);
   let cam; try { cam = typeof pawn.GetCustomCamera === "function" ? pawn.GetCustomCamera() : undefined; } catch (e) {}
   if (cam) {
-    const C = CONFIG.MOUNT.CAM;
     try {
-      cam.SetFollowConfig({ followEntity: m.ent, followOffset: v3(0, 0, C.up), cameraOffset: v3(-C.back, 0, 0), clipCameraOffset: true });
+      cam.SetFollowConfig({ followEntity: m.ent, followOffset: v3(0, 0, m.geo.camUp), cameraOffset: v3(-m.geo.camBack, 0, 0), clipCameraOffset: true });
       cam.SetMode(CustomCameraMode.FOLLOW_POSITION);
       p.cam = cam; p.camKind = "mount";
     } catch (e) {}
@@ -75,29 +126,69 @@ function leaveMount(p, pawn) {
   if (m && m.user === p.slot) m.user = -1;
   p.mount = -1;
   restoreCamera(p);
+  uiSight(p, null);
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
-  if (alive) { freeze(p, pawn, false); equip(p, pawn, false); }
+  if (alive) {
+    // back to the clear spot the generator checked (standing at the grips could leave him inside the tripod or the sandbags)
+    if (m) { try { pawn.Teleport({ position: v3(m.seat.pos.x, m.seat.pos.y, m.seat.pos.z + 2), velocity: v3(0, 0, 0) }); } catch (e) {} }
+    setTint(p, pawn, 255); freeze(p, pawn, false); equip(p, pawn, false);
+  }
   hClass(p, "mv_gun", "show", false);
 }
-// aim (clamped to the cone around the gun's rest direction), move the gun part, fire
-function mountAim(m, eye, firing, pawn, team, dt, spread) {
+// where the screen centre points: the FOLLOW_POSITION camera sits camUp over the pintle and camBack behind it along the view (the offset
+// turns with the eye angles); traced from just past the pintle out to RANGE. The rounds and the barrel go to this point (convergence),
+// so the reticle, the gun and the impacts agree at every range inside the cone (as pilotAimPoint, trenchwarfare gunAim).
+function mountCamera(m, eye) {
+  const B = angleBasis({ pitch: eye.pitch, yaw: eye.yaw, roll: 0 });
+  return { pos: vadd(v3(m.pos.x, m.pos.y, m.pos.z + m.geo.camUp), B.f, -m.geo.camBack), B };
+}
+function mountAimPoint(m, eye, pawn) {
+  const c = mountCamera(m, eye), R = CONFIG.MOUNT.RANGE;
+  let tr; try { tr = Instance.TraceLine({ start: vadd(c.pos, c.B.f, m.geo.camBack + 60), end: vadd(c.pos, c.B.f, R), ignoreEntity: pawn ? [m.ent, pawn] : m.ent, ignorePlayers: true }); } catch (e) {}
+  return tr && tr.didHit && finiteV(tr.end) ? tr.end : vadd(c.pos, c.B.f, R);
+}
+// aim (clamped to the cone around the gun's rest direction), move the gun part and the gunner, fire. aimPt (humans): the converged point;
+// bots aim with their eye angles directly.
+function mountAim(m, eye, firing, pawn, team, dt, spread, aimPt) {
   const C = CONFIG.MOUNT;
-  const aim = clampAim(eye, m.yaw0, m.cone, C.UP, C.DOWN);
+  const want = aimPt ? angOf(vnorm(vsub(aimPt, m.pos))) : eye;
+  const aim = clampAim(want, m.yaw0, m.cone, C.UP, C.DOWN);
+  m.limit = Math.abs(wrap180(want.yaw - aim.yaw)) > 0.5 || Math.abs(wrap180(want.pitch) - aim.pitch) > 0.5;
   m.aimYaw = aim.yaw; m.aimPitch = aim.pitch;
   if (Math.abs(aim.yaw - m.sentYaw) > 0.25 || Math.abs(aim.pitch - m.sentPitch) > 0.25) {
     m.sentYaw = aim.yaw; m.sentPitch = aim.pitch;
     try { m.ent.Move({ angles: { pitch: aim.pitch, yaw: aim.yaw, roll: 0 } }); } catch (e) {}
+  }
+  // the gunner walks round behind the gun as it traverses (MoveType NONE: only the script moves him)
+  if (pawn && Math.abs(wrap180(aim.yaw - m.standYaw)) > CONFIG.GAME.MOUNT_FOLLOW && mountStandClear(m, aim.yaw)) {
+    m.standYaw = aim.yaw;
+    try { pawn.Move({ position: mountStandPos(m, aim.yaw), velocity: v3(0, 0, 0) }); } catch (e) {}
   }
   if (gunTick(m.st, m.K, firing, dt)) {
     const dir = dirOf(aim);
     gunRound(m.st, m.K, vadd(m.pos, dir, m.muzzle), dir, pawn, team, "mv_mount_snd_" + m.n, C.RANGE, spread, "mount");
   }
 }
+// where the bore really points (the pip): the clamped barrel line traced, every few ticks
+function mountBorePoint(m, pawn) {
+  const dir = dirOf({ pitch: m.aimPitch, yaw: m.aimYaw, roll: 0 }), from = vadd(m.pos, dir, m.muzzle), R = CONFIG.MOUNT.RANGE;
+  let tr; try { tr = Instance.TraceLine({ start: from, end: vadd(from, dir, R), ignoreEntity: pawn ? [m.ent, pawn] : m.ent, ignorePlayers: true }); } catch (e) {}
+  return tr && tr.didHit && finiteV(tr.end) ? tr.end : vadd(from, dir, R);
+}
 function tickMount(p, pawn, dt, pressed, held) {
   const m = mounts[p.mount];
   if (!m || m.user !== p.slot) { leaveMount(p, pawn); return; }
   if (pressed & CSInputs.RELOAD) gunReload(m.st, m.K);
-  mountAim(m, eyeOf(pawn), (held & CSInputs.ATTACK) !== 0, pawn, p.team, dt);
+  const eye = eyeOf(pawn);
+  m.aimPt = mountAimPoint(m, eye, pawn);
+  mountAim(m, eye, (held & CSInputs.ATTACK) !== 0, pawn, p.team, dt, undefined, m.aimPt);
   if (pressed & CSInputs.USE) { leaveMount(p, pawn); return; }
   drawGun(p, m.K.name, m.st, m.K);
+  // the reticle: the centre cross (hot when the barrel is locked by heat, limit when the view has left the gun's arc) and the bore pip
+  if ((tickNo + p.slot) % CONFIG.GAME.MOUNT_SIGHT_EVERY === 0) {
+    const cam = mountCamera(m, eye);
+    const bore = m.limit ? mountBorePoint(m, pawn) : m.aimPt;
+    uiSight(p, { xhair: m.st.locked ? "hot" : m.limit ? "limit" : "show", cam: { pos: cam.pos, ang: { pitch: eye.pitch, yaw: eye.yaw, roll: 0 } },
+                 pips: { gun: null, rkt: null, fpm: null, bore } });
+  }
 }

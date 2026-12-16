@@ -20,6 +20,9 @@ Events (docs/CONTRACT.md "Sound events"):
   mv.mount_gun       3D 7500         emplaced MG shot: CS2's own M249 report (sounds/weapons/m249/m249_01..03 from the game's pak01;
                                      playtest 1 found the synthesised one tinny), pitch 0.93-1.02, one per round
   mv.capture / mv.flag_lost / mv.radio_blip   heard everywhere at the same volume (flat csgo_mega, no fall-off)
+  mv.cap_us / mv.cap_pavn, mv.round_prep, mv.round_go_us / mv.round_go_pavn, mv.last_tickets, mv.win_us / mv.win_pavn
+                     (overhaul 1) flat stingers too. US: bugle + parade snare, B-flat major. PAVN: reed horn (ken) + gong + trong drum,
+                     A minor pentatonic. Different key and timbre on purpose (TEAM_CHECK). Emitters mv_snd_<stem> in mv_entities.py
   mv.amb.valley      soundscape parent -> mv.amb.cicadas (stereo loop), mv.amb.river (stereo loop), mv.amb.birds, mv.amb.gecko,
                      mv.amb.frogs, mv.amb.thunder, mv.amb.guns (intermittent, random around the player)
 """
@@ -413,6 +416,144 @@ def make_flag_lost(rng):
     return fade_out(x, 0.6)
 
 
+# ---------------------------------------------------------------- overhaul 1: team calls (US and PAVN differ in key AND timbre)
+# US: a bright valveless bugle (natural harmonics only) and a parade snare, B-flat major.
+# PAVN: a nasal double-reed horn (the ken), a gong and a deep barrel drum (trong), A minor pentatonic.
+BF4, D5_, F5_, BF5, F4_ = 466.16, 587.33, 698.46, 932.33, 349.23
+A3_, C4_, D4_, E4_, G4_, A4_ = 220.0, 261.63, 293.66, 329.63, 392.0, 440.0
+
+
+def bugle(freq, dur, rng, lip=1.0):
+    """valveless bugle: a bright brass tone with a lip-slur scoop into the note and a fast attack blip"""
+    n = int(SR * dur); t = np.arange(n) / SR
+    f = freq * (1 - 0.03 * lip * np.exp(-t / 0.025)) * (1 + 0.003 * np.sin(2 * np.pi * 6.0 * t + rng.uniform(0, 6)) * np.minimum(t / 0.4, 1))
+    ph = np.cumsum(f) / SR; x = np.zeros(n)
+    for k in range(1, 22):
+        if k * freq > 11000: break
+        x += np.sin(2 * np.pi * k * ph) / k ** 0.75
+    a = np.minimum(t / 0.012, 1.0) * np.minimum((dur - t) / 0.05, 1.0).clip(0) * (0.85 + 0.35 * np.exp(-t / 0.06))
+    return (lp(x, 5200) * 0.8 + bp(x, 1000, 3200) * 0.5) * a
+
+
+def parade_snare(rng, at_list, out, g=1.0):
+    for at, v in at_list:
+        m = int(SR * 0.16)
+        hit = (hp(rng.normal(0, 1, m), 1800) * 0.9 * env(m, 0.001, 0.05) + np.sin(2 * np.pi * 205 * np.arange(m) / SR) * 0.6 * env(m, 0.001, 0.03))
+        place(out, hit * v * g, at)
+
+
+def reed(freq, dur, rng, bend=0.0):
+    """double-reed horn: a narrow pulse wave (odd and even partials, nasal) through two vowel formants, a wide fast vibrato and a scoop"""
+    n = int(SR * dur); t = np.arange(n) / SR
+    f = freq * (1 - 0.06 * np.exp(-t / 0.05) + bend * t / max(dur, 1e-3)) * (1 + 0.012 * np.sin(2 * np.pi * 6.8 * t + rng.uniform(0, 6)) * np.minimum(t / 0.25, 1))
+    ph = (np.cumsum(f) / SR) % 1.0
+    x = np.where(ph < 0.22, 1.0, -0.28) + rng.normal(0, 0.04, n)
+    x = bp(x, 900, 1700) * 1.2 + bp(x, 2300, 3400) * 0.7 + lp(x, 600) * 0.4
+    a = np.minimum(t / 0.03, 1.0) * np.minimum((dur - t) / 0.07, 1.0).clip(0)
+    return x * a
+
+
+def gong(rng, f0=110.0, dur=3.0, g=1.0):
+    """a tam-tam style gong: inharmonic partials that beat, a soft mallet thump, the shimmer swelling a little after the strike"""
+    n = int(SR * dur); t = np.arange(n) / SR; x = np.zeros(n)
+    for k, (r, a, tau) in enumerate(((1.0, 1.0, 1.6), (1.51, 0.7, 1.2), (2.03, 0.55, 1.0), (2.74, 0.45, 0.8), (3.42, 0.35, 0.6), (4.13, 0.3, 0.5), (5.3, 0.2, 0.35))):
+        for d in (-0.004, 0.004):
+            x += a * np.sin(2 * np.pi * f0 * r * (1 + d) * t + rng.uniform(0, 6)) * np.exp(-t / tau)
+    shimmer = bn(rng, n, 1500, 6000) * 0.05 * (1 - np.exp(-t / 0.25)) * np.exp(-t / 0.9)
+    thump = sweep(n, f0 * 0.9, f0 * 0.6, 0.05) * env(n, 0.002, 0.12) * 0.8
+    return (x * np.minimum(t / 0.004, 1.0) + shimmer * 6 + thump) * g
+
+
+def trong(rng, f0=62.0, g=1.0):
+    n = int(SR * 1.2)
+    return (sweep(n, f0 * 1.6, f0, 0.03) * env(n, 0.002, 0.42) + bn(rng, n, 60, 400) * env(n, 0.001, 0.04) * 0.6) * g
+
+
+def make_cap_us(rng):
+    """US took a flag: snare flam, then the bugle up the B-flat triad to the octave, held (2.1 s)"""
+    out = np.zeros(int(SR * 1.7))
+    parade_snare(rng, [(0.0, 0.5), (0.03, 0.9), (0.18, 0.7)], out)
+    for at, f, d in ((0.18, F4_, 0.14), (0.33, BF4, 0.14), (0.48, D5_, 0.14), (0.63, F5_, 0.9)):
+        place(out, bugle(f, d, rng), at)
+    place(out, bugle(BF4, 0.9, rng, lip=0.5) * 0.45, 0.63)
+    parade_snare(rng, [(0.63, 1.0)], out)
+    return fade_out(reverb(out, 0.8, rng, 0.3, 0.2, 300, 7000, pre=0.02), 0.45)
+
+
+def make_cap_pavn(rng):
+    """PAVN took a flag: a trong hit and gong, then the reed horn up the A minor pentatonic, the last note bent up a little (2.2 s)"""
+    out = np.zeros(int(SR * 1.8))
+    place(out, trong(rng, 62, 0.6), 0.0); place(out, gong(rng, 98.0, 1.8, 0.45), 0.0)
+    for at, f, d in ((0.16, A3_, 0.16), (0.34, C4_, 0.16), (0.52, D4_, 0.16), (0.70, E4_, 0.95)):
+        place(out, reed(f, d, rng, bend=0.015 if d > 0.5 else 0.0), at)
+    place(out, trong(rng, 70, 0.45), 0.70)
+    return fade_out(reverb(out, 0.9, rng, 0.4, 0.25, 120, 4000, pre=0.02), 0.5)
+
+
+def make_round_prep(rng):
+    """round prepare (both sides): a low drone swelling under four slow drum ticks and a snare roll that builds (3.4 s)"""
+    n = int(SR * 3.0); t = np.arange(n) / SR; out = np.zeros(n)
+    dr = sum(brass(f, 3.0, rng, bright=0.5, vib=3.0) * g for f, g in ((73.42, 1.0), (110.0, 0.5), (146.83, 0.35)))
+    place(out, dr * np.minimum(t / 2.2, 1.0) * 0.55, 0.0)
+    for k in range(4): place(out, drum(rng, 80, 0.25) * (0.7 + 0.15 * k), 0.15 + 0.6 * k)
+    place(out, snare_roll(rng, 0.9, 30.0) * 0.5, 2.05)
+    return fade_out(reverb(out, 0.6, rng, 0.35, 0.2, 100, 3000), 0.35)
+
+
+def make_round_go_us(rng):
+    """round start, US: the bugle 'charge' (F Bb D F, F D F) over snare (2.4 s)"""
+    out = np.zeros(int(SR * 2.0))
+    seq = ((0.0, F4_, 0.12), (0.15, BF4, 0.12), (0.30, D5_, 0.12), (0.45, F5_, 0.30), (0.82, D5_, 0.12), (0.97, F5_, 0.9))
+    for at, f, d in seq: place(out, bugle(f, d, rng), at)
+    parade_snare(rng, [(a, 0.6) for a, _, _ in seq] + [(0.97, 1.0), (1.2, 0.5), (1.32, 0.5)], out)
+    return fade_out(reverb(out, 0.8, rng, 0.3, 0.2, 300, 7000, pre=0.02), 0.45)
+
+
+def make_round_go_pavn(rng):
+    """round start, PAVN: three trong hits and a gong, the reed horn calling A C D E G A over them (2.6 s)"""
+    out = np.zeros(int(SR * 2.1))
+    for k in range(3): place(out, trong(rng, 60 + 4 * k, 0.55), 0.0 + 0.22 * k)
+    place(out, gong(rng, 92.0, 2.0, 0.6), 0.66)
+    seq = ((0.66, A3_, 0.12), (0.80, C4_, 0.12), (0.94, D4_, 0.12), (1.08, E4_, 0.2), (1.30, G4_, 0.12), (1.44, A4_, 0.6))
+    for at, f, d in seq: place(out, reed(f, d, rng), at)
+    return fade_out(reverb(out, 0.9, rng, 0.4, 0.25, 120, 4000, pre=0.02), 0.5)
+
+
+def make_last_tickets(rng):
+    """a side is nearly out of tickets: a heartbeat drum under a two-tone low brass alarm, four times (2.9 s)"""
+    out = np.zeros(int(SR * 2.4))
+    for k in range(4):
+        at = 0.6 * k
+        place(out, drum(rng, 66, 0.22) * 1.2, at); place(out, drum(rng, 60, 0.2) * 0.8, at + 0.16)
+        place(out, brass(277.18, 0.22, rng, bright=1.3) * 0.55, at + 0.02); place(out, brass(261.63, 0.22, rng, bright=1.3) * 0.55, at + 0.24)
+    return fade_out(reverb(out, 0.5, rng, 0.25, 0.18, 100, 4000), 0.3)
+
+
+def make_win_us(rng):
+    """US win: the bugle's full call up and back to a held B-flat chord, snare and bass drum (4.6 s)"""
+    out = np.zeros(int(SR * 4.0))
+    seq = ((0.0, F4_, 0.18), (0.2, BF4, 0.18), (0.4, D5_, 0.18), (0.6, F5_, 0.4), (1.05, D5_, 0.18), (1.25, F5_, 0.18), (1.45, BF5, 0.4),
+           (1.9, F5_, 0.18), (2.1, D5_, 0.18), (2.3, BF4, 1.5))
+    for at, f, d in seq: place(out, bugle(f, d, rng), at)
+    for f, g in ((F4_, 0.45), (D5_, 0.35), (BF4 / 2, 0.4)): place(out, bugle(f, 1.5, rng, lip=0.3) * g, 2.3)
+    parade_snare(rng, [(a, 0.55) for a, _, _ in seq], out)
+    place(out, snare_roll(rng, 0.5, 28.0) * 0.6, 1.8)
+    for a in (0.0, 0.6, 1.45, 2.3): place(out, drum(rng, 85, 0.3) * 1.3, a)
+    return fade_out(reverb(out, 1.0, rng, 0.45, 0.25, 200, 7000, pre=0.02), 0.7)
+
+
+def make_win_pavn(rng):
+    """PAVN win: trong rolls, two gongs, the reed horn's pentatonic melody resolving on A with a fifth underneath (4.8 s)"""
+    out = np.zeros(int(SR * 4.0))
+    for k in range(6): place(out, trong(rng, 58 + 3 * (k % 3), 0.45 + 0.05 * k), 0.12 * k)
+    place(out, gong(rng, 88.0, 3.2, 0.7), 0.72); place(out, gong(rng, 131.0, 2.2, 0.4), 2.4)
+    seq = ((0.72, A3_, 0.2), (0.95, C4_, 0.2), (1.18, D4_, 0.36), (1.58, E4_, 0.2), (1.81, D4_, 0.2), (2.04, C4_, 0.3), (2.4, A3_ * 2, 1.4))
+    for at, f, d in seq: place(out, reed(f, d, rng, bend=0.01 if d > 1 else 0.0), at)
+    place(out, reed(E4_, 1.4, rng) * 0.5, 2.4)
+    for a in (1.18, 2.04, 2.4): place(out, trong(rng, 60, 0.6), a)
+    return fade_out(reverb(out, 1.1, rng, 0.5, 0.28, 100, 4500, pre=0.02), 0.7)
+
+
 def make_radio(rng):
     """radio key-up: squelch burst, a short tone, the tail of static (0.36 s)"""
     n = int(SR * 0.36); t = np.arange(n) / SR
@@ -617,6 +758,15 @@ def build():
     add('capture', make_capture(R(70)), centroid=(350, 2600), dur=(1.8, 2.6))
     add('flag_lost', make_flag_lost(R(71)), centroid=(120, 1200), dur=(1.8, 2.7))
     add('radio_blip', make_radio(R(72)), centroid=(800, 2600), dur=(0.3, 0.4))
+    # overhaul 1: team calls. The US ones are bright (bugle), the PAVN ones darker with a gong / drum low end (TEAM_CHECK below)
+    add('cap_us', make_cap_us(R(100)), centroid=(900, 3200), dur=(1.9, 2.8))
+    add('cap_pavn', make_cap_pavn(R(101)), centroid=(250, 1500), low=(0.12, 40, 300), dur=(1.9, 2.9))
+    add('round_prep', make_round_prep(R(102)), centroid=(100, 1400), dur=(3.0, 4.0))
+    add('round_go_us', make_round_go_us(R(103)), centroid=(900, 3200), dur=(2.2, 3.0))
+    add('round_go_pavn', make_round_go_pavn(R(104)), centroid=(250, 1500), low=(0.12, 40, 300), dur=(2.3, 3.2))
+    add('last_tickets', make_last_tickets(R(105)), centroid=(150, 1800), dur=(2.5, 3.2))
+    add('win_us', make_win_us(R(106)), centroid=(800, 3200), dur=(4.4, 5.4))
+    add('win_pavn', make_win_pavn(R(107)), centroid=(200, 1500), low=(0.12, 40, 300), dur=(4.4, 5.4))
     add('amb_cicadas', make_cicadas(R(80)), loop=True, centroid=(3000, 8000), high=(0.6, 2500, 12000))
     add('amb_river', make_river(R(81)), loop=True, centroid=(350, 2400))
     for i, c in enumerate(make_birds(R(82))): add('amb_bird_%d' % (i + 1), c, centroid=(300, 5000))
@@ -624,6 +774,9 @@ def build():
     for i, c in enumerate(make_frogs(R(84))): add('amb_frog_%d' % (i + 1), c, centroid=(200, 4200))
     for v in range(3): add('amb_thunder_%d' % (v + 1), make_thunder(R(86 + v), v), low=(0.85, 15, 250), centroid=(20, 220))
     for v in range(4): add('amb_guns_%d' % (v + 1), make_far_guns(R(90 + v), v), low=(0.85, 15, 300), centroid=(20, 260))
+
+
+TEAM_CHECK = (('cap_us', 'cap_pavn'), ('round_go_us', 'round_go_pavn'), ('win_us', 'win_pavn'))
 
 
 # ================================================================ numeric listen-check
@@ -747,6 +900,9 @@ def events():
     ev.append(ev2d('mv.capture', files('capture'), 0.60))
     ev.append(ev2d('mv.flag_lost', files('flag_lost'), 0.60))
     ev.append(ev2d('mv.radio_blip', files('radio_blip'), 0.45))
+    for stem, vol in (('cap_us', 0.60), ('cap_pavn', 0.60), ('round_prep', 0.55), ('round_go_us', 0.62), ('round_go_pavn', 0.62),
+                      ('last_tickets', 0.58), ('win_us', 0.70), ('win_pavn', 0.70)):          # overhaul 1: flat stingers like mv.capture
+        ev.append(ev2d('mv.' + stem, files(stem), vol))
     kids = ['mv.amb.cicadas', 'mv.amb.river', 'mv.amb.birds', 'mv.amb.gecko', 'mv.amb.frogs', 'mv.amb.thunder', 'mv.amb.guns']
     ev.append(E._event('mv.amb.valley', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['\t"%s",' % k for k in kids] + [']']))
@@ -768,7 +924,8 @@ def check_events(text):
         if f.split('/')[-1] not in SOUNDS: prob.append('event names a missing sound: %s' % f)
     names = set(E.event_names(E.body_of(text, TAG)))
     want = ['mv.heli_rotor', 'mv.heli_turbine', 'mv.heli_gun', 'mv.rocket_launch', 'mv.rocket_fly', 'mv.howitzer_fire', 'mv.rocket_fire',
-            'mv.shell_whistle', 'mv.shell_impact', 'mv.mount_gun', 'mv.capture', 'mv.flag_lost', 'mv.radio_blip', 'mv.amb.valley']
+            'mv.shell_whistle', 'mv.shell_impact', 'mv.mount_gun', 'mv.capture', 'mv.flag_lost', 'mv.radio_blip', 'mv.amb.valley',
+            'mv.cap_us', 'mv.cap_pavn', 'mv.round_prep', 'mv.round_go_us', 'mv.round_go_pavn', 'mv.last_tickets', 'mv.win_us', 'mv.win_pavn']
     prob += ['contract event missing: %s' % w for w in want if w not in names]
     idx = os.path.join(HERE, '..', 'out', 'vpk_index', 'cs2_index.pkl')
     if os.path.exists(idx):                                  # stock sounds an event names must be in the game
@@ -813,6 +970,11 @@ def main(argv):
     open(dst, 'w', newline='\n', encoding='utf-8').write(text)
     eprob, names = check_events(text)
     bad += eprob
+    for us, pv in TEAM_CHECK:                                # overhaul 1: the two sides' calls must not sound alike
+        a, b = report[us], report[pv]
+        if not a['centroid_hz'] > 1.6 * b['centroid_hz']: bad.append('%s / %s: centroids %d / %d Hz too close (timbre)' % (us, pv, a['centroid_hz'], b['centroid_hz']))
+        if abs(a['bands']['sub_120'] + a['bands']['low_500'] - b['bands']['sub_120'] - b['bands']['low_500']) < 0.1:
+            bad.append('%s / %s: low-end shares too alike' % (us, pv))
     rp = os.path.join(HERE, '..', 'out', 'sounds_report.json')
     json.dump(dict(sounds=report, events=names, problems=bad), open(rp, 'w'), indent=1)
     print('%-18s %6s %2s %7s %7s %6s %8s  %s' % ('sound', 'sec', 'ch', 'peak dB', 'rms dB', 'crest', 'centroid', 'sub/low/mid/high/air   loop seam (step, kink, level dB)'))

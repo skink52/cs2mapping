@@ -2,7 +2,67 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (13 Nov 2026, after build stage 5: the playtest 1 build, ready for playtest 2)
+## Resume here (16 Dec 2026, overhaul 1 + fix pass: simulated, NOT compiled)
+
+**What overhaul 1 is.** Script mv-0.8: simulator helicopters (persistent collective, rotor RPM / torque, rate cyclic with SAS and
+now attitude trim, autorotation), cockpit view with a helmet sight, aimable Mi-8 guns, held guns and a reticle for door gunners,
+emplaced-gun gunners at the grips, the `!help` popup, the css fix, an FPS pass (fades, shadows, instancing), enterable tunnels, and
+Day of Defeat rounds (prep / battle / end, waves, six classes, need-2 flags, a new 400-u flag pole, team calls). Tracker, compile list
+and the Playtest 3 checklist: [docs/OVERHAUL_1.md](docs/OVERHAUL_1.md).
+
+**Fix pass (16 Dec, after review).** 27 reviewer findings checked against the code: 21 fixed outright, 5 fixed in part or in the
+generator/check only, 1 (balance) bisected but not fixed. The table is in OVERHAUL_1.md "Fix pass". The main ones:
+- Helicopters: attitude trim above ETL (a human can hold a cruise), the engine-out autopilot autorotates, a landed engine-out wreck
+  cannot be boarded, IAS is horizontal, SHIFT is free look only (fine control is SHIFT + SPACE/CTRL), the door gunner's held gun is
+  re-selected / re-given and cannot be dropped.
+- HUD: signed roll classes (no wrap at 180°), one frame per view for the helmet sight plus a bank scale, EDGE_X 680 for 4:3, the
+  strip uses the effective need and says DEFENDED, budget reservations match the calls, spectators' timers expire, `!nohud`.
+- Game: waves really group the dead, the two assault calls are 3.2 s apart, class limits are enforced at deploy / rack / team switch,
+  a reload on the win screen keeps the round number, emplaced-gun gunners are not moved into walls, an IN THE ZONE toast.
+- World (vmap regenerated offline, not compiled): flag A and E supply crates out of the lowered cloth's path, concealing foliage fades
+  only at 8,500-9,000 u, the `mv_snd_flag_lost` emitter, check_play 11 fails on steep tunnel ramps (the map has only short steps).
+
+**Balance (open).** Mixed set (the test's human drivers + bots): T wins 20-23 % on two seed sets, and 18-28 % with each overhaul
+switch turned off in turn (waves, need-2, sim model, nose gun, class grants, held gun, bipod, emplaced-gun damage), so no single
+switch explains it; T loses 1.5 times CT's helicopters and 4 times CT's deaths to emplaced guns. Bots set back to 55-57 %. Not
+retuned; table and next steps in OVERHAUL_1.md "Balance bisection". Treat the Playtest 3 result as the measure.
+
+**Needs compiling** (list in OVERHAUL_1.md "Exact compile list"; check first that no `cs2.exe -tools` session has the addon open and
+there is no server lock): panorama layout + css (184 ids, 1815 rules), the HUD pictures (427, new `hm_bank`, `hm_bank_ptr`), the
+script (5545 lines), the flag pole / zone stake / elephant grass models, the 8 call sounds + vsndevts, and a **full map compile**
+(about 55 min) of the regenerated `maps/mg_monsoon.vmap`.
+
+**Needs Playtest 3** (checklist in OVERHAUL_1.md and docs/TESTING_MONSOON.md): the Panorama error text if any, cockpit view (level
+world, tilting canopy: acceptable?), trim and flight feel, engine-out let-down, the held door gun after a dry fire, emplaced guns
+next to walls, the IN THE ZONE toast at C and D, the flag A/E cloth vs crates, foliage fades, classes after a team switch, FPS.
+
+Nothing was compiled, deployed or committed.
+
+## Earlier: overhaul 1 integration (16 Dec 2026, simulated, NOT compiled)
+
+Overhaul 1 (script mv-0.8) is integrated and simulated. It covers:
+- simulator helicopters, cockpit view and helmet sight
+- aimable Mi-8 guns
+- held guns and reticles for door gunners
+- emplaced-gun gunners at the grips
+- the `!help` popup
+- the css fix
+- the FPS pass
+- enterable tunnels
+- DoD rounds, waves, classes, need-2 flags, the new flag pole and the team calls
+
+Nothing was compiled, deployed or committed. Next steps:
+1. Run the compile list in [docs/OVERHAUL_1.md](docs/OVERHAUL_1.md), after the deploy checks (no `-tools` session on the addon, no
+   server lock).
+2. skink52 runs the "Playtest 3 checklist" (also in [docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md)).
+
+Open items are in OVERHAUL_1.md "Open":
+- the `mv_snd_flag_lost` emitter
+- the zone marker at C and D
+- the libsync pushes
+- balance under the sim model (bots T 65 %, mixed T 20 %)
+
+## Earlier: playtest 2 build (13 Nov 2026, after build stage 5: the playtest 1 build, ready for playtest 2)
 
 **State in one line:** all four playtest 1 batches (S script and helicopters, W world, G era weapons, P prop quality) are in one
 **compiled** build: `mg_monsoon.vpk` 53.1 min, `OK: 1024 compiled, 0 failed`, 0 DELETED, 0 missing, 0 physics-hull warnings,

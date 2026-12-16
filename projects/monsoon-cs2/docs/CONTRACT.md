@@ -31,6 +31,7 @@ Teams: T = 2, CT = 3. Coordinates/POIs come from `tools/layout.py` (`out/layout.
 | `mv_flag_<a..e>` | info_target at the flag pole base | + `mv_flagspawn_<a..e>_1..8` info_teleport_destination |
 | `mv_flagpole_<a..e>` | prop_dynamic `flag_pole` | Skin 0 neutral, 1 T, 2 CT (script fires `Skin`); the cloth's height: script fires `SetAnimationLooping` / `SetIdleAnimationLooping` `flag_00..20`. Optional map key `IdleAnim flag_00` |
 | `mv_flag_snd_<a..e>` | point_soundevent `mv.capture` at the pole | script fires `StartSound` on capture |
+| `mv_snd_cap_us`, `mv_snd_cap_pavn`, `mv_snd_round_prep`, `mv_snd_round_go_us`, `mv_snd_round_go_pavn`, `mv_snd_last_tickets`, `mv_snd_win_us`, `mv_snd_win_pavn`, `mv_snd_flag_lost` | point_soundevent in the lobby, events `mv.<same suffix>` | overhaul 1 team calls: script `sting(event)` fires `StartSound` on `mv_snd_<event>` (or an `_a`/`_b` pair); a missing emitter is skipped. `mv_snd_flag_lost` placed in the fix pass (16 Dec; the `mv.flag_lost` event already existed) |
 | `mv_kit_<tg>` and `mv_kit_<a..e>` | info_target at each arms rack / flag supply crate | kit station (E within 80 u: next kit; F: the armory card, then E requisitions: batch G) |
 | `mv_heli_<tg>_1..3` | prop_dynamic (`model_archetype ""`; the Apache's map key should be `IdleAnim idle`, not CS:GO's `DefaultAnim`) | CT: Apache x3. T: 1,2 = Mi-8 slick, 3 = Mi-8 gunship (models from `tools/mv_models.py`: converted `ext/hip_slick`, `ext/hip/hip_upper`; procedural `heli_hip`, `heli_hip_gun` when the conversions are absent) |
 | `mv_rotor_t_1..3`, `mv_tail_t_1..3` | prop_dynamic `ext/hip/hip_rotor`, `ext/hip/hip_tail` (fallback `rotor_hip`, `tailrotor_hip`) | T only (the Apache animates its own rotors); placed on the hubs from the model table |
@@ -67,6 +68,8 @@ rotor_r, hub, tail_hub?, seats[{kind, off}], exits[], pods[], gun{muzzle, cam, y
 `tools/mv_models.py` picks, per logical name, the converted GMod Workshop model under `models/mv/ext/` when its `.vmdl` is in the addon
 and our procedural prop otherwise (`MV_NO_EXT=1` forces the procedural set, e.g. for a Steam Workshop build: docs/ASSETS.md, licence).
 `check_world.py` check 7 fails when any entity names a model that is neither under `out/addon` nor in the pak01 index.
+Overhaul 1 adds `models/mv/zone_stake/zone_stake.vmdl` (unnamed prop_static capture-edge stakes at FLAG_R 350: A 22, B 10, C 5, D 2, E 17 of 24) and `models/mv/ext/rs_elephant_grass/rs_elephant_grass_t17.vmdl` / `_t21.vmdl`
+(pre-scaled tall elephant grass, placed at a uniform scale so it instances).
 
 ## Seats
 - Apache: pilot (flies, rockets ATTACK), gunner (chin 30 mm, own aim), 2 wing riders (hang on the stub wings).
@@ -85,4 +88,5 @@ Bots: infantry by default; when a team has fewer than `CONFIG.AI.MIN_HUMANS_FOR_
 `mv.heli_rotor` (loop), `mv.heli_turbine` (loop), `mv.heli_gun`, `mv.rocket_launch`, `mv.rocket_fly`, `mv.howitzer_fire`,
 `mv.rocket_fire`, `mv.shell_whistle`, `mv.shell_impact`, `mv.mount_gun` (CS2's own M249 report, `sounds/weapons/m249/m249_01..03`, one per
 round), `mv.capture`, `mv.flag_lost`, `mv.radio_blip`,
+`mv.cap_us`, `mv.cap_pavn`, `mv.round_prep`, `mv.round_go_us`, `mv.round_go_pavn`, `mv.last_tickets`, `mv.win_us`, `mv.win_pavn` (overhaul 1 team calls: US bugle / snare, PAVN reed horn / gong / trong),
 `mv.amb.valley` (soundscape parent: cicadas, birds, river, distant guns, thunder).

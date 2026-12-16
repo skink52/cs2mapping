@@ -30,6 +30,26 @@ except an optional `apache` object, see CONFIG guide).
 
 Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N x 5 degrees).
 
+**HUD API (overhaul 1, `src/70_hud.js`; numbers in `src/02_cfg_hud.js`).** Other tracks call these through the `ui*` wrappers in
+`10_util.js` (which fall back on banner / info when a build lacks them):
+- `announce(p, title, sub, kind, secs)`: p = null for every human; kind `cap_t` `cap_ct` (that side took a flag), `lost_t` `lost_ct`
+  (that side lost one), `round`, `warn`, `info`. Tone (`an_good` / `an_bad` / `an_neutral` / `an_warn`) and badge are worked out per
+  reader; a title starting "B " puts the letter on the badge; `pop1` / `pop2` alternate so the pop replays. Hidden after secs.
+- `helpPopup(p, title, lines, footer, secs)`: `mv_help`, at most 5 lines of 34 characters (longer ones are cut); hides `mv_info`
+  while up and goes when an info card is posted after it.
+- `drawSight(p, s)`: s = `{ xhair: 'off'|'show'|'hot'|'limit', cam: { pos, ang }, pips: { gun, rkt, fpm, bore } }` (a pip: a world
+  point or `{ pos, far }`, null = none). Projection d = pt - cam, z = d.f, x = -d.l, y = d.u (`angleBasis(cam.ang)`), screen = FOCAL x / z,
+  -FOCAL y / z, snapped to STEP px: `mv_p<k>` x0..x159 (x80 = centre), `mv_p<k>y` y0..y90 (y45 = centre). Gun / rocket marks past
+  EDGE_X / EDGE_Y or behind become edge arrows (`edge` + `d0..d7`). A sight not redrawn for SIGHT_STALE s is cleared.
+  `p.sightCam` keeps the last camera (the helmet sight's ladder uses it in cockpit view).
+- `drawFlight(p, h, seat)`: pilot = the helmet sight `mv_hm_*` (reads h.ias, h.alt, h.vs, h.hdg/h.yaw, h.pitch, h.roll, h.coll, h.nr,
+  h.tq, h.slip, h.view, h.hold, h.warns (or h.warn as an array / short string), h.hp, rockets and the pilot gun); gunner / rider = the dash.
+- `drawObjective(p)`: always on; reads game.phase / phaseEnd / start / tickets / bleeding and per flag owner, prog, capTeam, state,
+  need, n (number or { 2, 3 }), att, contested. Also runs the panel timers (`hudTimers`).
+- `drawBrief(p, team)`: p.deployAt ("REINFORCEMENTS IN 7", "ASSAULT IN 12" in prep), class from p.cls -> CONFIG.GAME.CLASSES.
+- `drawEnd(p, data)`: data = 60_conquest `endData(p)` ({ winner, tickets, flags, top: [{ name, team, kills, caps }], me }).
+- Budget: `hudRoom(p, need)` (CONFIG.HUDCFG.BUDGET calls a tick; held-back players go first next tick). drawFlight and drawSight ask it.
+
 <!-- HUD-CONTRACT-BEGIN (machine-read by test/mock.mjs: | id | kind | classes | meaning |) -->
 | id | kind | classes | meaning |
 |---|---|---|---|
@@ -39,8 +59,9 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_brief_l2 | text | | briefing line 2 |
 | mv_brief_l3 | text | | briefing line 3 |
 | mv_brief_spawn | text | | chosen deploy point ("DEPLOY: BASE  [R] next") |
-| mv_brief_count | text | | countdown + chat hints |
-| mv_info | class | show | role / help card (chat commands) |
+| mv_brief_count | text | | reinforcement countdown, big ("REINFORCEMENTS IN 7" / "ATTACK IN 12" in the prep phase / "DEPLOYING") |
+| mv_brief_hint | text | | one grey line of chat hints under the countdown (overhaul 1) |
+| mv_info | class | show | role / armory card (the right column; !help pages use `mv_help`) |
 | mv_info_title | text | | card title |
 | mv_info_l1 | text | | card line 1 |
 | mv_info_l2 | text | | card line 2 |
@@ -48,9 +69,24 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_info_l4 | text | | card line 4 |
 | mv_info_l5 | text | | card line 5 |
 | mv_info_foot | text | | card footer |
+| mv_help | class | show | !help / !controls popup (overhaul 1): a compact card in the right column, over `mv_info` (helpPopup in 70_hud.js; hidden when the info card is re-shown after it) |
+| mv_help_title | text | | popup title ("COMMANDS  1/3") |
+| mv_help_l1 | text | | popup line 1 (at most 34 characters) |
+| mv_help_l2 | text | | popup line 2 |
+| mv_help_l3 | text | | popup line 3 |
+| mv_help_l4 | text | | popup line 4 |
+| mv_help_l5 | text | | popup line 5 |
+| mv_help_foot | text | | popup footer ("!help 2  /  !help 3") |
 | mv_banner | class | show | big banner after deploying / round end |
 | mv_banner_title | text | | banner title |
 | mv_banner_sub | text | | banner subtitle |
+| mv_announce | class | show | big centre announcement (overhaul 1, `announce()` in 70_hud.js): captures, losses, phases, last tickets |
+| mv_announce | swap | pop1, pop2 | the drop-in animation; alternated on every announcement so it replays (an animation replays only when its name changes) |
+| mv_announce | swap | an_good, an_bad, an_neutral, an_warn | tone as this player sees it: rules and title colour |
+| mv_announce | swap | bd_t, bd_ct, bd_n | badge: the PAVN / US emblem, or the neutral compass star |
+| mv_announce | swap | ltr_a, ltr_b, ltr_c, ltr_d, ltr_e | a flag badge with that letter over the emblem (none = the emblem) |
+| mv_an_title | text | | announcement title (46 px, about 20 characters) |
+| mv_an_sub | text | | announcement subtitle |
 | mv_toast | class | show | short message, lower centre |
 | mv_toast_text | text | | toast text |
 | mv_prompt | class | show | "[E] ..." interaction prompt |
@@ -66,7 +102,10 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_hold | class | show | hold-USE progress (fire mission, gun repair) |
 | mv_hold_text | text | | what is being held ("CALLING FIRE MISSION") |
 | mv_hold_bar | swap | p0..p20 | progress fill, p20 = complete |
-| mv_obj | class | show | objective bar, top centre (always on after the first deploy) |
+| mv_obj | class | show | objective strip, top centre (always on: briefing room, alive, dead) |
+| mv_obj | swap | me_t, me_ct | the "YOU" caret under this player's side's ticket well |
+| mv_phase | text | | round phase in the clock tab ("PREPARE" / "BATTLE" / "ROUND OVER") |
+| mv_phase | swap | ph_prep, ph_battle, ph_end | phase colour (amber / cream / red) |
 | mv_flag_a | swap | own_n, own_t, own_ct | flag A owner colour (neutral / T / CT) |
 | mv_flag_a | swap | cap0..cap10 | flag A capture progress fill, cap10 = about to flip |
 | mv_flag_a | swap | capt_t, capt_ct | which team's colour the progress fill has |
@@ -87,16 +126,50 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_flag_e | swap | cap0..cap10 | |
 | mv_flag_e | swap | capt_t, capt_ct | |
 | mv_flag_e | class | contest, here | |
+| mv_fst_a | text | | flag A state tag under its badge ("CAPTURING", "BLOCKED 1/2", "CONTESTED", "REVERTING", "NEED 2", "") |
+| mv_fst_a | swap | fs_t, fs_ct, fs_warn, fs_dim | tag colour: capturing side / blink red / grey |
+| mv_fst_b | text | | flag B state tag under its badge ("CAPTURING", "BLOCKED 1/2", "CONTESTED", "REVERTING", "NEED 2", "") |
+| mv_fst_b | swap | fs_t, fs_ct, fs_warn, fs_dim | tag colour: capturing side / blink red / grey |
+| mv_fst_c | text | | flag C state tag under its badge ("CAPTURING", "BLOCKED 1/2", "CONTESTED", "REVERTING", "NEED 2", "") |
+| mv_fst_c | swap | fs_t, fs_ct, fs_warn, fs_dim | tag colour: capturing side / blink red / grey |
+| mv_fst_d | text | | flag D state tag under its badge ("CAPTURING", "BLOCKED 1/2", "CONTESTED", "REVERTING", "NEED 2", "") |
+| mv_fst_d | swap | fs_t, fs_ct, fs_warn, fs_dim | tag colour: capturing side / blink red / grey |
+| mv_fst_e | text | | flag E state tag under its badge ("CAPTURING", "BLOCKED 1/2", "CONTESTED", "REVERTING", "NEED 2", "") |
+| mv_fst_e | swap | fs_t, fs_ct, fs_warn, fs_dim | tag colour: capturing side / blink red / grey |
 | mv_tk_t | text | | T tickets (number) |
 | mv_tk_t | class | bleed | T is bleeding tickets (enemy holds 3+ flags) |
 | mv_tk_ct | text | | CT tickets (number) |
 | mv_tk_ct | class | bleed | CT is bleeding tickets |
 | mv_tkbar_t | swap | w0..w20 | T ticket bar width, w20 = full |
 | mv_tkbar_ct | swap | w0..w20 | CT ticket bar width |
-| mv_clock | text | | conquest clock "mm:ss" |
+| mv_clock | text | | clock "m:ss" of the phase (prep countdown, battle clock, time to the next round) |
 | mv_fly | class | show | helicopter instruments (anyone aboard) |
-| mv_fly | swap | seat_pilot, seat_gunner, seat_rider | which seat this player has (pilot = all instruments; gunner/rider = reduced) |
-| mv_ai_roll | swap | a0..a71 | artificial horizon roll (rotation of the horizon card; a0 = level) |
+| mv_fly | swap | seat_pilot, seat_gunner, seat_rider | which seat this player has (pilot = the helmet sight `mv_hm_*`, no dash; gunner / rider = the dash) |
+| mv_hm_roll | swap | x0..x143 | helmet sight: ladder roll, rotateZ((N - 72) x 2.5 deg), x72 = level, N = round(-roll / 2.5) + 72 (signed: no 0/360 seam). Cockpit view: the camera's roll (0); chase view: the airframe's |
+| mv_hm_bank | swap | x0..x143 | helmet sight: bank pointer over the fixed bank scale, rotateZ((N - 72) x 2.5 deg), N = round(airframe roll / 2.5) + 72 (right bank = clockwise) |
+| mv_hm_pitch | swap | y0..y70 | helmet sight: ladder pitch, 1 degree a step, y35 = level, N = 35 - camera pitch (nose up = horizon down), conformal at FOCAL 720 |
+| mv_hm_pitch | class | hide | the view is pitched past the ladder's +-35 degrees: the ladder is hidden, not pinned at its end |
+| mv_hm_ias | text | | indicated airspeed km/h |
+| mv_hm_alt | text | | radar altitude m (AGL) |
+| mv_hm_vs | text | | vertical speed "+2.4 M/S" |
+| mv_hm_vsi | swap | p0..p20 | VSI caret, 1 m/s a step, p10 = level, p20 = +10 m/s |
+| mv_hm_tq | swap | w0..w20 | torque bar, w20 = 130 % (red over 100) |
+| mv_hm_tq_txt | text | | torque % |
+| mv_hm_nr | swap | w0..w20 | rotor rpm bar, w20 = 115 % (green band 95-105, red under 90 / over 110) |
+| mv_hm_nr_txt | text | | rotor rpm % |
+| mv_hm_coll | swap | w0..w20 | collective bar, w20 = full up |
+| mv_hm_slip | swap | p0..p20 | slip ball, 1 degree a step, p10 = in trim |
+| mv_hm_hold | class | on | HOVER HOLD lamp lit |
+| mv_hm_view | swap | v_cockpit, v_chase | view lamp |
+| mv_hm_warn1 | text | | warning lamp 1 ("LOW RPM", "VRS", "OVERTORQUE", "PULL UP", "ENGINE", "RTB") |
+| mv_hm_warn1 | class | on | lamp lit (blinks) |
+| mv_hm_warn2 | text | | warning lamp 2 |
+| mv_hm_warn2 | class | on | |
+| mv_hm_warn3 | text | | warning lamp 3 |
+| mv_hm_warn3 | class | on | |
+| mv_hm_hp | swap | hp0..hp20 | airframe bar on the helmet sight, hp20 = 100 |
+| mv_hm_wpn | text | | weapons line ("RKT 22   GUN 400") |
+| mv_ai_roll | swap | x0..x72 | artificial horizon roll (rotation of the horizon card; signed, x36 = level, 5 degrees a step) |
 | mv_ai_pitch | swap | pit0..pit20 | artificial horizon pitch, 2 degrees per step, pit10 = level, pit20 = 20 degrees nose up |
 | mv_n_asi | swap | a0..a71 | airspeed needle (a0 = 0, full scale 300 degrees = 100 km/h... see CONFIG.HUD.ASI_MAX_KMH) |
 | mv_n_alt | swap | a0..a71 | radar altimeter needle (one turn = 100 m) |
@@ -180,9 +253,58 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_b_state | text | | what to do next ("READY - MOUSE1 / SPACE TO FIRE") |
 | mv_b_msn | text | | selected mission ("MISSION 2/3  p14  F7  32s") |
 | mv_b_stats | text | | "ROUNDS 12  HITS 3  MISSIONS 2" |
+| mv_end | class | show | win screen (overhaul 1, `drawEnd()`; hidden by drawObjective outside the end phase) |
+| mv_end | swap | win_t, win_ct, win_n | the winner's band and emblems (n = stalemate) |
+| mv_end | swap | res_win, res_lose, res_draw | title colour as this player sees it |
+| mv_end_title | text | | "VICTORY" / "DEFEAT" / "STALEMATE" |
+| mv_end_sub | text | | "US FORCES HOLD THE VALLEY" |
+| mv_end_tk_t | text | | PAVN tickets left |
+| mv_end_fl_t | text | | PAVN flags held |
+| mv_end_tk_ct | text | | US tickets left |
+| mv_end_fl_ct | text | | US flags held |
+| mv_end_n1 | text | | top player 1: "1.  name" |
+| mv_end_n1 | swap | tm_t, tm_ct | name colour by side |
+| mv_end_k1 | text | | kills |
+| mv_end_c1 | text | | captures |
+| mv_end_n2 | text | | top player 2: "2.  name" |
+| mv_end_n2 | swap | tm_t, tm_ct | name colour by side |
+| mv_end_k2 | text | | kills |
+| mv_end_c2 | text | | captures |
+| mv_end_n3 | text | | top player 3: "3.  name" |
+| mv_end_n3 | swap | tm_t, tm_ct | name colour by side |
+| mv_end_k3 | text | | kills |
+| mv_end_c3 | text | | captures |
+| mv_end_n4 | text | | top player 4: "4.  name" |
+| mv_end_n4 | swap | tm_t, tm_ct | name colour by side |
+| mv_end_k4 | text | | kills |
+| mv_end_c4 | text | | captures |
+| mv_end_n5 | text | | top player 5: "5.  name" |
+| mv_end_n5 | swap | tm_t, tm_ct | name colour by side |
+| mv_end_k5 | text | | kills |
+| mv_end_c5 | text | | captures |
+| mv_end_foot | text | | "NEXT ROUND IN 9" |
+| mv_xhair | swap | xh_show, xh_hot, xh_limit | shared centre crosshair of every script gun (none = off): hot = overheated, limit = at the end of its arc |
+| mv_pgun | class | on | sight mark: gun pipper (where the gun's rounds go) (drawSight) |
+| mv_pgun | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_pguny | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pguna | class | far, edge | far = dimmed, edge = off-screen arrow |
+| mv_pguna | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
+| mv_prkt | class | on | sight mark: rocket pipper (drawSight) |
+| mv_prkt | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_prkty | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_prkta | class | far, edge | far = dimmed, edge = off-screen arrow |
+| mv_prkta | swap | d0..d7 | arrow direction, N x 45 degrees clockwise from pointing right |
+| mv_pfpm | class | on | sight mark: flight path marker (drawSight) |
+| mv_pfpm | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_pfpmy | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pfpma | class | far | far = dimmed |
+| mv_pbore | class | on | sight mark: boresight / waterline (drawSight) |
+| mv_pbore | swap | x0..x159 | column, 12 px a step, x80 = screen centre |
+| mv_pborey | swap | y0..y90 | row, 12 px a step, y45 = screen centre |
+| mv_pborea | class | far | far = dimmed |
 <!-- HUD-CONTRACT-END -->
 
-Total: 103 panel ids (CS2 limit 1024 per layout), 107 with the additions at the end of this file.
+Total: 183 panel ids since overhaul 1 (CS2 limit 1024 per layout); the additions at the end of this file are included in the layout.
 
 Layout hints (not checked by the mock): `mv_obj` top centre under CS2's round timer; `mv_fly` bottom centre; `mv_gun`
 bottom right; `mv_status` bottom left above CS2's health; `mv_board` centred, about 70 % of the screen height, read-outs
@@ -196,13 +318,14 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 | File | Holds |
 |---|---|
 | `00_config.js` | `VERSION`, the one `CONFIG` object |
+| `03_cfg_game.js` | overhaul 1, game track: `CONFIG.GAME` (phases, per-flag `FLAGS` need / time, `WAVE`, `CLASSES`, `BIPOD`, stings, `MOUNT_GEOM`) |
 | `10_util.js` | vectors, angle bases (`angleBasis`, `anglesFromBasis`, `anglesNear`), entity cache (`ent`, `need`, `fire`), HUD cache (`hText`, `hClass`, `hSwap`), effect pools, tracers, smoke screens, `hitscan`, `groundZ` / `approxGround` |
 | `20_players.js` | player state `P(slot)`, roles (`chooseRole`, `requestRole`), kits (upgrade kits only once unlocked) and the AT rocket trigger (`atCfg`: per side), grenades kept through seats, uniforms, deploy points, `deploy` |
 | `25_weapons.js` | batch G (docs/WEAPONS.md): requisition points (`reqEarn`, assists from `OnPlayerDamage`, bounty), `reqBuy`, the armory card at a rack (F / E), the frag pouch, `botBuy`, the REQ HUD row, round / disconnect ledger (`reqNewRound`, `reqRemember`, `reqRestore`) |
 | `30_heli.js` | helicopters: pose to entities, seats and cameras, boarding / leaving / fast-rope, shared gun code (heat, tracers), rockets, damage, crash, wreck, respawn, the flight model `tickHeli` |
 | `40_arty.js` | guns (laying, loading, firing, recoil, disable / repair), shells, `blast` (damage + assist split), fire missions, the plotting board, crew stations |
-| `50_mounted.js` | emplaced guns |
-| `60_conquest.js` | flags, tickets, bleed, round end and its fallbacks |
+| `50_mounted.js` | emplaced guns: gunner at the grips (`mountGeom`, `mountGround`, `mountStandPos`), sight camera, `mountAimPoint` (convergence), the sight (`uiSight`) |
+| `60_conquest.js` | round phases (`game.phase` prep / battle / end, `game.phaseEnd`), flags (`need`, `att`, `state`), tickets, bleed, waves (`wavePeriod`, `waveDeploy`), defences, the win screen data (`game.end`, `endData`), round end and its fallbacks |
 | `70_hud.js` | role cards, objective bar, instruments, board, status box |
 | `80_ambient.js` | occasional far-off cosmetic burst |
 | `85_ai.js` | bot director, AI pilot / gunner / battery crew, infantry bot deploy choice and leash (DESIGN lists bots under `90_main`; split out for size) |
@@ -230,19 +353,32 @@ Things worth knowing:
   deploy). Kept through death and a team switch (unlocks are side-neutral); a new round clears unlocks and keeps 30 REQ; a disconnected
   player's points and unlocks wait 15 min under his name; reload carries them. Bots buy one thing at deploy (`BOT_BUY`). The REQ row is
   `mv_req` (only when `out/hud.json` lists it).
-- Chat: `!help` / `!commands` (the list on the HUD card and in chat, at most once per 20 s each), `!controls` / `!keys` (the keys
-  for the seat, gun or battery the player is on), `!infantry !artillery !air` (role now if open, else next respawn), `!rifle !mg !at`,
-  `!roles`, `!spawn <a-e|base|heli>`, `!pos`, `!uniform`, `!bots <n>`, and `!swap` = next free seat in a helicopter, or the next kit at an
-  arms rack. Any other `!word` answers "Unknown command: !help lists them". The first deploy tells the player in chat about `!help`.
-  Server chat lines (`sayLater`) go out one per `CHAT.SAY_GAP` s.
+- Chat: `!help [2|3]` / `!commands` (pages of the help popup, `helpPopup`), `!controls` / `!keys` (the keys
+  for the seat, gun or battery the player is on, same popup), `!infantry !artillery !air` (role now if open, else next respawn), `!rifle !mg !at`,
+  `!class <rifleman|assault|support|sniper|rto|at>` (also `!assault` etc.), `!roles`, `!spawn <a-e|base|heli>`, `!pos` (a toast), `!uniform`,
+  `!bots <n>`, and `!swap` = next free seat in a helicopter, or the next kit at an arms rack. Any other `!word` answers "Unknown command:
+  !help lists them". The first deploy shows a toast about `!help`. Overhaul 1 chat diet: `say` is server-wide, so per-player answers
+  go to the HUD; chat only for a player whose HUD is not up (one short line, `GAME.HELP_FALLBACK_GAP` / `CAPTURE_FALLBACK_GAP`).
+  `CHAT.HELP` / `CHAT.CAPTURES` true bring back the playtest-1 chat lines (the `pt1` / `review2` mock pieces expect them: run those with
+  `cfg.CHAT.HELP=true cfg.CHAT.CAPTURES=true` until the mock is updated). Server chat lines (`sayLater`) go out one per `CHAT.SAY_GAP` s.
+- Overhaul 1 game flow (DESIGN 3.4): `game.phase` prep -> battle -> end. Prep (`GAME.PREP_SECONDS`, `PREP_FIRST` on the map's first
+  round) holds every deploy to `game.phaseEnd` and locks the flags; the round clock (`game.start`) starts with the battle. Announcements
+  go through `uiAnnounce(p, title, sub, kind, secs)` (the HUD track's `announce`, else the old banner, only to a screen that is up), the
+  win screen through `uiEnd(p, endData(p))` every `END_EVERY` s inside `END_DELAY`. Sound stings: `sting("mv.cap_us")` etc. fire
+  `mv_snd_<event>` (or the `_a` / `_b` pair) when the map has them; `GAME.STINGS false` skips the lookups (the mock fails on a missing
+  entity outside its OPTIONAL list: run with `cfg.GAME.STINGS=false` until `/^mv_snd_/` is added there).
+  Flags carry `need` (men needed; 1 while the side has under `NEED_FULL` infantry, `flagNeed`), `att` (attackers counted), `n` (men per
+  side, `{2, 3}`) and `state` (`idle` / `capturing` / `blocked` / `contested` / `reverting`). Players carry `cls`, `rk` / `caps` / `defs` /
+  `rdeaths` (this round), `bipod`, `deployAt` (the wave). Damage guard: a weapon held by a seated player (helicopter, emplaced gun, board)
+  never hurts anyone; the script's own damage passes (`scriptHurting`).
 - HUD (playtest 1): a client gets HUD calls once it is ready (`OnPlayerActivate`, or `HUDRUN.READY` s after first seen); a call that
   throws holds back only that player (1-8 s, doubling), then his screen is reset and sent again; several players failing together back
   off the layout. Nothing switches the HUD off for good (pass 1 did, after 20 throws).
 - Flags (playtest 1): the cloth runs up and down the pole with the capture (`drawPole`, pose sequences `flag_00..20` of
   `models/mv/flag_pole/flag_pole.vmdl`, built by `tools/mv_flag_anim.py`; `SetAnimationLooping` + `SetIdleAnimationLooping`, `Skin` for the
   colour): the owner's flag comes down over the first half of an enemy capture, the taker's goes up over the second; a neutral flag hangs
-  white at the foot. A player in a circle sees "CAPTURING B BRIDGE 45%" / "DEFENDING" / "CLEARING" / "CONTESTED" / "HOLDING" in the prompt
-  box. Captures are announced in chat. The capture circle is centred on `mv_flag_<id>`, else the pole, else the layout point (logged at load).
+  white at the foot. A player in a circle sees "CAPTURING B BRIDGE 45%  x2" / "B BRIDGE NEEDS 2 MEN (1/2)" / "BLOCKED" / "DEFENDING" /
+  "CLEARING" / "CONTESTED" / "HOLDING" in the prompt box. Captures are announced on the HUD (chat: `CHAT.CAPTURES`). The capture circle is centred on `mv_flag_<id>`, else the pole, else the layout point (logged at load).
 - Helicopter weapons (playtest 1): Apache pilot MOUSE1 rockets, MOUSE2 the chin gun at his crosshair while the gunner seat is empty;
   Mi-8 slick pilot MOUSE1 the A-12.7 nose gun (`PILOT_GUN`); Mi-8TV pilot MOUSE1 rockets; gunner seats MOUSE1. Impact puffs where rounds
   land, tracers every 2nd round, the seat's controls on the instruments' info line, a card on boarding, a toast when a trigger can't fire.
@@ -267,7 +403,8 @@ Things worth knowing:
 | `REQ`, `UNLOCKS`, `UNLOCK_ORDER`, `UNLOCK_ALIAS`, `BOT_BUY` | batch G: points per deed, cap, carry into the next round, catch-up, disconnect keep time; the upgrades (cost, kit or perk); bot purchases |
 | `UNIFORMS*` | models per team; only applied when an `mv_cache_N` prop holds that model |
 | `CONQUEST` | tickets, bleed, capture time, round length, round-end fallbacks; `POSES`, `POSE_RATE`, `POSE_ANIM` / `POSE_IDLE`: the flag on its pole |
-| `CHAT`, `HUDRUN` | chat pacing, capture announcements, the first-deploy hint; HUD readiness and back-off after a failed call |
+| `CHAT`, `HUDRUN` | chat pacing, legacy chat (`CAPTURES`, `HELP`); HUD readiness and back-off after a failed call |
+| `GAME` (`03_cfg_game.js`) | overhaul 1: `PREP_SECONDS` / `PREP_FIRST`, announcement times, `LAST_TICKETS`, `FINAL_WARN`; `FLAGS` (per-flag `need`, `time`), `NEED_FULL`, `DEFEND_*`; `WAVE`; `CLASSES` / `CLASS_ORDER` / `RTO_ONLY_ARTY` / `BOT_RTO`; `BIPOD`; `STINGS`; `MOUNT_GEOM` (per kind `standBack`, `camBack`, `camUp`, `hide`; `LAYOUT.models.<kind>.stand_back / cam_back / cam_up / hide` override it), `MOUNT_FOLLOW`, `MOUNT_SIGHT_EVERY` |
 | `HELI` | flight feel (collective, pedals, cyclic `ACCEL`, tilt), landing limits, collision, crash, pad service, boarding and rope limits, camera, rockets; `ABANDON` (an empty helicopter left in the field is fetched to its pad after this long), `FETCH` (3 s: the same when its own pilot is alive, on foot and back on his pad: review 2) |
 | `HELI_MODELS`, `HELI_KINDS`, `WRECK_YAW` | per model: nose yaw, rotor size, seat / exit / pod / gun offsets, gun cone and damage; which model sits on which pad. These are **defaults**: `LAYOUT.models` (written into `out/layout.json` by `tools/mv_models.py` from the models the map was built with; the Apache block comes from `out/apache.json`) overwrites nose yaw, rotor radius, hub / tail hub, seats, exits, pods and the gun's muzzle / camera / cone in `heliModel()`, the pad list in `heliKind()` and the hulk's yaw in `wreckYaw()`. To change a seat or a hub, edit `mv_models.py`, re-run `make_map.py` (or `python -c "import layout; layout.export('../out/layout.json')"` in `tools/`) and rebuild the script. Damage, rate of fire and heat stay in CONFIG. Without a `models` block the old `LAYOUT.apache` / `HUDDATA.apache` route still works |
 | gun pivots | `40_arty.js` measures each tube's trunnion from the `mv_tube_*` prop's place on its carriage (fallback `LAYOUT.models.howitzer / rocket .trunnion`); `50_mounted.js` takes the pintle from the `mv_mount_N` origin and the muzzle distance from `LAYOUT.models.<kind>.muzzle` (fallback `MOUNT.MUZZLE`) |
@@ -297,13 +434,18 @@ node tools/build_script.mjs
 node test/mock.mjs 32 600      # 22 humans in every role + 10 infantry bots, every set piece, coverage table (a feature at 0 fails)
 node test/mock.mjs 4 600       # 4 humans vote "!bots 14": AI pilot / gunner / crew must act and yield seats
 node test/mock.mjs 64 600 humans=32                       # full server: 32 humans + 32 bots
-node test/mock.mjs 32 300 scenario=churn|restart|edge|reload
+node test/mock.mjs 32 300 scenario=churn|edge|reload
+node test/mock.mjs 32 450 scenario=restart                  # (overhaul 1: prep, waves and the 14 s end make a round longer: 450 s for 4 rounds)
 node test/mock.mjs 32 300 scenario=edge piece="shot down"  # one bug class alone (piece= matches set-piece names)
 node test/mock.mjs 32 450 scenario=review2 humans=4         # review pass 2's bug classes (docs/REVIEW_SCRIPT_2.md)
 node test/mock.mjs 32 450 scenario=review3 humans=4         # review pass 3's fixes (REVIEW_SCRIPT_2.md "Round 3")
 node test/mock.mjs 12 240 scenario=pt1 humans=4             # playtest 1 (docs/FIX_PT1_S.md); add script=out/pt1/before_pt1.js: 11 failures
 node test/mock.mjs 14 300 scenario=weapons humans=6         # batch G (docs/FIX_PT1_G.md): requisition, armory, upgrades kept / cleared, launchers, bots
 node test/mock.mjs 32 450 scenario=review3 humans=4 script=out/review3/before_review3.js   # the same against the build before
+node test/mock.mjs 12 240 scenario=pt1 humans=4 cfg.CHAT.HELP=true cfg.CHAT.CAPTURES=true cfg.GAME.STINGS=false   # overhaul 1: pt1 with the legacy chat
+node test/mock.mjs 32 200 scenario=overhaul1 humans=20       # overhaul 1 (docs/OVERHAUL_1.md): round phases, waves, DoD capture rules, !help popup, HUD budget, emplaced gun, door gunner, autorotation, end screen
+node test/mock.mjs 1 1 scenario=heli                        # the sim flight model's own harness (test/mock_heli_sim.mjs; also runs on its own)
+node test/mock.mjs 32 600 'cfg.HELI.MODEL="arcade"'         # overhaul 1: the old flight model still runs (the fallback switch)
 node test/sim_balance.mjs 40 32                             # many seeded rounds, real CONFIG: balance report (about 1 min per set)
 node test/sim_balance.mjs 40 32 seed0=1001 set=bots         # a second seed set, to check a tuning is not fitted to the first
 node --cpu-prof test/mock.mjs 64 300 humans=32             # hot spots
@@ -311,6 +453,9 @@ npx tsc -p test/tsconfig.json
 python create/test/api.py --strict --check <full path>/out/addon/maps/scripts/mg_monsoon.js   (from cs2mapping)
 sh create/test/tscheck.sh <same path>
 ```
+Two mock runs at the same time need different `tag=<name>` values: each run writes its script to `test/_run<tag>.mjs` and deletes it
+at the end, so an untagged second run breaks the first (fix pass 16 Dec; sim_balance tags its workers itself).
+`scenario=overhaul1` also checks the class limits at deploy and the IN THE ZONE toast; `scenario=reload` also reloads on a win screen.
 Scenarios: `churn` (disconnects, slots changing hands, team switches, spectating, suicides, from every seat), `restart` (rounds
 ending while helicopters fly; CS2 restarts and the script's own restart alternate), `edge` (helicopter shot down with every seat
 taken, pilot disconnects mid-air, deaths at the board / on a gun / with a round in hand, contested flag, capture cap, ticket
@@ -328,7 +473,18 @@ installed) and FAILS on an input the class lacks or an animation input that name
 mock allowed `SetAnimation`, which CS2's `prop_dynamic` does not have). `pt1` (humans=4): HUD up for everyone with a client that loads for
 25 s while its HUD calls throw (`hudthrow=1`) and a host that never gets `OnPlayerActivate`; a lone man at a neutral flag's visible pole
 takes it in the real 15 s (cloth up the pole, prompt, chat line); `!help` / `!commands` / `!controls` / an unknown command; the Apache's
-rotor sequences and both pilot guns in the air (impact puffs, gun box, hint line); a report per round on an emplaced gun.
+rotor sequences and both pilot guns in the air (impact puffs, gun box, hint line); a report per round on an emplaced gun. `overhaul1` (32 players,
+humans=20; docs/OVERHAUL_1.md): prep -> battle (nobody deploys in prep, everyone at once at the assault, the round calls), `!help` as
+the paged popup with no chat line, a need-2 flag (one man BLOCKED 1/2 and the NEEDS 2 MEN prompt, two capture, an enemy makes it
+CONTESTED and freezes it, the CAPTURED / LOST announcements, a defender blocks an owned flag), wave reinforcements (two men killed 1 s
+apart deploy together at the wave; a death just before a wave waits LOBBY_RESPAWN), an emplaced gun (gunner at the grips behind the
+pintle after a traverse, render alpha 254, the barrel line through the screen-centre ground point, a man there is hit, reticle, bore
+pip, `limit` past the arc, a clean exit), the HUD call budget (BUDGET 1 holds the sight, restored it catches up), a door gunner (empty
+held MG, reticle, the damage guard for seated weapons, `!swap` to a rider seat strips both), a sim autorotation by a human pilot in the
+whole world, and the end (VICTORY / DEFEAT on every screen with the win call, kept until CS2's new round, then ROUND 2 in prep).
+Overhaul 1 chat diet: `CHAT.HELP` and `CHAT.CAPTURES` default false (`!help` and captures go to the HUD only); the pt1 pieces check the
+HUD and fail on a chat line, and pass the old way with `cfg.CHAT.HELP=true cfg.CHAT.CAPTURES=true`. The seated-weapon invariant
+allows the held dummy MG (0/0 ammo) beside the knife for a human door gunner only.
 Mock switches: `hudthrow=1`, `MOCK_NORESTART=1` (CS2 never starts a new round: exercises the FireWinCondition and self-restart path),
 `MOCK_TICKETS`, `MOCK_ROUND`, `MOCK_LOG=1`, `DEBUGFLY=<slot>`, `hudnew=1`, `seed=`, `cfg.<path>=<json>`, `move.<flag>=dx,dy`,
 `spawnflip.<flag>=1`, `script=<file>` (run that prebuilt script instead of building `src/`: e.g. `out/review2/before_review2.js`,
@@ -339,7 +495,7 @@ deploys made at the held flag nearest the front instead of the base; default 0 =
 `seed0=<n>` (first seed; seeds are seed0 + 7 i), `set=bots|mixed|both`, `md=1`. Its report also gives captures per flag by side,
 the rounds in which both sides took each flag, contested seconds, and where the AI pilot's time goes (flying, pad repair / re-arm /
 hold, helicopter dead, bot dead or briefing). The mock uses `out/entities.json` and the real HUD xml/css when they exist (otherwise it synthesises the
-entities from layout.json) and checks the HUD against the contract above. Default runs use 40 tickets (restart: 5) and 8 s captures
+entities from layout.json) and checks the HUD against the contract above. Default runs use 30 tickets (40 before overhaul 1; restart: 5; overhaul1: 400, it ends its own round) and 8 s captures
 so rounds end inside the run; `mode=balance` (sim_balance) uses the real CONFIG.
 
 ## Simulated vs NOT YET TESTED IN CS2

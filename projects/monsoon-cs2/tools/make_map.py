@@ -87,7 +87,19 @@ def main(src, out_vmap, out_addon, prev=None):
     G.skybox_reference(NAME, GROUP, name='mv_skybox')
     # vis: Lowest over everything, Lower over the open valley, Low only in sealed spaces (lobby; tunnels/bunkers come with the places)
     G.hint((-L.SKY_X, -L.SKY_Y, L.SKY_Z0, L.SKY_X, L.SKY_Y, L.SKY_Z1), 'Lowest', GROUP)
-    G.hint((-L.MAP_X, -3400, -120, L.MAP_X, 3400, 900), 'Lower', GROUP)
+    # overhaul 1: the Lower hint only over the walkable band (from under the ground to 320 u over its highest point, per 1,600 x 1,700-u
+    # block) instead of one box from z -120 to 900 over the whole valley; the open sky over the valley gets Lowest. In an open valley
+    # nothing blocks sight but terrain and karst (props never block vis), so clusters cannot cull much: this saves compile time and
+    # the 4,096-cluster cap (152,878 clusters were merged down to it), not frames. Distance fade, LODs and the shadow budget do that
+    # (mv_places.World.budget, docs/SKYBOX_PERF.md "Main map").
+    nbx, nby = 8, 4
+    for i in range(nbx):
+        for j in range(nby):
+            x0_ = -L.MAP_X + 2 * L.MAP_X * i / nbx; x1_ = -L.MAP_X + 2 * L.MAP_X * (i + 1) / nbx
+            y0_ = -3400.0 + 6800.0 * j / nby; y1_ = -3400.0 + 6800.0 * (j + 1) / nby
+            gx_, gy_ = np.meshgrid(np.linspace(x0_, x1_, 17), np.linspace(y0_, y1_, 17))
+            hz_ = np.asarray(L.height(gx_, gy_), float)
+            G.hint((x0_, y0_, max(-120.0, float(hz_.min()) - 96.0), x1_, y1_, min(1400.0, float(hz_.max()) + 320.0)), 'Lower', GROUP)
 
     # ---------------------------------------------------------------- 3 lobby
     stamp('lobby')

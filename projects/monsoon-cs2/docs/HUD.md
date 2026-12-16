@@ -22,16 +22,66 @@ Then `node tools/build_script.mjs && node test/mock.mjs 32 300` (the mock reads 
 Since `out/hud.json` lists the additions, the plain mock run fails: `test/mock.mjs` throws on any addition id unless `hudnew=1`
 (its HUDNEW flag ignores the baked `HUDDATA.ids`), the script's HUD gives up after 20 throws, and the objective / flight checks fail.
 `node test/mock.mjs 32 300 hudnew=1` passes (12 Nov 2026). The mock needs HUDNEW set when the baked ids already hold every addition.
+(Overhaul 1, 16 Dec 2026: every new id is in the main contract table, so the plain run reads them; see "Overhaul 1" below.)
 
-Outputs: `out/addon/panorama/{layout,styles}/custom_game/mg_monsoon.*`, `panorama/images/custom_game/mv/*.png` (304 pictures, most of them bar / tape / horizon frames),
+Outputs: `out/addon/panorama/{layout,styles}/custom_game/mg_monsoon.*`, `panorama/images/custom_game/mv/*.png` (425 pictures since overhaul 1, most of them bar / tape / horizon frames),
 `panorama/images/overheadmaps/mg_monsoon_radar_psd.png + .vtex`, `panorama/images/map_icons/...`, `sounds/mv/*.wav`,
 `soundevents/soundevents_addon.vsndevts`, `maps/mg_monsoon_3dskybox.vmap`, `out/game/resource/overviews/mg_monsoon.txt` (game side),
 and the reports `out/hud.json`, `out/hud_states.json`, `out/hud/*.png`, `out/sounds_report.json`, `out/radar_region.json`,
 `out/board.json`, `out/sky.json`, `out/slides/*_cs2.png`.
 
+## Overhaul 1 (16 Dec 2026, hud track): what changed
+
+Status: **simulated** (hud_check gate at 1920 / 2333 / 1440 clean, mock engine, tsc, api.py). Not compiled, not seen in CS2.
+
+- **The css error.** The stylesheet had `animation-name: "mvblink"` (quoted) and `@keyframes "mvblink"` (double quotes); every HUD
+  that loads clean writes `@keyframes 'name'` and a bare `animation-name: name`. Also gone: `white-space: nowrap` (no other HUD uses
+  it) and `padding-right` (now `padding: 0px 16px 0px 0px`). Before the change out/ was regenerated with the unchanged generator to
+  check the "stale out/" suspicion: xml, css, hud.json, hud_states.json and all 303 pictures came out byte-identical, so out/ was not stale.
+- **CSS lint in the gate** (`hud_check.py css_lint`, mastered in `create/hud_check.py`): a property allowlist taken from the HUDs that
+  load clean (mg_trenchwarfare, Hellmatch, cs16, cs2mapTTT, Space Racer, Hellmatch ZE all lint clean), animation-name bare and matching a
+  single-quoted `@keyframes` in the file, no quotes outside font-family / url(), enum values (overflow, align, flow-children ...),
+  transform functions, colours, durations, balanced braces. The pre-overhaul monsoon css gives 8 problems; the new one 0.
+  `--css-allow PROP` adds a property once it has been seen to load; `--no-css-lint` skips it. The gate also clips children to their
+  parents now (Panorama does unless `overflow: noclip`), for the zone check and the pictures.
+- **Objective strip** (`drawObjective`, always on: briefing room, alive, dead): 580 wide, bigger badges (60 px discs, letter + name
+  under them), a 10-step progress **ring** in the capturing side's colour round the badge, a state tag under each (`mv_fst_x`: CAPTURING,
+  BLOCKED 1/2, CONTESTED, REVERTING, NEED 2 before a flag needing two men), the phase and its clock in the tab (`mv_phase`: PREPARE /
+  BATTLE / ROUND OVER, `mv_clock`), tickets with bars for both sides and a YOU caret under the reader's side (`me_t` / `me_ct`).
+  The capture box under the tab (letter, ring, name) shows with `here`.
+- **Announcements** (`announce(p, title, sub, kind, secs)`, p = null: everyone): a 680 x 132 centre panel at y 336, a badge (PAVN /
+  US emblem, or the compass star; a flag letter over it when the title starts with one), 46 px title coloured by tone as the reader sees
+  it (cap of his side green, loss red, `warn` amber, neutral cream), a drop-in pop that alternates `pop1` / `pop2` so it plays
+  again on every announcement.
+- **Help popup** (`helpPopup`): `mv_help`, 380 x 236 in the right column (5 lines of 34 characters, title, footer); hides the info
+  card while it is up, and goes as soon as an info card is posted after it.
+- **Win screen** (`drawEnd`): `mv_end`, 700 x 430 at y 216: band in the winner's colours with emblems, VICTORY / DEFEAT / STALEMATE
+  as the reader sees it, tickets and flags held per side, top players (up to 5 rows: name in side colour, kills, captures), the
+  reader's own line and the next-round countdown.
+- **Briefing** (`drawBrief`): role and class label (`p.cls` -> `CONFIG.GAME.CLASSES`), the class duty line, the deploy strip,
+  a big amber countdown well ("REINFORCEMENTS IN 7", "ASSAULT IN 12" in the prep phase, "DEPLOYING") and a grey chat-hint line.
+- **Shared sight** (`drawSight(p, s)`): one centred crosshair `mv_xhair` (`xh_show` / `xh_hot` / `xh_limit`) for every script gun,
+  and four projected marks `mv_p<gun|rkt|fpm|bore>`, ported from mg_trenchwarfare's sightProject / placeSight: FOCAL 720 at 1080 high
+  (CS2's 90 degrees across 4:3), snapped to a 12 px grid that reuses the board's x0..x159 / y0..y90 class names (no new class names);
+  past EDGE_X 680 (fix pass 16 Dec: was 880, off a 4:3 screen) / EDGE_Y 372 or behind the camera the gun and rocket marks become an edge arrow in 8 directions, the others go off.
+  `far` dims a mark. Numbers: `CONFIG.HUDCFG.SIGHT` in `src/02_cfg_hud.js` (mv_hud.py fails its build when they differ).
+- **Pilot helmet sight** (`drawFlight`, seat_pilot): a see-through overlay, not a cockpit picture: conformal pitch ladder (+-35 degrees,
+  1 degree a step, rolled in 2.5 degree steps: `mv_hm_roll` x0..x143 (signed: x72 level, no wrap at the 0/360 seam) holds
+  `mv_hm_pitch` y0..y70 (`hide` past +-35); fix pass 16 Dec: one frame per view, the camera's pitch and roll 0 in cockpit view (the
+  CONTROLLED_POSITION camera cannot roll, so the ladder stays level with the view), the airframe's in chase view; a bank scale
+  `mv_hm_bank` (pointer x0..x143 over a fixed arc, pictures `hm_bank` / `hm_bank_ptr`) shows the airframe roll in both), IAS and radar-altitude boxes, VSI caret, torque / rotor rpm / collective bars with numbers,
+  slip ball, HOVER HOLD [R] and VIEW [F] lamps, up to three warning lamps (`h.warns`; RTB under SMOKE_HP), airframe bar and weapons line.
+  The gunner and riders keep the dash (now classed `Dash`, hidden for the pilot). `out/hud/hmd_preview.png` / `_2.png` are drawn with
+  the rotation and pitch applied over a stand-in valley.
+- **Budget**: `hudRoom(p, need)` caps HUD calls at `CONFIG.HUDCFG.BUDGET` (600) a tick for everyone; a held-back draw waits a tick and
+  that player goes first next tick (Hellmatch's round-robin). The objective strip, announcements, help and win screen are not held back.
+  Mock at 64 humans: 13.4 calls a tick on average (8.4 before; the new work is mostly the pilot sight and pips, never drawn before).
+- Layout: 183 panel ids (110 before; limit 1024), no id on the root, Panel / Label / Image only, 1737 css rules. Pictures: 425
+  (151 new, 44 redrawn: the strip plate, briefing plate and ticket bars; 32 retired: `flag_*`, `flagcap_*`, `flag_l_*`).
+
 ## HUD
 
-107 panel ids: the table in [SCRIPT.md](SCRIPT.md#hud-contract) plus its "HUD additions (pass 1)" table (`mv_feed_1..3`, `mv_gun_ammo`);
+183 panel ids since overhaul 1 (107 before): the table in [SCRIPT.md](SCRIPT.md#hud-contract) plus its "HUD additions (pass 1)" table (`mv_feed_1..3`, `mv_gun_ammo`);
 `mv_hud.py` reads both and fails on a missing id or a class with no css rule. Static art has no id. `out/hud.json` carries `board_steps`
 160, `board_ext` 6400 (what the script reads), the step counts of every swap group and the id list `ids`: the script's `hudHas()`
 switches the feed and the belt read-out on because the additions are in it.
@@ -41,38 +91,43 @@ sand = PAVN (T), blue = US (CT).
 
 | Panel | Where (1080 high) | What |
 |---|---|---|
-| `mv_obj` | top centre, y 72, 560 wide (inside W/2 +-280, under CS2's team counter) | tickets + bars, five flag badges, the clock on its own tab under the bar (y 142-166, clear of the badges and the `here` caret). Each `mv_flag_x` is a transparent 560 x 224 panel holding its badge in the bar and a **capture ring** under the tab (y 176) that shows only with `here` (letter, 10-step arc in the capturing team's colour, flag name, CONTESTED tag) |
+| `mv_obj` | top centre, y 72, 580 wide (inside W/2 +-290, under CS2's team counter) | tickets + bars, five flag badges with ring and state tag, phase + clock on a tab under the bar (to y 202). Each `mv_flag_x` is a transparent 580 x 256 panel holding its badge slot and a capture box under the tab (y 212) that shows with `here` |
+| `mv_announce` | centre, y 336, 680 x 132 | announcement: badge, title, subtitle, team-relative tone |
+| `mv_help` | right 20, y 290, 380 x 236 | help / controls popup |
+| `mv_end` | centre, y 216, 700 x 430 | win screen |
+| `mv_xhair`, `mv_p*` | centre / projected | shared sight (SightLayer, hidden with the scoreboard) |
 | `mv_feed_1..3` | right 24, y 198 / 226 / 254, 460 x 26 (under CS2's kill feed, which ends ~y 190) | event feed, newest on top: right-aligned 18 px Label on a dark band that fades out to the left, a 4 px tone tick at the right end; `feed_good` green, `feed_bad` red-orange, none = cream |
-| `mv_brief` | centre, y 216, 640 x 372 | briefing card: role, 3 lines, deploy point strip, countdown line |
+| `mv_brief` | centre, y 216, 640 x 400 | briefing card: role + class, 3 lines, deploy point strip, countdown well, chat-hint line |
 | `mv_info` | right 20, y 290, 360 x 330 | role / help card, under the feed; 360 wide so it clears the briefing card on 4:3 (1440: brief 400-1040, card 1060-1420) |
 | `mv_banner` | centre, y 300 | title + subtitle between two amber rules |
 | `mv_hold` / `mv_prompt` / `mv_toast` | centre, y 556 / 612 / 680 | hold-USE bar (21 steps; ends y 598, above the 4:3 chat box), `[E]` prompt, toast (SPLASH and the like) |
 | `mv_status` | left, y 336, 360 x 136 (under CS2's radar, clear of the chat) | role (20 px, fits "INFANTRY  /  MACHINE GUNNER") + 3 lines. SCRIPT.md's hint says bottom left; that is CS2's chat box, so it sits under the radar as mg_trenchwarfare's did |
 | `mv_gun` | right, y 880, 300 x 104 | gun name, belt read-out `mv_gun_ammo` ("BELT 87" / "RELOADING 3 s") under it, 10-segment heat bar; `hot` shows a red wash and an OVERHEAT tag beside the belt line (drawn under the text) |
-| `mv_fly` | full screen container | heading tape top centre (y 190), info line y 758, dash bottom centre (716 x 200 at y 792: airframe bar, RTB lamp, rocket counter, airspeed, horizon, radar altimeter, vertical speed), crew list right (y 640). `seat_gunner` / `seat_rider` hide airspeed, vertical speed and the rocket counter; their wells then show a riveted NOT FITTED cover plate instead of an empty hole |
-| `mv_board` | centre + 70 px, y 196, 900 x 772 | under the objective bar and its clock tab, and below CS2's kill feed at every width. 640 px map (4 px per reticle step), state lamps STANDBY / LAYING / LAID / DISABLED, gun, shell, range, grid, legend, controls, footer with next action, mission and stats |
+| `mv_fly` | full screen container | pilot: the helmet sight (`Hmd`, 1000 wide, centred); everyone: heading tape top centre (y 190), info line y 758, dash bottom centre (716 x 200 at y 792: airframe bar, RTB lamp, rocket counter, airspeed, horizon, radar altimeter, vertical speed), crew list right (y 640). `seat_gunner` / `seat_rider` hide airspeed, vertical speed and the rocket counter; their wells then show a riveted NOT FITTED cover plate instead of an empty hole |
+| `mv_board` | centre + 70 px, y 208, 900 x 772 | under the objective bar and its clock tab, and below CS2's kill feed at every width. 640 px map (4 px per reticle step), state lamps STANDBY / LAYING / LAID / DISABLED, gun, shell, range, grid, legend, controls, footer with next action, mission and stats |
 
 How the moving parts work (picture swaps and rotations only, no class-driven sizes or margins). Since HUD pass 2 nothing relies on
 `overflow: clip`, a child wider than its parent or `scale3d` except the board map's marker clip: every stepped read-out is one picture
 per step, so the panel never leaves its box and `hud_check.py` draws exactly what Panorama should.
 - **Bars** (tickets `tk_t_N` / `tk_ct_N`, hold `hold_N`, heat `heat_N`, airframe `hp_N`): one picture per step, the full bar cut to N / steps
   of its width (`frames()`); T's ticket bar is lit from the left, CT's from the right, so both drain towards the flags. Unset = full bar (empty for hold / heat).
-- **Flag capture fill**: `flagcap_<t|ct>_N`, the badge filling from the bottom, picked by `.Flag.capt_x.capN`; owner ring by `own_x`.
+- **Flag capture ring** (overhaul 1): `fr_<t|ct>_N`, a 10-step arc round the badge, picked by `.Flag.capt_x.capN`; badge disc by `own_x` (`fb_t` / `fb_ct` / `fb_n`).
 - **Needles**: `.Rot.a0..a71` = `rotateZ(N x 5deg)`. Airspeed 0 at the top, 100 km/h at 300 degrees (CONFIG.HUDCFG.ASI_MAX_KMH); altimeter one
   turn per 100 m; the vertical-speed needle picture points to 9 o'clock at `a0`, so clockwise = climb and `a45..a71` = sinking.
-- **Horizon**: `mv_ai_roll` (`rotateZ`) holds `mv_ai_pitch`, which swaps 21 round pictures `ai_0..ai_20` (horizon 6.8 px per step = 2 degrees,
+- **Horizon**: `mv_ai_roll` (`rotateZ`, signed classes x0..x72 with x36 level since the fix pass) holds `mv_ai_pitch`, which swaps 21 round pictures `ai_0..ai_20` (horizon 6.8 px per step = 2 degrees,
   `pit10` level, `pit20` = nose up = horizon down; pitch ladder every 5 degrees, numbered at 10 / 20), and the bank pointer. The pictures are
   discs, transparent outside the window, so the roll never shows a corner; the bezel (fixed bank scale and aircraft symbol) sits on top.
 - **Heading tape**: `mv_hdg` is the 300 x 36 window itself and swaps 72 window pictures `tape_0..tape_71` (heading N x 5 under the caret).
 - **Board markers**: `.MCol.x0..x159` / `.MSq.y0..y159`, every marker a 64 px square with its art centred; `mv_cep` is a child of
   `mv_locky` and swaps one of nine ring pictures (radius (N + 1) x 3 px = 60 world units each). `sel` swaps the mission / flash picture.
-- Blinks (`bleed`, `contest`, RTB, OVERHEAT) are one quoted `@keyframes "mvblink"`; the HUD reads the same without it.
+- Blinks (`bleed`, `contest`, RTB, OVERHEAT, warning lamps, CONTESTED tags) are `@keyframes 'mvblink'` with a bare `animation-name: mvblink`;
+  the announcement pop is `mvpop1` / `mvpop2` (opacity + translatey). The HUD reads the same without them.
 
-States drawn by the gate (`out/hud_states.json` -> `out/hud/hud_<state>.png`, also at 2333 and 1440 wide): `lobby`, `infantry`,
-`capture`, `contested`, `fly_pilot`, `fly_gunner`, `mounted_hot`, `board` (the feed and belt lines appear in `lobby`, `infantry`,
-`fly_gunner`, `mounted_hot`). `hud_check.py` does not rotate, so needles and the horizon's roll stand still in its pictures;
-`out/hud/fly_preview.png`, `fly_preview_2.png` (pilot) and `fly_preview_gunner.png` (drawn by `mv_hud.py`) are the instrument cluster
-with the rotations applied. Pass 1's pictures are kept in `out/hud/before/` for comparison.
+States drawn by the gate (`out/hud_states.json` -> `out/hud/hud_<state>.png`, also at 2333 and 1440 wide): `lobby` (prep phase,
+briefing with countdown), `infantry`, `capture` (with an announcement), `contested` (warn announcement), `help`, `fly_pilot`,
+`fly_pilot_2` (hold on, chase view, three warnings, gun mark as an edge arrow), `fly_gunner`, `mounted_hot`, `mounted_limit`, `board`,
+`end`. `hud_check.py` does not rotate, so needles and the ladder's roll stand still in its pictures; `out/hud/hmd_preview.png` /
+`hmd_preview_2.png` (pilot helmet sight) and `fly_preview_gunner.png` (gunner dash), drawn by `mv_hud.py`, have the rotations applied. Pass 1's pictures are kept in `out/hud/before/` for comparison.
 
 Checked at 1920 and 2333 (the gate, clean) and at 1440 (4:3, `--check-widths 1440,1920,2333`): at 4:3 only CS2's chat box *while someone
 types* (x 0-576, y 600-1010) is left, under the prompt, the toast, the dash and the board: the centre column there is x 576-1010 (434 px),
@@ -122,8 +177,12 @@ The loops are built from noise that is periodic over the file and whole numbers 
 ## To look at in CS2 first
 
 1. Compile the layout and css with `resourcecompiler` and check for "compiled" (a failed layout is ignored silently).
-2. The horizon's roll: a rotated panel whose picture is a disc (mg_trenchwarfare's dials rotate the same way); `padding-right` on the
-   feed Labels (`hud_check.py` ignores padding, so in its pictures the text touches the tone tick).
-3. `overflow: clip` on the board map (markers at the edge); `@keyframes "mvblink"`.
-4. Banyans at 1/16 scale in the skybox (no vista LOD exists for them: watch the frame time looking at the valley sides).
-5. Sound levels against stock weapons, and whether the flat stingers are too loud for players far from the action.
+2. The client console at map load: no Panorama css error (overhaul 1 removed the quoted animation names, white-space and padding-right).
+3. Pip alignment: a mark at FOCAL 720 should sit on what it marks at 16:9 and 4:3 (CS2's real custom-camera FOV is unverified; change
+   `CONFIG.HUDCFG.SIGHT.FOCAL` and `SIGHT` in `mv_hud.py` together). The ladder is linear (12.57 px a degree): about 4 % off true at 20 degrees.
+4. The helmet sight: the 2.5 degree roll steps (`rotateZ` on a 920 px panel) and the ladder's translatey look smooth; legible over bright
+   sky and dark jungle; the announcement's translatey pop plays and replays.
+5. The horizon's roll on the gunner's dash; `overflow: clip` on the board map (markers at the edge).
+6. 64 players: the one layout entity's packed size (cs2-gotchas: a 16 KB packed-entity overflow crashed servers).
+7. Banyans at 1/16 scale in the skybox (no vista LOD exists for them: watch the frame time looking at the valley sides).
+8. Sound levels against stock weapons, and whether the flat stingers are too loud for players far from the action.

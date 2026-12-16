@@ -20,7 +20,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POSES = 21
-TRAVEL = 128.0            # the cloth spans z 148..196 on the mesh; at flag_00 it hangs at 20..68, clear of the cairn and the sandbags
+TRAVEL = 256.0            # overhaul 1: the 140 x 90 cloth spans z ~281..390 on the 400-u pole; at flag_00 it hangs at ~25..134, clear of the cairn
+BAND = (270.0, 397.0)    # the cloth and its two halyard ties sit wholly in this z band (the truck block at 392..399 and the finial do not)
 FADE = 0.3
 REL = 'models/mv/flag_pole'
 
@@ -35,7 +36,7 @@ def read_tris(path):
 
 
 def flag_triangles(rows):
-    """True per triangle that belongs to the cloth or a halyard tie: welded pieces that sit wholly between z 140 and 199 (the pole and its
+    """True per triangle that belongs to the cloth or a halyard tie: welded pieces that sit wholly inside BAND (was z 140..199 on the 200-u pole; the pole and its
     cap reach the ground and z 203, the cairn and sandbags stay under 30)"""
     P = np.array([[[float(x) for x in c[1:4]] for c in t] for t in rows])
     key = np.round(P.reshape(-1, 3) * 100).astype(np.int64)
@@ -56,7 +57,7 @@ def flag_triangles(rows):
     for c in np.unique(comp):
         sel = comp == c
         q = P[sel].reshape(-1, 3)
-        if q[:, 2].min() > 140.0 and q[:, 2].max() < 199.0: out[sel] = True
+        if q[:, 2].min() > BAND[0] and q[:, 2].max() < BAND[1]: out[sel] = True
     return out, P
 
 

@@ -2,7 +2,7 @@
 // battery, five flags, tickets. cs_script only, no plugins. Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-0.7 (13 Nov 2026, playtest 1 batch G: era weapons, requisition, armory)";
+const VERSION = "mv-0.8 (16 Dec 2026, overhaul 1: sim helicopters, cockpit + sights, DoD rounds and classes, HUD rework)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
@@ -13,9 +13,10 @@ const CONFIG = {
   BASE_RADIUS: 1700,                     // "at the base" for an immediate role change (elsewhere a role request waits for the next deploy)
   AFK: { TIME: 120, MOVE: 48, EVERY: 1.0 },   // a human with no key, no look and no step for TIME s frees their seat and stops counting
   FEED: { LINES: 3, TIME: 6, UNDER_ATTACK: 20, TICKETS_LOW: [100, 50, 20] },   // event feed (HUD additions, pass 1); toasts stand in without it
-  // chat (playtest 1: with no HUD on screen nothing told a player the commands, the captures or the controls). Server chat lines go out
-  // one per SAY_GAP s (CS2's flood limit); captures and !help also go to chat, so they reach a player whatever his HUD shows.
-  CHAT: { SAY_GAP: 1.1, SAY_MAX: 12, CAPTURES: true, HINT_AT: 4, HINT_EVERY: 240 },
+  // chat. Server chat lines go out one per SAY_GAP s (CS2's flood limit). `say` is server-wide, so since overhaul 1 per-player things
+  // (!help, hints, !pos, the armory list) go to the HUD and captures to the announcement panel; chat is the fallback for a player whose
+  // HUD is not up, rate-limited (CONFIG.GAME). CAPTURES / HELP true bring back the playtest-1 chat lines (legacy; HELP covers !help and !pos).
+  CHAT: { SAY_GAP: 1.1, SAY_MAX: 12, CAPTURES: false, HELP: false, HINT_AT: 4, HINT_EVERY: 240 },
   // the custom HUD: a call that throws makes the script wait BACKOFF s (doubling up to BACKOFF_MAX), forget what it believed was on screen
   // and send it all again; it never gives up for the map (pass 1 switched the HUD off for good after 20 throws). A client is sent HUD
   // calls only once it is ready: OnPlayerActivate, or READY s after the script first saw it (a listen-server host can miss the event).
@@ -85,14 +86,17 @@ const CONFIG = {
 
   // ---- conquest (DESIGN 3.4)
   CONQUEST: {
-    TICKETS: 500, DEATH_COST: 1, BLEED_FLAGS: 3, BLEED_SECONDS: 6, NEUTRAL_FIRST: false,   // holding BLEED_FLAGS+ bleeds 1 ticket / BLEED_SECONDS per flag over 2
+    // holding BLEED_FLAGS+ bleeds 1 ticket / BLEED_SECONDS per flag over 2. 500 / 6 s is the simulated tuning (review pass 1; DESIGN 3.4
+    // records it since overhaul 1: the design's 400 / 3 s gave 8 min rounds). Per-flag need / time, phases, waves: CONFIG.GAME (03_cfg_game)
+    TICKETS: 500, DEATH_COST: 1, BLEED_FLAGS: 3, BLEED_SECONDS: 6, NEUTRAL_FIRST: false,
     ROUND_SECONDS: 1200, CAPTURE_SECONDS: 15, CAPTURE_MAX: 3, DECAY: 0.05, CAP_HEIGHT: 260,
     // the flag on its pole (models/mv/flag_pole: poses flag_00 = at the foot .. flag_20 = at the top, tools/mv_flag_anim.py) follows the
     // capture: the owner's flag comes down over the first half, the taker's goes up over the second, it reaches the top at the flip.
     // POSE_RATE: poses per second the cloth may travel (smooths the 4 Hz capture steps); ANIM: input that plays a pose
     POSES: 21, POSE_RATE: 6, POSE_ANIM: "SetAnimationLooping", POSE_IDLE: "SetIdleAnimationLooping",
     TICK: 0.25,                           // seconds between flag presence checks
-    END_DELAY: 6, RESTART_FALLBACK: 20, SELF_RESET: 40,   // TerminateRound delay; FireWinCondition fallback; the script restarts its own round
+    // TerminateRound delay (the win screen lives inside it: overhaul 1, was 6); FireWinCondition fallback; the script restarts its own round
+    END_DELAY: 14, RESTART_FALLBACK: 30, SELF_RESET: 50,
   },
 
   // ---- helicopters (DESIGN 3.2). Model numbers are in HELI_MODELS; offsets are in the NOSE frame: x forward, y left, z up,

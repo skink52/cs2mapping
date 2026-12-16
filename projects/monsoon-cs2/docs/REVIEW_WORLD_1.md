@@ -513,3 +513,113 @@ field + mesh + timber, solids for hull tests, sandbag segment placement, vine dr
 new `tools/snets.py`, `tools/p_sandbag_mv.py`, `p_jungle.py` (vine_drape), `tools/toolkit.json` (module); repo `create/stock.py` (`uv`
 mode), `create/vmesh.py` (`uvs`), `create/check_play.py` (check H) pushed / ported; `docs/reference/cs2-gotchas.md` (water material
 attributes, probe coverage).
+
+## Overhaul 1, world track (16 Dec 2026)
+
+AI-generated (Claude) for skink52. Generated offline (six `make_map.py` builds, the last one is the current
+`out/addon/maps/mg_monsoon.vmap`, 69.5 MB, 7,774 entities). **Not compiled, not opened in Hammer, not played.**
+
+### Hammer edits first
+The content addon's `maps/mg_monsoon.vmap` (7 Dec) was diffed node by node against `out/addon/maps/mg_monsoon.vmap` (13 Nov). The
+only differences are the 14 light probe volumes that `probefix` re-made on 7 Dec (17 in the content map). There are no Hammer edits to
+carry over. The backup `E:/offload/probefix_20261207/mg_monsoon.vmap.bak_probefix_20261207` has the same sha256 as the generated map.
+
+### Tunnels near the T camp: walkable standing and crouched
+- Entry grade 0.8 -> 0.7 over the first 90 u (was 130). Within 130 u of a junction the grade is capped at 0.36 (J1, the cross-cut).
+- The timber frames now start where the roof forms (cover over the frame top >= -SN_K), not at a fixed distance from the portal.
+- The frame top follows the grade: 72 + 8 margin + 8.2 cap beam + 50 x grade (a hull on a slope rests on its uphill edge). The
+  gallery ovoid is stretched up by 48 x grade to match.
+- No wall noise on the floor (v < 2), little on the roof over a standing hull, and roof and floor plain near the portals. The floors
+  of the galleries are blended into one (no step where two meet).
+- Chamber: the jerry can and a rocket crate stood in the west doorway (gallery 3); they moved off the door line.
+- New **check_play 11 "tunnel hull"**: a 32 x 32 x 72 hull swept every 8 u along each gallery centre line (56 u past each portal,
+  the chamber skipped). It fails on clearance < 76 u or a centre floor steeper than 42 deg, and warns on a footprint face steeper than
+  45.6 deg. `BODY1` (the standing hull used by check 1) is now 72 (was 68).
+
+| check_play 11 | before (13 Nov map) | after |
+|---|---|---|
+| samples failing | 54 | 0 of 382 |
+| worst clearance | 4.3 u (jerry can in the stub); mouths 48-75 u | 79.0 u (g0 80.4, g1 82.4, g2 93.6, g3 79.0) |
+| steepest centre floor | 68.9 deg (J1 / cross-cut) | 35.5 deg |
+| steepest footprint face | 70.4 deg | 52.9 deg at (-3107, 1760): a warning only, the edge of the stub's floor beside the hull |
+
+### Performance (check_world 10 "render budget", new; numbers are LOD0 triangles, a proxy and not FPS)
+| | before | after |
+|---|---|---|
+| prop_static | 6,774 | 6,895 (56 zone stakes added) |
+| LOD0 triangles | 19.60 M (9.81 M single-LOD) | 18.61 M (8.82 M single-LOD) |
+| casting sun shadows | 6,774 props, 19.60 M | 1,544 props, 11.05 M |
+| with a distance fade | 0 | 5,520 props, 8.04 M |
+| drawn from the 7 flag / base eye points (fog end 9,000, fades applied) | avg 17.80 M, max 19.60 M | avg 14.34 M, max 16.54 M |
+| shadow casters within 4,000 u of those points | avg 6.29 M | avg 4.11 M |
+| non-uniform scale (not instanced) | 1,333 props, 3.50 M | 171 props, 2.18 M |
+| always-on particles | 23 (smokestack 7) | 18 (smokestack 3, dark smoke 2) |
+| banyans | medium 411, small 423, large 56 | medium 328, small 472, large 47 |
+
+What changed:
+- `mv_places.World.budget` sets the fade and shadow keys per prop:
+  - ground cover under 60 u: fades at 2,400-3,200 u, casts no shadow
+  - concealing foliage 60-450 u: fades at 5,000-6,000 u, casts no shadow under 160 u
+  - small clutter: fades at 2,600-3,200 u, casts no shadow
+  - trees, buildings, cover and vehicles: never fade
+- Banyans more than 1,500 u from every road, trail, flag zone, base and river bank cast no shadow and fade at 6,500-7,500 u. Past
+  the play edge, 4 in 10 are left out and the rest are small ones (302 far, 72 cut).
+- Elephant grass is placed at a uniform scale only. The tall grass uses two pre-scaled copies, `rs_elephant_grass_t17` and `_t21`
+  (`mv_models.ensure_tall_grass`, written next to the converted grass). The 171 props still at a non-uniform scale are fitted pieces:
+  sandbag wall segments stretched along their length, vine drapes, paving slabs and the waterfall walls.
+- Removed: 4 smokestacks (the latrine burn barrel, the village cook fire, two craters) and the dark smoke at the burnt truck. Rain
+  is unchanged (one system over each flag and base).
+- The valley's one `Lower` vis hint (z -120..900 over the whole valley) is now 32 boxes over the walkable band.
+- Not done: LOD'd banyan copies and one water render sheet per body. Reasons are in SKYBOX_PERF.md "Main map".
+
+### Flags (Day of Defeat style)
+- The pole is a 400-u timber pole with a truck block, halyard and cleat, set in a 12-stone cairn with 3 sandbags.
+- The cloth is 140 x 90 at the head. Skin ct is the 1968 US flag (13 stripes, 50 stars). Skin t is the NLF / PAVN field flag (red
+  over blue, gold star). Neutral is plain faded cotton. Pattern renders are in `out/review/overhaul1/flag_*.png`.
+- The rig is 21 poses with TRAVEL 256: the cloth bottom is at z 27 at flag_00 and the head at flag_20.
+- The pole is 5,812 triangles with a 2,048 atlas.
+- A first build had guy ropes. They reached 120 u, ran into the temple gate at D and the buildings at B and C, and pushed spawns and
+  haystacks out, so they were removed.
+- Capture-zone ring: `zone_stake` (a 46-u bamboo picket with a white rag, non-solid, faded with the clutter). One every 15 deg at
+  FLAG_R 350, nudged ±16/±32 u past huts and walls, never in water, on a slope over 22 deg or on a platform (a build that allowed flat platform tops
+  had five floating 14-22 u on the temple terraces). Stakes per flag (of 24): A 22, B 10 (river), C 5 (huts), D 2 (the temple terraces), E 17. C and D do not read as a ring: they need
+  another marker (a painted line or rope on the terraces, or a HUD ring), a decision for the next pass.
+
+### Sounds (`tools/sounds.py`)
+- New: `mv.cap_us`, `mv.cap_pavn`, `mv.round_prep`, `mv.round_go_us`, `mv.round_go_pavn`, `mv.last_tickets`, `mv.win_us`,
+  `mv.win_pavn`, all flat stingers like `mv.capture`.
+- US: a valveless bugle and a parade snare in B-flat major. PAVN: a reed horn (ken), a gong and a trong drum in A minor pentatonic.
+- `TEAM_CHECK` fails the build if a US / PAVN pair's spectral centroids are within 1.6 x of each other, or their low-end shares
+  within 0.1. Centroids: cap 1,838 / 418 Hz, round_go 2,112 / 327, win 1,486 / 409.
+- 46 wavs, 29 events. Sound checks are clean.
+- Emitters `mv_snd_<stem>` sit in the lobby (`mv_entities.SND_CALLS`). check_world now expects them.
+
+### Checks on the final build
+| Check | Result |
+|---|---|
+| check_mesh | 1,871 meshes, 0 bad |
+| check_world | clean (overlaps 0, spawns 0 bad, probes 0 outside, 10 budget) |
+| check_play | clean (11 checks); 1 pocket a jump gets out of (unchanged); mirror AD 1.02 / CE 1.05 / BB 1.05; cover A 15, B 16, C 25, D 39, E 42 (A was 14); spawn hull 0 of 90; terrain holes 357 cells, 0 uncovered |
+| libsync | 2 problems, both there before this pass: `trenchwarfare-cs2:tools/hud_check.py` DIFFERS, and `create/check_play.py` ORIGIN CHANGED (this fork now also has check 11) |
+
+check_play 8 change: a hole cell whose centre lands on a near-vertical face (an 8-u step at a tunnel mouth's lip) is re-tested at
+its four quarter points before it counts as uncovered.
+
+### To compile (none of this has been compiled)
+- **Models:**
+  - `flag_pole` (rig) with `flag_pole_n/_t/_ct`, and their materials (new atlases)
+  - `zone_stake`
+  - `models/mv/ext/rs_elephant_grass/rs_elephant_grass_t17.vmdl` and `_t21.vmdl`
+- **Sounds:** the 8 new `sounds/mv/*.wav` and `soundevents/soundevents_addon.vsndevts`.
+- **Map:** `maps/mg_monsoon.vmap`, a full compile. The vis, nav and lightmaps all changed.
+
+### Only CS2 can confirm
+- Walk every tunnel entrance standing and crouched.
+- Check that `fademindist` / `fademaxdist` work on `prop_static` (look for pop-in at 2,400 u in fog).
+- The flags' look and their capture poses.
+- The new calls, triggered by the game track's script.
+- FPS against the old numbers, with and without `r_drawparticles 0`.
+
+### Changed files
+`tools/mv_places.py`, `tools/mv_models.py`, `tools/mv_entities.py`, `tools/make_map.py`, `tools/check_play.py`,
+`tools/check_world.py`, `tools/mv_flag_anim.py`, `tools/p_jungle.py`, `tools/sounds.py`, `docs/SKYBOX_PERF.md` (Main map), this file.

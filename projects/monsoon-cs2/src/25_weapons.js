@@ -21,7 +21,8 @@ function unlockName(id, team) {
   return U.label + " - " + (U.name[team] || U.name[CT]);
 }
 // an upgrade carried this life (a man worth a bounty): an unlock kit in hand or the frag pouch
-function carriesUpgrade(p) { return !!p && (!!(CONFIG.KITS[p.kit] && CONFIG.KITS[p.kit].unlock) || p.unlocks.has("grenades")); }
+// (a class's own weapon is no upgrade: the ASSAULT carbine and the SNIPER rifle a class grants carry no bounty)
+function carriesUpgrade(p) { return !!p && (!!(CONFIG.KITS[p.kit] && CONFIG.KITS[p.kit].unlock && !p.granted.has(kitUnlockId(p.kit))) || p.unlocks.has("grenades")); }
 
 // ------------------------------------------------------------------ earning
 // catch-up: the side well behind on tickets earns more (no runaway snowball: points do not multiply with a streak)
@@ -124,8 +125,9 @@ function armoryLines(p) {
 function drawArmory(p, atRack) {
   info(p, "ARMORY   REQ " + p.rq, armoryLines(p), atRack ? "[F] next   [E] requisition" : "At a rack: F opens this.  !armory <name>", atRack ? 3 : 12);
 }
+// the list in chat: only for a player whose HUD is not up (the card is on the HUD otherwise; overhaul 1 chat diet)
 function armoryChat(p) {
-  if (p.bot || TNOW - (armoryHelpAt.get(p.slot) || -99) < 20) return;
+  if (p.bot || hudReady(p) || TNOW - (armoryHelpAt.get(p.slot) || -99) < 20) return;
   armoryHelpAt.set(p.slot, TNOW);
   sayLater("[mv] armory (" + nameOf(p.slot) + ", REQ " + p.rq + "): " + CONFIG.UNLOCK_ORDER.map((id) => id + " " + CONFIG.UNLOCKS[id].cost).join(", ") +
            ".  !armory <name> buys; kills, assists and captures earn REQ");
@@ -170,13 +172,14 @@ function drawReq(p) {
 
 // ------------------------------------------------------------------ keeping it: rounds, disconnects (reload: 90_main)
 function reqNewRound(p) {
-  p.unlocks.clear(); p.rq = Math.min(p.rq, CONFIG.REQ.CARRY); p.dmgBy.clear(); p.armory = false; p.rqDrawAt = 0;
+  p.unlocks.clear(); p.granted.clear(); p.rq = Math.min(p.rq, CONFIG.REQ.CARRY); p.dmgBy.clear(); p.armory = false; p.rqDrawAt = 0;
   if (CONFIG.KITS[p.kit] && CONFIG.KITS[p.kit].unlock) p.kit = "rifle";
   if (p.kitNext && CONFIG.KITS[p.kitNext] && CONFIG.KITS[p.kitNext].unlock) p.kitNext = "";
 }
 function reqRemember(p) {
-  if (p.bot || !p.name || (!p.rq && !p.unlocks.size)) return;
-  reqLedger.set(p.name, { rq: p.rq, unlocks: [...p.unlocks], round: stats.rounds, at: TNOW });
+  const bought = [...p.unlocks].filter((id) => !p.granted.has(id));      // a class's grant is not his to keep
+  if (p.bot || !p.name || (!p.rq && !bought.length)) return;
+  reqLedger.set(p.name, { rq: p.rq, unlocks: bought, round: stats.rounds, at: TNOW });
   for (const [k, v] of reqLedger) if (TNOW - v.at > CONFIG.REQ.KEEP) reqLedger.delete(k);
 }
 function reqRestore(p) {

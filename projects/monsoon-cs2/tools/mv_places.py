@@ -49,6 +49,20 @@ PROBED_KEYS = ('foliage', 'palm', 'weeds', 'grass', 'rice_clump', 'reeds', 'bamb
                'parachute', 'sandbag', 'ext/rs_')
 
 W = None
+# ---------------------------------------------------------------- overhaul 1: render budget per prop (check_world check 10 measures it)
+# The valley is open, so vis culls little (docs/SKYBOX_PERF.md "Main map"): distance fade, LODs and the sun-shadow budget are the
+# levers. Fade keys follow mg_trenchwarfare round 2 (ROUND2_PLAN J); heights decide what may fade without opening a sightline:
+#   ground cover under 60 u (ferns, rice, grass sets, low plants): fade 2400-3200, no sun shadow (it hides nobody, even crouched)
+#   concealing foliage 60-450 u (elephant grass, reeds, bushes, tall plants, small palms, bamboo): fade 5000-6000, where a standing
+#     player is a few pixels in the fog; no sun shadow under 160 u
+#   small clutter under 40 u that is not foliage (cans, baskets): fade 2600-3200, no sun shadow
+#   trees, buildings, cover, vehicles: never fade here (banyans: jungle() decides by distance to where people walk)
+TREE_KEYS = ('banyan', 'rubber_tree', 'dead_tree', 'rs_jungle_tree', 'palm_tree_0', 'palm_tree_hr', 'rs_coconut_palm', 'rs_jungle_palm', 'rs_mangrove')
+FOLIAGE_KEYS = ('foliage', 'fern', 'grass', 'reeds', 'rice_clump', 'taro', 'yucca', 'bush', 'weeds', 'plant', 'palm_tree_small', 'nypa', 'bamboo', 'zone_stake')
+# fix pass (16 Dec): foliage 60-450 u tall (elephant grass, reeds, bushes, bamboo, small palms) can hide a player, so it fades only where
+# the fog has nearly closed (cubemap fog 300-9,000 u, max 0.88: make_map): a door gunner 2,000 u up and 4,800 u out, or a scoped
+# sniper, saw the grass vanish at 5,000-6,000 and the man in it stand on bare ground. Ground cover under 60 u and clutter keep their fade.
+FADE_LOW, FADE_MID, FADE_CLUTTER = ('2400', '3200'), ('8500', '9000'), ('2600', '3200')
 
 
 def gz(x, y):
@@ -113,6 +127,18 @@ class World:
         lo, hi = self.B(model)
         return max((hi[i] - lo[i]) * abs(scale[i]) for i in range(3)) < 40.0
 
+    def budget(self, model, scale):
+        """overhaul 1: (disableshadows, (fademindist, fademaxdist) or None) by the rules at the top of this file"""
+        if any(k in model for k in TREE_KEYS): return '0', None
+        lo, hi = self.B(model)
+        h = (hi[2] - lo[2]) * abs(scale[2]); dim = max((hi[i] - lo[i]) * abs(scale[i]) for i in range(3))
+        if any(k in model for k in FOLIAGE_KEYS):
+            if h < 60.0: return '1', FADE_LOW
+            if h < 450.0: return ('1' if h < 160.0 else '0'), FADE_MID
+            return '0', None
+        if dim < 40.0: return '1', FADE_CLUTTER
+        return '0', None
+
     def ground(self, model, x, y, yaw, scale, fit):
         """z for a prop: 'o' = the ground under its origin, 'min' = the lowest ground under its footprint (never floats)"""
         if fit == 'o': return gz(x, y)
@@ -168,8 +194,11 @@ class World:
             if pad:
                 f = dict(f); f['h'] = (f['h'][0] - pad, f['h'][1] - pad)
             self.PL.add(f)
+        shadows, fade = self.budget(model, sc)
+        if 'disableshadows' in kw: shadows = kw.pop('disableshadows')
+        if fade is not None and 'fademaxdist' not in kw: kw.update(fademindist=fade[0], fademaxdist=fade[1])
         e = ent('prop_static', (x, y, z), (pitch, yaw, roll), group=self.group, model=model, rendercolor='255 255 255', skin='default', solid=solid,
-                bakelighting='0' if self.probed(model, sc) else '1', disableshadows='0', lodlevel='-1', baketoworld='0', rendertocubemaps='1', **kw)
+                bakelighting='0' if self.probed(model, sc) else '1', disableshadows=shadows, lodlevel='-1', baketoworld='0', rendertocubemaps='1', **kw)
         if sc != (1, 1, 1): e.attr('scales')[2] = tuple(float(v) for v in sc)
         self.count[model] = self.count.get(model, 0) + 1
         if stock is None and name not in self.built: self.missing.add(name)
@@ -512,7 +541,10 @@ def rotor_plan():
 # ================================================================ tunnels: the plan (also used for the terrain holes)
 _TUN = None
 TUN_H, TUN_CH_H, TUN_K = 104.0, 140.0, 0.47
-TUN_K_ENTRY, TUN_ENTRY = 0.8, 130.0          # the entrance shaft: 39 degrees (walkable: under 45) for its first 130 u
+TUN_K_ENTRY, TUN_ENTRY = 0.7, 90.0           # the entrance shaft: 35 degrees for its first 90 u (overhaul 1: was 0.8 over 130 u, 39 degrees:
+                                             # the roof began while the floor was still on it and a standing player hit the lip)
+TUN_K_JUNC, TUN_JUNC_R = 0.36, 130.0         # overhaul 1: within this of a junction the floor grades at most 20 degrees (J1 had 43-69-degree faces)
+TUN_NEAR = 96.0                              # overhaul 1: samples of different galleries closer than this grade against each other too
 
 
 def _dijkstra(n, adj, init, k=1.0):
@@ -562,6 +594,13 @@ def tunnel_plan():
         for j in range(i + 1, n):
             if gal[i] != gal[j] and abs(Pn[i, 0] - Pn[j, 0]) < 1.0 and abs(Pn[i, 1] - Pn[j, 1]) < 1.0:
                 adj[i].append((j, 0.0)); adj[j].append((i, 0.0))
+            elif gal[i] != gal[j] and abs(Pn[i, 0] - Pn[j, 0]) < TUN_NEAR and abs(Pn[i, 1] - Pn[j, 1]) < TUN_NEAR:
+                # overhaul 1: galleries that pass close in plan (the cross cut runs 85 u from J1, over the stub) share one floor surface in the
+                # field (the blended floor in tunnel_field), so their floors are graded against each other as well as along the graph
+                dd_ = math.hypot(Pn[i, 0] - Pn[j, 0], Pn[i, 1] - Pn[j, 1])
+                if dd_ < TUN_NEAR: adj[i].append((j, dd_)); adj[j].append((i, dd_))
+    juncs_ = [q for q in {tuple(map(float, q)) for g_ in L.TUNNEL_GALLERIES for q in g_} if sum(1 for g_ in L.TUNNEL_GALLERIES if tuple(map(float, q)) in [tuple(map(float, r)) for r in g_]) > 1]
+    dj = np.min([np.hypot(Pn[:, 0] - q[0], Pn[:, 1] - q[1]) for q in juncs_], axis=0) if juncs_ else np.full(n, 1e9)
     portal_idx = [int(np.argmin(np.hypot(Pn[:, 0] - p[0], Pn[:, 1] - p[1]))) for p in L.TUNNEL_PORTALS]
     dp = _dijkstra(n, adj, [0.0 if i in portal_idx else 1e18 for i in range(n)])
     g = np.min([L.height(Pn[:, 0] + ox, Pn[:, 1] + oy) for ox, oy in ((0, 0), (40, 0), (-40, 0), (0, 40), (0, -40))], axis=0)
@@ -570,7 +609,10 @@ def tunnel_plan():
     # the roof starts about 140 u in instead of 250 (the old 25-degree ramp made a 100-u deep open cut most of a gallery long)
     target = g - np.minimum(cap, 8.0 + np.minimum(dp, TUN_ENTRY) * TUN_K_ENTRY + np.maximum(dp - TUN_ENTRY, 0.0) * TUN_K)
     target = np.where(np.array(ext), g - 6.0, target)
-    adj_k = [[(j, d * (TUN_K_ENTRY if max(dp[i], dp[j]) < TUN_ENTRY else TUN_K)) for j, d in adj[i]] for i in range(n)]
+    def _k(i, j):
+        k_ = TUN_K_ENTRY if max(dp[i], dp[j]) < TUN_ENTRY else TUN_K
+        return min(k_, TUN_K_JUNC) if min(dj[i], dj[j]) < TUN_JUNC_R else k_
+    adj_k = [[(j, d * _k(i, j)) for j, d in adj[i]] for i in range(n)]
     f = _dijkstra(n, adj_k, list(target), k=1.0)
     ch = np.array(L.TUNNEL_CHAMBER); f_ch = float(f[int(np.argmin(np.hypot(Pn[:, 0] - ch[0], Pn[:, 1] - ch[1])))])
     # grid
@@ -628,6 +670,12 @@ TUN_A, TUN_B, TUN_VC = 44.0, 56.0, 46.0
 TUN_TOP = TUN_VC + TUN_B
 CH_R, CH_B, CH_VC = 138.0, 104.0, 40.0
 FR_U, FR_TOP = 35.0, 94.0
+# overhaul 1 (tunnel mouths walkable standing): a standing player on a grade rests on the uphill edge of his 32 x 32 box (up to 22.6 u
+# along the gallery when it runs diagonally), so the roof over a slope needs 72 + 2 * 22.6 * grade over the centre-line floor; under a
+# cap beam (4.5 u half width along the gallery) the hull's uphill edge is up to (2 * 22.6 + 4.5) * grade over the beam's own floor, plus
+# a 4-u log tread. The ovoid grows by TUN_HEAD * grade; the framed sections' flat top is FR_TOP_K * grade + 72 + FR_MARGIN (tread and
+# 4 u to spare, check_play 11 wants 76) + the 8.2 u the cap beam hangs under it.
+TUN_HEAD, FR_MARGIN, BEAM_UNDER, FR_TOP_K = 48.0, 8.0, 8.2, 50.0
 SN_H, SN_K = 8.0, 14.0
 TIMBER = 'materials/de_train/hr_train_s2/wood/hrts2_wood_timber_framing_01_wet.vmat'
 vmesh.TEX_SIZE[TIMBER] = (1024, 1024)
@@ -645,8 +693,16 @@ def _gal_tables(t):
         idx = np.nonzero(t['gal'] == gi)[0]
         P = t['samples'][idx]; seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
         poly = np.asarray(g, float); pl = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(poly, axis=0), axis=1))])
-        out.append(dict(gi=gi, idx=idx, P=P, cum=np.concatenate([[0.0], np.cumsum(seg)]), f=t['floor'][idx], poly=poly, pl=pl, frames=[], spans=[]))
+        cum = np.concatenate([[0.0], np.cumsum(seg)]); f = t['floor'][idx]
+        gr = np.abs(np.gradient(f, np.maximum.accumulate(cum + np.arange(len(cum)) * 1e-6))) if len(f) > 1 else np.zeros(len(f))
+        gr = np.array([gr[np.abs(cum - c) <= 24.0].max() for c in cum])            # the steepest grade within a hull's reach
+        frtop = np.maximum(FR_TOP, 72.0 + FR_MARGIN + BEAM_UNDER + FR_TOP_K * gr)
+        out.append(dict(gi=gi, idx=idx, P=P, cum=cum, f=f, gr=gr, top=TUN_TOP + TUN_HEAD * gr, frtop=frtop, poly=poly, pl=pl, frames=[], spans=[]))
     return out
+
+
+def _frtop(G, s):
+    return float(np.interp(s, G['cum'], G['frtop']))
 
 
 def _gal_cols(G, X, Y):
@@ -698,10 +754,12 @@ def tunnel_field(t):
         gi = int(t['gal'][pi]); G = G_[gi]; pos = int(np.nonzero(G['idx'] == pi)[0][0])
         inward = 1 if pos < len(G['idx']) / 2 else -1
         order = range(pos, len(G['idx'])) if inward > 0 else range(pos, -1, -1)
-        cover = Hm(G['P'][:, 0], G['P'][:, 1]) - (G['f'] + TUN_TOP)
+        # overhaul 1: the framed entrance starts where the roof starts to form (the ground within SN_K of the void's top: the smooth
+        # union's lip), not 16 u further in, so the flat-topped frame section carries the whole lip
+        cover = Hm(G['P'][:, 0], G['P'][:, 1]) - (G['f'] + G['top'])
         sm = None
         for q in order:
-            if cover[q] >= 16.0: sm = q; break
+            if cover[q] >= -SN_K: sm = q; break
         sm = pos if sm is None else sm
         s_m = float(G['cum'][sm]); s_p = float(G['cum'][pos])
         span = (s_m - 4.0, s_m + 72.0) if inward > 0 else (s_m - 72.0, s_m + 4.0)
@@ -727,7 +785,7 @@ def tunnel_field(t):
             posts_ = [p + np.array([-dv_[1], dv_[0]]) * sg_ * FR_U for sg_ in (-1.0, 1.0)]
             if any(_gal_cols(H_, np.array([q_[0]]), np.array([q_[1]]))[0][0] < TUN_A + 20.0 for H_ in G_ if H_ is not G for q_ in posts_): continue
             if math.hypot(p[0] - ch[0], p[1] - ch[1]) < CH_R + 40.0: continue
-            if Hm(p[0], p[1]) - (float(np.interp(s, G['cum'], G['f'])) + TUN_TOP) < 20.0: continue     # only under a roof
+            if Hm(p[0], p[1]) - (float(np.interp(s, G['cum'], G['f'])) + float(np.interp(s, G['cum'], G['top']))) < 20.0: continue     # only under a roof
             G['frames'].append(float(s))
     stub = G_[-1]; Ls = float(stub['cum'][-1])
     stub['frames'].append(Ls - CH_R * 0.93 - 6.0)
@@ -760,13 +818,25 @@ def tunnel_field(t):
     Z = zs[None, None, :]
     # ---- the void: each gallery's ovoid (or the frame's flat-sided section), the chamber's dome, smooth union, noise on the walls
     sds = []; vv = []; ww = []
-    for G in G_:
-        d, ds_, s, F, _ = _gal_cols(G, XC, YC)
+    # overhaul 1: ONE floor for all galleries, each gallery's floor weighted by closeness to its centre line. With a floor per gallery the
+    # union of two galleries that overlap in plan at different floors (the J1 junction, the cross cut over the stub) left steps and
+    # 43-69-degree faces where one gallery's floor ran into the other's wall
+    cols_ = [_gal_cols(G, XC, YC) for G in G_]
+    wsum = np.zeros(XC.shape); fsum = np.zeros(XC.shape); dmin = np.full(XC.shape, 1e18); fnear = np.zeros(XC.shape)
+    for (d, ds_, s, F, _) in cols_:
+        w_ = np.exp(-(d / 36.0) ** 2); wsum += w_; fsum += w_ * F
+        m_ = d < dmin; dmin[m_] = d[m_]; fnear[m_] = F[m_]
+    Fb = np.where(wsum > 1e-9, fsum / np.maximum(wsum, 1e-12), fnear)
+    # distance to the nearest portal (no roof or floor noise near the mouths, where people walk in and out)
+    dport = np.min([np.hypot(XC - p_[0], YC - p_[1]) for p_ in L.TUNNEL_PORTALS], axis=0)
+    for G, (d, ds_, s, F, _) in zip(G_, cols_):
         a = TUN_A * (1.0 + 0.07 * fbm(s / 160.0, G['gi'] * 3.1, 0.5, 2, seed=93))
-        v = Z - F[:, :, None]
-        e = (np.sqrt((d[:, :, None] / a[:, :, None]) ** 2 + ((v - TUN_VC) / TUN_B) ** 2) - 1.0) * min(TUN_A, TUN_B) * 0.92
+        v = Z - Fb[:, :, None]
+        ex = (TUN_HEAD * np.interp(s, G['cum'], G['gr']))[:, :, None]                 # more headroom over a grade
+        vc_ = TUN_VC + ex / 2.0; b_ = TUN_B + ex / 2.0
+        e = (np.sqrt((d[:, :, None] / a[:, :, None]) ** 2 + ((v - vc_) / b_) ** 2) - 1.0) * np.minimum(TUN_A, b_) * 0.92
         sg = np.maximum(e, -v)
-        fr = np.maximum(np.maximum(np.abs(d)[:, :, None] - FR_U, v - FR_TOP), -v)
+        fr = np.maximum(np.maximum(np.abs(d)[:, :, None] - FR_U, v - np.interp(s, G['cum'], G['frtop'])[:, :, None]), -v)
         w = _frame_w(G, s)[:, :, None]
         sds.append(sg * (1 - w) + fr * w); vv.append(v); ww.append(np.broadcast_to(w, v.shape))
     rc = np.hypot(XC - ch[0], YC - ch[1])[:, :, None]; vc = Z - fch
@@ -779,7 +849,12 @@ def tunnel_field(t):
     near = np.abs(sd) < 26.0
     X3 = np.broadcast_to(XC[:, :, None], sd.shape)[near]; Y3 = np.broadcast_to(YC[:, :, None], sd.shape)[near]; Z3 = np.broadcast_to(Z, sd.shape)[near]
     nz_ = fbm(X3 / 30.0, Y3 / 30.0, Z3 / 30.0, 3, seed=88) + 0.7 * fbm(X3 / 95.0, Y3 / 95.0, Z3 / 95.0, 2, seed=89)
-    amp = 1.0 + 6.0 * smoothstep(3.0, 24.0, vsel[near])
+    # overhaul 1: rough walls, but no noise on the floor (v < 2) and little on the roof over a standing hull (v > 90: it pulled the roof
+    # down by up to 12-16 u), and the roof and floor plain near the portals
+    v_ = vsel[near]
+    pf = np.broadcast_to(smoothstep(100.0, 220.0, dport)[:, :, None], sd.shape)[near]
+    amp = smoothstep(2.0, 12.0, v_) * (1.0 + 6.0 * smoothstep(3.0, 24.0, v_) * (1.0 - smoothstep(70.0, 90.0, v_)))
+    amp = amp * np.where(v_ > 60.0, 0.35 + 0.65 * pf, 1.0)
     sd[near] += amp * nz_ * (1.0 - wsel[near])
     phi_t = Z - Hc[:, :, None]
     phi = _smax(phi_t, -sd, SN_K)
@@ -857,7 +932,7 @@ def tunnel_field(t):
     for G in G_:
         for q in range(6, len(G['idx']), 13):
             x_, y_ = G['P'][q]
-            if Hm(x_, y_) - (G['f'][q] + TUN_TOP) > 20.0 and math.hypot(x_ - ch[0], y_ - ch[1]) > CH_R: lamps.append((float(x_), float(y_), float(G['f'][q]) + TUN_TOP - 18.0))
+            if Hm(x_, y_) - (G['f'][q] + G['top'][q]) > 20.0 and math.hypot(x_ - ch[0], y_ - ch[1]) > CH_R: lamps.append((float(x_), float(y_), float(G['f'][q]) + float(G['top'][q]) - 18.0))
     t['lamps'] = lamps
     if bad: print('WARNING tunnel mesh: %d non-manifold edges, e.g. at %s' % (len(bad), [tuple(round(float(c)) for c in V[e_[0]]) for e_ in bad[:4]]))
     print('tunnel field: %d x %d x %d samples, %d ambiguous faces fixed, %d terrain cells cut, %d verts, %d faces, %d bad edges' %
@@ -987,30 +1062,30 @@ def tunnels():
     tim = []
     def frame_at(G, s, lag=False):
         p = np.array([np.interp(s, G['cum'], G['P'][:, 0]), np.interp(s, G['cum'], G['P'][:, 1])])
-        F = float(np.interp(s, G['cum'], G['f']))
+        F = float(np.interp(s, G['cum'], G['f'])); ft = _frtop(G, s)                   # overhaul 1: the frame's height follows the grade
         _, _, _, _, dv = _gal_cols(G, np.array([p[0]]), np.array([p[1]])); dv = dv[0]
         nx_, ny_ = -dv[1], dv[0]
         for sg in (-1.0, 1.0):
             cx_, cy_ = p[0] + nx_ * sg * (FR_U - 4.2), p[1] + ny_ * sg * (FR_U - 4.2)       # 4.5-u log: its outer side 0.3 u into the wall
-            tim.append(_log((cx_, cy_, F - 3.0), (cx_ + rng.uniform(-0.6, 0.6), cy_ + rng.uniform(-0.6, 0.6), F + FR_TOP - 8.0), 4.5))
-        tim.append(_beam((p[0], p[1], F + FR_TOP - 4.0), (nx_, ny_), (FR_U + 5.0, 4.5, 4.2)))
-        return p, F, dv
+            tim.append(_log((cx_, cy_, F - 3.0), (cx_ + rng.uniform(-0.6, 0.6), cy_ + rng.uniform(-0.6, 0.6), F + ft - 8.0), 4.5))
+        tim.append(_beam((p[0], p[1], F + ft - 4.0), (nx_, ny_), (FR_U + 5.0, 4.5, 4.2)))
+        return p, F, dv, ft
     for G in G_:
         for s in G['frames']: frame_at(G, s)
     for m in t['mouths']:
         G = G_[m['gi']]; ps = []
         for s in m['frames']: ps.append(frame_at(G, s))
-        for (pa_, Fa, dv), (pb_, Fb, _) in zip(ps[:-1], ps[1:]):                          # lagging between neighbouring frames
+        for (pa_, Fa, dv, ta_), (pb_, Fb, _, tb_) in zip(ps[:-1], ps[1:]):                          # lagging between neighbouring frames
             nx_, ny_ = -dv[1], dv[0]
             for sg in (-1.0, 1.0):
-                for hz in np.arange(10.0, FR_TOP - 12.0, 9.5):
+                for hz in np.arange(10.0, min(ta_, tb_) - 12.0, 9.5):
                     a_ = (pa_[0] + nx_ * sg * (FR_U - 0.6), pa_[1] + ny_ * sg * (FR_U - 0.6), Fa + hz); b_ = (pb_[0] + nx_ * sg * (FR_U - 0.6), pb_[1] + ny_ * sg * (FR_U - 0.6), Fb + hz)
                     mid = ((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2, (a_[2] + b_[2]) / 2 + rng.uniform(-0.6, 0.6))
                     ln = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) / 2 + 3.0
                     bm = P.box((mid[0] - ln, mid[1] - 1.1, mid[2] - 4.2), (mid[0] + ln, mid[1] + 1.1, mid[2] + 4.2), mat=TIMBER)
                     tim.append(P.rotate_z(bm, math.degrees(math.atan2(dv[1], dv[0])), (mid[0], mid[1], 0.0)))
             for off in np.arange(-FR_U + 4.0, FR_U - 3.0, 8.6):                            # roof boards across the caps
-                mid = ((pa_[0] + pb_[0]) / 2 + nx_ * off, (pa_[1] + pb_[1]) / 2 + ny_ * off, (Fa + Fb) / 2 + FR_TOP + 0.6)
+                mid = ((pa_[0] + pb_[0]) / 2 + nx_ * off, (pa_[1] + pb_[1]) / 2 + ny_ * off, (Fa + ta_ + Fb + tb_) / 2 + 0.6)
                 ln = math.hypot(pb_[0] - pa_[0], pb_[1] - pa_[1]) / 2 + 4.0
                 bm = P.box((mid[0] - ln, mid[1] - 4.0, mid[2] - 1.1), (mid[0] + ln, mid[1] + 4.0, mid[2] + 1.1), mat=TIMBER)
                 tim.append(P.rotate_z(bm, math.degrees(math.atan2(dv[1], dv[0])), (mid[0], mid[1], 0.0)))
@@ -1034,17 +1109,19 @@ def tunnels():
     for dx, dy in ((-50, 30), (50, -30)): W.lamp(ch[0] + dx, ch[1] + dy, fch + TUN_CH_H - 16, 620, '255 180 104', 190.0)
     for m in t['mouths']:
         G = G_[m['gi']]; s = m['frames'][-1]
-        W.lamp(float(np.interp(s, G['cum'], G['P'][:, 0])), float(np.interp(s, G['cum'], G['P'][:, 1])), float(np.interp(s, G['cum'], G['f'])) + FR_TOP - 16.0, 300, rng_=150.0)
+        W.lamp(float(np.interp(s, G['cum'], G['P'][:, 0])), float(np.interp(s, G['cum'], G['P'][:, 1])), float(np.interp(s, G['cum'], G['f'])) + _frtop(G, s) - 16.0, 300, rng_=150.0)
     # the chamber: caches, cots, a radio table; placed on the floor (z given: the terrain above is not their ground)
     def tp(name, dx, dy, yaw, n=1):
         x, y = ch[0] + dx, ch[1] + dy
         for k in range(n):
             lo, hi = W.B(S.mv(name))
             if W.prop(name, x, y, fch + k * hi[2], yaw + rng.uniform(-5, 5), check=k == 0, pad=1.0, tag='tunnel') is None: break     # no crate on thin air (playtest 1)
-    for (nm, dx, dy, yaw, n) in (('rocket_crate', -70, 60, 20, 2), ('rocket_crate', -78, 12, 95, 1), ('ammo_crate', 60, 70, 0, 3), ('ammo_crate', 84, 40, 80, 2),
+    # overhaul 1: the west door (gallery 3 comes in at about dy +25) kept clear: the jerry can stood in it (check_play 11: 4.3 u of
+    # clearance over it) and the second rocket crate beside it; the crate is on the stack now, the can by the water jar
+    for (nm, dx, dy, yaw, n) in (('rocket_crate', -55, 60, 0, 3), ('ammo_crate', 60, 70, 0, 3), ('ammo_crate', 84, 40, 80, 2),
                                  ('rice_basket', 20, 88, 0, 1), ('rice_basket', -14, 92, 0, 1), ('water_jar', -88, -30, 0, 1), ('cot', 70, -40, 60, 1),
                                  ('cot', 30, -78, 20, 1), ('plot_table_t', -30, -70, 200, 1), ('radio_prc25', 96, 0, 0, 1), ('rucksack', -50, -40, 0, 1),
-                                 ('ammo_can', 40, 20, 30, 1), ('jerry_can', -96, 30, 0, 1)):
+                                 ('ammo_can', 40, 20, 30, 1), ('jerry_can', -80, -62, 0, 1)):
         tp(nm, dx, dy, yaw, n)
     # ---- the mouths: leash targets, keep-outs; vines and roots hanging over the earth lip above each entrance frame; ferns on the lip;
     # a root tangle half buried in the bigger spoil heap
@@ -1055,7 +1132,7 @@ def tunnels():
         mx_, my_ = float(np.interp(s, G['cum'], G['P'][:, 0])), float(np.interp(s, G['cum'], G['P'][:, 1]))
         ox, oy = -m['dir'][0], -m['dir'][1]
         zl = float(Hm(np.array([mx_ + ox * 2]), np.array([my_ + oy * 2]))[0])
-        if zl - (float(np.interp(s, G['cum'], G['f'])) + FR_TOP) > 6.0:
+        if zl - (float(np.interp(s, G['cum'], G['f'])) + _frtop(G, s)) > 6.0:
             W.prop('vine_drape', mx_ + ox * 1.0, my_ + oy * 1.0, zl - 1.0, math.degrees(math.atan2(oy, ox)) - 90.0, scale=(0.62, 1.0, (zl - float(np.interp(s, G['cum'], G['f'])) - 76.0) / 153.0),
                    solid='0', reg=False, tag='hanging')
         for j in range(5):
@@ -1258,7 +1335,7 @@ def firebase():
     for a in (70.0, 118.0, 200.0, 255.0, 345.0):
         clutter(rng, [('drum_od', 1), ('ammo_crate', 1), ('rucksack', 1), ('jerry_can', 1), ('drum_rust', 1)], *L.pol(c, 940.0, a), 10.0, 90.0)
     clutter(rng, [('ammo_crate', 3), ('rucksack', 4), ('ammo_can', 4), ('radio_prc25', 1)], rx, ry, 150.0, 260.0)
-    W.particle(*L.pol(c, 1000.0, 228.0), z + 40.0, SMOKESTACK)        # the burn barrel behind the latrine
+    # overhaul 1 (FPS, translucent overdraw): no smoke column from the burn barrel behind the latrine (7 always-on smokestacks -> 3)
     # ---- radios at the TOC and the FDC, vehicles parked beside the track (converted models; skipped when not in the addon)
     tx, ty = fb['toc']
     if M.is_ext(M.static('comm_station')):
@@ -1426,12 +1503,68 @@ def flag_site(letter, px, py, pz=None, crate=None, crate_yaw=0.0, yaw=0.0):
     """the flag pole spot (the pole itself is a prop_dynamic made with the entities) and the supply crate kit station"""
     pz = gz(px, py) if pz is None else pz
     W.sites['flagpole'][letter] = (px, py, pz, yaw)
-    W.PL.add(W.PL.footprint(S.mv('flag_pole'), px, py, pz, yaw))
+    # overhaul 1: the 400-u pole. Solid for placement and stand(): the pole, cairn and sandbags (+-24). Its 140-u cloth flies along the
+    # pole's local +x (fixed yaw; the capture poses only move it up and down) at z 280-400: a keep-out strip over the cloth in that height
+    # band, so tree crowns and tall buildings stay out of it and low dressing may stand under it (a +-150 square here cost flag A three
+    # haystacks: W.free tests discs without z)
+    W.PL.add(dict(c=(px, py), h=(24.0, 24.0), a=0.0, z=(pz - 6.0, pz + 400.0), model=S.mv('flag_pole')))
+    a_ = math.radians(yaw)
+    W.PL.add(dict(c=(px + 76.0 * math.cos(a_), py + 76.0 * math.sin(a_)), h=(78.0, 16.0), a=a_, z=(pz + 265.0, pz + 410.0), model='keepout/flag_cloth.vmdl'))
+    # fix pass (16 Dec): the cloth also hangs low. At pose 0 (lowered before every new colour goes up) it spans z +25..+136 over the same
+    # strip, so the same keep-out from the base up to +140; flag A's supply crate stood in it and the lowered cloth ran through the crate
+    W.PL.add(dict(c=(px + 76.0 * math.cos(a_), py + 76.0 * math.sin(a_)), h=(78.0, 16.0), a=a_, z=(pz, pz + 140.0), model='keepout/flag_cloth_low.vmdl'))
     if crate is not None:
         cz = gz(*crate) if len(crate) < 3 else crate[2]
+        cloth_clear(letter, px, py, pz, yaw, crate[0], crate[1], cz, crate_yaw)
         W.prop('supply_crate', crate[0], crate[1], cz, crate_yaw, tag='platform')
         W.sites['kit'][letter] = (crate[0], crate[1], cz)
     for p in L.flag_spawns(letter): W.keep(p[0], p[1], 26.0, z=surf_z(p[0], p[1]), name='spawn')
+
+
+def cloth_clear(letter, px, py, pz, yaw, cx, cy, cz, cyaw, model='supply_crate'):
+    """fix pass (16 Dec): a prop beside a flag pole must not stand in the cloth's fly line at its low poses (the strip +-16 u either side
+    of the pole's +x, 154 u out, z pz+16..pz+140). Raises, so a generator change cannot put it back."""
+    lo, hi = W.B(S.mv(model))
+    def corners(x0, y0, a, xs, ys):
+        c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+        return [(x0 + c * u - s_ * v, y0 + s_ * u + c * v) for u, v in ((xs[0], ys[0]), (xs[1], ys[0]), (xs[1], ys[1]), (xs[0], ys[1]))]
+    P = corners(cx, cy, cyaw, (lo[0], hi[0]), (lo[1], hi[1]))
+    Q = corners(px, py, yaw, (-2.0, 154.0), (-16.0, 16.0))
+    def sep(A, B):
+        for poly in (A, B):
+            for i in range(4):
+                (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % 4]; nx, ny = y1 - y0, x0 - x1
+                a = [nx * x + ny * y for x, y in A]; b = [nx * x + ny * y for x, y in B]
+                if max(a) < min(b) or max(b) < min(a): return True
+        return False
+    if not sep(P, Q) and cz + min(hi[2], 50.0) > pz + 16.0 and cz < pz + 140.0:
+        raise RuntimeError('flag %s: the %s at (%.0f, %.0f) stands in the lowered flag cloth\'s fly line: move it or turn the pole' % (letter, model, cx, cy))
+
+
+ZONE_STEP = 15.0            # degrees between the capture-zone stakes
+
+
+def zone_rings():
+    """overhaul 1: a ring of bamboo stakes with white rags at each flag's capture radius (layout.FLAG_R, which 60_conquest's CONQUEST
+    radius matches), one every ZONE_STEP degrees, so the zone edge reads on the ground the way Day of Defeat's did. A stake that would hit
+    something already placed, stand in water or on a slope over 30 deg is left out (the ring stays readable with gaps). Non-solid,
+    fades with the other low clutter (World.budget)."""
+    rng = np.random.RandomState(4140)
+    for letter, (fx, fy, fz, _) in sorted(W.sites['flagpole'].items()):
+        n = 0
+        for k in range(int(round(360.0 / ZONE_STEP))):
+            a = math.radians(k * ZONE_STEP + rng.uniform(-2.0, 2.0)); r0 = L.FLAG_R + rng.uniform(-6.0, 6.0)
+            yw, pt, rl = math.degrees(a) + 90.0 + rng.uniform(-20, 20), rng.uniform(-6, 6), rng.uniform(-6, 6)
+            for dr in (0.0, -16.0, 16.0, -32.0, 32.0):              # a little in or out where a hut, a wall or the water is in the way
+                x, y = fx + (r0 + dr) * math.cos(a), fy + (r0 + dr) * math.sin(a)
+                if gz(x, y) < L.WATER_Z + 4.0: continue
+                z = surf_z(x, y)
+                # never on a platform (terrace, deck): its recorded top is not the mesh's everywhere (a build with them had five
+                # stakes floating 14-22 u on the temple terraces), nor on a slope over 22 deg
+                if abs(z - gz(x, y)) > 2.0 or float(L.slope(x, y)) > 22.0: continue
+                if W.prop('zone_stake', x, y, z - 6.0, yw, pitch=pt, roll=rl, solid='0', check=True, pad=3.0, tag='stake') is not None:
+                    n += 1; break
+        W.sites.setdefault('zone_stakes', {})[letter] = n
 
 
 def surf_z(x, y):
@@ -1445,7 +1578,8 @@ def surf_z(x, y):
 def paddies():
     rng = np.random.RandomState(4111)
     fx, fy = L.FLAGS[0][2]
-    flag_site('a', fx, fy, crate=(fx + 120.0, fy - 4.0), crate_yaw=0.0)
+    # (fix pass 16 Dec: the crate was at (+120, -4), on the cloth's fly line: the lowered cloth ran through it at every capture)
+    flag_site('a', fx, fy, crate=(fx - 60.0, fy + 90.0), crate_yaw=0.0)
     # the threshing floor (layout.ISLAND): a field hut, haystacks, a cart; 12 Nov review: flag A had 4 pieces of head-height cover
     # 12 Nov review (final): no field hut here. At (fx - 36, fy + 78) its south wall stood 18 u from the pole and, with the stacks and
     # baskets round it, closed the flag in (check_play 1: flag A unreachable). The flag stands in the open middle of the floor.
@@ -1544,7 +1678,7 @@ def bridge():
     # the burnt truck: run off the road south of the ramp (too wide for the deck), clear of the gun pit and the spawns
     tp_ = W.park('truck_us', bx + 330.0, by - half - ramp - 220.0, 62.0, search=320.0, max_slope=10.0)
     if tp_ is not None:
-        W.particle(tp_[0], tp_[1], gz(*tp_) + 70.0, SMOKE_DARK); debris(rng, tp_[0], tp_[1], 150.0, 260.0)
+        debris(rng, tp_[0], tp_[1], 150.0, 260.0)            # overhaul 1: no dark smoke over the burnt truck at the bridge (3 -> 2)
     W.prop('checkpoint', bx, by + half + ramp + 150.0, None, 90.0, fit='min', dz=2.0)        # 12 Nov review: the ramp's blend poked 1.5 u through its floor
     W.sprop('apc', bx - 300.0, by + half + 250.0, None, 35.0, fit='min', check=True)
     W.prop('mines_sign', bx + 130.0, by + half + ramp + 240.0, None, 0.0, check=True)
@@ -1673,7 +1807,7 @@ def village():
             q = W.fit('cook_fire', *local(x, y, yaw, fw_, lt_), rng.uniform(0, 360), search=60.0, step=20.0, pad=8.0, within=(c[0], c[1], 760.0))
             if q is not None:
                 W.particle(q[0], q[1], gz(*q) + 10.0, FIRE); W.sites['fires'].append((q[0], q[1], gz(*q) + 10.0))
-                if nfire == 1: W.particle(q[0], q[1], gz(*q) + 40.0, SMOKESTACK)
+                # overhaul 1: no smokestack over the village cook fire (the burnt hut on the east side keeps its column)
                 clutter(rng, [('water_jar', 1), ('rice_basket', 1), ('log_fallen', 1)], q[0], q[1], 50.0, 90.0)
                 nfire += 1; break
     nh = 0
@@ -2003,7 +2137,8 @@ def crash_site():
     c = L.CRASH; z = gz(*c)
     road = L.ROADS[0][1]
     W.keep_path([road[2], c, road[4]], 72.0, name="road"); W.keep_path([c, L.ROADS[3][1][1]], 50.0, name='road')
-    flag_site('e', c[0] + 60.0, c[1] - 130.0, crate=(c[0] + 190.0, c[1] - 190.0), crate_yaw=60.0)
+    # (fix pass 16 Dec: the crate was at (+190, -190), its corner in the lowered cloth's fly line like flag A's: 40 u further south)
+    flag_site('e', c[0] + 60.0, c[1] - 130.0, crate=(c[0] + 190.0, c[1] - 230.0), crate_yaw=60.0)
     # the C-123: fuselage north of the road, a wing torn off behind it, an engine further along the slide, burning
     fx, fy, fyaw = L.C123                                   # layout flattens the ground under its cargo floor
     W.prop('c123_fuselage', fx, fy, None, fyaw, fit='min')
@@ -2207,11 +2342,24 @@ def roads_and_craters():
     k_ = 0
     for (cx, cy, r, dep) in L.CRATERS:                       # two fresh craters still smoke
         if k_ >= 2 or not L.in_play(cx, cy) or abs(cy - float(L.river_y(cx))) > 2600.0: continue
-        if rng.uniform() < 0.35: W.particle(cx, cy, gz(cx, cy) + 20.0, SMOKESTACK); k_ += 1
+        if rng.uniform() < 0.35: k_ += 1                     # overhaul 1: no smoke from the craters any more (the draw stays: same rng)
     print('roads and craters: %d crater stones' % n)
 
 
 # ================================================================ the jungle
+BAND_FAR = 1500.0
+
+
+def band_dist(X, Y):
+    """overhaul 1: distance from where people walk: roads and trails, the flag zones, the bases, the river banks (negative inside)"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float)
+    rd, hw = L.road_dist(X, Y); d = rd - hw
+    for _, _, (fx, fy) in L.FLAGS: d = np.minimum(d, np.hypot(X - fx, Y - fy) - L.FLAG_R - 300.0)
+    d = np.minimum(d, np.hypot(X - L.CT_BASE[0], Y - L.CT_BASE[1]) - L.CT_FOOT_R)
+    d = np.minimum(d, np.hypot(X - L.T_BASE[0], Y - L.T_BASE[1]) - L.T_FOOT_R)
+    return np.minimum(d, L.water_dist(X, Y) - 200.0)
+
+
 def jungle():
     rng = np.random.RandomState(4131)
     cnt = dict(canopy=0, under=0, fern=0, grass=0, rice=0, palm=0, bamboo=0, small_tree=0, ravine=0)
@@ -2242,17 +2390,30 @@ def jungle():
     fill = 0.30 * (1.0 - L.clearing(X, Y)) * (fbm(X / 700.0, Y / 700.0, 7.7, 2, seed=36) * 0.5 + 0.75)
     p = np.maximum(dens, np.where(inside, fill, 0.0)) * np.where(near_play(X, Y) & inside, 0.95, 0.5)
     ok = (rng.uniform(size=X.shape) < p) & (sl < 30.0) & (Z > L.WATER_Z + 26.0) & (rd > hw + 120.0) & ~L.in_paddies(X, Y)
+    # overhaul 1 (FPS): the stock banyans are 4.6-25 k triangles with ONE LOD (docs/SKYBOX_PERF.md), 8.7 M triangles in all. Away from where
+    # people walk (roads and trails, the flags, the bases, the river) a banyan casts no sun shadow and fades out at 6500-7500 from the
+    # camera (fog is past 70 % there); past the play edge (the skybox's front row carries on beyond) 4 in 10 are left out and the rest
+    # are the small banyans (a medium there grew past the far probe volume's top, check_world 8). A separate rng (4132) thins them, so the jungle's own draws (and every later placement) stay as they were.
+    band = band_dist(X, Y)
+    thin = np.random.RandomState(4132).uniform(size=X.shape)
+    cnt.update(canopy_far=0, canopy_edge_cut=0)
     for i in np.nonzero(ok)[0]:
         u = rng.uniform(); s_ = float(sl[i])
         if u < 0.13 and s_ < 13.0: m = S.BANYAN_L[0]; sc = rng.uniform(0.8, 1.0)
         elif u < 0.62 and s_ < 22.0: m = S.BANYAN_M[rng.randint(3)]; sc = rng.uniform(0.85, 1.2)
         else: m = S.BANYAN_S[rng.randint(2)]; sc = rng.uniform(0.9, 1.35)
+        if not inside[i]:
+            if thin[i] < 0.4: cnt['canopy_edge_cut'] += 1; continue
+            if m not in S.BANYAN_S: m = S.BANYAN_S[int(i) % 2]    # small only, no rng draw (a medium grew past the far probe volume's top)
         tr = S.TRUNK[m]
         if float(Z[i]) < L.WATER_Z + 8.0: continue                 # 12 Nov review: one banyan stood in the river at the temple
         if not W.rotor_ok(m, float(X[i]), float(Y[i]), sc): continue
         sink = 7.0 + math.tan(math.radians(s_)) * tr * sc * 0.6
+        far_ = (not inside[i]) or band[i] > BAND_FAR
+        kw_ = dict(disableshadows='1', fademindist='6500', fademaxdist='7500') if far_ and inside[i] else dict(disableshadows='1') if far_ else {}
         if W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - min(sink, 8.0) if sink <= 8.0 else float(Z[i]) - sink, rng.uniform(0, 360), stock=m, trunk=tr,
-                  check=True, pad=22.0, scale=sc, tag='tree' if sink > 8.0 else None) is not None: cnt['canopy'] += 1
+                  check=True, pad=22.0, scale=sc, tag='tree' if sink > 8.0 else None, **kw_) is not None:
+            cnt['canopy'] += 1; cnt['canopy_far'] += int(far_)
     # ---- palms along the river banks
     for x in np.arange(-5400.0, 4950.0, 150.0):
         for s in (-1, 1):
@@ -2353,13 +2514,19 @@ def jungle():
     if len(idx) > 2300: idx = rng.choice(idx, 2300, replace=False)
     for i in idx:
         if not W.free(float(X[i]), float(Y[i]), 20.0, float(Z[i])): continue
+        # overhaul 1: uniform scales only. A non-uniformly scaled static prop is not instanced (the compile made 1,412 unique fragments of
+        # rs_elephant_grass, 109 MB of the map's 206 MB of vertex data): the 2 - 2.5 x height is baked into two pre-scaled copies
+        # (mv_models.ensure_tall_grass: x 1.7 and x 2.1 in z) and the copy nearest the old height / width ratio is placed at the old
+        # width. The same random draws as before, so nothing else moves.
         if 'grass_tall' in X_ and rng.uniform() < 0.3:        # the converted patch is 48 u high: 2 - 2.5 x makes it elephant grass
             hs = rng.uniform(2.0, 2.5)
-            W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - 4.0, rng.uniform(0, 360), stock=X_['grass_tall'], solid='0', reg=False,
-                   scale=(rng.uniform(1.0, 1.3),) * 2 + (hs,)); cnt['grass'] += 1
+            yaw_ = rng.uniform(0, 360); sxy = rng.uniform(1.0, 1.3)
+            tall = M.tall_grass(hs / sxy)
+            W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - 4.0, yaw_, stock=tall[0] if tall else X_['grass_tall'], solid='0', reg=False,
+                   scale=sxy if tall else (sxy, sxy, hs)); cnt['grass'] += 1
             continue
-        W.prop('elephant_grass_' + 'abc'[rng.randint(3)], float(X[i]), float(Y[i]), float(Z[i]) - 2.0, rng.uniform(0, 360), solid='0', reg=False,
-               scale=(rng.uniform(0.9, 1.3),) * 2 + (rng.uniform(0.9, 1.25),)); cnt['grass'] += 1
+        nm_ = 'elephant_grass_' + 'abc'[rng.randint(3)]; yaw_ = rng.uniform(0, 360); sxy = rng.uniform(0.9, 1.3); sz_ = rng.uniform(0.9, 1.25)
+        W.prop(nm_, float(X[i]), float(Y[i]), float(Z[i]) - 2.0, yaw_, solid='0', reg=False, scale=math.sqrt(sxy * sz_)); cnt['grass'] += 1
     # ---- reeds along both river banks, at the water line (12 Nov review: the banks were bare mud from the gorge to the marsh)
     cnt['reeds'] = 0
     for x in np.arange(-5450.0, L.MARSH_X0, 44.0):
@@ -2401,6 +2568,7 @@ def build(d, group, out, T, karst, clone):
     for kk, (kx, ky, kr, kh, ks) in zip(W.karst, L.KARST):      # 12 Nov review: the towers before anything else (a camp hut stood inside karst 1)
         W.keep_disc(kx, ky, kr * 1.12, z=kk['z0'], name='karst', h=kh + 400.0)
     M.ensure_dyn(out)                                # the prop_dynamic twin of the converted crash hulk
+    M.ensure_tall_grass(out)                         # overhaul 1: pre-scaled elephant grass (uniform scales instance)
     tunnels()
     firebase()
     camp()
@@ -2409,6 +2577,7 @@ def build(d, group, out, T, karst, clone):
     waterfall(); marsh(); karst_dressing()
     roads_and_craters()
     cnt = jungle()
+    zone_rings()                                     # overhaul 1: after the jungle (placed first they cost the flags trunk cover: check_play 3)
     weather()
     n = sum(W.count.values())
     for b in W.big_skips: print('  did not fit: ' + b)

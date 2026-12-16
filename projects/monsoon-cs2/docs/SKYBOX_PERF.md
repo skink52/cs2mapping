@@ -164,6 +164,44 @@ No `DELETED` line, no missing model or material; the only other lines are the us
 Level: **compiled**. Not opened in Hammer, not launched. What to check at the first launch: the skyline from the CT firebase, the
 bridge and a helicopter at the edge (front row thick enough? cards readable as jungle?), FPS and VRAM against the old numbers.
 
+## Main map: the open-valley "vis solution" (overhaul 1, 16 Dec 2026)
+
+AI-generated (Claude) for skink52. Generated offline; **not compiled, not seen in game**.
+
+**Why visibility clusters cannot save this map.** CS2's vis splits the world into clusters and draws only what a cluster can see. That
+works when walls block sight: corridors, rooms, a town. mg_monsoon is one open valley. The only things that block sight are the
+terrain itself (the valley sides and the river bank), the karst towers and the buildings. Props never block vis (a banyan's leaves
+hide a player but not a cluster). From almost any point on the valley floor almost the whole valley floor is visible. The compile also
+hit CS2's cap of 4,096 clusters (152,878 were merged down to it). So vis cannot be tuned into a big FPS win here, and finer hints
+would only cost compile time.
+
+**What does the job instead** (the "vis solution" for an open map), biggest first:
+
+1. **Distance fade** on everything that cannot hide a player at range (`mv_places.World.budget`). Ground cover under 60 u fades out at
+   2,400-3,200 u. Concealing foliage (elephant grass, reeds, bushes, small palms, bamboo) fades at 5,000-6,000, where a standing
+   player is a few pixels inside the fog. Small clutter fades at 2,600-3,200. Trees, buildings, cover and vehicles never fade, so no
+   sightline opens at range that is closed up close (the same rule as mg_trenchwarfare round 2). Banyans more than 1,500 u from every
+   road, trail, flag zone, base and river bank fade at 6,500-7,500. Fade on `prop_static` in CS2 is set by the `fademindist` /
+   `fademaxdist` keys: **whether CS2 honours them on static props needs an in-game check** (`r_drawprops`-style A/B, see below).
+2. **Sun-shadow budget.** Every prop used to cast a sun shadow (6,774 of 6,774). Ground cover, low foliage, small clutter and the
+   far banyans now cast none. Shadow casting is a second draw of the caster, so this halves the cost of those props.
+3. **LODs and instancing.** Instanced props draw once per model per frame, unique ones once each. Non-uniform scale breaks
+   instancing (the stage-3 compile made 1,412 unique `rs_elephant_grass` fragments, 109 MB of vertex data). The tall elephant grass
+   is now two pre-scaled copies placed at a uniform scale, and the other grass is placed at a uniform scale. The stock banyans have
+   one LOD each (4.6-25 k triangles). LOD'd copies were **not** made this pass: the stock models carry no exportable physics, the leaf
+   cards break up under decimation, and the look would change. Thinning and fading them is the lever used instead (see below).
+4. **Vis hints only where people are.** The one `Lower` box over the whole valley (z -120 to 900) is now 32 boxes, each from 96 u
+   under its block's lowest ground to 320 u over its highest (`make_map.py`). This saves compile time and clusters, not frames.
+5. **Translucent overdraw.** Seven always-on smoke columns became three, and the dark smoke at the burnt truck was removed. Rain stays
+   (one 800-u system over each flag and base, where the players are).
+
+Measured offline with `check_world.py --budget` (check 10): see REVIEW_WORLD_1.md "Overhaul 1". It counts LOD0 triangles and is a
+proxy, not frames per second.
+
+**In-game A/B to confirm** (`sv_cheats 1`): `cl_showfps 1` at the CT firebase looking west, on the bridge, and at flag C, then
+`r_drawparticles 0` (particle cost) and `r_shadows 0` (shadow cost). If fading props pop at 2,400 u in the fog, raise `FADE_LOW` in
+`mv_places.py`. If they never fade at all, CS2 ignores the keys and only the shadow and instancing savings are real.
+
 ## Files
 
 - `tools/make_sky.py`: the new tree bands, card heights and tint, palm scale fix, karst back cull, crown line-of-sight test.

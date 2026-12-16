@@ -32,6 +32,12 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
     --nav-plan   check 9 with the NONAV boxes mv_entities.nonav_boxes() would write now instead of the vmap's (before a regenerate)
 10 spawn hull    every teleport destination (base and flag spawns, tunnel portals, board and mount seats): a 32 x 32 x 72 player hull
                  from 0.5 u over its origin touches no terrain, world mesh, player clip, solid prop hull or trunk (playtest 1)
+11 tunnel hull  (overhaul 1, 16 Dec 2026) along every tunnel gallery's centre line (layout.TUNNEL_GALLERIES with the 56-u lead-in cuts,
+                 every 8 u, the chamber left out): a standing 32 x 32 x 72 hull (axis-aligned, as CS2's) on the highest floor under its
+                 3 x 3 footprint must keep >= TUN_CLEAR (76) u to the lowest roof face (earth, timber, clip) over that footprint, and the
+                 earth floor under the centre must be under TUN_SLOPE (42) deg. A standing player on a slope rests on the uphill edge of
+                 his box: a cell-centre test (check 1) misses the lip where the roof starts. Fails on either; steepest footprint face
+                 over 45.6 deg (sv_standable_normal 0.7) is a warning.
 Exit code 1 when a check fails. Numbers go to out/check_play.json (before / after tables in docs/REVIEW_WORLD_*.md).
 """
 import os, sys, json, math, glob, re, time, pickle
@@ -48,7 +54,9 @@ OUT = os.path.normpath(os.path.join(HERE, '..', 'out'))
 ADDON = os.path.join(OUT, 'addon')
 CELL = 16.0
 PADW = 12.0                    # blockers are widened by this (player half width 16, a little slack for doorways)
-STEP, JUMP, BODY0, BODY1 = 18.0, 54.0, 18.5, 68.0
+STEP, JUMP, BODY0, BODY1 = 18.0, 54.0, 18.5, 72.0        # overhaul 1: BODY1 68 -> 72 (CS2's standing hull)
+TUN_CLEAR, TUN_SLOPE, TUN_STEP = 76.0, 42.0, 8.0         # check 11
+STANDABLE = 45.6                                         # check 11 (fix pass 16 Dec): CS2's steepest standable floor, degrees
 SWIM = 40.0                     # water deeper than this over a node: the player swims (check 1's walk graph lets him climb out at the surface)
 LANE_GLIDE = 30.0               # approach lanes: nothing within 40 u of a line rising this steeply from 60 u over the pad
 MOUNT_CONE = 30.0               # CONFIG.MOUNT.CONE in src/00_config.js: a mounted gun traverses this far either side of its rest yaw
@@ -1101,6 +1109,27 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if kcut[cc]: continue
             zs = G.Z[:, cc]; kd = G.kind[:, cc]
             if not (np.isfinite(zs) & ((kd == K_WORLD) | (kd == K_HULL))).any(): open_gap.append(cc)
+        # overhaul 1: the centre of a cell can fall on a near-vertical face (an 8-u step where the tunnel field's ground-collapsed column
+        # meets a field column at a mouth's lip): no up-facing surface there, but the ray goes into the earth, not the void. A cell is
+        # an uncovered hole only when its four quarter points (+-4 u) have no up-facing world / hull face either.
+        if open_gap:
+            Tq = sc['tris']; kq = np.asarray(sc['kinds']); cq = Tq.mean(1)
+            nq = np.cross(Tq[:, 1] - Tq[:, 0], Tq[:, 2] - Tq[:, 0])
+            def _up_at(px, py, near_):
+                for i in near_:
+                    a_, b_, c_ = Tq[i][:, :2]; v0 = b_ - a_; v1 = c_ - a_; v2 = np.array([px, py]) - a_
+                    d_ = v0[0] * v1[1] - v0[1] * v1[0]
+                    if abs(d_) < 1e-9: continue
+                    u_ = (v2[0] * v1[1] - v2[1] * v1[0]) / d_; w_ = (v0[0] * v2[1] - v0[1] * v2[0]) / d_
+                    if u_ >= -1e-6 and w_ >= -1e-6 and u_ + w_ <= 1 + 1e-6: return True
+                return False
+            keep_ = []
+            for cc in open_gap:
+                x, y = cell_xy(cc)
+                near_ = np.nonzero((np.abs(cq[:, 0] - x) < 64) & (np.abs(cq[:, 1] - y) < 64) & ((kq == K_WORLD) | (kq == K_HULL)) &
+                                   (nq[:, 2] > 0.05 * np.linalg.norm(nq, axis=1)))[0]
+                if not any(_up_at(x + dx, y + dy, near_) for dx in (-4.0, 4.0) for dy in (-4.0, 4.0)): keep_.append(cc)
+            open_gap = keep_
         gap_cl = _cluster([cell_xy(cc) for cc in open_gap], 100.0)
         res['8'] = dict(road_max_slope=round(worst_s, 1), road_steep=len(steep), road_cross_fall_max=round(worst_x, 1), road_cross=len(cross), road_detail=len(gul), bridge=bridge,
                         floor_poke=poke, hole_cells=int(len(hole_cells) - kcut.sum()), hole_uncovered=len(open_gap),
@@ -1226,11 +1255,133 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         for s_ in stuck[:20]: print('    %s at %s: %s' % (s_[0], s_[1], ', '.join(s_[2])))
         if stuck: fails.append('spawn hull')
 
+    # ---------------------------------------------------------------- 11 tunnel hull sweep
+    if want(11):
+        r11 = tunnel_sweep(sc)
+        res['11'] = r11
+        print('11 tunnel hull: %d samples on %d galleries (%d under a roof); worst clearance %.1f u (want >= %.0f), steepest centre floor %.1f deg '
+              '(want <= %.0f), steepest footprint face %.1f deg' % (r11['samples'], r11['galleries'], r11['roofed'], r11['min_clear'], TUN_CLEAR,
+                                                                    r11['max_slope'], TUN_SLOPE, r11['max_slope_fp']))
+        for g in r11['per_gallery']:
+            print('    gallery %d (%d u): clearance min %.1f at s %d (%s), centre slope max %.1f at s %d (%s)' % (
+                g['g'], g['len'], g['min_clear'], g['s_clear'], g['at_clear'], g['max_slope'], g['s_slope'], g['at_slope']))
+        for b in r11['bad'][:24]: print('    FAIL gallery %d s %d at (%d, %d, %d): %s' % (b['g'], b['s'], b['x'], b['y'], b['z'], b['why']))
+        if len(r11['bad']) > 24: print('    ... %d more' % (len(r11['bad']) - 24))
+        if r11['bad']: fails.append('tunnel hull')
+        print('    %d samples with a face over %.1f deg under the hull, %d of them a ramp rising over the %.0f-u step' % (
+            r11['steep_fp'], STANDABLE, len(r11['steep_ramps']), STEP))
+        if r11['max_slope_fp'] > STANDABLE: warn.append('tunnel: a floor face under a standing hull is %.1f deg (over the 45.6-deg standable limit) at %s' % (
+            r11['max_slope_fp'], r11['at_slope_fp']))
+
     res['fails'] = fails; res['warnings'] = warn
     for w in warn: print('WARNING ' + w)
     json.dump(res, open(out_json or os.path.join(OUT, 'check_play.json'), 'w'), indent=1, default=lambda o: o.item() if hasattr(o, 'item') else str(o))
-    print('RESULT: %s  (%.0f s)' % ('clean (10 checks)' if not fails else 'FAILED: ' + ', '.join(fails), time.time() - t0))
+    print('RESULT: %s  (%.0f s)' % ('clean (11 checks)' if not fails else 'FAILED: ' + ', '.join(fails), time.time() - t0))
     return 1 if fails else 0
+
+
+def tunnel_galleries():
+    """the gallery centre lines as mv_places.tunnel_plan() lays them out: layout.TUNNEL_GALLERIES, each portal end extended 56 u (the
+    lead-in cut), -> [(polyline (n, 2), is_stub)]"""
+    out = []
+    for gi, g in enumerate(L.TUNNEL_GALLERIES):
+        g = [tuple(map(float, q)) for q in g]
+        for end in (0, -1):
+            if g[end] in [tuple(map(float, p)) for p in L.TUNNEL_PORTALS]:
+                a = np.array(g[end]); b = np.array(g[1] if end == 0 else g[-2]); d = (a - b) / np.linalg.norm(a - b)
+                q = tuple(a + d * 56.0)
+                if end == 0: g.insert(0, q)
+                else: g.append(q)
+        out.append((np.array(g, float), gi == len(L.TUNNEL_GALLERIES) - 1))
+    return out
+
+
+def tunnel_sweep(sc):
+    """check 11: a standing hull along every gallery centre line (see the module doc). The scene's triangles near the tunnels only; up
+    faces are floors, down faces roofs; the timber treads count as floor (steps) but not for the slope."""
+    T_ = sc['tris']; K_ = sc['kinds']; S_ = sc['srcs']
+    G_ = tunnel_galleries()
+    allp = np.concatenate([g for g, _ in G_])
+    lo = allp.min(0) - 120.0; hi = allp.max(0) + 120.0
+    tmin = T_[:, :, :2].min(1); tmax = T_[:, :, :2].max(1)
+    sel = np.nonzero((tmax[:, 0] >= lo[0]) & (tmin[:, 0] <= hi[0]) & (tmax[:, 1] >= lo[1]) & (tmin[:, 1] <= hi[1]) & (K_ != K_WATER))[0]
+    T = T_[sel]; src = S_[sel]
+    timber = np.array([s_ < 0 and 'timber' in sc['meshes'][-1 - int(s_)]['mat'] for s_ in src], bool)
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-9)
+    # a 16-u bucket grid of the triangles' xy boxes
+    C = 16.0; bx0, by0 = lo[0], lo[1]
+    t0 = np.floor((T[:, :, :2].min(1) - (bx0, by0)) / C).astype(int); t1 = np.floor((T[:, :, :2].max(1) - (bx0, by0)) / C).astype(int)
+    buck = defaultdict(list)
+    for k in range(len(T)):
+        for i in range(t0[k, 0], t1[k, 0] + 1):
+            for j in range(t0[k, 1], t1[k, 1] + 1): buck[(i, j)].append(k)
+    buck = {k: np.array(v) for k, v in buck.items()}
+
+    def column(x, y):
+        """[(z, nz, timber)] of every triangle over / under the point"""
+        c = buck.get((int(math.floor((x - bx0) / C)), int(math.floor((y - by0) / C))))
+        if c is None: return np.zeros(0), np.zeros(0), np.zeros(0, bool), np.zeros(0, int)
+        A = T[c, 0]; B = T[c, 1]; Cc = T[c, 2]
+        v0 = B - A; v1 = Cc - A; px = x - A[:, 0]; py = y - A[:, 1]
+        den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+        ok = np.abs(den) > 1e-9; den = np.where(ok, den, 1.0)
+        u = (px * v1[:, 1] - v1[:, 0] * py) / den; w = (v0[:, 0] * py - px * v0[:, 1]) / den
+        ok &= (u >= -1e-6) & (w >= -1e-6) & (u + w <= 1 + 1e-6)
+        z = A[:, 2] + u * v0[:, 2] + w * v1[:, 2]
+        return z[ok], nz[c][ok], timber[c][ok], c[ok]
+    ch = np.array(L.TUNNEL_CHAMBER, float)
+    FP = [(a, b) for a in (-16.0, 0.0, 16.0) for b in (-16.0, 0.0, 16.0)]
+    res = dict(samples=0, galleries=len(G_), roofed=0, min_clear=1e9, max_slope=0.0, max_slope_fp=0.0, at_slope_fp=None, per_gallery=[], bad=[],
+               steep_fp=0, steep_ramps=[])
+    for gi, (poly, stub) in enumerate(G_):
+        seg = np.linalg.norm(np.diff(poly, axis=0), axis=1); cum = np.concatenate([[0.0], np.cumsum(seg)])
+        pg = dict(g=gi, len=int(cum[-1]), min_clear=1e9, s_clear=-1, at_clear='', max_slope=0.0, s_slope=-1, at_slope='')
+        for s in np.arange(4.0, cum[-1] - 3.9, TUN_STEP):
+            k = min(int(np.searchsorted(cum, s, 'right') - 1), len(poly) - 2)
+            p = poly[k] + (poly[k + 1] - poly[k]) * (s - cum[k]) / seg[k]
+            if math.hypot(p[0] - ch[0], p[1] - ch[1]) < L.TUNNEL_CHAMBER_R - 8.0: continue
+            z0, q0, tb0, _ = column(p[0], p[1])
+            up = (q0 > 0.3) & ~tb0
+            if not up.any(): continue
+            zc = float(z0[up].min())                                  # the earth floor: the lowest up face under the centre
+            res['samples'] += 1
+            fl = -1e9; rf = 1e9; steep_fp = 0.0; slope_c = 0.0; fmin = 1e9; steep_n = 0; steep_rise = 0.0
+            for (a, b) in FP:
+                zz, qq, tb, ti = column(p[0] + a, p[1] + b)
+                f_ = (qq > 0.3) & (zz > zc - 30.0) & (zz < zc + 30.0)
+                if not f_.any(): continue
+                fz = float(zz[f_].max()); fl = max(fl, fz); fmin = min(fmin, fz)
+                e_ = f_ & ~tb
+                if e_.any():
+                    ie = np.nonzero(e_)[0][np.argmax(zz[e_])]
+                    ang = math.degrees(math.acos(min(1.0, float(qq[ie]))))
+                    steep_fp = max(steep_fp, ang)
+                    if ang > STANDABLE:
+                        steep_n += 1; tz = T[ti[ie], :, 2]; steep_rise = max(steep_rise, float(tz.max() - tz.min()))
+                    if a == 0.0 and b == 0.0: slope_c = ang
+                r_ = (qq < -0.05) & (zz > fz + 1.0)
+                if r_.any(): rf = min(rf, float(zz[r_].min()))
+            at = '(%d, %d, %d)' % (p[0], p[1], zc)
+            if slope_c > pg['max_slope']: pg.update(max_slope=round(slope_c, 1), s_slope=int(s), at_slope=at)
+            if steep_fp > res['max_slope_fp']: res.update(max_slope_fp=round(steep_fp, 1), at_slope_fp=at)
+            why = []
+            if rf < 1e8:
+                res['roofed'] += 1
+                cl = rf - fl
+                if cl < pg['min_clear']: pg.update(min_clear=round(cl, 1), s_clear=int(s), at_clear=at)
+                if cl < TUN_CLEAR: why.append('clearance %.1f u (roof %.1f over the hull floor %.1f)' % (cl, rf, fl))
+            if slope_c > TUN_SLOPE: why.append('centre floor %.1f deg' % slope_c)
+            # fix pass (16 Dec): a face over the standable limit under the hull is a step when it rises at most STEP top to bottom (the
+            # player steps up it) and an unclimbable ramp when it rises more (he slides back down it): count them, fail the ramps
+            if steep_n:
+                res['steep_fp'] += 1
+                if steep_rise > STEP:
+                    res['steep_ramps'].append(at)
+                    why.append('a %.1f-deg floor face rising %.1f u under the hull (over the %.0f-u step)' % (steep_fp, steep_rise, STEP))
+            if why: res['bad'].append(dict(g=gi, s=int(s), x=round(float(p[0])), y=round(float(p[1])), z=round(zc), why='; '.join(why)))
+        res['per_gallery'].append(pg)
+        res['min_clear'] = min(res['min_clear'], pg['min_clear']); res['max_slope'] = max(res['max_slope'], pg['max_slope'])
+    return res
 
 
 def footing(p):

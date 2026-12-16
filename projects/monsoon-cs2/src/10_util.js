@@ -145,22 +145,29 @@ function keys(pawn) {               // one key per call: masked calls are unconf
 function eyeOf(pawn) { try { const e = pawn.GetEyeAngles(); if (e && Number.isFinite(e.pitch) && Number.isFinite(e.yaw)) return e; } catch (err) {} return { pitch: 0, yaw: 0, roll: 0 }; }
 // what is dealing script damage right now ("" = CS2's own weapons): OnPlayerKill books the kill under it (stats.killsBy)
 let dmgSrc = "";
+// > 0 while the script itself deals damage (hurt / scriptKill): the damage guard lets a seated attacker's damage through only then, so a
+// weapon a seated player holds for show (a gunner's dummy gun, the knife on an emplaced gun) can never hurt anyone (overhaul 1)
+let scriptHurting = 0;
 // a real kill from the script (killfeed, score): let through the damage guard by p.scripted
 function scriptKill(victim, attackerPawn, src) {
   const vp = players.get(slotOfPawn(victim));
   const was = dmgSrc; dmgSrc = src || was || "crash";
   if (vp) vp.scripted = true;
+  scriptHurting++;
   try {
     victim.TakeDamage({ damage: 1000, damageTypes: CSDamageTypes.BLAST, damageFlags: CSDamageFlags.FORCE_DEATH | CSDamageFlags.IGNORE_ARMOR,
                         attacker: attackerPawn || undefined, inflictor: attackerPawn || undefined });
   } catch (e) {}
+  scriptHurting--;
   if (vp) vp.scripted = false;
   dmgSrc = was;
 }
 function hurt(victim, damage, attackerPawn, types, src) {
   if (!(damage >= 1)) return;
   const was = dmgSrc; if (src) dmgSrc = src;
+  scriptHurting++;
   try { victim.TakeDamage({ damage, damageTypes: types || CSDamageTypes.BULLET, attacker: attackerPawn || undefined, inflictor: attackerPawn || undefined }); } catch (e) {}
+  scriptHurting--;
   dmgSrc = was;
 }
 
@@ -181,7 +188,7 @@ function hud() {
   if (!hudEnt) entCache.delete(CONFIG.HUD);
   return hudEnt;
 }
-function hudReady(p) { return !p.bot && TNOW >= p.hudBlockUntil && (p.hudReady || (p.seenAt > 0 && TNOW - p.seenAt >= CONFIG.HUDRUN.READY)); }
+function hudReady(p) { return !p.bot && !p.hudOff && TNOW >= p.hudBlockUntil && (p.hudReady || (p.seenAt > 0 && TNOW - p.seenAt >= CONFIG.HUDRUN.READY)); }
 // the layout for calls to p now, or undefined; a player held back after a failure gets his screen reset (and his cache emptied) first
 function hudFor(p) {
   if (!hudReady(p)) return undefined;
@@ -252,8 +259,17 @@ function hSwap(p, id, group, cls) {   // one class per group (marker positions, 
 function hudReset(p) {
   if (!p.bot) { const h = hudFor(p); if (h) { try { h.ResetForPlayer(p.slot); } catch (e) {} } else p.hudDirty = true; }
   p.hud.clear(); p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0;
+  // overhaul 1 panels: ResetForPlayer took their classes, so their timers go too (announcement, help popup, win screen, sight)
+  p.annUntil = 0; p.helpUntil = 0; p.endOn = false; p.endShown = false; p.sightShown = false; p.sightOn = false;
 }
-function toast(p, text, secs) { if (!p || p.bot) return; hText(p, "mv_toast_text", text); p.toastUntil = TNOW + (secs || 3); }
+// (integration: the timer only runs if the text reached the screen; a toast sent while the client's HUD was not ready, e.g. a slot
+// changing hands in the briefing room, used to show an empty toast once the screen came up: mock churn)
+function toast(p, text, secs) {
+  if (!p || p.bot) return;
+  hText(p, "mv_toast_text", text);
+  if (hudRec(p, "mv_toast_text").t !== String(text === undefined || text === null ? "" : text)) return;
+  p.toastUntil = TNOW + (secs || 3);
+}
 // the event feed (flag taken, helicopter down, gun silenced): the newest line on top, each for FEED.TIME seconds.
 // team = who reads it (0 = everyone); tone "good" / "bad" / "" as that reader sees it. Without the feed panels (HUD additions,
 // docs/SCRIPT.md) the lines marked fallback go to the toast instead and the rest are dropped.
@@ -285,6 +301,72 @@ function info(p, title, lines, foot, secs) {
   p.infoUntil = TNOW + (secs || 10);
 }
 function banner(p, title, sub, secs) { if (p.bot) return; hText(p, "mv_banner_title", title); hText(p, "mv_banner_sub", sub); p.bannerUntil = TNOW + (secs || 5); }
+
+// ------------------------------------------------------------------ HUD API of the hud track (70_hud.js, overhaul 1 contract)
+// announce / helpPopup / drawSight / drawEnd come with the new HUD panels. Until a build has them, these wrappers fall back on the
+// panels every build has (banner, the info card, toasts), so the game flow never depends on the HUD generation it runs with.
+function uiHas(name) {
+  // @ts-ignore (declared by 70_hud.js once the overhaul HUD lands)
+  if (name === "announce") return typeof announce === "function";
+  // @ts-ignore
+  if (name === "helpPopup") return typeof helpPopup === "function";
+  // @ts-ignore
+  if (name === "drawSight") return typeof drawSight === "function";
+  // @ts-ignore
+  if (name === "drawEnd") return typeof drawEnd === "function";
+  return false;
+}
+// a big centre announcement for p (null = every human); kind: cap_t cap_ct lost_t lost_ct round warn info
+function uiAnnounce(p, title, sub, kind, secs) {
+  const s = secs || CONFIG.GAME.ANNOUNCE_SECS;
+  if (uiHas("announce")) {
+    // @ts-ignore
+    try { announce(p, title, sub, kind, s); } catch (e) { logErr("announce", e); }
+    return;
+  }
+  // (only to a screen that is up: a banner timed for a screen still loading would show empty when it arrives)
+  if (p) { if (!p.bot && hudReady(p)) banner(p, title, sub, s); return; }
+  for (const q of players.values()) if (!q.bot && hudReady(q)) banner(q, title, sub, s);
+}
+// the small help / controls popup (<= 5 lines of <= 34 characters)
+function uiHelp(p, title, lines, footer, secs) {
+  if (p.bot || !hudReady(p)) return;
+  if (uiHas("helpPopup")) {
+    // @ts-ignore
+    try { helpPopup(p, title, lines, footer, secs); return; } catch (e) { logErr("helpPopup", e); }
+  }
+  info(p, title, lines, footer, secs);
+}
+// the shared gun sight (xhair off / show / hot / limit, the camera pose it is projected from, the pips); p.sightOn remembers it is up
+function uiSight(p, s) {
+  if (p.bot) return;
+  const off = !s || s.xhair === "off";
+  if (off && !p.sightOn) return;
+  p.sightOn = !off;
+  if (!uiHas("drawSight")) return;
+  // @ts-ignore
+  try { drawSight(p, off ? { xhair: "off", pips: {} } : s); } catch (e) { logErr("drawSight", e); }
+}
+// the win screen (data: see endData in 60_conquest.js); without it the old banner
+function uiEnd(p, data) {
+  if (p.bot) return;
+  if (uiHas("drawEnd")) {
+    // @ts-ignore
+    try { drawEnd(p, data); return; } catch (e) { logErr("drawEnd", e); }
+  }
+  if (!p.endShown && hudReady(p)) { p.endShown = true; banner(p, data.title, data.sub, Math.max(1, CONFIG.CONQUEST.END_DELAY - (TNOW - game.overAt))); }
+}
+// round stings (contract: point_soundevent mv_snd_<event>; or a round-robin pair _a / _b, so a repeat does not cut the last one off).
+// Missing emitters are skipped (looked up once a round: the entity cache remembers the miss).
+const stingRR = new Map();
+function sting(event, delay) {
+  if (!CONFIG.GAME.STINGS) return;
+  const base = "mv_snd_" + event.replace(/^mv\./, "").replace(/\./g, "_");
+  if (fire(base, "StartSound", undefined, delay)) return;
+  if (!ent(base + "_a")) return;
+  const k = (stingRR.get(base) || 0) + 1; stingRR.set(base, k);
+  if (!fire(base + (k % 2 ? "_a" : "_b"), "StartSound", undefined, delay)) fire(base + "_a", "StartSound", undefined, delay);
+}
 
 // ------------------------------------------------------------------ world queries
 let hitIgnore = [];                              // every helicopter, rotor and wreck prop: world traces look through them

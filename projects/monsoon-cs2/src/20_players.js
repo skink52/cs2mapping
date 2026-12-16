@@ -17,7 +17,11 @@ function P(slot) {
           // requisition and the armory (25_weapons): points, this round's unlocks, damage taken per enemy (assists), the card, grenades held
           name: "", rq: 0, unlocks: new Set(), dmgBy: new Map(), rqGain: 0, rqGainUntil: 0, rqDrawAt: 0, armory: false, armSel: 0, nadesHeld: [], stowed: false,
           // bots
-          aiRole: "", aiGun: null, goal: "", leashAt: 0, leashPos: null, leashMoved: 0, lastCombat: -99, deployedAt: 0 };
+          aiRole: "", aiGun: null, goal: "", leashAt: 0, leashPos: null, leashMoved: 0, lastCombat: -99, deployedAt: 0,
+          // overhaul 1: class (CONFIG.GAME.CLASSES; clsPick = chosen in the briefing room, so it carries its grant), the unlocks a class
+          // granted (not bought), this round's kills / captures / defences / deaths (win screen), the MG bipod, the gun sight, render alpha
+          cls: "rifleman", clsPick: false, granted: new Set(), rk: 0, caps: 0, defs: 0, rdeaths: 0, bipod: false, bipodT: 0, sightOn: false,
+          endShown: false, tint: 255, lobbyAt: 0, helpChatAt: -99, hintAt: 0, rtoToastAt: -99 };
     players.set(slot, p);
   }
   return p;
@@ -167,6 +171,64 @@ function unseat(p, pawn, why) {
   dropCarry(p);
 }
 
+// ------------------------------------------------------------------ classes (overhaul 1: Day of Defeat style, CONFIG.GAME.CLASSES)
+// A class is a kit plus, for ASSAULT and SNIPER, the upgrade that kit needs, granted free while the player is that class (the REQ armory
+// still sells every upgrade). The kit commands and the racks still work: they set the class the kit belongs to. Picked in the briefing
+// room with MOUSE1 / MOUSE2; the grant and the kit are issued at the deploy.
+function classOf(c) { return CONFIG.GAME.CLASSES[c] || CONFIG.GAME.CLASSES.rifleman; }
+function classLabel(p) { return classOf(p.cls).label; }
+function classOfKit(kit, cur) {
+  if (kit === "rifle" || kit === "marksman") return cur === "rto" ? "rto" : "rifleman";
+  if (kit === "mg") return "support";
+  if (kit === "at") return "at";
+  if (kit === "carbine" || kit === "shotgun") return "assault";
+  if (kit === "sniper") return "sniper";
+  return "rifleman";
+}
+function classLimit(team, c) {
+  const C = classOf(c), n = teamCount(team);
+  if (C.per) return Math.max(1, Math.floor(n / C.per));
+  if (C.share) return Math.max(1, Math.floor(n * C.share));
+  return kitLimit(team, C.kit);
+}
+function classFree(p, c) { return teamCount(p.team, (q) => q !== p && q.cls === c && q.role === "infantry" && !q.afk) < classLimit(p.team, c); }
+// MOUSE1 / MOUSE2 in the briefing room: the next / previous class with room on this side
+function pickClass(p, dir) {
+  const order = CONFIG.GAME.CLASS_ORDER, n = order.length, i = Math.max(0, order.indexOf(p.cls));
+  for (let k = 1; k < n; k++) {
+    const c = order[((i + dir * k) % n + n) % n];
+    if (!classFree(p, c)) continue;
+    const C = classOf(c);
+    p.cls = c; p.clsPick = true; p.kitNext = C.kit === p.kit ? "" : C.kit;
+    toast(p, "CLASS: " + C.label + " - " + (CONFIG.KITS[C.kit] ? CONFIG.KITS[C.kit].name[p.team] || "" : "") + "  (" + C.duty + ")", 3);
+    return true;
+  }
+  toast(p, "Every other class is full on your side", 2);
+  return false;
+}
+// at the deploy: a grant the class no longer has goes back, the picked class's grant comes in, and its kit is asked for
+function applyClass(p) {
+  if (p.role !== "infantry") return;
+  // the class limit is checked again here (fix pass 16 Dec: it was checked only at the pick, so a team switch or a slot freed and
+  // re-taken could put a third SNIPER on a side allowed two)
+  if (p.clsPick && p.cls !== "rifleman" && !classFree(p, p.cls)) {
+    if (!p.bot) toast(p, classOf(p.cls).label + " is full on your side: RIFLEMAN", 3);
+    p.cls = "rifleman"; p.clsPick = false; stats.classDenied = (stats.classDenied || 0) + 1;
+    if (p.kitNext && p.kitNext !== "rifle") p.kitNext = "rifle";
+    if (p.kit !== "rifle" && classOfKit(p.kit, "rifleman") !== "rifleman") p.kitNext = "rifle";
+  }
+  const C = classOf(p.cls);
+  for (const id of [...p.granted]) if (id !== C.grant || !p.clsPick) { p.granted.delete(id); p.unlocks.delete(id); }
+  if (p.clsPick && C.grant && !p.unlocks.has(C.grant) && CONFIG.UNLOCKS[C.grant]) { p.unlocks.add(C.grant); p.granted.add(C.grant); }
+  if (p.clsPick && p.kit !== C.kit && !p.kitNext) p.kitNext = C.kit;
+}
+// the render alpha of a pawn: 254 = drawn for everyone but not as the local first-person body (cs2-gotchas), 0 = hidden, 255 = normal
+function setTint(p, pawn, a) {
+  if (!pawn || p.tint === a) return;
+  try { pawn.SetColor({ r: 255, g: 255, b: 255, a }); } catch (e) {}
+  p.tint = a;
+}
+
 // ------------------------------------------------------------------ kits
 function kitLimit(team, kit) {
   const K = CONFIG.KITS[kit]; if (!K) return 0;
@@ -191,6 +253,10 @@ function settleKit(p) {
     if (w === "mg" && kitFree(p, w)) p.kit = w;
     if (w === "at" && kitFree(p, w) && teamCount(p.team, (q) => q.bot && q !== p && q.kit === "at") < CONFIG.AI.AT_BOTS) p.kit = w;
   }
+  if (p.bot) {                                 // bots wear the class of their kit; some riflemen carry the radio (RTO)
+    p.cls = classOfKit(p.kit, p.cls);
+    if (p.cls === "rifleman" && ((p.slot * 37) % 100) / 100 < CONFIG.GAME.BOT_RTO && classFree(p, "rto")) p.cls = "rto";
+  }
   if (p.kitNext) { if (kitAllowed(p, p.kitNext, false)) p.kit = p.kitNext; p.kitNext = ""; }
   if (!CONFIG.KITS[p.kit] || !kitOpen(p, p.kit) || (p.kit !== "rifle" && p.role === "infantry" && !kitFree(p, p.kit))) { p.kit = "rifle"; stats.kitDenied++; }
 }
@@ -201,7 +267,14 @@ function setKit(p, pawn, kit, atFlag) {
     toast(p, !K ? "No such kit" : id && !p.unlocks.has(id) ? K.label + " is an upgrade: !armory " + id + " (" + CONFIG.UNLOCKS[id].cost + " REQ)" : K.label + ": all issued (" + kitLimit(p.team, kit) + " per team)", 3);
     return false;
   }
+  const nc = classOfKit(kit, p.cls);                // a kit command or a rack sets the class the kit belongs to
+  if (nc !== p.cls && classOf(nc).per && !classFree(p, nc)) {      // (fix pass 16 Dec: a kept grant let a rack hand out a full class)
+    stats.kitDenied++; stats.classDenied = (stats.classDenied || 0) + 1;
+    toast(p, classOf(nc).label + ": the class is full on your side (" + classLimit(p.team, nc) + ")", 3);
+    return false;
+  }
   p.kit = kit; p.kitNext = "";
+  if (nc !== p.cls) { p.cls = nc; p.clsPick = !!classOf(nc).grant && p.granted.has(classOf(nc).grant); }
   if (pawn && pawn.IsAlive() && p.deployed && p.role === "infantry" && !p.heli && p.mount < 0 && !p.board) equip(p, pawn, true);
   toast(p, CONFIG.KITS[kit].label + " - " + CONFIG.KITS[kit].name[p.team], 3);
   return true;
@@ -233,7 +306,7 @@ function equip(p, pawn, fresh, deployIssue) {
     else { give(pawn, CONFIG.KITS[kit].weapon[team], true); if (kit === "at") p.atGiveAt = 0; }
   }
   if (p.role === "infantry") {
-    if (deployIssue) givePerks(p, pawn);
+    if (deployIssue) { givePerks(p, pawn); if (classOf(p.cls).smoke) give(pawn, "weapon_smokegrenade", false); }     // the class's smoke (ASSAULT, RTO marker)
     else for (const c of p.nadesHeld) give(pawn, c, false);
   }
   p.nadesHeld = [];
@@ -305,6 +378,7 @@ function sanitise(p, pawn) {
   try { pawn.SetModelScale(1); pawn.SetMoveType(CSMoveType.WALK); } catch (e) {}
   try { const cam = typeof pawn.GetCustomCamera === "function" ? pawn.GetCustomCamera() : undefined; if (cam) cam.SetMode(CustomCameraMode.DISABLED); } catch (e) {}
   p.hidden = false; p.moveNone = false;
+  if (p.tint !== 255) { p.tint = -1; setTint(p, pawn, 255); }
 }
 // a seated pawn rides inside the model: shrink it rather than touching its render mode (mg_trenchwarfare)
 function hidePawn(p, pawn, hide) {
@@ -357,7 +431,7 @@ function flagOpen(f, team) { return !!f && f.owner === team && !(f.n[otherTeam(t
 function spawnChoices(p) {
   const out = ["base"];
   for (const f of flags) if (flagOpen(f, p.team)) out.push(f.id);
-  if ((helis[p.team] || []).some((h) => h.state === "parked" && h.ent && freeSeat(h, false) >= 0 && h.seats[0].slot >= 0)) out.push("heli");
+  if ((helis[p.team] || []).some((h) => h.state === "parked" && !h.engineOut && h.ent && freeSeat(h, false) >= 0 && h.seats[0].slot >= 0)) out.push("heli");
   return out;
 }
 function spawnLabel(sel) {
@@ -382,7 +456,8 @@ function place(pawn, dest, lift) {
 function deploy(p, pawn) {
   const team = pawn.GetTeamNumber();
   unseat(p, pawn, "deploy");
-  freeze(p, pawn, false); hidePawn(p, pawn, false);
+  freeze(p, pawn, false); hidePawn(p, pawn, false); setTint(p, pawn, 255);
+  applyClass(p);
   settleKit(p);
   botBuy(p, pawn);
   p.stowed = false; p.nadesHeld = []; p.dmgBy.clear(); closeArmory(p);
@@ -404,13 +479,18 @@ function deploy(p, pawn) {
     sub = h.state === "dead" ? "Your helicopter is being replaced - wait at the pad." : "SPACE up, CTRL down, mouse turns, WASD moves. E gets out when landed.";
   } else {
     if (!p.bot && p.spawnSel === "heli") {
-      const h = (helis[team] || []).find((x) => x.state === "parked" && x.ent && freeSeat(x, false) >= 0 && x.seats[0].slot >= 0);
+      const h = (helis[team] || []).find((x) => x.state === "parked" && !x.engineOut && x.ent && freeSeat(x, false) >= 0 && x.seats[0].slot >= 0);
       if (h) { place(pawn, { pos: h.pad.pos, ang: { pitch: 0, yaw: h.pad.yaw, roll: 0 } }, 8); if (enterHeli(p, pawn, h, freeSeat(h, false))) stats.spawnAboard++; }
       else place(pawn, leastCrowded(points.spawn[team], team));
     } else place(pawn, spawnPoint(p, team));
-    sub = CONFIG.KITS[p.kit].name[team] + ". Take flags. Hold E on far ground to call artillery. E at a helicopter to ride.";
+    sub = CONFIG.KITS[p.kit].name[team] + ". " + classOf(p.cls).duty + ". E at a helicopter to ride.";
   }
-  if (!p.bot) banner(p, ROLE_NAME[p.role] + (p.role === "infantry" ? " - " + CONFIG.KITS[p.kit].label : ""), sub, 6);
-  // the first deploy: say once in chat where the commands are (playtest 1: nothing said so, and !help showed only a HUD card)
-  if (!p.bot && p.hints === 0) { p.hints = 1; sayLater("[mv] " + nameOf(p.slot) + ": type !help for the commands, !controls for the keys. Take flags by standing at the pole."); }
+  if (!p.bot) banner(p, ROLE_NAME[p.role] + (p.role === "infantry" ? " - " + classLabel(p) : ""), sub, 6);
+  // the first deploy: where the commands are. A toast on his own screen (overhaul 1: it was a server-wide chat line per player); chat
+  // only when his HUD is not up, and then once
+  if (!p.bot && p.hints === 0) {
+    p.hints = 1;
+    if (hudReady(p)) p.hintAt = TNOW + 6.2;      // after the deploy banner (90_main shows it)
+    else sayLater("[mv] " + nameOf(p.slot) + ": type !help for the commands, !controls for the keys. Take flags by standing at the pole.");
+  }
 }

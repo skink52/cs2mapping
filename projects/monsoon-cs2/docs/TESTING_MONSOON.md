@@ -4,6 +4,8 @@ Each line says what to do and what to expect. **Only report what fails** (what y
 anything you don't mention counts as passed. Version under test (playtest 2): **mv-0.7 (13 Nov 2026, playtest 1 batch G: era
 weapons, requisition, armory)**, map build stage 5 (the playtest 1 fixes; nav areas in docs/BUILD_LOG_1.md "Stage 5") and the 3D
 skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playtest 2 checklist" below.
+**Playtest 3 (overhaul 1, mv-0.8, 16 Dec 2026): start with "Playtest 3 checklist" below; the rest of this page still applies (the
+helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -17,6 +19,114 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 3 checklist (overhaul 1, mv-0.8, 16 Dec 2026)
+
+What changed and why: [OVERHAUL_1.md](OVERHAUL_1.md). Before you start, check three things:
+- `version` in the console says **mv-0.8**.
+- The compile list in OVERHAUL_1.md is all compiled.
+- The console is logged to a file, for example with `-condebug` or `con_logfile`: playtest 2's Panorama error left no log on disk.
+
+Report only what fails.
+
+**1. Load (alone, `map mg_monsoon`)**
+- [ ] The client console shows no Panorama css or layout error at map load, and every HUD panel appears. If there is an error, copy its
+  exact text into the report (the fix pass could not see it; `!nohud` is the stop-gap).
+- [ ] Prep: everyone is held in the briefing room for 10 s (later rounds 15 s). Check:
+  - The ROUND n announcement and the briefing countdown "ASSAULT IN n" are shown.
+  - MOUSE1 / MOUSE2 cycle the class; R cycles the deploy point.
+  - At the end: "ASSAULT BEGINS" with the two sides' calls (US bugle / PAVN horn) about 3 s apart, not over each other (the order
+    alternates by round), and everyone deploys at once.
+
+**2. Objectives and rounds**
+- [ ] The objective strip is always up: letters, names, rings filling in the capturing side's colour, the phase and clock tab, and the
+  YOU caret under your side.
+- [ ] Alone at Bridge or Temple with 6+ infantry a side: the strip shows BLOCKED 1/2 and the prompt "NEEDS 2 MEN".
+- [ ] With a second man the flag captures. An enemy inside makes it CONTESTED and freezes the bar.
+- [ ] CAPTURED / LOST announcements pop (and replay on back-to-back captures). The US and PAVN capture calls sound clearly different and
+  are heard map-wide. No capture line in chat.
+- [ ] The new 400-u pole and cloth read from across the valley. The US and NLF skins match the owner. The cloth climbs smoothly and
+  clips nothing.
+- [ ] The zone stakes read as the capture edge at A, B and E. At C and D (5 and 2 stakes) stepping into the circle shows the toast
+  "IN THE ZONE: D TEMPLE (2 men take it)" once: is that enough, or do the terraces need stakes or a rope?
+- [ ] Capture flag A and E: the cloth comes down to its low pose and goes up again without passing through the supply crate.
+- [ ] `!nohud` sends help and capture lines to chat, `!hud` brings the HUD back.
+- [ ] Die: the briefing card says "REINFORCEMENTS IN n". Teammates killed close together deploy together; waves come 6-10 s apart.
+- [ ] Round end (`mp_restartgame` or run the tickets out):
+  - VICTORY / DEFEAT with tickets, flags, a top-5 list and your own line.
+  - The screen stays up beside CS2's round-end panel until the new round, then ROUND 2 starts in prep.
+  - Spectators: an announcement or the help popup goes away on its own.
+
+**3. Help and chat**
+- [ ] `!help`, `!help 2`, `!help 3`: a small popup with 5 lines, which times out. Nothing goes to chat. `!controls` works on foot and in
+  a seat. `!pos` shows as a toast.
+
+**4. Helicopters, pilot (`!air`)**
+- [ ] The cockpit view is the default. Check the eye point:
+  - Mi-8 (178, 22, 118); Apache (58.6, 0, 110.5).
+  - No clipping into the cabin; the canopy and frame are not cut by the near clip.
+  - The view is smooth while moving.
+  - F switches to chase and back.
+- [ ] Helmet sight:
+  - Cockpit view: the world stays level on screen (the camera cannot roll) and the canopy tilts around it. Is that acceptable? The
+    ladder stays level with the view; the bank scale's pointer at the top shows the bank. Chase view: the ladder rolls with the airframe.
+  - No jump of the ladder or the attitude ball when rolling through inverted or past 180°.
+  - IAS, ALT, VSI, the TQ / NR / COL bars and the slip ball read sensibly.
+  - It is legible over bright sky and dark jungle.
+  - The warning lamps blink (OVERTORQUE, LOW RPM, VRS, PULL UP).
+- [ ] Flight feel. SPACE / CTRL hold the collective where you leave it; W / S / A / D are rate cyclic with SAS; the mouse acts as the
+  pedals; SHIFT is free look; SHIFT + SPACE / CTRL is fine control. Above ETL, tap W to about 15° nose down and let go: the nose
+  should stay there (trim) for a steady cruise. Report on:
+  - Lift-off at about 55-70 % collective.
+  - Top speed.
+  - The landing window: sink under 200 u/s, speed under 150, tilt under 12°.
+- [ ] R hover hold: holds position and height; WASD cancels it; CTRL under hold lets you down gently.
+- [ ] Engine out, pilot gone (bail out at height): the autopilot keeps the collective down and cushions; nobody can board the wreck.
+- [ ] Engine out (let the airframe be shot to 0 at height): collective down, flare and cushion. A touchdown under about 360 u/s sink is
+  survivable. The crew is put out and the airframe scuttled about 12 s later; the kill goes to the last hitter. Is it learnable?
+- [ ] Mi-8 slick nose gun slews ±25° / +10° / −40°. A target 30° below and 15° left of the nose can be hit.
+- [ ] Gun pip, rocket CCIP, flight-path marker and bore mark sit on the target, at 16:9 and 4:3. The edge arrows point the right way.
+
+**5. Helicopters, door gunner**
+- [ ] The camera is behind the door gun: Mi-8 (119, 24, 76), Apache front seat (114, 0, 92).
+- [ ] You hold an empty RPD (T) or M249 (CT): it shows in first person, with no dry-fire sound spam. It is gone after `!swap` to a
+  rider seat and after getting out.
+- [ ] Rounds land on the reticle. The reticle shows `limit` at the arc edge and `hot` on overheat or reload.
+- [ ] Swinging the knife or the dummy gun from a seat does no damage.
+- [ ] Press MOUSE1 with the held gun (0 rounds): if CS2 switches to the knife, the gun comes back within about 0.2 s. Press G: the gun
+  is not dropped for others to pick up (a new one comes back). If no held gun shows at all under the camera, say whether the door-gun
+  prop in front of the camera is enough.
+
+**6. Emplaced guns (M2, DShK, quad .50)**
+- [ ] You stand at the grips on the ground, not floating or sunk, and walk round behind the gun as it traverses. Next to a wall or
+  sandbags you stop where the wall is (no clipping into it) and the gun still turns. On E you are put back at the seat spot.
+- [ ] Other players see an M2 or DShK gunner. You do not see your own body in the sight camera. The quad .50 gunner is invisible and
+  holds only the knife.
+- [ ] Reticle and bore pip: the impacts agree with the screen centre inside the cone. The reticle shows `limit` past the arc. No
+  near-plane clipping into the receiver at 42-46 u back.
+
+**7. Classes**
+- [ ] SUPPORT: crouched and still with the M60 / RPD shows DEPLOYED; MG damage to enemies is ×1.2.
+- [ ] ASSAULT and SNIPER get their granted weapon within the class limits (1 per 4, 1 per 8). With the class full, a man who picked it
+  earlier is put back to RIFLEMAN at deploy, and a rack refuses the kit. After a team switch you start as RIFLEMAN.
+- [ ] RTO and AT work as before.
+
+**8. World and FPS**
+- [ ] The tunnels near the T camp:
+  - Walk in and out of all three mouths, standing and crouched.
+  - Go through J1 and the cross-cut, and into the chamber's west door.
+  - Nothing should catch your head and no slope should slide you back.
+- [ ] Fades: ferns and low grass go at 2,400-3,200 u in the fog; elephant grass, reeds and bushes only at 8,500-9,000 (fix pass: a
+  man hiding in them must stay hidden from a door gunner or a scope); far banyans fade at 6,500-7,500. Say whether anything pops, or whether
+  nothing fades at all, which would mean CS2 ignores the keys.
+- [ ] FPS against playtest 2, in these places:
+  - The CT firebase looking west.
+  - The bridge.
+  - Flag C.
+  - Also with `r_drawparticles 0` and `r_shadows 0`.
+- [ ] Elephant grass (t17 / t21 copies) looks the same as before: height and lighting.
+- [ ] 64 players (or `!bots` to fill): no packed-entity overflow on the HUD layout entity. The perf log line shows the HUD calls per
+  tick.
 
 ## Playtest 2 checklist (the playtest 1 fixes, 13 Nov 2026)
 
@@ -210,6 +320,9 @@ Map (world passes 2 and 3, compiled, never looked at):
 - [ ] Map edge: walk into the jungle at the edge. Expect an invisible wall before the terrain ends, never a fall out of the world.
 
 ## E. Helicopters (`!air`, wait for the next deploy, or respawn)
+
+Overhaul 1: the keys below are the `arcade` model's. The default is now the simulator ([HELI_SIM.md](HELI_SIM.md)); Playtest 3
+section 4 covers it.
 
 Do the CT Apache first, then switch team and do the T Mi-8.
 

@@ -78,7 +78,7 @@ function tickDirector() {
         const own = ownHeli(q);
         if (own && own.state !== "dead" && own.state !== "crashing") continue;
         if (q.heli) continue;                                  // still aboard the one going down
-        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.state === "parked" && h.seats[0].slot < 0 && dist2(h.pos, h.pad.pos) < CONFIG.HELI.PAD_RADIUS);
+        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.state === "parked" && !h.engineOut && h.seats[0].slot < 0 && dist2(h.pos, h.pad.pos) < CONFIG.HELI.PAD_RADIUS);
         const h = list.find((x) => x.M.ROCKETS > 0) || list[0];
         if (!h) continue;
         if (own) own.owner = -1;
@@ -117,7 +117,7 @@ function aiStart(q) { const r = rosterAt[q.slot]; if (r && r.alive && q.deployed
 function aiSeatTry(p, pawn) {
   if (p.aiRole === "pilot") {
     const h = ownHeli(p);
-    if (!h || h.state !== "parked" || h.seats[0].slot >= 0) return false;
+    if (!h || h.state !== "parked" || h.engineOut || h.seats[0].slot >= 0) return false;
     if (!enterHeli(p, pawn, h, 0)) return false;
     h.ai = { state: "pad", since: TNOW, think: 0, goal: v3(h.pos.x, h.pos.y, h.pos.z), wp: "", target: null, reactAt: 0, rocketsAt: 0, attackAt: 0, nextStrafe: TNOW + 10,
              release: false, quit: false, blocked: 0, land: false, yawGoal: h.yaw, alt: CONFIG.AI.CRUISE };
@@ -127,7 +127,7 @@ function aiSeatTry(p, pawn) {
     const g = p.aiGun;
     if (g.heli) {
       const h = g.heli, gi = h.seats.findIndex((s) => s.kind === "gunner");
-      if (h.state !== "parked" || h.owner < 0 || gi < 0 || h.seats[gi].slot >= 0) return false;
+      if (h.state !== "parked" || h.engineOut || h.owner < 0 || gi < 0 || h.seats[gi].slot >= 0) return false;
       return enterHeli(p, pawn, h, gi);
     }
     if (g.mount) return g.mount.user < 0 ? takeMount(p, pawn, g.mount) : false;
@@ -223,7 +223,10 @@ function botGoal(p, team) {
   }
   let best = null, bs = -1e9;
   for (const f of flags) {
-    const s = pl.w[f.id] / sum * n - sent[f.id] + Math.random() * 0.3;
+    // a flag that needs more than one man (CONFIG.GAME.FLAGS, overhaul 1): a lone bot sent to take it can't move the bar, so the
+    // next one joins him first
+    const short = f.owner !== team && sent[f.id] > 0 && sent[f.id] < (f.need || 1) ? 1 : 0;
+    const s = pl.w[f.id] / sum * n - sent[f.id] + short + Math.random() * 0.3;
     if (s > bs) { bs = s; best = f; }
   }
   return best;

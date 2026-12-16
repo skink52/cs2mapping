@@ -450,30 +450,112 @@ def vine_drape(lod=0, seed=29, W=96.0, H=160.0, depth=14.0):
 
 # ---------------------------------------------------------------- flag pole, supply crates
 FLAG_COL = dict(n=(0.86, 0.85, 0.80), t=(0.70, 0.09, 0.07), ct=(0.10, 0.22, 0.56))
+# overhaul 1 (16 Dec 2026, skink52: "DoD-style flags, obvious progression"): a 400-u timber pole with a 140 x 90 flag that reads from
+# across the valley, in each side's own era flag: CT the US flag (13 stripes, 50 stars: the 1960 flag flown in 1968), T the NLF / PAVN
+# field flag (red over blue, gold star). Neutral is plain faded cotton. tools/mv_flag_anim.py reads these numbers (cloth z range, TRAVEL).
+POLE_H, FLAG_W, FLAG_H, FLAG_Z0 = 400.0, 140.0, 90.0, 300.0
+US_RED, US_WHITE, US_BLUE = (0.58, 0.10, 0.12), (0.90, 0.88, 0.82), (0.11, 0.15, 0.34)
+NLF_RED, NLF_BLUE, NLF_GOLD = (0.74, 0.10, 0.08), (0.12, 0.34, 0.68), (0.97, 0.80, 0.16)
+
+
+def _star5(px, py, r, rf=0.382):
+    """signed distance to a five-pointed star (point up) of outer radius r (Inigo Quilez's sdStar5), arrays"""
+    k1 = np.array([0.809016994375, -0.587785252292]); k2 = np.array([-k1[0], k1[1]])
+    p = np.stack([np.abs(px), py], -1).astype(float)
+    p = p - 2.0 * np.maximum(p @ k1, 0.0)[..., None] * k1
+    p = p - 2.0 * np.maximum(p @ k2, 0.0)[..., None] * k2
+    p[..., 0] = np.abs(p[..., 0]); p[..., 1] -= r
+    ba = rf * np.array([-k1[1], k1[0]]) - np.array([0.0, 1.0])
+    h = np.clip((p @ ba) / (ba @ ba), 0.0, r)
+    q = p - ba * h[..., None]
+    return np.linalg.norm(q, axis=-1) * np.sign(p[..., 1] * ba[0] - p[..., 0] * ba[1])
+
+
+def flag_pattern(u, v, team):
+    """the flag's printed colour at chart (u hoist->fly, v foot->head), 0..1; antialiased over ~0.4 u"""
+    x, y = u * FLAG_W, v * FLAG_H
+    aa = lambda d: np.clip(0.5 - d / 0.5, 0.0, 1.0)                     # coverage of a signed distance (units)
+    col = np.tile(np.array(FLAG_COL['n'], np.float32), (len(u), 1))
+    if team == 'ct':
+        sh = FLAG_H / 13.0
+        k = np.floor((FLAG_H - y) / sh).astype(int)                       # stripe 0 at the head: red
+        col = np.where((k % 2 == 0)[:, None], np.array(US_RED), np.array(US_WHITE)).astype(np.float32)
+        cw, ch = FLAG_W * 0.40, sh * 7.0
+        can = (x < cw) & (y > FLAG_H - ch)
+        col = np.where(can[:, None], np.array(US_BLUE), col)
+        cx, cy = x, y - (FLAG_H - ch)                                     # canton frame, origin at its foot / hoist
+        star = np.zeros(len(u)); rs_ = 0.0308 * FLAG_H                     # star diameter 0.0616 of the hoist (Executive Order 10834)
+        for row in range(9):                                              # rows of 6 and 5 stars, alternating: 50
+            sy_ = ch - (row + 1) * ch / 10.0
+            for j in range(6 if row % 2 == 0 else 5):
+                sx_ = (2 * j + (1 if row % 2 == 0 else 2)) * cw / 12.0
+                near_ = can & (np.abs(cx - sx_) < rs_ + 1.0) & (np.abs(cy - sy_) < rs_ + 1.0)
+                if near_.any(): star[near_] = np.maximum(star[near_], aa(_star5(cx[near_] - sx_, cy[near_] - sy_, rs_)))
+        col = np.where(can[:, None], col * (1 - star[:, None]) + np.array(US_WHITE) * star[:, None], col)
+    elif team == 't':
+        col = np.where((y > FLAG_H / 2)[:, None], np.array(NLF_RED), np.array(NLF_BLUE)).astype(np.float32)
+        st = aa(_star5(x - FLAG_W / 2, y - FLAG_H / 2 + 2.0, FLAG_H * 0.30))
+        col = col * (1 - st[:, None]) + np.array(NLF_GOLD) * st[:, None]
+    return col.astype(np.float32)
+
+
+def flag_print(ctx, team):
+    """cotton (M.flag_cloth: weave, folds, a frayed dirty fly) with the team's flag printed on it, a little faded"""
+    white = S._c(0.90, 0.89, 0.86)
+    out = M.flag_cloth(ctx, base=white)
+    cw = np.array([[c['w'], c['h']] for c in ctx.chart_info])[ctx.chart]
+    u = np.clip(ctx.S[:, 0] / np.maximum(cw[:, 0], 1e-3), 0, 1); v = np.clip(ctx.S[:, 1] / np.maximum(cw[:, 1], 1e-3), 0, 1)
+    pat = flag_pattern(u, v, team)
+    mod = out['color'] / np.maximum(np.asarray(white, np.float32), 1e-3)          # the weave / fold / fray / dirt of plain cloth
+    faded = pat * 0.86 + np.array([0.86, 0.84, 0.78], np.float32) * 0.14              # sun-faded dye
+    out['color'] = np.clip(faded * mod, 0, 1)
+    return out
 
 
 def flag_pole(lod=0, seed=27, team='n'):
-    """capture-point flag: a 200 u bamboo pole in a cairn of stones with two sandbags, a cotton flag flying toward +x"""
+    """capture-point flag (overhaul 1): a 400 u timber pole set in a cairn of stones with three sandbags, a halyard and cleat, a truck
+    block on top, a 140 x 90 cotton flag flying toward +x at the head of the pole. No guy ropes: they reached 120 u and ran into the
+    temple gate at flag D and the buildings at B and C (first overhaul build)"""
     import p_sandbag
     rng = np.random.RandomState(seed)
     m = geo.Mesh()
-    m.add(geo.tube([(0, 0, -6), (0.5, 0.2, 100), (0, 0, 200)], [2.7, 2.4, 1.9], sides=8, mat='bamboo', part=geo.frame(R=geo.rot('y', -90), seed=seed, tone=0.45)))
-    for k in range(8):
-        a = k * 2 * np.pi / 8 + rng.uniform(-0.2, 0.2); r = rng.uniform(7, 12)
-        s = geo.rbox(rng.uniform(8, 13), rng.uniform(7, 10), rng.uniform(5, 9), r=2.6, seg=2, mat='stone', part=geo.frame(seed=seed + k, mono=1.0))
-        s.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-12, 12), rng.uniform(-12, 12)), (r * np.cos(a), r * np.sin(a), 2.5 + (k % 2) * 3.5)); m.add(s)
-    for k, (a, r) in enumerate(((200, 17), (320, 16))):
+    H = POLE_H
+    m.add(geo.tube([(0, 0, -6), (0.3, 0.2, H * 0.5), (0, 0, H)], [3.8, 3.2, 2.5], sides=10, mat='wood', part=geo.frame(R=geo.rot('y', -90), seed=seed, tone=0.45)))
+    m.add(geo.tube([(0, 0, H), (0, 0, H + 3.0), (0, 0, H + 6.5)], [2.8, 3.0, 0.6], sides=10, mat='wood_dark', part=geo.frame(R=geo.rot('y', -90), seed=seed + 2, tone=0.8)))
+    m.add(geo.rbox(5.0, 7.0, 7.0, r=1.0, seg=1, mat='wood_dark', part=geo.frame(seed=seed + 3)).transform(geo.rot('z', 0), (3.4, 0, H - 4.5)))      # truck block
+    m.add(geo.tube([(3.9, 0.9, H - 4.0), (3.9, 0.9, 42.0)], 0.4, sides=4, mat='rope', part=geo.frame(seed=seed + 4)))                           # halyard
+    m.add(geo.rbox(2.0, 9.0, 2.0, r=0.5, seg=1, mat='wood_dark', part=geo.frame(seed=seed + 5)).transform(geo.rot('z', 0), (3.9, 0, 40.0)))       # cleat
+    for k in range(12):
+        a = k * 2 * np.pi / 12 + rng.uniform(-0.15, 0.15); r = rng.uniform(9, 16)
+        s = geo.rbox(rng.uniform(9, 15), rng.uniform(8, 12), rng.uniform(6, 10), r=2.8, seg=2, mat='stone', part=geo.frame(seed=seed + k, mono=1.0))
+        s.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-12, 12), rng.uniform(-12, 12)), (r * np.cos(a), r * np.sin(a), 3.0 + (k % 2) * 4.0)); m.add(s)
+    for k, (a, r) in enumerate(((200, 21), (320, 20), (80, 21))):
         b = p_sandbag.bag(seed=seed + 20 + k, squash=0.2, lod=lod)
         b.transform(geo.euler(a + 90, 0, 0), (r * np.cos(np.radians(a)), r * np.sin(np.radians(a)), 0)); m.add(b)
-    # the flag: 60 x 38, rippling, hanging a little
-    nu, nv = 12, 6
+    # the flag: 140 x 90 at the head, rippling, the fly sagging a little
+    nu, nv = 24, 14
     U, V = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
-    X = 2.2 + 60 * U * (1 - 0.06 * np.sin(V * 3.0))
-    Y = (4.5 * np.sin(U * 9.0 + V * 1.5) + 2.0 * np.sin(U * 17.0 + 1.0)) * U ** 0.8
-    Z = 158 + 38 * V - 9.0 * U ** 1.6 - 1.5 * np.sin(U * 9.0)
+    X = 3.0 + FLAG_W * U * (1 - 0.05 * np.sin(V * 3.0))
+    Y = (8.0 * np.sin(U * 9.0 + V * 1.5) + 3.5 * np.sin(U * 17.0 + 1.0)) * U ** 0.8
+    Z = FLAG_Z0 + FLAG_H * V - 16.0 * U ** 1.6 - 2.5 * np.sin(U * 9.0)
     m.add(MG.sheet(np.stack([X, Y, Z], -1), 'flag', geo.frame(seed=seed + 40)))
-    for z in (196, 159): m.add(geo.tube([(0, -2.2, z), (2.4, 0, z - 0.5), (0, 2.2, z)], 0.35, sides=4, mat='rope', part=geo.frame(seed=seed + 41)))
-    m.add(geo.tube([(0, 0, 200), (0, 0, 203)], [2.3, 0.4], sides=8, mat='bamboo', part=geo.frame(R=geo.rot('y', -90), seed=seed + 2, tone=0.8)))
+    for z in (FLAG_Z0 + FLAG_H - 1.0, FLAG_Z0 + 1.0):
+        m.add(geo.tube([(0, -3.4, z), (3.9, 0, z - 0.5), (0, 3.4, z)], 0.4, sides=4, mat='rope', part=geo.frame(seed=seed + 41)))
+    return m
+
+
+def zone_stake(lod=0, seed=61):
+    """capture-zone marker (overhaul 1): a split bamboo picket 46 u tall leaning a little, a strip of faded white cloth tied near the top
+    and fluttering out; mv_places rings each flag with them at the capture radius"""
+    rng = np.random.RandomState(seed)
+    m = geo.Mesh()
+    m.add(geo.tube([(0, 0, -8), (0.6, 0.2, 20), (1.6, 0.4, 46)], [1.5, 1.3, 1.0], sides=6, mat='bamboo', part=geo.frame(R=geo.rot('y', -90), seed=seed, tone=0.5)))
+    nu, nv = 8, 2
+    U, V = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
+    X = 1.6 + 16.0 * U; Y = 2.2 * np.sin(U * 7.0 + V) * U
+    Z = 40.0 + 4.5 * V - 6.0 * U ** 1.5
+    m.add(MG.sheet(np.stack([X, Y, Z], -1), 'rag', geo.frame(seed=seed + 1)))
+    m.add(geo.tube([(1.6, -1.6, 42.0), (3.0, 0, 42.0), (1.6, 1.6, 42.0)], 0.3, sides=4, mat='rope', part=geo.frame(seed=seed + 2)))
     return m
 
 
@@ -522,7 +604,8 @@ def _sh(flag='n'):
             'latex': lambda c: dict(color=np.tile(S._c(0.90, 0.89, 0.84), (c.n, 1)) * (0.75 + 0.25 * c.ao[:, None]), rough=np.full(c.n, 0.35, np.float32)),
             'tin': S.galvanised, 'clay': lambda c: M.concrete(c, tone=S._c(0.46, 0.29, 0.21), damage=0.2),
             'stone': lambda c: M.khmer_stone(c, tone=S._c(0.44, 0.43, 0.39), moss=0.6), 'burlap': S.burlap, 'rope': M.rope,
-            'flag': lambda c: M.flag_cloth(c, base=S._c(*FLAG_COL[flag])), 'wood': M.wood, 'tarp': M.tarp, 'od': M.od_paint, 'gunsteel': M.gun_steel,
+            'flag': lambda c: flag_print(c, flag), 'wood': M.wood, 'wood_dark': M.wood_dark, 'tarp': M.tarp, 'od': M.od_paint, 'gunsteel': M.gun_steel,
+            'rag': lambda c: M.flag_cloth(c, base=S._c(0.88, 0.86, 0.78)),
             'canvas': lambda c: S.canvas(c)}
 
 
@@ -564,9 +647,10 @@ def specs():
         'vine_curtain': lambda: _spec(vine_curtain, [vine_img(12), vine_img(13)], size=512, cut=1024),
         'vine_drape': lambda: _spec(vine_drape, [vine_img(14), vine_img(15)], size=512, cut=1024),
         'root_tangle': lambda: _spec(root_tangle, size=1024, lod1=True, hulls=[B(-16, -16, 0, 18, 16, 50), B(-52, -52, 0, 52, 52, 9)]),
-        'flag_pole_n': lambda: _spec(flag_pole, size=1024, flag='n', team='n', hulls=[B(-3, -3, 0, 3, 3, 200), B(-16, -16, 0, 16, 16, 10)]),
-        'flag_pole_t': lambda: _spec(flag_pole, size=1024, flag='t', team='t', hulls=[B(-3, -3, 0, 3, 3, 200), B(-16, -16, 0, 16, 16, 10)]),
-        'flag_pole_ct': lambda: _spec(flag_pole, size=1024, flag='ct', team='ct', hulls=[B(-3, -3, 0, 3, 3, 200), B(-16, -16, 0, 16, 16, 10)]),
+        'flag_pole_n': lambda: _spec(flag_pole, size=2048, flag='n', team='n', hulls=[B(-4, -4, 0, 4, 4, POLE_H), B(-20, -20, 0, 20, 20, 12)]),
+        'flag_pole_t': lambda: _spec(flag_pole, size=2048, flag='t', team='t', hulls=[B(-4, -4, 0, 4, 4, POLE_H), B(-20, -20, 0, 20, 20, 12)]),
+        'flag_pole_ct': lambda: _spec(flag_pole, size=2048, flag='ct', team='ct', hulls=[B(-4, -4, 0, 4, 4, POLE_H), B(-20, -20, 0, 20, 20, 12)]),
+        'zone_stake': lambda: _spec(zone_stake, size=256, surface='wood'),
         'supply_crate': lambda: _spec(supply_crate, size=1024, hulls=[B(-26, -32, 0, 28, 32, 24), B(-26, -22, 24, 22, 10, 45)]),
     }
 

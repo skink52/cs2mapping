@@ -1,0 +1,775 @@
+{
+ "results": [
+  {
+   "area": "heli-gunners",
+   "current_state": "Door gunners and the Apache front-seat gunner hold no real weapon. A script fires the gun, and the player sees it only through a camera.\n\nLine references are in C:/source1/cs2mapping/projects/monsoon-cs2.\n\n- **Seats:** CONFIG.HELI_KINDS (src/00_config.js:169) gives T three Mi-8 Hips (hip, hip, hip_gun) and CT three Apaches.\n  - Each has one seat of kind \"gunner\" (00_config.js:136-137, 150-151, 160).\n  - Each has a GUN block (00_config.js:140-141 Apache M230; 154-155 and 164-165 Hip \"PK DOOR GUN\"). The block gives a fixed `muzzle` and `cam` offset in the airframe, a yaw/cone/up/down arc, and heat/belt stats.\n- **Boarding (src/30_heli.js:217-233 enterHeli):**\n  - `stow(pawn)` runs (src/20_players.js:244-248). It calls DestroyWeapons and then `give(pawn,\"weapon_knife\",false)` with autoDeploy false, so most likely the pawn has nothing active in hand.\n  - Then `freeze` (MOVETYPE NONE) and `hidePawn` run. hidePawn is SetModelScale(0.02), at 20_players.js:310-314.\n  - The pawn is teleported to the seat, and SetEyeAngles faces the door.\n- **Camera:** setSeatCamera (30_heli.js:179-196), gunner branch.\n  - It unparents the CustomPlayerCamera, teleports it to `local(heliOrigin,B,GUN.cam)` and sets CustomCameraMode.CONTROLLED_POSITION. The player keeps control of the angles.\n  - placeRiders (30_heli.js:124-133) `Move`s the camera to GUN.cam each tick.\n  - So the view is a floating eye at the door. The only gun in view is the PK baked into the Hip body mesh. It is fixed outward, because the body is one prop and its gun_l bone is not driven (docs/ASSETS.md:65-75). The Apache's chin gun sits below the front-seat eye and also never moves.\n- **Firing:** tickSeat (30_heli.js:750) calls tickHeliGun (30_heli.js:324-330).\n  - It runs `clampAim(eye, h.yaw+G.yaw, cone, up, down)` on the pawn's eye angles, then gunTick (heat/belt, 30_heli.js:295-310), then gunRound (30_heli.js:315-322).\n  - gunRound does a script hitscan from the fixed `G.muzzle` along the clamped direction. It draws a tracer every 2nd round, plays a soundevent every 2nd round (`mv_heli_gun_/gun2_<tag>`), and puffs dirt where the rounds land.\n  - The muzzle point does not move with aim. The round leaves along the eye direction, not toward what the camera ray hits, so there is a fixed parallax: Hip cam [119,44,78] vs muzzle [119.5,74,61.5], about 30 u sideways and 16 u down.\n  - When the eye goes past the cone, the gun stops at the limit but the view keeps turning. Nothing on screen shows this.\n- **AI gunners** use the same tickHeliGun (src/85_ai.js:316).\n- **HUD:** drawFlight (src/70_hud.js:46-52) shows only the `mv_gun` box: name, BELT, heat bar (src/70_hud.js:16-24; tools/mv_hud.py:751-760; gunner state `seat_gunner` at mv_hud.py:769; preview state `fly_gunner` at mv_hud.py:938-943).\n  - There is no reticle panel anywhere in the HUD. `mv_ret` is the artillery board's marker (docs/SCRIPT.md:129).\n- **Damage guard:** anyone aboard takes no damage (src/90_main.js:441-461 OnModifyPlayerDamage, `why=\"aboard\"`).\n  - Player bullets that hit a helicopter go through OnBulletImpact into damageHeli (90_main.js:462-470), which ignores same-team hits (30_heli.js:446-450).\n- **Leaving:** leaveHeli (30_heli.js:235-267) restores the camera, unhides and unfreezes, and gives the kit back through `equip` (20_players.js:220-241).\n- **Unused assets that help:** an unused `m60_gun` door-mount part (ASSETS.md:98). The Hip source skeleton has `gun_l` (119,47,62), `gun_r`, `gun_b` bones (ASSETS.md:74-75).\n- **Docs:** door gunners are described in docs/DESIGN.md:150-157 and docs/CONTRACT.md:72-74. The README tells players \"MOUSE1 fires\" (README_MONSOON.md:107).",
+   "root_causes": [
+    "No weapon in hand, by design: stow() (src/20_players.js:244-248) runs DestroyWeapons and gives back only a knife with autoDeploy=false. This stops a held gun firing real bullets alongside the script gun. Most likely the pawn has no active weapon at all, so there is neither a viewmodel nor CS2's own crosshair. That is probably also why the mounted guns show no reticle: stow() is called by takeMount, 50_mounted.js:57.",
+    "The gun the gunner 'uses' is only a script hitscan from a fixed point in the airframe (tickHeliGun, src/30_heli.js:324-330). No entity represents the gun. On the Hip the visible PK is baked into the body mesh, pointing straight out (docs/ASSETS.md:65-75), so it never follows the aim. The Apache M230 chin turret does not move either.",
+    "The camera is a free-floating CONTROLLED_POSITION eye at GUN.cam (30_heli.js:185-190, 131-132), placed for the room it has rather than behind a weapon. So no gun appears in the lower part of the view the way a first-person or mounted-gun view would show one.",
+    "There is no reticle in the custom HUD (tools/mv_hud.py has only the mv_gun status box, 751-760). The round's path is not converged on the camera's line of sight (fixed muzzle, eye-direction shots, 30_heli.js:327-328). At the cone limit the view keeps turning while the gun stops (clampAim), so even a centre reticle would lie at the edges.",
+    "Even if a weapon were given, the shrunk 0.02-scale pawn sits inside the solid hull (prop solid 6, tools/mv_entities.py:118-122), below and behind the camera. Real bullets would start from the pawn's eye, not from the camera, and could hit their own airframe. Script firing therefore has to stay authoritative."
+   ],
+   "proposal": [
+    {
+     "change": "Add a shared on-screen reticle for every script gun (door gun, chin gun, pilot gun, emplaced guns).\n\n- In tools/mv_hud.py add `mv_xhair`: a centred Panel of about 64x64 px, pinned at the exact screen centre like mv_hold's center pin. It holds a ring-and-dot image (or two Labels as a fallback), with classes:\n  - `show`\n  - `hot` (red; overheated or reloading)\n  - `limit` (dimmed, with a small 'STOP' tag; gun at the edge of its arc)\n  - `far` (no hit point)\n- Add it to the `fly_gunner`, `fly_pilot` and `mounted_hot` preview states (mv_hud.py:938-944) and to the hud.json panel list, so `hudHas('mv_xhair')` gates it.\n- In src/70_hud.js drawGun(p,name,st,G) set `hClass(p,'mv_xhair','show',true)`, `hot` from st.locked or st.reloadAt, and `limit` from a new `st.clamped` flag.\n- Hide it wherever `mv_gun` is hidden: leaveHeli 30_heli.js:242, leaveMount 50_mounted.js:81, the drawFlight else-branch 70_hud.js:52.\n- Document it in docs/SCRIPT.md (HUD contract table, near line 124) and docs/HUD.md:51.",
+     "files": [
+      "tools/mv_hud.py",
+      "src/70_hud.js",
+      "src/30_heli.js",
+      "src/50_mounted.js",
+      "docs/SCRIPT.md",
+      "docs/HUD.md"
+     ],
+     "needs_map_recompile": false,
+     "effort": "S (half a day incl. hud_check.py pictures)",
+     "confidence": "high that a centred custom-HUD panel draws over a custom camera; the rest of the HUD already does"
+    },
+    {
+     "change": "Make the reticle tell the truth: converge the rounds on the camera's line of sight, and stop the view at the gun's limit.\n\n- In tickHeliGun (30_heli.js:324-330), first build the camera ray from the current camera position (the new eye point below, or GUN.cam) along the eye angles.\n- TraceLine it to range, ignoring hitIgnore and players, the same way pilotAimPoint does (30_heli.js:399-405).\n- Fire from the muzzle toward the hit point: dir = norm(hit - muzzle), then clampAim that direction.\n- Store `h.gun.clamped = (the clamp changed yaw or pitch by more than 1 deg)` and `h.gunAim = aim` for the prop and camera code.\n- Optional, behind `CONFIG.HELI.GUN_HARD_STOP`: when the eye is more than 2 deg past the cone, `pawn.SetEyeAngles(aim)` once every 0.1 s at most, so the view stops at the stop like a real pintle.\n- Do the same in mountAim (50_mounted.js:84-96) for the emplaced guns. Its FOLLOW_POSITION camera sits 64 back and 22 up (00_config.js:195), so it needs the same camera-ray convergence that pilotAimPoint rebuilds.\n- AI gunners (85_ai.js:316) keep passing their own eye, so leave convergence off for bots: add a flag argument or `p.bot` check.",
+     "files": [
+      "src/30_heli.js",
+      "src/50_mounted.js",
+      "src/85_ai.js",
+      "src/00_config.js"
+     ],
+     "needs_map_recompile": false,
+     "effort": "S-M",
+     "confidence": "high for the convergence maths (an existing pattern in pilotAimPoint). Medium for SetEyeAngles as a hard stop: it can fight the mouse and feel sticky, and only in-game can say whether it feels right"
+    },
+    {
+     "change": "Recommended main fix: a real door-gun prop that swings with the aim, with the gunner's eye mounted behind its receiver. The player sees the gun in the lower centre of the view, and everyone else sees it track.\n\n**Model (Hip, T side):**\n- In tools/mv_models.py / p_heli split the Hip's own left PK into a separate part `hip_doorgun`. It is skinned to the `gun_l` bone at (119,47,62) in the source skeleton (ASSETS.md:74-75). Put its origin at the pintle, as m2_gun / dshk_gun are done (ASSETS.md:95-97), and delete it from `hip` and `hip_slick`.\n- Fallback: the unused `m60_gun` door-mount part (ASSETS.md:98, origin at the bipod, offset +22 x). It is an American gun on a Soviet aircraft, so only as a stopgap.\n\n**Entities:**\n- In tools/mv_entities.py near lines 118-131 add `dyn('mv_heli_dg_t_%d', hip_doorgun, ...)`, non-solid, one per T helicopter.\n- Apache: no door gun. If its model has a separately rigged chin turret, add `mv_heli_dg_ct_%d` the same way. If not, the CT gunner gets the reticle and camera changes only (below).\n\n**Config:**\n- Per GUN block in 00_config.js add `pintle:[119,47,62]`, `barrel:<length to muzzle>`, `eye:[-24,0,9]` (eye offset behind and above the receiver, in the gun's own frame), and `rest:{yaw:90,pitch:-10}`.\n\n**Script (src/30_heli.js):**\n- Bind `h.dg = ent('mv_heli_dg_'+tag)` where the rotor and tail are bound.\n- In placeHeli (104-122), after the rotor: `h.dg.Move({position: local(org,B,G.pintle), angles: aimed})`. `aimed` is h.gunAim while someone is in the gunner seat, otherwise the airframe basis yawed by rest.yaw and pitched by rest.pitch. Teleport it when `snap` is true.\n- tickHeliGun: muzzle = pintle + dirOf(aim)*G.barrel, so tracers and the dirt puff start at the visible barrel.\n- Camera, in setSeatCamera's gunner branch (185-190): parent the CustomPlayerCamera to h.dg with `cam.SetParent(h.dg)`. Then Teleport it to the eye point (pintle + aim basis * G.eye) and keep CONTROLLED_POSITION. The parent hierarchy then carries the camera with the gun. Remove the per-tick cam.Move in placeRiders (131-132).\n- If parenting a CustomPlayerCamera turns out not to work in game, Move it each tick to the eye point instead. That is what placeRiders already does.\n- restoreCamera (198-204) already re-parents the camera to `p.camParent`. Keep that.\n\n**Mock and tests:**\n- test/mock.mjs needs `mv_heli_dg_*` entities.\n- Add a check that the prop's angles follow the gunner's aim and return to rest when the seat is empty.",
+     "files": [
+      "tools/mv_models.py",
+      "tools/p_heli.py",
+      "tools/mv_entities.py",
+      "src/00_config.js",
+      "src/30_heli.js",
+      "test/mock.mjs",
+      "docs/ASSETS.md",
+      "docs/CONTRACT.md",
+      "docs/DESIGN.md"
+     ],
+     "needs_map_recompile": true,
+     "effort": "M-L (model split and compile, entities, script, mock; then a full map compile)",
+     "confidence": "medium-high. Server-moved prop_dynamic parts already work for rotors and the emplaced guns (mountAim Moves `mv_mount_N` angles). Only in game can it be confirmed that a camera parented to a moving prop stays smooth at speed, and that the eye offset puts the gun where it reads well (tune G.eye)"
+    },
+    {
+     "change": "Optional first-person held weapon on top of the door-gun prop, behind `CONFIG.HELI.GUNNER_HELD` ('off' | 'dummy' | 'live'). Humans only: bots keep the knife so the CS bot brain cannot fire a real gun.\n\n**'dummy':**\n- In enterHeli after stow(): `GiveNamedItem(G.held ?? (team===T?'weapon_negev':'weapon_m249'), true)`.\n- Then FindWeapon(...).SetClipAmmo(0) and SetReserveAmmo(0). The viewmodel and CS2's own crosshair may appear, MOUSE1 only dry-clicks, and the script still fires. R still reaches gunReload because the input is read, not the weapon.\n\n**'live':**\n- Keep the clip topped up each tick: SetClipAmmo(min(clip max, belt left)). Set it to 0 while `st.locked || st.reloadAt`, so CS2 plays its own muzzle flash, recoil animation and report.\n- Cancel the real bullets' effects:\n  - In OnModifyPlayerDamage (90_main.js:441), return {abort:true} when the attacker's record has `p.heli && seat kind gunner`.\n  - In OnBulletImpact (90_main.js:462), skip damageHeli for the same attackers.\n- The script hitscan stays the only damage.\n\nleaveHeli already calls equip(), which DestroyWeapons and re-issues the kit (20_players.js:220-241), so the held gun goes away on dismount and on crash survival (30_heli.js:499).\n\nIn-game test before committing to it: board as gunner with 'dummy' and look whether a viewmodel and crosshair appear under CONTROLLED_POSITION on a 0.02-scaled pawn.",
+     "files": [
+      "src/30_heli.js",
+      "src/20_players.js",
+      "src/90_main.js",
+      "src/00_config.js",
+      "test/mock.mjs"
+     ],
+     "needs_map_recompile": false,
+     "effort": "S",
+     "confidence": "low-medium. Whether CS2 draws the local viewmodel under a CONTROLLED_POSITION custom camera, or on a model-scaled pawn, has never been answered in this repo (hellmatch-cs2/docs/PLAN.md:184,196 asked it; monsoon SERVER_ISSUES.md:68 assumes it does). 'live' also risks real tracers and decals coming from the hidden pawn inside the hull, and aim-punch moving the eye. Only an in-game test settles it, which is why it is a flag and not the main fix"
+    },
+    {
+     "change": "Apache gunner (CT): no hand-held gun, which matches the real aircraft. Make the seat read as a gunner station instead.\n\n- Move GUN.cam down and forward to just above the chin turret, or to the front-seat sight line.\n- Use the new reticle (proposal 1) with convergence (proposal 2).\n- Rename the hint 'MOUSE1 FIRE M230 (SIGHT)' in seatHint/seatToast (30_heli.js:430-441).\n- Optionally add a TADS-style frame image around `mv_xhair` while `seat_gunner` is shown on the Apache (mv_hud.py:769, a `.Fly.seat_gunner.apache` variant class set via hSwap from drawFlight).\n- If the Apache model's chin turret is a separate bone or part, drive it with the same `mv_heli_dg_ct_N` mechanism as proposal 3.",
+     "files": [
+      "src/00_config.js",
+      "src/30_heli.js",
+      "src/70_hud.js",
+      "tools/mv_hud.py"
+     ],
+     "needs_map_recompile": false,
+     "effort": "S (M if the turret becomes a prop: then a map recompile)",
+     "confidence": "medium; the camera placement needs tuning in game"
+    },
+    {
+     "change": "Docs and tests.\n\n- Update docs/DESIGN.md:150-157 (gunner camera and door gun), docs/CONTRACT.md:72-74 (new `mv_heli_dg_*` entities), README_MONSOON.md:103-112, and docs/WEAPONS.md (held door gun, if adopted).\n- docs/TESTING_MONSOON.md: add checks that the door gun swings with the mouse, the gun is visible in the lower view, the reticle sits on the impacts at 300 / 1500 u, the reticle dims at the arc limit, and nobody else is hurt by the cosmetic weapon.\n- Mock: a `mock.mjs` scenario that checks muzzle-to-hit-point convergence (the round passes within 8 u of the camera-ray hit), and that the prop rests when the seat is empty.",
+     "files": [
+      "docs/DESIGN.md",
+      "docs/CONTRACT.md",
+      "docs/README_MONSOON.md",
+      "docs/TESTING_MONSOON.md",
+      "docs/WEAPONS.md",
+      "test/mock.mjs"
+     ],
+     "needs_map_recompile": false,
+     "effort": "S",
+     "confidence": "high"
+    }
+   ],
+   "engine_limits": [
+    "cs_script cannot reach or change the viewmodel (docs/reference/cs2-gotchas.md:101; docs/creation/custom-weapons.md:68). A first-person gun can only come from CS2 drawing the held weapon itself, or from a world prop placed in front of the camera.",
+    "Unknown, and only an in-game test can tell: whether the local viewmodel and CS2's crosshair are drawn while CustomCameraMode.CONTROLLED_POSITION or FOLLOW_POSITION is active, and on a pawn with SetModelScale(0.02). Nothing recorded in the repo answers this (hellmatch PLAN.md:184 left it open).",
+    "Panorama custom HUD has no client scripting ('Events and client side scripting are not supported', point_script.d.ts:1055). The reticle can only be a fixed screen-centre panel switched by classes. It cannot follow a world point, so the gun must be converged on the camera ray, or the view clamped, for the reticle to be truthful.",
+    "CustomPlayerCamera has only SetMode/SetFollowConfig plus the Entity calls (point_script.d.ts:1144-1149). There is no FOV or near-plane control. The near clip is about 15 u (cs2-gotchas.md:162), so the door-gun prop must sit more than 16 u in front of the eye, or its receiver will clip.",
+    "Props and the camera are moved by the server each tick (Move with velocity), so the client interpolates them. Parenting the camera to the gun prop should keep the two locked together, but whether it is smooth at airspeed is only visible in game. Mouse-look rotation is immediate while the eye position follows aim a tick later, which gives a slight swim.",
+    "Real weapon fire from a seated pawn starts at the hidden pawn's eye inside a solid hull (prop solid 6), not at the camera. Any 'live' cosmetic weapon must have its damage aborted (OnModifyPlayerDamage, OnBulletImpact) and may still show tracers or decals from the wrong place.",
+    "SetEyeAngles as a hard stop at the arc limit can feel sticky against mouse input; only in game can tell.",
+    "Bots holding a real gun would be fired by the CS bot brain, so held weapons must be for humans only."
+   ],
+   "open_questions": [
+    "In game: board a gunner seat with a weapon given with autoDeploy=true. Does a viewmodel and/or CS2's crosshair appear under the CONTROLLED_POSITION camera on the 0.02-scale pawn? This decides whether proposal 4 is worth having or should be dropped.",
+    "Does the shipped Hip body (hip / hip_slick, built from the converted LFS model) still have the PK as separable geometry skinned to gun_l, or is it merged? Check the conversion in tools/mv_models.py and models/mv/ext/hip/hip_skeleton.json before choosing between splitting it and using m60_gun.",
+    "Does the Apache model have a separately rigged chin turret (bone or part) that could become `mv_heli_dg_ct_N`?",
+    "Does `cam.SetParent(prop)` on a CustomPlayerCamera carry it smoothly (it is used today only to restore the camera's original parent)? If not, fall back to per-tick Move.",
+    "Should the hard stop at the arc limit (SetEyeAngles) be on by default, or only the dimmed 'limit' reticle? This is a feel question for skink52 after a test.",
+    "Which entity-only or full compile is needed for the new `mv_heli_dg_*` prop_dynamics (a new model part is involved, so probably a full map compile; confirm with docs/BUILD.md). Also check for a running cs2.exe -tools and the test-server lock before deploying."
+   ]
+  },
+  {
+   "area": "objectives-dod: round, ticket and flag loop, how it is communicated, and a Day of Defeat style overhaul",
+   "current_state": "HOW THE LOOP WORKS TODAY (all paths under C:/source1/cs2mapping/projects/monsoon-cs2)\n\nFlags. src/60_conquest.js:5-17 loadFlags() builds 5 flags A-E (Paddies, Bridge, Village, Temple, Crash Site; tools/mv_hud.py:42) from LAYOUT. Each capture circle has r 350 and is centred on mv_flag_<l>, falling back to the pole and then the layout point. tickFlags (60_conquest.js:71-103) runs every 0.25 s (00_config.js:94 TICK; called at 90_main.js:164).\n- It counts alive, deployed, non-AFK, unseated players inside r and within CAP_HEIGHT 260 (L74-83).\n- Progress is cnt*dt/CAPTURE_SECONDS (15 s alone, at most 3x, CAPTURE_MAX) at L91-93.\n- Both teams in the circle freezes the flag (\"contested\", L87-88). There is no separate \"blocked by a defender\" state.\n- With nobody in the circle, progress decays at DECAY 0.05/s, or 3x when the owner stands in it (L97-99).\n- An \"under attack\" feed line goes to the owner at most every 20 s (L94).\n- captureFlag (L58-69): a flat mv.capture sting at the pole for everyone (L62, the same sound for winner and loser), a chat line to the whole server (L63, CHAT.CAPTURES true in 00_config.js:18), feed lines for both teams (L65-66), and REQ/merit for the capturers (L67).\n\nCloth on the pole. poleTarget/drawPole (60_conquest.js:21-47):\n- The owner's cloth comes down over the first half of the bar and the taker's goes up over the second (DoD-like).\n- It is driven by Skin 0/1/2 plus the 21 pose sequences flag_00..20 (tools/mv_flag_anim.py; TRAVEL 128 u, cloth only about 48 u tall, pole about 203 u; L26-28).\n- The cloth is a generic red or blue material (tools/p_jungle.py:575-600 write_flag_skins), while the HUD uses amber for PAVN and blue for US (mv_hud.py:35 TCOL/CTCOL). The world colour and the HUD colour do not match.\n- The 350 u capture zone has no marker in the world (mv_entities.py:101-104 places only the pole and the sound).\n\nTickets and round.\n- startGame (60_conquest.js:49-56): 500 tickets each, ROUND_SECONDS 1200, mp_ignore_round_win_conditions 1.\n- Bleed (L113-126): a team holding 3 or more flags drains the other 1 ticket per 6 s per flag over 2 (00_config.js:88). A death costs 1 ticket (90_main.js:418).\n- Low-ticket feed lines fire at 100, 50 and 20 (L104-112).\n- endGame (L127-142) puts a 12 s banner \"<TEAM> HOLDS THE VALLEY\" with the ticket score (L135-137), then calls TerminateRound with END_DELAY 6 (L141). OnRoundStart then runs resetRound (90_main.js:108-136), which calls hudReset for every player (L131). The win banner is cut after about 6 s, and there is no stats or win screen.\n- Round start is only the per-player briefing card. LOBBY_FIRST is 10 s (00_config.js:9; drawBrief at 70_hud.js:152-164). There is no team-wide \"assault begins\" moment, no bugle, and no round number or match score.\n- DESIGN.md:200-208 still says 400 tickets and 1 ticket per 3 s; the code has 500 and 6 s.\n\nHow it is communicated (HUD = tools/mv_hud.py into out/addon/panorama; script ids in docs/SCRIPT.md).\n- Objective bar, top centre (mv_hud.py:266-319 art, 665-700 layout, OBJ_H 224):\n  - 48 px badges A-E with a 10-step fill.\n  - Ticket numbers and bars that blink on bleed.\n  - The clock.\n  - A capture ring under the bar, shown only while you stand in that circle (class `here`).\n- drawObjective (70_hud.js:25-44) is called only for deployed players (90_main.js:251). In the briefing room and while dead the strip is not refreshed, which is exactly when a player looks at round state.\n- On-foot prompt text \"CAPTURING B BRIDGE 45%\" / CONTESTED / HOLDING / DEFENDING / CLEARING (flagPrompt, 90_main.js:625-632). It shows no player count or multiplier.\n- Event feed: 3 small lines top right (10_util.js:261-278, 6 s each). Toast at the bottom centre (10_util.js:256). Banner at the centre (10_util.js:287; mv_hud.py:724-727), which deploy also uses (20_players.js:413), so a capture banner would collide with it.\n- Chat:\n  - captures (L63);\n  - !help / !commands puts 6 paced chat lines to the whole server (90_main.js:572, 590-605, HELP_GAP 20 s). This is the user's \"!help prints to chat\" complaint;\n  - first-deploy hint (20_players.js:415).\n- Sounds:\n  - mv.capture (sounds.py:387, 747) is a flat 2D sting heard by everyone.\n  - mv.flag_lost (sounds.py:402, 748) is built but never played (SCRIPT.md:225-226).\n  - No round-start, round-end, ticket-low or capturing-in-progress sound.\n  - No voice lines.\n\nClasses and spawning.\n- KITS (00_config.js:37-45):\n  - rifle, mg (share 0.25), at (0.25) and marksman (1 per 6) are free;\n  - carbine, shotgun and sniper are REQ unlocks (25_weapons.js).\n- Any infantryman can call artillery (hold E on far ground, 40_arty.js tickObserver).\n- Kits are picked with chat commands only (!rifle !mg !at !marksman).\n- Respawn is individual: a 5 s briefing room (LOBBY_RESPAWN, 90_main.js:337), with CS2 wave cvars set to 0 (00_config.js:242). Deploy points are the base, any held flag with no enemy in the circle (20_players.js:355-361), or a waiting helicopter.\n- No sprint or stamina exists, and there is no MG bipod (grep: none).\n\nLog check. The only console.log in the install (game/csgo/console.log, 6 Nov) shows no custom-HUD validation error, so I could not confirm the user's panorama/css error from it. If the custom HUD fails validation, CS2 drops the whole HUD (cs2-gotchas.md:380), and the objective bar, prompt and feed would vanish together. That alone would make \"round progression isn't clear\" much worse. Check that first.",
+   "root_causes": [
+    "Capture feedback is mostly invisible unless you are in the circle. The HUD ring appears only with class `here` (mv_hud.py:695-698). The badge fill is 40 px in 10 steps. The world cloth is about 48 u on a 203 u pole (mv_flag_anim.py:26), so it is hard to see at range in the jungle, and its red/blue does not match the HUD's amber/blue.",
+    "Captures are announced in the wrong places: small top-right feed lines (10_util.js:261), server-wide chat (60_conquest.js:63), and a flat sting that sounds the same to winner and loser (60_conquest.js:62). There is no big centre announcement, no team-relative tone, and mv.flag_lost is never played.",
+    "Round phases do not exist as shared moments. Start is a per-player 10 s briefing card. There is no 'assault begins' cue, no round number or match score, and no last-minutes or ticket-milestone cue except feed lines. The win banner (12 s) is wiped by hudReset when the new round starts after END_DELAY 6 (60_conquest.js:137,141; 90_main.js:131). There are no end-of-round stats.",
+    "The objective strip is not redrawn in the briefing room or while dead (drawObjective only at 90_main.js:251), so a respawning player sees no round state.",
+    "The capture state lacks DoD vocabulary. The prompt shows no attacker count or multiplier, and there is no 'BLOCKED' distinct from 'CONTESTED' (60_conquest.js:87; 90_main.js:625-632). Every flag captures the same way: 1 player, 15 s.",
+    "Chat is used as the fallback channel for everything (CHAT.CAPTURES, HELP_CHAT 6 lines, first-deploy hint), which floods a full server.",
+    "Classes are chat-command kits with unlock-gated variants, and artillery calls are open to every infantryman. There are no DoD-style class roles, no on-screen class picker and no wave respawn rhythm.",
+    "The design doc has drifted from the code (DESIGN.md:202 says 400 tickets and 3 s bleed; config has 500 and 6 s)."
+   ],
+   "proposal": [
+    {
+     "change": "P1 (top priority): big centre announcement panel plus team-relative capture messaging. New HUD group mv_announce: a 720x110 panel at about y 190, under the objective bar and separate from mv_banner, which deploy keeps using. It has a flag badge picture (own_t/own_ct/own_n swap), a title and a sub line, and a pop animation that alternates the classes pop/pop2 so it replays (gotcha: animations replay only when the name changes). Add announce(p, kind, title, sub, secs) in 10_util.js. captureFlag (60_conquest.js:58-69) sends 'BRIDGE CAPTURED' (good tone) to the taker team, 'BRIDGE LOST' (bad tone) to the loser, and 'US TOOK THE BRIDGE' to spectators. The under-attack notice (L94) becomes a smaller amber announce for the owner team ('BRIDGE UNDER ATTACK'). Set CHAT.CAPTURES to false by default (00_config.js:18); keep chat only when !hudHas('mv_announce') or the player's HUD is not ready.",
+     "files": [
+      "tools/mv_hud.py (new mv_announce art + layout + states() entry + dyn regex at L833)",
+      "src/10_util.js (announce helper next to banner L287)",
+      "src/60_conquest.js captureFlag L58-69, tickFlags L94",
+      "src/00_config.js CHAT L18",
+      "docs/SCRIPT.md HUD contract",
+      "docs/HUD.md"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (same mechanism as the existing banner and feed panels; only the pop animation replay needs an in-game look)",
+     "effort": "S-M (half a day)"
+    },
+    {
+     "change": "P1: capture stings by side, so the winner and loser hear different sounds without per-player sound filtering, which CS2 point_soundevent lacks. Both are flat events heard by everyone: mv.cap_us (a US bugle call, synthesised in sounds.py with the existing horn-section code at L354-400) and mv.cap_pavn (a PAVN bugle/whistle phrase, distinct in timbre and key). Each side quickly learns 'their bugle = we lost one'. Play mv.flag_lost when a flag is neutralised (NEUTRAL_FIRST). Replace the per-flag mv_flag_snd_<l> (all flat, so their position is pointless) with two global emitters mv_snd_cap_t / mv_snd_cap_ct. Add a short local 3D halyard-ratchet loop mv.flag_rope at each pole (about 800 u falloff), started and stopped by drawPole while the pose is changing: the 'flag is moving' cue people near the flag hear. Optional radio voice for US captures and losses: CS2's own seal agent lines exist in pak01 (sounds/vo/agents/seal_epic/*: radiobotgo, radiobotregroup, radiobotfallback, cheer_, goto_bridge_ ...; found in out/vpk_index/cs2_index.pkl). Reference them by path as FIX_PT1_S did for the M249. There is no Vietnamese stock voice, so PAVN gets bugle/whistle only, or a later recorded or TTS line (credits/licence check).",
+     "files": [
+      "tools/sounds.py (make_capture/make_flag_lost L387-414, ev list L744-771, add cap_us/cap_pavn/flag_rope/round stings)",
+      "tools/mv_entities.py L101-104 (global emitters, per-pole rope emitter)",
+      "tools/check_world.py L55 (expected entity names)",
+      "src/60_conquest.js captureFlag L62, drawPole L28-47",
+      "docs/CONTRACT.md L32-33,87",
+      "docs/SCRIPT.md L225-226"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "high for the flat stings (the existing mv.capture path works). Medium for the 3D rope loop: start/stop on a point_soundevent is used elsewhere, but rapid restarts cut each other off (gotchas L345). Voice-line volume, era fit and whether the agent vsnds play from a map soundevent need an in-game test.",
+     "effort": "M (entity-only compile is enough for the new point_soundevents, plus a sounds compile)"
+    },
+    {
+     "change": "P1: an objective strip that reads at a glance and is always up.\n(a) Draw it in the briefing room and while dead: call drawObjective in lobby() at 90_main.js:204-218 and in the dead branch of thinkPlayer at L233-237.\n(b) Enlarge the badges (48 to 60 px) and print the flag name under each one, for example a 5x 'BRIDGE' label. Put a team-coloured ring arc round each badge with the capture progress, reusing ring_<t|ct>_<k> art at badge size, so you can see from anywhere that B is 60% to US.\n(c) Per-flag state tags under the badge: 'x2'/'x3' (attackers counting), 'BLOCKED', 'CONTESTED', using the f.n counts already kept in tickFlags.\n(d) The in-circle capture box becomes a wide progress bar (360x28, 20 steps) under the strip, with a state line: 'CAPTURING  x2', 'BLOCKED - CLEAR THE FLAG', 'DEFENDING', 'LOSING BRIDGE', and the team colour of who is filling.\n(e) The flag prompt (90_main.js:625-632) adds the count ('CAPTURING B BRIDGE 45%  x2'). The HUD call budget stays as it is: everything goes through hSwap/hClass caches, at 0.25 s per player.",
+     "files": [
+      "tools/mv_hud.py art_objective L266-319, layout L665-700, OBJ_H L41, states L898+",
+      "src/70_hud.js drawObjective L25-44",
+      "src/90_main.js lobby L204-218, thinkPlayer dead branch L233-237, flagPrompt L625-632",
+      "tools/hud_check.py (new states)",
+      "docs/HUD.md"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (same picture-swap technique as today; layout fit on 4:3 should be checked with hud_check renders and once in game)",
+     "effort": "M"
+    },
+    {
+     "change": "P1: bigger, era-correct flags and a visible capture zone in the world.\n(a) Pole about 2x taller (about 400 u) with a cloth about 3x bigger (about 140x90 u). Rebuild in p_jungle.py and set TRAVEL in mv_flag_anim.py to match, so it reads over the treeline the way a DoD flagpole does. Cheaper first step: modelscale 1.8 on prop_dynamic mv_flagpole_<l> in mv_entities.py (whether the scaled prop's animations look right needs an in-game check).\n(b) Cloth materials: PAVN/NLF red-blue with a gold star and US stars-and-stripes, both generated in p_jungle.write_flag_skins (L575-600), plus a white or tattered neutral. Retint the HUD TCOL to the same red-gold, or keep amber and add a red edge, so HUD and world agree.\n(c) A zone marker at radius r: a ring of painted stakes or sandbag stubs with team-coloured cloth strips every 30 degrees (prop_dynamic with the same Skin 0/1/2, script fires Skin on capture), so players can see where the 350 u circle starts.\n(d) On capture, a coloured smoke plume at the pole for about 8 s (an info_particle_system per flag, started by the script). This needs a team-tinted smoke particle; the existing smoke fx can be reused uncoloured if tinting fails.",
+     "files": [
+      "tools/p_jungle.py write_flag_skins L575-600 + flag_pole_n mesh",
+      "tools/mv_flag_anim.py (TRAVEL, POSES unchanged)",
+      "tools/mv_entities.py L101-104 (zone ring props, smoke fx)",
+      "tools/fx_models.py or particle tooling for the plume",
+      "src/60_conquest.js drawPole/captureFlag",
+      "src/00_config.js CONQUEST (POSE_RATE if travel grows)",
+      "docs/CONTRACT.md"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium-high. The model and skins are in the existing pipeline. Particle tint and how modelscale interacts with the pose animations are in-game only.",
+     "effort": "M-L (model rebuild + full map compile)"
+    },
+    {
+     "change": "P2: round phases with shared moments and a win screen. Add game.phase = 'prep' | 'battle' | 'end' in 60_conquest.js.\n- PREP: CONFIG.CONQUEST.PREP_SECONDS (about 15-20 s) from startGame. Flags are locked (tickFlags returns early) and everyone's briefing countdown is aligned to the same moment. Announce 'ROUND 3 - PAVN 1 : US 1' using GameRules.GetTeamScore, play a bugle/whistle sting at GO, and show 'ASSAULT BEGINS' plus a one-line objective ('Take and hold 3 of 5 flags').\n- BATTLE: milestone announcements at 100, 50 and 20 tickets (team-relative, from loseTicket L104-112), 'FINAL 2 MINUTES' from the clock, and 'US HOLDS 3 FLAGS - PAVN BLEEDING' when the bleed starts or stops, from the edge of game.bleeding in tickTickets L118-121.\n- END: raise END_DELAY from 6 to about 14 s and add a new mv_end panel. It shows the winner headline and reason (tickets, time or flags), the final tickets, flags held and captures per team, a top-3 table (merit, kills, captures, helicopters downed, fire-mission hits; all already counted on p/stats), and the reader's own line. Drawn in endGame and kept alive until OnRoundStart. A win sting per side (mv.win_us / mv.win_pavn). In-game check needed: CS2's own round-end panel and MVP music (mp_* cvars may silence the MVP anthem) overlapping ours.",
+     "files": [
+      "src/60_conquest.js startGame L49-56, tickFlags L71-103, loseTicket L104-112, tickTickets L113-126, endGame L127-142",
+      "src/90_main.js resetRound L108-136, lobby L204-218 (shared countdown)",
+      "src/70_hud.js (drawEnd, drawPhase)",
+      "src/00_config.js CONQUEST L87-96 (PREP_SECONDS, END_DELAY), CVARS L242",
+      "tools/mv_hud.py (mv_end panel)",
+      "tools/sounds.py + tools/mv_entities.py (phase stings)",
+      "test/mock.mjs (new scenario=dod: phase order, prep lock, end panel ids)",
+      "docs/DESIGN.md 3.4 (also fix the 400/3 s drift)"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "high for the script and HUD. Medium for END_DELAY behaviour on a dedicated server with CS2's own round-end UI, which is in-game only. Only the sound emitters need the (entity-only) recompile.",
+     "effort": "M"
+    },
+    {
+     "change": "P2: wave reinforcements like DoD, done in the script's existing briefing room rather than with mp_respawnwavetime, because the pawn already respawns at once into the lobby. In OnPlayerReset (90_main.js:337), deployAt = max(TNOW + LOBBY_RESPAWN, nextWave[team]). The wave period is WAVE.BASE 6 s + WAVE.PER 0.4 s per living teammate, capped at 14 s, and shrinks by 2 s while the team holds 3 or more flags. The briefing card shows 'REINFORCEMENTS IN 7 s' and the deploy point. A short whistle or radio blip (mv.radio_blip already exists) plays to the wave. Bots use the same waves. The flag-spawn rule (flagOpen 20_players.js:355) is unchanged.",
+     "files": [
+      "src/90_main.js OnPlayerReset L325-341, lobby L204-218",
+      "src/70_hud.js drawBrief L152-164",
+      "src/00_config.js (WAVE block)",
+      "test/sim_balance.mjs (re-check the 45-55% band and round length)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (pure script)",
+     "effort": "S"
+    },
+    {
+     "change": "P2: chat diet. !help shows only the HUD card (helpCard(p, false)). '!help chat' or a not-ready HUD (p.hudReady false or no HUD ids) falls back to chat, sent only to the asker as a toast rather than server-wide where possible. The first-deploy hint (20_players.js:415) becomes a toast plus a 6 s info card. Capture chat goes off (see P1). The bots' chat (BOTS_CHAT) gets a review too.",
+     "files": [
+      "src/90_main.js L572, L588-605",
+      "src/20_players.js L415",
+      "src/00_config.js CHAT L18"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "XS"
+    },
+    {
+     "change": "P3: DoD capture rules per flag. LAYOUT flags get optional need (minimum attackers, e.g. Bridge 2, Temple 2, the rest 1) and secs (capture time). Progress needs n >= need, with the multiplier min(n, CAPTURE_MAX)/need.\n- 'BLOCKED': an attacker is present but under need, or any defender stands in an owned flag being capped.\n- 'CONTESTED': both sides on a neutral flag.\nThe HUD shows '1/2' when under need. A kill inside your own circle gives defend merit/REQ (reqEarn DEFEND). Keep the owner's cloth lowering over the first half: that is already DoD behaviour.",
+     "files": [
+      "tools/layout.py (flag entries need/secs) -> out/layout.json",
+      "src/60_conquest.js tickFlags L85-101",
+      "src/90_main.js flagPrompt L625-632, kill handler near L418",
+      "src/00_config.js REQ (DEFEND)",
+      "src/85_ai.js team plan (bots must send at least need to a flag)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium-high (logic is simple; bot planning and balance need sim_balance runs)",
+     "effort": "M"
+    },
+    {
+     "change": "P3: DoD-style class system replacing the chat kits, picked in the briefing room. MOUSE1/MOUSE2 cycle the class and R cycles the deploy point (CSInputs has no number keys; the custom HUD has no clicks). Lineup per side, with limits shown as 'SUPPORT 1/3':\n- RIFLEMAN (M16 / AK, frags, unlimited)\n- ASSAULT (XM177 / K-50M + smoke; today's carbine unlock becomes a class)\n- SUPPORT MG (M60 / RPD, 1 per 5)\n- SNIPER (M21 / Mosin PU, 1 per 8; today's sniper unlock)\n- RTO / radioman (M16 / SKS + radio): the only infantry who can hold E to call fire missions, with a faster hold and a smoke marker. The others get the slower request, or none, which is the RTO identity.\n- AT (M79 / RPG-7, share 0.25)\nREQ unlocks become per-class extras (grenade pouch, scope, extra belt) instead of gating classes. Bots pick by team need (85_ai). The briefing card shows the class name, weapon and one-line duty.",
+     "files": [
+      "src/00_config.js KITS L37-45, UNLOCKS/UNLOCK_ORDER",
+      "src/20_players.js kitLimit/kitFree/kitAllowed/settleKit/setKit/nextKit L171-213, equip L220",
+      "src/25_weapons.js (unlock -> extras)",
+      "src/40_arty.js tickObserver (RTO gate)",
+      "src/90_main.js lobby L204-218 (class keys), chat commands",
+      "src/70_hud.js drawBrief/drawStatus/roleCard",
+      "src/85_ai.js bot kits",
+      "tools/mv_hud.py (class picker rows in mv_brief)",
+      "test/mock.mjs + test/sim_balance.mjs",
+      "docs/WEAPONS.md, docs/DESIGN.md 3.1"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium (the mechanics are there; the balance impact of gating artillery to RTO must be simulated and play-tested)",
+     "effort": "L"
+    },
+    {
+     "change": "P4 (optional, lower value per effort): MG bipod. A SUPPORT player holding DUCK, at near-zero speed, with the MG out for 0.6 s is 'DEPLOYED': a HUD tag, and OnModifyPlayerDamage (already the damage guard in 90_main.js) scales his MG damage by 1.2. Moving cancels it. Recoil and spread cannot be changed from point_script, so this is a damage and feedback bonus only. Sprint/stamina: no CS2 sprint and no speed setter (cs2-gotchas.md:245); velocity hacks fight the movement code. Recommend skipping it, or at most anti-bhop via the sv_stamina* cvars if they are on the workshop whitelist (unverified).",
+     "files": [
+      "src/90_main.js damage hook",
+      "src/20_players.js (deployed state)",
+      "src/70_hud.js drawStatus"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "low-medium for feel; the bipod is cosmetic plus damage only",
+     "effort": "S"
+    }
+   ],
+   "engine_limits": [
+    "point_soundevent has no team or player filter, and point_script has no per-player sound API (test/point_script.d.ts: no EmitSound). Team-relative audio is therefore done with side-identity stings (US bugle versus PAVN bugle) heard by all, or with local 3D sounds. Instance.ClientCommand 'play' is unreliable (cs2-gotchas.md:363) and not recommended.",
+    "The custom HUD supports only Panel, Label, Image and Button, with no clicks or client scripting (gotchas L385). Class and spawn pickers must be key-driven (CSInputs: ATTACK, ATTACK2, RELOAD, USE, WALK, DUCK, JUMP, LOOK_AT_WEAPON, SHOW_SCORES; no number keys).",
+    "A Panorama animation replays only when its class name changes (alternate pop/pop2; gotchas L389).",
+    "HUD updates sent before a client finishes loading are lost (handled by OnPlayerActivate/hudReset). hudReset on round start wipes any end-screen, so the win screen must live within END_DELAY.",
+    "A HUD that fails custom-HUD validation is dropped entirely, with no other error (gotchas L380). Any new panels must pass tools/hud_check.py, with no hittest on Buttons.",
+    "No sprint, stamina or speed setter in cs_script (gotchas L245). Weapon recoil and spread cannot be modified, so a bipod can only change damage and feedback.",
+    "Workshop maps may only send allow-listed commands (gotchas L354). mp_* cvars are mostly allowed. `say` can be blocked by servers, which is another reason to move messaging to the HUD.",
+    "CS2 draws its own round-end panel and MVP music, and the custom HUD is not drawn over menus or the scoreboard (gotchas L387). Overlap with an mv_end panel is in-game only.",
+    "Rapid repeats of one point_soundevent cut each other off (gotchas L345). Use round-robin emitters for the rope loop and the stings.",
+    "Stock CS2 has US-accented agent voice lines (seal_epic radiobot*, goto_bridge_) but no Vietnamese voice set."
+   ],
+   "open_questions": [
+    "Where is the panorama/css error the user saw? The only console.log in the install (game/csgo/console.log) is dated 6 Nov and has no custom-HUD validation error. If the current HUD is failing validation, the whole objective HUD is invisible, which alone explains much of 'progression isn't clear'. Check the newest log, or the server or tools log, first.",
+    "Team colours: keep HUD amber for PAVN and change the cloth to match, or move both to era red with a gold star? That affects mv_hud.py TCOL and every badge picture.",
+    "Should artillery calls become RTO-only? This is a big balance change: the batteries depend on missions, and sim_balance must confirm the 45-55% band and the round length.",
+    "Wave timer values (base, per player, cap) and PREP length: needs a decision, then play-testing with 20+ players.",
+    "Is modelscale on the animated flag_pole prop_dynamic acceptable, or rebuild the mesh taller? Scaled-prop animation and bounds behaviour are in-game only.",
+    "Use stock CS2 seal voice lines (era and accent mismatch) for US radio callouts, or synthesised or recorded era lines? PAVN has no stock option.",
+    "Does an extended END_DELAY (about 14 s) plus mp_ignore_round_win_conditions toggling behave on the user's CounterStrikeSharp server (plugins that reset round cvars, gotchas L362)?"
+   ]
+  },
+  {
+   "area": "heli-flight",
+   "current_state": "FLIGHT MODEL. The helicopter is an arcade velocity-target model. tickHeli (src/30_heli.js:558-695) reads h.inp = {fwd, side, coll, yaw, fire, aim, gun, gunAt}. Every value is -1/0/+1 from binary keys and is filled in by tickSeat (30_heli.js:729-732).\n- W/S/A/D set a target ground velocity in the heading frame: V_FWD 900, V_BACK 350, V_SIDE 380 u/s (30_heli.js:611-613). Velocity eases toward it at ACCEL 0.7/s (620-621).\n- Space/Ctrl set a target vertical speed (±VS_MAX 380). With neither held, the model settles to hold altitude (622).\n- The nose follows the pawn's eye yaw: YAW_GAIN 3.5, capped at YAW_RATE 70 deg/s (609). The mouse is effectively the pedals.\n- Pitch and roll are cosmetic only. They are derived from acceleration and speed, capped at TILT_PITCH 18 / TILT_ROLL 14 (624-628), and they do not drive the motion.\n- There is no thrust vector, rotor RPM, torque, translational lift, vortex ring state or autorotation. Ground effect is just a sink-rate clamp (634). The rotor just spools 0..1 (572-576).\n- On hp 0 it goes to tickCrash (696-718), a scripted spin and fall.\n- Landing (667-682) uses total speed (< LAND_SPEED 140) and tilt (< LAND_TILT 8).\n- Bounds (547-557, 614-619) overwrite the target velocity toward the map centre.\n- Config is in src/00_config.js:100-122 (HELI), with per-model data at 126-168 (HELI_MODELS). Per-model numbers are overwritten from LAYOUT.models by heliModel (30_heli.js:11-45). LAYOUT is embedded into the script by tools/build_script.mjs:23-44 from out/layout.json, which tools/mv_models.py feeds.\n\nMOVEMENT AND ATTACHMENT.\n- The hull is a script-moved prop_dynamic. placeHeli (30_heli.js:104-124) calls ent.Move({position, angles, velocity}) every tick (Teleport on snap). The rotor and tail props are moved the same way.\n- Crew pawns are frozen (MOVETYPE_NONE), shrunk to scale 0.02 and stripped to a knife: stow/freeze/hidePawn, 20_players.js:244-319, called from enterHeli at 30_heli.js:226-231. placeRiders (125-134) then calls pawn.Move to the seat offset every tick.\n- Pilot seat: Mi-8 (176,22,56), Apache (58.6,0,68.5). Both are feet positions (00_config.js:136,151; out/apache.json seat_notes).\n- The pilot's view is a CustomPlayerCamera in FOLLOW_POSITION, set in setSeatCamera (30_heli.js:179-197). It is a chase camera 420 back and 110 up, orbiting with the eye angles, and easeCamera (206-216) pulls it back with speed.\n- The gunner gets an unparented camera in CONTROLLED_POSITION at GUN.cam, moved each tick in placeRiders (132).\n- There is no cockpit view.\n- The main loop calls tickAIPilot, then tickHeli, then the seat ticks every think (90_main.js:155-158, 256).\n\nINPUTS AVAILABLE (test/point_script.d.ts:585-599): FORWARD, BACK, LEFT, RIGHT, WALK (Shift), DUCK, JUMP, USE, ATTACK, ATTACK2, RELOAD, SHOW_SCORES, LOOK_AT_WEAPON (F). All are binary (IsInputPressed / WasInputJustPressed, d.ts:1002-1006). The mouse is only visible as absolute pawn eye angles (eyeOf, 10_util.js:145); SetEyeAngles also exists. In flight, USE = exit and RELOAD is unused for the pilot. WALK and LOOK_AT_WEAPON are unused in the heli.\n\nCAMERA API (d.ts:1112-1149): CustomPlayerCamera, one per pawn, marked experimental. Modes:\n- DISABLED\n- CONTROLLED: position and angles from the camera entity\n- CONTROLLED_POSITION: position from the entity, angles player-controlled\n- FOLLOW_POSITION\n\nIt is an Entity, so Teleport/Move/SetParent work; the code already does SetParent(undefined) and restores the parent in restoreCamera (30_heli.js:198-204). There is no FOV, near-plane or SetViewEntity call. point_viewcontrol is not used and is not needed.\n\nWEAPON AIM (the cause of the user's report).\n- The Mi-8 slick pilot's A-12.7 nose MG (00_config.js:148-149) has cone 7, up 4, down 14.\n- tickPilotGun (30_heli.js:419-427) aims at pilotAimPoint (400-406): a ray rebuilt from the chase camera, 420 behind and 110 above the hull, along the eye angles.\n- It then clamps with clampAim (10_util.js:66-69) around h.yaw in a level world frame. Airframe pitch and roll are ignored, and the pitch window is only -4..+14 degrees.\n- Result: any target more than about 14 degrees below the horizon (most ground targets from altitude), or more than 7 degrees off the nose, is unreachable. The rounds go along the nose and long over the target.\n- Pitching the nose down cannot help, because the clamp is level-relative and the visual tilt is capped at 18 and is cosmetic.\n- There is no HUD pipper showing where the clamped gun really points; only every 2nd round draws a tracer (TRACER_EVERY 2).\n- Mi-8TV rockets (fireRockets, 383-398) use a level gimbal of ±8 yaw, +6/-35 pitch around h.yaw, again ignoring attitude. The Mi-8TV pilot has no gun.\n- The HUD has no sight marks at all. drawFlight (70_hud.js:46-77) draws only the dial needles and text.\n\nAI PILOT. tickAIPilot (85_ai.js:428-472) produces the same h.inp contract as a velocity request: inp.fwd = desired v / V_FWD, inp.coll = height error / 150, inp.yaw = bearing. Rocket attacks set inp.aim to the target with the yaw error under AIM_YAW (465-469). letDown (30_heli.js:541-545) and the AFK path use the same contract.\n\nTRENCHWARFARE REFERENCE. The biplanes (projects/trenchwarfare-cs2/src/modules/60_air.js):\n- mouse-aim steering via flightStick/turnRate (82-93)\n- a cockpit view: unparented camera, CONTROLLED_POSITION, cam.Move(cockpitPos) every tick (347, 401-419; config 00_config.js:77, COCKPIT {back:-40, up:84})\n- HUD sights projected from the camera: sightProject/placeSight (28-55) onto a 12 px class grid generated by tools/tw_hud.py SIGHT_GRID (line 32), FOCAL 720 at 1080 high\n- gun convergence on the crosshair within GUN_GIMBAL of the nose (gunAim 120-147)\n\nThe user chose chase view only there (\"cockpit overlay looked silly\", NOTES.md:658). The TW cockpit camera and the sight FOV are flagged unverified in its config comments.\n\nMODEL INTERIOR.\n- The Mi-8 (Gredwitch pack) has an interior. Its inverted normals were fixed (FIX_PT1_S.md row 4); windows are translucent materials. Cockpit floor is z 40 from x 150-210, roof z 163, nose x 224 (tools/mv_models.py:11-13). None of it has been seen in game.\n- The Apache is a Sketchfab CC-BY model with 3 materials (apache_a, apache_b, apache_glass) and canopy top z 130.5 (out/apache.json). Its interior is unknown.",
+   "root_causes": [
+    "Mi-8 'only shoots where the helicopter points': PILOT_GUN gimbal is tiny (cone 7, up 4, down 14; src/00_config.js:148) and clampAim (src/10_util.js:66) clamps in a LEVEL frame around h.yaw (src/30_heli.js:425). Airframe pitch never helps and anything >14 deg below the horizon is unreachable; the clamped rounds fly along the nose.",
+    "The aim ray comes from the chase camera, 420 back and 110 up, orbiting with the mouse (pilotAimPoint, src/30_heli.js:400-406). Looking down at a target swings the camera up behind the hull, so the crosshair ray is steep and parallaxed, while the gun cannot follow (clamp). No HUD pipper shows the real gun line (src/70_hud.js:46-77 draws no sight marks), so the pilot cannot learn the clamp.",
+    "Tilt is limited and meaningless: attitude is cosmetic, derived from acceleration and capped at 18/14 deg (src/30_heli.js:624-628). Motion is a velocity-target ease (608-622), so the pilot cannot pitch the nose onto a target. Rockets also use a level gimbal (fireRockets 383-398).",
+    "Not sim-like by construction: no thrust vector, collective position, rotor RPM, torque, ETL, VRS, ground-effect lift or autorotation. Space/Ctrl command vertical speed with an altitude hold, W/S/A/D command ground velocity, and the mouse is the pedals (DESIGN.md 3.2).",
+    "No cockpit view: setSeatCamera only knows 'chase' (FOLLOW_POSITION) and 'gun' (src/30_heli.js:179-197). There is no per-model eye offset in HELI_MODELS or tools/mv_models.py.",
+    "The pilot HUD is generic: drawFlight has ASI/ALT/VSI/horizon/heading but no torque/collective, rotor RPM, sideslip, velocity vector, gun pipper or rocket CCIP, and its warnings are only text in mv_fly_info."
+   ],
+   "proposal": [
+    {
+     "change": "CONFIG: add CONFIG.HELI.SIM (keep the old numbers under HELI.ARCADE for a fallback switch HELI.MODEL = 'sim'|'arcade'):\n- GRAV 392 u/s2 (9.81 m/s2 at 40 u/m)\n- TW_MAX: max thrust to weight, per model (Mi-8 1.35, Apache 1.7)\n- COLL_RATE 0.6/s, persistent collective h.coll 0..1, HOVER_COLL ~0.55\n- ATT: PITCH_MAX 35, ROLL_MAX 50, RATE_P 40, RATE_R 70 deg/s, TAU 0.25 s, FINE 0.35 (Shift)\n- YAW: RATE 60, ACC 140 deg/s2, WEATHERCOCK 0.6\n- DRAG: F 0.0009, S 0.003, V 0.004 (quadratic, body frame; tune so full-forward cyclic tops out near today's ~900-1100 u/s)\n- ETL: V0 250, V1 550, GAIN 0.12\n- GE: H = rotor diameter, GAIN 0.15\n- VRS: VZ -300, VH 250, LOSS 0.45\n- ROTOR: I 2.5 s, GOV 1.0, LOW 0.92, STALL 0.75\n- ENGINE: OUT_HP 25, POWER 1.0\n- AUTOROT: K_DESC, K_FLARE\n- ASSIST: 'sas' default ('sas' = attitude hold + auto-level + hover hold on R, 'off' = full sim, 'arcade' = old model). Server-selectable and also per player via !flight.\n\nPer model in HELI_MODELS:\n- EYE, the pilot's eye in the nose frame. Starting values: Mi-8 [176, 22, 100] (cushion ~60, +40), Apache rear seat [58.6, 0, 108]. Both need in-game nudging; add an `!eye x y z` dev command behind a cvar/flag.\n- TW_MAX, ROLL_RATE, ROTOR_DIR (+1 Apache, -1 Mi-8, for the torque yaw sign).\n- PILOT_GUN for hip: cone 20, up 8, down 35. The real A-12.7 is a flexible mount, so a pilot-slewed flexible gun is plausible.\n- ROCKET.BORE -1.5 deg, ROCKET.GIMBAL 2 (fixed along the nose, a small convergence assist only).\n\nMirror EYE in tools/mv_models.py HELIS (eye=...) so layout.export carries it (heliModel reads D.eye at src/30_heli.js:26-30).",
+     "files": [
+      "src/00_config.js",
+      "tools/mv_models.py",
+      "src/30_heli.js (heliModel)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high that this is the right data layout; numbers are first guesses to tune in the mock and then in game",
+     "effort": "S"
+    },
+    {
+     "change": "Sim flight core: replace the velocity-ease block in tickHeli (src/30_heli.js:608-637) with flightStep(h, ctl, dt). Keep the existing bounds, collision, rotor-strike, touchdown and effects code after it. Per tick:\n1) Collective h.coll moves at COLL_RATE while Space/Ctrl are held and STAYS where it was left (a real collective, not a spring).\n2) Cyclic is rate-command with first-order lag. W/S pitch the nose down/up at RATE_P, A/D roll at RATE_R, Shift (WALK) = fine (x0.35). On release: 'sas' eases the attitude back toward level over ~1.5 s (or holds it when hover-hold is on); 'off' holds the attitude (trim). Limits PITCH_MAX/ROLL_MAX.\n3) Rotor and engine: torque Q = coll * Nr. Power available = ENGINE.POWER * (engine alive ? 1 : 0) * damage factor. Nr follows the governor while Q <= power; above that Nr droops (LOW RPM horn at <0.92, thrust ~ Nr^2). Engine out (hp < OUT_HP, or a new 'engine' hit location) starts autorotation instead of today's instant tickCrash: dNr/dt = (K_DESC * max(0, -vz_body) * (1 - coll) + K_FLARE * flare - drag * coll * Nr^2) / I. Lowering the collective keeps Nr up, flaring trades speed for Nr, and pulling the collective at the bottom cushions the landing. hp 0 keeps the current crash path (tail lost, spin).\n4) Thrust T = GRAV * TW_MAX * coll * Nr^2 * (1 + ETL(airspeed) + GE(alt) - VRS(vz, airspeed)) along body up B.u. Acceleration = T*B.u - GRAV*z - quadratic drag per body axis. Integrate vel, then pos.\n5) Yaw: the pedals still follow the mouse heading, but yaw rate is limited by acceleration and by pedal authority (torque margin and high Nr). Torque coupling adds ROTOR_DIR * k * dQ/dt yaw kicks. Weathercocking above ETL turns the nose into the relative wind and decays sideslip, so fast turns need bank (coordinated turns emerge).\n6) Touchdown (667-682) judges sink rate vel.z (< ~200 u/s), attitude (< 12 deg) and ground speed (< 150) separately. Add dynamic rollover: roll > 12 deg with lateral ground speed while landed. Slope landing up to ~10 deg.\n7) heliBounds (547-557) becomes an attitude/heading nudge (auto-turn home) instead of overwriting the velocity.\n\nThe current pitch/roll/vel/pos fields stay, so placeHeli, placeRiders, the HUD and damage code are unchanged. Add h.coll, h.nr, h.q, h.engineOut, h.sas, h.hoverHold, h.pRate/h.rRate/h.yRate.",
+     "files": [
+      "src/30_heli.js (tickHeli, new flightStep, tickCrash, startCrash, damageHeli, letDown, heliBounds)",
+      "src/00_config.js"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium-high that it can be built with these inputs (binary keys + rate command + SAS is how sim games handle keyboard heli flight); feel needs mock tuning and an in-game pass",
+     "effort": "L"
+    },
+    {
+     "change": "velHold(h, want) converter in 30_heli.js. It turns a velocity request {vf, vs, vz, yaw} into the sim controls with a PD loop: pitch = -Kp*(vfT - vf) - Kd*af, clamped to ±25; roll likewise; coll = HOVER_COLL/(cos pitch * cos roll) + Kz*(vzT - vz). It is used by:\n- tickAIPilot: 85_ai.js:437-471 only needs to tag its inp as {mode:'vel', ...}. The fwd/side/coll it computes become velocity targets (already scaled by V_FWD/V_SIDE/VS_MAX).\n- letDown (30_heli.js:541-545) and the AFK pilot\n- bounds, and the human 'hover hold' (R toggles: velHold to zero ground speed and the current altitude)\n\nAI rocket runs: aiPilotThink/tickAIPilot add a nose-pitch override during 'attack' so the fixed rocket line meets the target (pitch from atan of the CCIP error), or fireRockets keeps a wider gimbal when called for a bot (spread already differs, 85_ai.js:437). Rerun test/sim_balance.mjs, because AI rocket accuracy changes balance.",
+     "files": [
+      "src/30_heli.js",
+      "src/85_ai.js (tickAIPilot, aiPilotThink attack branch)",
+      "test/sim_balance.mjs"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high for patrol/landing; medium for AI rocket accuracy with fixed rockets (tune AI_ROCKET_SPREAD / gimbal)",
+     "effort": "M"
+    },
+    {
+     "change": "Key map in tickSeat (src/30_heli.js:725-748), shown in seatHelp (90_main.js:617-623), seatHint/seatToast (430-442) and the HUD card:\n- W/S cyclic pitch, A/D cyclic roll\n- Space/Ctrl collective up/down (held position)\n- mouse X = heading (pedals)\n- Shift held = free look: the pedals hold the current heading while the mouse moves the view and the gun aim, and Shift doubles as fine cyclic\n- F (LOOK_AT_WEAPON) = cockpit/chase view toggle\n- R = hover hold / SAS toggle (Apache gunship: R tap = rocket ripple count 2/4)\n- MOUSE1 = primary weapon, MOUSE2 = gun (Apache chin when no gunner)\n- E = exit when landed\n\nWalk input bits are read by keys() in 90_main.js; check it includes WALK and LOOK_AT_WEAPON.",
+     "files": [
+      "src/30_heli.js (tickSeat, seatHint, seatToast)",
+      "src/90_main.js (seatHelp, keys)",
+      "src/70_hud.js (help card line 12)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (all these bits exist in CSInputs); F is unverified while holding a knife in a frozen pawn (SCRIPT.md unknowns list); fallback to a !view chat toggle",
+     "effort": "S"
+    },
+    {
+     "change": "Cockpit camera (default for the pilot; the user asked for the view inside the cockpit). setSeatCamera (30_heli.js:179-197) gets camKind 'cockpit': save and unparent the camera exactly like the gunner path, Teleport it to local(heliOrigin(h), h.B, M.EYE), SetMode(CONTROLLED_POSITION). Each tick placeRiders (125-134) Moves it to the new eye position, as it already does for the gun camera at line 132.\n\nVariant B behind config CAM.COCKPIT_PARENT: cam.SetParent(h.ent) once and never move it again. That removes any relative jitter between hull and camera, but whether a CustomPlayerCamera accepts a parent other than its pawn, and how Teleport interprets coordinates once parented, is unverified.\n\nRiders get a cabin view at their seat + 60 z, optional. The chase view stays on F.\n\npilotAimPoint (400-406) branches on camKind: in cockpit view the ray starts at the eye, with no back offset, so there is no parallax. restoreCamera is unchanged. hidePawn already shrinks the pilot body, so it does not show in his own view.",
+     "files": [
+      "src/30_heli.js (setSeatCamera, placeRiders, pilotAimPoint, easeCamera)",
+      "src/00_config.js",
+      "tools/mv_models.py"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium: CONTROLLED_POSITION with a per-tick Move is the gunner/TW pattern, so it is likely to work. Smoothness at 64 Hz, the Mi-8 interior looking right from inside (translucent windows, any missing back faces), near-plane clipping and the Apache's interior can only be judged in game",
+     "effort": "M"
+    },
+    {
+     "change": "Weapons that can hit:\n(a) Pilot flexible gun (Mi-8 A-12.7, Apache chin when solo). Compute gunAt every tick, not only while MOUSE1 is held, so the pipper is live: the eye ray traced to the first hit. Clamp the muzzle-to-point direction in the AIRFRAME frame with a new clampAimBody(dirWorld, h.B, centreYaw, cone, up, down) in 10_util.js: convert to body yaw/pitch via vdot with B.f/B.l/B.u, clamp, convert back. Nose-down attitude then extends the reach, and the gun slews at a limited rate (e.g. 120 deg/s, a st.aimDir state) so it reads like a mount. Mi-8 slick cone 20, up 8, down 35.\n(b) Rockets: fixed along the nose (B.f rotated by BORE), with a 2 deg convergence gimbal toward the crosshair. The pilot aims by pointing the nose with cyclic and pedals, which the sim model now allows (pitch to 35 deg).\n(c) rocketCCIP(h): march the rocket ballistics (SPEED 2600, GRAVITY 120, plus h.vel*0.5) in 0.15 s steps to 3 s, tracing each segment. Run every 4th tick for pilots only, cache in h.ccip.\n(d) Tracer on every round for the pilot gun (TRACER_EVERY per gun).",
+     "files": [
+      "src/30_heli.js (tickPilotGun, pilotAimPoint, pilotAim, fireRockets, tickSeat)",
+      "src/10_util.js (clampAimBody)",
+      "src/00_config.js (PILOT_GUN, ROCKET)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (pure script maths; the mock can assert that a target 30 deg below and 15 deg off the nose is hit)",
+     "effort": "M"
+    },
+    {
+     "change": "Pilot HUD (helmet-sight style overlay, NOT a full-screen cockpit picture: the user disliked that in TW). Port sightProject/placeSight from trenchwarfare 60_air.js:28-55 into 70_hud.js. The camera pose is the cockpit eye (or the chase cam) plus the eye angles, FOCAL 720 at 1080 high. New marks:\n- mv_gpip: gun pipper where the clamped gun line hits, 'far' state when no hit; plus a gun-limit state when the aim is clamped\n- mv_rpip: rocket CCIP\n- mv_fpm: flight-path marker / velocity vector, the key hover and landing cue\n- edge arrows id+'a'\n\nDash additions in drawFlight (70_hud.js:46-77):\n- torque/collective gauge mv_n_trq (with an OVERTORQUE band)\n- rotor RPM mv_n_nr\n- sideslip ball mv_ball b0..b10\n- hover drift cross (ground velocity in the body frame, swap grid)\n- lamps: LOW RPM, ENGINE OUT/AUTOROTATE, VRS, SAS, HOVER HOLD, plus the existing RTB\n\nIn cockpit view the bottom dash shrinks to a compact strip so it does not cover the 3D panel. tools/mv_hud.py generates the grid classes (SIGHT_GRID must match CONFIG.HUDCFG.SIGHT; copy tw_hud.py's consistency check at lines 670-675). Update the HUD contract in docs/SCRIPT.md (table near lines 97-126) and docs/HUD.md line 52, then run tools/hud_check.py. Send classes only on change, phase-staggered like drawFlight does today.",
+     "files": [
+      "src/70_hud.js (drawFlight, new drawHeliSights)",
+      "tools/mv_hud.py",
+      "tools/hud_check.py",
+      "docs/SCRIPT.md",
+      "docs/HUD.md",
+      "src/00_config.js (HUDCFG.SIGHT)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium-high: the class-grid technique is the TW one; whether FOCAL 720 matches CS2's custom-camera FOV is unverified in both projects, so first in-game check: put the pipper on a known object",
+     "effort": "M"
+    },
+    {
+     "change": "Tests and docs:\n- test/mock.mjs scenarios:\n  - 'sas' hover with no keys holds within ±40 u for 20 s\n  - takeoff, cruise, landing on the pad with no damage\n  - full-collective climb Nr droop\n  - engine-out autorotation from 600 u with the flare survives; the same without the flare is a hard landing\n  - VRS onset when descending vertically fast\n  - pilot gun hits a dummy 30 deg below and 15 deg left of the nose\n  - rockets fired with the nose on a target land within the blast radius\n  - AI patrol for 240 s with no ground strikes or bounds exits\n- Mock stubs for camera SetParent/GetParent and Move are already present in test/mock.mjs:309-323 (check Move exists on Cam).\n- Update DESIGN.md 3.2, docs/TESTING_MONSOON.md section E (cockpit eye position, jitter, interior visibility, pipper alignment, autorotation feel), and README_MONSOON.md controls.",
+     "files": [
+      "test/mock.mjs",
+      "test/sim_balance.mjs",
+      "docs/DESIGN.md",
+      "docs/TESTING_MONSOON.md",
+      "docs/SCRIPT.md"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "M"
+    },
+    {
+     "change": "Optional, only if the Mi-8/Apache interiors look empty or broken from the eye: a cockpit interior prop per helicopter, mv_cockpit_<tag> (prop_dynamic, non-solid, e.g. the Mi-8 panel and frame from the Gredwitch bodygroups, or a procedural panel). It would be moved with the hull in placeHeli and shown only while a pilot sits in cockpit view (the hull already renders the exterior). This adds map entities.",
+     "files": [
+      "tools/mv_entities.py",
+      "tools/mv_models.py",
+      "src/30_heli.js (placeHeli, loadHelis)"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "low-medium (only decide after an in-game look from the eye point)",
+     "effort": "M"
+    }
+   ],
+   "engine_limits": [
+    "Input is 13 binary buttons only (CSInputs, test/point_script.d.ts:585-599). No analog axes and no other keys (Q, Z, X, mouse wheel cannot be read). Spare buttons in a heli are only WALK (Shift), LOOK_AT_WEAPON (F) and RELOAD (R); USE is exit, SHOW_SCORES is Tab. Keyboard cyclic must be rate-command with lag and SAS, not proportional stick.",
+    "The mouse is only visible as the pawn's absolute eye angles. Using it as a self-centring cyclic would need SetEyeAngles every tick, which fights client prediction (expect stutter and rubber-banding). Not recommended; mouse = heading/look is the workable scheme (as the TW biplanes do).",
+    "CustomPlayerCamera is experimental (d.ts:1140-1143). CONTROLLED_POSITION gives player-controlled angles, so the view horizon never rolls with the airframe: the 3D cockpit tilts around a level view. CONTROLLED would let the camera roll with the hull, but then the angles come from the camera entity; whether mouse look still updates the eye angles (needed for heading and aim) is unknown. There is no script FOV control and no near-plane control: geometry within ~15 u of the eye clips (docs/reference/cs2-gotchas.md:162), so keep EYE at least 20 u from the windscreen frame.",
+    "The hull and camera are both server-moved at tick rate (Move with interpolation). Relative jitter between the cockpit and the view is the main risk of the per-tick Move approach. Parenting the camera to the hull might fix it but is unverified for CustomPlayerCamera.",
+    "Panorama sights can only be positioned through pre-generated class steps (12 px grid in TW). Marks are quantised, and every move costs HUD calls per player; send on change only.",
+    "The pilot's own body must stay hidden (SetModelScale 0.02, already used). CS2 draws the local body attached to the view under a custom camera (gotchas row near line 364).",
+    "There is no physics vehicle. The whole flight model runs in point_script at the think rate, and all collisions are traces (already in place; the extra CCIP traces are ~8 per 4 ticks per piloted gunship).",
+    "Unverified in game for this map: the CONTROLLED_POSITION gunner camera, OnBulletImpact on the heli prop, and pawn Move under a custom camera (docs/SCRIPT.md:365, TESTING_MONSOON.md 355)."
+   ],
+   "open_questions": [
+    "Does the Gredwitch Mi-8 interior (cockpit panel, seats, frames, translucent windows) render acceptably from the eye point after the normals fix (FIX_PT1_S row 4)? Does the Sketchfab Apache (3 materials) have any cockpit interior at all? Only an in-game look from the eye point can answer this; it decides whether the optional cockpit prop (map recompile) is needed.",
+    "Exact eye offsets: the seat numbers are feet positions measured from SMDs and never seen with a player (TESTING_MONSOON.md:219). The proposed EYE values (Mi-8 [176,22,100], Apache [58.6,0,108]) need an in-game nudge, hence the dev !eye command.",
+    "Is a per-tick cam.Move smooth enough in the cockpit, or is SetParent(h.ent) on the CustomPlayerCamera needed (and does it work)?",
+    "Does CS2's custom camera use the default 90 deg (4:3) FOV, so that FOCAL 720 puts the pipper on target? Untested in TW too.",
+    "How sim should the default be? Proposal: 'sas' (assisted: auto-level plus hover hold on R) as the server default, 'off' (full sim, attitude hold, no auto-level) via !flight sim, and the old arcade model kept as a fallback. Needs skink52's call.",
+    "Is the F key (LOOK_AT_WEAPON) delivered while the frozen pawn holds a knife? If not, the view toggle falls back to a chat command.",
+    "Balance: with a working nose gun and aimable rockets, the Mi-8 gets much deadlier. sim_balance.mjs plus a human match will tell whether damage or belt sizes need cutting."
+   ]
+  },
+  {
+   "area": "mounted-guns (emplaced M2 / DShK / quad .50: gunner placement, aim, reticle, gun tracking)",
+   "current_state": "There are 8 mounts (out/mounts.json): three M2s on the firebase wall (n1-3, CT), the quad .50 (n4, CT), two camp DShKs (n5-6, T), the temple DShK (n7, any) and the bridge M2 (n8, any).\n\nPLACEMENT (map side)\n- Per-kind geometry is in tools/mv_models.py:100-105 (GUNS): m2 ext pintle (0,0,62.9) seat_back 60; dshk ext pintle (-4.06,0,48.77) seat_back 60; quad50 pintle z 66 seat_back 150.\n- mv_places.py:201-207 W.mount() stores the gun at the pintle and seat = local(x, y, yaw, -seat_back, 0). The quad50 is hand-placed at mv_places.py:1224 with seat -150.\n- mv_entities.py:152-157 writes prop_dynamic mv_mount_N (solid 0) at the pintle, plus info_teleport_destination mv_mountseat_N. stand() puts that at ground +8 (mv_entities.py:84-87) after searching a clear 32x32 hull within 40 u.\n- Measured from out/entities.json, the seat sits relative to the pintle at:\n  - M2s: -60.0 forward, feet 62.9 below\n  - DShKs: -55.9 forward (n7: -62.2 with 23 u to the side, pushed by the hull search)\n  - quad50: -150 forward\n- Gun model bounds (out/gmod_models.json / docs/ASSETS.md:95,97):\n  - m2_gun x -28.6..44.5, so the spade grips end about 29 u behind the pintle at pintle height (62.9 above the ground, about shoulder height).\n  - dshk_gun x -24.7..48.3, z -4.6..14.9, grips about 25 u behind the pintle, 48.8 above the ground.\n  - quad50 has a gunner's seat inside the tub: p_guns.py:114, box x -30..22, z 40..48.\n- So the pawn's origin is 60 u behind the pintle: its front edge (hull ±16) is about 15 u behind the M2 grip end, and it is 150 u back on the quad.\n\nSEATING (script side)\n- src/50_mounted.js:52-72 takeMount:\n  1. stow() (20_players.js:244-248) destroys the weapons and gives weapon_knife.\n  2. freeze() sets MoveType NONE (20_players.js:315-318).\n  3. Teleports the pawn to seat.pos.z + 2. seat.pos is already ground +8, and with MoveType NONE there is no gravity, so the gunner floats about 10 u in the air.\n  4. Sets eye yaw0.\n  5. Sets a FOLLOW_POSITION custom camera on the gun entity: followOffset (0,0,22), cameraOffset (-64,0,0) from CONFIG.MOUNT.CAM {back:64, up:22} (00_config.js:195).\n- The pawn is NOT hidden (no hidePawn call). docs/TESTING_MONSOON.md:277 says \"your body hidden\", which is stale.\n- The pawn never moves while the gun traverses, so on the 'any' guns (CONE_ANY 180) the gun swings away from or through a gunner who stays put.\n- leaveMount (50_mounted.js:73-81) unfreezes the pawn where it stands. It does not teleport him back to the seat.\n\nAIM AND FIRING\n- mountAim (50_mounted.js:83-95): aim = clampAim(eye, yaw0, cone, UP 35, DOWN 20) (10_util.js:66-69). Team guns use CONE 30, any-team guns CONE_ANY 180.\n- The gun prop is Move()d to the clamped angles when they change by more than 0.25 degrees, so the model does track the view, inside the cone.\n- Rounds come from pintle + dir*muzzle along the clamped eye direction (gunRound, 30_heli.js:315-323).\n- The camera sits at pintle + 22 up - 64 along the eye forward. Its centre ray runs parallel to the bullet line but 22 u above it, and there is no convergence: at 300 u the rounds land about 4 degrees under the screen centre, and outside the cone the gun stops while the view keeps turning.\n- No HUD element marks where the gun points. The only mounted-gun HUD is the mv_gun box (tools/mv_hud.py:751-755; drawGun 70_hud.js:16-24) with the name, belt and heat. The user reports CS2's own crosshair is not visible either.\n- Bots use the same mountAim through 85_ai.js:321-324.\n\nWHAT ALREADY EXISTS TO REUSE\n- Monsoon already rebuilds a FOLLOW_POSITION crosshair ray for the pilot gun: pilotAimPoint (30_heli.js:399-405).\n- Trenchwarfare has no emplaced MGs. It does have the projected HUD sight to copy:\n  - sightProject / placeSight: src/modules/60_air.js:28-54\n  - gunAim convergence with a camera-ray trace: 60_air.js:121-143\n  - SIGHT_HUD {FOCAL 720, STEP 12, NX 97, NY 44, EDGE_X 880, EDGE_Y 384}: 00_config.js:86\n  - grid CSS .SCol.gxN / .SRow.gyN: tools/tw_hud.py:530-553\n- docs/reference/cs_script-notes.md:274-279 documents the FOLLOW_POSITION camera rebuild and the IRONFRAME IF_reticle convergence rule.",
+   "root_causes": [
+    "The gunner stands too far back. The seat offsets were set as a clear standing spot, not a working position. seat_back is 60 (M2, DShK) and 150 (quad) in mv_models.py:101-105, about 30 u (M2) and 35 u (DShK) behind where the hands meet the spade grips (grip ends at -28.6 / -24.7 from the pintle). The quad gunner stands 150 u behind a gun whose seat is inside the tub.",
+    "The gunner floats: takeMount teleports to seat.pos.z + 2 (50_mounted.js:59), but the info_teleport_destination is already ground +8 (mv_entities.py:87), and with MoveType NONE nothing pulls him down. That is about 10 u off the ground.",
+    "The camera feels far behind the gun: CAM {back:64, up:22} (00_config.js:195) puts the eye 64 u behind the pintle, about 35 u behind the grips and 22 u above the bore, not at the sights.",
+    "The rounds do not go where the screen centre points. Bullets fly from the muzzle along the eye direction, 22 u below the parallel camera ray, with no convergence trace (mountAim 50_mounted.js:91-93). Unlike pilotAimPoint, which the helicopter already has.",
+    "No reticle: the HUD has no crosshair or gun pip for mounted guns (mv_hud.py:751-755 is only the name / belt / heat box). The view and the gun part ways when the eye leaves the clamp cone (CONE 30 on team guns, UP 35 / DOWN 20 on all), with nothing to show where the gun really points.",
+    "The body does not follow the gun: the pawn is placed once at yaw0 and never moved, so the gun traverses away from a fixed body (badly on the 180-degree neutral guns at the bridge and temple). leaveMount does not return him to the clear seat spot, so standing closer would leave players stuck in the tripod or sandbag hulls."
+   ],
+   "proposal": [
+    {
+     "change": "Add per-kind gunner geometry to GUNS so layout.json exports it (LAYOUT.models[kind] already carries muzzle). New keys:\n- m2 ext: grip=-28.6, stand_back=46 (pawn origin 46 u behind the pintle; hull front at -30, just behind the grip ends), cam=(back 46, up 16) (eye roughly over the rear sight, about 18 u behind the grips), hide=False\n- dshk ext: grip=-24.7, stand_back=42, cam=(42, 14), hide=False\n- quad50: stand_back=10, cam=(30, 14) (the reflex sight between the gun pairs), hide=True (the gunner sits in the tub, and a standing CS2 pawn would poke 40 u above the trunnion cheeks)\n- proc m2 (grip -34): stand_back=50; proc dshk: stand_back=50\nKeep seat_back as the clear exit spot (stand() still checks it), so the seat entity stays a safe spot to leave to. layout.export (layout.py:631+) picks these up through mv_models.",
+     "files": [
+      "tools/mv_models.py:100-105",
+      "tools/layout.py:631-640"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high that the grip numbers come from the model bounds; medium on the exact stand_back, since the CS2 idle/knife pose hand reach (about 14-20 u ahead of the origin) needs checking in game",
+     "effort": "S"
+    },
+    {
+     "change": "Place the pawn at the grips and keep him behind the gun as it traverses. Grounded z: no more floating.\n- loadMounts (50_mounted.js:25-36): per mount, read G = LAYOUT.models[kind] and cache m.standBack, m.camBack, m.camUp, m.hide. Trace down once from (pintle x, y, pos.z + 10) to pos.z - 200 (ignore m.ent, players) and store m.groundZ = hit z + 1. Fallback: seat.pos.z - 8.\n- New helper mountStandPos(m, yaw) = v3(pos.x - cos(yaw)*standBack, pos.y - sin(yaw)*standBack, m.groundZ).\n- takeMount: Teleport to mountStandPos(m, yaw0) instead of seat.pos.z + 2 (line 59). If m.hide, call hidePawn(p, pawn, true).\n- mountAim: when sentYaw changes by more than 1.5 degrees, pawn.Move({position: mountStandPos(m, aim.yaw), velocity: 0}), as 30_heli.js:130 already does for helicopter seats. mountAim needs the pawn (it already gets it).\n- leaveMount: Teleport to the checked seat.pos (the clear spot) with velocity 0 before unfreezing, and hidePawn(false).\n- Optional, also in stow: give no knife while mounted (DestroyWeapons only), so others do not see a knife held at the grips. Needs a stow(pawn, {bare:true}) flag. Check that CS2 tolerates a weaponless pawn.\n- The bridge M2 and temple DShK swing a full 360 degrees, so the body circle (radius 46 + hull 16 = 62) passes over the front sandbag arc (r 56, ±78 degrees). This is cosmetic (MoveType NONE), but consider CONE_ANY 120 so the gunner never ends up inside the bags.",
+     "files": [
+      "src/50_mounted.js:25-36",
+      "src/50_mounted.js:52-81",
+      "src/50_mounted.js:83-95",
+      "src/20_players.js:244-248",
+      "src/00_config.js:195"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high for the logic; medium that pawn.Move each traverse step looks smooth to other players (it works for helicopter seats)",
+     "effort": "S"
+    },
+    {
+     "change": "Move the camera to the sights.\n- In takeMount, use per-kind cameraOffset (-m.camBack, 0, 0) and followOffset (0, 0, m.camUp) in place of CONFIG.MOUNT.CAM {64, 22}.\n- Keep clipCameraOffset true. Keep CONFIG.MOUNT.CAM as the fallback when the layout has no models entry.\n- The near clip plane (cs2-gotchas.md:162) would cut geometry inside about 15 u of the camera, so keep back at 42 or more: the grips stay 14-18 u ahead.\n- Because cameraOffset turns with the eye angles about the pintle, this behaves like a sight fixed to the gun while the gun follows the view.",
+     "files": [
+      "src/50_mounted.js:60-68",
+      "src/00_config.js:195"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium: how close the camera can sit before the receiver or grips clip, and whether CS2 still draws the local body attached to the view (cs2-gotchas.md:364), can only be seen in game",
+     "effort": "XS"
+    },
+    {
+     "change": "Make the rounds and the gun model go to the screen-centre point, the same way as pilotAimPoint (30_heli.js:399-405) and trenchwarfare gunAim (60_air.js:121-143).\n- New mountAimPoint(m, eye):\n  - B = angleBasis(eye)\n  - followed point F = m.pos + (0, 0, camUp)\n  - camera = F - B.f*camBack\n  - TraceLine from camera + B.f*(camBack + 60) out to RANGE, ignoring m.ent and the gunner pawn (hitIgnore, ignorePlayers false so men count)\n  - return the hit point, or camera + B.f*RANGE\n- In mountAim: want = angOf(vnorm(point - m.pos)), then aim = clampAim(want, yaw0, cone, UP, DOWN). The gun prop Move()s to aim, and gunRound fires from m.pos + dir*muzzle along dirOf(aim).\n- Within the cone the bullets, the barrel and the screen centre now agree at every range.\n- Store m.aimPt = the point the clamped bore actually hits: a second cheap TraceLine along dirOf(aim) every 3rd tick, or reuse the hitscan distance from gunRound when firing.\n- Bots (85_ai.js:321-324) pass a.eye: keep their path unchanged (no trace).",
+     "files": [
+      "src/50_mounted.js:83-102",
+      "src/85_ai.js:321-324",
+      "src/30_heli.js:315-323"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (the same math is proven in this map's pilot gun and in trenchwarfare/IRONFRAME)",
+     "effort": "S"
+    },
+    {
+     "change": "Add a HUD reticle, in two parts, in the style of Day of Defeat:\n\n(a) mv_mret: a small fixed MG crosshair at the true screen centre (where you look). Class 'show', with a 'clamped' state that dims or reds it when the eye is outside the cone. It is drawn by us, the way Hellmatch draws its own (hellmatch tools/hud.py:237), because CS2's native crosshair does not show in this seat.\n\n(b) mv_mpip: a projected pip for where the bore really points, using trenchwarfare's sightProject/placeSight:\n- Port them as mountProject(camPos, B, pt) and placeSight(p, 'mv_mpip', pr, state) with SIGHT {FOCAL 720, STEP 12, NX 97, NY 44, EDGE_X 880, EDGE_Y 384}. FOCAL 720 = 960/tan(53.13 deg) for CS2's 106.3 degree horizontal FOV on 16:9.\n- Classes: hSwap 'x' gxN on mv_mpip, 'y' gyN on mv_mpipy, plus an edge arrow on mv_mpipa.\n- Inside the cone the pip sits on the centre cross; at the clamp limit it slides away and shows where the gun stops.\n- Optional 'far' state when the bore hits nothing within RANGE.\n\nHUD generator, mv_hud.py next to mv_gun (line 751):\n- Panels mv_mret, mv_mpip > mv_mpipy > mv_mpipa.\n- CSS grid rules .SCol.gx0..194 translatex((k-97)*12px) and .SRow.gy0..88, copied from tw_hud.py:530-538.\n- Preview states 'mounted' / 'mounted_clamped' in the states dict (mv_hud.py:942-945).\n- Add the ids to the SCRIPT.md HUD contract / HUD.md table.\n\nScript:\n- drawGun gets a mount-only call drawMountSight(p, m) from tickMount, sent every 2nd tick.\n- leaveMount and the death / deploy clears (90_main.js:236, 268) also turn off mv_mret / mv_mpip.\n\nCheap fallback if the grid CSS is too heavy: only the centre crosshair, plus the existing env_sprite / tracer impact puff. A world sprite at the aim point is NOT recommended: every player would see it (trenchwarfare moved its pilot sights from world props to the HUD on 17 Nov 2026 for that reason, 60_air.js:56).",
+     "files": [
+      "tools/mv_hud.py:751-755",
+      "tools/mv_hud.py:942-945",
+      "src/70_hud.js:16-24",
+      "src/50_mounted.js:96-103",
+      "src/90_main.js:236",
+      "src/90_main.js:268",
+      "docs/HUD.md:51",
+      "docs/SCRIPT.md (HUD contract)"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high for the projection math (proven in trenchwarfare); medium for the panorama cost of about 280 grid rules (trenchwarfare ships the same)",
+     "effort": "M"
+    },
+    {
+     "change": "Docs and tests:\n- Fix TESTING_MONSOON.md section G: drop 'your body hidden' (true only for the quad). Add checks:\n  - hands on the grips, feet on the ground\n  - the body walks round with the traverse\n  - the centre cross and the pip coincide inside the cone and split at the limit\n  - rounds land on the cross at about 300 u and 2000 u\n  - E puts you back at the clear spot\n- Add a mock test in test/mock.mjs: convergence point vs bullet direction, and the pawn position at yaw0 ± cone.",
+     "files": [
+      "docs/TESTING_MONSOON.md:272-281",
+      "docs/SCRIPT.md",
+      "test/mock.mjs"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "S"
+    }
+   ],
+   "engine_limits": [
+    "The custom camera can't change the near plane: geometry within about 15 u of a FOLLOW_POSITION camera clips (cs2-gotchas.md:162). The camera has to stay 14-18 u behind the grips, so a true eye-on-the-sights view is not possible; back 42-46 is the closest safe value. Only in game can confirm it.",
+    "CS2 draws the local player's own body attached to the view even with a custom camera (cs2-gotchas.md:364). Keeping the gunner visible to others may show bits of his own body or the knife in his view. Hiding is all-or-nothing (SetModelScale 0.02 or alpha 0 hides him for everyone too); a script can't hide the owner's view only. Unconfirmed for this seat.",
+    "A script can't pose a CS2 pawn: no sitting or crouching, and the hands cannot be IK'd onto the grips. The best we can do is stand the idle/knife pose at the right distance. Any 'hands on the grips' look is approximate, and the quad .50 gunner has to be hidden.",
+    "Panorama can't project world points itself. The script must project with a fixed focal length (720 for 16:9 at CS2's default FOV) and move the pip in grid steps through classes (12 px steps). On 4:3 / 16:10 screens, or with a changed FOV, the pip is off by a few pixels; only the centre cross is exact.",
+    "With CONTROLLED/FOLLOW_POSITION the mouse look is client-side, but script shots and gun Move()s arrive one round trip late; a map script can't lag-compensate.",
+    "Why CS2's own crosshair is missing in the mount (knife plus custom camera) is not established from the code. We draw our own either way, so it doesn't matter, but if the native one does show it will double up with mv_mret."
+   ],
+   "open_questions": [
+    "Should the gunner stay visible to other players (realism, DoD feel) or be hidden like the helicopter seats? This proposal keeps M2/DShK gunners visible and hides only the quad .50 gunner. Only a test in game shows whether the local body then gets in the gunner's own view.",
+    "Exact stand_back for the CS2 idle pose: 46 (M2) and 42 (DShK) are calculated from the bounds and a 14-20 u hand reach. Check by eye in game, or in a model preview with the CS2 agent next to m2_gun.",
+    "Should the neutral bridge / temple guns keep 360-degree traverse (CONE_ANY 180)? The body circle then crosses the front sandbag arc. 120 degrees each side would avoid that.",
+    "The firebase M2s are on the wall at z 682.9 (pintle). The ground trace for m.groundZ must hit the walkway, not the wall top or the sandbag_cover hull. That needs a check per mount (8 traces, logged at load).",
+    "Should the CONE 30 on the team guns widen now that there is a visible pip? (A DoD MG has a wider arc with a deployed bipod.)"
+   ]
+  },
+  {
+   "area": "hud-panorama",
+   "current_state": "DELIVERY CHANNEL. The map places a `custom_hud_layout` named `mv_hud` with layout `panorama/layout/custom_game/mg_monsoon.vxml` and observable=1 (tools/make_map.py:162). mg_trenchwarfare uses the same `.vxml` form (trenchwarfare make_map.py:1257) and loads, so the name is fine. The script finds the entity by name (src/10_util.js:180) and talks to Panorama in only two ways:\n- `SetDialogVariableStringForPlayer(slot, id, \"v\", text)` fills Labels written as `text=\"{s:v}\"` (hText, src/10_util.js:214-223).\n- `SetHasClassForPlayer(slot, id, cls, on)` switches classes (hClass / hSwap, src/10_util.js:224-249).\n- `ResetForPlayer` is used on failure or reset (src/10_util.js:189, 252).\nEach player has a per-panel cache, so only changes are sent. A refused call backs off per player (src/10_util.js:192-206). The id list comes from out/hud.json and is baked into the script as HUDDATA (tools/build_script.mjs:24,44; hudHas at src/10_util.js:208-209).\n\nBUDGETS.\n- Panel ids: the layout has 110 (no duplicates), against CS2's cap of 1024 per layout entity (cs2-gotchas.md:392). There is plenty of room for new panels.\n- HUD calls: there is no per-tick cap. hudCalls is only counted and logged once a minute (src/90_main.js:177). Hellmatch caps at 600 a tick, Space Racer at 900.\n- Text length: no byte limit on dialog-variable strings is documented anywhere in the repo. Card lines are sized for 34 characters of 19 px Stratum2 (src/90_main.js:586).\n- Chat: `say` cuts each line at 200 characters (src/10_util.js:88). Queued lines go out one every 1.1 s, and the queue holds at most 12 (CONFIG.CHAT at src/00_config.js:18; sayLater/tickSay at src/10_util.js:93-95). `say` is server-wide: a script cannot send private chat (hellmatch STATUS.md:683).\n\nLOG CHECK. No in-game log of the Panorama error exists:\n- The client console.log (game/csgo/console.log) was last written 6 Nov 18:27, before mg_monsoon was first compiled (12 Nov).\n- The dedicated server logs (E:/offload/cs2server/game/csgo/logs) have no mg_monsoon lines.\n- The build logs (cs2port/logs/mg_monsoon_assets.log, 7 Dec) show 0 failed.\nThe compiled HUD in game/csgo_addons/mg_monsoon (vxml_c and vcss_c, 13 Nov 03:51) matches out/: the md5 of the content css and xml is identical. The vcss_c keeps the css as source text, so Panorama parses it on the client at map load, and parse errors would only appear in the client console. All 308 `s2r://` images the vcss_c references exist as `_c` files, including the 3 slides and `map_icon_mg_monsoon.vsvg`.\n\nSTATIC AUDIT of out/addon/panorama/styles/custom_game/mg_monsoon.css (962 lines) and layout/custom_game/mg_monsoon.xml (273 lines):\n- Braces are balanced (1283 open, 1283 close).\n- Every url points at an existing png or svg.\n- The layout uses only `<Panel>` and `<Label>` tags, and the root panel has no id.\n- Every xml class has a css rule except GposSq, ImpSq, LockSq and RetSq (board marker panels, xml lines near the end). Panorama does not warn about those.\n- Compared with mg_trenchwarfare.css, which loads clean, the properties and values only monsoon uses are: `animation-name` / `animation-duration` / `animation-iteration-count`, `@keyframes`, `white-space: nowrap` (line 3), `padding-right` (line 199) and `overflow: clip` (line 5).\n\nSUSPECT LINES, most likely first:\n1. `animation-name: \"mvblink\";` at css lines 19, 116, 272, 292 and 491, generated from tools/mv_hud.py:654 `BLINK = dict(animation_name='\"mvblink\"', ...)` and used at mv_hud.py:674, 688, 742, 750 and 765. Every other HUD in the repo writes the keyframe name quoted in the `@keyframes` line and bare in `animation-name`: hellmatch freedm.css:56-58 (`@keyframes 'fdmbob1'` with `animation-name: fdmbob1;`), cs16.css:166-167, dogfight df_hud.css:2663. Monsoon is the only one that quotes `animation-name`. If Panorama does not strip the quotes, it would report an unknown or invalid animation-name, one error for each of the 5 rules. This is the best match for \"an error regarding panorama/css\". It also means the blinks (bleed, contest, REQ ready, OVERHEAT, RTB) would not animate.\n2. `@keyframes \"mvblink\"` at css line 9 (mv_hud.py:664) uses double quotes, where hellmatch and cs16 use single quotes. Lower risk: the Hellmatch note only says the name must be quoted.\n3. `overflow: clip;` with one value at css line 5 (mv_hud.py:659) is used once in the xml. The valid Panorama values are squish, clip, scroll and noclip, so this is probably fine. mg_trenchwarfare only uses `noclip noclip`.\n4. `white-space: nowrap` (line 3) and 8-digit `#rrggbbaa` colours in text-shadow (lines 199, 513, 516, 526) are probably fine. IRONFRAME uses both, though its HUD doc lists them as still to check in game.\n5. `font-family: Stratum2, \"Stratum2 Bold\", Arial` is the same string mg_trenchwarfare uses (low risk).\n6. The MvPre1-4 preload panels (lines 956-959) are identical in pattern to mg_trenchwarfare's and Hellmatch's (map_icon svg, 1080p slides), and their compiled targets exist. Not a suspect.\n7. The `.HUD_SCOREBOARD_VISIBLE` / `.HUD_ENDOFMATCH_VISIBLE` rules (lines 961-962) are the same as mg_trenchwarfare's. Not a suspect.\n\nThe gate tools/hud_check.py checks none of this. parse_css skips `@keyframes` blocks (hud_check.py:82-100) and has no list of allowed properties or values; it only checks layout geometry, tags, ids, hittest and margins (hud_check.py:200-326). docs/HUD.md:127 already lists `@keyframes \"mvblink\"` as something to look at in CS2.\n\n!HELP / !CONTROLS.\n- The `!help` / `!commands` / `!cmds` / `!?` handler is at src/90_main.js:572 and calls helpCard(p, true) (src/90_main.js:598-605). helpCard shows the 5-line HUD card (`info()` fills mv_info, src/10_util.js:280-286, shown by src/90_main.js:233) and also queues 6 server-wide chat lines. HELP_CHAT is at src/90_main.js:590-597; the queuing is sayLater at 603-604. The only limit is HELP_GAP = 20 s per player, so 32 players could flood chat for everyone and push capture lines out of the 12-line queue.\n- `!controls` / `!keys` (src/90_main.js:583, controlsCard at 607-615) is already HUD only.\n- Other chat sources that add noise:\n  - the first-deploy hint for each player (src/20_players.js:415);\n  - armoryChat, one long line per `!armory` (src/25_weapons.js:127-132, called at src/90_main.js:581);\n  - captures sent to chat (src/60_conquest.js:63, CONFIG.CHAT.CAPTURES = true), even though the mv_feed_1..3 feed already shows them;\n  - `!pos` sent with a direct `say` (src/90_main.js:533).\n- mv_info is already a small popup: 360x330 px on the right, at y 290 (docs/HUD.md table), with a title, 5 lines of 19 px text and a footer.",
+   "root_causes": [
+    "Most likely cause of the Panorama/CSS error (static analysis only, about 60-70% sure, no log available): mv_hud.py:654 writes animation-name with the keyframe name in double quotes (`animation-name: \"mvblink\";`, css lines 19, 116, 272, 292, 491). Every HUD in the repo that is known to load writes animation-name bare (hellmatch freedm.css:58, cs16.css:167, dogfight df_hud.css:2663), so Panorama probably rejects the value or cannot find the animation.",
+    "Second, less likely: the `@keyframes \"mvblink\"` name uses double quotes (css line 9), where the working HUDs use single quotes.",
+    "The HUD gate (tools/hud_check.py) does not check CSS properties, values or animation names; it skips @keyframes blocks entirely (hud_check.py:82). So a property-level mistake passes the build and only shows up in the client console.",
+    "No client console log exists for any mg_monsoon session: the last console.log is from 6 Nov, before the map existed. The actual error text cannot be confirmed from files.",
+    "!help spam: helpCard (src/90_main.js:598-605) sends 6 HELP_CHAT lines through server-wide `say` for every request. `say` cannot be private, so on a full server every player's !help goes to everyone and can push capture lines out of the 12-line chat queue (src/10_util.js:93). This was added after playtest 1 as a fallback for when the HUD is not up (comment at src/90_main.js:570-571), not because the HUD card is missing.",
+    "Other server-wide chat noise from per-player events: the first-deploy hint (src/20_players.js:415), armoryChat (src/25_weapons.js:130), !pos (src/90_main.js:533), and capture lines (src/60_conquest.js:63) that repeat what the feed panels already show."
+   ],
+   "proposal": [
+    {
+     "change": "Fix the animation syntax in the generator. In tools/mv_hud.py:654 change BLINK to `animation_name='mvblink'` (bare name). In tools/mv_hud.py:664 change the keyframes line to `@keyframes 'mvblink' { ... }` (single quotes, the same as Hellmatch and cs16). Then run `python mv_hud.py ../out/addon --no-art` (5 s), check out/hud.json is unchanged, and force-compile only the css with `resourcecompiler -f -i <addon>/panorama/styles/custom_game/mg_monsoon.css` from C:\\source1\\cs2port, not with C:\\source1 as the working folder. It should print 1 compiled. No map rebuild is needed; in game, `disconnect` and load the map again.",
+     "files": [
+      "tools/mv_hud.py",
+      "out/addon/panorama/styles/custom_game/mg_monsoon.css"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium: the most likely Panorama CSS error found statically; only the client console can confirm it",
+     "effort": "15 min"
+    },
+    {
+     "change": "Before or alongside the fix, capture the real error. Launch CS2 with `-condebug` (or `con_logfile panorama.log` before `map mg_monsoon`), load the map, and grep game/csgo/console.log for `panorama`, `css`, `mg_monsoon.css` and `mvblink`. The current console.log dates from 6 Nov and cannot show it. If the error names a different line, go back to suspects 2-5 in the audit (keyframes quote style, `overflow: clip` with one value, `white-space`, 8-digit text-shadow colours).",
+     "files": [],
+     "needs_map_recompile": false,
+     "confidence": "high (procedure)",
+     "effort": "10 min in game"
+    },
+    {
+     "change": "Add a CSS lint to the HUD gate in tools/hud_check.py, mastered in create/hud_check.py and pushed with libsync, then called from mv_hud.py. It should: (a) keep an allowlist of properties taken from HUDs seen in game (mg_trenchwarfare, Hellmatch, cs2mapTTT) and flag anything else; (b) require animation-name to be a bare identifier matching an `@keyframes` name defined in the same file; (c) check that every `@keyframes` name is quoted; (d) warn about xml classes with no css rule (finds GposSq, ImpSq, LockSq and RetSq today); (e) check that braces balance. mv_hud.py already fails the build on hud_check problems.",
+     "files": [
+      "create/hud_check.py",
+      "tools/hud_check.py",
+      "tools/mv_hud.py"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "1-2 h"
+    },
+    {
+     "change": "Make !help a HUD popup only, using the mv_info card that already exists (no new panel ids, so no HUD rebuild). In src/90_main.js:\n- Make helpCard(p, page) page through HELP_CARD-style 5-line, 34-character pages. Page 1: roles and kits. Page 2: `!spawn a-e|base|heli`, `!swap`, `!armory`, `!req`. Page 3: `!controls`, `!roles`, `!pos`, `!uniform`, `!bots <n>`. The footer reads `!help 2 / !help 3  (1/3)`. Show it for 10 s.\n- The handler at src/90_main.js:572 reads `words[1]` as the page.\n- Delete the sayLater lines at src/90_main.js:603-604 and HELP_CHAT. Keep a chat fallback only when the player's HUD cannot be reached (`!hudReady(p) || p.hudErr > 0 || hud() === undefined`): one short line, sent at most once every 60 s per player.\n- Optionally also show a 3 s toast (`toast(p, \"Commands: see the card on the right\", 3)`) so the popup is noticed.",
+     "files": [
+      "src/90_main.js",
+      "src/10_util.js"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high (script-only; uses the HUD contract ids mv_info, mv_info_title, mv_info_l1..5, mv_info_foot, mv_toast)",
+     "effort": "1 h plus mock run"
+    },
+    {
+     "change": "Cut the other server-wide chat:\n- First-deploy hint (src/20_players.js:415): replace sayLater with a toast or banner saying `!help: commands   !controls: keys`, and fall back to chat only when the HUD is not ready.\n- armoryChat (src/25_weapons.js:127-132): drop the call at src/90_main.js:581, since drawArmory already shows the card.\n- `!pos` (src/90_main.js:533): show it as a toast to the player.\n- Captures (src/60_conquest.js:63): set CONFIG.CHAT.CAPTURES to false when hudHas('mv_feed_1'), because the feed already shows them.\nUpdate the comment at src/00_config.js:16-17 and docs/SCRIPT.md (the mv_info row says 'chat commands').",
+     "files": [
+      "src/20_players.js",
+      "src/25_weapons.js",
+      "src/60_conquest.js",
+      "src/00_config.js",
+      "src/90_main.js",
+      "docs/SCRIPT.md"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "30 min"
+    },
+    {
+     "change": "Optional: a dedicated compact help popup (`mv_help`) if the right-hand card proves too big or clashes with the armory card, which also uses mv_info. It would be a 420x150 plate at the bottom right above mv_gun (y 720) or under the toast, with a title Label and 3 Labels, added to the SCRIPT.md 'HUD additions' table. mv_hud.py would generate it (5 new ids; 115 is far under the 1024 cap) and hudHas('mv_help_title') would gate it, so an old layout still works. This needs a mv_hud.py regeneration, a rebuilt out/hud.json and build_script, `node test/mock.mjs 32 300 hudnew=1`, and a forced resourcecompile of the xml and css. Not the map.",
+     "files": [
+      "tools/mv_hud.py",
+      "docs/SCRIPT.md",
+      "src/90_main.js",
+      "out/hud.json",
+      "test/mock.mjs"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium",
+     "effort": "2-3 h"
+    },
+    {
+     "change": "HUD call budget for a full server: there is no per-tick cap on HUD calls today (hudCalls is only logged, src/90_main.js:177). Add a cap like Hellmatch's (about 600 SetHasClass/SetDialogVariable calls a tick). When the cap is hit, drawing resumes at the next player in the round-robin on the following tick, and the refusal is remembered so it is not retried every tick (cs_script-notes.md:363-364). Check the per-tick hudCalls figure with the mock at 64 players before choosing the number.",
+     "files": [
+      "src/10_util.js",
+      "src/90_main.js",
+      "src/00_config.js"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "medium",
+     "effort": "1-2 h"
+    }
+   ],
+   "engine_limits": [
+    "custom_hud_layout supports only Panel, Label, Image and Button, and no client-side scripting. The root panel may not have an id (cs2-gotchas.md:385, hud_check.py:200).",
+    "Each layout entity can reference at most 1024 panel ids, and the table is never freed. mg_monsoon uses 110 (cs2-gotchas.md:392).",
+    "Scripts cannot send private chat: `say` goes to everyone and is flood-limited, so the script paces it at about 1.1 s a line and cuts lines at 200 characters. Anything for one player has to go through the HUD.",
+    "Panorama parses the compiled vcss_c css text on the client when the map loads. resourcecompiler reports '1 compiled' even with CSS errors, so property-level errors only show in the client console (-condebug).",
+    "A Panorama animation replays only when its name changes (cs2-gotchas.md:389). A blink that loops forever is not affected.",
+    "No length limit on dialog-variable strings is documented. Labels are white-space:nowrap with a fixed width, so long text is clipped visually. Card lines are kept to about 34 characters (src/90_main.js:586).",
+    "Script and HUD changes appear only after `disconnect` and loading the map again (cs2-gotchas.md:374).",
+    "Needs an in-game test: whether quoted animation-name values are actually rejected, whether `overflow: clip` with one value is accepted, and whether the !help card is readable over the field at 1080p and 4:3."
+   ],
+   "open_questions": [
+    "What exactly did the error say, and when did it appear (loading screen, HUD on spawn, or a popup)? There is no log for an mg_monsoon session: the last client console.log is from 6 Nov. A -condebug run would settle it.",
+    "Was the error in the client console or a visible on-screen message? If it was on the loading screen, the slides and map_icon svg are the next thing to check, but their compiled files exist and follow mg_trenchwarfare's pattern.",
+    "Should capture announcements stay in chat at all now that the event feed exists, or go to the HUD only? CONFIG.CHAT.CAPTURES is true today.",
+    "For !help paging, does the user prefer `!help 2` pages on the existing right-hand card, or one compact popup (new mv_help panel, needs a HUD rebuild and resource compile)?",
+    "The armory card shares mv_info with the help card: should opening !help while the armory is open close the armory (closeArmory at src/25_weapons.js:150)?"
+   ]
+  },
+  {
+   "area": "world-vis-tunnel",
+   "current_state": "TUNNELS (T camp). The plan is in tools/layout.py:570-581. There are 3 portals: the camp one at (-3380, 2600), inside the camp on its east edge, plus (-3100, 1750) and (-2300, 2850). There are 4 galleries and a chamber. TUNNEL_HW is 40.\n- tools/mv_places.py:515 sets TUN_K_ENTRY = 0.8 and TUN_ENTRY = 130. That makes a 39-degree shaft over the first 130 u from each portal; after it the floor grade is TUN_K = 0.47 (25 deg).\n- tunnel_plan() (mv_places.py:530-617) grades the floors (line 571). tunnel_field() (mv_places.py:675-865) builds one SDF: an ovoid gallery (TUN_A 44, TUN_B 56, TUN_VC 46, so the roof is 102 u over the floor; line 627) smooth-unioned with the ground (SN_K 14). It is meshed by tools/snets.py on an 8-u grid.\n- Noise on walls and roof: amp = 1 + 6*smoothstep(3, 24, v) at line 782, so up to about 7x fbm on the roof.\n- The framed entrance (FR_U 35, FR_TOP 94, line 630) starts only where cover over the ovoid is at least 16 u (lines 701-709: `if cover[q] >= 16.0`). Cap beams sit at F+FR_TOP-4 with a 4.2 half height (frame_at, line 988), so their underside is at F+85.8. Log treads are at lines 1018-1027.\n- The tunnels have a Low vis hint (line 1081) and a probe volume (1078). There are no player clips or brushes at the mouths. Vines, ferns and roots there are solid='0'. Nothing in layout.camp() stands within 320 u of the camp portal except an AA pit.\n\nI re-ran tunnel_plan() offline (read-only, into the scratchpad). The output matches the shipped build: the generator has not changed since commit 16b31e40 and the 13 Nov vmap. I then ray-cast the 24,465-face mesh with a 32x32 hull footprint (3x3 samples), measuring roof minus the highest floor under the hull:\n- Mouth 0 (camp): at s 168-184 from the portal, the floor is still 38-43 deg and the hull clearance is 64.2-70.5 u.\n- Mouth 1: s 873-897, 62.5-71.9 u.\n- Mouth 2: s 1012-1036, 64.1-70.3 u.\nCS2's standing hull is 72 u, so a standing player cannot pass the lip at any of the three mouths. A crouched player (54 u) can. Further in, on the 25-deg framed section, clearance is 72-79 u: standing works, with 0-7 u to spare under each cap beam.\n- Inside gallery 0, past the camp mouth (about (-3279, 2347) to (-3262, 2287), going down toward junction J1): the floor along the centre line is 43-44 deg, and up to 48-51 deg under parts of the hull footprint. The standable limit is about 45.6 deg (normal z 0.7), so a player walking back up may slide there.\n- Why the offline checks passed: tools/check_play.py:51 uses BODY1 = 68 (not 72) and tests the ceiling over the floor at each 16-u cell's centre, not the uphill edge of a hull on a slope. Its walk graph never uses s_nz: a step of 18 u per 16-u cell accepts slopes up to 48 deg. check 10 sweeps a hull only at teleport points.\n\nPERFORMANCE / VIS.\n- make_map.py:62-67: env_cubemap_fog runs 300-9000 u, max opacity 0.88. The volumetric fog has DrawDistance 1800, IndirectEnabled 1 and IndirectVoxelDim 256.\n- Vis hints (make_map.py:89-90, plus the lobby and tunnels): Lowest over everything, Lower over the whole valley (z -120..900), Low on the lobby and tunnels. BUILD_LOG_1 run 3: 152,878 clusters, merged down to the 4,096 cap, of which 4,091 see the sky. In an open valley, vis can only cull behind terrain and the karst towers.\n- The vmap has 6,774 prop_static. Every one is placed by World.prop() (mv_places.py:171-172) with disableshadows='0' and lodlevel='-1', and none has fademindist/fademaxdist, so nothing distance-fades and everything casts shadows.\n- Banyans: 899 stock hr_aztec banyans, about 8.6 M triangles; 753 of them (about 7.2 M triangles) are inside the play area. SKYBOX_PERF.md shows these models have a single LOD. Placement is the canopy tier at mv_places.py:2237-2256.\n- Foliage counts: reeds 625, rs_ferns 395 (2,048 tris each), rs_elephant_grass 357 (3,551 tris each), elephant_grass_a/b/c 802, rs_jungle_bush 329, about 1,300 Aztec understorey plants.\n- Non-uniform scales on 1,976 props:\n  - mv_places.py:2356-2362 places rs_elephant_grass with scale (s, s, 2.0-2.5) and elephant_grass_a/b/c with (s, s, z).\n  - The compile log reports rs_elephant_grass as 1,412 unique fragments using 109 MB of the 206 MB of aggregate vertex data. 357 props x 4 LODs = 1,428, which matches.\n- Always-on particles: 7 rain tiles (rain.vpcf, mv_places.py:2386-2393), 7 ambient_smokestack, 3 dark smoke, 4 fires, 2 waterfall.\n- Water: 482 translucent render nodes from 21 func_water volumes, one per prism top (BUILD_LOG_1 stage 5).\n- Nav: 13,739 areas.\n- The 3D skybox was already cut from 16.2 M to 1.94 M triangles (SKYBOX_PERF.md). The main map never got the same treatment.\n\nTRENCHWARFARE / REPO LESSONS\n- tw31: about 17 M prop triangles with LODs that never switched. Fixed with lod_decimate (thresholds 20/60/120/240).\n- tw32: `r_drawparticles 0` cured the FPS drop completely. The cause was fog particle overdraw (cs2-gotchas.md:189).\n- tw35: a 71 fps hitch every 0.5 s with bots on 44k nav areas.\n- ROUND2_PLAN F/J: small props get fademindist 2600 / fademaxdist 3200, no dynamic shadows from clutter or far trees, and lodlevel by distance (trenchwarfare make_map.py:403-409, 1166).\n- cs2-gotchas.md:204-216: in open, prop-only space, Low hints only add clusters. prop_static never blocks vis.",
+   "root_causes": [
+    "TUNNEL (high confidence offline, in-game check needed): the roof begins while the floor is still on the 39-degree entry shaft. The frame span and its flat-sided section only start where cover >= 16 u (mv_places.py:701-709), so the first 20-30 u of roof is the noisy ovoid plus the ground-blend lip. On a 0.8 grade the hull's uphill edge sits 12.8 u above the centre floor, and roof noise (amp up to 7, mv_places.py:782) plus the smooth union pull the roof down. Result: 62.5-71.9 u of clearance under a 72-u standing hull at all three mouths. Players walking or running in hit the lip; only crouch gets through.",
+    "TUNNEL (medium): the descent from the camp mouth to junction J1 (gallery 0, s 328-440, about (-3279, 2347) to (-3268, 2248)) has floor faces at 43-51 deg against CS2's standable limit of about 45.6 deg. The likely causes are floor noise (amp 1 at v=0), surface nets on 8-u cells and the k=10 smooth union of the crossing galleries. Players climbing back out may slide.",
+    "TUNNEL (high): check_play.py did not catch either problem. BODY1 is 68 instead of 72, ceilings are measured at cell centres rather than the hull's uphill edge, and slope is never tested (STEP 18 over 16-u cells allows 48 deg). check 10 sweeps a hull only at teleport points, never along the galleries.",
+    "PERF (high): the main map draws about 8.6 M triangles of single-LOD stock banyans with no fade distance, and every one casts shadows. This is the same problem SKYBOX_PERF.md solved for the skybox, and tw31 for trenchwarfare.",
+    "PERF (medium-high): non-uniform scales on rs_elephant_grass (and elephant_grass_a/b/c) stop CS2 from instancing them, so they compile as unique geometry: 109 MB of vertex data in about 1,412 fragments. The cause is inferred from the fragment count matching 357 x 4 LODs.",
+    "PERF (medium): none of the 6,774 prop_static has a fade distance, and all of them cast shadows (mv_places.py:172). Small foliage (reeds, ferns, bushes, grass, rice) is drawn and shadow-cast to the fog end at 9,000 u.",
+    "PERF (medium, must be measured): always-on translucent particles (7 rain tiles at 1,024 u, 7 smokestacks, fires, waterfall) and 482 translucent water nodes. Overdraw is exactly what tanked trenchwarfare (tw32).",
+    "VIS (high): the map is an open valley. The 4,096-cluster cap is hit, but almost nothing blocks sight except terrain and karst, and props never occlude. More vis hints will not fix FPS here. Distance culling, LOD and the shadow budget will."
+   ],
+   "proposal": [
+    {
+     "change": "Tunnel mouths: keep the steep grade in the open cut only, so it ends well before the roof. In mv_places.py:515 set TUN_ENTRY 130 -> about 80 (keep TUN_K_ENTRY 0.8, or 0.7 with TUN_ENTRY 90). The roof then starts on the 25-deg grade (expected: it begins about 140 u in, as now, but over a 0.47 floor).",
+     "files": [
+      "tools/mv_places.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "high that it removes the 62-71 u pinch; recheck with the hull sweep below",
+     "effort": "S"
+    },
+    {
+     "change": "In tunnel_field mouths (mv_places.py:701-709), start the frame span at the first sample where the roof forms (cover >= -SN_K, i.e. the void meets the ground blend), not at cover >= 16. Raise FR_TOP 94 -> 100 (beam underside at F+91.8) and make the frame roof grade-aware: FR_TOP_eff = 92 + 16*local_grade + 4, so a hull on the slope keeps 8+ u. Use FR_TOP_eff in the cover test so the roof keeps at least 16 u of earth.",
+     "files": [
+      "tools/mv_places.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "high",
+     "effort": "S-M"
+    },
+    {
+     "change": "Limit roof and floor noise where people walk. In mv_places.py:782 change amp to 1 + 6*smoothstep(3,24,v)*(1 - smoothstep(70,90,v)), so walls stay rough but the roof over the hull does not drop by up to 12-16 u. Multiply the floor term by 0 (no floor noise) and fade out all noise within 200 u of each portal. At the J1 junction, lower the grade-relaxation limit (tunnel_plan, line about 607: 0.75 -> 0.6) or flatten a 64-u disc at the junction floor, so no face exceeds about 40 deg.",
+     "files": [
+      "tools/mv_places.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium-high",
+     "effort": "S"
+    },
+    {
+     "change": "New check in check_play.py (check 11 'tunnel hull sweep'), and raise BODY1 68 -> 72. Walk every gallery centre line (tunnel_plan samples, every 8 u), ray-cast a 3x3 footprint of a 32x32 hull against the world triangles (tunnel mesh plus timber), and fail on (roof min - floor max) < 76 or a centre-floor slope > 42 deg. This is the same method I used offline: scratchpad an2.py/an3.py in C:/Users/Zachary.HomePc/AppData/Local/Temp/claude/s/522383450665/scratchpad. Optionally reject moves in the walk graph where the target node's s_nz < 0.7.",
+     "files": [
+      "tools/check_play.py"
+     ],
+     "needs_map_recompile": false,
+     "confidence": "high",
+     "effort": "M"
+    },
+    {
+     "change": "Banyans (biggest FPS lever, about 7 M triangles in play). (a) Build LOD'd copies of the 6 stock banyans: read the stock mesh with tools/sky_meshes.mjs, decimate with tools/lod_decimate.py into models/mv/banyan_* with LOD1-3 at thresholds 20/60/120 (tw31 values), and swap S.BANYAN_* to them. (b) In the canopy tier (mv_places.py:2237-2256), give banyans more than about 1,500 u from the walk band disableshadows='1' and fademaxdist about 7,000, and replace the 146 outside in_play with rs_jungle_tree (579 tris) or the skybox cards. Expected: 8.6 M -> about 1.5-2.5 M scene triangles and roughly half the shadow-pass cost. Measurable offline with sky_review.py budget if it accepts the main vmap.",
+     "files": [
+      "tools/mv_places.py",
+      "tools/mv_stock.py",
+      "tools/sky_meshes.mjs",
+      "tools/lod_decimate.py",
+      "tools/build_all_props.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium-high (proven pattern; the stock-mesh extraction path is new)",
+     "effort": "M-L"
+    },
+    {
+     "change": "Elephant grass instancing. Bake the 2.0-2.5x height into one or two pre-scaled models (rs_elephant_grass_tall_a/b: scale the SMD z, or add the scale to the vmdl) and place them with uniform scale only. Do the same for elephant_grass_a/b/c (2-3 height variants instead of per-prop z scale) at mv_places.py:2356-2362. Expected: about 100 MB less vertex memory and about 1,400 fewer unique fragments / draw calls.",
+     "files": [
+      "tools/mv_places.py",
+      "tools/mv_models.py",
+      "tools/p_jungle.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium (the non-uniform-means-unique cause is inferred; the compile log's aggregate line confirms it)",
+     "effort": "S-M"
+    },
+    {
+     "change": "Fade and shadow budget in World.prop() (mv_places.py:171-172). For foliage, set disableshadows='1' if probed() is true or the model is under about 150 u. Set fademindist 2400 / fademaxdist 3200 for reeds, rice, ferns, grass, bushes and the Aztec understorey, 4500/5500 for mid foliage, and no fade for buildings and cover. This follows trenchwarfare make_map.py:403-409 and ROUND2_PLAN J. Expected: a moderate drop in draw calls and shadow-map cost, mostly when looking along the valley or flying.",
+     "files": [
+      "tools/mv_places.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium (that fade keys take effect on CS2 prop_static is believed but must be checked in game)",
+     "effort": "S"
+    },
+    {
+     "change": "Particles and fog: measure first. In game run `r_drawparticles 0` (tw32 test). If FPS jumps, cut rain to start only via mv_rain relays near the player's flag (the script can FireUser1/2) or halve the tiles, and drop always-on smokestacks 7 -> 3 (mv_places.py:2386-2393 and the smoke placements). Also try the volumetric fog with IndirectEnabled 0 or IndirectVoxelDim 128 (make_map.py:65).",
+     "files": [
+      "tools/mv_places.py",
+      "tools/make_map.py",
+      "src/*.js (weather relays, optional)"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium",
+     "effort": "S"
+    },
+    {
+     "change": "Water draw calls: one render-only top sheet per water body (21) with nodraw prisms carrying the physics, instead of 482 translucent tops (mv_terrain.water_volume(pieces=True)). The sheet itself may log a hull warning, so give it no physics or nonsolid.",
+     "files": [
+      "tools/mv_terrain.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "medium-low (untested engine behaviour)",
+     "effort": "M"
+    },
+    {
+     "change": "Vis: no new hints for FPS. Keep Lowest over everything and Low in the tunnels. Shrink the valley-wide Lower box (make_map.py:90) to the walkable band (z within about 300 u of the ground), so clusters stop hitting the 4,096 cap. That saves compile time, but expect little or no FPS gain. Explain to skink52 that for an open valley the vis solution is distance fade + LOD + shadow budget, not clusters.",
+     "files": [
+      "tools/make_map.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "high that hints won't fix FPS; low expected gain",
+     "effort": "S"
+    },
+    {
+     "change": "Bots: test FPS with and without bots (`bot_kick`) at 13,739 nav areas, as in tw35. If there is a periodic hitch, add NONAV over the tunnel side galleries and the deep channel (mv_entities.NAV_ZONES) as BUILD_LOG_1 suggests.",
+     "files": [
+      "tools/mv_entities.py"
+     ],
+     "needs_map_recompile": true,
+     "confidence": "low-medium",
+     "effort": "S"
+    }
+   ],
+   "engine_limits": [
+    "CS2 player hull is 32 x 32 x 72 standing and 54 crouched; step height 18; the standable slope limit is about 45.6 deg (sv_standable_normal 0.7). On a slope the hull rests on its uphill edge, so roofs need 72 + 16*grade of clearance over the centre-line floor.",
+    "CS2 does not auto-crouch, so a 64-71 u lip blocks anyone walking or running in standing.",
+    "Vis has a 4,096-cluster cap. prop_static never blocks vis, nodraw does not count, and in an open valley vis culls only behind terrain and karst.",
+    "Stock hr_aztec banyans have a single LOD (SKYBOX_PERF.md), so their cost does not fall with distance unless they are faded, swapped or given our own LODs.",
+    "Non-uniformly scaled static props appear to compile as unique (non-instanced) aggregate geometry. This is inferred from the rs_elephant_grass fragment count, not documented.",
+    "Translucent overdraw (particles, 482 water tops) scales with screen coverage. In trenchwarfare, particles were the whole FPS problem.",
+    "func_water meshes over about 500 u, or curved ones, fail physics hull generation (cs2-gotchas.md:147). Any water-sheet merge has to keep physics in small prisms."
+   ],
+   "open_questions": [
+    "Only an in-game test can confirm the tunnel cause. Does crouching (Ctrl) let you down past the first roof lip at the camp mouth (about (-3335, 2489), z about 210)? If crouch works and standing does not, the clearance analysis is confirmed. If crouch is also blocked, look for a collision problem (open-mesh collision of the earth/ground patch, or the merged timber mesh).",
+    "Can you walk back up from junction J1 toward the camp mouth along gallery 0 without sliding (43-51 deg faces around (-3270, 2330))?",
+    "What is the FPS with `r_drawparticles 0`, with `bot_kick`, and looking along the valley versus looking into a karst wall? The user's PC is under heavy load, so take a baseline at idle first.",
+    "Do fademindist/fademaxdist on prop_static behave in CS2 as in Source 1? Trenchwarfare set them in code but no in-game result is recorded.",
+    "Does sky_review.py budget accept the main map's vmap, so the banyan cut can be measured offline before compiling?",
+    "Does a 'Lower' to 'walkable band only' hint change move FPS at all? Probably not; it is worth doing only for compile time."
+   ]
+  }
+ ],
+ "critic": "VERIFICATION REPORT: mg_monsoon overhaul findings (read-only; nothing edited, built or deployed)\n\n1. LOG CHECK (the user asked for the most recent log)\n- Client log: game/csgo/console.log is from 6 Nov 18:27, so it can't show the error. I found no newer client log.\n- Server log: the newest dedicated-server log is E:/offload/cs2server/game/csgo/logs/2026_12_16_002226.log. It loaded ar_shoots, not mg_monsoon.\n- Tools session today: game/csgo_addons/mg_monsoon was touched today at 05:09 (tools_asset_info.bin, tools_thumbnail_cache, ServerConfig.vdf). So the user most likely saw the error in a -tools session this morning. That session wrote no console file.\n- Conclusion: the error text isn't on disk. The user has to reproduce it with -condebug or con_logfile.\n- Missed by the readers: the HUD files are out of step.\n  - The deployed vxml_c/vcss_c are from 13 Nov 03:51.\n  - out/ css/xml/hud.json are from 13 Nov 05:22.\n  - tools/mv_hud.py was edited 18 Nov 13:12, after both.\n  - So out/ is stale against the generator. Rerunning mv_hud.py for the CSS fix will also pull in the unshipped 18 Nov generator changes, and maybe new panel ids or a hud.json change. Diff out/ before and after the regen, then rebuild the script so HUDDATA matches.\n\n2. CLAIMS CHECKED AGAINST CODE (all confirmed unless noted)\n- Inputs and camera API:\n  - CSInputs WALK, RELOAD, SHOW_SCORES and LOOK_AT_WEAPON exist (d.ts:587-599).\n  - KEYLIST (10_util.js:138-139) already reads WALK and LOOK_AT_WEAPON. F is already used for the armory at racks, so the heli F toggle must only apply while seated.\n  - CustomPlayerCamera has only GetPlayer/GetMode/SetMode/SetFollowConfig (d.ts:1144-1149). It is @experimental with no FOV or near-plane control.\n  - SetParent is on Entity (d.ts:825), so the parenting call exists. How a parented custom camera behaves is unverified.\n  - The OnBulletImpact hitEntity and OnModifyPlayerDamage hooks exist (d.ts:185, 161).\n- Pilot gun:\n  - Mi-8 PILOT_GUN has cone 7, up 4, down 14 (00_config.js:148).\n  - clampAim is a level-frame clamp (10_util.js:66-69).\n  - tickPilotGun clamps around h.yaw and rests level when not firing (30_heli.js:419-427).\n  - pilotAimPoint uses the chase camera, 420 back and 110 up (400-406). gunAt is only computed while the key is held (tickSeat ~735), so there is no live pipper today.\n  - hip_gun (Mi-8TV) has no PILOT_GUN: confirmed.\n- Flight model: the velocity-ease block and the cosmetic tilt are at 30_heli.js:608-628, as described.\n- Seat camera: setSeatCamera has only the 'gun' and 'chase' kinds (30_heli.js:179-196).\n- stow(): DestroyWeapons, then give(knife, deployIt=false) (20_players.js:244-248; give at 214).\n  - hidePawn is SetModelScale 0.02. freeze is MoveType NONE.\n- Emplaced MGs:\n  - takeMount teleports to seat.z+2 with no hidePawn, and FOLLOW_POSITION with CAM {back 64, up 22} (50_mounted.js:59-66; 00_config.js:195).\n  - mountAim fires along the clamped eye direction with no convergence (50_mounted.js:84-96).\n  - leaveMount does not teleport back to the seat.\n- Panorama CSS: mv_hud.py:654 writes animation_name '\"mvblink\"' and :664 writes @keyframes \"mvblink\". The output css lines 9/19/116/272/292/491 match.\n  - The bare-name pattern is confirmed in cs16.css:167 (animation-name: csblink) and df_hud.css:2663.\n  - The reader's \"60-70%\" confidence is fair. It is still static inference only.\n- !help: helpCard queues 6 server-wide sayLater lines (90_main.js:599-604), throttled only by HELP_GAP 20 s. say cuts at 200 characters (10_util.js:89).\n- Tunnels: TUN_K_ENTRY 0.8 / TUN_ENTRY 130 (mv_places.py:515). The frame starts at cover >= 16 (~705). Roof noise amp is 1+6*smoothstep (~782). check_play.py:51 uses BODY1 68. All confirmed.\n- Mock: the Cam Move, SetParent and GetParent stubs exist (test/mock.mjs:174-175).\n- Not re-checked: the readers' line numbers in 70_hud.js, 60_conquest.js and 85_ai.js, the offline tunnel ray-cast figures, and the prop/triangle counts.\n\n3. CONTRADICTIONS AND GAPS BETWEEN READERS\n- Two centre crosshairs:\n  - The gunners reader proposes mv_xhair; the mounted reader proposes mv_mret plus mv_mpip.\n  - Merge them into one mv_xhair for every script gun, plus one shared projected-pip set.\n- Two sight grids:\n  - Heli (pipper, CCIP, FPM) and mounted (mv_mpip) each port TW's sightProject with its own SIGHT constants.\n  - Use one CONFIG.HUDCFG.SIGHT, one set of .SCol.gxN / .SRow.gyN rules in mv_hud.py, and one projector in 70_hud.js. Otherwise the CSS rule count doubles (~280 each).\n- R key clash:\n  - The heli reader gives R to \"hover hold / SAS toggle\" and also to \"Apache rocket ripple count\".\n  - The Apache pilot can't have both. Use F for the view, R for hover hold, and drop the ripple toggle or move it to a chat command.\n- SetEyeAngles:\n  - The heli reader says per-tick SetEyeAngles fights client prediction.\n  - The gunners reader proposes it as an arc hard-stop (rate-limited to 0.1 s).\n  - These don't conflict outright, but treat the hard stop as off by default until tested.\n- Why CS2's crosshair is missing:\n  - The gunners reader says \"knife with autoDeploy false, so probably no active weapon\".\n  - The mounted reader says the cause is not established.\n  - Neither proved it. The custom reticle fixes it either way.\n- Unverified camera parenting:\n  - The cockpit variant B (cam parented to the hull) and the door-gun proposal (cam parented to the gun prop) both depend on CustomPlayerCamera.SetParent working in game.\n  - One in-game test answers both. Default to a per-tick Move, the proven gunner path.\n- Gunner camera with no gun prop: if the cockpit or door-gun cameras need a recompile, the gunner camera fix should not wait for it.\n  - Reticle plus convergence (gunners proposals 1-2) is script-only and should ship first.\n- Mounted gunner visibility:\n  - The mounted reader keeps M2/DShK gunners visible and moves the pawn each traverse step.\n  - The gunners/heli readers rely on hiding the pawn.\n  - CS2 draws the local body attached to the view under a custom camera (gotchas ~364), so a visible gunner at back 42-46 may see his own body. This is in-game only.\n- AI rocket accuracy: fixed nose rockets (heli proposal) break the AI rocket path that relies on the gimbal (85_ai.js ~465). The heli reader flags it.\n  - sim_balance must also absorb the deadlier Mi-8 gun, the wave respawns and a possible RTO-only artillery rule all at once. Change one at a time or the balance runs are unreadable.\n- Chat diet: !help is in both the HUD and objectives proposals, and they agree.\n  - hud-panorama wants HUD-only pages. Objectives wants \"!help chat\" as an opt-in.\n  - Pick one in a single edit of 90_main.js:570-605.\n- Hammer edits before regenerating (missed by all readers): the memory notes say to check for skink52's Hammer edits before regenerating a vmap (as for kohztec and trenchwarfare).\n  - Several proposals regenerate the vmap: tunnels, banyans/fade, elephant grass, flags, sound emitters, door-gun props.\n  - Diff the current vmap against a fresh make_map output first.\n- Deploy checks before any deploy: cs2.exe -tools must not be open on mg_monsoon (it was opened today) and the slime_server.lock must be absent.\n- Panorama fix vs objective-HUD complaint: if the CSS error makes CS2 drop the whole HUD (gotchas ~380), the \"round progression unclear\" complaint may be partly this error.\n  - Fix and verify the CSS first, before the objective-HUD redesign.\n\n4. FILE OVERLAP (CONFLICT RISK): sequence or give each file one owner\n- src/30_heli.js: heli-flight (tickHeli/flightStep, setSeatCamera, placeRiders, pilotAimPoint, tickPilotGun, fireRockets, tickSeat, seatHint) and heli-gunners (tickHeliGun, setSeatCamera gunner branch, placeHeli door-gun prop, placeRiders, enterHeli). The highest risk: both rewrite setSeatCamera and placeRiders.\n- src/00_config.js: all six areas (HELI.SIM, HELI_MODELS EYE/PILOT_GUN/GUN pintle, MOUNT, CHAT.CAPTURES, CONQUEST phases/WAVE, KITS, HUDCFG.SIGHT).\n- tools/mv_hud.py and docs/SCRIPT.md / docs/HUD.md: heli sights and dash gauges, mv_xhair, mounted mv_mret/mpip, mv_announce, mv_end, optional mv_help, objective strip, the CSS quote fix. One person should own the HUD regeneration.\n- src/70_hud.js: drawFlight (heli), drawGun (gunners and mounted), drawObjective, drawBrief, drawEnd (objectives).\n- src/90_main.js: !help (hud and objectives), lobby/dead drawObjective, waves in OnPlayerReset, damage abort for 'live' held guns, the death clears for the mounted HUD.\n- src/50_mounted.js: mounted only, but the shared reticle and stow(bare) touch 20_players.js stow, which the gunners 'dummy/live' held-weapon proposal also changes.\n- src/85_ai.js: heli velHold contract, AI gunner convergence opt-out, mount bots, class/flag-need planning.\n- src/60_conquest.js: objectives (announce, phases, captures) and hud-panorama (CHAT.CAPTURES).\n- tools/mv_models.py: heli EYE, door-gun part split, mount stand_back/cam, elephant-grass variants, banyan LODs.\n- tools/mv_entities.py: door-gun props, sound emitters, flag zone ring, smoke fx, NAV zones.\n- tools/mv_places.py: tunnels, fades, banyans, grass, rain.\n- test/mock.mjs and test/sim_balance.mjs: almost every proposal adds scenarios.\n\n5. RECOMMENDED ORDER\n- (a) Script/HUD only, no map compile:\n  - CSS quote fix, done with the stale-out/ diff above.\n  - !help to the HUD; chat diet.\n  - Shared reticle with convergence for door, chin and mounted guns.\n  - Mount stand position and camera.\n  - Pilot gun body-frame clamp with a live pipper.\n  - Cockpit camera via per-tick Move.\n  - Announce panel and the always-on objective strip.\n- (b) Sim flight model behind HELI.MODEL, keeping arcade as the fallback. Tune it in the mock, then in game.\n- (c) One batched full compile: tunnels, perf (banyan LOD/fade, grass instancing), flags, sounds, door-gun props. Only after checking for Hammer edits and the deploy locks.\n- Needs an in-game test:\n  - Pipper FOCAL 720 alignment (the 106.26 deg hfov maths is correct, but in-game alignment is unproven)\n  - SetParent on the custom camera\n  - viewmodel or crosshair under CONTROLLED_POSITION\n  - fade keys on prop_static\n  - r_drawparticles 0\n  - standing vs crouched entry at the tunnel lip"
+}
