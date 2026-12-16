@@ -496,3 +496,10 @@ stop), and the 150 degree turn rotated the model's position about the start poin
 53-66 u from their joints; a 66 degree one-step jump on scp_5). Now the clip plays between samples (`run_at`), the pose blends from
 standing to running by speed (`pose_mix`), and the turn is on the spot; scp_5's worst one-step jump fell to 28 degrees as shipped, 14 held
 in. `CS2VIEW_DEMO_FPS=30` draws the demo GIF at 30 fps for a review. Every gallery GIF drawn before this has the faults.
+
+**Outcome (17 Dec 2026).** skink52, after review fix9: "as shipped is fine". The long-chain cap and hang pose are **off by default**
+(`PM_JIG_LONG` default 0; `PM_JIG_LONG=30` turns them on for a new skin). The release (slime-mg-models `library-2026-12-16`) is unchanged.
+The local content addon `gmod_playermodels` was **not** rebuilt back: its 220 long-chain models (the list was `E:\offload\model_library\fix8.txt`,
+any model with a run of 4+ swinging joints) are still the HELD IN build, compiled, and differ from the release. Only new or single skins
+are expected from here; rebuild one with the default settings to get it as shipped. The gallery's GIFs come from the fixed preview
+(30 fps, turn on the spot): the 220 from review fix9's AS SHIPPED renders, the other 478 jiggle models drawn from their unchanged builds.

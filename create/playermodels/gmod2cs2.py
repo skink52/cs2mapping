@@ -1228,7 +1228,8 @@ def jig_root(chain, r):
 # hair fly out flat on the turn and stay out; 30 in all holds every one. The cap is round the modelled pose, so a chain modelled sticking
 # out (Baiken's ponytail) stayed out: such a chain is first posed hanging under gravity (bake_hang; not Jinx's, set by hand with rest_back).
 # LONG_JIG_FRAC > 0 keeps that share of the old limit. PM_JIG_LONG="budget,min joints,frac" overrides; budget 0 turns it off.
-LONG_JIG_BUDGET, LONG_JIG_MIN, LONG_JIG_FRAC = [float(x) for x in (os.environ.get('PM_JIG_LONG', '30') + ',4,0').split(',')[:3]]
+# OFF by default (skink52 17 Dec 2026, after review fix9 with the preview's snapping fixed: "as shipped is fine"); PM_JIG_LONG=30 turns it on.
+LONG_JIG_BUDGET, LONG_JIG_MIN, LONG_JIG_FRAC = [float(x) for x in (os.environ.get('PM_JIG_LONG', '0') + ',4,0').split(',')[:3]]
 
 
 def long_run(chain, r, J=None):

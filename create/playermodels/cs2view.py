@@ -267,28 +267,38 @@ def run_at(run, t):
     return pose_mix(run[i % len(run)], run[(i + 1) % len(run)], x - i)
 
 
-def jig_demo(part, idle, run):
-    """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, turn 150 degrees, settle; DEMO_FPS frames.
-    The pose blends from standing to running by speed, as CS2's locomotion does (a cut from the run pose to standing at the stop was a
-    jolt the game doesn't have), and the run clip plays between its samples (run_at)."""
+def demo_steps(idle, run, turn=None):
+    """the demonstration's 60 Hz steps [(pose, yaw, (x, y))]: stand, run (speeding up), stop dead, turn `turn` degrees on the spot (DEMO_TURN), settle"""
+    turn = DEMO_TURN if turn is None else turn
     steps = []; px = py = 0.0; v = 0.0; yaw = 0.0; T = DEMO_SECS
     for k in range(int(T * 60)):
         t = k / 60.0
         if 0.4 <= t < 1.8: v = min(DEMO_SPEED, v + DEMO_SPEED / 0.25 / 60)
         else: v = max(0.0, v - DEMO_SPEED / 0.12 / 60)
         pose = pose_mix(idle, run_at(run, max(0.0, t - 0.4)), v / DEMO_SPEED) if v > 0 else idle
-        if 2.3 <= t < 2.55: yaw += 150.0 / (0.25 * 60)
+        if 2.3 <= t < 2.55: yaw += turn / (0.25 * 60)
         # the turn is on the spot: the position was (distance run) x (heading), so turning swung the model round the start point,
         # ~60 u a frame after a 350 u run, and every jiggle tip was left far behind (skink52 17 Dec 2026: the snapping on scp_5)
         a = np.radians(yaw); px += v / 60.0 * np.cos(a); py += v / 60.0 * np.sin(a)
         steps.append((pose, yaw, (px, py)))
+    return steps
+
+
+def jig_demo(part, idle, run):
+    """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, (turn DEMO_TURN degrees,) settle; DEMO_FPS frames.
+    The pose blends from standing to running by speed, as CS2's locomotion does (a cut from the run pose to standing at the stop was a
+    jolt the game doesn't have), and the run clip plays between its samples (run_at)."""
+    steps = demo_steps(idle, run)
     _G['sim'].st.clear()
     jig_run(part, [(idle, 0.0, (0.0, 0.0))] * 90)                  # hang first
     return jig_run(part, steps, 60 // DEMO_FPS)
 
 
 DEMO_SECS, DEMO_SPEED, RUN_LOOP = 3.6, 250.0, 0.75
-DEMO_FPS = int(os.environ.get('CS2VIEW_DEMO_FPS', '15'))     # 30 for a review page (the gallery stays at 15: its GIFs are in git)
+DEMO_FPS = int(os.environ.get('CS2VIEW_DEMO_FPS', '30'))     # 15 before 17 Dec 2026; the gallery now uses the review page's 30 fps GIFs (skink52)
+# the sharp turn after the stop, on the spot since 17 Dec 2026. The picture keeps facing the camera, so the jiggle swings round as if the body
+# had turned. CS2VIEW_DEMO_TURN=0 leaves it out.
+DEMO_TURN = float(os.environ.get('CS2VIEW_DEMO_TURN', '150'))
 
 
 def jiggle_limits(vmdl):
@@ -602,7 +612,10 @@ def run_gif(parts, run, centre, out):
         for f, M in jig_demo(parts[0], _G['poses'][0][1], run):
             _G['jigM'] = M; tiles.append(tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, s_, (ANIM_W, ANIM_H)))
         _G['jigM'] = None
-    else: tiles = [tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, s_, (ANIM_W, ANIM_H)) for f in run]
+    else:      # no jiggle: the same stand, run, stop and settle, without the turn (nothing swings, so it shows nothing; skink52 17 Dec 2026)
+        tiles = []; ms = 1000 // DEMO_FPS
+        for k, (f, _, _) in enumerate(demo_steps(_G['poses'][0][1], run, turn=0.0)):
+            if k % (60 // DEMO_FPS) == 0 and k / 60.0 < 2.7: tiles.append(tile(posed_all(parts, f), VIEWS['side'] + RUN_GIF_YAW, centre, s_, (ANIM_W, ANIM_H)))
     bg = tiles[0].getpixel((1, 1)); box = None
     for t in tiles:
         b = ImageChops.difference(t, Image.new('RGB', t.size, bg)).convert('L').point(lambda v: 255 if v > 10 else 0).getbbox()
