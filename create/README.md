@@ -98,6 +98,7 @@ GMod workshop player models (ValveBiped) -> CS2 player models on the stock agent
 preview, compile, report, from one catalog. Index: [playermodels/README.md](playermodels/README.md); guide: [docs/creation/gmod-playermodels.md](../docs/creation/gmod-playermodels.md).
 `playermodels/srcmdl.py` is the skinned superset of the porting side's static `tools/mdlmesh.py` (bones, weights, body parts, skins, eyeballs);
 `playermodels/vtf.py` also reads VMTs.
+`playermodels/gpujiggle.py` is a reusable tool: Source 1 jiggle bones (vmdl JiggleBone settings) stepped on the GPU (OpenGL 4.3 compute via moderngl), many timelines in one dispatch, numpy in and out; cs2view.py's preview uses it, `test_gpujiggle.py` checks it against the CPU.
 
 
 ## Hats from Garry's Mod (hats/)

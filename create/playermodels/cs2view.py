@@ -6,6 +6,8 @@ aim layers and constraints (twist bones are taken from the clip as they are).
 usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) [--jobs 8] [--force] [--views front,side,neck,neck_back] [--cpu] [--anim]
        python cs2view.py <content addon> <out dir> --stock        the template agent itself: the check that decoding and posing are right
            --anim also writes <slug>_anim.jpg: the run loop and a turntable of its paused pose (anim()), and <slug>_hands.jpg
+           --cpu draws on the CPU and steps the jiggle bones on the CPU too; CS2VIEW_JIG_CPU=1 keeps only the jiggle on the CPU (JiggleSim)
+           (by default the jiggle runs on the GPU, gpujiggle.py: OpenGL 4.3 compute, falling back to the CPU with one line on stderr)
            <out dir>/<slug>_cs2.png: one column per pose (POSES), one row per view; 'neck' / 'neck_back' are close-ups of neck and
            shoulders in profile and from behind: a neck hump or stretch shows in the outline
 
@@ -102,10 +104,23 @@ def load_poses(poses=POSES, run=False):
 
 
 # ------------------------------------------------------------------ skinning: the game's way
-def skin_transforms(B, par, pose):
-    """{joint: (A, b)}: skinned = A @ v + b, with the joint where the clip puts it (turn and position). Joints the clip lacks ride their parent."""
+_JC = {}
+
+
+def _joints(dm):
+    """joints(dm), read once per DMX (posed() and the jiggle steps asked for it on every call)"""
+    k = id(dm)
+    if k not in _JC:
+        if len(_JC) > 8: _JC.clear()                         # one() clears it per model; other callers (hitview) stay bounded
+        _JC[k] = (dm,) + tuple(joints(dm))                    # dm kept so its id stays unique
+    return _JC[k][1], _JC[k][2]
+
+
+def skin_transforms(B, par, pose, only=None):
+    """{joint: (A, b)}: skinned = A @ v + b, with the joint where the clip puts it (turn and position). Joints the clip lacks ride their parent.
+    only: walk just these joints (in B's order, closed under what each one reads; _jig_model's root-parent skeleton)"""
     S = {}
-    for j in B:                                   # joints() lists parents first
+    for j in (B if only is None else only):      # joints() lists parents first
         if j in pose:
             Rp, tp = pose[j]; Rb, tb = B[j]
             M = Rp @ Rb.T; S[j] = (M, tp - M @ tb)
@@ -228,8 +243,15 @@ class JiggleSim:
 
 
 def jig_run(part, steps, record_every=0):
-    """steps: [(pose, yaw degrees, (x, y))] at 60 Hz; returns the jiggle turns ({joint: R}) after each recorded step (or the last)"""
-    sim = _G['sim']; B, par = joints(part[0]); out = []
+    """steps: [(pose, yaw degrees, (x, y))] at 60 Hz; returns the jiggle turns ({joint: R}) after each recorded step (or the last).
+    On the GPU (gpujiggle) when it can, else JiggleSim on the CPU; either way it carries on from the sim's state (sim.st)."""
+    m = _jig_model(part)
+    if m is not None: return _jig_gpu_run(part, m, steps, ('every', record_every))
+    return _jig_run_cpu(part, steps, record_every)
+
+
+def _jig_run_cpu(part, steps, record_every=0):
+    sim = _G['sim']; B, par = _joints(part[0]); out = []
     for k, (pose, yaw, xy) in enumerate(steps):
         a = np.radians(yaw); sim.W = (np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]]), np.array([xy[0], xy[1], 0.0]))
         for _ in range(2):
@@ -239,24 +261,177 @@ def jig_run(part, steps, record_every=0):
     return out or [(steps[-1][0], dict(sim.M))]
 
 
+# ------------------------------------------------------------------ the jiggle on the GPU (gpujiggle.py: one compute dispatch per batch)
+# Per 60 Hz step the CPU only works out the transforms of the jiggle roots' parents (the skeleton they hang from, walked once per step,
+# not per substep, and without the jiggle joints); every substep of every jiggle joint runs in the shader. _G['jig_cpu'] (or
+# CS2VIEW_JIG_CPU=1, or --cpu) keeps JiggleSim on the CPU; a GPU or structure failure falls back to it with one line on stderr.
+def _warn(msg):
+    if msg not in _G.setdefault('warned', set()): _G['warned'].add(msg); print(msg, file=sys.stderr, flush=True)
+
+
+def _jig_gpu():
+    if _G.get('sim') is None or _G.get('jig_cpu') or os.environ.get('CS2VIEW_JIG_CPU') or not _G.get('use_gpu', True): return None
+    if _G.get('jgpu') is None:
+        try:
+            import gpujiggle
+            _G['jgpu'] = gpujiggle.JiggleGPU()
+        except Exception as e:
+            _G['jig_cpu'] = True; _warn('jiggle physics on the CPU: GPU compute unavailable (%s)' % repr(e)[:200]); return None
+    return _G['jgpu']
+
+
+class _JigModel:
+    pass
+
+
+def _jig_model(part):
+    """the model's jiggle forest for gpujiggle, or None (CPU). The check: every gmJ_ joint's subtree is gmJ_ only, each jiggle root
+    hangs from an ordinary joint, and the skeleton those parents need (what skin_transforms reads for them) holds no gmJ_ joint, so
+    the jiggle joints depend on the clip pose and the sim only."""
+    if _jig_gpu() is None: return None
+    dm = part[0]
+    hit = _G.setdefault('jigmodel', {}).get(id(dm))
+    if hit is not None: return hit[1]
+    import gpujiggle
+    B, par = _joints(dm); P = _G['sim'].P
+    J = [j for j in B if j.startswith('gmJ_')]
+    why = None
+    jig = lambda j: j is not None and j.startswith('gmJ_')
+    if not J: why = 'no gmJ_ joints'
+    elif any(jig(par[j]) for j in B if not jig(j)): why = 'an ordinary joint hangs under a gmJ_ joint'
+    elif any(par[j] is None or par[j] not in B for j in J if not jig(par[j])): why = 'a gmJ_ root has no parent joint'
+    else:
+        at = {j: i for i, j in enumerate(B)}
+        if any(at[par[j]] > at[j] for j in J):
+            # a joint name used twice (marauder, miku_tactical): B keeps the first place and the last parent, so a child can come
+            # before its parent, and skin_transforms gives it the identity (no parent yet); the CPU path keeps that behaviour
+            why = 'gmJ_ joints out of parents-first order (a joint name used twice?)'
+    m = None
+    if why is None:
+        def deps(j):
+            d = [par[j]]
+            if j.startswith('gm_'): d.append(j[3:])
+            if j.startswith('gmL_'): d += ['gm_' + j[4:], 'gm_hand_R', 'gm_hand_L']
+            if j.startswith('gmH_'): d += ['gmT_' + j[4:], par.get('gmT_' + j[4:])]
+            return [x for x in d if x is not None and x in B]
+        idx = {j: i for i, j in enumerate(J)}
+        rp = sorted({par[j] for j in J if not jig(par[j])}, key=list(B).index)
+        need, stack = set(), list(rp)
+        while stack:
+            j = stack.pop()
+            if j in need: continue
+            need.add(j); stack += deps(j)
+        if any(jig(j) for j in need): why = 'the jiggle roots\' parents depend on a gmJ_ joint'
+        else:
+            m = _JigModel()
+            m.B, m.par, m.J = B, par, J
+            m.only = [j for j in B if j in need]
+            m.forest = gpujiggle.Forest([idx[par[j]] if jig(par[j]) else -1 for j in J], [B[j][0] for j in J], [B[j][1] for j in J],
+                                        [P.get(j) for j in J], [_G.get('jig', {}).get(j, 30.0) for j in J])
+            m.rp = [par[J[r]] for r in m.forest.roots]
+            m.simj = [j for j in J if j in P]                               # the joints JiggleSim.M holds, in its order
+            m.live = [i for i, j in enumerate(J) if j in P and P[j].get('jiggle_type', 1.0) != 0.0]   # the joints with a tip
+    if why: _warn('%s: jiggle physics on the CPU: %s' % (_G.get('slug', '?'), why))
+    _G['jigmodel'][id(dm)] = (dm, m)
+    return m
+
+
+def _jig_mask(key, n):
+    if key[0] == 'every': return np.arange(n) % key[1] == 0 if key[1] else np.arange(n) == n - 1
+    h, e = key[1], key[2]; k = np.arange(n)                 # ('after', h, e): every e-th step from step h
+    return (k >= h) & ((k - h) % e == 0)
+
+
+def _jig_timeline(m, steps, key, state):
+    import gpujiggle
+    S, R = len(steps), len(m.rp)
+    A, b, seen = np.empty((S, R, 3, 3)), np.empty((S, R, 3)), {}
+    for k, (pose, _, _) in enumerate(steps):
+        t = seen.get(id(pose))
+        if t is None:
+            T = skin_transforms(m.B, m.par, pose, only=m.only)
+            t = seen[id(pose)] = (np.array([T[j][0] for j in m.rp]), np.array([T[j][1] for j in m.rp]))
+        A[k], b[k] = t
+    return gpujiggle.Timeline(A, b, [s[1] for s in steps], [s[2] for s in steps], move=bool(_G.get('move')),
+                              record=_jig_mask(key, S), state=state)
+
+
+def _jig_state(m):
+    st = _G['sim'].st
+    if not st: return None
+    tip, vel, live = np.zeros((len(m.J), 3)), np.zeros((len(m.J), 3)), np.zeros(len(m.J), bool)
+    for i, j in enumerate(m.J):
+        if j in st: tip[i], vel[i] = st[j]; live[i] = True
+    return tip, vel, live
+
+
+def _jig_unpack(m, steps, key, res):
+    """gpujiggle's result as jig_run's [(pose, {joint: R})], and the sim's state and M set as JiggleSim leaves them"""
+    sim = _G['sim']; rec = np.nonzero(_jig_mask(key, len(steps)))[0]
+    idx = {j: i for i, j in enumerate(m.J)}; cols = [idx[j] for j in m.simj]
+    rot = res.rot.astype(float)
+    out = [(steps[k][0], {j: rot[n, c] for j, c in zip(m.simj, cols)}) for n, k in enumerate(rec)]
+    tip, vel, live = res.state
+    sim.st.clear(); sim.st.update({m.J[i]: (tip[i].copy(), vel[i].copy()) for i in m.live if live[i]})
+    sim.M.clear(); sim.M.update(out[-1][1]); sim.step = False
+    return out
+
+
+def _jig_gpu_run(part, m, steps, key):
+    c = _G.setdefault('jigcache', {}); k = (id(steps), key, bool(_G.get('move')))
+    if not _G['sim'].st and k in c: res = c[k][1]                  # batched ahead by jig_prefetch (from a cleared state, as here)
+    else:
+        try: res = _G['jgpu'].run([(m.forest, _jig_timeline(m, steps, key, _jig_state(m)))])[0]
+        except Exception as e:                                       # the GPU failed mid-run: this and every later run on the CPU
+            _G['jig_cpu'] = True; _warn('jiggle physics on the CPU: GPU run failed (%s)' % repr(e)[:200])
+            if key[0] == 'every': return _jig_run_cpu(part, steps, key[1])
+            _jig_run_cpu(part, steps[:key[1]]); return _jig_run_cpu(part, steps[key[1]:], key[2])
+    return _jig_unpack(m, steps, key, res)
+
+
+def jig_prefetch(part, runs):
+    """runs: [(steps, key, move)], each from a cleared state: all of them in one GPU dispatch, kept for jig_run / jig_settle / jig_demo
+    to pick up (the call's steps object, record key and move flag must match). Does nothing on the CPU path."""
+    m = _jig_model(part)
+    if m is None or not runs: return
+    c = _G.setdefault('jigcache', {}); mv = _G.get('move'); jobs = []
+    for steps, key, move in runs:
+        _G['move'] = move; jobs.append((m.forest, _jig_timeline(m, steps, key, None)))
+    _G['move'] = mv
+    try: res = _G['jgpu'].run(jobs)
+    except Exception as e: _warn('jiggle batch failed on the GPU, running each on its own (%s)' % repr(e)[:200]); return
+    for (steps, key, move), r in zip(runs, res): c[(id(steps), key, bool(move))] = (steps, r)
+
+
+def settle_steps(pose, secs=2.0):
+    """jig_settle's steps for a pose (one list per pose and length, so a prefetched run is found again)"""
+    c = _G.setdefault('stepcache', {}); k = ('settle', id(pose), secs)
+    if k not in c: c[k] = (pose, [(pose, 0.0, (0.0, 0.0))] * int(secs * 60))
+    return c[k][1]
+
+
 def jig_settle(part, pose, secs=2.0):
     """the jiggle turns of a still pose after it has hung for `secs`"""
     if _G.get('sim') is None: return None
     _G['sim'].st.clear()
-    r = jig_run(part, [(pose, 0.0, (0.0, 0.0))] * int(secs * 60))[-1][1]
+    r = jig_run(part, settle_steps(pose, secs))[-1][1]
     return r
 
 
 def pose_mix(a, b, w):
-    """the pose w of the way from a to b: each joint's turn slerped, its position lerped (joints in one only: as there)"""
+    """the pose w of the way from a to b: each joint's turn slerped, its position lerped (joints in one only: as there).
+    One batched scipy call per pose pair (it was one per joint)."""
     if w <= 0.0: return a
     if w >= 1.0: return b
     from scipy.spatial.transform import Rotation
-    out = dict(a)
-    for j, (Rb_, tb_) in b.items():
-        if j not in a: out[j] = (Rb_, tb_); continue
-        Ra_, ta_ = a[j]
-        out[j] = (Ra_ @ Rotation.from_rotvec(w * Rotation.from_matrix(Ra_.T @ Rb_).as_rotvec()).as_matrix(), (1 - w) * np.asarray(ta_) + w * np.asarray(tb_))
+    out, mixed = dict(a), {}
+    com = [j for j in b if j in a]
+    if com:
+        Ra = np.array([a[j][0] for j in com]); Rb_ = np.array([b[j][0] for j in com])
+        Rm = Ra @ Rotation.from_rotvec(w * Rotation.from_matrix(np.swapaxes(Ra, 1, 2) @ Rb_).as_rotvec()).as_matrix()
+        tm = (1 - w) * np.array([np.asarray(a[j][1], float) for j in com]) + w * np.array([np.asarray(b[j][1], float) for j in com])
+        mixed = dict(zip(com, zip(Rm, tm)))
+    for j in b: out[j] = mixed[j] if j in a else b[j]
     return out
 
 
@@ -267,9 +442,14 @@ def run_at(run, t):
     return pose_mix(run[i % len(run)], run[(i + 1) % len(run)], x - i)
 
 
+_STEPS = {}       # demo_steps / runloop_steps per worker: the poses are global (init), so the steps are the same for every model
+
+
 def demo_steps(idle, run, turn=None):
     """the demonstration's 60 Hz steps [(pose, yaw, (x, y))]: stand, run (speeding up), stop dead, turn `turn` degrees on the spot (DEMO_TURN), settle"""
     turn = DEMO_TURN if turn is None else turn
+    key = ('demo', id(idle), id(run), turn, DEMO_SECS, DEMO_SPEED, RUN_LOOP)
+    if key in _STEPS: return _STEPS[key][1]
     steps = []; px = py = 0.0; v = 0.0; yaw = 0.0; T = DEMO_SECS
     for k in range(int(T * 60)):
         t = k / 60.0
@@ -281,20 +461,39 @@ def demo_steps(idle, run, turn=None):
         # ~60 u a frame after a 350 u run, and every jiggle tip was left far behind (skink52 17 Dec 2026: the snapping on scp_5)
         a = np.radians(yaw); px += v / 60.0 * np.cos(a); py += v / 60.0 * np.sin(a)
         steps.append((pose, yaw, (px, py)))
+    _STEPS[key] = ((idle, run), steps)          # the poses kept so their ids stay unique
     return steps
+
+
+def demo_hang_steps(idle, run):
+    """jig_demo's whole timeline: DEMO_HANG steps hanging still, then demo_steps (recorded from DEMO_HANG on, every 60 // DEMO_FPS)"""
+    key = ('demohang', id(idle), id(run), DEMO_TURN, DEMO_SECS, DEMO_SPEED, RUN_LOOP)
+    if key not in _STEPS: _STEPS[key] = ((idle, run), [(idle, 0.0, (0.0, 0.0))] * DEMO_HANG + demo_steps(idle, run))
+    return _STEPS[key][1]
+
+
+def runloop_steps(run):
+    """anim()'s run loop with the jiggle swinging: two loops at speed, played between the samples; (steps, record every `per`)"""
+    key = ('runloop', id(run), RUN_LOOP, DEMO_SPEED)
+    if key not in _STEPS:
+        per = max(1, round(RUN_LOOP * 60 / len(run)))
+        _STEPS[key] = (run, ([(run_at(run, k * RUN_LOOP / (per * len(run))), 0.0, (DEMO_SPEED * k / 60.0, 0.0)) for k in range(2 * per * len(run))], per))
+    return _STEPS[key][1]
 
 
 def jig_demo(part, idle, run):
     """the review's jiggle demonstration at 60 Hz: stand, run (speeding up), stop dead, (turn DEMO_TURN degrees,) settle; DEMO_FPS frames.
     The pose blends from standing to running by speed, as CS2's locomotion does (a cut from the run pose to standing at the stop was a
-    jolt the game doesn't have), and the run clip plays between its samples (run_at)."""
-    steps = demo_steps(idle, run)
+    jolt the game doesn't have), and the run clip plays between its samples (run_at). On the GPU the hang and the demo are one timeline."""
     _G['sim'].st.clear()
-    jig_run(part, [(idle, 0.0, (0.0, 0.0))] * 90)                  # hang first
+    m = _jig_model(part)
+    if m is not None: return _jig_gpu_run(part, m, demo_hang_steps(idle, run), ('after', DEMO_HANG, 60 // DEMO_FPS))
+    steps = demo_steps(idle, run)
+    jig_run(part, [(idle, 0.0, (0.0, 0.0))] * DEMO_HANG)                  # hang first
     return jig_run(part, steps, 60 // DEMO_FPS)
 
 
-DEMO_SECS, DEMO_SPEED, RUN_LOOP = 3.6, 250.0, 0.75
+DEMO_SECS, DEMO_SPEED, RUN_LOOP, DEMO_HANG = 3.6, 250.0, 0.75, 90
 DEMO_FPS = int(os.environ.get('CS2VIEW_DEMO_FPS', '30'))     # 15 before 17 Dec 2026; the gallery now uses the review page's 30 fps GIFs (skink52)
 # the sharp turn after the stop, on the spot since 17 Dec 2026. The picture keeps facing the camera, so the jiggle swings round as if the body
 # had turned. CS2VIEW_DEMO_TURN=0 leaves it out.
@@ -313,7 +512,7 @@ def jiggle_limits(vmdl):
 
 def posed(part, pose):
     dm, P, N, UV, ids, wt, jl, fs = part
-    B, par = joints(dm)
+    B, par = _joints(dm)
     S = skin_transforms(B, par, pose)
     I = (np.eye(3), np.zeros(3))                  # jointList can hold the mesh's own transform too: it doesn't move
     Am = np.array([S.get(j, I)[0] for j in jl]); bm = np.array([S.get(j, I)[1] for j in jl])
@@ -336,7 +535,7 @@ GUN_TEX = (np.array([[[235, 125, 30, 255]]], np.uint8), None, True)
 def gun(parts, pose):
     if 'wpn' not in pose: return None
     R, t = pose['wpn']
-    B, par = joints(parts[0][0])
+    B, par = _joints(parts[0][0])
     if 'gm_hand_R' in B and 'hand_R' in pose:
         A, b = skin_transforms(B, par, pose)['gm_hand_R']
         t = t + (A @ B['gm_hand_R'][1] + b - pose['hand_R'][1])
@@ -434,6 +633,11 @@ class GPU:
         self.fbo = self.ctx.framebuffer(self.ctx.renderbuffer((w, h)), self.ctx.depth_renderbuffer((w, h)))
         self.tex = {}
 
+    def release_textures(self):
+        with self.ctx:
+            for t, _ in self.tex.values(): t.release()
+        self.tex.clear()
+
     def texture(self, img):
         k = id(img)
         if k not in self.tex:
@@ -444,6 +648,11 @@ class GPU:
         return self.tex[k][0]
 
     def draw(self, parts_posed, yaw, centre, scale, size=None):
+        # entered every time: gpujiggle's compute context (created later in the same process) is current otherwise, and drawing
+        # went to it: black tiles (17 Dec 2026)
+        with self.ctx: return self._draw(parts_posed, yaw, centre, scale, size)
+
+    def _draw(self, parts_posed, yaw, centre, scale, size=None):
         ctx, pr = self.ctx, self.prog
         w, h = TW * SS, TH * SS
         a = np.radians(yaw); fwd = np.array([np.cos(a), np.sin(a), 0.0]); right = np.cross(fwd, [0.0, 0.0, 1.0])
@@ -528,7 +737,7 @@ def strip(parts, poses, out):
         pp = [posed(p, pose) for p in parts] if v.startswith('neck') else posed_all(parts, pose)     # no gun in front of the neck
         s = TH / 92.0 * _G.get('fit', 1.0)
         if v.startswith('neck'):
-            B, par = joints(parts[0][0])
+            B, par = _joints(parts[0][0])
             if 'gm_neck_0' in B:
                 A, b = skin_transforms(B, par, pose)['gm_neck_0']; n = A @ B['gm_neck_0'][1] + b
             else: n = pose['neck_0'][1]
@@ -546,7 +755,7 @@ def hand_gap(parts, poses):
     """shadow builds: how far (u) the visible left hand is from the gun's fore grip in the rifle idle, the gun riding the visible
     right hand (gm_wpn). None for other builds (their hands are CS2's)."""
     pose = dict(poses)['rifle idle']
-    B, par = joints(parts[0][0])
+    B, par = _joints(parts[0][0])
     if 'gm_hand_L' not in B or 'gm_hand_R' not in B: return None
     S = skin_transforms(B, par, pose)
     at = lambda j: S[j][0] @ B[j][1] + S[j][1]
@@ -585,8 +794,7 @@ def anim(parts, run, out):
     root = run[0].get('pelvis', (None, np.zeros(3)))[1]; centre = np.array([root[0], root[1], _G.get('cz', 36.0)])
     _G['move'] = True; s_ = TH / 92.0 * _G.get('fit', 1.0)
     if _G.get('sim') is not None:          # the run loop with the jiggle swinging: two loops at speed, the second drawn
-        _G['sim'].st.clear(); per = max(1, round(RUN_LOOP * 60 / len(run)))
-        steps = [(run_at(run, k * RUN_LOOP / (per * len(run))), 0.0, (DEMO_SPEED * k / 60.0, 0.0)) for k in range(2 * per * len(run))]   # played between the samples, recorded on them
+        _G['sim'].st.clear(); steps, per = runloop_steps(run)     # played between the samples, recorded on them
         rec = jig_run(parts[0], steps, per)[len(run):]
         tiles = []
         for f, M in rec: _G['jigM'] = M; tiles.append(tile(posed_all(parts, f), VIEWS['side'], centre, s_, (ANIM_W, ANIM_H)))
@@ -637,17 +845,31 @@ _G = {}
 def init(poses, views, use_gpu=True, run=None): _G['poses'] = poses; _G['views'] = views; _G['use_gpu'] = use_gpu; _G['run'] = run
 
 
+def jig_batch(parts):
+    """every jiggle run one() will ask for (strip's settles, anim's run loop and settle, run_gif's demo), as one GPU dispatch"""
+    run = _G.get('run')
+    if _G.get('sim') is None or not (SITE or run): return
+    runs = []
+    if SITE:
+        by = dict(_G['poses'])
+        for name in dict.fromkeys(n for n, _ in STRIP): runs.append((settle_steps(by[name]), ('every', 0), False))
+    if run:
+        steps, per = runloop_steps(run)
+        runs += [(steps, ('every', per), True), (settle_steps(run[0]), ('every', 0), True),
+                 (demo_hang_steps(_G['poses'][0][1], run), ('after', DEMO_HANG, 60 // DEMO_FPS), True)]
+    jig_prefetch(parts[0], runs)
+
+
 def body_path(addon, slug): return os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
 
 
 def one(job):
     slug, addon, out = job
     try:
-        _tex.clear()
+        _tex.clear(); _JC.clear(); _G['slug'] = slug
+        for k in ('jigmodel', 'jigcache'): _G.pop(k, None)
         g = _G.get('gpu')
-        if g:
-            for t, _ in g.tex.values(): t.release()
-            g.tex.clear()
+        if g: g.release_textures()
         dm = dmx9.DMX.load(body_path(addon, slug))
         nparts = len([e for e in dm.elements if e.type == 'DmeMesh'])
         parts = [meshes(body_path(addon, slug), addon, None, k) for k in range(nparts)]
@@ -661,6 +883,7 @@ def one(job):
         _G['cz'] = min(36.0, 0.5 * top)          # short models (Ziggs, 40 u): frame round their middle, not above their heads
         _G['fit'] = fit(parts, [p for _, p in _G['poses']], _G['views'], _G.get('run'))
         if _G['fit'] < 1.0: print('%s: drawn at %.0f%% to fit the frames' % (slug, _G['fit'] * 100), flush=True)
+        jig_batch(parts)
         if SITE:
             strip(parts, _G['poses'], os.path.join(out, slug + '_strip.jpg'))
             anim(parts, _G['run'], os.path.join(out, slug + '_anim.jpg'))

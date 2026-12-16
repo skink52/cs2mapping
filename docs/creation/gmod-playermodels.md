@@ -503,3 +503,58 @@ The local content addon `gmod_playermodels` was **not** rebuilt back: its 220 lo
 any model with a run of 4+ swinging joints) are still the HELD IN build, compiled, and differ from the release. Only new or single skins
 are expected from here; rebuild one with the default settings to get it as shipped. The gallery's GIFs come from the fixed preview
 (30 fps, turn on the spot): the 220 from review fix9's AS SHIPPED renders, the other 478 jiggle models drawn from their unchanged builds.
+
+### Jiggle physics on the GPU (17 Dec 2026, branch gpu-jiggle)
+
+The preview's jiggle simulation (`cs2view.JiggleSim`, the Source 1 jigglebone) was most of a jiggle model's drawing time: 14 of 32 s
+on scp_5, all of it Python call overhead on 3x3 maths (2,497 skeleton walks and 33,660 joint updates per model). It now runs as an
+OpenGL 4.3 compute shader, `create/playermodels/gpujiggle.py`: a generic module (numpy in, numpy out, no DMX or vmdl in it) that takes
+a forest of jiggle joints in parents-first order, a timeline of the root parents' transforms and the model's world placement per
+60 Hz step, and steps every substep of every joint inside one dispatch, one work group per timeline, a thread per joint, a barrier per
+depth level. It returns each recorded step's joint turns and the final state, so a run can carry on. Other projects can use it as it is.
+
+- **What cs2view does with it.** `jig_run` / `jig_settle` / `jig_demo` use it by default. Per 60 Hz step the CPU only works out the
+  transforms of the jiggle roots' parents (`skin_transforms(..., only=...)`: the joints they depend on, about ten, once per step, not per
+  substep); the gmJ_ joints are not walked. `one()` batches every jiggle run it will make (the strip's four settles, the run loop, its
+  settle, the hang plus demo) into one dispatch (`jig_batch`). The outputs are the same lists of `(pose, {joint: R})` as before.
+  Cheap CPU wins taken at the same time: `demo_steps` / `runloop_steps` are built once per worker (the poses are global), `pose_mix` makes
+  one batched scipy call per pose pair (25x faster, identical results), and the DMX's joints are read once per model, not per frame.
+- **Fallback.** `--cpu` (or `CS2VIEW_JIG_CPU=1` for the jiggle alone) keeps `JiggleSim`. No OpenGL 4.3, or a skeleton that fails the
+  structure check (an ordinary joint under a gmJ_ joint, a gmJ_ root without a parent, or root parents that read a gmJ_ joint), falls
+  back to the CPU with one line on stderr.
+- **Parity** (`create/playermodels/test_gpujiggle.py`; every recorded joint turn of every run, CPU float64 against GPU float32, 125
+  records per model): scp_5 max 0.008 / mean 0.0002 degrees, Bismarck (flexible hair, static-sag joints, branching) 0.009 / 0.0003,
+  ggst_elphelt (170 gmJ_ joints) 0.007 / 0.00003, hatsune_miku_no_transpar (depth 12, yaw and pitch limits) 0.031 / 0.0003,
+  deathstroke (rigid jiggle_type 0) 0.0008 / 0.00003, jinx_arcane 6.9 / 0.032. Jinx's straps (3.7 u long, tip_mass 63 against springs of
+  100, a 4.5 degree cone) are chaotic during the run and stop: the float64 reference itself moves 0.24 degrees with 1e-12 u of noise
+  added to its tips each substep and 5.8 with 1e-9 u, so no other arithmetic can follow it pointwise; its run GIF differs from the CPU
+  one by 0.012 grey levels per pixel. Three float32 traps were found and fixed on the way (same maths, different arithmetic): positions
+  are kept relative to the model's place in the world (precision no longer falls as it runs off), the joint's x axis is normalised (a
+  1e-7 short axis doubled at each chain level, shrinking scp_5's tail by 3e-5), and the push into the limits is taken from the limited
+  direction, not as a difference of positions (rounding of 1e-5 u in a random direction passed JiggleSim's 1e-9 threshold and the
+  velocity along it was removed: Bismarck's 217 u flexible hair was 16 degrees off).
+- **Speed.** The jiggle runs alone (all seven of a model's runs, 125 records): scp_5 14.4 s on the CPU against 0.22 s on the GPU,
+  Bismarck 24.8 / 0.16, ggst_elphelt 78.7 / 0.24, Miku 44.4 / 0.19, Jinx 29.8 / 0.10 (measured with the gallery's 8 workers loading
+  the CPU). Whole `one()` per model (`--site` set: strip, anim, run GIF; two interleaved rounds, machine idle, drawing on the GPU
+  both times), CPU jiggle against GPU jiggle:
+
+  | model | gmJ_ joints | CPU jiggle | GPU jiggle | speed-up | run GIF pixel diff |
+  |---|---|---|---|---|---|
+  | scp_5 | 15 | 16.7 s | 7.5 s | 2.2x | 0.011 |
+  | bismarck_from_azur_lane | 43 | 23.8 s | 5.5 s | 4.3x | 0.001 |
+  | ggst_elphelt | 170 | 62.9 s | 9.8 s | 6.4x | 0.000 |
+  | hatsune_miku_no_transpar | 75 | 39.9 s | 5.1 s | 7.9x | 0.140 |
+  | deathstroke | 10 | 10.9 s | 4.9 s | 2.2x | 0.000 |
+  | jinx_arcane | 61 | 29.3 s | 4.8 s | 6.1x | 0.012 |
+
+  (pixel diff: mean absolute difference per channel, 0-255, over every GIF frame). What is left of a GPU `one()` is loading the DMX,
+  CPU skinning, the fit pass and drawing.
+- **Two GL contexts in one process.** gpujiggle makes its own OpenGL 4.3 context, and creating it leaves it current: the renderer's
+  context (3.3) then drew into the wrong one, every tile black, whenever the renderer was created first (a worker whose first model has
+  no jiggle). The renderer now enters its own context for every draw (`with self.ctx:`), and gpujiggle enters its own.
+- **Models left on the CPU.** marauder and miku_tactical (2 of 79 sampled sim models) use one gmJ_ joint name twice, so `joints()` keeps
+  the first place and the last parent and a child comes before its parent; `skin_transforms` then gives that joint the identity (a
+  pre-existing fault of the preview, not of the build). The structure check sends them to the CPU so the picture stays the same.
+- **Follow-up, not done:** the mesh skinning (`posed()`, 3.7 s of scp_5's 32) could move into the GPU renderer's vertex shader
+  (joint matrices as a uniform buffer, four weights per vertex); the gun, the fit pass and the CPU renderer still need the CPU skinning,
+  so it would be a second path to keep equal.
