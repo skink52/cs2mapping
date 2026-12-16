@@ -467,3 +467,15 @@ crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=
 - **Re-review**: `compare_kit.py catalog.json fix1 <out> --site <root>` with `<root>/old` (the build reviewed) and `<root>/new`
   (the fix); its verdicts come back with `review.py --compare fix1 --import-github 1`.
 
+
+### Long jiggle chains held in (17 Dec 2026, review fix7)
+
+skink52, from the gallery's run-stop-turn GIFs: models with multi-bone jiggle "go completely crazy when pausing" (Jinx's Arcane braids
+flew out flat). Cause: each joint of a chain swings within its own limit relative to its parent, so the limits add up along the chain
+(Jinx: 7 joints at GMod's 10 degrees; many GMod chains have +-90 yaw/pitch or no limit at all, 300-500 degrees in all), and GMod's damping
+is low. `gmod2cs2.jig_settings` now holds every run of `LONG_JIG_MIN` (4) or more swinging joints to `LONG_JIG_BUDGET` (30) degrees in all:
+each joint's angle, yaw and pitch limits become 30 / joints, never more than it had (`PM_JIG_LONG="budget,min,frac"`; budget 0 = off).
+Tried first in cs2view's simulation (Miku, Sona, Cardigan, the tiger, Jinx): keeping 40% of each joint's own limit, or a 12 degree
+ceiling with damping raised to half critical, still let 10-13 joint hair fly out flat on the turn; 30 in all held them, and hair and tails
+still hang as modelled at rest. 210 of the 700 jiggle models change; review page `fix7` (old = as shipped, new = held in). The release is
+not rebuilt until that review is in.

@@ -1220,7 +1220,41 @@ def jig_root(chain, r):
     return sum(1 for x in chain if x[2] == r[0]) <= 1               # but not a hub (Tail_Master): its branches carry it
 
 
+# Long chains held in (skink52 17 Dec 2026, the gallery's run-stop-turn GIFs: "For models with multi-bone jiggle, they tend to go completely
+# crazy when pausing ... the arcane jinx hair is a good example"): on a run of LONG_JIG_MIN or more swinging joints each joint's swing
+# limit (angle, yaw, pitch) becomes LONG_JIG_BUDGET / joints, never more than it had. Jinx's braids (7 joints at GMod's 10 degrees,
+# 70 in all) whipped out flat on the turn; at 30 in all they hang and trail. Tried in cs2view's simulation on Miku, Sona, Cardigan, the
+# tiger and Jinx: keeping 40% of each joint's own limit, or a 12 degree ceiling with damping raised to half critical, still let 10-13 joint
+# hair fly out flat on the turn and stay out; 30 in all holds every one, and the hair and tails still hang as modelled at rest.
+# LONG_JIG_FRAC > 0 keeps that share of the old limit. PM_JIG_LONG="budget,min joints,frac" overrides; budget 0 turns it off.
+LONG_JIG_BUDGET, LONG_JIG_MIN, LONG_JIG_FRAC = [float(x) for x in os.environ.get('PM_JIG_LONG', '30,4,0').split(',')]
+
+
 def jig_settings(chain, r, J=None):
+    """_tuned_settings, then long swinging runs held in (LONG_JIG_*)"""
+    out = _tuned_settings(chain, r, J)
+    if not LONG_JIG_BUDGET or out.get('jiggle_type', '1') == '0': return out
+    flex = lambda x: x is not None and jig_root(chain, x) and _tuned_settings(chain, x, J).get('jiggle_type', '1') != '0'
+    by = {x[0]: x for x in chain}; kids = lambda x: [y for y in chain if y[2] == x[0]]
+    a = r
+    while flex(by.get(a[2])) and len(kids(by[a[2]])) == 1: a = by[a[2]]
+    n, b = 0, a
+    while flex(b):
+        n += 1; k = [y for y in kids(b) if flex(y)]
+        if len(k) != 1: break
+        b = k[0]
+    if n < LONG_JIG_MIN: return out
+    lim = lambda v: max(LONG_JIG_BUDGET / n, LONG_JIG_FRAC * v)
+    wide = float(out['angle_limit']) if 'angle_limit' in out else max([abs(float(out[k])) for k in ('min_yaw', 'max_yaw', 'min_pitch', 'max_pitch') if k in out] or [90.0])
+    out['has_angle_constraint'] = 'true'; out['angle_limit'] = '%.2f' % min(wide, lim(wide))
+    for ax in ('yaw', 'pitch'):
+        if out.get('has_%s_constraint' % ax) == 'true':
+            for s in ('min_', 'max_'):
+                v = float(out[s + ax]); out[s + ax] = '%.2f' % (np.sign(v) * min(abs(v), lim(abs(v))))
+    return out
+
+
+def _tuned_settings(chain, r, J=None):
     """_jig_settings, then the catalog's per-model "jiggle_tune" for this chain (jiggle review 16 Dec 2026): {"<regex on the chain's root bone, or *>":
     {"stiff": x, "tip": x, "damp": x, "angle": x}} multiplies the stiffnesses, tip mass, damping and every swing limit"""
     out = _jig_settings(chain, r, J)
