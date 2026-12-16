@@ -59,6 +59,13 @@ where it didn't. The <b>JIGGLE</b> picture is a physics simulation of the jiggle
 runs, stops dead, turns sharply and settles, so the swing shows; the still poses show where it hangs at rest. <b>FIRST REVIEW</b> is the
 shadow build you judged first. Pick a verdict (keys 1-4, arrows to move), tick any problems, and add a note."""}
 
+for _d in (BUILD_LABELS, KIT_VERDICTS, KIT_TAGS):     # fix4: the fix3 redos again, as a fresh page (fix3 kept the old verdicts on them)
+    _d['fix4'] = _d['fix3']
+BUILD_LABELS['fix4'] = [['new', 'FIXED AGAIN (Jinx braids tipped back; tails and scrolls kept)'], ['old', 'AS REVIEWED (fix3)']]
+KIT_HELP['fix4'] = """The models you sent back in the last jiggle review, fixed again: Jinx's braids are tipped back so they rest behind her shoulder
+blades; Warwick's tail, Gnar's tail and Ryze's backpack scrolls were being left out as loose props and are back. <b>FIXED AGAIN</b> is the new
+build (simulated: stands, runs, stops, turns, settles); <b>AS REVIEWED</b> is what you judged. Pick a verdict (keys 1-4), tick any problems, add a note."""
+
 
 def jpg(src, dst, width):
     im = Image.open(src).convert('RGB')
@@ -176,7 +183,7 @@ def main():
     cat = json.load(open(a[0], encoding='utf-8')); tag, out = a[1], a[2]
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
-    if only and tag in ('fix2', 'fix3'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
+    if only and tag in ('fix2', 'fix3', 'fix4'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
         only = {s for s in only if multi_jiggle(s)} | set((opt('--also') or '').split(',')) - {''}   # --also: on the page whatever their jiggle (non-jiggle redos)       # only 1 or a few jiggle bones manually reviewed, just multi bones")
     site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
