@@ -98,6 +98,8 @@ class CustomHudLayout extends Entity {
     const k = panel + ' ' + cls;
     if (on ? !m.has(k) : m.has(k)) { on ? m.add(k) : m.delete(k); this.n += on ? 1 : -1; }
     if (on) { this.slotsEver.add(slot); for (const h of hudLayouts) if (h !== this && h.by.get(slot) && h.by.get(slot).size) hudMixed++; }
+    // two classes on one panel for one player (the script lost track of what it sent): the client draws both, e.g. two texts over each other
+    if (on && process.env.MOCK_OVERLAP) { let n = 0; for (const x of m) if (x.startsWith(panel + ' ')) n++; if (n > 1) { (stats.overlap ||= []).length < 12 && stats.overlap.push(`t=${time.toFixed(2)} slot ${slot} ${panel}: ${[...m].filter((x) => x.startsWith(panel + ' ')).join(' / ')}`); } }
     for (const [set, v] of [[this.names, cls], [this.ids, panel]]) if (!set.has(v)) { set.add(v); this.table += v.length + 2; }
     this.bytesMax = Math.max(this.bytesMax, this.table + this.n * 4);
   }
@@ -311,7 +313,7 @@ let thinkMs = 0, maxThink = 0;
 const perf = { ms: [], mv: [], hud: [], snd: 0, sp: 0 };
 // 'spec': human0 spectates, asks for help, comes back (and again later); other spectators type !back now and then
 const CHATS = OPTS.includes('spec')
-  ? { 25: "!spec", 28: "!help", 38: "!back", 45: "!spec", 47: "!doom", 56: "!back" }
+  ? { 25: "!afk", 28: "!help", 38: "!back", 45: "!afk", 47: "!doom", 56: "!back" }
   : { 20: "!hud", 30: "!help", 35: "!doom", 40: "!hud small", 50: "!hud", 60: "!hud center", 70: "!hud scores" };
 const SPEC_LOOK = [24, 26, 29, 37, 39, 46, 48, 55, 57];
 const spec = { lines: [], seen: new Map(), backs: { in: 0, stay: 0 }, problems: [], empty: [] };
@@ -321,6 +323,19 @@ function specCheck() {
   const show = (pe) => `status ${pe.status}${pe.arena ? ' (in ' + pe.arena.modeKey + ')' : ''} | msg "${hudLine(pe.slot, 'fdm_msg', 56)}" | above "${hudLine(pe.slot, 'fdm_spec2_', 40)}" | bottom "${hudLine(pe.slot, 'fdm_spec', 32)}"`;
   const p0 = rm.person(0);
   if (p0 && SPEC_LOOK.includes(sec)) spec.lines.push(`t=${sec} ${rm.modeKey} human0: ${show(p0)}`);
+  // MOCK_SPECCAM=1: where human0's camera is against the eyes of the Doom player it looks through (self or spectated)
+  if (p0 && process.env.MOCK_SPECCAM && Math.abs(time * 4 - Math.round(time * 4)) < TICK) {
+    const { views, parked } = ctx.__dbg();
+    const pk = parked.get(0), a = p0.status === 'spectating' && p0.spec ? rm.arenas[p0.spec.arena] : p0.arena;
+    const t = p0.status === 'spectating' && p0.spec ? a && a.players.get(p0.spec.target) : p0.player;
+    const v = a && views.get(a);
+    if (pk && pk.cam && t && t.mo && v) {
+      const c = pk.cam.pos || {}, ang = pk.cam.ang || {};
+      const w = v.world(t.mo.x, t.mo.y, t.viewz), ex = w.x, ey = w.y, ez = w.z;
+      spec.cam = spec.cam || [];
+      spec.cam.push(`t=${time.toFixed(2)} ${p0.status} cam mode ${pk.cam.mode} pos ${[c.x, c.y, c.z].map((n) => n === undefined ? '-' : n.toFixed(0)).join(',')} yaw ${ang.yaw === undefined ? '-' : ang.yaw.toFixed(0)} | eyes ${ex.toFixed(0)},${ey.toFixed(0)},${ez.toFixed(0)} yaw ${t.mo.angle.toFixed(0)} | dz ${c.z === undefined ? '-' : (c.z - ez).toFixed(0)}`);
+    }
+  }
   for (const pe of rm.people.values()) {
     if (pe.bot) continue;
     if (rm.state === 'running' && pe.status === 'none' && pe.arena) spec.problems.push(`t=${sec} ${pe.name} stuck: status none but still in an arena`);
@@ -504,6 +519,8 @@ console.log(`CS2 kills ${stats.kills} (scripted ${stats.scriptKills}), camera mo
 console.log(`think time: avg ${(thinkMs / (SECONDS * 64)).toFixed(3)} ms, max ${maxThink.toFixed(1)} ms`);
 console.log('think ticks over 16 ms:', (stats.slow || []).length, (stats.slow || []).slice(0, 12).join(' '));
 console.log('cvars', JSON.stringify(stats.cvars));
+if (process.env.MOCK_OVERLAP) console.log('overlap: ' + (stats.overlap ? '\n  ' + stats.overlap.join('\n  ') : 'none'));
+if (spec.cam) console.log('speccam:\n  ' + spec.cam.join('\n  '));
 console.log('says:', stats.says.slice(0, 8).join('\n      '));
 console.log('scores', players.map((c) => c.score).join(','));
 const live = players.filter((c) => c.connected);

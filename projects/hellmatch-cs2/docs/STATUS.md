@@ -149,7 +149,9 @@ OK (statsinput, bossonly, lmsonly). Next: skink52 builds the map in Hammer, test
   Doom round ends; T/CT round score ticks (confirmed 09:26). Side that won more arenas wins; FFA arena counts for
   the winner's side.
 - Own body hidden (eye 15 units ahead).
-- Chat commands (all confirmed): `!afk`, `!back`, `!spec`, `!doom`, `!hud`.
+- Chat commands (all confirmed): `!afk`, `!back`, `!doom`, `!hud`. **`!spec` removed 16 Dec 2026** (both maps): SlimeMG has its own `!spec`
+  (to CS2's spectator team, which on these maps watches the bots' parked pawns under the level, angles frozen, and the HUD drew two
+  texts over each other); `!afk` watches inside the game instead. HUD help lines, loading screens, descriptions and READMEs updated.
   - `!doom`: controls shown for 8 s on the typing player's own screen only (no chat broadcast).
   - `!hud`: per-player status bar size, cycles normal (85%, default) -> classic (100%) -> small (65%);
     `!hud normal|classic|small`. Status bar stays centred.

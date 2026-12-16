@@ -59,7 +59,7 @@ Everything else is plain props:
 - Every frag is a real CS2 kill, credited to the killer, so the killfeed, scoreboard and rank plugins count it.
   - In respawn modes the CS2 kill happens about 1 second after the arena death, and CS2 respawns the player.
   - In elimination modes the kills are applied when the round ends, so eliminated players can keep watching.
-- When an arena finishes, its players watch the arenas still fighting (so do players knocked out of a one-life round, and anyone who types `!spec`). Mouse 1 / mouse 2 change player, E or Space changes arena. Above the status bar a spectator sees who they are watching and either "TYPE !BACK TO PLAY" or "YOU PLAY NEXT ROUND".
+- When an arena finishes, its players watch the arenas still fighting (so do players knocked out of a one-life round, and anyone who types `!afk`). Mouse 1 / mouse 2 change player, E or Space changes arena. Above the status bar a spectator sees who they are watching and either "TYPE !BACK TO PLAY" or "YOU PLAY NEXT ROUND".
 - The CS2 round ends when every arena is done, or after 10 minutes.
 - Music: the Hellmatch theme (the trailer track) opens the map's first round and its first Boss Battle round (once, if that is the same round), then the round plays the round's pool one track after another: respawn rounds (free for all, team deathmatch) play the longer tracks, one-life rounds play short ones, Boss Battle plays its boss tracks. `MUSIC_OPENER` in the settings: "first+boss" (default), "every" round, "first" round only, or "off". Everyone hears the same track; each player turns it up or down with the **Main Menu Music** volume slider (`snd_menumusic_volume` in the console). The in-game Music slider does not apply: CS2's music sound type looks up per-mode volume settings that don't exist and floods the console, so the map's music is tied to the menu-music setting instead.
 - AFK: after 20 seconds idle you get a warning. At 30 seconds you are moved to spectating and skipped next round until you press a key or type `!back`. Both notices show on that player's own screen, not in chat.
@@ -79,7 +79,7 @@ Everything else is plain props:
 
 During the end-of-round vote: Mouse 1 / Mouse 2 / E / R vote for free for all / team deathmatch / team elimination / last man standing.
 
-Chat: `!ffa` `!tdm` `!elim` `!lms` (vote for the next mode while the ballot is up), `!help` (controls, shown on your own screen; `!controls` and `!hm` work too), `!spec` (watch other arenas), `!afk` (sit out), `!back` (rejoin), `!hud` (status bar size: small (default), normal, classic), `!text` (size of the red Doom-font text lines: normal, large, huge, small, tiny; `!text large` etc picks one), `!hud scores` (hide the game HUD while the scoreboard is open; off by default).
+Chat: `!ffa` `!tdm` `!elim` `!lms` (vote for the next mode while the ballot is up), `!help` (controls, shown on your own screen; `!controls` and `!hm` work too), `!afk` (step out and watch the other players and arenas; looking around while watching ends AFK, so you play again next round), `!back` (rejoin; there is no `!spec`: server plugins often own it), `!hud` (status bar size: small (default), normal, classic), `!text` (size of the red Doom-font text lines: normal, large, huge, small, tiny; `!text large` etc picks one), `!hud scores` (hide the game HUD while the scoreboard is open; off by default).
 
 Frags during CS2 warmup are not sent to the scoreboard.
 

@@ -408,7 +408,7 @@ let thinkMs = 0, maxThink = 0;
 const perf = { ms: [], mv: [], hud: [], snd: 0, sp: 0 };
 // 'spec': human0 spectates, asks for help, comes back (and again later); other spectators type !back now and then
 const CHATS = OPTS.includes('spec')
-  ? { 25: "!spec", 28: "!help", 38: "!back", 45: "!spec", 47: "!doom", 56: "!back" }
+  ? { 25: "!afk", 28: "!help", 38: "!back", 45: "!afk", 47: "!doom", 56: "!back" }
   : { 20: "!hud", 30: "!help", 35: "!doom", 40: "!hud small", 50: "!hud", 60: "!hud center", 70: "!hud scores" };
 const SPEC_LOOK = [24, 26, 29, 37, 39, 46, 48, 55, 57];
 const spec = { lines: [], seen: new Map(), backs: { in: 0, stay: 0 }, problems: [], empty: [] };

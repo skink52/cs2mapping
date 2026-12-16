@@ -44,7 +44,7 @@ Controls: Hellmatch's (WASD, mouse, E/Space to use, R / Mouse 2 next weapon, F p
 (claw / bite) and Mouse 2 or R uses the ability (fireball / lunge / dash, with a cooldown shown on the HUD).
 Winning: a team with no humans left loses; a team that escapes goes to the finale arena (above); at the time limit the team
 with more humans alive wins (then the team further along).
-Chat: !help !hud !spec !afk !back.
+Chat: !help !hud !afk (step out and watch; looking around ends AFK, so you play next round) !back. No !spec: server plugins often own it.
 
 ## Credits and licences
 

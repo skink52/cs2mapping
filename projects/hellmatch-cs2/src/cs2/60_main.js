@@ -476,7 +476,7 @@ function infoFor(pe, now) {
   // !help: controls on the message line and chat commands at the bottom, over whatever was there
   if (pe.helpUntil > now) {
     msg = "R NEXT  F PREV  E USE  SHIFT WALK";
-    spec = "CHAT: !SPEC  !AFK  !BACK  !HUD";
+    spec = "CHAT: !AFK  !BACK  !HUD";
     line2 = "MUSIC: MAIN MENU MUSIC SLIDER";
     if (spectating) spec2 = "MOUSE1/2 SWITCH PLAYER" + (rm.arenas.length > 1 ? "  E NEXT ARENA" : "");
   }
@@ -517,7 +517,7 @@ function lobbyInfo(pe, now) {
     if (pe.afk) info.spec = "AFK - TYPE !BACK TO PLAY";
     else if (pe.csTeam !== 2 && pe.csTeam !== 3) info.spec = "JOIN T OR CT TO PLAY";
   }
-  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK !SPEC !AFK !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
+  if (pe.helpUntil > now) { info.center = "R NEXT  F PREV  E USE"; info.spec = "SHIFT WALK  !AFK !BACK !HUD"; info.line2 = "MUSIC: MAIN MENU MUSIC SLIDER"; }
   if (vote && phase !== "running") voteLines(pe, now, info);   // the ballot wins over !help while it is up
   return info;
 }
@@ -772,9 +772,9 @@ Instance.OnPlayerChat(({ player, text }) => guard("chat", () => {
   const t = text.trim().toLowerCase();
   if (!player.IsBot()) sayHold();
   if (t.startsWith("!")) log(`chat command "${t}" from slot ${slot}`);
-  if (t === "!spec" || t === "!spectate") {
-    if (pe && pe.status === "playing") { const a = pe.arena; rm.leaveArena(pe, "spectate"); rm.spectate(pe, a); }
-  } else if (t === "!afk") {
+  // !afk: watch (spectate inside the game) until !back. No !spec (16 Dec 2026): server plugins often own it and move the player
+  // to CS2's spectator team (SlimeMG does), which watches the bots' parked pawns under the map
+  if (t === "!afk") {
     if (pe) { pe.afk = true; if (pe.status === "playing") { const a = pe.arena; rm.leaveArena(pe, "afk"); rm.spectate(pe, a); } }
   } else if (t === "!back") {
     // back into a game only when there is a place now; someone knocked out of a one-life round waits for the next

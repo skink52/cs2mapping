@@ -36,6 +36,9 @@ Map compiled with build_maps.ps1 (1.4 min, 0 failed, vpk 2.7 MB; existing_ports.
 first (hud.py preloaded loading shots _9/_10 for the survival levels, which have none): fixed in tools/hud.py, recompiled (0 failed). **Later 15 Dec:** the CS2 round clock was a fixed 660 s, which cut E1M4 (780 s) and MAP03 (840 s) rounds short: it now
 follows the level's limit (`ZeRound.zeRoundSeconds()`, + 1 min; `mp_roundtime 16`), and `echo mground` reports it (543-843 s). 30/30
 scenarios OK; script redeployed and compiled 13:51. Server guide for the manager: slime-mg-gm `docs/hellmatch.md`.
+**16 Dec:** `!spec` removed (as Hellmatch: SlimeMG owns it and puts players on CS2's spectator team, under the level); `!afk` / `!back`
+on the HUD help, loading screen and description. Loading screen 1: the 9 level credits ran under the controls box, the (FINALE)/(SURVIVAL)
+tags dropped so they fit. 31/31 scenarios OK. Deployed and compiled locally.
 **Next:** Workshop update; playtest a Survival round
 (`TESTING_HELLESCAPE.md`).
 **14 Dec 2026: chat commands are `!` only** (skink52: a CounterStrikeSharp server hides `/` lines from the map). The chat hook no

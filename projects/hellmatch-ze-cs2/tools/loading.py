@@ -56,7 +56,7 @@ _LV = json.load(open(os.path.join(OUT, '_gen/levels.json')))
 LEVEL_CREDITS = []
 for _L in _LV:
     _au = ' '.join(re.sub(r'"[^"]*"', '', _L.get('author') or '').split())     # nicknames dropped to fit one line
-    _c = '%s %s%s%s' % (_L['name'], _L['title'].upper(), (' BY ' + _au.upper()) if _au else '', ' (FINALE)' if _L.get('finale') else ' (SURVIVAL)' if _L.get('survival') else '')
+    _c = '%s %s%s%s' % (_L['name'], _L['title'].upper(), (' BY ' + _au.upper()) if _au else '', '')   # no (FINALE)/(SURVIVAL) tag: 9 levels must fit (16 Dec 2026)
     if _c not in LEVEL_CREDITS: LEVEL_CREDITS.append(_c)
 
 
@@ -103,7 +103,7 @@ def loading_screen():
     paste_text(base, 'CONTROLS', x0, y, 5, gold); y += 66
     rows = [('W A S D', 'MOVE'), ('MOUSE', 'AIM'), ('MOUSE 1', 'FIRE'), ('E / SPACE', 'USE, OPEN DOORS'),
             ('R / MOUSE 2', 'NEXT WEAPON'), ('F', 'PREVIOUS WEAPON'), ('SHIFT', 'WALK'),
-            ('AS A DEMON', 'MOUSE 1 CLAW / BITE'), ('', 'MOUSE 2 OR R: ABILITY'), ('CHAT', '!HELP !HUD !SPEC !AFK !BACK')]
+            ('AS A DEMON', 'MOUSE 1 CLAW / BITE'), ('', 'MOUSE 2 OR R: ABILITY'), ('CHAT', '!HELP !HUD !AFK WATCH !BACK')]
     for a, b in rows:
         if a: paste_text(base, a, x0, y, 3, gold)
         paste_text(base, b, x1, y, 3, white); y += 36

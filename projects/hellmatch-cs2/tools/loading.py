@@ -74,7 +74,7 @@ def loading_screen():
     paste_text(base, 'CONTROLS', x0, y, 5, gold); y += 66
     rows = [('W A S D', 'MOVE'), ('MOUSE', 'AIM'), ('MOUSE 1', 'FIRE'), ('E / SPACE', 'USE, OPEN DOORS'),
             ('R / MOUSE 2', 'NEXT WEAPON'), ('F', 'PREVIOUS WEAPON'), ('SHIFT', 'WALK'),
-            ('WATCHING', 'MOUSE 1/2 PLAYER, E/SPACE ARENA'), ('CHAT', '!HELP !HUD !SPEC !AFK !BACK')]
+            ('WATCHING', 'MOUSE 1/2 PLAYER, E/SPACE ARENA'), ('CHAT', '!HELP !HUD !AFK WATCH !BACK')]
     for a, b in rows:
         paste_text(base, a, x0, y, 3, gold); paste_text(base, b, x1, y, 3, white); y += 36
     paste_text(base, DISCLAIMER, 130, 1040, 2, grey)
