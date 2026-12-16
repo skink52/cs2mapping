@@ -110,7 +110,8 @@ skeleton can't be changed to fit the mesh. Method from `projects/cs21.6/tools/mo
   neck length, so its head sat 2.5-3.3 u from the agent's head capsule (aiming at a chin could miss). It moves onto the model's head (from the
   eyeballs vs CS2's eyeball joints; without eyeballs from the head mesh below its top fifth), the neck capsule half as far, at most 5 u
   (`HEAD_HITBOX_MAX`). Report: `head_hitbox_shift`, `hitbox_fit` (share of each body group outside every capsule). Bulky armour stays outside
-  the body capsules, as on stock agents. `fit_hitboxes.py` applies this to already-converted models.
+  the body capsules, as on stock agents. `fit_hitboxes.py` applies this to already-converted models. Since 17 Dec 2026 the head and torso
+  capsules also grow to hold 80% of the body's volume (see "Torso and head cover" below).
 - **Materials.** `$basetexture` (or `$iris`) → `TextureColor`; `csgo_character.vfx` for opaque, `csgo_complex.vfx` with `F_ALPHA_TEST` / `F_TRANSLUCENT`
   for `$alphatest` / `$translucent`, `F_RENDER_BACKFACES` for `$nocull`. `$bumpmap` → `TextureNormal` with **green flipped** (Source 1 normal maps
   are Y-, Source 2 wants Y+). With `$phong`, the bump map's alpha (phong mask) → roughness `225 - 0.55·mask`. Textures capped at 2048.
@@ -423,6 +424,57 @@ Default from 16 Dec 2026 (`SHADOW_HITBOXES=0` turns it off): the head capsule is
 (`HEAD_FIT_MAX` 1.8, never below 1: a small head is no shield), and if the capsules together come to under `HIT_FLOOR` (85%) of an
 agent's volume every radius grows until they don't. Report: `shadow_hitboxes` {head_scale, radius_floor}. skink52 then had shadow run
 on every model and shipped (library, skins repo, gallery) before review; site verdicts are fixed on top.
+
+**Torso and head cover (17 Dec 2026, default at conversion).** skink52: "expand hitboxes in the torso and head to minimum 80% of skin
+volume ... Tails and hair and cloaks dont need hitboxes, just around the hips to shoulders". `gmod2cs2.torso_cover` runs after the head fit
+and the hit floor, in every mode that fits hit boxes (shadow included): the head (`head_0`), chest (`neck_0`, `spine_2`, `spine_3`) and
+stomach (`pelvis`, `spine_0`, `spine_1`) capsules grow until `TORSO_HIT_COVER` (80%) of that region's **volume** is inside a capsule.
+- What counts as body (`core_groups`): a vertex with at least half its source weight on the ValveBiped (or CS:GO-named) pelvis / spine / neck /
+  head bones or a face or body helper (breast, jaw, eye ...), whose heaviest CS2 joint is one of the seven above. Out: capes, coat tails,
+  tails, ears, wings and props on their own bones (they follow a spine bone in the mesh but not here), skin moved onto `gmJ_` jiggle or
+  `gmH_` hair joints, hair / cape / skirt materials (unless that material carries 40%+ of the body: Robotnik's "BaseAndHairborder"), and
+  head skin hanging below the neck joint (long hair skinned to the head). Arms and legs keep the fit they had.
+- Volume (`hitboxes.body_samples`): each region's triangles are sampled (6 points per u²), cut into 0.75 u horizontal slices, each slice
+  filled inside the convex hull of its points on a 0.75 u grid. Game meshes are open (neck and arm holes, seams), so no watertight inside
+  test; the hull over-reads concave spots a little. The surface proxy (share of vertices inside, as `hitbox_fit`) reads very differently on
+  bulky bodies: Peter Griffin's chest 4% by surface, 36% by volume; Shrek's stomach 4% vs 39%; a stock-like soldier 39% vs 59%. A skin
+  vertex 1 u outside a capsule makes a thin shell count as missed, so the surface figure can't be the target. The stock agent body
+  with its own capsules: head 84%, chest 98%, stomach 100% by volume, so 80% is at or under a stock agent.
+- Per region, in order head, chest, stomach: a **slide** first (front / back up to 4 u, the head also up / down, up to 6 u,
+  `HIT_COVER_SHIFT`; kept when it gains 2 points and leaves every other region at its cover or at 80%), then one **radius** factor for
+  the region's capsules by bisection, at most `HIT_COVER_CAP` 1.6x, then, only if that can't reach it, one **length** factor up to
+  `HIT_COVER_LEN_CAP` 1.4x (torso capsules lie sideways: longer = wider). Never shrunk. Over the caps it stops and warns.
+- The head fit (`fit_head_capsule`) now measures the head on the same core skin. Long hair skinned to the head had pulled Fox Miku's
+  head box 20 u down between her twin tails (88% of the head-weighted skin outside it in the shipped build); now 16%, the twin tails. Heads whose hair or hat
+  had been counted get a smaller head box (Shrek 1.8 -> 1.55x, Faith 1.13 -> 1.0x), still holding 98% of the head.
+- Report: `hit_cover` {target, before, after, shift, radius, length, volume_u3, short, surface_before / after, upper_arm_in_torso,
+  thigh_in_torso}; the vmdl gets a `// hit_cover: {...}` header line. `PM_HIT_COVER=0` turns it off (any other value is the target).
+- Already converted models: `fit_hitboxes.py <catalog> --cover [--only ..] [--dry]` grows the vmdl's own capsules in place (shadow
+  models on their `gm_` joints) from a mesh rebuilt from the source .mdl, and re-fits a shadow head box the old way had misplaced when
+  that gains 5 points (Fox Miku). A vmdl with the header line is left alone. The old head-shift mode now refuses shadow vmdls (it
+  would have written the template's capsules over their fitted ones). Not run over the library yet.
+
+Test, 9 models reconverted into a scratch addon (volume inside before -> after, head / chest / stomach):
+
+| model | head | chest | stomach | what moved |
+|---|---|---|---|---|
+| shrek_3 (bulky) | 96 -> 97 | 57 -> 94 | 39 -> 80 | chest 3 u back, radius chest 1.50x, stomach 1.54x |
+| peter_griffin_2 (cartoon) | 87 -> 88 | 36 -> 83 | 23 -> 48 | chest 4 u back, stomach 4 u forward, both at the caps: **short** |
+| homer (cartoon, fun) | 63 -> 80 | 59 -> 94 | 31 -> 65 | head 2 u back 1 u up x1.13, chest 1.45x, stomach at the caps: **short** |
+| combine_soldier_pm (soldier) | 93 -> 92 | 75 -> 88 | 59 -> 80 | chest 3.5 u, stomach 4 u forward, stomach 1.52x |
+| darth_vader (cape) | 100 -> 99 | 79 -> 96 | 85 | chest 3.5 u forward |
+| pur (tail) | 65 -> 80 | 98 | 90 | head 3 u up, x1.13 |
+| fox_miku (long twin tails, tails) | 90* | 100 | 90 | head box re-centred by the head-fit fix (*shipped build: 8%) |
+| prowler_cape (cape) | 94 | 91 | 100 | nothing |
+| faith_connors (slim) | 98 | 99 | 94 | nothing |
+
+Overlap with the limbs (share of the upper arms' / thighs' skin, bind pose, inside a chest or stomach capsule, before -> after): Shrek
+thighs 16 -> 75%, Homer upper arms 9 -> 50% and thighs 2 -> 25%, the soldier's thighs 26 -> 45%, others within a few points
+(stock agent: upper arms 27%). It matters: a hit is scored by the capsule it hits, and a grown pelvis capsule around the top of the
+thigh turns leg hits there into stomach hits (more damage), a grown chest capsule over the upper arm turns arm hits into chest hits.
+Only the bulky and cartoon bodies grow enough for it to show; the converter warns at +25 points (`HIT_COVER_LIMB_WARN`). In CS2's
+poses (`hitview.py`) the share of the visible body outside every capsule in the rifle idle: Shrek 39 -> 36%, Peter 49 -> 40%, Homer 64 ->
+33%, soldier 18 -> 12%, Fox Miku 40 -> 22%, Faith 4.5 -> 6.6% (smaller head box). Not yet seen in game.
 League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
 single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 

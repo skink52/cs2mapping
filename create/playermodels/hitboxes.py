@@ -4,6 +4,8 @@ The converted models keep the template's (stock agent) hit box set, capsules on 
 agent. What can go wrong is the other way round: body you can see but can't hit (shots pass through), or empty hit box you can hit.
 Per hit box group (head, chest, arms, legs ...) this reports the share of the mesh's surface points that lie outside every capsule (miss
 area) and, for the head, how far the head's centre is from the head capsule's. The stock template body gives the baseline.
+body_samples / inside / world_caps: the interior volume of the head, chest and stomach (core body only) and how much of it the capsules
+hold, for gmod2cs2.torso_cover (the 80% torso / head cover).
 
 usage: python3 -I hitboxes.py <template dir> <model.mdl> [...]     (gmod2cs2 runs it for every model and adds warnings)
 """
@@ -66,6 +68,90 @@ def fit(tpl, V, W, caps=None):
         res['head_offset'] = round(float(np.linalg.norm(c - head)), 2)
         res['head_offset_xyz'] = [round(float(x), 2) for x in c - head]
     return res
+
+
+# ---------------------------------------------------------------- body volume inside the hit boxes (head and torso: gmod2cs2.torso_cover)
+COVER_GROUPS = {'head': ('head_0',), 'chest': ('neck_0', 'spine_2', 'spine_3'), 'stomach': ('pelvis', 'spine_0', 'spine_1')}
+GM_PREFIXES = ('gmL_', 'gm_')
+
+
+def plain(bone):
+    """a capsule's bone without the shadow prefix (gm_spine_2 -> spine_2), so its bind transform can be looked up on the template"""
+    for p in GM_PREFIXES:
+        if bone.startswith(p): return bone[len(p):]
+    return bone
+
+
+def cover_group(bone):
+    b = plain(bone).lower()
+    return next((g for g, keys in COVER_GROUPS.items() if b in keys), None)
+
+
+def world_caps(caps, W):
+    """[(name, bone, a, b, r)] in bind world space; W = {joint: (R, t)} (gm_ / gmL_ names resolved to the plain joint)"""
+    J = {n.lower(): v for n, v in W.items()}
+    out = []
+    for name, bone, p0, p1, r in caps:
+        k = plain(bone).lower()
+        if k not in J: continue
+        R, t = J[k]
+        out.append((name, bone, R @ p0 + t, R @ p1 + t, r))
+    return out
+
+
+def inside(P, wc):
+    m = np.zeros(len(P), bool)
+    for _, _, a, b, r in wc:
+        if len(P): m |= seg_dist(P, a, b) <= r
+    return m
+
+
+def surface_samples(V, tris, per_u2=6.0, seed=1):
+    """points spread over the triangles (per_u2 per square unit, at least one per triangle), deterministic"""
+    A, B, C = V[tris[:, 0]], V[tris[:, 1]], V[tris[:, 2]]
+    area = 0.5 * np.linalg.norm(np.cross(B - A, C - A), axis=1)
+    n = np.maximum(1, np.ceil(area * per_u2).astype(int))
+    idx = np.repeat(np.arange(len(tris)), n)
+    rng = np.random.default_rng(seed)
+    u, v = rng.random(len(idx)), rng.random(len(idx))
+    f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]
+    return A[idx] + u[:, None] * (B[idx] - A[idx]) + v[:, None] * (C[idx] - A[idx])
+
+
+def slice_volume(S, step=0.75):
+    """interior points of a body part from its surface points S: cut into horizontal slices `step` thick, each slice's outline taken as
+    the 2D convex hull of its surface points and filled with a `step` grid. Robust to the open meshes game models are (a neck hole, an
+    arm hole, a seam): no watertight surface needed. Over-reads concave spots (the small of the back) a little."""
+    from scipy.spatial import ConvexHull
+    if len(S) < 8: return np.zeros((0, 3))
+    z0 = S[:, 2].min(); k = np.floor((S[:, 2] - z0) / step).astype(int)
+    out = []
+    order = np.argsort(k); ks = k[order]; cuts = np.flatnonzero(np.diff(ks)) + 1
+    for sl in np.split(order, cuts):
+        P = S[sl, :2]
+        if len(P) < 3 or np.ptp(P[:, 0]) < 1e-3 or np.ptp(P[:, 1]) < 1e-3: continue
+        try: h = ConvexHull(P)
+        except Exception: continue
+        lo, hi = P.min(0), P.max(0)
+        gx, gy = np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step), np.arange(lo[1] + step / 2, hi[1], step))
+        G = np.column_stack([gx.ravel(), gy.ravel()])
+        if not len(G): continue
+        ok = (G @ h.equations[:, :2].T + h.equations[:, 2] <= 1e-9).all(1)
+        zc = z0 + (k[sl[0]] + 0.5) * step
+        out.append(np.column_stack([G[ok], np.full(ok.sum(), zc)]))
+    return np.vstack(out) if out else np.zeros((0, 3))
+
+
+def body_samples(V, tris, vgroup, step=0.75):
+    """{group: interior points} for head / chest / stomach: each group's triangles (all three corners in it) sampled, sliced and filled
+    (slice_volume). vgroup: per vertex 'head' / 'chest' / 'stomach' or None (not core body: limbs, hair, capes, tails ...)."""
+    V = np.asarray(V, float); tris = np.asarray(tris, int); vg = np.asarray(vgroup, object)
+    out = {}
+    for g in COVER_GROUPS:
+        sel = (vg[tris] == g).all(1)
+        if sel.sum() < 8: continue
+        out[g] = slice_volume(surface_samples(V, tris[sel]), step)
+    return out
 
 
 def stock(tpl):
