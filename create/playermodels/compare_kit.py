@@ -85,15 +85,15 @@ hair that its author made float, like DJ Sona's, stays up), then held to about 3
 when the body leans far (looking down, crouching) the chain keeps more of its shape instead of falling straight down. Pick a verdict (keys 1-4,
 arrows to move), tick any problems, and add a note: too stiff now, still too loose, or hangs wrong."""
 for _d in (BUILD_LABELS, KIT_VERDICTS, KIT_TAGS): _d['fix9'] = _d['fix3']      # 17 Dec 2026: fix8 again, both builds drawn with the preview's snapping fixed
-KIT_VERDICTS['fix9'] = {'good': 'Held in is better', 'keepold': 'As shipped is better', 'usable': 'No jiggle at all',   # 'usable' = jiggle off for fix9
-                        'redo': 'Both wrong - redo (note what)'}
+KIT_VERDICTS['fix9'] = {'good': 'Held in is better', 'keepold': 'As shipped is better', 'usable': 'No jiggle - it looks wrong',   # fix9: 'usable' and
+                        'shadow': 'No jiggle - too minor to need it', 'redo': 'Both wrong - redo (note what)'}   # 'shadow' both turn jiggle off ("some ... are so minor its silly")
 BUILD_LABELS['fix9'] = [['new', 'HELD IN'], ['old', 'AS SHIPPED']]
 KIT_HELP['fix9'] = """The jiggle preview itself snapped: the run pose jumped between 8 samples, standing cut straight to running and back, and the
 sharp turn swung the whole model round the spot it started from (about 60 units a frame), which flung every tail and lock of hair. All three
 are fixed (the game blends its animations and turns on the spot), and <b>both</b> builds are drawn again with the fixed preview, at 30 frames
 a second: <b>HELD IN</b> (long chains posed hanging, about 30 degrees of swing in all) and <b>AS SHIPPED</b> (the release now). What snaps or
-flails here is the jiggle itself. Pick a verdict (keys 1-4, arrows to move): held in better, as shipped better, no jiggle at all, or both
-wrong (add a note), and tick any problems."""
+flails here is the jiggle itself. Pick a verdict (keys 1-5, arrows to move): held in better, as shipped better, no jiggle because it looks wrong,
+no jiggle because it is too minor to need it, or both wrong (add a note), and tick any problems."""
 KIT_HELP['fix5'] = """Jinx again: her braids now leave the head tipped 28 degrees back (18 before), so the top quarter clears her back from the
 base of the neck down. <b>FIXED AGAIN</b> is the new build (simulated: stands, runs, stops, turns, settles); <b>AS REVIEWED</b> is the fix4 build."""
 KIT_HELP['fix4'] = """The models you sent back in the last jiggle review, fixed again: Jinx's braids are tipped back so they rest behind her shoulder
