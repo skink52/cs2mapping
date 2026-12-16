@@ -273,7 +273,7 @@ def _two(fn, size=1024, hulls=None, ground=0.0, surface='metal', metal=True, thr
                 decal_imgs=imgs, stock={}, hulls=hulls or [MG.pts_box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])])
 
 
-def specs():
+def _specs():
     return {
         'howitzer_m102': lambda: _two(m102_carriage, 2048, hulls=[MG.pts_box(-186, -12, 0, 24, 12, 50), MG.pts_box(-66, -64, 4, -14, 64, 56), MG.pts_box(-62, -62, 0, 62, 62, 6)]),
         'howitzer_m102_gun': lambda: _two(m102_gun, 1024, ground=None, hulls=[MG.pts_box(-52, -12, -14, 152, 12, 14)]),
@@ -289,3 +289,13 @@ def specs():
         'plot_table': lambda: _two(plot_table, 1024, surface='wood', hulls=[MG.pts_box(-48, -30, 0, 48, 30, 40)], side='ct'),
         'plot_table_t': lambda: _two(plot_table, 1024, surface='wood', hulls=[MG.pts_box(-48, -26, 0, 48, 26, 42)], side='t', seed=48),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above
+FIT_HULLS = ('ammo_rack_105', 'plot_table', 'plot_table_t', 'rocket_crate', 'rocket_tripod')   # rocket_tripod: overhaul 3 fix pass (76 % of its hand hull was > 10 u off the drawn tripod)
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

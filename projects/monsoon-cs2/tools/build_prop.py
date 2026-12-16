@@ -1,4 +1,6 @@
 """Bakes and writes one prop: LOD meshes (same chart layout), atlas textures, vmat, vmdl, physics hulls, preview.
+Spec 'hulls': a list of point sets (one convex hull each), or 'fit' / {'tol': u, 'max': n, 'ground': z} for hulls fitted to LOD0
+(tools/hull_fit.py; ground: the plane under which nothing is fitted, default the origin or the model's lowest point).
 Settings (toolkit.json next to this file, see modelio.CONF; env vars otherwise): out_env (env var naming the output dir, default
 CS2_ADDON_OUT), model_prefix ($CS2_MODEL_PREFIX, default props), preview_dir ($CS2_PREVIEW_DIR), stock_preview_dir
 ($STOCK_PREVIEW_DIR), tag (prefixed to the vmat comment), texel_density ({"px_per_unit", "min", "max"}: every opaque atlas is
@@ -118,7 +120,9 @@ def build(name, spec, preview=True, cam=None):
         vmats['~' + sk] = stock.STOCK[sk]['vmat']
     stock.ensure(OUT, [stock.STOCK[sk]['vmat'] for sk in skeys])   # our stock copies (hessian ...) must exist or the vmdl fails to compile
     hull_names = []
-    for k, pts in enumerate(spec.get('hulls', [])):
+    hs = spec.get('hulls', [])
+    hfit = hs if isinstance(hs, dict) else ({} if hs == 'fit' else None)   # hulls='fit' / {'tol':, 'max':}: fitted to LOD0 (hull_fit.py)
+    for k, pts in enumerate(hs if hfit is None else []):
         hn = '%s_hull%d' % (name, k)
         modelio.write_hull_smd(os.path.join(OUT, rel_dir, hn + '.smd'), [pts])
         hull_names.append(hn)
@@ -130,6 +134,12 @@ def build(name, spec, preview=True, cam=None):
                             lod_thresholds=spec.get('lod_thresholds'), entity='prop_dynamic' if dyn else '', single_lod=spec.get('single_lod'),
                             **({'archetype': ''} if dyn else {}))
     open(os.path.join(OUT, rel_dir, name + '.vmdl'), 'w', newline='\n').write(txt)
+    if hfit is not None:
+        # collision track (16 Dec 2026): convex pieces fitted to the drawn LOD0 (no invisible walls, open doorways and interiors,
+        # nothing walk-through); the same call as `hull_fit.py fit <name>` on a built prop
+        import hull_fit
+        hull_fit.fit_model(os.path.join(OUT, rel_dir, name + '.vmdl'), addon=OUT, tol=hfit.get('tol', hull_fit.TOL),
+                           max_hulls=hfit.get('max', hull_fit.MAX_HULLS), ground=hfit.get('ground'))
     lo, hi = m0.bounds()
     info = dict(model='%s/%s.vmdl' % (rel_dir, name), tris=[int(m.tri_count()) for m in lods], mins=lo.round(1).tolist(), maxs=hi.round(1).tolist())
     print('%s: %s tris %s  bounds %s..%s  %.1fs' % (name, info['model'], info['tris'], info['mins'], info['maxs'], time.time() - t0))

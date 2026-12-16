@@ -216,10 +216,20 @@ def _spec(fn, size=2048, surface='concrete', metal=False, ground=0.0, **kw):
                 decal_imgs=r[2] if len(r) > 2 else {}, hulls=hulls)
 
 
-def specs():
+def _specs():
     return {
         'truss_span': lambda: _spec(truss_span, 2048, surface='metal', metal=True, ground=None),
         'bridge_pier': lambda: _spec(bridge_pier, 1024, ground=None),
         'checkpoint': lambda: _spec(checkpoint, 2048, surface='wood', metal=True),
         'french_bunker': lambda: _spec(french_bunker, 2048),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
+FIT_HULLS = {'bridge_pier': 'fit', 'checkpoint': {'max': 96}, 'french_bunker': {'max': 96}, 'truss_span': {'max': 128}}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

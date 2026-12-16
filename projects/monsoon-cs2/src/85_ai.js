@@ -19,10 +19,17 @@ function aiRelease(q, redeploy) {
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
   if (redeploy && alive && q.deployed) deploy(q, pawn);
 }
+// (fix pass 3) AI.HELI_GUNNER false (the Apache) holds only while the AI flies it or nobody does: a human pilot gets a bot gunner as before
+function soloAI(h) {
+  if (aiK(h, "HELI_GUNNER") !== false) return false;
+  const ow = h.owner >= 0 ? players.get(h.owner) : null;
+  return !ow || (ow.bot && ow.aiRole === "pilot");
+}
 function aiGunSpot(team) {
   const taken = (pred) => { for (const q of players.values()) if (q.aiRole === "gunner" && q.aiGun && pred(q.aiGun)) return true; return false; };
   for (const h of helis[team]) {
-    if (!h.ent || h.owner < 0) continue;
+    // (fix pass 3) never a seat on a dead / falling airframe: it was offered in the same tick its gunner was released (a 1 s round trip)
+    if (!h.ent || h.owner < 0 || h.state === "dead" || h.state === "crashing" || soloAI(h)) continue;
     const gi = h.seats.findIndex((s) => s.kind === "gunner");
     if (gi < 0 || h.seats[gi].slot >= 0 || taken((g) => g.heli === h)) continue;
     return { heli: h, mount: null, tgt: null, since: 0, next: 0 };
@@ -51,10 +58,23 @@ function tickDirector() {
         aiRelease(q, true);
       }
     } else {
+      // (fix pass 2) a bot gunner whose helicopter is down (not aboard it, the airframe dead or going down) is let go at once: with one
+      // airframe a side he stood at the base through the whole respawn, a third of his gunner time (sim_balance diagnostic). He goes
+      // back to the infantry (or the next free gun below); the director seats a gunner again when the helicopter is back with a pilot.
+      for (const q of bots) {
+        if (q.aiRole !== "gunner" || !q.aiGun || !q.aiGun.heli || q.heli) continue;
+        const gh = q.aiGun.heli;
+        if (gh.ent && gh.state !== "dead" && gh.state !== "crashing") continue;
+        const boarded = !!q.aiGun.boarded;
+        aiRelease(q, true); have.gunner--;
+        if (boarded) stats.aiGunnersReleased = (stats.aiGunnersReleased || 0) + 1;
+        else stats.aiGunnersUnboarded = (stats.aiGunnersUnboarded || 0) + 1;
+      }
       const cap = Math.floor(bots.length * A.MAX_ROLE_SHARE);
       let total = have.pilot + have.gunner + have.crew;
       const free = () => bots.find((q) => !q.aiRole && !q.deployed) || bots.find((q) => !q.aiRole && q.role === "infantry" && !q.heli && q.mount < 0);
-      while (have.pilot < A.PILOTS && total < cap) {
+      const pilotsWanted = A.PILOTS_TEAM && A.PILOTS_TEAM[team] !== undefined ? A.PILOTS_TEAM[team] : A.PILOTS;   // (PILOTS_TEAM: a per-side test lever)
+      while (have.pilot < pilotsWanted && total < cap) {
         const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0);
         // (overhaul 2 integration: one airframe a side; a pilot is never handed a dead one to wait 60 s for: the director comes back
         // when it is on its pad again)
@@ -69,8 +89,17 @@ function tickDirector() {
         g.crew.push(q.slot); q.crew = g.k; q.role = "artillery"; q.aiRole = "crew";
         have.crew++; total++; stats.aiCrews++; aiStart(q);
       }
-      while (have.gunner < A.GUNNERS && total < cap) {
+      // (fix pass 2) a helicopter gun seat that cannot be offered now (the airframe down, or on its pad with no pilot yet) is kept free
+      // of the gunner count: no emplaced gun takes the last gunner while the helicopter is away, so a bot gunner boards it when it is back
+      const heldSeats = helis[team].filter((h) => h.ent && !soloAI(h) && (h.owner < 0 || h.state === "dead" || h.state === "crashing") && h.seats.some((s) => s.kind === "gunner" && s.slot < 0)
+        && !bots.some((q) => q.aiRole === "gunner" && q.aiGun && q.aiGun.heli === h)).length;
+      // (fix pass 2) GUNNERS counts a helicopter gun seat; where the side's airframes are flown alone by the AI (AI.HELI_GUNNER false:
+      // the pilot fires the chin gun himself) that slot goes with it, so the bot stays in the infantry instead of going to an emplaced gun
+      // (one slot at most: GUNNERS 2 = a helicopter seat and an emplaced gun)
+      const gunners = Math.max(0, A.GUNNERS - (helis[team].some((h) => h.ent && soloAI(h)) ? 1 : 0));   // (fix pass 3: not while a human flies it)
+      while (have.gunner < gunners && total < cap) {
         const spot = aiGunSpot(team), q = free(); if (!spot || !q) break;
+        if (spot.mount && have.gunner >= gunners - heldSeats) break;
         q.aiRole = "gunner"; q.aiGun = spot;
         have.gunner++; total++; stats.aiGunners++; aiStart(q);
       }
@@ -133,7 +162,9 @@ function aiSeatTry(p, pawn) {
     if (g.heli) {
       const h = g.heli, gi = h.seats.findIndex((s) => s.kind === "gunner");
       if (h.state !== "parked" || h.engineOut || h.owner < 0 || gi < 0 || h.seats[gi].slot >= 0) return false;
-      return enterHeli(p, pawn, h, gi);
+      const ok = enterHeli(p, pawn, h, gi);
+      if (ok) g.boarded = true;                          // (fix pass 3: aiGunnersReleased counts only gunners who had boarded)
+      return ok;
     }
     if (g.mount) return g.mount.user < 0 ? takeMount(p, pawn, g.mount) : false;
   }
@@ -348,6 +379,8 @@ function mountCovers(f, team) {
   }
   return false;
 }
+// (fix pass 2) an AI pilot number for this airframe: HELI_MODELS[kind].AI[key] when the model sets it (04_cfg_heli2.js), else CONFIG.AI[key]
+function aiK(h, key) { const m = h.M && h.M.AI; return m && m[key] !== undefined ? m[key] : CONFIG.AI[key]; }
 function aiWaypoint(h, ai) {
   const pl = planFor(h.team);
   let best, bs = -1;
@@ -378,7 +411,7 @@ function aiPilotThink(h, ai) {
   // home and out: the director wants the seat back (quit, kept), or a human is waiting for this helicopter (only while he still is:
   // a request withdrawn or a waiting player who left no longer sends the AI home to quit for nobody, review 2)
   ai.release = !!ai.quit || h.yieldTo >= 0;
-  const hurtNow = h.hp < A.RTB_HP || (h.M.ROCKETS > 0 && h.rockets < 2);
+  const hurtNow = h.hp < aiK(h, "RTB_HP") || (h.M.ROCKETS > 0 && h.rockets < 2);
   const padD = dist2(h.pos, h.pad.pos);
   if (ai.state === "pad") {
     if (!h.landed) { ai.state = "patrol"; aiWaypoint(h, ai); return; }
@@ -474,6 +507,21 @@ function tickAIPilot(h, dt) {
     if (TNOW >= ai.reactAt && d < A.STRAFE_FIRE_MAX && d > A.STRAFE_FIRE_MIN && Math.abs(wrap180(inp.yaw - h.yaw)) < A.AIM_YAW && !h.landed) {
       inp.fire = true;
       inp.aim = vnorm(vsub(v3(t.x, t.y, t.z + 30), heliCentre(h)));
+    }
+  }
+  // (fix pass 2) PILOT_GUN (per airframe, 04_cfg_heli2.js: the Apache): the AI pilot fires his own gun (pilotGun: the Apache's chin gun
+  // while its gunner seat is empty) at what an AI gunner would pick inside its arc, with the AI gunner's reaction, bursts and spread.
+  // Not for the Mi-8TV's 7-degree A-12.7 nose gun (it would make the AI Mi-8TV the stronger again: bots-only T 65 -> 79 %, SCRIPT.md)
+  if (aiK(h, "PILOT_GUN") && !h.landed) {
+    const pg = pilotGun(h);
+    if (pg) {
+      const G = pg.G, g = ai.pg || (ai.pg = { tgt: null, since: 0, next: 0 }), muzzle = local(heliOrigin(h), h.B, G.muzzle);
+      const a = aiGunner(g, muzzle, h.yaw + (G.yaw || 0), G.cone, G.up, G.down, h.team);
+      if (a.firing && g.tgt) {
+        const t = g.tgt.pos, s = A.GUN_SPREAD * dist3(muzzle, t);
+        inp.gun = true; inp.gunAt = v3(t.x + gauss() * s, t.y + gauss() * s, t.z + gauss() * s);
+        stats.aiPilotGunTicks = (stats.aiPilotGunTicks || 0) + 1;
+      }
     }
   }
   h.inp = inp;

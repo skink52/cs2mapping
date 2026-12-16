@@ -128,7 +128,9 @@
      "yaw": 0,
      "origin": "keep",
      "role": "truck_wreck",
-     "hulls": 3,
+     "hulls": {
+      "max": 128
+     },
      "ground": true
     }
    ]
@@ -147,7 +149,7 @@
      "length": 194,
      "yaw": "auto",
      "role": "m113_hulk",
-     "hulls": 2
+     "hulls": "fit"
     }
    ]
   },
@@ -165,7 +167,9 @@
      "scale": 1.016,
      "yaw": "auto",
      "role": "pbr_wreck",
-     "hulls": 3
+     "hulls": {
+      "max": 128
+     }
     },
     {
      "name": "t54",
@@ -173,28 +177,31 @@
      "scale": 1.016,
      "yaw": "auto",
      "role": "new",
-     "hulls": 2
+     "hulls": "fit"
     },
     {
      "name": "m151",
      "mdl": "models/badcomp2/vehicles/m151.mdl",
      "scale": 1.016,
      "yaw": "auto",
-     "role": "new"
+     "role": "new",
+     "hulls": "fit"
     },
     {
      "name": "gaz69",
      "mdl": "models/badcomp2/vehicles/gaz-69.mdl",
      "scale": 1.016,
      "yaw": "auto",
-     "role": "new"
+     "role": "new",
+     "hulls": "fit"
     },
     {
      "name": "comm_station",
      "mdl": "models/badcomp2/props/communication station (vietnam era).mdl",
      "scale": 1.016,
      "yaw": "auto",
-     "role": "radio_prc25 / plot_table radio"
+     "role": "radio_prc25 / plot_table radio",
+     "hulls": "fit"
     },
     {
      "name": "nva_ammo_case",
@@ -417,7 +424,8 @@
      "scale": 1.0,
      "yaw": 0,
      "role": "new",
-     "surface": "sand"
+     "surface": "sand",
+     "hulls": "fit"
     }
    ]
   },
@@ -470,7 +478,9 @@
      "scale": 1.016,
      "yaw": 0,
      "role": "new",
-     "hulls": 3
+     "hulls": {
+      "max": 96
+     }
     },
     {
      "name": "ural",
@@ -478,14 +488,17 @@
      "scale": 1.016,
      "yaw": 0,
      "role": "truck_wreck",
-     "hulls": 3
+     "hulls": {
+      "max": 96
+     }
     },
     {
      "name": "zpu4",
      "mdl": "models/kali/vehicles/cod4/zpu-4.mdl",
      "scale": 1.016,
      "yaw": 0,
-     "role": "new"
+     "role": "new",
+     "hulls": "fit"
     },
     {
      "name": "rocket_grad",
@@ -539,7 +552,8 @@
        0,
        40.22
       ]
-     }
+     },
+     "hulls": "fit"
     },
     {
      "name": "m101_gun",
@@ -565,7 +579,8 @@
        0,
        62.9
       ]
-     }
+     },
+     "hulls": "fit"
     },
     {
      "name": "m2_gun",
@@ -601,7 +616,8 @@
        0,
        48.77
       ]
-     }
+     },
+     "hulls": "fit"
     },
     {
      "name": "dshk_gun",

@@ -96,6 +96,8 @@ def thatch_roof(L, W, ridge_z, eave_z, part, overhang=18, hip=False, lod=0, cour
 
 
 DOOR_H = 78.0      # overhaul 2: was 70, under the 72-u standing player: every hut door had to be crouched through
+DOOR_W = 56.0      # collision track (16 Dec 2026): was 44. A player is a 32 x 32 box that stays square to the WORLD axes, so a door turned 45
+                   # degrees needs 32 * (cos + sin) = 45.3 u: a 44-u door at a yaw of 40 blocked everyone (check_play 12 door walk)
 
 
 def wattle_wall(x0, x1, y, z0, z1, part, seed, door=None, window=None):
@@ -172,7 +174,7 @@ def hooch(lod=0, seed=91, L=220, W=160, wall_h=84, loft=False, open_front=False)
     m.add(MG.box(-L / 2, -W / 2, floor_z - 4, L / 2, W / 2, floor_z, 'bamboo_floor', p))
     for xx in np.linspace(-L / 2 + 8, L / 2 - 8, 4):
         for yy in np.linspace(-W / 2 + 8, W / 2 - 8, 3):
-            m.add(MG.cyl((xx, yy, -4), (xx, yy, floor_z - 4), 3.0, 'wood_dark', p, sides=6))
+            m.add(MG.cyl((xx, yy, -40), (xx, yy, floor_z - 4), 3.0, 'wood_dark', p, sides=6))   # to -40: a hut lifted on a slope (mv_places.hut_floor) shows no gap
     # posts and beams
     posts = [(sx * (L / 2 - 4), sy * (W / 2 - 4)) for sx in (-1, 1) for sy in (-1, 1)] + [(0, sy * (W / 2 - 4)) for sy in (-1, 1)]
     for k, (xx, yy) in enumerate(posts):
@@ -188,7 +190,7 @@ def hooch(lod=0, seed=91, L=220, W=160, wall_h=84, loft=False, open_front=False)
         m.add(wattle_wall(-L / 2 + 2, L / 2 - 2, -W / 2 + 2, floor_z, wall_h + floor_z, p, seed, window=(-L / 4, 40, floor_z + 40, 30)))
         m.add(wattle_wall(-L / 2 + 2, L / 2 - 2, W / 2 - 2, floor_z, wall_h + floor_z, p, seed, window=(L / 4, 40, floor_z + 40, 30)))
         back = wattle_wall(-W / 2 + 2, W / 2 - 2, 0, floor_z, wall_h + floor_z, p, seed); back.transform(geo.rot('z', 90), (-L / 2 + 2, 0, 0)); m.add(back)
-        front = wattle_wall(-W / 2 + 2, W / 2 - 2, 0, floor_z, wall_h + floor_z, p, seed, door=(0, 44)); front.transform(geo.rot('z', 90), (L / 2 - 2, 0, 0)); m.add(front)
+        front = wattle_wall(-W / 2 + 2, W / 2 - 2, 0, floor_z, wall_h + floor_z, p, seed, door=(0, DOOR_W)); front.transform(geo.rot('z', 90), (L / 2 - 2, 0, 0)); m.add(front)
         # gable infill (wattle triangles)
         for sx in (-1, 1):
             tri = geo.prism([(-W / 2 + 2, wall_h + floor_z), (W / 2 - 2, wall_h + floor_z), (0, ridge_z - 2)], -0.8, 0.8, 'wattle', p)
@@ -198,14 +200,13 @@ def hooch(lod=0, seed=91, L=220, W=160, wall_h=84, loft=False, open_front=False)
     # inside: sleeping mat, a low table, a lamp; the loft (second floor on the back half) if asked
     ip = geo.frame(seed=seed + 50)
     m.add(MG.box(-L / 2 + 20, -W / 2 + 14, floor_z, -L / 2 + 90, -W / 2 + 60, floor_z + 2.5, 'mat', ip))
-    m.add(MG.box(-20, 10, floor_z, 30, 50, floor_z + 20, 'wood_dark', ip))
-    for (xx, yy) in ((-18, 12), (28, 12), (-18, 48), (28, 48)):
+    m.add(MG.box(-20, 22, floor_z, 30, 58, floor_z + 20, 'wood_dark', ip))      # low table, clear of the door lane (|y| < 22 + a box turned 45)
+    for (xx, yy) in ((-18, 24), (28, 24), (-18, 56), (28, 56)):
         m.add(MG.cyl((xx, yy, floor_z), (xx, yy, floor_z + 20), 1.2, 'wood_dark', ip, sides=5))
     if loft:
         m.add(MG.box(-L / 2 + 4, -W / 2 + 4, floor_z + wall_h - 2, -10, W / 2 - 4, floor_z + wall_h + 2, 'bamboo_floor', ip))
-        for z in np.arange(floor_z + 14, floor_z + wall_h, 14):   # ladder
-            m.add(MG.cyl((-6, -14, z), (-6, 14, z), 1.2, 'bamboo', ip, sides=5))
-        for s in (-1, 1): m.add(MG.cyl((-2, s * 14, floor_z), (-10, s * 14, floor_z + wall_h), 1.6, 'bamboo', ip, sides=6))
+        # (overhaul 3 fix pass) no ladder: it could not be climbed (no ladder volume; 82 u up to the loft) and its fitted rail / rung hulls
+        # snagged players and left 6 u to the table. A storage loft over the back half, its ladder taken away
     m.recompute_normals(angle=50)
     return m
 
@@ -264,8 +265,16 @@ def school(lod=0, seed=93):
             m.add(MG.box(xx - 26, sy * (W / 2 - 3), 42, xx + 26, sy * (W / 2 + 2), 46, 'plaster', p))              # sills
             m.add(MG.plate((xx - 24, sy * (W / 2 + 2.2), 46), (22, 0, 0), (0, 0, 42), 'shutter', p, thick=1.2))    # shutters (one closed, one open)
             m.add(MG.plate((xx + 2, sy * (W / 2 + 2.2), 46), (22, 0, 0) if sx < 0 else (0, sy * 22, 0), (0, 0, 42), 'shutter', p, thick=1.2))
-    m.add(MG.plate((L / 2 + 1, -26, 0), (0, 52, 0), (0, 0, 84), 'interior_dark', p, thick=0.3))
-    m.add(MG.plate((L / 2 + 1.6, 24, 0), (0, 0, 0) if False else (26, 20, 0), (0, 0, 82), 'shutter', p, thick=1.4))   # door swung open
+    # the door is shut (collision track, 16 Dec 2026): it was a dark card across the opening with a leaf swung open, which read as a way
+    # in and was solid. Now two closed plank leaves in a frame, a bar across them and a padlock: clearly not a way in
+    m.add(MG.box(L / 2 - 2, -26, 0, L / 2 + 0.5, 26, 84, 'interior_dark', p))                                    # backing (no void)
+    for s_ in (-1, 1):
+        m.add(MG.plate((L / 2 + 0.6, 0 if s_ > 0 else -25.6, 0.5), (0, 25.6, 0), (0, 0, 82.5), 'shutter', p, thick=1.6))   # leaves
+        m.add(MG.box(L / 2 + 0.5, s_ * 26 - 1.5 - (0 if s_ > 0 else 0), 0, L / 2 + 3.5, s_ * 26 + 1.5, 86, 'wood_dark', p))  # jambs
+    m.add(MG.box(L / 2 + 0.5, -27.5, 84, L / 2 + 3.5, 27.5, 88, 'wood_dark', p))                                 # lintel
+    m.add(MG.box(L / 2 + 2.2, -30, 44, L / 2 + 5.2, 30, 49, 'wood_dark', p))                                     # bar across both leaves
+    for s_ in (-1, 1): m.add(MG.box(L / 2 + 2.2, s_ * 30 - 2, 41, L / 2 + 5.6, s_ * 30 + 2, 52, 'gunsteel', p))     # bar brackets
+    m.add(MG.box(L / 2 + 5.2, -2.5, 38, L / 2 + 7.2, 2.5, 44, 'gunsteel', p))                                    # padlock
     # tin roof: corrugated sheets with overhang, on purlins; a chunk missing at the -x -y corner (bomb damage)
     ridge_z = H + 46
     for s in (-1, 1):
@@ -753,7 +762,7 @@ def _two(fn, size=1024, hulls=None, ground=0.0, thr=30.0, surface='wood', cut=Fa
     return spec
 
 
-def specs():
+def _specs():
     return {
         'hooch_a': lambda: _two(hooch, 2048, hulls=hut_hulls(220, 160, 84), L=220, W=160),
         'hooch_b': lambda: _two(hooch, 2048, hulls=hut_hulls(180, 140, 84), L=180, W=140, seed=111),
@@ -779,3 +788,13 @@ def specs():
         'cook_fire': lambda: _two(cook_fire, 512, hulls=[MG.pts_box(-30, -30, 0, 30, 30, 10)]),
         'camo_net': lambda: _two(camo_net, 1024, hulls=[MG.pts_box(-282, -212, 0, -278, -208, 150), MG.pts_box(278, -212, 0, 282, -208, 150), MG.pts_box(-282, 208, 0, -278, 212, 150), MG.pts_box(278, 208, 0, 282, 212, 150)], cut=True),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
+FIT_HULLS = {'bamboo_fence': 'fit', 'bamboo_fence_64': 'fit', 'camp_hut': {'max': 96}, 'cook_fire': 'fit', 'drying_rack': 'fit', 'fish_trap': 'fit', 'haystack': 'fit', 'hooch_a': {'max': 96}, 'hooch_b': {'max': 96}, 'hooch_c': {'max': 128}, 'market_stall': 'fit', 'ox_cart': 'fit', 'pig_pen': 'fit', 'propaganda_board': 'fit', 'rice_basket': 'fit', 'sampan': 'fit', 'sampan_open': 'fit', 'school': {'max': 96}, 'shrine': 'fit', 'water_jar': 'fit', 'well': 'fit'}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

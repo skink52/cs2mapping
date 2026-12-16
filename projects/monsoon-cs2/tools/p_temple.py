@@ -748,7 +748,7 @@ def _spec(fn, size=2048, **kw):
     return dict(lods=[route(a)], single_lod=True, size=size, ground=0.0, surface='concrete', metal=False, shaders=_sh(), stock=TSTOCK, hulls=hulls)
 
 
-def specs():
+def _specs():
     return {
         'khmer_gate': lambda: _spec(khmer_gate, 2048),
         'khmer_tower': lambda: _spec(khmer_tower, 2048),
@@ -764,3 +764,13 @@ def specs():
         'root_wall': lambda: _spec(root_wall, 2048),
         'paving_slabs': lambda: _spec(paving_slabs, 1024),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
+FIT_HULLS = {'enclosure_wall_ruin': 'fit', 'guardian_statue': 'fit', 'khmer_gate': {'max': 96}, 'khmer_tower': {'max': 128}, 'naga_balustrade': 'fit', 'root_wall': 'fit'}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

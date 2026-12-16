@@ -1709,8 +1709,11 @@ if (SCEN === 'review2') {
   // (5) a pilot killed in the air redeploys on his pad while his empty helicopter lets itself down in the field: it is fetched
   piece('pilot back on his pad', 100, function* () {
     const team = 3, fly = (c) => c.team === team && !c.bot && !c.stunt && P(c) && P(c).heli && P(c).seat === 0 && P(c).heli.state === 'flying' && P(c).heli.alt > 100;
-    yield until(() => everyone().some(fly), 'a CT human pilot in the air', 200);
+    yield until(() => !D.game.over && everyone().some(fly), 'a CT human pilot in the air (in a live round)', 200);
     const c = grab(everyone().find(fly)), h = P(c).heli, sp = fieldSpot(h);
+    // (overhaul 3 fix pass) a live round, and no round end during the piece: a new round makes new helicopter objects and the one
+    // held here stops ticking in mid-air (the round ended at t 142 once a human Apache pilot got his bot gunner back: other tickets)
+    for (const t of [2, 3]) D.game.tickets[t] = Math.max(D.game.tickets[t], 400);
     h.pos = { x: sp.x, y: sp.y, z: ground(sp.x, sp.y) + 2600 }; h.vel = { x: 0, y: 0, z: 0 }; h.guardUntil = time + 120;
     yield 0.1;
     c.pawn.hp = 0; die(c.pawn, undefined);
@@ -1917,6 +1920,11 @@ function invariants() {
     if (pr.mount >= 0 && D.mounts[pr.mount].user !== slot) fail('player ' + slot + ' thinks it mans a gun it does not hold');
     if (pr.aiRole) { aiSeen[pr.aiRole] = aiSeen[pr.aiRole] || (pr.aiRole === 'crew' ? D.stats.aiShots > 0 : pr.aiRole === 'pilot' ? !!pr.heli && pr.heli.state === 'flying' : D.stats.aiGunTicks > 0); if (!LOWPOP && !BAL && HUMANS < 0 && SCEN !== 'churn') aiWhenCrowded = true; }
     if (pr.aiRole && !c.bot) fail('a human has an AI role');
+    // (fix pass 3) no AI gunner kept on a dead / falling airframe past one director tick (he was re-seated on it in the tick he was let go)
+    if (pr.aiRole === 'gunner' && pr.aiGun && pr.aiGun.heli && !pr.heli && ['dead', 'crashing'].includes(pr.aiGun.heli.state)) {
+      if (gunDead[slot] === undefined) gunDead[slot] = time;
+      else if (time - gunDead[slot] > CONFIG.AI.DIRECTOR_EVERY + 0.5) fail('AI gunner ' + slot + ' held on a ' + pr.aiGun.heli.state + ' airframe for ' + (time - gunDead[slot]).toFixed(1) + ' s');
+    } else delete gunDead[slot];
     if (pr.rq !== undefined && (!Number.isInteger(pr.rq) || pr.rq < 0 || pr.rq > CONFIG.REQ.CAP)) fail('player ' + slot + ' has ' + pr.rq + ' REQ');
     if (pr.kit && CONFIG.KITS[pr.kit] && CONFIG.KITS[pr.kit].unlock && !pr.unlocks.has(pr.kit)) fail('player ' + slot + ' has the ' + pr.kit + ' kit without the unlock');
     if (pr.carrying && pr.role !== 'artillery') fail('player ' + slot + ' carries a round but is ' + pr.role);
@@ -1940,12 +1948,28 @@ function invariants() {
     if (screenLive && !pr.heli && shows(slot, 'mv_fly')) fail('player ' + slot + ' sees the flight instruments on foot');
     if (screenLive && !pr.board && shows(slot, 'mv_board')) fail('player ' + slot + ' sees the plotting board away from it');
   }
+  // (fix pass 3) the AI gunner budget: never more than AI.GUNNERS a side; while the side's solo-AI airframe (HELI_GUNNER false) is flown
+  // by a bot and no human has flown it this run, the emplaced AI gunners stay within GUNNERS - 1
+  for (const t of [2, 3]) {
+    const gs = [...D.players.values()].filter((q) => q.team === t && q.aiRole === 'gunner');
+    if (gs.length > CONFIG.AI.GUNNERS) fail('team ' + t + ' has ' + gs.length + ' AI gunners (GUNNERS ' + CONFIG.AI.GUNNERS + ')');
+    for (const h of D.helis[t]) {
+      const ow = h.owner >= 0 ? D.players.get(h.owner) : null, solo = h.M && h.M.AI && h.M.AI.HELI_GUNNER === false;
+      if (solo && ow && !ow.bot) humanFlewSolo[t] = true;
+      if (solo && ow && ow.bot && ow.aiRole === 'pilot') {
+        if (h.state === 'flying') soloFly[t] = (soloFly[t] || 0) + 16 * DTICK;   // (invariants run every 16 ticks)
+        const em = gs.filter((q) => q.aiGun && q.aiGun.mount).length;
+        if (!humanFlewSolo[t] && em > CONFIG.AI.GUNNERS - 1) fail('team ' + t + ': ' + em + ' emplaced AI gunners while its ' + h.M.label + ' flies solo (limit ' + (CONFIG.AI.GUNNERS - 1) + ')');
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------------ run
 let thinkMs = 0, thinkMax = 0, thinkN = 0, slow = 0;
 const DTICK = 1 / 64;
 const ticketsStart = CONFIG.CONQUEST.TICKETS;
+const gunDead = {}, humanFlewSolo = {}, soloFly = {};   // (fix pass 3) AI gunner / solo Apache assertions
 let ticketsMoved = false, aiSeen = { pilot: false, gunner: false, crew: false }, aiWhenCrowded = false, maxAlt = 0, balDone = null;
 const ownTime = {};      // flag id -> seconds held by nobody / T / CT (balance report)
 const aiUp = { n: 0, pilot: { 2: 0, 3: 0 }, gunner: { 2: 0, 3: 0 }, crew: { 2: 0, 3: 0 } };
@@ -3092,7 +3116,9 @@ for (let step = 0; step < SECONDS * 64 && !balDone; step++) {
     }
     // a bot thrown out of the playable band must be brought back by the leash
     if (step % (64 * 45) === 64 * 20) {
-      const b = everyone().find((c) => c.bot && c.pawn.hp > 0 && P(c) && P(c).deployed && !P(c).aiRole && !P(c).heli && P(c).mount < 0);
+      // (overhaul 3 fix pass) never a bot whose pawn a human is playing (bot takeover: the script ticks the human's record, not the
+      // bot's, so no leash runs for it; review3 picked one once the gunner budget changed which bot was free)
+      const b = everyone().find((c) => c.bot && c.pawn.hp > 0 && !c.pawn.driver && P(c) && P(c).deployed && !P(c).aiRole && !P(c).heli && P(c).mount < 0);
       if (b) { b.pawn.pos = { x: L.map.x + 300, y: 0, z: 40 }; b.drv.goal = { x: L.map.x + 300, y: 0 }; const pawn = b.pawn;
         expect(3, 'bot ' + b.slot + ' outside the band was re-deployed', () => { const ok = ctls[b.slot] !== b || b.pawn !== pawn || Math.abs(b.pawn.pos.x) < L.map.x; if (ok) stats.leashOk++; b.drv.goal = null; return ok; }); }
     }
@@ -3162,6 +3188,9 @@ if (FULL) {
   if (S.leash < 1) fail('the bot leash never acted');
 }
 if (stats.panelIds.size > 1024) fail('more than 1024 HUD panel ids');
+// (fix pass 3) a bot flying the solo Apache for a minute or more fires its chin gun (PILOT_GUN) at some point
+{ const fly = Object.values(soloFly).reduce((a, b) => a + b, 0); if (fly >= 60 && !(stats.aiPilotGunTicks > 0) && !(D.stats.aiPilotGunTicks > 0)) fail('a bot flew the solo Apache ' + fly.toFixed(0) + ' s and never fired the chin gun (aiPilotGunTicks 0)');
+  if (!JSONONLY) console.log('solo AI Apache: ' + fly.toFixed(0) + ' s flown by a bot, chin-gun ticks ' + (D.stats.aiPilotGunTicks || 0) + ', gunners released ' + (D.stats.aiGunnersReleased || 0) + ' (+' + (D.stats.aiGunnersUnboarded || 0) + ' never boarded)'); }
 if (LOWPOP) { for (const k of ['pilot', 'gunner', 'crew']) if (!aiSeen[k]) fail('low population: the AI ' + k + ' never became active'); if (S.aiLandings < 1) fail('low population: the AI pilot never came back to its pad'); if (stats.yields < 1) fail('low population: no AI seat was given to a human'); }
 else if (aiWhenCrowded) fail('AI roles were handed out although both teams had enough humans');
 if (SCEN === 'restart') { if (stats.rounds < 2) fail('restart scenario: fewer than two CS2 restarts (' + stats.rounds + ')'); if (!stats.msgs.some((m) => m.includes('restarts its own'))) fail('restart scenario: the script never restarted its own round'); if (S.rounds < 4) fail('restart scenario: only ' + S.rounds + ' rounds'); }

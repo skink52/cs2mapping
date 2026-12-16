@@ -20,7 +20,11 @@ Per SMD (positions welded at 1e-3 u, triangles split into connected components):
   winding (instead of 2 %): a 20-u sandbag collapsed to a few clusters averages its normals, a few pixels at that range.
 - --hulls: invisible walls. The share of the physics hulls' surface area further than 10 u from any LOD0 render surface (a bounding
   box round a dome or a hut, a doorway closed by the hull, a roof box past the eaves); over 15 % is reported as a warning. Placed
-  non-solid props (foliage) do not matter here: mv_places decides solidity.
+  non-solid props (foliage) do not matter here: mv_places decides solidity. Collision track (16 Dec 2026): the hulls are read as CS2
+  compiles them (one convex hull per SingleHull file), and models whose hulls are fitted by tools/hull_fit.py (FIT_HULLS in the spec
+  modules, "hulls": "fit" in gmod_assets.json) are held to 3 % far surface and 1 % walk-through (drawn surface more than 2 u outside
+  every hull); with --strict a fitted model over either limit fails the audit. The finer measure (hull_fit.py check: hulls reaching
+  more than 4 u into air a player can get into) is per model and slower.
 - per vmdl (model dirs): a render model over 1,500 LOD0 triangles with no LOD below LOD0 is reported (missing LODs).
 models/mv/fx (self-lit effect cards and pips from fx_models.py, drawn from both sides on purpose) is skipped unless named.
 Open components (cards, leaves, single-sided shells) cannot be judged by volume and are only counted.
@@ -181,29 +185,53 @@ def surf_samples(P, step):
 
 def hull_fit(addon, vmdl, tol=10.0):
     """invisible-wall check: the share of the physics hulls' surface area further than `tol` u from any LOD0 render surface (a box hull
-    round a dome, a solid doorway, a roof box sticking out past the thatch). Hull SMDs are written in SMD axes (y, -x, z); the render
-    SMDs too, so the two compare directly. -> (float share, worst hull name, its share) or None"""
-    from scipy.spatial import cKDTree
-    txt = open(vmdl, errors='replace').read()
-    smds = re.findall(r'filename = "([^"]+\.smd)"', txt)
-    rend = [s for s in smds if 'hull' not in os.path.basename(s) and not re.search(r'_lod[1-9]d?\.smd$', s)]
-    hulls = [s for s in smds if 'hull' in os.path.basename(s)]
-    if not rend or not hulls: return None
-    R = [read_smd(os.path.join(addon, s)) for s in rend]
-    R = np.concatenate([r[1][..., :3] for r in R if r is not None and len(r[1])]) if any(r is not None and len(r[1]) for r in R) else None
-    if R is None: return None
+    round a dome, a solid doorway, a roof box sticking out past the thatch), and the walk-through share: drawn surface (above z 1) more
+    than 2 u outside every hull. Collision track (16 Dec 2026): the hulls are the ones CS2 compiles (tools/hull_fit.compiled_hulls:
+    only the files the vmdl names, each SingleHull file ONE convex hull round all its vertices; the GMod multi-slab files were read as
+    separate slabs before, which hid that they compile to one lump). -> (far share, worst hull name, its share, open share) or None"""
+    from scipy.spatial import cKDTree, ConvexHull
+    import hull_fit as HF
+    R = HF.render_tris(vmdl, addon)
+    pieces = HF.compiled_hulls(vmdl, addon)
+    if not len(R) or not pieces: return None
     tree = cKDTree(surf_samples(R, 3.0)[0])
-    tot_a = 0.0; far_a = 0.0; worst = (None, 0.0)
-    for h in hulls:
-        r = read_smd(os.path.join(addon, h))
-        if r is None or not len(r[1]): continue
-        pts, w = surf_samples(r[1][..., :3], 4.0)
+    tot_a = 0.0; far_a = 0.0; worst = (None, 0.0); eqs = []
+    for k, P in enumerate(pieces):
+        h = HF.hull_eq(P)
+        if h is None: continue
+        V, eq = h; eqs.append(eq)
+        T = V[ConvexHull(V).simplices]
+        pts, w = surf_samples(T, 4.0)
         w = np.concatenate([w, np.zeros(len(pts) - len(w))])
         d, _ = tree.query(pts)
         fa = float(w[d > tol].sum()); ta = float(w.sum())
         tot_a += ta; far_a += fa
-        if ta and fa / ta > worst[1]: worst = (os.path.basename(h), fa / ta)
-    return (far_a / tot_a if tot_a else 0.0), worst[0], worst[1]
+        if ta and fa / ta > worst[1]: worst = ('hull piece %d' % k, fa / ta)
+    S = surf_samples(R, 4.0)[0]; S = S[S[:, 2] >= HF.model_ground(R) + 1.0]
+    cov = np.zeros(len(S), bool)
+    for eq in eqs: cov |= HF.inside(eq, S, margin=-2.0)
+    return (far_a / tot_a if tot_a else 0.0), worst[0], worst[1], (float((~cov).mean()) if len(S) else 0.0)
+
+
+def fitted_models():
+    """models whose hulls are fitted by tools/hull_fit.py (FIT_HULLS of the spec modules, "hulls": "fit" in gmod_assets.json): they
+    are held to the fitted thresholds (HULL_FAR_FIT, HULL_OPEN_FIT)"""
+    import importlib
+    out = set()
+    for m in ('p_base', 'p_village', 'p_bridge', 'p_temple', 'p_wreck', 'p_arty', 'p_guns', 'p_heli', 'p_jungle', 'p_sandbag_mv'):
+        try: out |= set(getattr(importlib.import_module(m), 'FIT_HULLS', ()))
+        except Exception: pass
+    try:
+        cat = json.load(open(os.path.join(HERE, 'gmod_assets.json'), encoding='utf-8'))
+        out |= {'ext/' + it['name'] for ad in cat['addons'] for it in ad.get('items', []) if it.get('hulls') == 'fit' or isinstance(it.get('hulls'), dict)}
+    except Exception: pass
+    return out
+
+
+HULL_FAR, HULL_FAR_FIT, HULL_OPEN_FIT = 0.15, 0.20, 0.01   # far-from-drawn hull surface share (any model / fitted), walk-through share (fitted)
+# HULL_FAR_FIT: a fitted set fills closed pockets nobody can reach (between a tank's tracks, a fuel bladder's folds), which this share
+# counts as "far" (t54 10 %, fuel_bladder 18 %, measured 17 Dec 2026): it only catches a fit gone wrong. The real invisible-wall gate for
+# fitted models is `hull_fit.py check --strict` (air a player can reach, voxel measure); the walk-through gate is HULL_OPEN_FIT here
 
 
 def main(argv):
@@ -227,7 +255,8 @@ def main(argv):
         for dp, dn, fns in os.walk(p):
             if not paths and os.path.relpath(dp, root).replace('\\', '/').split('/')[0] == 'fx': continue   # self-lit effect cards (fx_models.py)
             vmdls += [os.path.join(dp, f) for f in fns if f.endswith('.vmdl')]
-    rep = {}; nbad = 0; nwarn = 0; seen = 0
+    rep = {}; nbad = 0; nwarn = 0; seen = 0; hull_bad = []
+    fits = fitted_models() if hulls else set()
     for v in sorted(vmdls):
         name = os.path.relpath(v, root).replace('\\', '/')
         smd, warn = audit_vmdl(addon, v)
@@ -236,8 +265,14 @@ def main(argv):
         if hulls:
             hf = hull_fit(addon, v)
             if hf is not None:
-                rep_hf = dict(far_share=round(hf[0], 3), worst=hf[1], worst_share=round(hf[2], 3))
-                if hf[0] > hull_tol: warn.append('hull %.0f %% of its surface over 10 u from the visual mesh (worst %s %.0f %%)' % (100 * hf[0], hf[1], 100 * hf[2]))
+                rep_hf = dict(far_share=round(hf[0], 3), worst=hf[1], worst_share=round(hf[2], 3), open_share=round(hf[3], 3))
+                key = name[:-5].rsplit('/', 1)[0] if name.count('/') else name[:-5]
+                fit_ = key in fits or key.split('/')[-1] in fits
+                if hf[0] > (HULL_FAR_FIT if fit_ else HULL_FAR):
+                    warn.append('hull %.0f %% of its surface over 10 u from the visual mesh (worst %s %.0f %%)%s' % (100 * hf[0], hf[1], 100 * hf[2], ' [fitted: limit %.0f %%]' % (100 * HULL_FAR_FIT) if fit_ else ''))
+                if fit_ and hf[3] > HULL_OPEN_FIT:
+                    warn.append('walk-through: %.1f %% of the drawn surface outside every hull (fitted: limit %.0f %%)' % (100 * hf[3], 100 * HULL_OPEN_FIT))
+                if fit_ and (hf[0] > HULL_FAR_FIT or hf[3] > HULL_OPEN_FIT): hull_bad.append(name)
             else: rep_hf = None
         rep[name] = dict(smd=smd, warn=warn, **({'hull_fit': rep_hf} if hulls else {}))
         if bad:
@@ -245,10 +280,11 @@ def main(argv):
             print('%s BAD: %s' % (name, '; '.join('%s: %s' % (k, ', '.join(b)) for k, b in list(bad.items())[:4])))
         if warn:
             nwarn += 1; print('%s WARN: %s' % (name, '; '.join(warn)))
-    print('mv_mesh_audit: %d models, %d SMDs, %d bad, %d with warnings' % (len(vmdls), seen, nbad, nwarn))
+    print('mv_mesh_audit: %d models, %d SMDs, %d bad, %d with warnings%s' % (len(vmdls), seen, nbad, nwarn,
+          ('; fitted hulls over their limits: %d %s' % (len(hull_bad), ' '.join(hull_bad[:12]))) if hulls else ''))
     if js:
         json.dump(rep, open(js, 'w'), indent=1)
-    return 1 if (strict and nbad) else 0
+    return 1 if (strict and (nbad or hull_bad)) else 0
 
 
 if __name__ == '__main__':

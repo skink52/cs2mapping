@@ -443,7 +443,7 @@ def _spec(fn, size=2048, surface='metal', metal=True, cut=None, **kw):
     return spec
 
 
-def specs():
+def _specs():
     return {
         'c123_fuselage': lambda: _spec(c123_fuselage, 2048),
         'c123_wing': lambda: _spec(c123_wing, 2048),
@@ -454,3 +454,13 @@ def specs():
         'cargo_pallet': lambda: _spec(cargo_pallet, 1024, surface='wood', metal=False, cut=512),
         'parachute_silk': lambda: _spec(parachute_silk, 1024, surface='default', metal=False),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
+FIT_HULLS = {'c123_engine': 'fit', 'c123_fuselage': {'max': 96}, 'cargo_pallet': 'fit'}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

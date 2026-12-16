@@ -182,7 +182,7 @@ def _two(fn, size=1024, hulls=None, ground=0.0, thr=30.0, **kw):
                 hulls=hulls or [MG.pts_box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])])
 
 
-def specs():
+def _specs():
     return {
         'm2_gun': lambda: _two(m2_gun, 512, ground=None, hulls=[MG.pts_box(-34, -6, 0, 64, 16, 14)]),
         'm3_tripod': lambda: _two(m3_tripod, 512, hulls=[MG.pts_box(-36, -32, 0, 42, 32, 31)]),
@@ -193,3 +193,13 @@ def specs():
         'm60_gun': lambda: _two(m60_gun, 512, ground=None, hulls=[MG.pts_box(-30, -3, -3, 46, 10, 8)]),
         'pk_gun': lambda: _two(pk_gun, 512, ground=None, hulls=[MG.pts_box(-30, -3, -3, 46, 9, 7)]),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above
+FIT_HULLS = ('quad50_mount', 'quad50_gun')   # quad50_gun: overhaul 3 fix pass (37 % of its hand box > 10 u off the drawn gun)
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

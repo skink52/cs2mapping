@@ -626,7 +626,7 @@ def _spec(fn, imgs=None, size=1024, cut=1024, hulls=None, surface='wood', lod1=F
     return spec
 
 
-def specs():
+def _specs():
     eg = lambda: [grass_img('elephant', 1), grass_img('elephant', 2), grass_img('elephant', 3)]
     rc = lambda: [grass_img('rice', 4, 192, 256), grass_img('rice', 5, 192, 256)]
     rd = lambda: [grass_img('reed', 6), grass_img('reed', 7)]
@@ -654,6 +654,17 @@ def specs():
         'supply_crate': lambda: _spec(supply_crate, size=1024, hulls=[B(-26, -32, 0, 28, 32, 24), B(-26, -22, 24, 22, 10, 45)]),
     }
 
+
+
+# overhaul 3 integration (17 Dec 2026), the collision track's request: these props get physics hulls fitted to their drawn LOD0 by
+# tools/hull_fit.py instead of the hand-placed boxes above (log_fallen: 24.4 u of invisible wall and 11 % walk-through; supply_crate:
+# 15 % walk-through). The sandbag walls (p_sandbag_mv) measured 6.3-7.2 u worst, 0 walk-through, inside the strict limit: not fitted.
+FIT_HULLS = {'log_fallen': 'fit', 'supply_crate': 'fit'}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)
 
 # ---------------------------------------------------------------- flag_pole.vmdl with skins
 def write_flag_skins(out):

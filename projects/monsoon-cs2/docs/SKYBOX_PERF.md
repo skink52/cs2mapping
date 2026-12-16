@@ -225,9 +225,127 @@ AI-generated (Claude) for skink52. Generated offline; not compiled, not seen in 
   dense jungle, and one water sheet per body. Expect FPS at the firebase, the bridge and flag C to be the same as Playtest 3 or a
   little lower.
 
+### Overhaul 2 perf track (16 Dec 2026, after mv-0.9): LODs where the triangles are
+
+AI-generated (Claude) for skink52. **Generated and measured offline; not compiled, not seen in game.** The integrator regenerates
+the vmap and compiles; nothing here was deployed.
+
+**1. Which levers CS2 honours (researched, compiled data read; not seen in game).**
+- **`fademindist` / `fademaxdist` on `prop_static`: carried into the compiled map.** CS2's own `csgo.fgd` hides the two keys on
+  `prop_static` (`@OverrideClass = prop_static`: `fademindist(remove_key)`), so Hammer does not show them, and ironframe's notes
+  concluded that CS2 has no fade on static props. The compiled mv-0.9 world node says otherwise: `Source2Viewer-CLI -i
+  maps/mg_monsoon/worldnodes/n0.vwnod_c -b DATA` lists 6,067 scene objects with `m_flFadeStartDistance` / `m_flFadeEndDistance`
+  set from our keys (3,325 at 9,000, 1,979 at 3,200, 218 at 7,500: the far banyans, 30 at 4,400, 515 at 0). A prop with a fade is
+  kept out of the merged aggregates (its own scene object); props without one are merged per material (`n0_lr0_agg_prop_*`), and
+  aggregate fragments carry `m_visClusterMembership`, so the map's vis does cull them per cluster. Whether the renderer applies
+  the fade is the in-game check (`r_drawprops`-style A/B, as before); check_world now also prints the numbers with fade ignored.
+- **Model LODs: honoured** (ModelDoc `LODGroup` `switch_threshold`; the compiled `m_lodGroupSwitchDistances`). The stock banyans
+  have one LOD (`m_lodGroupSwitchDistances = [ ]`); the stock Aztec ferns / tropical plants have two, all switching at 35.45.
+- **Occluders:** `prop_static visoccluder 1` only feeds the precomputed vis (never props by default); in this open valley it buys
+  little (see "Main map" above). Not used.
+
+**2. A better measure (check_world 10, `tools/check_world.py`, `tools/lod_stock.mjs`).** The old "drawn" number counted every prop
+at LOD0 at any distance, so it could not see a LOD. It is kept for comparison, and next to it each instance now counts the LOD it
+draws at its distance from the eye point: our own chains from the vmdl `LODGroup`s, stock chains read from the compiled models by
+the new `lod_stock.mjs` (cached as `out/sky_cache/*.lods.json`). The switch distance is taken as threshold x 25 u (`LOD_UNIT`:
+lod_decimate's own error budget assumes it, and mg_trenchwarfare saw a threshold-12 LOD pop at about 300 u). That scale is an
+assumption, so the budget also prints the numbers with every LOD switching at half the distance, and with fade ignored.
+
+**3. Sandbag walls: hidden faces dropped (`tools/p_sandbag_mv.py`, `cull_hidden`).** Most of a wall's 88-192 bags are pressed
+against their neighbours. The bags are rasterised into a 0.35-u voxel grid; empty voxels joined to the grid's sides above
+z -1 (a segment's base is set 1 u under the lowest ground it covers) are outside air, grown 3 voxels into the cracks; a face is kept
+when any of 7 sample points, pushed 0.4 / 0.8 / 1.4 u along its normal, is in outside air. Faces are dropped, never moved; the
+collision hull is still taken from every bag (hull SMDs byte-identical); every bag's signed volume is asserted positive before the
+cut (an open wall can no longer be judged by mv_mesh_audit's volume test). `MV_SANDBAG_CULL=0` builds the uncut wall.
+Checked by a point-splat z-buffer of the uncut wall from 49 directions (elevation -5 to 89 deg, the ground at +1): of 6,050 faces seen
+from outside, the cut drops 13 (h3; 19 px of 1.51 M) and 4 on the tightest arc (a118_h2; 10 px of 1.08 M), none over 10 px.
+
+| Wall | LOD0 before | after | LOD chain after (lod_decimate, re-run) |
+|---|---|---|---|
+| sandbag_w_h1 / h2 / h3 / h4 | 9,576 / 12,264 / 18,390 / 23,981 | 5,867 / 7,370 / 11,670 / 15,071 | h3: 11,670, 6,065 @120, 2,617 @240 |
+| sandbag_a118_h1 / h2, a232_h1 / h2 | 9,583 / 12,223, 9,582 / 12,286 | 5,998 / 7,602, 5,761 / 7,646 | |
+
+mv_mesh_audit on the 8 rebuilt walls (32 SMDs): 0 bad, 0 warnings, 0 hulls over their limit. Fewer bags or baked normal maps were
+not needed for this cut; they stay available if the walls need more.
+
+**4. Banyans: our own LOD chain (`tools/lod_banyan.py`, new).** The stock model is decompiled with Source 2 Viewer
+(`C:/source2/apps/s2v_cli_21.2`, `-d`): its render mesh as DMX with every vertex stream (position, normal, tangent, colour, two UV
+sets), its stock materials and its physics mesh. LOD0 is that DMX unchanged and the physics mesh is copied, so close up and in
+collision the tree is the stock one. The leaf cards (1.0-5.5 k triangles) are kept whole in every LOD. The trunk and branches
+(85-90 % of the triangles) are cut by quadric edge collapse (`fast_simplification`) to the fewest triangles whose p95 surface
+deviation stays under a pixel at the switch distance (0.83 u at threshold 32, about 800 u). Attributes are interpolated through the
+nearest same-facing original face, then shared per vertex and chart. Trunk winding agrees with the normals on 100 % of the LOD1 faces.
+Vertex clustering (lod_decimate's method) kept 51 % of the trunk even at 2,500 u. A second LOD at 2,500 u was tried and saves less
+than 20 %: past about a third of the trunk, edge collapse removes whole thin roots (p95 jumps from 0.8 to 13 u).
+
+| Banyan | LOD0 | leaves | LOD1 @32 (~800 u) |
+|---|---|---|---|
+| large_01 | 24,847 | 5,468 | 17,117 (trunk 60 %) |
+| medium_01 / 02 / 03 | 14,057 / 14,141 / 10,613 | 1,604 / 992 / 1,644 | 5,521 / 7,369 / 5,971 |
+| small_01 / 02 | 5,039 / 4,559 | 668 / 608 | 3,766 / 1,963 |
+
+Renders of LOD0 against LOD1 (orthographic, normals and a UV checker, at the switch-distance size and at 3x): the same tree;
+at 3x a few of the finest twigs are thinner. `out/scratch_perf/banyan_m01_lod01.png`, `banyan_m01_zoom.png`.
+
+The copies are `models/mv/foliage_banyan/<name>/<name>.vmdl`. The path holds `foliage`, so they are light-probed like the
+stock banyans, and `banyan`, so every tree rule still applies. `lod_banyan.py` writes their bounds (the stock ones) into
+`out/props.json`. `mv_places.World.prop()` writes the copy in place of the stock banyan when the copy's vmdl is in the addon
+(`lod_banyan.swap_table`; `MV_BANYAN_LODS=0` turns it off). Placement, footprints, the rotor and roof rules and every random draw
+still use the stock model, so no tree moves.
+
+**Numbers (check_world 10, the same 7 eye points; "after" = the current vmap with the new walls and the banyan swap substituted,
+which is what the regenerated map gives because no prop moves).**
+
+| Measure | Before | After (walls only) | After (walls + banyan LODs) |
+|---|---|---|---|
+| LOD0 triangles, all prop_static | 18.77 M | 17.93 M | 17.93 M (LOD0 is the stock mesh) |
+| Drawn, LOD0 at any distance (the old measure), avg / max | 15.59 / 17.44 M | 14.83 / 16.60 M | 14.83 / 16.60 M |
+| **Drawn with LODs, avg / max** | **11.02 / 12.78 M** | 10.68 / 12.38 M | **7.75 / 9.05 M** |
+| Drawn with LODs switching at half the distance | 9.91 / 11.31 M | 9.71 / 11.10 M | 6.78 / 7.80 M |
+| Drawn with LODs, fade ignored | 12.12 / 13.58 M | 11.78 / 13.18 M | 8.63 / 9.89 M |
+| Sun-shadow casters (LOD0) | 9.89 M | 9.04 M | 9.04 M |
+| Per eye with LODs (A, B, C, D, E, CT, T) | 10.48, 12.78, 11.17, 12.39, 11.90, 9.96, 8.43 | | 7.32, 8.91, 7.83, 9.05, 8.31, 6.98, 5.83 |
+
+The goal (avg under 8 M, max under 10 M) is met on the LOD-aware measure, including with fade ignored. It is not met on the old
+LOD0 measure, which by design cannot credit a LOD. The jungle is not thinned: the same 858 banyans in the same places, with
+the same leaves. The heaviest eye point is now flag D, the temple (9.05 M). There the next items are the 10 guardian statues
+(76.9 k triangles each at LOD0; 0.77 M, all within 500 u of the flag) and the 6 naga balustrades (0.34 M). A LOD1 at threshold 12-20,
+by edge collapse, would cut most of that.
+
+**Build steps for the integrator** (in this order, before make_map):
+1. `MV_OUT=<abs>/out/addon python -u build_all_props.py sandbag_w_h1 sandbag_w_h2 sandbag_w_h3 sandbag_w_h4 sandbag_a118_h1 sandbag_a118_h2 sandbag_a232_h1 sandbag_a232_h2`
+   (about 2 min), then `python lod_decimate.py ../out/addon ../out/addon mv/sandbag_w_h1 ... mv/sandbag_a232_h2` (BUILD.md step 1c, about 2 min).
+2. `python -u lod_banyan.py` (about 6 min, run it under the watchdog; decompiles into `out/banyan_src/` once, writes
+   `out/addon/models/mv/foliage_banyan/*` and the `out/props.json` bounds, report `out/banyan_lods.json`).
+3. make_map, then `check_world.py <vmap> --budget`: expect drawn with LODs about 7.75 / 9.05 M.
+4. Compile the 6 banyan models and 8 walls with the map.
+
+**In game (first launch after the compile):** stand 700-900 u from a banyan and walk back and forth. The trunk LOD swap must not
+show. Wind sway must look the same as on a stock banyan (vertex colours are kept). Bark must not smear. Put a stock banyan and our
+copy side by side in Hammer to confirm they match. Sandbag walls: walk the whole length of a wall at the firebase and a gun pit,
+at eye height and crouched; no holes, no dark gaps. `cl_showfps 1` at flag B and flag D against Playtest 3.
+
+**Integrated (overhaul 3, 17 Dec 2026):** the walls and the banyan copies were built into `out/addon` and the map regenerated; check_world
+10 on the final map: drawn with LODs 7.77 / 9.06 M, half distance 6.79 / 7.79 M, fade ignored 8.65 / 9.90 M, old measure 14.90 / 16.68 M
+([OVERHAUL_3.md](OVERHAUL_3.md)). check_world and check_play now read the copies as the stock trees they stand in for.
+
+**Fix pass (overhaul 3, 17 Dec 2026): the goal is not met.** The 7.77 / 9.06 M rested on 25 u per switch_threshold unit for every
+model. The banyan LODs now copy unmoved vertices' attributes exactly and cap the deviation at 4 px, so they keep more triangles:
+8.33 / 9.66 M at 25 u. At 50 u per unit it is 9.96 / 11.83 M; scaled by size (unit x radius / 68) 10.58 / 12.01 M; the 3D skybox adds
+1.93 M on top. check_world 10 prints all of them. The calibration in CS2 decides (TESTING_MONSOON Playtest 5).
+
+**Proposed, not applied (look / post track):** the gradient fog peaks at 42 % at 9,000 u, so the 5,000-9,000-u band holds 40 % of
+the drawn triangles and shows them at more than half contrast. Raising `env_gradient_fog`'s maximum opacity to 0.6-0.65 past
+6,000 u (the valley floor's far end) would be more period-true and would cover a later step: a second banyan LOD or the 3D
+skybox's tree cards brought in to 6,000 u. A fog change costs nothing to draw; it changes only what a sniper sees at that range.
+The 3D skybox (`make_sky.py`, not this track's file) places 198 full stock banyans. The same `lod_banyan` copies would cut those too
+(their nearest viewer is 424 u past the sky shell, x 16).
+
 ## Files
 
 - `tools/make_sky.py`: the new tree bands, card heights and tint, palm scale fix, karst back cull, crown line-of-sight test.
 - `tools/sky_review.py`, `tools/sky_meshes.mjs`: new (budget, renders, stock model reader).
 - `docs/SKYBOX_PERF.md`: this page.
+- Overhaul 2 perf track: `tools/lod_banyan.py`, `tools/lod_stock.mjs` (new); `tools/check_world.py` (check 10 LOD-aware),
+  `tools/p_sandbag_mv.py` (hidden-face cut), `tools/mv_places.py` (`World.lod_swap`).
 - Not changed: `tools/make_skybox.py` (libsync copy; the terrain ring is built by it as before), `check_mesh.py`, `vmesh.py`.

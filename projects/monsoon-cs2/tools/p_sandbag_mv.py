@@ -86,7 +86,56 @@ def _top_profile(xl, yl, a1, a2, a3):
     return np.where((r > 0) & (q > 0), a3 * np.clip(q, 0, 1) ** (e2 / 2), 0.0)
 
 
-def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=0):
+VOX = 0.35                       # hidden-face cull: voxel size (u)
+DILATE = int(os.environ.get('MV_SANDBAG_DILATE', '3'))   # voxels of outside air grown into the cracks
+GROUND_Z = -1.0                  # mv_places puts a segment's base 1 u under the lowest ground it covers: below this nothing looks in
+
+
+def _signed_volume(m):
+    a, b, c = m.V[m.F[:, 0]], m.V[m.F[:, 1]], m.V[m.F[:, 2]]
+    return float(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6.0)
+
+
+def cull_hidden(m, res=VOX):
+    """perf track (overhaul 2 point 11, 16 Dec 2026): drop the faces no eye outside the wall can see. Most of a wall's 100+ bags are
+    pressed against their neighbours: their undersides, the faces between two bags of a course and the core of the wall are never
+    seen. The bag surfaces are rasterised into a voxel grid (res u); every empty voxel joined to the grid's sides above GROUND_Z is
+    outside air (scipy.ndimage.label); a face is kept when any of its sample points, pushed 0.6 / 1.1 u along the face normal, lands in
+    outside air. Conservative: a crack wider than a voxel counts as outside, so faces seen through it stay; the segment's own open ends
+    stay (a wall ends somewhere). Faces are dropped, never moved: what is left is exactly the old surface."""
+    from scipy import ndimage
+    V, F = m.V, m.F
+    lo = V.min(0) - 3.0; hi = V.max(0) + 3.0
+    shape = tuple(np.ceil((hi - lo) / res).astype(int) + 1)
+    solid = np.zeros(shape, bool)
+    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    edge = np.maximum(np.linalg.norm(B - A, axis=1), np.maximum(np.linalg.norm(C - B, axis=1), np.linalg.norm(A - C, axis=1)))
+    for n in np.unique(np.clip(np.ceil(edge / (res * 0.5)).astype(int), 1, 64)):
+        k = np.nonzero(np.clip(np.ceil(edge / (res * 0.5)).astype(int), 1, 64) == n)[0]
+        u, v = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing='ij'); ok = (u + v) <= n
+        u = u[ok] / n; v = v[ok] / n
+        P = A[k, None] + (B[k] - A[k])[:, None] * u[None, :, None] + (C[k] - A[k])[:, None] * v[None, :, None]
+        I = np.floor((P.reshape(-1, 3) - lo) / res).astype(int)
+        solid[I[:, 0], I[:, 1], I[:, 2]] = True
+    gz0 = int(np.floor((GROUND_Z - lo[2]) / res))
+    air = ~solid; air[:, :, :max(gz0, 0)] = False                  # under the ground: no eye there
+    lab, _ = ndimage.label(air)
+    sides = np.unique(np.concatenate([lab[0].ravel(), lab[-1].ravel(), lab[:, 0].ravel(), lab[:, -1].ravel(), lab[:, :, -1].ravel()]))
+    outside = np.isin(lab, sides[sides > 0])
+    if DILATE: outside = ndimage.binary_dilation(outside, iterations=DILATE)   # faces seen through a crack narrower than a voxel stay
+    Nf = np.cross(B - A, C - A); Nf /= np.linalg.norm(Nf, axis=1, keepdims=True) + 1e-12
+    keep = np.zeros(len(F), bool)
+    for w in ((1 / 3, 1 / 3), (0.8, 0.1), (0.1, 0.8), (0.1, 0.1), (0.45, 0.45), (0.45, 0.1), (0.1, 0.45)):
+        P = A + (B - A) * w[0] + (C - A) * w[1]
+        for d in (0.4, 0.8, 1.4):
+            I = np.floor((P + Nf * d - lo) / res).astype(int)
+            I = np.clip(I, 0, np.array(shape) - 1)
+            keep |= outside[I[:, 0], I[:, 1], I[:, 2]]
+    m.F = m.F[keep]; m.FC = m.FC[keep]; m.FP = m.FP[keep]
+    return int((~keep).sum())
+
+
+def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=0, cull=True):
     """the segment mesh and its points for the collision hull"""
     rng = np.random.RandomState(seed)
     res = 1.0
@@ -141,6 +190,8 @@ def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=
                 base_ = zs * (1 - w_) + (zr + 0.3 * (zs - zr)) * w_            # the underside takes the grooves, the top sags 30 % of it
                 b.V = np.stack([S, Y, base_ + np.abs(zl) + zl], 1)
                 b.recompute_normals(angle=75)
+                # the overhaul 2 winding fix, kept true here: a culled wall is open, so mv_mesh_audit can no longer judge it by volume
+                assert _signed_volume(b) > 0, 'sandbag bag wound inside-out (seed %d)' % sd
                 m.add(b); nbag += 1
                 # its top into the next course's height field
                 i0 = max(0, int((s - 14 - gs[0]) / res)); i1 = min(len(gs), int((s + 14 - gs[0]) / res) + 1)
@@ -155,6 +206,7 @@ def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=
     # faces wholly 3 u under the segment's base are never seen (the placement puts the base 1 u under the lowest ground it covers)
     keep = m.V[m.F][:, :, 2].max(1) > -3.0
     m.F = m.F[keep]; m.FC = m.FC[keep]; m.FP = m.FP[keep]
+    m.culled = cull_hidden(m) if cull else 0                  # drops faces only: m.V (spec()'s hull points) keeps every bag
     if radius:
         r = float(radius)
         S, Y = m.V[:, 0].copy(), m.V[:, 1].copy(); ph = S / r
@@ -168,7 +220,8 @@ def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=
 def spec(height='h2', radius=None, seed=1, length=SEG):
     out = os.environ.get('MV_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'addon'))
     ht = HEIGHTS[height] if isinstance(height, str) else float(height)
-    m0, nb, nc = wall(ht, length, radius, seed=seed, lod=0)
+    cull = os.environ.get('MV_SANDBAG_CULL', '1') != '0'          # 0: the uncut wall (before / after renders)
+    m0, nb, nc = wall(ht, length, radius, seed=seed, lod=0, cull=cull)
     m1, _, _ = wall(ht, length, radius, seed=seed, lod=1)
     ext = os.path.isfile(os.path.join(out, EXT_TAN)) and os.path.isfile(os.path.join(out, EXT_GREEN))
     smap = {'burlap': ['sandbag_tan', 'sandbag_tan', 'sandbag_green'] if ext else stock.HES}

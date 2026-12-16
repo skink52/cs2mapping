@@ -63,3 +63,10 @@ CONFIG.HELI_MODELS.hip_gun.MSL = { name: "9M17 FALANGA", COUNT: 4 };
 // the Mi-8TV's pilot gets the slick's flexible A-12.7 nose gun too, on MOUSE2 (MOUSE1 is its rockets): "missiles AND guns" for both.
 // (the slick hip keeps it on MOUSE1; the Apache's pilot has the chin gun on MOUSE2 while the gunner seat is empty)
 CONFIG.HELI_MODELS.hip_gun.PILOT_GUN = Object.assign({}, CONFIG.HELI_MODELS.hip.PILOT_GUN, { key: "alt" });
+
+// ---- the AI Apache (fix pass 2, docs/SCRIPT.md "Fix pass 2 balance"): a bot pilot flies it alone and fires the chin gun himself (the
+// gunner seat stays free, the side's AI gunner slot with it), so the 100 hp airframe costs CT one bot off the ground, not two. Bots-only
+// T win rate 65 % -> 56-61 % on 2 x 80 seeds (the AI Mi-8TV keeps its door gunner: it earns its crew back). HELI_MODELS[kind].AI holds
+// per-airframe CONFIG.AI keys for the AI pilot (85_ai aiK): HELI_GUNNER, PILOT_GUN, RTB_HP. HELI_GUNNER false applies only while a bot
+// flies it or nobody does (85_ai soloAI, fix pass 3): a human Apache pilot gets a bot gunner when AI roles are on, as before mv-1.0.
+CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true };

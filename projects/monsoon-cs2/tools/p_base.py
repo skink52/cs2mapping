@@ -56,15 +56,31 @@ def bunker_hulls(kind='large', seed=61):
     return out
 
 
+DOOR_HALF = 32.0     # the bunkers' open back: 64 u (was 52). A player box stays square to the world axes: 45.3 u at a 45-degree yaw, plus the
+                     # hull fit's 4-u tolerance a side (collision track, 16 Dec 2026)
+
+
 def bunker(lod=0, seed=61, kind='large', gun=False):
     """log-and-sandbag fighting bunker: timber frame, log walls, firing slit to +x, sandbag parapet and roof layers under PSP + sandbags,
-    an open back with a step down. Floor is 24 u below the ground (dug in): the terrain is left as is, the prop's floor sits at z -24."""
+    an open back (a 64-u doorway between the back wall halves, DOOR_HALF). Collision track (16 Dec 2026, overhaul 2 point 8): the floor is at the
+    ground (z 0). It was 24 u under it with the terrain cut inside (mv_places.terrain_holes), but the cut is whole 32-u terrain cells, so
+    only a jagged pit in the middle was open (130 x 82 u in the large bunker, 82 x 52 in the small one) with see-through terrain edges,
+    and the dressing stood under the ground round it. The firebase plateau is flat (z 620 under all six bunkers), so a floor on the
+    ground needs no cut. The slit is 28 u high (36-64: eye height of a standing player) and the inside is dressed: a plank floor with
+    duckboards on runners, a plank bench, a shelf with ammo cans and a PRC-25, cans by the slit, a jerry can, a ceiling lamp over head
+    height, the MG pintle post in the large bunker. Hulls: hull_fit.py (FIT_HULLS: the inside and the doorway stay open)"""
     L, W, H = (200, 150, 96) if kind == 'large' else (150, 120, 90)
     p = geo.frame(seed=seed)
     m = geo.Mesh()
-    floor_z = -24.0
-    # floor (duckboards) and the dug walls (earth faces), rear step
-    m.add(MG.box(-L / 2, -W / 2, floor_z - 2, L / 2, W / 2, floor_z, 'wood', p))
+    floor_z = 0.0
+    SL0, SL1 = 36.0, 64.0                     # firing slit
+    # floor: planks on the ground, duckboards on them (slats across two runners)
+    ip = geo.frame(seed=seed + 70, tone=0.45)
+    m.add(MG.box(-L / 2 + 4, -W / 2 + 4, floor_z, L / 2 - 4, W / 2 - 4, floor_z + 0.8, 'wood', p))
+    for sy in (-1, 1): m.add(MG.box(-L / 2 + 12, sy * (W / 4) - 3, floor_z + 0.8, L / 2 - 10, sy * (W / 4) + 3, floor_z + 2.0, 'wood_dark', ip))
+    xs = np.arange(-L / 2 + 12, L / 2 - 12, 11.0)
+    for k, xx in enumerate(xs):
+        m.add(MG.box(xx, -W / 2 + 12, floor_z + 2.0, xx + 8.0, W / 2 - 12, floor_z + 3.2, 'wood', geo.frame(seed=seed + 80 + k, tone=0.4 + 0.2 * ((k * 7) % 3) / 2)))
     # corner posts and beams
     for (sx, sy) in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
         m.add(MG.cyl((sx * (L / 2 - 6), sy * (W / 2 - 6), floor_z), (sx * (L / 2 - 6), sy * (W / 2 - 6), H), 5.0, 'wood_dark', p, sides=8))
@@ -76,12 +92,13 @@ def bunker(lod=0, seed=61, kind='large', gun=False):
     for sy in (-1, 1):
         lw = log_wall(-L / 2, L / 2, sy * (W / 2), floor_z, H - 8, 'wood_dark', seed + 1 + sy, lod=lod)
         lw.transform(geo.rot('z', 0)); m.add(lw)
-    fw = log_wall(-W / 2, W / 2, 0, floor_z, 40, 'wood_dark', seed + 5, lod=lod); fw.transform(geo.rot('z', 90), (L / 2, 0, 0)); m.add(fw)
-    fw2 = log_wall(-W / 2, W / 2, 0, 64, H - 8, 'wood_dark', seed + 6, lod=lod); fw2.transform(geo.rot('z', 90), (L / 2, 0, 0)); m.add(fw2)
+    fw = log_wall(-W / 2, W / 2, 0, floor_z, SL0 - 8.4, 'wood_dark', seed + 5, lod=lod); fw.transform(geo.rot('z', 90), (L / 2, 0, 0)); m.add(fw)
+    fw2 = log_wall(-W / 2, W / 2, 0, SL1, H - 8, 'wood_dark', seed + 6, lod=lod); fw2.transform(geo.rot('z', 90), (L / 2, 0, 0)); m.add(fw2)
+    m.add(MG.box(L / 2 - 6, -W / 2 + 6, SL0 - 4, L / 2 + 8, W / 2 - 6, SL0, 'wood', p))          # slit sill board
     for sy in (-1, 1):   # slit side posts
-        m.add(MG.box(L / 2 - 6, sy * (W / 2 - 10) - 4, 40, L / 2 + 4, sy * (W / 2 - 10) + 4, 64, 'wood_dark', p))
+        m.add(MG.box(L / 2 - 6, sy * (W / 2 - 10) - 4, SL0, L / 2 + 4, sy * (W / 2 - 10) + 4, SL1, 'wood_dark', p))
     for sy in (-1, 1):   # back wall halves
-        bw = log_wall(-W / 2 if sy < 0 else 26, -26 if sy < 0 else W / 2, 0, floor_z, H - 8, 'wood_dark', seed + 8 + sy, lod=lod)
+        bw = log_wall(-W / 2 if sy < 0 else DOOR_HALF, -DOOR_HALF if sy < 0 else W / 2, 0, floor_z, H - 8, 'wood_dark', seed + 8 + sy, lod=lod)
         bw.transform(geo.rot('z', 90), (-L / 2, 0, 0)); m.add(bw)
     # roof: PSP sheet, then two layers of sandbags; a sandbag parapet around the slit
     m.add(MG.box(-L / 2 - 10, -W / 2 - 10, H - 4, L / 2 + 14, W / 2 + 10, H, 'psp', p))
@@ -91,12 +108,28 @@ def bunker(lod=0, seed=61, kind='large', gun=False):
                 sb, hh = sandbag_row(64, 1, lod, seed + 20 + k + row * 7 + int(yy), y=yy + (10 if row else 0), z=zz, yaw=90)
                 sb.transform(None, (-L / 2 + 32 + k * 64 + (16 if row else 0), 0, 0)); m.add(sb)
     sb, hh = sandbag_row(W + 20, 2, lod, seed + 40, yaw=90); sb.transform(None, (L / 2 + 20, 0, 0)); m.add(sb)   # parapet in front of the slit
-    # interior: ammo cans, a bench, a lamp hook, the gun pintle post when it is an MG bunker
-    m.add(MG.box(-L / 2 + 10, -W / 2 + 10, floor_z, -L / 2 + 40, -W / 2 + 60, floor_z + 20, 'wood', p))
+    # inside (clear of the doorway lane |y| < DOOR_HALF at the back and of the aisle to the slit)
+    bx0, by0, by1 = -L / 2 + 10, -W / 2 + 6, -W / 2 + 26                    # plank bench on legs, back-left
+    m.add(MG.box(bx0, by0, floor_z + 16, bx0 + 56, by1, floor_z + 19, 'wood', ip))
+    for (xx, yy) in ((bx0 + 4, by0 + 4), (bx0 + 52, by0 + 4), (bx0 + 4, by1 - 4), (bx0 + 52, by1 - 4)):
+        m.add(MG.box(xx - 1.5, yy - 1.5, floor_z, xx + 1.5, yy + 1.5, floor_z + 16, 'wood_dark', ip))
+    sx0, sx1, sy0 = -L / 2 + 24, L / 2 - 64, W / 2 - 16                     # shelf on the +y wall at 46 with brackets
+    m.add(MG.box(sx0, sy0, floor_z + 44, sx1, W / 2 - 5, floor_z + 46, 'wood', ip))                   # shelf 46 u over the floor
+    for xx in (sx0 + 6, (sx0 + sx1) / 2, sx1 - 6): m.add(MG.box(xx - 1, W / 2 - 8, floor_z + 32, xx + 1, W / 2 - 5, floor_z + 44, 'wood_dark', ip))
     for k in range(3):
-        m.add(MG.box(L / 2 - 60 + k * 14, W / 2 - 30, floor_z, L / 2 - 48 + k * 14, W / 2 - 12, floor_z + 10, 'od', p, r=0.5))
-    if gun:
-        m.add(MG.box(L / 2 - 30, -16, floor_z, L / 2 - 8, 16, floor_z + 2, 'gunsteel', p))
+        c_ = ammo_can(lod, seed + 90 + k); c_.transform(geo.rot('z', 90 if k == 1 else 0), (sx0 + 14 + k * 18, sy0 + 5, floor_z + 46)); m.add(c_)
+    r_ = radio_prc25(lod, seed + 95); r_.transform(geo.rot('z', 180), (sx1 - 14, sy0 + 5, floor_z + 46)); m.add(r_)
+    for k in range(3):                                                       # cans stacked by the slit, right side
+        c_ = ammo_can(lod, seed + 100 + k); c_.transform(geo.rot('z', 90), (L / 2 - 22, W / 2 - 36 + (k % 2) * 16, floor_z + 3.2 + (k // 2) * 10)); m.add(c_)
+    j_ = jerry_can(lod, seed + 104); j_.transform(geo.rot('z', 0), (L / 2 - 44, -W / 2 + 14, floor_z + 3.2)); m.add(j_)   # front-left corner
+    # ceiling lamp tight under the PSP sheet (overhaul 3 fix pass: it hung at H - 29, 61 u over the floor in the small bunker, and its
+    # fitted hull blocked 15-20 standing spots at face height). Now 6 u tall from H - 10: 80 / 86 u over the floor, over a standing
+    # player's head (72 + the 3.2-u duckboards), level with the side beams (bottom at H - 9)
+    m.add(MG.lathe_x([(0, 0), (4, 0), (5, 2.5), (3.5, 4.5), (1.5, 6), (0, 6)], 'gunsteel', sides=10, part=ip).transform(geo.rot('y', -90), (0, W / 4, H - 10)))
+    if gun:                                                                  # M60 / M2 pintle post at the slit
+        m.add(MG.box(L / 2 - 34, -14, floor_z + 3.2, L / 2 - 10, 14, floor_z + 4.4, 'gunsteel', p))
+        m.add(MG.cyl((L / 2 - 22, 0, floor_z + 4.4), (L / 2 - 22, 0, SL0 + 2), 2.2, 'gunsteel', p, sides=8))
+        m.add(MG.cyl((L / 2 - 22, 0, SL0 + 2), (L / 2 - 22, 0, SL0 + 6), 3.4, 'gunsteel', p, sides=8))
     # sand/earth berm around the outside up to the roof line
     m.add(bunker_berm(L, W, H, seed))
     m.recompute_normals(angle=50)
@@ -112,8 +145,14 @@ def fdc_bunker(lod=0, seed=62):
     m.add(MG.box(cx0, -w, 0, cx1, w, h, 'od', p, r=2.0))                                     # the CONEX box
     for xx in np.arange(cx0 + 12, cx1 - 6, 12):                                               # corrugations as ribs
         for sy in (-1, 1): m.add(MG.box(xx, sy * w, 4, xx + 4, sy * (w + 1.6), h - 4, 'od', p))
-    m.add(MG.box(cx1 - 2, -22, 2, cx1 + 1, 22, 72, 'interior', p))                            # open doors: dark interior face
-    for s in (-1, 1): m.add(MG.box(cx1 - 1, s * 22, 0, cx1 + 1.6, s * 50, h - 2, 'od', p, r=1.0))   # doors swung open flat against the wall
+    # overhaul 3 fix pass: the doors were drawn swung open on a dark interior plate, a solid "open door" (the school's sham door again).
+    # Now shut: two leaves across the end, four locking bars with their cam keepers and handles, so it reads as closed
+    for s in (-1, 1): m.add(MG.box(cx1 - 1, 0 if s > 0 else -w + 2, 2, cx1 + 1.6, w - 2 if s > 0 else 0, h - 2, 'od', p, r=1.0))   # leaves
+    m.add(MG.box(cx1 + 1.6, -0.8, 4, cx1 + 2.4, 0.8, h - 4, 'gunsteel', p))                    # the seam strip
+    for yy in (-36.0, -12.0, 12.0, 36.0):                                                    # locking bars, keepers top and bottom, handles
+        m.add(MG.cyl((cx1 + 3.4, yy, 4), (cx1 + 3.4, yy, h - 4), 1.1, 'gunsteel', p, sides=6))
+        for zz in (8.0, h - 8.0): m.add(MG.box(cx1 + 1.6, yy - 2.4, zz - 2, cx1 + 5.0, yy + 2.4, zz + 2, 'gunsteel', p))
+        m.add(MG.box(cx1 + 3.4, yy - 0.6, 38, cx1 + 3.4 + 9.0, yy + 0.6, 40, 'gunsteel', p))
     # porch: sandbag walls both sides, PSP roof on posts, open front
     for s in (-1, 1):
         for k in range(2):
@@ -171,7 +210,7 @@ def windsock(lod=0, seed=63):
 
 
 def gp_tent(lod=0, seed=64):
-    """GP medium tent (ridge tent) with a raised flap on +x, sandbag skirt; 640 x 400 x 160"""
+    """GP medium tent (ridge tent) with its door flap laced shut on +x, sandbag skirt; 640 x 400 x 160"""
     p = geo.frame(seed=seed)
     m = geo.Mesh()
     L, W, H, wall = 320, 200, 150, 60
@@ -186,9 +225,13 @@ def gp_tent(lod=0, seed=64):
         tri.transform(geo.rot('z', 90), (sx * L / 2, 0, 0))
         m.add(tri)
         if sx > 0:
-            # door flap rolled up: a roll above the opening; the opening is just the dark interior plate
-            m.add(MG.plate((L / 2 + 0.7, -30, 0), (0, 60, 0), (0, 0, wall - 2), 'interior', p, thick=0.5))
-            m.add(geo.tube([(L / 2 + 2, -34, wall + 2), (L / 2 + 2, 34, wall + 2)], 4.5, sides=10, mat='tent', part=p))
+            # overhaul 3 fix pass: the flap was drawn rolled up over a dark interior plate, a solid "open door". Now laced down: two
+            # canvas leaves meeting at a lacing seam (rope stitches criss-crossing it), a reinforcing strip at the hem
+            for s_ in (-1, 1):
+                m.add(MG.plate((L / 2 + 0.8, 0 if s_ > 0 else -32, 0), (0, 32, 0), (0, 0, wall + 8), 'tent', p, thick=0.8))
+            m.add(MG.box(L / 2 + 0.8, -34, 0, L / 2 + 2.0, 34, 3, 'tent', p))
+            for zz in np.arange(6.0, wall + 2.0, 7.0):
+                for t_ in (-1, 1): m.add(MG.cyl((L / 2 + 1.9, -3.0 * t_, zz), (L / 2 + 1.9, 3.0 * t_, zz + 6.0), 0.35, 'rope', p, sides=4))
     # poles, guy ropes with pegs
     for xx in (-L / 2 + 4, 0, L / 2 - 4):
         m.add(MG.cyl((xx, 0, 0), (xx, 0, H + 6), 2.2, 'wood', p, sides=8))
@@ -199,9 +242,7 @@ def gp_tent(lod=0, seed=64):
     for k in range(int(L / 64)):   # sandbag skirt both sides
         for s in (-1, 1):
             sb, hh = sandbag_row(64, 2, lod, seed + 10 + k + s); sb.transform(None, (-L / 2 + 32 + k * 64, s * (W / 2 + 14), 0)); m.add(sb)
-    # cots inside (visible through the door)
-    for yy in (-60, 60):
-        m.add(cot(lod, seed + int(yy)).transform(None, (-40, yy, 0)))
+    # (overhaul 3 fix pass: no cots inside: the flap is laced shut and nothing in there is seen)
     m.recompute_normals(angle=50)
     return m
 
@@ -567,7 +608,7 @@ def _two(fn, size=1024, hulls=None, ground=0.0, thr=30.0, surface='default', met
     return spec
 
 
-def specs():
+def _specs():
     return {
         'bunker_large': lambda: _two(bunker, 2048, hulls=bunker_hulls('large', 61), kind='large', gun=True, stock=BSTOCK),
         'bunker_small': lambda: _two(bunker, 2048, hulls=bunker_hulls('small', 62), kind='small', gun=False, seed=62, stock=BSTOCK),
@@ -598,3 +639,13 @@ def specs():
         'culvert_bunker': lambda: _two(culvert_bunker, 2048, hulls=culvert_hulls(), stock=BSTOCK),
         'cot': lambda: _two(cot, 256),
     }
+
+
+# collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
+# (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
+FIT_HULLS = {'culvert_bunker': {'max': 96}, 'arms_rack_ct': 'fit', 'arms_rack_t': 'fit', 'bunker_large': {'max': 128}, 'bunker_small': {'max': 128}, 'claymore_sign': 'fit', 'cot': 'fit', 'fdc_bunker': {'max': 96}, 'fsb_sign': 'fit', 'fuel_bladder': 'fit', 'gp_tent': {'max': 96}, 'guard_tower': {'max': 96}, 'latrine': 'fit', 'lz_sign': 'fit', 'mines_sign': 'fit', 'psp_pad': 'fit', 'radio_prc25': 'fit', 'water_trailer': 'fit'}
+
+
+def specs():
+    import hull_fit
+    return hull_fit.fitted(_specs(), FIT_HULLS)

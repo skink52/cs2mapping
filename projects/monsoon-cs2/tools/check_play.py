@@ -45,7 +45,15 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
                  invisible wall, split into the model's own hulls (listed: a request for the model) and the prop's own footprint player
                  clip (World.clip_footprint: FAILS, except the pig pens' deliberate lid). Doors (DOORS): a 30-u player box walked from 40 u
                  outside to 40 u inside at the floor (side-stepping a drum outside the doorstep): blocked = sham door (listed). Snags: a
-                 32-u box ring 20-60 u round the footprint where the box is blocked but a 12-u probe passes for 32+ u (listed)
+                 32-u box ring 20-60 u round the footprint where the box is blocked but a 12-u probe passes for 32+ u (listed).
+                 Collision track (16 Dec 2026): hulls are read as CS2 compiles them (only the vmdl's physics files, one convex hull per
+                 SingleHull file); the door walk goes on into the room (DOORS: depth per model; the bunkers' open backs included); FAILS
+                 on any sham door and on a model with hulls fitted by tools/hull_fit.py more than COLL_FAIL (10) u off what is drawn
+                 (hull_fit.KNOWN_RESIDUAL raises that for the residuals kept on purpose). A model hull's gap is the 3D distance to the
+                 drawn surface (a slice alone read a hull top 4 u over a flat cart bed as 43 u off), counted only where it faces air
+                 reachable from outside the slice (not the seams between fitted pieces or the filled inside of a shut room). The door box
+                 stays square to the world axes, as a CS2 player's does (a 44-u door turned 40 degrees blocked it).
+                 --focus x,y,r: only the buildings within r of (x, y), every one listed (e.g. the farm by flag A: --focus a,900)
 Exit code 1 when a check fails. Numbers go to out/check_play.json (before / after tables in docs/REVIEW_WORLD_*.md).
 """
 import os, sys, json, math, glob, re, time, pickle
@@ -133,19 +141,47 @@ def box_tris(lo, hi):
 _HULL = {}
 
 
+def convex_tris(P):
+    """outward-wound triangles of the convex hull of points (N, 3) (model space)"""
+    from scipy.spatial import ConvexHull
+    P = np.asarray(P, float)
+    try: h = ConvexHull(P)
+    except Exception:
+        try: h = ConvexHull(P, qhull_options='QJ')
+        except Exception: return np.zeros((0, 3, 3))
+    T = P[h.simplices]
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    flip = (n * h.equations[:, :3]).sum(1) < 0
+    T[flip] = T[flip][:, ::-1]
+    return T
+
+
+def vmdl_hull_tris(model):
+    """collision triangles of one of our vmdls as the compiler builds them (collision track, 16 Dec 2026): only the physics files the
+    vmdl names (stale *_hull*.smd files next to it are not compiled), each SingleHull file the convex hull of ALL its vertices (the
+    GMod conversions' 2-5 slabs in one file were one convex lump in game, not the slabs this check used to read). None: no vmdl"""
+    import hull_fit
+    p = os.path.join(ADDON, model.replace('/', os.sep))
+    if not os.path.isfile(p): return None
+    pieces = hull_fit.compiled_hulls(p, ADDON)
+    if not pieces: return None
+    T = [convex_tris(P) for P in pieces]
+    T = [t for t in T if len(t)]
+    return np.concatenate(T) if T else None
+
+
 def model_hull(model, B):
     """-> ('tris', (N,3,3) model space) | ('trunk', radius, height) | None (no collision)"""
     if model in _HULL: return _HULL[model]
     name = short(model); r = None
     if model.startswith('models/mv/ext/'):
-        base = name[:-4] if name.endswith('_dyn') else name
-        d = os.path.dirname(os.path.join(ADDON, model.replace('/', os.sep)))
-        fs = glob.glob(os.path.join(d, base + '_hull*.smd')) or glob.glob(os.path.join(d, '*_hull*.smd'))
         if model in M.TRUNK: r = ('trunk', M.TRUNK[model], B(model)[1][2])
-        elif fs and not any(k in model for k in ('ext/rs_',)): r = ('tris', np.concatenate([smd_tris(f) for f in fs]))
+        elif not any(k in model for k in ('ext/rs_',)):
+            t = vmdl_hull_tris(model)
+            if t is not None: r = ('tris', t)
     elif model.startswith('models/mv/'):
-        fs = glob.glob(os.path.join(ADDON, 'models', 'mv', name, name + '_hull*.smd'))
-        if fs: r = ('tris', np.concatenate([smd_tris(f) for f in fs]))
+        t = vmdl_hull_tris(model)
+        if t is not None: r = ('tris', t)
     elif model in S.TRUNK: r = ('trunk', S.TRUNK[model], B(model)[1][2])
     elif model == S.APACHE['model']: r = ('tris', box_tris((-250, -50, 0), (230, 50, 150)))
     elif any(k in model for k in ('aztec_wall', 'rock')):
@@ -161,9 +197,20 @@ def rot_matrix(ang):
     return np.array([[cp * cy, sp * sr * cy - cr * sy, sp * cr * cy + sr * sy], [cp * sy, sp * sr * sy + cr * cy, sp * cr * sy - sr * cy], [-sp, cp * sr, cp * cr]])
 
 
+def hull_sig():
+    """a short signature of every vmdl and hull SMD under models/mv (count, newest time, total size): the scene cache key"""
+    n = 0; t = 0; z = 0
+    for dp, dn, fns in os.walk(os.path.join(ADDON, 'models', 'mv')):
+        for f in fns:
+            if f.endswith('.vmdl') or ('_hull' in f and f.endswith('.smd')):
+                st_ = os.stat(os.path.join(dp, f)); n += 1; t = max(t, int(st_.st_mtime)); z += st_.st_size
+    return 'c2h%d_%d_%d' % (n, t % 100000000, z % 1000000007)
+
+
 def load_scene(path, verbose=False):
-    """entities + triangle soup of the vmap, cached in out/cache by the vmap's size and time"""
-    st = os.stat(path); key = '%d_%d_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'))   # (+ how terrain is told apart)
+    """entities + triangle soup of the vmap, cached in out/cache by the vmap's size and time and by the state of our models'
+    collision (collision track: a hull refit changes the scene without touching the vmap)"""
+    st = os.stat(path); key = '%d_%d_%s_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'), hull_sig()) + '_bc1'   # (+ how terrain is told apart; _bc1: banyan copies read as stock)
     cp = os.path.join(OUT, 'cache', 'play_scene_%s.pkl' % key)
     if os.path.exists(cp):
         return pickle.load(open(cp, 'rb'))
@@ -173,9 +220,13 @@ def load_scene(path, verbose=False):
     table, built = S.bounds_table(os.path.join(OUT, 'props.json'))
     B = placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=ADDON, prefix='mv', table=table)
     ents = []
+    # overhaul 3 integration: lod_banyan's LOD'd copies stand where the stock banyans were placed (mv_places swaps the model name
+    # only); read them as the stock tree (trunk, crown, bounds), or every check loses the 858 banyans as cover and occluders
+    import lod_banyan
+    canon = {lod_banyan.our_model(sm): sm for sm in lod_banyan.stock_models()}
     for e in m.entities():
         o = m.origin(e)
-        ents.append(dict(cls=m.cls(e), name=m.name(e), model=m.P(e, 'model', '') or '', o=tuple(float(v) for v in o), a=tuple(float(v) for v in m.g(e, b'angles', [0, 0, 0])),
+        ents.append(dict(cls=m.cls(e), name=m.name(e), model=canon.get(m.P(e, 'model', '') or '', m.P(e, 'model', '') or ''), o=tuple(float(v) for v in o), a=tuple(float(v) for v in m.g(e, b'angles', [0, 0, 0])),
                          s=tuple(float(v) for v in (m.g(e, b'scales', None) or (1, 1, 1))), solid=str(m.P(e, 'solid', '') or ''), msg=m.P(e, 'message', '') or '',
                          nav=m.P(e, 'navProperty_NavGen', '') or ''))
     # ---- world meshes
@@ -223,7 +274,7 @@ def load_scene(path, verbose=False):
         c8 = np.array([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])], float) * sc
         w8 = c8 @ R.T + np.array(r['o'])
         solid = not (r['cls'] == 'prop_static' and r['solid'] == '0') and not (r['cls'] == 'prop_dynamic' and r['solid'] in ('0', ''))
-        p = dict(i=i, model=r['model'], name=r['name'], o=r['o'], yaw=r['a'][1], s=r['s'], lo=w8.min(0).tolist(), hi=w8.max(0).tolist(), solid=solid, cls=r['cls'],
+        p = dict(i=i, model=r['model'], name=r['name'], o=r['o'], yaw=r['a'][1], a=list(r['a']), s=r['s'], lo=w8.min(0).tolist(), hi=w8.max(0).tolist(), solid=solid, cls=r['cls'],
                  mlo=list(lo), mhi=list(hi), poly=[(w8[k][0], w8[k][1]) for k in (0, 4, 6, 2)], hull=None)
         if solid:
             h = model_hull(r['model'], B)
@@ -297,9 +348,55 @@ def raster(T, expand=0.0, chunk=3000000):
             zl = np.maximum(zc - gr, zmin[s, None, None]); zh = np.minimum(zc + gr, zmax[s, None, None])
             zl = np.where(degen[s, None, None], zmin[s, None, None], zl); zh = np.where(degen[s, None, None], zmax[s, None, None], zh)
             ii = np.nonzero(ins)
+            zl_i, zh_i = zl[ins], zh[ins]
+            if expand > 0:
+                # (overhaul 3 fix pass) a steep or vertical face got its whole z extent (or the plane's spread over the widened cell, clamped
+                # to it) in every cell it touched: a sloped lintel / gable piece of a fitted hut hull read as a band 70 u over the doorstep
+                # (real lintel 86 u). The exact z range of the triangle inside the widened cell's square, where that is narrower
+                wide = (zh_i - zl_i) > 8.0
+                if wide.any():
+                    w_ = np.nonzero(wide)[0]
+                    ti_ = s[ii[0][w_]]
+                    cx_ = (X0 + (gx[ii[0], ii[1], 0] + 0.5) * CELL)[w_]; cy_ = (Y0 + (gy[ii[0], 0, ii[2]] + 0.5) * CELL)[w_]
+                    a_, b_ = _tri_zrange_in_box(T[ti_], cx_, cy_, CELL * 0.5 + expand)
+                    ok_ = np.isfinite(a_)
+                    zl_i[w_[ok_]] = np.maximum(zl_i[w_[ok_]], a_[ok_]); zh_i[w_[ok_]] = np.minimum(zh_i[w_[ok_]], b_[ok_])
+                    bad_ = zl_i > zh_i; zh_i[bad_] = zl_i[bad_]
             out[0].append(s[ii[0]]); out[1].append((gx[ii[0], ii[1], 0] * NY + gy[ii[0], 0, ii[2]]).astype(np.int64))
-            out[2].append(zc[ins]); out[3].append(zl[ins]); out[4].append(zh[ins])
+            out[2].append(zc[ins]); out[3].append(zl_i); out[4].append(zh_i)
     return [np.concatenate(o) if o else np.zeros(0, np.int64 if i < 2 else float) for i, o in enumerate(out)]
+
+
+def _tri_zrange_in_box(T, cx, cy, h):
+    """z range of each triangle T (P, 3, 3) clipped to the vertical square prism |x - cx| <= h, |y - cy| <= h (P each): the extremes lie at
+    a vertex inside it, where an edge crosses a side plane, or where a corner line of the prism crosses the triangle. inf / -inf: no part
+    inside (the caller keeps its own range)"""
+    P = len(T); lo = np.full(P, np.inf); hi = np.full(P, -np.inf)
+    x0, x1, y0, y1 = cx - h, cx + h, cy - h, cy + h
+    def take(z, ok):
+        nonlocal lo, hi
+        lo = np.where(ok, np.minimum(lo, z), lo); hi = np.where(ok, np.maximum(hi, z), hi)
+    eps = 1e-6
+    for k in range(3):
+        v = T[:, k]
+        take(v[:, 2], (v[:, 0] >= x0 - eps) & (v[:, 0] <= x1 + eps) & (v[:, 1] >= y0 - eps) & (v[:, 1] <= y1 + eps))
+        a = T[:, k]; b = T[:, (k + 1) % 3]; d = b - a
+        for ax, oth, vals, olo, ohi in ((0, 1, (x0, x1), y0, y1), (1, 0, (y0, y1), x0, x1)):
+            den = np.where(np.abs(d[:, ax]) < 1e-9, np.nan, d[:, ax])
+            for v_ in vals:
+                t = (v_ - a[:, ax]) / den
+                q = a[:, oth] + t * d[:, oth]
+                ok = np.isfinite(t) & (t >= -eps) & (t <= 1 + eps) & (q >= olo - eps) & (q <= ohi + eps)
+                take(np.where(ok, a[:, 2] + t * d[:, 2], 0.0), ok)
+    e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]
+    den = e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1]
+    okd = np.abs(den) > 1e-9; den = np.where(okd, den, 1.0)
+    for (px, py) in ((x0, y0), (x0, y1), (x1, y0), (x1, y1)):
+        rx = px - T[:, 0, 0]; ry = py - T[:, 0, 1]
+        u = (rx * e2[:, 1] - e2[:, 0] * ry) / den; v = (e1[:, 0] * ry - rx * e1[:, 1]) / den
+        ok = okd & (u >= -eps) & (v >= -eps) & (u + v <= 1 + eps)
+        take(T[:, 0, 2] + u * e1[:, 2] + v * e2[:, 2], ok)
+    return lo, hi
 
 
 def cell_of(x, y):
@@ -315,8 +412,9 @@ def cell_xy(c):
 
 class Grid:
     """surfaces, blockers and the walk graph"""
-    def __init__(self, sc, verbose=False):
+    def __init__(self, sc, verbose=False, padw=None):
         t0 = time.time()
+        PADW_ = PADW if padw is None else padw; self.padw = PADW_
         T = sc['tris']; kinds = sc['kinds']; srcs = sc['srcs']
         nrm = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nl = np.linalg.norm(nrm, axis=1); nzu = nrm[:, 2] / np.maximum(nl, 1e-12)
         self.sc = sc
@@ -326,11 +424,11 @@ class Grid:
         idx = np.nonzero(up)[0][ti]
         self.s_cell, self.s_z, self.s_kind, self.s_src, self.s_nz = cl, zc, kinds[idx], srcs[idx], nzu[idx]
         blk = (nzu <= 0.05) & solidk & (kinds != K_TERRAIN) & (nl > 1e-9)
-        ti, cl, zc, zl, zh = raster(T[blk], PADW)
+        ti, cl, zc, zl, zh = raster(T[blk], PADW_)
         idx = np.nonzero(blk)[0][ti]
         b_cell, b_lo, b_hi, b_src, b_kind = [cl], [zl], [zh], [srcs[idx]], [kinds[idx]]
         for (x, y, z0, z1, r, pi) in sc['trunks']:
-            rr = r + PADW; i0 = int((x - rr - X0) // CELL); i1 = int((x + rr - X0) // CELL); j0 = int((y - rr - Y0) // CELL); j1 = int((y + rr - Y0) // CELL)
+            rr = r + PADW_; i0 = int((x - rr - X0) // CELL); i1 = int((x + rr - X0) // CELL); j0 = int((y - rr - Y0) // CELL); j1 = int((y + rr - Y0) // CELL)
             ii, jj = np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1), indexing='ij')
             ok = (np.hypot(X0 + (ii + 0.5) * CELL - x, Y0 + (jj + 0.5) * CELL - y) <= rr) & (ii >= 0) & (ii < NX) & (jj >= 0) & (jj < NY)
             c = (ii[ok] * NY + jj[ok]).astype(np.int64)
@@ -501,6 +599,203 @@ class Grid:
         return float(zs.max()) if len(zs) else -np.inf
 
 
+# ================================================================ precise local flood (overhaul 3 fix pass)
+# Check 1's graph widens blockers by PADW 12 on a 16-u grid, so a 24-32 u gap a 32-u player cannot pass can read as open; widened by 16
+# it errs the other way. Where the two disagree (and round every pocket either finds) this decides: a 4-u grid flood of a real
+# 32 x 32 player box (from STEP + 0.5 over the floor to 54 u crouched, triangle by triangle against every solid triangle and trunk), floors from
+# the standable faces (45.6 degrees), step 18 or jump 54, crouched (54 u: the sap galleries are crouch height), out to the edge of a
+# window round the spot.
+PRECISE_R, PRECISE_STEP, PRECISE_MAX = 288.0, 4.0, 60000
+DUCK = 54.0                    # CS2's crouched hull height
+
+
+class _Precise:
+    def __init__(self, sc, x, y, z, R=PRECISE_R):
+        T = sc['tris']; K_ = sc['kinds']
+        self.x, self.y, self.z, self.R = x, y, z, R
+        lo = T.min(1); hi = T.max(1)
+        m = (K_ != K_WATER) & (hi[:, 0] >= x - R - 40) & (lo[:, 0] <= x + R + 40) & (hi[:, 1] >= y - R - 40) & (lo[:, 1] <= y + R + 40) & \
+            (hi[:, 2] >= z - 600) & (lo[:, 2] <= z + 400)
+        self.T = T[m]; self.lo = lo[m]; self.hi = hi[m]
+        n = np.cross(self.T[:, 1] - self.T[:, 0], self.T[:, 2] - self.T[:, 0]); nl = np.linalg.norm(n, axis=1)
+        self.flo = (n[:, 2] / np.maximum(nl, 1e-12)) >= math.cos(math.radians(STANDABLE))
+        self.B = 32.0; self.bx0, self.by0 = x - R - 40, y - R - 40
+        nb = int((2 * R + 80) / self.B) + 1; self.nb = nb
+        self.bk = {}
+        i0 = np.clip(((self.lo[:, 0] - self.bx0) // self.B).astype(int), 0, nb - 1); i1 = np.clip(((self.hi[:, 0] - self.bx0) // self.B).astype(int), 0, nb - 1)
+        j0 = np.clip(((self.lo[:, 1] - self.by0) // self.B).astype(int), 0, nb - 1); j1 = np.clip(((self.hi[:, 1] - self.by0) // self.B).astype(int), 0, nb - 1)
+        for t in range(len(self.T)):
+            for i in range(i0[t], i1[t] + 1):
+                for j in range(j0[t], j1[t] + 1): self.bk.setdefault((i, j), []).append(t)
+        self.trunks = [t_ for t_ in sc['trunks'] if abs(t_[0] - x) < R + 80 and abs(t_[1] - y) < R + 80]
+        self._fl = {}; self._free = {}
+
+    def _tris(self, x0, y0, x1, y1):
+        out = set()
+        for i in range(int((x0 - self.bx0) // self.B), int((x1 - self.bx0) // self.B) + 1):
+            for j in range(int((y0 - self.by0) // self.B), int((y1 - self.by0) // self.B) + 1): out.update(self.bk.get((i, j), ()))
+        return np.fromiter(out, np.int64) if out else np.zeros(0, np.int64)
+
+    def floors(self, px, py):
+        k = (round(px, 1), round(py, 1))
+        if k in self._fl: return self._fl[k]
+        ids = self._tris(px, py, px, py); ids = ids[self.flo[ids]] if len(ids) else ids
+        zs = []
+        if len(ids):
+            Tt = self.T[ids]; e1 = Tt[:, 1] - Tt[:, 0]; e2 = Tt[:, 2] - Tt[:, 0]
+            den = e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1]; ok = np.abs(den) > 1e-9; den = np.where(ok, den, 1.0)
+            rx = px - Tt[:, 0, 0]; ry = py - Tt[:, 0, 1]
+            u = (rx * e2[:, 1] - e2[:, 0] * ry) / den; v = (e1[:, 0] * ry - rx * e1[:, 1]) / den
+            ok &= (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+            zs = sorted((Tt[ok, 0, 2] + u[ok] * e1[ok, 2] + v[ok] * e2[ok, 2]).tolist(), reverse=True)
+        out = []
+        for z_ in zs:
+            if not out or out[-1] - z_ > 12.0: out.append(z_)
+        self._fl[k] = out
+        return out
+
+    def free(self, px, py, zf, ztop=None):
+        k = (round(px, 1), round(py, 1), round(zf, 1), None if ztop is None else round(ztop, 1))
+        if k in self._free: return self._free[k]
+        r = 16.0; z0 = zf + STEP + 0.5; z1 = (zf if ztop is None else ztop) + DUCK     # (crouched: a player crouch-walks out of a low gap)
+        ok = True
+        for (tx, ty, tz0, tz1, tr, _) in self.trunks:
+            if tz1 > z0 and tz0 < z1 and max(abs(tx - px) - r, 0) ** 2 + max(abs(ty - py) - r, 0) ** 2 < tr * tr: ok = False; break
+        if ok:
+            ids = self._tris(px - r, py - r, px + r, py + r)
+            if len(ids):
+                lo_, hi_ = self.lo[ids], self.hi[ids]
+                m = (hi_[:, 0] >= px - r) & (lo_[:, 0] <= px + r) & (hi_[:, 1] >= py - r) & (lo_[:, 1] <= py + r) & (hi_[:, 2] >= z0) & (lo_[:, 2] <= z1)
+                if m.any() and tri_box(self.T[ids[m]], (px - r, py - r, z0), (px + r, py + r, z1)).any(): ok = False
+        self._free[k] = ok
+        return ok
+
+    def starts(self, cells=None):
+        """the 4-u grid spots a player box stands on: round the spot, or (a pocket) anywhere in its 16-u cells"""
+        st = PRECISE_STEP; x, y, z = self.x, self.y, self.z
+        pts = [(x + a, y + b) for (a, b) in sorted(((a, b) for a in np.arange(-12, 13, 4.0) for b in np.arange(-12, 13, 4.0)), key=lambda q: q[0] ** 2 + q[1] ** 2)]
+        if cells: pts += [(cx + a, cy + b) for (cx, cy) in cells for a in (0.0, 4.0, 8.0, 12.0, 16.0) for b in (0.0, 4.0, 8.0, 12.0, 16.0)]
+        out = []
+        for (px, py) in pts:
+            i, j = int(round((px - x) / st)), int(round((py - y) / st)); px, py = x + i * st, y + j * st
+            fl = [f for f in self.floors(px, py) if f <= z + 24.0]
+            if fl and self.free(px, py, fl[0]): out.append((i, j, fl[0]))
+        return out
+
+    def flood(self, up, cells=None, reach=None):
+        """-> (escaped, nodes visited): from the spot, does a player box get out to the window edge (or, with reach, onto the main walkable
+        world of the 16-u graph, outside the pocket's own cells) with this step-up; nodes -1: no player box fits anywhere in the pocket"""
+        st = PRECISE_STEP; x, y, z = self.x, self.y, self.z
+        st0 = self.starts(cells)
+        if not st0: return False, -1
+        own = {(int(cx // 16), int(cy // 16)) for (cx, cy) in (cells or [])}
+        seen = {(a, b, round(c)) for (a, b, c) in st0}; q = list(st0); edge = (self.R - 24.0) / st
+        while q:
+            i, j, zf = q.pop()
+            if max(abs(i), abs(j)) >= edge: return True, len(seen)
+            if reach is not None and (i * i + j * j) * st * st > 48.0 ** 2:
+                px_, py_ = x + i * st, y + j * st
+                if (int(px_ // 16), int(py_ // 16)) not in own and reach(px_, py_, zf): return True, len(seen)
+            if len(seen) > PRECISE_MAX: return True, len(seen)          # (a flood this big is open ground)
+            for (di, dj) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                px, py = x + (i + di) * st, y + (j + dj) * st
+                fl = [f for f in self.floors(px, py) if f <= zf + up + 0.5 and f > zf - 2000.0]
+                if not fl: continue
+                f2 = fl[0]
+                # a surface between the two heights at the target blocks (no walking through a table top)
+                if any(zf + up + 0.5 < g < max(zf, f2) + BODY1 for g in self.floors(px, py) if g > f2): continue
+                if f2 > zf + 0.5:
+                    if not self.free(x + i * st, y + j * st, zf, f2): continue      # head room for the step / jump up at the source
+                    if not self.free(px, py, f2): continue
+                else:
+                    if not self.free(px, py, zf): continue                          # walk over at the source height, then drop
+                    if not self.free(px, py, f2): continue
+                kk = (i + di, j + dj, round(f2))
+                if kk in seen: continue
+                seen.add(kk); q.append((i + di, j + dj, f2))
+            # walking off an edge: the box keeps going at the source height over cells it cannot stand in, and lands up to 24 u ahead
+            # (off a crate stack into a gap only wide enough once the box is clear of the stack)
+            for (di, dj) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                for k in range(1, 7):
+                    px, py = x + (i + k * di) * st, y + (j + k * dj) * st
+                    if not self.free(px, py, zf): break                                 # the way over at the source height is shut
+                    fl = [f for f in self.floors(px, py) if zf - 2000.0 < f < zf - 0.5]
+                    if not fl or not self.free(px, py, fl[0], zf): continue
+                    kk = (i + k * di, j + k * dj, round(fl[0]))
+                    if kk not in seen: seen.add(kk); q.append((i + k * di, j + k * dj, fl[0]))
+                    break
+            # a jump onto something taller than a step: up first at the source, then across over its top, landing up to 24 u ahead
+            # (one 4-u move cannot do it: the box meets the side of the crate before its centre is over the top)
+            if up > STEP:
+                for (di, dj) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    for k in range(2, 7):
+                        px, py = x + (i + k * di) * st, y + (j + k * dj) * st
+                        fl = [f for f in self.floors(px, py) if zf + STEP < f <= zf + up + 0.5]
+                        if not fl: continue
+                        f2 = fl[0]
+                        if any(zf + up + 0.5 < g < f2 + BODY1 for g in self.floors(px, py) if g > f2): continue
+                        if not self.free(x + i * st, y + j * st, zf, f2): continue
+                        if not all(self.free(x + (i + m * di) * st, y + (j + m * dj) * st, f2 - STEP) for m in range(1, k)): continue
+                        if not self.free(px, py, f2): continue
+                        kk = (i + k * di, j + k * dj, round(f2))
+                        if kk not in seen: seen.add(kk); q.append((i + k * di, j + k * dj, f2))
+                        break
+        return False, len(seen)
+
+
+def precise(sc, x, y, z, cells=None, reach=None):
+    """-> dict(walk=escapes walking, jump=escapes with jumps, nodes, room=a player box fits). cells: the pocket's 16-u cells (any of them
+    may start the flood); reach(x, y, z): the spot is on the main walkable world of the 16-u graph (an escape too)"""
+    P_ = _Precise(sc, x, y, z)
+    w, n1 = P_.flood(STEP, cells, reach)
+    if n1 < 0: return dict(walk=False, jump=False, nodes=0, room=False)
+    if w: return dict(walk=True, jump=True, nodes=n1, room=True)
+    j, n2 = P_.flood(JUMP, cells, reach)
+    return dict(walk=False, jump=j, nodes=n1 + n2, room=True)
+
+
+def interior_spots(sc):
+    """(overhaul 3 fix pass) the standing spot at the end of each DOORS model's door walk, in the world: check 1 and check 9 targets"""
+    out = []
+    for p in sc['props']:
+        nm = short(p['model'])
+        if nm not in DOORS or abs(p['o'][0]) > L.MAP_X or abs(p['o'][1]) > L.MAP_Y: continue
+        dx_, dy_, dw, dfz, sg, deep = DOORS[nm]
+        R = rot_matrix(tuple(p.get('a', (0.0, p['yaw'], 0.0))))
+        lx = dx_ - sg * deep
+        w = R @ np.array([lx * p['s'][0], dy_, dfz]) + np.array(p['o'])
+        out.append(('interior %s (%d, %d)' % (nm, round(p['o'][0]), round(p['o'][1])), float(w[0]), float(w[1]), float(w[2])))
+    return out
+
+
+def _pocket_scan(G, R, inplay):
+    """stuck pockets of a walk graph: cells reachable from the walkable world R with no way back; -> (pockets over 200 u2, those with no
+    jump out either)"""
+    fwd = reach(G.walk, np.nonzero(R)[0]); back = reach(G.walk, np.nonzero(R)[0], reverse=True)
+    stuck = fwd & ~back
+    walk_blocked = G.blocked; G.blocked = G.blocked_jump
+    G.jump = G.graph(JUMP); G.blocked = walk_blocked
+    backj = reach(G.jump, np.nonzero(R)[0], reverse=True)
+    from scipy import ndimage
+    pockets = []
+    st2 = stuck.reshape(G.K, NX, NY).any(0)
+    labp, npk = ndimage.label(st2, structure=np.ones((3, 3)))
+    hardstuck = (stuck & ~backj).reshape(G.K, NX, NY).any(0)
+    if npk:
+        sizes = ndimage.sum(st2, labp, np.arange(1, npk + 1)); com = ndimage.center_of_mass(st2, labp, np.arange(1, npk + 1))
+        hs = ndimage.sum(hardstuck, labp, np.arange(1, npk + 1))
+        for k in range(npk):
+            x = X0 + (com[k][0] + 0.5) * CELL; y = Y0 + (com[k][1] + 0.5) * CELL
+            if not inplay(x, y): continue
+            c = cell_of(x, y)
+            ci_, cj_ = np.nonzero(labp == k + 1)                 # the pocket's own 16-u cells (x0, y0): mv_places.POCKET_FILL is derived from these
+            pockets.append(dict(x=round(x), y=round(y), z=round(float(G.Z[0, c])) if np.isfinite(G.Z[0, c]) else None, area=int(sizes[k] * CELL * CELL), no_jump_out=int(hs[k] * CELL * CELL),
+                                cells=[[int(X0 + i_ * CELL), int(Y0 + j_ * CELL)] for i_, j_ in zip(ci_, cj_)]))
+    pockets.sort(key=lambda p: -p['area'])
+    big = [p for p in pockets if p['area'] > 200]
+    return big, [p for p in big if p['no_jump_out'] > 200]
+
+
 def reach(g, start, reverse=False):
     from scipy.sparse import csgraph
     n = g.shape[0]
@@ -659,36 +954,62 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         for (nm, x, y, z) in ws.get('waypoints', []):
             if not any(R[i] for i in G.nodes_near(x, y, z, 60.0, 30.0)): unreach.append('waypoint: ' + nm)
         targets += ws.get('waypoints', [])
-        fwd = reach(G.walk, np.nonzero(R)[0]); back = reach(G.walk, np.nonzero(R)[0], reverse=True)
-        stuck = fwd & ~back
-        walk_blocked = G.blocked; G.blocked = G.blocked_jump
-        G.jump = G.graph(JUMP); G.blocked = walk_blocked
-        backj = reach(G.jump, np.nonzero(R)[0], reverse=True)
-        from scipy import ndimage
-        pockets = []
-        st2 = stuck.reshape(G.K, NX, NY).any(0)
-        labp, npk = ndimage.label(st2, structure=np.ones((3, 3)))
-        hardstuck = (stuck & ~backj).reshape(G.K, NX, NY).any(0)
-        if npk:
-            sizes = ndimage.sum(st2, labp, np.arange(1, npk + 1)); com = ndimage.center_of_mass(st2, labp, np.arange(1, npk + 1))
-            hs = ndimage.sum(hardstuck, labp, np.arange(1, npk + 1))
-            for k in range(npk):
-                x = X0 + (com[k][0] + 0.5) * CELL; y = Y0 + (com[k][1] + 0.5) * CELL
-                if not inplay(x, y): continue
-                c = cell_of(x, y)
-                ci_, cj_ = np.nonzero(labp == k + 1)                 # the pocket's own 16-u cells (x0, y0): mv_places.POCKET_FILL is derived from these
-                pockets.append(dict(x=round(x), y=round(y), z=round(float(G.Z[0, c])) if np.isfinite(G.Z[0, c]) else None, area=int(sizes[k] * CELL * CELL), no_jump_out=int(hs[k] * CELL * CELL),
-                                    cells=[[int(X0 + i_ * CELL), int(Y0 + j_ * CELL)] for i_, j_ in zip(ci_, cj_)]))
-        pockets.sort(key=lambda p: -p['area'])
-        big = [p for p in pockets if p['area'] > 200]
-        hard = [p for p in big if p['no_jump_out'] > 200]
+        big, hard = _pocket_scan(G, R, inplay)
+        # (overhaul 3 fix pass) the room at the end of every walk-in building's door walk is a target too
+        ints = interior_spots(sc)
+        for (nm, x, y, z) in ints:
+            if not any(R[i] for i in G.nodes_near(x, y, z, 40.0, 30.0)): unreach.append(nm)
+        targets += ints
+        # (overhaul 3 fix pass) PADW 12 errs open, 16 errs closed: build the graph at 16 too; every pocket either finds, and every target
+        # only the 16 graph loses, goes to the precise 4-u player-box flood, which decides
+        t16 = time.time()
+        G16 = Grid(sc, verbose, padw=16.0)
+        lab16 = csgraph.connected_components(G16.walk, directed=True, connection='strong')[1]
+        st16 = sorted(set(sum((G16.nodes_near(e['o'][0], e['o'][1], e['o'][2] - 8.0, 40.0, 40.0) for e in ct_sp), [])))
+        R16 = lab16 == Counter(lab16[st16].tolist()).most_common(1)[0][0] if st16 else np.zeros(len(lab16), bool)
+        big16, hard16 = _pocket_scan(G16, R16, inplay)
+        cand = [('pocket', p_['x'], p_['y'], p_['z'], p_.get('cells')) for p_ in big] + \
+               [('pocket at PADW 16', p_['x'], p_['y'], p_['z'], p_.get('cells')) for p_ in big16 if not any(math.hypot(p_['x'] - q_['x'], p_['y'] - q_['y']) < 64 for q_ in big)]
+        for e in targets:
+            nm, x, y, z = (e['name'], e['o'][0], e['o'][1], e['o'][2] - 8.0) if isinstance(e, dict) else e
+            if nm in unreach: continue
+            pad = nm.startswith('mv_pad_')               # (as above: the parked helicopter stands on it; its doors are reached from round it)
+            if not any(R16[i] for i in G16.nodes_near(x, y, z, 220.0 if pad else 72.0, 60.0 if pad else 40.0)): cand.append(('target ' + nm, x, y, z, None))
+        # an escape is also reaching the main walkable world of the PADW 12 graph outside the pocket's own cells (not only the window
+        # edge: inside the firebase wall or a tunnel gallery the edge can be 288 u of closed space away)
+        rc = {}
+        def on_world(px, py, pz):
+            k = (int(px // 16), int(py // 16), int(pz // 16))
+            if k not in rc: rc[k] = any(R[i] for i in G.nodes_near(px, py, pz, 12.0, 20.0))
+            return rc[k]
+        prec = []
+        for (why, x, y, z, cells) in cand:
+            if z is None: continue
+            r_ = precise(sc, float(x), float(y), float(z) + 8.0, [tuple(c_) for c_ in cells] if cells else None, on_world)
+            verdict = ('walks out' if r_['walk'] else 'a jump gets out' if r_['jump'] else 'STUCK') if r_['room'] else 'no room for a player box'
+            prec.append(dict(what=why, at=[round(x), round(y), round(z)], verdict=verdict, nodes=r_['nodes']))
+        # a room the 16-u graph cannot enter (a 56-u door turned 40 degrees is a diagonal strip one cell wide on the axis grid): the
+        # precise flood decides; a room it walks out of is reachable (listed, not failed). check 9 takes the same verdict for the nav
+        G.precise_rooms = set()
+        for (nm, x, y, z) in ints:
+            if nm not in unreach: continue
+            r_ = precise(sc, float(x), float(y), float(z) + 8.0, None, on_world)
+            prec.append(dict(what='room ' + nm, at=[round(x), round(y), round(z)], verdict='walks out' if r_['walk'] else 'a jump gets out' if r_['jump'] else 'STUCK' if r_['room'] else 'no room for a player box', nodes=r_['nodes']))
+            if r_['walk']: unreach.remove(nm); G.precise_rooms.add(nm)
+        stuck_prec = [q_ for q_ in prec if q_['verdict'] == 'STUCK']
+        print('1 precise (PADW 16 graph %d pockets / %d without a jump out, %.0f s; 4-u player-box flood on %d spots): %d confirmed stuck'
+              % (len(big16), len(hard16), time.time() - t16, len(prec), len(stuck_prec)))
+        for q_ in prec[:20]: print('    %s at %s: %s (%d nodes)' % (q_['what'], q_['at'], q_['verdict'], q_['nodes']))
         res['1'] = dict(ct_spawns_ok=c_ok, t_spawns_ok=t_ok, targets=len(targets), unreachable=unreach, walkable_cells=int(R.sum()), pockets=len(big), pockets_no_jump=len(hard),
-                        pocket_area=int(sum(p['area'] for p in big)), pocket_list=big[:60])
+                        pocket_area=int(sum(p['area'] for p in big)), pocket_list=big[:60], interiors=len(ints), padw16_pockets=len(big16), padw16_hard=len(hard16),
+                        precise=prec, precise_stuck=len(stuck_prec))
         print('1 walkability: CT spawns %d/%d, T spawns %d/%d in one walkable world (%d cells); %d targets, %d unreachable; stuck pockets %d (%d u2), %d of them not escapable by a jump'
               % (c_ok, len(ct_sp), t_ok, len(t_sp), int(R.sum()), len(targets), len(unreach), len(big), res['1']['pocket_area'], len(hard)))
         for n in unreach[:30]: print('    unreachable:', n, [round(v) for v in by[n]['o']] if n in by else '')
         for p in big[:25 if verbose else 12]: print('    pocket at (%d, %d, %s): %d u2%s' % (p['x'], p['y'], p['z'], p['area'], '' if p['no_jump_out'] > 200 else ' (a jump gets out)'))
-        if c_ok < len(ct_sp) or t_ok < len(t_sp) or unreach or hard: fails.append('walkability')
+        # (overhaul 3 fix pass) every pocket of the 16-u graph went to the precise flood above, which decides: a coarse 'no jump out' the
+        # player box walks or jumps out of (or does not fit in) is listed, not failed
+        if c_ok < len(ct_sp) or t_ok < len(t_sp) or unreach or stuck_prec: fails.append('walkability')
 
     # ---------------------------------------------------------------- 1b walking routes base -> flag (along the walk graph)
     if want(1) or want(10):
@@ -985,6 +1306,9 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if np.mean(fr) > 0.35 and t not in ('rock', 'water') and not rock and not fol and 'bridge_pier' not in nm and 'water_wall' not in nm:
                 buried.append((round(float(np.mean(fr)), 2), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
             lim = 6.0
+            # overhaul 3: a stacked rocket_crate rests on the 2-u walls of the open crate under it (mv_places.STACK_H); the five samples
+            # fall into the open top (rocket tops about 9 u lower) once the lower crate's hulls follow the drawn crate
+            if nm == 'rocket_crate' and t == 'stack': lim = 12.0
             if min(gaps) > lim and t not in ('water', 'bridge') and 'vine' not in nm and 'water_wall' not in nm and 'parachute' not in nm:
                 floating.append((round(min(gaps), 1), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
             # under water
@@ -1004,6 +1328,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                 for b in sgrid.get((int(p['o'][0] // 256), int(p['o'][1] // 256)), ()):
                     if b is p or b['hi'][2] < p['o'][2] + 6 or b['lo'][2] > p['o'][2] + 0.5 * h: continue
                     if any(k in b['model'] for k in ('truss_span', 'camo_net', 'c123_fuselage', 'checkpoint', 'school', 'camp_hut', 'french_bunker', 'khmer', 'guard_tower')): continue
+                    if '_roots' in nm and 'root_wall' in b['model']: continue      # overhaul 3: roots grip the ruin wall by design (its fitted hulls now reach them)
                     if not (b['lo'][0] < p['o'][0] < b['hi'][0] and b['lo'][1] < p['o'][1] < b['hi'][1]): continue
                     if _in_hull(sc, hull_idx, b['_n'], p['o'][0], p['o'][1], p['o'][2] + min(10.0, 0.4 * h)):
                         inside.append((nm, short(b['model']), round(p['o'][0]), round(p['o'][1]))); break
@@ -1215,6 +1540,12 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             kit = re.match(r'mv_(kit|rack|flag)_', n_) and not n_.startswith('mv_flagspawn')
             ids = G.nodes_near(e['o'][0], e['o'][1], e['o'][2] - (30.0 if kit else 8.0), 72.0 if kit else 48.0, 60.0 if kit else 40.0)
             if not any(nav[i] for i in ids): need.append(n_)
+        for (n_, x, y, z) in interior_spots(sc):                # (overhaul 3 fix pass) every walk-in room on the nav
+            if any(nav[i] for i in G.nodes_near(x, y, z, 40.0, 30.0)): continue
+            # a room only the precise flood enters (check 1: the 16-u grid is too coarse for a diagonal door) is on the nav when no NONAV
+            # box covers it (CS2's generator walks a real hull, not this grid)
+            if n_ in getattr(G, 'precise_rooms', set()) and not any(b[0] < x < b[3] and b[1] < y < b[4] and b[2] < z + 36.0 and b[5] > z for _, _, b in nonav): continue
+            need.append(n_)
         wp_off = [w[0] for w in json.load(open(os.path.join(OUT, 'world_sites.json'))).get('waypoints', []) if not any(nav[i] for i in G.nodes_near(w[1], w[2], w[3], 60.0, 30.0))]
         # bot routes: the nav graph (directed walk graph inside the nav) from each base's spawn ring to each flag and back
         from scipy.sparse import csgraph as _cg
@@ -1277,7 +1608,7 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
     # ---------------------------------------------------------------- 12 building collision (overhaul 2)
     if want(12):
         t12 = time.time()
-        r12 = building_collision(sc)
+        r12 = building_collision(sc, FOCUS)
         pmods = r12['per_model']
         hulls = sorted(((v['hull_gap'], k, v) for k, v in pmods.items() if v['hull_gap'] > COLL_GAP), key=lambda q: -q[0])
         clips = sorted(((v['clip_gap'], k, v) for k, v in pmods.items() if v['clip_gap'] > COLL_GAP), key=lambda q: -q[0])
@@ -1291,11 +1622,40 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         sm = Counter(s_['model'] for s_ in r12['snags'])
         if sm: print('   snags (a gap under 32 u beside it, 32+ u long): ' + ', '.join('%s %d' % kv for kv in sorted(sm.items(), key=lambda kv: -kv[1])[:12]))
         for s_ in r12['snags'][:8]: print('     snag beside %s at %s, %d u' % (s_['model'], s_['at'], s_['len']))
+        if FOCUS is not None:
+            print('   buildings within %.0f u of (%.0f, %.0f):' % (FOCUS[2], FOCUS[0], FOCUS[1]))
+            for pp in sorted(r12.get('per_prop', []), key=lambda q: (q['model'], q['at'])):
+                print('     %-16s at %-20s yaw %4d  hull off drawn %5.1f u  clip %5.1f u  door %-7s  snags %d' % (pp['model'], pp['at'], pp['yaw'], pp['hull_gap'], pp['clip_gap'], pp['door'] or '-', pp['snags']))
         r12['phantom_hull'] = dict(r12['phantom_hull']); r12['phantom_clip'] = dict(r12['phantom_clip'])
         res['12'] = r12
         # fails on what the map generator owns: a player clip standing more than COLL_GAP + 2 u off a drawn surface at body height. Model hull
         # problems, sham doors and snags are listed (requests for the model track / the next placement pass)
         if any(w['kind'] == 'clip' for w in r12['worst']): fails.append('12 building collision (world clips)')
+        # collision track (16 Dec 2026): a walk-in building whose doorway or room a player box cannot walk through, and a model with
+        # FITTED hulls (tools/hull_fit.py) standing more than COLL_FAIL u off anything drawn at a body height, fail: they cannot come
+        # back silently
+        for d_ in r12['doors']: print('   SHAM DOOR %s at %s: %d of %d steps blocked, first %s' % (d_['model'], d_['prop'], d_['blocked'], d_['of'], d_.get('first_blocked')))
+        if r12['doors']: fails.append('12 sham doors')
+        # (fix pass) head-height obstacles and player-clip ceilings inside the walk-in rooms; drawn open-door plates on a solid prop
+        for h_ in r12.get('head', []): print('   HEAD-HEIGHT OBSTACLE in %s at %s: %d standing spots blocked over %d u only, first %s' % (h_['model'], h_['prop'], h_['spots'], HEAD_BAND, h_['at']))
+        for h_ in r12.get('ceiling', []): print('   CLIP CEILING in %s at %s: %d spots under a jump height (%d u), first %s' % (h_['model'], h_['prop'], h_['spots'], JUMP_HEAD, h_['at']))
+        for h_ in r12.get('plates', []): print('   SHAM DOOR PLATE on %s (%d u2 of drawn open doorway at walk height)' % (h_['model'], h_['area']))
+        ints_ = [q for q in r12.get('per_prop', []) if 'head_obstacles' in q]
+        print('   rooms swept: %d (head-height obstacles over %d spots: %d rooms; clip ceilings: %d); drawn open-door plates: %d models'
+              % (len(ints_), HEAD_TOL, len(r12.get('head', [])), len(r12.get('ceiling', [])), len(r12.get('plates', []))))
+        if r12.get('head') or r12.get('ceiling') or r12.get('plates'): fails.append('12 rooms (head height / clip ceiling / door plates)')
+        try:
+            import mv_mesh_audit
+            fits = {k.split('/')[-1] for k in mv_mesh_audit.fitted_models()}
+        except Exception: fits = set()
+        try:
+            import hull_fit
+            known = {k: v[0] for k, v in hull_fit.KNOWN_RESIDUAL.items()}     # residuals kept on purpose, each with its reason there
+        except Exception: known = {}
+        fb = [(k, v['hull_gap'], v['at']) for k, v in pmods.items() if k in fits and v['hull_gap'] > max(COLL_FAIL, known.get(k, 0.0))]
+        for k, g_, at in fb: print('   FITTED HULL OFF %s: %.1f u from anything drawn at %s' % (k, g_, at))
+        r12['fitted_over'] = fb
+        if fb: fails.append('12 fitted hulls off the drawn mesh')
     # ---------------------------------------------------------------- 11 tunnel hull sweep
     if want(11):
         r11 = tunnel_sweep(sc)
@@ -1439,14 +1799,30 @@ def _tunnel_sweep_sys(sc, G_, sy, res, gi0=0):
 # whole bounds (roof overhang + 2 u) from the ground up, so a player stopped 24 u short of every wall and the door; and the models'
 # own hulls were boxes (a hut a solid block behind an open door, a round haystack in a square box, a box under the ox cart).
 COLL_MODELS = BUILDINGS + ('haystack', 'pig_pen', 'ox_cart', 'well', 'drying_rack', 'market_stall', 'supply_crate', 'cot', 'water_jar', 'rice_basket',
-                           'bamboo_fence', 'cook_fire', 'm35', 'm113', 'm151', 'gaz69', 'ural', 't54', 'bm21', 'zpu4', 'c123_engine', 'sampan', 'propaganda_board')
+                           'bamboo_fence', 'cook_fire', 'm35', 'm113', 'm151', 'gaz69', 'ural', 't54', 'bm21', 'zpu4', 'c123_engine', 'sampan', 'propaganda_board',
+                           # (overhaul 3 fix pass) the firebase sandbag walls, the T rocket tripods in their pits, the quad .50, the culvert bunker
+                           'sandbag_w_', 'sandbag_a118', 'sandbag_a232', 'rocket_tripod', 'quad50', 'culvert_bunker')
+HEAD_BAND = 46.0                     # (fix pass) interior sweep: free from STEP + 0.5 to this, blocked above it up to 72 = a head-height obstacle
+JUMP_HEAD = BODY1 + JUMP             # (fix pass) a jump's head height over the floor: no player clip inside a room below it
+HEAD_TOL = 2                         # interior spots a head-height obstacle may block before it fails (sampling noise of fitted pieces)
 COLL_Z = (12.0, 36.0, 60.0)          # body heights over the local ground (feet, hip, chest) at which collision is compared with what is drawn
 COLL_GAP = 10.0                      # collision farther than this from any drawn surface (at a body height) is an invisible wall
 COLL_CELL = 4.0
-CLIP_KEEPOUT = ('pig_pen',)    # a deliberate lid (mv_places World.prop: the pen was a stuck pocket): listed, not failed
+CLIP_KEEPOUT = ('pig_pen',     # a deliberate lid (mv_places World.prop: the pen was a stuck pocket): listed, not failed
+                # (overhaul 3 fix pass) the sandbag walls and the quad .50's mount came into check 12 with the fix pass: their wall-top caps
+                # (nobody stands on the walls; pass 2) and the POCKET_FILL columns beside them are deliberate. Listed, not failed
+                'sandbag_w_h1', 'sandbag_w_h2', 'sandbag_w_h3', 'sandbag_w_h4', 'sandbag_a118_h1', 'sandbag_a118_h2', 'sandbag_a232_h1',
+                'sandbag_a232_h2', 'quad50_mount')
 SNAG_SKIP = ('rice_basket', 'water_jar', 'supply_crate', 'cot', 'cook_fire')   # clutter: a gap between two baskets is no snag
-# doors: model -> (local x of the door plane, local y of its centre, width, floor z over the origin), the door faces local +x
-DOORS = {'hooch_a': (110.0, 0.0, 44.0, 10.0), 'hooch_b': (90.0, 0.0, 44.0, 10.0), 'hooch_c': (130.0, 0.0, 44.0, 10.0), 'school': (150.0, 0.0, 52.0, 0.0)}
+# doors: model -> (local x of the door plane, local y of its centre, width, floor z over the origin, outward sign (+1: the door faces
+# local +x), how deep the walk goes inside). Collision track (16 Dec 2026): the walk goes on into the room (to a standing spot clear of
+# the furniture), and the bunkers' open backs are doors too (they face local -x; their floor is the ground since the track)
+DOORS = {'hooch_a': (110.0, 0.0, 56.0, 10.0, 1, 60.0), 'hooch_b': (90.0, 0.0, 56.0, 10.0, 1, 50.0), 'hooch_c': (130.0, 0.0, 56.0, 10.0, 1, 60.0),
+         'bunker_large': (-100.0, 0.0, 64.0, 2.0, -1, 90.0), 'bunker_small': (-75.0, 0.0, 64.0, 2.0, -1, 70.0)}
+# the school's door is shut by design since the collision track (p_village.school: closed leaves, a bar and a padlock), so it is not walked.
+# The box walked is square to the WORLD axes like a CS2 player's: a door turned 45 degrees needs 45.3 u (the hooch doors were 44)
+FOCUS = None                         # check 12 --focus (x, y, r)
+COLL_FAIL = 10.0                     # a FITTED model (tools/hull_fit.py) whose hull stands more than this off anything drawn fails check 12
 
 
 def render_tris(model):
@@ -1455,6 +1831,27 @@ def render_tris(model):
     for f in (os.path.join(d, name + '_lod0.smd'), os.path.join(d, name + '.smd')):
         if os.path.exists(f): return smd_tris(f)
     return None
+
+
+_PLATES = {}
+
+
+def interior_plates(model):
+    """(overhaul 3 fix pass) a drawn 'interior' plate (the dark face that paints an open doorway) standing at walk height on a solid prop:
+    the visual sham door the school, the GP tent and the FDC CONEX had. -> square units of such faces between 0 and 72 u"""
+    if model in _PLATES: return _PLATES[model]
+    name = short(model); d = os.path.dirname(os.path.join(ADDON, model.replace('/', os.sep))); a = 0.0
+    for f in (os.path.join(d, name + '_lod0.smd'), os.path.join(d, name + '.smd')):
+        if not os.path.exists(f): continue
+        import hull_fit as HF
+        T, mats = HF.read_smd_tris(f)
+        if len(T):
+            n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; nz = np.abs(n[:, 2]) / np.maximum(2 * ar, 1e-9)
+            m = np.array(['interior' in str(x).lower() for x in mats]) & (nz < 0.3) & (T[:, :, 2].min(1) < BODY1) & (T[:, :, 2].max(1) > 4.0)
+            a = float(ar[m].sum()) / 2.0          # both faces of a plate
+        break
+    _PLATES[model] = a
+    return a
 
 
 def _slice(T, z):
@@ -1510,7 +1907,8 @@ def building_collision(sc, focus=None):
     for pi, p in enumerate(targets):
         res['props'] += 1
         nm = short(p['model']); idx = sc['props'].index(p)
-        R = rot_matrix((0.0, p['yaw'], 0.0)); sc_ = np.array(p['s']); o = np.array(p['o'])
+        R = rot_matrix(tuple(p.get('a', (0.0, p['yaw'], 0.0)))); sc_ = np.array(p['s']); o = np.array(p['o'])   # full angles: the hull
+        # triangles were placed with them (a tilted ox cart read 43 u off with the yaw alone)
         # one ground sample grid per prop (L.height is the analytic terrain, ~30 ms a call: never per point)
         hx0, hy0 = p['lo'][0] - 140.0, p['lo'][1] - 140.0
         hgx = np.arange(hx0, p['hi'][0] + 148.0, 8.0); hgy = np.arange(hy0, p['hi'][1] + 148.0, 8.0)
@@ -1533,8 +1931,13 @@ def building_collision(sc, focus=None):
         clips = T_[sel_clip[own]]
         pm = res['per_model'].setdefault(nm, dict(n=0, hull_gap=0.0, clip_gap=0.0, hull_len=0.0, clip_len=0.0, at=None, sham_door=0, snags=0))
         pm['n'] += 1
+        pp = dict(model=nm, at=(round(o[0]), round(o[1]), round(o[2])), yaw=round(p['yaw']), hull_gap=0.0, clip_gap=0.0, door=None, snags=0)
+        res.setdefault('per_prop', []).append(pp)
         if rt is not None:
             RW = (rt * sc_) @ R.T + o
+            from scipy.spatial import cKDTree
+            import hull_fit as HF
+            dtree = cKDTree(HF.sample_tris(RW, 2.0))            # the drawn surface in 3D: a slice misses a hull top 4 u over a flat bed
             x0, y0 = lo[0], lo[1]; nx = int((hi[0] - lo[0]) / COLL_CELL) + 1; ny = int((hi[1] - lo[1]) / COLL_CELL) + 1
             gx = x0 + (np.arange(nx) + 0.5) * COLL_CELL; gy = y0 + (np.arange(ny) + 0.5) * COLL_CELL
             GX, GY = np.meshgrid(gx, gy, indexing='ij'); GZ = hz(GX, GY)
@@ -1548,8 +1951,24 @@ def building_collision(sc, focus=None):
                     if not len(TT): continue
                     cm_ = _raster_segs(_slice(TT, z), x0, y0, nx, ny)
                     cm_ &= GZ < z - 2.0                      # under the ground: not a wall anyone meets
+                    if kind == 'hull' and zz < STEP:         # at the feet a wall rises: collision that ends under 6 u higher (under STEP over
+                        up = _raster_segs(_slice(TT, z + 6.0), x0, y0, nx, ny)           # the ground: the seams between fitted floor pieces,
+                        cm_ &= ndimage.binary_dilation(up, iterations=2)                    # a hull top 2 u over the boards) is stepped onto
+                    if kind == 'hull':                       # only collision that faces air a player can reach at this height: the seams
+                        fill = ndimage.binary_fill_holes(ndimage.binary_closing(cm_ | vis, iterations=1))   # between fitted pieces and the
+                        free = ~fill                         # filled inside of a closed room face no such air (hull_fit fills them on purpose)
+                        lab, _ = ndimage.label(free)
+                        edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+                        reach = np.isin(lab, edge[edge > 0])
+                        cm_ &= ndimage.binary_dilation(reach, iterations=2)
                     if not cm_.any(): continue
-                    d_ = dist[cm_]; bad = d_ > COLL_GAP
+                    d_ = dist[cm_]
+                    if kind == 'hull':                       # 3D distance from the collision to the drawn surface or the ground below it
+                        ii, jj = np.nonzero(cm_)
+                        d3, _ = dtree.query(np.stack([gx[ii], gy[jj], np.full(len(ii), z)], 1), distance_upper_bound=200.0)
+                        d_ = np.minimum(np.minimum(d_, d3), np.maximum(z - GZ[ii, jj], 0.0))
+                    bad = d_ > COLL_GAP
+                    pp[kind + '_gap'] = round(max(pp[kind + '_gap'], float(d_.max())), 1)
                     if bad.any():
                         g_ = float(d_.max()); ln = float(bad.sum()) * COLL_CELL
                         key = kind + '_gap'
@@ -1564,8 +1983,18 @@ def building_collision(sc, focus=None):
         # ---- solids near this prop for the box tests
         near = np.nonzero((S_hi[:, 0] >= lo[0] - 60) & (S_lo[:, 0] <= hi[0] + 60) & (S_hi[:, 1] >= lo[1] - 60) & (S_lo[:, 1] <= hi[1] + 60) &
                           (S_hi[:, 2] >= p['o'][2] - 40) & (S_lo[:, 2] <= p['o'][2] + 200))[0]
-        NT = T_[solid_k[near]]
+        NT = T_[solid_k[near]]; NK = K_[solid_k[near]]; NS = S_[solid_k[near]]
         trunks = [t_ for t_ in sc['trunks'] if lo[0] - 80 < t_[0] < hi[0] + 80 and lo[1] - 80 < t_[1] < hi[1] + 80]
+        def band_hit(x, y, z0, z1, r=16.0, kinds=None, not_own=False):
+            """(fix pass) does a player-width box from z0 to z1 touch a solid (only these kinds; not this prop's own hull)"""
+            if kinds is None:
+                for (tx, ty, tz0, tz1, tr, _) in trunks:
+                    if tz1 > z0 and tz0 < z1 and max(abs(tx - x) - r, 0) ** 2 + max(abs(ty - y) - r, 0) ** 2 < tr * tr: return True
+            if not len(NT): return False
+            m_ = (NT[:, :, 0].max(1) >= x - r) & (NT[:, :, 0].min(1) <= x + r) & (NT[:, :, 1].max(1) >= y - r) & (NT[:, :, 1].min(1) <= y + r) & (NT[:, :, 2].max(1) >= z0) & (NT[:, :, 2].min(1) <= z1)
+            if kinds is not None: m_ &= np.isin(NK, kinds)
+            if not_own: m_ &= ~((NK == K_HULL) & (NS == idx))
+            return bool(m_.any() and tri_box(NT[m_], (x - r, y - r, z0), (x + r, y + r, z1)).any())
         def box_free(x, y, zf, r=16.0):
             gz_ = float(hz(np.array([x - r, x + r, x - r, x + r, x]), np.array([y - r, y - r, y + r, y + r, y])).max())
             z0 = max(gz_, zf) + STEP + 0.5; z1 = max(gz_, zf) + BODY1
@@ -1574,41 +2003,86 @@ def building_collision(sc, focus=None):
             if not len(NT): return True
             m_ = (NT[:, :, 0].max(1) >= x - r) & (NT[:, :, 0].min(1) <= x + r) & (NT[:, :, 1].max(1) >= y - r) & (NT[:, :, 1].min(1) <= y + r) & (NT[:, :, 2].max(1) >= z0) & (NT[:, :, 2].min(1) <= z1)
             return not (m_.any() and tri_box(NT[m_], (x - r, y - r, z0), (x + r, y + r, z1)).any())
+        if interior_plates(p['model']) > 600.0 and nm not in [q['model'] for q in res.setdefault('plates', [])]:
+            res['plates'].append(dict(model=nm, prop=(round(o[0]), round(o[1])), area=round(interior_plates(p['model']))))
         # ---- door
         if nm in DOORS:
-            dx_, dy_, dw, dfz = DOORS[nm]
+            dx_, dy_, dw, dfz, sg, deep = DOORS[nm]
             path = []
             c_, s_ = R[0, 0], R[1, 0]
-            for lx in np.arange(dx_ + 40.0, dx_ - 41.0, -8.0):
-                # outside the doorstep a player can side-step a drum or a pack: any of five lanes; in the doorway and inside, the centre
-                lanes = (0.0, -24.0, 24.0, -48.0, 48.0) if lx > dx_ + 20.0 else (0.0,)
+            # from 40 u outside the door plane to `deep` u inside, 8-u steps. Outside the doorstep a player can side-step a drum or a
+            # pack: any of five lanes; in the doorway and inside, the centre lane
+            for t in np.arange(40.0, -deep - 1.0, -8.0):
+                lx = dx_ + sg * t
+                lanes = (0.0, -24.0, 24.0, -48.0, 48.0) if t > 20.0 else (0.0,)
                 ok_ = False
                 for ly in lanes:
                     wx = o[0] + c_ * lx * sc_[0] - s_ * (dy_ + ly); wy = o[1] + s_ * lx * sc_[0] + c_ * (dy_ + ly)
-                    if box_free(wx, wy, o[2] + dfz if lx < dx_ else -1e9, 15.0): ok_ = True; break
+                    if box_free(wx, wy, o[2] + dfz if t < 0 else -1e9, 16.0): ok_ = True; break     # (fix pass: 16, CS2's half width; was 15)
                 path.append(ok_)
+            pp['door'] = 'open' if all(path) else 'BLOCKED'
+            # (fix pass) the room: on an 8-u grid inside it, a head-height obstacle (nothing from STEP to HEAD_BAND, something from there
+            # to 72: the bunker lamp hung at face height) and an invisible ceiling (a player clip under a jump's head height)
+            fz = o[2] + dfz; xa = p['mlo'][0] + 24.0; xb = p['mhi'][0] - 24.0
+            if sg > 0: xb = min(xb, dx_ - 16.0)
+            else: xa = max(xa, dx_ + 16.0)
+            heads = 0; ceil = 0; at_h = at_c = None
+            for lx in np.arange(xa, xb + 0.1, 8.0):
+                for ly in np.arange(p['mlo'][1] + 24.0, p['mhi'][1] - 23.9, 8.0):
+                    wx = o[0] + c_ * lx * sc_[0] - s_ * ly; wy = o[1] + s_ * lx * sc_[0] + c_ * ly
+                    if band_hit(wx, wy, fz + STEP + 0.5, fz + HEAD_BAND): continue          # furniture, a wall: not a standing spot
+                    # a head-height obstacle hanging in the room (the lamp): blocked at the head with the floor clear 16 u round the spot
+                    # every way. A wall plate or a slit ledge a few u inside a wall is drawn where the player sees it and only stops him
+                    # that much short of the wall: it is not counted
+                    if band_hit(wx, wy, fz + HEAD_BAND, fz + BODY1):
+                        if not any(band_hit(wx + ex, wy + ey, fz + STEP + 0.5, fz + HEAD_BAND) for (ex, ey) in
+                                   ((16, 0), (-16, 0), (0, 16), (0, -16), (11, 11), (11, -11), (-11, 11), (-11, -11))):
+                            heads += 1; at_h = at_h or (round(wx), round(wy), round(fz))
+                    elif band_hit(wx, wy, fz + BODY1, fz + JUMP_HEAD, kinds=[K_CLIP]):
+                        # the clip is the ceiling only if the jump meets it first: the lowest clip over the spot (4-u steps), and nothing
+                        # drawn (hull, world, terrain) under it (a roof clip above the thatch's own hull is never reached)
+                        zc = fz + BODY1
+                        while zc < fz + JUMP_HEAD and not band_hit(wx, wy, fz + BODY1, zc + 4.0, kinds=[K_CLIP]): zc += 4.0
+                        if not band_hit(wx, wy, fz + BODY1, zc + 4.0, kinds=[K_HULL, K_WORLD, K_TERRAIN]):
+                            ceil += 1; at_c = at_c or (round(wx), round(wy), round(fz))
+            pp['head_obstacles'] = heads; pp['clip_ceiling'] = ceil
+            if heads > HEAD_TOL: res.setdefault('head', []).append(dict(model=nm, prop=(round(o[0]), round(o[1])), spots=heads, at=at_h))
+            if ceil: res.setdefault('ceiling', []).append(dict(model=nm, prop=(round(o[0]), round(o[1])), spots=ceil, at=at_c))
             if not all(path):
                 pm['sham_door'] += 1
-                res['doors'].append(dict(model=nm, prop=(round(o[0]), round(o[1])), blocked=int(len(path) - sum(path)), of=len(path)))
+                first = 40.0 - 8.0 * path.index(False)
+                res['doors'].append(dict(model=nm, prop=(round(o[0]), round(o[1])), blocked=int(len(path) - sum(path)), of=len(path),
+                                         first_blocked=('%.0f u outside' % first) if first > 0 else ('%.0f u inside' % -first)))
         # ---- snags on a ring round the footprint (8-u steps at 20, 40 and 60 u out)
-        cx_, cy_ = (p['lo'][0] + p['hi'][0]) / 2, (p['lo'][1] + p['hi'][1]) / 2; hx_, hy_ = (p['hi'][0] - p['lo'][0]) / 2, (p['hi'][1] - p['lo'][1]) / 2
+        # (fix pass) the ring is laid in the prop's own frame round its hull at body height (it was a world box 20-60 u out of the
+        # world bounds: a turned hut's walls were far from most of it), at 17, 28 and 44 u from the hull, and the prop's own hull does
+        # not count: a snag is a gap under 32 u between this prop and something else
+        hl = (hull - o) @ R if len(hull) else np.zeros((0, 3, 3))
+        hl = hl.reshape(-1, 3) / np.where(np.abs(sc_) > 1e-6, sc_, 1.0) if len(hull) else np.zeros((0, 3))
+        base_z = float(hz(o[0], o[1])) - o[2]
+        hb = hl[(hl[:, 2] < base_z + BODY1) & (hl[:, 2] > base_z - 8.0)] if len(hl) else hl
+        if len(hb) < 3: lmin, lmax = np.array(p['mlo'][:2]), np.array(p['mhi'][:2])
+        else: lmin, lmax = hb[:, :2].min(0), hb[:, :2].max(0)
+        lcx, lcy = (lmin + lmax) / 2; lhx, lhy = (lmax - lmin) / 2
         run = []; nsn = 0
-        for off in ((20.0, 40.0, 60.0) if nm not in SNAG_SKIP else ()):
-            ax, ay = hx_ + off, hy_ + off; per = 4 * (ax + ay); n_ = int(per / 8.0)
+        for off in ((17.0, 28.0, 44.0) if nm not in SNAG_SKIP else ()):
+            ax, ay = lhx + off, lhy + off; per = 4 * (ax + ay); n_ = int(per / 8.0)
             for k in range(n_ + 1):
                 t = k * 8.0
-                if t < 2 * ax: x, y = cx_ - ax + t, cy_ - ay
-                elif t < 2 * ax + 2 * ay: x, y = cx_ + ax, cy_ - ay + (t - 2 * ax)
-                elif t < 4 * ax + 2 * ay: x, y = cx_ + ax - (t - 2 * ax - 2 * ay), cy_ + ay
-                else: x, y = cx_ - ax, cy_ + ay - (t - 4 * ax - 2 * ay)
+                if t < 2 * ax: lx_, ly_ = lcx - ax + t, lcy - ay
+                elif t < 2 * ax + 2 * ay: lx_, ly_ = lcx + ax, lcy - ay + (t - 2 * ax)
+                elif t < 4 * ax + 2 * ay: lx_, ly_ = lcx + ax - (t - 2 * ax - 2 * ay), lcy + ay
+                else: lx_, ly_ = lcx - ax, lcy + ay - (t - 4 * ax - 2 * ay)
+                x = o[0] + R[0, 0] * lx_ * sc_[0] + R[0, 1] * ly_ * sc_[1]; y = o[1] + R[1, 0] * lx_ * sc_[0] + R[1, 1] * ly_ * sc_[1]
                 if float(hz(x, y)) < L.WATER_Z - 20.0: run = []; continue
-                snag = (not box_free(x, y, -1e9, 16.0)) and box_free(x, y, -1e9, 6.0)
+                gz_ = float(hz(np.array([x - 16, x + 16, x - 16, x + 16, x]), np.array([y - 16, y - 16, y + 16, y + 16, y])).max())
+                snag = band_hit(x, y, gz_ + STEP + 0.5, gz_ + BODY1, 16.0, not_own=True) and not band_hit(x, y, gz_ + STEP + 0.5, gz_ + BODY1, 6.0, not_own=True)
                 if snag: run.append((x, y))
                 else:
                     if len(run) >= 4:
                         nsn += 1; res['snags'].append(dict(model=nm, prop=(round(o[0]), round(o[1])), at=(round(run[len(run) // 2][0]), round(run[len(run) // 2][1])), len=8 * len(run)))
                     run = []
-        pm['snags'] += nsn
+        pm['snags'] += nsn; pp['snags'] = nsn
     res['worst'].sort(key=lambda w: -w['gap'])
     return res
 
@@ -1710,4 +2184,9 @@ if __name__ == '__main__':
     only = None; oj = None
     if '--only' in sys.argv: only = set(int(v) for v in sys.argv[sys.argv.index('--only') + 1].split(','))
     if '--json' in sys.argv: oj = sys.argv[sys.argv.index('--json') + 1]
+    if '--focus' in sys.argv:
+        q = sys.argv[sys.argv.index('--focus') + 1].split(',')
+        if len(q) == 2:                                   # a flag letter and a radius
+            f_ = [c for l, _, c in L.FLAGS if l == q[0].lower()][0]; FOCUS = (f_[0], f_[1], float(q[1]))
+        else: FOCUS = (float(q[0]), float(q[1]), float(q[2]))
     sys.exit(main(sys.argv[1], only, oj, '--verbose' in sys.argv, '--nav-plan' in sys.argv))

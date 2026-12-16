@@ -16,6 +16,9 @@ usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget]
   pak01 through sky_meshes.mjs, cached in out/sky_cache), how many have LODs / fade / cast sun shadows / are unique geometry (baked or
   non-uniformly scaled: neither is instanced), triangles a player would draw at 7 eye points (5 flags, 2 bases: inside the fog end
   and each prop's fademaxdist) and the shadow casters within 4,000 u of them; always-on particle systems; func_water render pieces.
+  Since 16 Dec (perf track) also LOD-aware: each instance counts the LOD it would draw at that distance (stock LOD chains through
+  lod_stock.mjs, cached in out/sky_cache/*.lods.json; switch distance = threshold x LOD_UNIT, an assumption), at half that distance,
+  and with fade ignored. The LOD0 numbers stay for comparison with earlier passes.
   -> out/render_budget.json. `--budget` runs only this check.
 --plot draws a top-down picture (terrain shade, roads, prop footprints, spawns) of the whole map or a box, to look at.
 Exit code 1 when a check fails.
@@ -91,6 +94,12 @@ def main(path, plot=None, box=None, budget_only=False):
         rows.append(dict(cls=ep.get('classname'), name=ep.get('targetname') or '', model=ep.get('model') or '', o=tuple(c.get('origin')), a=tuple(c.get('angles')),
                          s=tuple(c.get('scales') or (1, 1, 1)), solid=ep.get('solid') or '', msg=ep.get('message') or '', bake=ep.get('bakelighting') or '',
                          bmin=ep.get('box_mins') or '', bmax=ep.get('box_maxs') or ''))
+    # overhaul 3 integration: lod_banyan's LOD'd copies stand exactly where the stock banyans were placed (mv_places swaps the model
+    # name only), so checks 2-4 judge them as the stock tree (trunk disc, world_sites exceptions keyed on the stock path); check 7 still
+    # looks for the copy's own vmdl (r['real'])
+    import lod_banyan
+    canon = {lod_banyan.our_model(m): m for m in lod_banyan.stock_models()}
+    for r in rows: r['real'] = r['model']; r['model'] = canon.get(r['model'], r['model'])
     # ---- 1 contract names
     names = Counter(r['name'] for r in rows if r['name'])
     cls_of = {r['name']: r['cls'] for r in rows if r['name']}
@@ -224,7 +233,7 @@ def main(path, plot=None, box=None, budget_only=False):
     OWN = ('models/mv/', 'models/vehicles/', 'models/player/')
     missing = Counter(); n_own = n_stock = 0; seen_m = set()
     for r in rows:
-        m = r['model']
+        m = r['real']
         if not m or not m.endswith('.vmdl'): continue
         if m.startswith(OWN):
             ok_ = os.path.isfile(os.path.join(OUT, 'addon', m.replace('/', os.sep)))
@@ -310,6 +319,9 @@ short = lambda m: m.split('/')[-1][:-5]
 
 
 def _smd_tris(path):
+    if path.lower().endswith('.dmx'):            # lod_banyan's copies are binary DMX (overhaul 3 integration: an SMD read failed on them)
+        import lod_banyan
+        return sum(len(s['F']) for s in lod_banyan.read_mesh(path)[3])
     n = 0; on = False
     with open(path) as f:
         for l in f:
@@ -343,6 +355,81 @@ def model_info(model):
     return r
 
 
+# LOD-aware drawn triangles (perf track, 16 Dec 2026). A ModelDoc switch_threshold (ours from the vmdl LODGroups, stock from the compiled
+# m_lodGroupSwitchDistances, through lod_stock.mjs) is taken as LOD_UNIT world units per threshold unit: 20 -> 500 u, 60 -> 1,500, 120 ->
+# 3,000, 240 -> 6,000. That is the scale lod_decimate.py's MAX_CELL budget assumes (a cell about a pixel at the switch distance, 2560 x 1440)
+# and what mg_trenchwarfare saw (a threshold-12 LOD1 popped at ~300 u). It is an assumption, not measured in CS2: the budget prints the
+# drawn numbers again at half that distance (LODs switching twice as early) so the spread is visible.
+LOD_UNIT = 25.0
+# (overhaul 3 fix pass) the result must be read against the pessimistic cases too: the docs (docs/creation/models.md) say a threshold scales
+# with screen size, cs2-gotchas row 100 saw thresholds 12-60 all pop at about 300 u, and Valve gives every Aztec plant the same 35.4 whatever
+# its size. So the budget also prints LOD_UNIT x 2 and a screen-size case: each model's switch scaled by its bounding radius over REF_R
+# (a fern's 68 u at 25 u per threshold unit). Calibrate once in CS2 (OVERHAUL_3.md "Open") before calling the perf goal met.
+REF_R = 68.0
+_LODS = {}
+_RAD = {}
+
+
+def model_radius(model):
+    """half the bounds diagonal (stock table, props.json, else the placer's default rules); for the screen-size LOD case"""
+    if model in _RAD: return _RAD[model]
+    global _BND
+    try: _BND
+    except NameError:
+        table, _ = S.bounds_table(os.path.join(OUT, 'props.json'))
+        _BND = placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=os.path.join(OUT, 'addon'), prefix='mv', table=table)
+    try: lo, hi = _BND(model); r = float(np.linalg.norm(np.array(hi, float) - np.array(lo, float)) / 2.0)
+    except Exception: r = REF_R
+    _RAD[model] = max(r, 1.0)
+    return _RAD[model]
+
+
+def model_lods(model):
+    """-> [(switch_threshold, triangles), ...] from LOD0 on; [(0, LOD0)] when the model has one LOD or cannot be read"""
+    if model in _LODS: return _LODS[model]
+    t0 = model_info(model)[0] or 0
+    r = [(0.0, t0)]
+    fn = os.path.join(OUT, 'addon', model.replace('/', os.sep))
+    if model.startswith('models/') and os.path.exists(fn):
+        txt = open(fn, encoding='utf-8', errors='replace').read()
+        meshes = dict(re.findall(r'_class = "RenderMeshFile"\s*name = "([^"]+)"\s*filename = "([^"]+)"', txt))
+        groups = re.findall(r'_class = "LODGroup"\s*mesh_references =\s*\[(.*?)\]\s*switch_threshold = ([\d.]+)', txt, re.S)
+        if len(groups) > 1:
+            r = []
+            for refs, th in groups:
+                n = 0
+                for nm in re.findall(r'mesh_name = "([^"]+)"', refs):
+                    f2 = os.path.join(OUT, 'addon', meshes.get(nm, '').replace('/', os.sep))
+                    if meshes.get(nm) and os.path.exists(f2): n += _smd_tris(f2)
+                r.append((float(th), n))
+    else:
+        f = os.path.join(OUT, 'sky_cache', model.replace('/', '__') + '.lods.json')
+        if os.path.exists(f):
+            j = json.load(open(f))
+            if len(j.get('tris') or []) > 1: r = list(zip([float(v) for v in j['switch']], [int(v) for v in j['tris']]))
+    r.sort()
+    _LODS[model] = r
+    return r
+
+
+def lod_tris(model, dist, unit=LOD_UNIT):
+    """triangles drawn of one instance at these distances (array) with the switch at threshold x unit"""
+    ch = model_lods(model)
+    out = np.full(np.shape(dist), float(ch[0][1]))
+    for th, n in ch[1:]: out = np.where(np.asarray(dist) >= th * unit, float(n), out)
+    return out
+
+
+def sky_total():
+    """the 3D skybox's triangles (sky_review.py budget on the generated skybox vmap; seconds)"""
+    sky = os.path.join(OUT, 'addon', 'maps', 'mg_monsoon_3dskybox.vmap'); js = os.path.join(OUT, 'sky_budget.json')
+    if not os.path.exists(sky): return 0
+    import subprocess
+    r_ = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sky_review.py'), 'budget', sky, '--json', js], capture_output=True, text=True)
+    m_ = re.search(r'TOTAL triangles (\d+)', r_.stdout)
+    return int(m_.group(1)) if m_ else 0
+
+
 def render_budget(d, ents):
     rows = []
     for c in ents:
@@ -359,6 +446,12 @@ def render_budget(d, ents):
         r_ = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sky_meshes.mjs'), os.path.join(OUT, 'sky_cache')] + miss,
                             capture_output=True, text=True)
         if r_.returncode: print('  10 budget: sky_meshes.mjs failed (%s); stock models it could not read count 0' % r_.stderr.strip()[-200:])
+    miss = [m for m in stock if not os.path.exists(os.path.join(OUT, 'sky_cache', m.replace('/', '__') + '.lods.json'))]
+    if miss:
+        import subprocess
+        r_ = subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lod_stock.mjs'), os.path.join(OUT, 'sky_cache')] + miss,
+                            capture_output=True, text=True)
+        if r_.returncode: print('  10 budget: lod_stock.mjs failed (%s); those stock models count at LOD0' % r_.stderr.strip()[-200:])
     tri = np.array([model_info(r['model'])[0] or 0 for r in ps], float)
     lods = np.array([model_info(r['model'])[1] for r in ps])
     unknown = sorted({r['model'] for r in ps if model_info(r['model'])[0] is None})
@@ -369,11 +462,20 @@ def render_budget(d, ents):
     O = np.array([r['o'] for r in ps], float)
     eyes = [(c[0], c[1], float(L.gz(c[0], c[1])) + 64.0) for _, _, c in L.FLAGS] + [(L.CT_BASE[0], L.CT_BASE[1], float(L.gz(*L.CT_BASE)) + 64.0),
                                                                                 (L.T_BASE[0], L.T_BASE[1], float(L.gz(*L.T_BASE)) + 64.0)]
-    drawn = []; shad_near = []
+    drawn = []; shad_near = []; drawn_lod = []; drawn_lod_half = []; drawn_lod_nofade = []; drawn_lod_dbl = []; drawn_lod_rad = []; fam_lod = Counter()
+    models_ = np.array([r['model'] for r in ps])
     for e in eyes:
         dd = np.linalg.norm(O - np.array(e), axis=1)
         vis = (dd < 9000.0) & ((fade <= 0) | (dd < fade))
         drawn.append(float(tri[vis].sum())); shad_near.append(float(tri[vis & shadow & (dd < 4000.0)].sum()))
+        tl = np.zeros(len(ps)); th_ = np.zeros(len(ps)); t2_ = np.zeros(len(ps)); tr_ = np.zeros(len(ps))
+        for m in set(models_):
+            k = models_ == m
+            tl[k] = lod_tris(m, dd[k]); th_[k] = lod_tris(m, dd[k], LOD_UNIT / 2.0); t2_[k] = lod_tris(m, dd[k], LOD_UNIT * 2.0)
+            tr_[k] = lod_tris(m, dd[k], LOD_UNIT * model_radius(m) / REF_R) if len(model_lods(m)) > 1 else tl[k]
+        drawn_lod.append(float(tl[vis].sum())); drawn_lod_half.append(float(th_[vis].sum())); drawn_lod_nofade.append(float(tl[dd < 9000.0].sum()))
+        drawn_lod_dbl.append(float(t2_[vis].sum())); drawn_lod_rad.append(float(tr_[vis].sum()))
+        for r, t in zip(np.array(ps)[vis], tl[vis]): fam_lod[re.sub(r'_0\d$', '', short(r['model']))] += t / len(eyes)
     fam = Counter(); famn = Counter()
     for r, t in zip(ps, tri):
         k = short(r['model']); k = re.sub(r'_0\d$', '', k); fam[k] += t; famn[k] += 1
@@ -389,6 +491,13 @@ def render_budget(d, ents):
                shadow_tris=int(tri[shadow].sum()), faded=int((fade > 0).sum()), faded_tris=int(tri[fade > 0].sum()),
                baked=int(baked.sum()), baked_tris=int(tri[baked].sum()), nonuniform=int(nonuni.sum()), nonuniform_tris=int(tri[nonuni].sum()),
                drawn_tris_avg=int(np.mean(drawn)), drawn_tris_max=int(np.max(drawn)), shadow_tris_near_avg=int(np.mean(shad_near)),
+               drawn_lod_avg=int(np.mean(drawn_lod)), drawn_lod_max=int(np.max(drawn_lod)), drawn_lod_per_eye=[int(v) for v in drawn_lod],
+               drawn_lod_half_avg=int(np.mean(drawn_lod_half)), drawn_lod_half_max=int(np.max(drawn_lod_half)),
+               drawn_lod_nofade_avg=int(np.mean(drawn_lod_nofade)), drawn_lod_nofade_max=int(np.max(drawn_lod_nofade)), lod_unit=LOD_UNIT,
+               drawn_lod_double_avg=int(np.mean(drawn_lod_dbl)), drawn_lod_double_max=int(np.max(drawn_lod_dbl)), drawn_lod_double_per_eye=[int(v) for v in drawn_lod_dbl],
+               drawn_lod_radius_avg=int(np.mean(drawn_lod_rad)), drawn_lod_radius_max=int(np.max(drawn_lod_rad)), drawn_lod_radius_per_eye=[int(v) for v in drawn_lod_rad],
+               ref_r=REF_R, sky_tris=sky_total(),
+               top_drawn_lod=[(k, int(v)) for k, v in fam_lod.most_common(12)],
                particles_on=dict(parts), particles_on_total=int(sum(parts.values())), func_water=nwater, water_pieces=water_pieces,
                top=[(k, famn[k], int(v)) for k, v in fam.most_common(12)], unknown_models=unknown)
     json.dump(res, open(os.path.join(OUT, 'render_budget.json'), 'w'), indent=1)
@@ -398,6 +507,14 @@ def render_budget(d, ents):
                                                                res['faded'], M_(res['faded_tris']), res['baked'], M_(res['baked_tris']), res['nonuniform'], M_(res['nonuniform_tris'])))
     print('    drawn from 7 eye points (flags, bases; fog end 9,000, fade): avg %s, max %s; shadow casters within 4,000 u: avg %s' % (
         M_(res['drawn_tris_avg']), M_(res['drawn_tris_max']), M_(res['shadow_tris_near_avg'])))
+    print('    prop_static triangles in view (no occlusion, no terrain / world meshes, no 3D skybox) with LODs, switch at %g u per threshold unit '
+          '(an assumption): avg %s, max %s; LODs at half that distance: avg %s, max %s; if fade were ignored: avg %s, max %s' % (
+        LOD_UNIT, M_(res['drawn_lod_avg']), M_(res['drawn_lod_max']), M_(res['drawn_lod_half_avg']), M_(res['drawn_lod_half_max']),
+        M_(res['drawn_lod_nofade_avg']), M_(res['drawn_lod_nofade_max'])))
+    print('    pessimistic LOD cases: switch at %g u per unit: avg %s, max %s; screen-size (unit x bounding radius / %g): avg %s, max %s' % (
+        LOD_UNIT * 2, M_(res['drawn_lod_double_avg']), M_(res['drawn_lod_double_max']), REF_R, M_(res['drawn_lod_radius_avg']), M_(res['drawn_lod_radius_max'])))
+    print('    3D skybox (drawn when the sky is in view, one LOD, not in the figures above): %s' % (M_(res['sky_tris']) if res['sky_tris'] else 'not measured (sky_review.py budget failed)'))
+    print('    heaviest drawn with LODs (avg per eye): ' + ', '.join('%s %s' % (k, M_(v)) for k, v in res['top_drawn_lod'][:8]))
     print('    always-on particles: %d (%s); func_water %d, render pieces %d' % (res['particles_on_total'], ', '.join('%s %d' % kv for kv in parts.most_common()), nwater, water_pieces))
     print('    heaviest: ' + ', '.join('%s %d x = %s' % (k, n, M_(v)) for k, n, v in res['top'][:8]))
     if unknown: print('    not counted (unreadable): ' + ', '.join(short(m) for m in unknown[:10]))

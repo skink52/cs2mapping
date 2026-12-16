@@ -254,7 +254,7 @@ def build(d, group, out, T, clone):
                                chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan(0)['f_ch']]),
                    aid=S_.get('aid', {}),
                    mounts=len(S_['mounts']), karst=[dict(x=k['x'], y=k['y'], r=k['r'], top=k['top']) for k in W.karst], waypoints=S_.get('waypoints', []),
-                   landing=S_.get('landing', [])),
+                   landing=S_.get('landing', []), interiors=S_.get('interiors', [])),
               open(os.path.join(os.path.dirname(os.path.abspath(out)), 'world_sites.json'), 'w'))
     print('entities:', ', '.join('%s %d' % kv for kv in sorted(n.items())), '| mounts %d, nav seeds %d, NONAV boxes %d' % (len(S_['mounts']), seeds, len(nonav)))
 
@@ -314,6 +314,9 @@ def nav_play_mask(CX, CY, sites=None):
     for (nm, x, y, z) in (sites or {}).get('waypoints', []):
         if 'waterfall' not in nm: m |= d((x, y)) < NAV_ZONES['waypoint']
     for (x, y) in (sites or {}).get('seeds', []): m |= d((x, y)) < NAV_ZONES['seed']
+    # (overhaul 3 fix pass) every walk-in hut / bunker keeps the nav over its room: a disc of its half diagonal + 3/4 of a nav cell, so
+    # every 128-u cell that overlaps the room has its centre inside (mv_places records them as it places them)
+    for (x, y, r) in (sites or {}).get('interiors', []): m |= d((x, y)) < r + 0.75 * NAV_CELL
     return m
 
 

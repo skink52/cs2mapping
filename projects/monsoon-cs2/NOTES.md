@@ -2,7 +2,81 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (16 Dec 2026 evening: mv-0.9 COMPILED and deployed; not seen in game)
+## Resume here (17 Dec 2026 morning: mv-1.0.1 COMPILED and deployed; not seen in game)
+
+**Compiled.** Deploy 04:57 (295 MB, 1,913 new model files: fitted hulls, banyan LOD copies). Assets OK; all 6 banyan copies compiled
+(`lod_banyan.py --check-compiled` exit 0); panorama xml / 440 css / js OK. Map final: 1,109 compiled, 0 failed, **114 min**
+(was 52): nav grew from 15,562 to **22,331 areas** (the rooms are walkable now), and "Compute Approach areas" alone took 69 min.
+vpk 230,450,429 bytes (06:57). Two benign-looking warnings in the map's phys: "Ignoring invalid hull with 18 vertices: Flat Hull"
+(x2). These are probably two sloped roof clips (`World.roof_clip`) with no thickness; check which with the vmap's clip brushes
+before the next generate. Two huts may then lack a roof clip; a jump inside them is the in-game check.
+Next: Playtest 5 in docs/TESTING_MONSOON.md (LOD calibration walk, rooms, doors, bunker lamp, human Apache pilot + bot gunner).
+The 3D skybox map was not recompiled (its inputs did not change).
+
+## Fix pass (17 Dec 2026: overhaul 3 + fix pass, script mv-1.0.1; generated / simulated)
+
+**What the fix pass did.** A reviewer found 21 problems in the overhaul 3 integration (below). All were checked against the code:
+20 confirmed and fixed, 2 of them only partly. The precise test disproved one of finding 9's spots, and finding 17 changed nothing.
+The props were rebuilt, the banyan copies built again, and the map regenerated once (backup `out/mg_monsoon_pre_ov3_fix.vmap`).
+Every check was run again. The table, the tests and Open are in [docs/OVERHAUL_3.md](docs/OVERHAUL_3.md), "Fix pass". Nothing was
+compiled, deployed or committed.
+- **Perf: the goal is NOT met.** The "met" claim rested on an assumed switch distance. Drawn with LODs: 8.33 / 9.66 M at 25 u per
+  threshold unit (the banyan LODs are now exact and keep more triangles), 9.96 / 11.83 M at 50 u, 10.58 / 12.01 M scaled by size,
+  plus 1.93 M of skybox. check_world 10 prints all of these. lod_banyan copies attributes exactly, audits every LOD (exit 1 on FAIL),
+  and has `--check-compiled` (BUILD.md step 10b).
+- **Collision:** the bunker lamp is up at the ceiling; the hut roof clip follows the roof's slope (no invisible ceiling); hooch_c lost
+  its ladder; the FDC and GP tent are visibly shut; the FDC table sits along the porch; rocket_tripod, quad50_gun and culvert_bunker
+  got fitted hulls; 5 more POCKET_FILL cells. check_play: PADW 16 graph plus a precise 4-u player-box flood; the rooms are targets in
+  check 1 and on check 9's nav list; a head-height, clip-ceiling and sham-plate sweep in the rooms; the snag ring is in the local frame.
+  Final map: check_play clean (12 checks; 0 stuck, 0 unreachable, every room on the nav), hull_fit strict all within limits.
+- **Jungle:** each ground-cover pass has its own random stream now; this regenerate reshuffled the cover once (D's grass within
+  800 u: 54, mv-1.0 59, mv-0.9 67), and it is stable from now on.
+- **AI:** a human Apache pilot gets his bot gunner again (the solo rule only applies while a bot flies it); no gunner is seated on a
+  dead airframe; releases count only gunners who had boarded; mock.mjs asserts all of it. Mock suite 21 / 21 PASS (two harness
+  fixes: review3's leash piece, review2's live round).
+- **Balance:** 240 bots-only rounds over three seed sets: 55 % T (tickets +20 ± 10, about 2 SE); mixed 53 %. Bots' helicopter life
+  median 53-60 s (MISS), flag D 2.2-2.5 changes a round.
+
+**Next:**
+1. Ask skink52: the banyan copies ship decompiled Valve meshes (fine for this private build; for the Workshop accept it or build
+   with `MV_BANYAN_LODS=0`).
+2. At the next generate (optional): a POCKET_FILL cell `[4016, -2848, 4032, -2832, 620]` (a jump-out cell among the east bunker's crates).
+3. Compile per the OVERHAUL_3.md list. First check that no tools game has the addon open, that there is no server lock, and that
+   `lod_banyan.py --check-compiled` passes after the asset compile.
+4. Playtest 5 ([docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md)): the LOD calibration walk first (it decides the perf result),
+   then Playtest 4's list.
+5. Perf, if the calibration says CS2 switches by screen size: a far card LOD for the banyans, LOD1 for D's statues, the skybox
+   banyans.
+
+## Earlier: overhaul 3 integrated (17 Dec 2026, script mv-1.0; generated / simulated, NOT compiled)
+
+**What overhaul 3 is.** Three tracks on what overhaul 2 left open, then one integration pass. Tracker, compile list and the test
+table: [docs/OVERHAUL_3.md](docs/OVERHAUL_3.md). Nothing was compiled, deployed or committed.
+- **Perf (point 11):** our own LOD chain for the 6 stock banyans (`tools/lod_banyan.py`, LOD1 at about 800 u) and hidden faces cut
+  from the 8 sandbag walls. Drawn triangles counted with LODs (check_world 10): avg / max 11.02 / 12.78 M -> 7.77 / 9.06 M (goal met
+  only at the assumed 25 u per unit; the fix pass found it not met, above). [docs/SKYBOX_PERF.md](docs/SKYBOX_PERF.md) "Overhaul 2 perf track".
+- **Collision (point 8):** `tools/hull_fit.py` fits convex hulls to the drawn mesh: 72 models, 0 walk-through, hulls more than 10 u
+  off the drawn mesh 32 models -> 1 (m35, known). 56-u hut doors, enterable bunkers, hut placement rule, sham doors 3 -> 0.
+  [docs/COLLISION.md](docs/COLLISION.md).
+- **Balance:** the one-a-side cause was wrong; the AI Apache crew cost CT its infantry. A bot now flies the Apache alone on the chin
+  gun; an AI gunner leaves a downed helicopter at once. Bots-only T 65 -> 50 % (default 40 seeds; 57 % on `seed0=1001`), mixed 53 % unchanged (60 % on `seed0=1001`). SCRIPT.md "Fix
+  pass 2 balance".
+- **Integration:** walls, log_fallen and supply_crate rebuilt (the last two fitted), banyan copies built, the map regenerated three
+  times (the first two runs' checks found regressions: check tools blind to the banyan copies, the farm huts overlapping, a hut with a
+  25-u step at its door, a 4-6 u lip at the bridge deck, floating rocket crates, a stuck cell, a can in a berm; all fixed in the
+  generator or the checks). Final map (7,918 entities): check_mesh 0 bad, check_world clean, check_play clean (12 checks: sham doors 0, clipping 0,
+  snags 247), hull_fit strict all within limits, mock suite 21 / 21 PASS. The T camp has 2 hooches now (4 in mv-0.9): the others
+  stand on slopes with no walkable doorstep.
+
+**Next:**
+1. Ask skink52: the banyan copies ship decompiled Valve meshes in the addon (fine for this private build; for the Workshop accept it
+   or build with `MV_BANYAN_LODS=0`).
+2. Compile per the OVERHAUL_3.md list (full map compile, the 6 banyans, the walls, every fitted model, the script, the radar). First
+   check that no tools game has the addon open and that there is no server lock.
+3. Playtest 5 ([docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md)), then Playtest 4's list (still unplayed).
+4. Requests outside this folder: neutral `create/` copies of hull_fit / the edge-collapse LOD and the libsync ORIGIN CHANGED items.
+
+## Earlier: mv-0.9 compiled and deployed (16 Dec 2026 evening; not seen in game)
 
 **State.** Overhaul 2 + its fix pass, the 11 class skins and the new presentation were deployed (`deploy_monsoon.py --apply`) and compiled
 16 Dec 20:46-21:42: assets OK, panorama css 440 / xml / js compiled 0 failed, map final 1105 compiled 0 failed in 52 min, nav 15,562

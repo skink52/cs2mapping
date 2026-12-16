@@ -18,7 +18,8 @@ Catalog (tools/gmod_assets.json): {"addons": [{id, title, author, license_note, 
            parts [{mdl, pos [x, y, z]}] (more MDLs of the same object welded on at the offsets the addon's lua gives), ground true (origin kept
            in x/y, lowest point dropped onto z 0), attach {model: [x, y, z]} (where a separate moving part goes, in this model's space),
            matsub_of <name> (a variant of another item: its vmats and PNGs are shared, not written twice),
-           hulls N (N convex hulls, slabs along the longest side, instead of one), dynamic true (a prop the script moves), surface, maxtex,
+           hulls N (N convex hulls, slabs along the longest side, one file each) | "fit" | {"tol": u, "max": n} (convex pieces fitted to
+           the drawn mesh by tools/hull_fit.py: open gaps and insides, no invisible walls), dynamic true (a prop the script moves), surface, maxtex,
            plain_mat (default true: source colour/normal/gloss kept; false runs create/hardsurface_mat.py), extra [raw mdl2cs2 arguments]}]}]}
 
 The conversion itself is create/mdl2cs2.py (bind pose, csgo_complex vmats, one convex hull, LOD1-4 from lod_decimate.py, 4-view preview,
@@ -163,11 +164,12 @@ def smd_points(path):
     return np.array(pts)
 
 
-def write_hulls(vdir, mname, n):
-    """n convex hulls: slabs along the model's longest horizontal side (a fuselage, a truck, a hut row), each the hull of its slab"""
-    import numpy as np, modelio
+def slab_sets(vdir, mname, n):
+    """n point sets: slabs along the model's longest horizontal side (a fuselage, a truck, a hut row); each becomes one convex hull
+    file (hull_fit.write_hulls). None when the model is too small to slice"""
+    import numpy as np
     P = smd_points(os.path.join(vdir, mname + '.smd'))
-    if len(P) < 16: return 1
+    if len(P) < 16: return None
     ax = int(np.argmax((P.max(0) - P.min(0))[:2]))
     edges = np.linspace(P[:, ax].min(), P[:, ax].max(), n + 1)
     sets = []
@@ -178,9 +180,7 @@ def write_hulls(vdir, mname, n):
         if len(pts) > 3000: pts = pts[np.random.RandomState(i).choice(len(pts), 3000, replace=False)]
         if (pts.max(0) - pts.min(0)).min() < 0.5: continue
         sets.append(pts)
-    if len(sets) < 2: return 1
-    modelio.write_hull_smd(os.path.join(vdir, mname + '_hull.smd'), sets)
-    return len(sets)
+    return sets if len(sets) >= 2 else None
 
 
 def smd_tris(path):
@@ -419,14 +419,26 @@ def convert_item(ad, it, force):
         e['pivot'] = p.round(2).tolist(); e['pivot_how'] = how
         post[key] = p
         log('    pivot %s -> %s (%s)' % (mname, e['pivot'], how))
-    # several convex hulls for long bodies
-    n = int(it.get('hulls', 1))
+    # several convex hulls for long bodies. Collision track (16 Dec 2026): "hulls": "fit" fits convex pieces to the drawn mesh
+    # (tools/hull_fit.py: no invisible walls, open gaps, nothing walk-through); "hulls": N slabs now go one per file (N slabs in ONE
+    # SingleHull file compiled to one convex lump)
+    hv = it.get('hulls', 1)
     hull_groups = it.get('hull_groups', ['upper', 'model', 'body'])
-    if n > 1:
+    if hv == 'fit' or isinstance(hv, dict) or int(hv) > 1:
+        if HERE not in sys.path: sys.path.append(HERE)            # after create/: its modelio / lod_decimate stay first
+        import hull_fit
         for key, e in rep['models'].items():
             if key not in hull_groups: continue
             mname = name + ('' if key == 'model' else '_' + key)
-            try: e['hulls'] = write_hulls(vdir, mname, n)
+            vm = os.path.join(ADDON, *e['vmdl'].split('/'))
+            try:
+                if hv == 'fit' or isinstance(hv, dict):
+                    hf = hv if isinstance(hv, dict) else {}
+                    r = hull_fit.fit_model(vm, addon=ADDON, tol=hf.get('tol', hull_fit.TOL), max_hulls=hf.get('max', hull_fit.MAX_HULLS), log=log)
+                    e['hulls'] = r['after']['n'] if r else 1
+                else:
+                    sets = slab_sets(vdir, mname, int(hv))
+                    if sets: e['hulls'] = len(hull_fit.write_hulls(vm, sets, ADDON))
             except Exception as ex: log('    hulls %s failed: %s' % (mname, ex))
     fix_normals(name, rep, vdir)                   # normals that face into the mesh (playtest 1: the Mi-8) and the LODs built on them
     rep['item'] = {k: it[k] for k in it}

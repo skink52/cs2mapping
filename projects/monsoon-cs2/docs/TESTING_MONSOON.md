@@ -7,6 +7,7 @@ skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playte
 **Playtest 3 (overhaul 1, mv-0.8, 16 Dec 2026): start with "Playtest 3 checklist" below; the rest of this page still applies (the
 helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
 **Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
+**Playtest 5 (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026): start with "Playtest 5 checklist" below, then Playtest 4's (still unplayed).**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -20,6 +21,52 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 5 checklist (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026)
+
+What changed and why: [OVERHAUL_3.md](OVERHAUL_3.md) (perf, collision, balance). Before you start: `version` says **mv-1.0.1**; `python tools/lod_banyan.py --check-compiled` exits 0 (all 6 banyan copies compiled); the
+compile list in OVERHAUL_3.md is all compiled (the map is a full compile); the console is logged (`-condebug`). If Playtest 4 has
+not been played yet, do its checklist after this one. Report only what fails.
+
+**1. Performance and the jungle (point 11)**
+- [ ] `cl_showfps 1` at flag B (the bridge) and flag D (the temple), standing and turning a full circle: note the FPS against
+  Playtest 3 / 4.
+- [ ] Stand about 800 u (20 m) from a banyan and walk slowly back and forth past that distance: the trunk and branches must not
+  visibly change (our LOD swap). Wind sway on the leaves looks the same as before; bark is not smeared or stretched.
+- [ ] From the firebase looking over the valley: no tree, bush or low dressing visibly pops in or out while you turn or walk.
+- [ ] **LOD calibration (fix pass, the perf result depends on it):** in Hammer or with `prop_dynamic_create`, stand by a
+  `models/mv/foliage_banyan/hr_aztec_banyan_medium_01` and walk straight back with `cl_showpos 1` (or `!pos`); note the distance at
+  which the trunk swaps (watch the thin branch tips: they lose detail). Do the same with a small prop that has LODs (a sandbag
+  wall `sandbag_w_h3`). Report both distances. Our numbers assume 25 u per switch_threshold unit (the banyan at about 800 u, the wall
+  at its own threshold x 25); if the banyan swaps much farther away (CS2 picks by screen size), the frame draws about 9.3-10.5 M
+  triangles, not 7.8 M (OVERHAUL_3.md Fix pass row 1).
+- [ ] (Hammer, optional) A stock `hr_aztec_banyan_medium_01` and `models/mv/foliage_banyan/hr_aztec_banyan_medium_01` side by side
+  look the same.
+
+**2. Collision (point 8)**
+- [ ] Sandbag walls at the firebase and a gun pit: walk the whole length standing and crouched, look from both sides and from above
+  (the guard tower): no holes, no dark gaps, no see-through bag. Bullets stop on them as before.
+- [ ] Huts near flag A (the farm) and in the village: walk in and out of every open hut at an angle, not only head-on (doors are
+  56 u now). No invisible wall short of a wall, no snag at a door frame. Jump inside each hut: no invisible ceiling (the roof clip
+  now follows the roof's slope). hooch_c has no ladder now (its loft is storage). Bots walk into the village huts (nav). The school is shut on purpose (barred, padlocked).
+- [ ] The bunkers at the firebase: walk in through the open back, stand at the firing slit (you can see out standing), crouch by the
+  bench; nothing snags, the floor is level with the ground outside. Jump under the ceiling lamp: it is up against the ceiling
+  now and your head does not hit it. The FDC's CONEX doors and the GP tent's flap are shut on purpose; the plotting table on the FDC
+  porch leaves a walkway beside it.
+- [ ] Vehicles and wrecks (T-54, M113, M35, Ural, BM-21, C-123 engine, gun tent): rub along their sides and walk under the truck
+  beds: you meet the drawn shape, not a box round it. Lob a grenade at the bridge truss top bracing: it may bounce off the top (known).
+- [ ] Fallen logs and supply crates (the aid crate at each flag): you stand on what is drawn; no invisible step.
+- [ ] The bridge: walk on and off the deck at both ends: no lip you have to hop.
+- [ ] Rocket crates at the T rocket pits: the upper crate sits on the lower one (no gap).
+
+**3. Balance and the AI air war (bots-only server, `!bots 14`, you spectating or alone)**
+- [ ] The CT AI Apache flies with its front seat empty and fires its chin gun at infantry and helicopters (console perf line /
+  stats: `aiPilotGunTicks` above 0).
+- [ ] When an AI helicopter with a door / chin gunner is shot down, the gunner bot leaves the pad and fights on foot or takes a free
+  gun at once; he does not stand at the base for the 60-s respawn.
+- [ ] A human in the Apache's gunner seat is unaffected: the chin gun is the gunner's when the seat is taken. A human **flying**
+  the Apache gets a bot in the front seat (as before mv-1.0; the solo rule is only for a bot pilot or an empty Apache).
+- [ ] Over a few rounds with bots only: does T still win most rounds? (The simulation says about half to 56 %.)
 
 ## Playtest 4 checklist (overhaul 2, mv-0.9, 16 Dec 2026)
 
@@ -378,7 +425,7 @@ Map (world passes 2 and 3, compiled, never looked at):
 - [ ] No ERROR models, no pink materials in the 3D view. Fly over both bases and the five flags.
 - [ ] Double-sided sheets, each from both sides (black speckle or one side missing = fail): the flags on the flag poles,
       parachute silk at the crash site, the big tents, vine curtains, the supply crate tarps.
-- [ ] Terrain under the six firebase bunkers: holes were cut for their floors. No gap you can see through from outside.
+- [ ] Firebase bunkers (since the collision track the floor is on the ground, no terrain cut): no ground showing through the plank floor, no gap at the walls.
 - [ ] The three tunnel mouths (camp, toward the paddies, toward the village): ramp meets ground, no see-through crack, about a 6-unit step.
 - [ ] The Apaches on the firebase pads: standing on the pad, not sunk or floating, not wider than the pad by much. Send a screenshot.
 - [ ] The Mi-8s on the T pads (no nets over them now): rotor and tail rotor props sit on the hubs; wheels on the ground; on pad 2

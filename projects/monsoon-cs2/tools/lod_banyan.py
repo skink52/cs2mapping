@@ -1,0 +1,433 @@
+"""Our own LOD chain for the stock hr_aztec banyans (overhaul 2 point 11, perf track, 16 Dec 2026).
+
+usage: python lod_banyan.py [--addon out/addon] [--src out/banyan_src] [--props out/props.json] [--report out/banyan_lods.json] [names...]
+       python lod_banyan.py --check-compiled [game addon]   (after the asset compile, before the map compile: exit 1 on a missing .vmdl_c)
+       (default: the six banyans mg_monsoon places, mv_stock.BANYAN_L / _M / _S)
+
+Why: the stock banyans have ONE LOD (docs/SKYBOX_PERF.md): 4.6-25 k triangles drawn at any distance, 6.5 M of the 11 M triangles a
+player draws from the flags (check_world 10, LOD-aware). Fading or thinning them opens sightlines or thins the jungle where people
+fight; LODs do neither.
+
+What it makes, per banyan, under models/mv/foliage_banyan/<name>/ (the path holds 'foliage', so mv_places light-probes it like the
+stock model, and 'banyan', so every tree rule still applies):
+- LOD0 = the stock model itself, decompiled by Source 2 Viewer (C:/source2/apps/s2v_cli_*/Source2Viewer-CLI.exe -d): the same
+  vertex data (position, normal, tangent, vertex colour, both UV sets), the same faces, the same stock materials, the same physics
+  mesh (`*_phys.dmx`, surface prop Wood). Nothing is re-authored, so up close the tree is the stock tree.
+- LOD1 (and LOD2 when it saves 20 % more): the leaf cards are kept whole (the stock leaf set is only 1.1-2.5 k triangles and a
+  decimated card breaks up: the blocker named in SKYBOX_PERF.md); only the trunk and branches (85-90 % of the triangles) are
+  decimated, by quadric edge collapse (fast_simplification), to the fewest triangles whose p95 surface deviation stays within about
+  a pixel at the switch distance (2560 x 1440). Every attribute of a new corner is interpolated through the nearest original face
+  that faces the same way (normal, tangent, colour and UV1 clamped to it, UV0 extrapolated as lod_decimate does so tiled bark keeps
+  its scale), then shared per output vertex and LOD0 chart, so each surface stays one piece. (Vertex clustering, lod_decimate's
+  method, was tried first: 51 % of the trunk at 2,500 u against 31 % for edge collapse at 800 u.)
+- switch_threshold 32 / 100 (about 800 / 2,500 u at check_world's LOD_UNIT 25: an assumption, see check_world).
+- out/props.json gets each model's bounds (the stock model's), so placer / check_world / check_play size it like the stock one.
+
+mv_places.World.prop() writes the LOD'd copy in place of the stock banyan when its .vmdl is in the addon (SWAP below); placement,
+footprints, the rotor and roof rules and every random draw still use the stock model, so nothing moves. Without this tool's output
+the map keeps the stock banyans.
+
+Levels: generated (the LOD meshes, their triangle counts and p95 deviation in out/banyan_lods.json). Needs the model compile
+(resourcecompiler), then the in-game check: no pop at 1,000 / 2,500 / 5,000 u, wind sway unchanged, bark not smeared.
+AI-generated (Claude) for skink52.
+"""
+import os, sys, json, glob, re, shutil, subprocess
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dmx
+import mv_stock as S
+
+OUT = os.path.normpath(os.path.join(HERE, '..', 'out'))
+CLI = sorted(glob.glob('C:/source2/apps/s2v_cli_*/Source2Viewer-CLI.exe'))
+PAK = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/pak01_dir.vpk'
+PREFIX = 'models/mv/foliage_banyan/'
+LEAF_KEY = 'leaves'                       # the leaf-card face set's material (hr_ancient_banyan_leaves_01): kept whole
+THRESH = (32.0, 100.0)
+AGG = (5.0, 7.0)
+LOD_UNIT = 25.0                           # world units per threshold unit (check_world.LOD_UNIT)
+PIXEL = 2.0 * np.tan(np.radians(36.87)) / 1440.0    # world units per pixel per unit of distance (CS2 fov 90 at 4:3 -> 73.7 deg vertical)
+TARGET = (0.25, 0.12)               # aim for this share of the trunk's triangles
+MIN_GAIN = 0.8
+COINCIDE = 0.01                     # a LOD1 vertex this close to a LOD0 vertex of its chart keeps that vertex's attributes (fix pass)
+MAX_PX = 4.0                        # (fix pass) no LOD0 trunk vertex more than 4 px off the LOD1 surface at the switch distance
+COL_LIM, NRM_LIM = 0.02, 5.0        # (fix pass) colour / normal drift limits (p95) on LOD1 vertices that coincide with LOD0 ones
+
+
+def stock_models():
+    return S.BANYAN_L + S.BANYAN_M + S.BANYAN_S
+
+
+def our_model(stock):
+    n = stock.split('/')[-1][:-5]
+    return PREFIX + '%s/%s.vmdl' % (n, n)
+
+
+def swap_table(addon=None):
+    """stock banyan -> our LOD'd copy, for the copies whose vmdl is in the addon (mv_places writes these)"""
+    addon = addon or os.environ.get('MV_OUT') or os.path.join(OUT, 'addon')
+    if os.environ.get('MV_BANYAN_LODS', '1') == '0': return {}
+    return {m: our_model(m) for m in stock_models() if os.path.exists(os.path.join(addon, our_model(m)))}
+
+
+# ---------------------------------------------------------------- decompile
+def decompile(stock, src):
+    n = stock.split('/')[-1][:-5]
+    d = os.path.join(src, n)
+    if os.path.exists(os.path.join(d, n + '.vmdl')): return d
+    if not CLI: raise SystemExit('Source2Viewer-CLI.exe not found under C:/source2/apps/s2v_cli_*')
+    os.makedirs(d, exist_ok=True)
+    r = subprocess.run([CLI[-1], '-i', PAK, '-f', stock + '_c', '-d', '-o', d + '/'], capture_output=True, text=True)
+    hits = glob.glob(os.path.join(d, '**', n + '.vmdl'), recursive=True)
+    if not hits: raise SystemExit('decompile failed for %s: %s' % (stock, (r.stdout + r.stderr)[-400:]))
+    for f in glob.glob(os.path.join(os.path.dirname(hits[0]), '*')):         # flatten models/props/... into <src>/<name>/
+        if os.path.dirname(f) != d: shutil.move(f, os.path.join(d, os.path.basename(f)))
+    return d
+
+
+# ---------------------------------------------------------------- mesh io
+ATTRS = ('position$0', 'normal$0', 'texcoord$0', 'tangent$0', 'color$0', 'texcoord$1')
+
+
+def read_mesh(path):
+    D = dmx.DMX.load(path)
+    vd = [e for e in D.elements if e.type == 'DmeVertexData' and e.name == 'bind'][0]
+    V = {}
+    for a in ATTRS:
+        val = vd.get(a)
+        if val is None: continue
+        idx = vd.get(a + 'Indices')
+        arr = np.array(val, float)
+        V[a] = arr[np.array(idx)] if idx is not None else arr
+    sets = []
+    for fs in [e for e in D.elements if e.type == 'DmeFaceSet']:
+        f = np.array(fs.get('faces'))
+        polys, cur = [], []
+        for v in f:
+            if v < 0:
+                for k in range(1, len(cur) - 1): polys.append((cur[0], cur[k], cur[k + 1]))
+                cur = []
+            else: cur.append(v)
+        mat = fs.get('material'); mat = mat.get('mtlName') if hasattr(mat, 'get') else str(mat)
+        sets.append(dict(el=fs, mat=mat, F=np.array(polys, np.int64).reshape(-1, 3)))
+    return D, vd, V, sets
+
+
+def write_mesh(D, vd, V, sets, path):
+    n = len(V['position$0'])
+    for a in ATTRS:
+        if a not in V: continue
+        at = vd.attr(a)
+        at[2] = [tuple(float(x) for x in row) for row in V[a]]
+        vd.set(a + 'Indices', dmx.T_INT + dmx.ARRAY, list(range(n)))
+    for s in sets:
+        fl = []
+        for t in s['F']: fl += [int(t[0]), int(t[1]), int(t[2]), -1]
+        s['el'].set('faces', dmx.T_INT + dmx.ARRAY, fl)
+    D.save(path)
+
+
+# ---------------------------------------------------------------- decimation
+def weld(P):
+    _, first, inv = np.unique(np.round(P, 3), axis=0, return_index=True, return_inverse=True)
+    return P[first], inv.ravel()
+
+
+def charts(F, n):
+    g = coo_matrix((np.ones(F.size), (np.repeat(np.arange(len(F)), 3), F.ravel())), shape=(len(F), n)).tocsr()
+    return connected_components(g @ g.T, directed=False)[1]
+
+
+def transfer(V, F, NP, NF):
+    """attributes for a decimated mesh (NP, NF) from the original (V, F): each new face takes the original face nearest to its centre
+    (and facing the same way) as its source; corners are interpolated through that face (normal / tangent / colour / UV1 clamped to
+    it, UV0 extrapolated so tiled bark keeps its scale), then shared per (new vertex, LOD0 chart)"""
+    from scipy.spatial import cKDTree
+    P = V['position$0']
+    cen = P[F].mean(1); fn0 = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    fn0 /= np.maximum(np.linalg.norm(fn0, axis=1, keepdims=True), 1e-12)
+    ncen = NP[NF].mean(1); fn = np.cross(NP[NF[:, 1]] - NP[NF[:, 0]], NP[NF[:, 2]] - NP[NF[:, 0]])
+    area = np.linalg.norm(fn, axis=1); fnn = fn / np.maximum(area, 1e-12)[:, None]
+    tree = cKDTree(cen); _, cand = tree.query(ncen, k=min(8, len(F)))
+    cand = np.atleast_2d(cand)
+    dots = np.einsum('mkd,md->mk', fn0[cand], fnn)
+    dist = np.linalg.norm(cen[cand] - ncen[:, None], axis=2)
+    score = dist + 50.0 * (dots < 0.3)                             # nearest face that faces the same way
+    idx = cand[np.arange(len(NF)), score.argmin(1)]
+    p0, p1, p2 = P[F[idx, 0]], P[F[idx, 1]], P[F[idx, 2]]
+    e1, e2 = p1 - p0, p2 - p0
+    d11 = (e1 * e1).sum(1); d12 = (e1 * e2).sum(1); d22 = (e2 * e2).sum(1); den = d11 * d22 - d12 * d12
+    den = np.where(np.abs(den) < 1e-12, 1e-12, den)
+    out_P = NP[NF]
+    W = np.zeros((len(NF), 3, 3)); Wc = np.zeros((len(NF), 3, 3))
+    for k in range(3):
+        r = out_P[:, k] - p0; r1 = (r * e1).sum(1); r2 = (r * e2).sum(1)
+        w1 = (d22 * r1 - d12 * r2) / den; w2 = (d11 * r2 - d12 * r1) / den
+        W[:, k] = np.stack([1 - w1 - w2, w1, w2], 1)
+        wc = np.clip(W[:, k], 0, None); Wc[:, k] = wc / np.maximum(wc.sum(1, keepdims=True), 1e-9)
+    CH = charts(F, len(P))[idx]
+    _, key = np.unique(np.stack([NF.ravel(), np.repeat(CH, 3)], 1), axis=0, return_inverse=True); key = key.ravel(); nk = key.max() + 1
+    wa = np.repeat(np.maximum(area, 1e-9), 3)
+    first = np.zeros(nk, np.int64); first[key[::-1]] = np.arange(len(key))[::-1]
+    NV = {'position$0': out_P.reshape(-1, 3)[first]}
+    for a_, arr in V.items():
+        if a_ == 'position$0': continue
+        val = np.einsum('mkj,mjd->mkd', W if a_ == 'texcoord$0' else Wc, arr[F[idx]]).reshape(len(key), -1)
+        s_ = np.zeros((nk, val.shape[1])); sw = np.zeros(nk)
+        np.add.at(s_, key, val * wa[:, None]); np.add.at(sw, key, wa); s_ /= np.maximum(sw, 1e-12)[:, None]
+        if a_ == 'normal$0': s_ /= np.maximum(np.linalg.norm(s_, axis=1, keepdims=True), 1e-12)
+        if a_ == 'tangent$0':
+            s_[:, :3] /= np.maximum(np.linalg.norm(s_[:, :3], axis=1, keepdims=True), 1e-12)
+            s_[:, 3] = np.where(s_[:, 3] < 0, -1.0, 1.0)
+        NV[a_] = s_
+    # (overhaul 3 fix pass) an output vertex that sits where a LOD0 vertex of the same chart sits (edge collapse left it in place) takes
+    # that vertex's attributes unchanged: the area-weighted average above moved colour (the stock wind / AO masks) by p95 0.27 and normals
+    # by p95 29 deg on such vertices of medium_01, so the trunk's tint, lighting and sway changed at the swap
+    vch = np.full(len(P), -1, np.int64); fch = charts(F, len(P)); vch[F.ravel()] = np.repeat(fch, 3)
+    kch = np.zeros(nk, np.int64); kch[key] = np.repeat(CH, 3)
+    tree0 = cKDTree(P); near = tree0.query_ball_point(NV['position$0'], r=COINCIDE)
+    exact = np.full(nk, -1, np.int64)
+    nn_ = NV.get('normal$0'); n0_ = V.get('normal$0')
+    for j, c_ in enumerate(near):
+        if not c_: continue
+        same = [i0 for i0 in c_ if vch[i0] == kch[j]]
+        pool = same or c_                                        # (no copy in this chart: the coincident one that faces the same way)
+        if len(pool) > 1 and nn_ is not None and n0_ is not None: exact[j] = pool[int(np.argmax(n0_[pool] @ nn_[j]))]
+        else: exact[j] = pool[0]
+    hit = exact >= 0
+    for a_, arr in V.items():
+        if a_ == 'position$0': continue
+        NV[a_][hit] = arr[exact[hit]]
+    NFo = key.reshape(-1, 3)
+    dropped = 0
+    if 'normal$0' in NV:                                          # drop faces wound against their own normals (counted and reported)
+        ok = (fnn * NV['normal$0'][NFo].sum(1)).sum(1) > 0
+        dropped = int((~ok).sum()); NFo = NFo[ok]
+    transfer.last = dict(dropped=dropped, faces=int(len(key) // 3), exact=int(hit.sum()), verts=int(nk))
+    return NV, NFo
+
+
+def surface_dev(P0, NP, NF, full=False):
+    """p95 distance from the original vertices to the decimated surface (sampled about every 0.5 u); full: (p95, max, distances)"""
+    from scipy.spatial import cKDTree
+    A, B, C = NP[NF[:, 0]], NP[NF[:, 1]], NP[NF[:, 2]]
+    e = np.maximum(np.linalg.norm(B - A, axis=1), np.maximum(np.linalg.norm(C - B, axis=1), np.linalg.norm(A - C, axis=1)))
+    pts = [A, B, C]
+    for n in np.unique(np.clip(np.ceil(e / 0.5).astype(int), 1, 40)):
+        k = np.nonzero(np.clip(np.ceil(e / 0.5).astype(int), 1, 40) == n)[0]
+        u, v = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing='ij'); ok = (u + v) <= n
+        u = u[ok] / n; v = v[ok] / n
+        pts.append((A[k, None] + (B[k] - A[k])[:, None] * u[None, :, None] + (C[k] - A[k])[:, None] * v[None, :, None]).reshape(-1, 3))
+    d, _ = cKDTree(np.concatenate(pts)).query(P0)
+    if full: return float(np.percentile(d, 95)), float(d.max()), d
+    return float(np.percentile(d, 95))
+
+
+def open_edges(P, F):
+    """edges used by one face only, on the position-welded mesh (UV seams do not count)"""
+    _, wid = weld(P); Fw = wid[F]
+    E = np.sort(np.concatenate([Fw[:, [0, 1]], Fw[:, [1, 2]], Fw[:, [2, 0]]]), axis=1)
+    E = E[E[:, 0] != E[:, 1]]
+    _, c = np.unique(E, axis=0, return_counts=True)
+    return int((c == 1).sum())
+
+
+def coincident_drift(V0, V1):
+    """colour (max channel) and normal (deg) change on LOD1 vertices within COINCIDE of a LOD0 vertex (the nearest one with the closest
+    normal: seam copies share a position)"""
+    from scipy.spatial import cKDTree
+    P0, P1 = V0['position$0'], V1['position$0']
+    near = cKDTree(P0).query_ball_point(P1, r=COINCIDE)
+    dc, dn = [], []
+    for j, c_ in enumerate(near):
+        if not c_: continue
+        c_ = np.array(c_)
+        if 'normal$0' in V0:
+            dots = (V0['normal$0'][c_] * V1['normal$0'][j]).sum(1); i0 = c_[dots.argmax()]
+            dn.append(float(np.degrees(np.arccos(np.clip(dots.max(), -1, 1)))))
+        else: i0 = c_[0]
+        if 'color$0' in V0: dc.append(float(np.abs(V0['color$0'][i0] - V1['color$0'][j]).max()))
+    q = lambda a, f: float(f(a)) if a else 0.0
+    return dict(n=len(dn) or len(dc), col_p95=round(q(dc, lambda a: np.percentile(a, 95)), 4), col_max=round(q(dc, max), 4),
+                nrm_p95=round(q(dn, lambda a: np.percentile(a, 95)), 2), nrm_max=round(q(dn, max), 2))
+
+
+def qem(V, F, budget, floor):
+    """smallest quadric edge-collapse result (fast_simplification) whose p95 surface deviation stays within budget (u), not below
+    floor x the input's triangles. -> (NV, NF, p95) or None when even a 20 % cut breaks the budget"""
+    import fast_simplification as fsimp
+    Pw, wid = weld(V['position$0']); Fw = wid[F]
+    Fw = Fw[(Fw[:, 0] != Fw[:, 1]) & (Fw[:, 1] != Fw[:, 2]) & (Fw[:, 2] != Fw[:, 0])]
+    best = None
+    for agg in AGG:                                                 # 5 stalls near a third on these trunks; 7 goes further but breaks roots sooner
+        lo, hi = floor, 0.8                                         # share of triangles kept
+        for _ in range(9):
+            mid = (lo + hi) / 2.0
+            NP, NFw = fsimp.simplify(Pw.astype(np.float64), Fw.astype(np.int32), target_reduction=1.0 - mid, agg=agg)
+            dev, dmax, _d = surface_dev(Pw, NP, NFw, full=True)
+            # (overhaul 3 fix pass) the max as well as the p95: a spur that vanishes at the swap is a pop (medium_03 lost 19 u of root)
+            if dev <= budget and dmax <= MAX_PX * budget:
+                if best is None or len(NFw) < len(best[1]): best = (NP, NFw, dev)
+                hi = mid
+            else: lo = mid
+            if hi - lo < 0.02: break
+    if best is None: return None
+    NV, NF = transfer(V, F, best[0], best[1])
+    return NV, NF, best[2], dict(transfer.last)
+
+
+def lods_for(V, sets):
+    """-> [(threshold, V', sets', report)] for LOD1.. (the leaf set kept whole, the rest decimated)"""
+    leaf = [s for s in sets if LEAF_KEY in s['mat']]; rest = [s for s in sets if LEAF_KEY not in s['mat']]
+    # every set's own vertices (the stock mesh shares one vertex list across sets)
+    def sub(s):
+        used = np.unique(s['F']); remap = -np.ones(len(V['position$0']), np.int64); remap[used] = np.arange(len(used))
+        return {k: v[used] for k, v in V.items()}, remap[s['F']]
+    out = []; prev = sum(len(s['F']) for s in rest)
+    n0 = prev
+    for t, tg in zip(THRESH, TARGET):
+        budget = t * LOD_UNIT * PIXEL                              # about a pixel at the distance this LOD switches in
+        pieces = []
+        for s in rest:
+            Vs, Fs = sub(s)
+            r = qem(Vs, Fs, budget, tg)
+            if r is None: r = ({k: v for k, v in Vs.items()}, Fs, 0.0, dict(dropped=0, faces=len(Fs), exact=len(Vs['position$0']), verts=len(Vs['position$0'])))
+            pieces.append((s, r, Vs, budget))
+        n = sum(len(r[1]) for _, r, _, _ in pieces)
+        if n > prev * MIN_GAIN:
+            out.append((t, None, None, 'skipped (%d)' % n, None)); continue
+        prev = n
+        # one vertex list: leaf sets' own vertices as they are, then each decimated set
+        NV = {k: [] for k in V}; nsets = []; base = 0
+        for s in leaf:
+            Vs, Fs = sub(s)
+            for k in V: NV[k].append(Vs[k])
+            nsets.append(dict(s, F=Fs + base)); base += len(Vs['position$0'])
+        devs = []; aud = dict(dropped=0, open0=0, open1=0, dev_p95=0.0, dev_max=0.0, over4px=0.0, col_p95=0.0, col_max=0.0, nrm_p95=0.0, nrm_max=0.0, coincident=0)
+        allP0, allNP, allNF = [], [], []; b0 = b1 = 0
+        for s, (Vn, Fn, _dev, tl), Vs, cell in pieces:
+            for k in V: NV[k].append(Vn[k])
+            nsets.append(dict(s, F=Fn + base)); base += len(Vn['position$0'])
+            devs.append(_dev); aud['dropped'] += tl['dropped']
+            Vs0, Fs0 = sub(s)
+            aud['open0'] += open_edges(Vs0['position$0'], Fs0); aud['open1'] += open_edges(Vn['position$0'], Fn)
+            allP0.append(Vs0['position$0']); allNP.append(Vn['position$0']); allNF.append(Fn + b1); b1 += len(Vn['position$0'])
+            cd = coincident_drift(Vs0, Vn)
+            for k_ in ('col', 'nrm'):
+                aud[k_ + '_p95'] = max(aud[k_ + '_p95'], cd[k_ + '_p95']); aud[k_ + '_max'] = max(aud[k_ + '_max'], cd[k_ + '_max'])
+            aud['coincident'] += cd['n']
+        p95_, max_, d_ = surface_dev(np.concatenate(allP0), np.concatenate(allNP), np.concatenate(allNF), full=True)
+        px = t * LOD_UNIT * PIXEL
+        aud.update(dev_p95=round(p95_, 2), dev_max=round(max_, 2), dev_max_px=round(max_ / px, 2), over4px=round(100.0 * float((d_ > 4 * px).mean()), 3))
+        aud['fail'] = [w for w, bad in (('max deviation over %g px' % MAX_PX, max_ > MAX_PX * px + 1e-6), ('open edges grew', aud['open1'] > aud['open0']),
+                                        ('colour drift on kept vertices p95 > %g' % COL_LIM, aud['col_p95'] > COL_LIM), ('normal drift on kept vertices p95 > %g deg' % NRM_LIM, aud['nrm_p95'] > NRM_LIM)) if bad]
+        NV = {k: np.concatenate(v) for k, v in NV.items()}
+        out.append((t, NV, nsets, 'trunk %d -> %d (%.0f %%), budget %.2f u, p95 surface deviation %.2f u, max %.2f u (%.1f px), faces dropped for winding %d, open edges %d -> %d%s'
+                    % (n0, n, 100.0 * n / max(n0, 1), max(p[3] for p in pieces), max(devs), max_, max_ / px, aud['dropped'], aud['open0'], aud['open1'], (', FAIL: ' + '; '.join(aud['fail'])) if aud['fail'] else ''), aud))
+    return out
+
+
+# ---------------------------------------------------------------- vmdl
+def vmdl_text(name, rel, meshes, phys):
+    rmf = ''.join('\t\t\t\t\t{\n\t\t\t\t\t\t_class = "RenderMeshFile"\n\t\t\t\t\t\tname = "%s"\n\t\t\t\t\t\tfilename = "%s/%s.dmx"\n'
+                  '\t\t\t\t\t\timport_scale = 1.0\n\t\t\t\t\t},\n' % (m, rel, m) for m, _ in meshes)
+    grp = ''.join('\t\t\t\t\t{\n\t\t\t\t\t\t_class = "LODGroup"\n\t\t\t\t\t\tmesh_references =\n\t\t\t\t\t\t[\n\t\t\t\t\t\t\t{\n'
+                  '\t\t\t\t\t\t\t\tmesh_name = "%s"\n\t\t\t\t\t\t\t\tcopy_and_simplify = false\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t]\n'
+                  '\t\t\t\t\t\tswitch_threshold = %.1f\n\t\t\t\t\t},\n' % (m, t) for m, t in meshes)
+    ph = ''
+    if phys:
+        ph = ('\t\t\t{\n\t\t\t\t_class = "PhysicsShapeList"\n\t\t\t\tchildren =\n\t\t\t\t[\n\t\t\t\t\t{\n\t\t\t\t\t\t_class = "PhysicsMeshFile"\n'
+              '\t\t\t\t\t\tfilename = "%s/%s"\n\t\t\t\t\t\tparent_bone = ""\n\t\t\t\t\t\tsurface_prop = "%s"\n\t\t\t\t\t\tcollision_tags = ""\n'
+              '\t\t\t\t\t\tname = ""\n\t\t\t\t\t},\n\t\t\t\t]\n\t\t\t},\n') % (rel, phys[0], phys[1])
+    return ('<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:modeldoc29:version{3cec427c-1b0e-4d48-a90a-0436f33a6041} -->\n'
+            '{\n\trootNode =\n\t{\n\t\t_class = "RootNode"\n\t\tchildren =\n\t\t[\n'
+            '\t\t\t{\n\t\t\t\t_class = "RenderMeshList"\n\t\t\t\tchildren =\n\t\t\t\t[\n%s\t\t\t\t]\n\t\t\t},\n'
+            '\t\t\t{\n\t\t\t\t_class = "LODGroupList"\n\t\t\t\tchildren =\n\t\t\t\t[\n%s\t\t\t\t]\n\t\t\t},\n'
+            '%s\t\t]\n\t\tmodel_archetype = "static_prop_model"\n\t\tprimary_associated_entity = "prop_static"\n'
+            '\t\tanim_graph_name = ""\n\t\tbase_model_name = ""\n\t}\n}\n') % (rmf, grp, ph)
+
+
+def build(stock, addon, src, report):
+    name = stock.split('/')[-1][:-5]
+    d = decompile(stock, src)
+    vm = open(os.path.join(d, name + '.vmdl'), encoding='utf-8', errors='replace').read()
+    lod0 = [f for f in glob.glob(os.path.join(d, '*.dmx')) if not f.endswith('_phys.dmx')]
+    assert len(lod0) == 1, 'expected one render mesh for %s: %s' % (name, lod0)
+    phys = [f for f in glob.glob(os.path.join(d, '*_phys.dmx'))]
+    sp = re.findall(r'surface_prop = "([^"]*)"', vm)
+    rel = (PREFIX + name).rstrip('/')
+    dst = os.path.join(addon, rel.replace('/', os.sep)); os.makedirs(dst, exist_ok=True)
+    m0 = name + '_lod0'
+    shutil.copyfile(lod0[0], os.path.join(dst, m0 + '.dmx'))
+    meshes = [(m0, 0.0)]
+    D, vd, V, sets = read_mesh(lod0[0])
+    n0 = sum(len(s['F']) for s in sets)
+    rec = dict(stock=stock, model=our_model(stock), lod0=n0, leaf=sum(len(s['F']) for s in sets if LEAF_KEY in s['mat']), lods=[])
+    for k, (t, NV, nsets, rep, aud) in enumerate(lods_for(V, sets)):
+        if NV is None: rec['lods'].append(dict(threshold=t, note=rep)); continue
+        mname = '%s_lod%d' % (name, len(meshes))
+        D2, vd2, _, sets2 = read_mesh(lod0[0])
+        bym = {s['el'].name: s for s in nsets}
+        for s2 in sets2: s2['F'] = bym[s2['el'].name]['F']
+        write_mesh(D2, vd2, NV, sets2, os.path.join(dst, mname + '.dmx'))
+        tris = sum(len(s['F']) for s in sets2)
+        meshes.append((mname, t))
+        rec['lods'].append(dict(threshold=t, tris=int(tris), note=rep, audit=aud))
+    ph = None
+    if phys:
+        shutil.copyfile(phys[0], os.path.join(dst, name + '_phys.dmx')); ph = (name + '_phys.dmx', sp[0] if sp else 'Wood')
+    open(os.path.join(dst, name + '.vmdl'), 'w', newline='\n').write(vmdl_text(name, rel, meshes, ph))
+    # fix pass: a LOD mesh an earlier run wrote and this one did not (medium_03 kept a stale _lod1.dmx) is removed, so nothing unreferenced ships
+    keep = {m + '.dmx' for m, _ in meshes}
+    for f in glob.glob(os.path.join(dst, name + '_lod*.dmx')):
+        if os.path.basename(f) not in keep: os.remove(f); print('  removed stale %s' % os.path.basename(f))
+    report[name] = rec
+    print('%-28s lod0 %d (leaves %d); %s' % (name, n0, rec['leaf'], '; '.join('t %g: %s' % (l['threshold'], l.get('note')) for l in rec['lods'])))
+    return rec
+
+
+def register_bounds(props, recs):
+    """out/props.json: each copy gets the stock model's bounds (placer.Bounds reads models/mv/* from here)"""
+    pj = json.load(open(props)) if os.path.exists(props) else {}
+    for n, r in recs.items():
+        lo, hi = S.STOCK[r['stock']]
+        pj[r['model'].split('/')[-1][:-5]] = dict(model=r['model'], tris=[r['lod0']] + [l['tris'] for l in r['lods'] if 'tris' in l],
+                                                   mins=list(lo), maxs=list(hi))
+    tmp = props + '.tmp'; json.dump(pj, open(tmp, 'w'), indent=1); os.replace(tmp, props)
+
+
+GAME_ADDON = 'C:/source1/links/game_addons/mg_monsoon'
+
+
+def check_compiled(game=GAME_ADDON):
+    """(overhaul 3 fix pass) the copies are decompiled Valve DMX in our own modeldoc29 vmdl and have never been through resourcecompiler
+    before their first compile. Run after the asset compile (BUILD.md step 10), before the map compile: exit 1 when a copy the map
+    places has no .vmdl_c, so the map is regenerated with MV_BANYAN_LODS=0 instead of compiling against a model that failed."""
+    miss = [our_model(m) for m in stock_models() if not os.path.exists(os.path.join(game, our_model(m) + '_c'))]
+    for m in stock_models(): print('%-60s %s' % (our_model(m), 'MISSING .vmdl_c' if our_model(m) in miss else 'compiled'))
+    if miss: print('%d of %d banyan copies are not compiled: fix the compile, or regenerate the map with MV_BANYAN_LODS=0' % (len(miss), len(stock_models())))
+    return 1 if miss else 0
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if a and a[0] == '--check-compiled': sys.exit(check_compiled(a[1] if len(a) > 1 else GAME_ADDON))
+    def opt(k, d):
+        if k in a: i = a.index(k); v = a[i + 1]; del a[i:i + 2]; return v
+        return d
+    addon = opt('--addon', os.environ.get('MV_OUT') or os.path.join(OUT, 'addon'))
+    src = opt('--src', os.path.join(OUT, 'banyan_src'))
+    props = opt('--props', os.path.join(os.path.dirname(os.path.abspath(addon)), 'props.json'))
+    rep_path = opt('--report', os.path.join(os.path.dirname(os.path.abspath(addon)), 'banyan_lods.json'))
+    todo = [m for m in stock_models() if not a or m.split('/')[-1][:-5] in a]
+    report = {}
+    for m in todo: build(m, addon, src, report)
+    register_bounds(props, report)
+    json.dump(report, open(rep_path, 'w'), indent=1)
+    print('-> %s, %s' % (rep_path, props))
+    bad = ['%s t %g: %s' % (n, l['threshold'], '; '.join(l['audit']['fail'])) for n, r in report.items() for l in r['lods'] if l.get('audit') and l['audit']['fail']]
+    for b in bad: print('FAIL', b)
+    if bad: sys.exit(1)

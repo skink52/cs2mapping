@@ -8,6 +8,9 @@
 //     fwd=<0-1>             share of the mixed set's human deploys made at the front flag (default 0 = always the base, as before; 0.6 = a forward-deploying crowd)
 //     seed0=<n>             first seed (default 101; seeds are seed0 + 7 i): a second seed set to check a tuning on
 //     script=<file>         run that built script (e.g. out/review3/before_review3.js) instead of building src/
+//     raw=<file>            also write every match's JSON result line to that file (one line each), for later analysis
+//     mock=<file>           run that copy of the mock instead of test/mock.mjs (it must sit in test/; name it test/_run*.mjs, which git
+//                           ignores: fix pass 2 used one that split "AI pilot time by state" per side, docs/SCRIPT.md "Fix pass 2 balance")
 // Each worker's mock tag carries this process's pid (overhaul 2: two sim_balance runs at once in one tree, from two sessions, shared the
 // tags _bal_<set><seed>, overwrote each other's test/_run<tag>.mjs and 30 of 40 matches crashed).
 // What is real and what is assumed: helicopters, their guns and rockets, artillery, emplaced guns, AT rockets, flags, tickets and the
@@ -16,6 +19,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -27,7 +31,7 @@ const SRC = ['rifle', 'mg', 'at', 'heligun', 'helirocket', 'arty', 'mount'];
 
 function run(set, seed) {
   return new Promise((resolve) => {
-    const args = [path.join(here, 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : Math.round(N * 22 / 32)), 'tag=_bal_' + set + seed + '_' + process.pid, ...pass];
+    const args = [path.join(here, opt.mock ? path.basename(opt.mock) : 'mock.mjs'), String(N), '1500', 'mode=balance', 'json=1', 'seed=' + seed, 'humans=' + (set === 'bots' ? 0 : Math.round(N * 22 / 32)), 'tag=_bal_' + set + seed + '_' + process.pid, ...pass];
     const ch = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { err += d; });
@@ -44,6 +48,7 @@ const rows = [];
 const verdicts = [];
 for (const set of sets) {
   const res = await pool(Array.from({ length: SEEDS }, (_, i) => () => run(set, +(opt.seed0 || 101) + i * 7)), Math.max(2, Math.min(10, os.cpus().length - 2)));
+  if (opt.raw) fs.appendFileSync(opt.raw, res.map((r) => JSON.stringify(Object.assign({ set }, r))).join('\n') + '\n');
   const bad = res.filter((r) => r.crash || r.errors);
   const ok = res.filter((r) => !r.crash);
   const secs = ok.map((r) => r.secs), wins = { 2: 0, 3: 0, 0: 0 };
@@ -65,6 +70,9 @@ for (const set of sets) {
     'rounds inside 12-20 min': pc(inBand), 'rounds ended by the clock': pc(secs.filter((s) => s >= 1199).length / Math.max(1, secs.length)),
     'T wins : CT wins : draws': wins[2] + ' : ' + wins[3] + ' : ' + wins[0], 'T win rate (decided)': pc(tRate),
     'ticket margin median': q(margin, 0.5),
+    // (fix pass 2) the signed end-of-round ticket difference T - CT and its standard error: a 40-seed win rate moves about 8 points by
+    // chance alone, this mean is the steadier measure of which side a change helps
+    'ticket difference T - CT mean +- s.e.': (() => { const d = ok.map((r) => r.tickets.t - r.tickets.ct), m = mean(d), sd = Math.sqrt(mean(d.map((x) => (x - m) * (x - m)))); return m.toFixed(0) + ' +- ' + (sd / Math.sqrt(Math.max(1, d.length - 1))).toFixed(0); })(),
     'flag changes per round a / b / c / d / e (mean)': ['a', 'b', 'c', 'd', 'e'].map((k) => mean(flagCh[k] || []).toFixed(1)).join(' / '),
     'dead flags (mean under 2 changes, or never taken in 10 % of rounds)': dead.join(' ') || 'none',
     'flag held by T / CT, share of the round a b c d e': ['a', 'b', 'c', 'd', 'e'].map((k) => pc(mean(ok.map((r) => (r.own && r.own[k] ? r.own[k].t : NaN)))) + '/' + pc(mean(ok.map((r) => (r.own && r.own[k] ? r.own[k].ct : NaN))))).join(' '),

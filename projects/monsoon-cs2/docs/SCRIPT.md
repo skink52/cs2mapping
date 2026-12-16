@@ -538,6 +538,64 @@ airframe and a 60 s respawn the single AI pilot is grounded for about a third of
 CT side, whose bots lean on the helicopter for D and E, loses more by it. The two retunes tried did not bring it back. It is left as is:
 the mixed set, the closest to a real server, is in band (53 %), and the rule is skink52's. Playtest 4 decides; the next levers are the
 Apache's numbers against the Mi-8TV's (100 hp / 12 rockets against 160 hp / 40) and `RESPAWN_TEAM`.
+**Superseded by "Fix pass 2 balance" below:** on 80 seeds of a second seed set three helicopters a side gives 64 %, not 53 %; the
+one-a-side rule is not the cause.
+
+### Fix pass 2 balance (17 Dec 2026): the AI Apache, the stranded heli gunner
+
+Simulated only (`test/sim_balance.mjs`, bots set unless noted). 40 seeds move the win rate by about 8 points by chance, so every
+decision below was taken on 80 seeds, and on the new **ticket difference** line (T - CT at the round's end, mean +- standard error),
+which is steadier. Seed set 1 = `seed0=101` (the default), set 2 = `seed0=1001`, set 3 = `seed0=2001`. The per-side diagnostics
+("AI pilot time by state" split by side, helicopter losses by AI state, infantry head-count) came from a scratch copy of the mock run
+with `mock=_run_diag_mock.mjs` (copy it back from `out/scratch_balance/diag_mock.mjs`, outside git); match results were kept with `raw=<file>`. Logs: `out/logs/bt_*.log`, `fix2_bal_*.log`.
+
+| Run (80 seeds unless noted) | set | T win | T - CT tickets |
+|---|---|---|---|
+| as shipped (mv-0.9) | 1 / 2 | 69 % / 65 % | 62 +- 15 / 63 +- 16 |
+| no AI pilots (`cfg.AI.PILOTS=0`) | 2 / 3 | 57 % / 59 % | 22 +- 17 / 24 +- 16 |
+| three helicopters a side (`PER_SIDE=3 RESPAWN=45`) | 2 | 64 % | 39 +- 18 |
+| AI pilot on T only (`cfg.AI.PILOTS_TEAM={"3":0}`, new test lever) | 2 | 56 % | 14 +- 19 |
+| AI pilot on CT only (`PILOTS_TEAM={"2":0}`) | 2 | 69 % | 62 +- 13 |
+| T only, passive (no strafes, no heli gunner) | 2 | 39 % | -42 +- 17 |
+| CT only, passive | 2 | 75 % | 74 +- 14 |
+| Apache 160 hp / Apache 40 rockets + 30 s re-arm / Apache AI RTB at 25 hp | 1 | 69 / 69 / 61 % | 54 / 55 / 45 |
+| stand-off rocket runs + overwatch orbit, both sides / Apache only | 1 | 75 % / 75 % | 71 / 80 |
+| plan `HUB` 1, 2, 4 / `PACE` 0, 1 / `PACE_MAX` 1 | 2 | 71, 71, 71 / 69, 70 / 69 % | 64-74 / 71, 64 / 61 |
+| wave `HOLD_BONUS` 0 / + 2 s catch-up for the bled side / + 4 s | 2 | 66 / 68 / 56 % | 44 / 65 / 26 |
+| AI pilot fires its own gun, both airframes | 2 | 79 % | 93 +- 14 |
+| no AI heli gunner (both) / and `GUNNERS` 1 | 2 | 71 % / 63 % | 58 / 57 |
+| **AI Apache flown alone, chin gun by the pilot, its gunner slot back to the infantry (shipped)** | 1 / 2 | **56 % / 61 %** | **16 +- 15 / 23 +- 16** |
+| the same + 2 s catch-up wave | 1 / 2 | 55 % / 59 % | 30 / 36 |
+
+What it showed:
+- **The one-a-side rule is not the cause** (three a side: 64 %); the overhaul-2 ablation (53 %) was a 40-seed draw.
+- **An AI helicopter costs its side bots on the ground, and the ground fight punishes that hard.** The stand-in infantry fight is a
+  square law: a passive AI helicopter (it flies, it is shot down, it kills nobody) costs its own side about 18 points (T only: 39 %;
+  CT only: 75 %; neither: 57-59 %) for about 0.8 of a bot fewer on the ground on average (pilot plus door / chin gunner, less the time
+  the pilot is on foot while the airframe respawns). The AI Mi-8TV (160 hp, 40 rockets, door gunner) earns that back (T only, flying:
+  56 %, the same as no pilots). The AI Apache (100 hp, 12 rockets, chin gunner) earns a third of it (CT only, flying: 69 %).
+- Survival alone is not it. Losses happen almost all on the way home (state `rtb`, hurt under 50 hp). A stand-off and overwatch
+  doctrine doubled the airframe life, but helped the Mi-8TV more (75 %). Neither 160 hp nor 40 rockets on the Apache alone moved it.
+  The plan levers (`HUB`, `PACE`) do not move it either: the round follows whoever holds B (correlation 0.97 with the ticket
+  difference), and B is 500 u nearer T's front flag than CT's.
+- **The change (behaviour, not a number, AI only):** `CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true }`
+  (04_cfg_heli2.js; `aiK` in 85_ai reads per-airframe AI keys). A bot pilot flies the Apache alone and fires the chin gun himself
+  (`pilotGun`: the chin gun is the pilot's while the gunner seat is empty; same target choice, reaction, bursts and spread as an AI
+  gunner). `CONFIG.AI.GUNNERS` counts a helicopter gun seat, so the side's gunner budget drops by that one slot and the bot stays in
+  the infantry. The AI Mi-8TV keeps its door gunner and does not use its 7° nose gun (with it the AI Mi-8TV is the stronger
+  again: 79 %). A human who takes the Apache's gunner seat stops the AI pilot's chin gun (`pilotGun` returns null).
+- **Bug fixed (the "bot waits at the base" item).** The pilot director was already clean: the longest spell of an AI pilot holding a
+  dead airframe is about 3 s a round, the crash itself. The AI **gunner** was not: a bot whose helicopter had been shot down stayed a
+  heli gunner and stood at the base through the 60 s respawn, a third of his gunner time. He is now let go at once (back to the
+  infantry or a free gun). A seat that cannot be offered yet (airframe down, or on its pad with no pilot) is kept out of the
+  emplaced-gun count, so a gunner boards again when it is back (gunner aboard 10-11 % → 11-12 % of the side's time, idle 5-6 % → 0).
+  On its own this does not move the balance (65 %).
+- **Not adopted** (tried and removed, no effect within noise): a quicker RTB, staying out on the gun when out of rockets,
+  stand-off / overwatch, the catch-up wave. Kept as test levers: `AI.PILOTS_TEAM` (per-side pilot count) and the `aiK` keys.
+- **Final (real mock, default command `node test/sim_balance.mjs 40 32`):** bots **50 %** (20 : 20, tickets 3 +- 22), mixed
+  **53 %** (21 : 19, unchanged to the last digit: the mixed set has no AI roles). Pooled over every bots run of the final code
+  (220 rounds) T wins **56 %**. What is left is the ground at B (no AI pilots at all: 57-59 %, and 55-57 % before overhaul 2). That
+  takes a world change: B or the deploy points at C and E (a request, outside this track).
 
 **Fix pass: other game-side changes.**
 - `applySkin` takes `p.stockModel` again at every spawn that shows a non-skin model, and a team switch clears it: `!uniform` no longer
