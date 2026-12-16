@@ -672,7 +672,7 @@
      "effort": "S"
     },
     {
-     "change": "New check in check_play.py (check 11 'tunnel hull sweep'), and raise BODY1 68 -> 72. Walk every gallery centre line (tunnel_plan samples, every 8 u), ray-cast a 3x3 footprint of a 32x32 hull against the world triangles (tunnel mesh plus timber), and fail on (roof min - floor max) < 76 or a centre-floor slope > 42 deg. This is the same method I used offline: scratchpad an2.py/an3.py in C:/Users/Zachary.HomePc/AppData/Local/Temp/claude/s/522383450665/scratchpad. Optionally reject moves in the walk graph where the target node's s_nz < 0.7.",
+     "change": "New check in check_play.py (check 11 'tunnel hull sweep'), and raise BODY1 68 -> 72. Walk every gallery centre line (tunnel_plan samples, every 8 u), ray-cast a 3x3 footprint of a 32x32 hull against the world triangles (tunnel mesh plus timber), and fail on (roof min - floor max) < 76 or a centre-floor slope > 42 deg. This is the same method I used offline: scratchpad an2.py/an3.py in a session scratchpad (not kept). Optionally reject moves in the walk graph where the target node's s_nz < 0.7.",
      "files": [
       "tools/check_play.py"
      ],
