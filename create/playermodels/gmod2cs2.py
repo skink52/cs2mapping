@@ -2058,8 +2058,8 @@ def _env_share(name, default):
     try: return float(v)
     except ValueError: raise SystemExit('%s=%r: a share (0.8) or 0 / off' % (name, v))
 TORSO_HIT_COVER = _env_share('PM_HIT_COVER', '0.80')
-HIT_COVER_CAP = 1.6         # a capsule's radius grows at most this much over the fitted set (a big prop or coat left on the spine can't blow the box up)
-HIT_COVER_LEN_CAP = 1.4     # ... and then its length (torso capsules lie sideways: longer = wider shoulders / hips)
+HIT_COVER_CAP = 2.5         # (1.6 until skink52 17 Dec 2026: "always reach 80%") a capsule's radius grows at most this much over the fitted set (a big prop or coat left on the spine can't blow the box up)
+HIT_COVER_LEN_CAP = 1.8     # (1.4 until 17 Dec 2026) ... and then its length (torso capsules lie sideways: longer = wider shoulders / hips)
 HIT_COVER_SHIFT = {'head': 6.0, 'chest': 4.0, 'stomach': 4.0}   # u: before growing, a group's capsules may slide this far onto its body
                             # (torso: front / back only; head: front / back and up / down) when that alone raises the cover (Peter Griffin's belly)
 HIT_COVER_REACH = 1.0       # torso body further out than this many radii beyond the fitted torso capsules is clothing or a prop
@@ -2068,6 +2068,11 @@ HIT_COVER_GIVE_UP = 0.5     # a group still this far under the target with both 
                             # crotch cut and HIT_COVER_REACH already take a dress or a coat out; this is the last stop for a prop on a spine bone)
 HIT_COVER_HEAD_LOSS = 0.10  # growth may hide at most this share of the head's first-hit area (front / side, rifle idle / crouch walk)
 HIT_COVER_LIMB_LOSS = 0.20  # ... and take at most this share of the arms' or the legs' first-hit area (a fat pelvis box over the thighs)
+# The guard is OFF by default (skink52 17 Dec 2026: "always reach 80%"): the cover wins, and the head / limb first-hit losses are only
+# measured and reported (hit_cover.first_hit_loss); losses over HIT_COVER_FLAG_HEAD / HIT_COVER_FLAG_LIMB are warned as egregious
+# so they can be checked by hand. PM_HIT_GUARD=1 puts the guard back.
+HIT_COVER_GUARD = os.environ.get('PM_HIT_GUARD', '0') == '1'
+HIT_COVER_FLAG_HEAD, HIT_COVER_FLAG_LIMB = 0.25, 0.40
 HIT_COVER_MIN = 50          # a cover group with fewer interior cells (0.75 u) than this is missing: warned, no hit_cover mark
 HIT_COVER_MARK = 'hit_cover:'    # vmdl header line: the cover was applied, with per capsule the move / factors (fit_hitboxes.py --cover
                             # leaves such a model alone; --force undoes them first, so the caps stay relative to the fitted set)
@@ -2262,8 +2267,16 @@ def torso_cover(txt, t, V, tris, vgroup, target=None):
     cur = list(wc)
     cov = lambda g, cs: float(hitboxes.inside(S[g], hitboxes.covering(cs, g)).mean())
     A0 = hitboxes.hit_areas(wc, gid, t.W, t.parent, t.order)
+    def losses(cs):
+        """{hit group: the largest share of its first-hit area (over the views) this capsule set takes away}"""
+        A = hitboxes.hit_areas(cs, gid, t.W, t.parent, t.order); out = {}
+        for v, a0 in A0.items():
+            for g in ('head', 'arms', 'legs'):
+                if a0.get(g, 0) > 4: out[g] = max(out.get(g, 0.0), 1 - A[v].get(g, 0) / a0[g])
+        return out
     def guard(cs):
-        """None, or the hit group whose first-hit area this capsule set cuts too far"""
+        """None, or the hit group whose first-hit area this capsule set cuts too far (only with HIT_COVER_GUARD)"""
+        if not HIT_COVER_GUARD: return None
         A = hitboxes.hit_areas(cs, gid, t.W, t.parent, t.order)
         for v, a0 in A0.items():
             for g, loss in (('head', HIT_COVER_HEAD_LOSS), ('arms', HIT_COVER_LIMB_LOSS), ('legs', HIT_COVER_LIMB_LOSS)):
@@ -2337,6 +2350,8 @@ def torso_cover(txt, t, V, tris, vgroup, target=None):
     sv = lambda g, cs: round(float(hitboxes.inside(V[vg == g], pad(hitboxes.covering(cs, g))).mean()), 3) if (vg == g).any() else None
     rep['surface_before'] = {g: sv(g, wc) for g in rep['before']}
     rep['surface_after'] = {g: sv(g, cur) for g in rep['after']}
+    L_ = losses(cur); rep['first_hit_loss'] = {g: round(float(x), 3) for g, x in L_.items() if x > 0.005}
+    rep['egregious'] = [g for g, x in L_.items() if x > (HIT_COVER_FLAG_HEAD if g == 'head' else HIT_COVER_FLAG_LIMB)]
     # what a shot from the front / side hits first, CS2's rifle idle and crouch walk: area (u^2) per hit group, before -> after
     A1 = hitboxes.hit_areas(cur, gid, t.W, t.parent, t.order) if ops else A0
     rep['hit_area'] = {v: {g: [round(A0[v].get(g, 0.0)), round(A1[v].get(g, 0.0))] for g in sorted(set(A0[v]) | set(A1[v]))} for v in A0}
@@ -2654,6 +2669,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                    'legs': 'stopped where they would take the legs\' hit area'}.get(why, why)
             log('   WARNING: %s hit boxes hold %.0f%% of the %s volume (target %.0f%%): %s' % (g, 100 * cover['after'][g], g, 100 * TORSO_HIT_COVER, msg))
             warnings.append('%s hit boxes hold %.0f%% of the %s volume (target %.0f%%): %s' % (g, 100 * cover['after'][g], g, 100 * TORSO_HIT_COVER, msg))
+        if cover.get('egregious'):        # the cover won over the first-hit guard (HIT_COVER_GUARD off): flagged for a hand check
+            msg_ = 'EGREGIOUS hit cover: the grown torso takes %s of the first-hit area (check by hand)' % ', '.join('%s %.0f%%' % (g, 100 * cover['first_hit_loss'][g]) for g in cover['egregious'])
+            log('   WARNING: ' + msg_); warnings.append(msg_)
     import hitboxes
     hit = hitboxes.fit(t, V, weights, hitboxes.capsules(txt))
     if shadow_hits:
