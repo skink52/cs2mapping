@@ -1229,6 +1229,16 @@ def jig_settings(chain, r, J=None):
         f = lambda keys, m: [out.__setitem__(x, '%.2f' % (float(out[x]) * m)) for x in keys if x in out]
         f(('yaw_stiffness', 'pitch_stiffness', 'along_stiffness'), t.get('stiff', 1.0)); f(('tip_mass',), t.get('tip', 1.0))
         f(('yaw_damping', 'pitch_damping', 'along_damping'), t.get('damp', 1.0)); f(('angle_limit', 'min_yaw', 'max_yaw', 'min_pitch', 'max_pitch'), t.get('angle', 1.0))
+        if t.get('rigid_frac'):        # the first part of the chain held as modelled ("first 30% of length should be at a 35 degree angle or so backwards", Jinx)
+            up = lambda x: next((y for y in chain if y[0] == x[2]), None) if x[2] is not None else None
+            k_, x = 0, r
+            while up(x) is not None: k_ += 1; x = up(x)
+            n_, y = 0, x
+            while True:
+                y = next((z for z in chain if z[2] == y[0]), None)
+                if y is None: break
+                n_ += 1
+            if k_ < t['rigid_frac'] * (n_ + 1): out = {'jiggle_type': '0', 'length': out.get('length', '10.0'), 'tip_mass': '0.0'}
     return out
 
 
@@ -2129,6 +2139,17 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             gj = getattr(conv, 'gjig', {})
             jig[c] = {'host': host, 'chain': chain, 'size': float(getattr(conv, 'girth', 1.0)),
                       'gmod': {x[0]: gj[conv.names[x[0]]] for x in chain if conv.names[x[0]] in gj}, 'tune': jiggle_tune or {}, 'root_name': conv.names[chain[0][0]]}
+            rb = next((t_.get('rest_back') for k_, t_ in (jiggle_tune or {}).items() if t_.get('rest_back') and (k_ == '*' or re.search(k_, conv.names[chain[0][0]]))), None)
+            if rb:      # catalog jiggle_tune "rest_back": degrees the whole chain is tipped back (up) about its root, joints and skin (Jinx's braids
+                        # hung through her back: "it needs to fall at rest behind her shoulderblades", jiggle review 16 Dec 2026)
+                o = np.asarray(next(x[3] for x in chain if x[2] is None), float); a_ = np.radians(rb)
+                Ry = lambda f_: np.array([[np.cos(a_ * f_), 0, np.sin(a_ * f_)], [0, 1, 0], [-np.sin(a_ * f_), 0, np.cos(a_ * f_)]])
+                chain = [(bi, nm, pb, [float(x) for x in Ry(1.0) @ (np.asarray(pos) - o) + o]) for bi, nm, pb, pos in chain]
+                jig[c]['chain'] = chain
+                V, N = np.array(V, float), np.array(N, float)
+                for i in np.nonzero(ts > 0)[0]:
+                    R_ = Ry(min(1.0, float(ts[i]))); V[i] = R_ @ (V[i] - o) + o; N[i] = R_ @ N[i]
+                log('   . %s: tipped back %g deg' % (conv.names[chain[0][0]], rb))
             hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak|twin', conv.names[chain[0][0]]))
             jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':

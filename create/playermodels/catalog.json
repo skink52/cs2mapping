@@ -10237,11 +10237,12 @@
    "id": 3402225742,
    "title": "[VRChat] Loona - [Playermodel]",
    "author": "Alvaro",
-   "chosen": true,
+   "chosen": false,
    "batch": 9,
    "slug": "loona_vrchat",
    "mdl": "models/alvaroports/loonavrc2024pm.mdl",
-   "name": "Loona - VRChat 2024"
+   "name": "Loona - VRChat 2024",
+   "skip_reason": "jiggle review fix3 16 Dec 2026: unusable (skink52)"
   },
   {
    "id": 1901381017,
@@ -23186,7 +23187,9 @@
     "(?i)braid": {
      "stiff": 1.8,
      "tip": 0.6,
-     "angle": 0.5
+     "angle": 0.5,
+     "rigid_frac": 0.3,
+     "rest_back": 18
     }
    }
   },

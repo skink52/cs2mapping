@@ -187,7 +187,9 @@ def chains(arm, meshes, bones, names, index, parents, deps, fold_rx):
         on_head = pname is not None and any(k in pname for k in ('Head', 'Neck'))
         # a cape's top pieces sit out behind wide shoulders: Darius's R_/L_Cape_1 at 15.3 in were left out and the rest hung loose
         # ("cape appears detached", skink52 16 Dec 2026)
-        cape = bool(re.search(r'(?i)cape|cloak|mantle', bones[r].name))
+        # ... and so do a long tail's segments and a backpack's scrolls (Warwick's Tail2-4 at 43-90 in, Ryze's scrolls: "tail seems to be cut off",
+        # "backpack scrolls are still invisible", jiggle review 16 Dec 2026)
+        cape = bool(re.search(r'(?i)cape|cloak|mantle|tail|scroll', bones[r].name))
         prop = (par < 0 and (hd > 0.23 or lo[2] < -0.025 or (hi[2] < 0.25 and hi[2] - lo[2] < 0.2))) or lo[2] < -0.05 \
             or (not on_arm and not on_head and not cape and hd > 0.38)
         if prop:
