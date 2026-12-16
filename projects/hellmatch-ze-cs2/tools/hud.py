@@ -224,6 +224,7 @@ TOP_DROP = 18   # 15 Dec 2026: the top lines sit two line heights lower, clear o
 rule('.MsgLine', margin_left=px(1, SX), margin_top=px(1 + TOP_DROP, SY))
 rule('.MsgLine.MsgLine2', margin_top=px(10 + TOP_DROP, SY))  # second line for long messages (the script wraps them)
 rule('.CtrLine', horizontal_align='center', margin_top=px(60, SY))
+rule('.CtrLine.CtrLine2', margin_top=px(78, SY))  # second big centre line (the survival victory's top hunter)
 rule('.InfLine1', horizontal_align='right', margin_right=px(2, SX), margin_top=px(10 + TOP_DROP, SY))
 rule('.InfLine2', horizontal_align='right', margin_right=px(2, SX), margin_top=px(19 + TOP_DROP, SY))
 rule('.SpecLine', horizontal_align='center', margin_top=px(158, SY))
@@ -239,6 +240,7 @@ for cls, s in TEXT_SIZES.items():
     rule('.Screen.%s .InfLine1' % cls, transform_origin='100% 0%', transform=sc)
     rule('.Screen.%s .InfLine2' % cls, transform_origin='100% 0%', transform='translatey(%s) %s' % (shift, sc))
     rule('.Screen.%s .CtrLine' % cls, transform_origin='50% 0%', transform=sc)
+    rule('.Screen.%s .CtrLine.CtrLine2' % cls, transform='translatey(%s) %s' % (px(18 * (s - 1), SY), sc))
     rule('.Screen.%s .SpecLine' % cls, transform_origin='50% 100%', transform=sc)
     rule('.Screen.%s .SpecLine.SpecLine2' % cls, transform='translatey(-%s) %s' % (shift, sc) if s >= 1 else 'translatey(%s) %s' % (px(9 * (1 - s), SY), sc))
 rule('.Team', width=px(320, SX), height=px(2, SY))
@@ -250,6 +252,7 @@ screen = P('fdm_screen', 'Screen', [
     line('fdm_msg', 56, 'MsgLine'),
     line('fdm_msgb', 56, 'MsgLine MsgLine2'),
     line('fdm_ctr', 24, 'CtrLine Big'),
+    line('fdm_ctrb', 24, 'CtrLine CtrLine2 Big'),
     line('fdm_inf1_', 32, 'InfLine1'),
     line('fdm_inf2_', 32, 'InfLine2'),
     line('fdm_spec', 32, 'SpecLine'),

@@ -5,8 +5,8 @@
 // player names as the HUD shows them: the HUD font has only A-Z, digits and some punctuation, so other characters
 // are dropped; at most HUD_NAME_MAX characters (Steam names can be 32)
 const HUD_NAME_MAX = 12;
-function hudName(name) {
-  const s = String(name || '').toUpperCase().replace(/[^\x20-\x5f]/g, '').replace(/\s+/g, ' ').trim().slice(0, HUD_NAME_MAX).trim();
+function hudName(name, max) {
+  const s = String(name || '').toUpperCase().replace(/[^\x20-\x5f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max || HUD_NAME_MAX).trim();
   return s || 'PLAYER';
 }
 

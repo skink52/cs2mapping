@@ -92,7 +92,10 @@ function hudReset(slot) {
 }
 
 // an arena result as the HUD shows it (short player name)
+// the centre result; a "\n" puts the rest on the second big line (fdm_ctrb). The survival victory names the top hunter on that
+// line, the name cut to 8 so it fits the 24 big slots (16 Dec 2026: "VICTORY - SKINK52 15 KIL" was cut off on one line)
 function hudResult(r) {
+  if (r.coop && r.won && r.player) return "VICTORY\n" + hudName(r.player.name, 8) + " " + r.player.frags + " KILLS";
   if (r.ze || r.coop) return r.text;
   return r.player && r.team === undefined ? hudName(r.player.name) + " WINS" : r.text;
 }
@@ -339,10 +342,17 @@ function hudPlayer(slot, p, arena, info) {
   if (info) {
     hudText(slot, "fdm_inf1_", 32, info.line1 || "");
     hudText(slot, "fdm_inf2_", 32, info.line2 || "");
-    hudText(slot, "fdm_ctr", 24, info.center || "");
+    hudCenter(slot, info.center);
     hudText(slot, "fdm_spec", 32, info.spec || "");
     hudText(slot, "fdm_spec2_", 40, info.spec2 || "");
   }
+}
+
+// the big centre text: one line, or two when it holds a "\n"
+function hudCenter(slot, center) {
+  const s = center || "", n = s.indexOf("\n");
+  hudText(slot, "fdm_ctr", 24, n < 0 ? s : s.slice(0, n));
+  hudText(slot, "fdm_ctrb", 24, n < 0 ? "" : s.slice(n + 1));
 }
 
 function hudOff(slot) {
@@ -373,7 +383,7 @@ function hudLobby(slot, info) {
   hudOptions(slot);
   hudText(slot, "fdm_inf1_", 32, info.line1 || "");
   hudText(slot, "fdm_inf2_", 32, info.line2 || "");
-  hudText(slot, "fdm_ctr", 24, info.center || "");
+  hudCenter(slot, info.center);
   hudText(slot, "fdm_spec", 32, info.spec || "");
   hudText(slot, "fdm_spec2_", 40, info.spec2 || "");
 }
