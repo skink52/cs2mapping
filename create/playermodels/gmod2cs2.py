@@ -2160,6 +2160,19 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
                 V = np.array(V, float)
                 for i in np.nonzero(ts > 0)[0]: V[i] = V[i] + min(1.0, float(ts[i])) * sh(V[i])
                 log('   . %s: moved back %g u' % (conv.names[chain[0][0]], pb_))
+            pe_ = next((t_.get('push_bones') for k_, t_ in (jiggle_tune or {}).items() if t_.get('push_bones') and (k_ == '*' or re.search(k_, conv.names[chain[0][0]]))), None)
+            if pe_:     # catalog jiggle_tune "push_bones": {"<regex on bone name>": units} more back for some joints of the chain (Jinx's right braid
+                        # still in her right shoulder: "bring right braid maybe 4 more units back", 16 Dec 2026); same ramp from the root
+                o = np.asarray(next(x[3] for x in chain if x[2] is None), float)
+                for rx_, u_ in pe_.items():
+                    sh = lambda P_: np.array([-float(u_) * min(1.0, max(0.0, (o[2] - P_[2]) / 6.0)), 0.0, 0.0])
+                    hit = np.array([bool(re.search(rx_, n)) for n in conv.names])
+                    chain = [(bi, nm, pb, [float(x) for x in (np.asarray(pos) + sh(pos) if hit[bi] else pos)]) for bi, nm, pb, pos in chain]
+                    share = (conv.chain_W * hit[conv.chain_B]).sum(1)
+                    V = np.array(V, float)
+                    for i in np.nonzero(share > 0)[0]: V[i] = V[i] + min(1.0, float(share[i])) * sh(V[i])
+                    log('   . %s: joints matching %s moved back %g u more' % (conv.names[chain[0][0]], rx_, u_))
+                jig[c]['chain'] = chain
             hairy = bool(re.search(r'(?i)hair|pony|braid|bang|fringe|streak|twin', conv.names[chain[0][0]]))
             jig[c]['preset'] = 'tail' if c == 'T' or re.search(r'(?i)tail', conv.names[chain[0][0]]) else 'hair' if hairy else 'cloth'
             if c != 'T':

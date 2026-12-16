@@ -23190,7 +23190,10 @@
      "angle": 0.5,
      "rigid_frac": 0.3,
      "rest_back": 28,
-     "rest_push": 5
+     "rest_push": 5,
+     "push_bones": {
+      "(?i)_r_braid": 4
+     }
     }
    }
   },
