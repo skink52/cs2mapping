@@ -34875,14 +34875,15 @@
    "id": 402359489,
    "title": "Pingu - Player Model",
    "author": "MystFro",
-   "chosen": true,
+   "chosen": false,
    "batch": 17,
    "looked_at": "ws500",
    "slug": "pingu",
    "mdl": "models/player/mystfro/pingu.mdl",
    "name": "Pingu - Player Model",
    "subscribers": 214230,
-   "fun": false
+   "fun": false,
+   "note": "dropped: textures did not come through (all flat), 17 Dec 2026"
   },
   {
    "id": 182758912,
