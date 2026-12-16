@@ -163,7 +163,7 @@ function show(keep){const m=M[i],s=cur(m.slug)||{};if(!keep){location.hash=encod
  const f=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><img loading="lazy" src="pics/'+p+'"></figure>':'';
  const sp=(p,l)=>p?'<figure><figcaption>'+l+'</figcaption><div class="sp" style="background-image:url(pics/'+p+');background-size:'+(SPN*280)+'px 400px"></div></figure>':'';
  const B=m.b||{},gap=m.gap==null?'':' - left arm stretched '+m.gap+' u to reach the gun'+(m.gap>4?' <span class="warn">(check the arm)</span>':'');
- document.getElementById('pics').innerHTML='<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
+ document.getElementById('pics').innerHTML=(BUILDS.some(([k])=>(B[k]||{}).run)?'<h3 class="meta">Physics: stands, runs, stops dead, turns sharply, settles (as in the gallery; skink52 17 Dec 2026: "so i can see if the bones go crazy when velocity changes suddenly")</h3><div id="runs" style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:0 0 12px">'+BUILDS.map(([k,l])=>(B[k]||{}).run?'<figure><figcaption>'+l+'</figcaption><img src="pics/'+B[k].run+'" style="height:340px"></figure>':'').join('')+'</div>':'')+'<div id="anim">'+BUILDS.map(([k,l])=>sp((B[k]||{}).anim,l+(k=='shadow'?gap:''))).join('')+'<div class="meta" style="max-width:200px">CS2 run loop. <button onclick="play(!PL)" id="pb">'+(PL?'Pause':'Play')+'</button><br>Drag a picture sideways to turn all three round (the paused run pose).</div></div>'
  +'<h3 class="meta">First-person hands (rifle, pistol, knife idle)</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).fp,l)).join('')
  +'<h3 class="meta">Crouch, look up, look down, neck from the side and behind</h3>'+BUILDS.map(([k,l])=>f((B[k]||{}).strip,l)).join('')
  +'<div style="max-width:560px">'+f(m.src,'Garry\'s Mod original (the target)')+'</div>'+(m.warn?'<p class="meta">converter notes: '+m.warn+'</p>':'');
@@ -218,10 +218,10 @@ def main():
         b, gap = {}, None
         for d in ('new', 'shadow', 'old'):
             x = {}
-            for kind, ext in (('anim', 'jpg'), ('strip', 'jpg'), ('fp', 'png')):
+            for kind, ext in (('anim', 'jpg'), ('strip', 'jpg'), ('fp', 'png'), ('run', 'gif')):    # run: the physics demo GIF (stand, run, stop dead, turn, settle), as in the gallery
                 p_ = os.path.join(site, d, '%s_%s.%s' % (s, kind, ext))
                 if not os.path.exists(p_): continue
-                n_ = '%s_%s_%s.jpg' % (s, d, kind)
+                n_ = '%s_%s_%s.%s' % (s, d, kind, 'gif' if ext == 'gif' else 'jpg')
                 if ext == 'png': jpg(p_, os.path.join(pics, n_), 1268)
                 else: shutil.copyfile(p_, os.path.join(pics, n_))
                 x[kind] = n_
