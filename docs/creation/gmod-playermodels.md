@@ -6,6 +6,12 @@ CS2 agent template: [models.md, Player models](models.md#player-models).
 
 ## Workflow
 
+**Mode: shadow is the default** (16 Dec 2026, skink52: "shadow is clearly superior"). `pipeline.py` converts every model in mode
+`shadow`, fun ones included: that is the shipped library (1,513 models in slime-mg-models `library-2026-12-16`). Until then each run
+script had to set `PM_MODE=shadow`, and a run without it quietly fell back to `own`. The catalog's per-item `"mode"` keys
+(`ownarms`, `ownall`, `warp`) are the pre-shadow history: they apply only with `PM_MODE=catalog`. `PM_MODE=<mode>` still forces one
+mode for a trial run.
+
 ```
 SteamCMD (anonymous)          fetch.py            pick in catalog.json          pipeline.py --compile
 workshop_download_item 4000 -> .gma/.bin -> extract -> scan: every .mdl ->  slug + mdl  -> convert -> previews -> resourcecompiler -> report

@@ -1,6 +1,7 @@
 """Batch: every chosen catalog item -> downloaded, extracted, converted to a CS2 player model, previewed, compiled, reported.
 
-env: PM_OUT (content addon), PM_TAG (reports_<tag>/, preview_<tag>/), PM_MODE (every item in this mode, e.g. warp: a trial run)
+env: PM_OUT (content addon), PM_TAG (reports_<tag>/, preview_<tag>/), PM_MODE (every item in this mode; default shadow;
+     PM_MODE=catalog uses each item's old "mode" key, else 'own' / 'rigid' for fun)
 usage: python3 -I pipeline.py <catalog.json> [--only slug,slug] [--batch=N] [--no-download] [--no-preview] [--compile] [--rc <exe>]
                               [--jobs N] [--timeout S]
 
@@ -8,10 +9,10 @@ Writes (paths from the catalog's "paths" block):
   <out>/models/player/gmod/<slug>/...      the content addon (compile it with --compile, Hammer or ModelDoc)
   <work>/preview/<slug>_{source,bind,posed}.png and contact_sheet.png
   <work>/reports/<slug>.json and summary.md  (sizes, scale, materials, missing textures, compile result)
-Mode per model: the catalog's "mode", else 'own' (the model's own leg joints; arms, torso and head on CS2's), or 'rigid' for
-"fun": true models (cartoon feet came out wrong with own legs; skink52's in-game check, 6 Nov 2026).
-'gmod' (15 Dec 2026, under test): every joint the model's own and the shoulders as modelled; changed models go through review.py
-before the library is repackaged.
+Mode: 'shadow' for every model, fun ones included (default from 16 Dec 2026, skink52: shadow is the shipped build, 1,513 models;
+before that each run script had to set PM_MODE=shadow, and a run without it fell back to 'own'). The catalog's per-item "mode"
+keys (ownarms/ownall/warp) are the pre-shadow history and only apply with PM_MODE=catalog: then the item's "mode", else 'own'
+(own leg joints; arms, torso and head on CS2's), or 'rigid' for "fun": true models (6 Nov 2026 in-game check).
 Every converted vmdl gets the stock agent's ragdoll body markup (ragdoll_fix.py; without it the body flies off on death).
 Prints one progress line per step; each model is independent (a failure is reported and the batch carries on).
 --jobs N: N models at once, each in its own process (the converter is single-threaded: a 6-core PC ran 6 at ~60% CPU, 3-4x faster),
@@ -30,6 +31,12 @@ RC_DEFAULT = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Glob
 
 RAGDOLL = None          # stock agent body / joint values, read once from the installed game (ragdoll_fix.stock_values)
 
+
+
+def item_mode(it):
+    """shadow unless PM_MODE says otherwise; PM_MODE=catalog = the old per-item choice (the item's "mode", else own / rigid for fun)"""
+    m = os.environ.get('PM_MODE') or 'shadow'
+    return (it.get('mode') or ('rigid' if it.get('fun') else 'own')) if m == 'catalog' else m
 
 def compile_vmdl(rc, path, log_path):
     t = time.time()
@@ -126,7 +133,7 @@ def main():
             print('   converting %s' % it['mdl'], flush=True)
             r = gmod2cs2.convert(os.path.join(root, *it['mdl'].split('/')), slug, roots, tpl, p['out'], it.get('skin', 0),
                                  it.get('bodygroups'), it.get('maxtex', 2048), prev, log=lambda s: print(s, flush=True),
-                                 mode=os.environ.get('PM_MODE') or it.get('mode') or ('rigid' if it.get('fun') else 'own'), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()), head_yaw=float(it.get('head_yaw', 0.0)), swing_ok=it.get('swing', True), jiggle_ok=it.get('jiggle', True), jiggle_tune=it.get('jiggle_tune'), trim_ok=it.get('trim', True), head_pitch=float(it.get('head_pitch', 0.0)))
+                                 mode=item_mode(it), scale=it.get('scale'), drop=() if it.get('fbx') else it.get('drop_materials', ()), head_yaw=float(it.get('head_yaw', 0.0)), swing_ok=it.get('swing', True), jiggle_ok=it.get('jiggle', True), jiggle_tune=it.get('jiggle_tune'), trim_ok=it.get('trim', True), head_pitch=float(it.get('head_pitch', 0.0)))
             rep.update(r)
             # stock agent ragdoll mass / damping / joint friction (ragdoll_fix.py): without it the body flies across the room on death
             global RAGDOLL
