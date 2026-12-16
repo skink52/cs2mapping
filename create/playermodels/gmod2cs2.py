@@ -1987,7 +1987,7 @@ def hit_floor(txt, stock_txt):
     return grown(hi), round(hi, 3)
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None):
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None, trim_ok=True, head_pitch=0.0):
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -2025,6 +2025,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             v = np.nonzero(lab == L)[0]
             if hd[v].mean() > ISLAND_OUT and all(weights[i] and weights[i][0][0].startswith(torso) for i in v): under[v] = True
         under &= ~(np.asarray(swing) > 0)          # Pur's tail segments are loose pieces far out: still the tail
+    if not trim_ok: under[:] = False      # catalog "trim": false (Warwick's paws were left out as under the floor; jiggle review 16 Dec 2026)
     if under.any():
         kept, gone = [], 0
         for me in meshes:
@@ -2187,6 +2188,13 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         for i in np.nonzero(hw > 0)[0]:
             a_ = np.radians(head_yaw) * hw[i]; c_, s_ = np.cos(a_), np.sin(a_); Rz = np.array([[c_, -s_, 0], [s_, c_, 0], [0, 0, 1]])
             V[i] = Rz @ (V[i] - o) + o; N[i] = Rz @ N[i]
+    if head_pitch:        # catalog "head_pitch": degrees the head's skin is tipped forward (down) about the head joint (Volibear: "tilt the head down slightly", 16 Dec 2026)
+        V, N = np.array(V, float), np.array(N, float)
+        hw = np.array([sum(w for j, w in ws if j.lower().startswith('head')) for ws in weights])
+        o = t.W['head_0'][1]
+        for i in np.nonzero(hw > 0)[0]:
+            a_ = np.radians(head_pitch) * hw[i]; c_, s_ = np.cos(a_), np.sin(a_); Ry = np.array([[c_, 0, s_], [0, 1, 0], [-s_, 0, c_]])
+            V[i] = Ry @ (V[i] - o) + o; N[i] = Ry @ N[i]
     sh_order = shadow_joints(t, weights) if shadow else None
     sets, flipped = write_dmx(t.body, os.path.join(d, slug + '_body.dmx'), 'gmod_%s_body' % slug, V, N, UV, mats, sets, weights,
                               joints=t.W if mode in ('own', 'ownall', 'ownarms', 'gmod') and not shadow else None,

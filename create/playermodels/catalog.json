@@ -18379,7 +18379,11 @@
    "fbx": "C:/source1/playermodels/league of legends/locke.glb",
    "url": "https://modelviewer.lol/model-viewer?id=805000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "drop_materials": [
+    "Case"
+   ],
+   "drop_bones": "^Case"
   },
   {
    "id": 0,
@@ -19424,7 +19428,8 @@
    "fbx": "C:/source1/playermodels/league of legends/volibear.glb",
    "url": "https://modelviewer.lol/model-viewer?id=106000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "head_pitch": 12.0
   },
   {
    "id": 0,
@@ -19438,7 +19443,8 @@
    "fbx": "C:/source1/playermodels/league of legends/warwick.glb",
    "url": "https://modelviewer.lol/model-viewer?id=19000",
    "note": "League of Legends model: private testing only",
-   "drop_weapons": true
+   "drop_weapons": true,
+   "trim": false
   },
   {
    "id": 0,

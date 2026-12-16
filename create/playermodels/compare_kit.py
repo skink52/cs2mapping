@@ -177,7 +177,7 @@ def main():
     work = fetch.paths(cat)['work']
     only = set(opt('--slugs').split(',')) if opt('--slugs') else None
     if only and tag in ('fix2', 'fix3'):          # only models with a multi-joint jiggle chain need a look (skink52 16 Dec 2026: "doesnt need the simple
-        only = {s for s in only if multi_jiggle(s)}       # only 1 or a few jiggle bones manually reviewed, just multi bones")
+        only = {s for s in only if multi_jiggle(s)} | set((opt('--also') or '').split(',')) - {''}   # --also: on the page whatever their jiggle (non-jiggle redos)       # only 1 or a few jiggle bones manually reviewed, just multi bones")
     site, prev = opt('--site') or os.path.join(work, 'compare', 'site'), os.path.join(work, 'preview')   # --site: another <build> root (a re-review)
     pics = os.path.join(out, 'pics'); os.makedirs(pics, exist_ok=True)
     models = []
