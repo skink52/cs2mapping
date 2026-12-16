@@ -2718,7 +2718,9 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         Wp = t.preview_pose()
         Q = np.zeros_like(V)
         for i, w in enumerate(weights):
-            tot = sum(x for _, x in w) or 1
+            w = [(j, x) for j, x in w if j in t.W and j in Wp]       # the model's own extra joints (its jig_ bones): not in the preview pose
+            tot = sum(x for _, x in w)
+            if not tot: Q[i] = V[i]; continue
             for j, x in w:
                 Rb, tb = t.W[j]; Rp, tp_ = Wp[j]
                 Q[i] += x / tot * (Rp @ (Rb.T @ (V[i] - tb)) + tp_)

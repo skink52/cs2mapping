@@ -57,7 +57,9 @@ def skin(V, weights, S):
     Q = np.zeros_like(V)
     Vh = np.hstack([V, np.ones((len(V), 1))])
     for i, w in enumerate(weights):
-        tot = sum(x for _, x in w) or 1
+        w = [(j, x) for j, x in w if j in S]     # jiggle chains' internal 'jig_' joints aren't posed here: their skin follows its other joints
+        tot = sum(x for _, x in w)
+        if not tot: Q[i] = V[i]; continue
         for j, x in w:
             Q[i] += x / tot * (S[j] @ Vh[i])[:3]
     return Q
