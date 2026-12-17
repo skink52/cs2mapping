@@ -38,3 +38,20 @@ Baymax's chest). "caps": the radius (x2.5) or length (x1.8) limit was reached.
 | ralseideltarune | 80% | 74% | 95% | chest (air) |
 | scott | 88% | 71% | 96% | chest (air) |
 | warhammer2player | 95% | 77% | 99% | chest (air) |
+
+## Batches 18 and 19 (18 Dec 2026, converted with the same rules)
+
+993 models (975 Workshop picks less 1 dropped in review, plus 18 Fortnite exports): 600 at 95% or more, 383 at 80% or more, 10 short:
+
+| model | head | chest | stomach |
+|---|---|---|---|
+| satan_pm | 95% | 68% | 96% |
+| bloody | 100% | 77% | 95% |
+| derp | - | - | 71% |
+| chimera2 | 95% | 45% | 95% |
+| danboard | - | - | 76% |
+| enderman_pm | 95% | 71% | 100% |
+| beeg_yoshi | 62% | 85% | 95% |
+| chaos_lord | 96% | 74% | 97% |
+| rgdy_ann1977_pm | 82% | 42% | 80% |
+| terence | 95% | 74% | 95% |
