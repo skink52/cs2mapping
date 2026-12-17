@@ -189,6 +189,40 @@ def solid_cells(V, tris, lo, hi, step=0.75):
     return C[(votes >= 4) | (hits == 6)]
 
 
+class BodyField:
+    """the whole mesh as a solid on a `step` grid over lo..hi (solid_cells), with each cell's distance outside the body (0 inside): how far
+    a grown hit box sticks out into the air (overshoot). Points off the grid count as far outside."""
+    def __init__(self, V, tris, lo, hi, step=0.75):
+        from scipy.ndimage import distance_transform_edt
+        V = np.asarray(V, float)
+        self.lo = np.asarray(lo, float) + 1e-3 * np.array([np.pi, np.e, np.sqrt(2)]); self.step = step
+        self.n = np.array([max(1, int(np.ceil((hi[a] - lo[a]) / step))) for a in range(3)])
+        C = solid_cells(V, tris, lo, hi, step)
+        solid = np.zeros(self.n, bool)
+        if len(C):
+            I = np.clip(np.floor((C - self.lo) / step).astype(int), 0, self.n - 1); solid[I[:, 0], I[:, 1], I[:, 2]] = True
+        self.solid = solid
+        self.out = distance_transform_edt(~solid) * step if solid.any() else np.full(self.n, 1e9)
+
+    def outside(self, P):
+        I = np.floor((np.asarray(P, float) - self.lo) / self.step).astype(int)
+        ok = np.all((I >= 0) & (I < self.n), axis=1)
+        d = np.full(len(P), 1e9); d[ok] = self.out[I[ok, 0], I[ok, 1], I[ok, 2]]
+        return d
+
+    def overshoot(self, wc, q=99.0):
+        """how far (u) the capsules wc reach out of the body: the q-th percentile of the outside distance over grid points inside them
+        (a percentile: a seam or a hole in the mesh leaves a stray outside cell)"""
+        best = 0.0
+        for _, _, a, b, r in wc:
+            lo = np.minimum(a, b) - r; hi = np.maximum(a, b) + r
+            ax = [np.arange(lo[k], hi[k] + 1e-6, self.step) for k in range(3)]
+            P = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+            P = P[seg_dist(P, a, b) <= r]
+            if len(P): best = max(best, float(np.percentile(self.outside(P), q)))
+        return best
+
+
 def body_samples(V, tris, vgroup, step=0.75, keep=None):
     """{group: interior points} for head / chest / stomach: the cells inside the whole mesh (solid_cells, over the core body's box)
     labelled by their nearest vertex: a cell belongs to a group when the skin nearest to it is that group's core body (vgroup: per vertex
@@ -284,6 +318,20 @@ def _cached_poses():
     except BaseException as ex:          # no game install / pak: the guard falls back to the bind pose
         print('   (hit areas: CS2 poses unavailable, bind pose only: %r)' % ex, flush=True); _POSES = []
     return _POSES
+
+
+def all_poses():
+    """every CS2 pose cs2view reads (rifle idle, crouch walk, in air, look up / down and the run loop's frames), for fitting attachments;
+    [] when the game's clips can't be read"""
+    global _ALL_POSES
+    try: return _ALL_POSES
+    except NameError: pass
+    try:
+        import cs2view
+        still, run = cs2view.load_poses(run=True); _ALL_POSES = still + [('run %d' % k, p) for k, p in enumerate(run)]
+    except BaseException as ex:
+        print('   (CS2 poses unavailable: %r)' % ex, flush=True); _ALL_POSES = []
+    return _ALL_POSES
 
 
 SHOT_YAWS = {'front': 200.0, 'side': 110.0, 'back': 20.0}     # camera yaws of cs2view.VIEWS (clip space): the shot travels from the camera

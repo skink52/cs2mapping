@@ -2060,8 +2060,14 @@ def _env_share(name, default):
 TORSO_HIT_COVER = _env_share('PM_HIT_COVER', '0.80')
 HIT_COVER_CAP = 2.5         # (1.6 until skink52 17 Dec 2026: "always reach 80%") a capsule's radius grows at most this much over the fitted set (a big prop or coat left on the spine can't blow the box up)
 HIT_COVER_LEN_CAP = 1.8     # (1.4 until 17 Dec 2026) ... and then its length (torso capsules lie sideways: longer = wider shoulders / hips)
-HIT_COVER_SHIFT = {'head': 6.0, 'chest': 4.0, 'stomach': 4.0}   # u: before growing, a group's capsules may slide this far onto its body
-                            # (torso: front / back only; head: front / back and up / down) when that alone raises the cover (Peter Griffin's belly)
+HIT_COVER_SHIFT = {'head': 6.0, 'chest': 4.0, 'stomach': 4.0}   # u: a group's capsules may slide this far (front / back and up / down) onto
+                            # its body, to reach the cover with less growth (Peter Griffin's belly)
+HIT_COVER_SHIFT_STEP = 1.0  # u: the slide grid
+HIT_COVER_AIM = _env_share('PM_HIT_AIM', '0.95')   # skink52 17 Dec 2026: aim for 95% inside the air bound, TORSO_HIT_COVER (80%) is the floor
+HIT_COVER_AIR_STEPS = (1.5, 2.0, 3.0)   # under the floor: the air bound loosens by these factors, in turn, until the floor is reached
+HIT_COVER_AIR = 1.5         # u (scaled with the head height): a grown capsule may reach this far out of the body (or as far as the fitted one
+                            # did); skink52 17 Dec 2026 in game: Scott's chest box stood out of his back, Baymax's rose over his shoulders
+HIT_COVER_HEAD_TAKE = 0.05  # the torso capsules may take at most this much more of the head's volume than the fitted set did
 HIT_COVER_REACH = 1.0       # torso body further out than this many radii beyond the fitted torso capsules is clothing or a prop
                             # (a ball gown, a coat's flare, a pack): left out of the measure (the caps could never reach it anyway)
 HIT_COVER_GIVE_UP = 0.5     # a group still this far under the target with both caps (under 30%) is mostly not body: not grown (the
@@ -2229,6 +2235,86 @@ def apply_cover_ops(txt, ops, undo=False):
     return re.sub(r'_class = "HitboxCapsule".*?\}', fix, txt, flags=re.S) if ops else txt
 
 
+HOME_MARK = 'hitbox_home:'      # vmdl header line: the shadow capsules were moved from the gm_ / gmL_ joints onto CS2's (rehome_hitboxes)
+
+
+def rehome_hitboxes(txt, t, back=None, poses=None):
+    """shadow models: move every capsule hung off a gm_ / gmL_ joint onto a CS2 joint, which the server animates. In game (skink52
+    17 Dec 2026, sv_showhitregistration) the server's hitboxes on the gm_ joints sat off the visible body (leaning back, leg shots missed)
+    while a stock agent's were exact: the server doesn't pose the constraint-driven gm_ joints as the client does.
+    A box carried rigidly by its own CS2 joint drifts off a body with other proportions as the joint turns (Gru's and Oogie Boogie's limb
+    boxes swung out in front: the shoulder's offset from a stock agent's turned with the arm), so each capsule takes the joint (its own,
+    its parent or grandparent) and the offset that keep its ends nearest the visible body (hitboxes.pose_world) over CS2's poses
+    (hitboxes.all_poses) and the bind pose, least squares (the joint with the least RMS miss). Radius unchanged.
+    Returns (txt, {capsule: [gm_ parent, point0, point1, RMS miss, worst miss]}).
+    back: that map, to put the capsules back on their gm_ joints exactly."""
+    import hitboxes
+    if poses is None: poses = hitboxes.all_poses()
+    def visible(P):
+        """{joint: (R, position)} of the gm_ chain in pose P (CS2 joints' world turns and positions): as the shadow rig builds it,
+        gm_pelvis hangs off CS2's pelvis at its bind offset, every gm_ joint copies its CS2 joint's turn (orient constraint) and sits
+        at the model's own offset from its gm_ parent"""
+        out = {}
+        for j in t.order:
+            Rb, tb = t.W[j]; p = t.parent.get(j)
+            if j not in t.stock.W: continue
+            turn = (P[j][0] @ t.stock.W[j][0].T) if j in P else None
+            if p in out:
+                Rp, Pp = out[p]; Rbp, tbp = t.W[p]
+                R = (turn @ Rb) if turn is not None else Rp @ Rbp.T @ Rb
+                out[j] = (R, Pp + Rp @ Rbp.T @ (tb - tbp))
+            elif j == 'pelvis' and j in P:
+                Rs, ts = t.stock.W[j]; Rc, pc = P[j]
+                out[j] = (turn @ Rb, pc + Rc @ Rs.T @ (tb - ts))
+        return out
+    S = [visible(P) for _, P in poses] if back is None else []
+    out = {}
+    def one(mo):
+        blk = mo.group(0)
+        n = re.search(r'name\s*=\s*"([^"]+)"', blk).group(1)
+        pb = re.search(r'parent_bone\s*=\s*"([^"]+)"', blk).group(1)
+        pts = [np.array([float(x) for x in v.split(',')]) for v in re.findall(r'point[01]\s*=\s*\[([^\]]+)\]', blk)]
+        if back is not None:
+            if n not in back: return blk
+            if isinstance(back[n], str):        # the first rehome (17 Dec 2026 test models): the box kept its own joint, bind-exact
+                new = back[n]; (R0, o0), (R1, o1) = t.stock.W[pb], t.W[pb]
+                q = [R1.T @ (R0 @ v + o0 - o1) for v in pts]
+            else: new, q = back[n][0], [np.array(back[n][1]), np.array(back[n][2])]
+        else:
+            pre = next((x for x in (LEFT_PREFIX, SHADOW) if pb.startswith(x)), None)
+            if pre is None: return blk
+            j = pb[len(pre):]
+            if j not in t.W or j not in t.stock.W: return blk
+            R0, o0 = t.W[j]; X = [R0 @ v + o0 for v in pts]          # bind world
+            cands = [j]
+            while len(cands) < 3 and t.parent.get(cands[-1]) in t.stock.W: cands.append(t.parent[cands[-1]])
+            best = None
+            for k in cands:
+                Rs, os_ = t.stock.W[k]
+                frames = [(Rs, os_, X)]
+                for (_, P), Sv in zip(poses, S):
+                    if k not in P or j not in Sv: continue
+                    Rv, pv = Sv[j]; frames.append((P[k][0], P[k][1], [Rv @ R0.T @ (x - o0) + pv for x in X]))
+                q = [np.mean([R.T @ (xs[e] - o) for R, o, xs in frames], axis=0) for e in (0, 1)]
+                d = np.array([float(np.linalg.norm(R @ q[e] + o - xs[e])) for R, o, xs in frames for e in (0, 1)])
+                rms = float(np.sqrt((d * d).mean()))
+                if best is None or rms < best[0] - 0.25: best = (rms, k, q, float(d.max()))
+            _, new, q, worst = best
+            out[n] = [pb, [round(float(x), 4) for x in pts[0]], [round(float(x), 4) for x in pts[1]], round(best[0], 2), round(worst, 2)]
+        it = iter(q)
+        blk = re.sub(r'(point[01]\s*=\s*)\[\s*([^\]]+)\]', lambda m2: '%s[ %.3f, %.3f, %.3f ]' % ((m2.group(1),) + tuple(next(it))), blk)
+        return re.sub(r'(parent_bone\s*=\s*")[^"]+(")', lambda m2: m2.group(1) + new + m2.group(2), blk)
+    txt2 = re.sub(r'_class = "HitboxCapsule".*?\}', one, txt, flags=re.S)
+    return txt2, out
+
+
+def home_mark(txt):
+    """the {capsule: [gm_ parent, point0, point1, fit error]} map of a rehomed vmdl's header line, or None"""
+    for l in txt.split('\n')[:6]:
+        if l.startswith('// ' + HOME_MARK): return json.loads(l[len('// ' + HOME_MARK):])
+    return None
+
+
 def cover_mark(txt):
     """the hit_cover header line's json of a vmdl, or None"""
     mo = re.search(r'^// %s (.*)$' % re.escape(HIT_COVER_MARK), txt, re.M)
@@ -2259,7 +2345,9 @@ def torso_cover(txt, t, V, tris, vgroup, target=None):
         if g == 'head': return near(P, fitted['head'])
         return near(P, fitted['chest'] + fitted['stomach']) & (P[:, 2] >= crotch if g == 'stomach' else True)
     S = hitboxes.body_samples(V, tris, vg, keep=keep)
-    rep = {'target': target, 'before': {}, 'after': {}, 'shift': {}, 'radius': {}, 'length': {}, 'volume_u3': {}, 'short': {},
+    core = np.flatnonzero(vg != None)
+    field = hitboxes.BodyField(V, tris, V[core].min(0) - 12.0 * s, V[core].max(0) + 12.0 * s) if len(core) else None
+    rep = {'target': target, 'aim': HIT_COVER_AIM, 'before': {}, 'after': {}, 'shift': {}, 'radius': {}, 'length': {}, 'volume_u3': {}, 'short': {},
            'core_vertices': {g: int((vg == g).sum()) for g in hitboxes.COVER_GROUPS}, 'missing': []}
     def grow(c, d, f, l):
         name, bone, a, b, r = c; m = (a + b) / 2
@@ -2302,34 +2390,49 @@ def torso_cover(txt, t, V, tris, vgroup, target=None):
         rep['volume_u3'][g] = round(len(S[g]) * 0.75 ** 3, 1)
         rep['before'][g] = round(cov(g, cur), 3)
         mine = [k for k, c in enumerate(cur) if hitboxes.cover_group(c[1]) == g]
-        if rep['before'][g] >= target or not mine: continue
+        if rep['before'][g] >= HIT_COVER_AIM or not mine or field is None: continue
         trial = lambda d, f, l: [grow(c, d, f, l) if k in mine else c for k, c in enumerate(cur)]
-        # slide: the best of a grid of moves (x front/back; the head also z) that gains 2 points, leaves every other group's cover where
-        # it was (or at the target) and passes the first-hit guard
-        lim = HIT_COVER_SHIFT.get(g, 0.0); d = np.zeros(3)
+        # the air bound (skink52 17 Dec 2026, in game: boxes "extend out from the back quite a ways ... up higher than the shoulders"):
+        # the group's grown capsules may reach no further out of the body than the fitted ones did, or HIT_COVER_AIR (scaled), and the
+        # torso's may take at most HIT_COVER_HEAD_TAKE more of the head's volume than before
+        air0 = max(field.overshoot([c for k, c in enumerate(cur) if k in mine]), HIT_COVER_AIR * s)
+        H = S.get('head') if g != 'head' else None
+        take0 = float(hitboxes.inside(H, [c for c in hitboxes.covering(cur, 'chest') if hitboxes.cover_group(c[1]) != 'head']).mean()) if H is not None and len(H) else 0.0
+        def fits(cs, air):
+            if field.overshoot([c for k, c in enumerate(cs) if k in mine]) > air + 1e-6: return False
+            if H is not None and len(H) and float(hitboxes.inside(H, [c for c in hitboxes.covering(cs, 'chest') if hitboxes.cover_group(c[1]) != 'head']).mean()) > take0 + HIT_COVER_HEAD_TAKE: return False
+            return guard(cs) is None
         others = {h: min(cov(h, cur), target) - 0.005 for h in S if h != g and len(S[h]) >= HIT_COVER_MIN}
-        if lim > 0:
-            xs = np.arange(-lim, lim + 1e-6, 0.5); zs = np.arange(-lim, lim + 1e-6, 1.0) if g == 'head' else [0.0]
-            cand = [(cov(g, trial(np.array([x, 0.0, z]), 1.0, 1.0)), -np.hypot(x, z), x, z) for z in zs for x in xs if x * x + z * z <= lim * lim + 1e-6]
-            for c_, _, x, z in sorted(cand, reverse=True):
-                if c_ < rep['before'][g] + 0.02: break
-                tr_ = trial(np.array([x, 0.0, z]), 1.0, 1.0)
-                if any(cov(h, tr_) < fl for h, fl in others.items()) or guard(tr_): continue
-                d = np.array([x, 0.0, z]); break
-        f, l, why = 1.0, 1.0, None
-        reach = lambda f_, l_: cov(g, trial(d, f_, l_)) >= target
-        ok = lambda f_, l_: guard(trial(d, f_, l_)) is None
-        if not reach(1.0, 1.0):
-            if cov(g, trial(d, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) < target - HIT_COVER_GIVE_UP: why = 'not body'
-            elif reach(HIT_COVER_CAP, 1.0):
-                f = bisect(lambda x: reach(x, 1.0), 1.0, HIT_COVER_CAP)
-            else:
-                f = HIT_COVER_CAP
-                l = bisect(lambda x: reach(HIT_COVER_CAP, x), 1.0, HIT_COVER_LEN_CAP) if reach(HIT_COVER_CAP, HIT_COVER_LEN_CAP) else HIT_COVER_LEN_CAP
-            if why is None and not ok(f, l):      # the first-hit guard: back off to the most it allows (length first, then radius)
-                why = guard(trial(d, f, l))
-                if l > 1.0 and ok(f, 1.0): l = largest(lambda x: ok(f, x), 1.0, l)
-                else: l = 1.0; f = largest(lambda x: ok(x, 1.0), 1.0, f)
+        lim = HIT_COVER_SHIFT.get(g, 0.0); st = HIT_COVER_SHIFT_STEP
+        grid = [np.array([x, 0.0, z]) for x in np.arange(-lim, lim + 1e-6, st) for z in np.arange(-lim, lim + 1e-6, st) if x * x + z * z <= lim * lim + 1e-6] or [np.zeros(3)]
+        def search(aim, air):
+            best = None                 # (cover reached (capped at the target), -capsule growth, -slide, d, f, l)
+            for dd in sorted(grid, key=lambda v: float(np.hypot(v[0], v[2]))):
+                t0 = trial(dd, 1.0, 1.0)
+                if dd.any() and (not fits(t0, air) or any(cov(h, t0) < fl for h, fl in others.items())): continue
+                if dd.any() and best and cov(g, trial(dd, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) <= best[0] - 1e-9 and best[0] < aim: continue
+                fm = largest(lambda x: fits(trial(dd, x, 1.0), air), 1.0, HIT_COVER_CAP) if fits(t0, air) else 1.0
+                if cov(g, trial(dd, fm, 1.0)) >= aim:
+                    f_ = bisect(lambda x: cov(g, trial(dd, x, 1.0)) >= aim, 1.0, fm) if cov(g, t0) < aim else 1.0; l_ = 1.0
+                else:
+                    lm = largest(lambda x: fits(trial(dd, fm, x), air), 1.0, HIT_COVER_LEN_CAP) if fits(trial(dd, fm, 1.0), air) else 1.0
+                    f_ = fm
+                    l_ = bisect(lambda x: cov(g, trial(dd, fm, x)) >= aim, 1.0, lm) if cov(g, trial(dd, fm, lm)) >= aim else lm
+                c_ = min(cov(g, trial(dd, f_, l_)), aim)
+                key = (round(c_, 3), -round(f_ * f_ * l_, 3), -float(np.hypot(dd[0], dd[2])))
+                if best is None or key > best[:3]: best = key + (dd, f_, l_)
+            return best[3], best[4], best[5]
+        # aim for HIT_COVER_AIM inside the air bound; under the target (the floor) the bound loosens in steps until the floor is reached
+        d, f, l = search(HIT_COVER_AIM, air0); used = air0
+        if cov(g, trial(d, f, l)) < target:
+            for k in HIT_COVER_AIR_STEPS:
+                d, f, l = search(target, air0 * k); used = air0 * k
+                if cov(g, trial(d, f, l)) >= target: break
+        if used > air0: rep.setdefault('air_loosened', {})[g] = round(used / air0, 2)
+        why = None
+        if cov(g, trial(d, f, l)) < target:
+            why = 'air' if cov(g, trial(d, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) >= target else 'caps'
+            if cov(g, trial(d, HIT_COVER_CAP, HIT_COVER_LEN_CAP)) < target - HIT_COVER_GIVE_UP: why = 'not body'; d, f, l = np.zeros(3), 1.0, 1.0
         cur = trial(d, f, l)
         if d.any(): rep['shift'][g] = [round(float(x), 2) for x in d]
         if f > 1.0: rep['radius'][g] = round(f, 3)
@@ -2646,7 +2749,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
             if abs(k - 1) > 0.02: txt = scale_capsules(txt, b, float(np.clip(k, 0.6, 1.6)))
     txt = shift_capsules(txt, t, 'head_0', hd)
     txt = shift_capsules(txt, t, 'neck_0', hd * 0.5)
-    head_k = floor_k = None
+    head_k = floor_k = None; homed = None
     if shadow_hits:
         # head fit on the head-weighted skin above the neck (long hair hanging below it is out); PM_HIT_COVER=0: as before 17 Dec 2026
         txt, head_k = fit_head_capsule(txt, t, V, weights, head_keep(t, V, weights) if TORSO_HIT_COVER > 0 else None)
@@ -2684,6 +2787,8 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
         txt2 = re.sub(r'_class = "HitboxCapsule".*?\}', onto_gm, txt, flags=re.S)
         assert txt2 != txt, 'no hitbox capsule moved onto a gm_ joint'
         txt = txt2
+        if os.environ.get('PM_HIT_HOME', 'cs2') != 'gm':           # then onto CS2's own joints, which the server animates (rehome_hitboxes)
+            txt, homed = rehome_hitboxes(txt, t)
     def swap(name, path):
         nonlocal txt
         t2 = re.sub(r'(name = "%s"\s*\n\s*filename = ")[^"]+(")' % re.escape(name), r'\g<1>%s\g<2>' % path, txt)
@@ -2700,6 +2805,7 @@ def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2
     head = '// %s: converted from the GMod model %s by create/playermodels/gmod2cs2.py\n' % (slug, m.name)
     if cover:       # the per-capsule changes (fit_hitboxes --force undoes them); 'missing': a region had no body, the cover isn't complete
         head += '// %s %s\n' % (HIT_COVER_MARK, json.dumps({'caps': cover['ops'], 'missing': cover['missing']}))
+    if homed: head += '// %s %s\n' % (HOME_MARK, json.dumps(homed))
     vm = txt.split('\n', 1)
     open(os.path.join(d, slug + '.vmdl'), 'w', encoding='utf-8', newline='\n').write(vm[0] + '\n' + head + vm[1])
     rep = {'slug': slug, 'source_mdl': m.name, 'mdl_version': m.version, 'vertices': int(len(V)),

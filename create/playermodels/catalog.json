@@ -35188,14 +35188,15 @@
    "id": 248643568,
    "title": "Shrek Playermodel",
    "author": "Narry",
-   "chosen": true,
+   "chosen": false,
    "batch": 17,
    "looked_at": "ws500",
    "slug": "shrek_playermodel_v1",
    "mdl": "models/narry/shrek_playermodel_v1.mdl",
    "name": "Shrek Playermodel",
    "subscribers": 99482,
-   "fun": false
+   "fun": false,
+   "note": "dropped 17 Dec 2026 (skink52 in game: broken bits; the library already has a Shrek)"
   },
   {
    "id": 319774793,

@@ -97,6 +97,9 @@ def refit_head(hb, tpl, t, V, W, tris):
     return hb2, {'head_before': round(c0, 3), 'head_after': round(c1, 3), 'head_scale': k, 'radius_floor': round(floor_k, 3)}
 
 
+HOME_DEFAULT = os.environ.get('PM_HIT_HOME', 'cs2') != 'gm'   # shadow capsules on CS2's joints (gmod2cs2.rehome_hitboxes); PM_HIT_HOME=gm leaves them on the gm_ joints
+
+
 def cover_one(mdl_path, vmdl_path, tpl, choices=None, scale=None, drop=(), dry=False, force=False):
     """grow the head / torso capsules of a converted vmdl in place (gmod2cs2.torso_cover). Returns the hit_cover report, or None when
     the vmdl already carries a complete hit_cover header line (and not force). force, or a mark with a missing region: the capsule
@@ -106,21 +109,26 @@ def cover_one(mdl_path, vmdl_path, tpl, choices=None, scale=None, drop=(), dry=F
     if mark is not None and not mark.get('missing') and not force: return None
     a, b = section(txt, 'HitboxSetList')
     hb = txt[a:b]
-    if mark: hb = g.apply_cover_ops(hb, mark.get('caps', {}), undo=True)
-    shadow = 'gm_' in hb
+    home = g.home_mark(txt)
+    shadow = 'gm_' in hb or bool(home)
     cv, t, V, W, sets, names = rebuild(mdl_path, tpl, choices, 'gmod' if shadow else 'rigid', scale, drop)
+    if home: hb, _ = g.rehome_hitboxes(hb, t, back=home)       # back onto the gm_ joints the capsules were fitted on
+    if mark: hb = g.apply_cover_ops(hb, mark.get('caps', {}), undo=True)
     vg = g.core_groups(cv, t, V, W, sets, names)
     head_refit = None
     if shadow:          # converted before the head fit left long hair out (Fox Miku's head box sat 20 u low): fit it again if that helps
         hb, head_refit = refit_head(hb, tpl, t, V, W, np.vstack(sets))
     hb2, rep = g.torso_cover(hb, t, V, np.vstack(sets), vg)
     if head_refit: rep['head_refit'] = head_refit
+    hm = None
+    if shadow and (home or HOME_DEFAULT): hb2, hm = g.rehome_hitboxes(hb2, t)
     rep['changed'] = hb2 != txt[a:b]
     if (rep['changed'] or mark is None) and not dry:
         out = txt[:a] + hb2 + txt[b:]
-        lines = [l for l in out.split('\n') if not l.startswith('// ' + g.HIT_COVER_MARK)]
+        lines = [l for l in out.split('\n') if not l.startswith('// ' + g.HIT_COVER_MARK) and not l.startswith('// ' + g.HOME_MARK)]
         k = next((i + 1 for i, l in enumerate(lines[:4]) if l.startswith('// ') and 'gmod2cs2' in l), 1)
         lines.insert(k, '// %s %s' % (g.HIT_COVER_MARK, json.dumps({'caps': rep['ops'], 'missing': rep['missing']})))
+        if hm: lines.insert(k + 1, '// %s %s' % (g.HOME_MARK, json.dumps(hm)))
         out = '\n'.join(lines)          # 'changed' stays the capsules' (a new header line alone needs no recompile)
         if out != txt: open(vmdl_path, 'w', encoding='utf-8', newline='\n').write(out)
     return rep
@@ -169,10 +177,11 @@ def main():
         slug = it['slug']
         vm = os.path.join(out, 'models', 'player', 'gmod', slug, slug + '.vmdl')
         if not os.path.exists(vm): print('%-22s not converted yet' % slug); continue
-        mdl = os.path.join(p['work'], 'extract', str(it['id']), *it['mdl'].split('/'))
+        mdl = (os.path.join(p['work'], 'fbx', slug, slug + '.npz') if it.get('fbx')      # a rigged FBX / GLB (fbxprep.py): its prepared .npz
+               else os.path.join(p['work'], 'extract', str(it['id']), *it['mdl'].split('/')))
         if '--cover' in args:
             try:
-                c = cover_one(mdl, vm, tpl, it.get('bodygroups'), it.get('scale'), it.get('drop_materials', ()), '--dry' in args, '--force' in args)
+                c = cover_one(mdl, vm, tpl, it.get('bodygroups'), it.get('scale'), () if it.get('fbx') else it.get('drop_materials', ()), '--dry' in args, '--force' in args)
             except Exception as ex:
                 print('%-22s FAILED %r' % (slug, ex), flush=True); continue
             if c is None: print('%-22s already covered (hit_cover line in the vmdl)' % slug, flush=True); continue
