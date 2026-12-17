@@ -378,6 +378,14 @@ class Terrain:
                 assert tile % r == 0, ('cell size must divide the tile', r)
                 self.tiles[(tx, ty)] = r
 
+    def normals(self, P, h=24.0):
+        """unit normals of the height field at points P (n, 3), from central differences h either side"""
+        P = np.asarray(P, float); x, y = P[:, 0], P[:, 1]
+        dzx = (np.asarray(self.height(x + h, y), float) - np.asarray(self.height(x - h, y), float)) / (2 * h)
+        dzy = (np.asarray(self.height(x, y + h), float) - np.asarray(self.height(x, y - h), float)) / (2 * h)
+        n = np.stack([-dzx, -dzy, np.ones_like(dzx)], -1)
+        return n / np.linalg.norm(n, axis=-1, keepdims=True)
+
     def grid(self, tx, ty):
         r = self.tiles[(tx, ty)]; n = self.tile // r
         xs = tx + np.arange(n + 1) * r; ys = ty + np.arange(n + 1) * r
@@ -396,8 +404,9 @@ class Terrain:
             else: Z[:, 0 if edge == 'y0' else n] = new
         return X, Y, Z
 
-    def build(self, material, paint=None, holes=None, group='', bake=True, shadows=True):
-        """writes one mesh per tile; returns the quad count"""
+    def build(self, material, paint=None, holes=None, group='', bake=True, shadows=True, smooth_normals=False):
+        """writes one mesh per tile; returns the quad count. smooth_normals: every vertex takes the height field's own normal
+        (central differences of height()), so the sheet shades as one smooth surface, tile seams included; off: each quad flat"""
         nq = 0
         for (tx, ty), r in self.tiles.items():
             X, Y, Z = self.grid(tx, ty)
@@ -414,7 +423,8 @@ class Terrain:
                 verts, faces, mats, (pa, ti) = vmesh.grid_sheet(X, Y, Z, fm, valid, vert_attr=(np.asarray(pa), np.asarray(ti)))
             else:
                 verts, faces, mats = vmesh.grid_sheet(X, Y, Z, fm, valid); pa = ti = None
-            vmesh.mesh_node(vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti), group, bake=bake, shadows=shadows)
+            vmesh.mesh_node(vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti, vnormal=self.normals if smooth_normals else None),
+                            group, bake=bake, shadows=shadows)
             nq += len(faces)
         return nq
 

@@ -47,13 +47,15 @@ def split_pinches(verts, faces, paint=None, tint=None):
     return verts, new, paint, tint, len(extra)
 
 
-def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None, smooth=None):
+def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None, smooth=None, vnormal=None):
     """verts (n,3); faces: list of index loops CCW seen from the visible side; open boundaries allowed (manifold edges; vertices
     where face fans only touch are split by split_pinches). uvs: optional per face a list of (u, v) per corner, in texture repeats
     (the default is a world-aligned planar projection per face, which seams wherever the dominant axis changes: on an organic mesh
     such as a cave wall give your own); the tangent then follows the uv's u direction.
     smooth: an angle in degrees: each corner's normal is the area-weighted mean of the faces round its vertex that lie within that angle
-    of its own face (a mesh stores its normals and Hammer keeps them, so without this every face shades flat). None: flat (as before)."""
+    of its own face (a mesh stores its normals and Hammer keeps them, so without this every face shades flat). None: flat (as before).
+    vnormal: a function (n, 3) positions -> (n, 3) unit normals, for a surface whose true normal is known (a height field): every
+    corner takes its vertex's normal, so pieces of one surface built as separate meshes shade without a seam where they meet."""
     verts, faces, paint, tint, _ = split_pinches(verts, faces, paint, tint)
     verts = np.asarray(verts, float)
     mats = sorted(set(face_mats))
@@ -121,7 +123,10 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
         fn.append(tuple(nrm)); fu.append(u); fv.append(v); fa.append(l)
     tex = np.zeros((nhe, 2)); nrm_ = np.zeros((nhe, 3)); tan = np.zeros((nhe, 4))
     vsm = None
-    if smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
+    if vnormal is not None:                                 # the surface's own normal at every vertex
+        VN = np.asarray(vnormal(verts), float)
+        def vsm(v, f): return VN[v]
+    elif smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
         cs_ = math.cos(math.radians(smooth)); FN = np.array(fn); FA = np.array(fa)
         round_ = [[] for _ in range(len(verts))]
         for f, loop in enumerate(faces):
