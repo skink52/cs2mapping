@@ -6,6 +6,8 @@
 
 "fun": a cartoon or joke model (kept rigid). "similar": another model of the same character is in the list (both kept). "fit warning": see its row in MODELS.md.
 
+Models with physics (hair, tails, capes, coats on jiggle bones) are shown in a stress test: they run up to full speed (250 u/s), stop dead and spin round on the spot. That is about the hardest jolt they will get in normal play, so the snap and swing you see there is the most to expect in game; ordinary movement is gentler.
+
 ## Fun skins
 
 <table>
