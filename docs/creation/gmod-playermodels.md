@@ -179,9 +179,12 @@ inverted hull with an `AnimeOutline_InvHull` material) and geometry-node modifie
 `lowerarm`, `ball`, `neck_01`; of five spines, `spine_04` rides `spine_03`), and takes each material's texture by name when there is no
 Principled BSDF: `T_<name>_CL` (colour, lit) and `_N` (normal; the tiny shared detail normals are skipped). First one: Pickle Rick
 (batch 19), shadow mode, hit cover 95/88/89%, hit boxes on CS2's joints. Private use only, like the other game rips.
-Rigs that drive the visible arms with custom chains over unskinned standard arm bones (General Grievous: `dyn_L_customFrontArm_*` and
-`_BackArm_*` on `upperarm_l` ...) had stiff arms in the bind pose: an unmapped `<side>_..<clavicle|upperarm|lowerarm|wrist>` bone within
-2 in of the standard bone now hands it its skin weights, and its children (claws, wires) are re-parented onto it (`stand_in_arms`).
+Rigs that drive the visible limbs with custom chains over unskinned standard bones (General Grievous: `dyn_L_customFrontArm_*` and
+`_BackArm_*` on `upperarm_l` ...) had stiff limbs in the bind pose: an unmapped `<side>_..<arm or leg part>` bone within
+4 in of the standard bone, or lying along it (3 in of its segment), now hands it its skin weights, and its children (claws, wires)
+are re-parented onto it (`stand_in_arms`). Legs too: Grievous (`thigh_l_IK`, `dyn_L_custom_calf`), Sonic and Shadow (a
+`thighRePos_bend_2..5` chain down the thigh, `calfRePos`), Eggman (`l_thigh_ret`, `l_calf_ret`), Pickle Rick (`dyn_dog_thigh_l`)
+had legs left with the pelvis (skink52 spotted them in the pictures).
 
 While adding it, `pipeline.py` runs turned out to lose CS2's poses for the hit box placement: `ragdoll_fix.py` imported cs21.6's
 `vpk.py` under the plain name `vpk`, and cs2view then got that one (no `entries()`), so `rehome_hitboxes` fell back to the bind pose

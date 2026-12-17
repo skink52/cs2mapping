@@ -102,19 +102,35 @@ def node_images(mat):
 def stand_in_arms(arm):
     """Some rigs leave the standard arm bones without skin and drive the visible arms with custom chains laid over them (Fortnite
     General Grievous: dyn_L_customFrontArm_upperarm / _BackArm_ on upperarm_l, ...). An unmapped bone named <side>_..<part> that
-    sits within 2 in of the standard bone of that side and part hands its skin weights to it, so CS2's arms move the mesh."""
-    part = {'clavicle': 'clavicle', 'upperarm': 'upperarm', 'lowerarm': 'lowerarm', 'forearm': 'lowerarm', 'wrist': 'hand', 'hand': 'hand'}
+    sits within 4 in of the standard bone of that side and part hands its skin weights to it, so CS2's arms move the mesh. Legs
+    the same (thigh_l_IK, dyn_L_custom_calf / _foot / _ball_corrective on Grievous; the foot sits 3.2 in off its standard bone)."""
+    part = {'clavicle': 'clavicle', 'upperarm': 'upperarm', 'lowerarm': 'lowerarm', 'forearm': 'lowerarm', 'wrist': 'hand', 'hand': 'hand',
+            'thigh': 'thigh', 'calf': 'calf', 'foot': 'foot', 'ball': 'ball'}       # legs too (Grievous: thigh_l_IK, dyn_L_custom_calf / _foot)
     std = {}
     for b in arm.data.bones:
         sr = side_rest(b.name)
         if sr and sr[1] in part and part[sr[1]] == sr[1]: std[(sr[0], sr[1])] = b
+    from mathutils.geometry import intersect_point_line
+    sc = INCH * arm.matrix_world.to_scale()[0]
+    def seg_dist(p, sb):                      # from p to the standard bone's segment (its head to its first child's head, else its tail)
+        e = sb.children[0].head_local if sb.children else sb.tail_local
+        q, f = intersect_point_line(p, sb.head_local, e)
+        q = sb.head_local if f < 0 else e if f > 1 else q
+        return (p - q).length * sc
+    stdset = {b.name for b in std.values()}
     moves = {}
     for b in arm.data.bones:
-        if side_rest(b.name): continue
-        m = re.search(r'(?i)(?:^|_)([LR])_.*?(clavicle|upperarm|lowerarm|forearm|wrist|hand)$', b.name)
-        if not m: continue
-        tgt = std.get((m.group(1).upper(), part[m.group(2).lower()]))
-        if tgt and (b.head_local - tgt.head_local).length * INCH < 2.0: moves[b.name] = tgt.name
+        if b.name in stdset: continue
+        sr = side_rest(b.name)
+        if sr and sr[1] in part: continue                   # a standard bone of another spelling: mapped by vb_name
+        sd = (sr[0],) if sr else re.search(r'(?i)(?:^|_)([lr])(?:_|$)', b.name)
+        ks = re.findall(r'(?i)(clavicle|upperarm|lowerarm|forearm|wrist|hand|thigh|calf|foot|ball)', b.name)
+        if not (sd and ks): continue
+        side = sd[0] if sr else sd.group(1)
+        tgt = std.get((side.upper(), part[ks[-1].lower()]))
+        # on the standard bone (within 4 in of its head: Grievous' custom chains) or along it (3 in of its segment: Sonic's
+        # thighRePos_bend_2..5 laid down the thigh, Eggman's l_thigh_ret)
+        if tgt and ((b.head_local - tgt.head_local).length * sc < 4.0 or seg_dist(b.head_local, tgt) < 3.0): moves[b.name] = tgt.name
     if not moves: return
     n = 0
     for o in bpy.data.objects:
