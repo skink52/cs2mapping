@@ -51,7 +51,7 @@ def main():
     todo = []
     for it in cat['items']:
         if not it.get('chosen') or (only and it['slug'] not in only) or (batch and it.get('batch') != batch): continue
-        root = os.path.join(p['work'], 'fbx', it['slug']) if it.get('fbx') else os.path.join(p['work'], 'extract', str(it['id']))
+        root = os.path.join(p['work'], 'fbx', it['slug']) if it.get('fbx') else fetch.extract_dir(p, it['id'])
         todo.append((it['slug'], it, p['template'], p['work'], root))
     with Pool(jobs) as pool: res = pool.map(check, todo)
     def worst(r): return -max(v[0] for v in r[1].values()) if isinstance(r[1], dict) else 0

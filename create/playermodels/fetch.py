@@ -24,7 +24,17 @@ def paths(cat):
     p['work'] = os.environ.get('PM_WORK', p.get('work', r'C:\source1\playermodels'))
     # base-game materials (HL2 + CS:S, extracted from the GMod dedicated server's sourceengine VPKs with vpk.py): searched last
     p['basegame'] = os.environ.get('PM_BASEGAME', p.get('basegame', os.path.join(p['work'], 'basegame')))
+    # where new extracts go (env PM_EXTRACT or the catalog's "extract"): a faster work drive; older extracts stay in <work>/extract and are still found
+    p['extract'] = os.environ.get('PM_EXTRACT', p.get('extract', os.path.join(p['work'], 'extract')))
     return p
+
+
+def extract_dir(p, wid):
+    """an item's extract folder: the one that exists (new extract folder first, then <work>/extract), else the new one"""
+    roots = [p.get('extract') or os.path.join(p['work'], 'extract'), os.path.join(p['work'], 'extract')]
+    for r in roots:
+        if os.path.isdir(os.path.join(r, str(wid))): return os.path.join(r, str(wid))
+    return os.path.join(roots[0], str(wid))
 
 
 def base_roots(p):
@@ -36,7 +46,7 @@ def item_dir(p, wid):
 
 
 def download(p, wid, log=print):
-    if str(wid).startswith('gb'): return os.path.join(p['work'], 'extract', str(wid))      # GameBanana: gamebanana.py fetched it
+    if str(wid).startswith('gb'): return extract_dir(p, wid)      # GameBanana: gamebanana.py fetched it
     d = item_dir(p, wid)
     if os.path.isdir(d) and any(f.endswith(('.gma', '.bin')) for f in os.listdir(d)): return d
     t = time.time()
@@ -57,7 +67,7 @@ def download(p, wid, log=print):
 
 
 def extract(p, wid, log=print):
-    out = os.path.join(p['work'], 'extract', str(wid))
+    out = extract_dir(p, wid)
     if os.path.isdir(out): return out          # extracted before (cleanup.py may have deleted the download since)
     src = item_dir(p, wid)
     arch = [f for f in glob.glob(os.path.join(src, '*')) if f.endswith(('.gma', '.bin'))]

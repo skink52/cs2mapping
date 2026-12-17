@@ -178,7 +178,7 @@ def main():
         vm = os.path.join(out, 'models', 'player', 'gmod', slug, slug + '.vmdl')
         if not os.path.exists(vm): print('%-22s not converted yet' % slug); continue
         mdl = (os.path.join(p['work'], 'fbx', slug, slug + '.npz') if it.get('fbx')      # a rigged FBX / GLB (fbxprep.py): its prepared .npz
-               else os.path.join(p['work'], 'extract', str(it['id']), *it['mdl'].split('/')))
+               else os.path.join(fetch.extract_dir(p, it['id']), *it['mdl'].split('/')))
         if '--cover' in args:
             try:
                 c = cover_one(mdl, vm, tpl, it.get('bodygroups'), it.get('scale'), () if it.get('fbx') else it.get('drop_materials', ()), '--dry' in args, '--force' in args)

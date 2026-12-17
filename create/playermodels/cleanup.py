@@ -85,7 +85,7 @@ def main():
             else: os.remove(path)
     for wid in sorted({it['id'] for it in cat['items']}):
         rm(fetch.item_dir(p, wid), 'download, extracted already')
-        ex = os.path.join(p['work'], 'extract', str(wid))
+        ex = fetch.extract_dir(p, wid)
         if wid not in used:
             rm(ex, 'no chosen model')
         elif '--prune' in sys.argv and os.path.isdir(ex):

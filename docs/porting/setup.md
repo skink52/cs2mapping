@@ -120,6 +120,14 @@ Plain moves (no junction): `E:\offload\ironframe_backups\` (IRONFRAME .vmap back
 week, and 393 content-addon backups older than 8 Nov (the list is a local record on that PC, not in this repo; the newest
 map backup in each addon was kept).
 
+**17 Dec 2026, drive roles on skink52's PC.** C: (NVMe) is kept as free as possible; **D: (SATA SSD) is the work drive** for heavy
+jobs (Workshop extracts, batch scratch, release staging) in `D:\work\` (junction `C:\source1\links\work_d`); **E: (HDD) is
+long-term storage** (`E:\offload\`, the junctions above). Data already on E: stays there. The player model converter puts new
+extracts on D: when a run sets `PM_EXTRACT=D:\work\playermodels_extract` (older ones are still found in `<work>\extract` on E:);
+without it everything stays in `<work>\extract`, so the default is still one drive. The `gmod_playermodels` content and game addons (39 GB)
+moved the same day to `D:\work\csgo_addons_content\` and `D:\work\csgo_addons_game\`, junctions at the old paths (copied, counts and
+bytes checked, then the C: copies removed).
+
 **16 Dec 2026, addon cleanup** ([`tools/addon_cleanup.py`](../../tools/addon_cleanup.py)). Regenerable and backup files from the
 addon folders were archived to `E:\offload\addon_cleanup_20261216\<category>.7z`, the archive was tested, and then the originals were removed. Each
 archive's `<category>_files.txt` lists what it holds, and `addon_cleanup.py restore <category>` unpacks it back into the install.
