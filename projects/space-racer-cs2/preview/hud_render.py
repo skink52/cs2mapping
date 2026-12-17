@@ -7,7 +7,7 @@ health row; see cs2_zones) and prints anything that breaks them.
 
 usage: hud_render.py <addon_out_dir> <background.png> <out_prefix>
 writes <out_prefix>_race.png, _grid.png, _lobby.png, _results.png, _help.png at 1920x1080, _race_wide.png at 2333x1080
-(the screen in Zach's recording), _race_43.png at 1440x1080 and _cs2.png (the race HUD with CS2's own places marked)."""
+(the screen in skink52's recording), _race_43.png at 1440x1080 and _cs2.png (the race HUD with CS2's own places marked)."""
 import os, re, sys, json
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw, ImageFont
@@ -374,7 +374,7 @@ def main():
     help_state(); render(1920, BG, PREFIX + '_help.png')
     vote_state(); render(1920, BG, PREFIX + '_vote.png')
     vote_state(); render(1440, BG, PREFIX + '_vote_43.png')
-    for W in (1920, 2333):           # 16:9 and Zach's wide screen
+    for W in (1920, 2333):           # 16:9 and skink52's wide screen
         race_state(); check(W, 'race')
         race_state(grid=True); check(W, 'grid')
         race_state(results=True); check(W, 'results')

@@ -14,7 +14,7 @@ Delivered dist/freedm_addon.zip (16 MB) + dist/freedm_source.zip. Rebuild everyt
 - 190 sprite models (voxel carve / lathe / box / crossed planes), 16 colour skins + fuzz, Doom status bar HUD.
 - Verified here: playsim soak tests (all modes, 64 bots), tsc against Valve's point_script.d.ts, full script run
   against a mock cs_script engine (rounds, kills, respawns, round end), geometry/model/HUD renders in a browser preview.
-- Next session: Zach's first in-CS2 test using TESTING_FREEDM.md; then fix whatever the import/compile reveals.
+- Next session: skink52's first in-CS2 test using TESTING_FREEDM.md; then fix whatever the import/compile reveals.
 - Improvement queue: animated flats/walls (split floors on the 64 grid + texture animation), sector light effects,
   music (MIDI -> OPL render), number-key weapon switching experiment, bot polish, HUD frag scoreboard on Tab.
 
@@ -72,7 +72,7 @@ current score.
 
 **Round start (after freeze time)**
 1. Collect eligible players: on T/CT, alive pawn, not flagged AFK from last round.
-2. Arena sizes (Zach, 15 Oct): **fill arenas to 16 first; minimum 6 per arena (3T + 3CT)**.
+2. Arena sizes (skink52, 15 Oct): **fill arenas to 16 first; minimum 6 per arena (3T + 3CT)**.
    A smaller arena is allowed only when the other three are already full (49+ players).
    - arenas = ceil(players / 16), max 4.
    - Fill 16, 16, ... and give the remainder to the last arena.
@@ -103,7 +103,7 @@ current score.
   the leader / both team scores and the target.
 - Doom-style kill messages per arena ("X was splattered by Y's rocket"), also in chat if configured.
 - Kill credit: every frag is credited to the killer (suicides, crushers, slime and telefrags follow Doom
-  rules) AND turned into a **real CS2 kill** so rank plugins count kills and deaths (Zach, 15 Oct).
+  rules) AND turned into a **real CS2 kill** so rank plugins count kills and deaths (skink52, 15 Oct).
   See "Real CS2 kills" below.
 - Friendly fire off in team modes (configurable). Suicide = -1 frag (Doom rule).
 - When an arena finishes: winner banner, then its players become spectators of arenas still running.
@@ -165,7 +165,7 @@ Ts and CTs per arena. If the server's sides are uneven, the odd player goes to t
 evens out; a still-uneven arena gives the smaller team +25% health (config) rather than moving
 anyone with JoinTeam (JoinTeam mid-round may kill the pawn). FFA ignores sides.
 
-## Decisions so far (Zach)
+## Decisions so far (skink52)
 - Arena split: fill to 16 first, min 6 (exception: 4th arena when the other 3 are full).
 - Real CS2 kills/deaths required (rank plugins).
 - Mode mix: FFA 35 / TDM 35 / Team elimination 20 / LMS 10.
@@ -176,7 +176,7 @@ anyone with JoinTeam (JoinTeam mid-round may kill the pawn). FFA ignores sides.
 - Music: convert the MIDI (quality may be lower) or skip?
 - Doom bots for testing and filling small rounds: wanted?
 
-## Queue: needs Zach at his PC
+## Queue: needs skink52 at his PC
 1. Link this chat to the PC (desktop app) or unzip the addon into content\csgo_addons\fdm_freedm.
 2. Hammer: import the generated VMF, check the point_script / custom_hud_layout keys, build the map.
 3. First local test (listen server, a few bots off): movement + camera, HUD images, sounds audible,

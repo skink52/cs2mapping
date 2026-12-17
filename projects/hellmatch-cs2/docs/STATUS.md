@@ -4,18 +4,18 @@
 
 Repo: https://github.com/skink52/cs2mapping/tree/main/projects/hellmatch-cs2 (old repo skink52/hellmatch-cs2 deleted Dec 2026; renamed from freedm-cs2 by skink52 17 Oct; source only). Build: `FREEDOOM_DIR=/path/to/freedoom sh tools/build_all.sh`
 rebuilds the addon into out/addon (FREEDOOM_DIR not needed when the freedoom checkout is inside the repo).
-Always rebuild the map from Zach's latest Hammer save: `FDM_CURRENT_VMAP=<his mg_hellmatch.vmap>` keeps his edits.
+Always rebuild the map from skink52's latest Hammer save: `FDM_CURRENT_VMAP=<his mg_hellmatch.vmap>` keeps his edits.
 Renamed 17 Oct 09:05: public name Hellmatch, map mg_hellmatch (tools/names.py). Internal names stay: addon folder
 mg_freedm, maps/scripts/freedm.js, panorama freedm.xml/css, fdm_* entities, models/materials/sounds under fdm/.
 
-Zach's addon: `C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\mg_freedm`
+skink52's addon: `C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\mg_freedm`
 (PC linked to the chat). Changed files are written straight into it, only the files that changed. Zips only for bulk
 model/material updates, and zips must NEVER contain maps/mg_hellmatch.vmap or maps/scripts/freedm.js (that overwrote a
 newer script once). DELIVERY CHECK: the device write copies a delayed snapshot of /mnt/user-data/outputs, so a
 write straight after `cp` can send the PREVIOUS version (happened 16 Oct: the 09:49 script landed hours late).
-Copy, wait ~20 s, write, then stage the file back and compare sha1 before telling Zach it's there.
-After a script/HUD change Zach must fully reload (`disconnect`, run the map again) so the script
-and Panorama files recompile. Zach doesn't code: plain-language explanations, light code comments.
+Copy, wait ~20 s, write, then stage the file back and compare sha1 before telling skink52 it's there.
+After a script/HUD change skink52 must fully reload (`disconnect`, run the map again) so the script
+and Panorama files recompile. skink52 doesn't code: plain-language explanations, light code comments.
 
 ## Update 15 Dec 2026 - v0.2.4: HUD, camera, Boss Battle moved to ZE, round hook (simulated, deployed + compiled 15 Dec, not uploaded, NOT SEEN IN GAME)
 skink52's list (screenshot: the top-right lines sat under CS2's player-count bar):
@@ -138,7 +138,7 @@ OK (statsinput, bossonly, lmsonly). Next: skink52 builds the map in Hammer, test
   Tested: stats on in bossonly, monsters, lmsonly, churn (slot reuse) and statsinput: all OK; with stats off the trace hash is the same as
   the 19 Oct deployed script in 4 scenarios (deathmatch, bossonly, churn+monsters, lmsonly), so nothing else changed.
 
-## Current version (16 Oct 09:50) — confirmed working in CS2 by Zach
+## Current version (16 Oct 09:50) — confirmed working in CS2 by skink52
 - Map builds; script loads (`[freedm] v0.1.0 ready: 32 levels, 190 sprite models, HUD on, prop template on`).
 - All 32 FreeDM levels render with correct textures, sky, animated water/slime/lava.
 - Doom movement, doors, lifts, teleporters, pickups, all weapons, Doom HUD (status bar, face, numbers, weapon sprite,
@@ -174,7 +174,7 @@ OK (statsinput, bossonly, lmsonly). Next: skink52 builds the map in Hammer, test
   arenas came out 8v8, 6v10, 5v11, 13v3. Now worked out from the totals: even teams.
 - One mode for every arena: picked so the smallest arena qualifies, and a team mode only when every arena gets
   both sides (else re-picked without team modes). mp_teammates_are_enemies is 1 whenever any arena has no teams.
-- Arena sizes (15:50, Zach's rule): one arena up to 15, two from 16 (8+8 .. 16+15), four from 32 (8 each .. 16 each),
+- Arena sizes (15:50, skink52's rule): one arena up to 15, two from 16 (8+8 .. 16+15), four from 32 (8 each .. 16 each),
   always even (ARENA_MIN 8). Never 3 arenas.
 - FINISH_GRACE 120: once the first arena finishes, the rest get 2 minutes (centre "120 SECONDS LEFT", top-right
   clock), then the leader wins.
@@ -237,15 +237,15 @@ cuts the wall away. Scripts can't change the near plane or hide a prop per playe
 crossing). Same unlit material, so through the clipped area you see wall. Simulated camera pressed against walls:
 see-through ~99% -> <1% (assumed near plane 4 or 7). Render-only (no physics). Model names, props and level data
 unchanged, so the map needs no edit; 233 level .smd files written to the addon (spot-checked 8 by content).
-Zach must rebuild the map in Hammer (models recompile) before uploading. Not yet tested in CS2.
+skink52 must rebuild the map in Hammer (models recompile) before uploading. Not yet tested in CS2.
 
 ## Update 17 Oct 08:30 - music, no money, own title art, Workshop images
 Written to the addon and verified (sha1; PNGs by pixels, MP3s by decoded audio - the outputs folder adds a metadata
-block to PNG/MP3 headers): maps/mg_freedm.vmap (rebuilt from Zach's 16 Oct 08:01 Hammer save, kept as
+block to PNG/MP3 headers): maps/mg_freedm.vmap (rebuilt from skink52's 16 Oct 08:01 Hammer save, kept as
 ref/mg_freedm_hammer_saved_5.vmap; only change: 9 music point_soundevents), maps/scripts/freedm.js,
 soundevents_addon.vsndevts, sounds/fdm/music/*.mp3 (9), the three loading screenshots, README_FREEDM.md,
 TESTING_FREEDM.md, MUSIC_CREDITS.txt; GAME folder: MUSIC_CREDITS.txt, README_FREEDM.md.
-- Music (Zach picked "classic, improved FM" from a 3-way test render): FreeDM's own level tracks rendered from MIDI
+- Music (skink52 picked "classic, improved FM" from a 3-way test render): FreeDM's own level tracks rendered from MIDI
   with libADLMIDI (Nuked OPL3, DMXOPL3 bank by Sneakernets, MIT), loudness-matched to -16 LUFS, MP3 128k, 22 MB.
   tools/music.py (cache in build/music; tools/get_adlmidi.sh builds the renderer). Long pool for respawn rounds
   (FFA/TDM): DM05 Music for Freedoom 9, DM10 Paranoia, DM17 Panic, DM21 Friendly Fire, DM26 World of Pain (3-4 min).
@@ -263,11 +263,11 @@ TESTING_FREEDM.md, MUSIC_CREDITS.txt; GAME folder: MUSIC_CREDITS.txt, README_FRE
   preview/view.html, which now takes w/h/nearest/clear and marine skins). Footer on both screens: "UNOFFICIAL. USES
   FREEDOOM CONTENT UNDER ITS BSD LICENCE; NOT AFFILIATED WITH OR ENDORSED BY THE FREEDOOM PROJECT." README_FREEDM.md
   says the same. Licence + credits + music credits now copied into out/game (shipped in the Workshop upload).
-  Still Zach's call: the name "FreeDM Arena" uses Freedoom's product name (FreeDM). Some FreeDM levels show
+  Still skink52's call: the name "FreeDM Arena" uses Freedoom's product name (FreeDM). Some FreeDM levels show
   Freedoom's FreeDM logo as a wall texture (their unmodified level art) - keep those out of promo screenshots.
   The chat labels "DOOM: ..." / "!doom" use id's trademark descriptively (README already disclaims id/Bethesda).
 - Workshop images: tools/workshop_art.py -> dist/workshop_square.jpg (1080x1080 thumbnail) and dist/workshop_wide.jpg
-  (1920x1080 gallery, with the unofficial line), both under 1 MB, sent to Zach.
+  (1920x1080 gallery, with the unofficial line), both under 1 MB, sent to skink52.
 
 ## Update 17 Oct 09:05 - renamed Hellmatch CS2, lobby bhop removed, title in the in-game font
 Written and verified (sha1; PNGs by pixels, SVG by shapes): content maps/mg_hellmatch.vmap (NEW map file),
@@ -275,33 +275,33 @@ maps/scripts/freedm.js, panorama/images/map_icons/screenshots/1080p/mg_hellmatch
 mg_hellmatch_radar.psd, map_icons/map_icon_mg_hellmatch.svg, styles/custom_game/freedm.css (preload names),
 README_HELLMATCH.md, TESTING_HELLMATCH.md, MUSIC_CREDITS.txt; GAME folder resource/overviews/mg_hellmatch.txt,
 README_HELLMATCH.md, MUSIC_CREDITS.txt.
-- Name: Zach chose "Hellmatch CS2" (Workshop title). Map renamed mg_hellmatch so players/servers never see FreeDM.
+- Name: skink52 chose "Hellmatch CS2" (Workshop title). Map renamed mg_hellmatch so players/servers never see FreeDM.
   Chat: "HELLMATCH: <mode> - <maps>", "Round over - ..."; lobby lines "ROUND 4:32 LEFT", "ROUND STARTS IN n";
   console prefix [hellmatch]; help command !help (also !controls, !hm; old !doom / !fdm still work).
   Loading screens/overview: "32 DEATHMATCH LEVELS", "RETRO FM SOUNDTRACK", "!HELP", footer "USES CONTENT FROM THE
   FREEDOOM PROJECT (BSD LICENCE). NOT AFFILIATED WITH OR ENDORSED BY THE FREEDOOM PROJECT." Map icon: H in a crosshair.
-- Title art: Zach asked for the in-game font - "HELLMATCH" is drawn in STCFN (the HUD message font) with a fire
+- Title art: skink52 asked for the in-game font - "HELLMATCH" is drawn in STCFN (the HUD message font) with a fire
   gradient, dark outline, shadow and orange glow (tools/title.py logo); Workshop taglines use the same font
   (title.hud_text). Russo One removed from the repo.
-- Lobby bhop minigame removed (Zach: late joiners are handled by the script now). tools/strip_bhop.py (one-off) took
+- Lobby bhop minigame removed (skink52: late joiners are handled by the script now). tools/strip_bhop.py (one-off) took
   ref/mg_freedm_hammer_saved_5.vmap -> ref/mg_hellmatch_base.vmap: removed 48 bhop entities (teleports, triggers,
   relays, sensors, hurt triggers), 57 meshes (platforms, clips, course walls, ladder, trigger leftovers, finish
   platform), the pinv/tree props out there, a small 32-unit jump-test block by the west wall, and the
-  sv_bhop_time_window command from logic_auto. The stretched lobby room (to x=2200) is back to 1536x1536 with Zach's
+  sv_bhop_time_window command from logic_auto. The stretched lobby room (to x=2200) is back to 1536x1536 with skink52's
   floor texture (lobby_ceil). Kept: his lobby torches (10 smrt props), logic_auto (mp_freezetime 0, mp_roundtime 600),
   light_environment, nav data, booth and cache rooms.
-- Zach must delete the old files (Explorer search "mg_freedm" inside both mg_freedm addon folders, files only):
+- skink52 must delete the old files (Explorer search "mg_freedm" inside both mg_freedm addon folders, files only):
   content maps/mg_freedm.vmap (old map; keep a backup if wanted), the mg_freedm*.png / _radar.psd / map_icon svg,
   README_FREEDM.md, TESTING_FREEDM.md; game maps/mg_freedm.vpk (+ _cameras.txt, _retakes.txt), resource/overviews/
   mg_freedm.txt, the compiled mg_freedm* panorama images, README_FREEDM.md. Must happen before the Workshop upload,
   or the old map ships too. Then open maps/mg_hellmatch.vmap in Hammer and do a full build.
 - Workshop: full description with the licence in docs/WORKSHOP_DESCRIPTION.txt (4.8k chars); images dist/workshop_*.jpg.
-- GitHub repo renamed to hellmatch-cs2 by Zach (the session proxy refuses repository-settings writes, HTTP 403).
+- GitHub repo renamed to hellmatch-cs2 by skink52 (the session proxy refuses repository-settings writes, HTTP 403).
   Pushing to the new name needs the repo attached to the session (add_repo skink52/hellmatch-cs2, access push).
   Working copy with build caches: /home/claude/freedm-cs2 (remote now hellmatch-cs2).
 
 ## Update 17 Oct 09:45 - visibility compile took 30+ minutes
-Zach's full build sat in the vis step: "Generated clusters for 1814535 regions in 1013 s, 18442235 clusters".
+skink52's full build sat in the vis step: "Generated clusters for 1814535 regions in 1013 s, 18442235 clusters".
 Cause: a Low visibility hint over every level box (36 hints, ~5.7e11 cubic units = ~2.2 million 64-unit cells).
 Nothing inside the levels blocks sight (level props are not occluders), so the fine vis bought nothing. Now only
 the whole-map Lowest hint + Low over the 3 lobby rooms (4 hints). maps/mg_hellmatch.vmap re-delivered (sha1 checked).
@@ -309,7 +309,7 @@ Same lesson as Space Racer: keep Low hints off big empty volumes.
 
 ## Update 17 Oct 10:15 - kill messages cut off, see-through walls on MAP28
 Written to the addon and verified (sha1, 10 sampled): maps/scripts/freedm.js, panorama freedm.xml + freedm.css,
-253 level .smd files (models/fdm/mXX), TESTING_HELLMATCH.md. The map file is unchanged (not re-sent). Zach must
+253 level .smd files (models/fdm/mXX), TESTING_HELLMATCH.md. The map file is unchanged (not re-sent). skink52 must
 rebuild in Hammer (the level models recompile) and fully reload.
 - Kill messages (top-left message line) were cut at 40 characters ("...SKINK52'S CHAIN"). The message line is now two
   rows of 56 character slots (fdm_msg, fdm_msgb; tools/hud.py MsgLine2 sits 10 Doom px lower). The script splits at a
@@ -334,7 +334,7 @@ rebuild in Hammer (the level models recompile) and fully reload.
   NOT YET TESTED IN CS2.
 
 ## Update 17 Oct 10:50 - spectator lines, !help while spectating, one life per round
-Zach: /help and /doom did nothing while spectating; wanted "type !back to play" on the spectator line and !help to
+skink52: /help and /doom did nothing while spectating; wanted "type !back to play" on the spectator line and !help to
 replace the "SPECTATING <name>" line. Written and verified (sha1): maps/scripts/freedm.js, panorama freedm.xml +
 freedm.css, TESTING_HELLMATCH.md, README_HELLMATCH.md (content and game folders). Map and models unchanged.
 - Cause: the help text only went on the bottom line when nothing else was there, so "SPECTATING <name>" always won;
@@ -379,7 +379,7 @@ Written and verified (sha1): maps/scripts/freedm.js only. No visible change.
   about your ping. A map script can't do client-side prediction.
 
 ## Update 17 Oct 18:20 - joiners left in the lobby with a knife, half-drawn HUD text
-Zach's screenshot: skink52 joining T mid-round stood in the lobby with a CS2 knife, HUD showed "857" and "ING..."
+skink52's screenshot: skink52 joining T mid-round stood in the lobby with a CS2 knife, HUD showed "857" and "ING..."
 (i.e. "ROUND 8:57 LEFT" / "JOINING..." with the unchanged characters missing); ! commands did nothing; he got in
 only after waiting. Written and verified (sha1): maps/scripts/freedm.js, TESTING_HELLMATCH.md (item 15).
 - Cause 1 (stuck): point_script.d.ts says OnPlayerReset also fires on a team change, and CS2 can send it BEFORE
@@ -399,18 +399,18 @@ only after waiting. Written and verified (sha1): maps/scripts/freedm.js, TESTING
   193 s, 1457 of 5300 screen checks wrong; new build: 0 and 0 (also with elimonly, spec, hudcheck).
 - Music console line "[sndoperators] operator error: event fdm_music.dm21: CSosOperatorConvar" (sometimes, spams):
   our events match Valve's documented csgo_music example exactly (type, volume, volume_convar "snd_musicvolume",
-  vsnd_files). 20:50 Zach's console dump: each line pair is followed by "Unable to acquire convar value:
+  vsnd_files). 20:50 skink52's console dump: each line pair is followed by "Unable to acquire convar value:
   snd_musicvolume_rush / _casual / _armsrace / _deathmatch" in a loop while a track plays. CS2's built-in csgo_music
   stack looks up old per-mode CS:GO music volume convars that CS2 doesn't have. Harmless (music plays, follows
   snd_musicvolume); left as is. The only way to silence it is a non-music sound type, which would ignore the music
   volume slider (a shared point_soundevent can't be turned down per player).
-  20:58 Zach: admins use the in-game console, so fix it. buyi.dev/2024/cs2-snd notes csgo_music follows snd_musicvolume
+  20:58 skink52: admins use the in-game console, so fix it. buyi.dev/2024/cs2-snd notes csgo_music follows snd_musicvolume
   by default and that a hand-written volume_convar "didn't work"; the failing names are volume_convar + _<mode>.
   Removed volume_convar from the music events (tools/extras.py); soundevents_addon.vsndevts re-sent. NOT YET TESTED:
   check the spam is gone and the music volume slider still turns the music down.
 
 ## Update 18 Oct 03:20 - monsters, Boss Battle, monsters in deathmatch, theme music (the 21:51 scheduled run)
-Zach (21:21): make the trailer track the first song in game; generate similar fast-paced tracks; add a Boss Battle mode
+skink52 (21:21): make the trailer track the first song in game; generate similar fast-paced tracks; add a Boss Battle mode
 (hordes of Freedoom monsters, then a boss); monster spawns as a chance roll in non-PvM rounds like the weapon starts.
 Repo commits 11a49b7 + 8ef8ea2 (pushed to main). Script v0.2.0. NOT YET RUN IN CS2.
 Delivered to the PC and verified (sha1 / pixels / decoded audio): maps/mg_hellmatch.vmap (rebuilt from his 09:45 save,
@@ -419,7 +419,7 @@ MP3s, 43 HUD string images + freedm.css, 3 loading screens, README/TESTING/MUSIC
 bulk set of 1,245 new files (624 model files, 564 sprite materials, 57 monster wavs; ~250 MB) in 25 batches by a
 helper agent (the session limit cut it at batch 8 at ~23:10; resumed 02:52 after the reset: 1,245/1,245 written,
 0 rejected, 12 spot checks + 4 of mine matched; the outputs folder adds a metadata block to WAVs too, so compare
-wavs by samples, not sha1). Zach must open the map in Hammer and do a full build (312 new models compile; the vmap has 502 cache
+wavs by samples, not sha1). skink52 must open the map in Hammer and do a full build (312 new models compile; the vmap has 502 cache
 props, 94 sound events, 14 music events), then `disconnect` + run the map.
 
 - Monsters (src/core/00_a_monsters.js + 35_enemy.js): the 17 Freedoom creatures (zombie, shotgun zombie, minigun
@@ -478,13 +478,13 @@ props, 94 sound events, 14 music events), then `disconnect` + run the map.
 - Music helper's analysis (music/analysis.md): trailer is 150 bpm D minor, -12.3 LUFS; gen01 Ferrous Pulse
   (industrial, D minor 150), gen02 Chainsaw Vespers (thrash, A minor 164), gen03 Low Orbit of Hell (doom-metal
   middle, G minor 140), gen04 Valkyrie Fragstorm (heroic, E minor 156), all ~195-207 s, -16.4 LUFS. Guitars are
-  synthesised (industrial/synth-metal feel, not a mic'd amp); Zach to judge by ear and drop any (remove from
+  synthesised (industrial/synth-metal feel, not a mic'd amp); skink52 to judge by ear and drop any (remove from
   music/tracks.json). Previews music/preview_gen0N.mp3 (20 s from the second chorus).
 - Open: CS2 cost of ~40 monsters + shots per arena (props, sounds) unknown; Boss Battle balance tuned on bots only;
-  monster kills can't be CS2 kills; `MUSIC_OPENER` "every" by default (Zach's call; "first" = once per map load).
+  monster kills can't be CS2 kills; `MUSIC_OPENER` "every" by default (skink52's call; "first" = once per map load).
 
 
-## Update 18 Oct 08:25 - monster audit (Zach 07:21: "check for the issues we've met before and anomalous AI; PvE rounds on large maps")
+## Update 18 Oct 08:25 - monster audit (skink52 07:21: "check for the issues we've met before and anomalous AI; PvE rounds on large maps")
 Commit 31867f4 (pushed). Delivered + sha1-verified: maps/scripts/freedm.js, README/TESTING (content), README (game). Map and
 models unchanged, so no Hammer rebuild for this one (the 23:10 delivery still needs its full build). NOT YET RUN IN CS2.
 Method: test/audit_monsters.cjs runs Boss Battle or DM+monsters on every level with bots and counts, once a second:
@@ -536,11 +536,11 @@ t=25/45 are the second the !spec was typed (pre-existing, also in the previous s
 - Map: vmap_env on the PC's vmap (unchanged since 18 Oct 19:05 write): +4 prop_dynamic, nothing removed.
 - Files: 320 new (190 vmat, 124 png, 6 model files) + 42 changed (35 anim vmdl, static bucket smd/vmdl on m13/m20/m32).
 - Joins re-checked (mock churn/hudcheck/resetfirst/hudwipe/spec): 0 left in lobby, screens match, ballot shown.
-- 17:30 Boss Battle harder (Zach): CONFIG.MONSTERS.difficulty 1.35 scales planWave budget, spawnGap (/d), boss health (m*d),
+- 17:30 Boss Battle harder (skink52): CONFIG.MONSTERS.difficulty 1.35 scales planWave budget, spawnGap (/d), boss health (m*d),
   escort count (*d). Mock (4h+12b, 8 seeds, bots only): d=1 6 win/6 overrun/4 time-up -> d=1.35 4/9/3. Think time
   unchanged (alive cap 36 kept). Mock option diff=X.
 
-## Update 19 Oct 12:50 - !text (Doom-font text size), top-bar avatars (Zach 12:40)
+## Update 19 Oct 12:50 - !text (Doom-font text size), top-bar avatars (skink52 12:40)
 Delivered 19 Oct 16:15 + verified: maps/scripts/freedm.js, panorama/styles/custom_game/freedm.css (+28 rules,
 nothing else changed), README/TESTING (19d). The CSS needs a compile (map build). NOT YET RUN IN CS2.
 - !text [normal|large|huge|small|tiny] per player (pe.textSize): class on fdm_screen; each line scales from its anchored
@@ -549,7 +549,7 @@ nothing else changed), README/TESTING (19d). The CSS needs a compile (map build)
   "cl_hud_playercount_showcount 1") is sent with ClientCommand once per arriving human. Unknown whether CS2 lets a
   server set it (cl_draw_only_deathnotices was refused). If it works it persists in the player's own config.
 
-## Update 18 Oct 19:05 - Boss Battle: twin tripods, summoner swarm, boss music, monster score; flame bringer frames (Zach 18:33)
+## Update 18 Oct 19:05 - Boss Battle: twin tripods, summoner swarm, boss music, monster score; flame bringer frames (skink52 18:33)
 Delivered + sha1-verified (content): maps/scripts/freedm.js, maps/mg_hellmatch.vmap (+7 entities), soundevents_addon.vsndevts
 (+4 music events), sounds/fdm/music/e1m8..e4m8.mp3, models + materials for vile_0..2 (15 files), MUSIC_CREDITS.txt,
 README/TESTING (19c); (game) MUSIC_CREDITS.txt, README_HELLMATCH.md. MAP REBUILD NEEDED (new entities + sounds + models).
@@ -576,7 +576,7 @@ png: caBX ancillary chunk, ~5.8 KB each); audio/image data unchanged, decoders i
 Checks: tsc; mock bossonly 64 players 15 min (boss music only in boss rounds, scores from monster kills, no errors);
 churn 64 players (no monster score in deathmatch, ballot on every screen, screens match); vote/novote traces as before.
 
-## Update 18 Oct 14:50 - next-mode vote at the end of every round (Zach 13:44), then more optimising
+## Update 18 Oct 14:50 - next-mode vote at the end of every round (skink52 13:44), then more optimising
 Delivered + sha1-verified: maps/scripts/freedm.js (b760c68e), README_HELLMATCH.md, TESTING_HELLMATCH.md (item 19b).
 Script only: no Hammer/map rebuild (the ballot uses the HUD's existing text lines). NOT YET RUN IN CS2.
 Vote (src/cs2/58_vote.js, CONFIG VOTE / VOTE_SECONDS 10 / VOTE_TOP_BONUS 2 / VOTE_KEYS):
@@ -621,7 +621,7 @@ Script time per tick (mock, seed=11, 12:05 script -> now): 16 players 0.37 -> 0.
 (p99 6.7 -> 6.1, worst 17.6 -> 11.2). Steady state is now the Doom simulation itself (movement, line traces) and
 drawing the things; little exact headroom left without changing how things look or play.
 
-## Update 18 Oct 12:05 - script server time cut by about a third, engine calls halved (Zach 10:46: "further optimise the time the script spends thinking")
+## Update 18 Oct 12:05 - script server time cut by about a third, engine calls halved (skink52 10:46: "further optimise the time the script spends thinking")
 Delivered + sha1-verified: maps/scripts/freedm.js only (a4661dc4). No gameplay change, nothing else to rebuild. NOT YET RUN IN CS2.
 Built from the deployed script's own generated data (levels, sprite models, HUD strings, glyphs, music list), so the
 data parts are byte-identical to what was on the PC; only the code changed.
@@ -677,7 +677,7 @@ Noticed, not changed:
 - Per-player music on/off (csgo_music plays to everyone; players use snd_musicvolume).
 - Intermission music between rounds (d_fdmint).
 - (Done 19 Oct: theme rule, monster podium, animated/scrolling surfaces, joins re-checked.)
-- Zach's C answers (18 Oct 19:25) are recorded in TESTING_HELLMATCH.md section C (→ lines). Dead bots turning green
+- skink52's C answers (18 Oct 19:25) are recorded in TESTING_HELLMATCH.md section C (→ lines). Dead bots turning green
   is accepted (signals a landed kill). Joining CS2's real spectator team is a bit buggy - accepted.
 
 ## Known CS2 limits found

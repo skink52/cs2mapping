@@ -1,4 +1,4 @@
-"""One-off (17 Oct): takes the lobby bhop minigame out of Zach's map and puts the lobby room back to its original size.
+"""One-off (17 Oct): takes the lobby bhop minigame out of skink52's map and puts the lobby room back to its original size.
 
 usage: strip_bhop.py <in.vmap> <out.vmap> <addon_out_dir>
 
@@ -60,7 +60,7 @@ for k in kids[2]:
         kept.append(k); continue
     kept.append(k)
 
-# lobby room back to 1536 x 1536 x 384, with the textures Zach chose (lobby_ceil on the floor and ceiling)
+# lobby room back to 1536 x 1536 x 384, with the textures skink52 chose (lobby_ceil on the floor and ceiling)
 assert lobby_room is not None, 'lobby room not found'
 WALL, CEIL = 'materials/fdm/lobby_wall.vmat', 'materials/fdm/lobby_ceil.vmat'
 x0, x1, y0, y1, z0, z1 = -768, 768, -768, 768, -12000, -11616
