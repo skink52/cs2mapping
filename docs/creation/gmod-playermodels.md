@@ -171,6 +171,20 @@ pose; `ownall` gave 12.5 u). No torso recentring; the head capsule rides the mod
 Related: trenchwarfare's `tools/soldiers.py` makes CS2 players from Mixamo-rigged GLBs by stretching each bone to CS2's length (fine for
 generated soldiers; not used here, where models keep their proportions).
 
+### Fortnite `.blend` exports (17 Dec 2026)
+
+A rigged Fortnite `.blend` (Unreal skeleton: `pelvis`, `spine_01`-`05`, `clavicle_l`, `index_01_l`, `ball_l`, ...; FRv2 toon materials)
+goes in as `"fbx": "<path>.blend"`. `fbx_export.py` opens the file instead of importing it, removes the toon outline (a Solidify
+inverted hull with an `AnimeOutline_InvHull` material) and geometry-node modifiers, maps suffix-side bone names (`_l` / `_r`,
+`lowerarm`, `ball`, `neck_01`; of five spines, `spine_04` rides `spine_03`), and takes each material's texture by name when there is no
+Principled BSDF: `T_<name>_CL` (colour, lit) and `_N` (normal; the tiny shared detail normals are skipped). First one: Pickle Rick
+(batch 19), shadow mode, hit cover 95/88/89%, hit boxes on CS2's joints. Private use only, like the other game rips.
+
+While adding it, `pipeline.py` runs turned out to lose CS2's poses for the hit box placement: `ragdoll_fix.py` imported cs21.6's
+`vpk.py` under the plain name `vpk`, and cs2view then got that one (no `entries()`), so `rehome_hitboxes` fell back to the bind pose
+("CS2 poses unavailable" in the log). `ragdoll_fix.py` now loads it as `vpk_cs16`. `fit_hitboxes.py` runs (the 17 Dec re-cover of the
+library) were not affected.
+
 ## The other way: imports to Garry's Mod (`togmod.py`, Nov 2026)
 
 `togmod.py gmod_ports.json [--compile]` makes GMod player models from the same npz imports (It Takes Two's Cody and May,

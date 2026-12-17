@@ -38,7 +38,9 @@ def side_rest(n):
     """'LeftArm' / 'L_Shoulder' / 'l_hand' -> ('L', 'arm'); None when the bone has no side"""
     n = re.sub(r'^.*[:|]', '', n)
     m = re.match(r'(?i)(left|right)_?(.*)$', n) or re.match(r'([LRlr])_(.*)$', n)
-    if not m: return None
+    if not m:                                                       # Unreal / Fortnite: side as a suffix (upperarm_l, index_01_r)
+        m = re.match(r'(.+?)_([lr])$', n)
+        return (m.group(2).upper(), m.group(1).lower().replace('_', '')) if m else None
     return ('L' if m.group(1).lower()[0] == 'l' else 'R'), m.group(2).lower().replace('_', '')
 
 
@@ -47,19 +49,19 @@ def vb_name(n, spines, riot, leg_is_thigh=False):
     Clavicle, Shoulder, Elbow, Hand; Hip, KneeUpper, Foot, Toe) rather than Mixamo's clavicle"""
     k = re.sub(r'^.*[:|]', '', n).lower()
     k = re.sub(r'^c_', '', k).replace('_', '')                      # Vladimir: C_Hip, C_Waist (C = centre)
-    base = {'pevis': 'Pelvis', 'hips': 'Pelvis', 'pelvis': 'Pelvis', 'hip': 'Pelvis', 'waist': 'Pelvis', 'neck': 'Neck1', 'neck1': 'Neck1', 'head': 'Head1'}
+    base = {'pevis': 'Pelvis', 'hips': 'Pelvis', 'pelvis': 'Pelvis', 'hip': 'Pelvis', 'waist': 'Pelvis', 'neck': 'Neck1', 'neck1': 'Neck1', 'neck01': 'Neck1', 'head': 'Head1'}
     if k in base: return 'ValveBiped.Bip01_' + base[k]
-    if k in spines: return 'ValveBiped.Bip01_' + spines[k]
+    if k in spines: return 'ValveBiped.Bip01_' + spines[k] if spines[k] else None
     sr = side_rest(n)
     if not sr: return None
     s, rest = sr
     part = {'shoulder': 'UpperArm' if riot else 'Clavicle', 'clavicle': 'Clavicle', 'arm': 'UpperArm', 'upperarm': 'UpperArm',
-            'uparm': 'UpperArm', 'forearm': 'Forearm', 'elbow': 'Forearm', 'elbowlower': 'Forearm', 'lowarm': 'Forearm', 'hand': 'Hand', 'upleg': 'Thigh', 'thigh': 'Thigh', 'hip': 'Thigh',
+            'uparm': 'UpperArm', 'forearm': 'Forearm', 'lowerarm': 'Forearm', 'ball': 'Toe0', 'elbow': 'Forearm', 'elbowlower': 'Forearm', 'lowarm': 'Forearm', 'hand': 'Hand', 'upleg': 'Thigh', 'thigh': 'Thigh', 'hip': 'Thigh',
             'leg': 'Thigh' if leg_is_thigh else 'Calf', 'calf': 'Calf', 'forarm': 'Forearm', 'kneelower': 'Calf', 'knee': 'Calf', 'foot': 'Foot', 'toebase': 'Toe0', 'toe': 'Toe0',
             'armroll': 'Bicep', 'shouldertwist': 'Bicep', 'forearmroll': 'Ulna', 'handtwist': 'Ulna', 'uplegroll': 'Quad'}
     part = part.get(rest) or (part.get(rest[:-1]) if rest.endswith('1') else None)        # Blitzcrank: L_uparm1
     if part: return 'ValveBiped.Bip01_%s_%s' % (s, part)
-    f = re.match(r'(?:hand)?(?:finger)?(thumb|index|middle|ring|pinky)([123abc]?)(?:jnt)?$', rest)    # Index1-3, index/_b/_c, _jnt
+    f = re.match(r'(?:hand)?(?:finger)?(thumb|index|middle|ring|pinky)0?([123abc]?)(?:jnt)?$', rest)   # Unreal: index_01_l    # Index1-3, index/_b/_c, _jnt
     if f:
         seg = {'': 0, '1': 0, 'a': 0, '2': 1, 'b': 1, '3': 2, 'c': 2}[f.group(2)]
         return 'ValveBiped.Bip01_%s_Finger%d%s' % (s, FINGER[f.group(1)], ('', '1', '2')[seg])
@@ -84,6 +86,13 @@ def node_images(mat):
             if sock in nd.inputs:
                 im = img_from(nd.inputs[sock])
                 if im: out[key] = im
+    if 'color' not in out:                   # toon node groups (Fortnite FRv2: T_<name>_CL = colour lit, _N = normal): by texture name
+        ims = [nd.image for nd in mat.node_tree.nodes if nd.type == 'TEX_IMAGE' and nd.image]
+        big = lambda rx: max((i for i in ims if re.search(rx, i.name, re.I)), key=lambda i: i.size[0] * i.size[1], default=None)
+        c = big(r'_(cl|d|bc|basecolor|diffuse|albedo)\.[a-z]+$')
+        if c: out['color'] = c
+        n = big(r'_n\.[a-z]+$')
+        if n and 'normal' not in out and n.size[0] >= 1024: out['normal'] = n
     if 'color' not in out:                   # unlit materials (glTF KHR_materials_unlit): no Principled BSDF, the image feeds an emission mix
         im = next((nd.image for nd in mat.node_tree.nodes if nd.type == 'TEX_IMAGE' and nd.image), None)
         if im: out['color'] = im
@@ -238,7 +247,11 @@ def main():
     fold_bones = re.compile(a[a.index('--fold-bones') + 1], re.I) if '--fold-bones' in a else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     gltf = src.lower().endswith(('.glb', '.gltf'))
-    if gltf: bpy.ops.import_scene.gltf(filepath=src)
+    if src.lower().endswith('.blend'):           # a rigged .blend (Fortnite exports): open it; the toon outline (Solidify inverted hull) and
+        bpy.ops.wm.open_mainfile(filepath=src)   # geometry-node modifiers are display-only, and the meshes are read raw anyway
+        for o in bpy.data.objects:
+            for m in [m for m in o.modifiers if m.type in ('SOLIDIFY', 'NODES')]: o.modifiers.remove(m)
+    elif gltf: bpy.ops.import_scene.gltf(filepath=src)
     else: bpy.ops.import_scene.fbx(filepath=src)
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     meshes = []
@@ -263,9 +276,10 @@ def main():
     sides = [(side_rest(b.name) or ('', ''))[1] for b in bones]
     leg_is_thigh = 'calf' in sides and not any(x in sides for x in ('thigh', 'upleg', 'hip'))   # Shaco: L_leg + L_calf
     riot = any((side_rest(b.name) or ('', ''))[1] == 'clavicle' for b in bones)
-    sp = sorted(k for k in keys if re.fullmatch(r'spine\d?', k))     # spine, spine1, spine2 (, spine3): onto Spine .. Spine4
+    sp = sorted(k for k in keys if re.fullmatch(r'spine\d{0,2}', k))   # Unreal: spine_01 .. spine_05     # spine, spine1, spine2 (, spine3): onto Spine .. Spine4
     if 'chest' in keys: sp.append('chest')                              # Riot: Spine1, Spine2, Chest
-    target = {1: ['Spine'], 2: ['Spine', 'Spine4'], 3: ['Spine', 'Spine2', 'Spine4'], 4: ['Spine', 'Spine1', 'Spine2', 'Spine4']}.get(len(sp), [])
+    target = {1: ['Spine'], 2: ['Spine', 'Spine4'], 3: ['Spine', 'Spine2', 'Spine4'], 4: ['Spine', 'Spine1', 'Spine2', 'Spine4'],
+              5: ['Spine', 'Spine1', 'Spine2', None, 'Spine4']}.get(len(sp), [])     # Fortnite: spine_04 rides spine_03
     spines = dict(zip(sp, target))
     if not any(k in ('hips', 'pelvis', 'hip', 'waist') for k in keys) and len(sp) >= 2:   # no pelvis bone (Annie, Elise): the lowest spine is it
         spines = dict(zip(sp, ['Pelvis'] + {1: ['Spine'], 2: ['Spine', 'Spine4'], 3: ['Spine', 'Spine2', 'Spine4']}.get(len(sp) - 1, [])))

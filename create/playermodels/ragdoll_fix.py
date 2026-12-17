@@ -20,8 +20,14 @@ usage: python -I create/playermodels/ragdoll_fix.py --out <dir> [--root <dir>] [
 import os, re, sys, json, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools'))   # kv3bin.py, vpk.py (binary KV3 + VPK readers)
-import kv3bin, vpk   # noqa: E402
+_T16 = os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')     # kv3bin.py, vpk.py (binary KV3 + VPK readers)
+if _T16 not in sys.path: sys.path.append(_T16)
+import kv3bin   # noqa: E402
+import importlib.util   # noqa: E402
+# cs21.6's vpk.py, loaded under its own name: create/playermodels has a different vpk.py (entries()) that cs2view needs, and a plain
+# `import vpk` here cached this one for the whole pipeline run, so the CS2 poses failed to load (17 Dec 2026)
+_spec = importlib.util.spec_from_file_location('vpk_cs16', os.path.join(_T16, 'vpk.py'))
+vpk = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(vpk)
 
 DEF_VPK = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\pak01_dir.vpk'
 MARK = '// ragdoll_fix: stock agent body markup'
