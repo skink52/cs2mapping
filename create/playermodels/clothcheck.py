@@ -1,9 +1,12 @@
-"""Compiled models whose cloth setup can crash CS2 clients (mixed model changes): two or more Cloth-flagged bones, or a bound mesh morph.
+"""Compiled models whose cloth setup can crash CS2 clients (mixed model changes): any Cloth-flagged bone (every JiggleBone is one).
 
-usage: python -I clothcheck.py <folder or .vmdl_c>... [--stock agents/models/<a>/<a>.vmdl_c] [--all]     exit 1 when something is flagged
+usage: python -I clothcheck.py <folder or .vmdl_c>... [--stock agents/models/<a>/<a>.vmdl_c] [--all] [--morph]     exit 1 when something is flagged
 
 The same test as github.com/madheffer/cs2-cloth-fix (`cs2clothfix check`, MIT; its README has the crash), without .NET: DATA
-m_modelSkeleton.m_nFlag & 8, CTRL embedded_meshes[].m_nMorphBlock >= 0. Stock agents carry one cloth bone (jiggle_primary).
+m_modelSkeleton.m_nFlag & 8, CTRL embedded_meshes[].m_nMorphBlock >= 0. Their rule (two or more cloth bones; stock agents carry one)
+is out of date: on 18 Dec 2026 none of the 183 stock agent/character models had a cloth bone (jiggle_primary is no longer cloth), so one
+is flagged too, as unproven. Mesh morph blocks are listed but don't flag: stock agents carry them (tm_phoenix thirdperson_body); --morph
+flags them as cs2-cloth-fix does. Crash reproduced here on jiggle builds (docs/creation/gmod-playermodels.md, Cloth crash).
 --stock reads a model from the installed game's pak01 instead, as a control. Only reads; a flagged model is fixed at its source
 (drop the Cloth flag / the morphs in the .vmdl) or with the tool above.
 """
@@ -41,7 +44,7 @@ def main():
         try: cloth, morph, meshes, bones = inspect(data if data is not None else open(p, 'rb').read())
         except Exception as e: failed += 1; print('FAILED %s: %r' % (p, e), flush=True); continue
         count[len(cloth)] = count.get(len(cloth), 0) + 1
-        bad = len(cloth) > 1 or morph
+        bad = len(cloth) >= 1 or ('--morph' in a and morph)
         flagged += bool(bad)
         if bad or '--all' in a: print('%s %s: %d bones, cloth %s, %d meshes, morphs %s' % ('FLAGGED' if bad else 'ok', p, bones, cloth, meshes, morph), flush=True)
         if n % 200 == 0: print('%d/%d' % (n, len(todo)), flush=True)

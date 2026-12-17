@@ -270,8 +270,9 @@ is SteamCMD patching from files `cleanup.py` deleted: `fetch.py` retries in a cl
 reproduced clients crashing when a model is set (spawn, respawn, infection, round restart) on models with two or more Cloth-flagged bones
 (`m_modelSkeleton.m_nFlag` & 8) or a bound mesh morph: an unchecked NULL ragdoll part for a cloth bone in `client.dll`
 (`CSkeletonInstance::PostDataUpdate`). It needs a mixed roster of skeletons, so one model tested alone usually won't crash; mass model changes
-set it off. Matched jiggle entries don't make it safe; one cloth bone (stock agents' `jiggle_primary`) has not been seen to crash.
-Its fix clears the flags (hair and skirts go rigid); it has found no setup that keeps the motion without the crash.
+set it off. Matched jiggle entries don't make it safe. Its fix clears the flags (hair and skirts go rigid); it has found no setup that keeps
+the motion without the crash. Its premise that stock agents carry one cloth bone (`jiggle_primary`) no longer holds: on 18 Dec 2026 none
+of the 183 stock agent and character models in pak01 had a cloth bone and none had an FeModel, so a single cloth bone is unproven too.
 
 - **Pre-shadow builds (to 15 Dec): none.** The 1 Dec check of every compiled model and hat found no cloth bones and no bound morphs.
 - **Shadow builds with jiggle (16 Dec on): at risk.** Every `JiggleBone` compiles to a cloth bone. 18 Dec check of the 3,006 compiled
@@ -280,6 +281,23 @@ Its fix clears the flags (hair and skirts go rigid); it has found no setup that 
   (a quarter in stock agents), every bot's model changed at once every 11 s with a round restart every third cycle, skink52's client
   connected: the client crashed at cycle 37 (about 740 model changes) with `0xC0000005` in `client.dll` reading address 0, at
   `mov rdx, [rax]` then a virtual call: the instruction cs2-cloth-fix's dump shows. Not every run is quick: their pack fell on cycles 2-4.
+- **Control (18 Dec 2026):** the same 15 models rebuilt without jiggle (`PM_JIGGLE=0`, 0 cloth bones): 60 cycles, about 1,200 mass
+  model changes, no crash.
+- **Test setup** (`slime-mg-gm/tests/cloth_crash.py`): the models copied loose into the server's and the client's `game/csgo`; ar_shoots,
+  20 bots, about a quarter left in stock agents; every 11 s every bot's model is changed at once, a round restart every third cycle,
+  `--kill` also kills every bot each cycle (cs2-cloth-fix's crashing runs killed and revived every cycle; ours above did not). One human
+  client connected; a crash = that client process ends, and a disconnect with the client still running waits for a rejoin. The crash
+  is chance-driven (one sample at cycle 37 against their 2-4), so a pass needs long runs.
+- **No Valve fix** (checked 18 Dec 2026): the installed client (ClientVersion 2000955, 16 Dec 2026) still loads the part index, rejects
+  only negative values and calls through the lookup's result unchecked; no CS2 update note from August to December mentions cloth,
+  jiggle or ragdoll crashes.
+- **No jiggle without cloth.** ModelDoc's own description of the JiggleBone node is "Implemented through cloth"; jiggle types 0, 1 and 2
+  all compile to Cloth-flagged bones (only the FeModel's jiggle flags change); the other motion nodes are cloth too (ClothChain, ClothNode
+  and the rest) or purely kinematic (AnimConstraint Aim, Orient, Point, Parent, Twist, TiltTwist: follow, no spring). AnimGraph1 has a
+  jiggle node, but player models run AnimGraph2 (`worldmodel.vnmgraph`), which has none. An empty JiggleBoneList is the only way to 0 cloth bones.
+- **Candidates being tested** (trial builds, not in the release): one jiggle bone per model on its main tail or hair chain root
+  (`PM_JIGGLE_MAX=1`; the rest of the chain follows as one stiff piece); and every jiggle bone given a ragdoll physics part, so the
+  lookup finds a real part (compiles: cloth bones stay cloth but join the ragdoll; no joints yet, so they'd fall loose on death).
 - **Third-party CS2 models do too.** NOZB's GameBanana Santa (mod 475639), which players linked to game crashes on spawn, has two
   (`jiggle_hvost`, `jiggle_hvost2`, its hat tail).
 

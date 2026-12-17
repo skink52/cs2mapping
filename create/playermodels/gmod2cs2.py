@@ -1556,14 +1556,27 @@ JIGGLE_CURL_LONG = 120.0    # tails of more than six joints
 JIGGLE_LONG_PITCH, JIGGLE_LONG_TIP = 3.0, '15.0'
 
 
+# Every JiggleBone compiles to a Cloth-flagged bone, and two or more of them crash other players' clients on mass model changes
+# (docs/reference/cs2-gotchas.md, reproduced 18 Dec 2026). PM_JIGGLE_MAX=N (trial, 0 = no cap): at most N jiggle bones, each on the
+# root of one chain (a tail first, then the longest chains); the rest of each chain follows its root rigidly (one stiff swing).
+JIGGLE_MAX = int(os.environ.get('PM_JIGGLE_MAX', '0'))
+
+
+def cap_jiggle(jig, n):
+    """{chain key: J} -> the n chains that keep a jiggle bone (add_jiggle_list then writes their root joint only)"""
+    keys = sorted(jig, key=lambda c: (c != 'T', -len(jig[c]['chain'])))[:n]
+    return {c: jig[c] for c in keys}
+
+
 def add_jiggle_list(txt, jig):
     """a JiggleBoneList (cloth jiggle bones) before the AnimConstraintList: one per chain root"""
+    if JIGGLE_MAX: jig = cap_jiggle(jig, JIGGLE_MAX)
     items = ''.join('''					{
 						_class = "JiggleBone"
 						name = "jiggle_%s_%s"
 						jiggle_root_bone = "%s"
 %s					},
-''' % (c, r[1], JIG_PREFIX + r[1], ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r, J).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r))
+''' % (c, r[1], JIG_PREFIX + r[1], ''.join('\t\t\t\t\t\t%s = %s\n' % kv for kv in jig_settings(J['chain'], r, J).items())) for c, J in jig.items() for r in J['chain'] if jig_root(J['chain'], r) and (not JIGGLE_MAX or r is J['chain'][0]))
     block = '''			{
 				_class = "JiggleBoneList"
 				children = 
