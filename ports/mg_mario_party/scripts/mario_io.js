@@ -17,6 +17,7 @@ import { Instance, Entities, Console, GameRules, Entity, CSPlayerPawn, CSPlayerC
 //   (automatic)              spawn strip: replaces the map's spawn-time game_player_equip strip (no input needed)
 //   Equip_<equip>            replaces  <game_player_equip> TriggerForActivatedPlayer (gives only weapons the player doesn't have)
 //   BulletFire_<push trigger> replaces  bullet bill trigger_push Enable/Disable (flies the cannon's bullet straight out)
+//   KnifeClaim_<key>         replaces  picking up the Platform Peril finish knives (CS2 won't let players pick them up)
 //   Item_<equip> / ItemAll_<equip>  replaces item_* (armour) in game_player_equips: CS2 crashes on map load with an item in a weapon slot
 //
 // The data block below is generated from the map by the port tooling.
@@ -928,8 +929,36 @@ Instance.OnActivate(() => {
 });
 Instance.OnRoundStart(() => {
     roundOver = false;
+    knifeClaimed = {};
     hookCounters();                               // map entities are respawned each round, so hook the new ones
 });
+
+// ---------------------------------------------------------------- Platform Peril finish knives
+// The 4 weapon_knife entities at the end of Platform Peril (smokenade1-4) can't be picked up in CS2. A trigger over them
+// (pp_knife_trigger) fires KnifeClaim_pp: the first players to arrive without a knife each get one, one per knife on the
+// map, and the nearest world knife is removed so the row shows how many are left. Resets every round (map entities respawn).
+/** @type {Record<string, string[]>} */
+const KNIFE_CLAIMS = { "pp": ["smokenade1", "smokenade2", "smokenade3", "smokenade4"] };
+/** @type {Record<string, number>} */
+let knifeClaimed = {};
+for (const [key, knives] of Object.entries(KNIFE_CLAIMS)) {
+    Instance.OnScriptInput("KnifeClaim_" + key, ({ activator }) => {
+        const pawn = toPawn(activator);
+        if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) return;
+        if ((knifeClaimed[key] || 0) >= knives.length) return;
+        if (pawn.FindWeaponBySlot(CSGearSlot.KNIFE)) return;
+        pawn.GiveNamedItem("weapon_knife");
+        knifeClaimed[key] = (knifeClaimed[key] || 0) + 1;
+        const p = pawn.GetAbsOrigin();
+        let best, bestD = Infinity;
+        for (const n of knives) for (const k of Entities.FindByName(n)) {
+            if (!k.IsValid() || k.GetOwner()) continue;
+            const o = k.GetAbsOrigin(), d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2 + (o.z - p.z) ** 2;
+            if (d < bestD) { bestD = d; best = k; }
+        }
+        if (best) best.FireInput({ input: "Kill" });
+    });
+}
 
 // ---------------------------------------------------------------- cannon boulder maker
 Instance.OnScriptInput("ResetAngles_boulder_maker", () => {
