@@ -518,6 +518,15 @@ FeModel. A jiggle bone on a chain's root only swings the whole chain as one rigi
 and a per-joint `angle_limit` so a resting chain doesn't fold into the body. `AnimConstraintAim` with no up input is a no-op; with one
 (a weight-0 input, `up_vector [0,0,1]`, `up_type 2`) it ran but aimed 90 degrees off our axis. Details: `docs/creation/gmod-playermodels.md`.
 
+## Hit boxes on constraint-driven joints sit in the wrong place on the server (17 Dec 2026)
+
+A player model whose own joints follow CS2's skeleton through `AnimConstraintOrient` (the GMod "shadow" models) draws correctly, but
+the server doesn't pose those joints as the client does: hit boxes attached to them were found leaning back off the body
+(`sv_showhitregistration 1` draws the server's boxes in dark blue), head shots on the visible head only flinched, and leg shots drew
+blood but did no damage. Stock agents were exact. Attach hit boxes to CS2's own joints (`pelvis`, `spine_*`, `head_0`, the limb
+joints), placed to follow the visible body over CS2's poses. `sv_showplayerhitboxes` and debug overlays draw nothing on a dedicated
+server. Details: `docs/creation/gmod-playermodels.md`.
+
 ## Hammer rewrites entities it saves (16 Dec 2026)
 After a generated map was saved in Hammer (Skylark), 108 untouched props looked edited: yaw -90 is saved as 270, origins move by
 float rounding, and an entity that was only selected gets every default key written. A diff of "what the user changed" has
