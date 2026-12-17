@@ -120,6 +120,22 @@ Plain moves (no junction): `E:\offload\ironframe_backups\` (IRONFRAME .vmap back
 week, and 393 content-addon backups older than 8 Nov (the list is a local record on that PC, not in this repo; the newest
 map backup in each addon was kept).
 
+**16 Dec 2026, addon cleanup** ([`tools/addon_cleanup.py`](../../tools/addon_cleanup.py)). Regenerable and backup files from the
+addon folders were archived to `E:\offload\addon_cleanup_20261216\<category>.7z`, the archive was tested, and then the originals were removed. Each
+archive's `<category>_files.txt` lists what it holds, and `addon_cleanup.py restore <category>` unpacks it back into the install.
+- `vrad3`: `game\csgo_addons\<addon>\**\_vrad3`, which holds lightmap bake intermediates. The baked lightmaps ship inside `maps\<map>.vpk`, so the worst case is a full
+  lighting rebake.
+- `bak`: `*.bak*` vmap and vpk backups inside the addons.
+- `thumbs`: `tools_thumbnail_cache.sqlite3`, the asset browser cache. These were deleted without an archive.
+- Addons with any content file changed on or after 14 Dec 2026 were skipped, along with junctions and the deploy `backups\` folders.
+  That came to 26 addons, among them cs16_*, gmod_playermodels, the racers, ironframe, monsoon, trenchwarfare, hellescape, freedm,
+  damons_headshot, balistic/circle course, nanite_temple, the ttt_* ports, pm_shadow_test and zz_arms_test. Their `_vrad3` and backup files are still on C:.
+- Result: `vrad3` 4161 files, 13.8 GiB, archived to 2.1 GiB. `bak` 172 files, 2.1 GiB, archived to 0.3 GiB. `thumbs` 46 files, 1.2 GiB. vpks 198 files,
+  6.5 GiB, robocopy'd and compared file by file before the original was removed. C: free space went from 27 to 55 GB.
+- `<CS2>\game\csgo_addons\vpks` (Workshop Manager's local copy of uploads) moved to `E:\offload\vpks` with a junction left at the old path.
+  Its `.vpk` files were then deleted on skink52's go-ahead, leaving only each item's `publish_data.txt`. The published copies are on the Workshop, and the
+  Workshop Manager repacks from the addon folder on the next update.
+
 - If `cs2.exe` is set to "Run as administrator", `autoport/ingame_check.py` cannot launch it (`WinError 740`) and its command line can't be read, so
   a tools session can't be told from the game: ask before deploying while any `cs2.exe` runs.
 
