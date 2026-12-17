@@ -298,6 +298,9 @@ of the 183 stock agent and character models in pak01 had a cloth bone and none h
 - **Candidates being tested** (trial builds, not in the release): one jiggle bone per model on its main tail or hair chain root
   (`PM_JIGGLE_MAX=1`; the rest of the chain follows as one stiff piece); and every jiggle bone given a ragdoll physics part, so the
   lookup finds a real part (compiles: cloth bones stay cloth but join the ragdoll; no joints yet, so they'd fall loose on death).
+- **Christmas models without jiggle (18 Dec 2026):** Jack Frost (`snowman2`, 1 cloth bone), Santa Girl (`natalie`, 7) and The Grinch
+  (`grinch_red`, 2), shop models on another server, rebuilt with `PM_JIGGLE=0` (0 cloth bones, same paths): slime-mg-models release
+  `christmas-nojiggle-2026-12-18`.
 - **Third-party CS2 models do too.** NOZB's GameBanana Santa (mod 475639), which players linked to game crashes on spawn, has two
   (`jiggle_hvost`, `jiggle_hvost2`, its hat tail).
 
