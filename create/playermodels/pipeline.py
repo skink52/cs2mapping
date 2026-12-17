@@ -1,7 +1,7 @@
 """Batch: every chosen catalog item -> downloaded, extracted, converted to a CS2 player model, previewed, compiled, reported.
 
-env: PM_OUT (content addon), PM_TAG (reports_<tag>/, preview_<tag>/), PM_MODE (every item in this mode; default shadow;
-     PM_MODE=catalog uses each item's old "mode" key, else 'own' / 'rigid' for fun)
+env: PM_OUT (content addon), PM_TAG (reports_<tag>/, preview_<tag>/), PM_MODE (default shadow, the current process; every other
+     mode, and PM_MODE=catalog (each item's old "mode" key, else 'own' / 'rigid' for fun), is DEPRECATED and stops unless PM_ALLOW_DEPRECATED=1)
 usage: python3 -I pipeline.py <catalog.json> [--only slug,slug] [--batch=N] [--no-download] [--no-preview] [--compile] [--rc <exe>]
                               [--jobs N] [--timeout S]
 
@@ -36,7 +36,9 @@ RAGDOLL = None          # stock agent body / joint values, read once from the in
 def item_mode(it):
     """shadow unless PM_MODE says otherwise; PM_MODE=catalog = the old per-item choice (the item's "mode", else own / rigid for fun)"""
     m = os.environ.get('PM_MODE') or 'shadow'
-    return (it.get('mode') or ('rigid' if it.get('fun') else 'own')) if m == 'catalog' else m
+    m = (it.get('mode') or ('rigid' if it.get('fun') else 'own')) if m == 'catalog' else m
+    gmod2cs2.check_mode(m)          # anything but shadow is deprecated: stops unless PM_ALLOW_DEPRECATED=1
+    return m
 
 def compile_vmdl(rc, path, log_path):
     t = time.time()

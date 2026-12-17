@@ -6,11 +6,21 @@ CS2 agent template: [models.md, Player models](models.md#player-models).
 
 ## Workflow
 
-**Mode: shadow is the default** (16 Dec 2026, skink52: "shadow is clearly superior"). `pipeline.py` converts every model in mode
-`shadow`, fun ones included: that is the shipped library (1,513 models in slime-mg-models `library-2026-12-16`). Until then each run
-script had to set `PM_MODE=shadow`, and a run without it quietly fell back to `own`. The catalog's per-item `"mode"` keys
-(`ownarms`, `ownall`, `warp`) are the pre-shadow history: they apply only with `PM_MODE=catalog`. `PM_MODE=<mode>` still forces one
-mode for a trial run.
+### Current process (read this first)
+
+**Convert in mode `shadow`, through `pipeline.py`. Nothing else is current.** Shadow (16 Dec 2026, skink52: "shadow is clearly
+superior") skins the model to `gm_` joints that follow CS2's own skeleton through constraints, keeps its jiggle chains as `gmJ_` joints,
+and puts the hit boxes on CS2's own joints with the 95% / 80% cover (17 Dec). It is the default of `pipeline.py` and, since 18 Dec 2026,
+of `gmod2cs2.py` and its `convert()`; every model in the release is built this way. The steps: the workflow below, then the
+[shadow skeleton](#shadow-skeleton-trial-mode-shadow-15-dec-2026-compiled-not-seen-in-game) and jiggle sections for what it writes.
+
+**Deprecated, do not use for new models:** modes `rigid`, `own`, `ownall`, `ownarms`, `warp`, `fit` and `gmod`, `PM_MODE=catalog`
+(each catalog item's old `"mode"` key) and `gmod2cs2.py --fit / --own`. They are the pre-shadow history, documented below only so old
+builds can be understood and reproduced. Since 18 Dec 2026 the converter and the pipeline stop with an error in any of them unless
+`PM_ALLOW_DEPRECATED=1` is set, which is for reproducing an old build on purpose, never for a release.
+
+**Before a release, run `clothcheck.py` on the compiled models** and read [Cloth crash](#cloth-crash) below: jiggle chains compile to
+cloth bones, and a model with two or more of them can crash other players' games when it spawns.
 
 ```
 SteamCMD (anonymous)          fetch.py            pick in catalog.json          pipeline.py --compile
@@ -47,6 +57,10 @@ workshop_download_item 4000 -> .gma/.bin -> extract -> scan: every .mdl ->  slug
    first-person arms, ragdoll looks (a client).
 
 ## How the conversion works
+
+> **Deprecated method.** This section describes the pre-shadow conversion (modes `rigid`, `own`, `fit`): the mesh moved onto CS2's
+> bind pose. It is kept as history; new models use mode `shadow` ([Current process](#current-process-read-this-first)). Parts still in use by
+> shadow: orientation and floor, materials, the template, ragdoll values.
 
 The CS2 animation graph drives one fixed skeleton (`worldmodel.vnmskel`), so the mesh has to be moved onto that skeleton's bind pose; the
 skeleton can't be changed to fit the mesh. Method from `projects/cs21.6/tools/models.py` (1.6 player models), extended to skinned meshes:
@@ -159,12 +173,12 @@ the exporter flips any corner normal facing away from its triangle. `KneeLower` 
 parts hung off the root or torso are re-parented onto the limb or head they lie on (Ezreal's shin helpers, Aurora's hat), never a chain
 that holds body bones (that made a loop in the tree and hung the converter: Vi). Props: root-hung parts far from the body, below the
 floor or flat at the feet are left out (`"drop_weapons"` also matches weapon names in bones and materials, never the main material).
-`"fold_dir"`: down (capes, Garen's scarf), back (Renekton's tail), backdown (default). Mode `ownall` + `"scale"`: every joint the model's
+`"fold_dir"`: down (capes, Garen's scarf), back (Renekton's tail), backdown (default). Mode `ownall` (deprecated) + `"scale"`: every joint the model's
 own and its own size, hit boxes scaled to the body: yordles stay small, Blitzcrank and Wukong keep their shapes, Cody's shoulders sit
 under his head. Also: a limb's own helpers that sit further down it move onto that bone (Neeko's `L_Elbow_Noodle_Up` hung off the clavicle);
 rigs with fewer than four spine bones get their spine skin spread over CS2's spine_0..3 by height (the shooting pose's twist creased
 Neeko's waist); `"fold_scale"` shrinks a folded chain (her tail, halved). Pose sheets have a sixth pose, knife (arms apart, forearms up).
-**Mode `ownarms`** (1 Dec, Cone Girl, skink52 asked for GMod's own bones): `ownall` with CS2's arms. Pelvis, spine, neck, head and legs on the
+**Mode `ownarms`** (deprecated; 1 Dec, Cone Girl, skink52 asked for GMod's own bones): `ownall` with CS2's arms. Pelvis, spine, neck, head and legs on the
 model's own joints; clavicle to fingers on CS2's, at the model's shoulder height, so the hands are CS2's distance apart (15.2 u in the preview
 pose; `ownall` gave 12.5 u). No torso recentring; the head capsule rides the model's own `head_0`. Compiled and pose-checked, not seen in game.
 `partlist.py` lists a model's materials and unmapped chains; `legcheck.py` ranks leg tearing in run/crouch.
@@ -252,10 +266,20 @@ arms filled the view) keep CS2's arms. First round of pictures (8e49b5a) had the
 the triangles. `"drop_materials": [names]` in the catalog item leaves it out (Workshop items too, since batch 14). A Workshop download that fails with "missing game files" of *another* item
 is SteamCMD patching from files `cleanup.py` deleted: `fetch.py` retries in a clean SteamCMD folder.
 
-**Cloth crash** (`clothcheck.py`, 1 Dec 2026): [cs2-cloth-fix](https://github.com/madheffer/cs2-cloth-fix) reports clients crashing on mass model changes with
-models that have two or more Cloth-flagged bones (`m_modelSkeleton.m_nFlag` & 8), and clears the flags and any bound mesh morph. All compiled models and hats here:
-no cloth bones and no bound morphs (the template has neither), so there is nothing for it to change. Control: the same check sees 9 cloth bones on one stock agent and bound
-morphs on 80 of 92 stock agents (its README says stock agents have neither). Run `clothcheck.py` on the compiled folder after a batch or a template change.
+<a id="cloth-crash"></a>**Cloth crash** (`clothcheck.py`; 1 Dec 2026, revised 18 Dec 2026): [cs2-cloth-fix](https://github.com/madheffer/cs2-cloth-fix)
+reproduced clients crashing when a model is set (spawn, respawn, infection, round restart) on models with two or more Cloth-flagged bones
+(`m_modelSkeleton.m_nFlag` & 8) or a bound mesh morph: an unchecked NULL ragdoll part for a cloth bone in `client.dll`
+(`CSkeletonInstance::PostDataUpdate`). It needs a mixed roster of skeletons, so one model tested alone usually won't crash; mass model changes
+set it off. Matched jiggle entries don't make it safe; one cloth bone (stock agents' `jiggle_primary`) has not been seen to crash.
+Its fix clears the flags (hair and skirts go rigid); it has found no setup that keeps the motion without the crash.
+
+- **Pre-shadow builds (to 15 Dec): none.** The 1 Dec check of every compiled model and hat found no cloth bones and no bound morphs.
+- **Shadow builds with jiggle (16 Dec on): at risk.** Every `JiggleBone` compiles to a cloth bone. 18 Dec check of the 3,006 compiled
+  models: 1,157 have cloth bones, 1,116 of them two or more (up to 192); 1,808 have none.
+- **Third-party CS2 models do too.** NOZB's GameBanana Santa (mod 475639), which players linked to game crashes on spawn, has two
+  (`jiggle_hvost`, `jiggle_hvost2`, its hat tail).
+
+Run `clothcheck.py` on the compiled models after every batch and before every release, and on any third-party model a server uses.
 
 **CS:GO player models and GameBanana** (1 Dec 2026, batch 13): `gamebanana.py` lists and fetches CS:GO custom player models.
 `srcmdl.py` reads them like GMod ones: CS:GO bone names (`arm_upper_L`, `head_0`) become ValveBiped, the CS:S `Neck`/`Head` become
@@ -584,6 +608,8 @@ crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=
   compiled files moved to an offline backup.
 - **Aim joints don't work for tails.** An `AnimConstraintAim` on a tail joint does nothing without an up input (root_motion, weight 0,
   `up_vector [0,0,1]`, `up_type 2`), and with one it pointed 90 degrees off (Pur's tail to her right). Off (`PM_HAIR_AIM=0`).
+- **Crash risk (18 Dec 2026):** these jiggle bones are cloth bones, and two or more of them can crash other players' clients on spawn:
+  see [Cloth crash](#cloth-crash).
 - **Jiggle bones do** (`PM_JIGGLE`, on by default): the source chain is kept as `gmJ_` joints under the shadow joint it hangs from,
   each joint with a `JiggleBone` in a `JiggleBoneList` (cloth: the compiled model holds a FeModel). One jiggle on the root swings the
   whole chain as one stick; every joint needs one. Tuning from skink52's in-game clips (Pur, Ahri): soft and heavy-tipped

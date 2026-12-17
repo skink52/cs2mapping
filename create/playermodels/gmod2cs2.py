@@ -2462,7 +2462,23 @@ def torso_cover(txt, t, V, tris, vgroup, target=None):
     return apply_cover_ops(txt, ops), rep
 
 
-def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='rigid', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None, trim_ok=True, head_pitch=0.0):
+# Every mode but 'shadow' is deprecated (18 Dec 2026): rigid, own, ownall, ownarms, warp, fit and gmod are the pre-shadow history, kept
+# only to reproduce old builds. New conversions are shadow; docs/creation/gmod-playermodels.md, "Current process".
+DEPRECATED_MODES = ('rigid', 'own', 'ownall', 'ownarms', 'warp', 'fit', 'gmod')
+
+
+def check_mode(mode):
+    """stop a conversion in a deprecated mode unless PM_ALLOW_DEPRECATED=1 says it is on purpose"""
+    if mode == 'shadow': return
+    if mode not in DEPRECATED_MODES: raise SystemExit('unknown mode %r (the current process is mode shadow)' % mode)
+    if os.environ.get('PM_ALLOW_DEPRECATED') != '1':
+        raise SystemExit("mode %r is deprecated: convert in mode 'shadow' (the default). Set PM_ALLOW_DEPRECATED=1 only to reproduce an "
+                         "old build on purpose; see docs/creation/gmod-playermodels.md, Current process." % mode)
+    print('WARNING: deprecated mode %r (PM_ALLOW_DEPRECATED=1); new conversions use shadow' % mode, file=sys.stderr)
+
+
+def convert(mdl_path, slug, roots, template, out, skin=0, choices=None, maxtex=2048, preview=None, log=print, mode='shadow', scale=None, drop=(), head_yaw=0.0, swing_ok=True, jiggle_ok=True, jiggle_tune=None, trim_ok=True, head_pitch=0.0):
+    check_mode(mode)
     m = SrcModel(mdl_path)
     t = Template(template) if isinstance(template, str) else template
     conv = Converter(m, t, log)
@@ -2846,10 +2862,11 @@ if __name__ == '__main__':
     ap.add_argument('mdl'); ap.add_argument('slug')
     ap.add_argument('--roots', required=True); ap.add_argument('--template', required=True); ap.add_argument('--out', required=True)
     ap.add_argument('--skin', type=int, default=0); ap.add_argument('--bodygroup', action='append', default=[])
-    ap.add_argument('--fit', action='store_true', help='old method: stretch pieces onto CS2 bone lengths'); ap.add_argument('--own', action='store_true', help="CS2's joints at the model's own joints"); ap.add_argument('--maxtex', type=int, default=2048); ap.add_argument('--preview'); ap.add_argument('--report')
+    ap.add_argument('--mode', default='shadow', help="shadow (default, the current process); the others are deprecated and need PM_ALLOW_DEPRECATED=1")
+    ap.add_argument('--fit', action='store_true', help='DEPRECATED: --mode fit'); ap.add_argument('--own', action='store_true', help='DEPRECATED: --mode own'); ap.add_argument('--maxtex', type=int, default=2048); ap.add_argument('--preview'); ap.add_argument('--report')
     a = ap.parse_args()
     ch = {k: int(v) for k, v in (b.split('=') for b in a.bodygroup)}
-    rep = convert(a.mdl, a.slug, a.roots.split(','), a.template, a.out, a.skin, ch, a.maxtex, a.preview, mode='fit' if a.fit else 'own' if a.own else 'rigid')
+    rep = convert(a.mdl, a.slug, a.roots.split(','), a.template, a.out, a.skin, ch, a.maxtex, a.preview, mode='fit' if a.fit else 'own' if a.own else a.mode)
     js = json.dumps(rep, indent=1)
     if a.report: open(a.report, 'w').write(js)
     print(js)
