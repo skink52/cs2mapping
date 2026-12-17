@@ -22,6 +22,9 @@ function aiRelease(q, redeploy) {
 // (fix pass 3) AI.HELI_GUNNER false (the Apache) holds only while the AI flies it or nobody does: a human pilot gets a bot gunner as before
 function soloAI(h) {
   if (aiK(h, "HELI_GUNNER") !== false) return false;
+  // (overhaul 4: a human PILOT flies an airframe he does not own: the man in the pilot seat counts, then the owner)
+  const s0 = h.seats[0] && h.seats[0].slot >= 0 ? players.get(h.seats[0].slot) : null;
+  if (s0 && !s0.bot) return false;
   const ow = h.owner >= 0 ? players.get(h.owner) : null;
   return !ow || (ow.bot && ow.aiRole === "pilot");
 }
@@ -29,7 +32,7 @@ function aiGunSpot(team) {
   const taken = (pred) => { for (const q of players.values()) if (q.aiRole === "gunner" && q.aiGun && pred(q.aiGun)) return true; return false; };
   for (const h of helis[team]) {
     // (fix pass 3) never a seat on a dead / falling airframe: it was offered in the same tick its gunner was released (a 1 s round trip)
-    if (!h.ent || h.owner < 0 || h.state === "dead" || h.state === "crashing" || soloAI(h)) continue;
+    if (!h.ent || (h.owner < 0 && h.seats[0].slot < 0) || h.state === "dead" || h.state === "crashing" || soloAI(h)) continue;     // (overhaul 4: or a PILOT seated in one he does not own)
     const gi = h.seats.findIndex((s) => s.kind === "gunner");
     if (gi < 0 || h.seats[gi].slot >= 0 || taken((g) => g.heli === h)) continue;
     return { heli: h, mount: null, tgt: null, since: 0, next: 0 };
@@ -74,8 +77,15 @@ function tickDirector() {
       let total = have.pilot + have.gunner + have.crew;
       const free = () => bots.find((q) => !q.aiRole && !q.deployed) || bots.find((q) => !q.aiRole && q.role === "infantry" && !q.heli && q.mount < 0);
       const pilotsWanted = A.PILOTS_TEAM && A.PILOTS_TEAM[team] !== undefined ? A.PILOTS_TEAM[team] : A.PILOTS;   // (PILOTS_TEAM: a per-side test lever)
+      // overhaul 4 (OVERHAUL_4 R1): an airframe waits on its pad for each human PILOT (deployed or in the briefing room) who is not at the controls of one; only
+      // airframes beyond that go to an AI pilot (a PILOT who deploys later gets one through the yield in takeHeli)
+      // (fix pass: a deployed PILOT counts only while he is near one of the side's pads; one fighting on foot at a flag no longer keeps the
+      // side's only airframe on its pad all round)
+      const nearPad = (x) => { if (!x.deployed) return true; const pw = pawnOf(x.slot); let o; try { o = pw && pw.GetAbsOrigin(); } catch (e) {} return !o || helis[team].some((h) => h.pad && dist2(o, h.pad.pos) < (A.PILOT_PAD_RADIUS || 1500)); };
+      const idlePilots = [...players.values()].filter((x) => x.team === team && !x.bot && !x.afk && isPilot(x) && !(x.heli && x.seat === 0) && !ownHeli(x) && !x.heli && nearPad(x)).length;   // (one that already holds an airframe has his)
       while (have.pilot < pilotsWanted && total < cap) {
-        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0);
+        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.seats[0].slot < 0);     // (not one a PILOT already sits in)
+        if (list.length <= idlePilots) break;
         // (overhaul 2 integration: one airframe a side; a pilot is never handed a dead one to wait 60 s for: the director comes back
         // when it is on its pad again)
         const h = list.find((x) => x.M.ROCKETS > 0 && x.state !== "dead" && x.state !== "crashing") || list.find((x) => x.state !== "dead" && x.state !== "crashing");
@@ -85,13 +95,13 @@ function tickDirector() {
         have.pilot++; total++; stats.aiPilots++; aiStart(q);
       }
       while (have.crew < A.CREWS && total < cap) {
-        const g = guns[team].find((x) => x.crew.length === 0), q = free(); if (!g || !q) break;
+        const g = guns[team].find((x) => x.crew.length === 0 && x.aimer < 0 && !gunDisabled(x)), q = free(); if (!g || !q) break;     // (overhaul 4: not a gun a soldier is at)
         g.crew.push(q.slot); q.crew = g.k; q.role = "artillery"; q.aiRole = "crew";
         have.crew++; total++; stats.aiCrews++; aiStart(q);
       }
       // (fix pass 2) a helicopter gun seat that cannot be offered now (the airframe down, or on its pad with no pilot yet) is kept free
       // of the gunner count: no emplaced gun takes the last gunner while the helicopter is away, so a bot gunner boards it when it is back
-      const heldSeats = helis[team].filter((h) => h.ent && !soloAI(h) && (h.owner < 0 || h.state === "dead" || h.state === "crashing") && h.seats.some((s) => s.kind === "gunner" && s.slot < 0)
+      const heldSeats = helis[team].filter((h) => h.ent && !soloAI(h) && ((h.owner < 0 && h.seats[0].slot < 0) || h.state === "dead" || h.state === "crashing") && h.seats.some((s) => s.kind === "gunner" && s.slot < 0)
         && !bots.some((q) => q.aiRole === "gunner" && q.aiGun && q.aiGun.heli === h)).length;
       // (fix pass 2) GUNNERS counts a helicopter gun seat; where the side's airframes are flown alone by the AI (AI.HELI_GUNNER false:
       // the pilot fires the chin gun himself) that slot goes with it, so the bot stays in the infantry instead of going to an emplaced gun
@@ -102,6 +112,23 @@ function tickDirector() {
         if (spot.mount && have.gunner >= gunners - heldSeats) break;
         q.aiRole = "gunner"; q.aiGun = spot;
         have.gunner++; total++; stats.aiGunners++; aiStart(q);
+      }
+      // (overhaul 4 integration) a human-flown airframe on its pad with an empty gunner seat takes a bot gunner from a parked AI-flown
+      // airframe or an emplaced gun (never from one in the air): bot gunners stayed bound to the airframe they took first, so a human
+      // PILOT whose gunner died flew alone (mock review2 "AI gunner in an abandoned helicopter")
+      for (const h of helis[team]) {
+        if (!h.ent || h.state !== "parked" || h.engineOut || soloAI(h) || dist2(h.pos, h.pad.pos) > CONFIG.HELI.PAD_RADIUS) continue;   // on its own pad only
+        const s0 = h.seats[0].slot >= 0 ? players.get(h.seats[0].slot) : null, ow = h.owner >= 0 ? players.get(h.owner) : null;
+        if (!((s0 && !s0.bot) || (ow && !ow.bot))) continue;
+        if (h.M.PILOT_GUN === "chin") continue;          // (fix pass: a gunner takes the Apache's chin gun from a human pilot flying solo on purpose)
+        const gi = h.seats.findIndex((s) => s.kind === "gunner");
+        if (gi < 0 || h.seats[gi].slot >= 0 || bots.some((q) => q.aiRole === "gunner" && q.aiGun && q.aiGun.heli === h)) continue;
+        const movable = (x) => x.aiRole === "gunner" && !!x.aiGun && (!x.heli || x.heli.state === "parked");
+        const q = bots.find((x) => movable(x) && x.aiGun.heli && x.aiGun.heli !== h) || bots.find((x) => movable(x) && x.aiGun.mount);
+        if (!q) continue;
+        if (q.heli || q.mount >= 0) unseat(q, pawnOf(q.slot), "role");
+        q.aiGun = { heli: h, mount: null, tgt: null, since: 0, next: 0 };
+        stats.aiGunnerMoves = (stats.aiGunnerMoves || 0) + 1;
       }
       // an AI pilot whose helicopter was shot down takes a free one at once instead of waiting HELI.RESPAWN for his own (review 3:
       // a fifth of the AI pilot's round went on waiting for a new airframe while two others stood on their pads)
@@ -138,14 +165,11 @@ function handHeli(hq, msg) {
   hq.waitRole = "";
   const pawn = pawnOf(hq.slot);
   let up = false, pos = null; try { up = !!pawn && pawn.IsAlive(); if (up) pos = pawn.GetAbsOrigin(); } catch (e) {}
+  // overhaul 4: only a PILOT (class) is handed an airframe; it waits on its pad for him, and he takes the pilot seat with E
+  if (!isPilot(hq) || takeHeli(hq, hq.team) !== "ok") return;
   const field = up && hq.deployed && !atBase(hq, pos);
-  if (!field) { requestRole(hq, "air", true); if (hq.role === "air") toast(hq, msg, 4); return; }
-  if (hq.board || hq.mount >= 0) unseat(hq, pawn, "role");       // (no plotting board out there; an emplaced gun is left)
-  setRole(hq, "air", hq.team);                 // the helicopter is his (owner); he stays where he is, on foot or in a helicopter seat
-  if (hq.role !== "air") return;
-  hq.pref = "air"; stats.heliHeld++;
-  const h = ownHeli(hq);
-  toast(hq, (h ? "Your " + h.M.label : "Your helicopter") + " waits on its pad at the base (yours at your next deploy)", 6);
+  if (field) stats.heliHeld++;
+  toast(hq, "HELICOPTER ON THE PAD", 3);
 }
 function aiStart(q) { const r = rosterAt[q.slot]; if (r && r.alive && q.deployed) deploy(q, r.pawn); }
 function aiSeatTry(p, pawn) {
@@ -161,7 +185,7 @@ function aiSeatTry(p, pawn) {
     const g = p.aiGun;
     if (g.heli) {
       const h = g.heli, gi = h.seats.findIndex((s) => s.kind === "gunner");
-      if (h.state !== "parked" || h.engineOut || h.owner < 0 || gi < 0 || h.seats[gi].slot >= 0) return false;
+      if (h.state !== "parked" || h.engineOut || (h.owner < 0 && h.seats[0].slot < 0) || gi < 0 || h.seats[gi].slot >= 0) return false;   // (overhaul 4: or a seated PILOT)
       const ok = enterHeli(p, pawn, h, gi);
       if (ok) g.boarded = true;                          // (fix pass 3: aiGunnersReleased counts only gunners who had boarded)
       return ok;
@@ -175,7 +199,7 @@ function aiDeploy(p, pawn) {
     const g = guns[p.team][p.crew];
     if (!g) { aiRelease(p, false); return; }
     place(pawn, g.seat);
-    freeze(p, pawn, true);                               // stays at its gun (it still shoots at what comes close)
+    freeze(p, pawn, true);                               // stays at its gun's sight seat (overhaul 4: beside the breech; the gun loads itself)
     if (!g.ai) g.ai = { state: "idle", at: TNOW + CONFIG.AI.CREW_THINK };
     g.extraSigma = CONFIG.AI.CREW_EXTRA_SIGMA;
     return;
@@ -394,7 +418,17 @@ function aiWaypoint(h, ai) {
   ai.goal = v3(best.pos.x + (Math.random() - 0.5) * 700, best.pos.y + (Math.random() - 0.5) * 700, best.pos.z);
 }
 function aiStrafeTarget(h) {
-  const A = CONFIG.AI;
+  const A = CONFIG.AI, B = CONFIG.HELI.BARRAGE;
+  // (overhaul 4) a loaded barrage goes to the biggest group of enemies (at least B.AI_MIN within B.AI_RADIUS) in strafe range
+  if (h.brg > 0 && B && B.ON) {
+    let bestC = null, bn = (B.AI_MIN || 2) - 1;
+    for (const r of roster) {
+      if (!r.alive || r.team === h.team || r.team < 2 || r.seated || !r.p.deployed || dist2(r.pos, h.pos) >= A.STRAFE_RANGE) continue;
+      let n = 0; for (const q of roster) if (q.alive && q.team === r.team && !q.seated && q.p.deployed && dist3(q.pos, r.pos) < (B.AI_RADIUS || 320)) n++;
+      if (n > bn) { bn = n; bestC = { slot: r.slot, pos: v3(r.pos.x, r.pos.y, r.pos.z) }; }
+    }
+    if (bestC) { stats.aiBarrageRuns = (stats.aiBarrageRuns || 0) + 1; return bestC; }
+  }
   let best = null, bd = A.STRAFE_RANGE;
   for (const r of roster) {
     if (!r.alive || r.team === h.team || r.team < 2 || r.seated || !r.p.deployed) continue;
@@ -411,7 +445,8 @@ function aiPilotThink(h, ai) {
   // home and out: the director wants the seat back (quit, kept), or a human is waiting for this helicopter (only while he still is:
   // a request withdrawn or a waiting player who left no longer sends the AI home to quit for nobody, review 2)
   ai.release = !!ai.quit || h.yieldTo >= 0;
-  const hurtNow = h.hp < aiK(h, "RTB_HP") || (h.M.ROCKETS > 0 && h.rockets < 2);
+  // (overhaul 4) single rockets, 4 a pad stop: home when they are all gone (a loaded barrage counts as armed)
+  const hurtNow = h.hp < aiK(h, "RTB_HP") || (h.M.ROCKETS > 0 && h.rockets < 1 && !(h.brg > 0));
   const padD = dist2(h.pos, h.pad.pos);
   if (ai.state === "pad") {
     if (!h.landed) { ai.state = "patrol"; aiWaypoint(h, ai); return; }
@@ -424,7 +459,9 @@ function aiPilotThink(h, ai) {
     }
     if (padD > H.PAD_RADIUS) { ai.state = "takeoff"; return; }           // put down away from home: go again
     // repaired and most rockets back: go (review 3: waiting for the last pair kept the Apache 50 s on the pad every sortie)
-    if (h.hp >= h.maxHp && h.rockets >= Math.min(h.M.ROCKETS, 2 * Math.ceil(h.M.ROCKETS * A.REARM_GO / 2)) && TNOW - ai.since > A.PAD_HOLD) ai.state = "takeoff";
+    // (overhaul 4) a barrage token held: wait for the pad to load it (30_heli barrageLoad)
+    const brgWait = !(h.brg > 0) && (bot && bot.brgTok > 0) && !!(CONFIG.HELI.BARRAGE && CONFIG.HELI.BARRAGE.ON);
+    if (h.hp >= h.maxHp && !brgWait && (h.brg > 0 || h.rockets >= Math.min(h.M.ROCKETS, Math.ceil(h.M.ROCKETS * A.REARM_GO))) && TNOW - ai.since > A.PAD_HOLD) ai.state = "takeoff";
     return;
   }
   if (ai.state === "takeoff") {
@@ -436,7 +473,7 @@ function aiPilotThink(h, ai) {
     if (hurtNow || ai.release) { ai.state = "rtb"; return; }
     if (h.M.ROCKETS > 0 && TNOW >= ai.nextStrafe) {
       const t = aiStrafeTarget(h);
-      if (t) { ai.state = "attack"; ai.target = t; ai.reactAt = TNOW + A.REACT; ai.rocketsAt = h.rockets; ai.attackAt = TNOW; return; }
+      if (t) { ai.state = "attack"; ai.target = t; ai.reactAt = TNOW + A.REACT; ai.rocketsAt = h.rockets; ai.brgAt = h.brg || 0; ai.attackAt = TNOW; return; }
     }
     if (dist2(h.pos, ai.goal) < A.ARRIVE) aiWaypoint(h, ai);
     return;
@@ -445,8 +482,10 @@ function aiPilotThink(h, ai) {
     const r = ai.target ? rosterAt[ai.target.slot] : null;
     if (r && r.alive && r.team !== h.team) ai.target.pos = v3(r.pos.x, r.pos.y, r.pos.z);
     const d = ai.target ? dist2(h.pos, ai.target.pos) : 0;
-    const fired = (ai.rocketsAt - h.rockets) / 2;
-    if (hurtNow || ai.release || !ai.target || !r || !r.alive || fired >= A.STRAFE_PAIRS || d < A.STRAFE_FIRE_MIN * 0.8 || TNOW - ai.attackAt > 25) {
+    // (overhaul 4) single rockets: the run ends after STRAFE_ROCKETS of them, or once a loaded barrage is all gone
+    const brgRun = (ai.brgAt || 0) > 0, fired = brgRun ? ai.brgAt - (h.brg || 0) : ai.rocketsAt - h.rockets;
+    const done = brgRun ? !(h.brg > 0) : fired >= (A.STRAFE_ROCKETS || 2 * (A.STRAFE_PAIRS || 1));
+    if (hurtNow || ai.release || !ai.target || !r || !r.alive || done || d < A.STRAFE_FIRE_MIN * 0.8 || TNOW - ai.attackAt > 25) {
       ai.state = hurtNow || ai.release ? "rtb" : "patrol"; ai.target = null; ai.nextStrafe = TNOW + A.STRAFE_COOLDOWN; aiWaypoint(h, ai);
       if (fired > 0) stats.aiStrafes++;
       return;
@@ -550,24 +589,24 @@ function aiCrewTarget(g) {
 function tickAICrew(g) {
   const A = CONFIG.AI, ai = g.ai;
   if (!ai || TNOW < ai.at || gunDisabled(g)) return;
+  // overhaul 4: the same loop as a soldier at the sight. The gun loads itself while the crewman is on it (40_arty manned());
+  // he lays it on a mark and fires once laid and loaded (the T launcher with at least AI_RAIL rockets on the rail)
   let botSlot = -1;
-  for (const s of g.crew) { const q = players.get(s); if (!q) continue; if (!q.bot) { g.extraSigma = 0; return; } if (q.aiRole === "crew") botSlot = s; }   // a human on the gun runs it, with his own aim
+  for (const s of g.crew) { const q = players.get(s); if (q && q.bot && q.aiRole === "crew") botSlot = s; }
+  if (g.aimer >= 0) { g.extraSigma = 0; return; }                // a soldier at the sight runs it, with his own aim
   g.extraSigma = A.CREW_EXTRA_SIGMA;
   const r = botSlot >= 0 ? rosterAt[botSlot] : null;
   if (!r || !r.alive || !r.p.deployed) { ai.at = TNOW + 1; return; }
-  if (ai.state === "idle") {
+  if (ai.state !== "fire") {
     const t = aiCrewTarget(g);
     if (!t) { ai.at = TNOW + A.CREW_THINK; return; }
+    if (g.team !== T) g.pick = "he";
     setTarget(g, t, t.id);
-    ai.state = "load"; ai.at = TNOW + A.CREW_LOAD * (0.8 + 0.4 * Math.random());
-  } else if (ai.state === "load") {
-    const type = g.team === T ? "rocket" : "he";
-    while (g.loaded.length < (g.team === T ? 2 : 1)) g.loaded.push(type);
-    g.loader = botSlot;
-    ai.state = "fire"; ai.at = Math.max(TNOW + 0.5, g.layEnd + 0.3);
-  } else {
-    if (!fireBlock(g)) { fireGun(g, botSlot); stats.aiShots++; }
-    else if (!g.target) g.loaded.length = Math.min(g.loaded.length, CONFIG.ARTY.MAX_LOAD[g.team]);
-    ai.state = "idle"; ai.at = TNOW + A.CREW_THINK + Math.random() * 3;
+    ai.state = "fire"; ai.since = TNOW; ai.at = Math.max(TNOW + 0.5, g.layEnd + 0.3);
+    return;
   }
+  const rail = g.team === T ? Math.min(CONFIG.ARTY.MAX_LOAD[T], A.CREW_RAIL || 2) : 1;
+  if (g.loaded.length >= rail && !fireBlock(g)) { g.loader = botSlot; fireGun(g, botSlot); stats.aiShots++; ai.state = "idle"; ai.at = TNOW + A.CREW_THINK + Math.random() * 3; return; }
+  if (TNOW - ai.since > 30) { ai.state = "idle"; ai.at = TNOW + A.CREW_THINK; return; }        // a mark that never came good: look again
+  ai.at = TNOW + 0.5;
 }

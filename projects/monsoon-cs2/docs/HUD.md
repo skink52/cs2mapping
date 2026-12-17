@@ -95,7 +95,7 @@ sand = PAVN (T), blue = US (CT).
 | `mv_announce` | centre, y 336, 680 x 132 | announcement: badge, title, subtitle, team-relative tone |
 | `mv_help` | right 20, y 290, 380 x 236 | help / controls popup |
 | `mv_cls` | centre, y 740, 700 x 252 (overhaul 2) | class popup: title, 6 lines (one lit), footer |
-| `mv_aid` | left 24, y 538, 250 x 36 (overhaul 2) | aid station pill: medic cross, MEDI-SHOT READY / 42 s |
+| ~~`mv_aid`~~ | removed in overhaul 4 | the aid pill; a refill is a "+ MEDI-SHOT" toast |
 | `mv_msl`, `mv_pmsl` | centre, y 446, 236 x 30 / projected (overhaul 2) | missile tone box (SEEKING / LOCK) and the seeker / lock mark |
 | `mv_end` | centre, y 216, 700 x 430 | win screen |
 | `mv_xhair`, `mv_p*` | centre / projected | shared sight (SightLayer, hidden with the scoreboard) |
@@ -210,7 +210,7 @@ Not compiled, not seen in CS2. The helicopter HUD's look is kept (playtest: like
   or behind (`edge` + `d0..d7`, as the gun and rocket marks). Projected from the camera `drawSight` last had (draw the sight first in
   the same tick). A cue not redrawn for `CONFIG.HUDCFG.MSL_STALE` (0.6 s) is cleared. The tone itself is the audio track's
   `mv.heli_missile_lock` event (the heli track plays it); the box text is the visual tone state.
-- **Aid indicator** (`aidState(p, secs)`, the aid stations): `mv_aid`, a 250 x 36 pill at left 24, y 538 (under the requisition row,
+- **Aid indicator** (removed in overhaul 4: the pill read as a promise and confused players; a refill is now a "+ MEDI-SHOT" toast after the item is seen). Was: `mv_aid`, a 250 x 36 pill at left 24, y 538 (under the requisition row,
   above the chat): a red-on-white medic cross and MEDI-SHOT READY in green at 0, a grey cross and MEDI-SHOT 42 s while the cooldown
   runs, hidden for secs < 0. It shows only while the status box is drawn (`drawStatus` marks it; `hudTimers` hides it 1.5 s after,
   and the helicopter dash / board hide it at once).
@@ -265,9 +265,6 @@ SCRIPT.md's HUD contract table (between `HUD-CONTRACT-BEGIN` / `-END`), then rer
 | mv_cls_l5 | text | | popup line 5 |
 | mv_cls_l6 | text | | popup line 6 |
 | mv_cls_foot | text | | popup footer |
-| mv_aid | class | show | aid station indicator (overhaul 2, aidState): left, under the requisition row; shown while the status box is |
-| mv_aid | swap | aid_ready, aid_wait | medi-shot ready (green cross) / cooldown running (grey) |
-| mv_aid_txt | text | | "MEDI-SHOT READY" / "MEDI-SHOT  42 s" |
 | mv_msl | class | show | missile tone box over the crosshair (overhaul 2, missileState) |
 | mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
 | mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |

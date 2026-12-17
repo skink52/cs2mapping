@@ -50,7 +50,7 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 - `drawEnd(p, data)`: data = 60_conquest `endData(p)` ({ winner, tickets, flags, top: [{ name, team, kills, caps }], me }).
 - `classPopup(p, title, lines, footer, secs)` (overhaul 2): `mv_cls`, bottom centre (700 x 252 at y 740), at most 6 lines of 56
   characters (a line starting with `>` is lit amber), title 34, footer 72; replaces the help popup while up, hidden after secs.
-- `aidState(p, secs)` (overhaul 2): `mv_aid` pill under the requisition row: 0 = MEDI-SHOT READY, > 0 = cooldown seconds, < 0 = hidden.
+- (overhaul 4) `aidState` and the `mv_aid` pill are gone: a refill says "+ MEDI-SHOT" in a toast once the item is seen in the inventory.
   Only shown while the status box is drawn; cleared when not refreshed for AID_STALE s.
 - `missileState(p, s)` (overhaul 2): s = `{ state: 'off'|'seek'|'lock', pip: world point or null, label? }`: tone box `mv_msl` and
   the sight mark `mv_pmsl` (projected from the camera drawSight stored, so call it after drawSight in the same tick). Cleared when not
@@ -60,14 +60,12 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 <!-- HUD-CONTRACT-BEGIN (machine-read by test/mock.mjs: | id | kind | classes | meaning |) -->
 | id | kind | classes | meaning |
 |---|---|---|---|
-| mv_brief | class | show | briefing card (lobby, before deploying) |
-| mv_brief_role | text | | role name |
-| mv_brief_l1 | text | | briefing line 1 |
-| mv_brief_l2 | text | | briefing line 2 |
-| mv_brief_l3 | text | | briefing line 3 |
-| mv_brief_spawn | text | | chosen deploy point ("DEPLOY: BASE  [R] next") |
-| mv_brief_count | text | | reinforcement countdown, big ("REINFORCEMENTS IN 7" / "ATTACK IN 12" in the prep phase / "DEPLOYING") |
-| mv_brief_hint | text | | one grey line of chat hints under the countdown (overhaul 1) |
+| mv_brief | class | show | briefing card (lobby, before deploying); overhaul 4: compact, 640 x 120 at y 476, under the centre band |
+| mv_brief_role | text | | the class, big ("RIFLEMAN", "PILOT") |
+| mv_brief_l1 | text | | the weapon ("M16A1", "FIVE-SEVEN") |
+| mv_brief_l2 | text | | the class picker ("MOUSE1 / MOUSE2  CLASS") |
+| mv_brief_spawn | text | | chosen deploy point ("DEPLOY  B BRIDGE   R") |
+| mv_brief_count | text | | countdown ("DEPLOY IN 7" / "ASSAULT IN 12" in the prep phase / "DEPLOYING") |
 | mv_info | class | show | role / armory card (the right column; !help pages use `mv_help`) |
 | mv_info_title | text | | card title |
 | mv_info_l1 | text | | card line 1 |
@@ -98,16 +96,10 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_toast_text | text | | toast text |
 | mv_prompt | class | show | "[E] ..." interaction prompt |
 | mv_prompt_text | text | | prompt text |
-| mv_status | class | show | role status box (hidden while flying / on the board) |
-| mv_st_role | text | | role + kit name |
-| mv_st_l1 | text | | status line 1 |
-| mv_st_l2 | text | | status line 2 |
-| mv_st_l3 | text | | status line 3 |
-| mv_req | class | show, ready | requisition row under the status box (batch G, docs/WEAPONS.md); ready = an upgrade not yet owned is affordable |
-| mv_req_pts | text | | "REQ 35  +10" (points, the last gain for 2.5 s) |
-| mv_req_next | text | | what the points buy next: "SNIPER IN 10" / "CARBINE READY  -  F at a rack" |
+| mv_status | class | show | class tag, one line at the left (overhaul 4; hidden while flying / on a gun / at the sight) |
+| mv_st_role | text | | class + weapon ("RIFLEMAN  M16A1", "PILOT  FIVE-SEVEN", "+ FRAGS" with the pouch) |
 | mv_hold | class | show | hold-USE progress (fire mission, gun repair) |
-| mv_hold_text | text | | what is being held ("CALLING FIRE MISSION") |
+| mv_hold_text | text | | what is being held, at most 2 words ("FIRE MISSION", "REPAIRING") |
 | mv_hold_bar | swap | p0..p20 | progress fill, p20 = complete |
 | mv_obj | class | show | objective strip, top centre (always on: briefing room, alive, dead) |
 | mv_obj | swap | me_t, me_ct | the "YOU" caret under this player's side's ticket well |
@@ -253,13 +245,13 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_fl3 | class | on, sel | marker: flash 4 |
 | mv_fl3 | swap | x0..x159 | |
 | mv_fl3y | swap | y0..y159 | |
-| mv_b_range | text | | "RANGE 1240 m" (gun to reticle) |
-| mv_b_grid | text | | "GRID F7  LOCKED" |
-| mv_b_gun | text | | "GUN 2  LAID" / "LAYING 1.2s" / "DISABLED 31s" |
-| mv_b_shell | text | | "LOADED: HE" / "LOADED: 3 ROCKETS" / "EMPTY" |
-| mv_b_state | text | | what to do next ("READY - MOUSE1 / SPACE TO FIRE") |
-| mv_b_msn | text | | selected mission ("MISSION 2/3  p14  F7  32s") |
-| mv_b_stats | text | | "ROUNDS 12  HITS 3  MISSIONS 2" |
+| mv_b_range | text | | "1240 M" (gun to reticle) |
+| mv_b_grid | text | | empty since overhaul 4 (kept for the layout) |
+| mv_b_gun | text | | the gun and one state word: "GUN 2  READY" / "LAYING" / "LOADING 3" / "DISABLED" |
+| mv_b_shell | text | | the next round: "HE" / "SMOKE" / "3 RKT" / "EMPTY" |
+| mv_b_state | text | | empty since overhaul 4 (no instructions on the sight) |
+| mv_b_msn | text | | the missions: "MISSION 2/3" / "3 MARKS" / "GUN FLASH" / "NO MISSIONS" |
+| mv_b_stats | text | | empty since overhaul 4 |
 | mv_end | class | show | win screen (overhaul 1, `drawEnd()`; hidden by drawObjective outside the end phase) |
 | mv_end | swap | win_t, win_ct, win_n | the winner's band and emblems (n = stalemate) |
 | mv_end | swap | res_win, res_lose, res_draw | title colour as this player sees it |
@@ -319,9 +311,6 @@ Needles and cards use `a0..a71` = rotation in 5 degree steps clockwise (`aN` = N
 | mv_cls_l5 | text | | popup line 5 |
 | mv_cls_l6 | text | | popup line 6 |
 | mv_cls_foot | text | | popup footer |
-| mv_aid | class | show | aid station indicator (overhaul 2, aidState): left, under the requisition row; shown while the status box is |
-| mv_aid | swap | aid_ready, aid_wait | medi-shot ready (green cross) / cooldown running (grey) |
-| mv_aid_txt | text | | "MEDI-SHOT READY" / "MEDI-SHOT  42 s" |
 | mv_msl | class | show | missile tone box over the crosshair (overhaul 2, missileState) |
 | mv_msl | swap | ms_seek, ms_lock | seeker hunting (amber) / locked (red, blinking text) |
 | mv_msl_txt | text | | "MSL  SEEKING" / "LOCK  -  FIRE" |
@@ -353,7 +342,7 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 | `20_players.js` | player state `P(slot)`, roles (`chooseRole`, `requestRole`), kits (upgrade kits only once unlocked) and the AT rocket trigger (`atCfg`: per side), grenades kept through seats, uniforms, deploy points, `deploy` |
 | `25_weapons.js` | batch G (docs/WEAPONS.md): requisition points (`reqEarn`, assists from `OnPlayerDamage`, bounty), `reqBuy`, the armory card at a rack (F / E), the frag pouch, `botBuy`, the REQ HUD row, round / disconnect ledger (`reqNewRound`, `reqRemember`, `reqRestore`) |
 | `30_heli.js` | helicopters: pose to entities, seats and cameras, boarding / leaving / fast-rope, shared gun code (heat, tracers), rockets, damage, crash, wreck, respawn, the flight model `tickHeli` |
-| `40_arty.js` | guns (laying, loading, firing, recoil, disable / repair), shells, `blast` (damage + assist split), fire missions, the plotting board, crew stations |
+| `40_arty.js` | guns (laying, loading, firing, recoil, disable / repair), shells, `blast` (damage + assist split), fire missions, each gun's sight (overhaul 4: `enterBoard` / `tickBoard` / `leaveBoard`, `sightFields` for the HUD), auto-load while manned, hand load, the battery prompts for any soldier (`tickBattery`) |
 | `50_mounted.js` | emplaced guns: gunner at the grips (`mountGeom`, `mountGround`, `mountStandPos`), sight camera, `mountAimPoint` (convergence), the sight (`uiSight`) |
 | `60_conquest.js` | round phases (`game.phase` prep / battle / end, `game.phaseEnd`), flags (`need`, `att`, `state`), tickets, bleed, waves (`wavePeriod`, `waveDeploy`), defences, the win screen data (`game.end`, `endData`), round end and its fallbacks |
 | `70_hud.js` | role cards, objective bar, instruments, board, status box |
@@ -381,10 +370,11 @@ Things worth knowing:
   repair 5 (x1.3 for a side 60+ tickets behind), cap 100. Spent on `UNLOCKS` (round-long: frag pouch 20, shotgun 30, carbine 35, sniper 45)
   at a rack (F opens the armory card on `mv_info`, F steps, E buys) or by `!armory <id>` anywhere (a primary is issued at the next rack /
   deploy). Kept through death and a team switch (unlocks are side-neutral); a new round clears unlocks and keeps 30 REQ; a disconnected
-  player's points and unlocks wait 15 min under his name; reload carries them. Bots buy one thing at deploy (`BOT_BUY`). The REQ row is
-  `mv_req` (only when `out/hud.json` lists it).
+  player's points and unlocks wait 15 min under his name; reload carries them. Bots buy one thing at deploy (`BOT_BUY`). Overhaul 4: the
+  points are not on the HUD; they show on the armory card title ("ARMORY   n POINTS"), a rack prompts "F  ARMORY" only while an upgrade
+  is affordable, and one toast "UPGRADE READY - F AT RACK" says so once per upgrade per round (`reqAffordable`, `drawReq`, `p.reqTold`).
 - Chat: `!help [2|3]` / `!commands` (pages of the help popup, `helpPopup`), `!controls` / `!keys` (the keys
-  for the seat, gun or battery the player is on, same popup), `!infantry !artillery !air` (role now if open, else next respawn), `!rifle !mg !at`,
+  for the seat, gun or battery the player is on, same popup), `!infantry` / `!air` (overhaul 4: the RIFLEMAN / PILOT class, at once at the base or in the briefing room, else at the next deploy; `!artillery` only says to walk to the battery), `!rifle !mg !at`,
   `!class <rifleman|assault|support|sniper|rto|at>` (also `!assault` etc.), `!roles`, `!spawn <a-e|base|heli>`, `!pos` (a toast), `!uniform`,
   `!bots <n>`, and `!swap` = next free seat in a helicopter, or the next kit at an arms rack. Any other `!word` answers "Unknown command:
   !help lists them". The first deploy shows a toast about `!help`. Overhaul 1 chat diet: `say` is server-wide, so per-player answers
@@ -428,7 +418,7 @@ Things worth knowing:
 
 | Section | What to tune |
 |---|---|
-| `LOBBY_*`, `ROLES` | briefing time; chance of being drawn into the battery / an air slot |
+| `LOBBY_*`, `ROLES` | briefing time; `ROLES.ARTY_CREW` (overhaul 4: the old role draw is gone; humans are infantry, a PILOT is a class) |
 | `KITS`, `PISTOL`, `AT`, `AT_TEAM`, `BULLET_VS_HELI` | weapon classes per team, kit limits (`share`, `per`, `unlock`), the AT rocket (`AT_TEAM[3]`: the US M79's speed, gravity, blast, reload), rifle damage to helicopters |
 | `REQ`, `UNLOCKS`, `UNLOCK_ORDER`, `UNLOCK_ALIAS`, `BOT_BUY` | batch G: points per deed, cap, carry into the next round, catch-up, disconnect keep time; the upgrades (cost, kit or perk); bot purchases |
 | `UNIFORMS*` | models per team; only applied when an `mv_cache_N` prop holds that model. Overhaul 2: the fallback of `CONFIG.SKINS` (see "Overhaul 2") |
@@ -439,7 +429,7 @@ Things worth knowing:
 | `HELI` | flight feel (collective, pedals, cyclic `ACCEL`, tilt), landing limits, collision, crash, pad service, boarding and rope limits, camera, rockets; `ABANDON` (an empty helicopter left in the field is fetched to its pad after this long), `FETCH` (3 s: the same when its own pilot is alive, on foot and back on his pad: review 2) |
 | `HELI_MODELS`, `HELI_KINDS`, `WRECK_YAW` | per model: nose yaw, rotor size, seat / exit / pod / gun offsets, gun cone and damage; which model sits on which pad. These are **defaults**: `LAYOUT.models` (written into `out/layout.json` by `tools/mv_models.py` from the models the map was built with; the Apache block comes from `out/apache.json`) overwrites nose yaw, rotor radius, hub / tail hub, seats, exits, pods and the gun's muzzle / camera / cone in `heliModel()`, the pad list in `heliKind()` and the hulk's yaw in `wreckYaw()`. To change a seat or a hub, edit `mv_models.py`, re-run `make_map.py` (or `python -c "import layout; layout.export('../out/layout.json')"` in `tools/`) and rebuild the script. Damage, rate of fire and heat stay in CONFIG. Without a `models` block the old `LAYOUT.apache` / `HUDDATA.apache` route still works |
 | gun pivots | `40_arty.js` measures each tube's trunnion from the `mv_tube_*` prop's place on its carriage (fallback `LAYOUT.models.howitzer / rocket .trunnion`); `50_mounted.js` takes the pintle from the `mv_mount_N` origin and the muzzle distance from `LAYOUT.models.<kind>.muzzle` (fallback `MOUNT.MUZZLE`) |
-| `ARTY`, `BOARD` | shells, spread, flight time, laying speed, counter-battery, missions, board size |
+| `ARTY`, `BOARD` | shells, spread, flight time, laying speed, counter-battery, missions, board size; overhaul 4: `GUNS` (T 3, CT 2), `AUTO_LOAD` (s per round while manned), `SEAT_OFF` (sight seat fallback per side = `tools/mv_entities.py` `GUNSEAT_OFF`), `BEEHIVE.AUTO`; `AI.CREW_RAIL` (rockets a bot crew waits for) |
 | `MOUNT` | emplaced gun kinds, cone, heat; `SOUND_EVERY` (1: a report per round) |
 | `POOL` | pool sizes: must match the map |
 | `BOTS_ON`, `BOT_QUOTA*`, `BOTS_CHAT`, `BOTS_VOTE`, `AI` | bots on/off and quota (`bot_quota_mode fill`); `!bots` on/off and its vote window; `MIN_HUMANS_FOR_ROLES`, how many AI pilots / gunners / crews, their reaction times and spread, leash times; `PAD_HOLD` and `REARM_GO` (an AI pilot lifts off from its pad once repaired with this share of its rockets back, after at least `PAD_HOLD` s; the rotor keeps turning on the pad) |
@@ -472,13 +462,14 @@ Playtest feedback items 2 (pilot role), 4, 5, 6, 7, 9 and the balance finding F1
   `UNIFORM_DELAY` after the reset). `!uniform` still takes it off. The model of a slot: `list[slot % list.length]`.
 - **Pilots' side arm**: role `air` gets `PILOT_PISTOL` (CT `weapon_fiveseven`, T `weapon_tec9`) instead of the era pistol, at every
   issue (`equip`): the deploy, and after leaving the seat. If the class is refused, the era pistol.
-- **Aid stations** (`60_conquest.js`: `loadAid`, `tickAid`, `giveAid`, `botAid`, `drawAid`). One per flag, at `LAYOUT.aid[letter].pos`
+- **Aid stations** (`60_conquest.js`: `loadAid`, `tickAid`, `giveAid`, `aidConfirm`, `aidSettle`, `botAid`). One per flag, at `LAYOUT.aid[letter].pos`
   (world-geo exports the `mv_aid_<letter>` props), else at the flag's arms rack. The side holding the flag picks a `weapon_healthshot` up by
   walking within 80 u (no key: the contract said E or F, but the fallback spot is the arms rack, whose E is the kits and F the armory),
-  once every 60 s per player (not a second one while he carries one). A capture gives each
-  capturer one (no cooldown). A pilot deploys with one. The medi-shot rides through seats like the grenades (`NADES`). Bots: a bot
-  under 60 health in a circle his side holds is healed 50 there, on the same 60 s cooldown. The prompt shows the cooldown; the HUD's
-  `aidState(p, secs)` (hud track) gets the seconds left (0 = ready) when it changes. A new round makes every station ready again.
+  once every 60 s per player (not a second one while he carries one). Overhaul 4: everyone deploys with one (`AID.DEPLOY`); the capture
+  gift is gone (`AID.CAPTURE` false). A give is announced ("+ MEDI-SHOT", cooldown, stats) only once `FindWeapon` sees the item; if not
+  at once, `aidSettle` looks again after `AID.VERIFY` s, gives once more, and drops it silently (`stats.aidLost`) if it never appears. The medi-shot rides through seats like the grenades (`NADES`). Bots: a bot
+  under 60 health in a circle his side holds is healed 50 there, on the same 60 s cooldown. The prompt "MEDI-SHOT n S" shows the cooldown only at
+  the crate, to a player without one; a one-time hint ("FLAG CRATES REFILL YOUR MEDI-SHOT") follows the first use. A new round makes every station ready again.
 - **Class popup**: `!class` (no name: every class with count / limit; a name: that class's card) and the briefing picker (MOUSE1 / 2)
   call `uiClass` -> the hud track's `classPopup(p, title, lines, footer, secs)` (bottom centre); without it, `helpPopup`, then the
   info card. The long class toasts (cut off) are gone. The list has 6 lines (6 classes); the fallback shows 5.
@@ -643,7 +634,10 @@ and counters carry over), `review2` (review pass 2, run with `humans=4` so the A
 slot, one AI helicopter per waiting human and a withdrawn request, a waiting human whose AI pilot left, a pilot gone over the river,
 a pilot back on his pad, an AI gunner in an abandoned helicopter, control characters in `say`), `review3` (review pass 3, `humans=4`:
 a human joining a gun an AI crewman runs, the `!bots` vote, a helicopter the AI brings home for a human out in the field, a human
-taking over an AI pilot / crewman / gunner bot and the takeover ending). Set pieces of the default run: kits and limits, marksman, Beehive, smoke vs gunners and observers, AT vs
+taking over an AI pilot / crewman / gunner bot and the takeover ending), `arty4` (overhaul 4 track A, 32 players, `humans=20`: a rifleman sits at
+a gun, it loads itself, one MOUSE1 lays and fires; a second soldier loads by hand; two guns on two targets; a forward observer's
+mark opened / cycled with R / snapped by MOUSE1 and credited; a PILOT gets the pilot seat and a rifleman a gunner seat; an AI crew
+fires and gives way to a soldier). Set pieces of the default run: kits and limits, marksman, Beehive, smoke vs gunners and observers, AT vs
 helicopter, counter-battery and repair, fire missions and flashes on the board, flight envelope (soft / hard / crash landings,
 soft wall, ceiling, wreck, pad repair / re-arm), spawn modes (flag, aboard, deploy cover), fast-rope, helicopter gun, belt reload,
 AFK gunner, AFK pilot in the air, late join, two E on one seat, role change deferred in the field.

@@ -2,7 +2,69 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (17 Dec 2026 morning: mv-1.0.1 COMPILED and deployed; not seen in game)
+## Resume here (17 Dec 2026 night: overhaul 4 fix pass, script mv-1.1; generated + simulated, NOT compiled, NOT deployed)
+
+The review-4 findings were each checked against the code and fixed or answered: docs/OVERHAUL_4.md "Fix pass" (finding, verdict,
+what was done, how far checked). Nothing was compiled, deployed or committed. Playtest 6 (docs/TESTING_MONSOON.md) is the in-game list;
+its first line is the rocket trail on a script-moved prop.
+
+- **Map generated five times** from `out/mg_monsoon_pre_ov4_fix.vmap` (the integrator's run-3 vmap; user_edits 0); the last, 934 s,
+  7828 entities, is check_play clean (12 checks; the firebase nav seed needed two goes), check_world / mesh / assets / radar clean.
+  New `tools/pit_jump_probe.py` (rays out of and into every gun pit): 0 blocked rays over the 5 guns (16 on the run-3 map).
+- **Script** (out/addon/maps/scripts/mg_monsoon.js, built from src/): api --strict 0 problems, tscheck OK; mock suite 22 / 22 PASS
+  (out/logs/ov4/fix/suite/), mock_heli_sim PASS (rockets on a man standing still: 13 % kills of 160, limit 30 %).
+- **Balance (open):** T `ARTY.AUTO_LOAD` 3 -> 4 s. sim_balance bots set (4 seed sets x 40) T 60 / 33 / 48 / 57 % (pooled about 50 %), but
+  the mixed set stays T 65-78 %: CT loses about twice the airframes (mostly the mixed set's human-driver helicopter to rifle fire), and
+  the airframe-life target (60-180 s median) is missed in both sets (40-48 s). AUTO_LOAD cannot fix that; the next lever is the
+  helicopter's survivability or the mixed set's pilot driver (test/mock.mjs `drivePilotBal`).
+- **Left open:** a world cue at the battery when a mission has no crew (field-phone sound), a mock case with OnPlayerKill a tick after
+  the damage, a project-owned rocket trail particle, a missile-occlusion heli-sim case, a bigger rocket prop pool, review3's "kept for a
+  human in the field" assertion (the final run ended the round before it), mesh audit's two new BAD fx models (mv_gunpip,
+  mv_mission_ring: 50 % reversed normals; Nov files, not this pass).
+- Backups: `out/mg_monsoon_pre_ov4_fix.vmap` is right; `out/entities_pre_ov4_fix.json` / `out/layout_pre_ov4_fix.json` are stale
+  (Nov 18 copies, not run 3's): use `out/entities_pre_ov4.json` / `out/layout_pre_ov4.json` for the pre-overhaul-4 state.
+
+## Earlier: overhaul 4 integrated (17 Dec 2026 evening; generated + simulated, NOT compiled; VERSION not bumped)
+
+Overhaul 4 answers skink52's mv-1.0.1 feedback (docs/OVERHAUL_4.md: the eleven points, the tracks, and the integration tracker
+at the end). Integrated by the integrator from tracks A (artillery + classes), B (helicopter weapons) and C (HUD + medi-shots).
+**Not compiled, not deployed.** Playtest 6 in docs/TESTING_MONSOON.md is the in-game list (one line per feedback point).
+
+- **Map generated three times** from `out/mg_monsoon_pre_ov4.vmap` (the backup of the live vmap: same sha1, no Hammer edits;
+  user_edits.json empty). Run 1 (934 s) showed the T ready crates and sight seats inside the rocket launchers (check_world 3 / 4)
+  and a garden plant under a rice basket (check_play 6); run 2 (921 s) fixed those; run 3 (934 s) moved the T seat once more.
+  Final: 7,846 entities, 6,799 prop_static. Backups: `out/entities_pre_ov4.json`, `out/layout_pre_ov4.json`; run 1's vmap
+  `out/mg_monsoon_ov4_run1.vmap` (scratch, may go).
+- **Checks on the final vmap** (logs `out/logs/ov4/integ/run3/`): check_mesh 1,909 meshes 0 bad; check_world clean (overlaps 0,
+  spawns 0 bad: the three T sight seats stand inside the launcher's bounds box and are listed, not failed: check_play 10 tests
+  them with a player hull, 0 touching); check_world --budget exit 0 (avg 8.23 M / max 9.53 M tris in view at 25 u LOD
+  switching); check_play clean, 12 checks (0 unreachable of 143 targets, 4 jump-escapable pockets 4,608 u2, 0 clipping, snags 426);
+  mv_asset_check 235 assets, 0 missing, 7 not compiled (the new ordnance model + its 5 materials, expected before a compile);
+  mv_mesh_audit --hulls 19 bad (the known far-LOD folds), 0 fitted hulls over limits; hull_fit check --strict 75 models within
+  limits; mv_hud --words-strict 190 ids = contract, 0 problems, 0 over-length strings (hud_check gate inside it).
+- **Script:** 6,694 lines; `api.py --strict --check` 0 problems; tscheck OK; the mock suite 22 / 22 PASS
+  (`out/logs/ov4/integ/suite_final/`: heli_sim, f4, f32, f64 (32 humans), churn, edge, reload, restart, review2, review3, pt1,
+  pt1_legacy, weapons, overhaul1, heli, arcade, overhaul2 seeds 7 / 11 / 23 / 31, overhaul2 with refused gives, arty4).
+- **Balance (sim_balance 40 seeds):** bots T 55 % (22:18; target 45-55 met), rounds 13:01 median, airframe life median 42 s
+  (target 60-180 missed). **Mixed T 60 % (24:16) on seeds 101+7i and 83 % (33:7) on seeds 1001+7i: target missed.** In mixed
+  the test-driven humans fly (no AI pilot), and CT loses about 3 airframes for each T one (220 : 66; ov3fix was 180 : 174). One
+  mixed match (seed 1001, `out/logs/ov4/integ/dbg/mix1001.json`): T holds A, B, C most of the round; CT lost 5 airframes to T 1.
+  This is why VERSION stays at mv-1.0.1. Next: find whether the CT airframe losses come from the rocket nerf (the Apache's
+  rockets were its answer to AT teams), the R1 seat rule in the test's human drivers, or the integrator's ownership change, by
+  switching each off in `sim_balance.mjs 40 32 set=mixed seed0=1001`; then bump to mv-1.1.
+- **Integrator's code changes** (small, in shared files; OVERHAUL_4 tracker lists them): R2 strings (20_players, 50_mounted,
+  90_main mount prompts, `!roles` CLASSES card, "PILOTS CARRY A PISTOL"); drawBoard on `sightFields`; round-start gun reset of
+  `fireBy` / `autoAt` / mission / pick; a human in the pilot seat owns the airframe (30_heli `enterHeli`); a departed player's
+  shells and rockets credit nobody (90_main `forgetPlayer`); a human-flown airframe on its pad takes a bot gunner (85_ai);
+  mv_hud HMD weapon row 580 wide; check_world gun counts from the layout and the T seat listing; check_play 10 covers gun seats;
+  T crates / seat / garden plants in mv_places + mv_entities (+ `ARTY.SEAT_OFF` T [-88, 4]).
+- **Open:** render_board's slides fail (`facts()` asserts `CAPTURE: true` / `PILOT: true`, gone from src/): its owner updates
+  them, then the slides and Workshop art are re-rendered. docs/WORKSHOP_DESCRIPTION.txt and the addon's STEAM DESCRIPTION are
+  out of date (left for their owner: lines 3, 25-26, 29, 36-38, 44, 48-49, 53, 61, 76). create/hud_check.py was pulled from
+  this project; the libsync push to trenchwarfare-cs2 is held (it would carry other sessions' changes). Scratch to discard:
+  `out/scratch_arty`, `out/scratch_arty_base`, `out/mg_monsoon_ov4_run1.vmap`.
+
+## Earlier: mv-1.0.1 compiled and deployed (17 Dec 2026 morning; not seen in game)
 
 **Compiled.** Deploy 04:57 (295 MB, 1,913 new model files: fitted hulls, banyan LOD copies). Assets OK; all 6 banyan copies compiled
 (`lod_banyan.py --check-compiled` exit 0); panorama xml / 440 css / js OK. Map final: 1,109 compiled, 0 failed, **114 min**

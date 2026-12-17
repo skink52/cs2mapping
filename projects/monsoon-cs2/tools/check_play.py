@@ -30,7 +30,7 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
                  spawn, flag spawn, kit, rack, board seat, mount seat and tunnel portal on that nav; bots route from both spawn rings to
                  every flag and back on it (fails otherwise); warns over NAV_TARGET areas or a nav route NAV_DETOUR x the walking one
     --nav-plan   check 9 with the NONAV boxes mv_entities.nonav_boxes() would write now instead of the vmap's (before a regenerate)
-10 spawn hull    every teleport destination (base and flag spawns, tunnel portals, board and mount seats): a 32 x 32 x 72 player hull
+10 spawn hull    every teleport destination (base and flag spawns, tunnel portals, board, mount and gun sight seats): a 32 x 32 x 72 player hull
                  from 0.5 u over its origin touches no terrain, world mesh, player clip, solid prop hull or trunk (playtest 1)
 11 tunnel hull  (overhaul 1, 16 Dec 2026; overhaul 2: per system of layout.TUNNEL_SYSTEMS, the T network with its village gallery
                  and the CT sap) along every tunnel gallery's centre line (with the 56-u lead-in cuts,
@@ -1241,7 +1241,8 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         for e in ents:
             if re.fullmatch(r'mv_mountinfo_\d+', e['name']):
                 kind, team = e['msg'].split(':'); mounts.append((e['name'], team, tuple(e['o']) + (e['a'][1],)))
-        pits = [('mv_gun_ct_%d' % i, 'ct', tuple(by['mv_gun_ct_%d' % i]['o']) + (0.0,)) for i in (1, 2, 3)] + [('mv_gun_t_%d' % i, 't', tuple(by['mv_gun_t_%d' % i]['o']) + (0.0,)) for i in (1, 2, 3, 4)]
+        # (overhaul 4, track A: 2 CT / 3 T guns now; whichever the map has)
+        pits = [('mv_gun_%s_%d' % (tg, i), tg, tuple(by['mv_gun_%s_%d' % (tg, i)]['o']) + (0.0,)) for tg in ('ct', 't') for i in range(1, 9) if 'mv_gun_%s_%d' % (tg, i) in by]
         bad = []
         def test(sp, team_of_spawn, label):
             for (mn, team, mo) in mounts + pits:
@@ -1587,7 +1588,8 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         kname = {K_TERRAIN: 'terrain', K_WORLD: 'world', K_CLIP: 'clip', K_HULL: 'hull', K_TRUNK: 'trunk'}
         stuck = []; n_pts = 0
         for e in ents:
-            if not (re.fullmatch(r'mv_(spawn|flagspawn|tunnel|boardseat|mountseat)_.+', e['name']) and e['cls'] == 'info_teleport_destination'): continue
+            # (overhaul 4 integration: the gun sight seats, mv_gunseat_<t|ct>_<k>, too: a soldier is put there at the sight)
+            if not (re.fullmatch(r'mv_(spawn|flagspawn|tunnel|boardseat|mountseat|gunseat)_.+', e['name']) and e['cls'] == 'info_teleport_destination'): continue
             n_pts += 1
             x, y, z = e['o']
             lo = np.array([x - 16.0, y - 16.0, z + 0.5]); hi = np.array([x + 16.0, y + 16.0, z + 72.0])

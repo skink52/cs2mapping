@@ -65,12 +65,12 @@ function reqKill(vp, a) {
 // buy (or pick again) an upgrade. atRack: the player stands at a kit station (or is in the briefing room): a primary is issued now.
 function reqBuy(p, id, pawn, atRack) {
   const U = CONFIG.UNLOCKS[id];
-  if (!U || (p.team !== T && p.team !== CT)) { toast(p, "!armory lists the upgrades", 3); return false; }
-  if (!CONFIG.REQ.ON) { toast(p, "The armory is closed on this server", 3); return false; }
+  if (!U || (p.team !== T && p.team !== CT)) { toast(p, "NO SUCH UPGRADE", 2.5); return false; }
+  if (!CONFIG.REQ.ON) { toast(p, "ARMORY CLOSED", 2.5); return false; }
   const owned = p.unlocks.has(id);
   if (!owned) {
-    if (p.rq < U.cost) { stats.reqDenied++; toast(p, U.label + ": " + U.cost + " REQ (you have " + p.rq + ")", 3); return false; }
-    if (U.kit && !kitFree(p, U.kit)) { stats.reqDenied++; toast(p, U.label + ": all " + kitLimit(p.team, U.kit) + " issued on your side", 3); return false; }
+    if (p.rq < U.cost) { stats.reqDenied++; toast(p, U.label + " NEEDS " + U.cost + " POINTS", 2.5); return false; }
+    if (U.kit && !kitFree(p, U.kit)) { stats.reqDenied++; toast(p, U.label + ": ALL ISSUED", 2.5); return false; }
     p.rq -= U.cost; p.unlocks.add(id); p.rqDrawAt = 0;
     stats.unlocks++; stats.unlockBy[id] = (stats.unlockBy[id] || 0) + 1;
     if (!p.bot) log("requisition: " + nameOf(p.slot) + " " + id + " for " + U.cost + " (left " + p.rq + ")");
@@ -78,16 +78,16 @@ function reqBuy(p, id, pawn, atRack) {
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
   const onFoot = alive && p.deployed && p.role === "infantry" && !p.heli && p.mount < 0 && !p.board;
   if (U.kit) {
-    if (p.role !== "infantry") { p.kitNext = U.kit; toast(p, unlockName(id, p.team) + (owned ? "" : " unlocked") + ": yours as infantry (!infantry)", 4); return true; }
-    if (onFoot && !atRack) { p.kitNext = p.kit === U.kit ? "" : U.kit; toast(p, unlockName(id, p.team) + (owned ? "" : " unlocked") + ": issued at a rack or your next deploy", 4); return true; }
+    if (p.role !== "infantry") { p.kitNext = U.kit; toast(p, "+ " + U.label + ": NEXT DEPLOY", 2.5); return true; }
+    if (onFoot && !atRack) { p.kitNext = p.kit === U.kit ? "" : U.kit; toast(p, "+ " + U.label + ": AT A RACK", 2.5); return true; }
     if (!setKit(p, onFoot ? pawn : undefined, U.kit, true)) p.kitNext = U.kit;
-    if (!owned) banner(p, "REQUISITIONED", unlockName(id, p.team) + "  -  yours until the round ends", 4);
+    if (!owned) toast(p, "+ " + U.label, 2.5);                      // (overhaul 4: a toast, not the centre banner)
     return true;
   }
   // a perk: the pouch is filled now at a rack, else at the next deploy
-  if (owned) { toast(p, unlockName(id, p.team) + ": yours this round, filled at every deploy", 3); return true; }
+  if (owned) { toast(p, U.label + ": EVERY DEPLOY", 2.5); return true; }
   if (onFoot && atRack) givePerks(p, pawn);
-  banner(p, "REQUISITIONED", unlockName(id, p.team) + (onFoot && atRack ? "" : "  -  from your next deploy"), 4);
+  toast(p, "+ " + U.label + (onFoot && atRack ? "" : ": NEXT DEPLOY"), 2.5);
   return true;
 }
 // the frag pouch: a frag and a smoke (CS2's default grenade limit is one of each)
@@ -123,14 +123,15 @@ function armoryLines(p) {
   });
 }
 function drawArmory(p, atRack) {
-  info(p, "ARMORY   REQ " + p.rq, armoryLines(p), atRack ? "[F] next   [E] requisition" : "At a rack: F opens this.  !armory <name>", atRack ? 3 : 12);
+  // (overhaul 4, item 10: the only place the points show; kills, assists and captures earn them)
+  info(p, "ARMORY   " + p.rq + " POINTS", armoryLines(p), atRack ? "F  NEXT      E  BUY" : "AT A RACK: F", atRack ? 3 : 12);
 }
 // the list in chat: only for a player whose HUD is not up (the card is on the HUD otherwise; overhaul 1 chat diet)
 function armoryChat(p) {
   if (p.bot || hudReady(p) || TNOW - (armoryHelpAt.get(p.slot) || -99) < 20) return;
   armoryHelpAt.set(p.slot, TNOW);
-  sayLater("[mv] armory (" + nameOf(p.slot) + ", REQ " + p.rq + "): " + CONFIG.UNLOCK_ORDER.map((id) => id + " " + CONFIG.UNLOCKS[id].cost).join(", ") +
-           ".  !armory <name> buys; kills, assists and captures earn REQ");
+  sayLater("[mv] armory (" + nameOf(p.slot) + ", " + p.rq + " points): " + CONFIG.UNLOCK_ORDER.map((id) => id + " " + CONFIG.UNLOCKS[id].cost).join(", ") +
+           ".  !armory <name> buys; kills, assists and captures earn points");
 }
 // on foot at a kit station: returns the prompt, or "" to leave the kit prompt as it is. pressed = new keys this tick.
 function tickArmory(p, pawn, pressed) {
@@ -146,33 +147,33 @@ function tickArmory(p, pawn, pressed) {
   drawArmory(p, true);
   const id = order[p.armSel], U = CONFIG.UNLOCKS[id];
   if (pressed & CSInputs.USE) { reqBuy(p, id, pawn, true); drawArmory(p, true); }
-  if (p.unlocks.has(id)) return U.kit ? (p.kit === U.kit ? U.label + ": in your hands" : "[E] Take the " + CONFIG.KITS[U.kit].name[p.team]) : U.label + ": filled at every deploy";
-  return p.rq >= U.cost ? "[E] Requisition " + U.label + " (" + U.cost + ")" : U.label + ": " + U.cost + " REQ (you have " + p.rq + ")";
+  if (p.unlocks.has(id)) return U.kit ? (p.kit === U.kit ? U.label + " IN HAND" : "E  TAKE " + CONFIG.KITS[U.kit].name[p.team]) : U.label + " OWNED";
+  return p.rq >= U.cost ? "E  BUY " + U.label : U.label + " NEEDS " + U.cost;
 }
 function closeArmory(p) { if (!p.armory) return; p.armory = false; p.infoUntil = 0; }
-// the REQ row under the status box: points (+ the last gain for a moment), and what they buy next
+// overhaul 4 (item 10): no REQ row on the HUD. When an upgrade first becomes affordable (once per upgrade per round) a toast says so;
+// at a rack the prompt reads "F  ARMORY" only while something is affordable (reqAffordable). The points show on the armory card alone.
+function reqAffordable(p) {
+  if (!CONFIG.REQ.ON) return "";
+  for (const id of CONFIG.UNLOCK_ORDER) { const U = CONFIG.UNLOCKS[id]; if (U && !p.unlocks.has(id) && U.cost <= p.rq) return id; }
+  return "";
+}
 function drawReq(p) {
-  if (p.bot || !hudHas("mv_req")) return;
-  if (TNOW < p.rqDrawAt) return;
+  if (p.bot || TNOW < p.rqDrawAt) return;
   p.rqDrawAt = TNOW + CONFIG.REQ.SHOW_EVERY / 64;
-  const on = CONFIG.REQ.ON && (p.team === T || p.team === CT);
-  hClass(p, "mv_req", "show", on);
-  if (!on) return;
-  hText(p, "mv_req_pts", "REQ " + p.rq + (TNOW < p.rqGainUntil ? "  +" + p.rqGain : ""));
-  let next = "", ready = false;
-  for (const id of CONFIG.UNLOCK_ORDER) {
-    const U = CONFIG.UNLOCKS[id]; if (p.unlocks.has(id)) continue;
-    if (U.cost <= p.rq) { ready = true; next = U.label + " READY  -  F at a rack"; break; }
-    if (!next) next = U.label + " IN " + (U.cost - p.rq);
-  }
-  if (!next) next = "ALL UPGRADES YOURS";
-  hText(p, "mv_req_next", next);
-  hClass(p, "mv_req", "ready", ready);
+  if (p.team !== T && p.team !== CT) return;
+  const id = reqAffordable(p); if (!id) return;
+  const told = p.reqTold instanceof Set ? p.reqTold : (p.reqTold = new Set());      // (a script reload can carry it as a plain object)
+  if (told.has(id) || !p.deployed) return;
+  told.add(id);
+  toast(p, "UPGRADE READY  F AT RACK", 3);
+  stats.reqTold = (stats.reqTold || 0) + 1;
 }
 
 // ------------------------------------------------------------------ keeping it: rounds, disconnects (reload: 90_main)
 function reqNewRound(p) {
   p.unlocks.clear(); p.granted.clear(); p.rq = Math.min(p.rq, CONFIG.REQ.CARRY); p.dmgBy.clear(); p.armory = false; p.rqDrawAt = 0;
+  if (p.reqTold instanceof Set) p.reqTold.clear();                // (overhaul 4: "UPGRADE READY" once per upgrade per round)
   if (CONFIG.KITS[p.kit] && CONFIG.KITS[p.kit].unlock) p.kit = "rifle";
   if (p.kitNext && CONFIG.KITS[p.kitNext] && CONFIG.KITS[p.kitNext].unlock) p.kitNext = "";
 }

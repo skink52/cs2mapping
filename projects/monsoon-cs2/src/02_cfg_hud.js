@@ -21,8 +21,17 @@ CONFIG.HUDCFG.SIGHT_STALE = 0.5;
 CONFIG.HUDCFG.ANNOUNCE_SECS = 4;
 CONFIG.HUDCFG.HELP_SECS = 12;
 // ---- overhaul 2 (hud track, 16 Dec 2026). CLS: the class popup (classPopup; mv_hud.py CLS_LINES / CLS_CHARS): LINES lines of at most
-// CHARS characters (longer ones end in ".."), the title and footer likewise. AID_STALE: the aid pill hides this long after the status box
-// was last drawn (in a helicopter, at the board, dead). MSL_STALE: a missile cue nobody redrew for this long is cleared.
+// CHARS characters (longer ones end in ".."), the title and footer likewise. MSL_STALE: a missile cue nobody redrew for this long is
+// cleared. (Overhaul 4: the aid pill and its AID_STALE are gone: everyone deploys with a medi-shot, CS2's weapon bar shows it.)
 CONFIG.HUDCFG.CLS = { LINES: 6, CHARS: 56, TITLE_CHARS: 34, FOOT_CHARS: 72 };
-CONFIG.HUDCFG.AID_STALE = 1.5;
 CONFIG.HUDCFG.MSL_STALE = 0.6;
+// ---- overhaul 4 (HUD track, 17 Dec 2026; docs/OVERHAUL_4.md R2). One centre message at a time, short words, no standing instructions.
+// ROUND_SECS: "ROUND n" in the centre for this long (not the whole prep: the briefing card's countdown carries the prep).
+// TOAST_SECS: a toast's default life. HINT_GAP: seconds between two first-time hints (once per mechanic per player per map);
+// The first ones are queued 6 s after the first deploy (after "ASSAULT BEGINS"). HINTS: the hint texts (R2: at most 7 words).
+// WORDS: the R2 limits tools/hud_check.py --script-words checks the source strings against (prompt = words after the key token).
+CONFIG.HUDCFG.ROUND_SECS = 4;
+CONFIG.HUDCFG.TOAST_SECS = 2.5;
+CONFIG.HUDCFG.HINT_GAP = 9;
+CONFIG.HUDCFG.HINTS = { help: "!HELP: COMMANDS AND KEYS", mission: "HOLD E: CALL ARTILLERY", aid: "FLAG CRATES REFILL YOUR MEDI-SHOT" };
+CONFIG.HUDCFG.WORDS = { TOAST: 5, PROMPT: 3, HOLD: 2, HINT: 7, ANN_TITLE: 3, ANN_SUB: 8 };

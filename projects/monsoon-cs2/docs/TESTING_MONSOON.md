@@ -8,6 +8,7 @@ skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playte
 helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
 **Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
 **Playtest 5 (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026): start with "Playtest 5 checklist" below, then Playtest 4's (still unplayed).**
+**Playtest 6 (overhaul 4 + fix pass, 17 Dec 2026; the version string is in NOTES.md "Resume here"): start with "Playtest 6 checklist" below (your mv-1.0.1 feedback, one line per point), then section F.**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -21,6 +22,51 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 6 checklist (overhaul 4 + fix pass, 17 Dec 2026)
+
+What changed and why: [OVERHAUL_4.md](OVERHAUL_4.md) (tracker and "Fix pass" at the end). Before you start: the map, the HUD, the
+script and the two new ordnance models (`models/mv/fx/mv_rocket`, `mv_missile`) are compiled; the console is logged. `version`: see
+NOTES.md "Resume here" for the string this build carries. One line per point of your mv-1.0.1 feedback, in its order, after the
+first line (the one the rest depends on). Report only what fails. Nothing below has been seen in CS2.
+
+- [ ] **FIRST: the rocket trail.** Fire one rocket from a helicopter and watch it from the pad and from about 3000 u away: a fire
+      and smoke trail that follows the rocket to the impact (stock `gas_canister_trail`, parented to the rocket prop). Report a
+      trail at zero size, one stuck at the launch point, or one gone at range: a project-owned fallback trail is then needed
+      (OVERHAUL_4 "Fix pass", left open).
+- [ ] **ROUND 1 over the role info.** From the briefing room into the first assault: `ROUND 1` shows for about 4 s when your screen
+      comes up (also on map start), the briefing card sits under it and no other panel covers either. No role banner at the deploy.
+      Clicking through classes (MOUSE1 / MOUSE2) shows a 2-line class card (weapon; for PILOT `E ON HELICOPTER: FLY`), no footer.
+- [ ] **Artillery loop.** Walk into any gun pit, `E  AIM GUN`: the sight opens for that gun only, its footer reads
+      `WASD AIM  R MARK  MOUSE1 FIRE  E OFF` until your first shot. MOUSE1 lays the gun and fires what is loaded as soon as it is
+      laid (the same rule every time, also on the T launcher); the gun reloads itself while someone sits there; only E leaves
+      (MOUSE2 swaps HE / smoke on the howitzer and does nothing on the launcher). `R` steps through the fire missions.
+- [ ] **Fire mission with nobody at the guns.** Hold E on far ground with no one at any gun of your side: the toast reads
+      `SENT - NO GUN CREW`; soldiers within about 1200 u of the guns get `FIRE MISSION  E AT GUN`.
+- [ ] **Pit walls and clutter.** Jump every pit wall from inside and outside (CT sandbags 27 u, T berm 26 u), and the low walls
+      near them (T DShK berms 30 u, the quad .50 ring, the ammo point and gate sandbags 38 u): no invisible wall above any of
+      them. Nothing stands in a pit's openings; outside T pit 2 there is room to land (the BM21 and the FDC hut moved clear).
+- [ ] **Infantry use the guns.** Any class mans any gun of its side. A lone soldier at a T launcher is offered `E  AIM GUN`, not
+      a rocket. A second soldier while someone is at the sight: `E  TAKE ROUND` at the crates, `E  LOAD` at the breech. If the gun
+      fills itself while you carry a round: `E  PUT DOWN`; walking away from the battery also puts it down.
+- [ ] **Pilots fly.** Pick PILOT (at most 1 a side now, one airframe a side): you deploy beside the pad, E on the helicopter is
+      `E  FLY`. A rifleman at the same helicopter gets `E  GUNNER` / `E  RIDE`. A PILOT fighting on foot far from the pad no
+      longer keeps the side's helicopter from an AI pilot. A human Apache pilot gets no bot in the front seat.
+- [ ] **Lock guides the missile.** Nose on an enemy helicopter until `LOCK`, MOUSE1: one missile curves onto it. Also try a target
+      flying low over the tree line: the lock and the missile should survive a short break of sight (about 1 s).
+- [ ] **Exhaust.** Rockets and missiles have a glowing nozzle and the trail above. Several rockets in the air at once: none
+      vanishes mid-flight.
+- [ ] **Rockets.** 4 per pad visit, one per press, left pod then right pod. Against a man standing still they should be hard to
+      use: a near miss hurts, only a rocket through his body kills, and the pods scatter a little at range.
+- [ ] **Killstreak barrage.** 5 kills by your airframe's guns or rockets: toast `BARRAGE READY: PAD`; land on your own pad for
+      3 s: `BARRAGE LOADED`, `BRG 16`. Check that gun kills count (a kill whose death event CS2 sends late must still count).
+- [ ] **Smaller class HUD.** Left of the screen one line only, e.g. `RIFLEMAN  M16A1`. A class whose kit was full shows the
+      class you really got (`SNIPER FULL: RIFLEMAN`, then `RIFLEMAN  ...`).
+- [ ] **Fire mission brevity.** The first time on foot a hint `HOLD E: CALL ARTILLERY`, once. The hold bar reads `FIRE MISSION`.
+- [ ] **REQ.** No REQ row on the HUD. When an upgrade becomes affordable one toast `UPGRADE READY  F AT RACK`.
+- [ ] **Medi-shots.** Every class deploys with a medi-shot. Use it, walk to an aid crate at a flag your side holds: `+ MEDI-SHOT`
+      and it is really in your inventory. Also after an AFK redeploy you still hold one. A `+ MEDI-SHOT` toast with none in hand
+      is a fail: say which crate and what you did.
 
 ## Playtest 5 checklist (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026)
 
@@ -471,6 +517,9 @@ Map (world passes 2 and 3, compiled, never looked at):
 
 ## E. Helicopters (`!air`, wait for the next deploy, or respawn)
 
+Overhaul 4: `!air` is `!class pilot` (only a PILOT takes the pilot seat). The rocket, missile and barrage keys below are
+superseded by the Playtest 6 checklist (one rocket a press, 4 a visit; MOUSE1 at a LOCK fires the missile).
+
 Overhaul 1: the keys below are the `arcade` model's. The default is now the simulator ([HELI_SIM.md](HELI_SIM.md)); Playtest 3
 section 4 covers it.
 
@@ -509,28 +558,29 @@ Do the CT Apache first, then switch team and do the T Mi-8.
       `[mv] blocked N damage to aboard ...` (expected).
 - [ ] Helicopter rotor sound follows the helicopter and is audible from about a third of the map away; it stops when the engine stops.
 
-## F. Artillery (`!artillery`)
+## F. Artillery (overhaul 4: walk up to a gun; no role)
 
-- [ ] You deploy at the battery. CT: three howitzers in sandbag pits around the FDC bunker. T: four rocket launchers in berms.
-- [ ] Ammo rack: prompt `[E] Take HE   [MOUSE2] next type` (CT). E picks up a shell (you walk slower); MOUSE2 cycles HE / WP SMOKE / BEEHIVE.
-- [ ] Breech: `[E] Load HE`. T side: load two, three, four rockets; a rocket prop appears on the rail.
-- [ ] Plotting table: `[E] Plotting board` opens a full-screen north-up map with a reticle; your pawn stays put; WASD moves the
-      reticle (SHIFT fine); the read-outs on the right change (RANGE, GRID).
-- [ ] MOUSE1 locks: lamp goes LAYING then LAID, the gun barrel **visibly turns and elevates** toward the target (look from
-      outside with a second player or after leaving the board). Report a gun that points the wrong way or a barrel detached from the carriage.
-- [ ] SPACE fires: recoil, muzzle effect, a loud shot heard across the map, a whistle about 2 s before the impact, an explosion at
-      the target, an impact marker on the board. Fire at flag B from the base and watch from there with a second player if possible.
-- [ ] Accuracy: ten rounds at one spot. Expect impacts scattered within roughly 100-200 units at mid range, none kilometres off.
-- [ ] WP smoke: a smoke screen about 400 units wide for 25 s. Does it actually block the view?
-- [ ] Beehive (CT): lock a target inside 900 units of the gun, fire: direct cone, kills at the wire.
-- [ ] T salvo: four rockets leave about 0.8 s apart and land spread wider than the howitzer.
-- [ ] Fire mission from section D appears on the board as a mark; R selects it; the line `MISSION 1/1 ...` shows the caller.
-- [ ] Counter-battery: have the other team fire; about 3 s later a flash mark shows on your board for 12 s.
-- [ ] Hit an enemy gun (shell within 260 units): it smokes, its crew is thrown off the board, board says DISABLED with a countdown;
-      a teammate holding E on it for 6 s (bar `REPAIRING`) brings it back.
-- [ ] Killing with a shell: the kill feed names the gunner; send what the feed and scoreboard show for the loader and for the
-      player who called the mission.
-- [ ] Leaving the board (E) gives the normal view and movement back.
+- [ ] Any class: walk into a CT pit / T berm. Prompt at the gun `E  AIM GUN`; at the ready rack `E  TAKE ROUND`. Nothing else on screen.
+- [ ] Jump the pit wall from outside and from inside (CT sandbags 27 u, T berm 26 u): it should clear, with no invisible wall above
+      it. Walk out through the front and the back openings. Report any spot you stick on.
+- [ ] E at the gun: the sight opens (top-down map); weapons put away; a one-time hint `WASD AIM  R MARKS  MOUSE1 FIRE`. The sight
+      shows four fields only: state, round, range (M), missions waiting.
+- [ ] Wait at the sight: the gun loads itself (T: a rocket on the rail every 3 s up to 4; CT: a shell every 5 s), with the load sound
+      if the map has one.
+- [ ] MOUSE1 once: the gun barrel **visibly turns and elevates** toward the reticle (look from outside with a second player), then
+      fires by itself when laid: recoil, muzzle effect, shot across the map, whistle, explosion, an impact mark on the sight.
+- [ ] A second player at the same gun: E at the rack, E at the breech: the round is loaded at once (prompt `E  LOAD`). He cannot
+      take the sight while you sit at it.
+- [ ] Two players at two guns aim at two different places: each gun fires at its own reticle (Playtest 5: "it seems you plot for all").
+- [ ] CT: MOUSE2 at the sight swaps HE / SMOKE (the loaded round too). HE at a target inside 900 u goes as Beehive by itself (flat lay).
+- [ ] T salvo: MOUSE1 waits for a full rail (4) while you sit there, then four rockets leave about 0.8 s apart.
+- [ ] A fire mission (anyone holding E on open ground in the field): toast `NEW MISSION  R` at the sight; the sight opens on the
+      newest mark; R steps through the marks; MOUSE1 within 200 u of a mark snaps to it; a kill there gives the caller `MISSION ASSIST`.
+- [ ] Counter-battery: have the other team fire; a flash mark shows on your sight about 3 s later, for 12 s.
+- [ ] Knock out an enemy gun: toast `ENEMY GUN DOWN`; the man at its sight is put out (`GUN KNOCKED OUT`). Hold E on it: `HOLD E  REPAIR`, bar
+      `REPAIRING`, toast `GUN REPAIRED`.
+- [ ] E leaves the sight: normal view, movement and weapons back.
+- [ ] Bots (few humans on the server): a bot crews an empty gun and fires; sit at that gun and the bot walks off.
 
 ## G. Mounted guns
 

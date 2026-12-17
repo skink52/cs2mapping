@@ -134,6 +134,7 @@ function takeMount(p, pawn, m) {
   if (!mountFree(m, p)) return false;
   if (m.user >= 0) { const q = players.get(m.user); if (q) aiRelease(q, true); if (m.user >= 0) return false; }
   unseat(p, pawn, "seat");
+  if (p.carrying) dropCarryCheck(p);                // (overhaul 4 fix pass: a carried round no longer floats beside the gun)
   m.user = p.slot; p.mount = mounts.indexOf(m);
   stow(pawn);
   freeze(p, pawn, true);
@@ -149,7 +150,7 @@ function takeMount(p, pawn, m) {
       p.cam = cam; p.camKind = "mount";
     } catch (e) {}
   }
-  if (!p.bot) toast(p, m.K.name + ": MOUSE1 fires, R reloads, E lets go", 3);
+  if (!p.bot) toast(p, "MOUSE1 FIRE  R RELOAD", 3);
   stats.mountUses++;
   return true;
 }
@@ -212,7 +213,7 @@ function mountBorePoint(m, pawn) {
 function tickMount(p, pawn, dt, pressed, held) {
   const m = mounts[p.mount];
   if (!m || m.user !== p.slot) { leaveMount(p, pawn); return; }
-  if (m.flag && m.flag.owner && m.flag.owner !== p.team) { toast(p, m.flag.id.toUpperCase() + " " + m.flag.name.toUpperCase() + " has fallen: the gun is theirs", 3); stats.mountFlagLost = (stats.mountFlagLost || 0) + 1; leaveMount(p, pawn); return; }
+  if (m.flag && m.flag.owner && m.flag.owner !== p.team) { toast(p, m.flag.id.toUpperCase() + " FELL: GUN LOST", 3); stats.mountFlagLost = (stats.mountFlagLost || 0) + 1; leaveMount(p, pawn); return; }
   if (pressed & CSInputs.RELOAD) gunReload(m.st, m.K);
   const eye = eyeOf(pawn);
   m.aimPt = mountAimPoint(m, eye, pawn);

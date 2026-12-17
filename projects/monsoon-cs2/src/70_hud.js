@@ -3,16 +3,25 @@ const NEEDLE = (deg) => "a" + (((Math.round(deg / 5) % 72) + 72) % 72);
 // a signed needle for the horizon's roll (x0..x72 = -180..+180, x36 level): swinging through level never crosses the 0 / 360 seam,
 // which the css transition would spin a whole turn (fix pass 16 Dec; mv_hud.py ".Rot.xN")
 const NEEDLE_S = (deg) => "x" + clampN(Math.round(wrap180(deg) / 5) + 36, 0, 72);
-function roleCard(p, role) {
-  const team = p.team === T || p.team === CT ? p.team : CT;
-  // (the card's lines are 320 px of 19 px text: about 34 characters; playtest 1 found pass 1's 70-character lines would not fit)
-  if (role === "infantry") return info(p, "INFANTRY", ["Stand at a flag pole to take it", "Hold 3 flags: their tickets bleed",
-    "E at a rack or held crate: kit", "Hold E on far ground: fire mission", "E: board a helicopter / man a gun"], "!spawn picks where you deploy");
-  if (role === "artillery") return info(p, team === T ? "ROCKET BATTERY" : "HOWITZER BATTERY", ["Two to a gun. E at the rack: round",
-    "E at the gun: load. E at the board", "WASD aims, MOUSE1 locks, R: mission", team === T ? "SPACE: salvo (up to 4 rockets)" : "SPACE fires. MOUSE2 at rack: shell",
-    "Hold E on a hit gun: repair"], "You join a crew when a seat is free");
-  if (role === "air") return info(p, "AIRCREW", ["SPACE climbs, CTRL descends", "Mouse turns, WASD moves", "Land slow and level. E: out",
-    "MOUSE1: rockets or the nose gun", "Your pad repairs and re-arms"], "!controls in the seat: every key");
+// (overhaul 4 fix pass: roleCard, the old role cards, had no callers and is gone)
+// ------------------------------------------------------------------ first-time hints (overhaul 4, R2): once per mechanic per player per
+// map, as a toast of at most 7 words, never two at once and never over another toast. key: a CONFIG.HUDCFG.HINTS key (or any text with
+// `text`). Queued, shown by tickHints (hudTimers, every 16 ticks per player) HINT_GAP s apart. The players' records live for the map.
+function hintOnce(p, key, text, delay) {
+  if (!p || p.bot) return false;
+  const seen = p.hintDone || (p.hintDone = new Set());      // (not p.hintSeen: 40_arty.js keeps its own flags object there)
+  if (seen.has(key)) return false;
+  seen.add(key);
+  (p.hintQ || (p.hintQ = [])).push({ text: text || (CONFIG.HUDCFG.HINTS || {})[key] || "", at: TNOW + (delay || 0) });
+  stats.hints = (stats.hints || 0) + 1;
+  return true;
+}
+function tickHints(p) {
+  const q = p.hintQ; if (!q || !q.length || !p.deployed) return;
+  if (TNOW < (p.hintNext || 0) || TNOW < q[0].at || TNOW < p.toastUntil || TNOW < (p.annUntil || 0) || p.heli || p.board) return;
+  const h = q.shift();
+  if (h.text) toast(p, h.text, 4);
+  p.hintNext = TNOW + (CONFIG.HUDCFG.HINT_GAP || 9);
 }
 // G = the gun's config (belt, reload). The belt read-out has its own label when the HUD has one (mv_gun_ammo, "HUD additions");
 // until then it rides on the name line, in steps of 5 rounds so the text is not re-sent for every shot.
@@ -47,10 +56,10 @@ function hudTimers(p) {
   if (p.helpUntil && (TNOW >= p.helpUntil || p.infoUntil > p.helpInfo)) { p.helpUntil = 0; hClass(p, "mv_help", "show", false); }
   if (p.endOn && game.phase !== "end" && !game.over) { p.endOn = false; hClass(p, "mv_end", "show", false); }
   if (p.sightShown && TNOW - (p.sightAt || 0) > (CONFIG.HUDCFG.SIGHT_STALE || 0.5)) drawSight(p, { xhair: "off" });
-  // overhaul 2: the class popup's timer; the aid pill goes with the status box (drawStatus marks it seen); a missile cue nobody
-  // redrew for MSL_STALE s is cleared (a caller that forgets it on death / leaving the seat)
+  // overhaul 2: the class popup's timer; a missile cue nobody redrew for MSL_STALE s is cleared (a caller that forgets it on death /
+  // leaving the seat). Overhaul 4: the aid pill is gone; the first-time hints wait their turn here
   if (p.clsUntil && TNOW >= p.clsUntil) { p.clsUntil = 0; hClass(p, "mv_cls", "show", false); }
-  if (p.aidHud >= 0 && TNOW - (p.statusSeen || -99) > (CONFIG.HUDCFG.AID_STALE || 1.5)) hClass(p, "mv_aid", "show", false);
+  tickHints(p);
   if (p.mslOn && TNOW - (p.mslAt || 0) > (CONFIG.HUDCFG.MSL_STALE || 0.6)) missileState(p, null);
 }
 const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); };
@@ -155,17 +164,8 @@ function classPopup(p, title, lines, footer, secs) {
   hClass(p, "mv_cls", "show", true);
   p.clsUntil = TNOW + sec;
 }
-// the aid station pill (left, under the requisition row): secs = seconds to the next medi-shot, 0 = ready, < 0 (or not a number) = hide.
-// It shows while the status box does (drawStatus marks the box seen; hudTimers hides the pill AID_STALE s after the box stops).
-function aidState(p, secs) {
-  if (!p || p.bot || !hudHas("mv_aid")) return;
-  const s = typeof secs === "number" && isFinite(secs) ? Math.max(-1, Math.round(secs)) : -1;
-  p.aidHud = s;
-  if (s < 0) { hClass(p, "mv_aid", "show", false); return; }
-  hSwap(p, "mv_aid", "st", s === 0 ? "aid_ready" : "aid_wait");
-  hText(p, "mv_aid_txt", s === 0 ? "MEDI-SHOT READY" : "MEDI-SHOT  " + s + " s");
-  hClass(p, "mv_aid", "show", TNOW - (p.statusSeen || -99) <= (CONFIG.HUDCFG.AID_STALE || 1.5));
-}
+// (overhaul 4: the aid station pill aidState is gone. Its green "MEDI-SHOT READY" meant "a crate would give you one" and read as "you
+// have one" (playtest of mv-1.0.1). Everyone deploys with a medi-shot now and a crate refills it: docs/OVERHAUL_4.md item 11.)
 // the missile seeker cue (heli track): s = { state: 'off' | 'seek' | 'lock', pip: world point | { pos, far } | null, label?: string }.
 // The tone box over the crosshair (MSL SEEKING amber / LOCK - FIRE red, blinking) and a fifth mark on the shared sight grid, projected
 // from the camera drawSight last had (so draw the sight first in the same tick): a dashed amber diamond while the seeker hunts, a red
@@ -303,7 +303,8 @@ function drawHmd(p, h, phase) {
     for (let k = 0; k < 3; k++) { hText(p, "mv_hm_warn" + (k + 1), w[k] || ""); hClass(p, "mv_hm_warn" + (k + 1), "on", !!w[k]); }
     hSwap(p, "mv_hm_hp", "hp", "hp" + clampN(Math.round(h.hp / h.maxHp * 20), 0, 20));
     const pg = pilotGun(h), parts = [];
-    if (h.M.ROCKETS) parts.push(h.rockets < 2 ? "RE-ARM" : "RKT " + h.rockets);
+    if (h.brg > 0) parts.push("BRG " + h.brg);                                                       // (overhaul 4: the killstreak barrage, in place of the rockets)
+    else if (h.M.ROCKETS) parts.push(h.rockets < 1 ? "RKT RE-ARM" : "RKT " + h.rockets);
     if (pg && pg.G && pg.G.belt) parts.push(pg.st.reloadAt ? "GUN RELOAD" : "GUN " + Math.ceil((pg.st.ammo === undefined ? pg.G.belt : pg.st.ammo) / 10) * 10);
     if (h.M.MSL && h.M.MSL.COUNT) parts.push(h.msl > 0 ? "MSL " + h.msl : "MSL RE-ARM");          // (overhaul 2 integration: guided missiles)
     hText(p, "mv_hm_wpn", parts.join("   "));
@@ -314,7 +315,6 @@ function drawFlight(p, h, seat) {
   hClass(p, "mv_fly", "show", true);
   hClass(p, "mv_status", "show", false);
   hSwap(p, "mv_fly", "seat", "seat_" + seat.kind);
-  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", false);
   const pg = pilot ? pilotGun(h) : null;
   if (seat.kind === "gunner") drawGun(p, h.M.GUN.name, h.gun, h.M.GUN); else if (pg) drawGun(p, pg.name, pg.st, pg.G); else hClass(p, "mv_gun", "show", false);
   const phase = h.tick + p.slot, M = CONFIG.HUDCFG.HMD;
@@ -363,7 +363,6 @@ function drawBoard(p, g) {
   const A = CONFIG.ARTY, C = CONFIG.BOARD, team = p.team;
   hClass(p, "mv_board", "show", true);
   hClass(p, "mv_status", "show", false);
-  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", false);
   hSwap(p, "mv_board", "lay", gunDisabled(g) ? "lay_disabled" : "lay_" + g.lay);
   placeMarkerUV(p, "mv_ret", p.u, p.v, true);
   placeMarker(p, "mv_lock", g.target);
@@ -380,42 +379,30 @@ function drawBoard(p, g) {
   let fi = 0;
   for (const f of flashes[team]) { if (TNOW < f.from || fi >= A.FLASH_MAX) continue; placeMarker(p, "mv_fl" + fi, f); hClass(p, "mv_fl" + fi, "sel", !!sel && sel.kind === "flash" && sel.x === f.x && sel.y === f.y); fi++; }
   for (; fi < A.FLASH_MAX; fi++) { placeMarker(p, "mv_fl" + fi, null); hClass(p, "mv_fl" + fi, "sel", false); }
-  const w = boardToWorld(p.u, p.v), range = dist2(g.pos, w);
-  hText(p, "mv_b_range", "RANGE  " + Math.round(range * 0.0254) + " m");
-  hText(p, "mv_b_grid", "GRID  " + gridRef(w.x, w.y) + (g.target ? "   LOCKED " + gridRef(g.target.x, g.target.y) : ""));
-  hText(p, "mv_b_gun", "GUN " + (g.k + 1) + "  " + (gunDisabled(g) ? "DISABLED " + Math.ceil(g.disabledUntil - TNOW) + " s" : g.lay === "laying" ? "LAYING " + Math.max(0, g.layEnd - TNOW).toFixed(1) + " s" : g.lay === "laid" ? "LAID" : "NO TARGET"));
-  hText(p, "mv_b_shell", g.loaded.length ? (team === T ? "LOADED: " + g.loaded.length + " ROCKET" + (g.loaded.length > 1 ? "S" : "") : "LOADED: " + A.SHELL_NAME[g.loaded[g.loaded.length - 1]]) : "EMPTY");
-  const why = fireBlock(g);
-  hText(p, "mv_b_state", why ? why.toUpperCase() : "READY - SPACE TO FIRE");
-  hText(p, "mv_b_msn", sel ? (sel.kind === "msn" ? "MISSION " + (p.msnSel + 1) + "/" + marks.length + "  " + nameOf(sel.m.owner) + "  " + gridRef(sel.x, sel.y) + "  " + Math.max(0, Math.ceil(sel.m.until - TNOW)) + " s"
-                                                   : "ENEMY GUN FLASH  " + gridRef(sel.x, sel.y)) : marks.length ? marks.length + " MARK" + (marks.length > 1 ? "S" : "") + " WAITING - R TO CYCLE" : "NO FIRE MISSIONS");
-  hText(p, "mv_b_stats", "ROUNDS " + p.fired + "   HITS " + p.hits + "   MISSIONS " + p.missions);
+  // overhaul 4 (R2): four short fields, no instructions: the state word, the next round, the range and the missions. The first three
+  // come from 40_arty.js sightFields (per gun: LOADING n counts the auto-load down; on the howitzer the round is what MOUSE1 would fire
+  // there, Beehive when close). The grid / state / stats rows go.
+  const F = sightFields(p, g);
+  hText(p, "mv_b_gun", "GUN " + (g.k + 1) + "  " + F.state);
+  hText(p, "mv_b_shell", F.round);
+  hText(p, "mv_b_range", F.range);
+  hText(p, "mv_b_msn", sel ? (sel.kind === "msn" ? "MISSION " + (p.msnSel + 1) + "/" + marks.length : "GUN FLASH") : marks.length ? marks.length + " MARK" + (marks.length > 1 ? "S" : "") : "NO MISSIONS");
+  // (overhaul 4 fix pass) the sight's own key legend in its footer until the soldier's first shot from any sight (the one-time hint was
+  // held back while he sat here and only showed after he left)
+  hText(p, "mv_b_grid", ""); hText(p, "mv_b_state", p.sightShot ? "" : "WASD AIM  R MARK  MOUSE1 FIRE  E OFF"); hText(p, "mv_b_stats", "");
+}
+// the class tag (overhaul 4, item 9): one line at the left, "RIFLEMAN  M16A1" / "PILOT  FIVE-SEVEN", "+ FRAGS" with the pouch. No
+// kills, merit, deploy cover or fire-mission line (the scoreboard, the world ring and the toasts carry those).
+function classTag(p, team) {
+  const pilot = isPilot(p);
+  const K = CONFIG.KITS[p.kit];
+  const cls = pilot ? "PILOT" : p.role === "artillery" ? "GUNNER" : classLabel(p);
+  const gun = pilot || !K ? pistolName(p, team) : K.name[team];
+  return cls + "  " + gun + (p.unlocks && p.unlocks.has("grenades") ? "  + FRAGS" : "");
 }
 function drawStatus(p, team) {
   hClass(p, "mv_status", "show", true);
-  p.statusSeen = TNOW;                            // (overhaul 2: the aid pill shows while the status box does)
-  if (p.aidHud >= 0) hClass(p, "mv_aid", "show", true);
-  if (p.role === "infantry") {
-    const K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle;
-    hText(p, "mv_st_role", "INFANTRY - " + K.label);
-    hText(p, "mv_st_l1", K.name[team] + (p.kit === "at" && TNOW < p.atReadyAt ? "  (reloading " + Math.ceil(p.atReadyAt - TNOW) + " s)" : "") + (p.kitNext ? "  (next: " + CONFIG.KITS[p.kitNext].label + ")" : p.unlocks.has("grenades") ? "  + FRAGS" : ""));
-    const m = missions[team].find((q) => q.owner === p.slot);
-    hText(p, "mv_st_l2", m ? "Fire mission " + gridRef(m.x, m.y) + (m.shot ? "  SHOT" : "  waiting") + "  " + Math.max(0, Math.ceil(m.until - TNOW)) + " s" : "Hold E on far ground: fire mission");
-    hText(p, "mv_st_l3", TNOW < p.protectUntil ? "Deploy cover " + Math.ceil(p.protectUntil - TNOW) + " s" : "Kills " + p.kills + "   Merit " + p.merit);
-  } else if (p.role === "artillery") {
-    const g = guns[team][p.crew];
-    hText(p, "mv_st_role", (team === T ? "ROCKET BATTERY" : "HOWITZER BATTERY") + (g ? " - GUN " + (g.k + 1) : ""));
-    const mate = g ? g.crew.find((s) => s !== p.slot) : undefined;
-    hText(p, "mv_st_l1", g ? "Mate: " + (mate !== undefined ? nameOf(mate) : "none") + "   " + (gunDisabled(g) ? "DISABLED" : g.lay.toUpperCase()) : "");
-    hText(p, "mv_st_l2", g ? (g.loaded.length ? "Loaded " + g.loaded.length : "Empty") + "   Target " + (g.target ? gridRef(g.target.x, g.target.y) : "none") + "   Missions " + missions[team].length : "");
-    hText(p, "mv_st_l3", "Rounds " + p.fired + "   Hits " + p.hits + (p.carrying ? "   (" + CONFIG.ARTY.SHELL_NAME[p.carrying] + " in hand)" : ""));
-  } else {
-    const h = ownHeli(p);
-    hText(p, "mv_st_role", "AIRCREW" + (h ? " - " + h.M.label + " " + h.n : ""));
-    hText(p, "mv_st_l1", h ? (h.state === "dead" ? "New helicopter in " + Math.max(0, Math.ceil(h.respawnAt - TNOW)) + " s" : "Your helicopter is " + (h.landed ? "on the ground" : "airborne")) : "No helicopter");
-    hText(p, "mv_st_l2", h && h.state !== "dead" ? "Airframe " + Math.round(100 * h.hp / h.maxHp) + " %" + (h.M.ROCKETS ? "   Rockets " + h.rockets : "") : "");
-    hText(p, "mv_st_l3", "Kills " + p.kills);
-  }
+  hText(p, "mv_st_role", classTag(p, team));
 }
 function drawHold(p, text, frac) {
   const on = frac > 0;
@@ -424,23 +411,18 @@ function drawHold(p, text, frac) {
   hText(p, "mv_hold_text", text);
   hSwap(p, "mv_hold_bar", "p", "p" + clampN(Math.round(frac * 20), 0, 20));
 }
-// the briefing room: role and class, three lines, the deploy point, the reinforcement countdown (p.deployAt; the assault in the prep phase)
+// the briefing room (overhaul 4, item 1): a compact card under the centre band (y 476-596 at 1080, clear of "ROUND n" above, the toast
+// below and CS2's chat box on 4:3): the class (MOUSE1 / MOUSE2 change it here), the weapon, the deploy point (R) and the countdown.
 function drawBrief(p, team) {
   hClass(p, "mv_brief", "show", true);
-  const G = CONFIG.GAME || {}, K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle;
-  const cls = p.role === "infantry" ? (p.cls && G.CLASSES && G.CLASSES[p.cls] ? G.CLASSES[p.cls] : null) : null;
-  hText(p, "mv_brief_role", (ROLE_NAME[p.role] || "") + (p.role === "infantry" ? " - " + (cls ? cls.label : K.label) : ""));
-  let lines;
-  if (p.role === "artillery") { const g = guns[team][p.crew]; lines = ["Gun " + (g ? g.k + 1 : "?") + " of " + guns[team].length + ". Answer the fire missions on the board.", "Rounds from the rack, load at the gun, plot, fire.", "Enemy shells can silence your gun: hold E to repair."]; }
-  else if (p.role === "air") { const h = ownHeli(p); lines = [(h ? h.M.label + " on pad " + h.n : "Helicopter") + ". Carry the infantry, support the flags.", "SPACE up, CTRL down, mouse turns, WASD tilts.", "The pad repairs and re-arms. Riders board with E."]; }
-  else lines = [K.name[team] + (cls && cls.duty ? ". " + cls.duty + "." : ". Hold 3 of the 5 flags to bleed their tickets."),
-                cls ? "Hold 3 of the 5 flags to bleed their tickets." : "Hold E on far ground to call the battery. E boards a helicopter.",
-                cls ? "MOUSE 1 / MOUSE 2: change class." : "Kits !rifle !mg !at !marksman. Upgrades: !armory (REQ)"];
-  hText(p, "mv_brief_l1", lines[0]); hText(p, "mv_brief_l2", lines[1]); hText(p, "mv_brief_l3", lines[2]);
-  const open = p.role === "infantry" && spawnChoices(p).includes(p.spawnSel);
-  hText(p, "mv_brief_spawn", p.role === "infantry" ? "DEPLOY: " + (open ? spawnLabel(p.spawnSel) : "BASE  (" + (p.spawnSel === "heli" ? "no helicopter waiting" : spawnLabel(p.spawnSel) + ((flagById(p.spawnSel) || {}).owner === p.team ? " is under attack" : " is not ours")) + ")") + "   [R] next"
-                                                   : p.role === "air" ? "DEPLOY: HELIPAD" : "DEPLOY: BATTERY");
+  const pilot = isPilot(p);
+  const K = CONFIG.KITS[p.kitNext] || CONFIG.KITS[p.kit];
+  hText(p, "mv_brief_role", pilot ? "PILOT" : p.role === "artillery" ? "GUNNER" : classLabel(p));
+  hText(p, "mv_brief_l1", pilot || !K ? pistolName(p, team) : K.name[team]);
+  hText(p, "mv_brief_l2", "MOUSE1 / MOUSE2  CLASS");
+  const ch = spawnChoices(p), open = ch.includes(p.spawnSel);
+  const where = pilot ? "HELIPAD" : open ? (p.spawnSel === "heli" ? "HELICOPTER" : spawnLabel(p.spawnSel)) : "BASE";
+  hText(p, "mv_brief_spawn", "DEPLOY  " + where + (pilot || ch.length < 2 ? "" : "   R"));
   const left = Math.max(0, Math.ceil(p.deployAt - TNOW));
-  hText(p, "mv_brief_count", game.phase === "prep" && !game.over && p.deployAt <= (game.phaseEnd || 0) + 0.01 ? "ASSAULT IN " + left : left > 0 ? "REINFORCEMENTS IN " + left : "DEPLOYING");
-  if (hudHas("mv_brief_hint")) hText(p, "mv_brief_hint", "!help  commands      !controls  keys      !swap  team");
+  hText(p, "mv_brief_count", game.phase === "prep" && !game.over && p.deployAt <= (game.phaseEnd || 0) + 0.01 ? "ASSAULT IN " + left : left > 0 ? "DEPLOY IN " + left : "DEPLOYING");
 }

@@ -105,7 +105,10 @@ let src = fs.readFileSync(dest, 'utf8').replace(/import \{([^}]*)\} from "cs_scr
 src = src.replace(/function drawSight\(/g, 'function drawSight_hudTrack(');
 src += `\nglobalThis.__heli = { CONFIG, helis, allHelis, players, P, loadHelis, tickHeli, tickSeat, enterHeli, leaveHeli, velHold, simOn, pilotEye, gunEye,
   rocketDir, rocketCCIP, clampAimBody, damageHeli, boardable, fireRockets, letDown, stats, setTime: (t) => { TNOW = t; },
-  rockets, tickRockets, fireMissile, mslCfg, tickMissileAI, mslTrack, respawnHeli };\n`;
+  rockets, tickRockets, fireMissile, mslCfg, tickMissileAI, mslTrack, respawnHeli,
+  heliStreak, boardable, launchRocket, aiStrafeTarget, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
+// overhaul 4: the R1 seat rule reads isPilot (track A, 20_players.js); until it lands, the rule as designed is stubbed in here
+if (!/function isPilot\(/.test(src)) src += 'function isPilot(p) { return !!p && (p.bot ? p.aiRole === "pilot" : p.cls === "pilot"); }\n';
 fs.writeFileSync(dest, src);
 await import(pathToFileURL(dest).href);
 const X = globalThis.__heli, CONFIG = X.CONFIG;
@@ -439,7 +442,7 @@ scenario('rockets: CCIP with the nose on the target', () => {
   check(s && s.pips && (s.pips.rkt || s.pips.fpm), 'rocket CCIP / flight-path marker published');
   const r0 = h.rockets; h.inp = { mode: 'keys', fwd: 0, side: 0, coll: 0, yaw: h.yaw, fire: true, aim: X.rocketDir(h, tgt), fixed: true, spread: 0 };
   X.tickHeli(h, DT);
-  check(h.rockets === r0 - 2, 'a human pilot fires a pair along the pods\' line');
+  check(h.rockets === r0 - 1, 'a human pilot fires one rocket along the pods\' line (overhaul 4: single rockets)');
   unseatAll();
 });
 scenario('door gunner: convergence, reticle, held gun', () => {
@@ -527,7 +530,7 @@ scenario('overhaul 2: one a side, pilot kit, Apache eye, sound states', () => {
 // overhaul 2 integration: guided missiles in the flight model's world. An AI-flown Apache holds the T Mi-8TV inside its nose cone: it
 // locks after LOCK_TIME x AI_LOCK s, fires one locked missile that homes onto the (moving) target and takes HELI hp; a missile command
 // guided by a human pilot follows his crosshair point; the pad re-arms the rails
-scenario('overhaul 2: missiles (AI lock, homing, command guidance, re-arm)', () => {
+scenario('overhaul 2: missiles (AI lock, homing, unlocked shot, re-arm)', () => {
   CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
   const ha = X.helis[3][0], ht = X.helis[2][0], MS = X.mslCfg(ha);
   check(!!MS && ha.msl === MS.COUNT && ht.msl === X.mslCfg(ht).COUNT, 'both live airframes carry missiles (' + ha.msl + ' / ' + ht.msl + ')');
@@ -547,21 +550,21 @@ scenario('overhaul 2: missiles (AI lock, homing, command guidance, re-arm)', () 
   check(hp0 - ht.hp >= MS.HELI - 0.01, 'a hit takes at least HELI hp (' + Math.round(hp0 - ht.hp) + ')');
   notes.push('missile (AI): locked and hit a target crossing at 60 u/s, 2600 u out, in ' + hitAt.toFixed(2) + ' s');
   ha.ai = null; unseatAll();
-  // command guidance: a missile from a human-flown Apache follows the pilot's crosshair point (h.mslAim), moved 600 u sideways mid-flight
+  // (overhaul 4: no command guidance) a missile launched with no target flies to the crosshair point it was launched toward, straight
   resetHeli(ha, { x: 0, y: -2000, z: 900 }, 90); ha.landed = false; ha.state = 'flying'; ha.alt = 700;
   ht.state = 'parked'; ht.landed = true; ht.pos = { x: 6000, y: 6000, z: 0 };
   const pl = seat(ha, 0); ha.mslAt = 0;
   ha.mslAim = { x: 0, y: 2500, z: 0 }; ha.mslTgt = null;
-  check(X.fireMissile(ha, pl.p.slot, false), 'a command-guided launch');
-  const r = X.rockets.find((q) => q.guide && q.guide.by === ha);
+  check(X.fireMissile(ha, pl.p.slot, false), 'an unlocked launch');
+  const r = X.rockets[X.rockets.length - 1];
   let last = null;
   for (let i = 0; i < 64 * 6 && X.rockets.includes(r); i++) {
     time += DT; X.setTime(time);
     ha.pos = { x: 0, y: -2000, z: 900 }; ha.vel = { x: 0, y: 0, z: 0 }; ha.landed = false; ha.state = 'flying';
-    if (i === 32) ha.mslAim = { x: 600, y: 2500, z: 0 };
+    if (i === 32) ha.mslAim = { x: 600, y: 2500, z: 0 };            // a crosshair moved after the launch no longer steers it
     X.tickRockets(DT); last = { ...r.pos };
   }
-  check(!X.rockets.includes(r) && last && Math.hypot(last.x - 600, last.y - 2500) < 250, 'it followed the crosshair point moved mid-flight (came down at ' + (last ? Math.round(last.x) + ', ' + Math.round(last.y) : '?') + ')');
+  check(!X.rockets.includes(r) && last && Math.hypot(last.x, last.y - 2500) < 150, 'it flew straight to the launch crosshair point, ignoring a later one (came down at ' + (last ? Math.round(last.x) + ', ' + Math.round(last.y) : '?') + ')');
   // re-arm: on the pad, one missile at a time, REARM_TIME for a full load
   resetHeli(ha, ha.pad.pos, ha.pad.yaw); ha.msl = 0; ha.mslAcc = 0;
   const t1 = time; let full = 0;
@@ -573,7 +576,7 @@ scenario('overhaul 2: missiles (AI lock, homing, command guidance, re-arm)', () 
 // fix pass (review of overhaul 2): missile geometry. A lock off the nose is refused (GATE); a homing missile at a target inside the gate,
 // crossing at up to 500 u/s, hits from 800 to 3,000 u; a forced homing shot at a target straight behind leaves forward, not backwards;
 // command shots 37 and 51 deg below the nose come down inside the blast radius.
-scenario('fix pass: missile gate, off-boresight homing, steep command shots', () => {
+scenario('fix pass: missile gate, off-boresight homing, unlocked shots fly straight', () => {
   CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
   const ha = X.helis[3][0], ht = X.helis[2][0], MS = X.mslCfg(ha);
   const S0 = { x: 0, y: -2000, z: 1500 };
@@ -615,18 +618,22 @@ scenario('fix pass: missile gate, off-boresight homing, steep command shots', ()
     const l = Math.hypot(r.vel.x, r.vel.y, r.vel.z), n = { x: r.vel.x / l, y: r.vel.y / l, z: r.vel.z / l }; maxStep = Math.max(maxStep, angBetween(prev, n)); prev = n; }
   for (const q of X.rockets.slice()) if (q.guide) X.rockets.splice(X.rockets.indexOf(q), 1);
   check(offNose <= MS.RAIL + 0.5 && maxStep <= MS.TURN_MAX / 64 + 0.5, 'a shot at a target behind leaves ' + fmt(offNose, 1) + ' deg off the nose (RAIL ' + MS.RAIL + '), at most ' + fmt(maxStep, 2) + ' deg a tick');
-  // steep command shots from a hover: 600 u up / 800 ahead (37 deg down), 1000 up / 800 ahead (51 deg down)
+  // (overhaul 4) unlocked shots from a hover fly straight: 15 deg below the nose it lands on the crosshair point; 51 deg below it leaves
+  // FREE_RAIL deg off the nose and keeps that line (no turn: an unguided missile never curves)
   ht.state = 'parked'; ht.landed = true; ht.pos = { x: 6000, y: 6000, z: 0 };
-  for (const [up, ahead] of [[600, 800], [1000, 800]]) {
+  for (const [up, ahead] of [[300, 1120], [1000, 800]]) {
     const P0 = { x: 0, y: -2000, z: up };
     place(ha, P0, 90); ha.mslAt = 0; ha.msl = MS.COUNT; ha.mslTgt = null; ha.seats[0].slot = -1;
+    ha.B = { f: { x: 0, y: 1, z: 0 }, l: { x: -1, y: 0, z: 0 }, u: { x: 0, y: 0, z: 1 } };     // level, nose +y (resetHeli keeps the last pose's basis)
     const aim = { x: 0, y: -2000 + ahead, z: 0 }; ha.mslAim = aim;
     X.fireMissile(ha, -1, false);
-    const m = X.rockets[X.rockets.length - 1]; let last = null;
-    for (let i = 0; i < 64 * 6 && X.rockets.includes(m); i++) { time += DT; X.setTime(time); hold(ha, P0, 90); X.tickRockets(DT); last = { ...m.pos }; }
-    const d = last ? Math.hypot(last.x - aim.x, last.y - aim.y, last.z - aim.z) : 1e9;
-    check(d < MS.BLAST, 'a command shot ' + fmt(Math.atan2(up, ahead) * R2D) + ' deg below the nose lands ' + fmt(d) + ' u from the crosshair point (blast ' + MS.BLAST + ')');
-    notes.push('missile command shot ' + up + ' u up / ' + ahead + ' u ahead (' + fmt(Math.atan2(up, ahead) * R2D) + ' deg down): ' + fmt(d) + ' u off');
+    const m = X.rockets[X.rockets.length - 1]; let last = null, maxTurn = 0, pv = null;
+    for (let i = 0; i < 64 * 6 && X.rockets.includes(m); i++) { time += DT; X.setTime(time); hold(ha, P0, 90); X.tickRockets(DT); last = { ...m.pos };
+      const l = Math.hypot(m.vel.x, m.vel.y, m.vel.z), n = { x: m.vel.x / l, y: m.vel.y / l, z: m.vel.z / l }; if (pv) maxTurn = Math.max(maxTurn, angBetween(pv, n)); pv = n; }
+    const down = Math.atan2(up, ahead) * R2D, d = last ? Math.hypot(last.x - aim.x, last.y - aim.y, last.z - aim.z) : 1e9;
+    if (down <= MS.FREE_RAIL) check(d < MS.BLAST, 'an unlocked shot ' + fmt(down) + ' deg below the nose lands ' + fmt(d) + ' u from the crosshair point');
+    check(maxTurn < 0.05, 'an unlocked shot ' + fmt(down) + ' deg below the nose flies straight (largest turn ' + fmt(maxTurn, 3) + ' deg a tick)');
+    notes.push('missile unlocked ' + up + ' u up / ' + ahead + ' u ahead (' + fmt(down) + ' deg down): ' + fmt(d) + ' u off the crosshair point (FREE_RAIL ' + MS.FREE_RAIL + ')');
   }
   unseatAll();
 });
@@ -653,6 +660,223 @@ scenario('fix pass: engine sound timing', () => {
   X.respawnHeli(h); h.rotorSpeed = 0;
   for (let i = 0; i < 64; i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); }
   check(count('stop', 'StartSound') === s1, 'a respawned airframe plays no turbine stop on its pad (' + (count('stop', 'StartSound') - s1) + ')');
+});
+
+// ------------------------------------------------------------------ overhaul 4 (docs/OVERHAUL_4.md 4-8, heli weapons track)
+// a stand-in soldier for the rocket tests: a roster entry whose pawn keeps its health
+function soldier(slot, team, pos) {
+  const c = new Ctl(slot, team, true); ctls[slot] = c;
+  const pw = c.pawn; pw.pos = { ...pos }; pw.hp = 100;
+  pw.TakeDamage = (o) => { if (pw.hp > 0) pw.hp -= o.damage; return o.damage; }; pw.IsAlive = () => pw.hp > 0; pw.GetHealth = () => Math.max(0, pw.hp);
+  const p = X.P(slot); p.ctl = c; p.bot = true; p.team = team; p.deployed = true;
+  return { slot, p, pawn: pw, alive: true, team, pos: { ...pos }, seated: false, bot: true };
+}
+const flyAt = (h, pos, yaw) => { resetHeli(h, pos, yaw); h.landed = false; h.state = 'flying'; h.alt = pos.z; h.hold = true; h.holdZ = pos.z; };
+// one rocket from a point straight down onto a ground point (a 60 deg dive), run to its burst
+function rocketAt(team, slot, ground, warhead) {
+  const R = CONFIG.HELI.ROCKET, W = warhead || R, a = 60 * D2R;
+  const from = { x: ground.x - Math.cos(a) * 600, y: ground.y, z: ground.z + Math.sin(a) * 600 }, d = { x: Math.cos(a), y: 0, z: -Math.sin(a) };
+  X.launchRocket({ pos: from, vel: { x: d.x * R.SPEED, y: 0, z: d.z * R.SPEED }, team, slot, grav: 0, blast: W.BLAST, damage: W.DAMAGE, heli: W.HELI, life: 3,
+                   gunRadius: W.GUN_DISABLE, direct: warhead ? 0 : R.DIRECT, src: warhead ? 'helibarrage' : 'helirocket' });
+  const r = X.rockets[X.rockets.length - 1];
+  for (let i = 0; i < 64 * 3 && X.rockets.includes(r); i++) { time += DT; X.setTime(time); X.tickRockets(DT); }
+}
+scenario('overhaul 4: rockets: 4 a pad stop, single, pods L R L R, re-armed one at a time', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const R = CONFIG.HELI.ROCKET;
+  for (const h of [X.helis[3][0], X.helis[2][0]]) {
+    check(h.M.ROCKETS === 4 && h.rockets === 4, h.M.label + ' carries 4 rockets (' + h.rockets + ')');
+    flyAt(h, { x: 0, y: -2000, z: 1500 }, 90);
+    const pl = seat(h, 0); pl.pawn.eye = { pitch: 10, yaw: 90, roll: 0 };
+    const n0 = X.rockets.length, launches = [];
+    let held = 0;
+    for (let i = 0; i < 64 * 3; i++) {            // MOUSE1 held for 3 s
+      pl.pawn.keys = IN.ATTACK; step(h, [pl]); held += DT;
+      const before = launches.length;
+      for (const r of X.rockets.slice(n0)) if (!r._seen) { r._seen = true; launches.push({ t: time, local: (r.pos.x - h.pos.x) * Math.cos((h.yaw + 90) * D2R) + (r.pos.y - h.pos.y) * Math.sin((h.yaw + 90) * D2R) }); }
+      if (launches.length > before + 1) break;
+    }
+    pl.pawn.keys = 0; step(h, [pl]);
+    const sides = launches.map((q) => q.local > 0 ? 'L' : 'R').join('');
+    const gaps = launches.slice(1).map((q, k) => q.t - launches[k].t);
+    check(launches.length === 4 && h.rockets === 0, h.M.label + ': MOUSE1 held 3 s fires exactly 4 rockets (' + launches.length + ', left ' + h.rockets + ')');
+    check(sides === 'LRLR', h.M.label + ': the pods alternate left, right (' + sides + ')');
+    check(gaps.every((g) => g >= R.INTERVAL - 0.02), h.M.label + ': one at a time, ' + R.INTERVAL + ' s apart (' + gaps.map((g) => fmt(g, 2)).join(', ') + ')');
+    const r1 = X.rockets.length; pl.pawn.keys = IN.ATTACK; run(h, [pl], 1); pl.pawn.keys = 0;
+    check(X.rockets.length === r1, h.M.label + ': empty, MOUSE1 fires nothing until a pad stop');
+    // in the field on the ground (not a pad): nothing comes back; on the own pad: one at a time, all 4 in REARM_TIME
+    resetHeli(h, { x: 0, y: -2000, z: 0 }, 90); h.rockets = 0; h.rearmAcc = 0;
+    for (let i = 0; i < 64 * 10; i++) { time += DT; X.setTime(time); h.inp = null; X.tickHeli(h, DT); }
+    check(h.rockets === 0, h.M.label + ': no re-arm away from a pad (' + h.rockets + ')');
+    resetHeli(h, h.pad.pos, h.pad.yaw); h.rockets = 0; h.rearmAcc = 0;
+    const t1 = time; let full = 0, steps = 0, prev = 0;
+    for (let i = 0; i < 64 * 30 && !full; i++) { time += DT; X.setTime(time); h.inp = null; X.tickHeli(h, DT); if (h.rockets !== prev) { steps++; prev = h.rockets; } if (h.rockets === 4) full = time - t1; }
+    const RT = h.M.REARM_TIME || CONFIG.HELI.REARM_TIME;
+    check(full > RT * 0.9 && full < RT + 1 && steps === 4, h.M.label + ': the pad re-armed 4 rockets one at a time in ' + fmt(full, 1) + ' s (REARM_TIME ' + RT + ', ' + steps + ' steps)');
+    unseatAll();
+  }
+});
+scenario('overhaul 4: rocket warhead: a near miss does not kill a man, a direct hit does; the barrage still does', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const B = CONFIG.HELI.BARRAGE, rows = [];
+  ctls[40] = new Ctl(40, 3, false); X.P(40).ctl = ctls[40]; X.P(40).team = 3;
+  for (const [what, off, brg] of [['direct', 0, false], ['near-direct 30 u', 30, false], ['near miss 50 u', 50, false], ['near miss 60 u', 60, false], ['near miss 100 u', 100, false], ['barrage 60 u', 60, true], ['barrage 120 u', 120, true]]) {
+    const man = soldier(41, 2, { x: 0, y: 0, z: 0 });
+    X.setRoster([man]);
+    // direct: the rocket's path through his chest; near misses: the burst on the ground `off` u beside him (y)
+    rocketAt(3, 40, { x: 0, y: off, z: 0 }, brg ? B : null);
+    rows.push({ what, hp: Math.max(0, man.pawn.hp) });
+  }
+  X.setRoster([]);
+  const hp = Object.fromEntries(rows.map((r) => [r.what, r.hp]));
+  check(hp['direct'] <= 0, 'a direct rocket hit kills (hp left ' + hp['direct'] + ')');
+  // (overhaul 4 fix pass: a direct hit is the rocket's path through the body (two DIRECT_R spheres, hips and chest, inside the 32-u hull);
+  // a burst 30 u beside his feet passes outside it and only the small blast reaches him)
+  check(hp['near-direct 30 u'] > 0, 'a rocket 30 u beside his feet (outside his body) leaves him alive (' + fmt(hp['near-direct 30 u']) + ' hp)');
+  check(hp['near miss 50 u'] > 0 && hp['near miss 60 u'] > 0 && hp['near miss 100 u'] > 0, 'a rocket 50 / 60 / 100 u away leaves him alive (' + [50, 60, 100].map((d) => hp['near miss ' + d + ' u']).map((x) => fmt(x)).join(' / ') + ' hp)');
+  check(hp['barrage 60 u'] <= 0, 'a barrage rocket 60 u away still kills (the mv-1.0.1 warhead)');
+  notes.push('rocket vs a man (hp left of 100): ' + rows.map((r) => r.what + ' ' + fmt(r.hp)).join(', '));
+});
+// (overhaul 4 fix pass, review 4) a hovering pilot with the CCIP held exactly on a man standing still: the pods' dispersion
+// (ROCKET.SPREAD_MIN, gaussian per axis as fireRockets) and the body hit test must leave at most about 30 % kills per rocket
+scenario('overhaul 4 fix pass: rockets are poor against a man standing still (hover 1500 u out, 400 u up, perfect aim)', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const R = CONFIG.HELI.ROCKET, s = Math.max(0.008, R.SPREAD_MIN || 0);
+  let sd = 4242; const rnd = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
+  const g = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const from = { x: -1500, y: 0, z: 400 };
+  // the launch line whose ground point is the man's feet (the CCIP), with the rocket's own gravity
+  let d = { x: 1500, y: 0, z: -400 }; { const l = Math.hypot(d.x, d.z); d = { x: d.x / l, y: 0, z: d.z / l }; }
+  for (let it = 0; it < 40; it++) {
+    let p = { ...from }, v = { x: d.x * R.SPEED, y: 0, z: d.z * R.SPEED };
+    while (p.z > 0) { v.z -= R.GRAVITY * DT; p = { x: p.x + v.x * DT, y: 0, z: p.z + v.z * DT }; }
+    if (Math.abs(p.x) < 1) break;
+    d = { x: d.x, y: 0, z: d.z - p.x / 6000 }; const l = Math.hypot(d.x, d.z); d = { x: d.x / l, y: 0, z: d.z / l };
+  }
+  ctls[40] = new Ctl(40, 3, false); X.P(40).ctl = ctls[40]; X.P(40).team = 3;
+  const N = 160; let kills = 0, hpSum = 0;
+  for (let k = 0; k < N; k++) {
+    const man = soldier(41, 2, { x: 0, y: 0, z: 0 }); X.setRoster([man]);
+    const dd = { x: d.x + g() * s, y: d.y + g() * s, z: d.z + g() * s }, l = Math.hypot(dd.x, dd.y, dd.z);
+    X.launchRocket({ pos: from, vel: { x: dd.x / l * R.SPEED, y: dd.y / l * R.SPEED, z: dd.z / l * R.SPEED }, team: 3, slot: 40, grav: R.GRAVITY, blast: R.BLAST, damage: R.DAMAGE,
+                     heli: R.HELI, life: R.LIFE, gunRadius: R.GUN_DISABLE, direct: R.DIRECT, src: 'helirocket' });
+    const r = X.rockets[X.rockets.length - 1];
+    for (let i = 0; i < 64 * 3 && X.rockets.includes(r); i++) { time += DT; X.setTime(time); X.tickRockets(DT); }
+    if (man.pawn.hp <= 0) kills++;
+    hpSum += Math.max(0, man.pawn.hp);
+  }
+  X.setRoster([]);
+  check(kills / N <= 0.30, 'rockets from a hover at a man standing still kill at most 30 % (' + Math.round(100 * kills / N) + ' % of ' + N + ', spread ' + s + ')');
+  notes.push('rockets vs a man standing still, hover 1500 u out 400 u up, CCIP on his feet: ' + Math.round(100 * kills / N) + ' % kills of ' + N + ', mean hp left ' + Math.round(hpSum / N));
+});
+scenario('overhaul 4: missiles: MOUSE1 at a LOCK homes and visibly curves; MOUSE1 without one fires a rocket', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const ha = X.helis[3][0], ht = X.helis[2][0], MS = X.mslCfg(ha);
+  const S0 = { x: 0, y: -2000, z: 1500 };
+  flyAt(ha, S0, 90); ha.msl = MS.COUNT; ha.tick = 0;
+  const pl = seat(ha, 0);
+  // no lock: MOUSE1 = one rocket, no missile
+  ht.state = 'parked'; ht.landed = true; ht.pos = { x: 6000, y: 6000, z: 0 };
+  pl.pawn.eye = { pitch: 5, yaw: 90, roll: 0 };
+  run(ha, [pl], 0.5);
+  const m0 = X.stats.missiles, rk0 = ha.rockets;
+  pl.pawn.keys = IN.ATTACK; step(ha, [pl]); pl.pawn.keys = 0; run(ha, [pl], 0.3);
+  check(X.stats.missiles === m0 && ha.rockets === rk0 - 1, 'MOUSE1 with no lock: one rocket, no missile (' + (rk0 - ha.rockets) + ' rockets, ' + (X.stats.missiles - m0) + ' missiles)');
+  // a lock on a helicopter crossing 2200 u ahead at 450 u/s; the eye on it (the seeker and the pedals follow the look)
+  const tpos = (t) => ({ x: -700 + 450 * t, y: S0.y + 2200, z: S0.z + 40 });
+  let t = 0, tLock = 0;
+  const drive = () => { t += DT; const p = tpos(t); ht.pos = p; ht.vel = { x: 450, y: 0, z: 0 }; ht.state = 'flying'; ht.landed = false; ht.hp = ht.maxHp;
+    pl.pawn.eye = angTo(X.pilotEye(ha), { x: p.x, y: p.y, z: p.z + CONFIG.HELI.HIT_UP }); };
+  for (let i = 0; i < 64 * 4 && !tLock; i++) { step(ha, [pl], drive); if (ha.mslSt === 'lock') tLock = t; }
+  check(tLock > 0, 'the seeker locks the crossing helicopter (after ' + fmt(tLock, 2) + ' s)');
+  const shown = sights.get(pl.p.slot);
+  const n0 = X.stats.missiles, r0 = ha.rockets, h0 = X.stats.mslHeliHits;
+  pl.pawn.keys = IN.ATTACK; step(ha, [pl], drive); pl.pawn.keys = 0;
+  const m = X.rockets.find((q) => q.guide && q.guide.tgt === ht);
+  check(X.stats.missiles === n0 + 1 && ha.rockets === r0 && !!m, 'MOUSE1 at the LOCK: one homing missile and no rocket');
+  check(!!m && m.i > CONFIG.POOL.ROCKET - CONFIG.HELI.FX.MSL_SLOTS, 'the missile flies on a missile prop (slot ' + (m && m.i) + ')');
+  let d0 = null, turn = 0, hit = false;
+  for (let i = 0; i < 64 * 6 && !hit; i++) {
+    step(ha, [pl], drive); X.tickRockets(DT);
+    if (X.rockets.includes(m)) { const l = Math.hypot(m.vel.x, m.vel.y, m.vel.z), n = { x: m.vel.x / l, y: m.vel.y / l, z: m.vel.z / l }; if (!d0) d0 = n; else turn = Math.max(turn, angBetween(d0, n)); }
+    hit = X.stats.mslHeliHits > h0;
+  }
+  check(hit, 'the locked missile hits the crossing helicopter');
+  check(turn > 8, 'it visibly curves onto it (' + fmt(turn, 1) + ' deg off its launch line)');
+  notes.push('missile (human keys): lock in ' + fmt(tLock, 2) + ' s on a helicopter crossing at 450 u/s 2200 u out, MOUSE1, curved ' + fmt(turn, 1) + ' deg, hit');
+  unseatAll(); ht.state = 'parked'; ht.landed = true; ht.pos = { ...ht.pad.pos };
+});
+scenario('overhaul 4: barrage: 5 airframe kills earn one, loaded only on the own pad, one held, 16 rippled', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const B = CONFIG.HELI.BARRAGE, h = X.helis[3][0];
+  flyAt(h, { x: 0, y: -2000, z: 1500 }, 90);
+  const pl = seat(h, 0), gn = seat(h, 1);
+  const v = X.P(60); v.team = 2;
+  const kill = (a, src) => X.streak(a.p, v, src);
+  kill(gn, 'heligun'); kill(gn, 'heligun'); kill(pl, 'helirocket'); kill(pl, 'heligun');
+  check((pl.p.brgStreak | 0) === 4 && !(pl.p.brgTok > 0), 'four airframe kills (two by the gunner) count for the pilot (' + pl.p.brgStreak + ')');
+  kill(pl, 'rifle');
+  check((pl.p.brgStreak | 0) === 4, 'a kill with something else does not count');
+  kill(pl, 'helimissile');
+  check(pl.p.brgTok === 1 && (pl.p.brgStreak | 0) === 0 && X.stats.barrageEarned >= 1, 'the fifth earns a barrage (token ' + pl.p.brgTok + ')');
+  for (let k = 0; k < 6; k++) kill(gn, 'heligun');
+  check(pl.p.brgTok === 1, 'at most one held (' + pl.p.brgTok + ')');
+  // a death resets the streak, not the token
+  pl.p.brgStreak = 3; X.streak(undefined, pl.p, 'rifle');
+  check((pl.p.brgStreak | 0) === 0 && pl.p.brgTok === 1, 'his death resets the streak, the token stays');
+  kill(pl, 'helibarrage'); check((pl.p.brgStreak | 0) === 0, 'barrage kills never count');
+  // in the air: nothing loads; landed in the field: nothing loads
+  run(h, [pl], 3);
+  check(!(h.brg > 0) && h.rockets === 4, 'no barrage in the air');
+  unseatAll(); resetHeli(h, { x: 0, y: -2000, z: 0 }, 90); const pl2 = seat(h, 0); pl2.p.brgTok = 1; pl2.pawn.keys = 0;
+  for (let i = 0; i < 64 * (B.LOAD + 3); i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); }
+  check(!(h.brg > 0) && pl2.p.brgTok === 1, 'landed away from a pad: not loaded');
+  // on the own pad: loaded after LOAD s, in place of the rockets
+  resetHeli(h, h.pad.pos, h.pad.yaw); let tl = 0; const t0 = time;
+  for (let i = 0; i < 64 * (B.LOAD + 3) && !tl; i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); if (h.brg > 0) tl = time - t0; }
+  check(h.brg === B.COUNT && h.rockets === 0 && pl2.p.brgTok === 0, 'the own pad loads it in ' + fmt(tl, 1) + ' s: BRG ' + h.brg + ', rockets ' + h.rockets + ', token used');
+  for (let i = 0; i < 64 * 25; i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); }
+  check(h.brg === B.COUNT && h.rockets === 0, 'while it is loaded the pad does not re-arm rockets over it');
+  // fire: MOUSE1 held ripples all 16 at INTERVAL
+  flyAt(h, { x: 0, y: -2000, z: 1500 }, 90); h.brg = B.COUNT; h.rockets = 0;
+  pl2.pawn.eye = { pitch: 10, yaw: 90, roll: 0 };
+  const f0 = X.stats.barrageFired || 0; let tFire = 0;
+  for (let i = 0; i < 64 * 3 && h.brg > 0; i++) { pl2.pawn.keys = IN.ATTACK; step(h, [pl2]); tFire += DT; }
+  pl2.pawn.keys = 0;
+  check(h.brg === 0 && (X.stats.barrageFired || 0) - f0 === B.COUNT, 'MOUSE1 held ripples ' + ((X.stats.barrageFired || 0) - f0) + ' rockets in ' + fmt(tFire, 2) + ' s');
+  check(tFire < B.COUNT * B.INTERVAL + 0.2, 'at about ' + B.INTERVAL + ' s apart');
+  resetHeli(h, h.pad.pos, h.pad.yaw); h.rockets = 0; h.brg = 0;
+  for (let i = 0; i < 64 * 22; i++) { time += DT; X.setTime(time); X.tickHeli(h, DT); }
+  check(h.rockets === 4 && !(h.brg > 0), 'the next pad stop re-arms the normal 4 (' + h.rockets + ')');
+  unseatAll();
+  // an AI pilot with a barrage loaded picks the biggest enemy group in strafe range over a lone man nearer the helicopter
+  flyAt(h, { x: 0, y: -2000, z: 800 }, 90);
+  const lone = soldier(80, 2, { x: 0, y: -1200, z: 0 });
+  const grp = [soldier(81, 2, { x: 300, y: -400, z: 0 }), soldier(82, 2, { x: 420, y: -380, z: 0 }), soldier(83, 2, { x: 350, y: -250, z: 0 })];
+  X.setRoster([lone, ...grp]);
+  h.brg = B.COUNT;
+  const tb = X.aiStrafeTarget(h);
+  check(!!tb && tb.slot >= 81 && tb.slot <= 83, 'an AI pilot aims a loaded barrage at the group of 3, not the lone man nearer (target slot ' + (tb && tb.slot) + ')');
+  h.brg = 0; X.setRoster([]);
+});
+scenario('overhaul 4: seat rule: a PILOT gets the pilot seat (a bot gives it up), anyone else the gunner seat', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const h = X.helis[3][0]; resetHeli(h, h.pad.pos, h.pad.yaw); h.owner = -1;
+  const mk = (slot, cls, bot) => { const c = new Ctl(slot, 3, !!bot); ctls[slot] = c; const p = X.P(slot); p.ctl = c; p.bot = !!bot; p.team = 3; p.deployed = true; p.cls = cls; p.role = 'infantry'; p.aiRole = bot ? cls : ''; c.pawn.pos = { ...h.pos }; return { p, c, pawn: c.pawn }; };
+  const rifle = mk(70, 'rifleman'), pilot = mk(71, 'pilot');
+  const b1 = X.boardable(rifle.p, h.pos), b2 = X.boardable(pilot.p, h.pos);
+  check(b1 && h.seats[b1.idx].kind === 'gunner', 'a rifleman on E: the gunner seat (' + (b1 && h.seats[b1.idx].kind) + ')');
+  check(b2 && b2.idx === 0, 'a PILOT on E: the pilot seat (' + (b2 && h.seats[b2.idx].kind) + ')');
+  // a bot flying it: the PILOT takes the seat, the rifleman still gets the gunner seat
+  const bot = mk(72, 'pilot', true); h.owner = 72; X.enterHeli(bot.p, bot.pawn, h, 0);
+  const b3 = X.boardable(pilot.p, h.pos), b4 = X.boardable(rifle.p, h.pos);
+  check(b3 && b3.idx === 0, 'a PILOT on E with a bot at the controls: the pilot seat');
+  check(b4 && b4.idx !== 0, 'a rifleman with a bot at the controls: never the pilot seat (' + (b4 && h.seats[b4.idx].kind) + ')');
+  // a human pilot already flying: a second PILOT gets the gunner seat
+  unseatAll(); h.owner = -1; X.enterHeli(pilot.p, pilot.pawn, h, 0);
+  const p2 = mk(73, 'pilot'), b5 = X.boardable(p2.p, h.pos);
+  check(b5 && h.seats[b5.idx].kind === 'gunner', 'a second PILOT while a human flies: the gunner seat');
+  unseatAll();
 });
 
 // ------------------------------------------------------------------ run

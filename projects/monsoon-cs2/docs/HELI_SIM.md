@@ -233,12 +233,77 @@ Tests: `node test/mock_heli_sim.mjs` runs the flight scenarios with `PER_SIDE = 
 pilot kit, Apache eye, sound states" and "fix pass: engine sound timing" (the rotor loop 3.0 s after the start, the stop as the pilot gets
 out with the loop off within `STOP_OVERLAP`, no stop from a respawned airframe).
 
+## Overhaul 4 (heli weapons track, 17 Dec 2026): simulated, not compiled
+
+skink52 on mv-1.0.1: the lock did not guide the missiles, rockets and missiles were "flying bricks" with no exhaust, the rockets were too
+strong against infantry (4 a base reload, single shots L, R, L, R), a killstreak should earn a barrage loaded at the base, and a PILOT
+pressing E should fly, not gun. Design: docs/OVERHAUL_4.md (R1-R3, section 8).
+
+**Why the lock did not guide.** MOUSE1 at a LOCK fired the unguided rocket pods; the homing missile needed SHIFT + MOUSE1, and SHIFT is
+also free look, so pressing it swung the look line and the seeker off the target. The double-tap SHIFT "MSL ARMED" shot was command
+guided (it followed the crosshair) and used the rocket prop, so it looked like a rocket too. Now:
+
+| Pilot input | Before (mv-1.0.1) | After |
+|---|---|---|
+| MOUSE1, no lock | a rocket pair (Apache 12, Mi-8TV 40 a load) | one rocket, pods alternating L / R, 0.35 s apart while held; 4 a pad stop |
+| MOUSE1 at LOCK | a rocket pair | one homing missile (`MSL AWAY`); it curves onto the helicopter |
+| SHIFT + MOUSE1 at LOCK | a homing missile | free look + the same as MOUSE1 |
+| 2x SHIFT, then MOUSE1 | a command-guided missile | gone |
+| MOUSE1 with a barrage loaded | - | the barrage: 16 rockets rippled 0.1 s apart while held |
+
+A missile with no target (lock lost at the press, scripted shots) leaves at most `MSL.FREE_RAIL` (20) deg off the nose toward the
+crosshair point and flies straight. Missiles fly on their own props, pool slots 13-16 (`CONFIG.HELI.FX.MSL_SLOTS`); rockets and the AT
+kit use 1-12.
+
+**Numbers** (`HELI.ROCKET`, `HELI_MODELS`):
+
+| | mv-1.0.1 | overhaul 4 |
+|---|---|---|
+| rockets a load | Apache 12, Mi-8TV 40 | 4 each |
+| re-arm | 50 s / 30 s for the load, in pairs | 20 s for 4, one at a time; not while a barrage is loaded |
+| per press | a pair, 0.6 s | one, 0.35 s, L R L R |
+| BLAST radius / DAMAGE | 300 / 150 | 120 / 110, plus DIRECT 150 on a body hit (the rocket's path through the 44 u chest sphere) |
+| GUN_DISABLE / HELI | 260 / 90 | 200 / 90 |
+| a man (hp left of 100), rocket from a 60 deg dive | dead to about 100 u | direct or through his body: dead; 50 u: 56; 60 u: 63; 100 u: 93 |
+| barrage rocket | - | BLAST 300, DAMAGE 150 (the old rocket): 60 u dead, 120 u: 22 hp left |
+
+**Barrage** (`HELI.BARRAGE`). Kills by an airframe's gun, rockets or missile (`dmgSrc` heligun / helirocket / helimissile) count for
+the player in its pilot seat, the gunner's included; barrage kills never count. 5 make a token (at most 1 held; the streak does not grow
+while one is held); his death resets the streak, not the token. On his own pad (landed, the normal pad rules) the token loads in LOAD 3 s:
+`BRG 16` replaces the rockets on the weapon line, toast `BARRAGE LOADED`. MOUSE1 ripples it (0.1 s, spread 0.02). Deviation from the
+design note: an unfired barrage stays loaded through later pad stops (rockets do not re-arm over it) rather than being lost. Bots earn
+and use it (AI 1): an AI pilot holding a token waits on the pad for it, and with it loaded picks the largest enemy group (at least AI_MIN
+2 within AI_RADIUS 320 u) as its strafe target and fires until it is empty. AI strafes otherwise end after STRAFE_ROCKETS 2.
+
+**Seat rule** (R1). `pilotClass(p)`: track A's `isPilot(p)` when it exists (typeof guard), else the old air role. A PILOT on E gets the
+pilot seat when it is empty or a bot holds it; anyone else the gunner seat, else a rider seat; bots keep `h.owner`. Prompts `E  FLY`,
+`E  GUNNER`, `E  RIDE`. Seat hints: one first-time toast per seat kind per player per map; the seat info line is at most 5 words; the key
+list is on !controls only.
+
+**Exhaust.** Models from `tools/mv_ordnance.py` (a project tool; the shared `fx_models.py` is untouched): `mv_rocket` (46 u, olive,
+red-brown warhead, 4 wrap fins, dark nozzle, self-lit throat and an 18 u flame cone) and `mv_missile` (64 u, pale, dark seeker, canards and
+cruciform wings, a 26 u flame). Nose +x, nozzle exit at x -23 on both. Trail: stock `particles/burning_fx/gas_canister_trail.vpcf`
+(pak01; children gas_cannister_trail_smoke / _embers / _smoke_fire), one `info_particle_system` per slot, `mv_rocket_fx_<n>`, placed 26 u
+behind the prop's origin facing aft and parented to `mv_rocket_<n>` in the map (`parentname`); `trail(i, on)` fires Stop then Start
+(0.03 s later) at launch and Stop at the burst, park or round reset. Sound: the existing launch events (`mv.heli_rocket`,
+`mv.heli_missile`, a 3.2 s motor sound) on the hull; no new sound event.
+
+Tests (`node test/mock_heli_sim.mjs`): "overhaul 4: rockets" (4 a load, exactly 4 from a 3 s hold, L R L R by launch side, 0.35 s apart,
+none until a pad, no re-arm in the field, 4 back one at a time in about 20 s), "rocket warhead" (direct / 30 u kill, 50 / 60 / 100 u live,
+the barrage warhead still kills at 60 u), "missiles" (no lock: one rocket, no missile; a lock on a helicopter crossing at 450 u/s 2200 u
+out, MOUSE1, a missile on a missile prop that curves 17 deg and hits), "barrage" (gunner kills count, others do not, 5 earn one, one
+held, death resets the streak, not loaded in the air or in the field, loaded on the pad in 3 s, no rocket re-arm over it, 16 rippled,
+then 4 rockets again), "seat rule" (with an `isPilot` stub). The overhaul 2 / fix pass missile scenarios now check the unlocked
+straight shot instead of command guidance.
+
 ## Only CS2 can confirm
 
 - Overhaul 2: the Apache view from outside the windscreen (nose in view, no clipping at speed, the camera keeping up with the hull),
   the sound states, and the Five-SeveN, Tec-9 and medi-shot on bail-out.
 - Missiles: the seeker cue on the target at 16:9 and 4:3, the lock time feeling fair (1.2 s), whether a locked missile can be
-  out-turned at speed, the command-guided missile following the crosshair, and the MISSILE / MSL LOCK lamps on the target.
+  out-turned at speed, and the MISSILE / MSL LOCK lamps on the target.
+- Overhaul 4: the trail particle following a prop moved by Move every tick (parented in the map), its look (flame, smoke length), the
+  self-lit flame cone in daylight, the lock cue being obvious enough, rockets feeling useful against vehicles but not infantry.
 
 - Eye points: no clipping into the cabin, and the canopy not inside the near clip.
 - Whether a `CONTROLLED_POSITION` camera moved every tick looks smooth.

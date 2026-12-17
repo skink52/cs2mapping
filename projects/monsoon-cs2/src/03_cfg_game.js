@@ -31,13 +31,18 @@ CONFIG.GAME = {
     rifleman: { label: "RIFLEMAN",   kit: "rifle",   duty: "Take and hold the flags" },
     assault:  { label: "ASSAULT",    kit: "carbine", grant: "carbine", per: 4, smoke: true, duty: "Close in, smoke and clear the flag" },
     support:  { label: "SUPPORT MG", kit: "mg",      duty: "Crouch and stand still: bipod (+20 %)" },
-    sniper:   { label: "SNIPER",     kit: "sniper",  grant: "sniper", per: 8, duty: "Pick off MGs, RTOs and gunners" },
-    rto:      { label: "RTO",        kit: "rifle",   per: 6, smoke: true, duty: "Hold E on far ground: fire mission" },
+    sniper:   { label: "SNIPER",     kit: "sniper",  grant: "sniper", per: 8, duty: "Long-range rifle" },
+    rto:      { label: "RTO",        kit: "rifle",   per: 6, smoke: true, duty: "Rifle and a smoke grenade" },      // (fix pass: no script reads smoke as a mark)
     at:       { label: "ANTI-TANK",  kit: "at",      duty: "Rockets for helicopters and guns" },
+    // overhaul 4: the one class that differs in more than kit. E on a friendly helicopter puts a PILOT in the pilot seat (isPilot,
+    // 20_players.js); everyone else gets a gunner / rider seat. max "airframes" = CONFIG.HELI.PER_SIDE a side (fix pass: it was a fixed
+    // 2 with one airframe a side, and the second PILOT deployed at the pad with a pistol and nothing to fly); kit "pilot" = the side's pilot pistol, no
+    // primary (CONFIG.KITS.pilot, 05_cfg_game2.js). Deploys beside the side's helicopter pad.
+    pilot:    { label: "PILOT",      kit: "pilot",   max: "airframes", duty: "E on a helicopter: fly it" },
   },
-  CLASS_ORDER: ["rifleman", "assault", "support", "sniper", "rto", "at"],
-  // RTO_ONLY_ARTY: only an RTO may call fire missions. Off: playtest and sim_balance first (the batteries live on missions; the
-  // critic's order: one balance change at a time). The RTO still carries the smoke marker and the duty line.
+  CLASS_ORDER: ["rifleman", "assault", "support", "sniper", "rto", "at", "pilot"],
+  // RTO_ONLY_ARTY: only an RTO may call fire missions. Off (overhaul 4: classes differ in kit only; any soldier calls them). The RTO
+  // still carries the smoke marker and the duty line.
   RTO_ONLY_ARTY: false,
   BOT_RTO: 0.15,                           // share of the bots' riflemen shown as RTOs (cosmetic unless RTO_ONLY_ARTY)
   // ---- MG bipod: a SUPPORT gunner crouched, still (under SPEED u/s) with the MG in hand for HOLD s is DEPLOYED: his MG does x DAMAGE

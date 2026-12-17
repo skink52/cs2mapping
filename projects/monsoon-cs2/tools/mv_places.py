@@ -563,8 +563,9 @@ class World:
             if tag is None and abs(z - gz(x, y)) > 6.0: tag = 'slope'
         return self.prop(name, x, y, z, yaw, pitch=pitch, scale=(sx, 1.0, 1.0), tag=tag)
 
-    def bag_arc(self, cx, cy, r, a0, a1, layers=2, model='sandbag_wall', z=None, seed_rng=None):
-        """sandbag wall along a circle arc (degrees, a0 < a1), its inner face toward the centre"""
+    def bag_arc(self, cx, cy, r, a0, a1, layers=2, model='sandbag_wall', z=None, seed_rng=None, cap=True):
+        """sandbag wall along a circle arc (degrees, a0 < a1), its inner face toward the centre. cap False (overhaul 4: one-course gun
+        pits): no player clip over it, so a wall under the jump height can be jumped (a single course has no stair to walk up)"""
         name = self.sb_model(model, layers, r)
         rc = None if name.startswith('sandbag_w_') else float(name.split('_a')[1].split('_')[0])
         span = math.radians(a1 - a0) * r; n = max(1, int(round(span / 80.0)))
@@ -576,12 +577,13 @@ class World:
             # a straight piece stands on the chord's middle; an arc piece's origin is on its own centre line (the arc at radius r)
             rr = r * math.cos(math.radians((a1 - a0) / n / 2.0)) if rc is None else r
             if self.sb_seg(name, cx + rr * c, cy + rr * s_, th + 90.0, z, sx=sx, tag=None if z is None else 'platform') is not None: done += 1
-        if done:
+        if done and cap:
             n_ = max(2, int(math.ceil((a1 - a0) / 4.0)))
             self.cap([(cx + r * math.cos(math.radians(a0 + (a1 - a0) * j / n_)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * j / n_))) for j in range(n_ + 1)],
                      name, layers, z)
 
-    def bag_line(self, p, q, layers=2, model='sandbag_wall', z=None):
+    def bag_line(self, p, q, layers=2, model='sandbag_wall', z=None, cap=True):
+        """cap False (overhaul 4 fix pass): no player clip over a wall under the jump height (1-2 courses), as the gun pits"""
         name = self.sb_model(model, layers)
         d = math.hypot(q[0] - p[0], q[1] - p[1]); n = max(1, int(round(d / 80.0)))
         yaw = math.degrees(math.atan2(q[1] - p[1], q[0] - p[0]))
@@ -589,10 +591,11 @@ class World:
         for i in range(n):
             t = (i + 0.5) / n
             if self.sb_seg(name, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, yaw, z, sx=d / (n * 80.0), tag=None if z is None else 'platform') is not None: done += 1
-        if done: self.cap([p, q], name, layers, z)
+        if done and cap: self.cap([p, q], name, layers, z)
 
-    def berm_arc(self, cx, cy, r, a0, a1, base=56.0, top=20.0, h=34.0, mat=DIRT, seg=14.0):
-        """earth bank swept along an arc (world geometry): a trapezoid section, ends capped"""
+    def berm_arc(self, cx, cy, r, a0, a1, base=56.0, top=20.0, h=34.0, mat=DIRT, seg=14.0, clip=True):
+        """earth bank swept along an arc (world geometry): a trapezoid section, ends capped. clip False (overhaul 4: rocket pits): no
+        player clip over the crest (it was 14 u to h + 70: an invisible wall twice the jump height over a 34-u bank)"""
         n = max(3, int((a1 - a0) / seg))
         path = []
         for i in range(n + 1):
@@ -601,8 +604,9 @@ class World:
         sec = [(-base / 2, -10.0), (base / 2, -10.0), (top / 2, h), (-top / 2, h)]
         self.shape(P.sweep(path, sec, mat=mat), smoothing=60.0)
         self.berms.append((cx, cy, r, base / 2, a0, a1))
-        try: self.clip(P.sweep(path, [(-base / 2, 14.0), (base / 2, 14.0), (base / 2, h + 70.0), (-base / 2, h + 70.0)], mat=TER.CLIP))   # pass 2 review: nobody walks the crest (cap())
-        except ValueError: pass
+        if clip:
+            try: self.clip(P.sweep(path, [(-base / 2, 14.0), (base / 2, 14.0), (base / 2, h + 70.0), (-base / 2, h + 70.0)], mat=TER.CLIP))   # pass 2 review: nobody walks the crest (cap())
+            except ValueError: pass
 
     def in_berm(self, x, y, pad=8.0):
         """(x, y) on the foot of a berm arc (world geometry the placer footprints do not see)"""
@@ -625,8 +629,9 @@ class World:
         return done
 
 
-def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None):
-    """optional small props in a ring around a point: items = [(name, count)]; each tries a few spots and is skipped when blocked"""
+def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None, avoid=()):
+    """optional small props in a ring around a point: items = [(name, count)]; each tries a few spots and is skipped when blocked;
+    avoid = [(x, y, r)] discs no prop lands in (a walking gap: small props ignore W.keep's walk reservations)"""
     n = 0
     for name, cnt in items:
         for _ in range(cnt):
@@ -634,6 +639,7 @@ def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None):
                 a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1)
                 x, y = cx + r * math.cos(a), cy + r * math.sin(a)
                 if z is None and float(L.slope(x, y)) > 16.0: continue
+                if any(math.hypot(x - ax_, y - ay_) < ar_ for (ax_, ay_, ar_) in avoid): continue
                 if W.berm_avoid and W.in_berm(x, y): continue       # overhaul 3: an ammo can landed inside rocket pit 3's berm (check_play 6)
                 e = W.prop(name, x, y, z, rng.uniform(0, 360) if face is None else face + rng.uniform(-25, 25), check=True, pad=3.0, fit='o')
                 if e is not None: n += 1; break
@@ -1481,29 +1487,34 @@ def firebase():
     # the wall (40-u grid scan); the gate keeps its sandbag stubs and guard post
     for s in (-1, 1):
         p = L.pol(c, wr - 30.0, ga + s * 6.6); q = L.pol(c, wr - 110.0, ga + s * 7.0)
-        W.bag_line(p, q, layers=2)
+        W.bag_line(p, q, layers=2, cap=False)          # (overhaul 4 fix pass: 38 u, under the jump: no invisible wall over it)
     for kind, a in [('sally', a_) for a_ in fb['sally']]:        # a blast wall inside each sally gap (walk round it)
         da0, da1 = (-6.0, -1.2) if abs(a - 236.0) < 1.0 else (-3.6, 3.6)        # the south-west one stops short of the guard tower
         p = L.pol(c, wr - 80.0, a + da0); q = L.pol(c, wr - 80.0, a + da1); W.bag_line(p, q, layers=3)
-    # ---- gun pits: sandbag ring with the entrance toward the base centre; racks and shells outside the entrance
+    # ---- gun pits (overhaul 4, OVERHAUL_4 3): ONE course of sandbags (27 u, under the 54-u jump) with no player clip, so the wall that
+    # looks jumpable is; two openings, 60 deg toward the base centre and 40 deg at the back (no pit is a dead end). The ready rack
+    # stands INSIDE the pit within 90 u of the breech, on the side away from the sight seat (mv_entities mv_gunseat_ct_<k>, ARTY.SEAT_OFF
+    # [-40, 95]); shells and clutter only against the outer face of the wall, never in an opening.
     for k, g in enumerate(fb['guns']):
         ea = math.degrees(math.atan2(c[1] - g[1], c[0] - g[0]))
-        W.bag_arc(g[0], g[1], fb['pit_r'], ea + 17.0, ea + 343.0, layers=2, seed_rng=rng)
+        W.bag_arc(g[0], g[1], fb['pit_r'], ea + 30.0, ea + 160.0, layers=1, seed_rng=rng, cap=False)
+        W.bag_arc(g[0], g[1], fb['pit_r'], ea + 200.0, ea + 330.0, layers=1, seed_rng=rng, cap=False)
         yaw = math.degrees(math.atan2(-g[1], -g[0]))           # laid on the middle of the valley
         W.sites['guns']['ct'].append((g[0], g[1], gz(*g), yaw))
-        for rr, da in [(rr_, s * a) for rr_ in (66.0, 120.0, 180.0, 240.0) for a in range(26 if rr_ < 100 else 0, 181, 14) for s in (1, -1)]:
-            rx, ry = L.pol(g, fb['pit_r'] + rr, ea + da)       # the rack station: the first clear spot outside the ring, nearest the entrance
-            if W.prop('ammo_rack_105', rx, ry, None, ea + da + 90.0, check=True, pad=6.0) is not None: break
-        else:
-            print('WARNING no clear spot for the ammo rack of gun %d: placed at the entrance' % (k + 1)); da = 26.0
-            rx, ry = L.pol(g, fb['pit_r'] + 66.0, ea + da); W.prop('ammo_rack_105', rx, ry, None, ea + da + 90.0)
+        # the gun's right, beside the breech (the seat is on its left); 150 u out leaves a 50-u lane between the rack and the carriage
+        # (scratch check_play: at 105 u the 8-u gap made a pocket a player could not leave without a jump)
+        rx, ry = local(g[0], g[1], yaw, -30.0, -150.0)
+        W.prop('ammo_rack_105', rx, ry, None, yaw)
         W.sites['racks']['ct'].append((rx, ry, gz(rx, ry)))
-        W.prop('ammo_rack_105', *L.pol(g, fb['pit_r'] + 66.0, ea - da), None, ea - da + 90.0, check=True, pad=6.0)
-        for j in range(4):
-            sx, sy = L.pol(g, fb['pit_r'] + 52.0 + 9.0 * j, ea - da - 22.0)
-            sx, sy = L.pol(g, fb['pit_r'] + 100.0 + 9.0 * j, ea - da - 22.0)          # clear of the pit berm (12 Nov review: one lay half in it)
-            if float(L.slope(sx, sy)) < 8.0: W.prop('shell_105', sx, sy, gz(sx, sy) + 3.0, ea + 38.0 + rng.uniform(-4, 4), check=True)
-        clutter(rng, [('ammo_crate', 2), ('ammo_can', 2), ('jerry_can', 1)], *L.pol(g, fb['pit_r'] + 70.0, ea), 20.0, 90.0)
+        # shells and crates against the outer wall face, away from both openings (outer radius + 40, at the sides)
+        for side in (1.0, -1.0):
+            sa = ea + 180.0 + side * 70.0
+            for j in range(3):
+                sx, sy = L.pol(g, fb['pit_r'] + 44.0 + 9.0 * j, sa)
+                if float(L.slope(sx, sy)) < 8.0: W.prop('shell_105', sx, sy, gz(sx, sy) + 3.0, sa + 90.0 + rng.uniform(-4, 4), check=True)
+        clutter(rng, [('ammo_crate', 2), ('ammo_can', 2), ('jerry_can', 1)], *L.pol(g, fb['pit_r'] + 60.0, ea + 95.0), 10.0, 50.0)
+        # overhaul 4 fix pass: the openings stay clear of the camp clutter placed after this (a 19.8-u rucksack stood in pit 2's front gap)
+        W.keep(*L.pol(g, fb['pit_r'] + 50.0, ea), 70.0, name='walk'); W.keep(*L.pol(g, fb['pit_r'] + 40.0, ea + 180.0), 50.0, name='walk')
     # ---- FDC bunker, the plotting table in its porch, antennas
     fx, fy = fb['fdc']; fyaw = fb['fdc_yaw']
     W.prop('fdc_bunker', fx, fy, None, fyaw)
@@ -1548,7 +1559,7 @@ def firebase():
     # pass 2 review: the mount's 24-u base was the step players dropped off into the gaps round the ring (build 4 pockets); the gunner
     # works it from the seat behind, so its top is clipped (from 20 u up; bullets pass)
     W.clip(P.rotate_z(P.box((f_['c'][0] - f_['h'][0], f_['c'][1] - f_['h'][1], gz(qx, qy) + 20.0), (f_['c'][0] + f_['h'][0], f_['c'][1] + f_['h'][1], gz(qx, qy) + 200.0), mat=TER.CLIP), math.degrees(f_['a']), (f_['c'][0], f_['c'][1], 0.0)))
-    W.bag_arc(qx, qy, 118.0, qa + 200.0 + 0.0, qa + 520.0, layers=2, seed_rng=rng)           # open toward the centre
+    W.bag_arc(qx, qy, 118.0, qa + 200.0 + 0.0, qa + 520.0, layers=2, seed_rng=rng, cap=False)   # open toward the centre (overhaul 4 fix pass: 38 u, no cap clip)
     W.sites['mounts'].append(dict(kind='quad50', team='ct', pos=(qx, qy, gz(qx, qy) + 66.0), yaw=qa, seat=local(qx, qy, qa, -150.0, 0.0)))
     W.keep(*local(qx, qy, qa, -150.0, 0.0), 24.0, name='seat')
     # ---- fuel point: two bladders in a sandbag revetment, drums
@@ -1603,8 +1614,11 @@ def firebase():
         if in_gap(a) or rng.uniform() < 0.3: continue
         x, y = L.pol(c, wr + 30.0 + rng.uniform(-4, 14), a); m = (S.WEEDS + S.FERNS[:2])[rng.randint(len(S.WEEDS) + 2)]
         if W.free(x, y, 8.0): W.prop(None, x, y, gz(x, y) - 1.5, rng.uniform(0, 360), stock=m, solid='0', reg=False, scale=rng.uniform(1.0, 1.6))
+    # overhaul 4 fix pass: the way into the ammo point's yard is the 36-u corner between its two walls; the bunker clutter (a rucksack
+    # since the pit keep-outs moved it) stood in front of it: no clutter there
+    yard_mouth = [(fb['ammo'][0] - 170.0, fb['ammo'][1] - 150.0, 110.0)]
     for (p, a) in zip(fb['bunkers'], fb['bunker_angles']):
-        clutter(rng, [('ammo_can', 2), ('ammo_crate', 1), ('rucksack', 1), ('jerry_can', 1)], *L.pol(p, 190.0, a + 180.0), 10.0, 70.0)
+        clutter(rng, [('ammo_can', 2), ('ammo_crate', 1), ('rucksack', 1), ('jerry_can', 1)], *L.pol(p, 190.0, a + 180.0), 10.0, 70.0, avoid=yard_mouth)
     # pass 2 review: dead-end gaps nobody walks into, only drops into (from the parapet of the south-west bunker, over the drums between
     # the quad .50 ring and pit 2, behind the sally blast wall) are clipped off: check_play's stuck cells of build 3 as column runs, each
     # inset 6 u so the clip never reaches a walkable neighbour. The firebase is laid out from its own RandomState: these stay put while
@@ -1622,6 +1636,9 @@ def firebase():
     # playtest 1: the new full-height sandbag walls (thicker, battered) left 4 small pockets by the quad .50's ammo stack, its drum, the
     # latrine and pit 2's ring end (check_play pocket_list cells, build 1); their cells are filled too
     for (x0_, y0_, x1_, y1_, z_) in POCKET_FILL:
+        # overhaul 4 fix pass: not the cells round the new gun pits (pit 2's ring end of overhaul 3 is gone): there they were 4-u invisible
+        # posts 55-90 u outside the pit wall, on the landing of a jump over it (tools/pit_jump_probe.py)
+        if any(math.hypot((x0_ + x1_) / 2.0 - g[0], (y0_ + y1_) / 2.0 - g[1]) < 380.0 for g in fb['guns']): continue
         W.clip(P.box((x0_ + 6.0, y0_ + 6.0, z_ - 6.0), (x1_ - 6.0, y1_ - 6.0, z_ + 200.0), mat=TER.CLIP))
     # pass 3 review: the gate. Two of the items the wire has no room for stand outside it, on the flat apron south of the road where it
     # leaves the gate (the plateau runs 110-240 u past the wire there, z 620): the culvert bunker as the gate's guard bunker and the
@@ -1640,7 +1657,9 @@ def firebase():
             q_ = gate_['m113']; fq_ = W.PL.footprint(M.static('apc'), q_[0], q_[1], gz(q_[0], q_[1]), q_[2])
             W.clip_footprint(fq_, h=150.0, z_from=max(40.0, fq_['z'][1] - fq_['z'][0] - 12.0))
     print('firebase gate (pass 3): %s' % ', '.join('%s %s' % (k, 'placed' if v else 'no spot') for k, v in gate_.items()))
-    W.sites['seeds'] += [(c[0], c[1]), fb['rack']]
+    # (overhaul 4 fix pass: the firebase seed is set on the open ground south-west of the centre, where stand() used to put it: the
+    # centre itself is the ammo point's clipped-off yard (POCKET_FILL), and once nothing stood on it the seed landed there, off the nav)
+    W.sites['seeds'] += [(c[0] - 100.0, c[1] - 80.0), fb['rack']]
     G.lmres_box((c[0] - 200, c[1] - 200, z, c[0] + 200, c[1] + 200, z + 160), W.group)
     print('firebase: %d wall runs, %d mounts, %d parked vehicles' % (nb, len(W.sites['mounts']), n_v))
 
@@ -1673,23 +1692,26 @@ def camp():
     W.prop('plot_table_t', tx, ty, None, fyaw + 90.0, reg=False)
     W.sites['board']['t'] = dict(pos=(tx, ty, gz(tx, ty)), yaw=fyaw, seats=[local(fx, fy, fyaw, 196.0 + 46.0 * (j // 4), -90.0 + 60.0 * (j % 4)) for j in range(8)])
     for s_ in W.sites['board']['t']['seats']: W.keep(s_[0], s_[1], 22.0, name='seat')
-    # ---- rocket pits: earth berm open toward the camp centre, the rocket crates (rack station) outside the entrance
+    # ---- rocket pits (overhaul 4, OVERHAUL_4 3): a 26-u earth berm with no player clip (under the jump, and its sloped face walks), open
+    # 64 deg toward the camp centre and 40 deg at the back; the rocket crates (ready rack) inside the pit, away from the sight seat
+    # (mv_gunseat_t_<k>, ARTY.SEAT_OFF [-88, 4]) (nothing outside the berm: the walkway and the pad cylinder stay clear)
     for k, g in enumerate(cp['rockets']):
         ea = math.degrees(math.atan2(c[1] - g[1], c[0] - g[0]))
-        W.berm_arc(g[0], g[1], cp['pit_r'] + 26.0, ea + 32.0, ea + 328.0)
+        W.berm_arc(g[0], g[1], cp['pit_r'] + 26.0, ea + 32.0, ea + 160.0, h=26.0, clip=False)
+        W.berm_arc(g[0], g[1], cp['pit_r'] + 26.0, ea + 200.0, ea + 328.0, h=26.0, clip=False)
         yaw = math.degrees(math.atan2(-g[1], -g[0]))
         W.sites['guns']['t'].append((g[0], g[1], gz(*g), yaw))
-        for rr_, da in [(rr0, sgn * a_) for rr0 in (96.0, 130.0, 170.0, 210.0) for a_ in (0.0, 25.0, 50.0, 75.0, 100.0) for sgn in (1, -1)]:      # the first clear spot at the entrance
-            rx, ry = L.pol(g, cp['pit_r'] + rr_, ea + da)
-            if W.stack('rocket_crate', rx, ry, ea + da + 90.0, 2, check=True) > 0: break
-        else:
-            print('WARNING no clear spot for the rocket crates of pit %d' % (k + 1)); rx, ry = L.pol(g, cp['pit_r'] + 96.0, ea)
+        # (overhaul 4 integration) gun-local (0, -58), turned 180 deg: the crates' far side 6 u clear of the launcher's bounds (y -37..69,
+        # x +-60) and their corners inside the berm toe (r 98 < 103); at (-35, -60) they stood 8 u into the launcher (check_world 3)
+        rx, ry = local(g[0], g[1], yaw, 0.0, -58.0)
+        W.stack('rocket_crate', rx, ry, yaw + 180.0, 2, check=False)
         W.sites['racks']['t'].append((rx, ry, gz(rx, ry)))
-        W.prop('rocket_crate', *L.pol(g, cp['pit_r'] + 100.0, ea - da - 40.0), None, ea + rng.uniform(40, 80), check=True)
+        rng.uniform(40, 80)                                     # (the spare crate outside went: it stood in pad t_1's rotor cylinder; the draw keeps the sequence)
+    for _ in range(4 - len(cp['rockets'])): rng.uniform(40, 80)   # (four pits drew four times: the camp's dressing after this keeps its old random sequence)
     # ---- AA pits: DShK on its stand in a small berm
     for k, a in enumerate(cp['aa']):
         ea = math.degrees(math.atan2(c[1] - a[1], c[0] - a[0])); yaw = ea + 180.0
-        W.berm_arc(a[0], a[1], 112.0, ea + 36.0, ea + 324.0, base=48.0, top=16.0, h=30.0)
+        W.berm_arc(a[0], a[1], 112.0, ea + 36.0, ea + 324.0, base=48.0, top=16.0, h=30.0, clip=False)   # (overhaul 4 fix pass: 30 u, jumpable)
         W.mount('dshk', 't', a[0], a[1], yaw, cover=False)
     # ---- hooches on the north-west side
     nh = 0
@@ -1713,12 +1735,17 @@ def camp():
             W.prop('bamboo_fence', fx_, fy_, None, hyaw + fyaw, fit='min', check=True, pad=3.0)
         for _ in range(4):
             px_, py_ = local(gx_, gy_, hyaw, rng.uniform(-50, 50), rng.uniform(-40, 40)); m = (S.TARO + S.TROPICAL_S)[rng.randint(len(S.TARO) + len(S.TROPICAL_S))]
-            if W.free(px_, py_, 10.0): W.prop(None, px_, py_, gz(px_, py_) - 1.0, rng.uniform(0, 360), stock=m, solid='0', reg=False, scale=rng.uniform(0.5, 0.8))
+            # (overhaul 4 integration: recorded, so the camp clutter placed after the gardens keeps off the plants; a rice basket stood on
+            # one, check_play 6 "dressing inside a solid" at (-4207, 3560))
+            if W.free(px_, py_, 10.0): W.prop(None, px_, py_, gz(px_, py_) - 1.0, rng.uniform(0, 360), stock=m, solid='0', reg=True, scale=rng.uniform(0.5, 0.8))
         clutter(rng, [('drying_rack', 1), ('fish_trap', 1), ('haystack', 1)], *local(hx, hy, hyaw, -230.0, 0.0), 10.0, 70.0, face=hyaw)
     for a in cp['aa']: clutter(rng, [('ammo_can', 2), ('ammo_crate', 1)], a[0], a[1], 172.0, 205.0)     # overhaul 3: a little further off the AA berm (foot at 136 u)
     # ---- ammo point: rocket crates, PAVN ammunition cases; the radio by the FDC hut; cook fires; parked vehicles
     ax, ay = cp['ammo']
-    for (dx, dy, n) in ((0, 0, 3), (60, -30, 2), (-50, 40, 2), (20, 70, 1)): W.stack('rocket_crate', ax + dx, ay + dy, rng.uniform(0, 180), n, jitter=rng)
+    for (dx, dy, n) in ((0, 0, 3), (60, -30, 2), (-50, 40, 2)): W.stack('rocket_crate', ax + dx, ay + dy, rng.uniform(0, 180), n, jitter=rng)
+    # overhaul 4 (track A): the fourth stack (20, 70) went. It used to be blocked by the old rocket pits' dressing; with those gone it stood
+    # and closed a stuck pocket among the ammo cases and baskets (check_play on the scratch build, (-4160, 2920)). Its two draws are kept.
+    rng.uniform(0, 180); rng.uniform(-6, 6)
     case = M.static('ammo_case_nva')
     for (dx, dy, n) in ((-120, -60, 3), (-150, 20, 2), (110, 60, 2), (130, -80, 3)):
         lo_, hi_ = W.B(case); yw = rng.uniform(0, 180)
@@ -1734,6 +1761,8 @@ def camp():
         W.particle(x, y, gz(x, y) + 10.0, FIRE); W.sites['fires'].append((x, y, gz(x, y) + 10.0))
         clutter(rng, [('rice_basket', 2), ('water_jar', 2), ('log_fallen', 1)], x, y, 60.0, 130.0)
     n_v = 0
+    # overhaul 4 fix pass: the parked vehicles keep 64 u clear of the rocket pits' berm toe (r pit_r + 54); the BM21 stood 9 u past pit 2's
+    for g in cp['rockets']: W.keep_disc(g[0], g[1], cp['pit_r'] + 118.0, name='pit')
     for nm, dx, dy, yw in (('bm21', 760.0, 60.0, 187.0), ('truck_nva', 900.0, -230.0, 172.0), ('jeep_nva', -560.0, 60.0, 20.0), ('jeep_nva', 260.0, -140.0, 172.0),
                            ('zpu4', -450.0, -700.0, 250.0)):
         if M.is_ext(M.static(nm) or '') and W.park(nm, c[0] + dx, c[1] + dy, yw, search=700.0, within=(c[0], c[1], L.T_PLATEAU_R - 220.0)) is not None: n_v += 1

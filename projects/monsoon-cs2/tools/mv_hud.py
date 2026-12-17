@@ -38,10 +38,11 @@ GREEN = (132, 214, 150); PHOS = (156, 240, 168); RED = (230, 72, 54); TCOL = (23
 FEED_GOOD = (150, 226, 140); FEED_BAD = (240, 112, 84)
 # ---- box sizes used by both the art and the layout
 INFO_W, ST_W, GUN_H = 360, 360, 104
-BRIEF_H, HELP_W, HELP_H = 400, 380, 236                     # briefing card; the !help / !controls popup (right column, as mv_info)
-ANN_W, ANN_H, ANN_Y = 680, 132, 336                         # announcement (captures, phases, last tickets)
+BRIEF_H, HELP_W, HELP_H = 120, 380, 236                     # briefing card; the !help / !controls popup (right column, as mv_info)
+BRIEF_Y, BRIEF_W = 476, 640                                 # overhaul 4: under the centre band (announce 336-468), above y 600 (4:3 chat)
+TAG_W, TAG_H = 300, 30                                      # overhaul 4: the one-line class tag (was the 360 x 136 status box)
+ANN_W, ANN_H, ANN_Y = 640, 132, 336                         # announcement (captures, phases, last tickets); o4: 640 clears the help popup on 4:3
 END_W, END_H, END_Y = 700, 430, 216                         # win screen
-REQ_Y, REQ_H = 480, 50                                      # requisition row: under the status box (336 + 136), clear of the chat (600)
 FEED_W, FEED_H, FEED_Y, FEED_DY = 460, 26, 198, 28          # event feed: 3 lines under CS2's kill feed (which ends ~y 190)
 # objective strip (overhaul 1, DoD style): 580 wide (inside W/2 +-290: clear of the kill feed on 4:3), tickets either side, five 60 px
 # badges in 74 px cells with name + state tag under them, the phase / clock tab under the strip, the big capture ring under that
@@ -71,7 +72,6 @@ CLS_LY, CLS_DY = 52, 27                                     # first line's top, 
 # and a tone box over the crosshair: MSL_Y (y 446-476: under the warning lamps 292-322, over the crosshair 504-576, clear of the prompt 612)
 MSL_Y, MSL_W, MSL_H = 446, 236, 30
 # the aid station indicator (aidState): left column under the requisition row (480-530), above the chat (600)
-AID_Y, AID_W, AID_H = 538, 250, 36
 FLAGS = [('a', 'PADDIES'), ('b', 'BRIDGE'), ('c', 'VILLAGE'), ('d', 'TEMPLE'), ('e', 'CRASH SITE')]
 FB = ['C:/Windows/Fonts/bahnschrift.ttf', 'C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf']
 
@@ -261,12 +261,11 @@ LAMPS = [('idle', 'STANDBY', (170, 174, 150), 0, 0), ('laying', 'LAYING', AMBER,
 
 # ================================================================ pictures
 def art_common(D):
-    a = plate(640, BRIEF_H, 40, 'BRIEFING', AMBER, sub='MG_MONSOON  /  SONG MUA VALLEY')
-    a.rect(20, 252, 620, 296, 3, fill=(0, 0, 0, 110), outline=AMBER + (150,), width=1)
-    a.rect(20, 304, 620, 352, 3, fill=(40, 26, 8, 150), outline=AMBER + (210,), width=1.4)     # the reinforcement countdown well
-    for x in (20, 620):
-        a.poly([(x, 322), (x + (6 if x < 100 else -6), 328), (x, 334)], fill=AMBER + (255,))
-    a.line([(20, 362), (620, 362)], KEY + (60,), 1)
+    # overhaul 4: a compact card (class, weapon, picker hint on the left; countdown well and deploy point on the right)
+    a = plate(BRIEF_W, BRIEF_H, 0, None, AMBER, 214)
+    a.rect(0, 0, 5, BRIEF_H, 0, fill=AMBER + (255,))
+    a.rect(346, 8, BRIEF_W - 12, 52, 3, fill=(40, 26, 8, 150), outline=AMBER + (210,), width=1.4)       # the countdown well
+    a.line([(18, 84), (330, 84)], KEY + (60,), 1)
     a.save(D, 'pl_brief')
     plate(INFO_W, 330, 44, None, GREEN).save(D, 'pl_info')
     a = Art(640, 100)
@@ -280,25 +279,13 @@ def art_common(D):
     a.save(D, 'pl_banner')
     plate(560, 52, 0, None, AMBER, 200).save(D, 'pl_toast')
     plate(480, 46, 0, None, KEY, 190).save(D, 'pl_prompt')
-    a = plate(ST_W, 136, 0, None, AMBER, 205)
-    a.rect(0, 0, 5, 136, 0, fill=AMBER + (255,)); a.line([(18, 42), (ST_W - 18, 42)], KEY + (70,), 1)
+    a = plate(TAG_W, TAG_H, 0, None, AMBER, 190, tick=False)          # overhaul 4: the class tag, one line
+    a.rect(0, 0, 4, TAG_H, 0, fill=AMBER + (255,))
     a.save(D, 'pl_status')
     a = plate(320, 42, 0, None, AMBER, 200, tick=False)
     a.rect(30, 27, 290, 35, 0, fill=(0, 0, 0, 170), outline=KEY + (110,), width=0.6)
     a.save(D, 'pl_hold')
-    # requisition row (batch G): a slim plate under the status box, a supply-crate stencil, and a green edge when an upgrade is ready
-    a = plate(ST_W, REQ_H, 0, None, GREEN, 200, tick=False)
-    a.rect(0, 0, 5, REQ_H, 0, fill=GREEN + (255,))
-    cx, cy = 30, REQ_H / 2                                   # crate stencil: box, lid line, two slats
-    a.rect(cx - 12, cy - 9, cx + 12, cy + 10, 2, outline=KEY + (230,), width=1.6)
-    a.line([(cx - 12, cy - 3), (cx + 12, cy - 3)], KEY + (230,), 1.4)
-    a.line([(cx - 4, cy - 3), (cx - 4, cy + 10)], KEY + (160,), 1); a.line([(cx + 4, cy - 3), (cx + 4, cy + 10)], KEY + (160,), 1)
-    a.save(D, 'pl_req')
-    a = Art(ST_W, REQ_H)
-    a.rect(1, 1, ST_W - 1, REQ_H - 1, 4, outline=GREEN + (255,), width=2)
-    a.rect(0, 0, 5, REQ_H, 0, fill=(200, 255, 200, 255))
-    a.glow(3.0, 0.9, GREEN)
-    a.save(D, 'req_ready')
+    # (overhaul 4: the requisition row and its pictures are gone; the points show on the armory card only)
     f = Art(260, 8)
     f.rect(0, 0, 260, 8, fill=AMBER + (255,)); f.rect(0, 0, 260, 3, fill=(255, 214, 140, 255))
     for i in range(1, 20): f.rect(i * 13 - 0.5, 0, i * 13 + 0.5, 8, fill=(40, 30, 10, 255))
@@ -431,16 +418,7 @@ def art_o2(D):
         t.rect(0, 0, MSL_W, MSL_H, 4, fill=fill, outline=col + (255,), width=1.6)
         for x in (10, MSL_W - 10): t.poly([(x, MSL_H / 2 - 5), (x + 5, MSL_H / 2), (x, MSL_H / 2 + 5), (x - 5, MSL_H / 2)], fill=col + (255,))
         t.glow(2.0, 0.6, col); t.save(D, 'msl_' + nm)
-    # ---------------- aid pill: dark plate, a medic cross (green when a medi-shot waits, grey while the cooldown runs)
-    a = plate(AID_W, AID_H, 0, None, KEY, 214, tick=False)
-    a.save(D, 'pl_aid')
-    for nm, col in (('ready', (120, 230, 120)), ('wait', GREY)):
-        t = Art(28, 28)
-        t.circ(14, 14, 13, fill=(240, 236, 220, 255) if nm == 'ready' else (60, 62, 56, 255), outline=col + (255,), width=1.4)
-        cc = (200, 34, 30, 255) if nm == 'ready' else (150, 154, 140, 255)
-        t.rect(11, 5, 17, 23, fill=cc); t.rect(5, 11, 23, 17, fill=cc)
-        if nm == 'ready': t.glow(2.0, 0.6, col)
-        t.save(D, 'aid_' + nm)
+    # (overhaul 4: the aid pill and its pictures are gone)
 
 
 def emblem(team, size=96):
@@ -654,7 +632,7 @@ def art_overhaul(D):
     l = Art(154, 30)
     l.rect(0, 0, 154, 30, 3, fill=(226, 52, 36, 245)); l.rect(1, 1, 153, 11, 3, fill=(255, 126, 100, 255)); l.glow(2.2, 0.8, RED)
     l.save(D, 'hm_warn')
-    h_ = Art(500, 28)
+    h_ = Art(580, 28)      # (overhaul 4 integration: 80 px wider for the weapon line 'RKT 4   GUN 400   MSL 4' / 'BRG 16 ...')
     h_.text(8, 14.5, 'AIRFRAME', 11, HUDG + (255,), 'lm', 0.2)
     h_.rect(92, 4, 320, 24, 2, outline=HUDG + (200,), width=1.2)
     halo(h_, 1.6, 140); h_.save(D, 'hm_hpframe')
@@ -959,7 +937,7 @@ def art_board(D):
 
 # ================================================================ layout + css
 # pictures earlier passes wrote that nothing names any more (the overhaul 1 objective strip replaced them)
-RETIRED = re.compile(r'^(flag_(n|t|ct|warn|here)|flagcap_(t|ct)_\d+|flag_l_[a-e])\.png$')
+RETIRED = re.compile(r'^(flag_(n|t|ct|warn|here)|flagcap_(t|ct)_\d+|flag_l_[a-e]|pl_req|req_ready|pl_aid|aid_(ready|wait))\.png$')   # (o4: req row, aid pill)
 # the animation names (bare in animation-name, single-quoted in @keyframes: the form every HUD that loads clean in CS2 uses;
 # pass 2 quoted animation-name, the most likely cause of the Panorama css error, docs/OVERHAUL_1_FINDINGS.json hud-panorama)
 KEYFRAMES = {
@@ -1076,14 +1054,15 @@ def build(out, art=True):
                       tag='Label', extra='text="{s:v}"'))
 
     # ---------------------------------------------------------------- briefing card (lobby), role card (right), help popup (right)
-    body.append(P('mv_brief', 'Box ' + pin(None, 216, 640, BRIEF_H, center=True), [
-        img('pl_brief', 0, 0, 640, BRIEF_H),
-        lab('mv_brief_role', 20, 54, 600, 56, 40, AMBER, 'center', letter_spacing='2px'),
-        lab('mv_brief_l1', 30, 124, 580, 30, 23, CREAM, 'center'), lab('mv_brief_l2', 30, 160, 580, 30, 23, CREAM, 'center'),
-        lab('mv_brief_l3', 30, 196, 580, 30, 23, CREAM, 'center'),
-        lab('mv_brief_spawn', 30, 258, 580, 32, 25, AMBER, 'center', letter_spacing='1px'),
-        lab('mv_brief_count', 40, 308, 560, 40, 30, AMBER, 'center', letter_spacing='4px'),
-        lab('mv_brief_hint', 30, 368, 580, 24, 16, GREY, 'center', letter_spacing='1px')]))
+    # overhaul 4 (playtest of mv-1.0.1: "ROUND 1" lay over the role card in the middle of the screen): a compact card under the
+    # centre band and above CS2's chat on 4:3 (y 600). Left: the class, the weapon, the class picker; right: the countdown, the deploy point.
+    body.append(P('mv_brief', 'Box ' + pin(None, BRIEF_Y, BRIEF_W, BRIEF_H, center=True), [
+        img('pl_brief', 0, 0, BRIEF_W, BRIEF_H),
+        lab('mv_brief_role', 20, 8, 320, 44, 34, AMBER, 'left', letter_spacing='2px'),
+        lab('mv_brief_l1', 22, 54, 320, 26, 20, CREAM, 'left', letter_spacing='0.5px'),
+        lab('mv_brief_l2', 22, 90, 320, 22, 15, GREY, 'left', letter_spacing='1px'),
+        lab('mv_brief_count', 350, 12, 274, 38, 26, AMBER, 'center', letter_spacing='1px'),
+        lab('mv_brief_spawn', 344, 62, 282, 24, 17, CREAM, 'center', letter_spacing='0.5px')]))
     # right column, under the event feed; 360 wide so it clears the briefing card on 4:3 (1440: brief 400-1040, info 1060-1420)
     body.append(P('mv_info', 'Box ' + pin(None, 290, INFO_W, 330, right=20), [
         img('pl_info', 0, 0, INFO_W, 330), lab('mv_info_title', 24, 6, INFO_W - 40, 34, 25, GREEN, 'left', letter_spacing='2px')] +
@@ -1103,12 +1082,6 @@ def build(out, art=True):
         [img('cls_hl', 14, CLS_LY + (k - 1) * CLS_DY - 1, CLS_W - 28, CLS_DY - 1, 'ClsHl ClsHl%d' % k) for k in range(1, CLS_LINES + 1)] +
         [lab('mv_cls_l%d' % k, 28, CLS_LY + (k - 1) * CLS_DY, CLS_W - 56, CLS_DY - 2, 20, CREAM) for k in range(1, CLS_LINES + 1)] +
         [lab('mv_cls_foot', 24, CLS_H - 32, CLS_W - 48, 24, 16, GREY, 'center', letter_spacing='0.5px')]))
-    # ---------------------------------------------------------------- aid station indicator (overhaul 2): left, under the requisition row
-    R('.Aid.aid_ready .AidIco', background_image=url('aid_ready')); R('.Aid.aid_wait .AidIco', background_image=url('aid_wait'))
-    R('.Aid.aid_ready .AidTxt', color=HEXC((150, 236, 140))); R('.Aid.aid_wait .AidTxt', color=HEXC(GREY))
-    body.append(P('mv_aid', 'Box Aid ' + pin(24, AID_Y, AID_W, AID_H), [
-        img('pl_aid', 0, 0, AID_W, AID_H), P(None, 'Pic AidIco ' + pic('aid_wait') + ' ' + pin(8, 4, 28, 28)),
-        lab('mv_aid_txt', 46, 7, AID_W - 56, 24, 18, CREAM, 'left', 'AidTxt', letter_spacing='1px')]))
     # ---------------------------------------------------------------- missile tone box (overhaul 2): SEEKER / LOCK over the crosshair
     R('.Msl.ms_seek .MslBg', background_image=url('msl_seek')); R('.Msl.ms_lock .MslBg', background_image=url('msl_lock'))
     R('.Msl.ms_seek .MslTxt', color=HEXC(AMBER)); R('.Msl.ms_lock .MslTxt', color=HEXC((255, 244, 236)), animation_duration='0.5s', **BLINK)
@@ -1136,10 +1109,10 @@ def build(out, art=True):
         P(None, 'AnBody ' + pin(0, 0, ANN_W, ANN_H), [
             img('pl_ann', 0, 0, ANN_W, ANN_H), P(None, 'Pic AnTone ' + pin(0, 0, ANN_W, ANN_H)),
             P(None, 'Pic AnEm ' + pin(34, 18, 96, 96)), P(None, 'Pic AnLtr ' + pin(34, 18, 96, 96)),
-            lab('mv_an_title', 140, 14, 500, 58, 46, CREAM, 'center', 'AnTitle', letter_spacing='4px', text_shadow='0px 2px 6px 2.5 #000000'),
-            lab('mv_an_sub', 140, 76, 500, 32, 22, CREAM, 'center', letter_spacing='1px')])]))
+            lab('mv_an_title', 140, 18, ANN_W - 150, 50, 36, CREAM, 'center', 'AnTitle', letter_spacing='2px', text_shadow='0px 2px 6px 2.5 #000000'),
+            lab('mv_an_sub', 140, 76, ANN_W - 150, 32, 22, CREAM, 'center', letter_spacing='1px')])]))
     body.append(P('mv_toast', 'Box ' + pin(None, 680, 560, 52, center=True), [
-        img('pl_toast', 0, 0, 560, 52), lab('mv_toast_text', 10, 8, 540, 36, 27, AMBER, 'center', letter_spacing='1px')]))
+        img('pl_toast', 0, 0, 560, 52), lab('mv_toast_text', 10, 9, 540, 34, 24, AMBER, 'center', letter_spacing='1px')]))
     body.append(P('mv_prompt', 'Box ' + pin(None, 612, 480, 46, center=True), [
         img('pl_prompt', 0, 0, 480, 46), lab('mv_prompt_text', 10, 7, 460, 32, 24, (255, 255, 255), 'center')]))
     for n in range(21): R('.HoldFill.p%d' % n, background_image=url('hold_%d' % n))
@@ -1147,16 +1120,9 @@ def build(out, art=True):
         img('pl_hold', 0, 0, 320, 42), lab('mv_hold_text', 10, 3, 300, 22, 16, AMBER, 'center', letter_spacing='2px'),
         P('mv_hold_bar', 'Pic HoldFill ' + pic('hold_0') + ' ' + pin(30, 27, 260, 8))]))
     # ---------------------------------------------------------------- status box (left, under CS2's radar)
-    body.append(P('mv_status', 'Box ' + pin(24, 336, ST_W, 136), [
-        img('pl_status', 0, 0, ST_W, 136), lab('mv_st_role', 18, 8, ST_W - 30, 30, 20, AMBER, 'left', letter_spacing='0.5px'),
-        lab('mv_st_l1', 18, 50, ST_W - 30, 24, 18), lab('mv_st_l2', 18, 77, ST_W - 30, 24, 18), lab('mv_st_l3', 18, 104, ST_W - 30, 24, 17, GREY)]))
-    # ---------------------------------------------------------------- requisition row (batch G, docs/WEAPONS.md): points, next upgrade
-    R('.ReqReady', opacity='0', transition_property='opacity', transition_duration='0.3s')
-    R('.Req.ready .ReqReady', opacity='1', animation_duration='1.6s', **BLINK)
-    body.append(P('mv_req', 'Box Req ' + pin(24, REQ_Y, ST_W, REQ_H), [
-        img('pl_req', 0, 0, ST_W, REQ_H), img('req_ready', 0, 0, ST_W, REQ_H, 'ReqReady'),
-        lab('mv_req_pts', 54, 4, 130, 26, 20, GREEN, 'left', letter_spacing='1px'),
-        lab('mv_req_next', 54, 28, ST_W - 66, 18, 14, CREAM, 'left', letter_spacing='0.5px')]))
+    # (overhaul 4, item 9: one line, "RIFLEMAN  M16A1"; the three status lines are gone)
+    body.append(P('mv_status', 'Box ' + pin(24, 336, TAG_W, TAG_H), [
+        img('pl_status', 0, 0, TAG_W, TAG_H), lab('mv_st_role', 14, 5, TAG_W - 22, 22, 16, AMBER, 'left', letter_spacing='0.5px')]))
     # ---------------------------------------------------------------- gun box (bottom right): name, belt (HUD addition), heat
     for n in range(11): R('.HeatFill.ht%d' % n, background_image=url('heat_%d' % n))
     R('.GunHot', opacity='0')
@@ -1254,8 +1220,8 @@ def build(out, art=True):
         P(None, pin(C2 - 85, 716, 170, 30), [img('hm_slip', 0, 0, 170, 30), P('mv_hm_slip', 'Pic SlipBall ' + pic('hm_ball') + ' ' + pin(74, 4, 22, 22))]),
         P(None, pin(C2 - 255, 716, 150, 30), [img('hm_hold_off', 0, 0, 150, 30), P('mv_hm_hold', 'Pic HmHold ' + pic('hm_hold_on') + ' ' + pin(0, 0, 150, 30))]),
         P('mv_hm_view', 'Pic HmView ' + pin(C2 + 105, 716, 150, 30)),
-        P(None, pin(C2 - 250, 800, 500, 28), [img('hm_hpframe', 0, 0, 500, 28), P('mv_hm_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(96, 7, 220, 14)),
-                                              lab('mv_hm_wpn', 330, 2, 166, 24, 17, HUDG, 'left', letter_spacing='1px', **hmt)])])
+        P(None, pin(C2 - 250, 800, 580, 28), [img('hm_hpframe', 0, 0, 580, 28), P('mv_hm_hp', 'Pic HpFill ' + pic('hp_20') + ' ' + pin(96, 7, 220, 14)),
+                                              lab('mv_hm_wpn', 330, 2, 246, 24, 17, HUDG, 'left', letter_spacing='1px', **hmt)])])
     body.append(P('mv_fly', 'Box Fly Full', [hmd, tape, info, dash, crew]))
 
     # ---------------------------------------------------------------- artillery board
@@ -1435,6 +1401,115 @@ def cfg_problems():
     return prob
 
 
+# ================================================================ R2 word limits on the script's own strings (overhaul 4)
+# docs/OVERHAUL_4.md R2: a toast at most 5 words (7 for a first-time hint), a prompt a key and at most 3 words, a hold bar 2, an
+# announcement title 3 and subtitle 8. The script's calls are read from src/*.js: the argument's string literals are counted as words,
+# every other operand (a name, a number, a call) as one word, and a ternary by its longest branch. Lines may opt out with "// words-ok".
+WORD_CALLS = {'toast': [(1, 5)], 'toastSlot': [(1, 5)], 'toastTeam': [(1, 5)], 'drawHold': [(1, 2)], 'hintOnce': [(2, 7)],
+              'uiAnnounce': [(1, 3), (2, 8)], 'announceTeam': [(1, 3), (2, 8)]}
+KEY_TOKENS = {'E', 'F', 'R', 'G', 'MOUSE1', 'MOUSE2', 'SPACE', 'SHIFT', 'CTRL'}
+# (overhaul 4 fix pass) the calls above count a leading key as a word (a toast's key is part of its text); the prompt builders' returns
+# are scanned too, their leading key not counted (R2: a key and at most 3 words; a status line 4 words and its numbers). Seat texts:
+# seatHint is an instrument line (5), seatToast a first-time hint (7).
+WORD_CALLS.update({'uiClass': [(1, 3)]})
+PROMPT_FUNCS = {'flagPrompt': 4, 'tickBattery': 3, 'tickArmory': 4, 'tickObserver': 2, 'seatHint': 5, 'seatToast': 7}
+
+
+def _js_args(src, i):
+    """the top-level arguments of the call whose '(' is at src[i]: [(text, offset)]"""
+    out, depth, q, start, j = [], 0, '', i + 1, i
+    while j < len(src):
+        c = src[j]
+        if q:
+            if c == '\\': j += 2; continue
+            if c == q: q = ''
+        elif c in '"\'`': q = c
+        elif c in '([{': depth += 1
+        elif c in ')]}':
+            depth -= 1
+            if depth == 0: out.append((src[start:j], start)); return out
+        elif c == ',' and depth == 1: out.append((src[start:j], start)); start = j + 1
+        j += 1
+    return out
+
+
+def _split_top(expr, seps):
+    parts, depth, q, cur, j = [], 0, '', '', 0
+    while j < len(expr):
+        c = expr[j]
+        if q:
+            cur += c
+            if c == '\\' and j + 1 < len(expr): cur += expr[j + 1]; j += 2; continue
+            if c == q: q = ''
+        elif c in '"\'`': q = c; cur += c
+        elif c in '([{': depth += 1; cur += c
+        elif c in ')]}': depth -= 1; cur += c
+        elif depth == 0 and c in seps: parts.append(cur); cur = ''
+        else: cur += c
+        j += 1
+    parts.append(cur)
+    return parts
+
+
+def _expr_words(expr, drop_key=False):
+    """(words, text) of the longest branch of a string expression; drop_key: a leading key token is not a word (prompts)"""
+    best = (0, '')
+    branches = _split_top(expr, '?:')
+    if len(branches) > 1: branches = branches[1:]             # the condition is not shown
+    for br in branches:
+        n, txt = 0, []
+        for op in _split_top(br, '+'):
+            op = op.strip()
+            if not op: continue
+            m = re.fullmatch(r'(["\'])(.*)\1', op, re.S)
+            if m:
+                ws = re.findall(r"[A-Za-z0-9!%][A-Za-z0-9!%'./-]*", m.group(2))
+                if drop_key and not txt and ws and ws[0] in KEY_TOKENS: ws = ws[1:]      # the key token of a prompt is not a word
+                n += len(ws); txt.append(m.group(2))
+            elif re.fullmatch(r'\(.*\)', op, re.S) and ('?' in op): n += 1; txt.append('<..>')
+            else: n += 1; txt.append('<' + op[:18] + '>')
+        if n > best[0]: best = (n, ''.join(txt))
+    return best
+
+
+def script_words(src_dir=None):
+    """R2 problems in src/*.js: (file, line, call, words, limit, text)"""
+    src_dir = src_dir or os.path.join(HERE, '..', 'src')
+    out = []
+    for fn in sorted(os.listdir(src_dir)):
+        if not re.match(r'^\d\d_.*\.js$', fn): continue
+        src = open(os.path.join(src_dir, fn), encoding='utf-8').read()
+        for m in re.finditer(r'(?<![\w.])(%s)\s*\(' % '|'.join(WORD_CALLS), src):
+            if src[max(0, m.start() - 9):m.start()].endswith('function '): continue
+            line_no = src.count('\n', 0, m.start()) + 1
+            line = src.split('\n')[line_no - 1]
+            if 'words-ok' in line: continue
+            args = _js_args(src, m.end() - 1)
+            for idx, lim in WORD_CALLS[m.group(1)]:
+                if idx >= len(args): continue
+                n, txt = _expr_words(args[idx][0])
+                if n > lim: out.append((fn, line_no, m.group(1), n, lim, txt))
+        # the prompt builders' return values (fix pass); `prompt = <expr>` elsewhere is left to the states' _max_words
+        for m in re.finditer(r'function (%s)\s*\(' % '|'.join(PROMPT_FUNCS), src):
+            b0 = src.index('{', m.end()); depth = 0; j = b0
+            while j < len(src):
+                if src[j] == '{': depth += 1
+                elif src[j] == '}':
+                    depth -= 1
+                    if depth == 0: break
+                j += 1
+            body = src[b0:j]
+            for r in re.finditer(r'\breturn\s+([^;]+);', body):
+                expr = r.group(1).strip()
+                if not re.search(r'["\']', expr): continue
+                line_no = src.count('\n', 0, b0 + r.start()) + 1
+                if 'words-ok' in src.split('\n')[line_no - 1]: continue
+                n, txt = _expr_words(expr, drop_key=True)
+                lim = PROMPT_FUNCS[m.group(1)]
+                if n > lim: out.append((fn, line_no, m.group(1), n, lim, txt))
+    return out
+
+
 # ================================================================ states for hud_check.py (and docs/HUD.md)
 def states():
     S = SIGHT
@@ -1452,10 +1527,10 @@ def states():
         'mv_hm_roll': {'add': ['x72']}, 'mv_hm_bank': {'add': ['x77']}, 'mv_hm_pitch': {'add': ['y41']}, 'mv_hm_ias': {'text': '118'}, 'mv_hm_alt': {'text': '42'},
         'mv_hm_vs': {'text': '+2.4 M/S'}, 'mv_hm_vsi': {'add': ['p12']}, 'mv_hm_tq': {'add': ['w14']}, 'mv_hm_tq_txt': {'text': '86'},
         'mv_hm_nr': {'add': ['w17']}, 'mv_hm_nr_txt': {'text': '99'}, 'mv_hm_coll': {'add': ['w11']}, 'mv_hm_slip': {'add': ['p12']},
-        'mv_hm_hold': {}, 'mv_hm_view': {'add': ['v_cockpit']}, 'mv_hm_hp': {'add': ['hp14']}, 'mv_hm_wpn': {'text': 'RKT 22   GUN 400'},
+        'mv_hm_hold': {}, 'mv_hm_view': {'add': ['v_cockpit']}, 'mv_hm_hp': {'add': ['hp14']}, 'mv_hm_wpn': {'text': 'RKT 4   GUN 400   MSL 4'},
         'mv_hm_warn1': {'add': ['on'], 'text': 'LOW RPM'}, 'mv_hm_warn2': {'add': ['on'], 'text': 'PULL UP'},
         'mv_seat_1': {'text': 'PILOT    skink52', 'add': ['me']}, 'mv_seat_2': {'text': 'GUNNER   Bot Wesley'}, 'mv_seat_3': {'text': 'WING L   -'},
-        'mv_seat_4': {'text': 'WING R   Maru'}, 'mv_fly_info': {'text': 'GUNS: MOUSE 1   ROCKETS: MOUSE 2'},
+        'mv_seat_4': {'text': 'WING R   Maru'}, 'mv_fly_info': {'text': 'HOVER HOLD'},
         'mv_xhair': {'add': ['xh_show']},
         'mv_pgun': {'add': ['on', gx(24)]}, 'mv_pguny': {'add': [gy(60)]},
         'mv_prkt': {'add': ['on', gx(-12)]}, 'mv_prkty': {'add': [gy(132)]},
@@ -1472,53 +1547,70 @@ def states():
                   'mv_phase': {'text': 'PREPARE', 'add': ['ph_prep']}, 'mv_clock': {'text': '0:12'},
                   'mv_flag_a': {'add': ['own_t']}, 'mv_flag_b': {'add': ['own_n']}, 'mv_flag_c': {'add': ['own_n']}, 'mv_flag_d': {'add': ['own_n']}, 'mv_flag_e': {'add': ['own_ct']},
                   'mv_fst_b': {'text': 'NEED 2'}, 'mv_fst_d': {'text': 'NEED 2'},
-                  'mv_brief': {'add': ['show']}, 'mv_brief_role': {'text': 'INFANTRY - SUPPORT MG'}, 'mv_brief_l1': {'text': 'M60. Crouch and stand still: bipod (+20 %).'},
-                  'mv_brief_l2': {'text': 'Hold 3 of the 5 flags to bleed their tickets.'}, 'mv_brief_l3': {'text': 'MOUSE 1 / MOUSE 2: change class.'},
-                  'mv_brief_spawn': {'text': 'DEPLOY: BRIDGE   [R] next'}, 'mv_brief_count': {'text': 'REINFORCEMENTS IN 7'},
-                  'mv_brief_hint': {'text': '!help  commands      !controls  keys      !swap  team'},
+                  'mv_brief': {'add': ['show']}, 'mv_brief_role': {'text': 'SUPPORT MG'}, 'mv_brief_l1': {'text': 'MOSIN PU'},
+                  'mv_brief_l2': {'text': 'MOUSE1 / MOUSE2  CLASS'},
+                  'mv_brief_spawn': {'text': 'DEPLOY  E CRASH SITE   R'}, 'mv_brief_count': {'text': 'ASSAULT IN 12'},
                   'mv_feed_1': {'add': ['show'], 'text': 'We are down to 50 tickets'}},
+        # overhaul 4 (playtest of mv-1.0.1: "the ROUND 1 HUD overlays the role information"): the round's first seconds in the briefing
+        # room, every panel that can show at once; nothing may overlap at 4:3, 16:10, 16:9 or 21:9 (hud_check "_no_overlap")
+        'round_start': {'_extends': 'lobby', '_chat_top': 600,
+                        'mv_announce': {'add': ['show', 'an_neutral', 'bd_n', 'pop1']}, 'mv_an_title': {'text': 'ROUND 1'}, 'mv_an_sub': {'text': 'PAVN 0  :  US 0'},
+                        'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'SNIPER: ALL ISSUED'},
+                        'mv_cls': {'add': ['show', 'hl1']}, 'mv_cls_title': {'text': 'CLASS: PILOT'},
+                        'mv_cls_l1': {'text': 'FIVE-SEVEN  +  MEDI-SHOT'}, 'mv_cls_l2': {'text': 'E AT A HELICOPTER: FLY'},
+                        'mv_cls_foot': {'text': '!class <name>   (in the briefing: MOUSE1 / MOUSE2)'},
+                        'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS  1/3'}, 'mv_help_l1': {'text': '!spawn a-e | base | heli'},
+                        '_no_overlap': [['mv_announce', 'mv_brief'], ['mv_announce', 'mv_toast'], ['mv_brief', 'mv_toast'], ['mv_brief', 'mv_cls'],
+                                        ['mv_brief', 'mv_help'], ['mv_brief', 'mv_info'], ['mv_announce', 'mv_help'], ['mv_toast', 'mv_cls'],
+                                        ['mv_announce', 'mv_status'], ['mv_brief', 'mv_obj'], ['mv_announce', 'mv_obj'], ['mv_brief', 'mv_feed_1']],
+                        '_max_words': {'mv_an_title': 3, 'mv_an_sub': 8, 'mv_toast_text': 5, 'mv_brief_role': 3, 'mv_brief_l2': 4}},
+        'deploy': dict(obj, **{
+            'mv_announce': {'add': ['show', 'an_neutral', 'bd_ct', 'pop2']}, 'mv_an_title': {'text': 'ASSAULT BEGINS'}, 'mv_an_sub': {'text': 'HOLD 3 FLAGS: PAVN BLEEDS'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT MG  M60  + FRAGS'},
+            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'F  ARMORY'},
+            'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'REPAIRING'}, 'mv_hold_bar': {'add': ['p8']},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'FLAG CRATES REFILL YOUR MEDI-SHOT'},
+            'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'We took B BRIDGE'},
+            '_no_overlap': [['mv_announce', 'mv_status'], ['mv_announce', 'mv_hold'], ['mv_announce', 'mv_prompt'], ['mv_announce', 'mv_toast'],
+                            ['mv_hold', 'mv_prompt'], ['mv_prompt', 'mv_toast'], ['mv_status', 'mv_feed_1'], ['mv_announce', 'mv_obj']],
+            '_max_words': {'mv_an_title': 3, 'mv_an_sub': 8, 'mv_toast_text': 7, 'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_st_role': 5}}),
         'infantry': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  /  MACHINE GUNNER'}, 'mv_st_l1': {'text': 'M60   kit rack: E'},
-            'mv_st_l2': {'text': 'Fire missions: 1 ready'}, 'mv_st_l3': {'text': 'Merit 3'},
-            'mv_req': {'add': ['show', 'ready']}, 'mv_req_pts': {'text': 'REQ 45  +10'}, 'mv_req_next': {'text': 'SNIPER READY  -  F at a rack'},
-            'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'CALLING FIRE MISSION'}, 'mv_hold_bar': {'add': ['p13']},
-            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': '[E]  Board the helicopter (door gunner)'},
-            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'SPLASH  -  GRID F7'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'ANTI-TANK  RPG-7  + FRAGS'},
+            'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'FIRE MISSION'}, 'mv_hold_bar': {'add': ['p13']},
+            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  GUNNER'},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'HOLD E ON GROUND: CALL ARTILLERY'},
+            '_max_words': {'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_toast_text': 7, 'mv_st_role': 5},
             'mv_feed_1': {'add': ['show', 'feed_good'], 'text': 'We took B BRIDGE'},
             'mv_feed_2': {'add': ['show', 'feed_bad'], 'text': 'Our howitzer 2 is knocked out'},
             'mv_feed_3': {'add': ['show'], 'text': 'p12 shot down a UH-1 over C VILLAGE'}}),
         'capture': dict(obj, **{'mv_flag_c': {'add': ['own_t', 'cap6', 'capt_ct', 'here']}, 'mv_fst_c': {'text': 'CAPTURING', 'add': ['fs_ct']},
-                                'mv_announce': {'add': ['show', 'an_good', 'bd_ct', 'ltr_b', 'pop1']}, 'mv_an_title': {'text': 'BRIDGE TAKEN'},
-                                'mv_an_sub': {'text': 'US forces hold 3 of 5: the enemy is bleeding'},
-                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  /  RIFLEMAN'}, 'mv_st_l1': {'text': 'M16A1'},
-                                'mv_st_l2': {'text': 'Capturing VILLAGE'}, 'mv_st_l3': {'text': 'Merit 1'},
-                                'mv_req': {'add': ['show']}, 'mv_req_pts': {'text': 'REQ 25  +15'}, 'mv_req_next': {'text': 'SHOTGUN IN 5'}}),
+                                'mv_announce': {'add': ['show', 'an_good', 'bd_ct', 'ltr_b', 'pop1']}, 'mv_an_title': {'text': 'CRASH SITE CAPTURED'},
+                                'mv_an_sub': {'text': 'US 3  :  PAVN 2 FLAGS'},
+                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'RIFLEMAN  M16A1'},
+                                'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'UPGRADE READY - F AT RACK'}}),
         'contested': dict(obj, **{'mv_flag_b': {'add': ['own_t', 'cap4', 'capt_ct', 'here', 'contest']}, 'mv_fst_b': {'text': 'CONTESTED', 'add': ['fs_warn']},
                                   'mv_announce': {'add': ['show', 'an_warn', 'bd_n', 'pop2']}, 'mv_an_title': {'text': 'LAST 50 TICKETS'},
-                                  'mv_an_sub': {'text': 'Take a flag back or the valley is lost'}}),
+                                  'mv_an_sub': {'text': 'TAKE FLAGS BACK'}}),
         'help': dict(obj, **{'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS  1/3'},
-                             'mv_help_l1': {'text': '!spawn a-e | base | heli'}, 'mv_help_l2': {'text': '!rifle !mg !at !marksman  kits'},
-                             'mv_help_l3': {'text': '!armory  upgrades for REQ'}, 'mv_help_l4': {'text': '!infantry !artillery !air  role'},
-                             'mv_help_l5': {'text': '!swap  change team'}, 'mv_help_foot': {'text': '!help 2  /  !help 3   -   12 s'},
+                             'mv_help_l1': {'text': '!armory: UPGRADES FOR POINTS'}, 'mv_help_l2': {'text': '!rifle !mg !at !marksman: KIT'},
+                             'mv_help_l3': {'text': 'HOLD 3 OF 5 FLAGS: THEY BLEED'}, 'mv_help_l4': {'text': 'E AT A RACK: KIT   F: ARMORY'},
+                             'mv_help_l5': {'text': '!class rifleman | pilot | ..'}, 'mv_help_foot': {'text': '!help 3 for more   (2/3)'},
                              'mv_xhair': {'add': ['xh_show']}}),
         'fly_pilot': pilot,
         'fly_pilot_2': pilot2,
         # overhaul 2: the class popup at its fullest (6 lines, the reader's class lit, the longest lines the game writes), the aid
         # indicator both ways, the missile seeker and lock (on screen and as an edge arrow)
         'class_list': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY - SUPPORT MG'}, 'mv_st_l1': {'text': 'M60'},
-            'mv_st_l2': {'text': 'Hold E on far ground: fire mission'}, 'mv_st_l3': {'text': 'Kills 3   Merit 12'},
-            'mv_aid': {'add': ['show', 'aid_ready']}, 'mv_aid_txt': {'text': 'MEDI-SHOT READY'},
-            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'Next deploy: B BRIDGE'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT MG  M60'},
+            'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': '+ MEDI-SHOT'},
             'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT MG IS FULL (4)'},
             'mv_cls_l1': {'text': '   RIFLEMAN  11   !class rifleman'}, 'mv_cls_l2': {'text': '   ASSAULT  4/4   !class assault'},
             'mv_cls_l3': {'text': '> SUPPORT MG  4/4   !class support'}, 'mv_cls_l4': {'text': '   SNIPER  2/2   !class sniper'},
             'mv_cls_l5': {'text': '   RTO  3/3   !class rto'}, 'mv_cls_l6': {'text': '   ANTI-TANK  6   !class at'},
             'mv_cls_foot': {'text': '!class <name>   (in the briefing: MOUSE1 / MOUSE2)'}}),
         'class_card': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY - ASSAULT'}, 'mv_st_l1': {'text': 'CAR-15'},
-            'mv_st_l2': {'text': 'Hold E on far ground: fire mission'}, 'mv_st_l3': {'text': 'Deploy cover 3 s'},
-            'mv_aid': {'add': ['show', 'aid_wait']}, 'mv_aid_txt': {'text': 'MEDI-SHOT  42 s'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'ASSAULT  XM177E2  + FRAGS'},
+            'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'MEDI-SHOT 42 S'},
             'mv_cls': {'add': ['show']}, 'mv_cls_title': {'text': 'CLASS: ASSAULT'},
             'mv_cls_l1': {'text': 'At your next deploy'}, 'mv_cls_l2': {'text': 'CAR-15 carbine  +  M1911A1 pistol'},
             'mv_cls_l3': {'text': 'Close in, smoke and clear the flag'}, 'mv_cls_l4': {'text': 'Carries the CAR-15 carbine free'},
@@ -1526,7 +1618,7 @@ def states():
             'mv_cls_foot': {'text': '!class <name> changes it at the next deploy'}}),
         'fly_missile': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_seek']}, 'mv_msl_txt': {'text': 'MSL  SEEKING'},
                                       'mv_pmsl': {'add': ['on', gx(-84)]}, 'mv_pmsly': {'add': [gy(-36)]}, 'mv_pmsla': {'add': ['ms_seek']},
-                                      'mv_hm_wpn': {'text': 'MSL 2   RKT 14'}}),
+                                      'mv_hm_wpn': {'text': 'BRG 16   GUN 400   MSL 2'}}),
         'fly_missile_lock': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_lock']}, 'mv_msl_txt': {'text': 'LOCK  -  FIRE'},
                                            'mv_pmsl': {'add': ['on', gx(120)]}, 'mv_pmsly': {'add': [gy(-96)]}, 'mv_pmsla': {'add': ['ms_lock']},
                                            'mv_prkt': {'add': ['on', gx(-S['EDGE_X'])]}, 'mv_prkty': {'add': [gy(-24)]}, 'mv_prkta': {'add': ['edge', 'd4']},
@@ -1557,9 +1649,10 @@ def states():
             'mv_msn0': {'add': ['on', 'sel', 'x76']}, 'mv_msn0y': {'add': ['y50']}, 'mv_msn1': {'add': ['on', 'x47']}, 'mv_msn1y': {'add': ['y90']},
             'mv_msn2': {'add': ['on', 'x112']}, 'mv_msn2y': {'add': ['y68']},
             'mv_fl0': {'add': ['on', 'x34']}, 'mv_fl0y': {'add': ['y38']}, 'mv_fl1': {'add': ['on', 'x30']}, 'mv_fl1y': {'add': ['y47']},
-            'mv_b_range': {'text': 'RANGE 2240 m'}, 'mv_b_grid': {'text': 'GRID H5  LOCKED'}, 'mv_b_gun': {'text': 'GUN 2  LAID'},
-            'mv_b_shell': {'text': 'LOADED: HE'}, 'mv_b_state': {'text': 'READY - MOUSE1 / SPACE TO FIRE'},
-            'mv_b_msn': {'text': 'MISSION 1/3  Maru  H5  32s'}, 'mv_b_stats': {'text': 'ROUNDS 12   HITS 3   MISSIONS 2'}}),
+            'mv_b_range': {'text': '2240 M'}, 'mv_b_grid': {'text': ''}, 'mv_b_gun': {'text': 'GUN 2  LOADING 3'},
+            'mv_b_shell': {'text': 'SMOKE'}, 'mv_b_state': {'text': 'WASD AIM  R MARK  MOUSE1 FIRE  E OFF'},
+            'mv_b_msn': {'text': 'MISSION 1/3'}, 'mv_b_stats': {'text': ''},
+            '_max_words': {'mv_b_gun': 4, 'mv_b_shell': 2, 'mv_b_range': 2, 'mv_b_msn': 2}}),
         'end': dict(obj, **{
             '_chat_top': 800, 'mv_phase': {'text': 'ROUND OVER', 'add': ['ph_end']}, 'mv_clock': {'text': '0:09'},
             'mv_end': {'add': ['show', 'win_ct', 'res_win']}, 'mv_end_title': {'text': 'VICTORY'}, 'mv_end_sub': {'text': 'US FORCES HOLD THE VALLEY'},
@@ -1658,7 +1751,7 @@ def hmd_preview(D, path, roll=12.0, pitch=-4.0, ias=118, alt=42, vs=2.4, tq=0.86
         at('hm_warn', C2 - 240 + k * 163, 292, 154, 30); d.text((ox + C2 - 240 + k * 163 + 77, 307), w_, font=f(17), fill=(30, 6, 4, 255), anchor='mm')
     at('hm_slip', C2 - 85, 716, 170, 30); at('hm_ball', C2 - 85 + 74 + (max(0, min(20, int(round(slip)) + 10)) - 10) * 6, 720, 22, 22)
     at('hm_hold_on' if hold else 'hm_hold_off', C2 - 255, 716, 150, 30); at('hm_v_' + view, C2 + 105, 716, 150, 30)
-    at('hm_hpframe', C2 - 250, 800, 500, 28); at('hp_%d' % hp, C2 - 250 + 96, 807, 220, 14); txt(C2 - 250 + 330, 815, wpn, 17, 'lm')
+    at('hm_hpframe', C2 - 250, 800, 580, 28); at('hp_%d' % hp, C2 - 250 + 96, 807, 220, 14); txt(C2 - 250 + 330, 815, wpn, 17, 'lm')
     tx = (W - TAPE_WIN - 24) // 2
     im.alpha_composite(L('tape_9').resize((TAPE_WIN, TAPE_H), Image.LANCZOS), (tx + 12, 190 + 12))
     im.alpha_composite(L('tape_frame').resize((TAPE_WIN + 24, 86), Image.LANCZOS), (tx, 190))
@@ -1684,6 +1777,9 @@ def main(argv):
         if not os.path.exists(os.path.join(out, 'panorama/images', u)): bad.append('preload names a missing file (run render_board.py first): ' + u)
     prob, con = check_contract(xp, cp)
     bad += prob + cfg_problems()
+    words = script_words()
+    for (fn, ln, call, n, lim, txt) in words: print('WORDS: src/%s:%d %s: %d words, at most %d: %s' % (fn, ln, call, n, lim, txt))
+    if words and '--words-strict' in argv: bad.append('%d HUD strings over the R2 word limits (docs/OVERHAUL_4.md R2)' % len(words))
     hp = write_hud_json(con, n_ids)
     pend = json.load(open(hp)).get('ids_pending') or []
     if pend: print('hud: NOTE %d overhaul-2 panel ids are built but held back from out/hud.json "ids" until docs/SCRIPT.md lists them '

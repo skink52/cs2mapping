@@ -39,25 +39,29 @@ CONFIG.HELI_MODELS.hip_gun.GUN.snd = "door";
 
 // ---- guided missiles (integration pass, overhaul 2; playtest feedback 2: "both helicopters get missiles AND guns"). docs/HELI_SIM.md
 // "Missiles". Both live airframes carry four, period wire / command guided types: the US AGM-22 (the SS.11 the UH-1B fired in 1965-66)
-// on the Apache, the 9M17 Falanga on the Mi-8TV. The seeker looks along the look line, held LOCK_TIME s on an enemy helicopter it locks
-// (MSL LOCK on the target's helmet sight); a locked missile homes on the helicopter, an armed unlocked one is command guided
-// onto the pilot's crosshair point (any ground target; keys: the fix-pass note below). A homing missile that loses sight of its target for LOS_LOSE s flies on straight.
-// Numbers: SPEED u/s after a LAUNCH kick and ACCEL; it leaves the rail at most RAIL deg off the nose; TURN / CMD_TURN deg/s; CONE / AI_CONE deg; RANGE / MIN u; PROX u proximity fuze on
+// on the Apache, the 9M17 Falanga on the Mi-8TV (overhaul 4: homing only). The seeker looks along the look line, held LOCK_TIME s on an enemy helicopter it locks
+// (MSL LOCK on the target's helmet sight); a locked missile homes on the helicopter
+// (keys: the overhaul 4 note below; overhaul 2's command-guided shot is gone). A homing missile that loses sight of its target for LOS_LOSE s flies on straight.
+// Numbers: SPEED u/s after a LAUNCH kick and ACCEL; it leaves the rail at most RAIL deg off the nose; TURN deg/s (superseded by LAT below); CONE / AI_CONE deg; RANGE / MIN u; PROX u proximity fuze on
 // the target helicopter; LEAD = share of the target's travel led; HELI = direct damage to a helicopter (Apache 100 hp, Mi-8TV 160: two /
 // three hits), BLAST / DAMAGE = the warhead on the ground (infantry, GUN_DISABLE: guns); INTERVAL s between launches; REARM_TIME s for a
 // full load on a pad; AI pilots fire only locked missiles at helicopters, after LOCK_TIME x AI_LOCK s.
-CONFIG.HELI.MSL = { SPEED: 2200, LAUNCH: 700, ACCEL: 2600, TURN: 30, CMD_TURN: 35, RAIL: 10, CONE: 8, AI_CONE: 6, RANGE: 6500, MIN: 350,
-                    LOCK_TIME: 1.2, AI_LOCK: 1.5, LOS_LOSE: 0.6, PROX: 110, LEAD: 0.8, LIFE: 7, INTERVAL: 1.5, SEEK_EVERY: 4,
+CONFIG.HELI.MSL = { SPEED: 2200, LAUNCH: 700, ACCEL: 2600, TURN: 30, RAIL: 10, CONE: 8, AI_CONE: 6, RANGE: 6500, MIN: 350,
+                    LOCK_TIME: 1.2, AI_LOCK: 1.5, LOS_LOSE: 1.0, PROX: 110, LEAD: 0.8, LIFE: 7, INTERVAL: 1.5, SEEK_EVERY: 4,
                     BLAST: 240, DAMAGE: 170, HELI: 70, GUN_DISABLE: 220, REARM_TIME: 40 };
 // (fix pass, review of overhaul 2; docs/HELI_SIM.md "Missiles"):
-// - keys: the seeker is always on in flight; SHIFT + MOUSE1 fires only at a LOCK (else SHIFT + MOUSE1 stays rockets); a double-tap of
-//   SHIFT inside TAP s arms the missiles (MSL ARMED: MOUSE1 = a command-guided missile) and disarms them again.
+// - keys: the seeker is always on in flight (overhaul 4: MOUSE1 at a LOCK fires; the fix pass's SHIFT keys are gone, see below).
 // - GATE: a lock needs the target inside GATE deg of the nose as well as in the look-line CONE (off the nose: NOSE ON TARGET).
-// - turn: a lateral acceleration budget, LAT (homing) / CMD_LAT (command) u/s^2, capped at TURN_MAX deg/s: about 120 deg/s off the rail,
-//   55 deg/s at full SPEED (TURN / CMD_TURN were a flat 30 / 35 deg/s, a 4,200 u turn circle, that missed anything 30 deg off the nose).
-// - CMD_RAIL: a command shot leaves up to that far off the nose toward the crosshair (a steep shot from a hover); past CMD_GATE deg off the
-//   nose the launch is refused with TOO STEEP (the missile is kept).
-Object.assign(CONFIG.HELI.MSL, { GATE: 35, TAP: 0.35, LAT: 2100, CMD_LAT: 2100, TURN_MAX: 140, CMD_RAIL: 35, CMD_GATE: 60 });
+// - turn: a lateral acceleration budget, LAT u/s^2, capped at TURN_MAX deg/s: about 120 deg/s off the rail, 55 deg/s at full SPEED
+//   (TURN was a flat 30 deg/s, a 4,200 u turn circle, that missed anything 30 deg off the nose).
+Object.assign(CONFIG.HELI.MSL, { GATE: 35, LAT: 2100, TURN_MAX: 140 });
+// (overhaul 4, skink52: "the lock doesn't seem to make the missiles be guided". Cause read in the code: MOUSE1 at a LOCK fired the
+// unguided rocket pods; a homing missile needed SHIFT held, and SHIFT is also free look, which swung the seeker off the target at the
+// press; the double-tap command-guided shot followed the crosshair and looked like a rocket. Now: MOUSE1 at a LOCK = a homing missile,
+// otherwise MOUSE1 = rockets. No SHIFT combination, no arming, no command guidance (TAP, CMD_* removed).) FREE_RAIL: a missile launched
+// with no target (a lock lost at the press; scripted / test shots) leaves at most that far off the nose toward the crosshair point and
+// flies straight on, unguided.
+CONFIG.HELI.MSL.FREE_RAIL = 20;
 CONFIG.HELI_MODELS.apache.MSL = { name: "AGM-22", COUNT: 4 };
 CONFIG.HELI_MODELS.hip_gun.MSL = { name: "9M17 FALANGA", COUNT: 4 };
 // the Mi-8TV's pilot gets the slick's flexible A-12.7 nose gun too, on MOUSE2 (MOUSE1 is its rockets): "missiles AND guns" for both.
@@ -70,3 +74,21 @@ CONFIG.HELI_MODELS.hip_gun.PILOT_GUN = Object.assign({}, CONFIG.HELI_MODELS.hip.
 // per-airframe CONFIG.AI keys for the AI pilot (85_ai aiK): HELI_GUNNER, PILOT_GUN, RTB_HP. HELI_GUNNER false applies only while a bot
 // flies it or nobody does (85_ai soloAI, fix pass 3): a human Apache pilot gets a bot gunner when AI roles are on, as before mv-1.0.
 CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true };
+
+// ---- overhaul 4 (docs/OVERHAUL_4.md 5-8; heli weapons track). Rockets: CONFIG.HELI.ROCKET (00_config.js, R3 numbers).
+// The killstreak barrage: KILLS kills made by the airframe (its guns, rockets or missiles; the gunner's kills count for the pilot) while
+// a player flies it earn one barrage token (at most MAX held; the streak stops counting while one is held, and restarts at 0 when the
+// token is loaded). At his next stop on an own pad the pad loads COUNT rockets in place of the 4 after LOAD s; MOUSE1 held ripples them
+// every INTERVAL s with the mv-1.0.1 warhead (BLAST / DAMAGE / HELI / GUN_DISABLE) and SPREAD. Barrage kills do not count toward the
+// next streak (src "helibarrage"). An unfired barrage stays on the rails through later pad stops (deviation from the design's "a pad
+// stop reloads the normal 4": a repair stop should not erase the reward). A death resets the streak, not a held token. AI: bots earn
+// and fire it by the same rules (AI_MIN men within AI_RADIUS of the aim point make a target worth a barrage).
+CONFIG.HELI.BARRAGE = { ON: true, KILLS: 5, MAX: 1, COUNT: 16, INTERVAL: 0.1, LOAD: 3, SPREAD: 0.02, BLAST: 300, DAMAGE: 150, HELI: 90,
+                        GUN_DISABLE: 260, AI: true, AI_MIN: 2, AI_RADIUS: 320 };
+// rocket / missile props: the last MSL_SLOTS of the mv_rocket_N pool (CONFIG.POOL.ROCKET) are the missile model (FX('missile'),
+// tools/mv_entities.py), the others the rocket model. Each slot has an info_particle_system mv_rocket_fx_<n> parented to its prop in
+// the map (stock particles/burning_fx/gas_canister_trail.vpcf: a flame and a smoke trail), started at launch (TRAIL_DELAY s after
+// the first Teleport, so it does not streak from the park spot) and stopped at impact / park.
+CONFIG.HELI.FX = { MSL_SLOTS: 4, TRAIL_DELAY: 0.03 };
+// AI pilots: single rockets now; an attack run ends after STRAFE_ROCKETS (was STRAFE_PAIRS 3 pairs) or a whole barrage
+CONFIG.AI.STRAFE_ROCKETS = 2;

@@ -21,6 +21,11 @@ import mv_places as PL
 BOOM = 'particles/explosions_fx/explosion_basic.vpcf'
 DIRT_FX = 'particles/ambient_fx/impact_dirt.vpcf'
 DUST = 'particles/ambient_fx/copter_land_loop_1_dust_low.vpcf'
+# (overhaul 4, heli track) the rocket / missile motor: a stock trail (flame core, embers, a lingering smoke ribbon; children
+# gas_cannister_trail_smoke / _embers / _smoke_fire), one per pool slot, parented to the projectile prop at its tail; the script
+# Starts it at launch and Stops it at the burst (30_heli.js trail()). The same effect the cs2-map-mcp fire.py parents to its rockets.
+ROCKET_TRAIL = 'particles/burning_fx/gas_canister_trail.vpcf'
+ROCKET_MSL_SLOTS = 4      # the last 4 pool slots carry the missile model (CONFIG.HELI.FX.MSL_SLOTS in 04_cfg_heli2.js)
 FX = lambda n: 'models/mv/fx/mv_%s/mv_%s.vmdl' % (n, n)
 # models the script may SetModel to (uniforms): add paths to out/cache_models.json (a list) when the player models are copied in
 CACHE_DEFAULT = [S.mv('rocket_122'), S.mv('shell_105_dyn')]            # + the crash hulks (mv_models.static('wreck_*'))
@@ -173,7 +178,11 @@ def build(d, group, out, T, clone):
                       startOnSpawn='0', toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')
             fx('mv_heli_smoke_%s_%d' % (tg, i), (px, py, pz + 150.0), PL.SMOKE_DARK)
             fx('mv_heli_dust_%s_%d' % (tg, i), (px, py, pz + 4.0), DUST)
-    # ---------------------------------------------------------------- batteries: carriage, elevating part, racks, board
+    # ---------------------------------------------------------------- batteries: carriage, elevating part, racks, sight seats, board (set dressing)
+    # (overhaul 4 integration: T (-50, 65) stood in the launcher's collision; now behind it. A hull at (-88, 4) touches the berm, so
+    # stand() moves the seat in to about (-70, 19): inside the launcher's bounds box, clear of its collision (check_play 10 tests the
+    # gun seats with a player hull; check_world 4 lists them))
+    GUNSEAT_OFF = {'ct': (-40.0, 95.0), 't': (-88.0, 4.0)}
     for tg, kind, ev in (('ct', 'howitzer', 'mv.howitzer_fire'), ('t', 'rocket', 'mv.rocket_fire')):
         g = M.pick(kind); tr = g['trunnion']; rest = g['rest_pitch']
         for k, (gx, gy, gz_, yaw) in enumerate(S_['guns'][tg]):
@@ -187,6 +196,9 @@ def build(d, group, out, T, clone):
             fx('mv_gun_fx_%s_%d' % (tg, i), (gx + mz * math.cos(math.radians(yaw)), gy + mz * math.sin(math.radians(yaw)), gz_ + tr[2] + 14.0), DIRT_FX)
             rx, ry, rz = S_['racks'][tg][k]
             E('info_target', (rx, ry, rz + 30.0), targetname='mv_rack_%s_%d' % (tg, i))
+            # overhaul 4: the gun's sight seat beside the breech (src/00_config.js ARTY.SEAT_OFF is the script's fallback: keep in step)
+            so = GUNSEAT_OFF[tg]; sx_, sy_ = PL.local(gx, gy, yaw, so[0], so[1])
+            tele('mv_gunseat_%s_%d' % (tg, i), sx_, sy_, yaw, tries=[t for t in STAND_TRIES if math.hypot(*t) <= 24.0])
         b = S_['board'][tg]
         E('info_target', (b['pos'][0], b['pos'][1], b['pos'][2] + 40.0), (0, b['yaw'], 0), targetname='mv_board_' + tg)
         for k in range(len(S_['guns'][tg])):
@@ -208,7 +220,9 @@ def build(d, group, out, T, clone):
         fx('mv_boom_fx_%d' % (k + 1), p, BOOM); fx('mv_dirt_fx_%d' % (k + 1), (p[0], p[1] + 30, pz), DIRT_FX)
         snd('mv_boom_snd_%d' % (k + 1), (p[0], p[1] + 60, pz), 'mv.shell_impact'); snd('mv_whistle_snd_%d' % (k + 1), (p[0], p[1] + 90, pz), 'mv.shell_whistle')
         E('env_shake', (p[0], p[1] + 120, pz), targetname='mv_shake_%d' % (k + 1), amplitude='7', radius='1000', duration='1.3', frequency='40', spawnflags='0')
-        dyn('mv_rocket_%d' % (k + 1), FX('rocket'), (p[0], p[1] + 200, pz))
+        dyn('mv_rocket_%d' % (k + 1), FX('missile' if k >= 16 - ROCKET_MSL_SLOTS else 'rocket'), (p[0], p[1] + 200, pz))
+        E('info_particle_system', (p[0] - 26.0, p[1] + 200, pz), (0, 180, 0), targetname='mv_rocket_fx_%d' % (k + 1), effect_name=ROCKET_TRAIL,
+          start_active='0', parentname='mv_rocket_%d' % (k + 1))   # at the tail (the models' nose is +x, 46 / 64 u long), facing aft
     for k in range(24): dyn('mv_tracer_%d' % (k + 1), FX('tracer'), (-700.0 + 60.0 * k, 0.0, pz))
     for k in range(10): dyn('mv_marker_%d' % (k + 1), FX('mission_ring'), (-700.0 + 260.0 * (k % 5), 300.0 + 300.0 * (k // 5), pz - 400.0))
     for k in range(6): fx('mv_smoke_fx_%d' % (k + 1), (-700.0 + 90.0 * k, -700.0, pz), PL.SMOKESTACK)

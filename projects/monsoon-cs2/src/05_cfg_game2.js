@@ -4,20 +4,25 @@
 
 // ---- aid stations (one per flag: LAYOUT.aid { letter: { pos: [x, y, z], yaw } }, the world-geo export of the mv_aid_<letter>
 // props; else the flag's arms rack). The side that holds the flag picks up a medi-shot (weapon_healthshot) there by walking within RADIUS (no key: the
-// station may share the arms rack's spot, whose E and F are the kits and the armory), once every COOLDOWN s per player. A capture gives every capturer one (CAPTURE); a pilot deploys with one (PILOT). A bot
+// station may share the arms rack's spot, whose E and F are the kits and the armory), once every COOLDOWN s per player. (Before overhaul 4 a capture gave every capturer one; see below.) A bot
 // inside a flag circle its side holds, under BOT_HP health, is healed BOT_HEAL there once per COOLDOWN (CS2 bots are not pathed to the
 // crate, so the script plays the shot for them).
-CONFIG.AID = { ON: true, ITEM: "weapon_healthshot", RADIUS: 80, Z: 100, COOLDOWN: 60, CAPTURE: true, PILOT: true, FALLBACK_RACK: true,
-               BOT_HP: 60, BOT_HEAL: 50, BOT_EVERY: 1.0, HUD_EVERY: 16 };
+// Overhaul 4 (HUD track, docs/OVERHAUL_4.md item 11): DEPLOY: every soldier (all classes) deploys with one; the crate refills it; the
+// capture gift and the HUD pill are gone (CAPTURE false, no HUD_EVERY). VERIFY: a give not seen at once is checked again this many s later.
+CONFIG.AID = { ON: true, ITEM: "weapon_healthshot", RADIUS: 80, Z: 100, COOLDOWN: 60, CAPTURE: false, PILOT: true, DEPLOY: true, VERIFY: 0.3,
+               FALLBACK_RACK: true, BOT_HP: 60, BOT_HEAL: 50, BOT_EVERY: 1.0,
+               SND: "" };   // SND: name prefix of a point_soundevent per crate (e.g. "mv_aid_snd_" + flag id) played at a refill; "" = none yet
 
-// ---- pilots: a better sidearm, so a pilot who bails out stands a chance (playtest feedback 5). A pilot is a player whose role is "air".
+// ---- pilots: a better sidearm, so a pilot who bails out stands a chance (playtest feedback 5). A pilot: isPilot(p) (20_players.js).
 // One source with the heli track (04_cfg_heli2.js CONFIG.HELI.PILOT_PISTOL, given again in its pilotKit after a bail-out) when it has it.
 CONFIG.PILOT_PISTOL = (CONFIG.HELI && CONFIG.HELI.PILOT_PISTOL) || { 2: "weapon_tec9", 3: "weapon_fiveseven" };
 CONFIG.PILOT_PISTOL_NAME = (CONFIG.HELI && CONFIG.HELI.PILOT_PISTOL_NAME) || { 2: "TEC-9", 3: "FIVE-SEVEN" };
+// overhaul 4: the PILOT class's kit (03_cfg_game.js CLASSES.pilot): the pilot pistol and no primary. Not in KIT_ORDER (no rack issues it).
+CONFIG.KITS.pilot = { label: "PILOT", weapon: CONFIG.PILOT_PISTOL, name: CONFIG.PILOT_PISTOL_NAME, noPrimary: true };
 
 // ---- skins (CONFIG.SKINS: 06_cfg_skins.js). Which list a class wears (AT and the artillery crews have no list of their own in the
 // contract: they wear RIFLEMAN unless the skins file adds AT / ARTILLERY). PILOT: role "air", or sitting in a pilot seat.
-CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", assault: "ASSAULT", support: "SUPPORT", sniper: "SNIPER", rto: "RTO", at: "AT" };
+CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", assault: "ASSAULT", support: "SUPPORT", sniper: "SNIPER", rto: "RTO", at: "AT", pilot: "PILOT" };
 CONFIG.SKIN_EVERY = 8;                     // ticks between skin checks per player (a check is a string compare; SetModel only on a change)
 CONFIG.CACHE_PROPS = 64;                   // mv_cache_1..64 are looked up once a round (skins need more cache props than the 4 uniforms)
 

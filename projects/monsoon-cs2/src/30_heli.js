@@ -93,7 +93,7 @@ function loadHelis() {
                   rotor: M.ANIMATED ? undefined : need("mv_rotor_" + tag), tail: M.ANIMATED ? undefined : need("mv_tail_" + tag), hubOff: M.HUB, tailOff: M.TAIL,
                   wreck: need("mv_wreck_" + tag), owner: -1, yieldTo: -1,
                   state: "parked", landed: true, pos: v3(padPos.x, padPos.y, padPos.z), vel: v3(0, 0, 0), yaw, pitch: 0, roll: 0,
-                  hp: M.HEALTH || H.HEALTH, maxHp: M.HEALTH || H.HEALTH, rockets: M.ROCKETS, rearmAcc: 0, rocketAt: 0, podI: 0,
+                  hp: M.HEALTH || H.HEALTH, maxHp: M.HEALTH || H.HEALTH, rockets: M.ROCKETS, rearmAcc: 0, rocketAt: 0, podI: 0, brg: 0, brgAt: 0,
                   msl: M.MSL ? M.MSL.COUNT | 0 : 0, mslAt: 0, mslI: 0, mslAcc: 0, mslTgt: null, mslSince: 0, mslSt: "off", mslStAt: 0, mslAim: null, lockedAt: 0, mslInAt: 0,
                   seats: M.SEATS.map((s) => ({ kind: s.kind, off: s.off, slot: -1 })),
                   gun: gunFresh(),
@@ -343,6 +343,7 @@ function easeCamera(p, h, dt) {
 }
 function enterHeli(p, pawn, h, idx) {
   if (!h || !h.ent || idx < 0 || idx >= h.seats.length || h.state === "dead" || h.state === "crashing" || (h.engineOut && h.landed)) return false;   // (a downed engine-out airframe is being scuttled)
+  if (p.carrying) dropCarryCheck(p);              // (overhaul 4 fix pass: the carried round stayed in mid-air at the pad)
   const s = h.seats[idx];
   if (s.slot >= 0 && s.slot !== p.slot) {
     const q = players.get(s.slot);
@@ -351,6 +352,17 @@ function enterHeli(p, pawn, h, idx) {
   }
   unseat(p, pawn, "seat");
   s.slot = p.slot; p.heli = h; p.seat = idx; h.idleT = 0;
+  // (overhaul 4 integration) a human in the pilot seat owns the airframe unless its owner is a human aboard it: a PILOT may fly any of
+  // his side's airframes (R1), and the fetch home for a pilot who died in the air (review 2) and the pad re-arm follow the owner. The
+  // owner was left as the bot or walker who had it, so the airframe was never fetched for the man who flew it (mock review2)
+  if (!p.bot && s.kind === "pilot" && h.owner !== p.slot) {
+    const o = h.owner >= 0 ? players.get(h.owner) : undefined;
+    if (!o || o.heli !== h) {
+      for (const x of helis[p.team] || []) if (x !== h && x.owner === p.slot) x.owner = -1;
+      if (o && o.bot) aiRelease(o, true);
+      h.owner = p.slot; h.yieldTo = -1;
+    }
+  }
   stow(pawn);
   p.heldGun = "";
   if (!p.bot && s.kind === "gunner" && CONFIG.HELI.GUNNER_HELD && CONFIG.HELI.GUNNER_HELD !== "off") giveHeldGun(p, pawn);
@@ -358,7 +370,8 @@ function enterHeli(p, pawn, h, idx) {
   try { pawn.Teleport({ position: seatPos(h, idx), velocity: v3(0, 0, 0) }); } catch (e) {}
   try { pawn.SetEyeAngles({ pitch: s.kind === "gunner" ? 10 : 0, yaw: h.yaw + (s.kind === "gunner" ? h.M.GUN.yaw : 0), roll: 0 }); } catch (e) {}
   setSeatCamera(p, pawn, h);
-  if (!p.bot) { toast(p, seatToast(h, s.kind), 6); if (TNOW - p.seatHelpAt > 120) { p.seatHelpAt = TNOW; uiHelp(p, h.M.label + " " + s.kind.toUpperCase(), seatHelp(h, s.kind), "!controls shows this again.", 10); } }
+  // (overhaul 4, R2) a first-time hint per seat kind per player per map (at most 7 words); the key list is in !controls only
+  if (!p.bot) { const seen = p.seatHints || (p.seatHints = {}); if (!seen[h.kind + s.kind]) { seen[h.kind + s.kind] = true; toast(p, seatToast(h, s.kind), 4); } }
   return true;
 }
 function leaveHeli(p, pawn, why) {
@@ -371,7 +384,7 @@ function leaveHeli(p, pawn, why) {
   restoreCamera(p);
   hClass(p, "mv_fly", "show", false); hClass(p, "mv_gun", "show", false);
   sendSight(p, { xhair: "off" });
-  if (idx === 0) { uiMissile(p, { state: "off", pip: null }); h.mslArmed = false; }   // (fix pass) no LOCK cue lingering on foot
+  if (idx === 0) uiMissile(p, { state: "off", pip: null });   // (fix pass) no LOCK cue lingering on foot
   if (!pawn || !live(pawn)) { p.hidden = false; return; }
   hidePawn(p, pawn, false);
   let alive = false; try { alive = pawn.IsAlive(); } catch (e) {}
@@ -388,14 +401,14 @@ function leaveHeli(p, pawn, why) {
       p.ropeUntil = TNOW + H.ROPE_SAFE; p.noFallUntil = TNOW + H.ROPE_SAFE + 1;
       pawn.Teleport({ position: v3(sp.x, sp.y, sp.z - H.ROPE_DROP), velocity: v3(0, 0, -H.ROPE_FALL) });
       stats.ropes++;
-      if (!p.bot) toast(p, "Fast-roping", 2);
+      if (!p.bot) toast(p, "FAST-ROPE", 1.5);
     } else {
       pawn.Teleport({ position: v3(sp.x, sp.y, sp.z - H.ROPE_DROP), velocity: v3(h.vel.x, h.vel.y, h.vel.z) });
       stats.jumps++;
-      if (!p.bot) toast(p, "Too high or too fast for the rope: you jumped", 3);
+      if (!p.bot) toast(p, "TOO HIGH FOR ROPE", 2);
     }
   } catch (e) {}
-  if (why !== "role") { equip(p, pawn, false); if (p.role === "air") pilotKit(p, pawn); }
+  if (why !== "role") { equip(p, pawn, false); if (pilotClass(p)) pilotKit(p, pawn); }
 }
 // overhaul 2: a pilot out of his helicopter (landed, roped, jumped) carries the side's pilot pistol (Five-SeveN / Tec-9) instead of the
 // default one, and once a life a medi-shot (CONFIG.HELI.PILOT_PISTOL / PILOT_MEDI). Idempotent: nothing is given twice.
@@ -469,6 +482,11 @@ function tickRope(p, pawn) {
     if (v && v.z < cap - 5) pawn.Teleport({ velocity: v3(v.x * 0.9, v.y * 0.9, cap) });
   } catch (e) {}
 }
+// (overhaul 4, R1 seat rule) who takes the pilot seat on E: a human of the PILOT class (isPilot, 20_players.js), a bot the AI director
+// assigned to this airframe (h.owner). Everyone else gets the gunner seat, else a rider seat; a non-pilot never gets the pilot seat.
+// freeSeat lets a human take a seat a bot holds (enterHeli releases the bot).
+function pilotClass(p) { return !!p && isPilot(p); }
+function pilotSeatFor(p, h) { return p.bot ? h.owner === p.slot : pilotClass(p); }
 // the nearest friendly helicopter a walking player can board, with the seat they would get
 function boardable(p, pos) {
   const H = CONFIG.HELI;
@@ -477,7 +495,7 @@ function boardable(p, pos) {
     if (!h.ent || h.engineOut || (h.state !== "parked" && h.state !== "flying") || (!h.landed && h.alt > H.BOARD_ALT)) continue;
     const d = dist2(pos, h.pos);
     if (d >= bd || Math.abs(pos.z - h.pos.z) > 220) continue;
-    const idx = freeSeat(h, h.owner === p.slot, !p.bot);
+    const idx = freeSeat(h, pilotSeatFor(p, h), !p.bot);
     if (idx < 0) continue;
     bd = d; best = { h, idx };
   }
@@ -582,15 +600,44 @@ function tickHeliGun(h, pawn, team, eye, firing, dt, spread, camPos) {
 
 // ------------------------------------------------------------------ rockets (helicopter pods, the AT kit, battery rockets in their last seconds are shells)
 const rockets = [];
+// (overhaul 4) pool slots: the last CONFIG.HELI.FX.MSL_SLOTS props carry the missile model, the others the rocket model; every slot has its
+// motor trail mv_rocket_fx_<n> (an info_particle_system parented to the prop in the map). trailOn: slots whose trail runs.
+let mslPoolI = 0;
+const trailOn = new Set();
+// (fix pass) the next slot no rocket in flight holds; the oldest one in flight only when every slot of the kind is busy (round-robin alone
+// took the prop off a rocket still flying, which went on invisible, with no trail)
+function rocketSlot(kind) {
+  const n = CONFIG.POOL.ROCKET, m = clampN(((CONFIG.HELI.FX || {}).MSL_SLOTS | 0), 0, n - 1);
+  const msl = kind === "missile" && m > 0, cnt = msl ? m : n - m, first = msl ? n - m + 1 : 1;
+  const busy = new Set(); for (const r of rockets) if (r.ent) busy.add(r.i);
+  for (let k = 0; k < cnt; k++) {
+    const i = first + ((msl ? mslPoolI : pool.rocket) + k) % cnt;
+    if (!busy.has(i)) { if (msl) mslPoolI += k + 1; else pool.rocket += k + 1; return i; }
+  }
+  return msl ? first + (mslPoolI++ % cnt) : first + (pool.rocket++ % cnt);
+}
+function trail(i, on) {
+  const nm = "mv_rocket_fx_" + i;
+  if (!ent(nm)) return;
+  if (on) { fire(nm, "Stop"); fire(nm, "Start", undefined, (CONFIG.HELI.FX || {}).TRAIL_DELAY || 0.03); trailOn.add(i); }
+  else if (trailOn.has(i)) { fire(nm, "Stop"); trailOn.delete(i); }
+}
+function parkRocket(r) { trail(r.i, false); if (r.ent) parkEnt(r.ent, r.i); }
 function launchRocket(o) {
-  const i = (pool.rocket++ % CONFIG.POOL.ROCKET) + 1;
+  const i = rocketSlot(o.kind);
   const e = need("mv_rocket_" + i);
   for (let k = rockets.length - 1; k >= 0; k--) if (rockets[k].ent && rockets[k].ent === e) rockets[k].ent = undefined;
   rockets.push({ pos: o.pos, vel: o.vel, team: o.team, slot: o.slot, grav: o.grav, blast: o.blast, damage: o.damage, heli: o.heli, until: TNOW + o.life,
-                 gunRadius: o.gunRadius || 0, ent: e, i, first: true, src: o.src || "helirocket", guide: o.guide || null, prox: null });
+                 gunRadius: o.gunRadius || 0, ent: e, i, first: true, src: o.src || "helirocket", guide: o.guide || null, prox: null, direct: o.direct || 0 });
+  if (e) trail(i, true);
   stats.rockets++;
 }
 function tickRockets(dt) {
+  // a trail whose rocket is gone without passing through here (the round reset empties the list): stopped
+  if (trailOn.size > rockets.length || (trailOn.size && (TNOW * 4 | 0) % 8 === 0)) {
+    const live = new Set(); for (const r of rockets) if (r.ent) live.add(r.i);
+    for (const k of [...trailOn]) if (!live.has(k)) trail(k, false);
+  }
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
     if (r.guide) steerMissile(r, dt);
@@ -599,7 +646,7 @@ function tickRockets(dt) {
     const seg = vsub(np, r.pos), L = vlen(seg) || 1e-6, dir = vscale(seg, 1 / L);
     let hitAt = -1, heli = null;
     if (!finiteV(np) || TNOW >= r.until || Math.abs(np.x) > AIRX + 900 || Math.abs(np.y) > AIRY + 900 || np.z > AIRZ + 700 || np.z < WATER_Z - 400) {
-      if (r.ent) parkEnt(r.ent, r.i);
+      if (r.ent) parkRocket(r);
       rockets.splice(i, 1); continue;               // left the world: no burst on the sky shell
     }
     let tr; try { tr = Instance.TraceLine({ start: r.pos, end: np, ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) { tr = undefined; }
@@ -609,16 +656,24 @@ function tickRockets(dt) {
       const d = raySphere(r.pos, dir, L, heliCentre(h), CONFIG.HELI.HIT_RADIUS);
       if (d >= 0 && (hitAt < 0 || d < hitAt)) { hitAt = d; heli = h; }
     }
+    let man = null;
     for (const q of roster) {
       if (!q.alive || q.team === r.team || q.seated || !q.p.deployed) continue;
-      const d = raySphere(r.pos, dir, L, v3(q.pos.x, q.pos.y, q.pos.z + 40), 44);
-      if (d >= 0 && (hitAt < 0 || d < hitAt)) { hitAt = d; heli = null; }
+      // (fix pass) the body as two spheres of DIRECT_R (hips, chest) inside the 32 x 72 hull: the old 44-u sphere counted a rocket
+      // passing 40 u beside a man as a direct hit
+      const rr = CONFIG.HELI.ROCKET.DIRECT_R || 20;
+      const d1 = raySphere(r.pos, dir, L, v3(q.pos.x, q.pos.y, q.pos.z + 22), rr), d2 = raySphere(r.pos, dir, L, v3(q.pos.x, q.pos.y, q.pos.z + 52), rr);
+      const d = d1 >= 0 && d2 >= 0 ? Math.min(d1, d2) : Math.max(d1, d2);
+      if (d >= 0 && (hitAt < 0 || d < hitAt)) { hitAt = d; heli = null; man = q; }
     }
+    if (heli) man = null;
     if (hitAt < 0 && r.prox) { hitAt = 0; heli = r.prox; stats.mslProx++; }       // a guided missile's proximity fuze (steerMissile)
     if (hitAt >= 0) {
       const at = vadd(r.pos, dir, hitAt);
-      if (r.ent) parkEnt(r.ent, r.i);
+      if (r.ent) parkRocket(r);
       rockets.splice(i, 1);
+      // (overhaul 4) a direct hit on a man: the warhead's DIRECT damage to him first (the small blast alone does not kill)
+      if (man && r.direct > 0 && man.pawn) { hurt(man.pawn, r.direct, creditOf(r.slot, r.team), CSDamageTypes.BLAST, r.src); stats.rocketDirect = (stats.rocketDirect || 0) + 1; }
       if (heli) { damageHeli(heli, r.heli, r.slot, r.src); stats.rocketHeliHits++; if (r.guide) stats.mslHeliHits++; }
       if (r.guide) stats.mslHits++;
       blast({ pos: at, radius: r.blast, damage: r.damage, team: r.team, slot: r.slot, loader: -1, fo: -1, heliRadius: heli ? 0 : r.blast * 0.6, heliDamage: r.heli * 0.5,
@@ -632,21 +687,25 @@ function tickRockets(dt) {
     }
   }
 }
-// rocket pair from the pods. AI pilots and the arcade model: toward the aim point, held inside the pods' gimbal around the level nose.
-// fixed (human pilot, sim model): aimDir is already the pods' line (the nose plus the small convergence, rocketDir) and is flown as is.
+// one rocket from the pods (overhaul 4: single rockets, the pods alternating left, right, left, right: PODS are listed in L / R pairs).
+// AI pilots and the arcade model: toward the aim point, held inside the pods' gimbal around the level nose. fixed (human pilot, sim model):
+// aimDir is already the pods' line (the nose plus the small convergence, rocketDir) and is flown as is. A loaded barrage (h.brg, the
+// killstreak reward) is fired instead of the rockets: the same key, every BARRAGE.INTERVAL s, with its own warhead and spread.
+function brgCfg() { const B = CONFIG.HELI.BARRAGE; return B && B.ON ? B : null; }
 function fireRockets(h, pawn, aimDir, spread, fixed) {
-  const R = CONFIG.HELI.ROCKET, M = h.M;
-  if (h.rockets < 2 || TNOW < h.rocketAt || h.landed || M.PODS.length < 2) return false;
-  h.rocketAt = TNOW + R.PAIR_INTERVAL; h.rockets -= 2;
+  const R = CONFIG.HELI.ROCKET, M = h.M, B = brgCfg(), brg = !!B && h.brg > 0;
+  if ((!brg && h.rockets < 1) || TNOW < h.rocketAt || h.landed || M.PODS.length < 2) return false;
+  const W = brg ? B : R;
+  h.rocketAt = TNOW + (brg ? B.INTERVAL : R.INTERVAL || R.PAIR_INTERVAL || 0.35);
+  if (brg) { h.brg--; stats.barrageFired = (stats.barrageFired || 0) + 1; } else h.rockets--;
   const a = angOf(aimDir);
   const yaw = fixed ? a.yaw : h.yaw + clampN(wrap180(a.yaw - h.yaw), -R.GIMBAL_YAW, R.GIMBAL_YAW), pitch = fixed ? a.pitch : clampN(a.pitch, -R.GIMBAL_UP, R.GIMBAL_DOWN);
-  const org = heliOrigin(h), pair = (h.podI++ % Math.floor(M.PODS.length / 2)) * 2;
-  for (let k = 0; k < 2; k++) {
-    const s = spread || 0.008;
-    const d0 = dirOf({ pitch, yaw, roll: 0 }), d = vnorm(v3(d0.x + gauss() * s, d0.y + gauss() * s, d0.z + gauss() * s));
-    launchRocket({ pos: vadd(local(org, h.B, M.PODS[pair + k]), d, 30), vel: vadd(vscale(d, R.SPEED), h.vel, 0.5), team: h.team, slot: h.seats[0].slot, grav: R.GRAVITY,
-                   blast: R.BLAST, damage: R.DAMAGE, heli: R.HELI, life: R.LIFE, gunRadius: R.GUN_DISABLE, src: "helirocket" });
-  }
+  const org = heliOrigin(h), pod = M.PODS[h.podI++ % M.PODS.length];
+  const s = Math.max(spread || 0.008, brg ? B.SPREAD || 0 : R.SPREAD_MIN || 0);      // (fix pass: SPREAD_MIN, FFAR-like dispersion for everyone)
+  const d0 = dirOf({ pitch, yaw, roll: 0 }), d = vnorm(v3(d0.x + gauss() * s, d0.y + gauss() * s, d0.z + gauss() * s));
+  launchRocket({ pos: vadd(local(org, h.B, pod), d, 30), vel: vadd(vscale(d, R.SPEED), h.vel, 0.5), team: h.team, slot: h.seats[0].slot, grav: R.GRAVITY,
+                 blast: W.BLAST, damage: W.DAMAGE, heli: W.HELI, life: R.LIFE, gunRadius: W.GUN_DISABLE, direct: brg ? 0 : R.DIRECT || 0,
+                 src: brg ? "helibarrage" : "helirocket" });
   const rs = sndNext(h, "rkt"); if (rs) fire(rs, "StartSound");
   return true;
 }
@@ -677,11 +736,11 @@ function rocketCCIP(h, dir) {
 }
 // ------------------------------------------------------------------ guided missiles (overhaul 2, playtest feedback 2: "both helicopters get
 // missiles and guns"). CONFIG.HELI.MSL (04_cfg_heli2.js) and per model M.MSL { name, COUNT }. A missile is a rocket (the same pool, props,
-// hit and blast code) with a guide: { tgt: an enemy helicopter it homes on (locked at launch) } or { by: the launching helicopter, whose
-// pilot's crosshair point it follows (command guidance: the wire-guided SS.11 / AGM-22 and 9M17 of the period) }.
+// hit and blast code) with a guide: { tgt: an enemy helicopter it homes on (locked at launch) } or { tgt: null }: launched toward the
+// pilot's crosshair point and flying straight on (overhaul 4 removed the command guidance). Missiles fly on the missile props (rocketSlot).
 // Seeker (pilot; fix pass: always on while the rails are loaded in flight): every SEEK_EVERY ticks the nearest enemy helicopter inside
 // CONE deg of the look line, within RANGE and in sight; held LOCK_TIME s on the same one, inside GATE deg of the nose, it locks.
-// Keys (tickMissileSeat): SHIFT + MOUSE1 at a LOCK = homing; double-tap SHIFT = MSL ARMED, then MOUSE1 = command guided onto the crosshair.
+// Keys (tickMissileSeat, overhaul 4): MOUSE1 while the seeker shows LOCK = a homing missile; MOUSE1 otherwise = rockets.
 // A homing missile that loses sight of its target for LOS_LOSE s (terrain, a karst tower between) flies on straight: that is the
 // counter, with the target's warnings (MSL LOCK while a seeker holds it, MISSILE while one is inbound).
 function mslCfg(h) { const M = h && h.M && h.M.MSL; return M && M.COUNT > 0 ? Object.assign({}, CONFIG.HELI.MSL || {}, M) : null; }
@@ -702,7 +761,7 @@ function mslSeek(h, from, dir, MS, cone) {
 // the seeker of a helicopter for this tick: from / dir = the pilot's camera and look line (AI: the nose). Returns "off" | "seek" | "lock"
 // (fix pass) the lock needs the target inside GATE deg of the NOSE too (the seeker looks along the look line, which free look can point
 // anywhere): off the nose the seeker stays at "seek" (h.mslOff: the cue says NOSE ON TARGET) and the lock clock restarts.
-// Returns "off" (nothing in the cone and not armed), "seek" or "lock".
+// Returns "off" (nothing in the cone), "seek" or "lock". (overhaul 4: `armed` is no longer used; kept for old callers)
 function mslTrack(h, from, dir, MS, cone, armed) {
   if (h.tick % (MS.SEEK_EVERY || 4) === 0) {
     const t = mslSeek(h, from, dir, MS, cone);
@@ -725,25 +784,25 @@ function fireMissile(h, slot, homing) {
   const org = heliOrigin(h), P = h.M.PODS && h.M.PODS.length ? h.M.PODS : [[60, 0, 40]], side = h.mslI++ % 2;
   const rail = P[Math.min(P.length - 1, side)], from = local(org, h.B, rail);
   const tgt = homing && h.mslTgt && h.mslTgt.state !== "dead" ? h.mslTgt : null;
-  // off the rail toward the target / the crosshair point, at most RAIL deg off the nose (then the guidance takes it)
-  // (fix pass) command shots leave up to CMD_RAIL deg off the nose (a steep shot from a hover reaches its point); mslSlew, never backwards
+  // off the rail toward the target, at most RAIL deg off the nose (then the guidance takes it; mslSlew, never backwards). (overhaul 4) No
+  // target: toward the crosshair point, at most FREE_RAIL deg off the nose, and straight on from there (no command guidance any more)
   const want = tgt ? vnorm(vsub(heliCentre(tgt), from)) : h.mslAim ? vnorm(vsub(h.mslAim, from)) : vnorm(vadd(h.B.f, h.B.u, -0.04));
-  const d = mslSlew(h.B.f, want, tgt ? MS.RAIL || 10 : MS.CMD_RAIL || MS.RAIL || 10);
+  const d = mslSlew(h.B.f, want, tgt ? MS.RAIL || 10 : MS.FREE_RAIL || MS.RAIL || 10);
   launchRocket({ pos: vadd(from, d, 40), vel: vadd(vscale(d, MS.LAUNCH), h.vel, 1), team: h.team, slot, grav: 0, blast: MS.BLAST, damage: MS.DAMAGE,
-                 heli: MS.HELI, life: MS.LIFE, gunRadius: MS.GUN_DISABLE, src: "helimissile",
-                 guide: { MS, tgt, by: tgt ? null : h, lost: 0, n: 0, aim: h.mslAim || null } });
-  stats.missiles++; if (tgt) stats.mslLocked++; else stats.mslCommand++;
+                 heli: MS.HELI, life: MS.LIFE, gunRadius: MS.GUN_DISABLE, src: "helimissile", kind: "missile",
+                 guide: { MS, tgt, lost: 0, n: 0 } });
+  stats.missiles++; if (tgt) stats.mslLocked++; else stats.mslFree = (stats.mslFree || 0) + 1;
   if (!sndPlay(h, side ? "msl_b" : "msl")) { if (!sndPlay(h, "msl")) { const rs = sndNext(h, "rkt"); if (rs) fire(rs, "StartSound"); } }
   if (tgt) tgt.mslInAt = TNOW;
   return true;
 }
-// a guided missile's flight (tickRockets, before the move): speed builds to SPEED; the nose turns at most TURN (homing) or CMD_TURN
-// (command) deg/s toward a lead point on the target / the guider's crosshair point. Proximity fuze PROX u from the target helicopter.
+// a guided missile's flight (tickRockets, before the move): speed builds to SPEED; the nose turns at most TURN_MAX deg/s
+// (a LAT lateral-acceleration budget) toward a lead point on the target; with no target it flies straight on. Proximity fuze PROX u from the target helicopter.
 function steerMissile(r, dt) {
   const g = r.guide, MS = g.MS;
   let sp = vlen(r.vel); const cur = sp > 1 ? vscale(r.vel, 1 / sp) : v3(1, 0, 0);
   sp = Math.min(MS.SPEED, sp + MS.ACCEL * dt);
-  let want = null, turn = mslTurn(MS, sp, MS.CMD_LAT, MS.CMD_TURN);
+  let want = null, turn = 0;
   if (g.tgt) {
     const t = g.tgt;
     if (t.state === "dead" || t.state === "crashing" || !t.ent) g.tgt = null;
@@ -760,56 +819,29 @@ function steerMissile(r, dt) {
         want = vnorm(vsub(vadd(c, t.vel, MS.LEAD * dd / Math.max(sp, 1)), r.pos)); turn = mslTurn(MS, sp, MS.LAT, MS.TURN);
       }
     }
-  } else if (g.by) {
-    const h = g.by;
-    // the guider's crosshair while its pilot is seated and the airframe flies; else the last point (it flies on to it)
-    if (h.state === "flying" && h.seats[0].slot >= 0 && h.mslAim) g.aim = h.mslAim;
-    else if (h.state === "dead" || h.state === "crashing") g.by = null;
-    if (g.aim) want = vnorm(vsub(g.aim, r.pos));
   }
-  const dir = want ? mslSlew(cur, want, turn * dt) : cur;
+  const dir = want ? mslSlew(cur, want, turn * dt) : cur;       // no target (lost, or launched without one): straight on
   r.vel = vscale(dir, sp);
 }
-// the pilot's missile controls and cue, every tick in the seat (tickSeat). (fix pass, review of overhaul 2: SHIFT was free look, fine
-// collective AND missile mode, so a glance + MOUSE1 lost a missile, and seeking froze the pedals.) Now:
-//  - the seeker runs whenever the rails are loaded and the airframe flies, along the look line (cockpit / chase: the nose unless SHIFT
-//    looks round); it locks only with the target inside GATE deg of the nose;
-//  - SHIFT + MOUSE1 with the seeker at LOCK: a homing missile. Otherwise SHIFT + MOUSE1 is rockets, as before overhaul 2;
-//  - double-tap SHIFT: MSL ARMED. Armed, MOUSE1 fires a command-guided missile onto the crosshair point (homing when locked); rockets
-//    are off until a double-tap disarms it (or the rails are empty, or the pilot leaves). A crosshair more than CMD_GATE deg off the
-//    nose says TOO STEEP and keeps the missile.
-// launch: MOUSE1 pressed this tick; shift: SHIFT held. Returns true when MOUSE1 belongs to the missiles this tick (no rockets).
-function tickMissileSeat(p, h, look, launch, camPos, eye, aimPt, shift) {
+// the pilot's missile seeker and cue, every tick in the seat (tickSeat). (overhaul 4: one key) The seeker runs whenever the rails are
+// loaded and the airframe flies, along the look line (the nose unless SHIFT looks round); it locks only with the target inside GATE deg of
+// the nose. MOUSE1 pressed while it shows LOCK fires one homing missile (tickSeat gives MOUSE1 to the missiles then, and no rockets).
+// launch: MOUSE1 pressed this tick while the seeker was at LOCK.
+function tickMissileSeat(p, h, launch, camPos, eye, aimPt) {
   const MS = mslCfg(h);
-  if (!MS) return false;
+  if (!MS) return;
   h.mslAim = aimPt || null;
   const ready = h.msl > 0 && !h.landed && h.state === "flying";
-  if (!ready || p.afk) { if (h.mslArmed && h.msl < 1) toast(p, "Missiles empty: re-arm on your pad", 2); h.mslArmed = h.mslArmed && h.msl > 0; }
-  const st = ready && !p.afk ? mslTrack(h, camPos, dirOf(eye), MS, MS.CONE, !!h.mslArmed) : "off";
+  const st = ready && !p.afk ? mslTrack(h, camPos, dirOf(eye), MS, MS.CONE) : "off";
   if (st === "off") h.mslTgt = null;
   h.mslSt = st; h.mslStAt = TNOW;
-  const own = !!h.mslArmed || (shift && st === "lock");
-  if (launch && !p.afk) {                          // (launch: MOUSE1 pressed while tickSeat gave it to the missiles, the same rule as `own`)
-    const off = !h.mslArmed || st === "lock" || !aimPt ? 0 : Math.acos(clampN(vdot(vnorm(vsub(aimPt, heliOrigin(h))), h.B.f), -1, 1)) * R2D;
-    if (off > (MS.CMD_GATE || 180)) { if (TNOW - p.gunNote > 1.5) { p.gunNote = TNOW; toast(p, "TOO STEEP: nose toward target", 2); } stats.mslSteep = (stats.mslSteep || 0) + 1; }
-    else if (fireMissile(h, p.slot, st === "lock")) toast(p, st === "lock" ? MS.name + " away - locked" : MS.name + " away - steer it with the crosshair", 2);
-    else if (TNOW - p.gunNote > 2) { p.gunNote = TNOW; toast(p, h.landed ? "Weapons fire in the air" : h.msl < 1 ? "Missiles empty: re-arm on your pad" : "Missile rail reloading", 2); }
+  if (launch && !p.afk) {
+    if (st === "lock" && fireMissile(h, p.slot, true)) toast(p, MS.name + " AWAY", 1.5);
+    else if (TNOW - p.gunNote > 1.5) { p.gunNote = TNOW; toast(p, h.msl < 1 ? "MISSILES EMPTY" : st !== "lock" ? "LOCK LOST" : "RAIL RELOADING", 1.5); }
   }
-  // the cue's text (hud missileState label): NOSE ON TARGET while the seeker holds a helicopter off the nose, MSL ARMED with nothing in it
-  const label = st === "seek" ? (h.mslOff && h.mslTgt ? "NOSE ON TARGET" : !h.mslTgt && h.mslArmed ? "MSL ARMED" : "") : "";
+  // the cue's word (hud missileState label): LOCK at a lock, NOSE ON TARGET while the seeker holds a helicopter off the nose
+  const label = st === "lock" ? "LOCK" : st === "seek" && h.mslOff && h.mslTgt ? "NOSE ON TARGET" : "";
   uiMissile(p, st === "off" ? { state: "off", pip: null } : { state: st, pip: h.mslTgt ? heliCentre(h.mslTgt) : aimPt || null, label });
-  return own;
-}
-// double-tap SHIFT (two presses inside TAP s) arms / disarms the missiles (tickSeat)
-function mslArmTap(p, h, pressedShift) {
-  const MS = mslCfg(h);
-  if (!MS || !pressedShift) return;
-  if (TNOW - (p.shiftTapAt || -9) < (MS.TAP || 0.35)) {
-    p.shiftTapAt = -9;
-    h.mslArmed = !h.mslArmed && h.msl > 0;
-    toast(p, h.mslArmed ? "MSL ARMED: MOUSE1 = " + MS.name : h.msl > 0 ? "Missiles safe: MOUSE1 rockets" : "Missiles empty: re-arm on your pad", 2.5);
-    stats.mslArm = (stats.mslArm || 0) + 1;
-  } else p.shiftTapAt = TNOW;
 }
 // AI pilots: a missile at an enemy helicopter held inside AI_CONE of the nose for LOCK_TIME x AI_LOCK s (never command guided)
 function tickMissileAI(h) {
@@ -896,41 +928,74 @@ function gunnerSight(p, h, eye, camPos, r) {
   if (r.clamped) { if (h.tick % S.GUN_EVERY === 0 || !h.gunnerPip) h.gunnerPip = rayPoint(r.muzzle, r.dir, G.range, S.FAR).pos; gun = h.gunnerPip; }
   sendSight(p, { xhair: xhairOf(h.gun), cam: { pos: camPos, ang: eye }, pips: { gun, rkt: null, fpm: null, bore: null } });
 }
-// the controls of a seat in one HUD line (the instruments' info line when nothing is wrong) and in the boarding toast
-// (the info line is 700 px of 19 px text: about 60 characters; the toast 540 px of 27 px: about 36)
+// the seat's info line on the instruments when nothing is wrong (overhaul 4, R2: at most 5 words, no key list) and the first-time hint
 function seatHint(h, kind) {
-  const M = h.M, pg = M.PILOT_GUN, sim = simOn();
-  if (kind === "pilot") {
-    const w = (M.ROCKETS ? "MOUSE1 RKT " + h.rockets + "  " : pg && typeof pg === "object" && pg.key !== "alt" ? "MOUSE1 GUN  " : "") + ((pg === "chin" && pilotGun(h)) || (pg && pg.key === "alt") ? "MOUSE2 GUN  " : "")
-            + (M.MSL ? (h.mslArmed ? "MSL ARMED " : "2xSHIFT MSL ") + h.msl + "  " : "");
-    // (the info line is kept to about 56 characters: with missiles the collective / hover-hold keys go to the boarding card and !controls)
-    return w + (sim ? (M.MSL ? (h.hold ? "HOLD ON  " : "") : "SPC/CTRL COLL  R " + (h.hold ? "HOLD ON" : "HOLD") + "  ") + "F VIEW  E OUT" : "SPACE / CTRL   F VIEW   E OUT");
-  }
-  if (kind === "gunner") return "MOUSE1 FIRE   R BELT   E OUT   !swap";
-  return "RIDING   E OUT   !swap SEAT";
+  if (kind === "pilot") return h.hold ? "HOVER HOLD" : h.landed ? "E OUT" : "";
+  if (kind === "gunner") return "R BELT   E OUT";
+  return "RIDING   E OUT";
 }
 function seatToast(h, kind) {
-  if (kind === "pilot") {
-    if (!simOn()) return h.M.ROCKETS ? "You fly. MOUSE1 fires rockets" : "You fly. !controls for the keys";
-    return h.M.MSL ? "Lock: SHIFT+MOUSE1 missile" : h.M.ROCKETS ? "SPACE: collective up. Rockets: nose" : "SPACE raises the collective";
-  }
-  if (kind === "gunner") return "MOUSE1 fires. R belt. E out";
-  return "Aboard. E gets out";
+  if (kind === "pilot") return simOn() ? "SPACE LIFTS  MOUSE1 FIRES  !controls KEYS" : "MOUSE1 FIRES  !controls KEYS";
+  if (kind === "gunner") return "MOUSE1 FIRES  R RELOADS  E OUT";
+  return "E OUT  !swap SEAT";
 }
 // a seat's controls as five card lines of at most 34 characters (!controls and the boarding card; 90_main seatHelp may return this)
 function heliKeyHelp(h, kind) {
   const M = h.M, PG = M.PILOT_GUN;
   if (kind === "pilot") {
-    if (!simOn()) return ["SPACE climbs, CTRL descends", "Mouse turns, WASD moves", M.ROCKETS ? "MOUSE1: rocket pair (" + M.ROCKETS + ")" : PG && typeof PG === "object" ? "MOUSE1: nose gun" : "No pilot weapon",
+    if (!simOn()) return ["SPACE climbs, CTRL descends", "Mouse turns, WASD moves", M.ROCKETS ? "MOUSE1: rocket (" + M.ROCKETS + " a pad stop)" : PG && typeof PG === "object" ? "MOUSE1: nose gun" : "No pilot weapon",
       PG === "chin" ? "MOUSE2: chin gun (no gunner)" : "F: cockpit / chase view", "Land slow and level. E: out"];
-    if (M.MSL) return ["SPACE/CTRL collective. R hold", "W/S nose (holds), A/D bank", "MOUSE1 rockets  MOUSE2 " + (PG === "chin" ? "chin" : "nose") + " gun",
-      "Nose on helo, LOCK: SHIFT+MOUSE1", "2x SHIFT: MSL ARMED, MOUSE1 wire"];
+    // (overhaul 4) MOUSE1 = a rocket (4 a pad stop, pods L / R), or at a LOCK a homing missile; 5 kills = a barrage at the next pad stop
+    if (M.MSL) return ["SPACE/CTRL collective. R hold", "W/S nose (holds), A/D bank", "MOUSE1 rocket  MOUSE2 " + (PG === "chin" ? "chin" : "nose") + " gun",
+      "Nose on a helo: LOCK. MOUSE1 missile", "5 kills: barrage at your pad"];
     return ["SPACE/CTRL collective (it stays)", "W/S nose (holds), A/D bank", "Mouse: pedals. SHIFT: free look",
       (M.ROCKETS ? "MOUSE1 rockets (aim the nose)" : PG && typeof PG === "object" ? "MOUSE1 nose gun (slews)" : "R hover hold  F view"),
       M.ROCKETS || (PG && typeof PG === "object") ? (PG === "chin" ? "MOUSE2 chin gun. R hold F view" : "R hover hold  F view  E out") : "Land slow and level. E: out"];
   }
   if (kind === "gunner") return ["MOUSE1 fires, the mouse aims", "Rounds meet the reticle", "Dim reticle: gun at its stop", "R: new belt. Red: hot", "E: out (rope when low)"];
   return ["You ride", "E: out (rope when low)", "!swap: a free seat or the gun", "", ""];
+}
+
+// ------------------------------------------------------------------ the killstreak barrage (overhaul 4, docs/OVERHAUL_4.md 8)
+// heliStreak(a, victim): called from OnPlayerKill (90_main) for every kill, a = the killer's player record (undefined for no enemy
+// killer), victim = the dead player's record. The victim's own streak ends with his death (a held token stays). A kill by an airframe's
+// gun, rockets or missile (dmgSrc heligun / helirocket / helimissile) counts for the player in that airframe's pilot seat: his own kills
+// and his gunner's. Barrage kills (helibarrage) never count. At BARRAGE.KILLS he earns a token (at most MAX; while one is held the
+// streak does not grow), toast "BARRAGE READY: PAD".
+function heliStreak(a, victim) {
+  const B = brgCfg(), lh = victim && victim.lastHit, src = dmgSrc || (lh && TNOW - lh.at <= 0.5 ? lh.src : "");   // (fix pass: not only inside TakeDamage)
+  if (victim) { victim.brgStreak = 0; victim.lastHit = null; }
+  if (!B || !a) return;
+  if (src === "helibarrage") { stats.barrageKills = (stats.barrageKills || 0) + 1; return; }
+  if (src !== "heligun" && src !== "helirocket" && src !== "helimissile") return;
+  const h = a.heli;
+  if (!h || h.seats[0].slot < 0) return;
+  const pl = players.get(h.seats[0].slot);
+  if (!pl || pl.team !== a.team || (pl.bot && !B.AI)) return;
+  if (!(h.M.ROCKETS > 0 && h.M.PODS.length >= 2)) return;          // (fix pass: an airframe with no pods earns no barrage)
+  if ((pl.brgTok || 0) >= (B.MAX || 1)) return;
+  pl.brgStreak = (pl.brgStreak || 0) + 1;
+  stats.heliStreakKills = (stats.heliStreakKills || 0) + 1;
+  if (pl.brgStreak >= B.KILLS) {
+    pl.brgStreak = 0; pl.brgTok = (pl.brgTok || 0) + 1;
+    stats.barrageEarned = (stats.barrageEarned || 0) + 1;
+    if (!pl.bot) toast(pl, "BARRAGE READY: PAD", 3);
+  }
+}
+// on the own pad (tickHeliCore): the pilot's token is turned into a loaded barrage after BARRAGE.LOAD s (the rockets give way to it).
+// Returns true while it is loading.
+function barrageLoad(h) {
+  const B = brgCfg();
+  if (!B || h.brg > 0 || h.seats[0].slot < 0) { h.brgAt = 0; return false; }
+  const pl = players.get(h.seats[0].slot);
+  if (!pl || !(pl.brgTok > 0) || !(h.M.ROCKETS > 0 && h.M.PODS.length >= 2)) { h.brgAt = 0; return false; }   // (fix pass: the token waits for a gunship)
+  if (!h.brgAt) h.brgAt = TNOW;
+  if (TNOW - h.brgAt < (B.LOAD || 0)) return true;
+  pl.brgTok--; pl.brgStreak = 0; h.brgAt = 0;
+  h.brg = B.COUNT; h.rockets = 0; h.rearmAcc = 0;
+  stats.barrageLoaded = (stats.barrageLoaded || 0) + 1;
+  if (!pl.bot) toast(pl, "BARRAGE LOADED", 2);
+  return false;
 }
 
 // ------------------------------------------------------------------ damage, crash, wreck, respawn
@@ -969,7 +1034,7 @@ function engineOut(h) {
   h.engineOut = true; h.outDmg = 0; h.hold = false; h.downAt = 0;
   setSmoke(h, true);
   stats.engineOuts = (stats.engineOuts || 0) + 1;
-  for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, s === h.seats[0] ? "ENGINE OUT: collective DOWN, flare low" : "ENGINE OUT - BRACE", 4);
+  for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, s === h.seats[0] ? "ENGINE OUT - COLLECTIVE DOWN" : "ENGINE OUT - BRACE", 4);
 }
 function startCrash(h) {
   if (h.landed) { explodeHeli(h); return; }
@@ -1018,14 +1083,14 @@ function explodeHeli(h, quiet) {
   h.engineOut = false; h.downAt = 0;
   if (H.LOSS_TICKETS) loseTicket(h.team, H.LOSS_TICKETS);
   if (killerSlot >= 0) {
-    kq.merit++; toast(kq, "Helicopter destroyed!", 3); reqEarn(kq, CONFIG.REQ.HELI, "heli");
+    kq.merit++; toast(kq, "HELICOPTER DESTROYED", 2.5); reqEarn(kq, CONFIG.REQ.HELI, "heli");
     feed(otherTeam(h.team), nameOf(killerSlot) + " shot down a " + h.M.label, "good", false);
     feed(h.team, "We lost a " + h.M.label + " to " + nameOf(killerSlot), "bad", false);
   } else feed(h.team, "Our " + h.M.label + " crashed", "bad", false);
 }
 function respawnHeli(h) {
   const H = CONFIG.HELI;
-  h.state = "parked"; h.landed = true; h.hp = h.maxHp; h.rockets = h.M.ROCKETS; h.rearmAcc = 0;
+  h.state = "parked"; h.landed = true; h.hp = h.maxHp; h.rockets = h.M.ROCKETS; h.rearmAcc = 0; h.brg = 0; h.brgAt = 0;
   h.msl = h.M.MSL ? h.M.MSL.COUNT | 0 : 0; h.mslAcc = 0; h.mslAt = 0; h.mslTgt = null; h.lockedAt = 0; h.mslInAt = 0; h.pgun = gunFresh();
   h.pos = v3(h.pad.pos.x, h.pad.pos.y, h.pad.pos.z); h.vel = v3(0, 0, 0); h.yaw = h.pad.yaw; h.pitch = 0; h.roll = 0; h.spin = 0;
   h.lastHitBy = -1; h.padT = 0; h.gun = gunFresh(); h.alt = 0; h.speed = 0;
@@ -1035,7 +1100,7 @@ function respawnHeli(h) {
   heliAudioOff(h); h.wantSpin = 0;               // (fix pass) a fresh airframe is silent: no shutdown whine on the pad after a round reset
   placeHeli(h, true);
   setAnim(h, true);
-  if (h.owner >= 0) toastSlot(h.owner, "A new " + h.M.label + " is on your pad", 4);
+  if (h.owner >= 0) toastSlot(h.owner, "NEW " + h.M.label + " ON PAD", 3);
 }
 // on one of the side's pads (the live one or a spare: overhaul 2 keeps the spare pads as landing spots)
 function onOwnPad(h) { for (const q of h.pads || [h.pad.pos]) if (dist2(h.pos, q) < CONFIG.HELI.PAD_RADIUS) return true; return false; }
@@ -1293,7 +1358,7 @@ function tickDowned(h) {
   const E = CONFIG.HELI.SIM.ENGINE;
   if (!h.downAt) {
     h.downAt = TNOW; stats.autoLandings = (stats.autoLandings || 0) + 1;
-    for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "AUTOROTATION LANDING - GET OUT (E)", 5);
+    for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "DOWN SAFE - E OUT", 5);
   }
   if (TNOW - h.downAt < (humansAboard(h) ? E.SCUTTLE : 3)) return;
   for (const s of h.seats) {
@@ -1346,11 +1411,15 @@ function tickHeliCore(h, dt) {
       // on the own pad: repair and re-arm
       if (onOwnPad(h) && !h.engineOut) {
         h.padT += dt;
-        if (h.padT >= H.REPAIR_TIME && h.hp < h.maxHp) { h.hp = h.maxHp; stats.padRepairs++; setSmoke(h, false); for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "Repaired", 2); }
-        if (h.rockets < h.M.ROCKETS) { h.rearmAcc += h.M.ROCKETS * dt / (h.M.REARM_TIME || H.REARM_TIME); if (h.rearmAcc >= 2) { h.rearmAcc -= 2; h.rockets = Math.min(h.M.ROCKETS, h.rockets + 2); stats.padRearms++; } }
+        if (h.padT >= H.REPAIR_TIME && h.hp < h.maxHp) { h.hp = h.maxHp; stats.padRepairs++; setSmoke(h, false); for (const s of h.seats) if (s.slot >= 0) toastSlot(s.slot, "REPAIRED", 2); }
+        // (overhaul 4) a barrage token held by the pilot: the pad loads the barrage in place of the rockets (barrageLoad); while one is
+        // on the rails the rockets are not re-armed. Rockets one at a time: ROCKETS in REARM_TIME s.
+        const brgLoading = barrageLoad(h);
+        if (!(h.brg > 0) && !brgLoading && h.rockets < h.M.ROCKETS) { h.rearmAcc += h.M.ROCKETS * dt / (h.M.REARM_TIME || H.REARM_TIME); if (h.rearmAcc >= 1) { h.rearmAcc -= 1; h.rockets = Math.min(h.M.ROCKETS, h.rockets + 1); stats.padRearms++; } }
         const MSc = mslCfg(h);
         if (MSc && h.msl < MSc.COUNT) { h.mslAcc += MSc.COUNT * dt / MSc.REARM_TIME; if (h.mslAcc >= 1) { h.mslAcc -= 1; h.msl = Math.min(MSc.COUNT, h.msl + 1); stats.mslRearms++; } }
-        h.warn = h.hp < h.maxHp ? "PAD: REPAIR " + Math.max(0, H.REPAIR_TIME - h.padT).toFixed(0) + " s" : h.rockets < h.M.ROCKETS ? "PAD: RE-ARMING " + h.rockets + "/" + h.M.ROCKETS
+        h.warn = h.hp < h.maxHp ? "PAD: REPAIR " + Math.max(0, H.REPAIR_TIME - h.padT).toFixed(0) + " s" : brgLoading ? "PAD: LOADING BARRAGE"
+               : !(h.brg > 0) && h.rockets < h.M.ROCKETS ? "PAD: RE-ARMING " + h.rockets + "/" + h.M.ROCKETS
                : MSc && h.msl < MSc.COUNT ? "PAD: MISSILES " + h.msl + "/" + MSc.COUNT : "";
         h.idleT = 0;
       } else {
@@ -1363,7 +1432,7 @@ function tickHeliCore(h, dt) {
         const waiting = !!op && r.alive && op.deployed && !op.heli && op.mount < 0 && dist2(r.pos, h.pad.pos) < H.PAD_RADIUS + 340 && dist2(r.pos, h.pos) > H.BOARD_RADIUS;
         if (humansAboard(h) === 0 && (h.owner < 0 || waiting) && !h.engineOut) {
           h.idleT += dt;
-          if (h.idleT >= (waiting ? H.FETCH : H.ABANDON)) { recallHeli(h); if (waiting) { stats.fetched++; toast(op, "Your " + h.M.label + " is back on the pad", 4); } return; }
+          if (h.idleT >= (waiting ? H.FETCH : H.ABANDON)) { recallHeli(h); if (waiting) { stats.fetched++; toast(op, h.M.label + " BACK ON PAD", 3); } return; }
         } else h.idleT = 0;
       }
       if (sim && inp.mode === "keys" && !h.warn && h.rotorSpeed >= 0.9 && h.coll > 0.05) h.warn = "COLLECTIVE " + Math.round(h.coll * 100) + " %   LIFT AT ~" + Math.round(100 * hoverColl(h)) + " %";
@@ -1464,7 +1533,7 @@ function tickHeliCore(h, dt) {
   placeHeli(h, false);
   placeRiders(h, false);
   // rockets; the pilot's own gun (chin gun with the gunner seat empty, the slick's nose gun)
-  if (inp.fire && inp.aim && h.M.ROCKETS) fireRockets(h, pawnOf(h.seats[0].slot), inp.aim, inp.spread, !!inp.fixed);
+  if (inp.fire && inp.aim && (h.M.ROCKETS || h.brg > 0)) fireRockets(h, pawnOf(h.seats[0].slot), inp.aim, inp.spread, !!inp.fixed);
   if (h.M.PILOT_GUN && h.seats[0].slot >= 0) tickPilotGun(h, inp, dt);
   // effects that follow the airframe
   if (h.smoking && h.tick % 2 === 0) { const sm = ent("mv_heli_smoke_" + h.tag); if (sm) { try { sm.Teleport({ position: v3(np.x, np.y, np.z + h.groundOff + 90) }); } catch (e) {} } }
@@ -1510,17 +1579,15 @@ function tickSeat(p, pawn, dt, pressed, held) {
   if (s.kind === "pilot") {
     const fireKey = (held & CSInputs.ATTACK) !== 0, altKey = (held & CSInputs.ATTACK2) !== 0, PG = h.M.PILOT_GUN;
     // MOUSE1 = rockets (gunships) or the nose gun (the slick); MOUSE2 = the chin gun (Apache, gunner seat empty)
-    // (overhaul 2: the Mi-8TV's A-12.7 nose gun is on MOUSE2, MOUSE1 being its rockets: PILOT_GUN.key "alt"). SHIFT + MOUSE1 = a missile
-    // (fix pass) the missiles own MOUSE1 only while armed (double-tap SHIFT) or with SHIFT held at a LOCK: see tickMissileSeat
-    const look0 = (held & CSInputs.WALK) !== 0;
-    mslArmTap(p, h, (pressed & CSInputs.WALK) !== 0);
-    const mslMode = !!mslCfg(h) && h.msl > 0 && (!!h.mslArmed || (look0 && h.mslSt === "lock" && TNOW - h.mslStAt < 0.1));
+    // (overhaul 2: the Mi-8TV's A-12.7 nose gun is on MOUSE2, MOUSE1 being its rockets: PILOT_GUN.key "alt")
+    // (overhaul 4) the missiles own MOUSE1 while the seeker shows LOCK (last tick's state, tickMissileSeat): a press fires one homing missile
+    const mslMode = !!mslCfg(h) && h.msl > 0 && h.mslSt === "lock" && TNOW - h.mslStAt < 0.1;
     const gunKey = PG === "chin" ? altKey : PG ? (PG.key === "alt" ? altKey : fireKey && !mslMode) : false;
     // F: cockpit <-> chase (only in the pilot seat: on foot F is the armory)
     if (pressed & CSInputs.LOOK_AT_WEAPON) {
       p.heliView = p.camKind === "cockpit" ? "chase" : "cockpit";
       setSeatCamera(p, pawn, h);
-      toast(p, p.camKind === "cockpit" ? "Cockpit view (F: chase)" : "Chase view (F: cockpit)", 2);
+      toast(p, p.camKind === "cockpit" ? "COCKPIT VIEW" : "CHASE VIEW", 1.5);
     }
     const fwd = ((held & CSInputs.FORWARD) ? 1 : 0) - ((held & CSInputs.BACK) ? 1 : 0), side = ((held & CSInputs.RIGHT) ? 1 : 0) - ((held & CSInputs.LEFT) ? 1 : 0);
     // SHIFT: free look (sim): the pedals hold the heading it had when SHIFT went down, the cyclic keeps its full rate. SHIFT with
@@ -1532,18 +1599,18 @@ function tickSeat(p, pawn, dt, pressed, held) {
     if (sim && (pressed & CSInputs.RELOAD) && !p.afk) {
       h.hold = !h.hold && !h.landed && !h.engineOut;
       if (h.hold) h.holdZ = h.pos.z;
-      toast(p, h.hold ? "HOVER HOLD (R: off, WASD takes over)" : h.landed ? "Hover hold: in the air only" : "Hover hold off", 2);
+      toast(p, h.hold ? "HOVER HOLD ON" : h.landed ? "HOVER HOLD: AIRBORNE ONLY" : "HOVER HOLD OFF", 1.5);
     }
-    if (h.hold && (fwd || side)) { h.hold = false; toast(p, "Hover hold off", 1.5); }
+    if (h.hold && (fwd || side)) { h.hold = false; toast(p, "HOVER HOLD OFF", 1.5); }
     const camPos = pilotCam(p, h, eye), aimPt = h.landed ? null : pilotAimPoint(p, h, eye);
     let rdir = null;
-    if (sim && h.M.ROCKETS && aimPt) {
+    if (sim && (h.M.ROCKETS || h.brg > 0) && aimPt) {
       rdir = rocketDir(h, aimPt);
       if (h.tick % H.SIGHT.CCIP_EVERY === 0 || !h.ccip) h.ccip = rocketCCIP(h, rdir);
     } else h.ccip = null;
     if (!p.afk) h.inp = { mode: "keys", fwd, side, coll: ((held & CSInputs.JUMP) ? 1 : 0) - ((held & CSInputs.DUCK) ? 1 : 0), fine,
-              yaw: h.lookYaw !== undefined ? h.lookYaw : eye.yaw, fire: fireKey && !mslMode && h.M.ROCKETS > 0,
-              aim: fireKey && !mslMode && h.M.ROCKETS && aimPt ? (rdir || pilotAim(p, h, eye)) : null, fixed: !!rdir, spread: 0,
+              yaw: h.lookYaw !== undefined ? h.lookYaw : eye.yaw, fire: fireKey && !mslMode && (h.M.ROCKETS > 0 || h.brg > 0),
+              aim: fireKey && !mslMode && (h.M.ROCKETS || h.brg > 0) && aimPt ? (rdir || pilotAim(p, h, eye)) : null, fixed: !!rdir, spread: 0,
               gun: gunKey, gunAt: aimPt };
     // an AFK pilot (no key, no look for AFK.TIME): the stick is let go so it does not fly on with the last keys held. It settles and
     // lets down; over the river it creeps to the bank first (a landing on water is a ditching). tickAfk takes him out once it is down.
@@ -1551,20 +1618,20 @@ function tickSeat(p, pawn, dt, pressed, held) {
     // a trigger that does nothing says why, now and then (playtest 1: "helicopters need weapons")
     if ((pressed & (CSInputs.ATTACK | CSInputs.ATTACK2)) && TNOW - p.gunNote > 4) {
       const why = mslMode && fireKey ? ""                                         // (the missile's own notes: tickMissileSeat)
-                : h.landed && (fireKey || gunKey) ? "Weapons fire in the air"
-                : fireKey && !h.M.ROCKETS && !(PG && PG !== "chin" && PG.key !== "alt") ? "No pilot gun: the door gunner fires"
-                : fireKey && h.M.ROCKETS && h.rockets < 2 ? "Rockets empty: re-arm on your pad"
-                : altKey && PG === "chin" && !pilotGun(h) ? "Your gunner has the chin gun" : "";
+                : h.landed && (fireKey || gunKey) ? "WEAPONS FIRE IN THE AIR"
+                : fireKey && !h.M.ROCKETS && !(PG && PG !== "chin" && PG.key !== "alt") ? "DOOR GUNNER FIRES"
+                : fireKey && h.M.ROCKETS && h.rockets < 1 && !(h.brg > 0) ? "ROCKETS EMPTY: PAD"
+                : altKey && PG === "chin" && !pilotGun(h) ? "GUNNER HAS CHIN GUN" : "";
       if (why) { p.gunNote = TNOW; toast(p, why, 3); }
     }
     easeCamera(p, h, dt);
     h.view = p.camKind === "cockpit" ? "cockpit" : "chase";
     if (pressed & CSInputs.USE) {
       if (h.landed) { leaveHeli(p, pawn, ""); return; }
-      toast(p, sim ? "Land first: CTRL lowers the collective" : "Land first: CTRL takes you down", 2);
+      toast(p, "LAND FIRST", 1.5);
     }
     pilotSight(p, h, eye, camPos);
-    tickMissileSeat(p, h, look, mslMode && (pressed & CSInputs.ATTACK) !== 0, camPos, eye, aimPt, look0);
+    tickMissileSeat(p, h, mslMode && (pressed & CSInputs.ATTACK) !== 0, camPos, eye, aimPt);
   } else {
     if (s.kind === "gunner") {
       if (pressed & CSInputs.RELOAD) gunReload(h.gun, h.M.GUN);

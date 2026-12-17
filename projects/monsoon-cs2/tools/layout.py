@@ -518,7 +518,11 @@ def firebase():
     return dict(
         centre=c, z=CT_Z,
         fdc=(c[0] - 40.0, c[1] + 60.0), fdc_yaw=90.0,                     # the FDC bunker (plotting table in its porch, opening north)
-        guns=[pol(c, 640.0, a) for a in (168.0, 213.0, 258.0)], pit_r=232.0,      # 12 Nov review: the battery swung west, clear of the rotor cylinder of pad 1
+        # overhaul 4 (OVERHAUL_4 3, playtest feedback "less cluttered"): TWO howitzers, 312 u clear between their pit walls (was three
+        # 640 u out, 45 deg apart: 8-26 u between walls). A search over the wire disc (pads' rotor cylinders, bunkers, tower, quad .50,
+        # fuel point, TOC, FDC, spawn ring, ammo point, the gate track and road, the wall) found no spot for a third pit with a 140-u
+        # walkway; these two keep 36 u or more from every other solid (scratch search, OVERHAUL_4 "Track A")
+        guns=[pol(c, 600.0, 177.0), pol(c, 620.0, 261.0)], pit_r=232.0,
         ammo=(c[0] + 220.0, c[1] + 40.0),
         pads=[pol(c, 680.0, a) for a in (-34.0, 23.5, 81.5)], pad_angles=[-34.0, 23.5, 81.5], pad_scale=0.72,
         pad_clear=363.0,                                                   # rotor radius 303 + 60: nothing taller than 24 u inside (tools/check_play.py check 4)
@@ -549,9 +553,11 @@ def camp():
     c = T_BASE
     return dict(
         centre=c, z=T_Z,
-        fdc=(c[0] - 110.0, c[1] + 170.0), fdc_yaw=-30.0,
-        rockets=[(c[0] + 360.0, c[1] + 60.0), (c[0] + 150.0, c[1] + 300.0),      # 12 Nov review: pit 1 moved out of pad 3's rotor cylinder
-                  (c[0] - 430.0, c[1] + 150.0), (c[0] - 120.0, c[1] - 280.0)], pit_r=105.0,
+        fdc=(c[0] - 174.0, c[1] + 163.0), fdc_yaw=-30.0,       # overhaul 4 fix pass: 64 u further from pit 2 (the hut stood 2 u past its berm toe)
+        # overhaul 4 (OVERHAUL_4 3): THREE launchers, at least 140 u clear between berms (was four, pits 1 and 2 57 u apart). No four
+        # spots on flat ground (slope < 7 deg) keep 140 u between berms and clear of the rotor cylinders, hooches, FDC hut, ammo point,
+        # spawn ring, AA pits, fires, tunnel portal and roads (scratch search, OVERHAUL_4 "Track A")
+        rockets=[(c[0] - 120.0, c[1] - 330.0), (c[0] + 240.0, c[1] + 210.0), (c[0] + 450.0, c[1] + 630.0)], pit_r=105.0,
         ammo=(c[0] - 330.0, c[1] - 60.0),
         aa=[(c[0] + 200.0, c[1] + 900.0), (c[0] + 820.0, c[1] - 420.0)],
         pads=[(c[0] - 870.0, c[1] - 430.0), (c[0] + 150.0, c[1] - 950.0), (c[0] + 985.0, c[1] + 174.0)],     # 12 Nov review: 1 and 3 off the karst talus (the ground rose 28 / 112 u inside their rotor cylinders)

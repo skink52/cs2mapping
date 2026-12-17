@@ -28,7 +28,7 @@ const rosterAt = new Array(64).fill(null);
 let lastTick = 0, perfAt = 0, perfTicks = 0, perfMs = 0, perfMax = 0, tickNo = 0;
 const clock = typeof performance !== "undefined" && performance && typeof performance.now === "function" ? () => performance.now() : () => Date.now();
 try { globalThis.__mvDebug = { VERSION, CONFIG, players, helis, guns, flags, game, stats, missions, flashes, shells, rockets, mounts, smokes,
-                               fn: { fireGun, setTarget, damageHeli, disableGun, callMission, feed, flagOpen, spawnChoices, velHold, simOn, applyClass, setKit, fireMissile, mslCfg, applySkin, skinList, uiClass } }; } catch (e) {}
+                               fn: { fireGun, setTarget, damageHeli, disableGun, callMission, feed, flagOpen, spawnChoices, velHold, simOn, applyClass, setKit, fireMissile, mslCfg, applySkin, skinList, uiClass, giveAid, reqAffordable } }; } catch (e) {}
 
 // forget what a player was sitting in without touching a pawn (death, respawn, disconnect, the slot changing hands)
 function dropSeats(p) {
@@ -36,7 +36,7 @@ function dropSeats(p) {
   if (p.heldGun) { p.heldLast = p.heldGun; p.heldLastAt = now(); }      // (a death drops it: OnWeaponDrop removes it from the world)
   p.heldGun = "";                               // (the dummy MG went with the pawn; integration: it was left set after a death aboard)
   if (p.mount >= 0) { const m = mounts[p.mount]; if (m && m.user === p.slot) m.user = -1; p.mount = -1; }
-  if (p.board) { const g = guns[p.team] && guns[p.team][p.crew]; if (g && g.aimer === p.slot) g.aimer = -1; p.board = false; }
+  if (p.board) { const g = guns[p.team] && guns[p.team][p.crew]; if (g && g.aimer === p.slot) { g.aimer = -1; if (g.fireBy === p.slot) g.fireBy = -1; } p.board = false; if (p.role !== "artillery") p.crew = -1; }   // (overhaul 4, track A: a human's crew index is only "at that sight")
   restoreCamera(p);
   dropCarry(p);
   p.holdKind = ""; p.holdT = 0; p.ropeUntil = 0;
@@ -61,6 +61,10 @@ function forgetPlayer(p) {
   endBotControl(p.slot);
   const hs = botTaken.get(p.slot); if (hs !== undefined) endBotControl(hs);
   leaveTeam(p, undefined);
+  // (overhaul 4 integration) his shells, rockets and missiles still in the air credit nobody: a newcomer in the same slot got the kill,
+  // the knocked-out gun and the defence they scored a second later (mock weapons: "a stranger in his slot got his points (25)")
+  for (const sh of shells) { if (sh.firer === p.slot) sh.firer = -1; if (sh.loader === p.slot) sh.loader = -1; if (sh.fo === p.slot) sh.fo = -1; }
+  for (const r of rockets) if (r.slot === p.slot) r.slot = -1;
   players.delete(p.slot);
 }
 function buildRoster() {
@@ -123,7 +127,8 @@ function resetRound(soft) {
     p.deployed = false; p.deployAt = TNOW + CONFIG.LOBBY_FIRST; p.waveFrom = 0; p.here = ""; p.msnSel = -1; p.board = false; p.mount = -1; p.protectUntil = 0;
     p.fired = 0; p.hits = 0; p.missions = 0; p.atReadyAt = 0; p.atGiveAt = 0; p.afk = false; p.afkAt = TNOW;
     p.rk = 0; p.caps = 0; p.defs = 0; p.rdeaths = 0; p.endShown = false; p.sightOn = false; p.bipod = false; p.bipodT = 0; p.lobbyAt = TNOW;
-    p.aidAt = -999; p.aidShown = -1; p.aidBotAt = 0;                       // (overhaul 2) a new round: the aid stations are ready again
+    p.aidAt = -999; p.aidPend = null; p.aidBotAt = 0;                      // (overhaul 2) a new round: the aid stations are ready again
+    p.brgTok = 0; p.brgStreak = 0; p.lastHit = null;                         // (overhaul 4 fix pass) a barrage is earned in the round it is fired
     reqNewRound(p);
     if (soft && pawn) { setTint(p, pawn, 255); let a = false; try { a = pawn.IsAlive(); } catch (e) {} if (a) toLobby(p, pawn); }
   }
@@ -133,7 +138,7 @@ function resetRound(soft) {
     for (const h of allHelis) { for (const s of h.seats) s.slot = -1; h.owner = -1; h.yieldTo = -1; h.ai = null; h.inp = null; setEngine(h, false); setDust(h, false); hideWreck(h); if (h.ent) respawnHeli(h); h.rotorSpeed = 0; }
     for (const team of TEAMS) {
       flashes[team].length = 0;
-      for (const g of guns[team]) { g.loaded = []; g.target = null; g.lay = "idle"; g.disabledUntil = 0; g.crew = []; g.aimer = -1; g.loader = -1; g.salvo = 0; g.impacts = []; g.ai = null; g.extraSigma = 0; g.yaw = g.yaw0; g.pitch = 0; g.cooldown = 0; }
+      for (const g of guns[team]) { g.loaded = []; g.target = null; g.lay = "idle"; g.disabledUntil = 0; g.crew = []; g.aimer = -1; g.loader = -1; g.salvo = 0; g.impacts = []; g.ai = null; g.extraSigma = 0; g.yaw = g.yaw0; g.pitch = 0; g.cooldown = 0; g.fireBy = -1; g.autoAt = 0; g.mission = -1; g.pick = team === T ? "rocket" : "he"; }
     }
     for (const m of mounts) m.user = -1;
     for (const f of flags) { f.owner = 0; f.prog = 0; f.capTeam = 0; f.contested = false; f.skin = -1; f.pose = -1; drawPole(f, true); }
@@ -202,13 +207,14 @@ function tickAfk(p, pawn, r, held) {
     if (k !== p.afkEye) { p.afkEye = k; p.afkAt = TNOW; }
     if (!p.heli) { if (!p.afkPos || dist2(r.pos, p.afkPos) > A.MOVE) { p.afkPos = r.pos; p.afkAt = TNOW; } }
   }
-  if (p.afkAt === TNOW) { if (p.afk) { p.afk = false; toast(p, "Welcome back", 2); } return; }
-  if (!p.afk && TNOW - p.afkAt >= A.TIME) { p.afk = true; stats.afk++; toast(p, "AFK: your seat goes back to the team", 6); }
+  if (p.afkAt === TNOW) { if (p.afk) { p.afk = false; toast(p, "WELCOME BACK", 2); } return; }
+  if (!p.afk && TNOW - p.afkAt >= A.TIME) { p.afk = true; stats.afk++; toast(p, "AFK: SEAT RELEASED", 4); }
   if (!p.afk) return;
   if (p.board) leaveBoard(p, pawn);
   if (p.mount >= 0) leaveMount(p, pawn);
   if (p.heli && p.heli.landed) leaveHeli(p, pawn, "");            // an AFK pilot's helicopter settles by itself first (no input)
   if (!p.heli && p.role !== "infantry") setRole(p, "infantry", p.team);
+  if (!p.heli && !p.bot && ownHeli(p)) leaveHeliRole(p);           // (overhaul 4, track A: an AFK PILOT keeps the class, not the airframe)
 }
 function lobby(p, pawn, team, pressed) {
   if (p.hidden || p.moveNone) { hidePawn(p, pawn, false); freeze(p, pawn, false); }      // nobody waits in the briefing room shrunk or frozen
@@ -261,6 +267,7 @@ function thinkPlayer(r, dt) {
   if (team !== T && team !== CT) return;
   if (p.team !== team) {
     if (p.team) { stats.teamSwitches++; leaveTeam(p, pawn); }
+    p.brgTok = 0; p.brgStreak = 0; p.lastHit = null;                         // (overhaul 4 fix pass) no barrage earned against the new side
     p.role = null; p.team = team; p.deployed = false; p.deployAt = TNOW + CONFIG.LOBBY_FIRST; p.waveFrom = 0; p.uniformDone = false; p.kit = "rifle"; p.spawnSel = "base";
     p.stockModel = "";                             // (fix pass) the other side's agent model is no longer this player's own (!uniform)
     // the class starts over on the new side (fix pass 16 Dec: cls, the pick and its free grant used to carry across the switch)
@@ -275,7 +282,8 @@ function thinkPlayer(r, dt) {
   if (!p.deployed) { lobby(p, pawn, team, pressed); return; }
   if (!p.bot) {
     if ((tickNo + p.slot) % 16 === 0) { drawObjective(p); drawFeed(p); }
-    if (p.hintAt && TNOW >= p.hintAt) { p.hintAt = 0; toast(p, "!help: commands   !controls: keys   MOUSE1 / 2 in the briefing: class", 6); }
+    // overhaul 4 (R2): the first deploy queues the first-time hints (once per mechanic per player per map, 70_hud hintOnce)
+    if (p.hintAt && TNOW >= p.hintAt) { p.hintAt = 0; if (typeof hintOnce === "function") { hintOnce(p, "mission"); hintOnce(p, "help"); } }
     if (p.protectUntil && ((held & CSInputs.ATTACK) || TNOW >= p.protectUntil)) p.protectUntil = 0;      // the deploy cover ends with the first shot
     tickAfk(p, pawn, r, held);
   }
@@ -300,22 +308,22 @@ function thinkPlayer(r, dt) {
   if (!prompt) {
     const m = mountNear(p, pos);
     if (m) {
-      if (!mountFree(m, p)) { const side = mountSide(m); prompt = m.team && m.team !== p.team ? "" : side && side !== p.team && m.flag ? m.K.name + ": hold " + m.flag.id.toUpperCase() + " " + m.flag.name.toUpperCase() + " to man it" : m.K.name + ": taken"; }
+      if (!mountFree(m, p)) { const side = mountSide(m); prompt = m.team && m.team !== p.team ? "" : side && side !== p.team && m.flag ? "HOLD " + m.flag.id.toUpperCase() + " FIRST" : "GUN TAKEN"; }
       else if (use) { takeMount(p, pawn, m); return; }
-      else prompt = "[E] Man the " + m.K.name;
+      else prompt = "E  MAN GUN";
     }
   }
   if (!prompt) {
     const b = boardable(p, pos);
     if (b) {
       if (use) { enterHeli(p, pawn, b.h, b.idx); return; }
-      prompt = "[E] Board the " + b.h.M.label + " (" + b.h.seats[b.idx].kind + ")";
+      const k = b.h.seats[b.idx].kind;                // (overhaul 4, R1: the seat in one word)
+      prompt = k === "pilot" ? "E  FLY" : k === "gunner" ? "E  GUNNER" : "E  RIDE";
     }
   }
   // the flag's aid station (overhaul 2): before the rack, which may stand on the same spot (the rack gets E back while the cooldown runs)
   const rack = p.role === "infantry" ? kitStationNear(p, pos) : null;
-  if (!prompt) { const ap = tickAid(p, pawn, pos, pressed, !!rack); if (ap) prompt = ap; }
-  if ((tickNo + p.slot) % CONFIG.AID.HUD_EVERY === 0) drawAid(p, pawn);
+  if (!prompt) { const ap = tickAid(p, pawn, pos, pressed, !!rack); if (ap) prompt = ap; } else aidSettle(p, pawn);
   drawReq(p);
   if (!prompt && p.role === "infantry") {
     const k = rack;
@@ -326,17 +334,18 @@ function thinkPlayer(r, dt) {
       else {
         const nx = nextKit(p, !!k.flag);
         if (use && nx) { setKit(p, pawn, nx, !!k.flag); return; }
-        prompt = nx ? "[E] Kit: " + CONFIG.KITS[p.kit].label + "  ->  " + CONFIG.KITS[nx].label : "Kit: " + CONFIG.KITS[p.kit].label;
+        // (overhaul 4, item 10: "F  ARMORY" only while an upgrade is affordable; otherwise the kit E gives)
+        prompt = CONFIG.REQ.ON && reqAffordable(p) ? "F  ARMORY" : nx ? "E  " + CONFIG.KITS[nx].label : "";
       }
     } else closeArmory(p);
   } else closeArmory(p);
   let holdText = "", holdFrac = 0;
-  if (p.holdKind === "repair") { holdText = "REPAIRING THE GUN"; holdFrac = p.holdT / CONFIG.ARTY.REPAIR_HOLD; }
+  if (p.holdKind === "repair") { holdText = "REPAIRING"; holdFrac = p.holdT / CONFIG.ARTY.REPAIR_HOLD; }
   if (!prompt && (!CONFIG.GAME.RTO_ONLY_ARTY || p.cls === "rto")) {
     const o = tickObserver(p, pawn, dt, held);
     if (o) { holdText = o; holdFrac = p.holdT / CONFIG.ARTY.MISSION.HOLD; }
   } else if (p.holdKind === "mission") { p.holdKind = ""; p.holdT = 0; }
-  else if (!prompt && (held & CSInputs.USE) && TNOW - (p.rtoToastAt || -99) > 8) { p.rtoToastAt = TNOW; stats.rtoDenied++; toast(p, "Only the RTO calls fire missions (MOUSE1 / 2 in the briefing: class)", 3); }
+  else if (!prompt && (held & CSInputs.USE) && TNOW - (p.rtoToastAt || -99) > 8) { p.rtoToastAt = TNOW; stats.rtoDenied++; toast(p, "ONLY THE RTO CALLS ARTILLERY", 3); }
   drawHold(p, holdText, holdFrac);
   if (tickNo >= p.statusAt) { p.statusAt = tickNo + CONFIG.HUDCFG.STATUS_EVERY; drawStatus(p, team); }
   if (!prompt && p.here) prompt = flagPrompt(p);
@@ -395,6 +404,10 @@ if (typeof Instance.OnPlayerActivate === "function") {
     const p = P(s);
     p.hudReady = true; if (!p.seenAt) p.seenAt = TNOW;
     hudReset(p); stats.hudActivates++;
+    // (overhaul 4 fix pass) the reset wiped "ROUND n", sent before any client was up at map start: a screen that comes up during the
+    // prep gets it for the rest of its ROUND_SECS (round 1 showed no ROUND card at all)
+    const left = (game.roundAnnAt || 0) + (CONFIG.HUDCFG.ROUND_SECS || 4) - TNOW;
+    if (game.phase === "prep" && !game.over && p.roundAnn !== game.round) { p.roundAnn = game.round; uiAnnounce(p, "ROUND " + game.round, scoreLine(), "round", Math.max(2.5, left)); }
   });
 }
 // A human (dead, spectating) takes over a bot of his side (bot_controllable): he plays the bot's pawn until it dies or the round ends.
@@ -435,7 +448,7 @@ if (typeof Instance.OnBotControl === "function") {
                                                // preference stays for his own next deploy)
       if (hp.role && hp.role !== "infantry") setRole(hp, "infantry", hp.team);
       hp.deployed = true; hp.deployedAt = TNOW; hp.first = false; hp.sane = false; hp.protectUntil = 0; hp.afk = false; hp.afkAt = TNOW; hp.afkPos = null;
-      toast(hp, "You took over a bot: infantry until it falls", 4);
+      toast(hp, "BOT TAKEN OVER", 3);
     }
   });
 }
@@ -465,6 +478,7 @@ Instance.OnPlayerKill(({ player, attacker, weapon }) => {
   }
   const a = enemyKill ? P(as) : undefined;
   if (vp && counted) reqKill(vp, a); else if (vp) vp.dmgBy.clear();
+  if (typeof heliStreak === "function") { try { heliStreak(a, vp); } catch (e) { logErr("heliStreak", e); } }      // (overhaul 4, heli track: the barrage streak)
   if (!a) return;
   a.kills++; a.merit++; a.rk++;
   if (counted) { let apos, vpos; try { apos = ap.GetAbsOrigin(); vpos = victim.GetAbsOrigin(); } catch (e) {} flagDefence(a, apos, vpos); }
@@ -516,9 +530,9 @@ function tickBipod(p, pawn, r) {
     const v = pawn.GetAbsVelocity(), w = pawn.GetActiveWeapon();
     ok = (pawn.IsDucked() || pawn.IsCrouched()) && Math.hypot(v.x, v.y) < B.SPEED && !!w && w.GetClassName() === CONFIG.KITS.mg.weapon[p.team];
   } catch (e) { ok = false; }
-  if (!ok) { p.bipodT = 0; if (p.bipod) { p.bipod = false; toast(p, "MG up", 1.2); } return; }
+  if (!ok) { p.bipodT = 0; if (p.bipod) { p.bipod = false; toast(p, "BIPOD UP", 1.2); } return; }
   p.bipodT += B.EVERY / 64;
-  if (!p.bipod && p.bipodT >= B.HOLD) { p.bipod = true; stats.bipods++; toast(p, "MG DEPLOYED: bipod down, +" + Math.round((B.DAMAGE - 1) * 100) + " % damage", 2.5); }
+  if (!p.bipod && p.bipodT >= B.HOLD) { p.bipod = true; stats.bipods++; toast(p, "BIPOD DOWN  +" + Math.round((B.DAMAGE - 1) * 100) + " %", 2.5); }
 }
 // a gunner's held dummy MG dropped (G, or by dying in the seat) is removed from the world (fix pass; 30_heli heldGunDropped)
 if (typeof Instance.OnWeaponDrop === "function") {
@@ -560,23 +574,24 @@ Instance.OnPlayerChat(({ player, text }) => {
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
   if (cmd === "infantry" || cmd === "artillery" || cmd === "arty" || cmd === "air" || cmd === "pilot") {
     const role = cmd === "infantry" ? "infantry" : cmd === "air" || cmd === "pilot" ? "air" : "artillery";
-    p.pref = role; roleCard(p, role);
+    // overhaul 4: no roles for humans. !air / !pilot = !class pilot, !infantry = !class rifleman, !artillery points at the guns
+    p.pref = "";
     if (onTeam && points) requestRole(p, role);
   }
   else if (cmd === "rifle" || cmd === "mg" || cmd === "at" || cmd === "marksman" || cmd === "m14" || cmd === "sks" || cmd === "carbine" || cmd === "shotgun" || cmd === "sniper") {
     if (!onTeam) return;
     if (cmd === "m14" || cmd === "sks") cmd = "marksman";
-    if (p.role !== "infantry") { toast(p, "Kits are for the infantry (!infantry)", 3); return; }
-    if (!kitOpen(p, cmd)) { const id = kitUnlockId(cmd); toast(p, CONFIG.KITS[cmd].label + " is an upgrade: !armory " + id + " (" + CONFIG.UNLOCKS[id].cost + " REQ, you have " + p.rq + ")", 4); return; }
+    if (p.role !== "infantry" || isPilot(p)) { toast(p, "PILOTS CARRY A PISTOL", 3); return; }      // (overhaul 4: a PILOT changes class first)
+    if (!kitOpen(p, cmd)) { const id = kitUnlockId(cmd); toast(p, CONFIG.KITS[cmd].label + ": " + CONFIG.UNLOCKS[id].cost + " POINTS, !armory", 3); return; }
     if (alive && p.deployed && !kitStationNear(p, pawn.GetAbsOrigin())) {
-      if (kitAllowed(p, cmd, false)) { p.kitNext = cmd === p.kit ? "" : cmd; toast(p, CONFIG.KITS[cmd].label + " at your next deploy (now, at an arms rack)", 4); }
-      else { stats.kitDenied++; toast(p, CONFIG.KITS[cmd].label + ": all issued (" + kitLimit(p.team, cmd) + " per team)", 3); }
+      if (kitAllowed(p, cmd, false)) { p.kitNext = cmd === p.kit ? "" : cmd; toast(p, CONFIG.KITS[cmd].label + ": NEXT DEPLOY OR RACK", 3); }
+      else { stats.kitDenied++; toast(p, CONFIG.KITS[cmd].label + ": ALL ISSUED", 3); }
     } else setKit(p, alive ? pawn : undefined, cmd, false);
   }
   else if (cmd === "swap") {
     if (p.heli && alive) {                          // next free seat in the helicopter (gunner <-> rider)
       const h = p.heli, cur = p.seat;
-      if (h.seats[cur].kind === "pilot") { toast(p, "The pilot stays at the controls", 2); return; }
+      if (h.seats[cur].kind === "pilot") { toast(p, "PILOT STAYS SEATED", 2); return; }
       for (let k = 1; k < h.seats.length; k++) {
         const i = (cur + k) % h.seats.length;
         if (i === 0 || h.seats[i].slot >= 0) continue;
@@ -586,21 +601,21 @@ Instance.OnPlayerChat(({ player, text }) => {
         if (h.seats[i].kind === "gunner") { if (!p.heldGun && CONFIG.HELI.GUNNER_HELD && CONFIG.HELI.GUNNER_HELD !== "off") giveHeldGun(p, pawn); }
         else { stripHeldGun(p, pawn); uiSight(p, null); hClass(p, "mv_gun", "show", false); }
         try { pawn.Teleport({ position: seatPos(h, i) }); if (h.seats[i].kind === "gunner") pawn.SetEyeAngles({ pitch: 10, yaw: h.yaw + h.M.GUN.yaw, roll: 0 }); } catch (e) {}
-        toast(p, "Moved to the " + h.seats[i].kind + " seat", 2); return;
+        toast(p, h.seats[i].kind.toUpperCase() + " SEAT", 2); return;
       }
-      toast(p, "No other seat is free", 2);
+      toast(p, "NO FREE SEAT", 2);
     } else if (alive && p.deployed && p.role === "infantry") {
       const k = kitStationNear(p, pawn.GetAbsOrigin()), nx = k ? nextKit(p, !!k.flag) : "";
-      if (nx) setKit(p, pawn, nx, !!k.flag); else toast(p, "!swap: next kit at an arms rack, or the next seat in a helicopter", 3);
+      if (nx) setKit(p, pawn, nx, !!k.flag); else toast(p, "!swap: RACK OR SEAT", 3);
     }
   }
   else if (cmd === "spawn") {
     const w = words[1] || "";
     const f = flagById(w);
-    if (w === "base") { p.spawnSel = "base"; toast(p, "Next deploy: the base", 3); }
-    else if (w === "heli" || w === "helicopter") { p.spawnSel = "heli"; toast(p, "Next deploy: aboard a waiting helicopter (the base if none waits)", 4); }
-    else if (f) { p.spawnSel = f.id; toast(p, f.owner === p.team ? "Next deploy: " + f.id.toUpperCase() + " " + f.name : f.id.toUpperCase() + " " + f.name + " is not ours: the base until it is", 3); }
-    else toast(p, "!spawn a | b | c | d | e | base | heli", 3);
+    if (w === "base") { p.spawnSel = "base"; toast(p, "DEPLOY: BASE", 2.5); }
+    else if (w === "heli" || w === "helicopter") { p.spawnSel = "heli"; toast(p, "DEPLOY: HELICOPTER", 2.5); }
+    else if (f) { p.spawnSel = f.id; toast(p, f.owner === p.team ? "DEPLOY: " + f.id.toUpperCase() + " " + f.name.toUpperCase() : f.id.toUpperCase() + " NOT OURS: BASE", 3); }
+    else toast(p, "!spawn A-E, BASE, HELI", 3);
   }
   else if (cmd === "pos") {
     // his own screen (overhaul 1: it was a server-wide chat line); chat only when his HUD is not up
@@ -615,20 +630,20 @@ Instance.OnPlayerChat(({ player, text }) => {
     const c = w === "mg" ? "support" : w === "radio" || w === "radioman" ? "rto" : w;
     // overhaul 2: the answers are the class popup (bottom centre), not long toasts that were cut off
     if (!CONFIG.GAME.CLASSES[c]) { classListPopup(p); return; }
-    if (p.role !== "infantry") { toast(p, "Classes are for the infantry (!infantry)", 3); return; }
+    if (p.role !== "infantry") { toast(p, "NO CLASS FOR PILOTS", 3); return; }
     if (p.cls === c && p.clsPick) { classCard(p, c, "You are " + classOf(c).label + " already"); return; }
     if (!classFree(p, c)) { stats.kitDenied++; classListPopup(p, classOf(c).label + " IS FULL (" + classLimit(p.team, c) + ")"); return; }
-    p.cls = c; p.clsPick = true; p.kitNext = classOf(c).kit === p.kit ? "" : classOf(c).kit; stats.classPicks++;
+    changeClass(p, c);       // (overhaul 4, track A: a PILOT aboard keeps the class until his next deploy)
     classCard(p, c, p.deployed ? "At your next deploy" : "");
   }
   else if (cmd === "uniform") {
     p.noUniform = !p.noUniform;
-    if (p.noUniform) { if (alive && p.stockModel && pawn.GetTeamNumber() === p.team) { try { pawn.SetModel(p.stockModel); } catch (e) {} } toast(p, "Your own agent model (!uniform puts the uniform back on)", 4); }
-    else { p.uniformDone = false; p.uniformAt = TNOW; toast(p, "Uniform on", 3); }
+    if (p.noUniform) { if (alive && p.stockModel && pawn.GetTeamNumber() === p.team) { try { pawn.SetModel(p.stockModel); } catch (e) {} } toast(p, "UNIFORM OFF", 2.5); }
+    else { p.uniformDone = false; p.uniformAt = TNOW; toast(p, "UNIFORM ON", 2.5); }
   }
   else if (cmd === "bots") {
     const n = parseInt(words[1], 10);
-    if (!CONFIG.BOTS_CHAT) { toast(p, "!bots is switched off on this server", 3); return; }
+    if (!CONFIG.BOTS_CHAT) { toast(p, "!bots IS OFF HERE", 3); return; }
     if (!Number.isFinite(n) || n < 0) { toast(p, "!bots <0-" + CONFIG.BOT_QUOTA_MAX + ">", 3); return; }
     const q = Math.min(CONFIG.BOT_QUOTA_MAX, n);
     // review 3: anyone could set the quota, and "!bots 0" kicked every bot (and with them the AI pilots and crews) on everyone else.
@@ -649,12 +664,12 @@ Instance.OnPlayerChat(({ player, text }) => {
     say("[mv] bots: " + (q ? "quota " + q : "off") + " (" + (yes > 1 ? "vote, " + yes + " for" : "set by " + nameOf(s)) + ")");
   }
   else if (cmd === "roles") {
-    const cnt = (r) => teamCount(p.team, (q) => q.role === r);
+    // (overhaul 4: no roles; the guns are walk-up for everyone, PILOT is a class: !class pilot or !air)
+    const cnt = (c) => teamCount(p.team, (q) => q.cls === c && !q.afk);
     const tm = onTeam ? p.team : CT;
-    info(p, "COMBAT ROLES", ["INFANTRY (" + cnt("infantry") + ")  -  !infantry   !class <name>",
-      "ARTILLERY (" + cnt("artillery") + "/" + ((guns[tm] || []).length * CONFIG.ROLES.ARTY_CREW) + ")  -  !artillery",
-      "AIRCREW (" + cnt("air") + "/" + (helis[tm] || []).length + ")  -  !air", "!spawn a-e | base | heli    !swap    !pos    !uniform",
-      "!bots <n>  -  bots fill the empty roles when few humans play"], "!help lists every command. A role's command shows its orders.");
+    info(p, "CLASSES", ["PILOTS " + cnt("pilot") + "/" + classLimit(tm, "pilot") + ": !class pilot OR !air",
+      "GUNS: ANYONE, E AT THE GUN", "HELICOPTER: E TO RIDE OR GUN", "!class <name>   !spawn a-e | base | heli",
+      "!bots <n>: VOTE BOTS"], "!help: EVERY COMMAND");
   }
   // playtest 1: "!help doesn't work". It showed the roles card only, and only on the custom HUD; a player whose HUD was not up saw
   // nothing at all. Now !help / !commands list every command on the HUD card AND in chat (paced, at most once per HELP_GAP s each).
@@ -663,9 +678,9 @@ Instance.OnPlayerChat(({ player, text }) => {
   // batch G: the armory. "!armory" = the card (and the list in chat), "!armory <name>" / "!buy <name>" requisitions from anywhere:
   // a primary is issued at a rack or the next deploy, as a kit asked for in the field
   else if (cmd === "armory" || cmd === "armoury" || cmd === "buy" || cmd === "req" || cmd === "upgrades") {
-    if (!onTeam) { toast(p, "Join a side first", 2); return; }
+    if (!onTeam) { toast(p, "JOIN A SIDE FIRST", 2); return; }
     const w = words[1] || "";
-    if (cmd === "req" && !w) { toast(p, "REQ " + p.rq + "  -  kills, assists and captures earn it; !armory spends it", 4); return; }
+    if (cmd === "req" && !w) { toast(p, p.rq + " ARMORY POINTS", 3); return; }
     const atRack = !alive || !p.deployed || !!kitStationNear(p, pawn.GetAbsOrigin());
     if (w) { const id = unlockOf(w); if (id) reqBuy(p, id, pawn, atRack); else toast(p, "!armory " + CONFIG.UNLOCK_ORDER.join(" | "), 4); return; }
     drawArmory(p, false); armoryChat(p);                  // (the list goes to chat only when his HUD is not up)
@@ -678,21 +693,22 @@ Instance.OnPlayerChat(({ player, text }) => {
     if (!p.hudOff) { p.hudDirty = true; p.hud.clear(); }
     sayLater("[mv] " + nameOf(p.slot) + ": " + (p.hudOff ? "HUD off - help and captures come to chat (!hud turns it back on)" : "HUD back on"));
   }
-  else if (cmd) toast(p, "Unknown command: !help lists them", 3);
+  else if (cmd) toast(p, "UNKNOWN COMMAND: !help", 3);
 });
 // every chat command, in pages of five lines. The popup's lines are about 34 characters of 19 px Stratum2 (docs/FIX_PT1_S.md); chat
 // gets the long form (legacy CHAT.HELP)
+// (overhaul 4: no roles; everyone fires the guns, PILOT is a class; "REQ" is called armory points)
 const HELP_PAGES = [
-  ["!infantry  !artillery  !air: role", "Briefing: MOUSE1 / 2 picks class", "Briefing: R picks the deploy point", "!class rifleman|assault|support..", "!spawn a-e | base | heli"],
-  ["!armory: upgrades for REQ", "!req: your points", "!rifle !mg !at !marksman: kit", "!swap: helicopter seat or kit", "!controls: keys for your seat"],
-  ["Hold 3 of 5 flags: they bleed", "Bridge and Temple need 2 men", "Dead men deploy in waves", "!roles  !pos  !uniform  !nohud", "!bots <n>: vote the bot count"],
+  ["!class rifleman | pilot | ..", "BRIEFING: MOUSE1 / 2 CLASS", "BRIEFING: R DEPLOY POINT", "!spawn a-e | base | heli", "!controls: KEYS HERE"],
+  ["!armory: UPGRADES FOR POINTS", "!rifle !mg !at !marksman: KIT", "!swap: SEAT OR KIT", "E AT A GUN: FIRE ARTILLERY", "HOLD E ON GROUND: CALL IT"],
+  ["HOLD 3 OF 5 FLAGS: THEY BLEED", "BRIDGE, TEMPLE: 2 MEN", "FLAG CRATE: NEW MEDI-SHOT", "!pos  !uniform  !nohud", "!bots <n>: VOTE BOTS"],
 ];
 const HELP_CHAT = [
-  "!infantry  !artillery  !air  -  choose a role (now at the base, else at your next deploy)",
-  "!rifle  !mg  !at  !marksman  -  infantry kit     !spawn a-e | base | heli  -  where you deploy",
-  "!armory  -  upgrades for REQ (kills, assists, captures): !armory sniper | carbine | shotgun | grenades;  !req  -  your points",
-  "!swap  -  next helicopter seat, or the next kit at an arms rack",
-  "!controls  -  the keys for the seat or gun you are on     !roles  -  who plays what",
+  "!class rifleman | assault | support | sniper | rto | at | pilot  -  your class (pilots fly: E on a helicopter)",
+  "!rifle  !mg  !at  !marksman  -  kit     !spawn a-e | base | heli  -  where you deploy",
+  "!armory  -  upgrades for points (kills, assists, captures): !armory sniper | carbine | shotgun | grenades;  !req  -  your points",
+  "!swap  -  next helicopter seat, or the next kit at an arms rack     E at a gun: aim and fire it; hold E on far ground: fire mission",
+  "!controls  -  the keys for the seat or gun you are on     !roles  -  pilots and how to man the guns",
   "!pos  -  your position     !uniform  -  uniform on / off     !bots <n>  -  vote the bot count     !nohud  -  no HUD on screen? everything to chat",
 ];
 const HELP_GAP = 20;
@@ -711,18 +727,18 @@ function helpCard(p, page) {
   // his HUD is not up: one short line, at most every HELP_FALLBACK_GAP s (chat is server-wide)
   if (!hudReady(p) && TNOW - p.helpChatAt >= CONFIG.GAME.HELP_FALLBACK_GAP) {
     p.helpChatAt = TNOW;
-    sayLater("[mv] " + nameOf(p.slot) + ": !infantry !artillery !air  !class  !spawn a-e  !armory  !controls  (the card shows once your HUD is up)");
+    sayLater("[mv] " + nameOf(p.slot) + ": !class  !spawn a-e  !armory  !controls  (the card shows once your HUD is up)");
   }
 }
 // the keys for what the player is doing now (helicopter seat, emplaced gun, battery, on foot)
 function controlsCard(p, pawn) {
   const h = p.heli, s = h ? h.seats[p.seat] : null;
-  let title = "INFANTRY", lines = ["Stand at a flag pole to take it", "E at a rack or held crate: kit", "Hold E on far ground: fire mission",
-    "E: board a helicopter or man a gun", "Flag aid crate: a medi-shot"];
+  let title = "ON FOOT", lines = ["STAND AT A FLAG: TAKE IT", "E AT A RACK: KIT   F: ARMORY", "HOLD E ON GROUND: ARTILLERY",
+    "E: HELICOPTER, GUN, MG", "FLAG CRATE: NEW MEDI-SHOT"];
   if (s) { title = h.M.label + " " + s.kind.toUpperCase(); lines = seatHelp(h, s.kind); }
-  else if (p.mount >= 0) { const m = mounts[p.mount]; title = m ? m.K.name : "MACHINE GUN"; lines = ["MOUSE1 fires, the mouse aims", "R: new belt", "Long bursts overheat", "E lets go of the gun", ""]; }
-  else if (p.role === "artillery") { title = "BATTERY"; lines = ["E at the rack: take a round", "E at the gun: load it", "E at the board: WASD aims", "MOUSE1 locks, SPACE fires", "Hold E on a hit gun: repair"]; }
-  uiHelp(p, title, lines, "!help: the chat commands", 12);
+  else if (p.mount >= 0) { const m = mounts[p.mount]; title = m ? m.K.name : "MACHINE GUN"; lines = ["MOUSE1 FIRES, MOUSE AIMS", "R: NEW BELT", "LONG BURSTS OVERHEAT", "E: LET GO", ""]; }
+  else if (p.board || p.role === "artillery") { title = "GUN SIGHT"; lines = ["WASD AIMS   R: NEXT MARK", "MOUSE1: LAY AND FIRE", p.team === T ? "E: LEAVE" : "MOUSE2: HE / SMOKE   E: LEAVE", "GUN LOADS ITSELF WHEN MANNED", p.team === T ? "E CRATES, E RAIL: FASTER" : "E RACK, E BREECH: FASTER"]; }
+  uiHelp(p, title, lines, "!help: CHAT COMMANDS", 12);
 }
 // a helicopter seat's controls, five card lines (also !controls)
 // (overhaul 1: the helicopter track's heliKeyHelp, which knows the sim keys; the old card stays as the fallback)
@@ -738,14 +754,15 @@ function seatHelp(h, kind) {
 // the on-foot prompt in a flag's circle, with DoD's words: how many men count (x2), how many it needs, who blocks it
 function flagPrompt(p) {
   const f = flagById(p.here); if (!f) return "";
-  const nm = f.id.toUpperCase() + " " + f.name.toUpperCase(), pc = Math.round(clampN(f.prog, 0, 1) * 100);
-  if (game.phase !== "battle") return nm + (game.over ? ": THE ROUND IS OVER" : ": THE ASSAULT HAS NOT BEGUN");
+  const nm = f.id.toUpperCase(), pc = Math.round(clampN(f.prog, 0, 1) * 100);
+  // (overhaul 4, R2: a status line in the prompt slot, at most four words and the numbers; fix pass: the letter only, the strip names the flag)
+  if (game.phase !== "battle") return game.over ? "ROUND OVER" : nm + " LOCKED";
   const mine = f.n[p.team] || 0, needN = flagNeed(f, p.team), x = Math.min(CONFIG.CONQUEST.CAPTURE_MAX, mine);
-  if (f.contested) return f.owner === p.team ? "DEFENDING " + nm + ": CLEAR THEM OUT" : f.owner ? "BLOCKED " + nm + ": CLEAR THE DEFENDERS" : nm + " CONTESTED";
+  if (f.contested) return f.owner === p.team ? "DEFENDING " + nm : f.owner ? "BLOCKED: CLEAR " + nm : nm + " CONTESTED";
   if (f.owner === p.team) return f.capTeam && f.capTeam !== p.team && f.prog > 0 ? "DEFENDING " + nm + " " + pc + "%" : "HOLDING " + nm;
-  if (mine < needN) return nm + " NEEDS " + needN + " MEN  (" + mine + "/" + needN + ")";
-  if (f.capTeam === p.team) return "CAPTURING " + nm + " " + pc + "%" + (x > 1 ? "  x" + x : "");
-  return f.prog > 0 ? "CLEARING " + nm + " " + pc + "%" + (x > 1 ? "  x" + x : "") : "CAPTURING " + nm;
+  if (mine < needN) return nm + " NEEDS " + needN + " MEN";
+  if (f.capTeam === p.team) return "CAPTURING " + pc + "%" + (x > 1 ? "  x" + x : "");
+  return f.prog > 0 ? "CLEARING " + pc + "%" + (x > 1 ? "  x" + x : "") : "CAPTURING " + nm;
 }
 // the script was edited and reloaded in the tools: carry the match over (tickets, clock, flag owners) and start thinking again.
 // Seats are not carried: every pawn is put back on its feet (sanitise) and deploys again.

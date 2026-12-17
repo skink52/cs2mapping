@@ -28,7 +28,7 @@ function loadFlags() {
   loadAid();
 }
 // ------------------------------------------------------------------ aid stations (overhaul 2, playtest feedback 7; CONFIG.AID in 05_cfg_game2.js)
-// One per flag, for the side holding it: a medi-shot every AID.COOLDOWN s per player, one free for each capturer, pilots deploy with one.
+// One per flag, for the side holding it: a medi-shot refill every AID.COOLDOWN s per player; everyone deploys with one (overhaul 4).
 // Where: LAYOUT.aid[letter].pos (the world-geo export of the mv_aid_<letter> prop, contract), else the flag's arms rack. (The entity is
 // not looked up by name: its position is in the export, and a station must never depend on one more name lookup.)
 function aidItem() { return (CONFIG.AID && CONFIG.AID.ITEM) || "weapon_healthshot"; }
@@ -58,37 +58,60 @@ function aidNear(p, pos) {
   for (const f of flags) if (f.aid && f.owner === p.team && (at(f.aid.pos) || at(f.aid.prompt))) return f;
   return null;
 }
-// a medi-shot into p's hands (not a second one: CS2 would stack it). why: "station" starts the cooldown; "capture" and "pilot" do not
-function giveAid(p, pawn, why) {
-  if (!pawn || aidHeld(pawn)) return false;
-  give(pawn, aidItem(), false);
-  if (!aidHeld(pawn)) return false;
-  if (why === "station") p.aidAt = TNOW;
+// ---- overhaul 4 (docs/OVERHAUL_4.md item 11): every soldier deploys with one medi-shot (equip, 20_players.js); a held flag's crate
+// refills it. A message is shown only once the medi-shot is really in the player's inventory (FindWeapon after the give). If the give
+// is not seen at once (the engine may create the item a tick later, or the server refuses the class), it is checked again after
+// AID.VERIFY s (aidSettle) and given once more at most; nothing is ever claimed that was not seen. The mv-1.0.1 complaint ("it says med
+// kit earned but the player gets no med kit") matches the green "MEDI-SHOT READY" pill, which meant "a crate would give you one", and
+// the pilot's deploy banner, which said "+ MEDI-SHOT" without checking: both are gone.
+// p.aidPend = { why, at, tries, f }: a give not yet confirmed. why: "station" (starts the cooldown, toast, crate sound), "deploy" (silent).
+function aidAlive(pawn) { try { return !!pawn && pawn.IsAlive(); } catch (e) { return false; } }
+function aidConfirm(p, why, f) {
+  p.aidPend = null;
+  if (why === "station") { p.aidAt = TNOW; if (!p.bot) { toast(p, "+ MEDI-SHOT", 2.5); if (f && CONFIG.AID.SND) fire(CONFIG.AID.SND + f.id, "StartSound"); } }
   stats.aidGiven = (stats.aidGiven || 0) + 1; const by = stats.aidBy || (stats.aidBy = {}); by[why] = (by[why] || 0) + 1;
-  return true;
 }
-// a human on foot (infantry or a pilot out of his helicopter) at a station takes a medi-shot by walking up to it (no key: the station
-// may stand at the flag's arms rack, whose E cycles the kits; E or F there would fight the rack and the armory). Returns the prompt
-// ("" = none: nothing near, or a rack in reach, which keeps the prompt line)
+// true when the medi-shot is in his hands now (confirmed); false when he holds one already, is dead, or the give is pending
+// fresh (fix pass): called by equip right after DestroyWeapons, where the old medi-shot may still be found this tick: it is given
+// regardless and always checked again by aidSettle (never confirmed on what may be the item being removed). Bots: no pending give
+// (aidSettle runs on the human on-foot path only).
+function giveAid(p, pawn, why, f, fresh) {
+  if (!aidAlive(pawn) || (!fresh && aidHeld(pawn))) return false;
+  give(pawn, aidItem(), false);
+  if (!fresh && aidHeld(pawn)) { aidConfirm(p, why, f); return true; }
+  if (p.bot) { if (aidHeld(pawn)) aidConfirm(p, why, f); return false; }
+  p.aidPend = { why, at: TNOW, tries: 1, f: f || null }; stats.aidPending = (stats.aidPending || 0) + 1;
+  return false;
+}
+// a give that was not seen at once: confirmed (and announced) when the item shows up, given once more, else dropped without a word
+function aidSettle(p, pawn) {
+  const q = p.aidPend; if (!q || TNOW < q.at + ((CONFIG.AID && CONFIG.AID.VERIFY) || 0.3)) return;
+  if (!aidAlive(pawn)) { p.aidPend = null; stats.aidLost = (stats.aidLost || 0) + 1; return; }
+  if (aidHeld(pawn)) { aidConfirm(p, q.why, q.f); return; }           // (fix pass: before the age test: a seat held 10 s is not a loss)
+  if (TNOW - q.at > 10) { p.aidPend = null; stats.aidLost = (stats.aidLost || 0) + 1; return; }
+  if (p.stowed) return;
+  if (q.tries < 2) { q.tries++; q.at = TNOW; give(pawn, aidItem(), false); if (aidHeld(pawn)) aidConfirm(p, q.why, q.f); return; }
+  p.aidPend = null; stats.aidLost = (stats.aidLost || 0) + 1;
+  if (q.why === "station") p.aidAt = TNOW;          // (a crate the server keeps refusing is not asked again every tick)
+}
+// a human on foot at a held flag's crate with no medi-shot gets one by walking up (no key: the crate may stand at the flag's arms rack,
+// whose E and F are the kits and the armory). Returns the prompt: "MEDI-SHOT 42 S" only while he stands there with none and the
+// cooldown runs; "" otherwise (holding one: nothing to say; the medi-shots on the crate's lid say what it is)
 function tickAid(p, pawn, pos, pressed, rackNear) {
   const A = CONFIG.AID; if (!A || !A.ON) return "";
+  aidSettle(p, pawn);
+  // the first time his medi-shot is used up while his side holds a crate: one hint where the next one comes from (R2, once per map)
+  if ((tickNo + p.slot) % 16 === 0 && typeof hintOnce === "function") {
+    const has = aidHeld(pawn);
+    if (p.aidHad && !has && !p.aidPend && flags.some((q) => q.aid && q.owner === p.team)) hintOnce(p, "aid");
+    p.aidHad = has;
+  }
   const f = aidNear(p, pos);
-  if (!f) return "";
-  if (aidHeld(pawn)) return rackNear ? "" : "AID STATION: you carry a medi-shot";
+  if (!f || p.aidPend || aidHeld(pawn)) return "";
   const left = aidLeft(p);
-  if (left > 0) return rackNear ? "" : "AID STATION: next medi-shot in " + Math.ceil(left) + " s";
-  if (giveAid(p, pawn, "station")) toast(p, "MEDI-SHOT from the " + f.id.toUpperCase() + " aid station: select it, MOUSE1 heals (next in " + A.COOLDOWN + " s)", 4);
+  if (left > 0) return rackNear ? "" : "MEDI-SHOT " + Math.ceil(left) + " S";
+  giveAid(p, pawn, "station", f);
   return "";
-}
-// the AID indicator (hud track aidState, when the build has it): seconds to the next medi-shot, 0 = ready. Sent on a change only.
-// (fix pass) -1 hides the pill: the player already carries a medi-shot (a station refuses a second), or his side holds no flag with a station
-function drawAid(p, pawn) {
-  if (p.bot || !CONFIG.AID || !CONFIG.AID.ON) return;
-  let s = Math.ceil(aidLeft(p));
-  if ((pawn && aidHeld(pawn)) || !flags.some((f) => f.aid && f.owner === p.team)) s = -1;
-  if (p.aidShown === s) return;
-  p.aidShown = s;
-  uiAid(p, s);
 }
 // bots: CS2 bots are not walked to the crate, so a hurt bot standing in a flag circle his side holds (with a station) is healed there
 function botAid(p, pawn) {
@@ -150,7 +173,10 @@ function startGame() {
   feedLines.length = 0;
   Console.ServerCommand("mp_ignore_round_win_conditions 1");
   try { GameRules.SetRoundRemainingTime(C.ROUND_SECONDS + prep + 15); } catch (e) {}
-  uiAnnounce(null, "ROUND " + game.round, scoreLine(), "round", prep);
+  // overhaul 4 (item 1): "ROUND n" for ROUND_SECS, not the whole prep: the briefing card's countdown carries the prep, and the centre
+  // band is free again before the deploy ("ASSAULT BEGINS")
+  uiAnnounce(null, "ROUND " + game.round, scoreLine(), "round", Math.min(prep, CONFIG.HUDCFG.ROUND_SECS || 4));
+  game.roundAnnAt = TNOW; for (const q of players.values()) if (!q.bot && hudReady(q)) q.roundAnn = game.round;    // (fix pass: 90_main OnPlayerActivate)
   sting("mv.round_prep");
 }
 // prep -> battle: the shared moment. Everyone waiting for the round deploys at once (their deployAt is the end of prep).
@@ -159,7 +185,7 @@ function beginBattle() {
   for (const q of players.values()) {
     if (q.bot) continue;
     const t = q.team === T || q.team === CT ? q.team : 0;
-    uiAnnounce(q, "ASSAULT BEGINS", t ? "Take and hold 3 of the 5 flags: " + TEAM_NAME[otherTeam(t)] + " bleeds tickets" : "Take and hold 3 of the 5 flags", "round", 5);
+    uiAnnounce(q, "ASSAULT BEGINS", "HOLD 3 FLAGS: " + (t ? TEAM_NAME[otherTeam(t)] + " BLEEDS" : "THEY BLEED"), "round", 4);
   }
   // the two calls one after the other, not on top of each other (fix pass 16 Dec: the emitters are heard map-wide by everyone and the US
   // bugle and the PAVN horn are in different keys); the side that called first alternates each round
@@ -217,7 +243,7 @@ function captureFlag(f, team) {
   for (const q of players.values()) {
     if (q.bot) continue;
     if (q.team === team) uiAnnounce(q, nm + (to ? " CAPTURED" : " NEUTRALISED"), held, "cap_" + tag);
-    else if (prev && q.team === prev) uiAnnounce(q, nm + " LOST", TEAM_NAME[team] + (to ? " took the " : " neutralised the ") + f.name.toLowerCase() + "   " + held, "lost_" + tagOf(prev));
+    else if (prev && q.team === prev) uiAnnounce(q, nm + " LOST", held, "lost_" + tagOf(prev));
     else if (q.team === T || q.team === CT) uiAnnounce(q, TEAM_NAME[team] + " TOOK " + nm, held, "warn");
     else uiAnnounce(q, TEAM_NAME[team] + " TOOK " + nm, held, "cap_" + tag);
   }
@@ -230,8 +256,7 @@ function captureFlag(f, team) {
     if (p.team !== team || p.here !== f.id) continue;
     if (!p.bot) p.merit++;
     p.caps++; reqEarn(p, CONFIG.REQ.CAPTURE, "capture");
-    // a medi-shot for each capturer (overhaul 2): the flag's aid station is theirs now
-    if (to && CONFIG.AID && CONFIG.AID.ON && CONFIG.AID.CAPTURE) { const pw = pawnOf(p.slot); let up = false; try { up = !!pw && pw.IsAlive(); } catch (e) {} if (up && giveAid(p, pw, "capture") && !p.bot) toast(p, "MEDI-SHOT for the capture", 3); }
+    // (overhaul 4: no capture gift: everyone deploys with a medi-shot, and the flag's crate is theirs now)
   }
   log(TEAM_NAME[team] + (to ? " took " : " neutralised ") + label);
 }
@@ -248,7 +273,7 @@ function flagDefence(a, apos, vpos) {
     if (f.owner !== a.team) continue;
     if ((apos && dist2(apos, f.pos) < R) || (vpos && dist2(vpos, f.pos) < R)) {
       a.defs++; reqEarn(a, CONFIG.GAME.DEFEND_REQ, "defend"); stats.defends++;
-      if (!a.bot) toast(a, "Defended " + f.id.toUpperCase() + " " + f.name.toUpperCase(), 2);
+      if (!a.bot) toast(a, "DEFENDED " + f.id.toUpperCase() + " " + f.name.toUpperCase(), 2);
       return true;
     }
   }
@@ -275,7 +300,7 @@ function tickFlags(dt) {
       if (!r.bot && r.p.hereWas !== f.id && game.phase === "battle" && !game.over && TNOW - (r.p.zoneToastAt || -99) > 6) {
         r.p.zoneToastAt = TNOW; stats.zoneToasts = (stats.zoneToasts || 0) + 1;
         const nd = flagNeed(f, r.team);
-        toast(r.p, "IN THE ZONE: " + f.id.toUpperCase() + " " + f.name.toUpperCase() + (f.owner === r.team ? "" : nd > 1 ? "  (" + nd + " men take it)" : ""), 2);
+        toast(r.p, f.id.toUpperCase() + " " + f.name.toUpperCase() + (f.owner === r.team ? "" : nd > 1 ? ": " + nd + " MEN" : ""), 2);
       }
       if (!f.seen && !r.bot) { f.seen = true; log("flag " + f.id.toUpperCase() + ": first human in the circle (slot " + r.slot + ", " + Math.round(dist2(r.pos, f.pos)) + " u from the pole)"); }
       break;
@@ -302,7 +327,7 @@ function tickFlags(dt) {
         if (f.owner && TNOW - f.underAt > CONFIG.FEED.UNDER_ATTACK) {
           f.underAt = TNOW;
           feed(f.owner, f.id.toUpperCase() + " " + f.name.toUpperCase() + " is under attack", "bad", false);
-          announceTeam(f.owner, f.name.toUpperCase() + " UNDER ATTACK", TEAM_NAME[team] + " men at the flag", "warn", 3);
+          announceTeam(f.owner, f.name.toUpperCase() + " UNDER ATTACK", TEAM_NAME[team] + " AT THE FLAG", "warn", 3);
         }
         if (f.prog >= 1) captureFlag(f, team);
       }
@@ -328,8 +353,8 @@ function loseTicket(team, n) {
   const G = CONFIG.GAME;
   if (!game.warned[team] && game.tickets[team] > 0 && game.tickets[team] <= G.LAST_TICKETS) {
     game.warned[team] = true;
-    announceTeam(team, "LAST " + G.LAST_TICKETS + " TICKETS", "Take flags back or lose the valley", "warn", 5);
-    announceTeam(otherTeam(team), TEAM_NAME[team] + " IS ON ITS LAST TICKETS", "Hold the flags: finish them", "info", 5);
+    announceTeam(team, "LAST " + G.LAST_TICKETS + " TICKETS", "TAKE FLAGS BACK", "warn", 5);
+    announceTeam(otherTeam(team), TEAM_NAME[team] + " NEARLY BEATEN", "HOLD THE FLAGS", "info", 5);
     sting("mv.last_tickets");
   }
 }
@@ -353,8 +378,8 @@ function tickTickets(dt) {
     game.bleedWas[team] = game.bleeding[team];
     const holder = otherTeam(team), n = game.held[holder];
     if (game.bleeding[team]) {
-      announceTeam(team, "WE ARE BLEEDING TICKETS", TEAM_NAME[holder] + " holds " + n + " flags: take one back", "warn", 4);
-      announceTeam(holder, TEAM_NAME[team] + " IS BLEEDING", "We hold " + n + " flags: keep them", "info", 4);
+      announceTeam(team, "WE ARE BLEEDING", TEAM_NAME[holder] + " HOLDS " + n + " FLAGS", "warn", 4);
+      announceTeam(holder, TEAM_NAME[team] + " IS BLEEDING", "WE HOLD " + n + " FLAGS", "info", 4);
     } else feed(team, "The bleed has stopped", "good", false);
   }
   const left = C.ROUND_SECONDS - (TNOW - game.start);

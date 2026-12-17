@@ -200,6 +200,22 @@ parked pawns too. Nothing new in the engine, only in the script.
 
 ### 3.3 Artillery
 
+**Overhaul 4 (17 Dec 2026, Playtest 5: "it seems you plot for all", walls that look jumpable but are not).** The guns are no
+longer a role. Any soldier walks up to a gun and presses E: he sits at **that gun's sight** (a top-down map; WASD moves the reticle,
+WALK for fine steps, R jumps through the fire-mission marks, MOUSE1 lays the gun and fires as soon as it is laid, E leaves; CT:
+MOUSE2 swaps HE / SMOKE, HE inside 900 u goes as Beehive by itself). Each gun keeps its own target; there is no shared plotting
+table any more (the FDC table is set dressing). While someone sits at a gun it loads itself (T: a rocket every 3 s up to 4; CT: a
+shell every 5 s); a second soldier carrying a round from the ready rack (E) to the breech (E) loads it at once. Missions come from
+forward observers (anyone holding E on open ground, 3.1); MOUSE1 near a mark snaps to it and credits the observer. A knocked-out
+gun is repaired by anyone holding E on it. The HUD says as little as possible: a 4-word prompt at the gun, four fields on the sight
+(state, round, range, missions waiting), one first-time hint. Bots: the AI director still sends a bot crew to an empty gun on a thin
+server; the bot leaves when a soldier sits at it. Classes now differ only in kit, plus PILOT (the one class that flies: E on a
+helicopter puts a PILOT in the pilot seat, anyone else in a gunner / rider seat).
+Pits (overhaul 4): CT two howitzers (was three) in one-course sandbag rings (27 u, under the 54-u jump, no invisible clip) with a
+front and a back opening, the ready rack inside the pit; T three launchers (was four) in 26-u earth berms with no clip, the crates
+inside. Three CT pits with a clear 140-u walkway between them do not fit inside the wire, nor four T pits on the camp's flat ground (docs/OVERHAUL_4.md).
+The rest of this section is the original design (pre overhaul 4), kept for the numbers.
+
 CT: three 105 mm howitzers (M102) in sandbag pits around the firebase FDC. T: four 122 mm single-rail rocket launchers in
 jungle pits around a camp FDC hooch. Crew of up to 2 per gun (gunner + loader); one person can run a gun alone at half
 the rate. 6 / 8 artillery seats per team.

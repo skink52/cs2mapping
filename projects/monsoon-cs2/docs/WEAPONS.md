@@ -50,14 +50,16 @@ Class commands `!rifle` `!mg` `!at` `!marksman` (also E at an arms rack). Limits
 **Overhaul 2:** pilots (role `air`) carry a better side arm instead of the era pistol, so a downed pilot stands a chance (playtest
 feedback): US **Five-SeveN** (`weapon_fiveseven`), PAVN **Tec-9** (`weapon_tec9`), stock models and stats (`CONFIG.PILOT_PISTOL`,
 `05_cfg_game2.js`; no era remodel, an anachronism asked for by name). Everyone may carry one **medi-shot** (`weapon_healthshot`): from the
-aid crate at a flag his side holds (one every 60 s), one per capture, pilots deploy with one. It is kept through seats like the grenades.
+aid crate at a flag his side holds (one every 60 s). Overhaul 4: everyone deploys with one and the crate refills it; no capture gift. It is kept through seats like the grenades.
 
 The marksman kit was the scoped SVD / M21 (flag crates only); scoped rifles are now earned (below) and the starting marksman carries
 the iron-sighted service rifle of the period, at any rack.
 
 ## Earned upgrades (requisition)
 
-Requisition points (**REQ**) are earned in the fight and shown on the HUD (`mv_req`, under the status box). Spending is optional.
+Requisition points (**REQ**, "armory points" on screen) are earned in the fight. Overhaul 4: they are not on the HUD; the armory card
+title shows them, a rack prompts "F  ARMORY" only while an upgrade is affordable, and a toast "UPGRADE READY - F AT RACK" comes once per
+upgrade per round. `!req` prints the count. Spending is optional.
 
 | Earned for | REQ |
 |---|---|

@@ -47,7 +47,8 @@ OK_PAIR = [('sandbag', 'sandbag'), ('truss_span', ''), ('psp_pad', ''), ('camo_n
 def expected(n_mounts):
     T = 'info_teleport_destination'; D = 'prop_dynamic'; I = 'info_target'; Sn = 'point_soundevent'; Fx = 'info_particle_system'
     e = {'mv_script': 'point_script', 'mv_hud': 'custom_hud_layout', 'mv_params': 'info_map_parameters', 'mv_ambience': Sn}
-    for tg, K in (('ct', 3), ('t', 4)):
+    # (overhaul 4: the battery counts come from the layout: 2 CT howitzers, 3 T launchers since the pit rework)
+    for tg, K in (('ct', len(L.firebase()['guns'])), ('t', len(L.camp()['rockets']))):
         for i in range(1, 17): e['mv_spawn_%s_%d' % (tg, i)] = T
         e['mv_kit_' + tg] = I; e['mv_board_' + tg] = I
         for i in range(1, 4):
@@ -57,13 +58,14 @@ def expected(n_mounts):
         for i in range(1, K + 1):
             e['mv_gun_%s_%d' % (tg, i)] = D; e['mv_tube_%s_%d' % (tg, i)] = D; e['mv_rack_%s_%d' % (tg, i)] = I
             e['mv_boardseat_%s_%d' % (tg, i)] = T; e['mv_gun_snd_%s_%d' % (tg, i)] = Sn; e['mv_gun_fx_%s_%d' % (tg, i)] = Fx
+            e['mv_gunseat_%s_%d' % (tg, i)] = T                     # overhaul 4: the sight seat at each gun
     for i in range(1, 4): e['mv_rotor_t_%d' % i] = D; e['mv_tail_t_%d' % i] = D
     for i in range(1, len(L.TUNNEL_PORTALS) + 1): e['mv_tunnel_%d' % i] = T            # overhaul 2: 6 (the village gallery, the CT sap)
     import mv_entities as _EN
     for tg in ('ct', 't'):                                         # overhaul 2: the helicopter sound emitters, one set a side (mv_entities.HELI_SND)
         for role in _EN.HELI_SND: e['mv_heli_%s_snd_%s' % (tg, role)] = Sn
     for l in 'abcde': e['mv_aid_' + l] = D; e['mv_aid_%s_use' % l] = I     # overhaul 2: aid stations
-    for i in range(1, 5): e['mv_round_t_%d' % i] = D
+    for i in range(1, len(L.camp()['rockets']) + 1): e['mv_round_t_%d' % i] = D
     for l in 'abcde':
         e['mv_flag_' + l] = I; e['mv_flagpole_' + l] = D; e['mv_kit_' + l] = I; e['mv_flag_snd_' + l] = Sn
         for i in range(1, 9): e['mv_flagspawn_%s_%d' % (l, i)] = T
@@ -202,6 +204,14 @@ def main(path, plot=None, box=None, budget_only=False):
         if len(tp) and r['name'].startswith('mv_tunnel'):       # on the entrance shaft (39 deg): any floor within 24 u is under the hull
             zs += [float(v) for v in tf[np.hypot(tp[:, 0] - x, tp[:, 1] - y) < 24.0]] or [float(tf[int(np.hypot(tp[:, 0] - x, tp[:, 1] - y).argmin())])]
         on = any(-3.0 <= feet - zc <= 14.0 for zc in zs)
+        # (overhaul 4 integration) the T sight seat stands inside the launcher's bounds box (x +-60.4, y -37..69), which is larger than
+        # its collision, and the pit leaves no room outside the box (a hull at gun-local (-88, 4) touches the berm, so mv_entities.stand
+        # moves the seat in to about (-70, 19)). Its real collision is tested with a player hull by check_play 10 (gun seats included
+        # since, 0 touching): listed, not failed
+        if hit is not None and r['name'].startswith('mv_gunseat_t_') and short(hit['model']) == 'rocket_tripod':
+            print('    (listed) %s in the rocket_tripod bounds box: hull clearance is check_play 10' % r['name']); hit = None
+            if not any(-3.0 <= feet - zc <= 14.0 for zc in zs): bad_sp.append((r['name'], 'feet %.0f, surfaces %s' % (feet, [round(v) for v in zs])))
+            continue
         if hit is not None: bad_sp.append((r['name'], 'inside ' + short(hit['model'])))
         elif not on: bad_sp.append((r['name'], 'feet %.0f, surfaces %s' % (feet, [round(v) for v in zs])))
     print('4 spawns: %d points, %d bad' % (len(sp), len(bad_sp)))

@@ -2,7 +2,7 @@
 // battery, five flags, tickets. cs_script only, no plugins. Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-1.0.1 (17 Dec 2026, overhaul 3 + fix pass: banyan LODs, fitted hulls, solo AI Apache only when a bot flies it)";
+const VERSION = "mv-1.1 (17 Dec 2026, overhaul 4 + fix pass: walk-up guns, PILOT seat rule, 4-rocket pods, barrage, short HUD)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
@@ -22,12 +22,10 @@ const CONFIG = {
   // calls only once it is ready: OnPlayerActivate, or READY s after the script first saw it (a listen-server host can miss the event).
   HUDRUN: { BACKOFF: 1, BACKOFF_MAX: 8, READY: 4 },
 
-  // ---- roles
+  // ---- roles. Overhaul 4: every human is "infantry" (classes differ in kit only; PILOT is a class: 03_cfg_game.js CLASSES). The
+  // artillery and air roles remain for the AI director's bots only; the role draws (ARTY_CHANCE, AIR_*) went with the human roles.
   ROLES: {
-    ARTY_CHANCE: 0.18,                   // chance a human with no preference is drawn into a battery seat (if one is free)
-    AIR_CHANCE: 0.08, AIR_MERIT: 0.03, AIR_MERIT_MAX: 5, AIR_FIRST: 0.06,   // air slot draw on respawn: base + merit + never flown
-    ROTATE_CHANCE: 0.04,                 // on respawn, chance a no-preference artillery player goes back to the infantry
-    ARTY_CREW: 2,                        // seats per gun
+    ARTY_CREW: 2,                        // AI crew bots per gun (the director seats one)
   },
 
   // ---- infantry kits (DESIGN 3.1, docs/WEAPONS.md). Weapon classes are stock CS2 entries; era stats and the remodelled models come
@@ -111,12 +109,18 @@ const CONFIG = {
     LAND_TILT: 8, LAND_SPEED: 140, CRASH_BASE: 15, CRASH_DIV: 12, CRASH_KILL: 60,
     HIT_BASE: 5, HIT_DIV: 12, ROTOR_DAMAGE: 12, ROTOR_COOLDOWN: 0.5, ROTOR_MIN_ALT: 40, BODY_UP: 70, BODY_AHEAD: 140,
     SPINDOWN: 2.5, SPIN_RATE: 300, GRAVITY: 600, CRASH_CREDIT: 10, CRASH_BLAST: 300, CRASH_BLAST_DAMAGE: 80,
-    PAD_RADIUS: 260, REPAIR_TIME: 8, REARM_TIME: 40,        // on the own pad: full health after REPAIR_TIME, all rockets after REARM_TIME
+    PAD_RADIUS: 260, REPAIR_TIME: 8, REARM_TIME: 20,        // on the own pad: full health after REPAIR_TIME, all rockets after REARM_TIME (overhaul 4: 4 in 20 s)
     BOARD_RADIUS: 300, BOARD_ALT: 90, ROPE_ALT: 450, ROPE_SPEED: 300, ROPE_DROP: 60, ROPE_FALL: 260, ROPE_SAFE: 3,
     BOUNDS: { HARD: 600, AHEAD: 1.5, HOME_SPEED: 500 },     // soft box = LAYOUT.map.air; HARD beyond it destroys
     CAM: { BACK: 420, UP: 110, BACK_FAST: 560, TAU: 0.5, MIN_STEP: 6, EVERY: 2 / 64, RETURN: 0.3 },
-    ROCKET: { SPEED: 2600, GRAVITY: 120, BLAST: 300, DAMAGE: 150, HELI: 90, PAIR_INTERVAL: 0.6, LIFE: 6,
-              GIMBAL_YAW: 8, GIMBAL_UP: 6, GIMBAL_DOWN: 35, GUN_DISABLE: 260 },
+    // overhaul 4 (skink52: "too overpowered ... 4 rockets / base reload ... L, R, L, R ... difficult to use as anti infantry"): single
+    // rockets every INTERVAL s, pods alternating; a small warhead (BLAST / DAMAGE, the blast() falloff from the chest) that does not kill a
+    // man on a near miss; DIRECT = the hit on a man the rocket's path passes through (the 44 u chest sphere); HELI / GUN_DISABLE stay strong.
+    // (mv-1.0.1: pairs every 0.6 s, BLAST 300, DAMAGE 150, GUN_DISABLE 260; the barrage reward keeps those numbers: CONFIG.HELI.BARRAGE)
+    // fix pass: DIRECT_R = the two body spheres (hips, chest) a rocket must pass through for DIRECT; SPREAD_MIN (rad) = the least
+    // dispersion of a pod rocket (a human pilot fired at 0.008: 1 rocket killed a man standing still at 1500 u about half the time)
+    ROCKET: { SPEED: 2600, GRAVITY: 120, BLAST: 120, DAMAGE: 110, DIRECT: 150, DIRECT_R: 20, SPREAD_MIN: 0.028, HELI: 90, INTERVAL: 0.35, LIFE: 6,
+              GIMBAL_YAW: 8, GIMBAL_UP: 6, GIMBAL_DOWN: 35, GUN_DISABLE: 200 },
     HIT_RADIUS: 150, HIT_UP: 80,                            // sphere used for hitscan / projectile hits on a helicopter
     TRACER_EVERY: 2, TRACER_SPEED: 9000, SOUND_EVERY: 2, IMPACT_EVERY: 0.18,     // IMPACT_EVERY: s between dirt puffs where a gun's rounds land
     ROTOR_RPM: 1100,                                        // degrees per second of the Hip rotor props at full speed
@@ -140,7 +144,7 @@ const CONFIG = {
       SEATS: [{ kind: "pilot", off: [58.6, 0, 68.5] }, { kind: "gunner", off: [109.3, 0, 50.9] },
               { kind: "rider", off: [-4.6, 79.3, 80.2] }, { kind: "rider", off: [-4.6, -79.3, 80.2] }],
       EXIT: [[40, 150, 0], [40, -150, 0], [-60, 170, 0], [-60, -170, 0]],
-      ROCKETS: 12, REARM_TIME: 50, PODS: [[27.1, 63.6, 59.6], [27.1, -63.6, 59.6], [27, 95, 60], [27, -95, 60]],
+      ROCKETS: 4, REARM_TIME: 20, PODS: [[27.1, 63.6, 59.6], [27.1, -63.6, 59.6], [27, 95, 60], [27, -95, 60]],
       GUN: { name: "M230 30 MM", muzzle: [153, 0, 27.2], cam: [118, 0, 74], yaw: 0, cone: 110, up: 15, down: 60,
              interval: 0.1, damage: 24, heli: 2.5, range: 5200, spread: 0.012, overheat: 6, cool: 4, belt: 120, reload: 5 },
     },
@@ -164,7 +168,7 @@ const CONFIG = {
       SEATS: [{ kind: "pilot", off: [176, 22, 56] }, { kind: "gunner", off: [119, 30, 46] },
               { kind: "rider", off: [62, 22, 46] }, { kind: "rider", off: [62, -22, 46] }],
       EXIT: [[119, 175, 0], [180, 175, 0], [60, 175, 0], [0, 175, 0]],
-      ROCKETS: 40, REARM_TIME: 30, PODS: [[57, 104, 35], [57, -104, 35], [57, 124, 35], [57, -124, 35], [57, 83, 35], [57, -83, 35]],
+      ROCKETS: 4, REARM_TIME: 20, PODS: [[57, 104, 35], [57, -104, 35], [57, 124, 35], [57, -124, 35], [57, 83, 35], [57, -83, 35]],
       GUN: { name: "PK DOOR GUN", muzzle: [119.5, 74, 61.5], cam: [119, 44, 78], yaw: 90, cone: 60, up: 25, down: 60,
              interval: 0.09, damage: 32, heli: 2, range: 4800, spread: 0.014, overheat: 8, cool: 4, belt: 200, reload: 4 },
     },
@@ -174,17 +178,23 @@ const CONFIG = {
 
   // ---- artillery (DESIGN 3.3)
   ARTY: {
-    GUNS: { 2: 4, 3: 3 }, MAX_LOAD: { 2: 4, 3: 1 }, SHELLS: { 2: ["rocket"], 3: ["he", "smoke", "beehive"] },
+    GUNS: { 2: 3, 3: 2 }, MAX_LOAD: { 2: 4, 3: 1 }, SHELLS: { 2: ["rocket"], 3: ["he", "smoke", "beehive"] },
     SHELL_NAME: { he: "HE", smoke: "WP SMOKE", beehive: "BEEHIVE", rocket: "HE ROCKET" },
     SIGMA: { 2: [70, 0.035], 3: [30, 0.02] },             // spread sigma = a + b x range
     FLIGHT_BASE: 2.4, FLIGHT_PER_UNIT: 1 / 1700, WHISTLE: 2.0, FALL_TIME: 1.2, FALL_HEIGHT: 2600,
     HE_RADIUS: 360, HE_DAMAGE: 190, COVER: 0.5, HELI_RADIUS: 260, HELI_DAMAGE: 70, FRIENDLY_SPLASH: false,
     SMOKE_TIME: 25, SMOKE_RADIUS: 200,
-    BEEHIVE: { RANGE: 900, CONE: 25, DAMAGE: 60, HELI: 30 },
+    BEEHIVE: { RANGE: 900, CONE: 25, DAMAGE: 60, HELI: 30, AUTO: true },   // AUTO (overhaul 4): HE fired inside RANGE goes as beehive
     SALVO_INTERVAL: 0.8, COOLDOWN: 1.5,
     LAY_MIN: 0.5, LAY_MAX: 3, LAY_RATE: 40,              // seconds = angle change / LAY_RATE, clamped
     ELEV_MIN: 12, ELEV_MAX: 62, RANGE_MAX: 13000, RECOIL: 26, RECOIL_TIME: 0.7,
-    BREECH_RADIUS: 110, CARRY_SPEED: 0.75, RUN_SPEED: 250, SOLO_RELOAD: 4.0,   // a lone crew waits SOLO_RELOAD after firing (half rate)
+    BREECH_RADIUS: 110, CARRY_SPEED: 0.75, RUN_SPEED: 250, RACK_NEAR: 40,     // RACK_NEAR (fix pass): the crates' E reach while nobody else is at the sight
+    // overhaul 4: a manned gun loads itself, one round per AUTO_LOAD s (T launcher 4 s a rocket up to MAX_LOAD 4, CT howitzer 5 s a
+    // shell); a second soldier's hand load (rack -> breech) is instant. SEAT_OFF = the sight seat in the gun's frame [forward, left, up]
+    // when the map has no mv_gunseat_<tg>_<k> (beside the breech, outside the carriage's trail)
+    // (overhaul 4 fix pass, review 4: T 3 s put about twice the HE of the CT battery on target; sim_balance bots, 4 seed sets x 40:
+    // T 3 s 55-63 %, 4 s 60 / 33 / 48 / 57 % (mean 50), 4.5 s 45 / 28 / 50 / 48 %, 6 s 38 %: 4 s)
+    AUTO_LOAD: { 2: 4, 3: 5 }, SEAT_OFF: { 2: [-88, 4, 0], 3: [-40, 95, 0] },      // SEAT_OFF = tools/mv_entities.py GUNSEAT_OFF
     DISABLE_RADIUS: 260, DISABLE_TIME: 40, REPAIR_HOLD: 6, DISABLE_PUFF: 4, REPAIR_GRACE: 15,   // GRACE: a gun just back in action can't be silenced again
     FLASH_DELAY: 3, FLASH_TIME: 12, FLASH_MAX: 4,
     MISSION: { HOLD: 1.2, MIN_DIST: 400, MAX_DIST: 9000, TIME: 45, PER_TEAM: 5, ASSIST_RADIUS: 320, ASSIST_TIME: 15, LOCK_RADIUS: 200 },
@@ -234,7 +244,7 @@ const CONFIG = {
     // team plan for the infantry bots' deploy points (85_ai teamPlan, review 3): weight per flag = what it is worth x exp(-distance
     // from the side's nearest deploy point / REACH); a deploying bot is sent where the plan is shortest (weight share x bots - bots sent)
     PLAN: { EVERY: 1.0, DEFEND: 3, GARRISON: 0, NEUTRAL: 1.5, ATTACK: 1.0, REACH: 3000, PUSH: 3, BLEED_PUSH: 4, FLOOR: 0.05, HUB: 0, HUB_EXP: 3, PACE: 2, PACE_MIN: 0.5, PACE_MAX: 2, SAFE: 1150, SAFE_FRIEND: 0, SAFE_BLED: 1150, SAFE_CROWD: 400 },
-    CREW_LOAD: 11, CREW_THINK: 2.0, CREW_EXTRA_SIGMA: 30, CLUSTER_MIN: 2, CLUSTER_RADIUS: 320, CLUSTER_FLAG: 900, MARK_AGE: 6,
+    CREW_RAIL: 2, CREW_THINK: 2.0, CREW_EXTRA_SIGMA: 30, CLUSTER_MIN: 2, CLUSTER_RADIUS: 320, CLUSTER_FLAG: 900, MARK_AGE: 6,
   },
 
   // ---- ambience: cosmetic bursts far from every player

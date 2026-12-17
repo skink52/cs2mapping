@@ -151,6 +151,7 @@ let scriptHurting = 0;
 // a real kill from the script (killfeed, score): let through the damage guard by p.scripted
 function scriptKill(victim, attackerPawn, src) {
   const vp = players.get(slotOfPawn(victim));
+  markHeliHit(victim, src);
   const was = dmgSrc; dmgSrc = src || was || "crash";
   if (vp) vp.scripted = true;
   scriptHurting++;
@@ -162,8 +163,15 @@ function scriptKill(victim, attackerPawn, src) {
   if (vp) vp.scripted = false;
   dmgSrc = was;
 }
+// (overhaul 4 fix pass) the last helicopter-weapon hit on a player, kept on his record: heliStreak reads it when OnPlayerKill does not run
+// inside TakeDamage (dmgSrc is only set for the length of the call, and the order of CS2's player_death dispatch is not confirmed)
+function markHeliHit(victim, src) {
+  if (src !== "heligun" && src !== "helirocket" && src !== "helimissile" && src !== "helibarrage") return;
+  const vp = players.get(slotOfPawn(victim)); if (vp) vp.lastHit = { src, at: TNOW };
+}
 function hurt(victim, damage, attackerPawn, types, src) {
   if (!(damage >= 1)) return;
+  markHeliHit(victim, src);
   const was = dmgSrc; if (src) dmgSrc = src;
   scriptHurting++;
   try { victim.TakeDamage({ damage, damageTypes: types || CSDamageTypes.BULLET, attacker: attackerPawn || undefined, inflictor: attackerPawn || undefined }); } catch (e) {}
@@ -268,7 +276,7 @@ function toast(p, text, secs) {
   if (!p || p.bot) return;
   hText(p, "mv_toast_text", text);
   if (hudRec(p, "mv_toast_text").t !== String(text === undefined || text === null ? "" : text)) return;
-  p.toastUntil = TNOW + (secs || 3);
+  p.toastUntil = TNOW + (secs || CONFIG.HUDCFG.TOAST_SECS || 2.5);
 }
 // the event feed (flag taken, helicopter down, gun silenced): the newest line on top, each for FEED.TIME seconds.
 // team = who reads it (0 = everyone); tone "good" / "bad" / "" as that reader sees it. Without the feed panels (HUD additions,
@@ -317,8 +325,6 @@ function uiHas(name) {
   // @ts-ignore (overhaul 2 hud API)
   if (name === "classPopup") return typeof classPopup === "function";
   // @ts-ignore
-  if (name === "aidState") return typeof aidState === "function";
-  // @ts-ignore
   if (name === "missileState") return typeof missileState === "function";
   return false;
 }
@@ -354,12 +360,7 @@ function uiClass(p, title, lines, footer, secs) {
   }
   uiHelp(p, title, lines.slice(0, 5), footer, s);
 }
-// the aid station indicator (overhaul 2): seconds to the next medi-shot, 0 = ready. Nothing without aidState in the build
-function uiAid(p, secs) {
-  if (p.bot || !uiHas("aidState")) return;
-  // @ts-ignore
-  try { aidState(p, secs | 0); } catch (e) { logErr("aidState", e); }
-}
+// (overhaul 4: the aid station indicator uiAid / aidState is gone; docs/OVERHAUL_4.md item 11)
 // the missile seeker / lock cue (overhaul 2): s = { state: "off"|"seek"|"lock", pip }. Sent only on a change of state or every few ticks
 // while it is up (missileState clears itself after MSL_STALE s), and after drawSight (it projects from the camera drawSight stored)
 function uiMissile(p, s) {
