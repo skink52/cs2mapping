@@ -36,6 +36,13 @@ This work is based on "AH-64E Apache "Guardian"" (https://sketchfab.com/3d-model
 "Colt M1911" by Ole Gunnar Isager (Sketchfab), licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
 Converted for CS2 (playtest 1 batch G, 13 Nov 2026).
 
+### Stone lion (the guardian lions at temple D)
+
+"Stone lion" by DailyArt (https://sketchfab.com/3d-models/stone-lion-bf38a87d03834065a5f25c29a1cd7273), licensed under CC BY-NC 4.0
+(http://creativecommons.org/licenses/by-nc/4.0/). Base removed, re-toned to stone, decimated to LODs, mirrored copy added (17 Dec 2026).
+In the map as `models/mv/guardian_statue` and its mirror `models/mv/guardian_statue_l` (overhaul 5). Non-commercial licence: the map is
+non-commercial; check it against any public Workshop build (WORKSHOP_COMPLIANCE.md).
+
 ### Garry's Mod Workshop model packs (converted; private-server builds only)
 
 These packs were converted to CS2 models and are in the addon's files under `models/mv/ext/`. Since 12 Nov 2026 the map

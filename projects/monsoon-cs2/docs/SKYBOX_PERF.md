@@ -341,8 +341,106 @@ skybox's tree cards brought in to 6,000 u. A fog change costs nothing to draw; i
 The 3D skybox (`make_sky.py`, not this track's file) places 198 full stock banyans. The same `lod_banyan` copies would cut those too
 (their nearest viewer is 424 u past the sky shell, x 16).
 
+## Overhaul 5, track K (18 Dec 2026): the walled valley and the skybox
+
+AI-generated (Claude) for skink52. **Generated and measured offline: the skybox vmap was generated to
+`out/scratch_ov5/sky/mg_monsoon_3dskybox_k4.vmap` only (check_mesh 100 meshes, 0 bad); the main map was not regenerated; nothing
+compiled, nothing seen in game.** The integrator regenerates both. Plan: [OVERHAUL_5.md](OVERHAUL_5.md) 4.4, stock pieces
+[OVERHAUL_5_STOCK.md](OVERHAUL_5_STOCK.md) 3.11. Scripts and results: `out/scratch_ov5/sky/`.
+
+**What the plan could not do as written.** OVERHAUL_5 4.4 moves the 1,398 props outside the ring "to the skybox". Measured on the mv-1.0.1
+snapshot (`measure.py`), 1,375 of them stand inside the helicopter box (layout AIR_* + AIR_HARD: a rectangle, 6,700 x 5,500). Skybox
+content draws behind everything in the main map, so a skybox tree that a helicopter can fly past would vanish behind the walls and
+terrain it stands in front of. The rule from 12 Nov stays: **skybox content only beyond the sky shell**. Between the moat and the shell
+the land is main-map terrain (27.8 M u2; at the chamfered corners up to 3,386 u from the moat's outer edge to the box corner).
+
+**What was done instead.**
+1. **Outside-ring filter** (`mv_places.World.ring_keep`, called from `World.prop`; on when layout has `RING`). Inside the ring a prop's
+   footprint must stay `RING_CLEAR` (half the wall, `RING_T` / 2, + 16 u) off the wall line (trees: their trunk). Outside, nothing in
+   the moat band or under the wall; **beyond the moat's outer edge (`layout.moat_band`) + 100 u, tree models 300 u tall or taller stay
+   as a canopy**. Undergrowth, palms under 300 u, grass and clutter go. Gate and moat dressing that belongs outside passes
+   `ring_ok=True` to `W.prop`. `MV_RING_CULL=0` turns the filter off; `MV_RING_CANOPY=0` drops the canopy too (the outer bank is
+   then bare from the air). `build()` prints the counts.
+2. **Skybox** (`make_sky.py`):
+   - The banyans are our LOD'd copies (`lod_banyan.swap_table`, `models/mv/foliage_banyan/*`) where the addon has them
+     (`MV_SKY_BANYAN_LODS=0`: stock). The nearest viewer is a helicopter at its hard wall, 700+ u off, so they draw LOD1 / LOD2.
+   - The front band has no large banyans and fewer medium_03 (single LOD): `NEAR_W` [3, 3, 3, 1.5, 2, 2] -> [3, 3, 1.5, 0, 2.5, 2.5].
+     No spot moves.
+   - Ground sight now looks from inside the ring (a line 300 u inside the wall every 400 u, a 1,600-u grid, the three landable
+     karst crowns) over the ring wall: track W's bays (`layout.wall_runs` / `wall_bays`, each bay's own top), blind gopuras and
+     karst gaps as wall, the two water gates open under their arch (150 u over the water).
+   - **K5, K7, K8** (`layout.KARST_SKY`) are skybox towers now, moved out along their bearing from the map centre until the foot
+     (r x 1.3) is 300 u past the shell. They are 1.25 x wider and 1.35 x taller (at least 1,200 u), 36 x 12 columns, and the foot is
+     sunk to the lowest ground under it less 60 u. Each has 5-7 stock `aztec_skybox_rockwall_01` as scree. Positions: K5 (8249,
+     5387), K7 (-8255, -3427), K8 (8137, -1856).
+   - **Angkor plain**: 5 stock temple silhouettes, `aztec_skybox_bldg_a_01` x2, `_b_01` x2, `_c_01` x1, at bearings 12-104 deg
+     (north and east), 2,600-6,800 u past the shell, drawn 1,000-1,600 u tall. They face the map: the front side was measured from
+     the meshes, -y for bldg_a and +x for bldg_b / c. Each sits on the lowest ground under it. The Maya-stepped bldg_c is the
+     farthest. Tree spots keep clear of them and of the moved karst.
+   - `SHELL` is now max(layout SKY, TERRAIN + 256): no skybox prop stands over main-map terrain (the main map would draw over its
+     foot). Today the two are equal. `VIEW_BOX` (karst back cull) uses `AIR_HARD`.
+   - Not used: `aztec_skybox_mist_01`. Its faces point down (802 k u2 facing -z, none up), so from above it would be invisible or
+     need a two-sided material. Untested.
+3. `sky_review.py`: reads the banyan copies as the stock mesh they copy. budget adds **TOTAL with LODs at the nearest helicopter**
+   (check_world 10's rule, 14.4 u per threshold unit at 1080p). Two new views, `heli_ceiling_ne` and `heli_ceiling_w` (z 5,000 over
+   the moat). The main-map stand-ins leave out KARST_SKY.
+
+**Numbers.**
+
+| | Before (deployed skybox, 12 Nov) | After (`_k4`) |
+|---|---|---|
+| sky_review budget, LOD0 | 1,934,476 | **1,687,001** |
+| drawn with LODs at the nearest helicopter | 1,934,476 (stock: one LOD) | **1,079,041** (target about 1.2 M) |
+| front banyans / small banyans / cards / palms | 131 / 67 / 1,825 / 144 | 125 / 65 / 1,690 / 124 (all banyans are copies) |
+| karst towers (triangles) | 33 (15,464) | 36 (17,396) + 17 rock walls (22,134) |
+| temple silhouettes | 0 | 5 (12,345) |
+
+Main map, the filter simulated on the mv-1.0.1 snapshot with layout's RING (`filter_sim.py`; the real numbers come from the regenerate):
+
+| | props | LOD0 |
+|---|---|---|
+| left out (outside, plus 199 inside the ring within RING_CLEAR of the wall) | 1,470 | 4.37 M |
+| canopy kept beyond the moat (88 small, 34 medium, 3 large banyans, 2 rs_jungle_tree) | 127 | 0.94 M (copies: LOD1 / 2) |
+| inside, unchanged | 5,214 | 12.67 M |
+
+**The seam** (`seam.py`, `seam_nocrown.py`, eyes 64 u up, track W's walls):
+
+| Seen from | outside ground, moat band | ground beyond the moat | 300 u over it | main terrain edge (seam with the skybox ring) |
+|---|---|---|---|---|
+| 136 ground eyes | 26 of 316 | 80 of 800 | 192 of 800 | 65 of 324 |
+| + the 3 landable karst crowns | 28 | 650 | 749 | 313 |
+| no wall (before) | | | | 318 of 324 |
+
+- The ground seen from ground eyes is in two places. One is the river corridor through the **west water gate** (x -6,000 to -7,000,
+  y -640 to 380). The other is east of the **CT firebase**: the firebase hill's foot runs into the east wall, so its eyes look over
+  it, towards (7168, -4300 to -2450).
+- From the crowns and from every helicopter all of it shows. That is why the canopy stays.
+- The terrain-edge seam is the same as before overhaul 5: the skybox ring starts 1,024 u under the main terrain, sunk 6 u. It was
+  visible from 318 of 324 edge points before; the wall hides it from all but 65.
+- **Still bare: the strip between the last main-map tree and the first skybox tree.** The jungle placement stops at MAP + 380
+  (6,780 / 5,500); skybox trees start at shell + 90 (7,514 / 6,490). That is 730-990 u. It shows from the firebase looking east,
+  from the crowns and from the air. It is not new (the same strip was there in mv-1.0.1), but the canopy is now thinner in front of
+  it. The fix is in the jungle placement (`jungle()`, not this track's block): carry the canopy trees out to TERRAIN - 300 outside
+  the moat.
+
+**Renders** (`sky_review.py render`, software z-buffer, no GPU path in that tool): `out/scratch_ov5/sky/renders/<view>_<wide|zoom>_ov5k.png`.
+For the helicopter-ceiling, T camp, CT firebase and temple views there are also `_before.png` (the deployed skybox with the same
+stand-ins). They show the skybox and the main ground only: no ring wall, no main-map props, no canopy. They compare versions; they do
+not judge the seam.
+
+**In game (after the integrator's compile):**
+- From the CT firebase look east over the wall at the strip and the skybox front.
+- From a helicopter at the ceiling over the NE and SW chamfers: the canopy, the bare strip, the moved K5 / K7.
+- From flag D look north-east: the temple silhouettes. Do they read as Khmer at that distance, or too Maya?
+- Check that the LOD copies light correctly in the skybox. They are baked (`bakelighting 1`) like the stock banyans were, and
+  whether a baked aggregate keeps their LOD1 lightmap is unconfirmed.
+- Compare FPS and the compile's `Building render clusters` triangle count with 1,935,136.
+
 ## Files
 
+- Overhaul 5 track K: `tools/make_sky.py` (ring sight, KARST_SKY towers, temples, banyan copies, front mix, SHELL, record path),
+  `tools/sky_review.py` (copies, LOD-aware total, two views), `tools/mv_places.py` (`ring_polygon`, `ring_dist`, `World.ring_keep`,
+  the `ring_ok` keyword in `World.prop`, the count line in `build()`); scratch `out/scratch_ov5/sky/`.
 - `tools/make_sky.py`: the new tree bands, card heights and tint, palm scale fix, karst back cull, crown line-of-sight test.
 - `tools/sky_review.py`, `tools/sky_meshes.mjs`: new (budget, renders, stock model reader).
 - `docs/SKYBOX_PERF.md`: this page.

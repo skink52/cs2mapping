@@ -2,7 +2,48 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (17 Dec 2026 night: overhaul 4 fix pass, script mv-1.1; generated + simulated, NOT compiled, NOT deployed)
+## Resume here (18 Dec 2026: overhaul 5 review fix pass, script mv-1.2.1; generated + simulated, NOT compiled, NOT deployed)
+
+The 25 review-5 findings were each checked against the code: [docs/OVERHAUL_5.md](docs/OVERHAUL_5.md) "Fix pass" (finding, verdict,
+what was done, how far checked). Nothing was compiled, deployed or committed; mv-1.1 is what is being compiled from the content addon.
+
+- **Map generated once more** from `out/mg_monsoon_pre_ov5_fix.vmap` (827 s, 7465 entities, 6354 prop_static): causeway naga rails
+  pitched to the deck with heads at both ends, lions on shared stepped plinths, a Khmer prasat (plinth, cella + porches, five
+  octagonal storeys, lotus bud), world-mesh stair copings for the kinked C1 rails, wall dressing (string course, one cornice per bay,
+  pilasters, roots), kit pieces on the grey_wet skin, fades on the ring gopuras' trims. All checks clean (check_world, check_play
+  12, mesh, pit probe, assets 0 missing); nav ~15,656 areas is still over 15,000 (open).
+- **FPS (offline):** with LODs at 1080p 6.90 / 7.60 M (mv-1.2 7.09 / 7.86, mv-1.1 7.42 / 8.70); with the walls' occlusion (GPU proxy)
+  about 4.6 M average from the grid eyes; helicopters at 1500 u 6.36 / 7.44 M; 3D skybox 1.11 M with LODs.
+- **Script mv-1.2.1:** helicopter soft wall back to HARD 600 / AHEAD 1.5 (the turn-back starts near the wall, not deep in the ring);
+  flag D's capture area stops at the C2 outer wall. Mock suite 22 / 22, heli sim (new "soft wall onset"), ring-out piece: PASS.
+- **Models to compile** (BUILD.md "Changed model sources"): 16 rebuilt LOD chains incl. bamboo (now one LOD), `guardian_statue` /
+  `_l`, the 5 stock LOD wrappers, `guardian_statue_plain.vmat`. mv_asset_check now lists compiled copies older than their source.
+  The banyan copies are back to the deployed 32 / 100.
+- **Open:** a far jungle / canopy for the land beyond the ring (needs new models), far copies of the sky banyans, nav areas.
+- **Next:** after the mv-1.1 compile: compile mv-1.2.1 (map, skybox, models above), deploy, Playtest 7.
+- Renders: `out/ov5_renders/` (fixed renderer `out/scratch_ov5/fix/ov5fix_render.py`; the seam is judged on composites only).
+
+## Earlier: overhaul 5 integrated (18 Dec 2026, script mv-1.2; generated + simulated, NOT compiled, NOT deployed)
+
+Overhaul 5 answers skink52's mv-1.0.1 feedback on the karst "pillars", the tunnel black-out, FPS, a walled map, temple D and the lions,
+plus the LOD and chase-camera items. The tracker with every number is [docs/OVERHAUL_5.md](docs/OVERHAUL_5.md) section 10; Playtest 7
+in [docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md) is the in-game list (its first line, the bamboo calibration walk, must be done on
+the mv-1.1 build before this one is installed). Nothing was compiled, deployed or committed.
+
+- **Map generated twice** from `out/mg_monsoon_pre_ov5.vmap` (the mv-1.1 vmap). Pass 1 (`out/mg_monsoon_ov5_pass1.vmap`, scratch)
+  trapped bots in the B court (gopura footings made a 40-u step in the passages) and failed seven checks; pass 2 (828 s, 7302
+  entities, 6191 prop_static) is check_world / check_play / mesh / assets / pit probe clean. Skybox, radar, HUD, script rebuilt.
+- **FPS (offline):** props in view with LODs at 1080p 7.42 / 8.70 -> 7.09 / 7.86 M (avg / max); LOD0 17.71 -> 14.20 M; wall occlusion
+  not counted. The K constant (14.4 u per threshold unit at 1080p) is an assumption until the calibration walk.
+- **Script mv-1.2:** `HELI.BOUNDS.HARD` 300, `AHEAD` 2.5 s, the on-foot ring rule (`CONFIG.RING`), the chase camera (track H). api
+  --strict 0, tscheck OK, mock suite 22 / 22 PASS with the overhaul 4 pinned arguments (three mock waits lengthened, see the tracker).
+- **Balance:** sim_balance 40 seeds: bots T 63 % (mv-1.1 sets 33-60 %), mixed T 75 % (mv-1.1 65-78 %); airframe life median 60 s (bots) / 48 s (mixed). The mixed set's T lean is still open from mv-1.1.
+- **Next:** compile (main map, 3D skybox, the new models: `guardian_statue_l`, the stock LOD wrappers incl. the eroded crest, the
+  `_plain` vmat), deploy, Playtest 7. Workshop description is out of date (see the tracker's last list); it was not edited.
+- Backups: `out/mg_monsoon_pre_ov5.vmap`, `out/layout_pre_ov5.json`, `out/entities_pre_ov5.json`,
+  `out/mg_monsoon_3dskybox_pre_ov5.vmap`; pass 1's outputs `out/*_ov5_pass1.*` (scratch, may go).
+
+## Earlier: overhaul 4 fix pass (17 Dec 2026 night, script mv-1.1; generated + simulated, NOT compiled, NOT deployed)
 
 The review-4 findings were each checked against the code and fixed or answered: docs/OVERHAUL_4.md "Fix pass" (finding, verdict,
 what was done, how far checked). Nothing was compiled, deployed or committed. Playtest 6 (docs/TESTING_MONSOON.md) is the in-game list;

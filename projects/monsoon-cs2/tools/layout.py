@@ -12,8 +12,11 @@ from noise import fbm, smoothstep
 MAP_X, MAP_Y = 6400, 5120            # play space half extents
 TERRAIN_X, TERRAIN_Y = 7168, 6144    # terrain mesh half extents (multiples of 512)
 SKY_X, SKY_Y = 7424, 6400            # sky shell half extents
-SKY_Z0, SKY_Z1 = -900, 5600
-AIR_X, AIR_Y, AIR_Z = 7000, 5700, 4200   # helicopter soft box (hard wall +600)
+SKY_Z0, SKY_Z1 = -900, 6400            # overhaul 5 (OVERHAUL_5 4.5): z1 5600 -> 6400 (the sky shell is toolsskybox: height costs nothing)
+# overhaul 5 (OVERHAUL_5 4.5, D5): the soft box ends at the moat's outer edge (was 7000 x 5700 x 4200); the ceiling rises to give back
+# some of the 17 % of area lost. AIR_HARD: the hard wall beyond the soft box (the script's CONFIG.HELI.BOUNDS.HARD, 600 before)
+AIR_X, AIR_Y, AIR_Z = 6400, 5200, 5000
+AIR_HARD = 600                       # ov5 fix pass: 300 -> 600 (script HELI.BOUNDS.HARD; 300 with a 2.5-s lookahead turned airframes back over the T base)
 LOBBY_Z = -3400                      # briefing room below the map
 PARK_Z = -4200                       # parked effect props (tracers, rockets, markers)
 
@@ -37,13 +40,38 @@ CT_BASE = (3900.0, -2900.0)       # firebase hill centre
 CT_PLATEAU_R, CT_FOOT_R, CT_Z = 1200.0, 2250.0, 620.0   # 11 Nov: was 760/1750, too small for 3 pads + 3 gun pits + the bunker ring
 T_BASE = (-3900.0, 2900.0)        # camp saddle centre
 T_PLATEAU_R, T_FOOT_R, T_Z = 1250.0, 2050.0, 300.0      # 12 Nov: was 1000/1800; the converted Mi-8's rotor disc is 836 across: three stands need 870 between masts and room left for the camp
-TEMPLE = (2600.0, 900.0); TEMPLE_R, TEMPLE_FOOT, TEMPLE_H = 420.0, 820.0, 160.0
+# overhaul 5 (OVERHAUL_5 5, D9): the temple knoll moves 100 u north and widens (was (2600, 900), r 420, foot 820) for the C3 / C2 enclosures
+TEMPLE = (2600.0, 1000.0); TEMPLE_R, TEMPLE_FOOT, TEMPLE_H = 560.0, 1000.0, 160.0
+# overhaul 5 track D (OVERHAUL_5 5, D9): flag D's pole and capture centre stand in the C2 gallery's south-west court (tools/mv_temple.py),
+# not on the knoll centre (the central terrace C1 and its prasat stand there now)
+TEMPLE_FLAG = (TEMPLE[0] - 290.0, TEMPLE[1] - 250.0)
+# ov5 fix pass (review 5): flag D's capture area is its r-350 circle cut to the C2 enclosure inside its outer wall (the open gallery walk and
+# the inner court: mv_temple C2 hx 540 / hy 480, wall 32): x0, y0, x1, y1. The circle alone reached 19 % of its walkable nodes outside
+# the gallery (the west court, the river bank), behind a 200-u wall from the pole. The script tests it next to r (60_conquest tickFlags)
+TEMPLE_FLAG_BOX = (TEMPLE[0] - 508.0, TEMPLE[1] - 448.0, TEMPLE[0] + 508.0, TEMPLE[1] + 448.0)
+TEMPLE_COURT_DZ = 28.0     # overhaul 5 track D: the C2 court floor stands this far over the knoll top (tools/mv_temple.py, flag_z)
+# flag D's spawn spots (offsets from TEMPLE): the C2 inner court's south, east and north strips, between the colonnade (|dx| < 382,
+# |dy| < 322) and the central terrace (|d| < 200; its stairs +-76 about the axes), out of the flag cloth's strip (+x of the pole). The
+# west strip holds the pole, its kit crate and the aid post (tools/mv_temple.py). None at (+250, -280): the floor relief there pushed it
+# onto the C1 ledge, in the DShK's arc (check_play 5, scratch generate 3); (+66, -292) is west of that arc (-90 .. -10 degrees
+# from the gun at (+112, -110) with yaw -50: MOUNT_CONE + 10) and east of the C1 south flight (+-48)
+TEMPLE_SPAWNS = ((-180.0, -280.0), (-100.0, -280.0), (66.0, -292.0), (200.0, 290.0), (300.0, -120.0), (300.0, 130.0), (-150.0, 290.0), (100.0, 290.0))
+
+
+def temple_court_z():
+    return float(gz(*TEMPLE)) + TEMPLE_COURT_DZ
 VILLAGE = (-300.0, 2400.0); VILLAGE_R, VILLAGE_FOOT, VILLAGE_Z = 650.0, 1000.0, 120.0
 CRASH = (300.0, -2400.0); CRASH_R, CRASH_FOOT, CRASH_Z = 600.0, 950.0, 110.0
 # karst towers: (x, y, base radius, height above the ground, seed). Separate meshes; the terrain gets a talus skirt.
 KARST = [(-5000.0, 3700.0, 420.0, 1500.0, 1), (-4300.0, 4500.0, 360.0, 1250.0, 2), (-3000.0, 4350.0, 300.0, 1000.0, 3),
          (1400.0, 3900.0, 380.0, 1300.0, 4), (4900.0, 3200.0, 320.0, 1100.0, 5), (-1500.0, -4100.0, 340.0, 1200.0, 6),
          (-5300.0, -2200.0, 300.0, 900.0, 7), (5700.0, -1300.0, 250.0, 800.0, 8)]
+# overhaul 5 (integration): K5, K7 and K8 stand outside the ring and are built in the 3D skybox (make_sky, track K). KARST_ALL keeps all
+# eight for the skybox tools (make_sky, sky_review); KARST is what the main map builds (meshes, karst_cut, probes, nav, the script's
+# AI karst list, the radar), so a tower that left the map leaves every main-map consumer at once
+KARST_SKY = (5, 7, 8)
+KARST_ALL = KARST
+KARST = [k for k in KARST_ALL if k[4] not in KARST_SKY]
 # karst tops you can land on (the three biggest get a flat crown; others are jagged)
 KARST_LANDABLE = (1, 4, 6)
 
@@ -54,8 +82,9 @@ PADDY_CELL_X, PADDY_CELL_Y = 425.0, 303.3    # 4 x 3 cells
 PADDY_DIKE_HW = 18.0                         # dike half width
 PADDY_DIKE_H = 22.0                          # dike top above the cell floor
 PADDY_WATER_D = 5.0                          # water depth in a cell
-# a second, smaller group on the north bank near the village (looks only; no flag)
-PADDY2_X0, PADDY2_X1 = -1500.0, -650.0
+# a second, smaller group on the north bank near the village (looks only; no flag). Overhaul 5 (track W): 200 u east (was -1500..-650):
+# the B court's west wall (x -1400) ran through its west column
+PADDY2_X0, PADDY2_X1 = -1300.0, -450.0
 PADDY2_YR0, PADDY2_YR1 = 420.0, 1026.0
 PADDY2_CELL_X, PADDY2_CELL_Y = 425.0, 303.0
 
@@ -81,7 +110,7 @@ def _flags():
     ya = float(river_y(xa)) + PADDY_YR0 + PADDY_CELL_Y
     yb = float(river_y(0.0))
     return [('a', 'Paddies', (xa, ya)), ('b', 'Bridge', (0.0, yb)), ('c', 'Village', VILLAGE),
-            ('d', 'Temple', TEMPLE), ('e', 'Crash Site', CRASH)]
+            ('d', 'Temple', TEMPLE_FLAG), ('e', 'Crash Site', CRASH)]
 
 
 FLAGS = _flags()
@@ -110,11 +139,15 @@ ROADS = [
     (60.0, [(3240.0, -2400.0), (2700.0, -2650.0), (1300.0, -2420.0), (300.0, -2400.0),
             (-100.0, -1600.0), (0.0, BRIDGE_Y - 420.0)]),          # 12 Nov review: down the spur (the old switchback was up to 38 deg)
     (60.0, [(0.0, BRIDGE_Y + 420.0), (-150.0, 1200.0), (-300.0, 2400.0), (-1500.0, 2700.0), (-2700.0, 2750.0), (-3900.0, 2900.0)]),
-    (45.0, [(-200.0, 1400.0), (600.0, 1150.0), (1500.0, 950.0), (2150.0, 870.0)]),            # spur to the temple foot
+    # overhaul 5 (track W): out of the B court's east gopura (1400, 900), along the naga causeway (CAUSEWAY) to temple D's west gopura
+    # (1750, 900) and into its west court (was (1500, 950) -> (2150, 870), the old temple foot)
+    (45.0, [(-200.0, 1400.0), (600.0, 1150.0), (1250.0, 920.0), (1400.0, 900.0), (1750.0, 900.0), (1990.0, 980.0)]),
     # 12 Nov review: both trails used to start inside the paddies and cut their cells; they start at the paddy edge now (dikes lead in)
     (35.0, [(FLAGS[0][2][0], float(river_y(FLAGS[0][2][0])) + PADDY_YR0 - 80.0), (-1200.0, -1950.0), (300.0, -2400.0)]),   # trail A - E, from the south edge under the flag dike
     (35.0, [(PADDY_X1 + 150.0, float(river_y(PADDY_X1 + 150.0)) + PADDY_YR0 + PADDY_CELL_Y), (-1300.0, -800.0), (-200.0, BRIDGE_Y - 420.0)]),   # trail A - bridge, from the east end of the flag dike (150 out: at 80 its blend ate the dike's outer flank)
-    (35.0, [(-300.0, 2400.0), (1200.0, 1900.0), (2250.0, 1150.0)]),                            # trail village - temple
+    # trail village - temple. Overhaul 5 (track W): in through temple D's north gopura (2600, 1900) to the C2 north gate (was
+    # (1200, 1900) -> (2250, 1150): it crossed the C3 west wall at (1750, 1507), where there is no gate)
+    (35.0, [(-300.0, 2400.0), (1200.0, 1950.0), (2200.0, 2080.0), (2600.0, 2000.0), (2600.0, 1560.0)]),
     (35.0, [(-3900.0, 2900.0), (-3300.0, 1900.0), (-2800.0, 700.0), (-2600.0, float(river_y(-2600.0)) + 420.0)]),   # camp - river north bank
 ]
 
@@ -137,7 +170,9 @@ GULLIES = [(42.0, 22.0, [(3080.0, -1700.0), (2900.0, -1500.0), (2500.0, -900.0),
            (30.0, 16.0, [(1900.0, 3300.0), (1500.0, 2500.0), (1100.0, 1700.0), (900.0, float(river_y(900.0)) + 300.0)]),
            (30.0, 16.0, [(-1200.0, -3600.0), (-900.0, -2900.0), (-1500.0, -2300.0), (-1700.0, float(river_y(-1700.0)) - 300.0)])]
 # an oxbow lake (old meander) on the south floodplain between A and E: crescent of points, water at WATER_Z
-OXBOW = [(-1700.0, -1250.0), (-1450.0, -1420.0), (-1150.0, -1480.0), (-850.0, -1400.0), (-650.0, -1200.0)]
+# overhaul 5 (track W): the crescent moved into the B court's south-east quarter, 0.85 of its old size (was (-1700, -1250) .. (-650, -1200)):
+# it lay across the court's south-west corner, both walls through the lake. It keeps 76 u clear of road 0's blend and 50 u of the walls
+OXBOW = [(241.0, -965.0), (453.0, -1110.0), (709.0, -1160.0), (964.0, -1092.0), (1134.0, -922.0)]
 OXBOW_HW, OXBOW_DEPTH = 110.0, 60.0
 
 
@@ -355,9 +390,50 @@ def detail_field():
 
 
 def detail(x, y):
-    """eroded relief added to the designed ground; exactly 0 on flags, bases, roads, paddies and water"""
+    """eroded relief added to the designed ground; exactly 0 on flags, bases, roads, paddies and water.
+    Overhaul 5 (track W): tools/data/detail.png was eroded on the 18 Nov layout. Where overhaul 5 moved a protected feature (the north
+    paddies, the oxbow, roads 2 and 5 and the causeway, the temple knoll, flag D) _detail_keep zeroes it there, with a 48-u feather, so
+    the moved features stay as flat as make_detail.py would have left them without eroding the whole valley again. The old places keep
+    their zero relief (smooth ground). A later make_detail.py run protects the new places itself (it reads these constants)."""
     f = detail_field()
-    return f(x, y) if f is not None else np.zeros(np.shape(x))
+    if f is None: return np.zeros(np.shape(x))
+    return f(x, y) * _detail_keep(x, y)
+
+
+def _detail_keep(x, y):
+    x = np.asarray(x, float); y = np.asarray(y, float); keep = np.ones(np.broadcast(x, y).shape)
+    if keep.size == 0: return keep
+    for (x0, y0, x1, y1), fn in _DETAIL_GUARDS:
+        m = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        if m.any(): keep = np.where(m, np.minimum(keep, fn(x, y)), keep)
+    return keep
+
+
+def _guard_path(hw, pts):
+    P = np.asarray(pts, float); r = hw + 48.0
+    def fn(x, y): return smoothstep(hw, r, seg_dist(x, y, pts)[0])
+    return (P[:, 0].min() - r, P[:, 1].min() - r, P[:, 0].max() + r, P[:, 1].max() + r), fn
+
+
+def _guard_disc(cx, cy, r0):
+    def fn(x, y): return smoothstep(r0, r0 + 48.0, _dist(x, y, (cx, cy)))
+    return (cx - r0 - 48.0, cy - r0 - 48.0, cx + r0 + 48.0, cy + r0 + 48.0), fn
+
+
+def _guard_paddy2():
+    def fn(x, y):
+        yr = y - river_y(x)
+        dx = np.maximum(np.maximum(PADDY2_X0 - 110.0 - x, x - PADDY2_X1 - 110.0), 0.0)
+        dy = np.maximum(np.maximum(PADDY2_YR0 - 110.0 - yr, yr - PADDY2_YR1 - 110.0), 0.0)
+        return smoothstep(0.0, 48.0, np.hypot(dx, dy))
+    ry = river_y(np.linspace(PADDY2_X0, PADDY2_X1, 32))
+    return (PADDY2_X0 - 160.0, float(ry.min()) + PADDY2_YR0 - 160.0, PADDY2_X1 + 160.0, float(ry.max()) + PADDY2_YR1 + 160.0), fn
+
+
+# the same margins as make_detail.protect_mask
+_DETAIL_GUARDS = [_guard_paddy2(), _guard_path(OXBOW_HW * 1.6, OXBOW), _guard_path(ROADS[2][0] * 2.3 + 32.0, ROADS[2][1]),
+                  _guard_path(ROADS[5][0] * 2.3 + 32.0, ROADS[5][1]), _guard_disc(TEMPLE[0], TEMPLE[1], TEMPLE_R * 1.10 + 60.0),
+                  _guard_disc(FLAGS[3][2][0], FLAGS[3][2][1], 500.0)]
 
 
 def height_base(x, y):
@@ -366,8 +442,266 @@ def height_base(x, y):
 
 
 def height(x, y):
-    """final ground height = the designed ground + the eroded detail layer"""
-    return height_base(x, y) + detail(x, y)
+    """final ground height = the designed ground + the eroded detail layer; overhaul 5: the moat is cut outside the ring wall"""
+    h = height_base(x, y) + detail(x, y)
+    return moat_cut(x, y, h)
+
+
+# ================================================================ overhaul 5 (track W): the walled valley
+# OVERHAUL_5.md 4.2, layout "LEAD A": an Angkor Thom style outer ring (640 u) with a moat outside it, the B court round the bridge flag
+# (480 u, Angkor Wat's second enclosure) and the naga causeway from its east gopura to temple D's west gopura. Every wall body is a
+# world mesh (tools/mv_khmer.py, placed by mv_places.walls()): only world geometry blocks vis, props never do (cs2-gotchas 212 / 215).
+# Temple D's own C3 / C2 enclosures are track D's (tools/mv_temple.py); they can use mv_khmer.wall_run.
+RING = [(-5800.0, -1500.0), (-3000.0, -4600.0), (5600.0, -4600.0), (5600.0, 1500.0), (3000.0, 4600.0), (-5800.0, 4600.0)]   # convex, CCW
+RING_H, RING_T = 640.0, 96.0           # over the highest ground of each bay; thickness
+B_COURT = (-1400.0, -1500.0, 1400.0, 1500.0)
+B_COURT_H, B_COURT_T = 480.0, 64.0
+WALL_BAY = 512.0                       # wall bodies are cut into bays at most this long; each bay's top follows its own highest ground
+WALL_FOOT = 64.0                       # a body goes this far under the lowest ground of its bay
+# KARST_SKY (5, 7, 8; with KARST above): the towers outside the ring (skybox silhouettes, track K); the ring does not stop at them
+GATE_HW = 96.0                         # half width of a land gopura passage (192 u; the roads are 70-120 wide)
+GATE_H = 224.0                         # its clear height over the road
+WATER_GATE_HW = 270.0                  # half width of a water gate: the channel and both banks pass under the arch
+WATER_GATE_CLEAR = 150.0               # the arch is solid from this far over the water (OVERHAUL_5 4.2)
+GOPURA_HL = {'ring': 288.0, 'court': 240.0}     # half length along the wall of a gopura body (land gates)
+CAUSEWAY = [(1400.0, 900.0), (1750.0, 900.0)]   # on ROADS[2]: B court east gopura -> temple D west gopura (1750, 900)
+CAUSEWAY_HW, CAUSEWAY_H = 128.0, 20.0           # deck half width; deck top over the road (ramps at both ends)
+MOAT_BERM, MOAT_W, MOAT_BANK, MOAT_DEPTH, MOAT_REACH = 96.0, 600.0, 192.0, 40.0, 768.0
+
+
+def ring_edges():
+    """[(a, b, unit along, unit outward normal, length)] of the ring polygon"""
+    out = []
+    for i in range(len(RING)):
+        a = np.array(RING[i], float); b = np.array(RING[(i + 1) % len(RING)], float)
+        d = b - a; l_ = float(np.linalg.norm(d)); u = d / l_
+        out.append((a, b, u, np.array([u[1], -u[0]]), l_))
+    return out
+
+
+_RING_E = ring_edges()
+
+
+def ring_dist(x, y):
+    """signed distance from the ring wall's centre line: > 0 outside (max over the edge planes: mitred, exact along the sides)"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    return np.max([(x - a[0]) * n[0] + (y - a[1]) * n[1] for (a, b, u, n, l_) in _RING_E], axis=0)
+
+
+def in_ring(x, y, margin=0.0):
+    """inside the ring wall, at least `margin` from its centre line (props, nav, the script's on-foot rule)"""
+    return ring_dist(x, y) < -margin
+
+
+def in_court(x, y, margin=0.0):
+    x0, y0, x1, y1 = B_COURT
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    return (x > x0 + margin) & (x < x1 - margin) & (y > y0 + margin) & (y < y1 - margin)
+
+
+def _crossing(pts, axis, value, lo, hi):
+    """where a polyline crosses the line {axis = value} between lo and hi on the other axis: the other coordinate, or None"""
+    o = 1 - axis
+    for p, q in zip(pts[:-1], pts[1:]):
+        if (p[axis] - value) * (q[axis] - value) <= 0 and p[axis] != q[axis]:
+            t = (value - p[axis]) / (q[axis] - p[axis]); c = p[o] + t * (q[o] - p[o])
+            if lo <= c <= hi: return float(c)
+    return None
+
+
+def ring_gates():
+    """the ring's gopuras: (name, (x, y), edge index, kind). 'blind': a false gate (a sealed gopura; no road leaves the valley), on the
+    village's north axis, the crash site's south axis and the middle of both chamfers. 'water': where the river crosses the west wall
+    (above the waterfall: the fall and its pool stay inside, x -5600) and the east wall (into the marsh)."""
+    e = _RING_E
+    mid = lambda i: tuple(((e[i][0] + e[i][1]) / 2).tolist())
+    return [('ring_n', (VILLAGE[0], 4600.0), 4, 'blind'), ('ring_s', (CRASH[0], -4600.0), 1, 'blind'),
+            ('ring_ne', mid(3), 3, 'blind'), ('ring_sw', mid(0), 0, 'blind'),
+            ('ring_w', (-5800.0, float(river_y(-5800.0))), 5, 'water'), ('ring_e', (5600.0, float(river_y(5600.0))), 2, 'water')]
+
+
+def court_gates():
+    """the B court's gopuras: (name, (x, y), side, kind). The land gates stand where the roads cross the walls (ROADS 1 north, 2 east,
+    0 south, 4 west), the water gates where the river does. side: 'n', 'e', 's', 'w'."""
+    x0, y0, x1, y1 = B_COURT
+    out = []
+    for nm, k, side in (('court_n', 1, 'n'), ('court_e', 2, 'e'), ('court_s', 0, 's'), ('court_w', 4, 'w')):
+        pts = ROADS[k][1]
+        if side in ('n', 's'):
+            c = _crossing(pts, 1, y1 if side == 'n' else y0, x0, x1); p = (c, y1 if side == 'n' else y0)
+        else:
+            c = _crossing(pts, 0, x1 if side == 'e' else x0, y0, y1); p = (x1 if side == 'e' else x0, c)
+        if c is None: raise ValueError('road %d does not cross the B court %s wall' % (k, side))
+        out.append((nm, (round(p[0], 1), round(p[1], 1)), side, 'land'))
+    out.append(('court_ww', (x0, float(river_y(x0))), 'w', 'water'))
+    out.append(('court_we', (x1, float(river_y(x1))), 'e', 'water'))
+    return out
+
+
+# breaches (OVERHAUL_5 4.6: every court gate gets one nearby, so a held gate is not a stalemate): (name, (x, y), side, half width)
+BREACH_END = 84.0      # each crumbled wall end (mv_khmer.breach) is this long; the opening between them is 2 x the half width
+COURT_BREACHES = [('breach_n', (700.0, 1500.0), 'n', 96.0), ('breach_e', (1400.0, -750.0), 'e', 96.0),
+                  ('breach_s', (-800.0, -1500.0), 's', 96.0), ('breach_w', (-1400.0, 800.0), 'w', 96.0)]
+
+
+def court_sides():
+    """the B court's four sides as (side, a, b, inward normal), counter-clockwise"""
+    x0, y0, x1, y1 = B_COURT
+    return [('s', (x0, y0), (x1, y0), (0.0, 1.0)), ('e', (x1, y0), (x1, y1), (-1.0, 0.0)),
+            ('n', (x1, y1), (x0, y1), (0.0, -1.0)), ('w', (x0, y1), (x0, y0), (1.0, 0.0))]
+
+
+def wall_runs():
+    """every wall body as straight runs: dict(name, kind, a, b, H, T, inward normal, gaps [(t0, t1, what)] along a..b). Gaps are the
+    gopura bodies, the breaches and (ring) the karst towers it runs into (to 0.4 r from the axis: the end is inside the rock)."""
+    runs = []
+    gates = ring_gates()
+    for i, (a, b, u, n, l_) in enumerate(_RING_E):
+        gaps = []
+        for nm, p, ei, kind in gates:
+            if ei != i: continue
+            t = float(np.dot(np.array(p) - a, u))
+            hl = WATER_GATE_HW + 64.0 if kind == 'water' else GOPURA_HL['ring']
+            gaps.append((t - hl, t + hl, nm))
+        for (kx, ky, kr, kh, ks) in KARST:
+            if ks in KARST_SKY: continue
+            d = float(np.dot(np.array([kx, ky]) - a, n)); rr = 0.4 * kr
+            if abs(d) < rr:
+                t = float(np.dot(np.array([kx, ky]) - a, u)); h_ = math.sqrt(rr * rr - d * d)
+                if t + h_ > 0 and t - h_ < l_: gaps.append((t - h_, t + h_, 'karst%d' % ks))
+        runs.append(dict(name='ring_%d' % i, kind='ring', a=tuple(a.tolist()), b=tuple(b.tolist()), H=RING_H, T=RING_T,
+                         inward=(-float(n[0]), -float(n[1])), gaps=sorted(gaps), ext=RING_T / 2))
+    cg = court_gates()
+    for side, a, b, inw in court_sides():
+        a_ = np.array(a); u = (np.array(b) - a_) / np.linalg.norm(np.array(b) - a_); gaps = []
+        for nm, p, sd, kind in cg:
+            if sd != side: continue
+            t = float(np.dot(np.array(p) - a_, u)); hl = WATER_GATE_HW + 64.0 if kind == 'water' else GOPURA_HL['court']
+            gaps.append((t - hl, t + hl, nm))
+        for nm, p, sd, hw in COURT_BREACHES:
+            if sd != side: continue
+            t = float(np.dot(np.array(p) - a_, u)); gaps.append((t - hw - BREACH_END, t + hw + BREACH_END, nm))   # the crumbled ends stand in the gap
+        runs.append(dict(name='court_' + side, kind='court', a=a, b=b, H=B_COURT_H, T=B_COURT_T, inward=inw, gaps=sorted(gaps), ext=B_COURT_T / 2))
+    return runs
+
+
+def wall_bays(a, b, H, T, gaps=(), bay=WALL_BAY, ext=0.0):
+    """the solid bays of a run a -> b (gaps cut out; ext: the run reaches this far past both ends, to close the corners):
+    [(t0, t1, z_bottom, z_top)] with t along a..b. z_top = the highest ground across the bay's footprint + H; z_bottom = the lowest
+    ground round it (1 u out to each side of the wall plus 40) - WALL_FOOT."""
+    a = np.asarray(a, float); b = np.asarray(b, float); l_ = float(np.linalg.norm(b - a)); u = (b - a) / l_; n = np.array([u[1], -u[0]])
+    spans = [(-ext, l_ + ext)]
+    for g0, g1, _ in sorted(gaps):
+        nxt = []
+        for s0, s1 in spans:
+            if g1 <= s0 or g0 >= s1: nxt.append((s0, s1)); continue
+            if g0 > s0: nxt.append((s0, g0))
+            if g1 < s1: nxt.append((g1, s1))
+        spans = nxt
+    out = []
+    for s0, s1 in spans:
+        if s1 - s0 < 8.0: continue
+        k = max(1, int(math.ceil((s1 - s0) / bay)))
+        for j in range(k):
+            t0 = s0 + (s1 - s0) * j / k; t1 = s0 + (s1 - s0) * (j + 1) / k
+            ts = np.linspace(t0, t1, max(3, int((t1 - t0) / 32.0) + 1))
+            top = max(float(height(a[0] + u[0] * ts + n[0] * o, a[1] + u[1] * ts + n[1] * o).max()) for o in (-T / 2, 0.0, T / 2))
+            bot = min(float(height(a[0] + u[0] * ts + n[0] * o, a[1] + u[1] * ts + n[1] * o).min()) for o in (-T / 2 - 40.0, 0.0, T / 2 + 40.0))
+            out.append((t0, t1, bot - WALL_FOOT, top + H))
+    return out
+
+
+# ---------------------------------------------------------------- the moat (outside the ring)
+# A band MOAT_BERM .. MOAT_BERM + MOAT_W out from the wall's outer face. It follows the ground: each ring side is cut into reaches of
+# about MOAT_REACH, each with its own water level (24 u under the lowest ground of its band) and floor (MOAT_DEPTH under that), so the
+# moat steps down the valley sides with a stone weir at every step (mv_terrain.build_moat). Reaches at the river or the marsh (ground
+# within 30 u of the water line) stay dry and uncut: the river runs through the water gates on its own.
+_MOAT = None
+
+
+def moat_band():
+    """(d0, d1): the moat band's distances from the ring's centre line"""
+    d0 = RING_T / 2 + MOAT_BERM
+    return d0, d0 + MOAT_W
+
+
+def moat_table():
+    """per ring edge: dict(edge, bounds (reach boundaries in t, extended to the mitred corners), levels (water z or nan: dry))"""
+    global _MOAT
+    if _MOAT is not None: return _MOAT
+    d0, d1 = moat_band(); dm = (d0 + d1) / 2
+    tab = []
+    for i, (a, b, u, n, l_) in enumerate(_RING_E):
+        # how far the band reaches past each end at the mitred corners (offset lines of the neighbouring edges meet on the bisector)
+        def ext(nb):
+            c_ = float(np.clip(np.dot(n, nb), -1.0, 1.0)); half = math.acos(c_) / 2.0
+            return d1 * math.tan(half)
+        e0 = ext(_RING_E[i - 1][3]); e1 = ext(_RING_E[(i + 1) % len(_RING_E)][3])
+        k = max(1, int(round(l_ / MOAT_REACH)))
+        bnd = [l_ * j / k for j in range(k + 1)]; bnd[0] = -e0; bnd[-1] = l_ + e1
+        lev = []
+        for j in range(k):
+            ts = np.linspace(max(bnd[j], 0.0), min(bnd[j + 1], l_), 17)
+            g = np.concatenate([height_base(a[0] + u[0] * ts + n[0] * dd, a[1] + u[1] * ts + n[1] * dd) + detail(a[0] + u[0] * ts + n[0] * dd, a[1] + u[1] * ts + n[1] * dd)
+                                for dd in (d0, d0 + MOAT_BANK / 2, dm, d1 - MOAT_BANK / 2, d1)])
+            # the river and the marsh: dry (the water gates carry the river); a reach whose band dips to the river's own level
+            near_river = float(np.min(np.abs(a[1] + u[1] * ts - river_y(a[0] + u[0] * ts)))) < BANK_W + 360.0
+            lev.append(float('nan') if near_river or g.min() < WATER_Z + 30.0 else float(g.min()) - 24.0)
+        tab.append(dict(edge=i, bounds=bnd, levels=lev))
+    # the corner reaches keep their own levels (a weir on the mitre bisector: one shared level was the lower of the two and cut 230 u)
+    _MOAT = tab
+    return tab
+
+
+def moat_level(x, y):
+    """(level, edge index, t) per point: the water z of the reach the point's band position falls in (nan: dry or not in the band)"""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float))
+    tab = moat_table()
+    D = np.array([(x - a[0]) * n[0] + (y - a[1]) * n[1] for (a, b, u, n, l_) in _RING_E])
+    ei = np.argmax(D, axis=0); lev = np.full(x.shape, np.nan); tt = np.zeros(x.shape)
+    for i, (a, b, u, n, l_) in enumerate(_RING_E):
+        m = ei == i
+        if not m.any(): continue
+        t = (x[m] - a[0]) * u[0] + (y[m] - a[1]) * u[1]; tt[m] = t
+        k = np.clip(np.searchsorted(tab[i]['bounds'], t) - 1, 0, len(tab[i]['levels']) - 1)
+        lev[m] = np.asarray(tab[i]['levels'])[k]
+    return lev, ei, tt
+
+
+def moat_cut(x, y, h):
+    """the ground h lowered into the moat: flat floor (level - MOAT_DEPTH) across the band, banks MOAT_BANK wide"""
+    d = ring_dist(x, y)
+    d0, d1 = moat_band()
+    sel = (d > d0) & (d < d1)
+    if not np.any(sel): return h
+    h = np.array(h, float, copy=True); shp = h.shape
+    xs = np.broadcast_to(np.asarray(x, float), shp)[sel]; ys = np.broadcast_to(np.asarray(y, float), shp)[sel]; ds = np.broadcast_to(d, shp)[sel]
+    lev, _, _ = moat_level(xs, ys)
+    w = smoothstep(d0, d0 + MOAT_BANK, ds) * smoothstep(d1, d1 - MOAT_BANK, ds)
+    ok = ~np.isnan(lev)
+    hs = h[sel]
+    floor = np.where(ok, lev - MOAT_DEPTH, hs)
+    hs = np.where(ok, np.minimum(hs, hs * (1.0 - w) + floor * w), hs)
+    h[sel] = hs
+    return h
+
+
+
+def wall_tops():
+    """[(x0, y0, x1, y1, half thickness, top z)] of every bay (ring and B court) plus the gopuras, for the script's terrain grid and
+    the checks (the gopura bodies are wall top + 260: the receding storeys and the crest)"""
+    out = []
+    for r in wall_runs():
+        a = np.array(r['a'], float); b = np.array(r['b'], float); u = (b - a) / np.linalg.norm(b - a)
+        for t0, t1, zb, zt in wall_bays(r['a'], r['b'], r['H'], r['T'], r['gaps'], ext=r['ext']):
+            p, q = a + u * t0, a + u * t1
+            out.append((float(p[0]), float(p[1]), float(q[0]), float(q[1]), r['T'] / 2, round(zt, 1)))
+        for g0, g1, nm in r['gaps']:
+            if nm.startswith(('karst', 'breach')): continue
+            p, q = a + u * g0, a + u * g1
+            ts = np.linspace(g0, g1, 9); g = height(a[0] + u[0] * ts, a[1] + u[1] * ts)
+            out.append((float(p[0]), float(p[1]), float(q[0]), float(q[1]), r['T'] / 2 + 64.0, round(float(g.max()) + r['H'] + 260.0, 1)))
+    return out
 
 
 def ground_low(x, y):
@@ -615,7 +949,7 @@ TUNNEL_HW = 40.0
 def flag_z(letter):
     """z of a flag's base: the ground, or the bridge deck for B"""
     for l, name, c in FLAGS:
-        if l == letter: return BRIDGE_DECK_Z if l == 'b' else gz(*c)
+        if l == letter: return BRIDGE_DECK_Z if l == 'b' else temple_court_z() if l == 'd' else gz(*c)      # D: the temple court floor (track D)
     raise KeyError(letter)
 
 
@@ -625,6 +959,7 @@ def flag_spawns(letter):
             if l == 'b':     # both bridge heads, beside the road beyond the ramps (never in the river)
                 e = BRIDGE_LEN / 2 + BRIDGE_RAMP + 90.0
                 return [(c[0] + dx, c[1] + s * (e + dy)) for s in (-1, 1) for (dx, dy) in ((-150.0, 0.0), (150.0, 0.0), (-150.0, 110.0), (150.0, 110.0))]
+            if l == 'd': return [(TEMPLE[0] + dx, TEMPLE[1] + dy) for (dx, dy) in TEMPLE_SPAWNS]     # overhaul 5 track D: in the C2 court
             return ring(c, 230.0, 8, start=0.4)
     raise KeyError(letter)
 
@@ -633,7 +968,7 @@ def mounted_guns():
     """neutral emplaced guns: (name, kind, (x, y), yaw)"""
     b = FLAGS[1][2]; d = TEMPLE
     return [('bridge', 'm2', (b[0] + 150.0, b[1] - BRIDGE_LEN / 2 - 150.0), 90.0),
-            ('temple', 'dshk', (d[0] + 250.0, d[1] - 120.0), -45.0)]      # east side of the courtyard (11 Nov: the tower stands at the old spot)
+            ('temple', 'dshk', (d[0] + 112.0, d[1] - 110.0), -50.0)]      # overhaul 5 track D: on the central terrace C1 (z from mv_temple, behind its stone parapet), covering the ford and the south air approach; yaw -50: its arc (+-40, check_play 5) falls between flag D's spawns
 
 
 # ---------------------------------------------------------------- export for the script / radar / board
@@ -641,7 +976,7 @@ def export(path):
     fb = firebase(); cp = camp()
     data = dict(
         map=dict(x=MAP_X, y=MAP_Y, air=[AIR_X, AIR_Y, AIR_Z], water_z=WATER_Z, lobby_z=LOBBY_Z, park_z=PARK_Z),
-        flags=[dict(id=l, name=n, x=c[0], y=c[1], z=flag_z(l), r=FLAG_R) for l, n, c in FLAGS],
+        flags=[dict(id=l, name=n, x=c[0], y=c[1], z=flag_z(l), r=FLAG_R, **({'box': list(TEMPLE_FLAG_BOX)} if l == 'd' else {})) for l, n, c in FLAGS],
         ct=dict(centre=list(CT_BASE), z=CT_Z, guns=[list(g) for g in fb['guns']], fdc=list(fb['fdc']), pads=[list(p) for p in fb['pads']], pad_yaw=fb['pad_yaw']),
         t=dict(centre=list(T_BASE), z=T_Z, guns=[list(g) for g in cp['rockets']], fdc=list(cp['fdc']), pads=[list(p) for p in cp['pads']], pad_yaw=cp['pad_yaw']),
         karst=[dict(x=k[0], y=k[1], r=k[2], h=k[3], top=gz(k[0], k[1]) + k[3]) for k in KARST],
@@ -652,7 +987,22 @@ def export(path):
     cell = 128.0; tx0, ty0 = -AIR_X - 40.0, -AIR_Y - 60.0
     nx = int(round(-2 * tx0 / cell)) + 1; ny = int(round(-2 * ty0 / cell)) + 1
     GX, GY = np.meshgrid(tx0 + np.arange(nx) * cell, ty0 + np.arange(ny) * cell)          # rows = y, columns = x
-    data['terrain'] = dict(x0=tx0, y0=ty0, cell=cell, nx=nx, ny=ny, z=[int(round(v)) for v in np.maximum(height(GX, GY), WATER_Z).ravel()])
+    ZG = np.maximum(height(GX, GY), WATER_Z)
+    # overhaul 5 (track W): the walls and gopuras are in the AI's height grid (approxGround plans altitude on it: a pilot flying low
+    # over the valley must climb over the ring and the B court), within one cell of each wall. The ring polygon and the hard wall go to
+    # the script as map.ring / map.air_hard (CONFIG.HELI.BOUNDS.HARD, and the on-foot-outside-the-ring rule, are the src owner's)
+    tops = wall_tops()
+    for (x0_, y0_, x1_, y1_, ht_, zt_) in tops:
+        dd, _ = seg_dist(GX.ravel(), GY.ravel(), [(x0_, y0_), (x1_, y1_)])
+        m_ = (dd <= ht_ + cell * 0.75).reshape(ZG.shape)
+        ZG = np.where(m_, np.maximum(ZG, zt_), ZG)
+    data['terrain'] = dict(x0=tx0, y0=ty0, cell=cell, nx=nx, ny=ny, z=[int(round(v)) for v in ZG.ravel()])
+    data['map']['air_hard'] = AIR_HARD
+    data['map']['ring'] = [list(p) for p in RING]
+    data['walls'] = dict(ring=dict(poly=[list(p) for p in RING], h=RING_H, t=RING_T), court=dict(rect=list(B_COURT), h=B_COURT_H, t=B_COURT_T),
+                         gates=[dict(name=n_, x=p_[0], y=p_[1], kind=k_) for n_, p_, _, k_ in ring_gates() + court_gates()],
+                         breaches=[dict(name=n_, x=p_[0], y=p_[1], hw=hw_) for n_, p_, _, hw_ in COURT_BREACHES],
+                         tops=[[round(v, 1) for v in t_] for t_ in tops])
     # emplaced guns as the map built them (mv_entities writes mounts.json beside this file): mountinfo["N"] matches mv_mount_N
     mj = os.path.join(os.path.dirname(os.path.abspath(path)), 'mounts.json')
     if os.path.exists(mj):

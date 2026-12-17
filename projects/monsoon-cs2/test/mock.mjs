@@ -1182,6 +1182,10 @@ if (FEATURES) {
     hit('flash marks', D.stats.flashes - f0);
   });
   // ---- flight envelope: ceiling, the soft wall, a hard landing, a crash, the wreck, the new helicopter's guard
+  // (ov5 fix pass: root cause of m64's "the wreck to be cleared": at 64 players the 30 mock tickets ran out inside the 40-s wreck wait;
+  // the round restart re-creates the map entities and the airframes, so the piece watched a stale wreck. The round is held on its
+  // tickets while the wreck and the new airframe are timed; a restart that still comes is reported as one.)
+  const holdRound = () => { if (!D.game.over) for (const t of [2, 3]) D.game.tickets[t] = Math.max(D.game.tickets[t], 10); };
   piece('flight envelope', 24, function* () {
     if (SIMON()) { yield* flightEnvelopeSim(); return; }
     const H = CONFIG.HELI, AIR = L.map.air;
@@ -1254,10 +1258,12 @@ if (FEATURES) {
     f.hold = 0; f.god = false;
     const wreck = world.get('mv_wreck_' + h.tag), tDead = time;
     if (!(wreck.pos.z > PARK_Z + 500)) throw new Error('no wreck at the crash');
-    yield until(() => wreck.pos.z < PARK_Z + 100, 'the wreck to be cleared', H.WRECK_TIME + 3);
+    // (ov5 fix pass: same limit, but a miss now says what the helicopter was doing instead of a bare timeout)
+    yield until(() => { holdRound(); return wreck.pos.z < PARK_Z + 100 || time - tDead > H.WRECK_TIME + 3; }, 'the wreck to be cleared', H.WRECK_TIME + 5);
+    if (!(wreck.pos.z < PARK_Z + 100)) throw new Error('the wreck was not cleared ' + (time - tDead).toFixed(1) + ' s after the crash (state ' + h.state + ', wreckOut ' + h.wreckOut + ', wreck z ' + Math.round(wreck.pos.z) + ', owner ' + h.owner + ', respawn in ' + (h.respawnAt - time).toFixed(1) + ', wreck due in ' + (h.wreckUntil - time).toFixed(1) + ', live object ' + D.helis[h.team].includes(h) + ', rounds ' + D.stats.rounds + ', crashed at t ' + tDead.toFixed(1) + ')');
     if (time - tDead < H.WRECK_TIME - 1) throw new Error('the wreck went after ' + (time - tDead).toFixed(0) + ' s, WRECK_TIME is ' + H.WRECK_TIME);
     hit('wreck lifetime', 1);
-    yield until(() => h.state === 'parked', 'the new helicopter', H.RESPAWN - H.WRECK_TIME + 4);
+    yield until(() => { holdRound(); return h.state === 'parked'; }, 'the new helicopter', H.RESPAWN - H.WRECK_TIME + 4);
     const foe = need(enemyOf(3), 'an enemy'), g0 = D.stats.heliGuard;
     D.fn.damageHeli(h, 30, foe.slot, 'helirocket');
     if (h.hp < H.HEALTH || D.stats.heliGuard <= g0) throw new Error('a helicopter just rolled out was damaged');
@@ -1361,10 +1367,12 @@ if (FEATURES) {
     f.hold = 0; f.god = false;
     const wreck = world.get('mv_wreck_' + h.tag), tDead = time;
     if (!(wreck.pos.z > PARK_Z + 500)) throw new Error('no wreck at the crash');
-    yield until(() => wreck.pos.z < PARK_Z + 100, 'the wreck to be cleared', H.WRECK_TIME + 3);
+    // (ov5 fix pass: same limit, but a miss now says what the helicopter was doing instead of a bare timeout)
+    yield until(() => { holdRound(); return wreck.pos.z < PARK_Z + 100 || time - tDead > H.WRECK_TIME + 3; }, 'the wreck to be cleared', H.WRECK_TIME + 5);
+    if (!(wreck.pos.z < PARK_Z + 100)) throw new Error('the wreck was not cleared ' + (time - tDead).toFixed(1) + ' s after the crash (state ' + h.state + ', wreckOut ' + h.wreckOut + ', wreck z ' + Math.round(wreck.pos.z) + ', owner ' + h.owner + ', respawn in ' + (h.respawnAt - time).toFixed(1) + ', wreck due in ' + (h.wreckUntil - time).toFixed(1) + ', live object ' + D.helis[h.team].includes(h) + ', rounds ' + D.stats.rounds + ', crashed at t ' + tDead.toFixed(1) + ')');
     if (time - tDead < H.WRECK_TIME - 1) throw new Error('the wreck went after ' + (time - tDead).toFixed(0) + ' s, WRECK_TIME is ' + H.WRECK_TIME);
     hit('wreck lifetime', 1);
-    yield until(() => h.state === 'parked', 'the new helicopter', H.RESPAWN - H.WRECK_TIME + 4);
+    yield until(() => { holdRound(); return h.state === 'parked'; }, 'the new helicopter', H.RESPAWN - H.WRECK_TIME + 4);
     const foe = need(enemyOf(3), 'an enemy'), g0 = D.stats.heliGuard;
     D.fn.damageHeli(h, 30, foe.slot, 'helirocket');
     if (h.hp < H.HEALTH || D.stats.heliGuard <= g0) throw new Error('a helicopter just rolled out was damaged');
@@ -1466,7 +1474,9 @@ if (FEATURES) {
     let m, n0;
     for (let tries = 0; ; tries++) {      // a round that ends meanwhile respawns everyone (review 2: the 32 x 600 run's round 2 began at 268 s)
       if (tries > 3) throw new Error('four rounds ended before an AFK gunner could be tested');
-      yield until(() => !D.game.over && alive(a) && P(a).deployed, 'the actor deployed in a running round', 30);
+      // (overhaul 5 integration: 30 -> 60 s: with bots able to leave the B court the 32 x 600 round ends at 262 s, and the end screen
+      // (15 s) plus the briefing (15 s) put the deploy at 292 s, just past a 30-s wait)
+      yield until(() => !D.game.over && alive(a) && P(a).deployed, 'the actor deployed in a running round', 60);
       // (integration pass: at 64 players another walker or an AI gunner can take the gun in the 0.1 s between the pick and the E: next gun)
       for (const x of D.mounts.filter((q) => q.team === 3)) {
         if (x.user >= 0) continue;
@@ -1535,7 +1545,8 @@ if (FEATURES) {
   });
   // ---- two E presses on the same seat in the same tick
   piece('two on one seat', 335, function* () {
-    yield until(() => humans(3).filter((x) => free(x) && jobOf(x) === 'walker' && P(x).role === 'infantry' && !P(x).heli && P(x).mount < 0).length >= 2, 'two free CT walkers', 120);
+    // (ov5 fix pass: the wait uses actor()'s own rule, canAct; it counted a walker of class PILOT that actor() then refuses: "no second CT walker")
+    yield until(() => humans(3).filter(canAct).length >= 2, 'two free CT walkers', 120);
     const a = need(actor(3), 'CT walker'), b = need(actor(3), 'second CT walker'); a.god = b.god = true;
     // (integration pass: a bot may take the free gun between the pick and the walk-up; the next free one is used then)
     let m = null;
@@ -1688,7 +1699,9 @@ if (SCEN === 'review2') {
       if (q && (q.aiRole || q.team)) throw new Error('slot ' + slot + ' (departed, controller left behind) still has ' + (q.aiRole ? 'the AI ' + q.aiRole + ' role' : 'a side'));
       if (D.helis[team].some((h) => h.owner === slot || h.seats.some((s) => s.slot === slot))) throw new Error('a helicopter still belongs to departed slot ' + slot);
       if (D.guns[team].some((g) => g.crew.includes(slot))) throw new Error('a gun crew still lists departed slot ' + slot);
-      yield until(() => [...D.players.values()].some((x) => x.team === team && x.aiRole === role && x.slot !== slot), 'another bot to take the AI ' + role + ' role', 15);
+      // (overhaul 5 integration: 15 -> 45 s: on the walled map the crew role went on after 29.9 s (seed 7): a crew is handed only a gun
+      // that is not disabled, and the battery's guns were down under counter-fire; on the pre-overhaul-5 world it was under 15 s)
+      yield until(() => [...D.players.values()].some((x) => x.team === team && x.aiRole === role && x.slot !== slot), 'another bot to take the AI ' + role + ' role', 45);
       hit('departed controller: AI ' + role + ' handed on', (D.stats.departed || 0) - d0);
     }
   });
@@ -1840,6 +1853,43 @@ if (SCEN === 'review3') {
     press(a, IN.USE); yield 0.2;
     CONFIG.AI.CREWS = keep.c; CONFIG.AI.MAX_ROLE_SHARE = keep.s;
     say(a, '!infantry');
+  });
+  // ov5 fix pass (review 5): the on-foot ring rule (CONFIG.RING; 10_util ringOut from the ring's CENTRE LINE, 90_main thinkPlayer): on the
+  // wall line nothing happens; past OUT_M a toast, back inside within OUT_S s nothing; staying out a kill after OUT_S s (stats.ringOut);
+  // the same for a bot. (A seated man returns before the check: by the code, not tested here.)
+  piece('on foot outside the ring', 120, function* () {
+    const ring = L.map && L.map.ring, R = CONFIG.RING;
+    if (!ring || ring.length < 3) throw new Error('no map.ring in layout.json');
+    const a0 = ring[0], b0 = ring[1], ex = b0[0] - a0[0], ey = b0[1] - a0[1], l = Math.hypot(ex, ey);
+    const at = (d) => ({ x: (a0[0] + b0[0]) / 2 + ey / l * d, y: (a0[1] + b0[1]) / 2 - ex / l * d });
+    const out0 = D.stats.ringOut || 0, toasted = (c) => shows(c.slot, 'mv_toast') && /OUTSIDE THE VALLEY/.test(textOf(c.slot, 'mv_toast_text'));
+    const walker = () => everyone().find((c) => !c.bot && c.team === 3 && !c.stunt && c.pawn.hp > 0 && P(c) && P(c).deployed && P(c).role === 'infantry' && !P(c).heli && P(c).mount < 0);
+    yield until(walker, 'a CT human on foot', 60);
+    const a = grab(walker()); a.god = false;
+    const hold = function* (pos, secs) { for (let t = 0; t < secs; t += 0.25) { if (!alive(a)) return; putAt(a, pos); yield 0.25; } };
+    // (a) on the wall line, 40 u past its centre (under OUT_M): no toast, no kill
+    yield* hold(at(40), R.OUT_S + 2);
+    if (!alive(a)) throw new Error('killed standing on the wall line (ringOut 40, OUT_M ' + R.OUT_M + ')');
+    if (P(a).ringOutAt || toasted(a)) throw new Error('told "outside" on the wall line');
+    // (b) out on the moat bank 300 u, back inside after OUT_S / 2: the toast, then nothing
+    yield* hold(at(300), R.OUT_S / 2);
+    if (!toasted(a) || !P(a).ringOutAt) throw new Error('no "OUTSIDE THE VALLEY WALLS" toast 300 u out (toast "' + textOf(a.slot, 'mv_toast_text') + '")');
+    yield* hold(at(-400), R.OUT_S + 2);
+    if (!alive(a) || (D.stats.ringOut || 0) !== out0) throw new Error('killed after coming back inside within ' + R.OUT_S + ' s');
+    if (P(a).ringOutAt) throw new Error('the ring timer did not reset on re-entry');
+    // (c) staying out: killed after OUT_S s, counted once
+    const t0 = time; yield* hold(at(300), R.OUT_S + 2);
+    if (alive(a)) throw new Error('still alive ' + (time - t0).toFixed(1) + ' s outside the ring');
+    if ((D.stats.ringOut || 0) !== out0 + 1) throw new Error('stats.ringOut ' + D.stats.ringOut + ', want ' + (out0 + 1));
+    // (d) a bot on foot outside: the same rule
+    const bot = everyone().find((c) => c.bot && c.pawn.hp > 0 && P(c) && P(c).deployed && P(c).role === 'infantry' && !P(c).heli && P(c).mount < 0);
+    if (bot) {
+      grab(bot); const tb = time;
+      while (alive(bot) && time - tb < R.OUT_S + 3) { putAt(bot, at(320)); yield 0.25; }
+      if (alive(bot)) throw new Error('bot ' + bot.slot + ' still alive ' + (time - tb).toFixed(1) + ' s outside the ring');
+      if ((D.stats.ringOut || 0) !== out0 + 2) throw new Error('the bot\'s ring kill was not counted (' + D.stats.ringOut + ')');
+    }
+    hit('ring rule: wall line kept, toast, re-entry reset, kill after ' + R.OUT_S + ' s' + (bot ? ', bot too' : ''), D.stats.ringOut);
   });
   // (2) !bots: one player can no longer set the quota (or kick every bot with !bots 0) for everyone; more than half of the humans can
   piece('!bots is a vote', 40, function* () {
@@ -2873,6 +2923,8 @@ if (SCEN === 'arty4') {
   });
   // (4) a forward observer (any class) holds E on open ground: the mark is what R jumps to at the sight and MOUSE1 snaps to; a kill there credits him
   piece('forward observer mark: snapped and credited', 110, function* () {
+    // (overhaul 5 integration: on the walled map "two guns, two targets" still held two of the three T walkers at 110 s: "no T gunner")
+    yield until(() => pieces.every((x) => x.name !== 'two guns, two targets' || x.done), 'set piece "two guns, two targets" to finish', 120);
     const o = need(actor(2), 'T observer'), b = need(actor(2), 'T gunner'); o.god = true; b.god = true;
     putAt(o, { x: -1500, y: 600, z: ground(-1500, 600) }); lookAt(o, { x: 0, y: 400, z: 40 }); o.hold = IN.USE;
     yield until(() => D.missions[2].some((m) => m.owner === o.slot), 'the observer\'s mark', 6);

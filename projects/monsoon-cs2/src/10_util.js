@@ -6,6 +6,18 @@ const TEAM_NAME = { 2: "PAVN", 3: "US" };
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const MAPX = LAYOUT.map.x, MAPY = LAYOUT.map.y, AIRX = LAYOUT.map.air[0], AIRY = LAYOUT.map.air[1], AIRZ = LAYOUT.map.air[2];
 const WATER_Z = LAYOUT.map.water_z, PARK_Z = LAYOUT.map.park_z, LOBBY_Z = LAYOUT.map.lobby_z;
+// overhaul 5 (walled valley): the ring wall's centre line (layout.py RING, convex, CCW) as published in layout.json map.ring; ringOut(x, y)
+// = how far outside it a point is (negative inside), the largest outward distance over its edges
+const RING_POLY = (LAYOUT.map.ring && LAYOUT.map.ring.length >= 3) ? LAYOUT.map.ring : null;
+function ringOut(x, y) {
+  if (!RING_POLY) return -1e9;
+  let d = -1e9;
+  for (let i = 0; i < RING_POLY.length; i++) {
+    const a = RING_POLY[i], b = RING_POLY[(i + 1) % RING_POLY.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1;
+    d = Math.max(d, ((x - a[0]) * ey - (y - a[1]) * ex) / l);
+  }
+  return d;
+}
 
 let TNOW = 0;                                    // game time, read once per think
 const now = () => Instance.GetGameTime();

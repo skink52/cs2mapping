@@ -205,6 +205,46 @@ STOCK = {
     'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_32x64_med_flat.vmdl': ((-69, -34, -9), (5, 2, 12)),
 }
 
+# overhaul 5 track D (docs/OVERHAUL_5_STOCK.md): the hr_aztec / de_ancient kit temple D is dressed with (tools/mv_temple.py). Bounds are the
+# compiled models' (out/scratch_ov5/stock/ancient/inv_all.json, LOD0, vmdl frame); facing measured in out/scratch_ov5/trackd/orient.py
+TEMPLE_KIT = {
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_wall_04_trims_style_a_256.vmdl': ((-128.7, -2.9, -1), (128.7, 13.9, 96.5)),  # 3056 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_wall_04_trims_cap_256.vmdl': ((-128.3, -30.8, -1.1), (128.4, 13.4, 16.6)),  # 944 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_facade_a_doorframe_01.vmdl': ((-128.3, -54.5, -25.8), (128.5, 10.3, 287.3)),  # 9896 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_facade_a_crown_02.vmdl': ((-129.2, -68.6, 306), (131.8, 13.8, 331)),  # 2072 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_facade_a_comb_01.vmdl': ((-103.9, -70.4, -24), (107.1, -8.1, 57.9)),  # 10664 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_facade_a_comb_02.vmdl': ((-123.1, -94.1, -0.4), (120.5, -31.8, 112.5)),  # 14464 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_set3_frame_angle_02.vmdl': ((-61.6, -6.4, -50.6), (61.6, 6.4, 50.6)),  # 3446 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_set3_frame_64x56_01.vmdl': ((-28.2, -5.2, -32.2), (28.2, 5.2, 32.2)),  # 2640 tris
+    'models/props/de_aztec/hr_aztec/aztec_trims/aztec_decotrim_set2_deco_panel_01.vmdl': ((-92.1, -10.1, -0.2), (0.1, 3.4, 64.1)),  # 1502 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_02_trim_03_256.vmdl': ((-0.6, -28.1, -0.1), (256.2, 1.7, 27.1)),  # 1128 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_02_trim_03_128.vmdl': ((-0.6, -28.1, -0.1), (128.4, 1.7, 26.7)),  # 768 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_02_trim_03_64.vmdl': ((-0.6, -28.5, -0.1), (64, 1, 26.7)),  # 542 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_02_pilaster_05.vmdl': ((-26.5, -16.5, -26.9), (27, 3, 1.6)),  # 214 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_02_pilaster_06.vmdl': ((-27.6, -16.6, -132.6), (27.9, 2.9, 1.2)),  # 369 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_04_corner_180_02.vmdl': ((-2.9, -2.1, 7.3), (26.3, 27.3, 185.1)),  # 1724 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_04_doorlintel_128_01.vmdl': ((-82.9, -9.4, -13.4), (82.9, 10.2, 14.2)),  # 480 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_rubble_med_128.vmdl': ((-7.6, -131.7, -11), (132.9, 5.2, 62.8)),  # 5198 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/aztec_wall_stone_01_rubble_loose_128.vmdl': ((-56.7, -55.7, -1.2), (56.7, 55.7, 18.3)),  # 4148 tris
+    'models/props/de_aztec/hr_aztec/aztec_walls/hr_aztec_ground_paver_01_cluster_01.vmdl': ((-49.8, -66.7, -3.2), (53, 67, 1.2)),  # 1860 tris, no collision
+    'models/props/de_aztec/hr_aztec/aztec_walls/hr_aztec_ground_paver_01_cluster_02.vmdl': ((-54.9, -65.8, -2.9), (36.9, 54.9, 1.2)),  # 1147 tris, no collision
+    'models/props/de_aztec/hr_aztec/aztec_walls/hr_aztec_ground_paver_01_cluster_03.vmdl': ((-17.7, -31.8, -2.8), (25, 42.5, 0.9)),  # 664 tris, no collision
+    'models/props/de_aztec/hr_aztec/aztec_roofs/aztec_roof_trim_01_g_256.vmdl': ((-0.6, -128.6, -0.5), (17.5, 128.4, 16.4)),  # 3136 tris
+    'models/props/de_aztec/hr_aztec/aztec_sculpture/aztec_sculpture_corner_face_02.vmdl': ((-14, -60.5, -49.6), (32.7, 60.7, 16.7)),  # 7752 tris
+    'models/props/de_aztec/hr_aztec/aztec_sculpture/aztec_stelle_01_assembly_01.vmdl': ((2, -67.8, -7.6), (38.2, 67.5, 121.1)),  # 10987 tris
+    'models/props/de_aztec/hr_aztec/aztec_sculpture/aztec_sculpture_floor_relief_siteb_01.vmdl': ((-128, -128, -1.3), (128, 128, 6.2)),  # 5572 tris
+    'models/props/de_aztec/hr_aztec/aztec_sculpture/aztec_sculpture_floor_relief_sitea_01.vmdl': ((-113.8, -145.9, -1.8), (113.5, 145.9, 6.1)),  # 7770 tris
+    'models/props/de_aztec/hr_aztec/aztec_stairs/aztec_stair_edge_centerstair_left.vmdl': ((-18.3, 0, -0.6), (10, 313.8, 118.4)),  # 3487 tris, no collision
+    'models/props/de_aztec/hr_aztec/aztec_stairs/aztec_stair_edge_centerstair_right.vmdl': ((-11, 0, -0.6), (17, 313.8, 118.4)),  # 3487 tris, no collision
+    'models/props/de_aztec/hr_aztec/aztec_stairs/aztec_stairs_02_rock_01.vmdl': ((-15.9, -11.4, -7.6), (15.9, 11.4, 7.6)),  # 316 tris
+    'models/props/de_aztec/hr_aztec/aztec_stairs/aztec_stairs_02_rock_05.vmdl': ((-23.6, -12.9, -8.4), (23.6, 12.9, 8.4)),  # 370 tris
+    'models/props/de_aztec/hr_aztec/aztec_stairs/aztec_stairs_02_rock_09.vmdl': ((-40, -12.6, -8.4), (40, 12.6, 8.4)),  # 344 tris
+    'models/props/de_aztec/hr_aztec/aztec_foliage/hr_aztec_banyan_medium_roots_04.vmdl': ((-114.2, -105.7, -244.6), (87.2, 99.3, 1.5)),  # 1182 tris
+    'models/props/de_ancient/ancient_lighting/ancient_lighting_candle_cluster_01_lit.vmdl': ((-5.9, -6.9, 0), (5.9, 6.9, 12)),  # 924 tris
+    'models/props/de_ancient/ancient_lighting/ancient_lighting_candle_cluster_02_lit.vmdl': ((-24, 1.1, 0), (0.1, 21.7, 16.1)),  # 2156 tris
+}
+STOCK.update(TEMPLE_KIT)
+
 BANYAN_L = [AZ + 'hr_aztec_banyan_large_01.vmdl']
 BANYAN_M = [AZ + 'hr_aztec_banyan_medium_0%d.vmdl' % k for k in (1, 2, 3)]
 BANYAN_S = [AZ + 'hr_aztec_banyan_small_0%d.vmdl' % k for k in (1, 2)]
@@ -253,7 +293,7 @@ FALLBACK = {
     'flag_pole': ((-8, -8, 0), (40, 8, 260)), 'supply_crate': ((-26, -18, 0), (26, 18, 30)),
     'truss_span': ((-300, -80, -24), (300, 80, 150)), 'bridge_pier': ((-40, -90, 0), (40, 90, 100)), 'checkpoint': ((-70, -50, 0), (70, 50, 110)),
     'french_bunker': ((-110, -110, 0), (110, 110, 110)), 'khmer_gate': ((-120, -40, 0), (120, 40, 230)), 'khmer_tower': ((-130, -130, 0), (130, 130, 420)),
-    'naga_balustrade': ((-64, -10, 0), (64, 10, 48)), 'guardian_statue': ((-22, -22, 0), (22, 22, 96)), 'fallen_blocks': ((-60, -50, 0), (60, 50, 44)),
+    'naga_balustrade': ((-64, -10, 0), (64, 10, 48)), 'guardian_statue': ((-46, -33, 0), (46, 33, 99)), 'guardian_statue_l': ((-46, -33, 0), (46, 33, 99)), 'fallen_blocks': ((-60, -50, 0), (60, 50, 44)),
     'stone_stairs': ((-64, -64, 0), (64, 64, 64)), 'lintel_fallen': ((-80, -18, 0), (80, 18, 30)),
     'c123_fuselage': ((-460, -80, 0), (460, 80, 170)), 'c123_wing': ((-300, -100, 0), (300, 100, 60)), 'c123_engine': ((-60, -36, 0), (60, 36, 70)),
     'pbr_wreck': ((-190, -70, 0), (190, 70, 110)), 'truck_wreck': ((-130, -50, 0), (130, 50, 110)), 'm113_hulk': ((-100, -56, 0), (100, 56, 90)),
@@ -262,6 +302,9 @@ FALLBACK = {
 # footprints the placer should use instead of the full bounds: the guard tower's bounds are widened to +-166 by the sandbag rows
 # on its platform 266 u up (they stick out radially); on the ground it is the four legs and the ladder
 FOOTPRINT = {'guard_tower': ((-112.0, -92.0, 0.0), (92.0, 92.0, 353.0))}
+# overhaul 5 track D: the stone lion pair (out/scratch_ov5/stonelion/README.md: 'Stone lion' by DailyArt on a 92 x 66 pedestal) wins over
+# props.json, which held the procedural lion's bounds until build_all_props stopped building it
+LIONS = {'guardian_statue': ((-46.0, -33.0, 0.0), (46.0, 33.0, 99.0)), 'guardian_statue_l': ((-46.0, -33.0, 0.0), (46.0, 33.0, 99.0))}
 TRUNK_MV = {'rubber_tree': 10.0, 'dead_tree': 12.0, 'bamboo_clump': 34.0}
 APACHE = dict(model='models/vehicles/apache/apache.vmdl', lo=(-420.0, -303.0, 0.0), hi=(290.0, 303.0, 190.0), rotor_r=303.0)
 
@@ -276,6 +319,14 @@ def bounds_table(props_json):
     built = json.load(open(props_json)) if props_json and os.path.exists(props_json) else {}
     t = dict(STOCK)
     t.update(M.bounds_table())                     # converted GMod models (tools/mv_models.py)
+    # (overhaul 5 integration) the wall kit's stock pieces (tools/mv_khmer.KIT): mv_places' World adds them when it builds the walls, but
+    # the checks (check_play, check_world) read this table alone, and a kit piece missing here fell back to a default box (wall-foot
+    # loose rocks read as 22 u afloat)
+    try:
+        import mv_khmer
+        for k_, v_ in mv_khmer.bounds_table().items(): t.setdefault(k_, v_)
+    except ImportError:
+        pass
     for n, b in FALLBACK.items():
         if n not in built: t[mv(n)] = b
     ap = os.path.join(os.path.dirname(os.path.abspath(props_json)), 'apache.json') if props_json else ''
@@ -288,4 +339,5 @@ def bounds_table(props_json):
         except Exception: pass
     t[APACHE['model']] = (lo, hi)
     t.update({mv(n): b for n, b in FOOTPRINT.items()})
+    t.update({mv(n): b for n, b in LIONS.items()})
     return t, built

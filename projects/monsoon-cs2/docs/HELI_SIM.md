@@ -296,6 +296,56 @@ held, death resets the streak, not loaded in the air or in the field, loaded on 
 then 4 rockets again), "seat rule" (with an `isPilot` stub). The overhaul 2 / fix pass missile scenarios now check the unlocked
 straight shot instead of command guidance.
 
+## Overhaul 5: chase camera above the hull (helicam track, 18 Dec 2026): simulated, not compiled
+
+skink52: the third-person crosshair was "straight through the helicopter". Design and the Battlefield research: `docs/OVERHAUL_5_HELICAM.md`.
+The old chase offset `(-420, 0, 0)` put the centre ray through the followed point 110 u over the origin, between the belly and the hub.
+
+- **Camera.** FOLLOW_POSITION with `followOffset (0, 0, FUP)` (the pivot at the rotor hub) and `cameraOffset (-BACK, 0, LIFT)` in the
+  eye frame, so the hull drops into the lower third and the centre crosshair is clear air over the disc. Numbers per airframe:
+  `camCfg(h)` = `CONFIG.HELI.CAM` (00_config.js: the Apache's) with `HELI_MODELS[kind].CAM` over it (04_cfg_heli2.js: Mi-8 and Mi-8TV).
+
+  | airframe | FUP | BACK / BACK_FAST | LIFT / LIFT_FAST | CLIP_PAD |
+  |---|---|---|---|---|
+  | Apache | 150 | 620 / 760 | 140 / 150 | 16 |
+  | Mi-8, Mi-8TV | 150 | 800 / 940 | 180 / 190 | 16 |
+
+  TAU 0.5, MIN_STEP 6, EVERY 2/64, RETURN 0.3 unchanged. `CAM.UP` 110 is the pre-overhaul-5 pivot, read only by `test/mock.mjs`.
+- **`setSeatCamera`** sends the normal offset (riders take the same branch). **`easeCamera`** eases BACK and LIFT toward their
+  `_FAST` values with speed / V_FWD and sends when either moved MIN_STEP, at most every EVERY; `p.camSentBack` / `p.camSentLift` hold
+  what the client has.
+- **`pilotCam`** rebuilds the camera from the SENT offset (as Skylark's `cameraRay`): pivot - f * back + u * lift. It mirrors
+  `clipCameraOffset` with one trace pivot -> camera (hitIgnore, players ignored): on a hit the camera sits CLIP_PAD short of it, and
+  `p.camClip` keeps the share of the offset left (1 in the open). One trace per chase viewer per tick, kept for the tick (`p.camCache`).
+- **`pilotAimPoint`** starts the chase trace 40 u before the point where the centre ray passes over the pivot (`back * camClip - 40`), not
+  `camBack + 200` u out: nothing of ours is under the ray now, and a target just past the nose is aimed at. The guns, missiles and the
+  rocket CCIP already take `camPos` / `aimPt` from these two, so the flexible guns converge on the centre crosshair (the Battlefield method)
+  and the fixed pods keep their CCIP pip. Cockpit and gunner views are unchanged.
+
+Test: `node test/mock_heli_sim.mjs only=chase` ("chase camera above the hull"), both airframes:
+
+| check | Apache | Mi-8 |
+|---|---|---|
+| sent followOffset z / cameraOffset | 150 / (-620, 0, 140) | 150 / (-800, 0, 180) |
+| hull (origin + 70) below centre at 0 / 10 / 20 deg look-down, FOCAL 720 | 255 / 249 / 239 px | 234 / 229 / 222 px |
+| hub below centre | 155-156 px | 162 px |
+| centre ray clear of the hit sphere (HIT_UP 80, R 150) | 60 / 59 / 56 u | 100 / 99 / 96 u |
+| after 3 s of W (about 540 u/s): sent offset, sends | (-688, 0, 145), 11 | (-863, 0, 185), 10 |
+| pilotCam vs pivot + R(eye) * sent offset | under 0.5 u, camClip 1 | same |
+| wall 300 u behind the pivot | camera 284 u back, camClip 0.41 | 284 u, 0.33 |
+| wall 180 u past the pivot (the old `camBack + 200` skip started its trace 200 u past the pivot, inside it) | aim point on it (180 u) | same |
+| look-down 15 (Apache) / 10 (Mi-8), aim point vs the analytic ray / ground hit | under 2 u | under 2 u |
+| pilot gun (chin, MOUSE2 / nose gun) vs muzzle -> aim point after 1 s | 0.01 deg, not clamped | 0.01 deg |
+| gun pip from the aim point | 11 u | 6 u |
+| a rider's chase view | same offsets as the pilot | same |
+
+The other scenarios' numbers did not move (the missile, rocket and gun convergence notes are the same as before the change).
+
+In game (`docs/OVERHAUL_5_HELICAM.md` section 6): the hull in the lower third and the crosshair over the disc (this measures the
+custom camera's real FOV against FOCAL 720); hugging a hangar or a treeline, whether CS2 pulls the camera in along pivot -> camera
+as the mirror assumes, and whether the airframe's own collision pulls it in when looking up past the tail (the mirror looks through
+every helicopter); riders' view; the F switch; an optional LIFT increase with look-down past 20 deg if the disc under the crosshair bothers.
+
 ## Only CS2 can confirm
 
 - Overhaul 2: the Apache view from outside the windscreen (nose in view, no clipping at speed, the camera keeping up with the hull),

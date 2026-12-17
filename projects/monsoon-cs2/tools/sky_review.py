@@ -45,6 +45,9 @@ VIEWS = [
     dict(name='temple_ne', x=2600, y=900, dz=72, yaw=35, pitch=3),
     dict(name='karst_top_north', x=-5000, y=3700, z=None, karst=0, yaw=95, pitch=-2),
     dict(name='heli_south', x=0, y=-3000, z=3600, yaw=-90, pitch=-12),
+    # overhaul 5: the helicopter ceiling (layout AIR_Z, 5000 from overhaul 5) over the moat, looking out at the seam and the moved karst
+    dict(name='heli_ceiling_ne', x=5200, y=3800, z=5000, yaw=40, pitch=-14),
+    dict(name='heli_ceiling_w', x=-6200, y=-600, z=5000, yaw=185, pitch=-12),
 ]
 
 
@@ -53,7 +56,16 @@ def model_file(model):
     return os.path.join(CACHE, model.replace('/', '__') + '.json')
 
 
+def geom_model(m):
+    """overhaul 5: our LOD'd banyan copies (models/mv/foliage_banyan/<n>/<n>.vmdl, tools/lod_banyan.py) are read as the stock banyan
+    they copy: LOD0 is that mesh unchanged (their LOD chain is counted from check_world.model_lods)"""
+    if m.startswith('models/mv/foliage_banyan/'):
+        return 'models/props/de_aztec/hr_aztec/aztec_foliage/' + m.split('/')[-1]
+    return m
+
+
 def ensure_models(models):
+    models = sorted(set(geom_model(m) for m in models))
     miss = [m for m in models if not os.path.exists(model_file(m))]
     if miss:
         r = subprocess.run(['node', os.path.join(HERE, 'sky_meshes.mjs'), CACHE] + miss, capture_output=True, text=True)
@@ -63,6 +75,7 @@ def ensure_models(models):
 
 _MODELS = {}
 def model(m):
+    m = geom_model(m)
     if m not in _MODELS:
         d = json.load(open(model_file(m)))
         draws = []
@@ -180,13 +193,24 @@ def family(m):
 
 
 # ---------------------------------------------------------------- budget
+LOD_K = 14.4                                # check_world.LOD_UNIT: world units per LOD threshold unit at 1920 x 1080
+_CHAINS = {}
+def lod_chain(m):
+    """[(threshold, triangles), ...] from LOD0 (check_world.model_lods: our vmdl LODGroups, stock chains from sky_cache)"""
+    if m not in _CHAINS:
+        import check_world as CW
+        _CHAINS[m] = CW.model_lods(m) or [(0.0, model(m)['tris'])]
+        if not _CHAINS[m][0][1]: _CHAINS[m] = [(0.0, model(m)['tris'])]
+    return _CHAINS[m]
+
+
 BANDS = [(0, 1000), (1000, 2200), (2200, 5000), (5000, 9000), (9000, 1e9)]
 
 
 def budget(path, out_json=None):
     S = load_sky(path)
     ensure_models(sorted(set(p['model'] for p in S['props'])))
-    rows = {}
+    rows = {}; lod_cat = {}
     def add(cat, band, tris, n=1, px=0.0):
         r = rows.setdefault((cat, band), [0, 0, 0.0]); r[0] += n; r[1] += tris; r[2] = max(r[2], px)
     nearest = lambda x, y: np.hypot(np.maximum(np.abs(x) - LY.MAP_X, 0), np.maximum(np.abs(y) - LY.MAP_Y, 0))
@@ -202,6 +226,12 @@ def budget(path, out_json=None):
         h = (md['hi'][2] - md['lo'][2]) * p['s']
         px = h / max(float(nearest(x, y)), 1.0) / PX_RAD
         add(family(p['model']), b, md['tris'], px=px)
+        # overhaul 5: the triangles drawn at the nearest point any helicopter can be (its hard wall, layout AIR_* + AIR_HARD), with the
+        # LOD switch at threshold x CW.LOD_UNIT (14.4 u at 1080p) x the world-size scale (check_world 10's rule)
+        hard = float(getattr(LY, 'AIR_HARD', 600))
+        ch = lod_chain(p['model']); dh = float(np.hypot(max(abs(x) - LY.AIR_X - hard, 0), max(abs(y) - LY.AIR_Y - hard, 0)))
+        lt = [t_ for th, t_ in ch if th * LOD_K * p['s'] <= dh]
+        lod_cat[family(p['model'])] = lod_cat.get(family(p['model']), 0) + (lt[-1] if lt else ch[0][1])
     tot = sum(r[1] for r in rows.values())
     print('%-26s %-12s %7s %11s %7s %9s' % ('category', 'band (u)', 'count', 'triangles', '%', 'max px'))
     out = []
@@ -215,9 +245,13 @@ def budget(path, out_json=None):
     for cat, (n, t) in sorted(cats.items(), key=lambda kv: -kv[1][1]):
         print('%-26s %7d %11d %7.2f' % (cat, n, t, 100.0 * t / max(tot, 1)))
     print('TOTAL triangles %d  (props %d, meshes %d; meshes %d faces)' % (tot, len(S['props']), len(S['meshes']), sum(m['faces'] for m in S['meshes'])))
+    mesh_t = sum(t for (cat, b), (n, t, px) in rows.items() if cat in ('terrain', 'karst'))
+    lod_tot = mesh_t + sum(lod_cat.values())
+    print('TOTAL with LODs at the nearest helicopter (switch = threshold x %.1f u x scale): %d  (%s)' % (
+        LOD_K, lod_tot, ', '.join('%s %d' % kv for kv in sorted(lod_cat.items(), key=lambda kv: -kv[1]) if kv[1] > 20000)))
     if out_json:
-        json.dump(dict(vmap=os.path.abspath(path), total=tot, rows=out, by_category={k: dict(count=v[0], triangles=v[1]) for k, v in cats.items()}),
-                  open(out_json, 'w'), indent=1)
+        json.dump(dict(vmap=os.path.abspath(path), total=tot, total_lod_heli=lod_tot, lod_by_category=lod_cat, rows=out,
+                       by_category={k: dict(count=v[0], triangles=v[1]) for k, v in cats.items()}), open(out_json, 'w'), indent=1)
     return tot
 
 
@@ -237,7 +271,8 @@ def main_ground(cell=64.0):
 
 def main_karst():
     out = []
-    for i, (kx, ky, r, h, seed) in enumerate(LY.KARST):
+    for i, (kx, ky, r, h, seed) in enumerate(getattr(LY, 'KARST_ALL', LY.KARST)):
+        if seed in tuple(getattr(LY, 'KARST_SKY', (5, 7, 8))): continue          # overhaul 5: built in the skybox (make_sky), not the map
         z0 = float(LY.ground_low(kx, ky)) - 40
         th = np.linspace(0, 2 * np.pi, 24, endpoint=False); t = np.linspace(0, 1, 9)
         TH, T = np.meshgrid(th, t, indexing='ij')
@@ -381,7 +416,7 @@ class Raster:
 def view_eye(v):
     x = v['x']; y = v['y'] if v['y'] is not None else float(LY.river_y(v['x'])) + 220
     if v.get('karst') is not None:
-        kx, ky, r, h, seed = LY.KARST[v['karst']]; x, y = kx, ky
+        kx, ky, r, h, seed = getattr(LY, 'KARST_ALL', LY.KARST)[v['karst']]; x, y = kx, ky
         return (x, y, float(LY.ground_low(kx, ky)) + h + 140)
     if v.get('z') is not None: return (x, y, v['z'])
     return (x, y, max(float(LY.height(x, y)), LY.WATER_Z) + v['dz'])

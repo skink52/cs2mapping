@@ -127,6 +127,41 @@ def local(x, y, yaw, lx, ly):
     return x + c * lx - s * ly, y + s * lx + c * ly
 
 
+# ---------------------------------------------------------------- overhaul 5 (track K): outside the ring wall
+# The outer ring wall (layout RING, published by track W) closes the valley; the outside is the 3D skybox's (tools/make_sky.py). No ground
+# eye sees the outside ground or anything up to 300 u over it past the wall (out/scratch_ov5/sky/seam.py), so props there are left out:
+# the moat band (water) and the wall take nothing, nor does the inside within RING_CLEAR of the wall. What stays outside is a CANOPY of
+# trees beyond the moat (trunk RING_BANK past the moat's outer edge, layout.moat_band; tree models RING_CANOPY_H tall or more): helicopters fly over that land (their box is a rectangle; at the chamfered
+# corners it reaches 3.4 k u past the moat) and players on the landable karst crowns see it, and skybox content cannot stand where a
+# helicopter flies (it draws behind everything). MV_RING_CULL=0 turns the filter off; MV_RING_CULL=1 applies it with the approved LEAD A
+# polygon before layout has RING; MV_RING_CANOPY=0 also leaves out the canopy (the bare outer bank then shows from the air).
+RING_LEADA = [(-5800.0, -1500.0), (-3000.0, -4600.0), (5600.0, -4600.0), (5600.0, 1500.0), (3000.0, 4600.0), (-5800.0, 4600.0)]
+RING_CLEAR = 0.5 * float(getattr(L, 'RING_T', 96.0)) + 16.0     # wall half thickness (layout RING_T) + 16: no prop's footprint inside that
+RING_BANK = 100.0                  # canopy trunks stand this far past the moat's outer edge, on the bank, not in the water
+RING_CANOPY_H = 300.0              # tree models at least this tall (bounds x scale) make the canopy; undergrowth goes
+
+
+def ring_polygon():
+    """the ring polygon the filter uses, or None (filter off)"""
+    env = os.environ.get('MV_RING_CULL', '')
+    if env == '0': return None
+    poly = getattr(L, 'RING', None)
+    if poly is None and env == '1': poly = RING_LEADA
+    return None if poly is None else [(float(p[0]), float(p[1])) for p in poly]
+
+
+def ring_dist(poly, x, y):
+    """signed distance from (x, y) to the ring wall's centre line: > 0 outside, < 0 inside (even-odd inside test). Only for
+    MV_RING_CULL=1 without layout RING; with it, layout.ring_dist (mitred, the same numbers along the sides) is used"""
+    best, inside = 1e18, False
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+        ex, ey = bx - ax, by - ay
+        t = min(max(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0.0), 1.0)
+        best = min(best, math.hypot(x - ax - t * ex, y - ay - t * ey))
+        if (ay > y) != (by > y) and x < ex * (y - ay) / (ey + 1e-12) + ax: inside = not inside
+    return -best if inside else best
+
+
 class World:
     def __init__(self, d, group, out, T, karst, clone):
         self.d, self.group, self.out, self.T, self.karst, self.clone = d, group, out, T, karst, clone
@@ -140,6 +175,10 @@ class World:
         # perf track (overhaul 2 point 11): stock banyan -> our LOD'd copy (tools/lod_banyan.py) where that copy is in the addon. Only the
         # entity's model changes: bounds, footprints, rotor / roof rules and every random draw still use the stock model
         self.lod_swap = LB.swap_table(out)
+        # overhaul 5 integration (track L, OVERHAUL_5_STOCK K5): the heavy stock stone pieces whose LOD wrapper passed its audit
+        if hasattr(LB, 'stock_swap_table'): self.lod_swap.update(LB.stock_swap_table(out))
+        # overhaul 5 (track K): the walled valley (ring_keep)
+        self.ring = ring_polygon(); self.ring_cut = Counter(); self.ring_canopy = Counter()
         self.sites = dict(kit={}, flagpole={}, mounts=[], racks=dict(ct=[], t=[]), board={}, guns=dict(ct=[], t=[]), pads=dict(ct=[], t=[]),
                           tunnels=[], surfaces=[], fires=[], nonav=[], seeds=[], waypoints=[], landing=[])
 
@@ -161,6 +200,24 @@ class World:
         if dim < 40.0: return '1', FADE_CLUTTER
         if dim < 120.0 and h < DRESS_COVER_H and not any(k in model for k in BUILDING_KEYS): return '1', FADE_DRESS
         return '0', None
+
+    def ring_keep(self, model, x, y, sc, trunk=None):
+        """overhaul 5 (track K): may this prop stand here, given the ring wall? Inside: when its footprint (trees: the trunk) stays
+        RING_CLEAR off the wall line. Outside: only canopy trees beyond the moat (see RING_CLEAR above). Counts what it leaves out."""
+        lo, hi = self.B(model)
+        tree = any(k in model for k in TREE_KEYS)
+        if trunk is not None: r = trunk * abs(sc[0])
+        elif tree: r = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) * abs(sc[0])       # about the trunk and root flare of a banyan / palm
+        else: r = 0.5 * math.hypot((hi[0] - lo[0]) * abs(sc[0]), (hi[1] - lo[1]) * abs(sc[1]))
+        d = float(L.ring_dist(x, y)) if hasattr(L, 'ring_dist') and getattr(L, 'RING', None) is not None else ring_dist(self.ring, x, y)
+        if d < -(r + RING_CLEAR): return True
+        moat_out = L.moat_band()[1] if hasattr(L, 'moat_band') else 48.0 + 96.0 + 600.0       # the moat's outer edge from the centre line
+        if (tree and os.environ.get('MV_RING_CANOPY', '1') != '0' and d > moat_out + RING_BANK + r
+                and (hi[2] - lo[2]) * abs(sc[2]) >= RING_CANOPY_H):
+            self.ring_canopy[model] += 1
+            return True
+        self.ring_cut[model] += 1
+        return False
 
     def ground(self, model, x, y, yaw, scale, fit):
         """z for a prop: 'o' = the ground under its origin, 'min' = the lowest ground under its footprint (never floats)"""
@@ -195,6 +252,8 @@ class World:
         trunk: footprint is a disc of this radius (trees). tag: why its origin is off the ground (check_world exception)."""
         model = stock or S.mv(name)
         sc = (scale,) * 3 if isinstance(scale, (int, float)) else tuple(scale)
+        ring_ok = kw.pop('ring_ok', False)          # overhaul 5: dressing that belongs on or outside the ring wall (gates, moat ghats)
+        if self.ring is not None and not ring_ok and not self.ring_keep(model, x, y, sc, trunk): return None
         z_fit = False
         if z is None:
             z_fit = True
@@ -278,7 +337,11 @@ class World:
         if sc != (1, 1, 1): e.attr('scales')[2] = tuple(float(v) for v in sc)
         self.count[model] = self.count.get(model, 0) + 1
         if stock is None and name not in self.built: self.missing.add(name)
-        if tag: self.exc.append([model, round(x, 1), round(y, 1), round(z, 1), tag])
+        if tag:
+            self.exc.append([model, round(x, 1), round(y, 1), round(z, 1), tag])
+            # (integration) a swapped model (banyan copy, stock LOD wrapper) is in the vmap under its own path: list it under that too, so
+            # check_world 2 / check_play 6 match the entity (the eroded crests on the wall tops read as 812 u off the ground)
+            if self.lod_swap.get(model, model) != model: self.exc.append([self.lod_swap[model], round(x, 1), round(y, 1), round(z, 1), tag])
         self.last_z = z
         return e
 
@@ -431,8 +494,9 @@ class World:
         f = self.PL.footprint(model, x, y, 0.0, yaw, sc, pad); f['z'] = (-1e6, 1e6)
         return self.PL.hits(f) is not None
 
-    def fit(self, name, x, y, yaw, search=200.0, step=40.0, max_slope=14.0, stock=None, within=None, **kw):
-        """a prop at (x, y) or the nearest free spot within `search`; -> (x, y) or None (listed in big_skips)"""
+    def fit(self, name, x, y, yaw, search=200.0, step=40.0, max_slope=14.0, stock=None, within=None, max_relief=None, **kw):
+        """a prop at (x, y) or the nearest free spot within `search`; -> (x, y) or None (listed in big_skips). max_relief (overhaul 5
+        Q1): skip spots where the ground under the footprint varies more than this (a corner would hang over a terrace edge)"""
         n = int(search / step)
         spots = sorted(((i * step, j * step) for i in range(-n, n + 1) for j in range(-n, n + 1) if math.hypot(i, j) * step <= search), key=lambda q: q[0] * q[0] + q[1] * q[1])
         kw.setdefault('pad', 6.0)
@@ -440,6 +504,7 @@ class World:
             px, py = x + dx, y + dy
             if within is not None and math.hypot(px - within[0], py - within[1]) > within[2]: continue
             if self.taken(stock or S.mv(name), px, py, yaw, kw.get('pad', 0.0), kw.get('scale', 1.0)) or float(L.slope(px, py)) > max_slope: continue
+            if max_relief is not None and relief(stock or S.mv(name), px, py, yaw, kw.get('scale', 1.0)) > max_relief: continue
             if self.prop(name, px, py, None, yaw, stock=stock, check=True, _quiet=True, **kw) is not None: return (px, py)
         self.big_skips.append('%s: no free spot within %.0f of (%.0f, %.0f)' % (name or stock, search, x, y))
         return None
@@ -629,6 +694,9 @@ class World:
         return done
 
 
+CLUTTER_RELIEF = 10.0     # overhaul 5 Q1: u of ground relief under a clutter prop's footprint (centre + corners) at most
+
+
 def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None, avoid=()):
     """optional small props in a ring around a point: items = [(name, count)]; each tries a few spots and is skipped when blocked;
     avoid = [(x, y, r)] discs no prop lands in (a walking gap: small props ignore W.keep's walk reservations)"""
@@ -641,9 +709,26 @@ def clutter(rng, items, cx, cy, r0, r1, tries=8, z=None, face=None, avoid=()):
                 if z is None and float(L.slope(x, y)) > 16.0: continue
                 if any(math.hypot(x - ax_, y - ay_) < ar_ for (ax_, ay_, ar_) in avoid): continue
                 if W.berm_avoid and W.in_berm(x, y): continue       # overhaul 3: an ammo can landed inside rocket pit 3's berm (check_play 6)
-                e = W.prop(name, x, y, z, rng.uniform(0, 360) if face is None else face + rng.uniform(-25, 25), check=True, pad=3.0, fit='o')
+                yaw_ = rng.uniform(0, 360) if face is None else face + rng.uniform(-25, 25)
+                # overhaul 5 Q1: not across a step (a basket half off the flag A island over the paddy water: check_play 6 corners)
+                if z is None and relief(S.mv(name), x, y, yaw_) > CLUTTER_RELIEF: continue
+                e = W.prop(name, x, y, z, yaw_, check=True, pad=3.0, fit='o')
                 if e is not None: n += 1; break
     return n
+
+
+def rock_z(m, x, y, yaw, sc, k):
+    """overhaul 5 Q1: the origin z for a stone (S.ROCKS / S.RUBBLE, origin near its centre) set k of its under-origin depth into the
+    ground, measured from the LOWEST ground under its footprint (centre and four corners: the smooth field and the terrain mesh's low
+    side, TER.mesh_low) instead of the ground under its origin, which left the downhill corner of a stone on a slope hanging up to 31 u
+    (check_play 6 at the corners)"""
+    lo, hi = W.B(m)
+    f = W.PL.footprint(m, x, y, 0.0, yaw, (sc,) * 3)
+    c, s = math.cos(f['a']), math.sin(f['a']); hx, hy = f['h']
+    xs = np.array([f['c'][0]] + [f['c'][0] + c * a * hx - s * b * hy for a in (-1, 1) for b in (-1, 1)])
+    ys = np.array([f['c'][1]] + [f['c'][1] + s * a * hx + c * b * hy for a in (-1, 1) for b in (-1, 1)])
+    g = min(float(np.min(L.height(xs, ys))), float(np.min(TER.mesh_low(xs, ys))), gz(x, y))
+    return g - lo[2] * sc * k
 
 
 def debris(rng, x, y, r0, r1, n=8, kit=(('ammo_can', 2), ('jerry_can', 1), ('drum_rust', 1), ('ammo_crate', 1))):
@@ -653,7 +738,8 @@ def debris(rng, x, y, r0, r1, n=8, kit=(('ammo_can', 2), ('jerry_can', 1), ('dru
         a = rng.uniform(0, 2 * math.pi); r = rng.uniform(r0, r1); px, py = x + r * math.cos(a), y + r * math.sin(a)
         if float(L.slope(px, py)) > 20.0 or gz(px, py) < L.WATER_Z + 6.0: continue
         m = S.ROCKS[rng.randint(len(S.ROCKS))]; sc = rng.uniform(0.5, 1.0); lo, hi = W.B(m)
-        if W.prop(None, px, py, gz(px, py) - lo[2] * sc * 0.5 - 2.0, rng.uniform(0, 360), stock=m, scale=sc, check=True, pad=2.0, tag='rock') is not None: k += 1
+        yaw_ = rng.uniform(0, 360)
+        if W.prop(None, px, py, rock_z(m, px, py, yaw_, sc, 0.5) - 2.0, yaw_, stock=m, scale=sc, check=True, pad=2.0, tag='rock') is not None: k += 1
     return k
 
 
@@ -861,35 +947,93 @@ def _gal_tables(t):
 
 TUN_PP_MAXEXP = 2.0     # fix pass: auto exposure may lift a gallery 2.0x (the valley's master volume stops at 1.35)
 TUN_PP_STEP = 256.0     # gallery pieces per volume (u along the gallery)
+# overhaul 5 Q2 (skink52, mv-1.0.1: "goes black then returns for seemingly no reason"): the master volume was never compiled (make_map),
+# and the tunnel volumes left gaps (T gallery 0 had its first 145 u inside the T-spawn portal uncovered, the CT sap 46 % in three
+# islands), each gap another 1-s fade. Now: short fades, fast adaptation, exposure held 1.0..2.0 (dark but readable: never darker than
+# the valley's 1.0, never more than 2x lifted), every roofed stretch covered from where the roof starts to where it ends.
+TUN_PP_MINEXP = 1.0
+TUN_PP_FADE = 0.25      # s
+TUN_PP_SPEED = 4.0      # exposurespeedup / down
+TUN_PP_FINE = 64.0      # a 256-u piece whose box cannot fit under the ground is tried again in 64-u pieces
+TUN_PP_MIN_H = 72.0     # a box top clipped under the ground must still stand this far over the piece's highest floor (a standing eye is 64)
+TUN_PP_EYE = 64.0
+
+
+def _pp_box(P_, fz_, tz_, Hm, pad=56.0):
+    """the exposure box over gallery samples P_ (floor fz_, roof tz_): footprint +- pad, floor - 16 up to roof + 12, its top clipped to
+    8 u under the lowest ground over the footprint (sampled every <= 32 u), so no surface ground stands inside it; None when that leaves
+    less than TUN_PP_MIN_H over the highest floor"""
+    if not len(P_): return None
+    lo_ = np.array([P_[:, 0].min() - pad, P_[:, 1].min() - pad, float(fz_.min()) - 16.0])
+    hi_ = np.array([P_[:, 0].max() + pad, P_[:, 1].max() + pad, float(tz_.max()) + 12.0])
+    nx_ = max(5, int(math.ceil((hi_[0] - lo_[0]) / 32.0)) + 1); ny_ = max(5, int(math.ceil((hi_[1] - lo_[1]) / 32.0)) + 1)
+    gx_, gy_ = np.meshgrid(np.linspace(lo_[0], hi_[0], nx_), np.linspace(lo_[1], hi_[1], ny_))
+    hi_[2] = min(hi_[2], float(np.min(Hm(gx_.ravel(), gy_.ravel()))) - 8.0)
+    if hi_[2] < float(fz_.max()) + TUN_PP_MIN_H: return None
+    return lo_, hi_
 
 
 def tunnel_exposure(t, G_, Hm):
     """fix pass (review of overhaul 2): the master post_processing_volume caps auto exposure at 1.35 (the canopy shade reads as shade), which
-    leaves the two new galleries (200 u down, a lamp every ~210 u) and the old network about 21 % darker between lamps than in overhaul 1.
-    Non-master volumes with the same film grade and maxexposure TUN_PP_MAXEXP, one per TUN_PP_STEP of roofed gallery, from 16 u under its
-    floor to 12 u over its roof; a box is kept only where the ground over its whole footprint stands 8 u or more above its top, so no
-    surface ground falls inside one (the mouths' ramps keep the valley exposure: the eye adapts on the way in)."""
-    n = skip = 0
+    leaves the galleries (200 u down, a lamp every ~210 u) too dark between lamps. Non-master volumes with the same film grade, exposure
+    TUN_PP_MINEXP..TUN_PP_MAXEXP. Overhaul 5 Q2: each roofed run of a gallery (from where the roof starts to form, the ground within SN_K
+    of the void's top, as the mouth frames use, to where it ends) is covered in TUN_PP_STEP pieces; a piece whose box would reach the
+    ground is clipped under it (_pp_box) or retried in TUN_PP_FINE pieces, instead of being skipped. Prints the eye-height coverage of the
+    roofed centre line per gallery (the target is 100 %)."""
+    boxes = []; nfine = nmiss = 0
     for G in G_:
-        s_end = float(G['cum'][-1]); s0 = 0.0
-        while s0 < s_end - 1.0:
-            s1 = min(s_end, s0 + TUN_PP_STEP)
-            sel = (G['cum'] >= s0) & (G['cum'] <= s1); s0 = s1
-            if sel.sum() < 2: continue
-            P_ = G['P'][sel]; fz_ = G['f'][sel]; tz_ = (G['f'] + np.maximum(G['top'], G['frtop']))[sel]
-            deep = np.asarray(Hm(P_[:, 0], P_[:, 1]), float) - tz_ > 30.0
-            if not deep.any(): continue
-            P_, fz_, tz_ = P_[deep], fz_[deep], tz_[deep]
-            lo_ = np.array([P_[:, 0].min() - 56.0, P_[:, 1].min() - 56.0, float(fz_.min()) - 16.0])
-            hi_ = np.array([P_[:, 0].max() + 56.0, P_[:, 1].max() + 56.0, float(tz_.max()) + 12.0])
-            gx_, gy_ = np.meshgrid(np.linspace(lo_[0], hi_[0], 5), np.linspace(lo_[1], hi_[1], 5))
-            if float(np.min(Hm(gx_.ravel(), gy_.ravel()))) < hi_[2] + 8.0: skip += 1; continue
-            e = ent('post_processing_volume', tuple((lo_ + hi_) / 2), group=W.group, StartDisabled='0', spawnflags='4097',
-                    postprocessing='postprocess/mg_monsoon.vpost', master='0', minexposure='0.6', maxexposure='%.2f' % TUN_PP_MAXEXP,
-                    enableexposure='1', fadetime='1.0')
-            e.attr('children')[2].append(vmesh.mesh_node(vmesh.box_mesh(*lo_, *hi_, TER.NODRAW), W.group, attach=False, bake=False, shadows=False))
-            n += 1
-    print('tunnels %s: %d exposure volumes (max %.2f), %d pieces skipped (ground too close over the box)' % (t['name'], n, TUN_PP_MAXEXP, skip))
+        cover = np.asarray(Hm(G['P'][:, 0], G['P'][:, 1]), float) - (G['f'] + np.maximum(G['top'], G['frtop']))
+        roofed = cover >= -SN_K
+        k = 0; n_ = len(roofed)
+        while k < n_:
+            if not roofed[k]: k += 1; continue
+            k1 = k
+            while k1 + 1 < n_ and roofed[k1 + 1]: k1 += 1
+            s_a, s_b = float(G['cum'][k]), float(G['cum'][k1])
+            s0 = s_a
+            while True:
+                s1 = min(s_b, s0 + TUN_PP_STEP)
+                sel = (G['cum'] >= s0 - 4.0) & (G['cum'] <= s1 + 4.0) & roofed
+                b_ = _pp_box(G['P'][sel], G['f'][sel], (G['f'] + np.maximum(G['top'], G['frtop']))[sel], Hm)
+                if b_ is not None: boxes.append(b_)
+                else:
+                    for q0 in np.arange(s0, max(s1, s0 + 1.0), TUN_PP_FINE):       # the fallback: 64-u pieces
+                        q1 = min(s1, q0 + TUN_PP_FINE)
+                        sel = (G['cum'] >= q0 - 4.0) & (G['cum'] <= q1 + 4.0) & roofed
+                        b_ = _pp_box(G['P'][sel], G['f'][sel], (G['f'] + np.maximum(G['top'], G['frtop']))[sel], Hm, pad=48.0)
+                        if b_ is None:       # at a mouth's lip the ground falls away beside the gallery: a box only over the walking width
+                            b_ = _pp_box(G['P'][sel], G['f'][sel], (G['f'] + np.maximum(G['top'], G['frtop']))[sel], Hm, pad=30.0)
+                        if b_ is not None: boxes.append(b_); nfine += 1
+                        else: nmiss += 1
+                if s1 >= s_b - 0.5: break
+                s0 = s1
+            k = k1 + 1
+    if t.get('chamber') is not None and t.get('f_ch') is not None:      # the domed chamber (r CH_R) gets its own box
+        cx_, cy_ = t['chamber']; fch_ = float(t['f_ch']); R_ = CH_R + 8.0
+        b_ = _pp_box(np.array([[cx_ - R_ + 56.0, cy_ - R_ + 56.0], [cx_ + R_ - 56.0, cy_ + R_ - 56.0]]), np.array([fch_, fch_]),
+                     np.array([fch_ + TUN_CH_H, fch_ + TUN_CH_H]), Hm)
+        if b_ is not None: boxes.append(b_)
+        else: nmiss += 1
+    for (lo_, hi_) in boxes:
+        e = ent('post_processing_volume', tuple((lo_ + hi_) / 2), group=W.group, StartDisabled='0', spawnflags='4097',
+                postprocessing='postprocess/mg_monsoon.vpost', master='0', minexposure='%.2f' % TUN_PP_MINEXP, maxexposure='%.2f' % TUN_PP_MAXEXP,
+                enableexposure='1', fadetime='%.2f' % TUN_PP_FADE, exposurespeedup='%.1f' % TUN_PP_SPEED, exposurespeeddown='%.1f' % TUN_PP_SPEED)
+        e.attr('children')[2].append(vmesh.mesh_node(vmesh.box_mesh(*lo_, *hi_, TER.NODRAW), W.group, attach=False, bake=False, shadows=False))
+    # coverage of the roofed centre line at eye height (and the chamber floor), per gallery
+    B_ = np.array([np.r_[lo_, hi_] for (lo_, hi_) in boxes]) if boxes else np.zeros((0, 6))
+    def inside(x, y, z):
+        return bool(((B_[:, 0] <= x) & (x <= B_[:, 3]) & (B_[:, 1] <= y) & (y <= B_[:, 4]) & (B_[:, 2] <= z) & (z <= B_[:, 5])).any())
+    cov = []
+    for G in G_:
+        cover = np.asarray(Hm(G['P'][:, 0], G['P'][:, 1]), float) - (G['f'] + np.maximum(G['top'], G['frtop']))
+        rr = np.nonzero(cover >= -SN_K)[0]
+        if not len(rr): cov.append('g%d -' % G['gi']); continue
+        ok = np.array([inside(G['P'][i, 0], G['P'][i, 1], G['f'][i] + TUN_PP_EYE) for i in rr])
+        ds = np.gradient(G['cum'])[rr]
+        cov.append('g%d %.0f u %.0f %%' % (G['gi'], float(ds.sum()), 100.0 * float((ds * ok).sum()) / max(float(ds.sum()), 1e-6)))
+        t.setdefault('pp_cover', []).append(dict(gi=int(G['gi']), roofed=round(float(ds.sum()), 1), covered=round(float((ds * ok).sum()), 1)))
+    print('tunnels %s: %d exposure volumes (%d of them 64-u fallbacks; exposure %.2f..%.2f, fade %.2f s), %d pieces could not fit under the ground; '
+          'roofed centre line covered at eye height: %s' % (t['name'], len(boxes), nfine, TUN_PP_MINEXP, TUN_PP_MAXEXP, TUN_PP_FADE, nmiss, ', '.join(cov)))
 
 
 def _frtop(G, s):
@@ -1767,7 +1911,7 @@ def camp():
                            ('zpu4', -450.0, -700.0, 250.0)):
         if M.is_ext(M.static(nm) or '') and W.park(nm, c[0] + dx, c[1] + dy, yw, search=700.0, within=(c[0], c[1], L.T_PLATEAU_R - 220.0)) is not None: n_v += 1
     for (dx, dy, yaw) in ((170, 70, 80.0), (-620, 300, 20.0), (780, 70, 170.0)):
-        W.prop('propaganda_board', c[0] + dx, c[1] + dy, None, yaw, check=True, pad=4.0)
+        W.prop('propaganda_board', c[0] + dx, c[1] + dy, None, yaw, check=True, pad=4.0, fit='min')       # (overhaul 5 Q1: one leg hung 18 u on the slope)
     for a in (100.0, 200.0, 260.0, 330.0):
         clutter(rng, [('drum_rust', 1), ('rocket_crate', 1), ('rucksack', 2), ('rice_basket', 1), ('bamboo_fence', 1)], *L.pol(c, 520.0, a), 20.0, 120.0)
     for a in (20.0, 65.0, 140.0, 180.0, 230.0, 295.0):                # the lived-in look: more of everything between the pits
@@ -1851,7 +1995,8 @@ def aid_stations():
         try: pickle.dump(dict(items=W.PL.items, sites=W.sites), open(os.environ['MV_AID_DUMP'], 'wb'))
         except Exception as e_: print('aid dump failed: %s' % e_)
     for letter, (px, py, pz, pyaw) in sorted(W.sites['flagpole'].items()):
-        cands = []
+        # overhaul 5 track D: a flag may name preferred spots first (W.sites['aid_pref'][letter]: temple D's in its roofed west gallery)
+        cands = [(x_, y_, math.hypot(x_ - px, y_ - py)) for (x_, y_) in W.sites.get('aid_pref', {}).get(letter, [])]
         for r in (200.0, 170.0, 230.0, 140.0, 260.0, 290.0, 320.0, 350.0, 380.0, 410.0, 440.0, 470.0, 500.0, 530.0, 560.0, 590.0, 620.0):   # 320-620: fallback (16 Dec: the flags are built up; the village's C)
             for k in range(24):
                 a = math.radians(k * 15.0 + 7.5); cands.append((px + r * math.cos(a), py + r * math.sin(a), r))
@@ -1890,6 +2035,10 @@ def _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why):
     # centre 36 u past the road's edge (its own half-width is ~44: the crate's corner may touch the worn edge)
     rd_, hw_ = L.road_dist(np.array([x]), np.array([y]))
     if float(rd_[0] - hw_[0]) < 36.0: why['crate: on the road'] += 1; return None
+    if not on_plat:          # overhaul 5 Q1: no corner over a drop (aid B's crate had two corners 14-25 u out over the river bank)
+        c_, s_ = math.cos(fc_['a']), math.sin(fc_['a']); hx_, hy_ = fc_['h']
+        if min(gz(fc_['c'][0] + c_ * sx * hx_ - s_ * sy * hy_, fc_['c'][1] + s_ * sx * hx_ + c_ * sy * hy_) for sx in (-1, 1) for sy in (-1, 1)) < z - 8.0:
+            why['crate corner over a drop'] += 1; return None
     if on_plat:                                                              # the whole crate on the platform (the bridge deck's edge)
         c_, s_ = math.cos(fc_['a']), math.sin(fc_['a']); hx_, hy_ = fc_['h']
         if any(abs(surf_z(fc_['c'][0] + c_ * sx * hx_ - s_ * sy * hy_, fc_['c'][1] + s_ * sx * hx_ + c_ * sy * hy_) - z) > 2.0 for sx in (-1, 1) for sy in (-1, 1)):
@@ -1940,6 +2089,9 @@ def zone_rings():
             for dr in (0.0, -16.0, 16.0, -32.0, 32.0):              # a little in or out where a hut, a wall or the water is in the way
                 x, y = fx + (r0 + dr) * math.cos(a), fy + (r0 + dr) * math.sin(a)
                 if gz(x, y) < L.WATER_Z + 4.0: continue
+                if letter == 'd':                                  # ov5 fix pass: D's capture area is cut to the C2 enclosure (layout.TEMPLE_FLAG_BOX)
+                    bx = L.TEMPLE_FLAG_BOX
+                    if not (bx[0] <= x <= bx[2] and bx[1] <= y <= bx[3]): continue
                 z = surf_z(x, y)
                 # never on a platform (terrace, deck): its recorded top is not the mesh's everywhere (a build with them had five
                 # stakes floating 14-22 u on the temple terraces), nor on a slope over 22 deg
@@ -1970,7 +2122,7 @@ def paddies():
         # 13 Nov (playtest 1 build): scale 0.92. Batch P's rice-straw stack is ~100 u across (was 92) and only 1 of 4 then fitted on
         # the island's flat top between the flag keep-out, spawns and crate (a wider search or the shoulder did not help: too steep),
         # which left flag A at 12-13 head-height cover pieces (check_play 3 wants 14). At 0.92 it is the old footprint, 96 u tall.
-        W.fit('haystack', fx + dx, fy + dy, rng.uniform(0, 360), search=60.0, step=20.0, pad=2.0, within=(fx, fy, L.ISLAND[2] + 10.0), scale=0.92)
+        W.fit('haystack', fx + dx, fy + dy, rng.uniform(0, 360), search=60.0, step=20.0, pad=2.0, within=(fx, fy, L.ISLAND[2] + 10.0), scale=0.92, fit='min')     # (overhaul 5 Q1: on the island's lowest corner: one hung 21 u over the paddy edge; max_relief lost two of them, and flag A needs them as cover)
     W.stack('ammo_crate', fx + 150.0, fy + 10.0, rng.uniform(0, 180), 4, jitter=rng)
     # rice-straw stacks standing in the cells round the island (head-height cover in the open water; the flag itself stays reachable
     # from every side: the second review build closed it in with a crate stack beside the pole)
@@ -2001,7 +2153,7 @@ def paddies():
     W.prop('pig_pen', c[0] - 230, c[1] - 150, None, 20.0, fit='min', check=True)
     W.prop('pig_pen', c[0] + 250, c[1] - 120, None, 100.0, fit='min', check=True)
     W.keep(c[0], c[1] + 300.0, 40.0, name='seed')                                     # the farm's nav seed
-    W.fit('ox_cart', c[0] + 40, c[1] + 40, 150.0, search=360.0, step=30.0)          # 12 Nov review: re-fitted (blocked by a hooch); 13 Nov: 260 -> 360, batch P's cart with its straw load is 190 u long (was 164) and found no spot
+    W.fit('ox_cart', c[0] + 40, c[1] + 40, 150.0, search=480.0, step=30.0, max_relief=12.0, fit='min')          # (overhaul 5 Q1: a wheel hung 65 u over the terrace edge) 12 Nov review: re-fitted (blocked by a hooch); 13 Nov: 260 -> 360, batch P's cart with its straw load is 190 u long (was 164) and found no spot
     W.prop('well', c[0] - 20, c[1] + 220, None, 10.0, check=True)
     for (dx, dy) in ((-60, -60), (210, 0), (-260, 30), (120, 250)): W.prop('haystack', c[0] + dx, c[1] + dy, None, rng.uniform(0, 360), check=True, pad=4.0)
     for (dx, dy, yaw) in ((-110, 240, 10.0), (240, 230, 80.0), (-300, -40, 95.0)): W.prop('drying_rack', c[0] + dx, c[1] + dy, None, yaw, check=True, pad=4.0)
@@ -2144,15 +2296,17 @@ def village():
             parts += [P.box((-64, sd * 46 - 3, zt), (64, sd * 46 + 3, zt + 4.0), mat=WOOD)]
             for sh in parts:
                 sh = P.translate(sh, (px, py, 0.0)); W.shape(P.rotate_z(sh, yaw, (px, py, 0.0)))
-            for ox in (-40.0, 40.0):                        # a rail on the outer side
-                W.prop('bamboo_fence_64', *local(px, py, yaw, ox, sd * 47.0), zt, yaw, tag='platform', reg=False)
+            for ox in (-31.5, 31.5):                        # a rail on the outer side (overhaul 5 Q1: +-40 put each end 10 u past the 128-u deck,
+                # and lat 47 its face on the bevelled edge; integration: the 69.5-u fence at 0.9 x length and +-31.5, so the two neither
+                # overlap (+-29 at full length overlapped 6 u, check_world 3) nor pass the deck's ends)
+                W.prop('bamboo_fence_64', *local(px, py, yaw, ox, sd * 45.0), zt, yaw, scale=(0.9, 1.0, 1.0), tag='platform', reg=False)
             lx, ly = local(px, py, yaw, 70.0, 0.0)
             W.ladder(lx, ly, gz(lx, ly), zt, yaw)
             for ox in (-56, 0, 56):
                 for oy in (-44, 0, 44): W.keep(*local(px, py, yaw, ox, oy), 30.0, name='platform')
             rng.uniform(0, 360)       # (keeps the village's random sequence) pass 3: the basket stood in the rack and the rail on a turned deck (check_world): it waits at the ladder's foot now
             W.prop('rice_basket', *local(px, py, yaw, 112.0, sd * 34.0), None, yaw + 20.0, check=True, pad=2.0)
-            W.prop('drying_rack', *local(px, py, yaw, -10.0, -sd * 30.0), zt, yaw, tag='platform', reg=False)
+            W.prop('drying_rack', *local(px, py, yaw, -6.0, -sd * 26.0), zt, yaw, tag='platform', reg=False)     # (overhaul 5 Q1: was (-10, -30): a corner past the deck)
             W.sites['waypoints'].append(('village platform %d' % (npl + 1), px, py, zt))
             npl += 1; break
     platforms([tuple(q) + (False,) for q in placed])
@@ -2247,277 +2401,11 @@ def village():
 
 
 def temple():
-    rng = np.random.RandomState(4114)
-    c = L.TEMPLE; z0 = gz(*c)
-    def drape(x, y, z, yaw, width, hang):
-        """playtest 1: a vine drape whose top lies on a real edge at z (vine_drape: 96 wide, hangs 153 u at scale 1; its local +y is the
-        way the face looks, so yaw = the face's outward direction - 90)"""
-        return W.prop('vine_drape', x, y, z, yaw, scale=(width / 96.0, 1.0, hang / 153.0), solid='0', reg=False, tag='hanging')
-    t1, t2 = 28.0, 64.0                                      # terrace tops above the knoll
-    # world geometry: the lower terrace (courtyard), the upper terrace (tower base) and stairs on every side
-    HT = 340.0
-    W.shape(P.box((c[0] - HT, c[1] - HT, z0 - 120), (c[0] + HT, c[1] + HT, z0 + t1), mat=STONE))
-    W.shape(P.box((c[0] - 200, c[1] - 76, z0 + t1), (c[0] + 200, c[1] + 316, z0 + t2), mat=STONE))
-    W.surface(c[0] - HT, c[1] - HT, c[0] + HT, c[1] + HT, z0 + t1); W.surface(c[0] - 200, c[1] - 76, c[0] + 200, c[1] + 316, z0 + t2)
-    run = 150.0                                              # 12 Nov review: 64 made 57-degree stairs (7-u risers on 4.6-u treads)
-    for (mins, maxs, rise) in (((c[0] - 80, c[1] - HT - run, z0 - 70), (c[0] + 80, c[1] - HT, z0 + t1), '+y'), ((c[0] - 80, c[1] + HT, z0 - 70), (c[0] + 80, c[1] + HT + run, z0 + t1), '-y'),
-                               ((c[0] - HT - run, c[1] - 80, z0 - 70), (c[0] - HT, c[1] + 80, z0 + t1), '+x'), ((c[0] + HT, c[1] - 80, z0 - 70), (c[0] + HT + run, c[1] + 80, z0 + t1), '-x')):
-        W.shape(P.stairs(mins, maxs, 14, rise=rise, mat=STONE, tread_mat=STONE_TOP))      # 7-u risers; the lower ones are under the knoll
-    W.shape(P.stairs((c[0] - 70, c[1] - 76 - 60, z0 + t1), (c[0] + 70, c[1] - 76, z0 + t2), 5, rise='+y', mat=STONE, tread_mat=STONE_TOP))
-    W.shape(P.stairs((c[0] + 200, c[1] + 40, z0 + t1), (c[0] + 260, c[1] + 180, z0 + t2), 5, rise='-x', mat=STONE, tread_mat=STONE_TOP))
-    # pass 3 review: the river ghat. The south stair's lowest step hung 140 u over the river (the knoll's south face drops into the
-    # water): a grand stair that ended in a drop. A landing at its foot and two flights down to the water along the bank, west and east,
-    # built out from the cliff (their back half buried in it); the river approach to the gate (the CT side) now climbs it
-    zl = z0 - 70.0; gy0_, gy1_ = c[1] - HT - run - 54.0, c[1] - HT - run + 60.0; frun = 265.0
-    W.shape(P.box((c[0] - 110.0, gy0_, -70.0), (c[0] + 110.0, gy1_, zl), mat=STONE))                       # the landing
-    W.shape(P.box((c[0] - 80.0, gy1_ - 4.0, -70.0), (c[0] + 80.0, c[1] - HT - run + 90.0, zl), mat=STONE))   # under the stair's lower steps
-    W.shape(P.stairs((c[0] - 110.0 - frun, gy0_, -70.0), (c[0] - 110.0, gy1_, zl), 25, rise='+x', mat=STONE, tread_mat=STONE_TOP))
-    W.shape(P.stairs((c[0] + 110.0, gy0_, -70.0), (c[0] + 110.0 + frun, gy1_, zl), 25, rise='-x', mat=STONE, tread_mat=STONE_TOP))
-    # playtest 1: the river channel is CHANNEL_D deep now: the ghat stands on stone footings down to under the bed (at -70 it floated)
-    zf_ = L.WATER_Z - L.CHANNEL_D - 40.0
-    W.shape(P.box((c[0] - 110.0 - frun, gy0_, zf_), (c[0] + 110.0 + frun, gy1_, -70.0), mat=STONE))
-    W.surface(c[0] - 110.0, gy0_, c[0] + 110.0, gy1_, zl)
-    for x in np.arange(-110.0 - frun + 20.0, 110.0 + frun, 40.0):
-        for y in (gy0_ + 20.0, gy0_ + 60.0, gy0_ + 100.0): W.keep(c[0] + x, y, 22.0, z=zl, name='stairs')
-    zc = z0 + t1; zu = z0 + t2
-    W.prop('khmer_tower', c[0], c[1] + 120.0, zu, -90.0, tag='platform')          # its doorway faces the courtyard (south)
-    W.prop('khmer_gate', c[0], c[1] - 290.0, zc, -90.0, tag='platform')
-    # pass 3 review: the flag's supply crate stood at the head of the west stair's south side and took the spot of a balustrade and a
-    # lion; it is placed after the statuary now, in the south court between the gate's west wing and the corner balustrade
-    flag_site('d', c[0] - 150.0, c[1] - 180.0, zc)
-    name, kind, (mx, my), myaw = L.mounted_guns()[1]
-    W.mount('dshk', 'any', mx, my, myaw, z=zc, tag='platform')
-    nlion = 0
-    for s_ in (-1, 1):          # a lion each side of the tower stair's foot (pass 3: 14 u further north, clear of the flag pole)
-        for dx_ in (104.0, 112.0):
-            if W.prop('guardian_statue', c[0] + s_ * dx_, c[1] - 126.0, zc, -90.0 + s_ * 6.0, tag='platform', check=True, pad=2.0) is not None: nlion += 1; break
-    # balustrades along the courtyard edge (gaps at the stairs), guardians at the stairs
-    nlo, nhi = W.B(S.mv('naga_balustrade')); bl = nhi[0] - nlo[0]
-    # the collapsed gallery in the west court (world geometry): two walls, a roof fallen in over the middle, a doorway into the court.
-    # 12 Nov review: the design's "gallery as a tunnel through the knoll" was missing; this is a roofed passage ON the terrace (a bored
-    # tunnel under the platform would need the terrain cut and a second floor level: left for a later pass)
-    gx0, gx1, gy0, gy1 = c[0] - 330.0, c[0] - 244.0, c[1] + 100.0, c[1] + 330.0
-    for (a_, b_) in (((gx0, gy0, zc), (gx0 + 12.0, gy1, zc + 100.0)), ((gx1 - 12.0, gy0, zc), (gx1, gy0 + 70.0, zc + 100.0)), ((gx1 - 12.0, gy0 + 132.0, zc), (gx1, gy1, zc + 100.0)),
-                     ((gx0 + 12.0, gy1 - 12.0, zc), (gx1 - 12.0, gy1, zc + 100.0)), ((gx1 - 12.0, gy0 + 70.0, zc + 78.0), (gx1, gy0 + 132.0, zc + 100.0)),
-                     ((gx0 - 6.0, gy0 - 4.0, zc + 100.0), (gx1 + 6.0, gy0 + 86.0, zc + 113.0)), ((gx0 - 6.0, gy1 - 70.0, zc + 100.0), (gx1 + 6.0, gy1 + 4.0, zc + 113.0))):
-        W.shape(P.box(a_, b_, mat=STONE))
-    W.shape(P.box((gx0 + 12.0, gy0 + 150.0, zc - 4.0), (gx0 + 30.0, gy0 + 172.0, zc + 62.0), mat=STONE))       # a roof slab fallen on end against the west wall
-    W.shape(ME.noise(ME.subdivide(P.box((gx0 + 12.0, gy0 + 176.0, zc - 2.0), (gx0 + 40.0, gy0 + 236.0, zc + 16.0), mat=STONE), 1), 2.0, 30.0, 9))
-    for x in np.arange(gx0 + 20, gx1, 40.0):
-        for y in np.arange(gy0 - 30.0, gy1, 40.0): W.keep(x, y, 24.0, z=zc, name='gallery')
-    W.sites['waypoints'].append(('temple gallery', (gx0 + gx1) / 2, gy0 + 40.0, zc))
-    nb = 0
-    for side, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):      # the edge runs along (ux, uy); its outward normal is (uy, -ux)
-        ex, ey = uy * (HT - 16.0), -ux * (HT - 16.0)
-        # 12 Nov review: one length each side of the stair, as near the corner as it fits (the gate's wings reach 196 along the south
-        # edge, the upper terrace 200 along the north); the earlier four positions were two pairs on the same spot and all failed
-        for sg in (-1, 1):
-            for tt_ in ((262.0, 270.0) if side in (0, 2) else (262.0, 210.0)):
-                t = sg * tt_; x, y = c[0] + ex + ux * t, c[1] + ey + uy * t
-                if gx0 - 30.0 < x < gx1 + 30.0 and y > gy0 - 30.0: continue                       # the gallery stands there
-                if W.prop('naga_balustrade', x, y, zc, math.degrees(math.atan2(uy, ux)) + (0.0 if t > 0 else 180.0), tag='platform', check=True) is not None: nb += 1; break
-        if side in (1, 3):                                                    # lions flanking the head of the east and west stairs, looking out
-            for s in (-1, 1):
-                for tt_ in (100.0, 118.0):
-                    if W.prop('guardian_statue', c[0] + ex * 0.86 + ux * s * tt_, c[1] + ey * 0.86 + uy * s * tt_, zc,
-                              math.degrees(math.atan2(ey, ex)), tag='platform', check=True, pad=2.0) is not None: nlion += 1; break
-    # the flag's supply crate (kit station): the south court, nearest the flag, after the statuary (pass 3 review)
-    spots = sorted(((dx_, dy_) for dx_ in np.arange(-300.0, -199.0, 10.0) for dy_ in np.arange(-300.0, -199.0, 10.0)), key=lambda q: math.hypot(q[0] + 250.0, q[1] + 240.0))
-    for (dx_, dy_) in spots + [(dx_, dy_) for dx_ in np.arange(210.0, 301.0, 10.0) for dy_ in np.arange(-300.0, -199.0, 10.0)]:
-        yw_ = next((y_ for y_ in (40.0, 0.0, 90.0) if W.prop('supply_crate', c[0] + dx_, c[1] + dy_, zc, y_, tag='platform', check=True, pad=3.0) is not None), None)
-        if yw_ is not None: W.sites['kit']['d'] = (c[0] + dx_, c[1] + dy_, zc); break
-    else:
-        print('WARNING temple: no room for the flag crate, placed at the old spot'); W.prop('supply_crate', c[0] - 262.0, c[1] - 150.0, zc, 40.0, tag='platform')
-        W.sites['kit']['d'] = (c[0] - 262.0, c[1] - 150.0, zc)
-    print('temple court: %d balustrades, %d lions, crate at (%.0f, %.0f)' % (nb, nlion, W.sites['kit']['d'][0] - c[0], W.sites['kit']['d'][1] - c[1]))
-    # fallen blocks where a corner is left free, two fallen lintels in the court (the court is small: balustrades, lions, the DShK,
-    # the flag and its crate come first)
-    for (dx, dy, yw) in ((288.0, -286.0, 30.0), (-290.0, -290.0, 140.0), (290.0, 290.0, 250.0), (-290.0, 40.0, 80.0), (-280.0, 300.0, 200.0), (230.0, -230.0, 60.0), (-230.0, -250.0, 120.0)):
-        for (ox_, oy_) in ((0.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (20.0, 0.0), (0.0, -20.0)):
-            if W.prop('fallen_blocks', c[0] + dx + ox_, c[1] + dy + oy_, zc, yw + rng.uniform(-8, 8), tag='platform', check=True, pad=4.0) is not None: break
-    nl_ = 0
-    for (dx, dy, yw) in ((40.0, -150.0, 8.0), (296.0, 150.0, 82.0), (-280.0, -40.0, 95.0), (280.0, -40.0, 85.0), (120.0, -200.0, 170.0), (-60.0, -200.0, 10.0), (300.0, -200.0, 92.0)):
-        if nl_ < 2 and W.prop('lintel_fallen', c[0] + dx, c[1] + dy, zc, yw + rng.uniform(-8, 8), tag='platform', check=True, pad=4.0) is not None: nl_ += 1
-    # ---- pass 2 review: a grand overgrown ruin, not a box with a tower on it
-    # mossy paving over the court and the upper terrace (walk-over slabs, gaps where they are missing; not under the props)
-    # (tiles stretched to the strips round the upper terrace, never into it; 1.5 u up so the slabs sit on the stone, not in it)
-    tiles = [(gx_, -208.0, 170.0, 264.0, zc) for gx_ in (-255.0, -85.0, 85.0, 255.0)] + [(sx_ * 270.0, gy_, 140.0, 208.0, zc) for sx_ in (-1, 1) for gy_ in (28.0, 236.0)]
-    tiles += [(gx_, gy_, 192.0, 192.0, zu) for gx_ in (-100.0, 100.0) for gy_ in (22.0, 218.0)]
-    for (gx_, gy_, wx_, wy_, zz_) in tiles:
-        k_ = rng.randint(2); sx_, sy_ = (wx_ / 192.0, wy_ / 192.0) if k_ == 0 else (wy_ / 192.0, wx_ / 192.0)
-        W.prop('paving_slabs', c[0] + gx_, c[1] + gy_, zz_ + 1.5, 90.0 * k_ + 180.0 * rng.randint(2), scale=(sx_, sy_, 1.0), solid='0', reg=False, tag='platform')
-    # the east gallery: a row of square pillars along the court edge, a stone architrave still lying across three of them, the rest
-    # broken off; the west gallery is the roofed passage above
-    px_ = c[0] + 300.0; npil = 0; arch = []
-    for k, gy_ in enumerate((-40.0, 26.0, 92.0, 196.0, 262.0)):
-        nm_ = 'khmer_pillar' if k in (0, 1, 2, 4) else 'khmer_pillar_broken'
-        if W.prop(nm_, px_, c[1] + gy_, zc, rng.choice([0.0, 90.0, 180.0, 270.0]) + (rng.uniform(-3, 3) if 'broken' in nm_ else 0.0), tag='platform', check=True, pad=2.0) is not None:
-            npil += 1
-            if k < 3: arch.append(gy_)
-    if len(arch) == 3:
-        W.shape(ME.noise(ME.subdivide(P.box((px_ - 17.0, c[1] + arch[0] - 18.0, zc + 146.0), (px_ + 17.0, c[1] + arch[-1] + 18.0, zc + 168.0), mat=STONE_TOP), 1), 1.5, 30.0, 31))
-        # playtest 1 (p7): vines hang over both faces of the architrave between the pillars (they start on its top, zc + 168)
-        for (gy_, hang_) in (((arch[0] + arch[1]) / 2, 96.0), ((arch[1] + arch[2]) / 2, 70.0)):
-            drape(px_ + 17.0, c[1] + gy_, zc + 168.0, -90.0, 54.0, hang_)
-            drape(px_ - 17.0, c[1] + gy_ + 6.0, zc + 168.0, 90.0, 46.0, hang_ * 0.8)
-    # statuary: lions at the head of the tower stair; a lion pair at the foot of the north, east and west stairs looking out; naga
-    # balustrades flanking the north causeway down the knoll
-    nst_ = 0
-    for (ax_, ay_, face) in ((0.0, 1.0, 90.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 180.0)):
-        for s_ in (-1, 1):
-            r_ = HT + run - 14.0; lat = 126.0
-            x_, y_ = c[0] + ax_ * r_ - ay_ * s_ * lat, c[1] + ay_ * r_ + ax_ * s_ * lat
-            if float(L.slope(x_, y_)) > 26.0: continue
-            if W.prop('guardian_statue', x_, y_, None, face + rng.uniform(-4, 4), fit='min', check=True, pad=4.0) is not None: nst_ += 1
-    nn_ = 0
-    for s_ in (-1, 1):
-        for t_ in (HT + run + 150.0, HT + run + 290.0):
-            x_, y_ = c[0] + s_ * 104.0, c[1] + t_
-            if float(L.slope(x_, y_)) > 18.0: continue
-            if W.prop('naga_balustrade', x_, y_, None, -90.0, fit='min', check=True, pad=4.0) is not None: nn_ += 1
-    # the outer enclosure: laterite walls on the knoll round the west, north and east sides (the river closes the south), open on the
-    # axes, half of it collapsed; strangler figs splitting it in places; rubble fields where it fell
-    nw_ = 0; nroot = 0; falls = []
-    R_ = 402.0                          # the knoll falls at 26-40 degrees past r 420: the enclosure stands on its flat top
-    # porticos: four pillars at each opening of the enclosure (the processional way passes between them), an architrave on each pair
-    for (ux_, uy_) in ((0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)):
-        for s_ in (-1, 1):
-            pp_ = []
-            for rr_ in (R_ + 6.0, R_ + 76.0):
-                x_, y_ = c[0] + ux_ * rr_ - uy_ * s_ * 150.0, c[1] + uy_ * rr_ + ux_ * s_ * 150.0
-                if gz(x_, y_) < L.WATER_Z + 20.0 or float(L.slope(x_, y_)) > 30.0: continue
-                nm_ = 'khmer_pillar_broken' if rng.uniform() < 0.35 else 'khmer_pillar'
-                if W.prop(nm_, x_, y_, None, rng.choice([0.0, 90.0]) + rng.uniform(-2, 2), fit='min', check=True, pad=3.0, tag='slope') is not None:
-                    npil += 1; pp_.append((x_, y_, gz(x_, y_), nm_))
-            if len(pp_) == 2 and all(q[3] == 'khmer_pillar' for q in pp_):
-                zt_ = min(q[2] for q in pp_) + 146.0; (x0_, y0_), (x1_, y1_) = pp_[0][:2], pp_[1][:2]
-                b_ = P.box((min(x0_, x1_) - 17.0, min(y0_, y1_) - 17.0, zt_), (max(x0_, x1_) + 17.0, max(y0_, y1_) + 17.0, zt_ + 22.0), mat=STONE_TOP)
-                W.shape(ME.noise(ME.subdivide(b_, 1), 1.5, 30.0, 33 + s_))
-    for side, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0))):      # north edge runs along x; east / west edges along y
-        nrm = {0: (0, 1), 1: (1, 0), 2: (-1, 0)}[side]
-        tdir = {0: (1, 0), 1: (0, 1), 2: (0, 1)}[side]
-        ts = (-278.0, 278.0)
-        for k, t in enumerate(ts):
-            yw0_ = math.degrees(math.atan2(tdir[1], tdir[0])) + (180.0 if rng.uniform() < 0.5 else 0.0)
-            # pass 3 review: the north edge has no balustrades (the upper terrace fills it), so the two north pieces are the fallen ones:
-            # a strangler fig splitting the wall (roots to the outside) and a collapsed run with its rubble; 8 u further out than the
-            # others so their inner face stays off the platform wall. Elsewhere (balustrades on the court edge) the plain wall.
-            kinds = (('root_wall', 410.0, 0.0), ('enclosure_wall', R_, yw0_)) if (side, k) == (0, 0) else \
-                    (('enclosure_wall_ruin', 410.0, yw0_), ('enclosure_wall', R_, yw0_)) if (side, k) == (0, 1) else (('enclosure_wall', R_, yw0_),)
-            for kind, rr_, yw_ in kinds:
-                x_, y_ = c[0] + nrm[0] * rr_ + tdir[0] * t, c[1] + nrm[1] * rr_ + tdir[1] * t
-                if gz(x_, y_) < L.WATER_Z + 20.0 or float(L.slope(x_, y_)) > 30.0: continue
-                if relief(S.mv(kind), x_, y_, yw_) > (52.0 if kind != 'enclosure_wall' else 40.0): continue
-                if W.prop(kind, x_, y_, None, yw_, fit='min', dz=-6.0, check=True, pad=2.0, tag='slope') is not None: break
-            else:
-                continue
-            nw_ += 1; nroot += kind == 'root_wall'
-            if kind != 'enclosure_wall': falls.append((x_ + nrm[0] * 70.0, y_ + nrm[1] * 70.0))
-            if kind == 'root_wall':
-                W.prop(None, x_, y_, gz(x_, y_) - 2.0, rng.uniform(0, 360), stock=S.ROOTS[rng.randint(2)], solid='0', reg=False, tag='roots')
-            elif rng.uniform() < 0.6:
-                # playtest 1 (p7): over the outer face of the wall's coping (laterite body +-15, coping block +-18 from z 104 to 110
-                # over the prop's origin), hanging to the footing
-                zw_ = W.last_z + 110.0; t_ = rng.uniform(-50.0, 50.0)
-                drape(x_ + nrm[0] * 18.0 + tdir[0] * t_, y_ + nrm[1] * 18.0 + tdir[1] * t_, zw_, math.degrees(math.atan2(nrm[1], nrm[0])) - 90.0,
-                      rng.uniform(50.0, 80.0), rng.uniform(70.0, 98.0))
-    for (fx_, fy_) in falls:      # rubble fields: clusters, not a scatter
-        for j in range(rng.randint(3, 6)):
-            a_ = rng.uniform(0, 2 * math.pi); r_ = rng.uniform(10.0, 90.0); x_, y_ = fx_ + r_ * math.cos(a_), fy_ + r_ * math.sin(a_)
-            if gz(x_, y_) < L.WATER_Z + 20.0 or float(L.slope(x_, y_)) > 26.0: continue
-            m_ = (S.RUBBLE + S.ROCKS)[rng.randint(len(S.RUBBLE) + len(S.ROCKS))]; lo_, hi_ = W.B(m_); sc_ = rng.uniform(0.7, 1.5)
-            W.prop(None, x_, y_, gz(x_, y_) - lo_[2] * sc_ * 0.55, rng.uniform(0, 360), stock=m_, scale=sc_, check=True, pad=2.0, tag='rock')
-    # strangler figs splitting fallen temple walls on the gentler parts of the knoll foot (the platform faces and the enclosure line have
-    # the balustrades and porticos too close: build 3 had roots through a pillar)
-    # pass 3 review: none of these ever stood (the 24-degree steps hit the stair lions and the causeway nagas; one orientation only):
-    # the outer enclosure that slid off the knoll is now a ring of fallen pieces at its foot, a strangler-fig wall and a collapsed run
-    # in turn, tried every 12 degrees north and east of the knoll, at its foot, three turns each, wherever the relief under the piece is under 44 u
-    nruin = 0; last_a = -99.0
-    for a_ in np.arange(6.0, 360.0, 12.0):
-        if nroot + nruin >= 4: break
-        if a_ - last_a < 50.0: continue                                  # spread round the knoll, not a row
-        if a_ > 140.0: continue                      # west (the T and CT approaches to the west stair) and south (river) stay clear
-        kind = 'root_wall' if nroot <= nruin else 'enclosure_wall_ruin'
-        done_ = False
-        for rr_ in (700.0, 740.0, 780.0, 820.0):                       # the knoll foot (the slope above is 26-40 deg)
-            x_, y_ = L.pol(c, rr_, a_)
-            if min(abs(rr_ * math.sin(math.radians(a_ - ax_))) for ax_ in (0.0, 90.0)) < 210.0: continue   # off the north and east stair approaches
-            if gz(x_, y_) < L.WATER_Z + 24.0 or float(L.slope(x_, y_)) > 26.0: continue
-            for yw_ in (a_ + 90.0, a_ + 70.0, a_ + 110.0):
-                if relief(S.mv(kind), x_, y_, yw_) > 44.0: continue
-                if W.prop(kind, x_, y_, None, yw_, fit='min', dz=-4.0, check=True, pad=4.0, tag='slope', _quiet=True) is not None:
-                    if kind == 'root_wall':
-                        nroot += 1; W.prop(None, x_, y_, gz(x_, y_) + 2.0, a_ * 3.0, stock=S.ROOTS[int(a_) % 2], solid='0', reg=False, tag='roots')
-                    else:
-                        nruin += 1
-                        for j in range(3):                                # its blocks spilled down the slope
-                            px_, py_ = L.pol((x_, y_), rng.uniform(90.0, 150.0), a_ + rng.uniform(-40, 40)); m_ = S.RUBBLE[rng.randint(len(S.RUBBLE))]
-                            lo_, hi_ = W.B(m_); sc_ = rng.uniform(0.7, 1.2)
-                            if float(L.slope(px_, py_)) < 28.0 and gz(px_, py_) > L.WATER_Z + 20.0:
-                                W.prop(None, px_, py_, gz(px_, py_) - lo_[2] * sc_ * 0.55, rng.uniform(0, 360), stock=m_, scale=sc_, check=True, pad=2.0, tag='rock')
-                    done_ = True; last_a = a_; break
-            if done_: break
-    print('temple knoll foot (pass 3): %d strangler-fig walls, %d collapsed enclosure runs' % (nroot, nruin))
-    print('temple pass 2: %d pillars, %d stair lions, %d causeway nagas, %d enclosure pieces (%d split by roots)' % (npil, nst_, nn_, nw_, nroot))
-    # ruin dressing on the terrace: fallen lintels and block piles against the upper terrace and in the corners (cover), vines on the
-    # tower and the gate, roots over the terrace edge
-    # playtest 1 (p7): the lianas round the tower and the gate hung from their own bent bar in mid air (vine_curtain 40-160 u off the
-    # stone). They now hang from real edges of the two props (p_temple.khmer_tower / khmer_gate, measured from their generators):
-    # tower (at c + (0, 120), yaw -90): the cella cornice top at z 186 (edge 116 out) on the north, east and west faces, over the corner
-    # piers and clear of the false-door pediments (+-55 about each face centre) and the strangler-fig roots on the north-east corner
-    tx_, ty_ = c[0], c[1] + 120.0
-    for (ax_, ay_, yw_, lat_) in ((0.0, 1.0, 0.0, -80.0), (0.0, 1.0, 0.0, 74.0), (1.0, 0.0, -90.0, -80.0), (-1.0, 0.0, 90.0, 80.0), (-1.0, 0.0, 90.0, -76.0)):
-        if (ax_, ay_, lat_) == (0.0, 1.0, 74.0): continue                     # the roots run down that corner
-        x_ = tx_ + ax_ * 116.5 + (lat_ if ay_ else 0.0); y_ = ty_ + ay_ * 116.5 + (lat_ if ax_ else 0.0)
-        drape(x_, y_, zu + 186.0, yw_, rng.uniform(40.0, 52.0), rng.uniform(110.0, 150.0))
-    # gate (at c + (0, -290), yaw -90 = its build frame: spans x, faces +-y): the cornice top at z 172 (37 u out) over both piers, both
-    # faces; the laterite wall stubs' coping at z 105 (18 u out)
-    gx_, gy_ = c[0], c[1] - 290.0
-    for sy_ in (1.0, -1.0):
-        for sx_ in (1.0, -1.0):
-            drape(gx_ + sx_ * rng.uniform(70.0, 90.0), gy_ + sy_ * 37.5, zc + 172.0, 0.0 if sy_ > 0 else 180.0, rng.uniform(36.0, 46.0), rng.uniform(96.0, 134.0))
-        drape(gx_ + 132.0, gy_ + sy_ * 18.5, zc + 105.0, 0.0 if sy_ > 0 else 180.0, 38.0, rng.uniform(60.0, 88.0))
-        drape(gx_ - 131.0, gy_ + sy_ * 18.5, zc + 105.0, 0.0 if sy_ > 0 else 180.0, 36.0, rng.uniform(60.0, 88.0))
-    # the courtyard platform's outer face (top zc, faces at c +- 340): over the edge wherever the ground below is at least 50 u down,
-    # clear of the stairs (+-80 about each axis) and the corner roots
-    for side, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
-        nx_, ny_ = uy, -ux                                                    # outward normal of that edge
-        for t in (-230.0, -150.0, 150.0, 235.0):
-            if rng.uniform() < 0.35: continue
-            t_ = t + rng.uniform(-20.0, 20.0)
-            x_, y_ = c[0] + nx_ * HT + ux * t_, c[1] + ny_ * HT + uy * t_
-            drop_ = zc - gz(x_ + nx_ * 12.0, y_ + ny_ * 12.0)
-            if drop_ < 50.0: continue
-            drape(x_ + nx_ * 0.5, y_ + ny_ * 0.5, zc, math.degrees(math.atan2(ny_, nx_)) - 90.0, rng.uniform(56.0, 84.0), min(drop_ - 8.0, rng.uniform(90.0, 150.0)))
-    for (dx, dy) in ((-HT, -HT), (HT, -HT), (HT, HT), (-HT, HT), (-HT, 180.0), (HT, -200.0), (120.0, HT), (-200.0, -HT)):   # roots gripping the platform edge
-        W.prop(None, c[0] + dx, c[1] + dy, zc - 26.0, rng.uniform(0, 360), stock=S.ROOTS[rng.randint(2)], solid='0', reg=False, tag='roots')
-    for a in (20.0, 70.0, 110.0, 160.0, 200.0, 250.0, 290.0, 340.0):
-        x, y = L.pol(c, 520.0 + rng.uniform(0, 40), a + rng.uniform(-8, 8))
-        if float(L.slope(x, y)) > 15.0 or gz(x, y) < L.WATER_Z + 30.0: continue      # 12 Nov review: on a steeper slope fit='min' buried them to the top
-        W.prop(('fallen_blocks', 'lintel_fallen', 'fallen_blocks')[int(a) % 3], x, y, gz(x, y) - 3.0, rng.uniform(0, 360), check=True, pad=4.0)
-    for _ in range(26):
-        a = rng.uniform(0, 360); r = rng.uniform(500.0, 620.0); x, y = L.pol(c, r, a)
-        if gz(x, y) < L.WATER_Z + 20.0: continue
-        m = (S.RUBBLE + S.ROCKS + S.ROCKS)[rng.randint(len(S.RUBBLE) + 2 * len(S.ROCKS))]
-        lo, hi = W.B(m); sc = rng.uniform(1.0, 1.8)
-        W.prop(None, x, y, gz(x, y) - lo[2] * sc * 0.55, rng.uniform(0, 360), stock=m, scale=sc, check=True, pad=4.0, tag='rock')
-    for a in (38.0, 128.0, 218.0, 312.0):                         # banyans gripping the corners of the platform
-        x, y = L.pol(c, 560.0, a + rng.uniform(-6, 6)); m = S.BANYAN_M[rng.randint(3)]
-        if gz(x, y) < L.WATER_Z + 12.0: continue                 # 12 Nov review: the south-east one stood in the river
-        if W.prop(None, x, y, gz(x, y) - 6.0, rng.uniform(0, 360), stock=m, trunk=S.TRUNK[m], check=True, pad=20.0) is not None:
-            W.prop(None, x, y, gz(x, y) + 4.0, rng.uniform(0, 360), stock=S.ROOTS[0], solid='0', reg=False, tag='roots')
-    for _ in range(30):
-        a = rng.uniform(0, 360); x, y = L.pol(c, rng.uniform(490.0, 640.0), a); m = S.FERNS[rng.randint(len(S.FERNS))]
-        if gz(x, y) < L.WATER_Z + 12.0: continue                 # 12 Nov review: three stood on the river bed
-        if W.free(x, y, 14.0): W.prop(None, x, y, gz(x, y) - 1.0, rng.uniform(0, 360), stock=m, solid='0', reg=False, scale=rng.uniform(1.0, 1.6))
-    for side, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):      # ferns along the foot of the platform wall
-        for t in np.arange(-HT + 30.0, HT, 44.0):
-            if abs(t) < 100.0 or rng.uniform() < 0.25: continue
-            x, y = c[0] + uy * (HT + 16.0) + ux * t, c[1] - ux * (HT + 16.0) + uy * t
-            if gz(x, y) > zc - 2.0 or gz(x, y) < L.WATER_Z + 12.0 or not W.free(x, y, 14.0): continue      # pass 2: not inside a wall at the foot
-            W.prop(None, x, y, gz(x, y) - 1.0, rng.uniform(0, 360), stock=S.FERNS[rng.randint(len(S.FERNS))], solid='0', reg=False, scale=rng.uniform(1.1, 1.7))
-    W.sites['seeds'] += [(c[0], c[1] - 180.0)]
-    W.sites['plat_seed'] = [(c[0] + 120.0, c[1] - 230.0, zc)]
+    """temple D. Overhaul 5 track D: a walled Angkor-style complex (C3 enclosure, C2 gallery, C1 terrace and prasat) built by
+    tools/mv_temple.py; the pass 1-3 knoll platform, khmer_tower / khmer_gate and the procedural lions are retired (the old function is
+    kept in out/scratch_ov5/trackd/old_temple.py and in git history)"""
+    import mv_temple
+    return mv_temple.build()
 
 
 def crash_site():
@@ -2723,7 +2611,8 @@ def roads_and_craters():
             m = S.ROCKS[rng.randint(len(S.ROCKS))]; sc = rng.uniform(1.2, 2.4); lo, hi = W.B(m)
             # pass 4 review: pad 4 -> 40. A stone 20 u from a hut's corner left a one-cell gap between them that a player could drop into
             # off the stone and only jump out of (the 256 u2 village pocket at (-1064, 1976)); 40 u is a gap a player walks through
-            if W.prop(None, x, y, gz(x, y) - lo[2] * sc * 0.5, rng.uniform(0, 360), stock=m, scale=sc, check=True, pad=40.0, tag='rock') is not None: n += 1
+            yaw_ = rng.uniform(0, 360)
+            if W.prop(None, x, y, rock_z(m, x, y, yaw_, sc, 0.5), yaw_, stock=m, scale=sc, check=True, pad=40.0, tag='rock') is not None: n += 1
         if rng.uniform() < 0.4:
             x, y = L.pol((cx, cy), r * 1.5, rng.uniform(0, 360))
             if float(L.slope(x, y)) < 18.0: W.prop('log_fallen', x, y, None, rng.uniform(0, 360), check=True, pad=6.0)
@@ -2803,6 +2692,25 @@ def jungle():
         if W.prop(None, float(X[i]), float(Y[i]), float(Z[i]) - min(sink, 8.0) if sink <= 8.0 else float(Z[i]) - sink, rng.uniform(0, 360), stock=m, trunk=tr,
                   check=True, pad=22.0, scale=sc, tag='tree' if sink > 8.0 else None, **kw_) is not None:
             cnt['canopy'] += 1; cnt['canopy_far'] += int(far_)
+    # overhaul 5 (integration, track K's request): the band beyond the moat out to the terrain edge (the grid above stops at MAP + 380,
+    # the skybox's front row starts past the sky shell): small banyans (canopy height, so World.ring_keep keeps them) on their own
+    # RandomState, so nothing above moves. Only beyond the moat's outer bank; no shadows (nobody stands out there)
+    if hasattr(L, 'moat_band'):
+        rb = np.random.RandomState(4161); xe2, ye2 = L.TERRAIN_X - 150.0, L.TERRAIN_Y - 150.0
+        xs2 = np.arange(-xe2, xe2, 200.0); ys2 = np.arange(-ye2, ye2, 200.0)
+        X2, Y2 = np.meshgrid(xs2, ys2, indexing='ij'); X2 = X2.ravel(); Y2 = Y2.ravel()
+        U2 = rb.uniform(size=(len(X2), 6))
+        X2 = X2 + (U2[:, 0] - 0.5) * 0.84 * 200.0; Y2 = Y2 + (U2[:, 1] - 0.5) * 0.84 * 200.0
+        out2 = ((np.abs(X2) > XE) | (np.abs(Y2) > YE)) & (np.abs(X2) < xe2) & (np.abs(Y2) < ye2)
+        out2 &= L.ring_dist(X2, Y2) > L.moat_band()[1] + 200.0
+        Z2 = L.height(X2, Y2); sl2 = L.slope(X2, Y2)
+        cnt['canopy_outer'] = 0
+        for i in np.nonzero(out2 & (U2[:, 2] < 0.55) & (sl2 < 30.0) & (Z2 > L.WATER_Z + 26.0))[0]:
+            m = S.BANYAN_S[int(U2[i, 3] * 2) % 2]; sc = 0.95 + 0.4 * float(U2[i, 4]); tr = S.TRUNK[m]
+            sink = 7.0 + math.tan(math.radians(float(sl2[i]))) * tr * sc * 0.6
+            if W.prop(None, float(X2[i]), float(Y2[i]), float(Z2[i]) - sink, float(U2[i, 5]) * 360.0, stock=m, trunk=tr, check=True, pad=22.0, scale=sc,
+                      tag='tree' if sink > 8.0 else None, disableshadows='1') is not None:
+                cnt['canopy_outer'] += 1
     # (overhaul 3 fix pass) every pass below the canopy draws from its own RandomState, and every candidate takes its draws before any
     # test can reject it (pre-drawn rows): a hut, a footprint or a rule change elsewhere moves only the plants it touches, not the rest of
     # the map. mv-1.0's first integration shifted one shared stream and reshuffled 1,280 of 1,291 grass props map-wide. The canopy keeps
@@ -3015,12 +2923,26 @@ def mirror_guns():
         print('  mirror gun %s (%s): (%.0f, %.0f) yaw %.0f, %.0f u from the wish, %.0f u from its flag' % (
             kind, what, best[0], best[1], yaw, math.hypot(best[0] - wx, best[1] - wy), math.hypot(best[0] - fx, best[1] - fy)))
 
+# ---------------------------------------------------------------- overhaul 5 (track W): the walled valley
+def walls():
+    """the ring wall, the B court, their gopuras, breaches and corner towers and the naga causeway (tools/mv_khmer.py): world meshes
+    (they block vis) dressed with the stock hr_aztec kit. Before everything else but the karst, so every later prop keeps off them.
+    MV_WALLS=0 leaves them out (the overhaul 4 valley)"""
+    if os.environ.get('MV_WALLS', '1') == '0' or getattr(L, 'RING', None) is None: return None
+    import mv_khmer
+    # (integration) the bridge's north checkpoint (bridge(): placed later, unchecked) stands inside the B court near its north wall:
+    # keep the wall-foot dressing off its footprint (a court-foot rock went through it, check_world 3)
+    W.keep(L.BRIDGE_X, L.BRIDGE_Y + L.BRIDGE_LEN / 2 + L.BRIDGE_RAMP + 150.0, 190.0, name='checkpoint')
+    return mv_khmer.build(W)
+
+
 def build(d, group, out, T, karst, clone):
     global W
     W = World(d, group, out, T, karst, clone)
     W.rotors = rotor_plan()
     for kk, (kx, ky, kr, kh, ks) in zip(W.karst, L.KARST):      # 12 Nov review: the towers before anything else (a camp hut stood inside karst 1)
         W.keep_disc(kx, ky, kr * 1.12, z=kk['z0'], name='karst', h=kh + 400.0)
+    walls()                                          # overhaul 5 (track W): the ring, the B court, their gopuras and the causeway
     M.ensure_dyn(out)                                # the prop_dynamic twin of the converted crash hulk
     M.ensure_tall_grass(out)                         # overhaul 1: pre-scaled elephant grass (uniform scales instance)
     tunnels()
@@ -3037,6 +2959,10 @@ def build(d, group, out, T, karst, clone):
     weather()
     n = sum(W.count.values())
     for b in W.big_skips: print('  did not fit: ' + b)
+    if W.ring is not None:          # overhaul 5 (track K)
+        print('  ring wall: %d props outside the ring or in the wall footing left out (%s); %d canopy trees kept beyond the moat (%s)' % (
+            sum(W.ring_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.ring_cut.most_common(8)),
+            sum(W.ring_canopy.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.ring_canopy.most_common(5))))
     if W.hut_lifts: print('  huts lifted / turned on rising ground (floor over the terrain, doorway clear): ' + ', '.join('%s (%d, %d) +%.0f u' % h for h in W.hut_lifts))
     if W.rotor_skips: print('  kept out of the rotor cylinders: ' + ', '.join('%s %d' % kv for kv in sorted(W.rotor_skips.items(), key=lambda kv: -kv[1])))
     print('places: %d prop_static (%d models), %d skipped for overlap, %d exceptions; props not built yet: %s' % (

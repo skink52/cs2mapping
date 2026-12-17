@@ -399,6 +399,38 @@ def _tri_zrange_in_box(T, cx, cy, h):
     return lo, hi
 
 
+# check 6, corners over a drop (overhaul 5 Q1): footprint corners sampled at HANG_AT of the way out, failing over HANG_LIM u (a stacked
+# crate on the open crate under it: HANG_LIM_STACK). Left out: foliage and trees (soft edges, a trunk), water / bridge props, and the
+# models in HANG_SKIP (hanging or draped by design)
+HANG_AT, HANG_LIM, HANG_LIM_STACK = 0.97, 12.0, 16.0
+HANG_SKIP = ('vine', 'parachute', 'camo_net', 'wire_', 'flag_pole')
+# vehicles: the bounds corners are the hull's overhang (glacis, tail, bumpers) over the track / wheel contact, not a foot: 20 u
+HANG_VEHICLE, HANG_LIM_VEH = ('m113', 'apc', 'truck', 'jeep', 't54', 'bm21', 'zpu', 'gaz', 'btr', 'm35', 'm151', 'm48'), 20.0
+
+
+_TRI_BOX = {}
+
+
+def _exact_support(sc, x, y, zmax, own):
+    """check 6 corners (overhaul 5 Q1): the highest scene triangle (terrain, world mesh, prop hull; not clips or water) right under the
+    point (x, y) at or below zmax, not of prop `own`; None if there is none"""
+    if 'b' not in _TRI_BOX:
+        T = sc['tris']; _TRI_BOX['b'] = (T[:, :, 0].min(1), T[:, :, 0].max(1), T[:, :, 1].min(1), T[:, :, 1].max(1))
+    x0, x1, y0, y1 = _TRI_BOX['b']
+    k = np.nonzero((x0 <= x) & (x <= x1) & (y0 <= y) & (y <= y1) & (sc['srcs'] != own) & (sc['kinds'] != K_CLIP) & (sc['kinds'] != K_WATER))[0]
+    if not len(k): return None
+    T = sc['tris'][k]; a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    det = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    ok = np.abs(det) > 1e-9; det = np.where(ok, det, 1.0)
+    l1 = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / det
+    l2 = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / det
+    l3 = 1.0 - l1 - l2
+    ins = ok & (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
+    z = l1 * a[:, 2] + l2 * b[:, 2] + l3 * c[:, 2]
+    z = z[ins & (z <= zmax)]
+    return float(z.max()) if len(z) else None
+
+
 def cell_of(x, y):
     """grid cell index, -1 outside the grid (12 Nov review: a point past the y edge wrapped into the next column, so trees beyond
     the map edge were measured against ground 1/2 a map away and read as floating 170 u)"""
@@ -440,6 +472,7 @@ class Grid:
         ti, cl, zc, _, _ = raster(T[wt], 0.0)
         self.water = np.full(NC, -1e9); np.maximum.at(self.water, cl, zc)
         self.w_cell, self.w_z, self.w_src = cl, zc, srcs[np.nonzero(wt)[0][ti]]
+        self.w_tri = np.nonzero(wt)[0][ti]                              # (overhaul 5 integration: check 7's z-fight test)
         self.w_up = nzu[np.nonzero(wt)[0][ti]] > 0.9                    # the tops of the water volumes (the rest is nodraw)
         self.w_dn = nzu[np.nonzero(wt)[0][ti]] < -0.9                   # their bottoms
         # terrain top per cell (the mesh, not layout.height)
@@ -1265,10 +1298,11 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
 
     # ---------------------------------------------------------------- 6 prop clipping
     if want(6):
-        sites = json.load(open(os.path.join(OUT, 'world_sites.json'))) if os.path.exists(os.path.join(OUT, 'world_sites.json')) else {}
+        sj_ = os.environ.get('MV_WORLD_SITES') or os.path.join(OUT, 'world_sites.json')     # (a scratch generate writes its own)
+        sites = json.load(open(sj_)) if os.path.exists(sj_) else {}
         tag = {}
         for e in sites.get('exceptions', []): tag[(e[0], round(e[1]), round(e[2]))] = e[4]
-        buried = []; floating = []; inwater = []; crown = []; inside = []
+        buried = []; floating = []; inwater = []; crown = []; inside = []; hanging = []
         # support heights: surfaces of terrain / world meshes / hulls
         bld = [p for p in props if any(k in p['model'] for k in BUILDINGS) and p['solid']]
         solids = [p for p in props if p['solid'] and p['hull'] == 'tris' and not short(p['model']).startswith(('psp_pad', 'flag_pole'))]
@@ -1279,6 +1313,11 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         for p in solids:
             for i in range(int(p['lo'][0] // 256), int(p['hi'][0] // 256) + 1):
                 for j in range(int(p['lo'][1] // 256), int(p['hi'][1] // 256) + 1): sgrid[(i, j)].append(p)
+        pgrid = defaultdict(list)          # overhaul 5 Q1: every prop but foliage (solid or not: a clutter crate is drawn), for the corner test's stack support
+        for p in props:
+            if p['cls'] != 'prop_static' or any(k in p['model'] for k in FOLIAGE): continue
+            for i in range(int(p['lo'][0] // 256), int(p['hi'][0] // 256) + 1):
+                for j in range(int(p['lo'][1] // 256), int(p['hi'][1] // 256) + 1): pgrid[(i, j)].append(p)
         # every raw surface per cell (the walk layers merge surfaces within 12 u: a bag sunk 10 u into a crown hid the crown)
         so_ = np.argsort(G.s_cell, kind='stable'); s_c = G.s_cell[so_]; s_zz = G.s_z[so_]; s_sr = G.s_src[so_]
         for p in props:
@@ -1304,17 +1343,54 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
             if not fr: continue
             fol = any(k in p['model'] for k in FOLIAGE)
             rock = p['model'] in S.ROCKS or p['model'] in getattr(S, 'RUBBLE', ())      # boulders are set into the ground on purpose
-            if np.mean(fr) > 0.35 and t not in ('rock', 'water') and not rock and not fol and 'bridge_pier' not in nm and 'water_wall' not in nm:
+            # (overhaul 5 integration: tag 'wall' = ornament hung on a world-mesh wall face (mv_khmer.put / mv_temple.put: trims, quoins,
+            # crowns, root cards): its origin is off the terrain on purpose, so it is neither buried nor floating against the ground)
+            if np.mean(fr) > 0.35 and t not in ('rock', 'water', 'wall') and not rock and not fol and 'bridge_pier' not in nm and 'water_wall' not in nm:
                 buried.append((round(float(np.mean(fr)), 2), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
             lim = 6.0
             # overhaul 3: a stacked rocket_crate rests on the 2-u walls of the open crate under it (mv_places.STACK_H); the five samples
             # fall into the open top (rocket tops about 9 u lower) once the lower crate's hulls follow the drawn crate
             if nm == 'rocket_crate' and t == 'stack': lim = 12.0
-            if min(gaps) > lim and t not in ('water', 'bridge') and 'vine' not in nm and 'water_wall' not in nm and 'parachute' not in nm:
+            if min(gaps) > lim and t not in ('water', 'bridge', 'wall') and 'vine' not in nm and 'water_wall' not in nm and 'parachute' not in nm:
                 floating.append((round(min(gaps), 1), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
-            # under water
+            # overhaul 5 Q1: a corner over a drop. The samples above sit at 60 % of the footprint and the floating test takes their
+            # MINIMUM, so a stone or balustrade with one corner 30-70 u out over a slope or a terrace edge passed. Each footprint corner
+            # is sampled at HANG_AT (97 %): its gap to the highest support at most 12 u over the base; the worst corner over HANG_LIM
+            # fails. A corner with a surface 12-60 u over the base (under a tunnel roof or a deck, or against a step it stands into) is
+            # left out, and so is a corner with no support at all within reach (sunk into something higher)
+            # (bamboo_fence is a built rail, not the bamboo plant FOLIAGE means)
+            # (tag 'wall': overhaul 5 track W's trims and panels hung on the ring / court wall faces stand on the wall, not the ground)
+            if (not fol or 'bamboo_fence' in nm) and not any(k in p['model'] for k in TREES) and t not in ('water', 'bridge', 'wall') and not any(k in nm for k in HANG_SKIP):
+                worst = None
+                for q in px:
+                    hx_, hy_ = c0 + (q - c0) * HANG_AT
+                    c = cell_of(hx_, hy_)
+                    if not 0 <= c < NC: continue
+                    i0_, i1_ = np.searchsorted(s_c, c, 'left'), np.searchsorted(s_c, c, 'right')
+                    zr_ = s_zz[i0_:i1_][s_sr[i0_:i1_] != p['_n']]
+                    if ((zr_ > zlo + 12.0) & (zr_ < zlo + 60.0)).any(): continue
+                    # the surfaces are sampled at the 16-u cell centres: a corner 1-15 u inside a crate under it can fall in a cell whose
+                    # centre misses that crate (an ammo crate is 16 u deep). So the top of any prop whose footprint holds the corner
+                    # point, pulled 8 u in toward the prop's centre (half a cell: a crate turned 3 degrees on the one under it), counts as
+                    # support too (stacks); terrain and world edges stay at the cell's resolution
+                    dq_ = np.asarray(q, float) - c0; dq_ = dq_ / max(float(np.hypot(*dq_)), 1e-6)
+                    ix_, iy_ = hx_ - 8.0 * dq_[0], hy_ - 8.0 * dq_[1]
+                    zq_ = [q_['hi'][2] for q_ in pgrid.get((int(ix_ // 256), int(iy_ // 256)), ()) if q_ is not p and abs(q_['hi'][2] - zlo) <= 12.0
+                           and _inside(ix_, iy_, q_['poly'])]
+                    if zq_: zr_ = np.concatenate([zr_, np.array(zq_, float)])
+                    sup = zr_[zr_ <= zlo + 12.0]
+                    if not len(sup): continue
+                    g_ = zlo - float(sup.max())
+                    if g_ > HANG_LIM:            # the raster says so: ask the triangles themselves (a deck edge 4 u from the corner)
+                        ze_ = _exact_support(sc, hx_, hy_, zlo + 12.0, p['_n'])
+                        if ze_ is not None: g_ = min(g_, zlo - ze_)
+                    worst = g_ if worst is None else max(worst, g_)
+                lim_h = HANG_LIM_STACK if t == 'stack' else HANG_LIM_VEH if any(k in nm for k in HANG_VEHICLE) else HANG_LIM
+                if worst is not None and worst > lim_h:
+                    hanging.append((round(worst, 1), nm, round(p['o'][0]), round(p['o'][1]), round(p['o'][2]), t or ''))
+            # under water (integration: by the drawn bottom too: a stock trim whose origin sits 306 u under its geometry, the water gates' crown band, is not under water)
             c = cell_of(p['o'][0], p['o'][1])
-            if 0 <= c < NC and G.water[c] > -1e8 and G.terr[c] > -1e8 and G.water[c] - max(G.terr[c], p['o'][2]) > 8.0 and not any(k in p['model'] for k in WATER_OK) and t != 'water':
+            if 0 <= c < NC and G.water[c] > -1e8 and G.terr[c] > -1e8 and G.water[c] - max(G.terr[c], p['o'][2], p['lo'][2]) > 8.0 and not any(k in p['model'] for k in WATER_OK) and t != 'water':
                 inwater.append((round(float(G.water[c] - G.terr[c]), 1), nm, round(p['o'][0]), round(p['o'][1])))
             # tree crowns through buildings: the crown core (60 % of the bounds, from 40 % of the height up) against a building's box
             if any(k in p['model'] for k in TREES) and '_roots' not in p['model']:      # roots are meant to grip the ruins
@@ -1333,15 +1409,17 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                     if not (b['lo'][0] < p['o'][0] < b['hi'][0] and b['lo'][1] < p['o'][1] < b['hi'][1]): continue
                     if _in_hull(sc, hull_idx, b['_n'], p['o'][0], p['o'][1], p['o'][2] + min(10.0, 0.4 * h)):
                         inside.append((nm, short(b['model']), round(p['o'][0]), round(p['o'][1]))); break
-        buried.sort(reverse=True); floating.sort(reverse=True)
+        buried.sort(reverse=True); floating.sort(reverse=True); hanging.sort(reverse=True)
         res['6'] = dict(buried=len(buried), floating=len(floating), in_water=len(inwater), crown_in_building=len(crown), dressing_inside_solid=len(inside),
-                        buried_list=buried[:80], floating_list=floating[:80], in_water_list=inwater[:40], crown_list=crown[:40], inside_list=inside[:60])
-        print('6 clipping: %d buried > 35 %%, %d floating > 6 u, %d under water, %d tree crowns through buildings, %d dressing props inside solids' % (len(buried), len(floating), len(inwater), len(crown), len(inside)))
-        for label, lst in (('buried', buried), ('floating', floating), ('under water', inwater), ('crown', crown), ('inside', inside)):
-            cnt = Counter(b[1] if label in ('buried', 'floating', 'under water') else b[0] + ' in ' + b[1] for b in lst)
+                        hanging=len(hanging), buried_list=buried[:80], floating_list=floating[:80], in_water_list=inwater[:40], crown_list=crown[:40],
+                        inside_list=inside[:60], hanging_list=hanging[:80])
+        print('6 clipping: %d buried > 35 %%, %d floating > 6 u, %d with a corner over a drop (> %g u at %d %% corners), %d under water, %d tree crowns through '
+              'buildings, %d dressing props inside solids' % (len(buried), len(floating), len(hanging), HANG_LIM, round(HANG_AT * 100), len(inwater), len(crown), len(inside)))
+        for label, lst in (('buried', buried), ('floating', floating), ('corner over a drop', hanging), ('under water', inwater), ('crown', crown), ('inside', inside)):
+            cnt = Counter(b[1] if label in ('buried', 'floating', 'under water', 'corner over a drop') else b[0] + ' in ' + b[1] for b in lst)
             if cnt: print('    %s: %s' % (label, ', '.join('%s x%d' % kv for kv in cnt.most_common(10))))
             for b in lst[:6 if not verbose else 30]: print('       ', b)
-        if buried or floating or inwater or crown or inside: fails.append('clipping')
+        if buried or floating or inwater or crown or inside or hanging: fails.append('clipping')
 
     # ---------------------------------------------------------------- 7 water
     if want(7):
@@ -1349,6 +1427,17 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         # playtest 1: water is a closed volume now (the top in the water material, nodraw sides and bottom): only the top faces' edges
         # can show (where a top edge stands above the ground, the invisible side face under it leaves the sheet hanging)
         nw_ = np.cross(T[wt, 1] - T[wt, 0], T[wt, 2] - T[wt, 0]); wt = wt[nw_[:, 2] > 0.9 * np.maximum(np.linalg.norm(nw_, axis=1), 1e-12)]
+        _wq = [np.array(q_, float) for q_ in (json.load(open(os.environ.get('MV_WORLD_SITES') or os.path.join(OUT, 'world_sites.json'))).get('weirs', [])
+                                               if os.path.exists(os.environ.get('MV_WORLD_SITES') or os.path.join(OUT, 'world_sites.json')) else [])]
+        def _in_weir(x_, y_, m_=24.0):
+            for q_ in _wq:
+                c_ = q_.mean(0); qq = c_ + (q_ - c_) * (1.0 + m_ / max(1.0, float(np.linalg.norm(q_ - c_, axis=1).min())))
+                ins = True
+                for i_ in range(4):
+                    a_, b_ = qq[i_], qq[(i_ + 1) % 4]
+                    if (b_[0] - a_[0]) * (y_ - a_[1]) - (b_[1] - a_[1]) * (x_ - a_[0]) < 0: ins = False; break
+                if ins: return True
+            return False
         edges = defaultdict(int); eg = {}
         for ti in wt:
             t = T[ti]
@@ -1365,6 +1454,14 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
                 # the ground at the edge: the terrain mesh nearby (worst of the cell and its neighbours' lowest)
                 if abs(x - L.FALL_X) < 40.0: continue           # the lip of the fall: the water wall hangs from it
                 g = mesh_z(x, y) if G.terr[c] > -1e8 else -1e9
+                # (overhaul 5 integration) the moat's stone weirs close a reach's end: the edge stands inside the weir block (its top is
+                # 10 u over the higher level, up to 100 u over a low reach); a solid surface in the cell from the edge's height to 30 u
+                # over it (in the moat, outside the ring: 160 u) hides it
+                if g < z - 0.05 and 0 <= c < NC:
+                    # (ov5 fix pass, review 5) the 160-u window only inside a weir's footprint (world_sites.json 'weirs', 24 u of margin):
+                    # anywhere else, a steep cut bank within 160 u over the water would have hidden a real hanging sheet edge
+                    up_ = 160.0 if _in_weir(x, y) else 30.0
+                    if ((G.Z[:, c] >= z - 0.05) & (G.Z[:, c] <= z + up_)).any(): g = z
                 if g < z - 0.05:
                     # another sheet at the same height continues past this edge (the river into the marsh): not an edge
                     cont = False
@@ -1378,6 +1475,18 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         top_ = G.w_up
         o = np.lexsort((G.w_z[top_], G.w_cell[top_])); c = G.w_cell[top_][o]; z = G.w_z[top_][o]; s = G.w_src[top_][o]
         zf = (c[1:] == c[:-1]) & (np.abs(z[1:] - z[:-1]) < 1.5) & (s[1:] != s[:-1])
+        # (overhaul 5 integration) two sheets that only share an edge are not a z-fight: the moat's per-face prisms meet on straight
+        # lines that run through the 16-u cell centres, and the raster gave such a cell to both. A pair counts only if a point 3 u off the
+        # centre (both ways) is inside both tops.
+        tri_ = G.w_tri[top_][o]
+        def _in(ti_, x_, y_):
+            a_, b_, c_ = T[ti_][:, :2]
+            d1 = (b_[0] - a_[0]) * (y_ - a_[1]) - (b_[1] - a_[1]) * (x_ - a_[0]); d2 = (c_[0] - b_[0]) * (y_ - b_[1]) - (c_[1] - b_[1]) * (x_ - b_[0])
+            d3 = (a_[0] - c_[0]) * (y_ - c_[1]) - (a_[1] - c_[1]) * (x_ - c_[0])
+            return (d1 >= 0 and d2 >= 0 and d3 >= 0) or (d1 <= 0 and d2 <= 0 and d3 <= 0)
+        for k_ in np.nonzero(zf)[0]:
+            cx_, cy_ = cell_xy(int(c[k_ + 1]))
+            if not any(_in(tri_[k_], cx_ + ox_, cy_ + oy_) and _in(tri_[k_ + 1], cx_ + ox_, cy_ + oy_) for ox_, oy_ in ((3.1, 2.3), (-2.3, -3.1))): zf[k_] = False
         zcells = np.unique(c[1:][zf]); zcells = [cc for cc in zcells if G.terr[cc] < G.water[cc] - 0.5]
         deep = int(((G.water - G.terr > 60.0) & (G.terr > -1e8) & R.reshape(G.K, NC).any(0)).sum())
         # cluster the exposed points

@@ -9,7 +9,16 @@ triangles of LOD0 props whenever you looked across no man's land.
 Props whose geometry is thinner than a cell (barbed wire) keep their generated LOD1 (`--keep-lod1`), switched at 30.
 Lightmap cost (tw34): the baker charts every LOD of every lightmapped instance, so LOD vertices are shared (share_corners) and
 lightmapped props (`--lightmapped-from <vmap>`: prop_static bakelighting 1) keep the two LODs that draw the fewest triangles (best_pair); light-probed props keep all.
+UV clamp (18 Dec 2026, mg_monsoon overhaul 5): each material is clamped to its OWN LOD0 UV bounds, not 0..1. The 0..1 clamp of 13 Nov
+flattened every tiled or offset UV (GMod MDL leaf cards run v -1..0): rs_bamboo_bundle's LOD1-4 kept 1 % of their leaf area.
+Switch thresholds are a screen-size number (CS2 / ValveResourceFormat ComputeLodMetric: metric = 100 x distance to the bounds centre
+/ (H x cot(vfov/2) x instance scale)): K = 14.4 u per unit at 1920x1080, 19.2 at 2560x1440, and one pixel at the switch is t / 50 u
+whatever the model's size or the resolution. `--screen auto|foliage|hard` (or screen_thresholds()) sets each LOD's threshold from its
+measured p95 surface error (budget 1 px foliage, 1.5 px hard surface) with class floors (foliage 120 / 240 / 480: about 1,730 /
+3,460 / 6,910 u at 1080p) and never earlier than THRESH; a LOD that would switch past the 9,000 u fog at 1080p is left out.
+Without --screen the fixed THRESH stay (mg_trenchwarfare's builds).
 usage: python3 tools/lod_decimate.py <addon root> <out root> <model dir under models/> [...] [--keep-lod1 name,name] [--lightmapped-from vmap]
+                                     [--screen auto|foliage|hard]
        writes <out>/models/.../<name>_lod1d.smd, _lod2d.smd and the rewritten <name>.vmdl"""
 import os, re, sys
 import numpy as np
@@ -22,6 +31,70 @@ TARGET = (0.35, 0.12, 0.04, 0.015)
 KEEP_THRESH = 30.0
 FAR = 400.0             # best_pair: far edge of the last band
 MIN_GAIN = 0.8          # a LOD must have at most this share of the previous LOD's triangles, else it's left out
+# screen-size thresholds (OVERHAUL_5_LODS.md): d = t x K x instance scale, K = H x cot(vfov/2) / 100 (CS2 fov 90 across 4:3: cot = 4/3)
+K_1080, K_1440 = 14.4, 19.2
+FOG = 9000.0            # mg_monsoon's fog end: a LOD switching beyond it at 1080p is never seen
+FOLIAGE = re.compile(r'(^|/)(rs_(?!bamboo_wall)|foliage|banyan|bamboo_clump|elephant_grass|reeds|rice_clump|dead_tree|root_|rubber_tree)')
+FLOOR = {'foliage': (120.0, 240.0, 480.0, 960.0), 'hard': (0.0, 0.0, 0.0, 0.0)}
+BUDGET_PX = {'foliage': 1.0, 'hard': 1.5}     # p95 surface error allowed at the switch, in pixels (1 px = t / 50 u)
+
+
+def lod_class(name):
+    return 'foliage' if FOLIAGE.search(name.replace('\\', '/')) else 'hard'
+
+
+def screen_thresholds(errs, cls, base=THRESH):
+    """errs: p95 surface error (u) of LOD1.. against LOD0 -> [threshold or None (left out), ...]. t_k = max(class floor, 50 x p95 /
+    budget px, 1.5 x the previous kept threshold, base[k]) rounded up to 5; None when t_k x K_1080 passes the fog"""
+    out, prev = [], 0.0
+    for k, e in enumerate(errs):
+        t = max(FLOOR[cls][min(k, 3)], 50.0 * float(e) / BUDGET_PX[cls], prev * 1.5, base[min(k, len(base) - 1)])
+        t = float(np.ceil(t / 5.0 - 1e-9) * 5.0)
+        if t * K_1080 > FOG: out.append(None); continue
+        out.append(t); prev = t
+    return out
+
+
+def surface_p95(A0, P1, n=40000, seed=1):
+    """p95 symmetric surface distance between LOD0 (per-corner rows [nf,3,8]) and a LOD's triangles P1 [m,3,3]: area-weighted samples
+    plus corners on each side, nearest sample on the other (the measure OVERHAUL_5_LODS.md's lod_dev.py used)"""
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(seed)
+    def smp(P):
+        a, b, c = P[:, 0], P[:, 1], P[:, 2]
+        ar = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+        if not len(P) or ar.sum() <= 0: return P.reshape(-1, 3)
+        k = rng.choice(len(P), size=n, p=ar / ar.sum())
+        u, v = rng.random(n), rng.random(n); m = u + v > 1; u[m], v[m] = 1 - u[m], 1 - v[m]
+        return np.vstack([a[k] + u[:, None] * (b[k] - a[k]) + v[:, None] * (c[k] - a[k]), P.reshape(-1, 3)])
+    S0, S1 = smp(A0[:, :, :3]), smp(np.asarray(P1))
+    if not len(S1): return float('inf')
+    d = np.concatenate([cKDTree(S0).query(S1)[0], cKDTree(S1).query(S0)[0]])
+    return float(np.percentile(d, 95))
+
+
+MIN_AREA = 0.7          # a LOD whose any material (over 2 % of LOD0's area) keeps less of its surface area is left out: thin parts
+                        # (bamboo culms, a truck's canvas, mangrove bark) collapse under clustering and vanish at the switch
+
+
+def area_kept(A, fm, OP, OM):
+    """-> (worst kept share of surface area over LOD0's materials that hold over 2 % of its area, that material's index)"""
+    def ar(P): return 0.5 * np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+    a0, a1 = ar(A[:, :, :3]), ar(np.asarray(OP)) if len(OP) else np.zeros(0)
+    n = int(max(fm.max(), np.max(OM) if len(OM) else 0)) + 1
+    s0 = np.bincount(fm, a0, n); s1 = np.bincount(np.asarray(OM, np.int64), a1, n) if len(OM) else np.zeros(n)
+    big = s0 > 0.02 * s0.sum()
+    r = np.where(big, s1 / np.maximum(s0, 1e-12), np.inf)
+    return float(r.min()), int(r.argmin())
+
+
+def uv_bounds(A, fm, nmat):
+    """per material: (lo[2], hi[2]) of its LOD0 UVs; write_smd clamps each LOD's UVs to these"""
+    lo = np.zeros((nmat, 2)); hi = np.ones((nmat, 2))
+    for m in range(nmat):
+        sel = A[fm == m][:, :, 6:8].reshape(-1, 2)
+        if len(sel): lo[m], hi[m] = sel.min(0), sel.max(0)
+    return lo, hi
 
 
 def read_smd(path):
@@ -82,7 +155,12 @@ def cluster(P, F, A, fm, cell, VM, CH, ret_labels=False):
     NF = cid[F]
     keep = (NF[:, 0] != NF[:, 1]) & (NF[:, 1] != NF[:, 2]) & (NF[:, 2] != NF[:, 0])
     idx = np.nonzero(keep)[0]
-    _, u = np.unique(np.sort(NF[idx], 1), axis=0, return_index=True); idx = idx[np.sort(u)]
+    # one face per cluster triangle AND winding: the key is the cyclic rotation starting at the lowest index, not the sorted triple, so
+    # the two sides of a double-sided sheet stay two faces (sorting merged them: one side see-through from LOD1 on, the Mi-8's
+    # 610c8fb0 panels, 18 Dec 2026)
+    T_ = NF[idx]; r_ = np.argmin(T_, 1)
+    T_ = np.stack([T_[np.arange(len(T_)), (r_ + j) % 3] for j in range(3)], 1)
+    _, u = np.unique(T_, axis=0, return_index=True); idx = idx[np.sort(u)]
     # new triangle per surviving original face: positions from the clusters, each corner keeps the face's own normal,
     # UVs re-projected through the face's own (planar) UV mapping, so tiled stock textures stay at their scale
     out_P = NP[NF[idx]]                                          # [m,3,3]
@@ -119,13 +197,18 @@ def share_corners(NF, CH, N, UV, area):
     return sn[key].reshape(nf, 3, 3), su[key].reshape(nf, 3, 2)
 
 
-def write_smd(path, head, mats, P, N, UV, fmat):
+def write_smd(path, head, mats, P, N, UV, fmat, uv_lim=None):
     out = list(head)
     # atlas materials (not build_prop's tiling 'stock_*' ones): a cluster corner re-projected through its face's mapping can land a
-    # little outside 0..1 and would wrap to the far side of the atlas; clamp it to the edge (13 Nov 2026, up to 0.02 at LOD4)
+    # little outside the chart and would sample the far side of the atlas; clamp it (13 Nov 2026, up to 0.02 at LOD4).
+    # uv_lim = uv_bounds(LOD0): each material to its own LOD0 UV range (18 Dec 2026). A 0..1 clamp wiped every tiled / offset UV
+    # (GMod leaf cards at v -1..0 all sampled one transparent row: the bamboo canopy vanished from LOD1 on). None: 0..1 (old callers).
     UV = np.array(UV, float)
     atlas = np.array([not str(mats[m]).startswith('stock_') for m in fmat], bool) if len(fmat) else np.zeros(0, bool)
-    if atlas.any(): UV[atlas] = np.clip(UV[atlas], 0.0, 1.0)
+    if atlas.any():
+        fm_ = np.asarray(fmat)
+        lo, hi = (np.zeros((len(mats), 2)), np.ones((len(mats), 2))) if uv_lim is None else uv_lim
+        UV[atlas] = np.clip(UV[atlas], lo[fm_[atlas]][:, None, :], hi[fm_[atlas]][:, None, :])
     for f in range(len(P)):
         out.append(mats[fmat[f]])
         for k in range(3):
@@ -184,7 +267,8 @@ def lightmapped(vmap):
     return {k for k, (a, b) in n.items() if b > a}
 
 
-def process(addon, out, mdir, keep, lm=()):
+def process(addon, out, mdir, keep, lm=(), screen=None):
+    """screen: None keeps THRESH; 'auto' / 'foliage' / 'hard' sets the thresholds from each LOD's error (screen_thresholds)"""
     name = os.path.basename(mdir.rstrip('/'))
     src = os.path.join(addon, 'models', mdir); dst = os.path.join(out, 'models', mdir); os.makedirs(dst, exist_ok=True)
     rel = 'models/' + mdir.strip('/')
@@ -209,13 +293,21 @@ def process(addon, out, mdir, keep, lm=()):
                     else: a_ = mid
             OP, ON, OU, OM, NP = res; lo = cell
             if len(OP) > prev * MIN_GAIN: report.append('lod%d skipped (%d)' % (k + 1, len(OP))); continue
+            ak, am = area_kept(A, fm, OP, OM)
+            if ak < MIN_AREA: report.append('lod%d left out (%s keeps %.0f%% of its area)' % (k + 1, mats[am], 100 * ak)); break
             made.append((k, t, res)); prev = len(OP)
             report.append('lod%d %d (%.0f%%, cell %.2f, p95 %.2f u, %d charts)' % (k + 1, len(OP), 100.0 * len(OP) / len(A), cell, deviation(P, F, OP.reshape(-1, 3)), mesh_charts(OP, ON, OU)))
+        if screen:
+            cls = lod_class(rel) if screen == 'auto' else screen
+            ts = screen_thresholds([surface_p95(A, r[0]) for _, _, r in made], cls, [THRESH[k] for k, _, _ in made])
+            made = [(k, t2, r) for (k, _, r), t2 in zip(made, ts) if t2 is not None]
+            report.append('%s thresholds %s' % (cls, '/'.join('%g' % t for _, t, _ in made)))
         if name in lm and len(made) > 2:
             made = best_pair(made, len(A)); report.append('lightmapped: lod%d + lod%d' % (made[0][0] + 1, made[1][0] + 1))
+        lim = uv_bounds(A, fm, len(mats))
         for k, t, (OP, ON, OU, OM, NP) in made:
             mname = '%s_lod%dd' % (name, k + 1)
-            write_smd(os.path.join(dst, mname + '.smd'), head, mats, OP, ON, OU, OM)
+            write_smd(os.path.join(dst, mname + '.smd'), head, mats, OP, ON, OU, OM, lim)
             meshes.append(mname); th.append(t)
     open(os.path.join(dst, name + '.vmdl'), 'w', newline='\n').write(vmdl_rewrite(vm, name, rel, meshes, th))
     print('%-28s %s' % (name, ', '.join(report)))
@@ -228,5 +320,9 @@ if __name__ == '__main__':
     lm = set()
     if '--lightmapped-from' in args:
         i = args.index('--lightmapped-from'); lm = lightmapped(args[i + 1]); del args[i:i + 2]
+    screen = None
+    if '--screen' in args:
+        i = args.index('--screen'); screen = args[i + 1]; del args[i:i + 2]
+        assert screen in ('auto', 'foliage', 'hard'), '--screen auto|foliage|hard'
     addon, out = args[0], args[1]
-    for d in args[2:]: process(addon, out, d, keep, lm)
+    for d in args[2:]: process(addon, out, d, keep, lm, screen)

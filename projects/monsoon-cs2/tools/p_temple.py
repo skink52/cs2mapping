@@ -752,8 +752,9 @@ def _specs():
     return {
         'khmer_gate': lambda: _spec(khmer_gate, 2048),
         'khmer_tower': lambda: _spec(khmer_tower, 2048),
-        'naga_balustrade': lambda: _spec(naga_balustrade, 1024),
-        'guardian_statue': lambda: _spec(guardian_statue, 1024),
+        # overhaul 5 track D: the procedural lion and naga balustrade are retired. Temple D's lions are the stone lion pair copied in from
+        # out/scratch_ov5/stonelion/build (guardian_statue / guardian_statue_l, docs/CREDITS.md); its rails are stock hr_aztec trims
+        # (tools/mv_temple.rails). Left out here so a build_all_props run cannot write the old lion over the copied model.
         'fallen_blocks': lambda: _spec(fallen_blocks, 1024),
         'stone_stairs': lambda: _spec(stone_stairs, 2048),
         'lintel_fallen': lambda: _spec(lintel_fallen, 1024),
@@ -768,7 +769,7 @@ def _specs():
 
 # collision track (16 Dec 2026, overhaul 2 point 8): these props get physics hulls fitted to their drawn LOD0 by tools/hull_fit.py
 # (convex pieces with open doorways, insides and gaps; no invisible walls; nothing walk-through) instead of the hand-placed boxes above ({'max': n}: a bigger hull budget for the walk-in buildings)
-FIT_HULLS = {'enclosure_wall_ruin': 'fit', 'guardian_statue': 'fit', 'khmer_gate': {'max': 96}, 'khmer_tower': {'max': 128}, 'naga_balustrade': 'fit', 'root_wall': 'fit'}
+FIT_HULLS = {'enclosure_wall_ruin': 'fit', 'khmer_gate': {'max': 96}, 'khmer_tower': {'max': 128}, 'root_wall': 'fit'}
 
 
 def specs():

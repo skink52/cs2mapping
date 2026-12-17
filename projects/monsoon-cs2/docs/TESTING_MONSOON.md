@@ -8,7 +8,7 @@ skybox after its triangle cut (1.93 M triangles, was 16.2 M). Start with "Playte
 helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
 **Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
 **Playtest 5 (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026): start with "Playtest 5 checklist" below, then Playtest 4's (still unplayed).**
-**Playtest 6 (overhaul 4 + fix pass, 17 Dec 2026; the version string is in NOTES.md "Resume here"): start with "Playtest 6 checklist" below (your mv-1.0.1 feedback, one line per point), then section F.**
+**Playtest 7 (overhaul 5, mv-1.2.1, 18 Dec 2026; the version string is in NOTES.md "Resume here"): start with "Playtest 7 checklist" below (your mv-1.0.1 feedback on pillars, tunnel, FPS, walls, temple and lions, plus the LOD and camera items), then Playtest 6 (overhaul 4), then section F.**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -22,6 +22,52 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 7 checklist (overhaul 5, mv-1.2.1 after the review fix pass, 18 Dec 2026)
+
+What changed and why: [OVERHAUL_5.md](OVERHAUL_5.md) (the tracker at the end), [OVERHAUL_5_LODS.md](OVERHAUL_5_LODS.md),
+[OVERHAUL_5_HELICAM.md](OVERHAUL_5_HELICAM.md). Nothing below has been seen in CS2: the map was generated and checked offline, the
+script simulated. Report only what fails, with `!pos`.
+
+- [ ] **FIRST, on the build you have now (mv-1.1), before installing this one: the bamboo calibration walk.**
+      [OVERHAUL_5_LODS.md](OVERHAUL_5_LODS.md) section 6: walk back from the bamboo clump at (3045, -876, 55) and note where its
+      leaves vanish (prediction 297 u at 1080p, 395 u at 1440p). It must be done on the old build: the new bamboo keeps its leaves in
+      LOD1, so the marker is gone. The distance sets `K` in check_world / lod_banyan (the FPS figures below assume 14.4 u per unit at 1080p).
+- [ ] **Karst tower feet (the "large stone pillars").** From T camp (-3500, 3300) look north at K2 / K3, then walk round the foot of each
+      of the five towers inside the wall: no see-through gap where the rock meets the ground. K5, K7 and K8 are in the 3D skybox now.
+- [ ] **Tunnel exposure.** T spawn -> portal (-3380, 2600) -> the chamber, and the CT sap: no black screen; the light settles in about
+      0.4 s. The valley now carries the 1968 grade (exposure 0.6-1.35) everywhere for the first time: say if it is too dark or too flat.
+- [ ] **FPS.** `cl_showfps 1` at each flag and at both bases; compare with your mv-1.0.1 numbers. Offline, the props drawn in view fell
+      from 7.42 / 8.70 M (avg / max, mv-1.1) to 6.90 / 7.60 M at 1080p (mv-1.2.1; with the walls' occlusion, offline proxy, about 4.6 M
+      on average). Also: stand facing the ring wall from 200 u (the wall should hide everything behind it), and look over the moat at a
+      weir (each moat reach is its own water surface: 62 func_water; report a frame drop there). If FPS is bad, run `map mg_monsoon`
+      once more with the compiled vis loaded (Hammer: Load Compiled Vis Data) and say whether walls cull.
+- [ ] **Walls.** The ring wall (640 u) and the B court wall (480 u): look for see-through seams at the gopuras, the corner towers and the
+      four breaches, and for anything you can climb that you should not. `noclip` out past the ring wall and stop: standing on the wall top does nothing; 120 u past the wall's
+      CENTRE LINE (about 72 u beyond its outer face) the toast `OUTSIDE THE VALLEY WALLS - RESPAWNING` shows, and you die 3 s later;
+      coming back inside first cancels it.
+- [ ] **B court gates.** Walk through the north and south road gates, the west gate and the east gate (onto the naga causeway): no step,
+      no snag. Then `!bots 14`: bots that take B must leave the court again (the first generate trapped them; fixed, checked offline).
+- [ ] **Temple D.** The bigger temple: the flag in the south-west court, the DShK on the central terrace, the causeway from the B court.
+      Walk every stair, gallery and collapsed bay; report a stuck spot, a floating stone or a gap at a wall foot. The central tower
+      (prasat) is rebuilt as a Khmer tower (plinth, cella with porches, five octagonal storeys, lotus bud): say if it reads as Angkor.
+      The C1 stairs have plain stone side walls now (no kinked rails).
+- [ ] **Flag D's capture area.** It stops at the gallery's outer wall (the C2 enclosure, x 2092-3108, y 552-1448): the inner court
+      and the gallery walk count; outside that wall (the C3 court, the causeway side) does not, though the 350-u circle reaches there.
+- [ ] **Lions and naga rails.** Four mirrored pairs at temple D's gates (west outer by the causeway at x 1570, west inner at x 1932,
+      north at y 2080, east at x 3630): stone-toned, facing out, each pair on one shared stepped plinth at the same height. The causeway
+      has low stone rails that follow the deck's slope, with a naga head at each end: no rail floating or sunk into the deck.
+      Look from 2 m and from 30 m (LOD change).
+- [ ] **LODs (new build).** Bamboo now has one detail level (no pop at all; its LOD2 is gone); banyans are back to the switch
+      distances you saw in mv-1.1 (32 / 100); both keep their leaves at every distance; the 16 rebuilt models (`--screen auto`) hold their
+      full mesh noticeably further out than before. Report any pop that is ugly.
+- [ ] **Helicopter chase camera.** `F` to the chase view: the Apache sits low in the frame with the camera 620 u back and 140 u up
+      (the Mi-8: 800 / 180). Fly between two karst towers and along the ring wall: the camera should pull in instead of going through rock (the engine's
+      `clipCameraOffset`, unverified: OVERHAUL_5_HELICAM section 6).
+- [ ] **Moat / skybox seam.** From K1's crown and from a helicopter over the north-east corner: no gap or floating edge between the moat's
+      outer bank and the 3D skybox terrain; the strip beyond the moat has canopy trees. The helicopter turns back near the wall
+      (`LEAVING THE VALLEY - TURNING BACK`; from about 1.5 s out, so it begins near the wall, not deep inside the ring) and is lost 600 u
+      past the box. The seam was only judged on offline composite renders (`out/ov5_renders/seam_*.png`), never in the engine.
 
 ## Playtest 6 checklist (overhaul 4 + fix pass, 17 Dec 2026)
 

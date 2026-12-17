@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ 90_main: think loop, per-player tick, events, chat, damage guard
-const stats = { rounds: 0, gunShots: 0, rockets: 0, fired: 0, shells: 0, beehive: 0, missions: 0, captures: 0, flights: 0, landings: 0, heliLost: 0, heliDamage: 0, gunsDisabled: 0,
+const stats = { rounds: 0, ringOut: 0, gunShots: 0, rockets: 0, fired: 0, shells: 0, beehive: 0, missions: 0, captures: 0, flights: 0, landings: 0, heliLost: 0, heliDamage: 0, gunsDisabled: 0,
                 repairs: 0, mountUses: 0, leash: 0, blocked: 0, aiPilots: 0, aiGunners: 0, aiCrews: 0, aiShots: 0, aiStrafes: 0, aiLandings: 0, aiGunTicks: 0,
                 ticks: 0, ms: 0, msMax: 0,
                 // review pass 1: what happened, by source and by feature (the mock's coverage table and test/sim_balance.mjs read these)
@@ -294,6 +294,12 @@ function thinkPlayer(r, dt) {
   if (p.mount >= 0) {
     if (p.bot) tickAIMount(p, pawn, dt); else { tickMount(p, pawn, dt, pressed, held); hClass(p, "mv_status", "show", false); commonHud(p, ""); }
     return;
+  }
+  // overhaul 5 (walled valley): on foot outside the ring = stuck (moat, outer bank): a toast, then a kill after RING.OUT_S s
+  if (RING_POLY && (tickNo + p.slot) % CONFIG.RING.EVERY === 0) {
+    if (ringOut(r.pos.x, r.pos.y) <= CONFIG.RING.OUT_M) p.ringOutAt = 0;
+    else if (!p.ringOutAt) { p.ringOutAt = TNOW; toast(p, "OUTSIDE THE VALLEY WALLS - RESPAWNING", CONFIG.RING.OUT_S); }
+    else if (TNOW - p.ringOutAt >= CONFIG.RING.OUT_S) { p.ringOutAt = 0; stats.ringOut++; scriptKill(pawn, null, "crash"); return; }
   }
   if (p.sightOn) uiSight(p, null);
   if (p.bipod && p.kit !== "mg") p.bipod = false;

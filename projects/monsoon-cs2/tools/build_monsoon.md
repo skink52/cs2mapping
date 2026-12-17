@@ -19,10 +19,14 @@ $WD --label "mv props" --expect 2400 --heartbeat 120 --stall 600 --max 7200 --lo
 python p_jungle.py                         # flag_pole with skins, after flag_pole_n/_t/_ct
 python mv_flag_anim.py ../out/addon        # at once: p_jungle rewrites flag_pole.vmdl without the capture rig (flag_00..20)
 python lod_decimate.py ../out/addon ../out/addon mv/bunker_large mv/bunker_small mv/cargo_pallet mv/checkpoint mv/culvert_bunker \
-  mv/fdc_bunker mv/fuel_bladder mv/gp_tent mv/guard_tower mv/truss_span mv/guardian_statue mv/naga_balustrade \
+  mv/fdc_bunker mv/fuel_bladder mv/gp_tent mv/guard_tower mv/truss_span \
   mv/sandbag_w_h1 mv/sandbag_w_h2 mv/sandbag_w_h3 mv/sandbag_w_h4 mv/sandbag_a118_h1 mv/sandbag_a118_h2 mv/sandbag_a232_h1 mv/sandbag_a232_h2
 python prop_lint.py                        # 0 bad expected
 ```
+Overhaul 5: `guardian_statue` / `guardian_statue_l` are the stone lion (DailyArt, CC BY-NC 4.0; `out/scratch_ov5/stonelion/`, its own 3 LODs):
+copied into `out/addon/models/mv/guardian_statue*/` and `materials/models/mv/guardian_statue/`, never rebuilt by build_all_props and
+never run through lod_decimate (it would overwrite the lion's LODs). `naga_balustrade` is no longer placed (stock rails instead).
+Hand-built props rebuilt from now on: `lod_decimate.py ... --screen auto` (screen-size thresholds, OVERHAUL_5_LODS.md).
 One prop: `python -u build_all_props.py <name> [<name>...]`.
 
 ## 2. Apache

@@ -43,7 +43,7 @@ usage: python3 -I create/mdl2cs2.py <model.mdl[,more.mdl]> <addon content root> 
 Prints one line per written model; exit code 1 on failure. Animation (`--animate`) is not implemented: the skeleton JSON keeps the
 bone names, parents and reference positions so a later pass can build rig clips.
 """
-import argparse, fnmatch, json, os, re, sys, time
+import argparse, fnmatch, glob, json, os, re, sys, time
 import numpy as np
 from PIL import Image
 
@@ -534,9 +534,14 @@ def hull_points(P, seed=0):
     return pts
 
 
-def make_lods(content, rel_dir, name, size=100.0, labels=None):
+def make_lods(content, rel_dir, name, size=100.0, labels=None, screen='auto'):
     """LOD1..4 decimated from LOD0 (lod_decimate.cluster), vmdl rewritten; returns per-LOD triangle counts and a note.
-    lod_decimate's cell sizes suit human-scale props: they grow with the model's size (a 300 u mech switches further away).
+    Cells stay at lod_decimate.MAX_CELL whatever the model's size (size is unused, kept for callers): CS2 switches LODs by screen size
+    with no term for the model's size, so a big model is not switched further away, and the old growth (size / 120) put the 325-u
+    bamboo clump's LOD1 at 5.8 px of error (mg_monsoon OVERHAUL_5_LODS.md, 18 Dec 2026).
+    screen: 'auto' (foliage by name, else hard surface) / 'foliage' / 'hard': thresholds from each LOD's measured p95 surface error
+    (lod_decimate.screen_thresholds, never earlier than lod_decimate.THRESH); None: THRESH as they are.
+    Each material's UVs are clamped to its own LOD0 range (lod_decimate.uv_bounds), not 0..1.
     labels: optional per-corner label [faces, 3] in LOD0's file order (the skin bone): clusters never span two labels, so a decimated LOD
     does not bridge one bone's part to another's (stretch when the bones move apart); each LOD's labels are saved beside it (<lod>.lab.npy)"""
     src = os.path.join(content, rel_dir)
@@ -545,9 +550,8 @@ def make_lods(content, rel_dir, name, size=100.0, labels=None):
     meshes, th, counts, notes = [name], [0.0], [len(A)], []
     P, F, VM = lod_decimate.weld_pos(A, fm, labels); CH = lod_decimate.charts(A)
     prev = len(F); lo = 0.05
-    grow = max(1.0, size / 120.0)
+    lim = lod_decimate.uv_bounds(A, fm, len(mats)); made = []
     for k, (mc, t, tg) in enumerate(zip(lod_decimate.MAX_CELL, lod_decimate.THRESH, lod_decimate.TARGET)):
-        mc *= grow
         res = lod_decimate.cluster(P, F, A, fm, mc, VM, CH, ret_labels=True); cell = mc
         if len(res[0]) < tg * len(A):
             a_, b_ = lo, mc
@@ -557,10 +561,25 @@ def make_lods(content, rel_dir, name, size=100.0, labels=None):
                 else: a_ = mid
         OP, ON, OU, OM, NP, OL = res; lo = cell
         if len(OP) > prev * lod_decimate.MIN_GAIN or len(OP) == 0: notes.append('lod%d skipped' % (k + 1)); continue
+        ak, am = lod_decimate.area_kept(A, fm, OP, OM)
+        if ak < lod_decimate.MIN_AREA:                # thin parts collapsed (a larger cell only loses more): stop the chain here
+            notes.append('lod%d left out (%s keeps %.0f%% of its area)' % (k + 1, mats[am], 100 * ak)); break
+        made.append((k, t, res)); prev = len(OP)
+    if screen and made:
+        cls = lod_decimate.lod_class(rel_dir + '/' + name) if screen == 'auto' else screen
+        errs = [lod_decimate.surface_p95(A, r[0]) for _, _, r in made]
+        ts = lod_decimate.screen_thresholds(errs, cls, [t for _, t, _ in made])
+        for (k, _, _), e, t2 in zip(made, errs, ts):
+            if t2 is None: notes.append('lod%d past the fog at 1080p, left out' % (k + 1))
+        notes.append('%s thresholds %s (p95 %s u)' % (cls, '/'.join('%g' % t for t in ts if t is not None), '/'.join('%.2f' % e for e in errs)))
+        made = [(k, t2, r) for (k, _, r), t2 in zip(made, ts) if t2 is not None]
+    for g in glob.glob(os.path.join(src, name + '_lod*d.smd')) + (glob.glob(os.path.join(src, name + '_lod*d.lab.npy')) if labels is not None else []):
+        os.remove(g)                                 # stale LODs of an earlier chain (a LOD now skipped or left out)
+    for k, t, (OP, ON, OU, OM, NP, OL) in made:
         mname = '%s_lod%dd' % (name, k + 1)
-        lod_decimate.write_smd(os.path.join(src, mname + '.smd'), head, mats, OP, ON, OU, OM)
+        lod_decimate.write_smd(os.path.join(src, mname + '.smd'), head, mats, OP, ON, OU, OM, lim)
         if labels is not None: np.save(os.path.join(src, mname + '.lab.npy'), OL)
-        meshes.append(mname); th.append(t); counts.append(len(OP)); prev = len(OP)
+        meshes.append(mname); th.append(t); counts.append(len(OP))
     vm = open(os.path.join(src, name + '.vmdl')).read()
     open(os.path.join(src, name + '.vmdl'), 'w', newline='\n').write(lod_decimate.vmdl_rewrite(vm, name, rel_dir, meshes, th))
     return counts, notes

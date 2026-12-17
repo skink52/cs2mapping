@@ -26,8 +26,8 @@ Playtest 1 ran on the stage 4 build; nothing since is Hammer verified or in-game
 |---|---|---|---|---|
 | 1 | Procedural props (117) | `MV_OUT=<abs>/out/addon python -u build_all_props.py [names]` | 10-95 s per prop; all of them about 40 min (estimate) | `out/props.json` has every name with a vmdl; turntables in `preview/` |
 | 1b | Flag pole with skins, then its capture rig | `MV_OUT=... python p_jungle.py`, then at once `python mv_flag_anim.py ../out/addon` | seconds | after any rebuild of `flag_pole_n/_t/_ct`; p_jungle rewrites `flag_pole.vmdl` without the rig, so `flag_00..` sequences must be listed in it afterwards. Rebuilding the pole geometry itself: `build_all_props.py flag_pole_n flag_pole_t flag_pole_ct` (with toolkit.json every argument is a prop name, so a module name counts as a failure) |
-| 1c | LODs | `python lod_decimate.py ../out/addon ../out/addon mv/<name> ...` | 1-2 min | after any rebuild of the 15 props in the list below; prints charts per LOD |
-| 1d | Banyan LOD copies (overhaul 3) | under the watchdog: `python -u lod_banyan.py` | about 6 min (decompiles the 6 stock banyans into `out/banyan_src/` once) | `out/banyan_lods.json`; `out/addon/models/mv/foliage_banyan/*`; the bounds in `out/props.json`. Run after step 1 and before step 4: `mv_places` places the copies only when their vmdl is in the addon (`MV_BANYAN_LODS=0` keeps the stock banyans). Ships decompiled stock meshes: a Workshop build is skink52's call. Exit 1 (fix pass) when a LOD breaks its audit limits (max deviation over 4 px at the switch, open edges grew, colour / normal drift on kept vertices); the audit is in the json per LOD |
+| 1c | LODs | `python lod_decimate.py ../out/addon ../out/addon mv/<name> ... --screen auto` (overhaul 5: screen-size thresholds, K 14.4 u per unit at 1080p, per-material UV clamp, area guard; without `--screen` the old fixed thresholds) | 1-2 min | after any rebuild of the props in the list below; prints charts per LOD. The converted `ext/*` models: `python -I gmod_assets.py lods [--only ...]` (about 1 min for the 16 placed ones, 18 Dec 2026) |
+| 1d | Banyan LOD copies (overhaul 3; thresholds 32 / 100: overhaul 5 moved them to 80 / 160 without decimating again and its fix pass put them back) + stock LOD wrappers (overhaul 5) | under the watchdog: `python -u lod_banyan.py`, then `python -u lod_banyan.py --stock aztec_sculpture_corner_face_01 aztec_sculpture_corner_face_02 aztec_stelle_01_quarter aztec_wall_stone_01_64x256_erroded aztec_wall_stone01_bridge_foundation_01` (writes `models/mv/stock_lod/*`, `out/stock_lods.json`; mv_places swaps a stock piece for its wrapper only when every LOD passed its audit, `MV_STOCK_LODS=0` keeps stock) | about 6 min (18 Dec 2026: under 2 min each with the sources decompiled) (decompiles the 6 stock banyans into `out/banyan_src/` once) | `out/banyan_lods.json`; `out/addon/models/mv/foliage_banyan/*`; the bounds in `out/props.json`. Run after step 1 and before step 4: `mv_places` places the copies only when their vmdl is in the addon (`MV_BANYAN_LODS=0` keeps the stock banyans). Ships decompiled stock meshes: a Workshop build is skink52's call. Exit 1 (fix pass) when a LOD breaks its audit limits (max deviation over 4 px at the switch, open edges grew, colour / normal drift on kept vertices); the audit is in the json per LOD |
 | 2 | Apache (CC-BY, US helicopters) | `python apache_setup.py ../out/addon` | under 1 min | `out/apache.json`; 60 MB under `models/vehicles/apache` |
 | 3 | GMod conversions | `python -I gmod_assets.py fetch`, `convert`, `view`, `report` | fetch: download speed (several GB); convert about 30 s per model, 53 models | `out/gmod_models.json`; `out/gmod/view/_sheet*.png` |
 | 4 | Map | `python -u make_map.py <template or live .vmap> ../out/addon/maps/mg_monsoon.vmap ../out/addon [<previous generated .vmap>]` | 10-14 min (12 Nov 2026: 588 s and 823 s; about 23 min when other builds share the CPU, 16 Dec 2026) | last line `vmap: N entities ...`; then `python check_mesh.py <vmap>` (0 bad: it also catches the two faults that hang the map compile) and `python check_world.py <vmap>` (exit 0) |
@@ -55,7 +55,7 @@ then `lod_decimate.py` on them (step 1c), before step 1d and step 4.
 Step 1c list (rebuilding one of these overwrites its vmdl, so re-run `lod_decimate.py` on it): bunker_large, bunker_small,
 cargo_pallet, checkpoint, culvert_bunker, fdc_bunker, fuel_bladder, gp_tent, guard_tower, truss_span, and the sandbag walls
 (`tools/p_sandbag_mv.py`, since playtest 1): sandbag_w_h1, sandbag_w_h2, sandbag_w_h3, sandbag_w_h4, sandbag_a118_h1, sandbag_a118_h2,
-sandbag_a232_h1, sandbag_a232_h2, and (playtest 1 batch P) the sculpted guardian_statue and naga_balustrade. Overhaul 2 added: supply_crate, khmer_tower, khmer_gate, c123_fuselage, c123_engine, french_bunker, stone_stairs, root_wall,
+sandbag_a232_h1, sandbag_a232_h2. (Overhaul 5: guardian_statue is now the stone lion with its own LODs, never decimated here; naga_balustrade is no longer placed.) Overhaul 2 added: supply_crate, khmer_tower, khmer_gate, c123_fuselage, c123_engine, french_bunker, stone_stairs, root_wall,
 paving_slabs, enclosure_wall_ruin, fallen_blocks, khmer_pillar_broken, parachute_silk and psp_pad; the converted `ext/*` models get theirs
 from `python -I gmod_assets.py lods`. The old sandbag_wall, sandbag_wall_b, sandbag_wall_128, sandbag_low, sandbag_low_128 are no longer
 placed. vine_drape (playtest 1) is a single-LOD card prop.
@@ -129,6 +129,18 @@ Measured 12 Nov 2026 ([BUILD_LOG_1.md](BUILD_LOG_1.md)): **9 min the first time*
 30-45 s afterwards, because only changed sources are rebuilt. The wrapper says "assets OK" even when models failed: grep the log for
 `RESOURCE COMPILE ERROR` and `compiled, N failed`. Progress: the heartbeat's CPU and MB-written numbers and
 `logs\mg_monsoon_assets.log` growing. `build_maps.ps1 -DryRun assets mg_monsoon` lists what it would compile and changes nothing.
+
+**Changed model sources (overhaul 5 fix pass, 18 Dec 2026).** `mv_asset_check.py` now also prints `COMPILED COPY OLDER THAN SOURCE`
+for a model whose game-addon `_c` is older than its source folder in `out/addon`: those still draw the old model in game. For mv-1.2.1
+these model folders differ from the deployed content addon and must compile (the assets step rebuilds changed sources; check the log
+lists each): new `guardian_statue_l`, `stock_lod/*` (5 wrappers: corner_face_01 / _02, stelle_01_quarter, bridge_foundation_01, the
+eroded crest); changed `guardian_statue` and the 16 rebuilt LOD chains `ext/dshk_tripod, gaz69, hip, hip_slick, m113, m151, m2_gun, m35,
+nva_ammo_case, rs_bamboo_bundle (now one LOD), rs_coconut_palm, rs_jungle_tree, rs_mangrove, rs_taro, t54, zpu4`. Material:
+`guardian_statue_plain.vmat`. The banyan copies (`foliage_banyan/*`) are back to the deployed 32 / 100 (vmdl byte-identical).
+The authoritative list is the asset check's own output after the generate: on 18 Dec (`out/logs/ov5/fix/checks/asset_check.log`,
+taken while mv-1.1 was compiling) it listed 27 compiled copies older than their source (the above, plus rs_bamboo_wall,
+rs_grass_set, rs_jungle_bush, and the six banyans: their 17 DMX files were rewritten at 05:09 but are byte-identical to the
+deployed content copies, so the running mv-1.1 compile covers them) and 4 not compiled.
 
 Then always, because a failed layout is ignored silently and the pre-pass has missed these before:
 

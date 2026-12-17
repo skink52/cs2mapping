@@ -2,6 +2,10 @@
 
 usage: python lod_banyan.py [--addon out/addon] [--src out/banyan_src] [--props out/props.json] [--report out/banyan_lods.json] [names...]
        python lod_banyan.py --check-compiled [game addon]   (after the asset compile, before the map compile: exit 1 on a missing .vmdl_c)
+       python lod_banyan.py --stock [--addon ..] [--src ..] [--props ..] [--report out/stock_lods.json] [names...]
+                            (overhaul 5, OVERHAUL_5_STOCK.md K5: LOD wrappers for the 11 heavy hr_aztec stone pieces, STOCK_HEAVY, under
+                            models/mv/stock_lod/<name>/, the stock skins (MaterialGroupList) copied over; a model with more than one
+                            render mesh is skipped)
        (default: the six banyans mg_monsoon places, mv_stock.BANYAN_L / _M / _S)
 
 Why: the stock banyans have ONE LOD (docs/SKYBOX_PERF.md): 4.6-25 k triangles drawn at any distance, 6.5 M of the 11 M triangles a
@@ -15,12 +19,13 @@ stock model, and 'banyan', so every tree rule still applies):
   mesh (`*_phys.dmx`, surface prop Wood). Nothing is re-authored, so up close the tree is the stock tree.
 - LOD1 (and LOD2 when it saves 20 % more): the leaf cards are kept whole (the stock leaf set is only 1.1-2.5 k triangles and a
   decimated card breaks up: the blocker named in SKYBOX_PERF.md); only the trunk and branches (85-90 % of the triangles) are
-  decimated, by quadric edge collapse (fast_simplification), to the fewest triangles whose p95 surface deviation stays within about
-  a pixel at the switch distance (2560 x 1440). Every attribute of a new corner is interpolated through the nearest original face
+  decimated, by quadric edge collapse (fast_simplification), to the fewest triangles whose p95 surface deviation stays within
+  BUDGET_PX (half a pixel) at the switch (one pixel there is threshold / 50 u at any resolution, OVERHAUL_5_LODS.md). Every attribute of a new corner is interpolated through the nearest original face
   that faces the same way (normal, tangent, colour and UV1 clamped to it, UV0 extrapolated as lod_decimate does so tiled bark keeps
   its scale), then shared per output vertex and LOD0 chart, so each surface stays one piece. (Vertex clustering, lod_decimate's
   method, was tried first: 51 % of the trunk at 2,500 u against 31 % for edge collapse at 800 u.)
-- switch_threshold 32 / 100 (about 800 / 2,500 u at check_world's LOD_UNIT 25: an assumption, see check_world).
+- switch_threshold 80 / 160 (overhaul 5, 18 Dec 2026; were 32 / 100): CS2 switches by screen size, d = threshold x K x instance scale
+  to the bounds centre, K = 14.4 u at 1920x1080 (1,152 / 2,304 u), 19.2 at 2560x1440 (1,536 / 3,072 u). Not yet calibrated in game.
 - out/props.json gets each model's bounds (the stock model's), so placer / check_world / check_play size it like the stock one.
 
 mv_places.World.prop() writes the LOD'd copy in place of the stock banyan when its .vmdl is in the addon (SWAP below); placement,
@@ -46,10 +51,13 @@ CLI = sorted(glob.glob('C:/source2/apps/s2v_cli_*/Source2Viewer-CLI.exe'))
 PAK = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/pak01_dir.vpk'
 PREFIX = 'models/mv/foliage_banyan/'
 LEAF_KEY = 'leaves'                       # the leaf-card face set's material (hr_ancient_banyan_leaves_01): kept whole
-THRESH = (32.0, 100.0)
+THRESH = (32.0, 100.0)                    # ov5 fix pass (review 5): back to 32 / 100. Overhaul 5 moved them to 80 / 160 without decimating again,
+                                          # so LOD0 drew 2.5 x further for no gain (+0.22 M in the 3D skybox). 80 / 160 needs a rebuild at BUDGET_PX
 AGG = (5.0, 7.0)
-LOD_UNIT = 25.0                           # world units per threshold unit (check_world.LOD_UNIT)
-PIXEL = 2.0 * np.tan(np.radians(36.87)) / 1440.0    # world units per pixel per unit of distance (CS2 fov 90 at 4:3 -> 73.7 deg vertical)
+LOD_UNIT = 14.4                           # K: world units per threshold unit at 1920x1080 (check_world.LOD_UNIT; 19.2 at 1440p)
+PIXEL = 2.0 * np.tan(np.radians(36.87)) / 1080.0    # world units per pixel per unit of distance at 1080p (CS2 fov 90 at 4:3 -> 73.7 deg vertical)
+# LOD_UNIT x PIXEL = 1 / 50: one pixel at the switch is threshold / 50 u at any resolution (the screen-size metric)
+BUDGET_PX = 0.5                           # decimation budget in pixels at the switch: 0.8 / 1.6 u at 80 / 160 (was 0.83 / 2.6 u at 32 / 100)
 TARGET = (0.25, 0.12)               # aim for this share of the trunk's triangles
 MIN_GAIN = 0.8
 COINCIDE = 0.01                     # a LOD1 vertex this close to a LOD0 vertex of its chart keeps that vertex's attributes (fix pass)
@@ -279,8 +287,9 @@ def qem(V, F, budget, floor):
     return NV, NF, best[2], dict(transfer.last)
 
 
-def lods_for(V, sets):
+def lods_for(V, sets, thresh=None, target=None):
     """-> [(threshold, V', sets', report)] for LOD1.. (the leaf set kept whole, the rest decimated)"""
+    thresh = thresh or THRESH; target = target or TARGET
     leaf = [s for s in sets if LEAF_KEY in s['mat']]; rest = [s for s in sets if LEAF_KEY not in s['mat']]
     # every set's own vertices (the stock mesh shares one vertex list across sets)
     def sub(s):
@@ -288,8 +297,8 @@ def lods_for(V, sets):
         return {k: v[used] for k, v in V.items()}, remap[s['F']]
     out = []; prev = sum(len(s['F']) for s in rest)
     n0 = prev
-    for t, tg in zip(THRESH, TARGET):
-        budget = t * LOD_UNIT * PIXEL                              # about a pixel at the distance this LOD switches in
+    for t, tg in zip(thresh, target):
+        budget = BUDGET_PX * t * LOD_UNIT * PIXEL                  # half a pixel at the distance this LOD switches in
         pieces = []
         for s in rest:
             Vs, Fs = sub(s)
@@ -331,7 +340,7 @@ def lods_for(V, sets):
 
 
 # ---------------------------------------------------------------- vmdl
-def vmdl_text(name, rel, meshes, phys):
+def vmdl_text(name, rel, meshes, phys, extra=''):
     rmf = ''.join('\t\t\t\t\t{\n\t\t\t\t\t\t_class = "RenderMeshFile"\n\t\t\t\t\t\tname = "%s"\n\t\t\t\t\t\tfilename = "%s/%s.dmx"\n'
                   '\t\t\t\t\t\timport_scale = 1.0\n\t\t\t\t\t},\n' % (m, rel, m) for m, _ in meshes)
     grp = ''.join('\t\t\t\t\t{\n\t\t\t\t\t\t_class = "LODGroup"\n\t\t\t\t\t\tmesh_references =\n\t\t\t\t\t\t[\n\t\t\t\t\t\t\t{\n'
@@ -346,27 +355,72 @@ def vmdl_text(name, rel, meshes, phys):
             '{\n\trootNode =\n\t{\n\t\t_class = "RootNode"\n\t\tchildren =\n\t\t[\n'
             '\t\t\t{\n\t\t\t\t_class = "RenderMeshList"\n\t\t\t\tchildren =\n\t\t\t\t[\n%s\t\t\t\t]\n\t\t\t},\n'
             '\t\t\t{\n\t\t\t\t_class = "LODGroupList"\n\t\t\t\tchildren =\n\t\t\t\t[\n%s\t\t\t\t]\n\t\t\t},\n'
-            '%s\t\t]\n\t\tmodel_archetype = "static_prop_model"\n\t\tprimary_associated_entity = "prop_static"\n'
-            '\t\tanim_graph_name = ""\n\t\tbase_model_name = ""\n\t}\n}\n') % (rmf, grp, ph)
+            '%s%s\t\t]\n\t\tmodel_archetype = "static_prop_model"\n\t\tprimary_associated_entity = "prop_static"\n'
+            '\t\tanim_graph_name = ""\n\t\tbase_model_name = ""\n\t}\n}\n') % (rmf, grp, extra, ph)
 
 
-def build(stock, addon, src, report):
+# overhaul 5 (OVERHAUL_5_STOCK.md section 6, K5): the heavy stock stone pieces (LOD0 >= 7 k, one LOD) the temple places more than twice
+STOCK_HEAVY = ['models/props/de_aztec/hr_aztec/%s.vmdl' % m for m in (
+    'aztec_trims/aztec_decotrim_facade_a_doorframe_01', 'aztec_trims/aztec_decotrim_facade_a_comb_01', 'aztec_trims/aztec_decotrim_facade_a_comb_02',
+    'aztec_sculpture/aztec_sculpture_corner_face_01', 'aztec_sculpture/aztec_sculpture_corner_face_02', 'aztec_sculpture/aztec_stelle_01_quarter',
+    'aztec_walls/aztec_wall_stone_01_64x256_erroded', 'aztec_walls/aztec_wall_stone01_bridge_foundation_01',
+    'aztec_walls/aztec_wall_stone01_bridge_foundation_02', 'aztec_walls/aztec_wall_03_rubble_corner_01', 'aztec_walls/aztec_wall_03_rubble_corner_05')]
+STOCK_PREFIX = 'models/mv/stock_lod/'
+STOCK_THRESH = (40.0, 100.0)              # 576 / 1,440 u at 1080p (hard surface; half a pixel of budget: 0.4 / 1.0 u)
+STOCK_TARGET = (0.35, 0.15)
+
+
+def stock_lod_model(stock):
+    n = stock.split('/')[-1][:-5]
+    return STOCK_PREFIX + '%s/%s.vmdl' % (n, n)
+
+
+def stock_swap_table(addon=None, report=None):
+    """(overhaul 5 integration) stock heavy piece -> our LOD wrapper, for the wrappers whose vmdl is in the addon AND whose every LOD
+    passed its audit in out/stock_lods.json (`--stock`); MV_STOCK_LODS=0 keeps the stock models. mv_places swaps them like the banyans"""
+    addon = addon or os.environ.get('MV_OUT') or os.path.join(OUT, 'addon')
+    if os.environ.get('MV_STOCK_LODS', '1') == '0': return {}
+    report = report or os.path.join(os.path.dirname(os.path.abspath(addon)), 'stock_lods.json')
+    if not os.path.exists(report): return {}
+    rep = json.load(open(report))
+    out = {}
+    for m in STOCK_HEAVY:
+        n = m.split('/')[-1][:-5]; r = rep.get(n)
+        if not r or not any(l.get('tris') for l in r.get('lods', [])): continue
+        if any((l.get('audit') or {}).get('fail') for l in r.get('lods', [])): continue
+        if os.path.exists(os.path.join(addon, stock_lod_model(m))): out[m] = stock_lod_model(m)
+    return out
+
+
+def material_groups(vm):
+    """the decompiled vmdl's MaterialGroupList block (the stock skins: remaps by material name, so they apply to every LOD) or ''"""
+    m = re.search(r'\n(\t\t\t\{\n\t\t\t\t_class = "MaterialGroupList"\n.*?\n\t\t\t\},\n)', vm, re.S)
+    return m.group(1) if m else ''
+
+
+def build(stock, addon, src, report, prefix=PREFIX, thresh=None, target=None, skins=False):
     name = stock.split('/')[-1][:-5]
     d = decompile(stock, src)
     vm = open(os.path.join(d, name + '.vmdl'), encoding='utf-8', errors='replace').read()
     lod0 = [f for f in glob.glob(os.path.join(d, '*.dmx')) if not f.endswith('_phys.dmx')]
+    if skins and len(lod0) != 1:
+        print('%-28s skipped: %d render meshes (body groups), the stock model stays' % (name, len(lod0))); return None
     assert len(lod0) == 1, 'expected one render mesh for %s: %s' % (name, lod0)
     phys = [f for f in glob.glob(os.path.join(d, '*_phys.dmx'))]
     sp = re.findall(r'surface_prop = "([^"]*)"', vm)
-    rel = (PREFIX + name).rstrip('/')
+    rel = (prefix + name).rstrip('/')
     dst = os.path.join(addon, rel.replace('/', os.sep)); os.makedirs(dst, exist_ok=True)
     m0 = name + '_lod0'
     shutil.copyfile(lod0[0], os.path.join(dst, m0 + '.dmx'))
     meshes = [(m0, 0.0)]
     D, vd, V, sets = read_mesh(lod0[0])
     n0 = sum(len(s['F']) for s in sets)
-    rec = dict(stock=stock, model=our_model(stock), lod0=n0, leaf=sum(len(s['F']) for s in sets if LEAF_KEY in s['mat']), lods=[])
-    for k, (t, NV, nsets, rep, aud) in enumerate(lods_for(V, sets)):
+    P0 = V['position$0'][:, :3]
+    rec = dict(stock=stock, model='%s/%s.vmdl' % (rel, name), lod0=n0, leaf=sum(len(s['F']) for s in sets if LEAF_KEY in s['mat']), lods=[],
+               bounds=[P0.min(0).round(2).tolist(), P0.max(0).round(2).tolist()], mats=sorted({s['mat'] for s in sets}))
+    grp = material_groups(vm) if skins else ''
+    if skins: rec['skins'] = ['default'] + re.findall(r'_class = "MaterialGroup"\s*name = "([^"]+)"', grp)
+    for k, (t, NV, nsets, rep, aud) in enumerate(lods_for(V, sets, thresh, target)):
         if NV is None: rec['lods'].append(dict(threshold=t, note=rep)); continue
         mname = '%s_lod%d' % (name, len(meshes))
         D2, vd2, _, sets2 = read_mesh(lod0[0])
@@ -379,7 +433,7 @@ def build(stock, addon, src, report):
     ph = None
     if phys:
         shutil.copyfile(phys[0], os.path.join(dst, name + '_phys.dmx')); ph = (name + '_phys.dmx', sp[0] if sp else 'Wood')
-    open(os.path.join(dst, name + '.vmdl'), 'w', newline='\n').write(vmdl_text(name, rel, meshes, ph))
+    open(os.path.join(dst, name + '.vmdl'), 'w', newline='\n').write(vmdl_text(name, rel, meshes, ph, grp))
     # fix pass: a LOD mesh an earlier run wrote and this one did not (medium_03 kept a stale _lod1.dmx) is removed, so nothing unreferenced ships
     keep = {m + '.dmx' for m, _ in meshes}
     for f in glob.glob(os.path.join(dst, name + '_lod*.dmx')):
@@ -393,7 +447,7 @@ def register_bounds(props, recs):
     """out/props.json: each copy gets the stock model's bounds (placer.Bounds reads models/mv/* from here)"""
     pj = json.load(open(props)) if os.path.exists(props) else {}
     for n, r in recs.items():
-        lo, hi = S.STOCK[r['stock']]
+        lo, hi = S.STOCK[r['stock']] if r['stock'] in S.STOCK else r['bounds']
         pj[r['model'].split('/')[-1][:-5]] = dict(model=r['model'], tris=[r['lod0']] + [l['tris'] for l in r['lods'] if 'tris' in l],
                                                    mins=list(lo), maxs=list(hi))
     tmp = props + '.tmp'; json.dump(pj, open(tmp, 'w'), indent=1); os.replace(tmp, props)
@@ -409,7 +463,11 @@ def check_compiled(game=GAME_ADDON):
     miss = [our_model(m) for m in stock_models() if not os.path.exists(os.path.join(game, our_model(m) + '_c'))]
     for m in stock_models(): print('%-60s %s' % (our_model(m), 'MISSING .vmdl_c' if our_model(m) in miss else 'compiled'))
     if miss: print('%d of %d banyan copies are not compiled: fix the compile, or regenerate the map with MV_BANYAN_LODS=0' % (len(miss), len(stock_models())))
-    return 1 if miss else 0
+    # overhaul 5 integration: the stock LOD wrappers the map places (stock_swap_table) are decompiled Valve DMX too
+    sw = list(stock_swap_table().values()); smiss = [w for w in sw if not os.path.exists(os.path.join(game, w + '_c'))]
+    for w in sw: print('%-60s %s' % (w, 'MISSING .vmdl_c' if w in smiss else 'compiled'))
+    if smiss: print('%d of %d stock LOD wrappers are not compiled: fix the compile, or regenerate the map with MV_STOCK_LODS=0' % (len(smiss), len(sw)))
+    return 1 if (miss or smiss) else 0
 
 
 if __name__ == '__main__':
@@ -422,9 +480,13 @@ if __name__ == '__main__':
     src = opt('--src', os.path.join(OUT, 'banyan_src'))
     props = opt('--props', os.path.join(os.path.dirname(os.path.abspath(addon)), 'props.json'))
     rep_path = opt('--report', os.path.join(os.path.dirname(os.path.abspath(addon)), 'banyan_lods.json'))
-    todo = [m for m in stock_models() if not a or m.split('/')[-1][:-5] in a]
+    stock_mode = '--stock' in a
+    if stock_mode: a.remove('--stock'); rep_path = rep_path.replace('banyan_lods.json', 'stock_lods.json')
+    todo = [m for m in (STOCK_HEAVY if stock_mode else stock_models()) if not a or m.split('/')[-1][:-5] in a]
     report = {}
-    for m in todo: build(m, addon, src, report)
+    for m in todo:
+        if stock_mode: build(m, addon, src, report, STOCK_PREFIX, STOCK_THRESH, STOCK_TARGET, skins=True)
+        else: build(m, addon, src, report)
     register_bounds(props, report)
     json.dump(report, open(rep_path, 'w'), indent=1)
     print('-> %s, %s' % (rep_path, props))

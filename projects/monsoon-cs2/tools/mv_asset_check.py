@@ -168,9 +168,20 @@ def main(argv=None):
             if not F.compiled(t) and (t + '_c') not in F.idx: broken.append((r, t))
     for r, t in broken[:40]: print('COMPILED VMAT -> MISSING VTEX %s -> %s' % (r, t))
     for r in stale[:40]: print('NOT COMPILED %s' % r)
+    # ov5 fix pass (review 5): compiled, but older than its source in out/addon (a rebuilt LOD chain, a re-thresholded vmdl): the game
+    # still draws the old model until it is compiled again. Source time = the newest file in the model's own folder.
+    older = []
+    for r in sorted(F.addon_used):
+        if not r.endswith('.vmdl') or not F.compiled(r): continue
+        src = os.path.join(a.addon, r.replace('/', os.sep)); cmp_ = os.path.join(GAME_ADDON, (r + '_c').replace('/', os.sep))
+        if not (os.path.exists(src) and os.path.exists(cmp_)): continue
+        d_ = os.path.dirname(src)
+        t_src = max(os.path.getmtime(os.path.join(d_, f)) for f in os.listdir(d_) if os.path.isfile(os.path.join(d_, f)))
+        if t_src > os.path.getmtime(cmp_) + 1.0: older.append(r)
+    for r in older[:40]: print('COMPILED COPY OLDER THAN SOURCE %s' % r)
     print('mv_asset_check: %d referenced assets, %d missing, %d addon assets not compiled in the game addon' % (len(use), len(rep), len(stale)))
-    print('  %d compiled addon materials name a compiled texture that is not there' % len(broken))
-    rep = dict(missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken])
+    print('  %d compiled addon materials name a compiled texture that is not there; %d compiled models older than their source (recompile)' % (len(broken), len(older)))
+    rep = dict(missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken], older_than_source=older)
     if a.json: json.dump(rep, open(a.json, 'w'), indent=1)
     return 1 if (rep['missing'] or rep['broken_compiled']) else 0
 

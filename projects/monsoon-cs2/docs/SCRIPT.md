@@ -482,6 +482,11 @@ Playtest feedback items 2 (pilot role), 4, 5, 6, 7, 9 and the balance finding F1
 
 ### Overhaul 2 balance (F13 of overhaul 1)
 
+**What sim_balance measures (overhaul 5 review, 18 Dec 2026).** `test/sim_balance.mjs` runs the script on the mock's stand-in
+world: entity positions come from `out/entities.json` (`out/layout.json` before a generate), but there is no map geometry, so the
+walls, the moat, the B court and temple D's galleries do not block or slow anyone in it. A change of the map shows up in it only
+through entity and layout data (flag positions, spawns, flag D's capture box). Judge the map's effect on balance in a playtest.
+
 `node test/sim_balance.mjs 40 32 set=mixed` (seeds 101 + 7i unless noted; 1 seed = 2.5 points, seed sets differ by about 3). "Game
 only" = this track's files on the overhaul-1 tree (the other tracks' work left out); "full tree" = every track's work as it stood at
 16:30 on 16 Dec (heli track: one helicopter a side, both armed; still in progress, its missing sound emitters flag every match).

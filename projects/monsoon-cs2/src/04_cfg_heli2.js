@@ -22,6 +22,12 @@ CONFIG.HELI.PILOT_MEDI = "weapon_healthshot";
 // the mouse looking anywhere but straight back. The nose and the sensor turret stay in the lower part of the view as a reference.
 CONFIG.HELI_MODELS.apache.EYE_ABS = [158, 0, 112];
 
+// ---- chase camera per airframe (overhaul 5, helicam: docs/OVERHAUL_5_HELICAM.md 4.1). camCfg(h) = CONFIG.HELI.CAM with M.CAM over it.
+// BACK is about two rotor radii so the whole disc is in frame (Apache R 303 uses CONFIG.HELI.CAM: 620 / 140; Mi-8 R 418: 800 / 180);
+// the centre ray passes LIFT over the hub and clears the disc to 20 deg look-down (out/scratch_ov5/helicam/geom.txt).
+CONFIG.HELI_MODELS.hip.CAM = { BACK: 800, BACK_FAST: 940, LIFT: 180, LIFT_FAST: 190 };
+CONFIG.HELI_MODELS.hip_gun.CAM = { BACK: 800, BACK_FAST: 940, LIFT: 180, LIFT_FAST: 190 };
+
 // ---- sound (docs/HELI_SIM.md "Sound"). One set of point_soundevent emitters per side (one live helicopter a side), named
 // mv_heli_<t|ct>_snd_<role> (or per pad mv_heli_<tag>_snd_<role>); each is bound to the live hull with SetSourceEntity at load and driven
 // with StartSound / StopSound. Missing emitters fall back on the overhaul-1 ones (mv_heli_eng / gun / gun2 / rkt_<tag>), else stay silent.

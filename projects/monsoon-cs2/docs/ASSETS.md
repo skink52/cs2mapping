@@ -157,6 +157,12 @@ Exact bounds, LOD triangle counts and credits: `out/gmod_models.json`. Per-model
   Ruins" (Mesoamerican temple props, 1.7 GB), 1135459046 "Lion" (an animal ragdoll). Nothing was downloaded or converted. The lion
   and the naga are now SDF sculpts (`tools/sculpt.py`, `p_temple.singha_sdf` / `naga_sdf`): weathered, mossy and broken, same
   model paths and hulls.
+- **Overhaul 5 (17-18 Dec 2026): the lion is a scan now.** "Stone lion" by DailyArt (Sketchfab, CC BY-NC 4.0, supplied by skink52;
+  credit in [CREDITS.md](CREDITS.md), compliance row in [WORKSHOP_COMPLIANCE.md](WORKSHOP_COMPLIANCE.md)): base removed, stone-toned,
+  decimated LODs (`--screen auto`), a mirrored copy for the right-hand lion. Paths `models/mv/guardian_statue` and
+  `models/mv/guardian_statue_l` (8 placed, 4 mirrored pairs at temple D's gates: west outer at x 1570 beside the causeway, west inner at x 1932, north at y 2080, east at x 3630). The bronze
+  `guardian_statue_plain` skin is built but unused. The SDF sculpt and its old preview pictures are no longer used. The naga
+  balustrade stays the SDF sculpt (D8 was not taken up). Build notes: `out/scratch_ov5/stonelion/README`.
 - **Hay (finding 17):** no Workshop conversion needed: the rice-straw stack (`haystack`) and the rice basket (`rice_basket`) are
   rebuilt procedurally on CS2's own photo-sourced materials (de_ancient thatch and thatch edge, de_anubis hay pile strands, de_dust
   grain basket weave), referenced from the game files. Western hay bales (de_inferno `hay_bale_a`) were not used: rice straw

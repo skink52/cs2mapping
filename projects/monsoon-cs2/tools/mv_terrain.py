@@ -128,9 +128,38 @@ def build_terrain(group, holes_extra=None):
 
 
 # ---------------------------------------------------------------- karst towers
+KARST_FOOT_BURY = 48.0   # overhaul 5 Q1: every foot vertex at least this far under the lowest terrain-mesh corner round it
+
+
+def _tile_cs(tx, ty):
+    """the terrain cell size of the 512 tile whose centre is (tx, ty) (cached; tiles outside the terrain count as 128)"""
+    if (tx, ty) not in _TRES: _TRES[(tx, ty)] = tile_res(tx, ty) if abs(tx) < L.TERRAIN_X and abs(ty) < L.TERRAIN_Y else 128
+    return _TRES[(tx, ty)]
+
+
+def mesh_min(x, y):
+    """overhaul 5 Q1: the lowest the terrain MESH can be anywhere near each point (x, y): the minimum of layout.height at the grid
+    corners of the 3 x 3 terrain cells round it, at the tile's own cell size (tile_res) and at the coarsest cell size of the 8
+    neighbouring tiles (a finer tile's shared edge is interpolated between the coarser tile's vertices: vmapgen.Terrain.grid).
+    A triangulated cell lies between its corner heights, so nothing of the mesh within about 1 cell of the point is lower."""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float)); out = np.full(x.shape, np.inf)
+    o4 = np.arange(-1, 3, dtype=float)
+    for n in range(len(x)):
+        tx, ty = math.floor(x[n] / 512.0) * 512.0 + 256.0, math.floor(y[n] / 512.0) * 512.0 + 256.0
+        cs = _tile_cs(tx, ty)
+        cn = max(_tile_cs(tx + i * 512.0, ty + j * 512.0) for i in (-1, 0, 1) for j in (-1, 0, 1))
+        for c in sorted({cs, cn}):
+            gx, gy = np.meshgrid(math.floor(x[n] / c) * c + o4 * c, math.floor(y[n] / c) * c + o4 * c, indexing='ij')
+            out[n] = min(out[n], float(np.min(L.height(gx, gy))))
+    return out
+
+
 def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     """a limestone tower: polar sheet with fBm walls, an undercut base, a bulge and either a flat crown or jagged peaks.
-    Walls carry the rock/moss blend painted by slope. The mesh starts 70 u below the ground so no gap can show."""
+    Walls carry the rock/moss blend painted by slope. The body starts 70 u below the ground at the axis (z0); overhaul 5 Q1: on a slope
+    that left the downhill foot up to 42 u ABOVE the terrain (the mesh is open at the bottom and karst_cut removes the ground under it,
+    so you looked into the hole: skink52, mv-1.0.1), so each foot vertex now goes down to KARST_FOOT_BURY under mesh_min round it
+    (the lowest terrain-mesh corner nearby). Only the foot ring moves; crowns, rim and the landable tops do not."""
     rng = np.random.RandomState(seed)
     z0 = float(L.height(np.array([kx]), np.array([ky]))[0]) - 70.0
     th = np.linspace(0, 2 * np.pi, n_th, endpoint=False)
@@ -152,6 +181,10 @@ def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     else:
         zz[:, -1] = zz[:, -1] + 90.0 * (0.5 + 0.5 * np.sin(th * 3 + seed)) * (0.6 + 0.4 * nz[:, -1])
     X = kx + rad * np.cos(TH); Y = ky + rad * np.sin(TH)
+    # overhaul 5 Q1: the foot ring follows the terrain per column (only ever lowered, so it never folds over row 1). Its xy stays where
+    # it was (slightly outside row 1): the buried skirt flares out a little, which keeps the wall over karst_cut's hole on every side
+    foot = mesh_min(X[:, 0], Y[:, 0]) - KARST_FOOT_BURY
+    zz[:, 0] = np.minimum(zz[:, 0], foot)
     verts = []; idx = np.zeros((n_th, n_t + 1), np.int64)
     for i in range(n_th):
         for j in range(n_t + 1):
@@ -186,7 +219,10 @@ def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     vmesh.mesh_node(m, group, bake=True, shadows=True, smoothing=70.0)
     top_z = float(cz)
     rim_r = np.hypot(X[:, -1] - kx, Y[:, -1] - ky)
-    return dict(x=kx, y=ky, r=r, top=top_z, rim=float(zz[:, -1].mean()), z0=z0, rim_r=rim_r.tolist(), rim_z=zz[:, -1].tolist(), rim_min=float(rim_r.min()))
+    # z0 keeps its meaning (axis ground - 70: the clip cylinders and keep-outs in mv_places start from it); z_min is the lowest foot
+    # vertex (overhaul 5 Q1: make_map sizes the tower's light probe box from it), foot_z the foot ring per column
+    return dict(x=kx, y=ky, r=r, top=top_z, rim=float(zz[:, -1].mean()), z0=z0, rim_r=rim_r.tolist(), rim_z=zz[:, -1].tolist(), rim_min=float(rim_r.min()),
+                z_min=float(zz[:, 0].min()), foot_z=zz[:, 0].tolist())
 
 
 def crown_z(kk, x, y):
@@ -386,6 +422,7 @@ def build_water(group):
                 verts, faces, mats = vmesh.grid_sheet(X, Yw, Z, lambda i, j: WATER_PADDY)
                 water_volume(verts, faces, floor - 14.0, WATER_PADDY, group)
                 n += len(faces)
+    n += build_moat(group)                                   # overhaul 5 (track W): the moat outside the ring wall
     # under the deep channel: the underwater post-processing (docs/porting/pipeline.md `water`: its top 80 u under the surface, since the
     # volume tests the player's feet: the eyes are then under), one box per reach
     for (x0_, x1_, wz) in ((L.FALL_X, L.MARSH_X0, L.WATER_Z), (-L.TERRAIN_X, L.FALL_X, L.UPPER_WATER_Z)):
@@ -402,6 +439,100 @@ def build_water(group):
         vmaplib.ent('env_combined_light_probe_volume', tuple(o), group=group, box_mins='%g %g %g' % tuple(mn - o), box_maxs='%g %g %g' % tuple(mx - o),
                     voxel_size='48.0', indoor_outdoor_level='1', targetname='mv_water_probe')
     print('water: %d faces in %d func_water volumes' % (n, len(WATER_BOXES)))
+    return n
+
+
+# ---------------------------------------------------------------- overhaul 5 (track W): the moat
+MOAT_STATS = {}
+
+
+def _mesh_low_v(x, y):
+    """mesh_low for many points with one layout.height call (the same cells and the lower of both splits)"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    tx = np.floor(x / 512.0) * 512.0 + 256.0; ty = np.floor(y / 512.0) * 512.0 + 256.0
+    cs = np.empty(x.shape)
+    for k in set(zip(tx.tolist(), ty.tolist())):
+        if k not in _TRES: _TRES[k] = tile_res(*k)
+    for n in range(len(x)): cs[n] = _TRES[(tx[n], ty[n])]
+    x0 = np.floor(x / cs) * cs; y0 = np.floor(y / cs) * cs; u = (x - x0) / cs; v = (y - y0) / cs
+    H = L.height(np.concatenate([x0, x0 + cs, x0, x0 + cs]), np.concatenate([y0, y0, y0 + cs, y0 + cs])).reshape(4, -1)
+    h00, h10, h01, h11 = H
+    a_ = np.where(u >= v, h00 + u * (h10 - h00) + v * (h11 - h10), h00 + v * (h01 - h00) + u * (h11 - h01))
+    b_ = np.where(u + v <= 1, h00 + u * (h10 - h00) + v * (h01 - h00), h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11))
+    return np.minimum(a_, b_)
+
+
+def build_moat(group):
+    """the moat outside the ring wall (layout.moat_table: reaches about 1 k long, each with its own level; layout.moat_cut digs the
+    ground). Per wet reach: one func_water of per-face prisms (2 columns x 256-u segments; long or curved water bodies got no physics
+    hull, playtest 1), its long edges moved in from the band edges until the ground along them stands 4 u over the water (mesh_low: the
+    built mesh, not only the formula); its ends lie on the mitre bisector at the ring's corners. A stone weir (world mesh) closes each
+    end of a reach that meets a different level or a dry reach. Nobody walks here (the ring wall is 640 u); helicopters see it."""
+    if getattr(L, 'RING', None) is None or os.environ.get('MV_WALLS', '1') == '0': return 0
+    WEIR = 'materials/de_ancient/hr_ancient_wall_stone_01_moss_wet.vmat'
+    vmesh.TEX_SIZE.setdefault(WEIR, (1024, 1024))
+    d0, d1 = L.moat_band(); E = L.ring_edges(); tab = L.moat_table()
+    n = 0; st = dict(reaches=0, dry=0, prisms=0, weirs=0, edge_short=0); MOAT_STATS['weir_quads'] = []
+    def tan_half(na, nb): return math.tan(math.acos(float(np.clip(np.dot(na, nb), -1.0, 1.0))) / 2.0)
+    for i, (a, b, u, nrm, l_) in enumerate(E):
+        T0 = tan_half(E[i - 1][3], nrm); T1 = tan_half(E[(i + 1) % len(E)][3], nrm)
+        bnd, lev = tab[i]['bounds'], tab[i]['levels']
+        def t_lo(j, d): return -d * T0 if j == 0 else bnd[j]
+        def t_hi(j, d): return l_ + d * T1 if j == len(lev) - 1 else bnd[j + 1]
+        W_ = lambda t, d: (a[0] + u[0] * t + nrm[0] * d, a[1] + u[1] * t + nrm[1] * d)
+        for j, z in enumerate(lev):
+            if np.isnan(z): st['dry'] += 1; continue
+            st['reaches'] += 1
+            # the long edges: in from the band edges until the ground (formula and mesh) stands 4 u over the water along them
+            # every candidate inset at once (one height call per side: the scalar search took 8 minutes)
+            es = np.arange(L.MOAT_BANK * 0.7, 7.9, -8.0)
+            def clear(dd):
+                tt = np.array([np.linspace(t_lo(j, d), t_hi(j, d), 40) for d in dd]); x, y = W_(tt, dd[:, None])
+                return (np.minimum(L.height(x.ravel(), y.ravel()), _mesh_low_v(x.ravel(), y.ravel())).reshape(x.shape).min(1)) - z
+            ca = clear(d0 + es); cb = clear(d1 - es)
+            ia = int(np.argmax(ca >= 4.0)) if (ca >= 4.0).any() else int(np.argmax(ca))
+            ib = int(np.argmax(cb >= 4.0)) if (cb >= 4.0).any() else int(np.argmax(cb))
+            ea, eb = float(es[ia]), float(es[ib])
+            if ca[ia] < 4.0 or cb[ib] < 4.0: st['edge_short'] += 1
+            da, db = d0 + ea, d1 - eb
+            ds = np.linspace(da, db, 3)
+            nt = max(1, int(math.ceil((t_hi(j, db) - t_lo(j, da)) / 256.0)))
+            verts = []
+            for d in ds:
+                for k in range(nt + 1):
+                    t = t_lo(j, d) + (t_hi(j, d) - t_lo(j, d)) * k / nt; x, y = W_(t, d)
+                    verts.append((float(x), float(y), float(z)))
+            faces = []
+            for c in range(len(ds) - 1):
+                for k in range(nt):
+                    p0 = c * (nt + 1) + k; p1 = p0 + 1; q0 = p0 + nt + 1; q1 = q0 + 1
+                    f = [p0, p1, q1, q0]                                           # CCW from above: u then n is clockwise for an outward n
+                    P2 = np.array([verts[q][:2] for q in f]); ar = 0.5 * sum(P2[m, 0] * P2[(m + 1) % 4, 1] - P2[(m + 1) % 4, 0] * P2[m, 1] for m in range(4))
+                    faces.append(f if ar > 0 else f[::-1])
+            water_volume(verts, faces, z - L.MOAT_DEPTH - 16.0, WATER, group, pieces=True)
+            n += len(faces); st['prisms'] += len(faces)
+            # weirs where the level changes or the water ends
+            for jj, tside in ((j - 1, 'lo'), (j + 1, 'hi')):
+                nb = lev[jj] if 0 <= jj < len(lev) else tab[(i + (1 if tside == 'hi' else -1)) % len(E)]['levels'][0 if tside == 'hi' else -1]
+                if not np.isnan(nb) and abs(nb - z) < 0.5: continue               # same level on (at a corner: the next side carries on)
+                if tside == 'lo' and not np.isnan(nb): continue                    # a wet neighbour below t emits the shared weir from its 'hi' end
+                tz = max(z, z if np.isnan(nb) else nb) + 10.0
+                zb = z - L.MOAT_DEPTH - 24.0
+                tc = (lambda d: t_lo(j, d)) if tside == 'lo' else (lambda d: t_hi(j, d))
+                sg = 1.0 if tside == 'lo' else -1.0
+                q = []
+                for (d, dt) in ((d0 + 8.0, 0.0), (d1 - 8.0, 0.0), (d1 - 8.0, 48.0), (d0 + 8.0, 48.0)):
+                    x, y = W_(tc(d) + sg * dt - sg * 24.0, d); q.append((float(x), float(y)))
+                ar = 0.5 * sum(q[m][0] * q[(m + 1) % 4][1] - q[(m + 1) % 4][0] * q[m][1] for m in range(4))
+                if ar < 0: q = q[::-1]
+                v = [(x, y, zb) for x, y in q] + [(x, y, tz) for x, y in q]
+                f = [[3, 2, 1, 0], [4, 5, 6, 7]] + [[m, (m + 1) % 4, 4 + (m + 1) % 4, 4 + m] for m in range(4)]
+                vmesh.mesh_node(vmesh.polymesh_open(v, f, [WEIR] * 6), group)
+                st['weirs'] += 1
+                MOAT_STATS.setdefault('weir_quads', []).append([[round(x, 1), round(y, 1)] for x, y in q])     # ov5 fix pass: check_play 7 reads them (world_sites.json)
+    MOAT_STATS.update(st)
+    print('moat: %d wet reaches (%d dry), %d prisms, %d weirs, %d reaches with an edge under 4 u of bank' % (
+        st['reaches'], st['dry'], st['prisms'], st['weirs'], st['edge_short']))
     return n
 
 

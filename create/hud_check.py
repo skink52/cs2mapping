@@ -42,6 +42,12 @@ States JSON: {"state name": {"panelId": {"add": [classes], "remove": [classes], 
   "glyphs" sets glyph_class % ord(char) on the panel's children in order (one image panel per character, as
   panorama.py's pixel-text rows are built); "_chat_top" is where CS2's chat box starts in that state (600 while
   someone types, ~800 for only the last chat lines; default 600).
+  "_no_overlap": [["idA", "idB"], ...]   two panels that must not overlap where both show in that state, checked at every
+                      --overlap-widths screen width (4:3, 16:10, 16:9, 21:9 by default; mg_monsoon playtest 17 Dec 2026: the
+                      "ROUND 1" announcement lay over the briefing card on spawn).
+  "_max_words": {"labelId": n, ...}      the state text of that Label may hold at most n words (a word: a run of letters or
+                      digits; a lone key token such as "E" or "MOUSE1" at the start of a prompt is counted too, so give the limit
+                      with the key included).
 
 From space-racer-cs2/preview/hud_render.py (MIT), made project-neutral.
 """
@@ -559,6 +565,30 @@ def text_fit(hud, items, state=''):
             hud.problems.append('%s: Label %s: a %d px font in a %d px high box' % (state or 'layout', nm, size, h - 2 * bw))
 
 
+def overlap_check(hud, items, pairs, W, state=''):
+    """pairs of panel ids that must not overlap where both are shown (opacity > 0)"""
+    rect = {}
+    for (k, x, y, w, h, bw, op, st) in items:
+        if k.id and op > 0.01 and w > 0 and h > 0: rect[k.id] = (x, y, x + w, y + h)
+    for a, b in pairs:
+        ra, rb = rect.get(a), rect.get(b)
+        if not ra or not rb: continue
+        if ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]:
+            hud.problems.append('%s at %d wide: %s (%d,%d-%d,%d) overlaps %s (%d,%d-%d,%d)' % (state or 'layout', W, a, ra[0], ra[1], ra[2], ra[3],
+                                                                                         b, rb[0], rb[1], rb[2], rb[3]))
+
+
+def word_count(text):
+    return len(re.findall(r"[A-Za-z0-9!%+][A-Za-z0-9!%+'./-]*", text or ''))
+
+
+def words_check(hud, limits, state=''):
+    """state texts longer than their word limit ("_max_words")"""
+    for k in hud.root.walk():
+        if k.id in limits and k.text and word_count(k.text) > limits[k.id]:
+            hud.problems.append('%s: %s says "%s": %d words, at most %d' % (state or 'layout', k.id, k.text, word_count(k.text), limits[k.id]))
+
+
 def cs2_zones(W, chat_top=600):
     """CS2 draws chat, the team counter and the money / health row on top of a custom HUD; the kill feed is drawn under it
     (an opaque panel there hides it: cs2mapTTT, verified 30 Oct 2026), so cover it on purpose or keep clear of it (numbers from
@@ -624,6 +654,7 @@ def main(argv=None):
     ap.add_argument('--css-allow', action='append', default=[], help='a css property seen to load in CS2 that the lint does not know yet')
     ap.add_argument('--no-css-lint', action='store_true')
     ap.add_argument('--text-fit', action='store_true', help='fail a shown Label whose text does not fit its box')
+    ap.add_argument('--overlap-widths', default='1440,1728,1920,2333', help='screen widths for the "_no_overlap" pairs (4:3, 16:10, 16:9, 21:9)')
     a = ap.parse_args(argv)
     if a.addon:
         if not a.name: ap.error('--addon needs --name')
@@ -652,6 +683,11 @@ def main(argv=None):
         chat = st.get('_chat_top', 600)
         for W in cw:
             hud.reset(); hud.apply(st, states); hud.check(W, name, chat)
+        if st.get('_no_overlap'):
+            for W in [int(v) for v in a.overlap_widths.split(',') if v]:
+                hud.reset(); hud.apply(st, states); overlap_check(hud, hud.layout(W), st['_no_overlap'], W, name)
+        if st.get('_max_words'):
+            hud.reset(); hud.apply(st, states); words_check(hud, st['_max_words'], name)
         for W in pw:
             hud.reset(); hud.apply(st, states)
             img = hud.render(W, a.bg)

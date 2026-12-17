@@ -300,8 +300,9 @@ function freeSeat(h, pilot, human) {
   return -1;
 }
 function crewCount(h) { let n = 0; for (const s of h.seats) if (s.slot >= 0) n++; return n; }
+// (overhaul 5, helicam; docs/OVERHAUL_5_HELICAM.md) the chase camera numbers for this airframe: CONFIG.HELI.CAM with the model's CAM over it
+function camCfg(h) { return Object.assign({}, CONFIG.HELI.CAM, (h && h.M && h.M.CAM) || {}); }
 function setSeatCamera(p, pawn, h) {
-  const C = CONFIG.HELI.CAM;
   let cam; try { cam = typeof pawn.GetCustomCamera === "function" ? pawn.GetCustomCamera() : undefined; } catch (e) {}
   if (!cam) return;
   p.cam = cam;
@@ -315,8 +316,11 @@ function setSeatCamera(p, pawn, h) {
       cam.SetMode(CustomCameraMode.CONTROLLED_POSITION);
       p.camKind = view;
     } else {
-      p.camBack = C.BACK; p.camSentBack = C.BACK; p.camSentAt = TNOW;
-      cam.SetFollowConfig({ followEntity: h.ent, followOffset: v3(0, 0, C.UP), cameraOffset: v3(-C.BACK, 0, 0), clipCameraOffset: true, cameraOffsetReturnStrength: C.RETURN });
+      // (overhaul 5, helicam) the chase camera sits BACK behind and LIFT above the pivot (FUP over the origin, at the rotor hub) in the
+      // view frame, so the hull drops into the lower third and the centre crosshair is clear air over the rotor (as Battlefield)
+      const K = camCfg(h);
+      p.camBack = p.camSentBack = K.BACK; p.camLift = p.camSentLift = K.LIFT; p.camSentAt = TNOW; p.camClip = 1;
+      cam.SetFollowConfig({ followEntity: h.ent, followOffset: v3(0, 0, K.FUP), cameraOffset: v3(-K.BACK, 0, K.LIFT), clipCameraOffset: true, cameraOffsetReturnStrength: K.RETURN });
       cam.SetMode(CustomCameraMode.FOLLOW_POSITION);
       p.camKind = "chase";
     }
@@ -329,16 +333,17 @@ function restoreCamera(p) {
   }
   p.cam = null; p.camKind = ""; p.camParent = undefined;
 }
-// the pilot's chase camera eases back with speed: sent only when it moved MIN_STEP, at most every EVERY
+// the pilot's chase camera eases back and up with speed: sent only when either moved MIN_STEP, at most every EVERY
 function easeCamera(p, h, dt) {
-  const C = CONFIG.HELI.CAM;
   if (p.camKind !== "chase" || !p.cam) return;
-  const want = C.BACK + (C.BACK_FAST - C.BACK) * clampN(h.speed / CONFIG.HELI.V_FWD, 0, 1);
-  p.camBack += (want - p.camBack) * (1 - Math.exp(-Math.max(0, dt) / C.TAU));
-  if (Math.abs(p.camBack - p.camSentBack) < C.MIN_STEP || TNOW - p.camSentAt < C.EVERY) return;
+  const K = camCfg(h), s = clampN(h.speed / CONFIG.HELI.V_FWD, 0, 1), k = 1 - Math.exp(-Math.max(0, dt) / K.TAU);
+  if (!Number.isFinite(p.camLift)) p.camLift = p.camSentLift = K.LIFT;
+  p.camBack += (K.BACK + (K.BACK_FAST - K.BACK) * s - p.camBack) * k;
+  p.camLift += (K.LIFT + (K.LIFT_FAST - K.LIFT) * s - p.camLift) * k;
+  if ((Math.abs(p.camBack - p.camSentBack) < K.MIN_STEP && Math.abs(p.camLift - p.camSentLift) < K.MIN_STEP) || TNOW - p.camSentAt < K.EVERY) return;
   try {
-    p.cam.SetFollowConfig({ followEntity: h.ent, followOffset: v3(0, 0, C.UP), cameraOffset: v3(-p.camBack, 0, 0), clipCameraOffset: true, cameraOffsetReturnStrength: C.RETURN });
-    p.camSentBack = p.camBack; p.camSentAt = TNOW;
+    p.cam.SetFollowConfig({ followEntity: h.ent, followOffset: v3(0, 0, K.FUP), cameraOffset: v3(-p.camBack, 0, p.camLift), clipCameraOffset: true, cameraOffsetReturnStrength: K.RETURN });
+    p.camSentBack = p.camBack; p.camSentLift = p.camLift; p.camSentAt = TNOW;
   } catch (e) {}
 }
 function enterHeli(p, pawn, h, idx) {
@@ -869,15 +874,31 @@ function tickMissileTones(h) {
   }
 }
 // where the pilot's camera is: the cockpit eye, or the FOLLOW_POSITION chase camera rebuilt from the eye angles
+// (overhaul 5, helicam) chase: pivot (origin + FUP) - f * back + u * lift in the eye frame, from the offset last SENT to the client (what
+// the player really has, as Skylark's cameraRay), pulled in along pivot -> camera to CLIP_PAD short of a solid as clipCameraOffset does
+// (the in-game pull-in path is an assumption: docs/OVERHAUL_5_HELICAM.md section 6). p.camClip = the share of the offset kept (0..1).
+// One trace per chase viewer per tick: kept for the tick (pilotAimPoint asks again).
 function pilotCam(p, h, eye) {
   if (p.camKind === "cockpit") return pilotEye(h);
-  const C = CONFIG.HELI.CAM, B = angleBasis({ pitch: eye.pitch, yaw: eye.yaw, roll: 0 });
-  return vadd(v3(h.pos.x, h.pos.y, h.pos.z + h.groundOff + C.UP), B.f, -(p.camBack || C.BACK));
+  const c = p.camCache, o = heliOrigin(h);
+  if (c && c.t === TNOW && c.h === h && c.pitch === eye.pitch && c.yaw === eye.yaw && c.back === p.camSentBack && c.lift === p.camSentLift
+      && c.o.x === o.x && c.o.y === o.y && c.o.z === o.z) return c.pos;
+  const K = camCfg(h), B = angleBasis({ pitch: eye.pitch, yaw: eye.yaw, roll: 0 });
+  const back = p.camSentBack || K.BACK, lift = Number.isFinite(p.camSentLift) ? p.camSentLift : K.LIFT;
+  const piv = v3(o.x, o.y, o.z + K.FUP), want = vadd(vadd(piv, B.f, -back), B.u, lift);
+  let clip = 1, tr;
+  try { tr = Instance.TraceLine({ start: piv, end: want, ignoreEntity: hitIgnore, ignorePlayers: true }); } catch (e) {}
+  if (tr && tr.didHit && !tr.startedInSolid) { const len = Math.hypot(back, lift); clip = clampN((tr.fraction * len - (K.CLIP_PAD || 0)) / len, 0, 1); }
+  const pos = clip < 1 ? vadd(piv, vsub(want, piv), clip) : want;
+  p.camClip = clip;
+  p.camCache = { t: TNOW, h, o, pitch: eye.pitch, yaw: eye.yaw, back: p.camSentBack, lift: p.camSentLift, pos, skip: Math.max(0, back * clip - 40) };
+  return pos;
 }
-// where the pilot's crosshair points: the camera ray traced from in front of the airframe (chase) or the eye (cockpit)
+// where the pilot's crosshair points: the camera ray traced from the eye (cockpit) or, in chase, from 40 u before the point where it
+// passes over the pivot (LIFT above the airframe, and hitIgnore looks through every helicopter): a target just past the nose is aimed at
 function pilotAimPoint(p, h, eye) {
-  const C = CONFIG.HELI.CAM, f = dirOf(eye), cam = pilotCam(p, h, eye), L = 9000;
-  const skip = p.camKind === "cockpit" ? 20 : (p.camBack || C.BACK) + 200;
+  const f = dirOf(eye), cam = pilotCam(p, h, eye), L = 9000;
+  const skip = p.camKind === "cockpit" ? 20 : p.camCache ? p.camCache.skip : 0;
   return rayPoint(vadd(cam, f, skip), f, L - skip, L).pos;
 }
 function pilotAim(p, h, eye) {

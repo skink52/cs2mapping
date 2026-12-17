@@ -68,6 +68,7 @@ The commercial-source packs cannot be cleared by asking the GMod uploader: the r
 | Asset | In this build | Source | Licence | Rating |
 |---|---|---|---|---|
 | AH-64E Apache "Guardian" (`models/vehicles/apache`, `materials/models/vehicles/apache`) | placed: all three CT helicopters | Sketchfab, Jeyhun1985 (credit text in `tools/apache_setup.py` and `C:\source2\projects\apache\cs2_apache\CREDITS.txt`) | CC-BY-4.0 ("Author must be credited. Commercial use is allowed.") | **attribution needed**: the credit text verbatim in CREDITS.md (done) and in the Workshop description (done), and the changes stated (CREDITS.md: converted, LODs, hulls, rotor animations, scaled). Whether the Sketchfab model is itself original was not checked; the repo relies on its published licence |
+| "Stone lion" (`models/mv/guardian_statue`, its mirror `guardian_statue_l`, `materials/models/mv/guardian_statue`) | placed: 8 lions at temple D (overhaul 5) | Sketchfab, DailyArt, supplied by skink52 (credit text in CREDITS.md "Stone lion") | CC BY-NC 4.0 (credit; non-commercial; changes stated) | **attribution needed, non-commercial**: the credit text in CREDITS.md (done) and in the Workshop description (**not yet**: docs/WORKSHOP_DESCRIPTION.txt has no lion line); the changes are stated in CREDITS.md (base removed, re-toned, LODs, mirrored). The map's own licence is non-commercial, so it fits; a monetised server or a paid build would break it. Whether the scan is itself original was not checked (overhaul 5 integration, 18 Dec 2026) |
 
 ### Ok
 

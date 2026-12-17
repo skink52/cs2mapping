@@ -106,6 +106,7 @@ src = src.replace(/function drawSight\(/g, 'function drawSight_hudTrack(');
 src += `\nglobalThis.__heli = { CONFIG, helis, allHelis, players, P, loadHelis, tickHeli, tickSeat, enterHeli, leaveHeli, velHold, simOn, pilotEye, gunEye,
   rocketDir, rocketCCIP, clampAimBody, damageHeli, boardable, fireRockets, letDown, stats, setTime: (t) => { TNOW = t; },
   rockets, tickRockets, fireMissile, mslCfg, tickMissileAI, mslTrack, respawnHeli,
+  pilotCam, pilotAimPoint, camCfg,
   heliStreak, boardable, launchRocket, aiStrafeTarget, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
 // overhaul 4: the R1 seat rule reads isPilot (track A, 20_players.js); until it lands, the rule as designed is stubbed in here
 if (!/function isPilot\(/.test(src)) src += 'function isPilot(p) { return !!p && (p.bot ? p.aiRole === "pilot" : p.cls === "pilot"); }\n';
@@ -396,6 +397,97 @@ scenario('cockpit camera, F toggle, restore', () => {
   h.inp = null; for (let i = 0; i < 64 * 20 && !h.landed; i++) { time += DT; X.setTime(time); h.inp = X.letDown(h); X.tickHeli(h, DT); }
   X.leaveHeli(pl.p, pl.pawn, '');
   check(cam.mode === 0 && cam.parent === pl.pawn, 'leaving restores the camera (DISABLED, parent back)');
+});
+// (overhaul 5, helicam: docs/OVERHAUL_5_HELICAM.md section 5) the chase camera raised so the hull sits in the lower third and the centre
+// crosshair is clear air; the script's camera rebuilt from the offset SENT, its clip mirror, and the guns converging on the centre ray
+scenario('chase camera above the hull', () => {
+  const H = CONFIG.HELI, FOCAL = 720;
+  const basis = (e) => { const p = e.pitch * D2R, y = e.yaw * D2R, sp = Math.sin(p), cp = Math.cos(p), sy = Math.sin(y), cy = Math.cos(y);
+    return { f: { x: cp * cy, y: cp * sy, z: -sp }, l: { x: -sy, y: cy, z: 0 }, u: { x: sp * cy, y: sp * sy, z: cp } }; };
+  const add = (a, b, k) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k }), sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, len = (a) => Math.hypot(a.x, a.y, a.z);
+  const origin = (h) => ({ x: h.pos.x, y: h.pos.y, z: h.pos.z + h.groundOff });
+  const below = (cam, B, pt) => { const d = sub(pt, cam), x = dot(d, B.f); return -dot(d, B.u) / x * FOCAL; };     // px below the centre (1080 high)
+  const local = (h, m) => { const o = origin(h), b = h.B; return add(add(add(o, b.f, m[0]), b.l, m[1]), b.u, m[2]); };
+  const tick = () => { time += DT; X.setTime(time); };
+  const toChase = (h, pl) => { pl.pawn.keys = IN.LOOK_AT_WEAPON; step(h, [pl]); pl.pawn.keys = 0; step(h, [pl]); };
+  const want = { apache: [-620, 0, 140], hip: [-800, 0, 180], hip_gun: [-800, 0, 180] };
+  for (const [team, n, label] of [[3, 1, 'Apache'], [2, 1, 'Mi-8']]) {
+    groundZ = () => 0;
+    const h = heliOf(team, n); resetHeli(h, { x: team === 3 ? 3000 : -3000, y: -2500, z: 0 }, 30);
+    const pl = seat(h, 0), cam = pl.pawn.cam, K = X.camCfg(h), w = want[h.kind] || want.apache;
+    let sends = 0; const sf = cam.SetFollowConfig.bind(cam); cam.SetFollowConfig = (c) => { sends++; sf(c); };
+    takeOffAndHold(h, pl, 600);
+    toChase(h, pl);
+    const fo = cam.follow && cam.follow.followOffset, co = cam.follow && cam.follow.cameraOffset;
+    check(cam.mode === 3 && fo && fo.z === 150 && co && Math.abs(co.x - w[0]) < 7 && co.y === 0 && Math.abs(co.z - w[2]) < 7,
+      label + ' chase: followOffset z 150, cameraOffset ' + w.join(', ') + ' (sent ' + (co ? [co.x, co.y, co.z].map((v) => fmt(v, 1)).join(', ') : '-') + ')');
+    // 2. the hull below the crosshair at 0 / 10 / 20 deg look-down; the centre ray never crosses the hit sphere
+    for (const pitch of [0, 10, 20]) {
+      pl.pawn.eye = { pitch, yaw: h.yaw, roll: 0 }; tick();
+      const e = pl.pawn.eye, B = basis(e), c = X.pilotCam(pl.p, h, e), o = origin(h);
+      const hull = below(c, B, add(o, { x: 0, y: 0, z: 1 }, 70)), hub = below(c, B, add(o, h.B.u, h.M.ROTOR_Z));
+      const sc = add(o, { x: 0, y: 0, z: 1 }, H.HIT_UP), t = dot(sub(sc, c), B.f), miss = len(sub(sc, add(c, B.f, t))) - H.HIT_RADIUS;
+      notes.push(label + ' chase at ' + pitch + ' deg down: hull ' + fmt(hull) + ' px below centre, hub ' + fmt(hub) + ' px, centre ray ' + fmt(miss) + ' u clear of the hit sphere');
+      check(hull >= 200 && hull <= 280 && hub >= 120 && miss > 0, label + ' chase ' + pitch + ' down: hull 200-280 px below, hub 120+ px below, ray clear of the hull (' + fmt(hull) + ' / ' + fmt(hub) + ' / ' + fmt(miss) + ')');
+    }
+    // 3. easing at speed uses the sent values, rate-limited
+    pl.pawn.eye = { pitch: 0, yaw: h.yaw, roll: 0 };
+    pl.pawn.keys = IN.RELOAD; step(h, [pl]); pl.pawn.keys = 0;          // hover hold off
+    const s0 = sends, t0 = time;
+    run(h, [pl], 3, () => { pl.pawn.keys = IN.FORWARD | (h.vel.z < -40 ? IN.JUMP : h.vel.z > 40 ? IN.DUCK : 0); });
+    pl.pawn.keys = 0;
+    const co2 = cam.follow.cameraOffset, inBand = -co2.x >= K.BACK - 0.01 && -co2.x <= K.BACK_FAST + 0.01 && co2.z >= K.LIFT - 0.01 && co2.z <= K.LIFT_FAST + 0.01;
+    notes.push(label + ' chase after 3 s forward (' + fmt(h.speed) + ' u/s): offset (' + fmt(co2.x) + ', 0, ' + fmt(co2.z) + '), ' + (sends - s0) + ' sends');
+    check(inBand && -co2.x > K.BACK + 20, label + ' the chase offset eases back and up with speed, inside BACK..BACK_FAST / LIFT..LIFT_FAST');
+    check(sends - s0 <= Math.floor((time - t0) / K.EVERY) + 1, label + ' SetFollowConfig at most once per EVERY');
+    tick();
+    const e3 = pl.pawn.eye, B3 = basis(e3), o3 = origin(h), piv = add(o3, { x: 0, y: 0, z: 1 }, cam.follow.followOffset.z);
+    const exp = add(add(add(piv, B3.f, co2.x), B3.l, co2.y), B3.u, co2.z), got = X.pilotCam(pl.p, h, e3);
+    check(len(sub(got, exp)) < 0.5 && pl.p.camClip === 1, label + ' pilotCam = pivot + R(eye) * the SENT offset (' + fmt(len(sub(got, exp)), 2) + ' u), camClip 1 in the open');
+    // 4. the clip mirror: a wall 300 u behind the pivot
+    const hf = { x: Math.cos(h.yaw * D2R), y: Math.sin(h.yaw * D2R) };
+    groundZ = (x, y) => ((x - piv.x) * hf.x + (y - piv.y) * hf.y < -300 ? 1e5 : 0);
+    tick();
+    const gc = X.pilotCam(pl.p, h, e3), backH = -((gc.x - piv.x) * hf.x + (gc.y - piv.y) * hf.y);
+    notes.push(label + ' chase against a wall 300 u behind the pivot: camera ' + fmt(backH, 1) + ' u back, camClip ' + fmt(pl.p.camClip, 3));
+    check(pl.p.camClip < 1 && backH <= 300 - K.CLIP_PAD * 0.9 && backH > 200, label + ' a wall 300 u behind: the camera is pulled in short of it (' + fmt(backH, 1) + ' u)');
+    groundZ = () => 0; tick();
+    X.pilotCam(pl.p, h, e3);
+    check(pl.p.camClip === 1, label + ' wall gone: camClip 1');
+    // 6. near target: a wall 180 u past the pivot is on the crosshair (the pre-overhaul-5 skip started the trace 200 u past it)
+    groundZ = (x, y) => ((x - piv.x) * hf.x + (y - piv.y) * hf.y > 180 ? 1e5 : 0);
+    tick();
+    const ap = X.pilotAimPoint(pl.p, h, e3), fwd = (ap.x - piv.x) * hf.x + (ap.y - piv.y) * hf.y;
+    check(Math.abs(fwd - 180) < 4, label + ' a wall 180 u past the pivot: the aim point is on it (' + fmt(fwd, 1) + ' u)');
+    groundZ = () => 0;
+    // 5. convergence: hover again, look down, the pilot's gun lays on the camera-ray ground hit
+    pl.pawn.keys = IN.RELOAD; step(h, [pl]); pl.pawn.keys = 0;
+    if (!h.hold) { pl.pawn.keys = IN.RELOAD; step(h, [pl]); pl.pawn.keys = 0; }
+    run(h, [pl], 2, () => { pl.pawn.keys = h.vel.z < -40 ? IN.JUMP : h.vel.z > 40 ? IN.DUCK : 0; });
+    const lookDown = h.kind === 'apache' ? 15 : 10;
+    pl.pawn.eye = { pitch: lookDown, yaw: h.yaw, roll: 0 };
+    const gunKey = h.M.PILOT_GUN === 'chin' || (h.M.PILOT_GUN && h.M.PILOT_GUN.key === 'alt') ? IN.ATTACK2 : IN.ATTACK;
+    run(h, [pl], 1, () => { pl.pawn.keys = gunKey; pl.pawn.eye = { pitch: lookDown, yaw: h.yaw, roll: 0 }; });
+    pl.pawn.keys = 0;
+    tick();
+    const e5 = pl.pawn.eye, c5 = X.pilotCam(pl.p, h, e5), f5 = basis(e5).f, tg = -c5.z / f5.z, truth = add(c5, f5, tg);
+    const aim = X.pilotAimPoint(pl.p, h, e5);
+    check(len(sub(aim, truth)) < 2, label + ' ' + lookDown + ' deg down: the aim point is the analytic ray / ground hit (' + fmt(len(sub(aim, truth)), 2) + ' u)');
+    const G = h.M.PILOT_GUN === 'chin' ? h.M.GUN : h.M.PILOT_GUN, st = h.M.PILOT_GUN === 'chin' ? h.gun : h.pgun;
+    const mz = local(h, G.muzzle), wdir = (() => { const d = sub(aim, mz), l = len(d); return { x: d.x / l, y: d.y / l, z: d.z / l }; })();
+    const gerr = st.dir ? angBetween(st.dir, wdir) : 99, sg = sights.get(pl.p.slot), pipMiss = sg && sg.pips && sg.pips.gun ? len(sub(sg.pips.gun, aim)) : 1e9;
+    notes.push(label + ' chase ' + lookDown + ' deg down at ' + fmt(h.alt) + ' u: pilot gun ' + fmt(gerr, 2) + ' deg off muzzle -> aim point, clamped ' + !!st.clamped + ', gun pip ' + fmt(pipMiss, 1) + ' u from it');
+    check(!st.clamped && gerr < 1, label + ' the pilot gun converges on the centre-ray point (' + fmt(gerr, 2) + ' deg)');
+    check(pipMiss < 24, label + ' the gun pip sits on the aim point (' + fmt(pipMiss, 1) + ' u)');
+    // riders: the same chase offsets
+    const ri = h.seats.findIndex((q, i) => i > 0 && q.kind === 'rider' && q.slot < 0);
+    if (ri > 0) {
+      const r = seat(h, ri), rc = r.pawn.cam, rco = rc && rc.follow && rc.follow.cameraOffset;
+      check(rc && rc.mode === 3 && rco && rco.x === -K.BACK && rco.z === K.LIFT && rc.follow.followOffset.z === K.FUP, label + ' a rider gets the same chase view');
+    }
+    unseatAll(); groundZ = () => 0;
+  }
 });
 scenario('pilot gun: Mi-8 nose gun reaches 30 down / 15 left', () => {
   const h = heliOf(2, 1); resetHeli(h, { x: -3000, y: -2500, z: 0 }, 0);
@@ -877,6 +969,35 @@ scenario('overhaul 4: seat rule: a PILOT gets the pilot seat (a bot gives it up)
   const p2 = mk(73, 'pilot'), b5 = X.boardable(p2.p, h.pos);
   check(b5 && h.seats[b5.idx].kind === 'gunner', 'a second PILOT while a human flies: the gunner seat');
   unseatAll();
+});
+
+// ov5 fix pass (review 5): where the soft wall takes the stick at full cruise. HARD 300 + AHEAD 2.5 took it over the T base (y 3300-3470)
+// and the CT pads (x 4565); HARD 600 + AHEAD 1.5 starts the turn about 1,150 u before the AIR box edge at cruise (over the ring wall band:
+// y ~4100 against the wall at 4600, x ~5280 against 5600 / -5800) and the airframe stays inside the hard wall and the sky shell
+scenario('soft wall onset', () => {
+  const ring = L.map.ring || [], ext = { 'y+': Math.max(...ring.map((p) => p[1])), 'x+': Math.max(...ring.map((p) => p[0])), 'x-': -Math.min(...ring.map((p) => p[0])) };
+  const runs = [['north from y 0 (x -3800)', { x: -3800, y: 0, z: 0 }, 90, 'y', 'y+'], ['north from y -2000 (x 0)', { x: 0, y: -2000, z: 0 }, 90, 'y', 'y+'],
+                ['east from x 0 (y -2900)', { x: 0, y: -2900, z: 0 }, 0, 'x', 'x+'], ['west from x 0 (y 2900)', { x: 0, y: 2900, z: 0 }, 180, 'x', 'x-']];
+  const B = CONFIG.HELI.BOUNDS;
+  for (const team of [3, 2]) for (const [nm, p0, yaw, ax, side] of runs) {
+    const h = heliOf(team, 1); resetHeli(h, p0, yaw);
+    const pl = seat(h, 0);
+    takeOffAndHold(h, pl, 500);
+    let onset = null, top = 0, maxOut = -1e9, t = 0;
+    while (t < 25 && h.state !== 'dead') {
+      step(h, [pl], () => { pl.pawn.eye = { pitch: 0, yaw, roll: 0 }; pl.pawn.keys = (h.pitch < 18 ? IN.FORWARD : h.pitch > 22 ? IN.BACK : 0) | (h.vel.z < -20 && h.coll < 0.84 ? IN.JUMP : h.vel.z > 40 ? IN.DUCK : 0); });
+      t += DT; top = Math.max(top, h.speed);
+      maxOut = Math.max(maxOut, Math.abs(h.pos[ax]));
+      if (onset === null && h.soft) onset = { pos: Math.round(h.pos[ax]), v: Math.round(h.speed) };
+    }
+    const air = ax === 'x' ? L.map.air[0] : L.map.air[1];
+    notes.push(h.M.label + ' ' + nm + ': top ' + Math.round(top) + ' u/s; soft wall from |' + ax + '| ' + (onset && Math.abs(onset.pos)) + ' (ring ' + Math.round(ext[side]) + ', AIR ' + air + '); farthest ' + Math.round(maxOut) + '; ' + h.state);
+    if (h.state === 'dead') fails.push('soft wall onset: ' + h.M.label + ' ' + nm + ' died at the hard wall');
+    if (!onset) fails.push('soft wall onset: ' + h.M.label + ' ' + nm + ' never reached the soft wall');
+    else if (Math.abs(onset.pos) < ext[side] - 700) fails.push('soft wall onset: ' + h.M.label + ' ' + nm + ' took the stick at |' + ax + '| ' + Math.abs(onset.pos) + ', more than 700 u inside the ring (' + Math.round(ext[side]) + ')');
+    if (maxOut > air + B.HARD) fails.push('soft wall onset: ' + h.M.label + ' ' + nm + ' passed the hard wall');
+    unseatAll();
+  }
 });
 
 // ------------------------------------------------------------------ run

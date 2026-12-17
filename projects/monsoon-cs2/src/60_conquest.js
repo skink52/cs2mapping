@@ -20,7 +20,8 @@ function loadFlags() {
     try { if (e) { pos = e.GetAbsOrigin(); from = "mv_flag_" + f.id; } else if (pole) { pos = pole.GetAbsOrigin(); from = "pole"; } } catch (err) {}
     const R = flagRule(f.id);
     // n = men counted in the circle per side; att = attackers counted for the capture; need / time = the flag's rule; state for the HUD
-    flags.push({ id: f.id, name: f.name, pos, r: f.r || 350, owner: 0, prog: 0, capTeam: 0, n: { 2: 0, 3: 0 }, contested: false, underAt: -99, changes: 0,
+    // box (ov5 fix pass): [x0, y0, x1, y1] the capture area is cut to (flag D: the C2 enclosure inside its outer wall), or null
+    flags.push({ id: f.id, name: f.name, pos, r: f.r || 350, box: Array.isArray(f.box) && f.box.length === 4 ? f.box : null, owner: 0, prog: 0, capTeam: 0, n: { 2: 0, 3: 0 }, contested: false, underAt: -99, changes: 0,
                  need: R.need, time: R.time, att: 0, state: "idle", pole, pose: -1, poseF: 0, skin: -1, seen: false });
     log("flag " + f.id.toUpperCase() + " at " + Math.round(pos.x) + " " + Math.round(pos.y) + " " + Math.round(pos.z) + " (" + from + "), radius " + (f.r || 350) + ", needs " + R.need);
   }
@@ -294,6 +295,7 @@ function tickFlags(dt) {
     if (!r.alive || r.seated || !r.p.deployed || r.p.afk || (r.team !== T && r.team !== CT)) continue;
     for (const f of flags) {
       if (Math.abs(r.pos.z - f.pos.z) > C.CAP_HEIGHT || dist2(r.pos, f.pos) > f.r) continue;
+      if (f.box && (r.pos.x < f.box[0] || r.pos.y < f.box[1] || r.pos.x > f.box[2] || r.pos.y > f.box[3])) continue;
       f.n[r.team]++; r.p.here = f.id;
       // fix pass 16 Dec: the stake ring has gaps (C 5 stakes, D 2: platforms and slopes), so stepping into a circle is said once,
       // on entry (the strip's ring lights too): IN THE ZONE, and the rule for his side

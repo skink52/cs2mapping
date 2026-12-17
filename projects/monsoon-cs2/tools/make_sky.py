@@ -8,13 +8,21 @@ of 4.5-25 k triangles each and a baked (bakelighting 1) prop becomes unique worl
 and 417 MB of vertex data. Full 3D banyans now stand only in the front band (shell distance < FRONT_E, seen from 500-2000 units),
 small ones in the middle band only where a ground player can see their crown; everything else is 8-triangle tree cards.
 
+Overhaul 5 (walled valley, docs/SKYBOX_PERF.md "Overhaul 5"): the banyans are written as our LOD'd copies (tools/lod_banyan.py) where
+the addon has them; no large banyans in the front band; ground sight now looks over the ring wall (layout RING / RING_H, or the
+approved LEAD A polygon) from eyes inside the ring and the landable karst crowns; the karst towers outside the ring (KARST_SKY: K5,
+K7, K8) are built here, moved out past the shell along their bearing, with stock rock-wall scree; stock temple silhouettes
+(aztec_skybox_bldg_*) stand on the plain to the north and east. Budget: 1.66 M triangles at LOD0, about 1.09 M drawn with the copies'
+LODs at the nearest helicopter (sky_review.py budget), against 1.93 M before.
+
 usage: make_sky.py [<template skybox .vmap> [<out .vmap>]] [--no-check]
   template  default ../out/sky_template.vmap; if it is missing it is copied from the user's mg_trenchwarfare skybox map
             (C:/source1/links/content_addons/mg_trenchwarfare/maps/mg_trenchwarfare_3dskybox.vmap): that map already has
             mapUsageType skybox, the sky_camera (scale 16), a light_environment and an env_sky. Its generated ring (vis group
             tw_sky: terrain + poplars) is dropped; anything else in it is kept.
   out       default ../out/addon/maps/mg_monsoon_3dskybox.vmap  (the main map's skybox_reference points at this name)
-Re-runs replace only the vis group mv_sky (toolkit.json "skybox"). Then runs check_mesh.py on the result and writes ../out/sky.json.
+Re-runs replace only the vis group mv_sky (toolkit.json "skybox"). Then runs check_mesh.py on the result and writes ../out/sky.json
+(for the default out; <out>.sky.json beside any other out).
 
 The ring starts under the main terrain's edge (layout TERRAIN_X / TERRAIN_Y, not the play space) so there is no gap between
 the terrain mesh and the sky shell; trees and towers only stand beyond the sky shell (nothing a helicopter can reach is in
@@ -43,7 +51,9 @@ ROCK = 'materials/de_ancient/hr_ancient_blend_groundrock01-groundmoss02-wet-b.vm
 AZ = 'models/props/de_aztec/hr_aztec/aztec_foliage/'
 NEAR = [AZ + 'hr_aztec_banyan_medium_01.vmdl', AZ + 'hr_aztec_banyan_medium_02.vmdl', AZ + 'hr_aztec_banyan_medium_03.vmdl',
         AZ + 'hr_aztec_banyan_large_01.vmdl', AZ + 'hr_aztec_banyan_small_01.vmdl', AZ + 'hr_aztec_banyan_small_02.vmdl']
-NEAR_W = [3, 3, 3, 1.5, 2, 2]                               # front band: mostly medium, a few large, some small
+# front band: mostly medium, some small. Overhaul 5: no large (24.8 k at LOD0, its copy's LOD1 only from 1,440 u) and fewer
+# medium_03 (its copy has one LOD): was [3, 3, 3, 1.5, 2, 2]
+NEAR_W = [3, 3, 1.5, 0, 2.5, 2.5]
 SMALL = [AZ + 'hr_aztec_banyan_small_01.vmdl', AZ + 'hr_aztec_banyan_small_02.vmdl']
 SB = 'models/props/de_aztec/hr_aztec/aztec_skybox/'
 # Aztec skybox tree cards: one alpha-tested plane each (8 triangles, world size 450-1200 tall, two-sided material), turned to face the play space
@@ -67,8 +77,28 @@ MID_E = 2600.0                             # small banyans (crown visible from t
 CARD_E0, CARD_E1, CARD_STEP = 450.0, 9000.0, 360.0   # the old tree grid and densities (CARD_DENS), from between the front banyans out
 CARD_DENS = ((2200.0, 0.85), (5000.0, 0.42), (1e9, 0.16))
 SMALL_SHARE = 0.10                         # share of middle-band card spots that get a small banyan instead (if seen from the ground)
+FRONT_CROWN = 650.0                        # the part of a front banyan that must show over the ring wall (medium: 590-1075 u x 0.9-1.35)
 HALF = (float(LY.TERRAIN_X), float(LY.TERRAIN_Y))          # the ring meets the terrain mesh, which runs past the play space
-SHELL = (float(LY.SKY_X), float(LY.SKY_Y))                 # nothing of the skybox stands inside the sky shell
+# nothing of the skybox stands inside the sky shell, nor over the main terrain mesh (it would draw over a skybox tree's foot: the main
+# map draws over the skybox whatever the depth), with 256 u for a crown's overhang
+SHELL = (max(float(LY.SKY_X), HALF[0] + 256.0), max(float(LY.SKY_Y), HALF[1] + 256.0))
+# ---- overhaul 5 (track K): the walled valley. The ring wall (layout RING / RING_H / MOAT_W once track W publishes them; until then the
+# approved LEAD A polygon of docs/OVERHAUL_5.md 4.2) hides most of the outside from the ground. Skybox content still stands only
+# beyond the sky shell: the helicopter box (layout AIR_*, a rectangle) reaches past the moat everywhere, 3.4 k u past it at the
+# chamfered corners, and anything a helicopter can fly past must not be skybox (it would draw behind the walls it stands in front of).
+RING = [tuple(float(v) for v in p) for p in getattr(LY, 'RING', [(-5800, -1500), (-3000, -4600), (5600, -4600), (5600, 1500), (3000, 4600), (-5800, 4600)])]
+RING_H = float(getattr(LY, 'RING_H', 640.0))               # wall top over the highest ground of its run (mv_khmer.wall_run)
+MOAT_W = float(getattr(LY, 'MOAT_W', 600.0))
+# karst towers outside the ring: built in the skybox instead of the main map (OVERHAUL_5 4.4), moved out along their bearing past the
+# shell (all three stand inside the helicopter box today)
+KARST_SKY = tuple(getattr(LY, 'KARST_SKY', (5, 7, 8)))
+# Angkor plain beyond the jungle: stock Aztec / Ancient skybox temple silhouettes (front side measured from their meshes: bldg_a -y,
+# bldg_b and bldg_c +x), to the north and east as OVERHAUL_5_STOCK.md 3.11; (model, front, bearing deg, distance past the shell, drawn height)
+BLDG = SB + 'aztec_skybox_bldg_%s_01.vmdl'
+TEMPLES = [(BLDG % 'a', '-y', 62.0, 2600.0, 1000.0), (BLDG % 'b', '+x', 34.0, 3300.0, 1150.0), (BLDG % 'a', '-y', 104.0, 3900.0, 1250.0),
+           (BLDG % 'b', '+x', 12.0, 4600.0, 1350.0), (BLDG % 'c', '+x', 47.0, 6800.0, 1600.0)]
+BLDG_H = {'a': 658.0, 'b': 694.0, 'c': 1215.0}              # model heights (sky_cache meshes, z range)
+ROCKWALL = SB + 'aztec_skybox_rockwall_01.vmdl'            # 675 x 217 x 194, front +y: a scree band round the moved karst feet
 # the main map's sun and sky (make_map.py stage 2), so the horizon is lit like the valley
 SUN = dict(angles=(28.0, 205.0, 0.0), color='255 232 196', brightness='1.9', skycolor='170 186 205', skyintensity='1.5')
 SKY = dict(skyname='materials/skybox/sky_overcast_01.vmat', tint_color='226 206 180', brightnessscale='1.05')
@@ -131,8 +161,9 @@ def karst(kx, ky, r, h, seed, z0, n_th=28, n_t=10):
     return sum(len(f) - 2 for f in faces)
 
 
-# where anyone can be: helicopters up to their hard wall (layout AIR_* + 600), players on the ground below
-VIEW_BOX = np.array([[x, y, z] for x in (-(LY.AIR_X + 600), LY.AIR_X + 600) for y in (-(LY.AIR_Y + 600), LY.AIR_Y + 600) for z in (-200.0, LY.AIR_Z + 600)])
+# where anyone can be: helicopters up to their hard wall (layout AIR_* + AIR_HARD; 600 before overhaul 5), players on the ground below
+HARD = float(getattr(LY, 'AIR_HARD', 600))
+VIEW_BOX = np.array([[x, y, z] for x in (-(LY.AIR_X + HARD), LY.AIR_X + HARD) for y in (-(LY.AIR_Y + HARD), LY.AIR_Y + HARD) for z in (-200.0, LY.AIR_Z + HARD)])
 
 
 def back_cull(verts, faces, n_th, n_t):
@@ -157,23 +188,83 @@ def back_cull(verts, faces, n_th, n_t):
 MS_RING = 30720.0
 
 
-def ground_sight(height, step=128.0):
-    """visible(x, y, z) -> bool array: is the point seen from any ground viewpoint (eye 64 over the ground on a ring 300 inside the
-    play space and a 1600-unit grid) over the terrain (the main map's low ground inside the terrain edge, the skybox ring outside)?"""
+def in_ring(x, y, poly=None):
+    """bool array: (x, y) inside the ring polygon (even-odd rule)"""
+    poly = RING if poly is None else poly
+    x = np.asarray(x, float); y = np.asarray(y, float); c = np.zeros(np.broadcast(x, y).shape, bool)
+    for (xi, yi), (xj, yj) in zip(poly, poly[-1:] + poly[:-1]):
+        c ^= ((yi > y) != (yj > y)) & (x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi)
+    return c
+
+
+def ring_dist(x, y, poly=None):
+    """signed distance to the ring wall's centre line: > 0 outside the ring, < 0 inside"""
+    poly = RING if poly is None else poly
+    x = np.asarray(x, float); y = np.asarray(y, float); best = np.full(np.broadcast(x, y).shape, 1e18)
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        abx, aby = b[0] - a[0], b[1] - a[1]
+        t = np.clip(((x - a[0]) * abx + (y - a[1]) * aby) / (abx * abx + aby * aby), 0, 1)
+        best = np.minimum(best, np.hypot(x - a[0] - t * abx, y - a[1] - t * aby))
+    return np.where(in_ring(x, y, poly), -best, best)
+
+
+def wall_tops(step=64.0):
+    """the ring wall as pieces (a, b, top z, open below z): a sight line crossing a piece passes over its top or under `open below`.
+    With layout's walls (track W: wall_runs / wall_bays) each bay has its own top; a blind gopura or a karst tower in the line is taken as
+    wall of the neighbouring height (the real gopura is taller, the rock much taller); a water gate is open under its arch, up to
+    WATER_GATE_CLEAR over the water. Without them: each side RING_H over its highest ground."""
+    out = []
+    if hasattr(LY, 'wall_runs') and hasattr(LY, 'wall_bays'):
+        for run in LY.wall_runs():
+            if run['kind'] != 'ring': continue
+            a = np.array(run['a'], float); b = np.array(run['b'], float); u = (b - a) / np.linalg.norm(b - a)
+            bays = LY.wall_bays(run['a'], run['b'], run['H'], run['T'], run['gaps'], ext=run.get('ext', 0.0))
+            for t0, t1, zb, zt in bays: out.append((tuple(a + u * t0), tuple(a + u * t1), zt, -1e9))
+            for g0, g1, nm in run['gaps']:
+                ts = np.linspace(g0, g1, 9); gx, gy = a[0] + u[0] * ts, a[1] + u[1] * ts
+                top = float(LY.height(gx, gy).max()) + RING_H
+                wz = LY.UPPER_WATER_Z if gx.mean() < LY.FALL_X else LY.WATER_Z
+                low = wz + float(getattr(LY, 'WATER_GATE_CLEAR', 150.0)) if 'ring_w' == nm or 'ring_e' == nm else -1e9
+                out.append((tuple(a + u * g0), tuple(a + u * g1), top, low))
+        return out
+    for a, b in zip(RING, RING[1:] + RING[:1]):
+        n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step) + 1); t = np.linspace(0, 1, n)
+        out.append((a, b, float(LY.height(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t).max()) + RING_H, -1e9))
+    return out
+
+
+def eye_points():
+    """ground eyes 64 u over the ground: every 400 u along a line 300 u inside the ring wall, a 1,600-u grid inside the ring, and the
+    landable karst crowns (layout KARST_LANDABLE: a player standing on one sees furthest over the wall)"""
+    pts = []
+    for a, b in zip(RING, RING[1:] + RING[:1]):
+        L_ = math.hypot(b[0] - a[0], b[1] - a[1])
+        for t in np.arange(0.0, 1.0, 400.0 / L_):
+            pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    P = np.array(pts, float)
+    for _ in range(3):                                        # push each point 300 u inward (along the distance gradient)
+        d0 = ring_dist(P[:, 0], P[:, 1]); gx = (ring_dist(P[:, 0] + 8, P[:, 1]) - d0) / 8; gy = (ring_dist(P[:, 0], P[:, 1] + 8) - d0) / 8
+        n = np.hypot(gx, gy) + 1e-9; P = P - np.column_stack([gx / n, gy / n]) * (d0 + 300.0)[:, None]
+    gx = np.arange(-LY.MAP_X + 800, LY.MAP_X, 1600.0); gy = np.arange(-LY.MAP_Y + 800, LY.MAP_Y, 1600.0)
+    grid = np.array([(a, b) for a in gx for b in gy], float); grid = grid[in_ring(grid[:, 0], grid[:, 1])]
+    P = np.vstack([P, grid]); P = P[ring_dist(P[:, 0], P[:, 1]) < -100.0]
+    V = np.column_stack([P, LY.height(P[:, 0], P[:, 1]) + 64.0])
+    crowns = [(kx, ky, float(LY.height(np.array([kx]), np.array([ky]))[0]) + kh + 64.0) for (kx, ky, kr, kh, ks) in getattr(LY, 'KARST_ALL', LY.KARST)
+              if ks in getattr(LY, 'KARST_LANDABLE', ()) and ks not in KARST_SKY]
+    return np.vstack([V, np.array(crowns, float).reshape(-1, 3)])
+
+
+def ground_sight(height, step=128.0, walls=True):
+    """visible(x, y, z) -> bool array: is the point seen from any ground eye (eye_points) over the terrain (the main map's ground inside
+    the terrain edge, the skybox ring outside) and, with walls, over the ring wall (its top on the side the sight line crosses)?
+    Gates are taken as closed (their towers and lintels are solid; the water gates are open only to about 150 u over the water)."""
     from scipy.ndimage import map_coordinates
     R = MS_RING + 512
     xs = np.arange(-R, R + 1, step); X, Y = np.meshgrid(xs, xs, indexing='ij')
     inside = (np.abs(X) <= HALF[0]) & (np.abs(Y) <= HALF[1])
     G = np.where(inside, LY.ground_low(np.clip(X, -HALF[0], HALF[0]), np.clip(Y, -HALF[1], HALF[1])), height(X, Y))
-    vx = []
-    for t in np.linspace(0, 1, 40, endpoint=False):
-        for sx, sy in ((1, 1), (-1, -1)):
-            vx.append((sx * (LY.MAP_X - 300) * (1 - 2 * t), sy * (LY.MAP_Y - 300)))
-            vx.append((sx * (LY.MAP_X - 300), sy * (LY.MAP_Y - 300) * (1 - 2 * t)))
-    gx = np.arange(-LY.MAP_X + 800, LY.MAP_X, 1600); gy = np.arange(-LY.MAP_Y + 800, LY.MAP_Y, 1600)
-    vx += [(a, b) for a in gx for b in gy]
-    V = np.array(vx, float)
-    V = np.column_stack([V, LY.ground_low(V[:, 0], V[:, 1]) + 64.0])
+    V = eye_points()
+    tops = wall_tops() if walls else []
     def g(px, py): return map_coordinates(G, [(px + R) / step, (py + R) / step], order=1, mode='nearest')
     def visible(x, y, z):
         x = np.atleast_1d(x); y = np.atleast_1d(y); z = np.atleast_1d(z)
@@ -181,7 +272,17 @@ def ground_sight(height, step=128.0):
         t = np.linspace(0.04, 0.98, 48)[None, :]
         for i in range(len(x)):
             px = V[:, 0:1] + (x[i] - V[:, 0:1]) * t; py = V[:, 1:2] + (y[i] - V[:, 1:2]) * t; pz = V[:, 2:3] + (z[i] - V[:, 2:3]) * t
-            out[i] = (pz > g(px.ravel(), py.ravel()).reshape(px.shape) + 8).all(1).any()
+            ok = (pz > g(px.ravel(), py.ravel()).reshape(px.shape) + 8).all(1)
+            dx, dy, dz = x[i] - V[:, 0], y[i] - V[:, 1], z[i] - V[:, 2]
+            for a, b, top, low in tops:                         # the sight line's crossing with each wall piece, if any
+                ex, ey = b[0] - a[0], b[1] - a[1]; den = dx * ey - dy * ex
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    tt = ((a[0] - V[:, 0]) * ey - (a[1] - V[:, 1]) * ex) / den
+                    ss = ((a[0] - V[:, 0]) * dy - (a[1] - V[:, 1]) * dx) / den
+                cross = (np.abs(den) > 1e-9) & (tt > 0) & (tt < 1) & (ss >= 0) & (ss <= 1)
+                zc = V[:, 2] + dz * tt
+                ok &= ~cross | (zc > top) | (zc < low)
+            out[i] = ok.any()
         return out
     return visible
 
@@ -224,34 +325,64 @@ def main(argv):
     height, edge_dist = MS.make_height(HALF, LY.ground_low, seed=41 + NS, lerp=True)
 
     def shell_dist(x, y): return max(abs(x) - SHELL[0], abs(y) - SHELL[1])
+    def gz(x, y): return float(height(np.array([x]), np.array([y]))[0])
+
+    # ---- overhaul 5: the karst towers outside the ring (KARST_SKY) as skybox towers, each moved out along its bearing from the map
+    # centre until its whole foot (r x 1.3, the flutes and lumps) is 300 u past the shell; a little larger than in the map, since they
+    # now stand 1,700-2,600 u further out, and with a scree band of stock rock walls round the foot
+    ksky = []
+    for (kx, ky, kr, kh, ks) in getattr(LY, 'KARST_ALL', LY.KARST):
+        if ks not in KARST_SKY: continue
+        r_, h_ = kr * 1.25, max(kh * 1.35, 1200.0); ux, uy = kx / math.hypot(kx, ky), ky / math.hypot(kx, ky); s_ = math.hypot(kx, ky)
+        while shell_dist(ux * s_, uy * s_) < r_ * 1.3 + 300.0: s_ += 50.0
+        ksky.append((ux * s_, uy * s_, r_, h_, ks))
 
     # ---- trees. Front band: full banyans on a 560 grid. Behind and between them: tree cards facing the play space,
     # small banyans where a ground player sees their crown, palms; nothing past CARD_E1. Clearings: the same fbm mask for all.
     global MS_RING
     ring = MS_RING = CONF.get('ring', 30720.0)
     def clearing(x, y): return fbm(x / 3000.0, y / 3000.0, 9.1, 2, seed=45 + NS) < -0.38
-    def gz(x, y): return float(height(np.array([x]), np.array([y]))[0])
+    def blocked(x, y):                                    # the moved karst feet and the temple silhouettes keep their ground clear
+        return any(math.hypot(x - a, y - b) < r_ * 1.3 + 150.0 for a, b, r_, _, _ in ksky) or \
+               any(math.hypot(x - a, y - b) < rr for a, b, rr in temple_feet)
+    temple_feet = []
+    for model, front, bear, dist, ht in TEMPLES:
+        ux, uy = math.cos(math.radians(bear)), math.sin(math.radians(bear)); s_ = 1000.0
+        while shell_dist(ux * s_, uy * s_) < dist: s_ += 50.0
+        temple_feet.append((ux * s_, uy * s_, 0.6 * ht * 1512.0 / 658.0))          # 0.6 x the drawn width (about 2.3 x the height)
     def spots(step, e0, e1, rs, jit):
         for gx in np.arange(-ring + 300, ring - 300, step):
             for gy in np.arange(-ring + 300, ring - 300, step):
                 x = gx + rs.uniform(-jit, jit); y = gy + rs.uniform(-jit, jit); r = rs.rand(4)
                 e = shell_dist(x, y)
-                if e0 <= e < e1 and not clearing(x, y): yield x, y, e, r
+                if e0 <= e < e1 and not clearing(x, y) and not blocked(x, y): yield x, y, e, r
     used = set(); count = {}
+    # overhaul 5: the stock banyans are written as our LOD'd copies (tools/lod_banyan.py, models/mv/foliage_banyan/*: LOD0 the stock mesh,
+    # LOD1 at threshold 32 = 461 u at 1080p, so every skybox banyan draws LOD1 or LOD2: the nearest viewer is a helicopter at its hard
+    # wall, 700+ u away) where the copy is in the addon; MV_SKY_BANYAN_LODS=0 keeps the stock ones. Placement and every draw are unchanged.
+    import lod_banyan as LB
+    swap = LB.swap_table() if os.environ.get('MV_SKY_BANYAN_LODS', '1') != '0' else {}
     def put(kind, model, x, y, z, yaw, sc, color='255 255 255'):
+        model = swap.get(model, model)
         prop(model, x, y, z, yaw, sc, color); used.add(model); count[kind] = count.get(kind, 0) + 1
     wn = np.cumsum(NEAR_W) / sum(NEAR_W); wc = np.cumsum(CARDS_W) / sum(CARDS_W)
-    for x, y, e, r in spots(FRONT_STEP, 90.0, FRONT_E, np.random.RandomState(SEED), 200):
-        if r[0] > 0.92: continue
-        put('banyan front', NEAR[int(np.searchsorted(wn, r[1] * 0.9999))], x, y, gz(x, y) - 10, r[2] * 360, (0.9 + 0.45 * r[3]) / K)
+    sight = ground_sight(height)
+    # overhaul 5: the ring wall hides most of the front band from the ground. A front spot whose crown (ground + FRONT_CROWN) no ground
+    # eye sees over the wall gets a small banyan (4.6-5 k triangles, seen only from helicopters, 700+ u away) instead of the medium /
+    # large mix (10-25 k); the draws are the same, so the spots do not move
+    front = [(x, y, e, r) for x, y, e, r in spots(FRONT_STEP, 90.0, FRONT_E, np.random.RandomState(SEED), 200) if r[0] <= 0.92]
+    fvis = sight(np.array([f[0] for f in front]), np.array([f[1] for f in front]), np.array([gz(f[0], f[1]) + FRONT_CROWN for f in front])) if front else []
+    for (x, y, e, r), v in zip(front, fvis):
+        if v: put('banyan front', NEAR[int(np.searchsorted(wn, r[1] * 0.9999))], x, y, gz(x, y) - 10, r[2] * 360, (0.9 + 0.45 * r[3]) / K)
+        else: put('banyan front (heli only)', SMALL[int(r[1] * 2) % 2], x, y, gz(x, y) - 10, r[2] * 360, (1.0 + 0.35 * r[3]) / K)
     cand = []
     for x, y, e, r in spots(CARD_STEP, CARD_E0, CARD_E1, np.random.RandomState(SEED + 11), 120):
         if r[0] <= next(dn for e1, dn in CARD_DENS if e < e1): cand.append((x, y, e, r))
-    # small banyans: a share of the middle band's spots, kept only where the crown (ground + 400) shows over the hills from the ground
+    # small banyans: a share of the middle band's spots, kept only where the crown (ground + 400) shows over the hills and the ring
+    # wall from the ground
     mid = [i for i, (x, y, e, r) in enumerate(cand) if FRONT_E <= e < MID_E and r[1] < SMALL_SHARE]
     small = set()
     if mid:
-        sight = ground_sight(height)
         vis = sight(np.array([cand[i][0] for i in mid]), np.array([cand[i][1] for i in mid]), np.array([gz(cand[i][0], cand[i][1]) + 400.0 for i in mid]))
         small = {i for i, v in zip(mid, vis) if v}
     hidden = len(mid) - len(small)
@@ -281,18 +412,50 @@ def main(argv):
             z0 = float(height(np.array([x]), np.array([y]))[0]) - 160.0
             ktris += karst(x, y, r, h, 100 + nk, z0); nk += 1
 
+    # ---- overhaul 5: the main map's outside towers (KARST_SKY), denser columns than the horizon groups (they are the nearest), with
+    # 5-7 stock rock walls (scree, front +y) leaning on the foot, each turned to face out from the tower
+    moved = []
+    for i, (x, y, r_, h_, ks) in enumerate(ksky):
+        # the foot is sunk to the lowest ground under it (r x 1.35) less 60, so no side of the foot shows a gap on the slope
+        th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        z0 = float(height(x + 1.35 * r_ * np.cos(th), y + 1.35 * r_ * np.sin(th)).min()) - 60.0
+        ktris += karst(x, y, r_, h_ + (gz(x, y) - z0), 200 + ks, z0, n_th=36, n_t=12); nk += 1
+        rs = np.random.RandomState(SEED + 300 + ks)
+        for a in np.sort(rs.uniform(0, 360, rs.randint(5, 8))):
+            ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a)); px, py = x + ca * r_ * 1.02, y + sa * r_ * 1.02
+            sc = rs.uniform(0.9, 1.4)
+            put('karst scree', ROCKWALL, px, py, gz(px, py) - 30.0 * sc, math.degrees(math.atan2(-ca, sa)), sc / K, '200 200 190')
+        moved.append(dict(seed=ks, x=round(x), y=round(y), r=round(r_), h=round(h_), past_shell=round(shell_dist(x, y))))
+    # ---- overhaul 5: Angkor plain. Temple silhouettes beyond the jungle front to the north and east, facing the map, on the lowest
+    # ground under their footprint (so no corner hangs over a slope), slightly darkened like the far trees
+    temples = []
+    for (model, front, bear, dist, ht), (x, y, rr) in zip(TEMPLES, temple_feet):
+        k_ = model.split('_bldg_')[1][0]; sc = ht / BLDG_H[k_]
+        ux, uy = -x / math.hypot(x, y), -y / math.hypot(x, y)            # towards the map centre
+        yaw = math.degrees(math.atan2(ux, -uy)) if front == '-y' else math.degrees(math.atan2(uy, ux))
+        th = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+        z = float(height(x + 0.55 * rr * np.cos(th), y + 0.55 * rr * np.sin(th)).min()) - 20.0
+        put('temple', model, x, y, z, yaw, sc / K, '196 192 180')
+        temples.append(dict(model=model.split('/')[-1], x=round(x), y=round(y), height=ht, past_shell=round(shell_dist(x, y))))
+    nt = sum(count.values())
+
     nmesh = MS.plain_save(d, out, GROUP, used)
     info = dict(out=os.path.abspath(out), terrain_meshes=nm, karst_towers=nk, karst_triangles=ktris, trees=nt, tree_counts=count,
                 small_banyan_spots_hidden=hidden, models=sorted(used), group=GROUP,
-                half=HALF, shell=SHELL, lights_retuned=nl, mb=round(os.path.getsize(out) / 1e6, 1))
+                half=HALF, shell=SHELL, lights_retuned=nl, mb=round(os.path.getsize(out) / 1e6, 1),
+                ring=RING, ring_h=RING_H, karst_moved=moved, temples=temples, front_seen_from_ground=int(sum(1 for v in fvis if v)),
+                front_heli_only=int(sum(1 for v in fvis if not v)))
     print('skybox: %d terrain sheets, %d karst towers (%d triangles), %d trees, %d meshes in the map -> %s (%.1f MB)' % (nm, nk, ktris, nt, nmesh, out, info['mb']))
+    # the record: ../out/sky.json for the map's own skybox, <out>.sky.json beside any other output (scratch runs leave the record alone)
+    default_out = os.path.abspath(os.path.join(HERE, '..', 'out', 'addon', 'maps', 'mg_monsoon_3dskybox.vmap'))
+    sj = os.path.join(HERE, '..', 'out', 'sky.json') if os.path.abspath(out) == default_out else os.path.splitext(out)[0] + '.sky.json'
     if '--no-check' not in argv:
         r = subprocess.run([sys.executable, os.path.join(HERE, 'check_mesh.py'), out], capture_output=True, text=True)
         print(r.stdout.strip() or r.stderr.strip())
         info['check_mesh'] = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr.strip()[-300:]
         if ' 0 bad' not in info['check_mesh']:
-            json.dump(info, open(os.path.join(HERE, '..', 'out', 'sky.json'), 'w'), indent=1); sys.exit('skybox: check_mesh failed')
-    json.dump(info, open(os.path.join(HERE, '..', 'out', 'sky.json'), 'w'), indent=1)
+            json.dump(info, open(sj, 'w'), indent=1); sys.exit('skybox: check_mesh failed')
+    json.dump(info, open(sj, 'w'), indent=1)
 
 
 if __name__ == '__main__':

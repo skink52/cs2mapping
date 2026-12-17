@@ -301,7 +301,9 @@
      "scale": 1.0,
      "yaw": 0,
      "role": "bamboo_clump",
-     "surface": "grass"
+     "surface": "grass",
+     "lods": false,
+     "lods_note": "ov5 fix pass (review 5): single LOD. The decimated LOD1 changed 25 % of the clump's pixels at its 1,944-u switch (culms drop out) to save 23 % of its triangles"
     },
     {
      "name": "rs_jungle_palm",

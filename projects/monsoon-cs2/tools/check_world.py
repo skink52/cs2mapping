@@ -1,8 +1,10 @@
 """mg_monsoon world checks on the generated vmap.
 
-usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget]
+usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget] [--feet]
 
 1 every name in docs/CONTRACT.md is present with the right class and count
+2k world-mesh feet (overhaul 5 Q1): every karst tower's open bottom edge at least 16 u under the terrain mesh, no terrain hole rim
+  outside a tower's wall (`--feet` runs only this check)
 2 no prop origin more than 8 u below or 6 u above a surface under it (terrain, a platform top, the bridge deck, a tunnel floor,
   a karst crown), except the props mv_places listed as deliberately off the ground (out/world_sites.json "exceptions")
 3 placer overlap audit of the solid props -> out/overlaps.json (top model pairs printed)
@@ -17,8 +19,9 @@ usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget]
   non-uniformly scaled: neither is instanced), triangles a player would draw at 7 eye points (5 flags, 2 bases: inside the fog end
   and each prop's fademaxdist) and the shadow casters within 4,000 u of them; always-on particle systems; func_water render pieces.
   Since 16 Dec (perf track) also LOD-aware: each instance counts the LOD it would draw at that distance (stock LOD chains through
-  lod_stock.mjs, cached in out/sky_cache/*.lods.json; switch distance = threshold x LOD_UNIT, an assumption), at half that distance,
-  and with fade ignored. The LOD0 numbers stay for comparison with earlier passes.
+  lod_stock.mjs, cached in out/sky_cache/*.lods.json). Overhaul 5 (18 Dec 2026): CS2 switches by screen size, so the switch distance
+  is threshold x K x the instance's max scale, measured to the model's bounds centre; K = 14.4 u at 1920x1080 (main line), 19.2 at
+  2560x1440, and 7.2 if CS2 uses half the screen height (the calibration walk decides); also with fade ignored. The LOD0 numbers stay for comparison with earlier passes.
   -> out/render_budget.json. `--budget` runs only this check.
 --plot draws a top-down picture (terrain shade, roads, prop footprints, spawns) of the whole map or a box, to look at.
 Exit code 1 when a check fails.
@@ -148,6 +151,8 @@ def main(path, plot=None, box=None, budget_only=False):
     print('2 ground: %d props checked, %d off the ground without being listed' % (len(P), len(off)))
     for o in off[:15]: print('   ', o)
     if off: fails.append('ground')
+    # ---- 2k world-mesh feet (overhaul 5 Q1): the karst towers' open bottoms under the terrain, the terrain holes inside the walls
+    if karst_feet(d)[1]: fails.append('karst feet')
     # ---- 3 overlap audit
     table, built = S.bounds_table(os.path.join(OUT, 'props.json'))
     PLc = placer.Placer(bounds=placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=os.path.join(OUT, 'addon'), prefix='mv', table=table))
@@ -328,6 +333,124 @@ _TRIS = {}
 short = lambda m: m.split('/')[-1][:-5]
 
 
+# ---------------------------------------------------------------- 2k world-mesh feet (overhaul 5 Q1)
+KFEET_BURY = 16.0        # every point of a karst tower's open bottom edge at least this far under the terrain mesh over it
+
+
+def _mesh_tris(m, origin):
+    """(positions, triangles as vertex-data index triples, boundary half-edges as (from, to) data index pairs) of a CDmePolygonMesh"""
+    pos = None
+    for st in m.get('vertexData').get('streams'):
+        if st.name.startswith('position'): pos = np.asarray(st.get('data'), float) + np.asarray(origin, float)
+    ev = np.asarray(m.get('edgeVertexIndices')); eo = np.asarray(m.get('edgeOppositeIndices')); en = np.asarray(m.get('edgeNextIndices'))
+    ef = np.asarray(m.get('edgeFaceIndices')); fe = m.get('faceEdgeIndices'); vdi = np.asarray(m.get('vertexDataIndices'))
+    tris = []
+    for he in fe:
+        loop = []; h = he
+        for _ in range(64):
+            loop.append(int(vdi[ev[h]])); h = int(en[h])
+            if h == he: break
+        tris += [(loop[0], loop[k], loop[k + 1]) for k in range(1, len(loop) - 1)]
+    bh = np.nonzero(ef < 0)[0]
+    bnd = [(int(vdi[ev[eo[h]]]), int(vdi[ev[h]])) for h in bh]
+    return pos, np.asarray(tris, np.int64).reshape(-1, 3), bnd
+
+
+def _z_under(T, x, y):
+    """per point: the highest triangle of T (N, 3, 3) right over or under (x, y); nan where none"""
+    out = np.full(len(x), np.nan)
+    x0, x1 = T[:, :, 0].min(1), T[:, :, 0].max(1); y0, y1 = T[:, :, 1].min(1), T[:, :, 1].max(1)
+    for n in range(len(x)):
+        k = np.nonzero((x0 <= x[n]) & (x[n] <= x1) & (y0 <= y[n]) & (y[n] <= y1))[0]
+        if not len(k): continue
+        a, b, c = T[k, 0], T[k, 1], T[k, 2]
+        det = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+        ok = np.abs(det) > 1e-9; det = np.where(ok, det, 1.0)
+        l1 = ((b[:, 1] - c[:, 1]) * (x[n] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y[n] - c[:, 1])) / det
+        l2 = ((c[:, 1] - a[:, 1]) * (x[n] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y[n] - c[:, 1])) / det
+        l3 = 1.0 - l1 - l2; ins = ok & (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
+        if ins.any(): out[n] = float((l1 * a[:, 2] + l2 * b[:, 2] + l3 * c[:, 2])[ins].max())
+    return out
+
+
+def _seg_hits(T, p0, p1):
+    """does the segment p0 -> p1 cross any triangle of T (Moller-Trumbore)"""
+    d = np.asarray(p1, float) - np.asarray(p0, float)
+    e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]
+    h = np.cross(d[None], e2); a = (e1 * h).sum(1); ok = np.abs(a) > 1e-9; f = np.where(ok, 1.0 / np.where(ok, a, 1.0), 0.0)
+    s = np.asarray(p0, float)[None] - T[:, 0]; u = f * (s * h).sum(1)
+    q = np.cross(s, e1); v = f * (q * d[None]).sum(1); t = f * (q * e2).sum(1)
+    return bool((ok & (u >= 0) & (u <= 1) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).any())
+
+
+def karst_feet(d, verbose=True):
+    """2k (overhaul 5 Q1, skink52 mv-1.0.1: "large stone pillars near T spawn do not meet the ground and have see-through bases"): each
+    karst tower (mv_terrain.karst_mesh: an open-bottomed world mesh over a hole karst_cut leaves in the terrain) is read back from the
+    vmap with the terrain tiles round it. FAILS when (a) a point of the tower's open bottom edge (sampled every <= 8 u) is less than
+    KFEET_BURY under the terrain mesh over it, or has no terrain over or under it, or (b) a point of the terrain hole's rim (every
+    <= 8 u; tile seams left out) stands outside the tower wall: the straight line from the tower's axis to it, 2 u over it, crosses
+    the wall. -> (rows, fails)"""
+    import mv_terrain as TER
+    terr_m = {TER.BLEND_VALLEY.lower(), 'materials/de_ancient/hr_ancient_blend_groundmud03-groundgrass_01_wet.vmat'}
+    rock_m = {TER.BLEND_ROCK.lower(), 'materials/de_ancient/hr_ancient_blend_groundrock01-groundmoss02-wet-b.vmat'}
+    terr = []; rock = []
+    for e in d.elements:
+        if e.type != 'CMapMesh' or e.get('meshData') is None: continue
+        m = e.get('meshData'); mats = [x.lower() for x in (m.get('materials') or [])]
+        if any(x in terr_m for x in mats) or any(x in rock_m for x in mats):
+            pos, tri, bnd = _mesh_tris(m, e.get('origin') or (0, 0, 0))
+            (terr if any(x in terr_m for x in mats) else rock).append((pos, tri, bnd, pos[:, :2].min(0), pos[:, :2].max(0)))
+    rows = []; fails = []
+    for (kx, ky, kr, kh, ks) in L.KARST:
+        km = [r for r in rock if abs((r[3][0] + r[4][0]) / 2 - kx) < kr * 0.4 and abs((r[3][1] + r[4][1]) / 2 - ky) < kr * 0.4]
+        if not km: fails.append('karst %d: no tower mesh in the map' % ks); continue
+        pos, tri, bnd = km[0][0], km[0][1], km[0][2]
+        KT = pos[tri]
+        lo = pos[:, :2].min(0) - 96.0; hi = pos[:, :2].max(0) + 96.0
+        near = [r for r in terr if (r[3] <= hi).all() and (r[4] >= lo).all()]
+        TT = np.concatenate([r[0][r[1]] for r in near]) if near else np.zeros((0, 3, 3))
+        # (a) the open bottom edge
+        pts = []
+        for (a, b) in bnd:
+            A, B = pos[a], pos[b]; n = max(1, int(math.ceil(np.linalg.norm(B[:2] - A[:2]) / 8.0)))
+            pts += [A + (B - A) * t for t in np.arange(n) / n]
+        pts = np.asarray(pts, float).reshape(-1, 3)
+        zg = _z_under(TT, pts[:, 0], pts[:, 1]) if len(TT) else np.full(len(pts), np.nan)
+        bury = zg - pts[:, 2]
+        n_open = int(np.isnan(bury).sum()); n_high = int((bury[~np.isnan(bury)] < KFEET_BURY).sum())
+        worst = float(np.nanmin(bury)) if (~np.isnan(bury)).any() else float('nan')
+        # (b) the hole's rim outside the wall
+        rim = []
+        for r in near:
+            P_, _, B_ = r[0], r[1], r[2]
+            for (a, b) in B_:
+                A, B = P_[a], P_[b]
+                if math.hypot((A[0] + B[0]) / 2 - kx, (A[1] + B[1]) / 2 - ky) > kr * 1.4: continue
+                n = max(1, int(math.ceil(np.linalg.norm(B[:2] - A[:2]) / 8.0)))
+                rim += [A + (B - A) * t for t in (np.arange(n) + 0.5) / n]
+        rim = np.asarray(rim, float).reshape(-1, 3)
+        n_out = 0
+        if len(rim):
+            dv = rim[:, :2] - np.array([kx, ky]); dl = np.maximum(np.hypot(dv[:, 0], dv[:, 1]), 1e-6)
+            nx_, ny_ = dv[:, 0] / dl, dv[:, 1] / dl
+            # a tile seam has terrain on both sides of the edge: 2 u in toward the axis and 2 u out
+            zin = _z_under(TT, rim[:, 0] - nx_ * 2.0, rim[:, 1] - ny_ * 2.0)
+            hole = np.isnan(zin)
+            for q in rim[hole]:
+                if _seg_hits(KT, (kx, ky, q[2] + 2.0), (q[0], q[1], q[2] + 2.0)): n_out += 1
+        row = dict(karst=ks, at=(kx, ky), foot_points=len(pts), foot_least_buried=round(worst, 1), foot_under_bury=n_high, foot_no_terrain=n_open,
+                   hole_rim_points=int(len(rim) and (np.isnan(zin)).sum()), hole_rim_outside_wall=n_out)
+        rows.append(row)
+        bad = n_high or n_open or n_out
+        if bad: fails.append('karst %d (%g, %g): %d foot points less than %g u under the ground (least %.1f), %d with no terrain, %d hole-rim points outside the wall'
+                             % (ks, kx, ky, n_high, KFEET_BURY, worst, n_open, n_out))
+        if verbose: print('   karst %d (%5g, %5g): foot %4d points, least buried %6.1f u, %d under %g u, %d no terrain | hole rim %4d points, %d outside the wall%s'
+                          % (ks, kx, ky, len(pts), worst, n_high, KFEET_BURY, n_open, row['hole_rim_points'], n_out, '  FAIL' if bad else ''))
+    print('2k world-mesh feet: %d karst towers, %d failing' % (len(rows), len(fails)))
+    for f in fails: print('   ' + f)
+    return rows, fails
+
+
 def _smd_tris(path):
     if path.lower().endswith('.dmx'):            # lod_banyan's copies are binary DMX (overhaul 3 integration: an SMD read failed on them)
         import lod_banyan
@@ -365,33 +488,43 @@ def model_info(model):
     return r
 
 
-# LOD-aware drawn triangles (perf track, 16 Dec 2026). A ModelDoc switch_threshold (ours from the vmdl LODGroups, stock from the compiled
-# m_lodGroupSwitchDistances, through lod_stock.mjs) is taken as LOD_UNIT world units per threshold unit: 20 -> 500 u, 60 -> 1,500, 120 ->
-# 3,000, 240 -> 6,000. That is the scale lod_decimate.py's MAX_CELL budget assumes (a cell about a pixel at the switch distance, 2560 x 1440)
-# and what mg_trenchwarfare saw (a threshold-12 LOD1 popped at ~300 u). It is an assumption, not measured in CS2: the budget prints the
-# drawn numbers again at half that distance (LODs switching twice as early) so the spread is visible.
-LOD_UNIT = 25.0
-# (overhaul 3 fix pass) the result must be read against the pessimistic cases too: the docs (docs/creation/models.md) say a threshold scales
-# with screen size, cs2-gotchas row 100 saw thresholds 12-60 all pop at about 300 u, and Valve gives every Aztec plant the same 35.4 whatever
-# its size. So the budget also prints LOD_UNIT x 2 and a screen-size case: each model's switch scaled by its bounding radius over REF_R
-# (a fern's 68 u at 25 u per threshold unit). Calibrate once in CS2 (OVERHAUL_3.md "Open") before calling the perf goal met.
-REF_R = 68.0
+# LOD-aware drawn triangles (perf track 16 Dec 2026; overhaul 5, 18 Dec 2026: docs/OVERHAUL_5_LODS.md). A ModelDoc switch_threshold (ours
+# from the vmdl LODGroups, stock from the compiled m_lodGroupSwitchDistances, through lod_stock.mjs) is a screen-size number: CS2 (VRF
+# ModelSceneNode.ComputeLodMetric) draws LOD k once 100 x d / (H x cot(vfov/2) x instance max scale) passes threshold k, d measured to the
+# model's bounds centre. CS2's fov 90 across 4:3 gives cot = 4/3, so K = H x 4/3 / 100 world units per threshold unit: 14.4 at 1920x1080
+# (skink52's screen, the main line), 19.2 at 2560x1440. The model's size does not enter it (the old x2 and size-scaled cases went the wrong
+# way). Still to calibrate in game (TESTING_MONSOON.md, the bamboo walk): if CS2 uses half the screen height, K is 7.2 at 1080p, printed too.
+LOD_UNIT = 14.4                 # K at 1080p
+LOD_UNIT_1440 = 19.2
+LOD_UNIT_HALF = 7.2             # half-height variant at 1080p (calibration pending)
 _LODS = {}
 _RAD = {}
 
 
-def model_radius(model):
-    """half the bounds diagonal (stock table, props.json, else the placer's default rules); for the screen-size LOD case"""
+def model_centre(model):
+    """the model's bounds centre in its own space (stock table, props.json, else the placer's default rules); 0 when unknown"""
     if model in _RAD: return _RAD[model]
     global _BND
     try: _BND
     except NameError:
         table, _ = S.bounds_table(os.path.join(OUT, 'props.json'))
         _BND = placer.Bounds(props_json=os.path.join(OUT, 'props.json'), out=os.path.join(OUT, 'addon'), prefix='mv', table=table)
-    try: lo, hi = _BND(model); r = float(np.linalg.norm(np.array(hi, float) - np.array(lo, float)) / 2.0)
-    except Exception: r = REF_R
-    _RAD[model] = max(r, 1.0)
-    return _RAD[model]
+    try: lo, hi = _BND(model); c = (np.array(hi, float) + np.array(lo, float)) / 2.0
+    except Exception: c = np.zeros(3)
+    _RAD[model] = c
+    return c
+
+
+def lod_centres(model, O, A, Sc):
+    """world bounds centres of instances (origins O, angles A as pitch yaw roll, scales Sc) -> [n, 3]; and each one's max scale"""
+    c = model_centre(model)
+    p, y, r = [np.radians(np.asarray(A, float)[:, i]) for i in range(3)]
+    cp, sp, cy, sy, cr, sr = np.cos(p), np.sin(p), np.cos(y), np.sin(y), np.cos(r), np.sin(r)
+    v = np.asarray(Sc, float) * c                                   # Source angles: R = Rz(yaw) Ry(pitch) Rx(roll)
+    x = v[:, 0] * cp * cy + v[:, 1] * (sr * sp * cy - cr * sy) + v[:, 2] * (cr * sp * cy + sr * sy)
+    y_ = v[:, 0] * cp * sy + v[:, 1] * (sr * sp * sy + cr * cy) + v[:, 2] * (cr * sp * sy - sr * cy)
+    z = -v[:, 0] * sp + v[:, 1] * sr * cp + v[:, 2] * cr * cp
+    return np.asarray(O, float) + np.stack([x, y_, z], 1), np.abs(np.asarray(Sc, float)).max(1)
 
 
 def model_lods(model):
@@ -422,11 +555,11 @@ def model_lods(model):
     return r
 
 
-def lod_tris(model, dist, unit=LOD_UNIT):
-    """triangles drawn of one instance at these distances (array) with the switch at threshold x unit"""
+def lod_tris(model, dist, unit=LOD_UNIT, scale=1.0):
+    """triangles drawn of instances at these distances to their bounds centres (array) with the switch at threshold x unit x scale"""
     ch = model_lods(model)
     out = np.full(np.shape(dist), float(ch[0][1]))
-    for th, n in ch[1:]: out = np.where(np.asarray(dist) >= th * unit, float(n), out)
+    for th, n in ch[1:]: out = np.where(np.asarray(dist) >= th * unit * np.asarray(scale), float(n), out)
     return out
 
 
@@ -445,7 +578,7 @@ def render_budget(d, ents):
     for c in ents:
         ep = c.get('entity_properties')
         rows.append(dict(cls=ep.get('classname'), name=ep.get('targetname') or '', model=ep.get('model') or '', o=tuple(c.get('origin')),
-                         s=tuple(c.get('scales') or (1, 1, 1)), bake=ep.get('bakelighting') or '', shad=ep.get('disableshadows') or '0',
+                         a=tuple(c.get('angles') or (0, 0, 0)), s=tuple(c.get('scales') or (1, 1, 1)), bake=ep.get('bakelighting') or '', shad=ep.get('disableshadows') or '0',
                          fmax=float(ep.get('fademaxdist') or 0) if (ep.get('fademaxdist') or '').lstrip('-').replace('.', '').isdigit() else 0.0,
                          fx=ep.get('effect_name') or '', act=ep.get('start_active') or ''))
     ps = [r for r in rows if r['cls'] == 'prop_static' and r['model'].endswith('.vmdl') and r['o'][2] > L.LOBBY_Z + 1000]
@@ -469,23 +602,37 @@ def render_budget(d, ents):
     sc = np.array([r['s'] for r in ps], float)
     nonuni = (np.abs(sc - sc[:, :1]) > 1e-3).any(1)
     baked = np.array([r['bake'] == '1' for r in ps])
-    O = np.array([r['o'] for r in ps], float)
+    O = np.array([r['o'] for r in ps], float); AN = np.array([r['a'] for r in ps], float)
     eyes = [(c[0], c[1], float(L.gz(c[0], c[1])) + 64.0) for _, _, c in L.FLAGS] + [(L.CT_BASE[0], L.CT_BASE[1], float(L.gz(*L.CT_BASE)) + 64.0),
                                                                                 (L.T_BASE[0], L.T_BASE[1], float(L.gz(*L.T_BASE)) + 64.0)]
-    drawn = []; shad_near = []; drawn_lod = []; drawn_lod_half = []; drawn_lod_nofade = []; drawn_lod_dbl = []; drawn_lod_rad = []; fam_lod = Counter()
+    drawn = []; shad_near = []; drawn_lod = []; drawn_lod_half = []; drawn_lod_nofade = []; drawn_lod_dbl = []; fam_lod = Counter()
     models_ = np.array([r['model'] for r in ps])
     for e in eyes:
         dd = np.linalg.norm(O - np.array(e), axis=1)
         vis = (dd < 9000.0) & ((fade <= 0) | (dd < fade))
         drawn.append(float(tri[vis].sum())); shad_near.append(float(tri[vis & shadow & (dd < 4000.0)].sum()))
-        tl = np.zeros(len(ps)); th_ = np.zeros(len(ps)); t2_ = np.zeros(len(ps)); tr_ = np.zeros(len(ps))
+        tl = np.zeros(len(ps)); th_ = np.zeros(len(ps)); t2_ = np.zeros(len(ps))
         for m in set(models_):
             k = models_ == m
-            tl[k] = lod_tris(m, dd[k]); th_[k] = lod_tris(m, dd[k], LOD_UNIT / 2.0); t2_[k] = lod_tris(m, dd[k], LOD_UNIT * 2.0)
-            tr_[k] = lod_tris(m, dd[k], LOD_UNIT * model_radius(m) / REF_R) if len(model_lods(m)) > 1 else tl[k]
+            if len(model_lods(m)) < 2: tl[k] = th_[k] = t2_[k] = model_lods(m)[0][1]; continue
+            Cw, ms = lod_centres(m, O[k], AN[k], sc[k]); dc = np.linalg.norm(Cw - np.array(e), axis=1)
+            tl[k] = lod_tris(m, dc, LOD_UNIT, ms); th_[k] = lod_tris(m, dc, LOD_UNIT_HALF, ms); t2_[k] = lod_tris(m, dc, LOD_UNIT_1440, ms)
         drawn_lod.append(float(tl[vis].sum())); drawn_lod_half.append(float(th_[vis].sum())); drawn_lod_nofade.append(float(tl[dd < 9000.0].sum()))
-        drawn_lod_dbl.append(float(t2_[vis].sum())); drawn_lod_rad.append(float(tr_[vis].sum()))
+        drawn_lod_dbl.append(float(t2_[vis].sum()))
         for r, t in zip(np.array(ps)[vis], tl[vis]): fam_lod[re.sub(r'_0\d$', '', short(r['model']))] += t / len(eyes)
+    # ov5 fix pass (review 5): helicopters see over every wall: 9 eyes on a 4,000 x 3,000 grid at z 1,500 (the occlude.py heli grid), LODs at
+    # 1080p, no occlusion (the ground eyes above have none either)
+    heli_eyes = [(x, y, 1500.0) for x in (-4000.0, 0.0, 4000.0) for y in (-3000.0, 0.0, 3000.0)]
+    drawn_heli = []
+    for e in heli_eyes:
+        dd = np.linalg.norm(O - np.array(e), axis=1)
+        vis = (dd < 9000.0) & ((fade <= 0) | (dd < fade))
+        tl = np.zeros(len(ps))
+        for m in set(models_):
+            k = models_ == m
+            if len(model_lods(m)) < 2: tl[k] = model_lods(m)[0][1]; continue
+            Cw, ms = lod_centres(m, O[k], AN[k], sc[k]); tl[k] = lod_tris(m, np.linalg.norm(Cw - np.array(e), axis=1), LOD_UNIT, ms)
+        drawn_heli.append(float(tl[vis].sum()))
     fam = Counter(); famn = Counter()
     for r, t in zip(ps, tri):
         k = short(r['model']); k = re.sub(r'_0\d$', '', k); fam[k] += t; famn[k] += 1
@@ -504,12 +651,12 @@ def render_budget(d, ents):
                drawn_lod_avg=int(np.mean(drawn_lod)), drawn_lod_max=int(np.max(drawn_lod)), drawn_lod_per_eye=[int(v) for v in drawn_lod],
                drawn_lod_half_avg=int(np.mean(drawn_lod_half)), drawn_lod_half_max=int(np.max(drawn_lod_half)),
                drawn_lod_nofade_avg=int(np.mean(drawn_lod_nofade)), drawn_lod_nofade_max=int(np.max(drawn_lod_nofade)), lod_unit=LOD_UNIT,
-               drawn_lod_double_avg=int(np.mean(drawn_lod_dbl)), drawn_lod_double_max=int(np.max(drawn_lod_dbl)), drawn_lod_double_per_eye=[int(v) for v in drawn_lod_dbl],
-               drawn_lod_radius_avg=int(np.mean(drawn_lod_rad)), drawn_lod_radius_max=int(np.max(drawn_lod_rad)), drawn_lod_radius_per_eye=[int(v) for v in drawn_lod_rad],
-               ref_r=REF_R, sky_tris=sky_total(),
+               drawn_lod_1440_avg=int(np.mean(drawn_lod_dbl)), drawn_lod_1440_max=int(np.max(drawn_lod_dbl)), drawn_lod_1440_per_eye=[int(v) for v in drawn_lod_dbl],
+               lod_unit_1440=LOD_UNIT_1440, lod_unit_half=LOD_UNIT_HALF, sky_tris=sky_total(),
                top_drawn_lod=[(k, int(v)) for k, v in fam_lod.most_common(12)],
                particles_on=dict(parts), particles_on_total=int(sum(parts.values())), func_water=nwater, water_pieces=water_pieces,
-               top=[(k, famn[k], int(v)) for k, v in fam.most_common(12)], unknown_models=unknown)
+               top=[(k, famn[k], int(v)) for k, v in fam.most_common(12)], unknown_models=unknown,
+               drawn_lod_heli_avg=int(np.mean(drawn_heli)), drawn_lod_heli_max=int(np.max(drawn_heli)), drawn_lod_heli_per_eye=[int(v) for v in drawn_heli])
     json.dump(res, open(os.path.join(OUT, 'render_budget.json'), 'w'), indent=1)
     M_ = lambda v: '%.2f M' % (v / 1e6)
     print('10 render budget: %d prop_static, %s triangles at LOD0 (%s in single-LOD models); %d cast sun shadows (%s tris); %d fade (%s); '
@@ -517,15 +664,16 @@ def render_budget(d, ents):
                                                                res['faded'], M_(res['faded_tris']), res['baked'], M_(res['baked_tris']), res['nonuniform'], M_(res['nonuniform_tris'])))
     print('    drawn from 7 eye points (flags, bases; fog end 9,000, fade): avg %s, max %s; shadow casters within 4,000 u: avg %s' % (
         M_(res['drawn_tris_avg']), M_(res['drawn_tris_max']), M_(res['shadow_tris_near_avg'])))
-    print('    prop_static triangles in view (no occlusion, no terrain / world meshes, no 3D skybox) with LODs, switch at %g u per threshold unit '
-          '(an assumption): avg %s, max %s; LODs at half that distance: avg %s, max %s; if fade were ignored: avg %s, max %s' % (
-        LOD_UNIT, M_(res['drawn_lod_avg']), M_(res['drawn_lod_max']), M_(res['drawn_lod_half_avg']), M_(res['drawn_lod_half_max']),
-        M_(res['drawn_lod_nofade_avg']), M_(res['drawn_lod_nofade_max'])))
-    print('    pessimistic LOD cases: switch at %g u per unit: avg %s, max %s; screen-size (unit x bounding radius / %g): avg %s, max %s' % (
-        LOD_UNIT * 2, M_(res['drawn_lod_double_avg']), M_(res['drawn_lod_double_max']), REF_R, M_(res['drawn_lod_radius_avg']), M_(res['drawn_lod_radius_max'])))
+    print('    prop_static triangles in view (no occlusion, no terrain / world meshes, no 3D skybox) with LODs at 1920x1080 (K %g u per threshold '
+          'unit x instance scale, to the bounds centre): avg %s, max %s; if fade were ignored: avg %s, max %s' % (
+        LOD_UNIT, M_(res['drawn_lod_avg']), M_(res['drawn_lod_max']), M_(res['drawn_lod_nofade_avg']), M_(res['drawn_lod_nofade_max'])))
+    print('    at 2560x1440 (K %g): avg %s, max %s; half-height variant (K %g, until the in-game calibration): avg %s, max %s' % (
+        LOD_UNIT_1440, M_(res['drawn_lod_1440_avg']), M_(res['drawn_lod_1440_max']), LOD_UNIT_HALF, M_(res['drawn_lod_half_avg']), M_(res['drawn_lod_half_max'])))
+    print('    helicopter eyes (9, z 1500, 4000 x 3000 grid; LODs at 1080p, no occlusion): avg %s, max %s' % (M_(res['drawn_lod_heli_avg']), M_(res['drawn_lod_heli_max'])))
     print('    3D skybox (drawn when the sky is in view, one LOD, not in the figures above): %s' % (M_(res['sky_tris']) if res['sky_tris'] else 'not measured (sky_review.py budget failed)'))
     print('    heaviest drawn with LODs (avg per eye): ' + ', '.join('%s %s' % (k, M_(v)) for k, v in res['top_drawn_lod'][:8]))
-    print('    always-on particles: %d (%s); func_water %d, render pieces %d' % (res['particles_on_total'], ', '.join('%s %d' % kv for kv in parts.most_common()), nwater, water_pieces))
+    print('    always-on particles: %d (%s); func_water %d, render pieces %d (each func_water is its own water pass: not in any triangle figure; '
+          'judge it in game, Playtest 7)' % (res['particles_on_total'], ', '.join('%s %d' % kv for kv in parts.most_common()), nwater, water_pieces))
     print('    heaviest: ' + ', '.join('%s %d x = %s' % (k, n, M_(v)) for k, n, v in res['top'][:8]))
     if unknown: print('    not counted (unreadable): ' + ', '.join(short(m) for m in unknown[:10]))
     return res
@@ -576,4 +724,6 @@ if __name__ == '__main__':
     if '--plot' in sys.argv:
         i = sys.argv.index('--plot'); plot = sys.argv[i + 1]
         if len(sys.argv) > i + 2 and not sys.argv[i + 2].startswith('--'): box = [float(v) for v in sys.argv[i + 2].split(',')]
+    if '--feet' in sys.argv:          # check 2k alone (seconds)
+        sys.exit(1 if karst_feet(dmx.DMX.load(sys.argv[1]))[1] else 0)
     sys.exit(main(sys.argv[1], plot, box, '--budget' in sys.argv))

@@ -2,7 +2,7 @@
 // battery, five flags, tickets. cs_script only, no plugins. Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-1.1 (17 Dec 2026, overhaul 4 + fix pass: walk-up guns, PILOT seat rule, 4-rocket pods, barrage, short HUD)";
+const VERSION = "mv-1.2.1 (18 Dec 2026, overhaul 5 + review fix pass: walled valley + moat, temple D, stone lions, karst feet, tunnel grade, LODs, chase camera)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
@@ -10,6 +10,9 @@ const CONFIG = {
   STATION_RADIUS: 80,                    // E range of kit racks, ammo racks, board seats
   PARK_XY: { x: 0, y: 0 },               // pooled props are parked at LAYOUT.map.park_z under this point
   SPAWN_PROTECT: 3,                      // seconds after deploying in which enemy damage is refused (ends early when the player fires)
+  // overhaul 5 (walled valley): a living player on foot more than OUT_M u outside the ring wall's centre line (layout.json map.ring:
+  // a bail-out over the moat or the outer bank, where there is no way back in) is told, then killed after OUT_S s and respawns
+  RING: { OUT_M: 120, OUT_S: 3, EVERY: 8 },
   BASE_RADIUS: 1700,                     // "at the base" for an immediate role change (elsewhere a role request waits for the next deploy)
   AFK: { TIME: 120, MOVE: 48, EVERY: 1.0 },   // a human with no key, no look and no step for TIME s frees their seat and stops counting
   FEED: { LINES: 3, TIME: 6, UNDER_ATTACK: 20, TICKETS_LOW: [100, 50, 20] },   // event feed (HUD additions, pass 1); toasts stand in without it
@@ -111,8 +114,12 @@ const CONFIG = {
     SPINDOWN: 2.5, SPIN_RATE: 300, GRAVITY: 600, CRASH_CREDIT: 10, CRASH_BLAST: 300, CRASH_BLAST_DAMAGE: 80,
     PAD_RADIUS: 260, REPAIR_TIME: 8, REARM_TIME: 20,        // on the own pad: full health after REPAIR_TIME, all rockets after REARM_TIME (overhaul 4: 4 in 20 s)
     BOARD_RADIUS: 300, BOARD_ALT: 90, ROPE_ALT: 450, ROPE_SPEED: 300, ROPE_DROP: 60, ROPE_FALL: 260, ROPE_SAFE: 3,
-    BOUNDS: { HARD: 600, AHEAD: 1.5, HOME_SPEED: 500 },     // soft box = LAYOUT.map.air; HARD beyond it destroys
-    CAM: { BACK: 420, UP: 110, BACK_FAST: 560, TAU: 0.5, MIN_STEP: 6, EVERY: 2 / 64, RETURN: 0.3 },
+    BOUNDS: { HARD: 600, AHEAD: 1.5, HOME_SPEED: 500 },     // soft box = LAYOUT.map.air; HARD beyond it destroys (= layout.json map.air_hard). ov5 fix pass: back to 600 / 1.5 s (HARD 300 + AHEAD 2.5 took the stick 1,100-1,300 u inside the ring wall at cruise; test/mock_heli_sim "soft wall onset")
+    // chase camera (overhaul 5, helicam: docs/OVERHAUL_5_HELICAM.md): pivot FUP over the origin (the rotor hub), the camera BACK behind
+    // and LIFT above it in the view frame (BACK_FAST / LIFT_FAST at V_FWD), so the hull sits in the lower third and the centre crosshair
+    // is clear air; CLIP_PAD = the script's mirror of clipCameraOffset stops this far short of a solid. These are the Apache's; a model's
+    // own CAM (04_cfg_heli2.js) goes over them. UP 110 = the pre-overhaul-5 pivot, read only by test/mock.mjs's pilot drivers.
+    CAM: { BACK: 620, BACK_FAST: 760, LIFT: 140, LIFT_FAST: 150, FUP: 150, CLIP_PAD: 16, UP: 110, TAU: 0.5, MIN_STEP: 6, EVERY: 2 / 64, RETURN: 0.3 },
     // overhaul 4 (skink52: "too overpowered ... 4 rockets / base reload ... L, R, L, R ... difficult to use as anti infantry"): single
     // rockets every INTERVAL s, pods alternating; a small warhead (BLAST / DAMAGE, the blast() falloff from the chest) that does not kill a
     // man on a near miss; DIRECT = the hit on a man the rocket's path passes through (the 44 u chest sphere); HELI / GUN_DISABLE stay strong.

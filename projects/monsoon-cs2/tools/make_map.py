@@ -73,8 +73,14 @@ def main(src, out_vmap, out_addon, prev=None):
     # the grade, bloom and tone map are tools/mv_post.py's postprocess/mg_monsoon.vpost (1968 colour film). Exposure: the jungle floor
     # under canopy is dark and the paddies are bright; the old 0.55..1.7 let auto exposure lift the shade by 1.7x and flatten it. 0.6..1.35
     # keeps shade darker than sun (it reads as canopy) without making a dark corner unplayable
-    clone('post_processing_volume', (256, 0, 3000), postprocessing='postprocess/%s.vpost' % NAME, master='1', minexposure='0.6', maxexposure='1.35',
-          enableexposure='1', fadetime='1.5', spawnflags='4097')
+    # overhaul 5 Q2: post_processing_volume is a SolidClass: without a mesh the compiler DROPS it, master or not (mv-1.0.1 compiled 21 of
+    # the 22 volumes, never this one), so the valley ran on engine-default exposure with no grade and every tunnel volume was a jump
+    # from that. It now carries a 128-u toolsnodraw box (a master applies map-wide whatever its bounds). Fades shortened: 1.5 s -> 0.4 s,
+    # exposure adapts 3x up / 2x down, so the tunnel mouths no longer go black for a second (skink52, mv-1.0.1)
+    _ppm = clone('post_processing_volume', (256, 0, 3000), postprocessing='postprocess/%s.vpost' % NAME, master='1', minexposure='0.6', maxexposure='1.35',
+                 enableexposure='1', fadetime='0.4', exposurespeedup='3.0', exposurespeeddown='2.0', spawnflags='4097', StartDisabled='0')
+    _ppm.attr('children')[2].append(vmesh.mesh_node(vmesh.box_mesh(256 - 64.0, -64.0, 3000 - 64.0, 256 + 64.0, 64.0, 3000 + 64.0, TER.NODRAW), GROUP,
+                                                    attach=False, bake=False, shadows=False))
     # light probes: the valley (64), the bases (48), far slopes (108), the lobby (48); tunnels/bunkers come with the places
     # playtest 1 (p2, p5): this volume was centred at z 300 with box -200..1200, so it covered z 100..1500 only. Everything probe-lit
     # below z 100 (grass, palms, slim trees, sandbags near the river: the ground there is -30..60) sat outside every volume and was lit
@@ -88,9 +94,10 @@ def main(src, out_vmap, out_addon, prev=None):
     for k, (x0, y0, x1, y1) in enumerate(((-7424, 3400, 7424, 6400), (-7424, -6400, 7424, -3400), (-7424, -3400, -6500, 3400), (6500, -3400, 7424, 3400))):
         clone('env_combined_light_probe_volume', ((x0 + x1) / 2, (y0 + y1) / 2, 900), box_mins='%g %g -1100' % (-(x1 - x0) / 2, -(y1 - y0) / 2),
               box_maxs='%g %g 1100' % ((x1 - x0) / 2, (y1 - y0) / 2), voxel_size='108.0', targetname='far_probe_%d' % k, indoor_outdoor_level='-1')
-    for kk in karst:   # the tower tops (landable or not) sit above the valley probe
-        clone('env_combined_light_probe_volume', (kk['x'], kk['y'], (kk['top'] + kk['z0']) / 2 + 200), box_mins='%g %g %g' % (-kk['r'] - 200, -kk['r'] - 200, -(kk['top'] - kk['z0']) / 2 - 200),
-              box_maxs='%g %g %g' % (kk['r'] + 200, kk['r'] + 200, (kk['top'] - kk['z0']) / 2 + 200), voxel_size='96.0', targetname='karst_probe_%d' % int(kk['x']))
+    for kk in karst:   # the tower tops (landable or not) sit above the valley probe; overhaul 5 Q1: from the lowest foot vertex (z_min)
+        zb_ = kk.get('z_min', kk['z0'])
+        clone('env_combined_light_probe_volume', (kk['x'], kk['y'], (kk['top'] + zb_) / 2 + 200), box_mins='%g %g %g' % (-kk['r'] - 200, -kk['r'] - 200, -(kk['top'] - zb_) / 2 - 200),
+              box_maxs='%g %g %g' % (kk['r'] + 200, kk['r'] + 200, (kk['top'] - zb_) / 2 + 200), voxel_size='96.0', targetname='karst_probe_%d' % int(kk['x']))
     clone('env_soundscape', (0, 0, 300), radius='14000', soundscape='Nothing', enablesoundevent='1', soundevent='mv.amb.valley')
     G.skybox_reference(NAME, GROUP, name='mv_skybox')
     # vis: Lowest over everything, Lower over the open valley, Low only in sealed spaces (lobby; tunnels/bunkers come with the places)

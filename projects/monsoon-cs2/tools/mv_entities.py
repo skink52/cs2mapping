@@ -268,7 +268,7 @@ def build(d, group, out, T, clone):
                                chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan(0)['f_ch']]),
                    aid=S_.get('aid', {}),
                    mounts=len(S_['mounts']), karst=[dict(x=k['x'], y=k['y'], r=k['r'], top=k['top']) for k in W.karst], waypoints=S_.get('waypoints', []),
-                   landing=S_.get('landing', []), interiors=S_.get('interiors', [])),
+                   landing=S_.get('landing', []), interiors=S_.get('interiors', []), weirs=__import__('mv_terrain').MOAT_STATS.get('weir_quads', [])),
               open(os.path.join(os.path.dirname(os.path.abspath(out)), 'world_sites.json'), 'w'))
     print('entities:', ', '.join('%s %d' % kv for kv in sorted(n.items())), '| mounts %d, nav seeds %d, NONAV boxes %d' % (len(S_['mounts']), seeds, len(nonav)))
 
@@ -297,7 +297,7 @@ def nav_corridors():
         # out of the firebase gate, down its north-west flank and the gully floodplain, across the river at x 2100-2400 to the temple's
         # west stair (CT's walking route to flag D, check_play 1b; the hill north of the gate is too steep)
         ([(3240.0, -2504.0), (2872.0, -2472.0), (2664.0, -2152.0), (2664.0, -920.0), (2424.0, -200.0), (2136.0, 88.0), (2056.0, 456.0), (2104.0, 840.0),
-          (t[0] - 340.0, t[1])], 230.0),
+          (t[0] - L.TEMPLE_R, t[1])], 230.0),                 # overhaul 5: ends on the cruciform landing (2040, 1000), outside the C2 west gallery
         # pass 3: the branch across the river to the temple's ghat (the flights down from the south stair)
         ([(2424.0, -200.0), (2330.0, 300.0), (t[0] - 200.0, float(L.river_y(t[0])) + 110.0), (t[0], float(L.river_y(t[0])) + 110.0)], 200.0),
     ]
@@ -371,6 +371,8 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
         dd, _ = L.seg_dist(CX, CY, pts); route |= dd < hw + 64.0
     steep &= ~route
     edge = (np.abs(CX) > L.MAP_X) | (np.abs(CY) > L.MAP_Y)
+    # overhaul 5 (walled valley): everything beyond the ring wall's inner face is NONAV (the moat, the outer bank: no bot goes there)
+    if hasattr(L, 'ring_dist'): edge |= L.ring_dist(CX, CY) > -L.RING_T / 2
     karst = L.karst_dist(CX, CY) < -cell * 0.45
     bridge = (np.abs(CX - L.BRIDGE_X) < cell * 0.5 + 110.0) & (np.abs(CY - L.BRIDGE_Y) < L.BRIDGE_LEN / 2 + L.BRIDGE_RAMP + cell * 0.5)
     play = nav_play_mask(CX, CY, sites)
@@ -386,6 +388,26 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
     zt = zhi + 260.0
     for (kx, ky, kr, kh, ks) in L.KARST:                     # the karst crowns too (bots never get up there)
         zt = np.where(np.hypot(CX - kx, CY - ky) < kr, np.maximum(zt, L.gz(kx, ky) + kh + 320.0), zt)
+    # overhaul 5: the wall and gopura bodies (layout.wall_tops). Over a wall the box reaches 64 u over its top (no nav on the coping or
+    # a gopura crest); a wall cell that is in play otherwise keeps its ground (gate passages, the wall foot): its box starts 96 u over
+    # the cell's highest ground, under a gopura's 224-u passage soffit and over any floor a bot stands on
+    WT = np.full(CX.shape, -1e9)
+    if hasattr(L, 'wall_tops'):
+        for (x0_, y0_, x1_, y1_, ht_, zt_) in L.wall_tops():
+            dd, _ = L.seg_dist(CX.ravel(), CY.ravel(), [(x0_, y0_), (x1_, y1_)])
+            m_ = (dd <= ht_ + cell * 0.5).reshape(CX.shape)
+            WT = np.where(m_, np.maximum(WT, zt_), WT)
+    wall = WT > -1e8
+    zt = np.where(wall, np.maximum(zt, WT + 64.0), zt)
+    wallonly = wall & ~no
+    no = no | wallonly
+    # (integration) a walk-on surface in the cell (the naga causeway deck through the B court's east gopura) lifts the start with it:
+    # over the deck the box started 6 u over the paving (check_play 9 "NONAV over surface")
+    zfl = zhi.copy()
+    for (sx0, sy0, sx1, sy1, szt) in (sites or {}).get('surfaces', []):
+        ms_ = (CX + cell / 2 > sx0) & (CX - cell / 2 < sx1) & (CY + cell / 2 > sy0) & (CY - cell / 2 < sy1)
+        zfl = np.where(ms_, np.maximum(zfl, szt), zfl)
+    z0c = np.where(wallonly, zfl + 96.0, z0c)
     # over the tunnels: the box starts above the roof (or the cell stays open where the roof is within 40 u of the ground / cut open)
     tun = np.zeros(no.shape, bool)
     for (i, j), roof in tunnel_roof(cell).items():
@@ -397,8 +419,8 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
     for i in range(nx):
         for j in range(ny):
             if not no[i, j] or done[i, j]: continue
-            kind = (wateronly[i, j], tun[i, j])
-            same = lambda a, b: no[a, b] & ~done[a, b] & (wateronly[a, b] == kind[0]) & (tun[a, b] == kind[1])
+            kind = (wateronly[i, j], tun[i, j], wallonly[i, j])
+            same = lambda a, b: no[a, b] & ~done[a, b] & (wateronly[a, b] == kind[0]) & (tun[a, b] == kind[1]) & (wallonly[a, b] == kind[2])
             j1 = j
             while j1 + 1 < ny and same(i, j1 + 1) and j1 + 1 - j < 15 and not kind[1]: j1 += 1
             i1 = i
