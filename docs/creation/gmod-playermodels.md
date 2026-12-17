@@ -276,6 +276,10 @@ Its fix clears the flags (hair and skirts go rigid); it has found no setup that 
 - **Pre-shadow builds (to 15 Dec): none.** The 1 Dec check of every compiled model and hat found no cloth bones and no bound morphs.
 - **Shadow builds with jiggle (16 Dec on): at risk.** Every `JiggleBone` compiles to a cloth bone. 18 Dec check of the 3,006 compiled
   models: 1,157 have cloth bones, 1,116 of them two or more (up to 192); 1,808 have none.
+- **Reproduced here (18 Dec 2026, `slime-mg-gm/tests/cloth_crash.py`):** 15 of our shadow builds with 2 to 192 cloth bones on 20 bots
+  (a quarter in stock agents), every bot's model changed at once every 11 s with a round restart every third cycle, skink52's client
+  connected: the client crashed at cycle 37 (about 740 model changes) with `0xC0000005` in `client.dll` reading address 0, at
+  `mov rdx, [rax]` then a virtual call: the instruction cs2-cloth-fix's dump shows. Not every run is quick: their pack fell on cycles 2-4.
 - **Third-party CS2 models do too.** NOZB's GameBanana Santa (mod 475639), which players linked to game crashes on spawn, has two
   (`jiggle_hvost`, `jiggle_hvost2`, its hat tail).
 
