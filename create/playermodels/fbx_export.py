@@ -99,6 +99,47 @@ def node_images(mat):
     return out
 
 
+def stand_in_arms(arm):
+    """Some rigs leave the standard arm bones without skin and drive the visible arms with custom chains laid over them (Fortnite
+    General Grievous: dyn_L_customFrontArm_upperarm / _BackArm_ on upperarm_l, ...). An unmapped bone named <side>_..<part> that
+    sits within 2 in of the standard bone of that side and part hands its skin weights to it, so CS2's arms move the mesh."""
+    part = {'clavicle': 'clavicle', 'upperarm': 'upperarm', 'lowerarm': 'lowerarm', 'forearm': 'lowerarm', 'wrist': 'hand', 'hand': 'hand'}
+    std = {}
+    for b in arm.data.bones:
+        sr = side_rest(b.name)
+        if sr and sr[1] in part and part[sr[1]] == sr[1]: std[(sr[0], sr[1])] = b
+    moves = {}
+    for b in arm.data.bones:
+        if side_rest(b.name): continue
+        m = re.search(r'(?i)(?:^|_)([LR])_.*?(clavicle|upperarm|lowerarm|forearm|wrist|hand)$', b.name)
+        if not m: continue
+        tgt = std.get((m.group(1).upper(), part[m.group(2).lower()]))
+        if tgt and (b.head_local - tgt.head_local).length * INCH < 2.0: moves[b.name] = tgt.name
+    if not moves: return
+    n = 0
+    for o in bpy.data.objects:
+        if o.type != 'MESH': continue
+        for src, dst in moves.items():
+            g = o.vertex_groups.get(src)
+            if not g: continue
+            d = o.vertex_groups.get(dst) or o.vertex_groups.new(name=dst)
+            for v in o.data.vertices:
+                for e in v.groups:
+                    if e.group == g.index and e.weight > 0:
+                        d.add([v.index], e.weight, 'ADD'); n += 1
+            o.vertex_groups.remove(g)
+    # their children (claw fingers, wires) now hang from the standard bone, so they move with the arm rather than the custom chain's root
+    bpy.context.view_layer.objects.active = arm
+    for o in bpy.context.view_layer.objects: o.select_set(o is arm)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones; k = 0
+    for src, dst in moves.items():
+        for c in [c for c in eb[src].children if c.name not in moves]:
+            c.use_connect = False; c.parent = eb[dst]; k += 1
+    bpy.ops.object.mode_set(mode='OBJECT')
+    print('  stand-in arm bones: %s (%d weights moved, %d children re-parented)' % (', '.join('%s -> %s' % kv for kv in sorted(moves.items())), n, k))
+
+
 def fold(arm, rx, how='backdown', scale=1.0):
     """swing every chain of bones matching rx (from its first matching bone) to point back and down, keeping a little of its
     sideways spread; children follow. Front is found from the feet (toe - foot), else -Y (glTF imports face -Y)."""
@@ -254,6 +295,7 @@ def main():
     elif gltf: bpy.ops.import_scene.gltf(filepath=src)
     else: bpy.ops.import_scene.fbx(filepath=src)
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    stand_in_arms(arm)
     meshes = []
     for o in bpy.data.objects:
         if o.type != 'MESH' or not len(o.data.vertices): continue
