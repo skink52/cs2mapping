@@ -507,6 +507,36 @@ before = the conversion without the cover): head area change at most -7% (Shrek 
 Shrek's side head area 147 -> 59 u²), arms at most -22% (Peter rifle idle side), legs at most -15% (Shrek crouching front), the soldier's legs -7 to -14%
 (earlier draft -24%). Torso areas grow 30-200%, as meant. hitview, share of the visible body outside every capsule in the rifle idle:
 Shrek 39 -> 38%, soldier 18 -> 14%, Peter 49 -> 48%. Not yet seen in game.
+**Hit cover, second pass (17 Dec 2026, after skink52's in-game test).** Three changes, all defaults, applied to the whole library
+(`fit_hitboxes.py --cover --force --compile`):
+- **Always 80%, then an air bound.** skink52 first asked for 80% always (guard off: `PM_HIT_GUARD=1` puts it back; caps raised to
+  radius x2.5 / length x1.8). In game the grown boxes stood well out of the back (Scott) and rose above the shoulders (Baymax: the
+  chest box took his head's hits). Now a grown capsule may reach at most `HIT_COVER_AIR` (1.5 u, scaled with the head height) out of
+  the body, or as far as the fitted one did (`hitboxes.BodyField`: the whole mesh as a solid grid with each cell's distance outside it,
+  99th percentile over the capsule's cells), and the torso capsules may take at most `HIT_COVER_HEAD_TAKE` (5%) more of the head's
+  volume. The slide is a grid (front / back and up / down, 1 u steps). It aims for `HIT_COVER_AIM` 95% (`PM_HIT_AIM`); where that
+  bound leaves a region under the 80% floor, the bound loosens x1.5, x2, x3 until the floor is reached (report `air_loosened`).
+  Batch 17: 55 of 498 needed loosening, 6 stay under 80% (the head take holds them: Baymax, Scott, Killer Bean, Lays, Halo 3 Elite,
+  Warhammer). Seen in game (20 models): "hitboxes are looking good".
+- **Hit boxes on CS2's own joints (`gmod2cs2.rehome_hitboxes`).** With `sv_showhitregistration 1` the server's boxes on the `gm_`
+  joints sat off the visible body (leaning back; leg shots drew blood client-side but never registered on the server) while a stock
+  agent's were exact: the server doesn't pose the constraint-driven `gm_` joints as the client does (the 16 Dec note above, read with
+  `sv_showplayerhitboxes`, was wrong; that command draws nothing on a dedicated server). Each capsule now hangs off a CS2 joint, which
+  the server animates as for any agent. Carried rigidly by its own joint, a box drifts off a differently proportioned body as the joint
+  turns (Gru's and Oogie Boogie's limb boxes swung out in front: the shoulder's offset from a stock agent's turned with the arm). So each
+  capsule takes the joint (its own, its parent or its grandparent) and offset that keep its ends nearest the visible body (the shadow
+  rig emulated: gm_pelvis off CS2's pelvis, each gm_ joint with its CS2 joint's turn at the model's own offsets) over CS2's poses
+  (`hitboxes.all_poses`: rifle idle, crouch walk, in air, look up / down, the run loop) and the bind pose, least squares, least RMS
+  miss. Miss on a normal body about 2 u; Gru and Oogie Boogie 4-5 u torso and legs, 7-10 u arms (up to about 22 u in the extreme aim
+  poses): CS2 poses a stock-proportioned skeleton and the server can only hang boxes on that. The vmdl gets a `// hitbox_home:`
+  header line ({capsule: [gm_ parent, point0, point1, RMS miss, worst miss]}); `fit_hitboxes --cover` puts the capsules back on their
+  gm_ joints from it, covers, and rehomes again. `PM_HIT_HOME=gm` keeps them on the gm_ joints. Seen in game: "they look good".
+- `fit_hitboxes.py` reads FBX / GLB items (the League of Legends champions) from their prepared `fbx/<slug>/<slug>.npz`.
+
+In-game hitbox checks: a local dedicated server, `sv_cheats 1`, `sv_showhitregistration 1` (the server's boxes, dark blue, drawn on
+the player you hit), `mp_friendlyfire 1` with `ff_damage_reduction_bullets 1` and `mp_teammates_are_enemies 1`, `bot_stop 1`, and
+`log on` + `mp_logdetail 3` (each hit with its damage and hit group in the server log). Restart the client after the models change.
+
 League of Legends exports are drawn two-sided (`fbxprep.py`: `$nocull` on every `lol_` material): League draws both sides of its
 single-sheet fur and spikes, CS2 showed them see-through from behind (Volibear, skink52 16 Dec 2026).
 

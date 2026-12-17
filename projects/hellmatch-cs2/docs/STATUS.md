@@ -2,7 +2,7 @@
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: v0.2.3, 64 players (HUD layout copies fdm_hud..fdm_hud5 via `create/hud_copies.py`, renderer and input savings): a full or bot-filled server, whole HUD on every player, no hitching.
 
-Repo: https://github.com/skink52/hellmatch-cs2 (renamed from freedm-cs2 by Zach 17 Oct; source only). Build: `FREEDOOM_DIR=/path/to/freedoom sh tools/build_all.sh`
+Repo: https://github.com/skink52/cs2mapping/tree/main/projects/hellmatch-cs2 (old repo skink52/hellmatch-cs2 deleted Dec 2026; renamed from freedm-cs2 by skink52 17 Oct; source only). Build: `FREEDOOM_DIR=/path/to/freedoom sh tools/build_all.sh`
 rebuilds the addon into out/addon (FREEDOOM_DIR not needed when the freedoom checkout is inside the repo).
 Always rebuild the map from Zach's latest Hammer save: `FDM_CURRENT_VMAP=<his mg_hellmatch.vmap>` keeps his edits.
 Renamed 17 Oct 09:05: public name Hellmatch, map mg_hellmatch (tools/names.py). Internal names stay: addon folder
@@ -696,5 +696,5 @@ Noticed, not changed:
 Uploaded as game type Custom, map mg_hellmatch. Description (updated 16 Oct) includes the full Freedoom BSD licence —
 it has to, because the Workshop upload carries the compiled game folder, not the licence text files in the content
 folder (the build now also copies the licence and credits into out/game). Source repo link:
-https://github.com/skink52/hellmatch-cs2 (was freedm-cs2). Workshop title "Hellmatch CS2" (was "FreeDM Arena CS2"). Description: docs/WORKSHOP_DESCRIPTION.txt.
+https://github.com/skink52/cs2mapping/tree/main/projects/hellmatch-cs2 (was skink52/hellmatch-cs2, before that freedm-cs2). Workshop title "Hellmatch CS2" (was "FreeDM Arena CS2"). Description: docs/WORKSHOP_DESCRIPTION.txt.
 Preview images: dist/workshop_*.jpg (tools/workshop_art.py).
