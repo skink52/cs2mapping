@@ -55,10 +55,12 @@ def unchosen(cat, p, dry):
     out = p.get('out') or ''
     addons = [out, out.replace(os.sep + 'content' + os.sep, os.sep + 'game' + os.sep)]
     freed = 0
+    import glob                                   # a picture an older BATCH<n>.md still links to stays (its link would break)
+    linked = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(HERE, 'BATCH*.md')))
     for slug in gone:
         targets = [os.path.join(a, *sub) for a in addons for sub in (('models', 'player', 'gmod', slug), ('materials', 'models', 'player', 'gmod', slug))]
         targets += [os.path.join(p['work'], 'reports', slug + x) for x in ('.json', '_compile.log')]
-        targets += [os.path.join(HERE, 'img', slug + x) for x in ('.jpg', '.gif')] + [os.path.join(HERE, 'img', 'poses', slug + '.jpg')]
+        targets += [os.path.join(HERE, 'img', *r.split('/')) for r in (slug + '.jpg', slug + '.gif', 'poses/' + slug + '.jpg') if 'img/' + r not in linked]
         for t in targets:
             if not os.path.exists(t) or not t.rstrip(os.sep).endswith((slug, slug + '.json', slug + '_compile.log', slug + '.jpg', slug + '.gif')): continue
             n = size(t); freed += n
