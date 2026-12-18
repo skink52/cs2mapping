@@ -295,9 +295,24 @@ of the 183 stock agent and character models in pak01 had a cloth bone and none h
   all compile to Cloth-flagged bones (only the FeModel's jiggle flags change); the other motion nodes are cloth too (ClothChain, ClothNode
   and the rest) or purely kinematic (AnimConstraint Aim, Orient, Point, Parent, Twist, TiltTwist: follow, no spring). AnimGraph1 has a
   jiggle node, but player models run AnimGraph2 (`worldmodel.vnmgraph`), which has none. An empty JiggleBoneList is the only way to 0 cloth bones.
-- **Candidates being tested** (trial builds, not in the release): one jiggle bone per model on its main tail or hair chain root
-  (`PM_JIGGLE_MAX=1`; the rest of the chain follows as one stiff piece); and every jiggle bone given a ragdoll physics part, so the
-  lookup finds a real part (compiles: cloth bones stay cloth but join the ragdoll; no joints yet, so they'd fall loose on death).
+- **Targeted tests (18 Dec 2026 afternoon, `cloth_crash.py --mode deadswap|respawnswap`, 20 bots, one client):** the crash comes
+  from a model change while a pawn's death ragdoll still exists. Each crash had the same client.dll fault.
+
+  | Run | What happens | Result |
+  |---|---|---|
+  | deadswap, shipped jiggle | bots die in stock agents, their dead pawns get jiggle models | crash at cycle 2 |
+  | deadswap reverse | die in a jiggle model, dead pawn gets stock, a jiggle model again about 3 s after the round restart | crash at cycle 17 |
+  | deadswap, JB's Christmas models | Jack Frost (1 cloth bone), Santa Girl (7), Grinch (2) | crash at cycle 2 |
+  | deadswap, `PM_JIGGLE_MAX=1` | one jiggle bone per model | crash at cycle 2: a single cloth bone is not safe |
+  | deadswap, `PM_JIGGLE=0` | no cloth bones | 30 cycles clean |
+  | respawnswap | die in stock, jiggle model 0.1 s after respawn (SlimeMG's own path) | 40 cycles clean (about 800 swaps) |
+  | respawnswap with SlimeMG `CrossDeathGuard` 1.5 s | the same, model held back until 1.5 s after spawn | 40 cycles clean |
+
+  So: only 0 cloth bones is safe in every case. A server that never sets a model on a dead pawn, and sets it at spawn, avoided the
+  crash here, but the reverse run shows a stale ragdoll can still catch a later change on a living pawn. Ragdoll parts on jiggle bones
+  (make_jigphys) were not run: the table that overflows is built from the model the pawn died in, so they can't help when it died in
+  stock. The server's ragdoll flags (`m_bClientSideRagdoll`, `m_bRagdollClientSide`) don't change around deaths, so a plugin can't see
+  when the client's ragdoll is gone.
 - **Christmas models without jiggle (18 Dec 2026):** Jack Frost (`snowman2`, 1 cloth bone), Santa Girl (`natalie`, 7) and The Grinch
   (`grinch_red`, 2), shop models on another server, rebuilt with `PM_JIGGLE=0` (0 cloth bones, same paths): slime-mg-models release
   `christmas-nojiggle-2026-12-18`.
