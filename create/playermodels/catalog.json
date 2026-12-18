@@ -80768,14 +80768,15 @@
    "id": 3492740575,
    "title": "[DBD FNAF] Dead by Daylight The Animatronics PMs",
    "author": "Ink Retired Man",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "animatronicendo_2",
    "mdl": "models/ink_man/deadbydaylight/animatronicendo.mdl",
    "name": "[DBD FNAF] Dead by Daylight The Animatronics PMs: DBD_AnimatronicEndo",
    "subscribers": 19529,
-   "fun": true
+   "fun": true,
+   "note": "dropped in review 19 Dec 2026: tiny, pieces float below it"
   },
   {
    "id": 3492740575,
@@ -80941,7 +80942,7 @@
    "id": 3535404833,
    "title": "(FNaF) Secret of the Mimic Playermodel Pack Part 3",
    "author": "Glamrock",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "mimic5_playermodel",
@@ -80978,7 +80979,8 @@
     "mimic8_playermodel",
     "mimic9_playermodel",
     "mimic10_playermodel"
-   ]
+   ],
+   "note": "dropped in review 19 Dec 2026: foot piece floats above the head (rig fault)"
   },
   {
    "id": 3535404833,
@@ -81231,7 +81233,7 @@
    "id": 3535404833,
    "title": "(FNaF) Secret of the Mimic Playermodel Pack Part 3",
    "author": "Glamrock",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "mimic8_playermodel",
@@ -81268,7 +81270,8 @@
     "mimic1_playermodel",
     "mimic9_playermodel",
     "mimic10_playermodel"
-   ]
+   ],
+   "note": "dropped in review 19 Dec 2026: box head comes off the body"
   },
   {
    "id": 3535404833,
@@ -109603,14 +109606,15 @@
    "id": 2252304893,
    "title": "Genshin Impact Character Pack - PMs and NPCs",
    "author": "8sianDude",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "genshin_impact_scaramouc",
    "mdl": "models/player/genshin_impact_scaramouche.mdl",
    "name": "Genshin Impact Character Pack - PMs and NPCs: Genshin Impact Scaramouche",
    "subscribers": 225635,
-   "fun": true
+   "fun": true,
+   "note": "dropped in review 19 Dec 2026: veil panels stretched out flat"
   },
   {
    "id": 2252304893,
@@ -112190,14 +112194,15 @@
    "id": 2944584634,
    "title": "One Piece - Ultimate Pack PM",
    "author": "Falko",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "rebecca_e001",
    "mdl": "models/falko_op/humans/rebecca_e001.mdl",
    "name": "One Piece - Ultimate Pack PM: Rebecca [Falko]",
    "subscribers": 41717,
-   "fun": true
+   "fun": true,
+   "note": "dropped in review 19 Dec 2026: content rule: teenage character in a revealing outfit"
   },
   {
    "id": 2944584634,
@@ -117353,7 +117358,7 @@
    "id": 1811940956,
    "title": "Fortnite Playermodels(260 Models)",
    "author": "CandyApple",
-   "chosen": true,
+   "chosen": false,
    "batch": 21,
    "looked_at": "backfill",
    "slug": "leviathan_2",
@@ -117363,7 +117368,8 @@
    "fun": false,
    "possible_dupes": [
     "leviathan"
-   ]
+   ],
+   "note": "dropped in review 19 Dec 2026: glass helmet renders solid black"
   },
   {
    "id": 1811940956,
