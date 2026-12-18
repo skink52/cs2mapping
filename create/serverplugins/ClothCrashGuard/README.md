@@ -14,6 +14,9 @@ client.dll analysis and in-game tests on a local CS2 dedicated server. **Read "S
 - Full parameters and every result: [TESTING.md](TESTING.md). Not tested: infecting a living player (zombie modes), re-skinning an
   existing prop_ragdoll, other CS2 builds, many clients at once.
 
+**Files:** this README (case report, fix, integration), [TESTING.md](TESTING.md) (test setups, results, open questions with a test
+for each), [analysis/](analysis/README.md) (crash dump reader, fault finder for new CS2 builds, what the client code does).
+
 **Use:** load the guard (or build its rule into your own model plugin: "Building it into your own plugin"), and prefer models
 without jiggle where you can. Licence: see the end of this file.
 
@@ -38,14 +41,14 @@ bone-to-part table was built from **the model the pawn died in**. The client ind
 without checking its length and only rejects negative values. When the new model's cloth bones sit past the end of the old table,
 it reads garbage, gets no part back, and dereferences NULL.
 
-Static analysis of client.dll (16 Dec 2026 build) and the crash dumps:
+Static analysis of client.dll (16 Dec 2026 build) and the crash dumps (method, stack and tools: [analysis/README.md](analysis/README.md)):
 - The call chain is `CSkeletonInstance::PostDataUpdate` → model-changed branch → cloth setup → bone setup with mask 8 (cloth bones
   only) → per-bone loop. The fault is at `0xa98ea7` (`mov rdx,[rax]; call [rdx+30]`).
 - The cloth setup only runs when the model changes on an entity that already exists, never when an entity is created.
 - The ragdoll looked up is the pawn's own: a field next to `m_bBuiltRagdoll` / `m_RagdollPose`, class `CPhysicsRagdoll` in
   vphysics2.dll. When it is NULL (pawn alive, no ragdoll) the loop takes the normal path and nothing crashes.
-- (Inferred from the dump, not proven: heap memory isn't in a minidump.) In our first dump the loop was at bone 87 of a 372-bone model. A stock agent has 86 bones (0-85), so bone 87 is past the end of a
-  table built from a stock agent. The value read was 0x3F800000 (the float 1.0), not a part index.
+- (Inferred from the dump, not proven: heap memory isn't in a minidump.) In our first dump the loop was at bone 87 of a 372-bone model. Stock agents have 86 to 94 bones, so bone 87 is past the end of a table built from an 86- or 87-bone agent.
+  The value read was 0x3F800000 (the float 1.0), not a part index.
 - A new model does not rebuild an existing ragdoll, and the client destroys the pawn's ragdoll when it handles the respawn.
 
 The same crash was reported by github.com/madheffer/cs2-cloth-fix (Aug 2026, same instruction). They list spawns, respawns and
@@ -73,7 +76,7 @@ fault (`client.dll+0xa98ea7`).
 | deadswap | bots put in stock agents, killed (respawn off), **dead pawns given jiggle models**, round restart | crash at cycle 2 |
 | deadswap reverse | die in a jiggle model, dead pawn given stock, a jiggle model again ~3 s after the restart | crash at cycle 17 (see below) |
 | deadswap, Christmas models | Jack Frost (1 cloth bone), Santa Girl (7), Grinch (2) | crash at cycle 2 |
-| deadswap, 1 jiggle bone per model | the 15 rebuilt with only one jiggle bone each | crash at cycle 2 |
+| deadswap, 1 jiggle bone per model | the 15 rebuilt with at most one jiggle bone each (sparkle ended up with 0) | crash at cycle 2 |
 | deadswap, no jiggle | the 15 rebuilt with 0 cloth bones | 30 cycles clean |
 | respawnswap | die in stock, respawn, model set 0.1 s after the spawn (alive) | 40 cycles clean (~800 changes) |
 
@@ -91,7 +94,7 @@ A small standalone CounterStrikeSharp plugin. It hooks the server's `CBaseModelE
 `agents/models/tm_phoenix/...` and `ctm_sas/...` during respawns (18 Dec 2026). For a **player pawn** that is
 **dead** (between `player_death` and `player_spawn`, or `LifeState` not alive), or that spawned less than `SpawnGraceSeconds` ago, the
 call is **held**: the original SetModel is skipped and the requested model is remembered (the last request wins). When the pawn is
-alive and the grace is over, the held model is set. Every other entity passes straight through, and so does any change on a living pawn.
+alive and the grace is over, the held model is set. Every other entity passes straight through, and so does any change on a living pawn whose spawn grace is over.
 
 What players see: the corpse keeps the model it died in. A model requested while dead is set when the pawn is alive again, unless
 something sets another model in between (the last request wins; a team change while dead clears it, so a model picked for the old team
@@ -101,11 +104,11 @@ doesn't follow the player). As in vanilla CS2, plugins should (re)apply custom m
 0. Requires CounterStrikeSharp 1.0.379 or newer (.NET 10 runtime). With an older CSS, update CSS or rebuild against your version.
 1. Copy `ClothCrashGuard.dll` to `addons/counterstrikesharp/plugins/ClothCrashGuard/` (build from source: `dotnet build -c Release`,
    .NET SDK matching your CSS; it references `CounterStrikeSharp.API` 1.0.379 at compile time only).
-2. Restart the server, or `css_plugins load ClothCrashGuard`. The log says `ClothCrashGuard 1.0.1 loaded (enabled true, spawn grace 0.1 s)`.
+2. Restart the server, or `css_plugins load ClothCrashGuard`. The log says `ClothCrashGuard 1.0.1 loaded (enabled True, spawn grace 0.1 s)`.
 3. Config (created on first load): `addons/counterstrikesharp/configs/plugins/ClothCrashGuard/ClothCrashGuard.json`
    - `Enabled` (true)
    - `SpawnGraceSeconds` (0.1): changes in the first 0.1 s after a spawn are held to the end of it. 0 = only dead pawns are held.
-     A precaution, not a measured threshold: see Status for the spawn-tick test.
+     A precaution, not a measured threshold: a model set in the same tick as `player_spawn` ran clean unguarded (TESTING.md, G_tick0).
    - `LogEach` (false): a log line per held/applied change.
 4. Server console: `clothguard_status` (counters: held_dead, held_grace, applied, dropped), `clothguard_enable 0|1`,
    `clothguard_grace <s>`, `clothguard_log 0|1`. These are server-console only.
@@ -134,8 +137,8 @@ doesn't follow the player). As in vanilla CS2, plugins should (re)apply custom m
 The plugin is meant as a reference: most servers will fold the rule into their own model code. What has to be kept:
 1. **Never let a model change reach a dead player pawn.** Track death per pawn (`player_death`, Pre) and spawn (`player_spawn`); also
    check `pawn.LifeState == LIFE_ALIVE` at the moment of the call. While dead, remember the requested model instead of setting it.
-2. **Apply after the respawn, a little later than the spawn itself.** Tested clean: 0.1 s after `player_spawn`. Same-tick results
-   are in Status.
+2. **Apply after the respawn, a little later than the spawn itself.** Tested clean: 0.1 s after `player_spawn`. Same tick as `player_spawn`:
+   also clean, guarded and unguarded (TESTING.md, G_tick0 / G_tick0g).
 3. **Cover every caller.** Your own `SetModel` calls are easy; other plugins and CS2 itself are only covered by hooking
    `VirtualFunctions.SetModelFunc` (Pre, return `HookResult.Handled` to skip the call). If you control every model change on the
    server, a single "SetModelSafe(pawn, path)" helper used everywhere does the same job without a hook.
@@ -163,6 +166,7 @@ and delete `addons/counterstrikesharp/plugins/ClothCrashGuard/`.
 - Update CSS first (its gamedata carries the SetModel signature), then check the log for the `ClothCrashGuard ... loaded` line with no
   hook error, and run the "Verify" steps once.
 - If Valve fixes the client (the unchecked read in the bone loop), the guard is no longer needed. It costs nothing to leave on.
+  To check a new build: `python -I analysis/findfault.py <client.dll>` ([analysis/README.md](analysis/README.md#after-a-cs2-update)).
 
 ### The other fix: models without cloth bones
 Rebuilding a model with no jiggle (0 cloth bones) removes the risk whatever any plugin does: it was clean in every test. The motion is

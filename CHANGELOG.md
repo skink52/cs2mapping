@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-18 [create] `serverplugins/ClothCrashGuard`: handover completed: `analysis/` (crash dump reader `crashdump.py`, `findfault.py` to check a new CS2 build for the unchecked read, the client call chain), open questions each with a test plan, substitute-model requirements for re-running the tests; doc fixes from a consistency review.
 - 2026-12-18 [create] `serverplugins/ClothCrashGuard` (new): CounterStrikeSharp plugin that holds player model changes while the pawn is dead (and for 0.1 s after a spawn), the fix for the cloth-bone client crash; tested on a local server (unguarded dead-pawn changes crash within 2 cycles, guarded 8 runs / 260 cycles clean); case report README and TESTING.md with every test setup and result. Cloth threshold wording in the guide corrected (one cloth bone is enough).
 - 2026-12-18 [create] playermodels: targeted cloth crash tests: a model change on a dead pawn crashes the client at cycle 2 with shipped jiggle, JB's Christmas models and even one jiggle bone; no jiggle 30 cycles clean; SlimeMG's spawn path (with or without its new guard) 40 cycles clean. Only 0 cloth bones is safe everywhere.
 - 2026-12-18 [create] playermodels: Jack Frost, Santa Girl and The Grinch rebuilt without jiggle (0 cloth bones) for the cloth crash, slime-mg-models release `christmas-nojiggle-2026-12-18`.

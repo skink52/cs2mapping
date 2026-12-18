@@ -25,7 +25,9 @@ below are what matters.
 | one | the same 15 rebuilt with one jiggle bone each (`PM_JIGGLE_MAX=1`, on the main tail/hair chain root) | 1 (sparkle 0) |
 | none | the same 15 rebuilt without jiggle (`PM_JIGGLE=0`) | 0 |
 | xmas | a jailbreak server's Christmas shop models: snowman2 (Jack Frost), natalie (Santa Girl), grinch_red (Grinch) | 1, 7, 2 |
-Stock agents (tm_phoenix, ctm_sas, ...): 86 to 94 bones, no cloth bones. Count cloth bones with cs2mapping
+Stock agents (tm_phoenix, ctm_sas, ...): 86 to 94 bones, no cloth bones. **Substitute models** (the test models aren't distributed) need at least one
+cloth bone at a bone index above 94 (the test set had 159 to 378 bones); a cloth bone inside the death model's skeleton may not crash.
+Always run the unguarded control first: if it doesn't crash within about 3 cycles, the models or the rig are wrong, not the fix. Count cloth bones with cs2mapping
 `create/playermodels/clothcheck.py`.
 
 ## Test modes (one cycle each)
@@ -92,8 +94,14 @@ Model specs: `<id>=<path .vmdl_c>` for models already in place (with `--stage`).
 (cycles, crash with cycle and dumps, guard counters). The queue scripts used on 18 Dec are summarised above; each run took 5-10
 minutes, and an unguarded deadswap run ends in 1-3 cycles.
 
-## What was not tested
-- Infecting or re-skinning a **living** player who has not died recently (zombie modes): use no-jiggle zombie models.
-- Changing the model of an existing `prop_ragdoll` (plugin corpses).
-- Other CS2 builds: the client fault offset and the CSS gamedata signature are for 16 Dec 2026.
-- Many real clients at once (one client here; the crash is per client, so more clients only raise the odds).
+## Open questions, with a test for each
+Same rig and counting as above; a run "passes" at 30 cycles with no client crash. Run each unguarded first: if it doesn't crash
+unguarded, the case is safe anyway and the guard question doesn't arise.
+
+| Question | Test | If it crashes |
+|---|---|---|
+| Does a model change on a **living** player who has not died crash (zombie infection, a model swap mid-round)? | respawn off; bots alive in stock agents for 10 s (no deaths: `bot_dont_shoot 1`); change every bot to a jiggle model; 5 s; back to stock; repeat | the guard does not cover this (the pawn is alive). Use no-jiggle models for infection, or hold the change until after a respawn |
+| Does it crash for a living player who **died earlier that round and was revived** (respawn on, change a few seconds after spawn)? | respawn on; `bot_kill`; change each bot to a jiggle model 2 s, then 0.5 s, after its `player_spawn` | raise `SpawnGraceSeconds` above the delay that crashes |
+| Does re-skinning a `prop_ragdoll` (a plugin-made corpse) crash? | spawn `prop_ragdoll` with a stock agent model; `SetModel` it to a jiggle model; repeat on 20 corpses | the guard only covers player pawns: extend its check to `prop_ragdoll` |
+| Many clients | 10+ real clients through the deadswap test, guard on | report it: no single-client case is known that crashes guarded |
+| A new CS2 or CounterStrikeSharp build | `analysis/findfault.py`, then one unguarded and one guarded deadswap run | see analysis/README.md "After a CS2 update" |
