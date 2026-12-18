@@ -65,7 +65,7 @@ def anchors_of(path: Path) -> set[str]:
             n = seen.get(s, 0)
             seen[s] = n + 1
             out.add(s if n == 0 else f'{s}-{n}')
-        for a in re.findall(r'<a\s+(?:name|id)="([^"]+)"', line):
+        for a in re.findall(r'<[a-z][a-z0-9]*\s+(?:[^>]*\s)?(?:name|id)="([^"]+)"', line):   # <a name>, <h2 id> etc. (GitHub resolves them)
             out.add(a.lower())
     return out
 
