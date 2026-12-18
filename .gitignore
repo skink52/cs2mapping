@@ -47,3 +47,7 @@ docs/reference/disk_cleanup_*.txt
 # this PC's settings (python cs2mapping.py init) and the Python environment setup.bat / setup.sh make
 cs2mapping.toml
 .venv/
+
+# Per-project build/test logs and generated arrays
+projects/*/logs/
+projects/monsoon-cs2/tools/*.npy
