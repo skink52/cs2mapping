@@ -84,9 +84,9 @@ Guard counters at the end: held_dead 6,325, held_grace 5,475, applied 4,539, dro
 Evening, ClothCrashGuard 1.0.1 (after an independent code review; G2_ runs; `bot_dont_shoot 1` so bots only die by `bot_kill`):
 | Run | Set | Mode | Guard | Cycles | Result |
 |---|---|---|---|---|---|
-| G2_cause | full | deadswap | on | 25 | clean (`clothguard_log 1`: CS2's own spawn agent model is held too) |
+| G2_cause | full | deadswap | on | 25 | clean, not counted (stale client); its log is still valid: CS2's own spawn agent model is held too (server side) |
 | G2_revoff | full | deadswap --reverse | off | 25 | clean, **not valid** (stale client, see "Client must start after the copy"); redone as O3_revoff |
-| G2_revon | full | deadswap --reverse | on | 25 | clean |
+| G2_revon | full | deadswap --reverse | on | 25 | clean, not counted (stale client) |
 O3_revoff (below) matters: with no natural deaths the reverse sequence (die in a jiggle model, dead pawn to stock, jiggle model on the living
 bot after the restart) did **not** crash without the guard. The morning reverse crash most likely came from bots killed by other bots
 in the alive window, i.e. a dead-pawn change again. Every crash seen fits the one rule: a model set while the pawn is dead.

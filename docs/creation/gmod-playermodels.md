@@ -314,7 +314,7 @@ of the 183 stock agent and character models in pak01 had a cloth bone and none h
   stock. The server's ragdoll flags (`m_bClientSideRagdoll`, `m_bRagdollClientSide`) don't change around deaths, so a plugin can't see
   when the client's ragdoll is gone.
 - **Server-side fix (18 Dec 2026): [ClothCrashGuard](../../create/serverplugins/ClothCrashGuard/README.md)**, a CounterStrikeSharp
-  plugin that holds model changes on dead players until they respawn. With it every test ran clean (8 runs, 260 cycles); case report,
+  plugin that holds model changes on dead players until they respawn. With it every test ran clean (6 runs, 210 cycles); case report,
   test setups and results in its README and [TESTING.md](../../create/serverplugins/ClothCrashGuard/TESTING.md).
 - **Christmas models without jiggle (18 Dec 2026):** Jack Frost (`snowman2`, 1 cloth bone), Santa Girl (`natalie`, 7) and The Grinch
   (`grinch_red`, 2), shop models on another server, rebuilt with `PM_JIGGLE=0` (0 cloth bones, same paths): slime-mg-models release

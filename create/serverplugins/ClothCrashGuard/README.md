@@ -8,7 +8,7 @@ client.dll analysis and in-game tests on a local CS2 dedicated server. **Read "S
 **Tested and working on the 16 Dec 2026 CS2 build (CounterStrikeSharp 1.0.379), on one local server with one real client.**
 - The crash is reproducible on demand: a model with cloth (jiggle) bones set on a **dead** player crashed the client within 2 cycles
   in every unguarded run of that test (4 of 4), including models with a single jiggle bone.
-- With ClothCrashGuard loaded, every test ran clean: 8 runs, 260 cycles, about 8,500 model changes on dead players held, no crash.
+- With ClothCrashGuard loaded, every test ran clean: 6 runs, 210 cycles, about 6,300 model changes on dead players held, no crash.
 - Models without cloth bones were clean in every test, guard or not.
 - The guard also catches CS2's own model changes at spawn (its log shows it holding `agents/models/...` agent models).
 - Full parameters and every result: [TESTING.md](TESTING.md). Also tested clean **without** the guard: model changes on
