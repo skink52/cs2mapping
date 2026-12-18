@@ -11,8 +11,9 @@ client.dll analysis and in-game tests on a local CS2 dedicated server. **Read "S
 - With ClothCrashGuard loaded, every test ran clean: 8 runs, 260 cycles, about 8,500 model changes on dead players held, no crash.
 - Models without cloth bones were clean in every test, guard or not.
 - The guard also catches CS2's own model changes at spawn (its log shows it holding `agents/models/...` agent models).
-- Full parameters and every result: [TESTING.md](TESTING.md). Not tested: infecting a living player (zombie modes), re-skinning an
-  existing prop_ragdoll, other CS2 builds, many clients at once.
+- Full parameters and every result: [TESTING.md](TESTING.md). Also tested clean **without** the guard: model changes on
+  living players who never died (zombie infection), changes 0.5 s and 2 s after a respawn, and re-skinning existing prop_ragdolls.
+  Not tested: other CS2 builds, many clients at once.
 
 **Files:** this README (case report, fix, integration), [TESTING.md](TESTING.md) (test setups, results, open questions with a test
 for each), [analysis/](analysis/README.md) (crash dump reader, fault finder for new CS2 builds, what the client code does).
@@ -53,8 +54,8 @@ Static analysis of client.dll (16 Dec 2026 build) and the crash dumps (method, s
 
 The same crash was reported by github.com/madheffer/cs2-cloth-fix (Aug 2026, same instruction). They list spawns, respawns and
 Zombie:Reborn infection as triggers; their crashing runs killed and revived players every cycle, so death ragdolls were always
-present. **Infecting a living player (a model change with no death) was not tested here**: servers with infection or zombie modes
-should use no-jiggle zombie models as well as the guard. Their fix clears the cloth flags in
+present. Infecting a living player (a model change with no death) was tested here and
+does not crash (40 + 20 cycles, guard off): only the dead are at risk. Their fix clears the cloth flags in
 the model (motion is lost). Valve has not fixed it: the 16 Dec 2026 client still has the unchecked read, and no CS2 update note from
 August to December mentions it.
 
@@ -83,7 +84,7 @@ fault (`client.dll+0xa98ea7`).
 Reading: one cloth bone is enough; a model set on a dead pawn crashes within a couple of cycles; set 0.1 s after a spawn it doesn't.
 The reverse crash can't be pinned to one step: in deadswap respawn is off and the bots keep shooting, so a bot killed in the alive
 window is still dead when the next cycle's "alive" jiggle change reaches it, which is again a dead-pawn change. Repeated with bots
-that don't shoot (no natural deaths), the reverse sequence ran 25 cycles clean without the guard (TESTING.md, G2_revoff). Crash dumps: the cloth
+that don't shoot (no natural deaths), the reverse sequence ran 25 cycles clean without the guard (TESTING.md, O3_revoff). Crash dumps: the cloth
 crash is `c0000005` reading 0 at `client.dll+0xa98ea7` (16 Dec 2026 build); `80000003` breakpoints in tier0.dll from the same
 sessions are something else (they came from the server and from client starts) and are not counted.
 
@@ -127,11 +128,11 @@ doesn't follow the player). As in vanilla CS2, plugins should (re)apply custom m
 - If a `player_death` event is fired for a player who doesn't die ("fake death" items, kill-feed tricks), the guard notices on the
   next frame and stops holding.
 - Prop ragdolls and corpses created by plugins (e.g. TTT bodies: `CreateEntityByName("prop_ragdoll")`, `SetModel`, then
-  `DispatchSpawn`) are fine: a model set before the entity exists on the client never goes through this path. **Changing the model of
-  an existing prop_ragdoll** is not guarded (the guard only touches player pawns) and not tested; by the same mechanism it may crash.
-  Set a body's model before `DispatchSpawn`, never after.
-- Not covered by tests: changing a model on a living pawn long after it respawned, when it had died in a different model and no
-  dead-pawn change happened (the respawn path ran 800 such changes clean; our analysis says the ragdoll is gone by then).
+  `DispatchSpawn`) are fine: a model set before the entity exists on the client never goes through this path. Changing the model of
+  an existing prop_ragdoll is not guarded (the guard only touches player pawns), but tested clean: 600 re-skins, 1 s after spawning,
+  guard off. Setting a body's model before `DispatchSpawn` is still the safer habit.
+- Changing a model on a living pawn after it respawned, when it had died in a different model: clean at 0.1 s, 0.5 s and 2 s after
+  the spawn and in the same tick (guard off); the ragdoll is gone by then.
 
 ### Building it into your own plugin (the expected use)
 The plugin is meant as a reference: most servers will fold the rule into their own model code. What has to be kept:

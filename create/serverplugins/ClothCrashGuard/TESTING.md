@@ -46,6 +46,12 @@ the alive window, so some are already dead when the "alive" change is made (the 
 next spawn; wait 1.5; `bot_kill`; the plugin applies the pending model 0.1 s after `player_spawn` (`spawndelay 0` = inside the
 `player_spawn` handler, the same tick); wait 5 to 6.
 
+**liveswap** (players that never died): bots added after the human joins, frozen and not shooting (`bot_stop 1`,
+`bot_dont_shoot 1`), respawn off, no restarts. Each cycle every bot's living pawn gets a random model from the set (25% stock); wait 5.
+
+**ragswap** (corpses): bots frozen. Each cycle: the last cycle's ragdolls removed; 20 `prop_ragdoll` spawned in a stock agent model
+beside the bots (`CreateEntityByName`, `SetModel`, `DispatchSpawn`); 1 s later each `SetModel` to a jiggle model; wait 5.
+
 Guard settings: `clothguard_enable 0|1`; grace 0.1 s; `clothguard_status` read at the end of each run.
 
 ## Results
@@ -79,11 +85,32 @@ Evening, ClothCrashGuard 1.0.1 (after an independent code review; G2_ runs; `bot
 | Run | Set | Mode | Guard | Cycles | Result |
 |---|---|---|---|---|---|
 | G2_cause | full | deadswap | on | 25 | clean (`clothguard_log 1`: CS2's own spawn agent model is held too) |
-| G2_revoff | full | deadswap --reverse | off | 25 | clean |
+| G2_revoff | full | deadswap --reverse | off | 25 | clean, **not valid** (stale client, see "Client must start after the copy"); redone as O3_revoff |
 | G2_revon | full | deadswap --reverse | on | 25 | clean |
-G2_revoff matters: with no natural deaths the reverse sequence (die in a jiggle model, dead pawn to stock, jiggle model on the living
+O3_revoff (below) matters: with no natural deaths the reverse sequence (die in a jiggle model, dead pawn to stock, jiggle model on the living
 bot after the restart) did **not** crash without the guard. The morning reverse crash most likely came from bots killed by other bots
 in the alive window, i.e. a dead-pawn change again. Every crash seen fits the one rule: a model set while the pawn is dead.
+
+Evening, the open questions (guard **off** in all of them). Each block ends with a control run on the same client process: it
+crashed with the cloth crash, so that client was showing the jiggle models during the clean runs before it.
+| Run | Set | Mode | Cycles | Result |
+|---|---|---|---|---|
+| L_ctrl | full | deadswap (control, before) | 2 | crash |
+| L_live | full | liveswap (never died) | 40 | clean |
+| L_livexmas | xmas | liveswap | 20 | clean |
+| O2_delay2 | full | respawnswap, applied 2 s after `player_spawn` | 20 | clean |
+| O2_delay05 | full | respawnswap, applied 0.5 s after `player_spawn` | 20 | clean |
+| O2_ragswap | full | ragswap (prop_ragdoll re-skinned 1 s after spawning) | 30 | clean (600 re-skins) |
+| O2_ctrl | full | deadswap (control, same client) | 2 | crash (`client.dll+0xa98ea7`) |
+| O3_revoff | full | deadswap --reverse, `bot_dont_shoot 1` | 25 | clean |
+| O3_ctrl | full | deadswap (control, same client) | 2 | crash (`client.dll+0xa98ea7`) |
+L_live and L_livexmas together: 919 jiggle model changes on living bots that had never died, 0 on dead ones (server log). A server
+`80000003` dump (tier0.dll assert) during these runs is not the client crash.
+
+**Client must start after the copy.** A client that was running before the models were copied in (or removed and copied back) may not see them: a
+client like that can show the models as missing (no cloth bones) and every run looks clean. A first try of the O_ runs
+and G2_revoff reused such a client; they were thrown out and redone as O2_/O3_. Copy the models, then (re)start the client, and end
+each block with an unguarded deadswap control on the same client process.
 
 ## Repeating them with slime-mg-gm
 ```
@@ -95,13 +122,10 @@ Model specs: `<id>=<path .vmdl_c>` for models already in place (with `--stage`).
 minutes, and an unguarded deadswap run ends in 1-3 cycles.
 
 ## Open questions, with a test for each
-Same rig and counting as above; a run "passes" at 30 cycles with no client crash. Run each unguarded first: if it doesn't crash
-unguarded, the case is safe anyway and the guard question doesn't arise.
+Answered on 18 Dec 2026 (guard off, all clean, see Results): a model change on a living player who never died (zombie infection,
+mid-round swaps); a change 0.5 s or 2 s after a respawn; re-skinning an existing `prop_ragdoll`. Still open:
 
 | Question | Test | If it crashes |
 |---|---|---|
-| Does a model change on a **living** player who has not died crash (zombie infection, a model swap mid-round)? | respawn off; bots alive in stock agents for 10 s (no deaths: `bot_dont_shoot 1`); change every bot to a jiggle model; 5 s; back to stock; repeat | the guard does not cover this (the pawn is alive). Use no-jiggle models for infection, or hold the change until after a respawn |
-| Does it crash for a living player who **died earlier that round and was revived** (respawn on, change a few seconds after spawn)? | respawn on; `bot_kill`; change each bot to a jiggle model 2 s, then 0.5 s, after its `player_spawn` | raise `SpawnGraceSeconds` above the delay that crashes |
-| Does re-skinning a `prop_ragdoll` (a plugin-made corpse) crash? | spawn `prop_ragdoll` with a stock agent model; `SetModel` it to a jiggle model; repeat on 20 corpses | the guard only covers player pawns: extend its check to `prop_ragdoll` |
 | Many clients | 10+ real clients through the deadswap test, guard on | report it: no single-client case is known that crashes guarded |
 | A new CS2 or CounterStrikeSharp build | `analysis/findfault.py`, then one unguarded and one guarded deadswap run | see analysis/README.md "After a CS2 update" |
