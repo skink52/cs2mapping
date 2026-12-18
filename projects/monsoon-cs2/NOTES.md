@@ -2,7 +2,7 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (18 Dec 2026 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
+## Resume here (18 Dec 2026 pm: overhaul 6 PLANNED in docs/OVERHAUL_6.md, work starts 19 Dec 13:31. Before that, 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
 
 Overhaul 5 (+ overhaul 4, whose own compile was stopped) compiled: deploy 07:0x (`--overwrite-map` for the skybox vmap,
 which the 12 Nov skybox copy tool had put there, so the "edited in Hammer?" hold was a false alarm; backup .vmap.bak_<stamp>).
