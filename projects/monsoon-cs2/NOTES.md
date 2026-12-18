@@ -12,8 +12,7 @@ Assets, banyan copies and the 5 stock_lod wrappers compiled; panorama xml / 435 
 150 compiled, 0 failed, 7 min, vpk 84,009,398 bytes (10:41). The same two "Flat Hull" warnings as mv-1.0.1 (roof clips).
 Next: skink52's Playtest 7 (docs/TESTING_MONSOON.md), which also covers the overhaul 4 Playtest 6 items.
 
-## Earlier: overhaul 5 build
-## Earlier (overhaul 5 fix pass): (18 Dec 2026: overhaul 5 review fix pass, script mv-1.2.1; generated + simulated, NOT compiled, NOT deployed)
+## Earlier: (18 Dec 2026: overhaul 5 review fix pass, script mv-1.2.1; generated + simulated, NOT compiled, NOT deployed)
 
 The 25 review-5 findings were each checked against the code: [docs/OVERHAUL_5.md](docs/OVERHAUL_5.md) "Fix pass" (finding, verdict,
 what was done, how far checked). Nothing was compiled, deployed or committed; mv-1.1 is what is being compiled from the content addon.
