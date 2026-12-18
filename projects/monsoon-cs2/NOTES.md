@@ -2,7 +2,18 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (18 Dec 2026: overhaul 5 review fix pass, script mv-1.2.1; generated + simulated, NOT compiled, NOT deployed)
+## Resume here (18 Dec 2026 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
+
+Overhaul 5 (+ overhaul 4, whose own compile was stopped) compiled: deploy 07:0x (`--overwrite-map` for the skybox vmap,
+which the 12 Nov skybox copy tool had put there, so the "edited in Hammer?" hold was a false alarm; backup .vmap.bak_<stamp>).
+Assets, banyan copies and the 5 stock_lod wrappers compiled; panorama xml / 435 css / js OK. Map final 09:30-10:33:
+2,052 compiled, 0 failed, 63 min, nav 21,733 areas, vpk 225,867,073 bytes. The 3D skybox needs
+`build_maps.ps1 final "mg_monsoon mg_monsoon_3dskybox"` (addon then map; `final mg_monsoon_3dskybox` alone fails "no vmap"):
+150 compiled, 0 failed, 7 min, vpk 84,009,398 bytes (10:41). The same two "Flat Hull" warnings as mv-1.0.1 (roof clips).
+Next: skink52's Playtest 7 (docs/TESTING_MONSOON.md), which also covers the overhaul 4 Playtest 6 items.
+
+## Earlier: overhaul 5 build
+## Earlier (overhaul 5 fix pass): (18 Dec 2026: overhaul 5 review fix pass, script mv-1.2.1; generated + simulated, NOT compiled, NOT deployed)
 
 The 25 review-5 findings were each checked against the code: [docs/OVERHAUL_5.md](docs/OVERHAUL_5.md) "Fix pass" (finding, verdict,
 what was done, how far checked). Nothing was compiled, deployed or committed; mv-1.1 is what is being compiled from the content addon.
