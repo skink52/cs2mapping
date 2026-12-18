@@ -20,7 +20,7 @@ builds can be understood and reproduced. Since 18 Dec 2026 the converter and the
 `PM_ALLOW_DEPRECATED=1` is set, which is for reproducing an old build on purpose, never for a release.
 
 **Before a release, run `clothcheck.py` on the compiled models** and read [Cloth crash](#cloth-crash) below: jiggle chains compile to
-cloth bones, and a model with two or more of them can crash other players' games when it spawns.
+cloth bones, and a model with even one of them can crash other players' games when it is set on a dead player (tested 18 Dec 2026).
 
 ```
 SteamCMD (anonymous)          fetch.py            pick in catalog.json          pipeline.py --compile
@@ -267,7 +267,7 @@ the triangles. `"drop_materials": [names]` in the catalog item leaves it out (Wo
 is SteamCMD patching from files `cleanup.py` deleted: `fetch.py` retries in a clean SteamCMD folder.
 
 <a id="cloth-crash"></a>**Cloth crash** (`clothcheck.py`; 1 Dec 2026, revised 18 Dec 2026): [cs2-cloth-fix](https://github.com/madheffer/cs2-cloth-fix)
-reproduced clients crashing when a model is set (spawn, respawn, infection, round restart) on models with two or more Cloth-flagged bones
+reproduced clients crashing when a model is set (spawn, respawn, infection, round restart) on models with Cloth-flagged bones (their README says two or more; one was enough here, see below)
 (`m_modelSkeleton.m_nFlag` & 8) or a bound mesh morph: an unchecked NULL ragdoll part for a cloth bone in `client.dll`
 (`CSkeletonInstance::PostDataUpdate`). It needs a mixed roster of skeletons, so one model tested alone usually won't crash; mass model changes
 set it off. Matched jiggle entries don't make it safe. Its fix clears the flags (hair and skirts go rigid); it has found no setup that keeps
@@ -313,6 +313,9 @@ of the 183 stock agent and character models in pak01 had a cloth bone and none h
   (make_jigphys) were not run: the table that overflows is built from the model the pawn died in, so they can't help when it died in
   stock. The server's ragdoll flags (`m_bClientSideRagdoll`, `m_bRagdollClientSide`) don't change around deaths, so a plugin can't see
   when the client's ragdoll is gone.
+- **Server-side fix (18 Dec 2026): [ClothCrashGuard](../../create/serverplugins/ClothCrashGuard/README.md)**, a CounterStrikeSharp
+  plugin that holds model changes on dead players until they respawn. With it every test ran clean (8 runs, 260 cycles); case report,
+  test setups and results in its README and [TESTING.md](../../create/serverplugins/ClothCrashGuard/TESTING.md).
 - **Christmas models without jiggle (18 Dec 2026):** Jack Frost (`snowman2`, 1 cloth bone), Santa Girl (`natalie`, 7) and The Grinch
   (`grinch_red`, 2), shop models on another server, rebuilt with `PM_JIGGLE=0` (0 cloth bones, same paths): slime-mg-models release
   `christmas-nojiggle-2026-12-18`.
@@ -648,7 +651,7 @@ crouch, look up, look down and the neck from the side and behind (`CS2VIEW_SITE=
   compiled files moved to an offline backup.
 - **Aim joints don't work for tails.** An `AnimConstraintAim` on a tail joint does nothing without an up input (root_motion, weight 0,
   `up_vector [0,0,1]`, `up_type 2`), and with one it pointed 90 degrees off (Pur's tail to her right). Off (`PM_HAIR_AIM=0`).
-- **Crash risk (18 Dec 2026):** these jiggle bones are cloth bones, and two or more of them can crash other players' clients on spawn:
+- **Crash risk (18 Dec 2026):** these jiggle bones are cloth bones, and even one can crash other players' clients when the model is set on a dead player:
   see [Cloth crash](#cloth-crash).
 - **Jiggle bones do** (`PM_JIGGLE`, on by default): the source chain is kept as `gmJ_` joints under the shadow joint it hangs from,
   each joint with a `JiggleBone` in a `JiggleBoneList` (cloth: the compiled model holds a FeModel). One jiggle on the root swings the

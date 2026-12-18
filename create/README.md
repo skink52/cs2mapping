@@ -92,6 +92,11 @@ The porting side's `tools/vmapedit.py` (also reads the importer's keyvalues2 map
 
 Example: `CS2_ADDON_OUT=out/addon python3 -c "import build_prop, p_sandbag; build_prop.build('sandbags', p_sandbag.spec(0))"`.
 
+## Server plugins (serverplugins/)
+
+CounterStrikeSharp plugins for community servers. Index: [serverplugins/README.md](serverplugins/README.md). `ClothCrashGuard`: stops
+the client crash caused by setting a model with jiggle (cloth) bones on a dead player; case report, test setups and results.
+
 ## Player models from Garry's Mod (playermodels/)
 
 GMod workshop player models (ValveBiped) -> CS2 player models on the stock agent skeleton: SteamCMD download, GMA extract, scan, convert,
