@@ -56,7 +56,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Cannons that fire physics balls made to fire again.
 - Breakable props given back the pieces they break into (and the materials imported models were missing).
 - Vents behind breakable grates given their own light; props the old engine drew solid but CS2 draws see-through fixed.
-- Valve's own compiled materials turned back into editable ones, so a stock material can be copied and tuned (now any compiled-file version, not only the newest).
+- Valve's own compiled materials turned back into editable ones, so a stock material can be copied and tuned (now every KV3 version, not only the newest: unit tested on made-up v4/v5 files; stock files were read in an offline check, not a test).
 - Missing textures rebuilt from CS:GO's own files, water swapped for CS2 water, anything unrecoverable swapped for the closest CS2 texture and flagged.
 - CS2 textures that Valve shipped broken (they show the pink error texture) replaced with the map's original CS:GO version.
 - Ported textures given the surface values of their closest CS2 equivalent (how rough or metallic they are), plus their CS:GO shine and bump maps back, so CS2's lighting treats them as CS:GO did instead of giving everything the same satin sheen.

@@ -23,6 +23,21 @@ def _node_major():
 NODE = _node_major()
 
 
+def _node_zstd():
+    """kv3.mjs reads zstd only when node's own zlib has it (22.15+); Python may have zstd when node does not"""
+    if not NODE:
+        return False
+    try:
+        r = subprocess.run(['node', '-e', "process.exit(typeof require('zlib').zstdDecompressSync==='function'?0:3)"],
+                           capture_output=True, timeout=30)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+NODE_ZSTD = _node_zstd()
+
+
 def _zstd_ok():
     try:
         return kv3bin.zstd_decompress(W.zstd_compress(b'abc' * 10), 30) == b'abc' * 10
@@ -116,7 +131,7 @@ class SameBytesThroughNode(unittest.TestCase):
     def test_node_reads_what_python_reads(self):
         v, _ = F.every_node_type()
         for version in (4, 5):
-            for comp in COMPS:
+            for comp in [c for c in COMPS if c != 2 or NODE_ZSTD]:
                 with self.subTest(version=version, comp=comp):
                     raw = W.dumps_kv3(v, version=version, comp=comp)
                     self.assertEqual(self.decode_js(raw), _jsonable(kv3bin.decode_kv3(raw)[1]))
