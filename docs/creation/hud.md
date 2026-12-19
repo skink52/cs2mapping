@@ -187,6 +187,18 @@ model Panorama's alignment rules.
 - Overview: `resource/overviews/<map>.txt` in the **game** folder: `material`, `pos_x`/`pos_y` = world position of the image's top-left corner,
   `scale` = world units per pixel, `rotate`, `zoom`; `"verticalsections"` for stacked maps. CS2 ignores the `material` value (the image is always
   `panorama/images/overheadmaps/<map>_radar_psd`; [cs2-gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+- **Stacked maps (two images):** `radar.run(m, c, tex=radar.textures_for(c), split_z='auto')` from Python (no CLI flag; stage C/D call it without a split).
+  `'auto'` histograms the standable floor area by face height (16-unit bins) and takes the longest near-empty height gap (at least 64 units) where
+  both sides hold at least 20 % of the floor area and overlap in XY; a single-floor map, a small balcony or floors side by side at different heights
+  give no split, and the output is then the same as without the option. A number (`split_z=-495`) sets the height by hand. Faces with their centre at or
+  above it go on `<map>_radar_psd.png`, the rest on `<map>_lower_radar_psd.png` (same `pos_x`/`pos_y`/`scale`, a `.vtex` each), and the overview gets
+  the key layout of Valve's stacked stock maps (de_nuke, de_vertigo, read with Source 2 Viewer, 20 Dec 2026):
+  - `"verticalsections"` { `"default"` { `AltitudeMax`, `AltitudeMin` = split } `"lower"` { `AltitudeMax` = split, `AltitudeMin` } } (outer bounds at least ±10000);
+  - `bombA_x`/`bombA_y`, `bombB_x`/`bombB_y`, 0..1 of the image from the top-left: centre of each `func_bomb_target` (`bomb_site_designation` 0 = A,
+    1 = B; else a targetname with `site_a`/`site_b`);
+  - `inset_left`/`top`/`right`/`bottom`, 0..1: the empty margin between the floors and the image edge.
+  `sites=True` / `insets=True` add those keys without a split. Unit tested (`tools/tests/test_radar_sections.py`); whether CS2 switches to the lower
+  image on an addon map is **untested** (the stock maps are the only evidence).
 - Fit the region to the ground play space, not the whole terrain (mg_trenchwarfare: aerodromes left off, pos −4300/4700, scale 8.40 for 1024 px).
 - Don't place `cs_minimap_boundary` entities: CS2 then draws its own minimap instead of your image.
 - mg_trenchwarfare's painted radar adds a 16×16 lettered grid (A–P across, 1–16 down) and a `!pos` chat command that prints the player's grid square, to check
