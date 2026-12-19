@@ -144,6 +144,7 @@
   {"path": "docs/reference/jb-box-crashes-2026-11.md", "title": "JB box crashes, 20-24 Nov 2026: what the map side knows, what it changed, and what we need from the box", "kb": 12},
   {"path": "docs/reference/jb-box-test-2026-11-24.md", "title": "Server test, 24 Nov 2026: HUD crash fixes", "kb": 4},
   {"path": "docs/reference/research-backlog-2026-12-19.md", "title": "Research backlog from the 19 Dec 2026 overnight sweep", "kb": 8},
+  {"path": "docs/reference/research-backlog-2026-12-20.md", "title": "Research backlog from the 20 Dec 2026 sweep (round 2)", "kb": 5},
   {"path": "legacy/README.md", "title": "legacy: helpers from the early (manual) ports", "kb": 1},
   {"path": "ports/README.md", "title": "Ports", "kb": 10},
   {"path": "scripts/README.md", "title": "scripts: what runs on the Windows PC", "kb": 5},
