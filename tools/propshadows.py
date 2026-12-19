@@ -8,7 +8,7 @@ mg_damons_headshot 9 and 9.
 Each VMF prop_static is matched to the vmap's by model (extension, case and slashes ignored: .mdl = .vmdl) and origin (within --tol,
 default 1 unit). Where the VMF says 1 and the vmap says 2 the vmap gets 1. A VMF prop with no key (0) leaves the vmap alone. Every
 other disagreement is reported, not changed, as are VMF props with no match and ambiguous matches (several props of one model at one
-spot): those are changed only when every VMF prop at that spot says 1 and every vmap prop there says 2.
+spot): those are changed only when every VMF prop at that spot says 1 and every vmap prop there says 1 or 2 (the 2s become 1).
 
 Stage step / pass `propshadows` (stage_c.py when named, stage_d.py, run_pass.py): opt-in until skink52 has seen one map in game,
 because it changes how many props look. Writes go to <root>/out/<addon>/ like every stage pass.
