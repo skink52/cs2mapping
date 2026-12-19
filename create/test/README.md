@@ -118,7 +118,7 @@ With `models=`, a missing model throws.
   `StartWarmup` restarts the round in warmup; `EndWarmup` ends warmup one tick later and starts the match again (rounds and scores 0: the mock's reading).
 - **Save data**: memory only, unless `save=<file>`. `SetSaveData` past `savemax` throws.
 - **ServerCommand** sets cvars (and starts `mp_restartgame`) at the end of the tick, after the think and `QueueAfterThinks`; a read in the same
-  tick gives the old value. This is inferred, Untested in CS2. `Console.SetConvar` is immediate (patch notes). `cmdnow` restores the old behaviour.
+  tick gives the old value. This is inferred, Untested in CS2. `Console.SetConvar` is immediate (synchronous, reported by patch-note mirrors of the 22 Oct 2026 update). `cmdnow` restores the old behaviour.
 - **Players**: `OnPlayerConnect` → `OnPlayerActivate` → `OnPlayerReset`. A pawn is kept across lives, just as CS2 keeps it.
   `JoinTeam` (and churn swaps) kill the pawn and fire `OnPlayerTeamChanged({ player: pawn, oldTeam })`; the player respawns 1 s later.
   `GetAllPlayerControllers` includes disconnected players; `GetPlayerController(slot)` doesn't.

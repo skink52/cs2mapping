@@ -531,7 +531,7 @@ function setSave(d) {
   const s = String(d), n = Buffer.byteLength(s, 'utf8');
   if (n > SAVEMAX) throw new Error(`SetSaveData: ${n} bytes, over savemax=${SAVEMAX} (sv_workshop_map_save_data_max_filesize_mb; 1 MB reported by patch-note mirrors)`);
   saveCalls++;
-  if (saveTick === tick) { if (++saveInTick === 2 && !saveTwice) saveTwice = time; } else { saveTick = tick; saveInTick = 1; }
+  if (saveTick === tick) { if (++saveInTick === 2 && saveTwice === null) saveTwice = time; } else { saveTick = tick; saveInTick = 1; }
   saveData = s; event('save ' + n + ' bytes');
 }
 let think = null, nextThink = Infinity, connId = 0, timerSeq = 0, asyncPending = false;
