@@ -112,7 +112,7 @@ regeneration. Rules: idempotent (skip an entity whose targetname, or class + mod
 and rewrite the asset references and per-class counts at the end. One-off passes kept as files (Puppet Brawl's `tools/history/` with a README) document what
 was applied.
 
-Checks before handing a map over: `create/check_mesh.py <vmap>` (half-edge validity), `tools/vmap_preview.py <vmap> out.png` (top-down + corners).
+Checks before handing a map over: `create/check_mesh.py <vmap>` (half-edge validity; exit 1 on a bad mesh, `--json` report), `tools/vmap_preview.py <vmap> out.png` (top-down + corners).
 
 ## 3. World layout conventions
 

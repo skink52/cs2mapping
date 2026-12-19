@@ -3,7 +3,7 @@ whose meshes pass create/check_mesh.py, the plan / timing maths, and (where CS2 
 
   python -m unittest discover -s tools/tests -p "test_generators.py" -v
 """
-import math, os, shutil, subprocess, sys, tempfile, unittest
+import math, os, shutil, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
 F.need_create()
@@ -109,8 +109,9 @@ class Written(unittest.TestCase):
         root = tempfile.mkdtemp(prefix='cs2mcp_gen_')
         try:
             out = F.make_map(os.path.join(root, 'gen.vmap'), BUILD)
-            r = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), out], capture_output=True, text=True, cwd=F.CREATE)
-            self.assertTrue(r.stdout.strip().endswith(' 0 bad'), r.stdout + r.stderr)
+            r = F.check_mesh().check_map(out)
+            self.assertEqual((r['bad'], r['problems']), (0, []))
+            self.assertGreater(r['meshes'], 0)
             import vmapedit as V, collections
             m = V.Map(out)
             c = collections.Counter(m.cls(e) for e in m.entities())

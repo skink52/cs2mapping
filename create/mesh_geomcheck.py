@@ -2,8 +2,10 @@
   twisted   a face's corners far off its best-fit plane (relative to its size): a fold that shades and collides badly
   sliver    a face whose area is tiny for its longest edge (a needle): renders as a streak or a crack
   spike     a vertex whose edges are far longer than its mesh's typical edge: a stray vertex dragged away
-usage: python mesh_geomcheck.py <map.vmap> [--top 60] [--group <vis group>]
-Prints the worst faces with their position and material, most severe first. AI-generated (Claude) for skink52."""
+usage: python mesh_geomcheck.py <map.vmap> [--top 60] [--group <vis group>] [--fail-above sliver|twisted|spike]
+Prints the worst faces with their position and material, most severe first. Severity of the kinds, lowest first: sliver, twisted,
+spike. Exit 0 by default whatever it finds (a report to read); --fail-above K exits 1 when any finding is of kind K or more severe
+(sliver: any finding; spike: spikes only). Exit 2 on a usage error or a missing map. AI-generated (Claude) for skink52."""
 import sys, os, json, argparse
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,9 +65,20 @@ def scan(path, group=None):
     return found
 
 
+SEVERITY = ('sliver', 'twisted', 'spike')       # lowest first
+
+
+def failing(found, fail_above):
+    """the findings at or above the severity kind fail_above"""
+    lo = SEVERITY.index(fail_above)
+    return [x for x in found if SEVERITY.index(x[0]) >= lo]
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('vmap'); ap.add_argument('--top', type=int, default=60); ap.add_argument('--group')
+    ap.add_argument('--fail-above', choices=SEVERITY, help='exit 1 when any finding is of this kind or a more severe one')
     a = ap.parse_args()
+    if not os.path.isfile(a.vmap): ap.error('no such map: %s' % a.vmap)     # exit 2
     f = scan(a.vmap, a.group)
     from collections import Counter
     print('found:', dict(Counter(x[0] for x in f)))
@@ -73,3 +86,7 @@ if __name__ == '__main__':
         rows = sorted([x for x in f if x[0] == kind], key=lambda x: -x[1])[:a.top]
         for r in rows:
             print('%-8s %.2f  %7.0f u  at %s  %s (%d sides)' % (r[0], r[1], r[2], ' '.join('%.0f' % v for v in r[3]), r[4].split('/')[-1], r[5]))
+    if a.fail_above:
+        bad = failing(f, a.fail_above)
+        if bad:
+            print('FAIL: %d findings at or above %s' % (len(bad), a.fail_above)); sys.exit(1)

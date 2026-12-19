@@ -115,11 +115,12 @@ class WrittenMap(unittest.TestCase):
         shutil.rmtree(cls.root, ignore_errors=True)
 
     def test_meshes_valid(self):
-        r = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), self.vmap], capture_output=True, text=True, cwd=F.CREATE)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        last = r.stdout.strip().splitlines()[-1]
-        self.assertTrue(last.endswith(' 0 bad'), last)
-        self.assertIn(' 6 meshes', last)                 # floor, slab, stairs, column, trigger box + the template's box ... see below
+        r = F.check_mesh().check_map(self.vmap)
+        self.assertEqual((r['meshes'], r['bad'], r['problems']), (6, 0, []))   # floor, slab, stairs, column, trigger box + the template's box
+        # the command line as build scripts run it: exit 0 and the '<n> meshes <k> bad' last line
+        c = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), self.vmap], capture_output=True, text=True, cwd=F.CREATE)
+        self.assertEqual(c.returncode, 0, c.stderr)
+        self.assertTrue(c.stdout.strip().splitlines()[-1].endswith(' 6 meshes 0 bad'), c.stdout)
 
     def test_entities_and_brush_child(self):
         import vmapedit as V

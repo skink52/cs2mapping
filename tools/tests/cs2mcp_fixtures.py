@@ -160,6 +160,15 @@ def make_map(out, build=None):
     return out
 
 
+def check_mesh():
+    """create/check_mesh.py as a module: check(mesh) -> problems, check_map(path) -> {meshes, bad, problems, ...}, main(argv) -> exit code.
+    create/ goes on the end of sys.path, so tools/ keeps its own modules (dmx.py is in both, the same file)."""
+    need_create()
+    if CREATE not in sys.path: sys.path.append(CREATE)
+    import check_mesh as CM
+    return CM
+
+
 def temp_root():
     """a fake CS2 root with the test map at content/csgo_addons/test_addon/maps/test_map.vmap; -> (root, vmap path)"""
     root = fake_cs2(tempfile.mkdtemp(prefix='cs2mcp_'))

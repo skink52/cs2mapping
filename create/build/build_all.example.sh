@@ -48,7 +48,8 @@ python3 -I "$CREATE/loading.py" icon out/addon "$MAP"
 # 6. the map: the user's last Hammer save if given, else the template; then our entities / environment layer
 SRC=${MYGAME_CURRENT_VMAP:-ref/hammer_template.vmap}
 python3 -I tools/vmap.py "$SRC" "out/addon/maps/$MAP.vmap" out/addon "$NAME"   # your map writer (create/vmaplib.py)
-python3 -I "$CREATE/check_mesh.py" "out/addon/maps/$MAP.vmap"
+# check_mesh exits 1 on any bad mesh (2: map missing) since 19 Dec 2026, so the build now stops here instead of carrying on
+python3 -I "$CREATE/check_mesh.py" "out/addon/maps/$MAP.vmap" || exit 1
 python3 -I "$CREATE/dump_entities.py" "out/addon/maps/$MAP.vmap" build/entities.json
 
 # 7. the script last (it bakes in the generated data), then type-check and run it on the mock engine
