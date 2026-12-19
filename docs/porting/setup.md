@@ -29,7 +29,7 @@ holds back files edited on the PC, and leaves `build_maps.ps1` alone: the PC cop
 
 `<CS2>` is `C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive`.
 
-**These paths are skink52's PC, not a requirement.** Every `C:\...` and `E:\...` path on this page (and `<CS2>` above) is how one
+**These paths are skink52's PC, not a requirement.** Every `C:\...`, `D:\...` and `F:\...` path on this page (and `<CS2>` above) is how one
 PC is laid out. Another PC can use different drives and folder names: the batch files and scripts in `scripts/` and `autoport/`
 name these paths near the top, so change them there to match your own layout. What has to hold is the relationship between the
 folders (which repo file sits next to which Valve tool), not the drive letters.
@@ -91,45 +91,51 @@ that runs short of space, never a step of the setup.
   old path (`mklink /J <old path> <new path>`), so every script and doc path still works. Never delete through a junction: remove the
   link with `rmdir <old path>`, then move the folder back to undo. The section below is one PC's record of doing exactly that.
 
-### Offloaded to E: (10 Nov 2026, C: was full)
+### Offloaded to F: (moved from E: 19 Dec 2026)
 
 **Specific to skink52's PC; nothing here is needed on another PC.** It records where folders went when one machine ran out of space,
 so sessions on that machine know which paths are junctions. A PC with room on one drive keeps everything at the paths above.
 
-These folders now live in `E:\offload\` (a slow 5400-rpm HDD) with a **junction left at the old path**, so every script and doc path
+The offload store first went to `E:\offload\` on 10 Nov 2026 (C: was full) and moved to `F:\CS2Offload\` on 19 Dec 2026 (F: is a
+4 TB WD Red HDD; every file was SHA-256 verified after the copy and the 14 junctions were repointed, so the old paths did not change).
+F: also holds non-CS2 data in `F:\Offload\` (Videos, AndroidDev, AppleDev) and games in `F:\Games\`; E: now holds only the home file server.
+
+These folders now live in `F:\CS2Offload\` with a **junction left at the old path**, so every script and doc path
 still works. Never delete through a junction: remove the link with `rmdir <old path>` (not `rd /s`, `Remove-Item -Recurse` or an
 Explorer delete), then move the folder back to undo. The disk survey behind these moves is a local record kept on that PC, not in this repo.
 
-| Old path (junction) | Now on E: |
+| Old path (junction) | Now on F: |
 |---|---|
-| `C:\source1\playermodels\extract` (earlier) | `E:\offload\playermodels_extract` |
-| `C:\source1\playermodels\basegame`, `preview` | `E:\offload\playermodels_basegame`, `playermodels_preview` |
-| `C:\source1\hats\extract` | `E:\offload\hats_extract` |
-| `C:\source1\gmod_ports` | `E:\offload\gmod_ports` |
-| `C:\source1\bspsrc-windows\mg maps\ported`, `bsp's` | `E:\offload\bspsrc_mg_maps_ported`, `bspsrc_bsps` |
-| `<CS2>\content\csgo_addons\prefabs+backups` | `E:\offload\prefabs+backups` (new .vmap backups land on E:) |
-| `C:\source1\cs2port\map_backups` (13 Dec 2026; `tools/mapbackup.py`'s store, 54 files, copied and checked by SHA-256, `mapbackup.py verify` clean through the junction) | `E:\offload\map_backups` |
-| `C:\source2\archive` | `E:\offload\source2_archive` |
-| `C:\VTF\VTFInput` | `E:\offload\VTFInput` |
-| `C:\cs2server` (slime-mg test server) | `E:\offload\cs2server` (slower server starts and test runs) |
-| `%USERPROFILE%\Videos` | `E:\offload\Videos` |
+| `C:\source1\playermodels\extract` (earlier) | `F:\CS2Offload\playermodels_extract` |
+| `C:\source1\playermodels\basegame`, `preview` | `F:\CS2Offload\playermodels_basegame`, `playermodels_preview` |
+| `C:\source1\hats\extract` | `F:\CS2Offload\hats_extract` |
+| `C:\source1\gmod_ports` | `F:\CS2Offload\gmod_ports` |
+| `C:\source1\bspsrc-windows\mg maps\ported`, `bsp's` | `F:\CS2Offload\bspsrc_mg_maps_ported`, `bspsrc_bsps` |
+| `<CS2>\content\csgo_addons\prefabs+backups` | `F:\CS2Offload\prefabs+backups` (new .vmap backups land on F:) |
+| `C:\source1\cs2port\map_backups` (13 Dec 2026; `tools/mapbackup.py`'s store, 54 files, copied and checked by SHA-256, `mapbackup.py verify` clean through the junction) | `F:\CS2Offload\map_backups` |
+| `C:\source2\archive` | `F:\CS2Offload\source2_archive` |
+| `C:\VTF\VTFInput` | `F:\CS2Offload\VTFInput` |
+| `C:\cs2server` (slime-mg test server) | `F:\CS2Offload\cs2server` (slower server starts and test runs) |
+| `<CS2>\game\csgo_addons\vpks` (16 Dec 2026, Workshop Manager's local copy of uploads) | `F:\CS2Offload\vpks` |
+| `%USERPROFILE%\Videos` | `F:\Offload\Videos` |
 
-Plain moves (no junction): `E:\offload\ironframe_backups\` (IRONFRAME .vmap backups of 9 Nov) and `E:\offload\source1_sound_extra\`
+Plain moves (no junction): `F:\CS2Offload\ironframe_backups\` (IRONFRAME .vmap backups of 9 Nov) and `F:\CS2Offload\source1_sound_extra\`
 (skink52's Pokemon music zip). Deleted the same day: the SteamCMD GMod downloads of catalog items that are already extracted
 (`fetch.py` downloads again; move `appworkshop_4000.acf` aside first), the SteamCMD CS2 Workshop downloads, crash dumps older than a
 week, and 393 content-addon backups older than 8 Nov (the list is a local record on that PC, not in this repo; the newest
 map backup in each addon was kept).
 
 **17 Dec 2026, drive roles on skink52's PC.** C: (NVMe) is kept as free as possible; **D: (SATA SSD) is the work drive** for heavy
-jobs (Workshop extracts, batch scratch, release staging) in `D:\work\` (junction `C:\source1\links\work_d`); **E: (HDD) is
-long-term storage** (`E:\offload\`, the junctions above). Data already on E: stays there. The player model converter puts new
-extracts on D: when a run sets `PM_EXTRACT=D:\work\playermodels_extract` (older ones are still found in `<work>\extract` on E:);
+jobs (Workshop extracts, batch scratch, release staging) in `D:\work\` (junction `C:\source1\links\work_d`); **F: (HDD) is
+long-term storage** (`F:\CS2Offload\`, the junctions above; it was E: until 19 Dec 2026, and E: now holds only the home file server).
+Data already on F: stays there. The player model converter puts new
+extracts on D: when a run sets `PM_EXTRACT=D:\work\playermodels_extract` (older ones are still found in `<work>\extract` on F:);
 without it everything stays in `<work>\extract`, so the default is still one drive. The `gmod_playermodels` content and game addons (39 GB)
 moved the same day to `D:\work\csgo_addons_content\` and `D:\work\csgo_addons_game\`, junctions at the old paths (copied, counts and
 bytes checked, then the C: copies removed).
 
 **16 Dec 2026, addon cleanup** ([`tools/addon_cleanup.py`](../../tools/addon_cleanup.py)). Regenerable and backup files from the
-addon folders were archived to `E:\offload\addon_cleanup_20261216\<category>.7z`, the archive was tested, and then the originals were removed. Each
+addon folders were archived to `E:\offload\addon_cleanup_20261216\<category>.7z` (now `F:\CS2Offload\addon_cleanup_20261216\`), the archive was tested, and then the originals were removed. Each
 archive's `<category>_files.txt` lists what it holds, and `addon_cleanup.py restore <category>` unpacks it back into the install.
 - `vrad3`: `game\csgo_addons\<addon>\**\_vrad3`, which holds lightmap bake intermediates. The baked lightmaps ship inside `maps\<map>.vpk`, so the worst case is a full
   lighting rebake.
@@ -140,7 +146,7 @@ archive's `<category>_files.txt` lists what it holds, and `addon_cleanup.py rest
   damons_headshot, balistic/circle course, nanite_temple, the ttt_* ports, pm_shadow_test and zz_arms_test. Their `_vrad3` and backup files are still on C:.
 - Result: `vrad3` 4161 files, 13.8 GiB, archived to 2.1 GiB. `bak` 172 files, 2.1 GiB, archived to 0.3 GiB. `thumbs` 46 files, 1.2 GiB. vpks 198 files,
   6.5 GiB, robocopy'd and compared file by file before the original was removed. C: free space went from 27 to 55 GB.
-- `<CS2>\game\csgo_addons\vpks` (Workshop Manager's local copy of uploads) moved to `E:\offload\vpks` with a junction left at the old path.
+- `<CS2>\game\csgo_addons\vpks` (Workshop Manager's local copy of uploads) moved to `E:\offload\vpks` (now `F:\CS2Offload\vpks`) with a junction left at the old path.
   Its `.vpk` files were then deleted on skink52's go-ahead, leaving only each item's `publish_data.txt`. The published copies are on the Workshop, and the
   Workshop Manager repacks from the addon folder on the next update.
 

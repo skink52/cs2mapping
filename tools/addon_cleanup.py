@@ -1,8 +1,9 @@
-"""Free C: space in the CS2 addon folders by archiving regenerable or backup files to E: before removing them (16 Dec 2026).
+"""Free C: space in the CS2 addon folders by archiving regenerable or backup files to F: before removing them (16 Dec 2026;
+the archives were on E: until the offload store moved to F:\\CS2Offload on 19 Dec 2026).
 
 usage:
   python addon_cleanup.py plan                    list what each category would take (no changes)
-  python addon_cleanup.py run <category>          archive to E:\\offload\\addon_cleanup_<date>\\<category>.7z, test it, then delete originals
+  python addon_cleanup.py run <category>          archive to F:\\CS2Offload\\addon_cleanup_<date>\\<category>.7z, test it, then delete originals
   python addon_cleanup.py restore <category>      7z x the archive back over the CS2 install (paths are stored relative to it)
 
 categories:
@@ -12,14 +13,14 @@ categories:
   thumbs  tools_thumbnail_cache.sqlite3(-wal/-shm) in game addons (asset browser cache; deleted without an archive)
 
 Skipped: any addon with a content file modified since SKIP_SINCE (the user asked to leave maps edited in the last 2 days alone),
-junctions (prefabs+backups -> E:), and the 'backups' folders that deploy scripts write. Never deletes through a reparse point.
-Moving game\\csgo_addons\\vpks to E: is a separate robocopy + mklink /J step (see docs/porting/setup.md "Offloaded to E:").
+junctions (prefabs+backups -> F:), and the 'backups' folders that deploy scripts write. Never deletes through a reparse point.
+Moving game\\csgo_addons\\vpks to F: is a separate robocopy + mklink /J step (see docs/porting/setup.md "Offloaded to F:").
 """
 import os, subprocess, sys, time, re
 
 ROOT = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
 SEVENZIP = r'C:\Program Files\7-Zip\7z.exe'
-OUTDIR = r'E:\offload\addon_cleanup_20261216'
+OUTDIR = r'F:\CS2Offload\addon_cleanup_20261216'
 SKIP_SINCE = time.mktime((2026, 12, 14, 0, 0, 0, 0, 0, -1))
 BAK = re.compile(r'\.bak', re.I)
 THUMB = ('tools_thumbnail_cache.sqlite3', 'tools_thumbnail_cache.sqlite3-wal', 'tools_thumbnail_cache.sqlite3-shm')
@@ -131,7 +132,7 @@ def main():
         if missing:
             sys.exit('archive is missing %d of %d files (first: %s): originals kept' % (len(missing), len(rel), missing[0]))
         n = len(rel)
-        print('archive OK: %d files, %.2f GiB on E:' % (n, os.path.getsize(arc) / 1024 ** 3), flush=True)
+        print('archive OK: %d files, %.2f GiB on F:' % (n, os.path.getsize(arc) / 1024 ** 3), flush=True)
     remove(files)
     print('removed %d files' % len(files), flush=True)
 

@@ -106,7 +106,7 @@ overlays (`out/skins/hitboxes_all.jpg`, made by `create/playermodels/hitview.py`
 How they were built: `gmod2cs2.convert(..., maxtex=1024, mode="shadow")` (shadow hit boxes on, the default), then pipeline.py's
 ragdoll fix, then identical PNGs moved to `materials/models/player/gmod/ms_shared/<sha1>.png` with the vmats rewritten (104 unique textures,
 100 MB of source PNG instead of 276 MB). Scripts: the scratch copies `skin_shadow.py` / `skin_stage.py` (staging dir
-`E:\offload\monsoon_skins_ship`). Hit box fit in CS2's rifle idle pose, share of the body outside every capsule: stock agent 12 %; the US
+`F:\CS2Offload\monsoon_skins_ship`). Hit box fit in CS2's rifle idle pose, share of the body outside every capsule: stock agent 12 %; the US
 GIs 32-34 % (pack and webbing behind the back; head 3-5 %, arms 6-8 %, legs 1-2 %); the rest 8-14 %. Rejected: pavn_05 infantry / recon
 (modern camo), the VJ chopper crew (textures missing). Status: simulated; compiled with the mv-0.9 build; not seen in game.
 In-game check: `sv_showplayerhitboxes` on a bot wearing each skin; the US GIs' converter warns the right hand may clip into the vest.

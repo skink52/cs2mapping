@@ -52,7 +52,7 @@ must be replaced before Workshop.**
   `patch_lightmap.py`). Per-section rng is still a TODO. The last full regeneration was tw18 (git 770d831, 26 Oct 16:13).
 - **Delivery:** numbered zips `twN_content_NN.zip` / `twN_map_main.zip` / `twN_game.zip` (each < 20 MB; 25 MB+ uploads failed) go to
   `C:\source1\cs2port\assets\tw\`. `C:\source1\cs2port\unpack_mg_trenchwarfare.bat` refuses to run while cs2.exe is up, backs up both vmaps
-  (timestamped) to `content\csgo_addons\prefabs+backups\` (on E:), tar-extracts each zip once (loop tw2..tw99), logs to
+  (timestamped) to `content\csgo_addons\prefabs+backups\` (on F:), tar-extracts each zip once (loop tw2..tw99), logs to
   `logs\mg_trenchwarfare_applied.txt`, compiles the HUD xml/css, and offers `build_maps.ps1`. Until tw20 a trailing space in the applied
   list made every zip from tw7 on re-extract on every run. The applied list shows tw7..tw18 repeated, and older map zips may have overwritten
   newer states. tw32_map_main was never applied (superseded by tw34). Only tw34's two zips remain in `assets\tw`, beside the Tripo GLBs. Some
@@ -179,7 +179,7 @@ postprocess 2 · _vrad3 74 · _bakeresourcecache 4 · addoninfo.txt (empty kv3) 
 ## 7. Risks for a remaster
 
 - **Edits without a baseline.** There is no exact "what the user was given" vmap for the post-tw18 era. Candidates in
-  `links\content_addons\prefabs+backups\` (on E:). In unpack order, a backup whose mtime is earlier than the previous unpack was written by an
+  `links\content_addons\prefabs+backups\` (on F:). In unpack order, a backup whose mtime is earlier than the previous unpack was written by an
   unpack (never saved in Hammer):
   - `mg_trenchwarfare_20261026_1051.vmap` (03:22, pure tw2 generation: 3 ungrouped entities, no tw_user).
   - `_1408` (13:37, ~tw9 output).

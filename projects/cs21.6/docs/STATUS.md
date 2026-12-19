@@ -14,7 +14,7 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
   Muting CS2's events by name in `soundevents_addon.vsndevts` was tried first and taken back before anyone heard it: an addon event
   with a stock name did not stop CS2's own on 5 Dec (gun shots), so it could not be trusted.
 - Checks: api 0 problems, tscheck OK, core rules, mock 64 players 300 s on all three maps (15 rounds, plants and defuses). Deploy
-  `E:\offload\cs16_deploy_20261205\r17\deploy_r17.py` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at 15:21
+  `F:\CS2Offload\cs16_deploy_20261205\r17\deploy_r17.py` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at 15:21
   8 Dec (0 failed); the sound events are as r16 left them. Not heard in game.
 
 7 Dec 2026, r16, before the dust2 Workshop upload (skink52: "!knife strips the knife, but doesnt give anything. let's just remove
@@ -27,7 +27,7 @@ part of the building/import pipeline ... make sure it's an active check for maps
 - Steam descriptions: no AUG / SG 553 zoom (r13), no `!knife`, inventory knives keep their look; the credit line as skink52 edited
   it on dust2 (the tool now writes it that way for all three).
 - Checks: api 0 problems, tscheck OK, core rules, mock 64 players 300 s on all three maps. Deploy
-  `E:\offload\cs16_deploy_20261205\r16\run_r16.sh` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at
+  `F:\CS2Offload\cs16_deploy_20261205\r16\run_r16.sh` copied `cs16.js` and compiled `cs16.vjs_c` into all three addons at
   17:45 7 Dec (0 failed). Not seen in game.
 - Lighting checks made active: `tools/mapsanity.py --light` (repo root) flags probe volumes over 128 voxels an axis, probe origins
   in the void (rays leave the map on 2+ sides), moondome faces, env_sky without toolsskybox faces. Run on the pre-r15 vmaps it
@@ -60,7 +60,7 @@ floor, and against Valve's de_dust2.
   sky on toolsskybox faces. skink52's other dust2 Hammer edits (team_select, light brightness) are kept.
 - Also found, not changed: no CLI build has a cubemap (`cubemaps/env_cubemap_array.vtex` is referenced but only Hammer's in-engine
   "Bake Cubemaps" makes it); the 1.6 gun materials are metalness 0, roughness 0.8, so it barely shows on them.
-- Deploy `E:\offload\cs16_deploy_20261205\r15\run_r15.sh` (vmaps backed up in `r15\backups`). Final lighting builds rc 0 on all three
+- Deploy `F:\CS2Offload\cs16_deploy_20261205\r15\run_r15.sh` (vmaps backed up in `r15\backups`). Final lighting builds rc 0 on all three
   (dust2 17:21, train 17:30, nuke 17:44, 7 Dec). probecheck sun agreement: dust2 0.950-0.979, train 0.982-0.988, nuke
   0.977-0.996 on all six tiles (r14: four at 0.05-0.32). dust2 in-game verified by skink52; nuke and train not seen in game.
 
@@ -72,7 +72,7 @@ indicating it should be a lit area"; "update testing doc to prune outdated tests
   (many volumes), so the cap is per volume.
 - Fix: `tools/probes.py` splits the box into tiles of at most 120 voxels an axis, 64 u overlap (dust2 and train 4 tiles, nuke 6);
   `convert_map.py` builds them, and `probes.py <in> <out>` patched the three addon vmaps in place (Hammer edits kept, the
-  vmaps backed up to `E:\offload\cs16_deploy_20261205\r14\backups`). Final lighting builds: `r14\run_r14.sh` 16:06-16:33 7 Dec, rc 0 on
+  vmaps backed up to `F:\CS2Offload\cs16_deploy_20261205\r14\backups`). Final lighting builds: `r14\run_r14.sh` 16:06-16:33 7 Dec, rc 0 on
   all three (only the known train ladder errors). Compiled atlases now 216x124x88 (dust2), 92x176x80 (train), 108x176x144 (nuke)
   voxels: 2.4M / 1.3M / 2.7M probes, which is the full 24 u (before 0.37M / 0.52M / 0.19M). Not seen in game.
 - Not changed: the second suspect from the 5 Dec diagnosis (func_brush rails casting real-time shadows); look at it if guns are
@@ -87,7 +87,7 @@ zooms but image isn't sharp and scope is in view. maybe just remove zoom from bo
   faces from 0.4 R), so the HE's fuse block is no longer copied. Checked on six-side renders of the CS:S meshes: the strip sits
   flush on the can / egg.
 - AUG / SG 553: no zoom at all (`weapons_vdata.py` `NO_ZOOM`: no `aimsight`, `m_nZoomLevels` 0, as the AK-47).
-- Deploy `E:\offload\cs16_deploy_20261205\r13\deploy_r13.py`. Not seen in game.
+- Deploy `F:\CS2Offload\cs16_deploy_20261205\r13\deploy_r13.py`. Not seen in game.
 
 6 Dec 2026, r12 (skink52: "famas still has invisible sections. aug scope doesnt zoom but it does make bullets appear to come from
 the centre bottom of screen and slows walk down. same w sg556"; "hole clearly visible here - front grip play side, up to trigger";
@@ -102,7 +102,7 @@ the centre bottom of screen and slows walk down. same w sg556"; "hole clearly vi
   6 deg overlap, 0.5 % inside the radius. `CS16_FILLGAP_DEBUG=<dir>` writes `<item>_gap.png` (white = CS:S, blue = added).
 - AUG / SG 553: r4's dropped `aimsight` tag gives no FOV zoom in CS2 (zoom level set: zoomed walk speed; shots from the bottom
   centre). `weapons_vdata.py` `PLAIN_ZOOM` is empty again: CS2's own scope (FOV 45) with the 1.6 model.
-- Deploy `E:\offload\cs16_deploy_20261205\r12\deploy_r12.py` (models + materials of the five items, weapons.vdata; changed files
+- Deploy `F:\CS2Offload\cs16_deploy_20261205\r12\deploy_r12.py` (models + materials of the five items, weapons.vdata; changed files
   only, backups in r12\backups). Not seen in game.
 
 6 Dec 2026, r11 (skink52: "if you press F through the skin menu, it doesn't apply any skin - make sure if no skin is selected
@@ -110,7 +110,7 @@ players are allocated a random one"). F in a buy zone opened the buy menu over t
 picked. Now whenever the class menu goes away without a pick (F / the buy menu over it, cancel, !close, death) the player gets a
 random model of the team it was opened for (`30_menu.js` `classFallback`; a team change still opens the new team's menu).
 Mock: `mock_cs2.mjs 64 300 classf` presses F over every class menu and fails if the player has no model half a second later
-(the old script fails it, the new one passes); api check 0 problems, tscheck OK. Deploy (`E:\offload\cs16_deploy_20261205\r11\run_r11.sh`)
+(the old script fails it, the new one passes); api check 0 problems, tscheck OK. Deploy (`F:\CS2Offload\cs16_deploy_20261205\r11\run_r11.sh`)
 copies `cs16.js` into the three addons and compiles `cs16.vjs_c` once CS2 is closed (it was open at 19:52). Not seen in game.
 
 6 Dec 2026, r10 (skink52: "the heads are still elongated. can we drop the head bones down a little. or raise the shoulders even
@@ -119,7 +119,7 @@ more"; "write the steam descriptions for each map too, put them all in the conte
   the 1.6 neck and head joints is squeezed by 2 u, the head moves down with it (CS2's head bone and hit box stay where they were).
   Before the change the bind-pose silhouette already matched the 1.6 model's head height, so this goes past 1.6 for the look in game.
   Built into `out/models_r10` (+ `ragdoll_fix.py`), copied into the three addons (17 meshes each, old ones in
-  `E:\offload\cs16_deploy_20261205\r10\backups`) and the 16 player vmdls compiled per addon, 0 failed. No map build needed.
+  `F:\CS2Offload\cs16_deploy_20261205\r10\backups`) and the 16 player vmdls compiled per addon, 0 failed. No map build needed.
   Compiled, not seen in game. `build_all.sh` picks the new defaults up.
 - **Steam descriptions:** `tools/steam_description.py` writes `cs16_<map> STEAM DESCRIPTION.txt` into each content addon (a copy in
   the addon's `_gen`, so a hand-edited file is kept and the new text goes to `.new.txt`). The Workshop images are copied beside them
@@ -127,7 +127,7 @@ more"; "write the steam descriptions for each map too, put them all in the conte
 
 6 Dec 2026, r9 (skink52: "maybe we should just have one arena per map. it seems unnecessary to have more. just add support for up
 to 32 spawns a side. don't rebuild the maps yet, do that at 2130"; then "update api calls, build, push. dont bother waiting for
-2130"). Rebuilt 18:36-19:14 by `E:\offload\cs16_deploy_20261205\r9\build_r9.sh` (the 21:30 task was dropped): each map built with
+2130"). Rebuilt 18:36-19:14 by `F:\CS2Offload\cs16_deploy_20261205\r9\build_r9.sh` (the 21:30 task was dropped): each map built with
 1 map and (32, 32) spawns, deployed with CS2 closed (each vmap backed up to the addon's `backups\deploy_20261206_1843*`), compiled,
 final lighting rc 0 on all three (only the known train ladder errors at 4868 -320). Compiled, not yet seen in game: the r9 checks
 in TESTING. r8's queued entity builds were cancelled before they ran (its vmap patches and grenades are superseded by r9).
@@ -141,7 +141,7 @@ in TESTING. r8's queued entity builds were cancelled before they ran (its vmap p
 
 6 Dec 2026, r8 (skink52 after r7: "a and b are still flipped", "me on b site, while the minimap says A"; "first created entity is
 bomb site a. that's what it says on the cs2hammer default map"; "the flashbang has invisible faces too"). Patched; grenade deploy and
-entity builds queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r8\build_r8.sh`). Not seen in game.
+entity builds queued behind CS2 being closed (`F:\CS2Offload\cs16_deploy_20261205\r8\build_r8.sh`). Not seen in game.
 - **Radar A / B.** The compiled entity lump was right in r7 (A = designation 0 = east site = Valve's A position, first in the lump,
   places BombsiteA / B on the right sites) and the radar still put A on B. Valve's maps have exactly two bomb targets; ours had
   four (one per letter per copy). Each letter is now ONE `func_bomb_target` (`cs16_site_a` / `_b`) whose two meshes cover the site
@@ -153,7 +153,7 @@ entity builds queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r
 
 6 Dec 2026, r7 (skink52 after r6: "a and b are still wrong on the mini map"; "heads are still slightly elongated - can shoulders be
 brought up a bit"; "galil still has invisible face", with two first-person shots). Patched / rebuilt, deploy and final builds
-queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r7\build_r7.sh`). Not seen in game.
+queued behind CS2 being closed (`F:\CS2Offload\cs16_deploy_20261205\r7\build_r7.sh`). Not seen in game.
 - **Radar A / B, the actual rule** (Valve wiki, func_bomb_target "Bombsite A and B"): A is the bomb target with the lowest entity
   index, B the highest, unless the nearest nav area has a place name: `Bombsite` / `BombsiteA` -> A, anything else -> B; the game
   then spawns `info_bomb_target_hint_A` / `_B` for the radar. r6's "last is A" idea was wrong. Every site now gets an
@@ -167,7 +167,7 @@ queued behind CS2 being closed (`E:\offload\cs16_deploy_20261205\r7\build_r7.sh`
   (`out/models_r7`).
 
 6 Dec 2026, r6 (skink52 after r5: "A bomb site on dust2 still says B on minimap and vice versa"; the Glock's shot sounds like a
-burst, a burst like 3x3). Patched in the deployed addons (`E:\offload\cs16_deploy_20261205\r6\patch_r6.py`, backups beside it)
+burst, a burst like 3x3). Patched in the deployed addons (`F:\CS2Offload\cs16_deploy_20261205\r6\patch_r6.py`, backups beside it)
 and in the tools for the next build. Not seen in game.
 - **Radar A / B** (superseded by r7: the order idea was wrong). In r5 both the vmap's `bomb_site_designation` (0 / 1) and the overview's `bombA_x` ... were right and CS2 still
   swapped the letters, so they don't decide it. The file order was A, B, A, B over the two copies; the swap fits CS2 taking the
@@ -178,7 +178,7 @@ and in the tools for the next build. Not seen in game.
 
 6 Dec 2026, r5 (skink52: A / B were swapped "on the radar"; "we stacked them so the radar was accurate", "make the below map not
 be touched by shadows from the top map", the Galil still see-through, shoulders slightly higher). Built, deployed and compiled in
-the three arena addons (`E:\offload\cs16_deploy_20261205\r5\`, 155 files per addon, 0 failed); final lighting builds all OK:
+the three arena addons (`F:\CS2Offload\cs16_deploy_20261205\r5\`, 155 files per addon, 0 failed); final lighting builds all OK:
 dust2 24 min (3894 nav areas), train 20 min (3110), nuke 31 min (4289); train's unconnected-ladder and nuke's physics hull
 messages are the ones r4 had.
 Not seen in game.
@@ -200,11 +200,11 @@ Not seen in game.
   The 1.6 skeletons can't be used as they are: CS2's animations, hit boxes and weapon attachments need CS2's skeleton.
 
 6 Dec 2026, r4 (skink52's in-game notes on r3). Built, deployed and compiled in the three arena addons
-(`E:\offload\cs16_deploy_20261205\r4\`); not seen in game. Changed assets compiled (38 per addon, 0 failed; a model
+(`F:\CS2Offload\cs16_deploy_20261205\r4\`); not seen in game. Changed assets compiled (38 per addon, 0 failed; a model
 whose `.dmx` changed but not its `.vmdl` text is compiled by folder, `r4/compile_r4.py`), then the final lighting build per map:
 all OK, dust2 14 min (3963 nav areas), train 11 min (3110), nuke 35 min (4265). Train's "unconnected ladder" errors and nuke's
 physics hull warnings were in the 5 Dec builds too.
-- **`mg_cs16` retired.** One map per addon now; its content and game folders moved to `E:\offload\archive_mg_cs16_20261206\`.
+- **`mg_cs16` retired.** One map per addon now; its content and game folders moved to `F:\CS2Offload\archive_mg_cs16_20261206\`.
   `build_all.sh` with no map still builds it.
 - **C4 would not plant.** The generated `func_bomb_target` (and door `trigger_multiple`) meshes were written with `physicsType
   "none"`: nothing touches them. Now `"default"`, as Valve's maps; `func_buyzone` stays `"none"` on purpose (cs2-gotchas).
@@ -235,15 +235,15 @@ physics hull warnings were in the 5 Dec builds too.
 
 6 Dec 2026, night (skink52: "yes, download" CS:S; "bring in the css knife too, unless there's a 1.6 knife; only the default CT and T
 knife overwritten; a /knife command to revert to the 1.6 knife").
-- **CS:S models.** CS:S dedicated server (app 232330, SteamCMD anonymous, 2.4 GB) in `E:\offload\css_ds`; the models and materials
-  used are extracted to `E:\offload\css_extract` (`tools/css_extract.py`). `tools/items_build.py` builds the Elites (`v_pist_elite`), HE /
+- **CS:S models.** CS:S dedicated server (app 232330, SteamCMD anonymous, 2.4 GB) in `F:\CS2Offload\css_ds`; the models and materials
+  used are extracted to `F:\CS2Offload\css_extract` (`tools/css_extract.py`). `tools/items_build.py` builds the Elites (`v_pist_elite`), HE /
   flash / smoke grenades (`v_eq_*`) and C4 (`v_c4`) from CS:S, and both default knives from the 1.6 `v_knife` (there is a 1.6 knife, so
   no CS:S knife), each fitted to its stock CS2 model (Source 2 Viewer decompiles in `C:\source2\projects\cs16\stock\weapons\models`).
   Fits (three-view silhouette IoU): Elites 0.89 / 0.89 (slide, hammer, trigger, mag on their `_r` / `_l` bones, own drop mag),
   HE 0.71 (pull ring, pin, lever on `ring` / `pin` / `handle`: they come off when thrown), flash 0.73, smoke 0.84 (one CS:S bone: pin and
   lever pieces go to the nearest stock part, the flash's lever stays on), C4 0.65 (turn fixed to the brick's own faces: a free turn tilted
   the narrower CS:S brick ~10 degrees to fill CS2's twin brick; CS2's screen mesh left out), knife 0.82 / knife_t 0.74. Pictures:
-  `out/items_build/<item>_fit.png`. Deployed + compiled in the three arena addons (`E:\offload\cs16_deploy_20261205\r3\`,
+  `out/items_build/<item>_fit.png`. Deployed + compiled in the three arena addons (`F:\CS2Offload\cs16_deploy_20261205\r3\`,
   `stage_r3.py`); `out/weapons_build` now holds them too, so `build_all.sh` copies them and names them in `weapons.vdata`.
 - **Knives.** Only `weapon_knife` (CT) and `weapon_knife_t` get the 1.6 knife (vdata `m_szWorldModel`); inventory knives are their own
   vdata classes (`weapon_knife_karambit`, ...) and keep their models. `!knife` / `/knife` (`CONFIG.KNIFE_16`): the player's own knife
@@ -252,7 +252,7 @@ knife overwritten; a /knife command to revert to the 1.6 knife").
   first-person view is not known). Mock: inventory knives on a quarter of the players, 53 swaps, 0 errors.
 
 5 Dec 2026, evening (skink52: "/command support", Galil / MAC-10 mags, CS:S elites / grenades / C4, bots out as players join).
-Deployed to and compiled in the three arena addons (`E:\offload\cs16_deploy_20261205\r2\`); `mg_cs16` not touched. Not seen in game.
+Deployed to and compiled in the three arena addons (`F:\CS2Offload\cs16_deploy_20261205\r2\`); `mg_cs16` not touched. Not seen in game.
 - **`/` commands.** The script already took `!` and `/` in chat, but CounterStrikeSharp hides every `/` line on the server. Each
   command is now also a script input, `cs16_cmd_<word>` and `cs16_cmd_<word>_<arg>` (`/buy ak47` -> `cs16_cmd_buy_ak47`; 80_main.js
   `CMD_INPUTS`: every command, buy name, `hud_<mode>`, map key), and SlimeMG passes `/` lines on as those inputs (slime-mg-gm
@@ -269,10 +269,10 @@ Deployed to and compiled in the three arena addons (`E:\offload\cs16_deploy_2026
 
 5 Dec 2026, afternoon (skink52's answers to the morning run). **Three new addons, one per 1.6 map: `cs16_dust2`, `cs16_train`,
 `cs16_nuke`**, each the map twice, one copy 2048 u above the other: two arenas, up to 16 v 16 each, every copy with its own 1.6 bomb
-sites. Built with `tools/build_all.sh <HL> <CS2> <map>`, deployed (content + game, records in `E:\offload\cs16_deploy_20261205\`),
+sites. Built with `tools/build_all.sh <HL> <CS2> <map>`, deployed (content + game, records in `F:\CS2Offload\cs16_deploy_20261205\`),
 models compiled, and a final lighting build per map (`rcompile.py map ... --preset final`, light probes at 24 u): all three OK, 0 failed,
 light baked in ~5 min each, nav on both arenas (dust2 3903 areas, train 3115, nuke 4293). The addon's materials have to be compiled
-before the first CLI map build (cs2-gotchas, Vis and compile); the first attempt baked no light. Logs: `E:\offload\cs16_deploy_20261205\`.
+before the first CLI map build (cs2-gotchas, Vis and compile); the first attempt baked no light. Logs: `F:\CS2Offload\cs16_deploy_20261205\`.
 `mg_cs16` stays as it was, apart from its 16 player models (shoulder / neck fix, compiled).
 
 **For skink52 to check in game** (`map cs16_dust2`, then train and nuke; `bot_quota 10`, then 40 for both arenas):

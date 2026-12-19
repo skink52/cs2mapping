@@ -435,7 +435,7 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
   converts every chosen model in one mode without touching the library or its reports (`reports_warp/`). `cs2view.py` draws both builds
   into `<work>/compare/old|new/`; `review.py --compare warp --serve` puts them side by side with a fifth verdict (old build better), and
   `compare_kit.py` makes the same as a browser-only kit for another reviewer (verdicts come back as JSON: `review.py --import`).
-  The full warp run (all 1586) went to `E:\offload\playermodels_warp`. Its kit is the repo's Pages site
+  The full warp run (all 1586) went to `F:\CS2Offload\playermodels_warp` (on E: until 19 Dec 2026). Its kit is the repo's Pages site
   (https://skink52.github.io/cs2mapping/, workflow `review-pages`, zip on the `review-warp-2026-12-15` pre-release; pictures only).
   Shared progress: the page posts verdicts as comments on issue #1 and reads them back (each reviewer pastes their own classic
   token, `public_repo`); `review.py --compare warp --import-github 1` pulls them for the follow-up work.
@@ -459,7 +459,7 @@ template's gloves), the ragdoll, and the rifle hand on bulky-torso models.
 - **Pose sheets:** every model's previews include `<slug>_poses.png`: CS2's shooting pose, a running stride, a deep crouch, arms
   raised overhead (shoulders, armpits) and a body twist with the head turned (neck), textured, in one fixed frame (`poses.py`).
 - **Backup:** the library as it was before the 6 Nov shoulder-fix reconversion (content + game addon, reports) is on
-  `E:\backup\gmod_playermodels_2026-11-06` (11 GB). Any model can also be rebuilt the old way with `"mode": "rigid"`.
+  `F:\CS2Offload\backup\gmod_playermodels_2026-11-06` (11 GB; on E: until 19 Dec 2026). Any model can also be rebuilt the old way with `"mode": "rigid"`.
 - **Duplicates are kept and flagged** (skink52): `dupes.py` writes `possible_dupes`, shown as "possible duplicate of `<id>`" in the
   warnings of MODELS.md and the server catalog. Score: quality (vertices up to 40k, minus flat textures) + ratings (log lifetime
   subscribers and favourites from Steam's GetPublishedFileDetails, no key needed).
@@ -485,7 +485,7 @@ CS2's player clips set every joint's position, so any mesh skinned to CS2's join
   hit boxes stay on CS2's joints.
 
 Trial: 8 models (problem: peter_griffin_2, doctor_robotnik, luffy_gear, faith_connors; near-CS2 proportions: ellis, kirito,
-agent_smith, lbpp_mr_freeze) in `E:\offload\playermodels_shadow`, compiled into the separate addon `pm_shadow_test`. The library is untouched.
+agent_smith, lbpp_mr_freeze) in `F:\CS2Offload\playermodels_shadow`, compiled into the separate addon `pm_shadow_test`. The library is untouched.
 In-game check: `INGAME_LIB=<game>\csgo_addons\pm_shadow_test INGAME_MODELS=<the 8 slugs> python ingame.py setup`.
 In game (skink52, 16 Dec 2026): CS2 runs the orient constraints; all 8 looked right, the L4D2-style ones exact. The gun stayed in
 CS2's hidden hand, so it floated off short or long-armed models (Peter Griffin).
@@ -702,7 +702,7 @@ in. `CS2VIEW_DEMO_FPS=30` draws the demo GIF at 30 fps for a review. Every galle
 
 **Outcome (17 Dec 2026).** skink52, after review fix9: "as shipped is fine". The long-chain cap and hang pose are **off by default**
 (`PM_JIG_LONG` default 0; `PM_JIG_LONG=30` turns them on for a new skin). The release (slime-mg-models `library-2026-12-16`) is unchanged.
-The local content addon `gmod_playermodels` was **not** rebuilt back: its 220 long-chain models (the list was `E:\offload\model_library\fix8.txt`,
+The local content addon `gmod_playermodels` was **not** rebuilt back: its 220 long-chain models (the list was `F:\CS2Offload\model_library\fix8.txt`,
 any model with a run of 4+ swinging joints) are still the HELD IN build, compiled, and differ from the release. Only new or single skins
 are expected from here; rebuild one with the default settings to get it as shipped. The gallery's GIFs come from the fixed preview
 (30 fps, turn on the spot): the 220 from review fix9's AS SHIPPED renders, the other 478 jiggle models drawn from their unchanged builds.

@@ -102,7 +102,7 @@ python -u tools/deploy_tw.py --apply      # copy (held while Hammer / cs2 -tools
 ## Old route (retired 12 Nov 2026)
 
 Deliveries tw2-tw34 were numbered zips in `C:\source1\cs2port\assets\tw\` applied by `C:\source1\cs2port\unpack_mg_trenchwarfare.bat`:
-refuse while any `cs2.exe` runs; back up both vmaps to `content\csgo_addons\prefabs+backups\` (on E:); `tar -xf` each `twN_*` zip not yet in
+refuse while any `cs2.exe` runs; back up both vmaps to `content\csgo_addons\prefabs+backups\` (on F:); `tar -xf` each `twN_*` zip not yet in
 `logs\mg_trenchwarfare_applied.txt` (tw2..tw99 in order) over the content addon (`twN_game.zip` over the game addon); append it to the
 list; `resourcecompiler -r` the HUD xml / css; offer `build_maps.ps1`.
 

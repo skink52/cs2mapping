@@ -522,7 +522,7 @@ AI-generated (Claude) for skink52. Generated offline (six `make_map.py` builds, 
 ### Hammer edits first
 The content addon's `maps/mg_monsoon.vmap` (7 Dec) was diffed node by node against `out/addon/maps/mg_monsoon.vmap` (13 Nov). The
 only differences are the 14 light probe volumes that `probefix` re-made on 7 Dec (17 in the content map). There are no Hammer edits to
-carry over. The backup `E:/offload/probefix_20261207/mg_monsoon.vmap.bak_probefix_20261207` has the same sha256 as the generated map.
+carry over. The backup `F:/CS2Offload/probefix_20261207/mg_monsoon.vmap.bak_probefix_20261207` has the same sha256 as the generated map.
 
 ### Tunnels near the T camp: walkable standing and crouched
 - Entry grade 0.8 -> 0.7 over the first 90 u (was 130). Within 130 u of a junction the grade is capped at 0.36 (J1, the cross-cut).
@@ -627,7 +627,7 @@ its four quarter points before it counts as uncovered.
 ## Overhaul 2, world track (16 Dec 2026)
 
 AI-generated (Claude) for skink52. Generated offline with `make_map.py` and checked with check_mesh, check_world and check_play.
-**Not compiled and not seen in game.** The previous build is backed up at `E:/offload/monsoon_o2_world_20261216/mg_monsoon_before.vmap`.
+**Not compiled and not seen in game.** The previous build is backed up at `F:/CS2Offload/monsoon_o2_world_20261216/mg_monsoon_before.vmap`.
 
 ### Bomb sites removed
 The template's two `func_bomb_target` brushes, at (256, 640) and (768, 640), were carried into every build. They were not in
@@ -770,7 +770,7 @@ Not done, and why (also in SKYBOX_PERF.md "Main map"):
 - Do **not** pass `out/template.vmap` as argv[1] together with a previous build as argv[4]. The keeper then reads every generated
   object as deleted by the user, writes all 8,590 of them to `out/addon/user_edits.json`, and skips them. The first regen of this
   pass did that: it gave 28.6 MB and 3,911 of 6,860 props.
-  - The bad map and file are kept in `E:/offload/monsoon_o2_world_20261216/`.
+  - The bad map and file are kept in `F:/CS2Offload/monsoon_o2_world_20261216/`.
   - `user_edits.json` is now `[]`.
 - Regen times this pass: 12.4-16.6 min.
 
