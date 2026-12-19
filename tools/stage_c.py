@@ -8,7 +8,7 @@ and <local_root>/out/<addon>_result.json (log, TO CHECK lines, file list, CS:GO 
 Step keys, in run order (run_pass.py takes any of them): merge, io, wall, equip, push, cmd, roundcfg, score, speed, gravity,
 dead, trigmat, trigsplit, toolpaths, rendermode, renderamt, steam, fire, particles, sounds, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces,
 sky, skyvis, vis, beams, lights, alpha, waterprobe, probefix, probes, radar, assets, matflags, origindup (report only), droppedio
-(+ overlaydepth, physpush, nullparams when asked; nullparams always runs with io). daylight is a stage_d.py pass only.
+(+ overlaydepth, physpush, nullparams, propshadows when asked; nullparams always runs with io). daylight is a stage_d.py pass only.
 """
 import os, re, sys, json, math, glob, collections, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1143,6 +1143,10 @@ def run(addon, root, passes=None):
             m.new_entity('point_script', [o[0], o[1], o[2] + 64], {'targetname': c.script, 'cs_script': 'maps/scripts/%s_io.vjs' % addon})
             c.log.append('added point_script %s (maps/scripts/%s_io.js)' % (c.script, addon))
     if 'compat' in steps or any(p in steps for p in csgocompat.PASSES): csgocompat.run(m, c, steps)   # after lights: lightio needs the rebuilt lights
+    if 'propshadows' in steps:     # opt-in until one map is seen in game: VMF No Shadows (1) back where the importer wrote 2
+        import propshadows
+        if os.path.exists(vmfp): propshadows.run(m, c, vmfp)
+        else: c.todo.append('propshadows: no VMF at <root>/source1/maps/%s.vmf' % addon)
     if 'origindup' in steps and os.path.exists(vmfp): repair.origin_duplicates(m, c, vmfp)   # report only; stage D origindup deletes
     if 'droppedio' in steps and os.path.exists(vmfp): droppedio.run(m, c, vmfp)   # last, so it sees what our steps converted
     c.log.append('pruned %d orphaned elements' % m.prune())

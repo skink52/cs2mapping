@@ -6,6 +6,8 @@ mapversion, puts id/mapversion/classname first on worldspawn, adds the full
 editor block (color, visgroupshown, visgroupautoshown, logicalpos) to entities
 and solids, adds "rotation" "0" to every side, rewrites plane points and
 texture axes with %g precision (no -0), and upper-cases side materials.
+Two fixes for Valve's importer ride along: func_illusionary -> func_brush (entity_fixes) and the dispinfo subkeys BSPSource leaves
+out (disp_keys: without them the importer drops every displacement with "Found a displacement missing a needed subkey.").
 
 usage: hammer_resave.py <in.vmf> <out.vmf>   (prep.py calls it for every BSP)
 """
@@ -64,9 +66,49 @@ def entity_fixes(root, notes):
             n += 1
     if n: notes.append('%d func_illusionary -> func_brush (Solidity Never) so the importer keeps them' % n)
 
+def _rows(n, triple):
+    return [('row%d' % i, ' '.join([triple] * n)) for i in range(n)]
+
+def disp_keys(root, notes):
+    """dispinfo blocks from BSPSource have no `offsets` / `offset_normals` (and an empty `triangle_tags`); Valve's importer then
+    drops the displacement ("Found a displacement missing a needed subkey.", once per displacement in our import logs).
+    Adds the missing blocks with neutral values - offsets all "0 0 0", offset_normals all "0 0 1", (2^power + 1) rows of
+    (2^power + 1) triples, put before `distances` - and fills an empty triangle_tags with 2^power rows of 2 * 2^power "9"s.
+    Blocks that exist are never touched, so a second run changes nothing. Idea and row shapes from Ebrehe's fix_disp.py
+    (github.com/Ebrehe/cs2-map-port-tools, MIT); this is our own code. disprestore.py stays the fallback after import."""
+    fixed = 0; tags = 0; bad = 0
+    stack = list(root.ch)
+    while stack:
+        n = stack.pop()
+        if n.name.lower() != 'dispinfo':
+            stack += n.ch; continue
+        try: p = int(float(n.get('power') or ''))
+        except ValueError: bad += 1; continue
+        if not 2 <= p <= 4: bad += 1; continue
+        side = (1 << p) + 1
+        have = {c.name.lower() for c in n.ch}
+        add = []
+        for name, triple in (('offsets', '0 0 0'), ('offset_normals', '0 0 1')):
+            if name not in have:
+                b = vmf.Node(name); b.kv = _rows(side, triple); add.append(b)
+        if add:
+            names = [c.name.lower() for c in n.ch]
+            at = names.index('distances') if 'distances' in names else (names.index('normals') + 1 if 'normals' in names else len(names))
+            n.ch[at:at] = add; fixed += 1
+        for c in n.ch:
+            if c.name.lower() == 'triangle_tags' and not c.kv and not c.ch:
+                c.kv = [('row%d' % i, ' '.join(['9'] * (2 * (1 << p)))) for i in range(1 << p)]; tags += 1
+    if fixed or tags:
+        notes.append('dispkeys: %d displacements got the offsets / offset_normals BSPSource leaves out, %d empty triangle_tags filled '
+                     '(so the importer keeps them; disprestore.py is still the fallback if the import log says "missing a needed subkey")' % (fixed, tags))
+    if bad: notes.append('dispkeys: %d dispinfo blocks with no usable power (2-4) left as they are' % bad)
+    return fixed, tags
+
 def resave(text, notes=None):
     root = vmf.parse(text)
-    entity_fixes(root, notes if notes is not None else [])
+    notes = notes if notes is not None else []
+    entity_fixes(root, notes)
+    disp_keys(root, notes)
     top = {c.name.lower(): c for c in root.ch}
     world = top.get('world')
     vi = top.get('versioninfo') or vmf.Node('versioninfo')

@@ -32,6 +32,7 @@ python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alp
         hostage / agent props -> CS2 stock models),
         arenashell (opt-in: arena maps hollowed in nodraw with the toolsskybox faces dropped -> a toolsskybox_occluder box round each
         arena in the void, before visfit; see arenashell.py),
+        propshadows (prop_static the VMF marks No Shadows (1) and the importer wrote as Only Realtime (2) -> 1; opt-in, see propshadows.py),
         compat = lightio, telekeys, ambientstop, defaultanim, clipvphys, cliplayer (CS:GO entity / I/O behaviour; see csgocompat.py)
 Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/content/<addon>/maps if present).
 """
@@ -118,6 +119,11 @@ def run(addon, root, passes):
     if 'spawnliftfix' in passes: repair.spawn_lift(m, c, fix=True)
     if 'spawndropfix' in passes: repair.spawn_drop(m, c, fix=True)
     if 'compat' in passes or any(p in passes for p in csgocompat.PASSES): csgocompat.run(m, c, passes)   # lightio after relight
+    if 'propshadows' in passes:
+        if os.path.exists(vmfp):
+            import propshadows
+            propshadows.run(m, c, vmfp)                           # VMF No Shadows (1) back where the importer wrote 2
+        else: c.todo.append('propshadows: no VMF at <root>/source1/maps/%s.vmf' % addon)
     if 'smoke' in passes: smokestack.run(m, c, vmfp)
     if 'momentum' in passes:
         momentum.run(m, c)
