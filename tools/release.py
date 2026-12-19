@@ -11,6 +11,10 @@ icons (panorama/images/map_icons/**/<map>*), and addoninfo.txt. Stock files (in 
 The compiled .vpk and _c files are copied as they are: build the new addon again (rcompile.py map ... --preset final) if PUBLISH.md says
 compiled files are missing or older than their sources.
 
+Workshop VPK check: the upload packs only the game-folder paths listed in the install's gameinfo.gi AddonConfig > VpkDirectories
+(include / exclude); planned files outside them are listed as not_in_workshop_vpk (the list is read from the install; the upload's
+behaviour is untested here). PUBLISH.md adds a "Before you upload" step (mat_print_error_materials, then map_workshop without -tools).
+
 Never uploads. PUBLISH.md has the Workshop Manager steps; skink52 uploads by hand.
 
 From release.py / releaserun.py in cs2-map-mcp by Rmgs123 (github.com/Rmgs123/cs2-map-mcp, MIT): map_build(name, "release") and PUBLISH.md.
@@ -26,6 +30,60 @@ REF = re.compile(r'''["'=\s]((?:[\w\-. ]+/)+[\w\-. ]+\.(?:vmat|vmdl|vpcf|vtex|vs
 COMPILED = {'.js': '.vjs', '.xml': '.vxml', '.css': '.vcss', '.wav': '.vsnd', '.mp3': '.vsnd', '.png': '.vtex', '.tga': '.vtex', '.psd': '.vtex'}
 RAW = ('.fbx', '.smd', '.dmx', '.obj', '.png', '.tga', '.psd', '.jpg', '.jpeg', '.wav', '.mp3', '.exr')
 SOURCE_OF = {'.vjs': ('.js',), '.vxml': ('.xml',), '.vcss': ('.css',), '.vsnd': ('.wav', '.mp3')}
+KV1_TOKEN = re.compile(r'//[^\n]*|"((?:[^"\\]|\\.)*)"|([{}])|(\[[^\]\n]*\])|([^\s{}"]+)')
+
+
+def kv1(text):
+    """a small KeyValues1 reader (gameinfo.gi): -> [(key, value)] where value is a string or another such list.
+    Comments and [$CONDITION] tags are skipped; a key with no value at the end is dropped."""
+    stack, cur, key = [], [], None
+    for m in KV1_TOKEN.finditer(text):
+        q, brace, cond, word = m.groups()
+        if m.group(0).startswith('//') or cond is not None: continue
+        if brace == '{':
+            child = []
+            cur.append((key or '', child)); stack.append(cur); cur, key = child, None
+        elif brace == '}':
+            if stack: cur = stack.pop()
+            key = None
+        else:
+            tok = q if q is not None else word
+            if key is None: key = tok
+            else: cur.append((key, tok)); key = None
+    while stack: cur = stack.pop()
+    return cur
+
+
+def vpk_dirs(cs2_root=None):
+    """gameinfo.gi AddonConfig > VpkDirectories of the CS2 install: {'include': [...], 'exclude': [...], 'gameinfo': path},
+    or None when the file or the block is not there. These are the addon game-folder paths the Workshop upload packs into its VPK."""
+    gi = os.path.join(cs2_root or fgdcat.cs2_root(), 'game', 'csgo', 'gameinfo.gi')
+    try:
+        with open(gi, encoding='utf-8', errors='replace') as f: tree = kv1(f.read())
+    except OSError:
+        return None
+
+    def find(nodes, name):
+        for k, v in nodes:
+            if isinstance(v, list):
+                if k.lower() == name.lower(): return v
+                hit = find(v, name)
+                if hit is not None: return hit
+        return None
+    block = find(tree, 'AddonConfig')
+    block = find(block, 'VpkDirectories') if block is not None else None
+    if block is None: return None
+    out = {'include': [], 'exclude': [], 'gameinfo': gi}
+    for k, v in block:
+        if isinstance(v, str) and k.lower() in ('include', 'exclude'): out[k.lower()].append(v.replace('\\', '/').strip('/').lower())
+    return out
+
+
+def in_workshop_vpk(rel, dirs):
+    """True if game-folder path rel is under an 'include' entry of vpk_dirs() and under no 'exclude' entry"""
+    rel = rel.replace('\\', '/').lstrip('/').lower()
+    under = lambda d: rel == d or rel.startswith(d + '/')
+    return not any(under(d) for d in dirs['exclude']) and any(under(d) for d in dirs['include'])
 
 
 class Plan:
@@ -44,6 +102,8 @@ class Plan:
         s.sources, s.stock, s.missing, s.compiled, s.compiled_missing, s.stale = set(), set(), set(), set(), set(), set()
         s.maps = []
         s.raw_elsewhere = set()
+        s.vpk_dirs = vpk_dirs(s.cs2)                     # None: no gameinfo.gi to check against
+        s.outside_vpk = []
 
     def rel(s, p): return os.path.relpath(p, s.content).replace('\\', '/')
 
@@ -122,8 +182,10 @@ class Plan:
                 continue                                     # images compile inside the material's own vtex: no file of their own
             else:
                 s.compiled_missing.add(out)
-        for extra in ['resource/overviews/%s.txt' % s.map]:
+        for extra in ['resource/overviews/%s.txt' % s.map, 'maps/%s.txt' % s.map]:
             if os.path.isfile(os.path.join(s.game, extra)): s.compiled.add(extra)
+        if s.vpk_dirs:
+            s.outside_vpk = sorted(r for r in s.compiled | s.compiled_missing if not in_workshop_vpk(r, s.vpk_dirs))
         return s
 
     def size(s, root, files):
@@ -133,6 +195,7 @@ class Plan:
         return {'map': s.map, 'from_addon': s.addon, 'new_addon': s.name, 'maps': sorted(s.maps), 'sources': sorted(s.sources),
                 'compiled': sorted(s.compiled), 'compiled_missing': sorted(s.compiled_missing), 'compiled_stale': sorted(s.stale),
                 'missing': sorted(s.missing), 'stock_refs': len(s.stock), 'raw_sources_elsewhere': len(s.raw_elsewhere),
+                'not_in_workshop_vpk': s.outside_vpk, 'vpk_dirs_checked': bool(s.vpk_dirs),
                 'content_mb': round(s.size(s.content, list(s.sources) + s.maps) / 1e6, 2), 'upload_mb': round(s.size(s.game, s.compiled) / 1e6, 2),
                 'publish_md': s.publish_md()}
 
@@ -145,7 +208,21 @@ class Plan:
                          'or run `python tools/rcompile.py map <CS2>/content/csgo_addons/%s/maps/%s.vmap --preset final` (under the watchdog).'
                          % (len(s.compiled_missing), len(s.stale), s.name, s.map))
         if s.missing: lines.append('- **Missing**: %d referenced files exist nowhere (listed in the plan); fix or remove them first.' % len(s.missing))
-        lines += ['', '## Upload (by hand)', '',
+        if s.outside_vpk:
+            lines.append('- **Not in the Workshop VPK**: %d planned game-folder files are outside the folders gameinfo.gi lists under AddonConfig > '
+                         'VpkDirectories (`not_in_workshop_vpk` in the plan), so the upload would leave them out. Move them under a listed folder; '
+                         'never edit the shared gameinfo.gi. (Folder list read from the install; what the upload does with other files is untested here.)'
+                         % len(s.outside_vpk))
+        elif not s.vpk_dirs:
+            lines.append('- Workshop VPK folder check skipped: no readable AddonConfig > VpkDirectories in `game/csgo/gameinfo.gi`.')
+        lines += ['', '## Before you upload', '',
+                  '1. Load the map in Workshop Tools and run `mat_print_error_materials` in the console: every material it lists is missing. '
+                  'CS2\'s gameinfo.gi sets `ErrorMaterialIsFatalError 1`; the S2ZE Map Porting Guide reports that a missing material makes the '
+                  'map unplayable and can take a server down (untested here).',
+                  '2. Then test outside tools mode: start CS2 without `-tools` and run `map_workshop %s %s` (reported by the S2ZE guide; untested here).'
+                  % (s.name, s.map),
+                  '3. Play it once with the release addon only, to catch files the plan missed.',
+                  '', '## Upload (by hand)', '',
                   '1. Steam -> Counter-Strike 2 -> Launch CS2 Workshop Tools -> choose **%s** -> Launch Tools.' % s.name,
                   '2. Asset Browser -> Tools -> Counter-Strike 2 Workshop Manager -> **New** (or select the item and **Re-Upload** after changes).',
                   '3. Title, description (how to play, the keys), tags (game mode), visibility: Hidden first, then Friends, then Public.',
@@ -186,7 +263,7 @@ def main(argv=None):
     if a.json: print(json.dumps(out, indent=1))
     else:
         print(out['publish_md'])
-        for k in ('maps', 'sources', 'compiled_missing', 'compiled_stale', 'missing'):
+        for k in ('maps', 'sources', 'compiled_missing', 'compiled_stale', 'missing', 'not_in_workshop_vpk'):
             for x in out[k]: print('%s\t%s' % (k, x))
         if 'applied' in out: print('applied\t%s' % json.dumps(out['applied']))
     return 0

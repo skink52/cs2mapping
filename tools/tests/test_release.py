@@ -6,6 +6,31 @@ import os, shutil, sys, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
 import release as R
+import fgdcat
+
+# a cut-down gameinfo.gi: comments, a [$CONDITION] tag, other blocks around AddonConfig, and no "sounds" folder on purpose
+GAMEINFO = '''"GameInfo"
+{
+	game	"Counter-Strike 2" // a comment
+	FileSystem { SearchPaths { Game csgo [$WIN64] } }
+	AddonConfig
+	{
+		"VpkDirectories"
+		{
+			"exclude"       "maps/content_examples"
+			"include"       "maps"
+			"include"       "materials"
+			"include"       "models"
+			"include"       "soundevents"
+			"include"       "panorama/images/overheadmaps"
+			"include"       "resource/overviews"
+			"include"       "addoninfo.txt"
+		}
+		"AllowAddonDownload" "1"
+	}
+	ToolsEnvironment { "ErrorMaterialIsFatalError" "1" }
+}
+'''
 
 
 class Release(unittest.TestCase):
@@ -31,6 +56,7 @@ class Release(unittest.TestCase):
             F.write(os.path.join(g, *rel.split('/')), b'x' * 1000, 'wb')
         old = time.time() - 3600
         os.utime(os.path.join(g, 'materials', 'test', 'crate.vmat_c'), (old, old))          # older than its source: stale
+        F.write(os.path.join(cls.root, 'game', 'csgo', 'gameinfo.gi'), GAMEINFO)      # this install's VpkDirectories leave out sounds/
         cls.plan = R.Plan(cls.vmap, 'test_map_release', cs2=cls.root).build()
         cls.s = cls.plan.summary()
 
@@ -55,6 +81,38 @@ class Release(unittest.TestCase):
         self.assertIn('materials/test/crate.vmat_c', self.s['compiled_stale'])
         self.assertNotIn('materials/test/crate_color.vtex_c', self.s['compiled_missing'])    # images compile inside the vmat
         self.assertIn('Build first', self.s['publish_md']); self.assertIn('**test_map_release**', self.s['publish_md'])
+
+    def test_vpk_dirs_fixture(self):
+        d = R.vpk_dirs(self.root)
+        self.assertEqual(d['exclude'], ['maps/content_examples'])
+        self.assertIn('resource/overviews', d['include']); self.assertNotIn('sounds', d['include'])
+        self.assertTrue(R.in_workshop_vpk('maps/test_map.vpk', d))
+        self.assertTrue(R.in_workshop_vpk('Materials\\Test\\crate.vmat_c', d))       # case and backslashes
+        self.assertTrue(R.in_workshop_vpk('addoninfo.txt', d))
+        self.assertFalse(R.in_workshop_vpk('maps/content_examples/x.vpk', d))
+        self.assertFalse(R.in_workshop_vpk('materialsx/a.vmat_c', d))                   # a prefix is a whole folder name
+        self.assertFalse(R.in_workshop_vpk('panorama/scripts/x.vjs_c', d))
+        self.assertIsNone(R.vpk_dirs(os.path.join(self.root, 'nowhere')))
+
+    def test_not_in_workshop_vpk(self):
+        self.assertEqual(self.s['not_in_workshop_vpk'], ['sounds/test/a.vsnd_c'])          # planned (compiled_missing) under sounds/
+        self.assertTrue(self.s['vpk_dirs_checked'])
+        md = self.s['publish_md']
+        self.assertIn('Not in the Workshop VPK', md)
+        self.assertIn('## Before you upload', md)
+        self.assertIn('mat_print_error_materials', md); self.assertIn('map_workshop test_map_release test_map', md)
+        self.assertLess(md.index('## Before you upload'), md.index('## Upload (by hand)'))
+
+    def test_kv1(self):
+        t = R.kv1('"a" "1" // x\n b { c "2" d [$X] { e f } } "tail"')
+        self.assertEqual(t, [('a', '1'), ('b', [('c', '2'), ('d', [('e', 'f')])])])
+
+    @unittest.skipUnless(os.path.isfile(os.path.join(fgdcat.cs2_root(), 'game', 'csgo', 'gameinfo.gi')), 'needs a CS2 install')
+    def test_real_install(self):
+        d = R.vpk_dirs()
+        self.assertIsNotNone(d)
+        for folder in ('maps', 'materials', 'models', 'soundevents'): self.assertIn(folder, d['include'])
+        self.assertTrue(R.in_workshop_vpk('maps/x.vpk', d))
 
     def test_apply(self):
         out = os.path.join(self.root, 'out')

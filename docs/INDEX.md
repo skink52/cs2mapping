@@ -72,7 +72,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [create/README.md, Maps](../create/README.md#maps-vmap) | The map generators: `.vmap` read/write, primitives, rooms, buildings, streets, gameplay layouts, lighting presets |
 | [create/starter/README.md](../create/starter/README.md) | The starter project `python cs2mapping.py new-project <name>` copies |
 | [docs/creation/models.md](creation/models.md), [smartprops.md](creation/smartprops.md), [sound.md](creation/sound.md), [custom-weapons.md](creation/custom-weapons.md) | Props and models, SmartProps, sound, weapons |
-| [docs/creation/workshop.md](creation/workshop.md) | Publishing to the Workshop, licence files |
+| [docs/creation/workshop.md](creation/workshop.md) | Publishing to the Workshop, licence files; `tools/release.py` plans a one-map release addon and flags files outside the Workshop VPK folders |
 | [docs/creation/vmapmerge.md](creation/vmapmerge.md) | Merging a regenerated map with Hammer edits (`tools/vmapmerge.py`, 3-way by node GUID) |
 | [docs/creation/competitive-analysis.md](creation/competitive-analysis.md) | Movement numbers, crouch-jump reach and first-contact timing (`create/movement.py`, `create/spread.py`) |
 

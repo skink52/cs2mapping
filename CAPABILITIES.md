@@ -170,6 +170,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 **Publishing** ([details](docs/creation/workshop.md))
 - Workshop images; trailers and GIFs with original music *(project repos)*.
 - Keeping an addon safe to publish: no copyrighted names, art or ripped models; credits and licences in place.
+- Splitting one map into its own clean release addon with upload steps, and warning about files the Workshop upload would leave out (only the folders CS2's own settings list get packed) plus a check for missing materials before upload *(the folder list is read from the install; what the upload does is untested)*.
 
 **Keeping the projects in step** ([details](create/README.md#keeping-the-projects-in-step))
 - A fix to a shared tool reaches every game that uses it: one master copy here, checked and copied out to each game's repo, and a warning when a game's own version of a tool changes and the shared one hasn't caught up.
