@@ -1,5 +1,5 @@
 """Helpers for writing Hammer map nodes (entities, meshes) into a binary DMX vmap. See vmap.py / vmap_env.py."""
-import os, random
+import os, random, uuid
 from PIL import Image
 from dmx import Element, T_ELEMENT, T_INT, T_FLOAT, T_BOOL, T_STRING, T_COLOR, T_VEC2, T_VEC3, T_VEC4, T_QANGLE, T_UINT64, ARRAY
 
@@ -17,13 +17,17 @@ OUT = ''
 new_children = []
 counts = {}
 materials_used = []
+# stable node identity: a node made with key= gets guid uuid5(NODE_NS, group + '/' + key) and a referenceID from the same hash,
+# so the same generated object has the same GUID in every run (vmapgen.EditKeeper matches the user's Hammer save on it).
+NODE_NS = uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/skink52/cs2mapping/create/vmaplib/node')
+keys_used = {}
 
 def init(d, out):
     global OUT
     OUT = out
     root = d.root
     next_node[0] = max([e.get('nodeID', 0) for e in walk(root, set()) if isinstance(e.get('nodeID', 0), int)] + [1]) + 1
-    new_children.clear(); counts.clear(); materials_used.clear()
+    new_children.clear(); counts.clear(); materials_used.clear(); keys_used.clear()
 def node_id():
     v = next_node[0]; next_node[0] += 1; return v
 
@@ -34,12 +38,29 @@ def transform_pin():
                ['pinAngles', T_BOOL, 1], ['twoWay', T_BOOL, 0]]
     return p
 
-def node_head(type_):
+def stable_id(group, key):
+    """(guid bytes, referenceID) for a keyed node: uuid5 of group + '/' + key; referenceID is its top 63 bits (never 0)"""
+    u = uuid.uuid5(NODE_NS, '%s/%s' % (group or '', key))
+    return u.bytes, (u.int >> 65) or 1
+
+def set_key(e, key, group=''):
+    """give node e the stable GUID / referenceID of key (in group). A key used twice in one run is an error (duplicate GUIDs)."""
+    if key is None: return e
+    k = '%s/%s' % (group or '', key)
+    if k in keys_used and keys_used[k] is not e: raise ValueError('vmaplib: node key used twice: %r' % k)
+    keys_used[k] = e
+    e.guid, ref = stable_id(group, key)
+    a = e.attr('referenceID')
+    if a is not None: a[2] = ref
+    return e
+
+def node_head(type_, key=None, group=''):
+    """a map node's leading attributes. key: stable identity (see set_key); None = random GUID and referenceID as before"""
     e = Element(type_, '')
     e.attrs = [['nodeID', T_INT, node_id()], ['referenceID', T_UINT64, rng.getrandbits(64)],
                ['children', T_ELEMENT + ARRAY, []], ['variableTargetKeys', T_STRING + ARRAY, []],
                ['variableNames', T_STRING + ARRAY, []]]
-    return e
+    return set_key(e, key, group)
 
 def node_tail(e, origin, angles=(0, 0, 0), group=''):
     e.attrs += [['origin', T_VEC3, tuple(float(x) for x in origin)], ['angles', T_QANGLE, tuple(float(x) for x in angles)],
@@ -48,8 +69,9 @@ def node_tail(e, origin, angles=(0, 0, 0), group=''):
                 ['randomSeed', T_INT, rng.randrange(1 << 30)]]
 
 # ---------------------------------------------------------------- entities
-def ent(classname, origin, angles=(0, 0, 0), group='', **keys):
-    e = node_head('CMapEntity')
+def ent(classname, origin, angles=(0, 0, 0), group='', key=None, **keys):
+    """a CMapEntity with entity keys **keys. key: stable node identity (not an entity key; see set_key)"""
+    e = node_head('CMapEntity', key, group)
     plugs = Element('DmePlugList', '')
     plugs.attrs = [['names', T_STRING + ARRAY, []], ['dataTypes', T_INT + ARRAY, []],
                    ['plugTypes', T_INT + ARRAY, []], ['descriptions', T_STRING + ARRAY, []]]
@@ -170,8 +192,8 @@ def polymesh(verts, faces, face_mats, scale=0.25):
     m.attrs.append(['subdivisionData', T_ELEMENT, sd])
     return m
 
-def mesh_node(mesh, group='', attach=True):
-    e = node_head('CMapMesh')
+def mesh_node(mesh, group='', attach=True, key=None):
+    e = node_head('CMapMesh', key, group)
     e.attrs.append(['meshData', T_ELEMENT, mesh])
     node_tail(e, (0, 0, 0))
     e.attr('customVisGroup')[2] = group

@@ -19,11 +19,13 @@ What is here:
 - terrain: Terrain (512-unit tiles, per-tile resolution, crack-free seams, surf_z() for spawn heights), fix_pinches()
 - finish(): vis-group swap (re-runs replace only their own nodes), first-run removal of Hammer's sample entities and
   default box, map_asset_references + map_subasset_reference_* rewritten from the real entities, entities.json for the mock
-- EditKeeper: keeps the user's Hammer edits to generated objects (previous generated map vs the user's latest save)
+- EditKeeper: keeps the user's Hammer edits to generated objects (previous generated map vs the user's latest save): by stable
+  node GUID (pass key= to ent()/room()/hint()/... so a node's GUID is the same every run) plus digest() of its content, falling
+  back to position/bbox signatures for maps generated before keys; prune_refs() drops removed nodes from visbility/selection sets
 
 From space-racer-cs2/tools/vmap.py, hellmatch-cs2/tools/vmap_env.py and trenchwarfare-cs2/tools/make_map.py (MIT), made project-neutral.
 """
-import os, json, math, shutil
+import os, json, math, shutil, hashlib, struct, uuid
 import numpy as np
 from PIL import Image
 import dmx
@@ -126,29 +128,29 @@ def sky_vmat(out, img, name='sky', rel_dir=None):
     return '%s/%s.vmat' % (rel_dir, name)
 
 
-def env_sky(vmat, origin, group='', name='sky', tint='255 255 255', brightness='1.0'):
-    return ent('env_sky', origin, group=group, targetname=name, skyname=vmat, tint_color=tint, brightnessscale=str(brightness), StartDisabled='0')
+def env_sky(vmat, origin, group='', name='sky', tint='255 255 255', brightness='1.0', key=None):
+    return ent('env_sky', origin, group=group, key=key, targetname=name, skyname=vmat, tint_color=tint, brightnessscale=str(brightness), StartDisabled='0')
 
 
 # ---------------------------------------------------------------- shells (closed boxes seen from inside)
-def room(box, mats, group=''):
+def room(box, mats, group='', key=None):
     """closed room seen from inside; mats: one material or dict(floor, ceil, wall)"""
     v, faces = box_faces(*box)
     fm = [mats] * 6 if isinstance(mats, str) else [mats['floor'], mats['ceil']] + [mats['wall']] * 4
-    return vmaplib.mesh_node(polymesh(v, faces, fm), group)
+    return vmaplib.mesh_node(polymesh(v, faces, fm), group, key=key)
 
 
-def shell(box, mat, inset=0.0, group=''):
+def shell(box, mat, inset=0.0, group='', key=None):
     x0, y0, z0, x1, y1, z1 = box
     v, faces = box_faces(x0 + inset, y0 + inset, z0 + inset, x1 - inset, y1 - inset, z1 - inset)
-    return vmaplib.mesh_node(polymesh(v, faces, [mat] * 6, scale=1.0), group)
+    return vmaplib.mesh_node(polymesh(v, faces, [mat] * 6, scale=1.0), group, key=key)
 
 
-def moondome(box, mat, group='', toolsskybox=False):
+def moondome(box, mat, group='', toolsskybox=False, key=None):
     """sky shell around an area. toolsskybox=True adds a toolsskybox shell 1 unit inside it: only for single-sky maps
-    (a toolsskybox face shows the one env_sky, so per-area moondome skies break with it)."""
-    shell(box, mat, 0, group)
-    if toolsskybox: shell(box, TOOLSSKY, 1, group)
+    (a toolsskybox face shows the one env_sky, so per-area moondome skies break with it). key: the toolsskybox shell gets key + '/sky'."""
+    shell(box, mat, 0, group, key=key)
+    if toolsskybox: shell(box, TOOLSSKY, 1, group, key=None if key is None else key + '/sky')
 
 
 # ---------------------------------------------------------------- vis
@@ -163,11 +165,11 @@ def assert_no_overlap(boxes):
             assert not boxes_overlap(a, b), ('boxes overlap', a, b)
 
 
-def hint(box, kind='Low', group=''):
+def hint(box, kind='Low', group='', key=None):
     """visibility_hint over box (x0, y0, z0, x1, y1, z1); kind is a HINT name or the hintType number"""
     c, h = box_center_half(box)
     t = HINT[kind] if isinstance(kind, str) else int(kind)
-    return ent('visibility_hint', c, group=group, hintType=str(t), box_mins='%g %g %g' % (-h[0], -h[1], -h[2]), box_maxs='%g %g %g' % h)
+    return ent('visibility_hint', c, group=group, key=key, hintType=str(t), box_mins='%g %g %g' % (-h[0], -h[1], -h[2]), box_maxs='%g %g %g' % h)
 
 
 def path_hints(points, half_width=0.0, area=None, kind='Low', chunk=40, pad_xy=900, pad_down=350, pad_up=1100, closed=True, group='',
@@ -254,16 +256,17 @@ def template_pool(name, origin, null_model, group=''):
                clientOnlyEntityBehavior='CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY')
 
 
-def nav_seed(box, group=''):
+def nav_seed(box, group='', key=None):
     """func_nav_markup WALKABLESEED with its own closed toolsnavattribute box as child (just above a floor). Without a seed
     nav generation finds nothing and bots can't be added."""
-    seed = ent('func_nav_markup', (0, 0, 0), group=group, navProperty_NavGen='WALKABLESEED', flags='1')
+    seed = ent('func_nav_markup', (0, 0, 0), group=group, key=key, navProperty_NavGen='WALKABLESEED', flags='1')
     v, faces = box_faces(*box, inward=False)
-    seed.attr('children')[2].append(vmaplib.mesh_node(polymesh(v, faces, [NAVATTR] * 6, scale=1.0), group, attach=False))
+    seed.attr('children')[2].append(vmaplib.mesh_node(polymesh(v, faces, [NAVATTR] * 6, scale=1.0), group, attach=False,
+                                                       key=None if key is None else key + '/box'))
     return seed
 
 
-def probe_volume(box, voxel=64, group='', name='', **keys):
+def probe_volume(box, voxel=64, group='', name='', key=None, **keys):
     """env_combined_light_probe_volume over box. Sizes used: 48-64 over play space, 32 in tunnels, ~108 for far strips."""
     c, h = box_center_half(box)
     kv = dict(StartDisabled='0', box_mins='%g %g %g' % (-h[0], -h[1], -h[2]), box_maxs='%g %g %g' % h, voxel_size='%.1f' % voxel,
@@ -271,25 +274,25 @@ def probe_volume(box, voxel=64, group='', name='', **keys):
               edge_fade_dists='0 32 0', bakenearz='2.0', bakefarz=str(keys.pop('bakefarz', '4096.0')))
     if name: kv['targetname'] = name
     kv.update({k: str(v) for k, v in keys.items()})
-    return ent('env_combined_light_probe_volume', c, group=group, **kv)
+    return ent('env_combined_light_probe_volume', c, group=group, key=key, **kv)
 
 
-def map_params(origin, name='map_params', group=''):
+def map_params(origin, name='map_params', group='', key=None):
     """info_map_parameters: no buying, normal spawns in DM; a targetname lets the script call FireWinCondition"""
-    return ent('info_map_parameters', origin, group=group, targetname=name, buying='3', usenormalspawnsfordm='1', disableautogenerateddmspawns='1')
+    return ent('info_map_parameters', origin, group=group, key=key, targetname=name, buying='3', usenormalspawnsfordm='1', disableautogenerateddmspawns='1')
 
 
-def skybox_reference(map_name, group='', name='skybox'):
+def skybox_reference(map_name, group='', name='skybox', key=None):
     """3D skybox: maps/<map>_3dskybox.vmap (mapUsageType skybox, sky_camera scale 16 at its origin; see make_skybox.py).
     Origin (0,0,0): mg_trenchwarfare first had (0,0,-12000) and the mapper moved it to the origin."""
-    return ent('skybox_reference', (0, 0, 0), group=group, targetname=name, targetMapName='maps/%s_3dskybox.vmap' % map_name,
+    return ent('skybox_reference', (0, 0, 0), group=group, key=key, targetname=name, targetMapName='maps/%s_3dskybox.vmap' % map_name,
                fixupNames='1', worldGroupID='skyboxWorldGroup0')
 
 
-def clone(d, cls, origin, angles=(0, 0, 0), group='', **keys):
+def clone(d, cls, origin, angles=(0, 0, 0), group='', key=None, **keys):
     """new entity of cls carrying the full key set of the first one already in the map (template entities have every key
     Hammer writes); keys override. Without a template it is a plain ent()."""
-    e = ent(cls, origin, angles, group=group)
+    e = ent(cls, origin, angles, group=group, key=key)
     props = props_of(e)
     for c in entities(d):
         if c is e or props_of(c).get('classname') != cls: continue
@@ -404,9 +407,10 @@ class Terrain:
             else: Z[:, 0 if edge == 'y0' else n] = new
         return X, Y, Z
 
-    def build(self, material, paint=None, holes=None, group='', bake=True, shadows=True, smooth_normals=False):
+    def build(self, material, paint=None, holes=None, group='', bake=True, shadows=True, smooth_normals=False, key=None):
         """writes one mesh per tile; returns the quad count. smooth_normals: every vertex takes the height field's own normal
-        (central differences of height()), so the sheet shades as one smooth surface, tile seams included; off: each quad flat"""
+        (central differences of height()), so the sheet shades as one smooth surface, tile seams included; off: each quad flat.
+        key: stable node identity prefix; tile (tx, ty) gets key + '/tx,ty'"""
         nq = 0
         for (tx, ty), r in self.tiles.items():
             X, Y, Z = self.grid(tx, ty)
@@ -424,7 +428,7 @@ class Terrain:
             else:
                 verts, faces, mats = vmesh.grid_sheet(X, Y, Z, fm, valid); pa = ti = None
             vmesh.mesh_node(vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti, vnormal=self.normals if smooth_normals else None),
-                            group, bake=bake, shadows=shadows)
+                            group, bake=bake, shadows=shadows, key=None if key is None else '%s/%g,%g' % (key, tx, ty))
             nq += len(faces)
         return nq
 
@@ -463,18 +467,95 @@ def obj_sig(c):
     return None
 
 
+# attributes digest() leaves out: per-save bookkeeping, not content. Element GUIDs are never hashed either (Hammer keeps map-node GUIDs
+# across saves but makes new ones for sub-elements such as meshData and transformPin each save: reported by Hammer5Tools' VmapMerger).
+DIGEST_SKIP = ('nodeID', 'randomSeed', 'referenceID')
+
+
+def _dval(h, v):
+    if isinstance(v, bool): v = int(v)
+    if isinstance(v, float):
+        h.update(b'f' + struct.pack('<f', 0.0 if v == 0 else v))      # float32 as stored; -0.0 == 0.0
+    elif isinstance(v, int): h.update(b'i%d;' % v)
+    elif isinstance(v, str): b = v.encode('utf-8'); h.update(b's%d:' % len(b) + b)
+    elif isinstance(v, (bytes, bytearray)): h.update(b'b%d:' % len(v) + bytes(v))
+    elif isinstance(v, (tuple, list)):
+        h.update(b'[%d' % len(v))
+        for x in v: _dval(h, x)
+        h.update(b']')
+    elif v is None: h.update(b'~')
+    else: h.update(repr(v).encode())
+
+
+def digest(node):
+    """SHA-1 (hex) of a node's content: element type, name and every attribute value (sorted by attribute name), recursing into its
+    sub-elements (entity_properties, connectionsData, meshData and its streams, transformPin...) and child nodes. Element GUIDs and
+    DIGEST_SKIP are left out, so a file Hammer saves unchanged hashes the same. Any edit (a key, an output, a texture axis, a vertex
+    moved inside the bbox) changes it."""
+    h = hashlib.sha1(); seen = {}
+
+    def feed(e):
+        if e is None: h.update(b'<null>'); return
+        if id(e) in seen: h.update(b'<ref%d>' % seen[id(e)]); return
+        seen[id(e)] = len(seen)
+        h.update(b'<' + e.type.encode() + b'|' + (e.name or '').encode('utf-8', 'replace') + b'>')
+        for a in sorted(e.attrs, key=lambda a: a[0]):
+            if a[0] in DIGEST_SKIP: continue
+            h.update(b'.' + a[0].encode('utf-8', 'replace') + b'#%d=' % a[1])
+            if a[1] == dmx.T_ELEMENT: feed(a[2])
+            elif a[1] == dmx.T_ELEMENT + dmx.ARRAY:
+                h.update(b'{%d' % len(a[2] or []))
+                for x in a[2] or []: feed(x)
+                h.update(b'}')
+            else: _dval(h, a[2])
+        h.update(b'</>')
+    feed(node)
+    return h.hexdigest()
+
+
+def _gid(c):
+    return 'guid:' + c.guid.hex()
+
+
+def _units(world, group):
+    """(generated unit roots, {id(node): parent}) under world: a unit is a node of `group` whose parent is not (a top-level generated
+    node, or one the user put in a CMapGroup); its subtree (a nav seed's box) is one unit"""
+    parent, roots = {}, []
+    def visit(p):
+        for c in p.get('children') or []:
+            parent[id(c)] = p
+            if c.get('customVisGroup', '') == group and (p is world or p.get('customVisGroup', '') != group): roots.append(c)
+            visit(c)
+    visit(world)
+    return roots, parent
+
+
+def _retag(c, old, new):
+    if c.get('customVisGroup', '') == old: c.attr('customVisGroup')[2] = new
+    for k in walk_nodes(c):
+        if k.get('customVisGroup', '') == old: k.attr('customVisGroup')[2] = new
+
+
 def _adiff(a, b):
     return max(abs(((x - y) + 180) % 360 - 180) for x, y in zip(a, b))
 
 
 class EditKeeper:
     """Run the generator as: gen.py <user's latest vmap> <out> <addon> <previous generated vmap (what the user was given)>.
-    Create the keeper right after open_map(), before writing anything:
-      - generated objects in the user's map with no match in the previous output (same class+model, origin < 0.75 u, angles < 1 deg;
-        meshes by material + bbox + vertex count) were moved/edited/added by the user: they are re-tagged user_group and kept;
-      - the previous objects they replaced are recorded in edits_json and the generator's copies are skipped from then on;
-      - in finish(), a user copy within 12 u / 8 deg of something the generator now makes itself is dropped (edit adopted).
-    Keep each delivered output (gen_1.vmap, gen_2.vmap...) for the next run's prev argument."""
+    Create the keeper right after open_map(), before writing anything. Generated units (top-level nodes of `group`, or nodes the
+    user grouped, with their child nodes) are compared by element GUID first (give generated nodes key= so their GUIDs are stable
+    from run to run; Hammer keeps map-node GUIDs on save, as reported by Hammer5Tools; not yet Hammer verified here):
+      1. GUID in the previous output and in the user's map, same digest(): untouched; finish() replaces it with the new copy;
+      2. same GUID, different digest: a user edit (keys, I/O, texture axes, vertices, position, anything): re-tagged user_group, kept;
+      3. GUID in the previous output but not in the user's map: a user deletion; it stays deleted;
+         (a GUID the user moved to another vis group counts like 2, without the re-tag);
+      a unit of `group` in the user's map with a GUID the previous output lacks (a copy-paste) is kept as user_group too.
+      4. When no GUID is shared at all (a map generated before keys, then Save As; or another prev file), the old rule applies:
+         entities match by class+model, origin < 0.75 u, angles < 1 deg; meshes by material + bbox + vertex count.
+    Every replaced/deleted original goes into edits_json (its 'guid:<hex>', and 'gsig:' + obj_sig() for unkeyed nodes; signature
+    mode records the plain obj_sig()) and the generator's copy is skipped from then on (filter_new, by GUID or signature). In finish(), a user copy within 12 u / 8 deg of something the generator now makes
+    itself is dropped (edit adopted). Keep each delivered output (gen_1.vmap, gen_2.vmap...) for the next run's prev argument.
+    GUID matching, digests and nested groups: Hammer5Tools VmapMerger (MIT, dertwist), reimplemented here."""
 
     def __init__(self, d, prev_path, group, user_group='user_edits', edits_json='user_edits.json', move_tol=0.75, ang_tol=1.0,
                  adopt_move=12.0, adopt_ang=8.0):
@@ -482,10 +563,53 @@ class EditKeeper:
         self.adopt_move, self.adopt_ang = adopt_move, adopt_ang
         self.skip = set(json.load(open(edits_json))) if edits_json and os.path.exists(edits_json) else set()
         self.kept = 0
+        self.stats = dict(mode='none', untouched=0, edited=0, deleted=0, moved=0, added=0)
         if not prev_path: return
         world = world_of(d)
-        prev = [c for c in dmx.DMX.load(prev_path).root.get('world').get('children') if c.get('customVisGroup', '') == group]
-        mine = [c for c in world.get('children') if c.get('customVisGroup', '') == group]
+        prev, _ = _units(dmx.DMX.load(prev_path).root.get('world'), group)
+        mine, parent = _units(world, group)
+        everyone = {c.guid: c for c in walk_nodes(world)}
+        if prev and any(g.guid in everyone for g in prev):
+            self._by_guid(world, prev, mine, parent, everyone)
+        else:
+            self._by_sig(prev, mine, move_tol, ang_tol)
+        if edits_json: json.dump(sorted(self.skip), open(edits_json, 'w'), indent=0)
+        s = self.stats
+        print('user edits (%s): %d kept as %s (%d edited, %d added, %d moved out of %s), %d deleted, %d untouched; %d entries in %s' % (
+            s['mode'], self.kept, user_group, s['edited'], s['added'], s['moved'], group, s['deleted'], s['untouched'], len(self.skip),
+            edits_json or '(not saved)'))
+
+    def _forget(self, g):
+        """never generate g again: by GUID, and by signature for unkeyed nodes only ('gsig:' entries, see filter_new). A plain
+        signature would also drop every other keyed node that shares it (all nav_seed() entities sit at the origin)."""
+        self.skip.add(_gid(g))
+        sig = obj_sig(g)
+        if sig: self.skip.add('gsig:' + sig)
+
+    def _by_guid(self, world, prev, mine, parent, everyone):
+        s = self.stats; s['mode'] = 'guid'
+        prev_ids = set()
+        for g in prev:
+            prev_ids.add(g.guid)
+            u = everyone.get(g.guid)
+            if u is None:
+                s['deleted'] += 1; self._forget(g); continue
+            if u.get('customVisGroup', '') != self.group:
+                s['moved'] += 1; self._forget(g); continue
+            if digest(u) == digest(g):
+                s['untouched'] += 1; continue
+            s['edited'] += 1; self._forget(g)
+            top = u                                   # keep the whole outer generated unit the edited node sits in
+            while id(top) in parent and parent[id(top)] is not world and parent[id(top)].get('customVisGroup', '') == self.group:
+                top = parent[id(top)]
+            _retag(top, self.group, self.user_group); self.kept += 1
+        for c in mine:
+            if c.guid not in prev_ids and c.get('customVisGroup', '') == self.group:
+                s['added'] += 1; _retag(c, self.group, self.user_group); self.kept += 1
+
+    def _by_sig(self, prev, mine, move_tol, ang_tol):
+        """the pre-GUID rule (maps generated before stable keys, or GUIDs all changed by a Save As)"""
+        self.stats['mode'] = 'signature'
         key = lambda c: (props_of(c).get('classname') or '', props_of(c).get('model') or '')
         pool, msig, used = {}, {}, set()
         for c in prev:
@@ -502,17 +626,25 @@ class EditKeeper:
                 hit = next((g for g in msig.get(obj_sig(c), ()) if id(g) not in used), None)
             else:
                 continue
-            if hit is not None: used.add(id(hit)); continue
-            c.attr('customVisGroup')[2] = user_group; self.kept += 1
-        self.skip |= {obj_sig(g) for g in prev if id(g) not in used and g.type in ('CMapEntity', 'CMapMesh')}
-        if edits_json: json.dump(sorted(self.skip), open(edits_json, 'w'), indent=0)
-        print('user edits: %d kept as %s, %d generated objects replaced so far' % (self.kept, user_group, len(self.skip)))
+            if hit is not None: used.add(id(hit)); self.stats['untouched'] += 1; continue
+            _retag(c, self.group, self.user_group); self.kept += 1; self.stats['edited'] += 1
+        gone = [g for g in prev if id(g) not in used and g.type in ('CMapEntity', 'CMapMesh')]
+        self.stats['deleted'] = max(0, len(gone) - self.stats['edited'])
+        self.skip |= {obj_sig(g) for g in gone}
 
     def filter_new(self, new):
-        return [c for c in new if not self.skip or obj_sig(c) not in self.skip]
+        """drop new nodes the user replaced or deleted. A keyed node (stable GUID) goes by its GUID and by signatures from
+        pre-GUID runs; an unkeyed one (random GUID) by signature, including those recorded in GUID mode ('gsig:')."""
+        if not self.skip: return list(new)
+        keyed = {id(e) for e in vmaplib.keys_used.values()}
+        def gone(c):
+            if _gid(c) in self.skip: return True
+            sig = obj_sig(c)
+            return sig is not None and (sig in self.skip or (id(c) not in keyed and 'gsig:' + sig in self.skip))
+        return [c for c in new if not gone(c)]
 
     def adopt(self, kept, new):
-        """drop user copies the generator now reproduces itself"""
+        """drop user copies the generator now reproduces itself (top-level user_group entities)"""
         idx = {}
         for c in new:
             if c.type == 'CMapEntity': idx.setdefault((props_of(c).get('classname'), props_of(c).get('model')), []).append(c)
@@ -526,6 +658,36 @@ class EditKeeper:
             out.append(c)
         if n: print('user edits now produced by the generator (user copy dropped): %d' % n)
         return out
+
+
+def prune_refs(root):
+    """Drop references to nodes no longer in the world tree: root.visbility nodes + hiddenFlags (filtered together, same indices)
+    and every selection set's selectedObjects (rootSelectionSet and its children). Without this a removed node is still written
+    out through these arrays as an orphan element. Returns how many references were removed."""
+    world = root.get('world')
+    live = {id(world)} | {id(c) for c in walk_nodes(world)} if world is not None else set()
+    n = 0
+    vis = root.get('visbility')
+    if vis is not None and vis.attr('nodes') is not None:
+        na = vis.attr('nodes'); nodes = list(na[2] or [])
+        fa = vis.attr('hiddenFlags'); flags = list(fa[2] or []) if fa is not None else []
+        flags = (flags + [0] * len(nodes))[:len(nodes)]
+        keep = [i for i, x in enumerate(nodes) if x is not None and id(x) in live]
+        n += len(nodes) - len(keep)
+        na[2] = [nodes[i] for i in keep]
+        if fa is not None: fa[2] = [flags[i] for i in keep]
+    def sel(s, seen):
+        nonlocal n
+        if s is None or id(s) in seen: return
+        seen.add(id(s))
+        data = s.get('selectionSetData')
+        a = data.attr('selectedObjects') if data is not None else None
+        if a is not None and a[2]:
+            k = [x for x in a[2] if x is not None and id(x) in live]
+            n += len(a[2]) - len(k); a[2] = k
+        for c in s.get('children') or []: sel(c, seen)
+    sel(root.get('rootSelectionSet'), set())
+    return n
 
 
 # ---------------------------------------------------------------- finish: swap into the world, bookkeeping, save
@@ -626,34 +788,62 @@ def finish(d, out_path, group=None, first_run_cleanup=True, sample_classes=SAMPL
       entities of sample_classes (the addon template's samples).
     drop_classes: classes removed whatever their group (see GENERATOR_OWNS_EXAMPLE; this removes the user's own copies too).
     keep(node) -> False removes other nodes of yours (e.g. props that must always match the current build).
-    keeper: an EditKeeper. before_save(d): last changes to the whole map (scale_world). Returns {classname: count}."""
+    keeper: an EditKeeper. before_save(d): last changes to the whole map (scale_world). Returns {classname: count}.
+    Nodes of `group` and drop_classes are found at any depth (inside the user's CMapGroups too; a group left empty goes with
+    them); the first-run cleanup and keep() look at top-level nodes only. A new node whose GUID is already in the map is dropped
+    when there is a keeper (the user's copy wins) and given a fresh GUID otherwise. prune_refs() runs last, so no removed node
+    stays in the visibility or selection-set arrays."""
     world = world_of(d)
     kids = world.attr('children')
-    first_run = bool(group) and first_run_cleanup and not any(c.get('customVisGroup', '') == group for c in kids[2])
-    kept = []
-    for c in kids[2]:
-        if group and c.get('customVisGroup', '') == group: continue
-        if first_run and c.type == 'CMapMesh' and not c.get('customVisGroup', ''): continue
-        if c.type == 'CMapEntity':
-            ep = props_of(c); cls = ep.get('classname')
-            if cls in drop_classes: continue
-            if first_run and cls in sample_classes and not ep.get('targetname'): continue
-        if keep is not None and not keep(c): continue
-        kept.append(c)
-    removed = len(kids[2]) - len(kept)
+    first_run = bool(group) and first_run_cleanup and not any(c.get('customVisGroup', '') == group for c in walk_nodes(world))
+    removed = [0]
+
+    def strip(children, top):
+        out = []
+        for c in children:
+            gone = False
+            if group and c.get('customVisGroup', '') == group: gone = True
+            elif top and first_run and c.type == 'CMapMesh' and not c.get('customVisGroup', ''): gone = True
+            elif c.type == 'CMapEntity':
+                ep = props_of(c); cls = ep.get('classname') if ep is not None else None
+                if cls in drop_classes: gone = True
+                elif top and first_run and cls in sample_classes and not ep.get('targetname'): gone = True
+            if not gone and top and keep is not None and not keep(c): gone = True
+            if gone: removed[0] += 1; continue
+            ca = c.attr('children')
+            if ca is not None and ca[2]:
+                n0 = len(ca[2]); ca[2] = strip(ca[2], False)
+                if c.type == 'CMapGroup' and n0 and not ca[2]: continue        # a user group that held only generated nodes
+            out.append(c)
+        return out
+    kept = strip(kids[2], True)
+    removed = removed[0]
     new = list(vmaplib.new_children)
     if keeper is not None:
         new = keeper.filter_new(new)
         kept = keeper.adopt(kept, new)
+    have = {c.guid for k in kept for c in [k] + list(walk_nodes(k))}
+    clash = [c for c in new if any(x.guid in have for x in [c] + list(walk_nodes(c)))]
+    if clash:
+        if keeper is not None:
+            new = [c for c in new if c not in clash]
+            print('vmap: %d new node(s) skipped: their GUID is on a node the map keeps (user copy wins)' % len(clash))
+        else:
+            for c in clash:
+                for x in [c] + list(walk_nodes(c)):
+                    if x.guid in have: x.guid = uuid.uuid4().bytes
+            print('vmap: %d new node(s) given fresh GUIDs: their key is already on a node outside group %r' % (len(clash), group))
     kids[2] = kept + new
     if before_save is not None: before_save(d)    # e.g. scale_world(world_of(d).get('children'), s)
     counts = rewrite_refs(d, extra_refs, strip_refs)
+    n_refs = prune_refs(d.root)
     d.elements = [d.root]
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     d.save(out_path)
     n_ent = dump_entities(d, entities_json) if entities_json else 0
-    print('vmap: %d entities, %d meshes, %d new nodes, %d old nodes replaced%s -> %s (%.1f MB)' % (
+    print('vmap: %d entities, %d meshes, %d new nodes, %d old nodes replaced%s%s -> %s (%.1f MB)' % (
         sum(counts.values()), sum(1 for c in walk_nodes(world) if c.type == 'CMapMesh'), len(new), removed,
-        ' (first run: template samples dropped)' if first_run else '', out_path, os.path.getsize(out_path) / 1e6)
+        ' (first run: template samples dropped)' if first_run else '',
+        ', %d stale visibility/selection refs pruned' % n_refs if n_refs else '', out_path, os.path.getsize(out_path) / 1e6)
           + ('; %d entities -> %s' % (n_ent, entities_json) if entities_json else ''))
     return counts

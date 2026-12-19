@@ -164,7 +164,7 @@ steps aren't stage D passes: use `run_pass.py`.
 
 | File | What it is |
 |---|---|
-| `vmapedit.py` | `.vmap` editing. `m = V.Map(path)`; `m.entities()`, `m.by_class('cls', ...)`, `m.P(e, key)` / `m.setp(e, key, val)` / `m.delp`, `m.name(e)`, `m.origin(e)`, `m.new_entity(cls, origin, props)`, `m.add_conn(e, output, target, input, param, delay)`, `m.all_conns()`, `m.remove_node(e)`, `m.prune()`, `m.dumps()` / `m.save(path)` |
+| `vmapedit.py` | `.vmap` editing. `m = V.Map(path)`; `m.entities()`, `m.by_class('cls', ...)`, `m.P(e, key)` / `m.setp(e, key, val)` / `m.delp`, `m.name(e)`, `m.origin(e)`, `m.new_entity(cls, origin, props)`, `m.add_conn(e, output, target, input, param, delay)`, `m.all_conns()`, `m.remove_node(e)` (also drops e from the visibility / selection-set arrays: `m.prune_refs()`), `m.prune()`, `m.dumps()` / `m.save(path)` |
 | `dmx.py` | Binary DMX (encoding binary 9), the `.vmap` format: `dmx.load/loads/dumps`, `get/set_/delete` on elements. (Other DMX code: `create/dmx.py` is the lossless reader/writer for original maps, `tools/weapons/dmx.py` handles ModelDoc mesh DMX.) |
 | `kv2.py` | Keyvalues2 text DMX (what Valve's importer writes for the main vmap) → `dmx.Doc` |
 | `vmf.py` | Source 1 VMF parser/writer (`vmf.parse(text)`, `Node.get/set/ch`, `vmf.dump`) |

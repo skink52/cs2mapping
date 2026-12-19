@@ -119,7 +119,8 @@ class WrittenMap(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         last = r.stdout.strip().splitlines()[-1]
         self.assertTrue(last.endswith(' 0 bad'), last)
-        self.assertIn(' 6 meshes', last)                 # floor, slab, stairs, column, trigger box + the template's box ... see below
+        self.assertIn(' 5 meshes', last)                 # floor, slab, stairs, column, trigger box. Until 19 Dec 2026 a 6th was counted:
+        # the template's stale visbility entry (a mesh no longer in the world) saved as an orphan; finish() now runs prune_refs()
 
     def test_entities_and_brush_child(self):
         import vmapedit as V

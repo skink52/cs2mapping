@@ -99,7 +99,7 @@ class Written(unittest.TestCase):
             out = F.make_map(os.path.join(root, 'me.vmap'), BUILD)
             r = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), out], capture_output=True, text=True, cwd=F.CREATE)
             last = r.stdout.strip().splitlines()[-1]
-            self.assertTrue(last.endswith(' 5 meshes 0 bad'), r.stdout + r.stderr)    # 4 + the template's own box
+            self.assertTrue(last.endswith(' 4 meshes 0 bad'), r.stdout + r.stderr)    # the template's stale visbility mesh is pruned now (prune_refs)
             import vmapedit as V
             m = V.Map(out)
             names = []

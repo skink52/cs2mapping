@@ -221,8 +221,8 @@ def paint_streams(E_dest, E_face, nhe, paint, tint):
     return out
 
 
-def mesh_node(mesh, group='', attach=True, bake=True, shadows=True, visexclude=False, smoothing=40.0, physics='default'):
-    e = node_head('CMapMesh')
+def mesh_node(mesh, group='', attach=True, bake=True, shadows=True, visexclude=False, smoothing=40.0, physics='default', key=None):
+    e = node_head('CMapMesh', key, group)
     e.attrs.append(['meshData', T_ELEMENT, mesh])
     node_tail(e, (0, 0, 0))
     e.attr('customVisGroup')[2] = group
