@@ -7,7 +7,8 @@
   python create/test/api.py --check <script.js | glob> [...] [--strict] [--json] [--allow FILE | --no-allow]
         every `Instance.X`, `Entities.X`, `GameRules.X`, `Console.X` the script uses that the typings do not declare (INVALID, exit 1),
         and every one they mark @deprecated (DEPRECATED, with the current spelling where one is known; exit 1 with --strict). Also
-        `.Method(` calls on anything, when no class declares a member of that name at all. A quick first check;
+        `.Method(` calls on anything, when no class declares a member of that name at all. WARN (never fails): one
+        `OnScriptInput("name")` or one `Instance.On<Event>` registered twice in a file (CS2 keeps the first input handler). A quick first check;
         `sh create/test/tscheck.sh <script.js>` (TypeScript) is the complete one. Quoted globs are expanded here (`**` allowed).
   python create/test/api.py --check ... --allow-lines      print allowlist lines for the deprecated calls found (to start a baseline)
 
@@ -81,9 +82,14 @@ def examples(name, limit):
 
 def parse(path):
     """-> [{'container', 'kind', 'name', 'sig', 'doc', 'deprecated', 'line'}]"""
-    out, stack, doc, in_doc = [], [], [], False
     with open(path, encoding='utf-8', errors='replace') as f:
-        lines = f.read().splitlines()
+        return parse_text(f.read())
+
+
+def parse_text(text):
+    """parse() on typings already read (dts_check.py hands it a remote copy)"""
+    out, stack, doc, in_doc = [], [], [], False
+    lines = text.splitlines()
     pending = None                                   # a container declared on a line whose "{" comes on the next
     for no, raw in enumerate(lines, 1):
         s = raw.strip()
@@ -170,6 +176,33 @@ def check(decls, script):
     return unknown, deprecated
 
 
+def duplicates(script):
+    """-> [(line, text)]: an `Instance.OnScriptInput("name", ...)` name or an `Instance.On<Event>(...)` hook registered twice in one file.
+    CS2 keeps the first OnScriptInput handler and logs 'Callback "name" already registered' for the second (reported by cs2-map-mcp,
+    in-game console observation; message text confirmed in server.dll strings). What it does with a second On<Event> hook is not
+    known. Both are WARN only: a file may register in branches that never both run."""
+    with open(script, encoding='utf-8', errors='replace') as f:
+        src = f.read()
+    src_nc = re.sub(r'//[^\n]*', lambda m: ' ' * len(m.group(0)), src)
+    src_nc = re.sub(r'/\*.*?\*/', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), src_nc, flags=re.S)
+    if not re.search(r'import\s*\{[^}]*\bInstance\b[^}]*\}\s*from\s*["\']cs_script/point_script["\']', src): return []
+    out, first = [], {}
+    for m in re.finditer(r'\bInstance\s*\.\s*(On[A-Z]\w*)\s*\(\s*(?:(["\'`])((?:(?!\2).)*)\2)?', src_nc):
+        ev, name = m.group(1), m.group(3)
+        if ev == 'OnScriptInput':
+            if name is None or '${' in name: continue                                    # a computed name: cannot tell
+            key, what = ('input', name), 'script input "%s"' % name
+        else:
+            key, what = ('hook', ev), 'Instance.%s' % ev
+        line = src_nc.count('\n', 0, m.start()) + 1
+        if key in first:
+            note = ('CS2 keeps the first handler and logs \'Callback "%s" already registered\'' % name) if key[0] == 'input' else 'whether CS2 runs both is not known'
+            out.append((line, '%s registered again (first at line %d; %s)' % (what, first[key], note)))
+        else:
+            first[key] = line
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Look up the cs_script API in point_script.d.ts')
     ap.add_argument('words', nargs='*'); ap.add_argument('--members'); ap.add_argument('--list', action='store_true')
@@ -186,12 +219,14 @@ def main(argv=None):
         for s in a.check:
             hits = sorted(glob.glob(s, recursive=True)) if any(ch in s for ch in '*?[') else [s]
             files += [h for h in hits if h not in files]
-        bad = 0; rows = []; n_inv = n_dep = n_ok = 0
+        bad = 0; rows = []; n_inv = n_dep = n_ok = n_warn = 0
         for s in files:
             try: unknown, dep = check(decls, s)
             except OSError as ex:
                 rows.append({'file': s, 'line': 0, 'kind': 'unreadable', 'call': '', 'text': str(ex)}); bad += 1; continue
             for line, text in unknown: rows.append({'file': s, 'line': line, 'kind': 'invalid', 'call': text.split(' is not')[0], 'text': text}); n_inv += 1
+            if s.lower().endswith(('.js', '.mjs', '.ts')):
+                for line, text in duplicates(s): rows.append({'file': s, 'line': line, 'kind': 'warn', 'call': text.split(' registered')[0], 'text': text}); n_warn += 1
             for line, text in dep:
                 call = text.split(' is deprecated')[0]; why = allowed(allow, s, call)
                 rows.append({'file': s, 'line': line, 'kind': 'allowed' if why else 'deprecated', 'call': call, 'text': text,
@@ -205,15 +240,15 @@ def main(argv=None):
                 if r['kind'] == 'deprecated': print('%-58s %-36s %s' % (r['file'].replace('\\', '/'), r['call'], 'baseline: not yet moved to the current API'))
             return 0
         if a.json:
-            print(json.dumps({'scripts': len(files), 'invalid': n_inv, 'deprecated': n_dep, 'allowed': n_ok, 'strict': a.strict, 'ok': not bad,
+            print(json.dumps({'scripts': len(files), 'invalid': n_inv, 'deprecated': n_dep, 'allowed': n_ok, 'warn': n_warn, 'strict': a.strict, 'ok': not bad,
                               'level': 'simulated', 'findings': rows}, indent=1))
             return 1 if bad else 0
-        tag = {'invalid': 'INVALID', 'deprecated': 'DEPRECATED', 'allowed': 'ALLOWED', 'unreadable': 'UNREADABLE'}
+        tag = {'invalid': 'INVALID', 'deprecated': 'DEPRECATED', 'allowed': 'ALLOWED', 'unreadable': 'UNREADABLE', 'warn': 'WARN'}
         for r in rows:
             print('%s:%d: %s %s%s' % (r['file'], r['line'], tag[r['kind']], r['text'], (' [kept: %s]' % r['reason']) if r['kind'] == 'allowed' else ''))
-        print('api check: %d script%s, %d problem%s (%d invalid, %d deprecated%s, %d allowed by %s)' % (
+        print('api check: %d script%s, %d problem%s (%d invalid, %d deprecated%s, %d allowed by %s)%s' % (
             len(files), '' if len(files) == 1 else 's', bad, '' if bad == 1 else 's', n_inv, n_dep, '' if a.strict or not n_dep else ': listed only, --strict fails on them',
-            n_ok, os.path.basename(a.allow) if not a.no_allow else 'nothing'))
+            n_ok, os.path.basename(a.allow) if not a.no_allow else 'nothing', ('; %d warning%s (never fail)' % (n_warn, '' if n_warn == 1 else 's')) if n_warn else ''))
         return 1 if bad else 0
     if a.list:
         for d in decls:

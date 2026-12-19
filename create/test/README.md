@@ -5,6 +5,7 @@
 | `point_script.d.ts` | Valve's declarations for `cs_script/point_script`: the API both tools below check against. |
 | `tscheck.sh` | Type-checks scripts against the `.d.ts`: `sh tscheck.sh <script.js> [more.js ...]` (needs `npm i -g typescript`). |
 | `mock_point_script.mjs` | Runs a real script against a stand-in engine with simulated players and rounds, and fails on errors and known CS2 pitfalls. |
+| `dts_check.py` | Is `point_script.d.ts` still Valve's current file, and are the project copies the same file? `python dts_check.py` compares it with Valve's copy in the CS2 install (`<CS2>/content/csgo_addons/cs_script_demo/maps/scripts/point_script.d.ts`, found through `tools/cs2paths.py`, read only) and with every copy `create/libsync.json` lists; `--install`, `--copies` (what CI runs), `--remote` (the newest GameTracking-CS2 copy through `gh api`, read only, by hand), `--against FILE`, `--json`. Prints the declarations added, removed and changed (api.py's parser); exit 1 on any difference. The copy here matched Valve's install copy on build 2000955 (16 Dec 2026) and the newest GameTracking-CS2 copy on 19 Dec 2026. |
 
 ## mock_point_script.mjs
 
@@ -40,6 +41,10 @@ Option order doesn't matter. A bare word is the same as `word=1`. An unknown opt
 | `warm=S` | seconds/4, max 240 | Timing percentiles skip the first S seconds (V8 compiling the script). |
 | `scenario=<file.mjs>` | none | A scripted sequence with its own checks (see [Scenario files](#scenario-files)). |
 | `autoents` | off | Any name the script looks up exists: a prop, or a template/HUD if the name contains `templ`/`tpl`/`hud`. Use it when there's no `entities.json`. It reaches more code but finds fewer real problems. |
+| `hooks=all\|first\|last` | all | What a second `Instance.On<Event>(cb)` for the same event does: every one runs, only the first, or only the last. CS2's rule is not known, so try `first` and `last` on a script that registers an event twice. Either way the run lists the events registered more than once. |
+| `save=<file>` | off | `GetSaveData` starts with the file's contents (when it exists) and the last `SetSaveData` is written back at the end, so two runs in a row see each other's save, as two map loads would. |
+| `savemax=N` | 1048576 | `SetSaveData` throws past N bytes (UTF-8). The 1 MB limit is reported by patch-note mirrors; the cvar `sv_workshop_map_save_data_max_filesize_mb` is confirmed in server.dll strings. |
+| `cmdnow` | off | `ServerCommand` sets cvars at once, as the mock did before 19 Dec 2026, instead of at the end of the tick (see Engine behaviour). |
 | `MOCK_VERBOSE=1` (env) | off | Prints the script's `Instance.Msg` lines. |
 
 ### Scenarios
@@ -64,7 +69,7 @@ These are the multiplayer edge cases that have broken script games on real serve
 random keys and before the think) and `check(api)` (at the end; returns failure strings, each one a PROBLEM). Players in `api.manual` (a Set of
 slots) get no random keys and are never picked for the random damage, chat or inputs. The api: `time`, `tick`, `players`, `ctrl(slot)`, `pawn(slot)`,
 `chat(slot, text)`, `keys(slot, mask)` (the held CSInputs), `hud(slot, panel)` (the Set of classes on), `fire(hook, ev)`, `input(name, ev)`,
-`endRound(team, reason)`, `roundOver`, `rounds`, `cvar(k)`, `cvars` (writable: e.g. a huge `mp_round_restart_delay` = CS2 never starts the next
+`endRound(team, reason)`, `roundOver`, `rounds`, `teamScore(team)`, `warmup`, `saveData`, `saveCalls`, `cvarPending(name)` (a ServerCommand has set it this tick, not applied yet), `hookDupes`, `cvar(k)`, `cvars` (writable: e.g. a huge `mp_round_restart_delay` = CS2 never starts the next
 round), `connect(slot, bot, team, silent)` (`silent`: no OnPlayerConnect / OnPlayerReset, as for a player who spawned before the script was active), `disconnect`, `teamChange`, `hurt`, `stats`, the enums `IN`, `RR`, `MT`, `ENUMS`, `flag(msg)`, `log(msg)`. Example:
 `projects/ironframe-cs2/test/mock_flows.mjs` (chat commands, garage keys, round end, podium text read back from glyph classes).
 `Pawn.Reset()` is modelled (a dead pawn comes back with OnPlayerReset).
@@ -80,6 +85,11 @@ Always on (pure correctness):
 - A prop (any model entity except pawns) whose position or angles are `Teleport`ed 3 or more ticks in a row fails the run. CS2 doesn't draw it; use `Move`. A velocity-only `Teleport` doesn't count.
 - A non-integer `SetHealth`/`SetMaxHealth`/`SetArmor`/`SetClipAmmo`/`SetReserveAmmo` is flagged. This is the mock's own rule; CS2 hasn't been seen to reject a fraction.
 - `GiveNamedItem` of a weapon the player already has is flagged (CS2 gives a duplicate). Flashbangs and healthshots stack, so they're allowed.
+- A second `OnScriptInput` for a name already registered is ignored (the first handler stays) and flagged: `Callback "<name>" already registered (CS2 ignores this one)`.
+  CS2 does the same, reported by cs2-map-mcp (in-game console observation at map load); the message text is confirmed in server.dll strings (16 Dec 2026 build).
+  Before 19 Dec 2026 the mock kept the last handler, which hid the bug.
+- `SetSaveData` more than once in one tick, or more than about once a second over the run, is flagged: Valve's typings say it writes the file to disk on every call.
+- A `Console.GetConvar*` read of a cvar that a `ServerCommand` set in the same tick is flagged: the read gives the old value (see below).
 
 With `hud=`:
 
@@ -99,7 +109,16 @@ With `models=`, a missing model throws.
   (both teams present), or on `FireWinCondition` (by `EntFireAtName` on an `info_map_parameters`; on any target when there's no `entities.json`),
   unless `mp_ignore_round_win_conditions 1`. Then `mp_round_restart_delay` (3 s) later: `OnBeginRoundRestart`. Map entities
   are re-created as new objects (the old ones go invalid), and spawned props, grenades and dropped weapons are removed. Every
-  player on a team gets a fresh life and an `OnPlayerReset`, then `OnRoundStart`. `mp_restartgame N` does the same N seconds later.
+  player on a team gets a fresh life and an `OnPlayerReset`, then `OnRoundStart`. `mp_restartgame N` does the same N seconds later (and sets rounds and team scores to 0).
+- **GameRules** (from Valve's typings; Untested in game, mg_monsoon test H open): `TerminateRound(reason, delay)` ends the round as above with
+  the winner from the reason (`TERRORISTS_WIN` 2, `CTS_WIN` 3, `DRAW` 0, the bomb and hostage reasons to their side), the next round
+  `delay` seconds later (default `mp_round_restart_delay`). It adds nothing to the team scores, a draw is not counted in `GetRoundsPlayed`,
+  and it does nothing once the round is over, or in warmup (the warmup rule is the mock's). A round won the usual way (time, a team wiped out,
+  `FireWinCondition`) adds 1 to the winner's score. `AddTeamScore` / `GetTeamScore` keep a score per team (the run prints `team scores`).
+  `StartWarmup` restarts the round in warmup; `EndWarmup` ends warmup one tick later and starts the match again (rounds and scores 0: the mock's reading).
+- **Save data**: memory only, unless `save=<file>`. `SetSaveData` past `savemax` throws.
+- **ServerCommand** sets cvars (and starts `mp_restartgame`) at the end of the tick, after the think and `QueueAfterThinks`; a read in the same
+  tick gives the old value. This is inferred, Untested in CS2. `Console.SetConvar` is immediate (patch notes). `cmdnow` restores the old behaviour.
 - **Players**: `OnPlayerConnect` → `OnPlayerActivate` → `OnPlayerReset`. A pawn is kept across lives, just as CS2 keeps it.
   `JoinTeam` (and churn swaps) kill the pawn and fire `OnPlayerTeamChanged({ player: pawn, oldTeam })`; the player respawns 1 s later.
   `GetAllPlayerControllers` includes disconnected players; `GetPlayerController(slot)` doesn't.
@@ -107,12 +126,12 @@ With `models=`, a missing model throws.
   unless `SUPPRESS_DAMAGE_MODIFICATION`), then `OnPlayerDamage`. `FORCE_DEATH` always kills and `PREVENT_DEATH` leaves 1 hp. A kill
   fires `OnPlayerKill` credited to the attacker (pawn or controller).
 - **Scoreboard**: a kill scores +1, or −1 for a teamkill unless `mp_teammates_are_enemies 1`. Killed players respawn after 2 s only if the script set
-  `mp_respawn_on_death_t`/`_ct 1` (or in warmup). Cvars come from `ServerCommand`; `;`-separated commands are split.
+  `mp_respawn_on_death_t`/`_ct 1` (or in warmup). Cvars come from `ServerCommand` (at the end of the tick) and `Console.SetConvar` (at once); `;`-separated commands are split.
 - **Weapons**: each life gets a knife and a pistol. Pressing ATTACK fires `OnKnifeAttack`, `OnGunFire` + `OnBulletImpact`, or `OnGrenadeThrow`
   (by weapon type), and RELOAD fires `OnGunReload`. `CSWeaponData` answers by class name.
 - **Entity inputs** from `EntFireAtName`/`EntFireAtTarget` (with `delay`): `Kill`/`KillHierarchy`, `Skin`, `Alpha`, `Color`, `FireWinCondition`, and
   `RunScriptInput` on a `point_script`. Every input is counted under "EntFire".
-- **Not modelled**: physics, collisions and triggers (traces return random hits), bomb events, observer pawns, money. Entity outputs hooked with
+- **Not modelled**: physics, collisions and triggers (traces return random hits), bomb events, observer pawns, money, the save file's real location. Entity outputs hooked with
   `ConnectOutput` fire at random every 2 s while their entity exists.
 
 ### Output
@@ -121,7 +140,7 @@ With `models=`, a missing model throws.
 ran 60s with 8 players [churn held]; hooks: ...; 4 script inputs (...)
 Instance calls: ...                      most-called Instance methods
 EntFire: name.Input xN ...               inputs the script fired
-rounds ended 2 (reasons {...}), restarts 2; kills 5 (scoreboard 3, teamkill penalties 1), script TakeDamage 4, respawns 6, team changes 3, churn {...}
+rounds ended 2 (reasons {...}), restarts 2, team scores T 1 CT 1; kills 5 (scoreboard 3, teamkill penalties 1), script TakeDamage 4, respawns 6, team changes 3, churn {...}
 script time after 15s: avg 0.31 ms/tick, p50 ..., p90 ..., p99 ..., p99.9 ..., max ...; ticks over 16 ms: N (time:ms ...)
 engine calls: 179 per tick; top: ...     (calls)
 hot script lines (sampled): fn:line N    (calls)
@@ -174,6 +193,13 @@ node create/test/mock_point_script.mjs x.js /tmp/ents.json warmup norespawn mask
 node create/test/mock_point_script.mjs x.js /tmp/ents.json players=64 seconds=600 held calls
 node --cpu-prof create/test/mock_point_script.mjs x.js /tmp/ents.json players=64 seconds=300 held   # open the .cpuprofile in Chrome DevTools
 ```
+
+### Tests of the mock itself
+
+`python -m unittest discover -s tools/tests -p "test_mock_fidelity.py"` runs the scripts in `tools/tests/mock_fidelity/` (duplicate input,
+`hooks=`, TerminateRound with each reason, a draw not counted, no-op after the end, team scores, warmup, `save=` across two runs, `savemax`,
+the write-rate flags, ServerCommand read-back in the same tick, `cmdnow`). `tools/tests/test_dts_check.py` covers `dts_check.py` on two fixture files.
+Unit tested / Simulated in the mock (19 Dec 2026).
 
 ### Limits
 

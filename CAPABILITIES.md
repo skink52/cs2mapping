@@ -105,6 +105,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Read the build logs and fix compile errors.
 - Preview the map as pictures (top-down and from each corner) without opening Hammer.
 - Test the map's scripts against a stand-in for CS2 before you load the map.
+- Find out when Valve has changed the scripting API, by comparing the repo's copy of Valve's script typings with the one in your CS2 install (`python create/test/dts_check.py`).
 - Keep a record of every port: what was fixed, what's still open, the Workshop link.
 
 ---

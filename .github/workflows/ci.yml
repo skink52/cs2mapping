@@ -95,6 +95,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: The projects' copies of the cs_script typings are the same file as create/test/point_script.d.ts
+        run: python create/test/dts_check.py --copies
       - name: Scripts and script generators call only what the cs_script typings declare, and nothing deprecated without a written reason
         run: >-
           python create/test/api.py --strict --check "ports/*/scripts/*.js" "tools/*.py" autoport/livetest.py
