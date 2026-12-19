@@ -53,8 +53,8 @@ class VtsScripts(unittest.TestCase):
 class MoverDamage(unittest.TestCase):
     def setUp(self):
         m = self.m = empty_map()
-        m.new_entity('func_movelinear', [0, 0, 0], {'targetname': 'crusher', 'dmg': '50'})
-        m.new_entity('func_movelinear', [0, 0, 0], {'targetname': 'lift', 'dmg': '0'})
+        m.new_entity('func_movelinear', [0, 0, 0], {'targetname': 'crusher', 'blockdamage': '50'})
+        m.new_entity('func_movelinear', [0, 0, 0], {'targetname': 'lift', 'blockdamage': '0'})
         m.new_entity('point_servercommand', [0, 0, 0], {'targetname': 'cmd'})
         self.auto = m.new_entity('logic_auto', [0, 0, 0], {})
 

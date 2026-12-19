@@ -17,8 +17,8 @@ Reports, one per line as KIND<tab>text:
   use_review  an OnPlayerUse output aimed at !caller / !activator: review it after Valve's 18 May 2026 change (activator always the player,
               caller the used entity; release notes, our reading). Report only
   vts_script  a point_script whose cs_script ends in .vts: vts assets were removed on 8 Jul 2026 (release notes; our reading). Report only
-  mover_damage a func_movelinear with dmg > 0 on a map that sets mp_solid_teammates 0 (its point_servercommand I/O, or cfg text the caller
-              passes): reported by the S2ZE porting guide to kill colliding players; Untested. Report only
+  mover_damage a func_movelinear with blockdamage > 0 on a map that sets mp_solid_teammates 0 (its point_servercommand I/O, or cfg text the caller
+              passes): reported by the S2ZE porting guide (1.4) to kill colliding players; Untested. Report only
 Fixes (with an out path): dangling outputs are removed, since they reached nothing in CS:GO either; classes in SAFE_REMOVE are deleted, because CS2
 does their job by itself or never had it; classes in CONVERT become the CS2 entity that does the same job. Everything else is only reported.
 """
@@ -182,16 +182,16 @@ def solid_teammates_off(m, ents=None, cfg_texts=()):
     return False
 
 def mover_damage(m, ents, cfg_texts=()):
-    """func_movelinear with dmg > 0 where teammates are not solid: reported by the S2ZE porting guide to kill players it pushes into each other;
+    """func_movelinear with blockdamage (the FGD key, "Block Damage"; dmg read too) > 0 where teammates are not solid: reported by the S2ZE porting guide to kill players it pushes into each other;
     Untested here. Report only."""
     movers = []
     for e in ents:
         if m.cls(e).lower() != 'func_movelinear': continue
-        try: dmg = float(m.P(e, 'dmg', '0') or 0)
+        try: dmg = float(m.P(e, 'blockdamage', '') or m.P(e, 'dmg', '') or 0)
         except ValueError: continue
         if dmg > 0: movers.append((e, dmg))
     if not movers or not solid_teammates_off(m, ents, cfg_texts): return []
-    return [('mover_damage', 'func_movelinear %s: dmg %g with mp_solid_teammates 0: reported by S2ZE porting guide: may kill colliding players; '
+    return [('mover_damage', 'func_movelinear %s: blockdamage %g with mp_solid_teammates 0: reported by S2ZE porting guide (1.4): may kill colliding players; '
              'untested' % (m.name(e) or '(unnamed)', d)) for e, d in movers]
 
 INT_MAX = 2147483647
