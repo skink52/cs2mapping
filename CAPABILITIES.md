@@ -106,6 +106,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Check a built map against its Hammer file without the game: no lost map logic, no missing models or materials, sound names that exist, and whether cubemaps were baked (`tools/compiledcheck.py`; it reads the compiled files back, it does not show how the map plays).
 - Preview the map as pictures (top-down and from each corner) without opening Hammer.
 - Test the map's scripts against a stand-in for CS2 before you load the map.
+- Find out when Valve has changed the scripting API, by comparing the repo's copy of Valve's script typings with the one in your CS2 install (`python create/test/dts_check.py`).
 - Keep a record of every port: what was fixed, what's still open, the Workshop link.
 
 ---

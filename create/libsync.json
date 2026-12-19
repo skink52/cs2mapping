@@ -152,6 +152,7 @@
    "cs2-fighter": "test/tscheck/point_script.d.ts",
    "cs21.6": "test/types/point_script.d.ts",
    "hellmatch-cs2": "test/types/point_script.d.ts",
+   "hellmatch-ze-cs2": "test/types/point_script.d.ts",
    "monsoon-cs2": "test/point_script.d.ts",
    "space-racer-cs2": "test/types/point_script.d.ts",
    "trenchwarfare-cs2": "test/point_script.d.ts"
