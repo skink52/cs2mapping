@@ -125,8 +125,8 @@ table, so the script works with whatever your walls, paths, templates and kill t
    - the map's stop or kill button removes the walls.
    - on a map whose round setup sets `mp_solid_teammates 0` (stage C `roundcfg` does on every mg_ map): play once with it
      and once with `mp_solid_teammates 1`. The S2ZE Map Porting Guide reports, with no method, that under 0 a
-     `func_movelinear` with block damage kills players and one without stalls, and a `func_button` riding one hurts
-     teammates. Untested here.
+     `func_movelinear` with block damage kills players and one without stalls, and that players touching a `func_button`
+     riding one take collision damage (its fix, func_tracktrain, also catches players here). Untested here.
 
 **If you change the walls in Hammer later**, run step 4 again. On an already-converted map it only refreshes the table.
 Never edit the table by hand.
