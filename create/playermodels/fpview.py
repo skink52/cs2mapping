@@ -180,7 +180,95 @@ def meshes(path, addon, flat=None, part=0):
     return dm, P, N, UV, ids[pi], w[pi], jl, fs
 
 
+def posed(parts, pose):
+    """every part skinned into the pose: [(Q eye-space positions, Nw normals, UV, face sets)]"""
+    out = []
+    for dm, P, N, UV, ids, wt, jl, fs in parts:
+        B, par = joints(dm)
+        S = place(B, par, pose)
+        A = np.array([S[j][0] if j in S else np.zeros((3, 3)) for j in jl]); b = np.array([S[j][1] if j in S else np.zeros(3) for j in jl])
+        ok = np.array([j in S for j in jl])
+        wt = wt * ok[ids]; wt = wt / np.maximum(wt.sum(1, keepdims=True), 1e-6)      # spine and clavicle aren't in the viewmodel
+        M = np.einsum('vj,vjab->vab', wt, A[ids]); c = np.einsum('vj,vja->va', wt, b[ids])
+        Q = np.einsum('vab,vb->va', M, P) + c + np.array(OFFSET)
+        Nw = np.einsum('vab,vb->va', M, N); Nw /= np.maximum(np.linalg.norm(Nw, axis=1, keepdims=True), 1e-6)
+        out.append((Q, Nw, UV, fs))
+    return out
+
+
+# ------------------------------------------------------------------ the same tile on the GPU (moderngl, as cs2view.py): the default
+VS = """#version 330
+in vec3 pos; in vec3 nrm; in vec2 uv; uniform float f, cx, cy, w, h, near; out vec3 vn; out vec2 vuv;
+void main(){ float px = cx - pos.y/pos.x*f, py = cy - pos.z/pos.x*f;
+  gl_Position = vec4((px/w*2.-1.)*pos.x, (1.-py/h*2.)*pos.x, pos.x - 2.*near, pos.x); vn = nrm; vuv = uv; }"""
+FS = """#version 330
+in vec3 vn; in vec2 vuv; uniform sampler2D tex; uniform vec3 L; uniform float cut; out vec4 o;
+void main(){ vec4 c = texture(tex, vuv); if (cut >= 0. && c.a*255. < cut) discard; vec3 n = normalize(vn);
+  float s = .42 + .58*clamp(dot(n, L), 0., 1.) + .12*clamp(-n.x, 0., 1.); if (!gl_FrontFacing) s *= .7; o = vec4(c.rgb*s, 1.); }"""
+
+
+class GPU:
+    def __init__(self):
+        import moderngl
+        self.mgl, self.ctx = moderngl, moderngl.create_standalone_context()
+        self.prog = self.ctx.program(vertex_shader=VS, fragment_shader=FS)
+        self.fbo = self.ctx.framebuffer(self.ctx.renderbuffer((W * SS, H * SS)), self.ctx.depth_renderbuffer((W * SS, H * SS)))
+        self.tex = {}
+
+    def texture(self, img):
+        k = id(img)
+        if k not in self.tex:
+            a = img if img.shape[2] >= 4 else np.dstack([img, np.full(img.shape[:2], 255, img.dtype)])
+            t = self.ctx.texture((a.shape[1], a.shape[0]), 4, np.ascontiguousarray(np.clip(a[..., :4], 0, 255)).astype(np.uint8).tobytes())
+            t.repeat_x = t.repeat_y = True; t.filter = (self.mgl.NEAREST, self.mgl.NEAREST)   # as the CPU tile: nearest texel
+            self.tex[k] = (t, img)
+        return self.tex[k][0]
+
+    def release_textures(self):
+        for t, _ in self.tex.values(): t.release()
+        self.tex.clear()
+
+    def draw(self, pp):
+        ctx, pr, mgl = self.ctx, self.prog, self.mgl
+        w, h = W * SS, H * SS
+        light = np.array([-.45, .35, .82]); light /= np.linalg.norm(light)
+        self.fbo.use(); ctx.viewport = (0, 0, w, h); ctx.clear(*(np.array(BG) / 255.0), 1.0, depth=1.0)
+        ctx.enable(mgl.DEPTH_TEST); ctx.front_face = FRONT
+        pr['f'].value = (SCREEN[1] * SS / 2) / (np.tan(np.radians(FOV / 2)) * .75)
+        pr['cx'].value = (SCREEN[0] / 2 - CROP[0]) * SS; pr['cy'].value = (SCREEN[1] / 2 - CROP[1]) * SS
+        pr['w'].value, pr['h'].value, pr['near'].value, pr['L'].value = w, h, NEAR, tuple(light)
+        for Q, Nw, UV, fs in pp:
+            vb = ctx.buffer(np.hstack([Q, Nw, UV]).astype('f4').tobytes())
+            for faces, (tex, cut, both) in fs:
+                faces = np.asarray(faces, 'i4')
+                if not len(faces): continue
+                ib = ctx.buffer(faces.tobytes()); va = ctx.vertex_array(pr, [(vb, '3f 3f 2f', 'pos', 'nrm', 'uv')], ib)
+                if both: ctx.disable(mgl.CULL_FACE)
+                else: ctx.enable(mgl.CULL_FACE); ctx.cull_face = 'back'
+                self.texture(tex).use(0); pr['tex'].value = 0; pr['cut'].value = -1.0 if cut is None else float(cut)
+                va.render(mgl.TRIANGLES); va.release(); ib.release()
+            vb.release()
+        im = np.frombuffer(self.fbo.read(components=3), np.uint8).reshape(h, w, 3)[::-1]
+        z = np.frombuffer(self.fbo.read(components=1, attachment=-1, dtype='f4'), 'f4').reshape(h, w)
+        if ctx.error != 'GL_NO_ERROR': raise RuntimeError('OpenGL error while drawing')
+        return Image.fromarray(im).resize((W, H), Image.LANCZOS), float((z < 1.0).mean())
+
+
+FRONT = 'cw'                       # the CPU tile's front faces (signed screen area < 0 with y down), checked against it 19 Dec 2026
+
+
 def draw(parts, pose):
+    """one tile: on the GPU when there is one (the CPU path is the reference and the fallback)"""
+    if _G.get('use_gpu', '--cpu' not in sys.argv):
+        try:
+            g = _G.get('gpu') or _G.setdefault('gpu', GPU())
+            return g.draw(posed(parts, pose))
+        except Exception as e:
+            _G['use_gpu'] = False; print('GPU drawing failed, on the CPU from here:', repr(e)[:200], flush=True)
+    return draw_cpu(parts, pose)
+
+
+def draw_cpu(parts, pose):
     """one tile: every part skinned into the pose and drawn in perspective with a depth buffer"""
     w, h = W * SS, H * SS
     img, zb = np.full((h, w, 3), BG, np.float32), np.zeros((h, w))     # zb holds 1/depth
@@ -264,6 +352,7 @@ def one(job):
     slug, addon, out, upper = job
     try:
         _tex.clear()
+        if _G.get('gpu'): _G['gpu'].release_textures()
         if slug in stock_list(): return slug, sheet(stock_parts(addon), _G['poses'], os.path.join(out, slug + '_fp.png')), ''
         body = os.path.join(addon, *make_arms.MODELS.split('/'), slug, slug + '_body.dmx')
         with tempfile.TemporaryDirectory() as d:

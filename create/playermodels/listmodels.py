@@ -24,6 +24,7 @@ POSE_NAMES = ('shooting', 'run', 'crouch', 'arms up', 'knife', 'twist')   # pose
 CAP = 16              # caption height
 FP_NAMES = ('rifle', 'pistol', 'knife')     # fpview.py's tiles
 GALLERY_COLS = 5
+PACK_COLS = 3              # PACKGALLERY: a franchise's cards in at most 3 columns (skink52 19 Dec 2026)
 PAGE_BYTES = 400000        # GitHub renders a markdown file only up to a few hundred KB
 STOCK = {l.strip() for l in open(os.path.join(HERE, 'stock_arms.txt'), encoding='utf-8') if l.strip() and not l.startswith('#')}   # models on CS2's own first-person arms
 
@@ -149,11 +150,11 @@ def gallery(cards, out_dir, n_models):
         ch = next((x for x in c['name'].upper() if x.isalnum()), '#')
         return ch if 'A' <= ch <= 'Z' else '#'
 
-    def grid(cs):
+    def grid(cs, cols=GALLERY_COLS):
         rows = ['<table>']
-        for i in range(0, len(cs), GALLERY_COLS):
+        for i in range(0, len(cs), cols):
             rows.append('<tr>')
-            for c in cs[i:i + GALLERY_COLS]:
+            for c in cs[i:i + cols]:
                 st = still(c['pic']) if c['pic'].endswith('.gif') else c['pic']
                 img = '<a href="%s" title="play: the model running"><img src="%s" height="130" alt="%s"></a>' % (c['pic'], st, c['slug']) if c['pic'] else '(no picture)'
                 if c['poses']: img += '<br><sub><a href="%s">poses and arms</a></sub>' % c['poses']
@@ -172,10 +173,10 @@ def gallery(cards, out_dir, n_models):
 
     # GitHub stops rendering a markdown file past a few hundred KB (skink52 19 Dec 2026: GALLERY.md at 2.8 MB showed nothing), so each
     # gallery is an index page plus numbered pages of at most PAGE_BYTES; a section too big for one page is cut into parts.
-    def card_units(cs):
-        """cards -> grid chunks small enough to share a page (~600 bytes a card)"""
-        per = max(GALLERY_COLS, (PAGE_BYTES - 20000) // 600 // GALLERY_COLS * GALLERY_COLS)
-        return [grid(cs[i:i + per]) for i in range(0, len(cs), per)] or [grid([])]
+    def card_units(cs, cols=GALLERY_COLS):
+        """cards -> grid chunks small enough to share a page (~600 bytes a card), each a whole number of rows"""
+        per = max(cols, (PAGE_BYTES - 40000) // 600 // cols * cols)
+        return [grid(cs[i:i + per], cols) for i in range(0, len(cs), per)] or [grid([], cols)]
 
     def write_pages(stem, title, intro, sections, index_extra, index=True):
         """sections: (heading, anchor, extra lines, units: lists of lines kept whole, or (list entry, lines) to be listed under the heading). Writes pages/<stem>1.md.. and, with index, <stem>.md.
@@ -262,16 +263,10 @@ def gallery(cards, out_dir, n_models):
     secs = []
     for f in forder:
         ks = sorted(fr[f], key=lambda k: (ptitle(k).lower(), k)); n = sum(len(packs[k]) for k in ks)
-        units = []
-        for k in ks:
-            c0 = packs[k][0]
-            where_from = 'not from the Workshop: each name links to its source' if k.startswith('src-') else '<a href="%s">Workshop page</a>' % c0['url']
-            info = ['<h3 id="pack-%s">%s</h3>' % (k, html.escape(ptitle(k), quote=False)), '',
-                    '%d model%s · by %s · %s' % (len(packs[k]), '' if len(packs[k]) == 1 else 's', html.escape(c0['author']), where_from), '']
-            cu = card_units(packs[k])
-            units.append(('- <a href="#pack-%s">%s</a> (%d)' % (k, html.escape(ptitle(k), quote=False), len(packs[k])), info + cu[0])); units += cu[1:]
-        extra = ['%d pack%s, %d models:' % (len(ks), '' if len(ks) == 1 else 's', n), '']
-        secs.append(('%s' % f, fanchor(f), extra, units))
+        # one grid for the whole franchise, packs A to Z within it (skink52 19 Dec 2026: no pack headings or lists, every card says it all)
+        units = card_units([c for k in ks for c in packs[k]], PACK_COLS)
+        extra = []
+        secs.append(('%s (%d)' % (f, n), fanchor(f), extra, units))
     pg = write_pages('PACKGALLERY', 'Player model gallery by pack', intro, secs, [], index=False)
     where = {}                                       # franchise anchor -> (page, anchor of its first part)
     for fname, hs in pg:

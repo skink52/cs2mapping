@@ -849,6 +849,9 @@
 <td align="center" valign="bottom"><a href="../img/mfa_07.gif" title="play: the model running"><img src="../img/mfa_07.jpg" height="130" alt="mfa_07"></a><br><sub><a href="../img/poses/mfa_07.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1796447169"><b>Customizable Military Males (PM/NPC): MFA_07</b></a><br><sub>by critson<br><code>mfa_07</code><br>similar: mfa_02, mfa_09, mfa_04, mfa_01, mfa_05, mfa_06</sub></td>
 <td align="center" valign="bottom"><a href="../img/mfa_09.gif" title="play: the model running"><img src="../img/mfa_09.jpg" height="130" alt="mfa_09"></a><br><sub><a href="../img/poses/mfa_09.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1796447169"><b>Customizable Military Males (PM/NPC): MFA_09</b></a><br><sub>by critson<br><code>mfa_09</code><br>similar: mfa_02, mfa_04, mfa_01, mfa_07, mfa_05, mfa_06</sub></td>
 </tr>
+</table>
+
+<table>
 <tr>
 <td align="center" valign="bottom"><a href="../img/cyberconnect2.gif" title="play: the model running"><img src="../img/cyberconnect2.jpg" height="130" alt="cyberconnect2"></a><br><sub><a href="../img/poses/cyberconnect2.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=795211116"><b>Cyberconnect2 Playermodel/NPC</b></a><br><sub>by Alina [MG]<br><code>cyberconnect2</code><br>fun</sub></td>
 <td align="center" valign="bottom"><a href="../img/uni_n05cos00_mp_pm.gif" title="play: the model running"><img src="../img/uni_n05cos00_mp_pm.jpg" height="130" alt="uni_n05cos00_mp_pm"></a><br><sub><a href="../img/poses/uni_n05cos00_mp_pm.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1647492195"><b>Cyberdimension Neptunia - CPU Candidates - P.M. / NPC: 4GO Uni [Mystique Black]</b></a><br><sub>by Loyalists™<br><code>uni_n05cos00_mp_pm</code><br>fun; similar: uni_n05cos01_mp_pm</sub></td>
