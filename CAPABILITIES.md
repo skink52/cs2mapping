@@ -64,7 +64,8 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Transparent textures (fences, glass, decals) that came through solid made transparent again; glowing/additive and double-sided textures restored.
 - Decals and overlays: correct size, position and orientation on the wall, with transparent backgrounds.
 - Texture alignment and scale on brushes repaired where the importer got it wrong.
-- Displacements (terrain) the importer dropped rebuilt from the original map.
+- Displacements (terrain) the importer dropped rebuilt from the original map; new ports also get the terrain details the decompiler leaves out filled in before the import, so the importer should keep the terrain itself *(not yet tried with the importer)*.
+- Props that cast no shadow in CS:GO made shadowless again (the importer gives them sun shadows) *(optional step, not yet checked in game)*.
 - Lighting so players and weapons aren't black: the right number of lights switched to Stationary per room; for dark indoor maps a follow-up daylight step
   adds sunlight and light probe volumes so props and players match the world; breakables and brush walls that don't move are checked to sit fully
   inside a light probe volume, and volumes are added where they don't.
