@@ -80,4 +80,5 @@ person still has to look. Today:
 
 A report from an automated check carries `"level"` (one of the names above, lower case) and `"manual_check_required": true` whenever
 its level is below In-game verified. `stage_c.py`, `rcompile.py` and `mapsanity.py --json` do: stage C and mapsanity say `untested`
-(they edit or read the map file and prove nothing about it), a clean compile says `compiled`.
+(they edit or read the map file and prove nothing about it), a clean compile says `compiled`. `compiledcheck.py` says
+`Compiled (output checked)`: the Compiled level, with the compiled output read back; it is not a level of its own.

@@ -41,7 +41,8 @@ The entity lump text is Source 2 Viewer's ToEntityDumpString (ValveResourceForma
 Point_template children are in lumps named '<id>#entitylumpname.vents'; names made prefab-relative carry a '[PR#]' prefix (stripped from
 override params too, though keimusho had none there). A templated entity can also appear in default_ents, so entities are deduplicated by hammerUniqueId (the child
 lump's copy kept). A target is the longest name of a compiled entity the rest of the line starts with (names can hold spaces),
-else the first word.
+else the first word. Not handled: a connection's named-argument map (VRF writes it as ' {name=value, ...}' after the param,
+from m_paramMap); it would be read as part of the param and show as io_lost + io_added. None seen on keimusho.
 
 Run offline on one compiled port, 19 Dec 2026 (ba_jail_keimusho, Source2Viewer-CLI 21.2.7894, about 26 s): 24 lumps (23 child),
 1,569 compiled entities after 544 duplicates dropped; I/O 914 edges in the vmap, 914 compiled, 0 lost, 0 added (dangling targets the
