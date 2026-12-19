@@ -20,8 +20,9 @@ usage: python -I create/playermodels/ragdoll_fix.py --out <dir> [--root <dir>] [
 import os, re, sys, json, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_T16 = os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')     # kv3bin.py, vpk.py (binary KV3 + VPK readers)
-if _T16 not in sys.path: sys.path.append(_T16)
+_T16 = os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')     # vpk.py (VPK reader, loaded by file below)
+_S2 = os.path.join(HERE, '..', 's2')                                       # kv3bin.py (binary KV3)
+if _S2 not in sys.path: sys.path.append(_S2)
 import kv3bin   # noqa: E402
 import importlib.util   # noqa: E402
 # cs21.6's vpk.py, loaded under its own name: create/playermodels has a different vpk.py (entries()) that cs2view needs, and a plain

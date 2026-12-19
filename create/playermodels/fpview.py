@@ -6,7 +6,7 @@ usage: python fpview.py <content addon> <out dir> [--models a,b | --list file] [
        --stock: draw the template's own gloves and sleeves instead (the check that poses, camera and bone matching are right)
 
 The poses (rifle, pistol, knife) are read at run time from the installed game: viewmodel.vnmskel_c and the idle .vnmclip_c in
-game/csgo/pak01 (KV3, decoded by projects/cs21.6/tools/kv3bin.py); nothing from the game is stored in the repo. Camera: the viewmodel
+game/csgo/pak01 (KV3, decoded by create/s2/kv3bin.py); nothing from the game is stored in the repo. Camera: the viewmodel
 skeleton's origin, looking along +X, viewmodel_fov 60 and offset 1,1,-1 (CS2's defaults).
 
 What it can't tell: the weapon isn't drawn, and how the engine places a model with its own arm length is not known. Here the hand sits
@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')]
+sys.path[:0] = [HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', 's2')]
 import dmx9, make_arms, vpk
 
 CS2 = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'

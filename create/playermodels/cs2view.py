@@ -12,7 +12,7 @@ usage: python cs2view.py <content addon> <out dir> (--models a,b | --list file) 
            shoulders in profile and from behind: a neck hump or stretch shows in the outline
 
 Poses: frames of CS2's full-body clips (rifle idle, crouch walk, in air) and the aim layer approximated (look up, look down + left).
-Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: projects/cs21.6/tools/kv3bin.py); nothing from the game
+Clips and the world skeleton are decoded at run time from game/csgo/pak01 (KV3: create/s2/kv3bin.py); nothing from the game
 is stored in the repo.
 """
 import json, os, re, sys, time
@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')]
+sys.path[:0] = [HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', 's2')]
 import dmx9, make_arms, vpk
 from fpview import CS2, quat48, qmat, joints, meshes, material, _tex  # noqa: F401  (material cache shared)
 
