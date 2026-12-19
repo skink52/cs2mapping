@@ -105,6 +105,11 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Compile maps from the command line one at a time, compiling textures/models/sounds/scripts first and copying the result into the game folder safely.
 - Read the build logs and fix compile errors.
 - Check a built map against its Hammer file without the game: no lost map logic, no missing models or materials, sound names that exist, and whether cubemaps were baked (`tools/compiledcheck.py`; it reads the compiled files back, it does not show how the map plays).
+- Point out port problems before the build, without changing anything: two bomb sites that both count as A, a bomb site with no
+  "BombsiteA/B" place round it, filters that name nothing, grenades with no item number, use outputs that may now aim at the wrong
+  entity, removed `.vts` scripts, crushers that may kill players when teammates don't collide, and how many CS:GO detail props
+  (grass sprites) the source map had (`tools/mapsanity.py`, `tools/mapcheck.py`, `python tools/csgocompat.py <map.vmap> --json`).
+  The checks are unit tested; what each problem does in game is Untested *(20 Dec 2026)*.
 - Preview the map as pictures (top-down and from each corner) without opening Hammer.
 - Test the map's scripts against a stand-in for CS2 before you load the map.
 - Find out when Valve has changed the scripting API, by comparing the repo's copy of Valve's script typings with the one in your CS2 install (`python create/test/dts_check.py`).

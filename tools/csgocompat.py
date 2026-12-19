@@ -28,6 +28,16 @@ Ideas from Ninja-Chris's cs2-slop-porting 2026-11-24 (MIT, Ninja-Chris and skink
   sharedparent  an entity parented to a name several entities share: CS:GO parented to the first of them in the VMF; that one gets
                 <name>__parent, the children point at it, and every output to <name> also reaches it (mg_divine's props 500 u up). Needs the VMF
 
+  danglingfilter  report: an entity whose filtername / damagefilter names no entity (filter_* classes' own filtername is a name to match,
+                not a filter, and is skipped). Reported by github.com/WILLELLIW/cs2port (MIT; a docstring, no method given): CS2 fails
+                closed on an unresolved filter where Source 1 passed. Untested. danglingfilterfix (opt-in) clears those keys
+  grenadesub    report: weapon_flashbang / hegrenade / smokegrenade / molotov / decoy / incgrenade with no subclass_name, with the value
+                to set (43-48; reported by the S2ZE porting guide 1.13). grenadesubfix (opt-in) sets them
+  entityhints   report: replacement hints, e.g. an env_shake limited to a radius (not GlobalShake) -> env_shake_volume, CS2's box that
+                shakes whoever is inside (22 Sep 2026 release notes; hint only, nothing changed)
+  These three only add todo lines, so `compat` runs them. `python csgocompat.py <map.vmap> [--json] [--fix <out.vmap>]` runs them alone:
+  --json is a dry run listing what the fixes would change, --fix writes the map with danglingfilterfix + grenadesubfix applied.
+
   debugwatch    (opt-in) tools/debug_watch.js as point_script debug_watch: in-game console tools dw_find / dw_class / dw_watch / dw_rel / dw_io
 
 Usage: stage_d.py <addon> <root> lightio,telekeys,...   (`compat` = all but physboxmass and debugwatch. physboxmass runs by default in stage C,
@@ -38,7 +48,8 @@ import collections, fnmatch, os, re
 import dmx
 from lighting import LIGHT_PATTERN_NAMES, LIGHT_STYLE_NAMES, LIGHT_STYLES
 
-PASSES = ('lightio', 'telekeys', 'ambientstop', 'defaultanim', 'clipvphys', 'cliplayer', 'addoutfix', 'physwake', 'physboxmass', 'sharedparent', 'debugwatch')
+PASSES = ('lightio', 'telekeys', 'ambientstop', 'defaultanim', 'clipvphys', 'cliplayer', 'addoutfix', 'physwake', 'physboxmass', 'sharedparent',
+          'danglingfilter', 'grenadesub', 'entityhints', 'danglingfilterfix', 'grenadesubfix', 'debugwatch')
 LIGHT_CLASSES = ('light_omni2', 'light_barn', 'light_rect', 'light_capsule', 'light_spot', 'light_omni', 'light_ortho')
 NODRAW = b'materials/tools/toolsnodraw.vmat'
 TRIGGER = b'materials/tools/toolstrigger.vmat'
@@ -485,8 +496,85 @@ def debugwatch(m, c):
     return 1
 
 
-OPT_IN = ('physboxmass', 'debugwatch')     # not in `compat`: physboxmass is in stage C's default list (new builds only; skink52 25 Nov 2026: never on
-                                           # legacy ports through stage D), debugwatch is a test tool
+FILTER_KEYS = ('filtername', 'damagefilter')
+FILTER_MSG = ('reported by github.com/WILLELLIW/cs2port (MIT, docstring only, no method): CS2 fails closed on an unresolved filter, '
+              'Source 1 passed; Untested')
+
+
+def dangling_filters(m, fix=False):
+    """[(entity, key, value)] whose filter names no entity in the map; with fix the key is cleared (set to '')"""
+    names = _Names(m); out = []
+    for e in m.entities():
+        cls = m.cls(e).lower()
+        for k in FILTER_KEYS:
+            if k == 'filtername' and cls.startswith('filter_'): continue   # filter_activator_name & co: the name it matches, not a filter
+            v = (m.P(e, k, '') or '').strip()
+            if not v or v.startswith('!') or names.find(v): continue
+            out.append((e, k, v))
+            if fix: m.setp(e, k, '')
+    return out
+
+
+def danglingfilter(m, c, fix=False):
+    hits = dangling_filters(m, fix)
+    if hits:
+        c.todo.append('danglingfilter: %d filter keys name no entity%s (%s): %s' % (len(hits), ' (cleared)' if fix else '', FILTER_MSG,
+                      ', '.join('%s %s %s=%s' % (m.cls(e), m.name(e) or '(unnamed)', k, v) for e, k, v in hits[:12]) + (' ...' if len(hits) > 12 else '')))
+    return len(hits) if fix else 0
+
+
+def danglingfilterfix(m, c): return danglingfilter(m, c, fix=True)
+
+
+# item definition indices for the grenades' subclass_name, reported by the S2ZE porting guide 1.13 (our reading; not checked in game)
+GRENADE_SUBCLASS = {'weapon_flashbang': '43', 'weapon_hegrenade': '44', 'weapon_smokegrenade': '45', 'weapon_molotov': '46',
+                    'weapon_decoy': '47', 'weapon_incgrenade': '48'}
+
+
+def grenade_subclass(m, fix=False):
+    """[(entity, class, value)] of grenade entities with no subclass_name; with fix the value is set"""
+    out = []
+    for e in m.entities():
+        cls = m.cls(e).lower(); want = GRENADE_SUBCLASS.get(cls)
+        if not want or (m.P(e, 'subclass_name', '') or '').strip(): continue
+        out.append((e, cls, want))
+        if fix: m.setp(e, 'subclass_name', want)
+    return out
+
+
+def grenadesub(m, c, fix=False):
+    hits = grenade_subclass(m, fix)
+    if hits:
+        c.todo.append('grenadesub: %d grenades without subclass_name%s (values reported by the S2ZE porting guide 1.13; Untested): %s'
+                      % (len(hits), ' (set)' if fix else '; grenadesubfix sets them', ', '.join('%s %s -> %s' % (cl, m.name(e) or '(unnamed)', v) for e, cl, v in hits[:12])))
+    return len(hits) if fix else 0
+
+
+def grenadesubfix(m, c): return grenadesub(m, c, fix=True)
+
+
+def entity_hints(m):
+    """[(entity, text)]: CS2 entities that may do a CS:GO entity's job better. Hints only."""
+    out = []
+    for e in m.by_class('env_shake'):
+        try: flags = int(float(m.P(e, 'spawnflags', '0') or 0))
+        except ValueError: flags = 0
+        try: r = float(m.P(e, 'radius', '500') or 0)
+        except ValueError: r = 0.0
+        if not flags & 1 and r > 0:
+            out.append((e, 'env_shake %s shakes a %g u radius: env_shake_volume (22 Sep 2026 release notes) shakes whoever is inside a box; '
+                           'consider it for a lasting area shake (hint only)' % (m.name(e) or '(unnamed)', r)))
+    return out
+
+
+def entityhints(m, c):
+    for _e, t in entity_hints(m): c.todo.append('entityhints: ' + t)
+    return 0
+
+
+OPT_IN = ('physboxmass', 'debugwatch', 'danglingfilterfix', 'grenadesubfix')   # not in `compat`: physboxmass is in stage C's default list (new
+                                           # builds only; skink52 25 Nov 2026: never on legacy ports through stage D), debugwatch is a test tool,
+                                           # the two *fix passes change keys on a report nobody has checked in game
 
 
 def run(m, c, passes):
@@ -497,3 +585,40 @@ def run(m, c, passes):
             try: n += globals()[p](m, c)
             except Exception as ex: c.todo.append('%s failed: %s: %s' % (p, type(ex).__name__, ex))
     return n
+
+
+def lint(m, fix=False):
+    """the report-only checks as dicts (what a fix would change, or changed with fix)"""
+    f = []
+    for e, k, v in dangling_filters(m, fix):
+        f.append({'check': 'danglingfilter', 'class': m.cls(e), 'name': m.name(e), 'key': k, 'value': v, 'fix': {k: ''}, 'note': FILTER_MSG})
+    for e, cl, v in grenade_subclass(m, fix):
+        f.append({'check': 'grenadesub', 'class': cl, 'name': m.name(e), 'key': 'subclass_name', 'value': '', 'fix': {'subclass_name': v},
+                  'note': 'value reported by the S2ZE porting guide 1.13; Untested'})
+    for e, t in entity_hints(m):
+        f.append({'check': 'entityhints', 'class': m.cls(e), 'name': m.name(e), 'note': t})
+    return f
+
+
+def main(argv=None):
+    import argparse, json, sys
+    ap = argparse.ArgumentParser(description='csgocompat report-only checks: dangling filters, grenade subclass_name, entity hints')
+    ap.add_argument('vmap'); ap.add_argument('--json', action='store_true', help='dry run: print the findings and planned fixes as JSON')
+    ap.add_argument('--fix', metavar='OUT', help='write the map to OUT with the dangling filters cleared and grenade subclass_name set')
+    a = ap.parse_args(argv)
+    import vmapedit as V
+    m = V.Map(a.vmap)
+    f = lint(m, fix=bool(a.fix))
+    if a.fix: m.save(a.fix)
+    if a.json:
+        print(json.dumps({'map': os.path.basename(a.vmap), 'fixed': bool(a.fix), 'level': 'untested', 'findings': f}, indent=1))
+    else:
+        for x in f: print('%s\t%s %s\t%s' % (x['check'], x['class'], x['name'] or '(unnamed)', ' '.join('%s=%s' % kv for kv in x.get('fix', {}).items()) or x['note']))
+        print('# %d findings%s' % (len(f), '; written to %s' % a.fix if a.fix else ' (dry run: --fix OUT applies them)'))
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.exit(main())

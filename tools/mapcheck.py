@@ -14,6 +14,11 @@ Reports, one per line as KIND<tab>text:
               wraps the value; fix clamps it to 2147483647
   equip_item  an item_* (armour, defuser) in a game_player_equip weapon slot: the server crashes on map load (null vtable in the equip's
               weapon handling; mg_n64_goldeneye, mg_mario_party). Stage C's equip_items moves it into the io script; reported only here
+  use_review  an OnPlayerUse output aimed at !caller / !activator: review it after Valve's 18 May 2026 change (activator always the player,
+              caller the used entity; release notes, our reading). Report only
+  vts_script  a point_script whose cs_script ends in .vts: vts assets were removed on 8 Jul 2026 (release notes; our reading). Report only
+  mover_damage a func_movelinear with dmg > 0 on a map that sets mp_solid_teammates 0 (its point_servercommand I/O, or cfg text the caller
+              passes): reported by the S2ZE porting guide to kill colliding players; Untested. Report only
 Fixes (with an out path): dangling outputs are removed, since they reached nothing in CS:GO either; classes in SAFE_REMOVE are deleted, because CS2
 does their job by itself or never had it; classes in CONVERT become the CS2 entity that does the same job. Everything else is only reported.
 """
@@ -140,7 +145,54 @@ def check(m, fix=False):
     n, msgs = switched_lights(m, by_name, fix); converted += n; found += msgs
     n, msgs = overflow(m, ents, fix); converted += n; found += msgs
     found += equip_items(m, ents)
+    found += on_player_use(m, ents) + vts_scripts(m, ents) + mover_damage(m, ents)
     return found, removed + converted, dropped
+
+def on_player_use(m, ents):
+    """OnPlayerUse -> !caller / !activator. Valve's 18 May 2026 update (release notes, our reading): the activator is always the player and
+    the caller the used entity; a CS:GO map that relied on another order now aims at a different entity. Report only."""
+    found = []
+    for e in ents:
+        for k in m.conns(e):
+            out, tgt, inp = [str(x) for x in m.conn_tuple(k)[:3]]
+            if out.lower() == 'onplayeruse' and tgt.lower() in ('!caller', '!activator'):
+                found.append(('use_review', "%s %s: OnPlayerUse -> %s.%s: review after Valve's 18 May 2026 change (activator always the player, "
+                              'caller the used entity)' % (m.cls(e), m.name(e) or '(unnamed)', tgt, inp)))
+    return found
+
+def vts_scripts(m, ents):
+    """point_script with a .vts script: vts assets were removed on 8 Jul 2026 (release notes; our reading). Report only."""
+    found = []
+    for e in ents:
+        if m.cls(e).lower() != 'point_script': continue
+        sc = (m.P(e, 'cs_script', '') or m.P(e, 'script', '') or '').strip()
+        if sc.lower().endswith('.vts'):
+            found.append(('vts_script', 'point_script %s: %s: vts assets removed 8 Jul 2026 (release notes; our reading); use a .vjs / .ts cs_script'
+                          % (m.name(e) or '(unnamed)', sc)))
+    return found
+
+SOLID_OFF = re.compile(r'(?:^|[;\s"])mp_solid_teammates\s+"?0(?:\.0*)?"?(?=$|[;\s"])', re.I)
+
+def solid_teammates_off(m, ents=None, cfg_texts=()):
+    """True when the map's own I/O (point_servercommand / point_clientcommand Command, or any param) or a cfg text sets mp_solid_teammates 0"""
+    if any(SOLID_OFF.search(t or '') for t in cfg_texts): return True
+    for e in ents if ents is not None else m.entities():
+        for k in m.conns(e):
+            if SOLID_OFF.search(str(m.conn_tuple(k)[3])): return True
+    return False
+
+def mover_damage(m, ents, cfg_texts=()):
+    """func_movelinear with dmg > 0 where teammates are not solid: reported by the S2ZE porting guide to kill players it pushes into each other;
+    Untested here. Report only."""
+    movers = []
+    for e in ents:
+        if m.cls(e).lower() != 'func_movelinear': continue
+        try: dmg = float(m.P(e, 'dmg', '0') or 0)
+        except ValueError: continue
+        if dmg > 0: movers.append((e, dmg))
+    if not movers or not solid_teammates_off(m, ents, cfg_texts): return []
+    return [('mover_damage', 'func_movelinear %s: dmg %g with mp_solid_teammates 0: reported by S2ZE porting guide: may kill colliding players; '
+             'untested' % (m.name(e) or '(unnamed)', d)) for e, d in movers]
 
 INT_MAX = 2147483647
 def overflow(m, ents, fix):
@@ -268,4 +320,4 @@ if __name__ == '__main__':
     if fix:
         mp.save(sys.argv[2])
         print('fixed\t%d entities removed or converted, %d dangling outputs removed' % (removed, dropped))
-    print('summary\t' + ', '.join('%d %s' % (sum(1 for k, _ in found if k == kind), kind) for kind in ('excluded', 'unknown', 'dangling', 'bad_input', 'bad_output', 'baked_switch', 'disco', 'overflow', 'equip_item', 'converted')))
+    print('summary\t' + ', '.join('%d %s' % (sum(1 for k, _ in found if k == kind), kind) for kind in ('excluded', 'unknown', 'dangling', 'bad_input', 'bad_output', 'baked_switch', 'disco', 'overflow', 'equip_item', 'use_review', 'vts_script', 'mover_damage', 'converted')))
