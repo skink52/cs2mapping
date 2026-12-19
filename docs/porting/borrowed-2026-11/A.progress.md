@@ -88,7 +88,7 @@ Tracker: [../borrowed-2026-11.md](../borrowed-2026-11.md). Source of the ideas: 
 ## A4 colour correction and underwater
 
 - Compile test in `zz_borrowed_test` (folder `lighting/postprocessing/borrowed_a4`, created next to the integrator's `rctest`),
-  `.vpost_c` decoded with projects/cs21.6/tools/kv3bin.py (`m_colorCorrectionVolumeData`, 32^3 RGBA8):
+  `.vpost_c` decoded with projects/cs21.6/tools/kv3bin.py (now create/s2/kv3bin.py) (`m_colorCorrectionVolumeData`, 32^3 RGBA8):
   `CColorLookupColorCorrectionLayer` with `m_nDim = 32` + `m_lut` as a flat float list bakes the table exactly (<= 1/255);
   `m_lut` as a file path -> identity, `m_bHasColorCorrection` false; as `[r, g, b]` triples -> all black. Real tables (cc_dust,
   infected from CS:GO's VPK, iceskate_cc from mg_lego_multigames' pakfile): LUT layer max error 1/255; CS2-Porter's Curves +

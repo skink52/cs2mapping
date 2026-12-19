@@ -133,7 +133,7 @@ def preflight(need_ttt=False):
     if not shutil.which('py'): err.append('The py launcher is not on PATH (run_import.bat uses it)')
     free = shutil.disk_usage(PORT).free / 1e9
     if free < 15: err.append('Only %.0f GB free on the C drive; a map can use over 10 GB' % free)
-    if not shutil.which('node'): warn.append('node is not installed, so vmatc.py and the script mock tests won\'t run')
+    if not shutil.which('node'): warn.append('node is not installed, so the script mock tests won\'t run (and vmatc.py can\'t read zstd files)')
     rt = os.path.join(REPO, 'tools')
     if os.path.isdir(rt):
         stale = [f for f in os.listdir(rt) if os.path.isfile(os.path.join(rt, f)) and (not os.path.exists(os.path.join(TOOLS, f)) or file_hash(os.path.join(rt, f)) != file_hash(os.path.join(TOOLS, f)))]

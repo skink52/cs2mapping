@@ -12,7 +12,7 @@ flags them as cs2-cloth-fix does. Crash reproduced here on jiggle builds (docs/c
 """
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, '..', '..', 'projects', 'cs21.6', 'tools')]
+sys.path[:0] = [HERE, os.path.join(HERE, '..', 's2')]   # create/s2/kv3bin.py (binary KV3)
 import kv3bin
 CS2 = r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
 

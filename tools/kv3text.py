@@ -1,11 +1,13 @@
 """KeyValues3 text (.vmdl, .vpost, .vsndevts, .vpcf, .vdata, anim graphs): parse to Python and write back.
 
-  doc = kv3text.loads(text)          -> KV3(header, root): root is dict / list / str / int / float / bool / None; flagged values
-                                        (resource_name:"x", soundevent:"y", panorama:"z") come back as Flagged(flag, value)
+  doc = kv3text.loads(text)          -> KV3(header, root): root is dict / list / str / int / float / bool / None / bytes; flagged values
+                                        (resource_name:"x", soundevent:"y", subclass:{...}, flag:[...]) come back as Flagged(flag, value);
+                                        binary blobs #[ 00 01 ... ] come back as bytes, 0x1F ints as int
   text = kv3text.dumps(doc)          tab-indented, Valve's layout ("key = value", arrays "[ ... ]", strings quoted, multi-line \"\"\" kept)
   python kv3text.py <file> [--json]  parse and print (or re-dump, to check a file round-trips)
 
-Comments (// and /* */) are skipped on reading. Keys may be bare words or quoted. Ported from kv3.py in cs2-map-mcp by Rmgs123
+Comments (// and /* */) are skipped on reading. dumps writes blobs as #[ ... ] with 32 bytes a line. Reads the text that
+create/s2/kv3bin.py to_kv3_text writes from compiled files (tools/tests/test_kv3text.py checks loads(to_kv3_text(v)) == v). Keys may be bare words or quoted. Ported from kv3.py in cs2-map-mcp by Rmgs123
 (github.com/Rmgs123/cs2-map-mcp, MIT); fresh code. skink52's writers (create/s2.py, sndevents.py, vpcf66.py) stay as they are; this is
 for reading and editing existing KV3 files.
 """
@@ -25,8 +27,9 @@ class KV3:
     def __init__(s, header, root): s.header, s.root = header, root
 
 
+_HEX = re.compile(r'[-+]?0[xX][0-9a-fA-F]+$')
 _NUM = re.compile(r'[-+]?(?:\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?)$')
-_WORD = re.compile(r'[A-Za-z0-9_.\-+:$@#&|/\\]+')
+_WORD = re.compile(r'(?:[A-Za-z0-9_.\-+:$@&|/\\]|#(?!\[))+')     # '#[' starts a blob, so it never continues a word
 
 
 class _P:
@@ -56,16 +59,29 @@ class _P:
             v = t[s.i + 3:e]; s.i = e + 3
             return v[1:] if v.startswith('\n') else v
         if c == '"': return s.string()
+        if t.startswith('#[', s.i): return s.blob()
         m = _WORD.match(t, s.i)
         if not m: s.err('unexpected %r' % c)
         w = m.group(0); s.i = m.end()
-        if s.i < len(t) and t[s.i] == '"' and w.endswith(':'):
-            return Flagged(w[:-1], s.string())
+        if w.endswith(':') and len(w) > 1:
+            j = s.i; s.ws()
+            if s.i < len(t) and (t[s.i] in '"{[' or t.startswith('#[', s.i)): return Flagged(w[:-1], s.value())
+            s.i = j                         # a bare word that ends in ':' (no value follows): keep it as a word
         if w == 'true': return True
         if w == 'false': return False
         if w == 'null': return None
+        if _HEX.match(w): return int(w, 16)
         if _NUM.match(w): return float(w) if any(ch in w for ch in '.eE') else int(w)
         return w
+
+    def blob(s):
+        e = s.t.find(']', s.i + 2)
+        if e < 0: s.err('unclosed #[')
+        body = s.t[s.i + 2:e]
+        try: v = bytes.fromhex(''.join(body.split()))
+        except ValueError: s.err('bad hex in #[ ]')
+        s.i = e + 1
+        return v
 
     def string(s):
         t = s.t; s.i += 1; out = []
@@ -129,8 +145,17 @@ def _scalar(v):
     return '"%s"' % v.replace('\\', '\\\\').replace('"', '\\"')
 
 
+def _blob(v, ind):
+    if not v: return '#[]'
+    pad = '\t' * ind
+    rows = [' '.join('%02X' % b for b in v[i:i + 32]) for i in range(0, len(v), 32)]
+    return '#[\n' + ''.join('%s\t%s\n' % (pad, r) for r in rows) + pad + ']'
+
+
 def _dump(v, ind):
     pad = '\t' * ind
+    if isinstance(v, Flagged): return '%s:%s' % (v.flag, _dump(v.value, ind))
+    if isinstance(v, (bytes, bytearray)): return _blob(bytes(v), ind)
     if isinstance(v, dict):
         if not v: return '{}'
         lines = ['{']
@@ -140,7 +165,7 @@ def _dump(v, ind):
         return '\n'.join(lines + [pad + '}'])
     if isinstance(v, list):
         if not v: return '[  ]'
-        if all(not isinstance(x, (dict, list)) for x in v) and len(v) <= 16:
+        if all(not isinstance(x, (dict, list, bytes, bytearray, Flagged)) for x in v) and len(v) <= 16:
             return '[ ' + ', '.join(_scalar(x) for x in v) + ' ]'
         return '\n'.join(['['] + ['%s\t%s,' % (pad, _dump(x, ind + 1)) for x in v] + [pad + ']'])
     return _scalar(v)

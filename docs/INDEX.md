@@ -64,6 +64,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/porting/manual-workflow.md](porting/manual-workflow.md) | The by-hand method the pipeline replaced |
 | [docs/reference/engine-diff-csgo-cs2.md](reference/engine-diff-csgo-cs2.md) | CS:GO vs CS2 entity classes, inputs, outputs and convars by DLL string scan (`tools/dlldiff.py`); after a compile, `tools/compiledcheck.py` checks the VPK against its vmap and `tools/navcheck.py` checks its bot nav (islands, drops, ladders, spawns and sites on the main island) |
 | [ports/README.md](../ports/README.md) | One folder per ported map |
+| [create/README.md, Compiled CS2 files](../create/README.md#compiled-cs2-files-s2) | **Reading compiled files** (`*_c` from the game's or an addon's VPK): `create/s2/kv3bin.py` (Python, any KV3 version, LZ4/zstd, RERL references, `--vpk` report) and `create/s2/kv3.mjs` (Node); `tools/vmatc.py` (vmat_c to vmat), `tools/kv3text.py` (their text dumps); `create/s2/kv3write.py` builds test fixtures. Unit tested on synthetic fixtures |
 
 ## Map generation and original addons
 

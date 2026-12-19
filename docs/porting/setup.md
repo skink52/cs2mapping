@@ -17,6 +17,7 @@ holds back files edited on the PC, and leaves `build_maps.ps1` alone: the PC cop
 | Repo | PC |
 |---|---|
 | `tools/*` except `tools/weapons/` (a creation tool, not needed for porting) | `C:\source1\cs2port\tools\` (this includes `tools/README.md`, the tool index) |
+| `create/s2/kv3bin.py` (binary KV3 reader; `tools/vmatc.py` imports it) | `C:\source1\cs2port\tools\kv3bin.py` |
 | `docs/porting/pipeline.md` | `C:\source1\cs2port\cs2_port_pipeline.md` (and the claude.ai project doc `claude/cs2_port_pipeline.md`) |
 | `scripts/run_import.bat`, `run_build.bat`, `build_maps.ps1`, `run_import_then_build.bat`, `run_build_one_example.bat`, `run_fixrefs.bat`, `modelsfromrefs.py` | `C:\source1\cs2port\` (`run_fixrefs.bat` copies `modelsfromrefs.py` next to Valve's importer each time it runs) |
 | `scripts/make_import_map_auto.py` | `C:\source1\cs2port\` - run once (below); it writes `C:\source1\cs2port\import_map_auto.py` |
@@ -199,7 +200,7 @@ Optional (each tool says so, or does without, when its extra is missing):
 | What | Used by |
 |---|---|
 | `mutagen`, `lameenc`, `lz4` ([requirements/porting-optional.txt](../../requirements/porting-optional.txt)) | music length and MP3 encoding (`rangedmusic.py`, `coursemusic.py`); faster texture decode (`vtexc.py`) |
-| **Node** 18+ (22.15+ for `create/anim` and `create/s2`) | compiled-material reading in `vmatc.py`, the script tests |
+| **Node** 18+ (22.15+ for `create/anim` and `create/s2`) | the script tests; zstd-compressed files in `vmatc.py`/`kv3bin.py` when Python has no zstd |
 | `VTFCmd.exe`, RadGen, Hammer5Tools | steps 6 to 8 below |
 | Java 21 | the cloud route only ([Cloud workspace](#cloud-workspace)) |
 

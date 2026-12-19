@@ -168,8 +168,10 @@ Readers for CS2's compiled resources (`*_c`), straight from the game's VPKs (`--
 
 | File | What it does |
 |---|---|
-| `s2/vpk.mjs <vpk folder> [regex]` | Lists / reads files in `pak01_dir.vpk` + chunks (JS twin of `vpkdir.py`). |
-| `s2/kv3.mjs <file_c> [BLOCK]`, `s2/resource.mjs` | Resource blocks + binary KV3 (v1–v5, LZ4/zstd); prints a file's blocks as JSON. |
+| `s2/vpk.mjs <vpk folder> [regex]` | Lists / reads files in `pak01_dir.vpk` + chunks (JS twin of `vpkdir.py`; `vpkdir.iter_vpk(dir_vpk, ext)` yields every file of one type). |
+| `s2/kv3.mjs <file_c> [BLOCK]`, `s2/resource.mjs` | Resource blocks + binary KV3 (v1–v5, LZ4/zstd, node types 26/27, LZ4 blob frames); prints a file's blocks as JSON. Test: `node --test create/s2/test_kv3.mjs` (CI). |
+| `s2/kv3bin.py <file_c> [BLOCK]`, `s2/kv3bin.py --vpk <pak01_dir.vpk> <ext> [N]` | The Python reader: resource blocks (`read_block`), binary KV3 v0-v5 (LZ4, zstd through Python 3.14+ / libzstd / Node 22.15+), RERL references (`rerl`), KV3 text out (`to_kv3_text`); `--vpk` decodes every file of one type and lists failures. Used by `tools/vmatc.py`, `create/playermodels` and the cs21.6 tools (old path `projects/cs21.6/tools/kv3bin.py` is a shim). Unit tested on synthetic fixtures (`tools/tests/test_kv3bin.py`). |
+| `s2/kv3write.py` | Writes binary KV3 v4/v5 (raw, literal-only LZ4, zstd), `*_c` resources and RERL blocks: test fixtures only (`tools/tests/s2fixtures.py`). Checked against our two readers; whether CS2 accepts its files is Untested. |
 | `s2/skeleton.mjs <model.vmdl_c> <out.json>` | Bones, parents and bind pose of a model (the agent skeleton for `anim/`), plus hull, attachments, sequences, materials. |
 | `s2/agent_mesh.mjs <agent.vmdl_c> <out.json>` | Agent skeleton + skinned third-person meshes for the animation previews. |
 | `lod_decimate.py <addon> <out> <model dir under models/> ... [--keep-lod1 a,b] [--lightmapped-from vmap]` | Faithful LOD1-4 for SMD static props decimated from LOD0 (quadric vertex clustering per material, UVs re-projected then shared per cluster and LOD0 chart, so tiled textures hold and the lightmap baker sees connected surfaces); largest cell within ~1 px at each switch (thresholds 20/60/120/240); rewrites the vmdl's RenderMeshList + LODGroupList. Lightmapped props (from the vmap) keep the two LODs that draw fewest triangles. Thin wire: keep its own LOD1. |
