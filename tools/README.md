@@ -71,7 +71,7 @@ Everything runs with Python 3 + numpy, scipy and Pillow, normally on the PC itse
 | `cs2paths.py` | Where things are on this PC: reads the optional settings file `cs2mapping.toml` (written by `python cs2mapping.py init`) under one precedence for every key (argument, environment variable, file, default); finds CS2 through Steam's `libraryfolders.vdf`. `export_env()` puts the file's values into the environment variables the tools read (autoport calls it); `--ps1` / `--bat` print them for a shell. With no file every value is today's default. [setup.md](../docs/porting/setup.md#paths-without-editing-files) | `python cs2paths.py [--json\|--ps1\|--bat]` |
 | `release.py` | One-map release addon plan + PUBLISH.md (dry run; `--apply` copies; never uploads) | `python release.py <map.vmap> [--apply]` |
 | `propatlas.py` | Stock prop search with real sizes and notes | `python propatlas.py search <words> --sizes` |
-| `kv3text.py` | KV3 text parse / write (.vmdl, .vpost, .vsndevts, .vpcf, .vdata) | `python kv3text.py <file>` |
+| `kv3text.py` | KV3 text parse / write (.vmdl, .vpost, .vsndevts, .vpcf, .vdata; `#[ hex ]` blobs, flagged values, 0x ints; reads `kv3bin.py`'s text dumps back) | `python kv3text.py <file>` |
 | `mcp_server.py` | MCP server (stdio, no dependencies) for these tools, the create/ generators and the autoport live-game tools (`MCP_TOOLS` plug-ins) | `claude mcp add cs2mapping -- python <repo>\tools\mcp_server.py` |
 
 **From cs2-map-mcp v1.5.1 (Rmgs123, MIT; ported 14 Dec 2026, unit tested + run read-only on real maps):**
