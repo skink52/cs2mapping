@@ -10,13 +10,13 @@ Models with physics (hair, tails, capes, coats on jiggle bones) are shown in a s
 
 ## Pages
 
-- **[Page 1](GALLERY1.md)**: [Fun skins (part 1 of 2)](GALLERY1.md#fun-skins-1)
-- **[Page 2](GALLERY2.md)**: [Fun skins (part 2 of 2)](GALLERY2.md#fun-skins-2) · [A](GALLERY2.md#a) · [B](GALLERY2.md#b)
-- **[Page 3](GALLERY3.md)**: [C](GALLERY3.md#c)
-- **[Page 4](GALLERY4.md)**: [D](GALLERY4.md#d) · [E](GALLERY4.md#e)
-- **[Page 5](GALLERY5.md)**: [F](GALLERY5.md#f)
-- **[Page 6](GALLERY6.md)**: [G](GALLERY6.md#g) · [H](GALLERY6.md#h)
-- **[Page 7](GALLERY7.md)**: [I](GALLERY7.md#i) · [J](GALLERY7.md#j) · [K](GALLERY7.md#k) · [L](GALLERY7.md#l) · [M](GALLERY7.md#m) · [N](GALLERY7.md#n) · [O](GALLERY7.md#o)
-- **[Page 8](GALLERY8.md)**: [P](GALLERY8.md#p) · [Q](GALLERY8.md#q) · [R](GALLERY8.md#r)
-- **[Page 9](GALLERY9.md)**: [S](GALLERY9.md#s)
-- **[Page 10](GALLERY10.md)**: [T](GALLERY10.md#t) · [U](GALLERY10.md#u) · [V](GALLERY10.md#v) · [W](GALLERY10.md#w) · [X](GALLERY10.md#x) · [Y](GALLERY10.md#y) · [Z](GALLERY10.md#z) · [Other](GALLERY10.md#other)
+- **[Page 1](pages/GALLERY1.md)**: [Fun skins (part 1 of 2)](pages/GALLERY1.md#fun-skins-1)
+- **[Page 2](pages/GALLERY2.md)**: [Fun skins (part 2 of 2)](pages/GALLERY2.md#fun-skins-2) · [A](pages/GALLERY2.md#a) · [B](pages/GALLERY2.md#b)
+- **[Page 3](pages/GALLERY3.md)**: [C](pages/GALLERY3.md#c)
+- **[Page 4](pages/GALLERY4.md)**: [D](pages/GALLERY4.md#d) · [E](pages/GALLERY4.md#e)
+- **[Page 5](pages/GALLERY5.md)**: [F](pages/GALLERY5.md#f)
+- **[Page 6](pages/GALLERY6.md)**: [G](pages/GALLERY6.md#g) · [H](pages/GALLERY6.md#h)
+- **[Page 7](pages/GALLERY7.md)**: [I](pages/GALLERY7.md#i) · [J](pages/GALLERY7.md#j) · [K](pages/GALLERY7.md#k) · [L](pages/GALLERY7.md#l) · [M](pages/GALLERY7.md#m) · [N](pages/GALLERY7.md#n)
+- **[Page 8](pages/GALLERY8.md)**: [O](pages/GALLERY8.md#o) · [P](pages/GALLERY8.md#p) · [Q](pages/GALLERY8.md#q) · [R](pages/GALLERY8.md#r)
+- **[Page 9](pages/GALLERY9.md)**: [S](pages/GALLERY9.md#s)
+- **[Page 10](pages/GALLERY10.md)**: [T](pages/GALLERY10.md#t) · [U](pages/GALLERY10.md#u) · [V](pages/GALLERY10.md#v) · [W](pages/GALLERY10.md#w) · [X](pages/GALLERY10.md#x) · [Y](pages/GALLERY10.md#y) · [Z](pages/GALLERY10.md#z) · [Other](pages/GALLERY10.md#other)

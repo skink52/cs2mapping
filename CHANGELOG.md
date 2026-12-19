@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-19 [create] playermodels folder tidied: batch notes in `batches/`, the numbered gallery and MODELS pages in `pages/` (the folder shows the three index pages); batch-note pictures are stills. PACKGALLERY grouped by franchise (340, from `packgroups.json`: AI-sorted, generic/real-people groups rechecked), then pack, with list indexes instead of runs of links (skink52's request).
 - 2026-12-19 [create] playermodels MODELS.md split the same way: an index over MODELS1-7.md (batch order, under 400 KB each); its pictures are now stills that play the GIF on click.
 - 2026-12-19 [create] playermodels galleries split into pages GitHub can render: GALLERY.md and PACKGALLERY.md are now index pages over GALLERY1-10.md and PACKGALLERY1-9.md (each under 400 KB; the 2.8-3 MB single pages showed only "View raw").
 - 2026-12-19 [create] playermodels PACKGALLERY.md: the gallery cards grouped by Workshop pack (1,912 packs, index at the top), skink52's request (GitHub markdown cannot sort). ci/check_links.py now also accepts `id=` anchors on any HTML tag.
@@ -504,7 +505,7 @@ From an outside review of the repo. Unit tested and simulated only; nothing here
 ## 2026-11-06: GMod player models batch 4 (80 in all), Workshop candidate finder, server test
 
 - **[create] playermodels**: batch 4: 30 more models (32 converted, Batman and the Saints Row Ronin dropped after review) -> 80, all
-  compiled ([BATCH4.md](create/playermodels/BATCH4.md), [MODELS.md](create/playermodels/MODELS.md)). New `browse.py` lists Workshop
+  compiled ([BATCH4.md](create/playermodels/batches/BATCH4.md), [MODELS.md](create/playermodels/MODELS.md)). New `browse.py` lists Workshop
   candidates not in the catalog. UTF-8 catalog/titles; `--only a,b` accepted as the usage lines say. All 80 passed the minigames
   server's bot test (slime-mg-gm `--gmod-models`: worn, hits by hitgroup like stock agents, no errors). Cleanup freed 3.9 GB.
 
@@ -526,7 +527,7 @@ From an outside review of the repo. Unit tested and simulated only; nothing here
   its own length; arms and hands seated on CS2's pivots (fingers were wrung apart when 2-3 u off); sleeve cuffs follow the hand near the wrist;
   upper torso recentred on CS2's spine; warnings for bulky chests, hands inside the torso and mismatched rigs. Guide:
   [docs/creation/gmod-playermodels.md](docs/creation/gmod-playermodels.md).
-- Batch 1 ([create/playermodels/BATCH1.md](create/playermodels/BATCH1.md)): 10 models in the new `gmod_playermodels` addon, all compiled;
+- Batch 1 ([create/playermodels/batches/BATCH1.md](create/playermodels/batches/BATCH1.md)): 10 models in the new `gmod_playermodels` addon, all compiled;
   SWAT and V.A.R.T. warn for armour bulk. Not yet tried in game. Work folder on the PC: `C:\source1\playermodels\`.
 
 ## 2026-11-05: ba_jail_keimusho bump mine HUD, all-Medium vis, final build mode

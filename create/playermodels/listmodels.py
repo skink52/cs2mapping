@@ -16,7 +16,7 @@ import html, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import fetch
+import fetch, relink
 
 PIC_H = 220           # picture height (pixels)
 POSE_H = 260          # pose strip height
@@ -170,39 +170,56 @@ def gallery(cards, out_dir, n_models):
 
     # GitHub stops rendering a markdown file past a few hundred KB (skink52 19 Dec 2026: GALLERY.md at 2.8 MB showed nothing), so each
     # gallery is an index page plus numbered pages of at most PAGE_BYTES; a section too big for one page is cut into parts.
-    def write_pages(stem, title, intro, sections, index_extra):
-        """sections: (heading, anchor, extra lines, cards). Writes <stem>1.md.. and <stem>.md (index); returns [(file, [(heading, anchor)])]"""
+    def card_units(cs):
+        """cards -> grid chunks small enough to share a page (~600 bytes a card)"""
+        per = max(GALLERY_COLS, (PAGE_BYTES - 20000) // 600 // GALLERY_COLS * GALLERY_COLS)
+        return [grid(cs[i:i + per]) for i in range(0, len(cs), per)] or [grid([])]
+
+    def write_pages(stem, title, intro, sections, index_extra, index=True):
+        """sections: (heading, anchor, extra lines, units: lists of lines kept whole, or (list entry, lines) to be listed under the heading). Writes pages/<stem>1.md.. and, with index, <stem>.md.
+        A section too big for one page is cut between units into parts. Returns [(file, [(heading, anchor)])]."""
+        size_of = lambda ls: sum(len(l.encode('utf-8')) + 1 for l in ls)
         pieces = []
-        for head, anc, extra, cs in sections:
-            per = max(GALLERY_COLS, (PAGE_BYTES - 20000) // 600 // GALLERY_COLS * GALLERY_COLS)   # ~600 bytes a card
-            chunks = [cs[i:i + per] for i in range(0, len(cs), per)] or [[]]
+        for head, anc, extra, units in sections:
+            chunks, cur, n = [], [], size_of(extra) + 300
+            for u in units:
+                u = u if isinstance(u, tuple) else (None, u)
+                if cur and n + size_of(u[1]) > PAGE_BYTES - 30000: chunks.append(cur); cur, n = [], 300
+                cur.append(u); n += size_of(u[1]) + (len(u[0]) + 1 if u[0] else 0)
+            chunks.append(cur)
             for j, ch in enumerate(chunks):
                 h, an = (head, anc) if len(chunks) == 1 else ('%s (part %d of %d)' % (head, j + 1, len(chunks)), '%s-%d' % (anc, j + 1))
-                body = ['<h2 id="%s">%s</h2>' % (an, html.escape(h)), ''] + (extra if j == 0 else []) + grid(ch)
+                toc = [e for e, _ in ch if e]                # the entries in this part only, so every link stays on its page
+                body = ['<h2 id="%s">%s</h2>' % (an, html.escape(h, quote=False)), ''] + (extra if j == 0 else []) + (toc + [''] if toc else []) + [l for _, u in ch for l in u]
                 pieces.append((h, an, body))
         pages, cur, size = [], [], 0
         for pc in pieces:
             n = sum(len(l.encode('utf-8')) + 1 for l in pc[2]) + 2 * len(pc[0].encode('utf-8')) + 120   # + its link at the top and 'top of page'
-            if cur and size + n > PAGE_BYTES: pages.append(cur); cur, size = [], 0
+            if cur and size + n > PAGE_BYTES - 30000: pages.append(cur); cur, size = [], 0   # room for the ../ the links gain
             cur.append(pc); size += n
         if cur: pages.append(cur)
         files = ['%s%d.md' % (stem, i + 1) for i in range(len(pages))]
+        os.makedirs(os.path.join(out_dir, 'pages'), exist_ok=True)
         for i, pg in enumerate(pages):
-            nav = ' · '.join(x for x in ('[previous page](%s)' % files[i - 1] if i else '', '[index](%s.md)' % stem,
+            nav = ' · '.join(x for x in ('[previous page](%s)' % files[i - 1] if i else '', '[index](../%s.md)' % stem,
                                           '[next page](%s)' % files[i + 1] if i + 1 < len(pages) else '') if x)
             txt = ['# %s, page %d of %d' % (title, i + 1, len(pages)), '', '%s: %s to %s. %s' % (nav, pg[0][0], pg[-1][0], intro), '',
-                   '**On this page:** ' + ' · '.join('<a href="#%s">%s</a>' % (an, html.escape(h)) for h, an, _ in pg), '']
+                   '**On this page:**', ''] + ['- <a href="#%s">%s</a>' % (an, html.escape(h, quote=False)) for h, an, _ in pg] + ['']
             for h, an, body in pg: txt += body + ['[top of page](#%s)' % re.sub(r'[^a-z0-9 -]', '', txt[0][2:].lower()).replace(' ', '-'), '']
             txt += [nav, '']
-            open(os.path.join(out_dir, files[i]), 'w', encoding='utf-8', newline='\n').write('\n'.join(txt) + '\n')
-        for f in os.listdir(out_dir):                 # pages left over from a longer run
+            body = relink.relink('\n'.join(txt), '../', skip=set(files) | {'../%s.md' % stem})   # pages/ is one folder down
+            open(os.path.join(out_dir, 'pages', files[i]), 'w', encoding='utf-8', newline='\n').write(body + '\n')
+        for f in os.listdir(os.path.join(out_dir, 'pages')):                 # pages left over from a longer run
             m = re.fullmatch(re.escape(stem) + r'(\d+)\.md', f)
-            if m and int(m.group(1)) > len(pages): os.remove(os.path.join(out_dir, f))
+            if m and int(m.group(1)) > len(pages): os.remove(os.path.join(out_dir, 'pages', f))
+        out_pages = [(files[i], [(h, an) for h, an, _ in pg]) for i, pg in enumerate(pages)]
+        if not index: return out_pages
         idx = ['# %s' % title, '', intro, ''] + index_extra + ['## Pages', '']
         for i, pg in enumerate(pages):
-            idx.append('- **[Page %d](%s)**: %s' % (i + 1, files[i], ' · '.join('[%s](%s#%s)' % (h.replace('[', '(').replace(']', ')'), files[i], an) for h, an, _ in pg)))
+            idx.append('- **[Page %d](pages/%s)**: %s' % (i + 1, files[i], ' · '.join('[%s](pages/%s#%s)' % (h.replace('[', '(').replace(']', ')'), files[i], an) for h, an, _ in pg)))
         open(os.path.join(out_dir, stem + '.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(idx) + '\n')
-        print('%s.md: %d cards on %d pages' % (stem, sum(len(s[3]) for s in sections), len(pages)))
+        print('%s.md: %d pages' % (stem, len(pages)))
+        return out_pages
 
     letters = sorted({letter(c) for c in cards}, key=lambda x: (x == '#', x))
     intro = ('Click a picture to play the model running; "poses and arms" shows it in CS2\'s own poses (rifle idle, crouch walk, in air, '
@@ -216,21 +233,50 @@ def gallery(cards, out_dir, n_models):
              'Models with physics (hair, tails, capes, coats on jiggle bones) are shown in a stress test: they run up to full speed (250 u/s), '
              'stop dead and spin round on the spot. That is about the hardest jolt they will get in normal play, so the snap and swing you see '
              'there is the most to expect in game; ordinary movement is gentler.', '']
-    secs = [('Fun skins', 'fun-skins', [], [c for c in cards if c['fun']])] + \
-           [('Other' if x == '#' else x, 'other' if x == '#' else x.lower(), [], [c for c in cards if letter(c) == x]) for x in letters]
+    secs = [('Fun skins', 'fun-skins', [], card_units([c for c in cards if c['fun']]))] + \
+           [('Other' if x == '#' else x, 'other' if x == '#' else x.lower(), [], card_units([c for c in cards if letter(c) == x])) for x in letters]
     write_pages('GALLERY', 'Player model gallery', intro, secs, notes)
 
-    # PACKGALLERY: the same cards grouped by Workshop pack (skink52 19 Dec 2026: GitHub markdown cannot sort, so a second gallery)
+    # PACKGALLERY: the same cards by franchise, then Workshop pack (skink52 19 Dec 2026: GitHub markdown cannot sort, so a second gallery;
+    # "lump the League of Legends packs under one header"). The franchise of each pack is in packgroups.json (pack id -> franchise;
+    # sorted by hand-checked AI review); a pack not in it goes under "Unsorted".
+    groups = {}
+    gp = os.path.join(out_dir, 'packgroups.json')
+    if os.path.exists(gp): groups = json.load(open(gp, encoding='utf-8'))
     packs = {}
     for c in cards: packs.setdefault(str(c['id']), []).append(c)
     def ptitle(k): return re.sub(r'^\[[^\]]*\]\s*', '', packs[k][0]['title']).strip() or k
-    order = sorted(packs, key=lambda k: (ptitle(k).lower(), k))
-    secs = [('%s (%d)' % (ptitle(k), len(packs[k])), 'pack-' + k,
-             ['%d models, by %s · <a href="%s">Workshop page</a>' % (len(packs[k]), html.escape(packs[k][0]['author']), packs[k][0]['url']), ''],
-             packs[k]) for k in order]
-    write_pages('PACKGALLERY', 'Player model gallery by pack', intro,
-                secs, ['%d models from %d Workshop packs, packs A to Z by title (the number of models in brackets). The same cards A to Z by '
-                       'model are [GALLERY.md](GALLERY.md). Generated by `listmodels.py`.' % (len(cards), len(packs)), ''])
+    LAST = ('Real people', 'Mixed', 'Original and generic', 'Unsorted')
+    fr = {}
+    for k in packs: fr.setdefault(groups.get(k, 'Unsorted'), []).append(k)
+    forder = sorted(fr, key=lambda f: (f in LAST, LAST.index(f) if f in LAST else 0, re.sub(r'^the\s+', '', f.lower())))
+    fanchor = lambda f: 'f-' + (re.sub(r'[^a-z0-9]+', '-', f.lower()).strip('-') or 'x')
+    secs = []
+    for f in forder:
+        ks = sorted(fr[f], key=lambda k: (ptitle(k).lower(), k)); n = sum(len(packs[k]) for k in ks)
+        units = []
+        for k in ks:
+            c0 = packs[k][0]
+            info = ['<h3 id="pack-%s">%s</h3>' % (k, html.escape(ptitle(k), quote=False)), '',
+                    '%d model%s · by %s · <a href="%s">Workshop page</a>' % (len(packs[k]), '' if len(packs[k]) == 1 else 's', html.escape(c0['author']), c0['url']), '']
+            cu = card_units(packs[k])
+            units.append(('- <a href="#pack-%s">%s</a> (%d)' % (k, html.escape(ptitle(k), quote=False), len(packs[k])), info + cu[0])); units += cu[1:]
+        extra = ['%d pack%s, %d models:' % (len(ks), '' if len(ks) == 1 else 's', n), '']
+        secs.append(('%s' % f, fanchor(f), extra, units))
+    pg = write_pages('PACKGALLERY', 'Player model gallery by pack', intro, secs, [], index=False)
+    where = {}                                       # franchise anchor -> (page, anchor of its first part)
+    for fname, hs in pg:
+        for h, an in hs: where.setdefault(an.rsplit('-', 1)[0] if '(part ' in h else an, (fname, an))
+    idx = ['# Player model gallery by pack', '',
+           '%d models from %d Workshop packs, grouped by franchise (A to Z; real people, mixed, original and generic packs last), then pack A to Z. '
+           'The same cards A to Z by model are [GALLERY.md](GALLERY.md). %s Generated by `listmodels.py`.' % (len(cards), len(packs), intro), '',
+           '| franchise | packs | models |', '|---|---:|---:|']
+    for f in forder:
+        first, anc = where[fanchor(f)]
+        idx.append('| [%s](pages/%s#%s) | %d | %d |' % (f.replace('|', '/'), first, anc, len(fr[f]), sum(len(packs[k]) for k in fr[f])))
+    idx += ['', '## Pages', ''] + ['- [Page %d](pages/%s): %s to %s' % (i + 1, fname, hs[0][0], hs[-1][0]) for i, (fname, hs) in enumerate(pg)]
+    open(os.path.join(out_dir, 'PACKGALLERY.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(idx) + '\n')
+    print('PACKGALLERY.md: %d packs in %d franchises' % (len(packs), len(fr)))
 
 def main():
     cat_path = sys.argv[1]
@@ -266,29 +312,30 @@ def main():
     pages, cur, size = [], [], 0
     for r in rows:
         n = len(r.encode('utf-8')) + 1
-        if cur and size + n > PAGE_BYTES - 5000: pages.append(cur); cur, size = [], 0
+        if cur and size + n > PAGE_BYTES - 30000: pages.append(cur); cur, size = [], 0
         cur.append(r); size += n
     if cur: pages.append(cur)
     batch = lambda r: int(r.split('|')[1])
     files = ['%s%d.md' % (stem, i + 1) for i in range(len(pages))]
     span = lambda pg: 'batch %d' % batch(pg[0]) if batch(pg[0]) == batch(pg[-1]) else 'batches %d to %d' % (batch(pg[0]), batch(pg[-1]))
     for i, pg in enumerate(pages):
-        nav = ' · '.join(x for x in ('[previous page](%s)' % files[i - 1] if i else '', '[index](%s.md)' % stem,
+        nav = ' · '.join(x for x in ('[previous page](%s)' % files[i - 1] if i else '', '[index](../%s.md)' % stem,
                                       '[next page](%s)' % files[i + 1] if i + 1 < len(pages) else '') if x)
         txt = ['# Converted player models, page %d of %d' % (i + 1, len(pages)), '', '%s: %s, %d models. Click a picture to play the model running.' % (nav, span(pg), len(pg)), ''] + head + pg + ['', nav, '']
-        open(os.path.join(d, files[i]), 'w', encoding='utf-8', newline='\n').write('\n'.join(txt) + '\n')
-    for f in os.listdir(d):
+        os.makedirs(os.path.join(d, 'pages'), exist_ok=True)
+        open(os.path.join(d, 'pages', files[i]), 'w', encoding='utf-8', newline='\n').write(relink.relink('\n'.join(txt), '../', skip=set(files) | {'../%s.md' % stem}) + '\n')
+    for f in os.listdir(os.path.join(d, 'pages')):
         m = re.fullmatch(re.escape(stem) + r'(\d+)\.md', f)
-        if m and int(m.group(1)) > len(pages): os.remove(os.path.join(d, f))
+        if m and int(m.group(1)) > len(pages): os.remove(os.path.join(d, 'pages', f))
     txt = ['# Converted player models', '',
            'Every GMod player model converted by this toolkit (generated by `listmodels.py` from `catalog.json` and the reports; re-run after a batch).',
            'Addon: `gmod_playermodels` (content: `csgo_addons/gmod_playermodels`). In a map: a hidden `prop_dynamic` of the model so it is precached, then',
            '`pawn.SetModel("<model>")`. Rights: local testing only unless the author agrees (see [the guide](../../docs/creation/gmod-playermodels.md#rights)).',
            '', 'To browse by picture, see [GALLERY.md](GALLERY.md) (A to Z) or [PACKGALLERY.md](PACKGALLERY.md) (by Workshop pack).', '',
-           '%d models, %d compiled, %d with fit warnings. Per-batch notes: %s.' % (len(rows), n_ok, n_warn, ', '.join('[%s](%s)' % (f, f) for f in sorted((x for x in os.listdir(d) if re.match(r'BATCH\d+\.md$', x)), key=lambda x: int(re.sub(r'\D', '', x))))), '',
+           '%d models, %d compiled, %d with fit warnings. Per-batch notes: %s.' % (len(rows), n_ok, n_warn, ', '.join('[%s](batches/%s)' % (f[:-3], f) for f in sorted((x for x in os.listdir(os.path.join(d, 'batches')) if re.match(r'BATCH\d+\.md$', x)), key=lambda x: int(re.sub(r'\D', '', x))))), '',
            "Each picture is the converted model in CS2's own pose (skinned to the agent skeleton the game animates); click it to play the model running. "
            'The table (batch, picture, CS2 model path, name, Workshop item, triangles, status, notes) is split into pages GitHub can show, in batch order:', '']
-    txt += ['- **[Page %d](%s)**: %s, %d models' % (i + 1, files[i], span(pg), len(pg)) for i, pg in enumerate(pages)]
+    txt += ['- **[Page %d](pages/%s)**: %s, %d models' % (i + 1, files[i], span(pg), len(pg)) for i, pg in enumerate(pages)]
     open(out, 'w', encoding='utf-8', newline='\n').write('\n'.join(txt) + '\n')
     print('%s: %d models' % (out, len(rows)))
     gallery(cards, os.path.dirname(os.path.abspath(out)), len(rows))

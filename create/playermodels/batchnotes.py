@@ -1,6 +1,6 @@
 """Batch notes: BATCH<n>.md rebuilt from the catalog and the reports, keeping the hand-written review notes.
 
-usage: python3 -I batchnotes.py <catalog.json> <batch> [out.md]      (default: BATCH<n>.md next to the catalog)
+usage: python3 -I batchnotes.py <catalog.json> <batch> [out.md]      (default: batches/BATCH<n>.md beside the catalog)
 
 Everything above the line '<!-- review notes: kept by batchnotes.py -->' is generated (header, table, items looked at and not used);
 everything below it is copied from the existing file, so write the review there. Re-run after re-converting a batch.
@@ -16,7 +16,7 @@ MARK = '<!-- review notes: kept by batchnotes.py -->'
 
 def main():
     cat_path, batch = sys.argv[1], int(sys.argv[2])
-    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(cat_path)), 'BATCH%d.md' % batch)
+    out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(cat_path)), 'batches', 'BATCH%d.md' % batch)
     cat = json.load(open(cat_path, encoding='utf-8')); p = fetch.paths(cat)
     rows, n, ok, warn = [], 0, 0, 0
     for it in cat['items']:
@@ -34,9 +34,12 @@ def main():
             if m.get('standin'): notes.append('%s: generated %s stand-in' % (m['source'], m['standin']))
             if m.get('glass'): notes.append('%s: dark see-through glass (no texture in the item)' % m['source'])
             if m.get('flat'): notes.append('%s: FLAT GREY (texture missing)' % m['source'])
-        here = os.path.dirname(os.path.abspath(out))
-        pic = '<img src="img/%s.gif" height="90" alt="%s">' % ((it['slug'],) * 2) if os.path.exists(os.path.join(here, 'img', it['slug'] + '.gif')) else ''
-        if pic and os.path.exists(os.path.join(here, 'img', 'poses', it['slug'] + '.jpg')): pic = '<a href="img/poses/%s.jpg">%s</a>' % (it['slug'], pic)
+        here = os.path.dirname(os.path.abspath(cat_path))          # img/ sits beside the catalog
+        s = it['slug']; pic = ''                       # a still (img/<slug>.jpg, made by listmodels.py) that plays the GIF on click
+        if os.path.exists(os.path.join(here, 'img', s + '.gif')):
+            st = 'img/%s.jpg' % s if os.path.exists(os.path.join(here, 'img', s + '.jpg')) else 'img/%s.gif' % s
+            pic = '<a href="img/%s.gif"><img src="%s" height="90" alt="%s"></a>' % (s, st, s)
+            if os.path.exists(os.path.join(here, 'img', 'poses', s + '.jpg')): pic += '<br><sub><a href="img/poses/%s.jpg">poses</a></sub>' % s
         rows.append('| %s | `%s` | [%s](%s) by %s | `%s` | %s | %s | %.1f | %s | %s | %s | %s | %s |' % (
             pic, it['slug'], it['title'].replace('|', '/'), it.get('url') or 'https://steamcommunity.com/sharedfiles/filedetails/?id=%s' % it['id'], it['author'], it['mdl'], r.get('triangles', ''), r.get('scale', ''), limb,
             r.get('chest_shift', ''), '%+.1f z' % hb[2] if hb else '', '/'.join('%.1f' % v for v in ff.values() if v is not None),
@@ -58,6 +61,9 @@ def main():
     if os.path.exists(out):
         old = open(out, encoding='utf-8').read()
         if MARK in old: keep = old.split(MARK, 1)[1].strip('\n')
+    import relink                                   # written as if beside the catalog, then linked from where it lives
+    up = os.path.relpath(os.path.dirname(os.path.abspath(cat_path)), os.path.dirname(os.path.abspath(out))).replace(os.sep, '/')
+    if up != '.': head = [relink.relink(l, up + '/') for l in head]
     txt = '\n'.join(head) + '\n\n' + MARK + '\n' + (keep + '\n' if keep else '\n## Review\n\n')
     open(out, 'w', encoding='utf-8', newline='\n').write(txt)
     print('%s: %d models' % (out, n))

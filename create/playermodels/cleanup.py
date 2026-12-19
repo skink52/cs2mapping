@@ -56,7 +56,7 @@ def unchosen(cat, p, dry):
     addons = [out, out.replace(os.sep + 'content' + os.sep, os.sep + 'game' + os.sep)]
     freed = 0
     import glob                                   # a picture an older BATCH<n>.md still links to stays (its link would break)
-    linked = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(HERE, 'BATCH*.md')))
+    linked = ''.join(open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(HERE, 'batches', 'BATCH*.md')))
     for slug in gone:
         targets = [os.path.join(a, *sub) for a in addons for sub in (('models', 'player', 'gmod', slug), ('materials', 'models', 'player', 'gmod', slug))]
         targets += [os.path.join(p['work'], 'reports', slug + x) for x in ('.json', '_compile.log')]

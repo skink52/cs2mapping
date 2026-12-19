@@ -6,14 +6,15 @@ Addon: `gmod_playermodels` (content: `csgo_addons/gmod_playermodels`). In a map:
 
 To browse by picture, see [GALLERY.md](GALLERY.md) (A to Z) or [PACKGALLERY.md](PACKGALLERY.md) (by Workshop pack).
 
-5101 models, 5101 compiled, 3013 with fit warnings. Per-batch notes: [BATCH1.md](BATCH1.md), [BATCH2.md](BATCH2.md), [BATCH3.md](BATCH3.md), [BATCH4.md](BATCH4.md), [BATCH5.md](BATCH5.md), [BATCH6.md](BATCH6.md), [BATCH7.md](BATCH7.md), [BATCH8.md](BATCH8.md), [BATCH9.md](BATCH9.md), [BATCH10.md](BATCH10.md), [BATCH11.md](BATCH11.md), [BATCH12.md](BATCH12.md), [BATCH13.md](BATCH13.md), [BATCH14.md](BATCH14.md), [BATCH15.md](BATCH15.md), [BATCH16.md](BATCH16.md), [BATCH17.md](BATCH17.md), [BATCH18.md](BATCH18.md), [BATCH19.md](BATCH19.md), [BATCH21.md](BATCH21.md).
+5101 models, 5101 compiled, 3013 with fit warnings. Per-batch notes: [BATCH1](batches/BATCH1.md), [BATCH2](batches/BATCH2.md), [BATCH3](batches/BATCH3.md), [BATCH4](batches/BATCH4.md), [BATCH5](batches/BATCH5.md), [BATCH6](batches/BATCH6.md), [BATCH7](batches/BATCH7.md), [BATCH8](batches/BATCH8.md), [BATCH9](batches/BATCH9.md), [BATCH10](batches/BATCH10.md), [BATCH11](batches/BATCH11.md), [BATCH12](batches/BATCH12.md), [BATCH13](batches/BATCH13.md), [BATCH14](batches/BATCH14.md), [BATCH15](batches/BATCH15.md), [BATCH16](batches/BATCH16.md), [BATCH17](batches/BATCH17.md), [BATCH18](batches/BATCH18.md), [BATCH19](batches/BATCH19.md), [BATCH21](batches/BATCH21.md).
 
 Each picture is the converted model in CS2's own pose (skinned to the agent skeleton the game animates); click it to play the model running. The table (batch, picture, CS2 model path, name, Workshop item, triangles, status, notes) is split into pages GitHub can show, in batch order:
 
-- **[Page 1](MODELS1.md)**: batches 1 to 10, 914 models
-- **[Page 2](MODELS2.md)**: batches 10 to 17, 903 models
-- **[Page 3](MODELS3.md)**: batches 17 to 18, 766 models
-- **[Page 4](MODELS4.md)**: batches 18 to 21, 770 models
-- **[Page 5](MODELS5.md)**: batch 21, 750 models
-- **[Page 6](MODELS6.md)**: batch 21, 643 models
-- **[Page 7](MODELS7.md)**: batch 21, 355 models
+- **[Page 1](pages/MODELS1.md)**: batches 1 to 10, 873 models
+- **[Page 2](pages/MODELS2.md)**: batches 10 to 17, 829 models
+- **[Page 3](pages/MODELS3.md)**: batches 17 to 18, 728 models
+- **[Page 4](pages/MODELS4.md)**: batches 18 to 21, 722 models
+- **[Page 5](pages/MODELS5.md)**: batch 21, 702 models
+- **[Page 6](pages/MODELS6.md)**: batch 21, 662 models
+- **[Page 7](pages/MODELS7.md)**: batch 21, 563 models
+- **[Page 8](pages/MODELS8.md)**: batch 21, 22 models
