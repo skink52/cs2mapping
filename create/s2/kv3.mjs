@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
+export { lz4into };
+
 export function readResource(buf) {
   const fileSize = buf.readUInt32LE(0);
   const headerVersion = buf.readUInt16LE(4);
@@ -24,25 +26,31 @@ export function readResource(buf) {
   return { fileSize, headerVersion, blocks };
 }
 
-// tiny LZ4 block decoder
-function lz4(src, outSize) {
-  const out = Buffer.alloc(outSize);
-  let i = 0, o = 0;
+// tiny LZ4 block decoder. lz4into decodes n bytes into out at o; matches may reach back into anything already in out
+// (KV3 blob frames are chained: a frame can copy from the frames, and the blobs, before it).
+function lz4into(src, out, o, n) {
+  const start = o, end = o + n;
+  let i = 0;
   while (i < src.length) {
     const tok = src[i++];
     let lit = tok >> 4;
     if (lit === 15) { let b; do { b = src[i++]; lit += b; } while (b === 255); }
+    if (o + lit > end) throw new Error("lz4: literals run past the output");
     src.copy(out, o, i, i + lit); i += lit; o += lit;
-    if (i >= src.length) break;
+    if (i >= src.length || o >= end) break;
     const off = src[i] | (src[i + 1] << 8); i += 2;
+    if (off === 0 || off > o) throw new Error("lz4: bad offset");
     let ml = tok & 15;
     if (ml === 15) { let b; do { b = src[i++]; ml += b; } while (b === 255); }
     ml += 4;
+    if (o + ml > end) throw new Error("lz4: match runs past the output");
     for (let k = 0; k < ml; k++) out[o + k] = out[o - off + k];
     o += ml;
   }
-  return out;
+  if (o !== end) throw new Error(`lz4: expected ${n} bytes, got ${o - start}`);
+  return o;
 }
+function lz4(src, outSize) { const out = Buffer.alloc(outSize); lz4into(src, out, 0, outSize); return out; }
 
 class Lane {
   constructor(b) { this.b = b || Buffer.alloc(0); this.p = 0; }
@@ -134,11 +142,26 @@ export function readKV3(b) {
   if (cBlocks > 0) {
     ctx.blobLens = [];
     for (let i = 0; i < cBlocks; i++) ctx.blobLens.push(blobSizesLane.i32());
-    // blob data follows; we only need to skip it for our purposes (zstd / raw only)
+    if (blobSizesLane.u32() !== 0xFFEEDD00) throw new Error("kv3: bad blob trailer");
     if (comp === 0) { ctx.blobs = b.subarray(r.p, r.p + blobBytes); }
     else if (comp === 2 && version >= 5) { ctx.blobs = zstd(b.subarray(r.p, r.p + (compTotal - s1 - s2))); }
     else if (comp === 2) { ctx.blobs = zstd(b.subarray(r.p - s1, r.p)).subarray(u1); }
-    else ctx.blobs = null;
+    else {
+      // LZ4: each blob is stored as chained LZ4 frames of at most `frame` (16384) output bytes. A frame's compressed size is a
+      // uint16 from the blob-sizes lane (after the lengths and the trailer); frames never span blobs, and all of them decode
+      // into one buffer because a frame may copy from earlier output. After ValveResourceFormat BinaryKV3.cs (MIT).
+      const out = Buffer.alloc(ctx.blobLens.reduce((a, n) => a + n, 0));
+      let o = 0;
+      for (const n of ctx.blobLens) {
+        const end = o + n;
+        while (o < end) {
+          const clen = blobSizesLane.u16();
+          o = lz4into(b.subarray(r.p, r.p + clen), out, o, Math.min(frame || 16384, end - o));
+          r.p += clen;
+        }
+      }
+      ctx.blobs = out;
+    }
     ctx.blobP = 0;
   }
   const readType = () => {
@@ -154,6 +177,7 @@ export function readKV3(b) {
       case 1: return null;
       case 13: return true; case 14: return false;
       case 15: return 0; case 16: return 1; case 17: return 0; case 18: return 1;
+      case 26: return 0; case 27: return 1;   // UINT32_ZERO / UINT32_ONE (ValveResourceFormat BinaryKV3.NodeType.cs, MIT)
       case 2: return lane.b1.u8() !== 0;
       case 22: return lane.b1.i8(); case 23: return lane.b1.u8();
       case 20: return lane.b2.i16(); case 21: return lane.b2.u16();
