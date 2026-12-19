@@ -1,7 +1,8 @@
 """Stage C step `soundscripts`: Source 1 soundscript names (`MetalGrate.ImpactHard`, `Doors.Move1`) that the map's entities use are
 silent in CS2, because CS2 only plays soundevents. Each one becomes a soundevent with the SAME name in soundevents_addon.vsndevts,
 so no entity has to change. The definitions come from the map's own soundscripts (embedded `maps/<map>_level_sounds.txt`,
-`scripts/*.txt`) first, then CS:GO's `scripts/game_sounds_manifest.txt` files. Waves are taken from the addon, stock CS2 (`sounds/...vsnd_c`)
+`scripts/*sound*.txt`, but not `scripts/soundscapes_*`: those are soundscapes, built by the `soundscapes` step, tools/soundscape.py)
+first, then CS:GO's `scripts/game_sounds_manifest.txt` files. Waves are taken from the addon, stock CS2 (`sounds/...vsnd_c`)
 or extracted from CS:GO's VPK (non-16-bit wavs re-encoded, smpl loops given a cue).
 Names are looked for in every entity keyvalue of the vmap and in the VMF's func_door noise1/noise2 (the importer drops those; the
 `doors` step then points the door at the event, see c.soundscript_events).
@@ -65,7 +66,8 @@ def index(src):
     """{lower name: definition} from the map's embedded soundscripts first, then CS:GO's manifest"""
     idx = {}
     for p in sorted(src.local):
-        if p.endswith('.txt') and (p.startswith('maps/') and p.endswith('_level_sounds.txt') or p.startswith('scripts/') and ('sound' in p)):
+        if p.endswith('.txt') and (p.startswith('maps/') and p.endswith('_level_sounds.txt') or p.startswith('scripts/') and ('sound' in p)
+                                   and not os.path.basename(p).startswith('soundscapes')):   # soundscapes are the soundscapes step's (soundscape.py)
             for k, v in parse(open(src.local[p], 'rb').read().decode('utf-8', 'replace')).items():
                 idx.setdefault(k, dict(v, file=p))
     man = src.read('scripts/game_sounds_manifest.txt') if src.has('scripts/game_sounds_manifest.txt') else None
@@ -103,6 +105,38 @@ def radius_of(sl):
     if lvl <= 0: return 0.0, True
     return 1250.0 * 25.0 / max(lvl - 50.0, 5.0), False
 
+def wave_files(c, waves, extracted, converted):
+    """Source 1 wave paths -> (['sounds/<stem>.vsnd', ...] without duplicates, [waves not found]). Each wave is taken from the addon,
+    CS:GO (the map's packed files, then the VPK: written into the addon, re-encoded to 16-bit PCM, smpl loops cued) or stock CS2.
+    Paths written go into `extracted`, re-encodes into `converted`. Shared by the soundscripts and soundscapes steps."""
+    import stage_c
+    files, lost = [], []
+    for w in waves:
+        rel = w.lstrip(PREFIX_CHARS).replace('\\', '/').lstrip('/').lower()
+        if not rel: continue
+        stem, ext = os.path.splitext(rel)
+        exts = [ext] if ext else ['.wav', '.mp3']
+        src = next(('sounds/' + stem + x for x in exts if c.exists('sounds/' + stem + x)), None)
+        if src is None:   # CS:GO wave before stock CS2: some CS2 index entries are stubs with no playable audio (physics/metal/metal_grate_impact_*)
+            for x in exts:
+                if c.src.has('sound/' + stem + x):
+                    data = c.src.read('sound/' + stem + x)
+                    if data is None: break
+                    src = 'sounds/' + stem + x; c.write(src, data); extracted.add(src); break
+        if src is None and c.cs2v and c.cs2v.has('sounds/' + stem + '.vsnd_c'): src = 'sounds/' + stem + '.vsnd'
+        if src is None: lost.append(rel); continue
+        lp = os.path.join(c.content, src)
+        data = c.files.get(src) or (open(lp, 'rb').read() if src.endswith('.wav') and os.path.exists(lp) else None)
+        if src.endswith('.wav') and data:
+            nw, note = stage_c.wav_to_pcm16(data)
+            if nw: data = nw; c.write(src, nw); converted.append('%s (%s)' % (os.path.basename(src), note))
+            elif note: c.todo.append("%s is %s, which CS2 can't compile (the tools can crash on it when the map loads): re-encode it as 16-bit PCM wav" % (src, note))
+            if b'smpl' in data and b'cue ' not in data:
+                cued = stage_c.wav_add_cue(data)
+                if cued: c.write(src, cued)
+        files.append(os.path.splitext(src)[0] + '.vsnd')
+    return list(dict.fromkeys(files)), lost
+
 def _used_names(m, idx, vmfpath):
     used = {}
     for e in m.entities():
@@ -134,32 +168,7 @@ def run(m, c, vmfpath=None):
         d = idx[key]; nm = d['name']
         if key in have: c.soundscript_events[key] = nm; continue
         if key.startswith(STOCK_PREFIXES): stock.append(nm); continue
-        files, lost = [], []
-        for w in d['waves']:
-            rel = w.lstrip(PREFIX_CHARS).replace('\\', '/').lstrip('/').lower()
-            if not rel: continue
-            stem, ext = os.path.splitext(rel)
-            exts = [ext] if ext else ['.wav', '.mp3']
-            src = next(('sounds/' + stem + x for x in exts if c.exists('sounds/' + stem + x)), None)
-            if src is None:   # CS:GO wave before stock CS2: some CS2 index entries are stubs with no playable audio (physics/metal/metal_grate_impact_*)
-                for x in exts:
-                    if c.src.has('sound/' + stem + x):
-                        data = c.src.read('sound/' + stem + x)
-                        if data is None: break
-                        src = 'sounds/' + stem + x; c.write(src, data); extracted.add(src); break
-            if src is None and c.cs2v and c.cs2v.has('sounds/' + stem + '.vsnd_c'): src = 'sounds/' + stem + '.vsnd'
-            if src is None: lost.append(rel); continue
-            lp = os.path.join(c.content, src)
-            data = c.files.get(src) or (open(lp, 'rb').read() if src.endswith('.wav') and os.path.exists(lp) else None)
-            if src.endswith('.wav') and data:
-                nw, note = stage_c.wav_to_pcm16(data)
-                if nw: data = nw; c.write(src, nw); converted.append('%s (%s)' % (os.path.basename(src), note))
-                elif note: c.todo.append("%s is %s, which CS2 can't compile (the tools can crash on it when the map loads): re-encode it as 16-bit PCM wav" % (src, note))
-                if b'smpl' in data and b'cue ' not in data:
-                    cued = stage_c.wav_add_cue(data)
-                    if cued: c.write(src, cued)
-            files.append(os.path.splitext(src)[0] + '.vsnd')
-        files = list(dict.fromkeys(files))
+        files, lost = wave_files(c, d['waves'], extracted, converted)
         if not files: missing.append('%s (%s)' % (nm, ', '.join(lost) or 'no waves')); continue
         if lost: partial.append('%s (missing %s)' % (nm, ', '.join(lost)))
         radius, everywhere = radius_of(d['soundlevel'])

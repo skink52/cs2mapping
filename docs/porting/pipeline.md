@@ -63,7 +63,7 @@ do any of them by hand.
 
 ## Stage C fixes (automatic; the importer's main .vmap is keyvalues2 text and is saved back as binary)
 
-Step keys in run order (from `stage_c.run()`; `run_pass.py` takes these names): `merge, io, wall, equip, launch, push, cmd, roundcfg, score, speed, gravity, momentum, dead, trigmat, toolpaths, trigsplit, thintrig, spawnlift, spawndropfix, rendermode, renderamt, steam, smoke, fire, particles, sounds, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces, sky, skyvis, vis, beams, spotbeam, ropes, lights, alpha, waterprobe, probefix, probes, radar, assets, matflags, matscroll, pbr, compat, physboxmass, origindup, droppedio` (plus `overlaydepth`, `physpush`, `nullparams`, `numnames`, and the opt-in `texlights`, `lightcal`, `lightcal_apply`, `fullbright`, `colorcorrect`, `underwaterfog`, `propshadows`, `thintrigfix`, `spawnliftfix` when named; `nullparams` and `numnames` always run with `io`).
+Step keys in run order (from `stage_c.run()`; `run_pass.py` takes these names): `merge, io, wall, equip, launch, push, cmd, roundcfg, score, speed, gravity, momentum, dead, trigmat, toolpaths, trigsplit, thintrig, spawnlift, spawndropfix, rendermode, renderamt, steam, smoke, fire, particles, sounds, soundscapes, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces, sky, skyvis, vis, beams, spotbeam, ropes, lights, alpha, waterprobe, probefix, probes, radar, assets, matflags, matscroll, pbr, compat, physboxmass, origindup, droppedio` (plus `overlaydepth`, `physpush`, `nullparams`, `numnames`, and the opt-in `texlights`, `lightcal`, `lightcal_apply`, `fullbright`, `colorcorrect`, `underwaterfog`, `propshadows`, `thintrigfix`, `spawnliftfix` when named; `nullparams` and `numnames` always run with `io`).
 `alpha` and `assets` need CS2's `pak01_dir.vpk` staged as `<root>/vpk/cs2_pak01_dir.vpk`. `skyvis` runs only when `vis` isn't in the list.
 
 - **Prefabs** (`merge`): every prefab (lighting/nav/audio/cubemaps/environment/gameplay) collapsed into the map with world offsets kept; a 3D skybox prefab stays a prefab.
@@ -110,6 +110,30 @@ Step keys in run order (from `stage_c.run()`; `run_pass.py` takes these names): 
   event with the original radius; radius 0 plays everywhere, as in Source 1). Stock CS:GO sounds are pulled out of CS:GO's VPK into the addon. WAVs that aren't 16-bit PCM are re-encoded (MS and
   IMA ADPCM included; other codecs are flagged), and autoport holds a map whose build left a sound without a `.vsnd_c`. Looping wavs with no cue marker get one (at the `smpl` loop start if there is one), since CS2 only loops wavs with markers. Ranged sounds of 20 s or more (music) get `voice_culling_threshold = -1.0` so they keep playing
   silently out of range and resume in step when a player comes back (`tools/rangedmusic.py`; it runs over the whole vsndevts, hand-written events too).
+- **Soundscapes** (`soundscapes`, before `soundscripts`; `tools/soundscape.py`; also a stage D pass; 20 Dec 2026): Valve's importer sets every
+  env_soundscape to `enablesoundevent 1`, `soundevent "<soundscape name>"` (seen in five of our vmaps), and CS2's FGD says the entity then
+  plays that soundevent. Before this step the `soundscripts` step found the name in `scripts/soundscapes_*.txt` and read the soundscape as a
+  soundscript, so a soundscape became one random-pick event with no retrigger (mg_kohztec_course's `kohztec.outside`: 12 files, 3 loops and
+  9 one-shots, in one event; that it then plays one file is an inference, Untested in game). `soundscripts` now skips `scripts/soundscapes_*`.
+  The step builds the layout a researcher read from Valve's own conversion of `soundscapes_assault` (CS2 pak01, 20 Dec 2026; no Valve file
+  content in the repo): a parent `<name>` (`type = "csgo_mega"`, `mixgroup`, `enable_child_events = true`, `set_child_position = false`,
+  `soundevent_01 = [children]`) and one child per rule: `<name>.loopN` per playlooping (the wave, volume, pitch, `enable_retrigger = false`),
+  `<name>.randN` per playrandom (`enable_retrigger = true`, `retrigger_interval_min/max` = `time`, `pitch_random_min/max` = (pitch − 100) / 100,
+  volume = the midpoint with `volume_random_min/max` relative to it, the whole rndwave list; `position random` adds
+  `randomize_position_min/max_radius 300` and `position_relative_to_player true`). playsoundscape is followed recursively (volume multiplied,
+  position overrides applied, cycles cut and listed). `dsp N` becomes `dsp_preset "reverb_N_*"` + `override_dsp_preset true` when exactly
+  one CS2 preset has that number (`tools/data/cs2_dsp_presets.txt`, 26 names from the 20 Dec 2026 install; 10 has two and is not guessed);
+  others are dropped and listed. `position N` rules play at the player and are listed TO CHECK with the entity's `positionN` target;
+  `soundmixer` has no CS2 equivalent and is listed. The importer's `enablesoundevent` / `soundevent` are left alone (set only when empty).
+  Resolver for each `soundevent`: an event already in the addon (one the old step flattened from a `scripts/soundscapes_*` file is replaced),
+  a stock CS2 event of that name (left alone; `tools/data/cs2_soundevent_names.txt`, generated by `python tools/soundscape.py --refresh`
+  from the install, about 22,000 names, gitignored; researcher count: 188 of 380 CS:GO stock soundscape names have one), the map's own
+  soundscape script, CS:GO's `scripts/soundscapes_*` in its VPK, else TO CHECK. Waves are found the way `soundscripts` finds them (shared
+  `soundscripts.wave_files`). Unit tested (`tools/tests/test_soundscape.py`); Untested in game: the child bases (`amb.looping.stereo.base`
+  for loops, `amb.base` for randoms), the `mixgroup` value (`Ambient`, chosen here, not read from Valve's file) and the dsp mapping are
+  this step's choices. Existing ports are not re-run (new builds only). To compare on one port: back up its
+  `soundevents/soundevents_addon.vsndevts`, `run_pass.py <addon> <root> soundscapes`, compare the new events with
+  `python tools/soundscape.py show <the map's soundscapes_*.txt> <name>`, then listen in game against the backup.
 - **Soundscript names** (`soundscripts`, `tools/soundscripts.py`): Source 1 soundscript names (`MetalGrate.ImpactHard`) in any entity keyvalue, or in a
   CS:GO door's noise1/noise2, are silent in CS2. Each becomes a soundevent with the same name (no entity changes), from the map's own
   `maps/<map>_level_sounds.txt` / `scripts/*sound*.txt` first, then CS:GO's `scripts/game_sounds_manifest.txt` files: every wave (rndwave → a list),
@@ -390,7 +414,7 @@ This is the canonical naming rule; [hud.md](../creation/hud.md#loading-screens) 
 All of these keep your Hammer edits and append to the cleanup log. Exact usage lines: [tools/README.md](../../tools/README.md).
 
 - `stage_d.py <addon> <root> pass[,pass...]`: passes `beams, lights, lightcover, visfit_detail, relight, lightbright, droppedio, ovlquads, alpha, radar, daylight, skyvis, visfit, visfit_lower, visfit_lean, gravity,
-  roundend, weaponmodels, playercolor, envglobal, equipitems, rendermode, particles, overlayfix, overlaydepth, facescale, matflags, probes, probecover, probefix, steam, soundscripts, physpush, gameui, physlaunch, renderamt, ventlight, doorsolid, doorhinge, doorparent, iofix, tesla, overlays, probefill, probedetail, skyshell, water, watersplit, fire, splitfaces, waterprobe, culled, displaybrush, trigmat, toolpaths, trigsplit, nullparams, origindup, ropes, underwaterfog, colorcorrect, texlights, lightcal, lightcal_apply, fullbright, blendpaint, numnames, thintrigfix, spawnliftfix, smoke, momentum, blendupgrade, spotbeam, stockmodels, compat, matscroll, spawndropfix, pbr, arenashell, propshadows` (`physpush`, `gameui` and `physlaunch` add their section to the existing `<addon>_io.js`). Stage C's `vis` step is called `visfit` here. sky, sounds, doors, assets, equip etc. aren't stage D passes: use `run_pass.py`.
+  roundend, weaponmodels, playercolor, envglobal, equipitems, rendermode, particles, overlayfix, overlaydepth, facescale, matflags, probes, probecover, probefix, steam, soundscapes, soundscripts, physpush, gameui, physlaunch, renderamt, ventlight, doorsolid, doorhinge, doorparent, iofix, tesla, overlays, probefill, probedetail, skyshell, water, watersplit, fire, splitfaces, waterprobe, culled, displaybrush, trigmat, toolpaths, trigsplit, nullparams, origindup, ropes, underwaterfog, colorcorrect, texlights, lightcal, lightcal_apply, fullbright, blendpaint, numnames, thintrigfix, spawnliftfix, smoke, momentum, blendupgrade, spotbeam, stockmodels, compat, matscroll, spawndropfix, pbr, arenashell, propshadows` (`physpush`, `gameui` and `physlaunch` add their section to the existing `<addon>_io.js`). Stage C's `vis` step is called `visfit` here. sky, sounds, doors, assets, equip etc. aren't stage D passes: use `run_pass.py`.
   - `arenashell` (opt-in, before `visfit`): for arena maps built as nodraw-hulled boxes whose `toolsskybox` faces the importer dropped, a
     `toolsskybox_occluder` box round each arena so it closes for vis and shows the sky (mg_damons_headshot).
   - `visfit` replaces the map's vis hints with ones fitted to the play space and takes unneeded sky shells out of vis. `visfit_lower` does the same with

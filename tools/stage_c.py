@@ -6,13 +6,13 @@ python3 stage_c.py <addon> <local_root>
 Writes changed files to <local_root>/out/<addon>/... (content), <local_root>/out/<addon>_game/... (game-side files)
 and <local_root>/out/<addon>_result.json (log, TO CHECK lines, file list, CS:GO archives still needed).
 Step keys, in run order (run_pass.py takes any of them): merge, io, wall, equip, push, cmd, roundcfg, score, speed, gravity,
-dead, trigmat, trigsplit, toolpaths, rendermode, renderamt, steam, fire, particles, sounds, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces,
+dead, trigmat, trigsplit, toolpaths, rendermode, renderamt, steam, fire, particles, sounds, soundscapes, soundscripts, doors, overlays, overlayfix, ovlquads, facescale, culled, displaybrush, splitfaces,
 sky, skyvis, vis, beams, lights, alpha, waterprobe, probefix, probes, radar, assets, matflags, origindup (report only), droppedio
 (+ overlaydepth, physpush, nullparams, propshadows when asked; nullparams always runs with io). daylight is a stage_d.py pass only.
 """
 import os, re, sys, json, math, glob, collections, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx, vmf as vmfmod, vmapedit as V, gen_script, repair, firefx, particles, splitfaces, waterprobe, probefix, assets, vpk, sky as skymod, beams as beammod, lighting, radar, skyvis, visfit, gravity, texfix, probecover, soundscripts, steam, physpush, physlaunch, droppedio, ovlquad, ropes, texlights, postfx, daylight, smokestack, momentum, jsapi, csgocompat
+import dmx, vmf as vmfmod, vmapedit as V, gen_script, repair, firefx, particles, splitfaces, waterprobe, probefix, assets, vpk, sky as skymod, beams as beammod, lighting, radar, skyvis, visfit, gravity, texfix, probecover, soundscripts, soundscape, steam, physpush, physlaunch, droppedio, ovlquad, ropes, texlights, postfx, daylight, smokestack, momentum, jsapi, csgocompat
 
 CS2 = os.environ.get('CS2_ROOT') or r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
 
@@ -1031,7 +1031,7 @@ def run(addon, root, passes=None):
     c = Ctx(addon, root)
     vp = os.path.join(c.content, 'maps', addon + '.vmap')
     m = V.Map(vp)
-    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'waterprobe', 'probefix', 'probes', 'radar', 'assets', 'matflags', 'matscroll', 'pbr', 'compat', 'physboxmass', 'origindup', 'droppedio']
+    steps = passes or ['merge', 'io', 'wall', 'equip', 'launch', 'push', 'cmd', 'roundcfg', 'score', 'speed', 'gravity', 'momentum', 'dead', 'trigmat', 'toolpaths', 'trigsplit', 'thintrig', 'spawnlift', 'spawndropfix', 'rendermode', 'renderamt', 'steam', 'smoke', 'fire', 'particles', 'sounds', 'soundscapes', 'soundscripts', 'doors', 'overlays', 'overlayfix', 'ovlquads', 'facescale', 'culled', 'displaybrush', 'splitfaces', 'sky', 'skyvis', 'vis', 'beams', 'spotbeam', 'ropes', 'lights', 'alpha', 'waterprobe', 'probefix', 'probes', 'radar', 'assets', 'matflags', 'matscroll', 'pbr', 'compat', 'physboxmass', 'origindup', 'droppedio']
     c.steps = steps
     if 'merge' in steps: merge_prefabs(m, c)
     vmfp = os.path.join(root, 'source1', 'maps', addon + '.vmf')
@@ -1069,6 +1069,7 @@ def run(addon, root, passes=None):
     if 'particles' in steps: particles.run(m, c)               # CS:GO particle system names -> CS2's particle of that name
     if 'physpush' in steps: physpush.run(m, c)
     if 'sounds' in steps: sounds(m, c)
+    if 'soundscapes' in steps: soundscape.run(m, c, vmfp)       # before soundscripts: env_soundscape names -> csgo_mega parent + children
     if 'soundscripts' in steps: soundscripts.run(m, c, vmfp)
     if 'doors' in steps: door_sounds(m, c, vmfp)
     if 'overlays' in steps: overlays(m, c)

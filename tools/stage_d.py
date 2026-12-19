@@ -6,7 +6,7 @@ python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alp
         probefix (probe volumes over CS2's ~128-voxel cap tiled, origins in the void or in solid moved into open air; also runs after every pass that adds volumes),
         lightbright (rebuild light brightness from the VMF: the importer's brightness = nan / too dim), relight (delete every light and rebuild it
         from the VMF; run before lights), equipitems (item_* out of equip slots),
-        steam (env_steam -> particles), soundscripts (Source 1 soundscript names -> same-named soundevents), physpush (players push physics props by mass),
+        steam (env_steam -> particles), soundscapes (env_soundscape names -> csgo_mega parent + child soundevents), soundscripts (Source 1 soundscript names -> same-named soundevents), physpush (players push physics props by mass),
         gameui (game_ui -> key polling in the io script), physlaunch (physics-only trigger_push cannons -> script launch),
         rendermode (Source 1 render mode numbers -> CS2's kRenderNormal / kRenderTransAlpha / kRenderNone), renderamt (renderamt 255 where rendermode is Normal), ventlight (stationary lights in vents behind func_breakable grates),
         doorsolid (doors flagged Non-solid to Player: meshes -> never-solid func_brush parented to the door),
@@ -38,7 +38,7 @@ Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/conte
 """
 import os, re, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import pbrmatch, tesla, probefill, probefix, repair, firefx, splitfaces, waterprobe, vmapedit as V, stage_c, gameui, beams, lighting, assets, vpk, radar, daylight, skyvis, visfit, gravity, texfix, probecover, steam, soundscripts, physpush, physlaunch, droppedio, ovlquad, ventlight, doorsolid, watervol, ropes, particles, roundend, texlights, postfx, smokestack, momentum, blendpaint, jsapi, csgocompat
+import pbrmatch, tesla, probefill, probefix, repair, firefx, splitfaces, waterprobe, vmapedit as V, stage_c, gameui, beams, lighting, assets, vpk, radar, daylight, skyvis, visfit, gravity, texfix, probecover, steam, soundscripts, soundscape, physpush, physlaunch, droppedio, ovlquad, ventlight, doorsolid, watervol, ropes, particles, roundend, texlights, postfx, smokestack, momentum, blendpaint, jsapi, csgocompat
 
 def run(addon, root, passes):
     c = stage_c.Ctx(addon, root)
@@ -76,6 +76,7 @@ def run(addon, root, passes):
                 sp = (m.by_class('info_player_counterterrorist') + m.by_class('info_player_terrorist') + m.entities())[0]; o = m.origin(sp)
                 m.new_entity('point_script', [o[0], o[1], o[2] + 64], {'targetname': c.script, 'cs_script': 'maps/scripts/%s_io.vjs' % addon})
     if 'steam' in passes: steam.run(m, c, vmfp)
+    if 'soundscapes' in passes: soundscape.run(m, c, vmfp)
     if 'soundscripts' in passes: soundscripts.run(m, c, vmfp)
     if 'physpush' in passes:
         physpush.run(m, c)
