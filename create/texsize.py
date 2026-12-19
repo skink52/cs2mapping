@@ -8,8 +8,9 @@ Looked up in this order; the first that answers wins:
   2. the compiled vmat_c, in the addon's game folder or CS2's pak01: the width / height in the header of its first colour texture's
      vtex_c, picked by name (color / colour / albedo / diffuse; textures generated from a constant, `_vmat_g_`, are skipped), read
      with create/vtexread.py's pak01 reader and reference list (the header only, nothing is decoded);
-  3. a table of tool materials, with the sizes implied by Valve's Hammer-saved addon_template vmap (measured offline from it,
-     19 Dec 2026; a measurement, not a test level): toolsskybox 128, toolslightmapres 64, toolstrigger 64, toolsnodraw 64;
+  3. a table of tool materials: toolsskybox 128, toolslightmapres 64, toolstrigger 64 are the sizes implied by Valve's Hammer-saved
+     addon_template vmap (measured offline from it, 19 Dec 2026; a measurement, not a test level). toolsnodraw 64 is an assumption:
+     no toolsnodraw face is in that vmap, so it is not measured (Untested);
   4. fallback, with one warning per material on stderr.
 Answers from 1 and 2 are cached in JSON (TEXSIZE_CACHE, else ~/.cache/cs2mapping/texsize.json; never in git), checked against the
 files' modification times. TEXSIZE_NO_PAK=1 (or texsize.USE_PAK = False) skips pak01.
@@ -22,7 +23,9 @@ import json, os, re, struct, sys
 CS2_ROOT = os.environ.get('CS2_ROOT', r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive')
 USE_PAK = os.environ.get('TEXSIZE_NO_PAK', '') not in ('1', 'true', 'yes')
 TOOLS = {'toolsskybox': (128, 128), 'toolslightmapres': (64, 64), 'toolstrigger': (64, 64), 'toolsnodraw': (64, 64)}
-TOOLS_NOTE = "measured from Valve's addon_template vmap, 19 Dec 2026"
+TOOLS_NOTE = {m: "measured from Valve's addon_template vmap, 19 Dec 2026" for m in ('toolsskybox', 'toolslightmapres', 'toolstrigger')}
+TOOLS_NOTE['toolsnodraw'] = 'assumed, not measured (no toolsnodraw face in the addon_template vmap); Untested'
+
 _warned = set()
 _cache = None
 

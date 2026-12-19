@@ -213,6 +213,9 @@ class Writer(unittest.TestCase):
             self.assertAlmostEqual(fv['texcoord'][h][0], (p[1] / 0.5 + 16.0) / 512); self.assertAlmostEqual(fv['texcoord'][h][1], (p[0] / 2.0 + 32.0) / 512)
             self.assertEqual(tuple(fv['tangent'][h][:3]), (0.0, 1.0, 0.0))
         self.assertEqual(vmesh.uv_mismatch(m), [])
+        # Hammer's parameters are world space (position + node origin): read as if its node sat at y = 37, face 0 (U along y, 0.5 u
+        # per texel) is 74 texels off, not a whole 512 repeat, so it disagrees; the wall's axes ignore y and still agree
+        self.assertEqual([f for f, _ in vmesh.uv_mismatch(m, origin=(0.0, 37.0, 0.0))], [0])
         with self.assertRaises(ValueError): vmesh.polymesh_open(verts, faces, mats, tex_axes=ta, uvs=[[(0, 0)] * 4] * 2)
 
 
@@ -238,6 +241,7 @@ class TexSize(unittest.TestCase):
         os.environ['TEXSIZE_CACHE'] = os.path.join(self.root, 'cache.json')
 
     def tearDown(self):
+        os.environ['TEXSIZE_CACHE'] = os.path.join(_CACHE_DIR, 'texsize.json'); texsize._cache = None   # later tests: not the removed folder
         shutil.rmtree(self.root, ignore_errors=True)
 
     def png(self, rel, w, h):

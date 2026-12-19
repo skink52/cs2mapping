@@ -349,11 +349,16 @@ def _streams(mesh, part):
     return {st.name.split(':')[0]: st.get('data') for st in (arr.get('streams') if arr is not None else [])}
 
 
-def uv_mismatch(mesh, tol=1e-3, tex=None):
+def uv_mismatch(mesh, tol=1e-3, tex=None, origin=(0.0, 0.0, 0.0)):
     """faces of a CDmePolygonMesh whose stored texcoords differ from the ones Hammer would derive from the face's textureAxisU/V,
     textureScale and texture size (fractional parts compared, so whole-repeat offsets don't count) by more than tol.
-    tex: optional material -> (w, h) function (default tex_size). -> sorted list of (face, largest difference)."""
+    tex: optional material -> (w, h) function (default tex_size). -> sorted list of (face, largest difference).
+    origin: the CMapMesh node's origin. Hammer's face parameters are in world space (vertex position + node origin): on Valve's
+    Hammer-saved addon_template vmap, dev_measuregeneric01 at 128 matches on 104 of 104 faces with the origin added and on none
+    without (measured offline, 19 Dec 2026). Node angles and scales are not applied (Untested for rotated or scaled nodes); our
+    generators write origin 0, angles 0, scales 1. A zero or NaN scale is read as 0.25."""
     tex = tex or tex_size
+    ox, oy, oz = (float(x) for x in origin)
     pos = _streams(mesh, 'vertexData')['position']
     fv_, fd = _streams(mesh, 'faceVertexData'), _streams(mesh, 'faceData')
     tc, au, av, sc = fv_['texcoord'], fd['textureAxisU'], fd['textureAxisV'], fd['textureScale']
@@ -366,9 +371,10 @@ def uv_mismatch(mesh, tol=1e-3, tex=None):
         d = fdi[f] if fdi else f
         mat = mats[mi[d]] if mi is not None and mats else ''
         if mat not in sizes: sizes[mat] = tex(mat)
-        p = pos[vdi[dest[h]] if vdi else dest[h]]
+        q = pos[vdi[dest[h]] if vdi else dest[h]]; p = (q[0] + ox, q[1] + oy, q[2] + oz)
         U, V = au[d], av[d]
-        c = face_texcoords([p], U[:3], V[:3], sc[d], (U[3], V[3]), sizes[mat])[0]
+        s2 = tuple(x if abs(x) > 1e-6 and x == x else 0.25 for x in sc[d])
+        c = face_texcoords([p], U[:3], V[:3], s2, (U[3], V[3]), sizes[mat])[0]
         t = tc[evd[h] if evd else h]
         err = 0.0
         for k in (0, 1):
