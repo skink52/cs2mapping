@@ -22,8 +22,12 @@ train's height), the distance along the path where the wall used to touch its ki
 the movers' names and that Kills !activator), each train's initial speed, the speeds the map sets, and the pieces.
 
   python scriptmover.py <map.vmap> <out.vmap> --movers "movingwall_wall*" --script movingwall_script
-                        --cs-script scripts/movingwall.vjs --js <movingwall.js> [--dry-run]
-Back the map up first (docs/reference/file-safety.md); <out> may be the same path. Status: compiled and simulated only (19 Dec 2026).
+                        --cs-script scripts/movingwall.vjs --js <movingwall.js> [--kill-at U] [--dry-run]
+Names are the map's own: find them with `mapdigest.py <map> --class func_tracktrain` (and func_tanktrain); --movers takes several
+patterns (comma-separated, wildcards, any case). An unnamed train must be named first (Hammer, or vmapedit). Movers on different
+paths, or two different movers sharing one name, are refused with what to do.
+Back the map up first (docs/reference/file-safety.md); <out> may be the same path. Status: in-game verified on a listen server
+(skink52, ba_jail_seaside, 19 Dec 2026). How-to for other mappers: docs/porting/scripted-movers.md.
 """
 import argparse, fnmatch, json, math, re, sys, types
 import dmx
@@ -99,7 +103,12 @@ def K(m, e, train_key, crumb, d='0'):
     return d if v in (None, '') else v
 
 
-def run(m, c, movers, script, cs_script):
+def label(m, e):
+    o = m.origin(e)
+    return '%s (%s at %.0f %.0f %.0f)' % (m.name(e) or '(unnamed)', m.cls(e), o[0], o[1], o[2])
+
+
+def run(m, c, movers, script, cs_script, kill_at_override=None):
     pats = [p.strip().lower() for p in movers.split(',') if p.strip()]
     def wanted(e): return m.name(e) and any(fnmatch.fnmatch(m.name(e).lower(), p) for p in pats) and meshes(m, e)
     trains = [e for e in m.entities() if wanted(e) and m.cls(e) in TRAINS]
@@ -116,10 +125,12 @@ def run(m, c, movers, script, cs_script):
     names = sorted(m.name(e) for e in trains); low = [n.lower() for n in names]
     # path: from the first train (all trains of one group share it)
     first = K(m, trains[0], 'target', 'scriptmover_path', '')
+    others = sorted({m.name(t) for t in trains if K(m, t, 'target', 'scriptmover_path', '').lower() != first.lower()})
+    if others:
+        raise SystemExit('scriptmover: the movers do not share one path (%s starts at %r; %s do not). Convert each path\'s movers in its '
+                         'own run, each with its own --script name and its own copy of the .js' % (m.name(trains[0]), first, ', '.join(others)))
     chain = path_chain(m, first)
     if len(chain) < 2: raise SystemExit('scriptmover: %s has no path_track chain from %r' % (names[0], first))
-    if any(K(m, t, 'target', 'scriptmover_path', '').lower() != first.lower() for t in trains):
-        c.log.append('scriptmover: WARNING the movers do not all start at %s; the table uses that path for all of them' % first)
     if len(chain) > 2: c.log.append('scriptmover: WARNING path has %d corners; the script runs a straight line from the first to the last' % len(chain))
     h = float(K(m, trains[0], 'height', 'scriptmover_height'))
     a = [m.origin(chain[0])[k] + (h if k == 2 else 0) for k in range(3)]
@@ -132,10 +143,23 @@ def run(m, c, movers, script, cs_script):
             yaw = m.g(t, b'angles', [0, 0, 0])[1]
             if abs(((math.degrees(math.atan2(d[1], d[0])) - yaw) + 180) % 360 - 180) > 1:
                 c.log.append('scriptmover: WARNING %s is not Fixed Orientation and does not face its path: CS:GO turned it, the script will not' % m.name(t))
-    pieces = {m.name(e): pieces_of(m, e, c) for e in trains}
+    # one table entry per name: walls that share a name must be the same wall (several copies of one template are fine)
+    pieces = {}
+    for e in trains:
+        n = m.name(e); ps = pieces_of(m, e, c)
+        if n in pieces and pieces[n] != ps:
+            raise SystemExit('scriptmover: two different movers are both named %r (%s). Give them different names in Hammer (and update '
+                             'the outputs that name them) or convert them in separate runs' % (n, ', '.join(label(m, x) for x in trains if m.name(x) == n)))
+        pieces[n] = ps
+    names = sorted(pieces); low = [n.lower() for n in names]
     allp = [p for ps in pieces.values() for p in ps]
     box = ([min(p['mins'][k] for p in allp) for k in range(3)], [max(p['maxs'][k] for p in allp) for k in range(3)])
     kill_at = kill_distance(m, low, a, d, box, length, c)
+    if kill_at_override is not None:
+        kill_at = min(float(kill_at_override), length); c.log.append('scriptmover: removal distance set by --kill-at: %.1f' % kill_at)
+    elif kill_at >= length:
+        c.log.append('scriptmover: no kill trigger found that filters on the movers\' names: walls are removed at the path end (%.1f u); '
+                     'pass --kill-at <units along the path> if the map removes them earlier some other way' % length)
     speed = {m.name(e): r(float(K(m, e, 'speed', 'scriptmover_speed'))) for e in trains}          # Initial Speed (0 = stands still)
     max_speed = {m.name(e): r(float(K(m, e, 'startspeed', 'scriptmover_maxspeed'))) for e in trains}  # Max Speed: SetSpeedReal clamps to it
     table = {'names': names, 'pathStart': m.name(chain[0]), 'pathEnd': m.name(chain[-1]), 'start': [r(x) for x in a], 'end': [r(x) for x in b],
@@ -247,11 +271,13 @@ def write_js(path, table):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('vmap'); ap.add_argument('out')
-    ap.add_argument('--movers', required=True); ap.add_argument('--script', required=True); ap.add_argument('--cs-script', required=True)
-    ap.add_argument('--js', required=True); ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--movers', required=True, help='comma-separated name patterns (wildcards, any case), e.g. "wall_*,hitw_train?"')
+    ap.add_argument('--kill-at', type=float, help='distance along the path where the walls are removed (default: where they touch their kill trigger, else the path end)')
+    ap.add_argument('--script', required=True); ap.add_argument('--cs-script', required=True); ap.add_argument('--js', required=True)
+    ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args(argv)
     m = V.Map(a.vmap); c = types.SimpleNamespace(log=[])
-    table = run(m, c, a.movers, a.script, a.cs_script)
+    table = run(m, c, a.movers, a.script, a.cs_script, a.kill_at)
     print('\n'.join(c.log))
     if not table: return 1
     if a.dry_run:

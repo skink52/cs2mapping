@@ -25,7 +25,7 @@
 // interpolated), pawn.Move / Teleport for the push, TracePlayer as the "is this spot free" test, point_template OnEntitySpawned,
 // and template-spawned func_brushes surviving a round restart (reset() removes them either way).
 // Known limits: the walls no longer stop bullets, grenades or sight (they have no collision at all); the client predicts its own
-// movement through the never-solid wall, so at real pings expect a snap back at a face (SIM_PING below fakes it on a listen server).
+// movement through the never-solid wall, so at real pings expect a snap back at a face (judge it on a server, not a listen server).
 
 import { Instance, Entities, Console, CSPlayerPawn, CSInputs } from "cs_script/point_script";
 
@@ -42,20 +42,6 @@ const TELEPORT_OVER = 8;          // a push this long or longer uses Teleport; s
 const STEP_HEIGHT = 18;           // CS2/CS:GO step height: a player walking into a ledge this low steps onto it
 const JUMP_SPEED = 301.99;        // CS2 jump impulse, for jumping off a sill (the engine sees no ground under a never-solid piece)
 const CHECK_WORLD = true;         // TracePlayer the pushed spot first; never push into the world
-
-// ----- simulated ping (TEST BUILDS ONLY: set SIM_PING back to 0 before release) ------------------------------------------------
-// A listen-server host has no ping, so he never sees what a real client sees at a wall. SIM_PING > 0 fakes a round trip of that
-// many seconds for every player:
-//   - each push / stop / carry / sill correction reaches the player SIM_PING after the tick that caused it, added on top of where
-//     he has moved since (as client prediction replays his inputs on top of the server's correction): he sinks into a face for one
-//     round trip, then snaps out;
-//   - each wall is drawn SIM_PING behind where it collides (a client sees entities about a round trip behind the server's answer to
-//     his own moves), so a wall hits him before it visibly reaches him, and is drawn on to the end after it is gone.
-// Collision itself still runs on the up-to-date state, as a real server's does. Change it in game (sv_cheats 1):
-//   ent_fire movingwall_script RunScriptInput SimPing_0     (or SimPing_25 / _50 / _100 / _150)
-let SIM_PING = 0.05;
-const SIM_PINGS = [0, 25, 50, 100, 150];   // ms values with a SimPing_<ms> input
-const LAG_JUMP = 16;              // a player this far from where his last tick's velocity put him was teleported: drop his corrections
 
 // ----- data written by tools/scriptmover.py from the map (do not edit by hand; rerun the tool) ------------------------------
 // @scriptmover-begin
@@ -94,17 +80,12 @@ let nextPoll = 0;
 let pathA = null, pathDir = null, pathLen = 0, TA = 0;   // TA: the axis the walls travel along
 const prevRel = new Map();        // `${slot}:${wallId}` -> { x, y, z, h }: player origin relative to the wall last tick, and his hull
 const jumpHeld = new Map();       // slot -> JUMP was down last tick (edges are polled, see cs_script-notes "Input")
-const pending = new Map();        // simulated ping: slot -> [{ due, t0, dp, dv }] corrections in flight
-const lastSeen = new Map();       // simulated ping: slot -> { pos, vel, t } of a player with corrections in flight (teleport check)
 let warnLog = 0;
 
 function log(msg) { Console.Log("[movingwall] " + msg); }
 function warn(msg) { if (warnLog++ < 10) log(msg); }
 function v(x, y, z) { return { x, y, z }; }
 function arr2v(a) { return v(a[0], a[1], a[2]); }
-function add(a, b, k = 1) { return v(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k); }
-function sub(a, b) { return v(a.x - b.x, a.y - b.y, a.z - b.z); }
-function len(a) { return Math.hypot(a.x, a.y, a.z); }
 
 function setupPath() {
     const hz = MOVER.height || 0;     // a func_tracktrain rides its path_tracks at their origin + height
@@ -158,9 +139,7 @@ function adopt() {
             const pieces = MOVER.pieces[name] || [];
             const sp = MOVER.speed[name] ?? 200;
             const mx = (MOVER.maxSpeed && MOVER.maxSpeed[name]) || 0;
-            // hist: [game time, s] each tick, for drawing the wall SIM_PING behind; dead: past the end, drawn on until the lag is up
-            const w = { ent, name, pieces, box: wallBox(pieces), s: 0, speed: sp, maxSpeed: mx, pos: posAt(0), vel: ZERO, id, carried: new Set(),
-                hist: [[Instance.GetGameTime(), 0]], dead: false, deadAt: 0 };
+            const w = { ent, name, pieces, box: wallBox(pieces), s: 0, speed: sp, maxSpeed: mx, pos: posAt(0), vel: ZERO, id, carried: new Set() };
             try { ent.Teleport({ position: w.pos, velocity: ZERO }); } catch (e) { try { ent.Remove(); } catch (e2) { /* gone */ } continue; }
             walls.push(w);
             found++;
@@ -173,117 +152,18 @@ function adopt() {
 
 // Take the wall's speed back off the players it was carrying (a pusher moves a player; it doesn't throw him when it stops).
 function uncarry(w) {
-    const now = Instance.GetGameTime();
     for (const pw of w.carried) {
         try {
             if (!pw.IsValid() || !pw.IsAlive()) continue;
-            let slot = -1;
-            try { const c = pw.GetPlayerController(); if (c) slot = c.GetPlayerSlot(); } catch (e) { slot = -1; }
-            // the velocity the server has for him: his own plus the corrections still in flight to him
-            const pv = slot >= 0 ? add(pw.GetAbsVelocity(), lagOffset(slot, now).dv) : pw.GetAbsVelocity();
+            const pv = pw.GetAbsVelocity();
             const along = pv.x * pathDir.x + pv.y * pathDir.y + pv.z * pathDir.z;
             if (along > 0) {
                 const k = Math.min(along, w.speed);
-                const dv = v(-pathDir.x * k, -pathDir.y * k, -pathDir.z * k);
-                if (SIM_PING > 0 && slot >= 0) enqueue(pw, slot, now, ZERO, dv);
-                else { const av = pw.GetAbsVelocity(); pw.Teleport({ velocity: add(av, dv) }); }
+                pw.Teleport({ velocity: v(pv.x - pathDir.x * k, pv.y - pathDir.y * k, pv.z - pathDir.z * k) });
             }
         } catch (e) { /* player gone */ }
     }
     w.carried.clear();
-}
-
-// ----- simulated ping -------------------------------------------------------
-// What the corrections in flight to a player add up to now: dp is where they will have put him (each one's position change plus
-// its velocity change times its age: replayed inputs move him with the corrected velocity), dv the velocity they change.
-function lagOffset(slot, now) {
-    const q = pending.get(slot);
-    let dp = ZERO, dv = ZERO;
-    if (q) for (const c of q) { dp = add(add(dp, c.dp), c.dv, now - c.t0); dv = add(dv, c.dv); }
-    return { dp, dv };
-}
-
-function enqueue(pawn, slot, now, dp, dv) {
-    if (len(dp) < 1e-6 && len(dv) < 1e-6) return;
-    let q = pending.get(slot);
-    if (!q) { q = []; pending.set(slot, q); }
-    q.push({ due: now + SIM_PING, t0: now, dp, dv });
-    if (!lastSeen.has(slot)) lastSeen.set(slot, { pos: pawn.GetAbsOrigin(), vel: pawn.GetAbsVelocity(), t: now });
-}
-
-// Put the player at pos with vel (pos null: velocity only). Short pushes use Move (keeps interpolation), long ones Teleport.
-function put(pawn, org, pos, vel) {
-    if (!pos) { pawn.Teleport({ velocity: vel }); return; }
-    if (len(sub(pos, org)) > TELEPORT_OVER) pawn.Teleport({ position: pos, velocity: vel });
-    else pawn.Move({ position: pos, velocity: vel });
-}
-
-// Deliver the corrections that have arrived (all of them with force): added to where he is now, as prediction replays them.
-function deliver(pawn, slot, now, force) {
-    const q = pending.get(slot);
-    if (!q || !q.length) { pending.delete(slot); lastSeen.delete(slot); return; }
-    const org = pawn.GetAbsOrigin(), pv = pawn.GetAbsVelocity();
-    // teleported since last tick (the pit's trigger_teleport, a respawn): the corrections were for a place he has left
-    const seen = lastSeen.get(slot);
-    if (seen && len(sub(org, add(seen.pos, seen.vel, now - seen.t))) > LAG_JUMP + 0.5 * 800 * (now - seen.t) * (now - seen.t)) {
-        pending.delete(slot); lastSeen.delete(slot);
-        for (const w of walls) prevRel.delete(slot + ":" + w.id);
-        return;
-    }
-    const due = force ? q : q.filter((c) => c.due <= now + 1e-6);
-    let pos = null, vel = pv;
-    if (due.length) {
-        const rest = force ? [] : q.filter((c) => c.due > now + 1e-6);
-        if (rest.length) pending.set(slot, rest); else pending.delete(slot);
-        let dp = ZERO, dv = ZERO;
-        for (const c of due) { dp = add(add(dp, c.dp), c.dv, now - c.t0); dv = add(dv, c.dv); }
-        vel = add(pv, dv);
-        if (len(dp) > 1e-6) pos = add(org, dp);
-        if (pos && CHECK_WORLD) {
-            // he has moved since: the corrected spot may now be in the world (prediction would have slid him); keep the velocity part
-            try { const tr = Instance.TracePlayer({ start: pos, player: pawn }); if (tr && tr.startedInSolid && !(tr.hitEntity instanceof CSPlayerPawn)) pos = null; }
-            catch (e) { /* no trace: deliver anyway */ }
-        }
-        put(pawn, org, pos, vel);
-    }
-    if (pending.has(slot)) lastSeen.set(slot, { pos: pos || org, vel, t: now });
-    else lastSeen.delete(slot);
-}
-
-function deliverAll(force) {
-    const now = Instance.GetGameTime();
-    for (const c of Instance.GetAllPlayerControllers()) {
-        let slot = -1;
-        try {
-            slot = c.GetPlayerSlot();
-            if (!pending.has(slot)) continue;
-            const pawn = c.GetPlayerPawn();
-            if (!pawn || !pawn.IsValid() || !pawn.IsAlive()) { pending.delete(slot); lastSeen.delete(slot); continue; }
-            deliver(pawn, slot, now, force);
-        } catch (e) { if (slot >= 0) { pending.delete(slot); lastSeen.delete(slot); } }
-    }
-}
-
-// The wall's s SIM_PING ago, from its history (its first s before the history starts).
-function drawS(w, now) {
-    if (SIM_PING <= 0) return w.s;
-    const t = now - SIM_PING, h = w.hist;
-    if (t <= h[0][0]) return h[0][1];
-    for (let i = h.length - 1; i >= 0; i--) {
-        if (h[i][0] <= t) {
-            if (i === h.length - 1) return h[i][1];
-            const [t0, s0] = h[i], [t1, s1] = h[i + 1];
-            return t1 > t0 ? s0 + (s1 - s0) * (t - t0) / (t1 - t0) : s1;
-        }
-    }
-    return h[0][1];
-}
-
-function record(w, now) {
-    w.hist.push([now, w.s]);
-    // keep the window the lag can reach back to, plus one entry older than it
-    const keep = now - Math.max(SIM_PING, 0.15) - 0.1;
-    while (w.hist.length > 2 && w.hist[1][0] < keep) w.hist.shift();
 }
 
 function removeWall(w) {
@@ -305,8 +185,6 @@ function killAll() {
 function forgetSlot(slot) {
     for (const k of prevRel.keys()) if (k.startsWith(slot + ":")) prevRel.delete(k);
     jumpHeld.delete(slot);
-    pending.delete(slot);
-    lastSeen.delete(slot);
 }
 
 // ----- collision ------------------------------------------------------------
@@ -364,17 +242,13 @@ function resolve(rel, prev, h, p) {
 
 function onGround(pawn) { try { return !!pawn.GetGroundEntity(); } catch (e) { return false; } }
 
-function collidePlayer(pawn, slot, dt, now) {
+function collidePlayer(pawn, slot, dt) {
     const org = pawn.GetAbsOrigin();
-    // with simulated ping the server's view of him is where he is plus the corrections still in flight to him
-    const lag = pending.has(slot) ? lagOffset(slot, now) : null;
-    let pos = lag ? add(org, lag.dp) : v(org.x, org.y, org.z);
-    const pos0 = v(pos.x, pos.y, pos.z);
+    let pos = v(org.x, org.y, org.z);
     let vel0 = null, vel = null;          // read lazily: most players never come near a wall
     const h = (pawn.IsDucked() || pawn.IsDucking()) ? HULL_DUCK : HULL_STAND;
     let changed = false, standing = null;
     for (const w of walls) {
-        if (w.dead) continue;
         const key = slot + ":" + w.id;
         const rel = v(pos.x - w.pos.x, pos.y - w.pos.y, pos.z - w.pos.z);
         const wspeed = Math.abs(w.speed);
@@ -387,7 +261,7 @@ function collidePlayer(pawn, slot, dt, now) {
             prevRel.delete(key);
             continue;
         }
-        if (!vel0) vel0 = lag ? add(pawn.GetAbsVelocity(), lag.dv) : pawn.GetAbsVelocity();
+        if (!vel0) vel0 = pawn.GetAbsVelocity();
         let prev = prevRel.get(key);
         const jump = 64 + (wspeed + 320) * dt;
         if (!prev) {
@@ -476,12 +350,9 @@ function collidePlayer(pawn, slot, dt, now) {
             return;
         }
     }
-    if (SIM_PING > 0) {
-        // simulated ping: the correction reaches him a round trip from now
-        enqueue(pawn, slot, now, sub(pos, pos0), sub(vel, vel0));
-        return;
-    }
-    put(pawn, org, pos, vel);
+    const far = Math.hypot(pos.x - org.x, pos.y - org.y, pos.z - org.z) > TELEPORT_OVER;
+    if (far) pawn.Teleport({ position: pos, velocity: vel });
+    else pawn.Move({ position: pos, velocity: vel });
 }
 
 // ----- think ----------------------------------------------------------------
@@ -504,51 +375,33 @@ function step() {
         let ok = false;
         try { ok = w.ent.IsValid(); } catch (e) { ok = false; }
         if (!ok) { removeWall(w); continue; }
-        if (w.dead) {
-            // past the end (simulated ping): no collision; drawn on until the lagged view reaches the end too
-            if (now - SIM_PING >= w.deadAt - 1e-6) { removeWall(w); continue; }
-            try { w.ent.Move({ position: posAt(drawS(w, now)) }); } catch (e) { removeWall(w); continue; }
-            alive.push(w);
-            continue;
-        }
         if (dt <= 0) { alive.push(w); continue; }
         w.s += w.speed * dt;
         if (w.s >= pathLen) {
             if (DEBUG) log("wall #" + w.id + " reached the end");
-            if (SIM_PING > 0) {
-                uncarry(w);
-                for (const k of prevRel.keys()) if (k.endsWith(":" + w.id)) prevRel.delete(k);
-                w.s = pathLen; w.dead = true; w.deadAt = now; w.vel = ZERO;
-                record(w, now);
-                try { w.ent.Move({ position: posAt(drawS(w, now)) }); } catch (e) { removeWall(w); continue; }
-                alive.push(w);
-                continue;
-            }
             removeWall(w);
             continue;
         }
         w.carried.clear();
         w.pos = posAt(w.s);
         w.vel = v(pathDir.x * w.speed, pathDir.y * w.speed, pathDir.z * w.speed);
-        record(w, now);
-        try { w.ent.Move({ position: SIM_PING > 0 ? posAt(drawS(w, now)) : w.pos }); } catch (e) { removeWall(w); continue; }
+        try { w.ent.Move({ position: w.pos }); } catch (e) { removeWall(w); continue; }
         if (DEBUG) for (const p of w.pieces) Instance.DebugBox({
             mins: v(w.pos.x + p.mins[0], w.pos.y + p.mins[1], w.pos.z + p.mins[2]),
             maxs: v(w.pos.x + p.maxs[0], w.pos.y + p.maxs[1], w.pos.z + p.maxs[2]), duration: 0.05, color: { r: 255, g: 80, b: 0 } });
         alive.push(w);
     }
     walls = alive;
-    if (!walls.length && !pending.size) return false;
+    if (!walls.length) return false;
 
-    // deliver the corrections that have arrived (simulated ping), then push the players
+    // push the players
     for (const c of Instance.GetAllPlayerControllers()) {
         let slot = -1;
         try {
             slot = c.GetPlayerSlot();
             const pawn = c.GetPlayerPawn();
             if (!pawn || !pawn.IsValid() || !pawn.IsAlive() || pawn.IsNoclipping()) { forgetSlot(slot); continue; }
-            if (pending.has(slot)) deliver(pawn, slot, now, SIM_PING <= 0);
-            if (walls.length) collidePlayer(pawn, slot, dt, now);
+            collidePlayer(pawn, slot, dt);
         } catch (e) { if (slot >= 0) forgetSlot(slot); /* one player's error must not stop the walls */ }
     }
     return true;
@@ -575,20 +428,9 @@ for (const sp of MOVER.speeds) {
     });
 }
 
-for (const ms of SIM_PINGS) {
-    Instance.OnScriptInput("SimPing_" + ms, () => {
-        deliverAll(true);                 // what is in flight arrives now; new corrections use the new round trip
-        SIM_PING = ms / 1000;
-        log(ms ? "SIMULATED PING " + ms + " ms (corrections and wall drawing delayed; test builds only)" : "simulated ping off");
-        wake();
-    });
-}
-
 function reset() {
     // template-spawned func_brushes probably survive a CS2 round restart (func_brush is not respawned): remove ours
     killAll();
-    pending.clear();                      // everyone respawns: nothing in flight applies any more
-    lastSeen.clear();
     setupPath();
     lastTime = Instance.GetGameTime();
     wake();
@@ -602,5 +444,4 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => forgetSlot(playerSlot));
 Instance.OnScriptReload({ before: () => { killAll(); return null; }, after: () => reset() });
 setupPath();
 lastTime = Instance.GetGameTime();
-if (SIM_PING > 0) log("SIMULATED PING " + Math.round(SIM_PING * 1000) + " ms is ON (test build; RunScriptInput SimPing_0 turns it off)");
 wake();

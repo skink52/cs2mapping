@@ -81,7 +81,6 @@ class Sim {
     this.id = ++simCount;
     this.tick = 0; this.time = 0;
     this.doorClosed = opt.doorClosed !== false;
-    this.ping = opt.ping || 0;
     this.pitBroken = opt.pitBroken !== false;
     this.ents = []; this.players = []; this.events = [];
     this.inputs = new Map(); this.roundStart = []; this.reload = [];
@@ -277,20 +276,10 @@ class Sim {
   async load() {
     const tmp = os.tmpdir();
     globalThis.__mwsim = { Instance: this.Instance, Entities: this.Entities, Console: this.Console };
-    this.mw = globalThis.__mwsim;
     const stub = path.join(tmp, `mwsim_stub_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(stub, 'const s = globalThis.__mwsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = { JUMP: 1 << 6 };\n');
-    let src = SRC.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(pathToFileURL(stub).href));
+    const src = SRC.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(pathToFileURL(stub).href));
     if (src === SRC) throw new Error('import line of movingwall.js not found');
-    // simulated ping: checks (1)-(8) and (T) run the script with it off (as released); (9) sets it
-    const pinged = src.replace(/^let SIM_PING = [\d.]+;/m, 'let SIM_PING = ' + (this.ping || 0) + ';');
-    if (!/^let SIM_PING = [\d.]+;/m.test(src)) throw new Error('SIM_PING line of movingwall.js not found');
-    src = pinged;
-    if (this.ping) {
-      const probe = src.replace('    walls = alive;\n', '    walls = alive; globalThis.__mwsim.probe = { walls, pending };\n');
-      if (probe === src) throw new Error('probe point "walls = alive;" of movingwall.js not found');
-      src = probe;
-    }
     const file = path.join(tmp, `mwsim_script_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(file, src);
     TEMP.push(stub, file);
@@ -326,23 +315,6 @@ class Sim {
     for (const w of this.liveWalls()) {
       const r = penetration(p._pos, hullH(p), w._pos, PIECES[w._base]);
       if (r.depth > worst.depth) worst = { ...r, wall: w._base };
-    }
-    return worst;
-  }
-  // where the script collides a wall (ping runs draw it behind that): null if not tracked or past its end
-  truth(ent) { const w = (this.mw.probe?.walls || []).find((x) => x.ent === ent); return w && !w.dead ? w.pos : null; }
-  serverPos(p) {
-    const q = this.mw.probe?.pending?.get(p._slot);
-    const o = { ...p._pos };
-    if (q) for (const c of q) { const age = this.time - c.t0; o.x += c.dp.x + c.dv.x * age; o.y += c.dp.y + c.dv.y * age; o.z += c.dp.z + c.dv.z * age; }
-    return o;
-  }
-  truthOverlap(p, at = p._pos) {
-    let worst = { depth: 0 };
-    for (const w of this.mw.probe?.walls || []) {
-      if (w.dead) continue;
-      const r = penetration(at, hullH(p), w.pos, PIECES[w.name]);
-      if (r.depth > worst.depth) worst = { ...r, wall: w.name, wpos: w.pos };
     }
     return worst;
   }
@@ -773,193 +745,6 @@ async function s8() {
     !fails.length, fails.length ? fails.join(' ;; ') : '4 speed plans clean');
 }
 
-// ---------------------------------------------------------------- (9) simulated ping (SIM_PING): corrections a round trip late,
-// walls drawn a round trip behind. Overlaps here are measured against where the script COLLIDES the wall (the probe), not where
-// it draws it.
-const PING = 0.05;
-async function s9() {
-  console.log(`\n(9) simulated ping ${PING * 1000} ms: corrections arrive a round trip late, walls are drawn a round trip behind`);
-  const lagTicks = Math.round(PING / TICK);
-  // (9a) pushed into the pit: the first push lands >= one round trip after first contact; nobody is left behind the wall
-  {
-    const fails = [], info = [];
-    for (const k of [1, 4, 6]) for (const sp of SPEEDS) for (const mode of ['still', 'running']) {
-      const sim = await new Sim({ ping: PING }).load();
-      const p = sim.addPlayer(V(-2050, LANE_Y, FLOOR), mode === 'running' ? (s2, pl) => { pl._ctl.wx = -1; } : null);
-      let contact = null, firstPush = null, deepest = 0, behind = false, deepAfter = 0, behindRun = 0, behindMax = 0;
-      sim.hooks.push((s2) => {
-        if (!s2.thought || p._trigTp) return;
-        const o = s2.truthOverlap(p);
-        if (o.depth > 0 && contact === null) contact = s2.tick;
-        if (firstPush === null && p._scriptTp) firstPush = s2.tick;
-        deepest = Math.max(deepest, o.depth);
-        if (contact !== null && s2.tick - contact > lagTicks + 2) deepAfter = Math.max(deepAfter, o.depth);
-        const w = s2.liveWalls()[0], t = w && s2.truth(w);
-        if (t && contact !== null && p._pos.x + HALF <= t.x - 3.99) { behindRun++; behindMax = Math.max(behindMax, behindRun); if (behindRun > lagTicks + 2) behind = true; } else behindRun = 0;
-      });
-      sim.at(0.1, () => sim.spawnWall(k));
-      sim.at(0.1, () => sim.input('WallSpeed_' + sp));
-      sim.run(802 / sp + 1.5);
-      const delay = firstPush !== null && contact !== null ? firstPush - contact : null;
-      // while in contact, the server keeps correcting what he gained in the last round trip: bounded by the relative speed x the lag
-      const bound = (sp + (mode === 'running' ? WALK : 0)) * (PING + 2 * TICK) + 1;
-      const line = `wall${k}@${sp} ${mode}: first push ${delay} ticks after contact, deepest ${f2(deepest)} u (bound ${f2(bound)}), pit ${p._trigTp}, behind it for up to ${behindMax} ticks (left behind: ${behind})`;
-      info.push(line);
-      if (!(delay !== null && delay >= lagTicks && delay <= lagTicks + 1 && p._trigTp >= 1 && !behind && deepest <= bound && !sim.apiProblems().length))
-        fails.push(line + '; ' + sim.apiProblems().join(' | '));
-    }
-    if (VERBOSE) info.forEach((l) => console.log('   ' + l));
-    const worst = info.map((l) => +l.match(/deepest ([\d.]+)/)[1]).reduce((a, b) => Math.max(a, b), 0);
-    check(`(9a) ping: walls 1/4/6 x 3 speeds x (still, running): first push ${lagTicks}-${lagTicks + 1} ticks after contact, sinks in <= (speed x lag), pushed into the pit, never left behind longer than a round trip + 2 ticks`,
-      !fails.length, fails.length ? fails.slice(0, 4).join(' ;; ') : `18 runs; deepest sink into a face ${f2(worst)} u (the snap a 50 ms player sees)`);
-  }
-  // (9b) running into the back: held behind it (never through), the sink bounded
-  {
-    const fails = [], info = [];
-    for (const k of [1, 4, 6]) {
-      const sim = await new Sim({ ping: PING }).load();
-      const p = sim.addPlayer(V(-2430, LANE_Y, FLOOR), null);
-      p._alive = false;
-      let started = false, ahead = false, deepest = 0;
-      sim.hooks.push((s2) => {
-        const w = s2.liveWalls()[0], t = w && s2.truth(w);
-        if (!t) return;
-        if (!started && t.x >= -2200) { started = true; p._alive = true; p._pos = V(t.x - 3.99 - HALF - 10, LANE_Y, FLOOR); p._vel = V(250, 0, 0); p._brain = (s3, pl) => { pl._ctl.wx = 1; }; }
-        if (!started || !s2.thought) return;
-        deepest = Math.max(deepest, s2.truthOverlap(p).depth);
-        if (p._pos.x - HALF > t.x + 4.01) ahead = true;
-      });
-      sim.at(0.1, () => sim.spawnWall(k));
-      sim.run(3.5);
-      const bound = (WALK - 200) * (PING + 2 * TICK) + 8;   // he gains 50 u/s on the wall; the lagged velocity stop adds a little
-      const line = `wall${k}: deepest ${f2(deepest)} u (bound ${f2(bound)}), through ${ahead}, pushes ${p._scriptTp}`;
-      info.push(line);
-      if (!(started && !ahead && deepest <= bound && p._scriptTp > 0 && !sim.apiProblems().length)) fails.push(line + '; ' + sim.apiProblems().join(' | '));
-    }
-    check('(9b) ping: running into the back at 200 u/s (walls 1, 4, 6): never through, sink bounded', !fails.length, (fails.length ? fails : info).join(' ;; '));
-  }
-  // (9c) the holes: wall6 crouched is untouched; wall1's crouch-jump timed on the DRAWN wall (what a 50 ms player sees)
-  {
-    const info = [], fails = [];
-    const h1 = holeOf('movingwall_wall1'), h6 = holeOf('movingwall_wall6');
-    for (const sp of SPEEDS) for (const c of [{ wall: 6, y: PATH1.y + (h6.y0 + h6.y1) / 2 }, { wall: 1, y: PATH1.y + (h1.y0 + h1.y1) / 2 }]) {
-      const sim = await new Sim({ ping: PING }).load();
-      let jumped = false, prevWx = null, spEst = sp;
-      const p = sim.addPlayer(V(-2000, c.y, FLOOR), (s2, pl) => {
-        if (c.wall === 6) { pl._ctl.duck = true; return; }
-        const w = s2.liveWalls()[0];
-        if (!w || jumped) return;
-        if (prevWx !== null && w._pos.x > prevWx) spEst = (w._pos.x - prevWx) / TICK;
-        prevWx = w._pos.x;
-        const eta = (pl._pos.x - w._pos.x) / spEst;
-        if (eta <= JUMP / G + TICK / 2 && eta > 0) { pl._ctl.jump = true; pl._ctl.duck = true; jumped = true; }
-      }, { duck: c.wall === 6 });
-      let behind = false;
-      sim.hooks.push((s2) => { const w = s2.liveWalls()[0], t = w && s2.truth(w); if (t && p._pos.x + HALF <= t.x - 3.99 + 0.01) behind = true; });
-      sim.at(0.1, () => sim.spawnWall(c.wall));
-      sim.at(0.1, () => sim.input('WallSpeed_' + sp));
-      sim.run((2000 - 2375.68 + 375.68 * 2) / sp + 1.0);
-      const line = `wall${c.wall}@${sp}: pushes ${p._scriptTp}, got through ${behind}, pit ${p._trigTp}`;
-      info.push(line);
-      if (c.wall === 6 && !(behind && p._scriptTp === 0)) fails.push(line);
-      if (sim.apiProblems().length) fails.push(line + '; ' + sim.apiProblems().join(' | '));
-    }
-    check('(9c) ping: wall6 crouched still passes untouched at every speed (wall1 jumps timed on the drawn wall reported, not judged)',
-      !fails.length, (fails.length ? fails : info).join(' ;; '));
-  }
-  // (9d) 64 random players, 60 s, map driver: every overlap is corrected within a round trip (+2 ticks); no errors
-  for (const variant of [{ label: 'random speeds', speeds: SPEEDS }, { label: 'all at 500', speeds: [500] }]) {
-    const sim = await new Sim({ ping: PING }).load();
-    for (let i = 0; i < 64; i++) sim.addPlayer(V(-2340 + rand() * 760, Y_MIN + HALF + rand() * (Y_MAX - Y_MIN - 2 * HALF), FLOOR), randomBrain(i % 3 === 0));
-    sim.driver({ first: 1, period: 3, speeds: variant.speeds });
-    const streak = new Map(); let longest = 0, longestAt = '', deepest = 0, overTicks = 0, exempt = 0, srvBad = 0, srvWorst = 0, srvAt = '';
-    sim.hooks.push((s2) => {
-      if (!s2.thought) return;
-      for (const p of s2.players) {
-        if (!p._alive) continue;
-        for (const w of s2.mw.probe?.walls || []) {
-          if (w.dead) continue;
-          const key = p._slot + ':' + w.id;
-          const r = penetration(p._pos, hullH(p), w.pos, PIECES[w.name]);
-          const sr = penetration(s2.serverPos(p), hullH(p), w.pos, PIECES[w.name]);
-          if (r.depth <= 0.5 && sr.depth <= 0.5) { streak.delete(key); streak.delete(key + 'U'); continue; }
-          if (!streak.has(key + 'U')) streak.set(key + 'U', !!p._duckedLast && !p._ducked);   // stood up inside: let through, as (5)
-          if (streak.get(key + 'U') || s2.skipTick.get(p._slot) === s2.tick) { exempt++; continue; }
-          if (sr.depth > 0.5) { srvBad++; if (sr.depth > srvWorst) { srvWorst = sr.depth; srvAt = `t=${s2.time.toFixed(2)} player${p._slot} ${w.name} piece ${sr.piece}`; } }
-          if (r.depth <= 0.5) continue;
-          const n = (streak.get(key) || 0) + 1; streak.set(key, n);
-          deepest = Math.max(deepest, r.depth);
-          if (n > longest) { longest = n; longestAt = `t=${s2.time.toFixed(2)} player${p._slot} ${w.name} depth ${f2(r.depth)}`; }
-          if (n > lagTicks + 2) overTicks++;
-        }
-      }
-      for (const p of s2.players) p._duckedLast = p._ducked;
-    });
-    sim.run(60);
-    const pushes = sim.players.reduce((a, p) => a + p._scriptTp, 0);
-    check(`(9d) ping, 64 random players 60 s, ${variant.label}: the server's view of every player (where he is + corrections in flight) never overlaps a wall > 0.5 u`,
-      srvBad === 0 && pushes > 0 && !sim.apiProblems().length,
-      `${pushes} delivered pushes; server view: overlaps ${srvBad}${srvAt ? ' (worst ' + f2(srvWorst) + ' u ' + srvAt + ')' : ''}; the players' own view (what they see): deepest ${f2(deepest)} u, longest ${longest} ticks (${longestAt}), player-ticks inside past a round trip + 2 ${overTicks} (players pressing into a face sit a round trip inside it); exempt (stood up inside / skipped) ${exempt}` + (sim.apiProblems().length ? '; ' + sim.apiProblems().join(' | ') : ''));
-  }
-  // (9e) drawing: drawn = collision position one round trip ago (across a speed change), never backwards, drawn on to the end
-  {
-    const sim = await new Sim({ ping: PING }).load();
-    const e = sim.spawnWall(3);
-    sim.at(0.6, () => sim.input('WallSpeed_500'));
-    const hist = []; let worstErr = 0, back = 0, lastDrawn = -Infinity, goneAt = null, endAt = null;
-    sim.run(4, (s2) => {
-      const t = s2.truth(e);
-      if (t) hist.push([s2.time, t.x]);
-      else if (endAt === null && hist.length) endAt = s2.time;
-      if (e.IsValid()) {
-        if (e._pos.x < lastDrawn - 1e-9) back++;
-        lastDrawn = e._pos.x;
-        const tt = s2.time - PING;
-        let i = hist.length - 1; while (i >= 0 && hist[i][0] > tt + 1e-9) i--;
-        if (i >= 0 && i < hist.length - 1 && t) {
-          const [t0, x0] = hist[i], [t1, x1] = hist[i + 1];
-          worstErr = Math.max(worstErr, Math.abs(e._pos.x - (x0 + (x1 - x0) * (tt - t0) / (t1 - t0))));
-        }
-      } else if (goneAt === null) goneAt = s2.time;
-    });
-    const lagOk = endAt !== null && goneAt !== null && goneAt - endAt >= PING - TICK - 1e-9 && goneAt - endAt <= PING + 2 * TICK;
-    check('(9e) ping: the wall is drawn where it collided a round trip ago (also across 200 -> 500), never backwards, drawn on for a round trip past its end',
-      worstErr < 0.01 && back === 0 && lagOk && !sim.apiProblems().length,
-      `worst draw error ${f2(worstErr)} u, backward steps ${back}, collision ended t=${endAt?.toFixed(3)}, entity removed t=${goneAt?.toFixed(3)}`);
-  }
-  // (9f) SimPing_0 mid-push: what is in flight is delivered at once, then pushes are immediate and the drawing catches up
-  {
-    const sim = await new Sim({ ping: PING }).load();
-    const p = sim.addPlayer(V(-2200, LANE_Y, FLOOR), (s2, pl) => { pl._ctl.wx = -1; });
-    const e = sim.spawnWall(4);
-    sim.input('WallSpeed_400');
-    let flipped = false, pendAfter = -1, drawErr = 0, deepAfter = 0;
-    sim.run(2, (s2) => {
-      if (!flipped && p._scriptTp > 3) { flipped = true; s2.input('SimPing_0'); pendAfter = s2.mw.probe.pending.size; return; }
-      if (flipped && s2.thought && e.IsValid()) { const t = s2.truth(e); if (t) drawErr = Math.max(drawErr, Math.abs(e._pos.x - t.x)); deepAfter = Math.max(deepAfter, s2.truthOverlap(p).depth); }
-    });
-    check('(9f) SimPing_0 input mid-push: corrections in flight delivered at once, then no lag (overlap 0, drawn = collided)',
-      flipped && pendAfter === 0 && drawErr < 1e-6 && deepAfter <= 0.5 && sim.logs.some((l) => /simulated ping off/.test(l)) && !sim.apiProblems().length,
-      `in flight after the input ${pendAfter}, draw error after ${f2(drawErr)} u, deepest overlap after ${f2(deepAfter)} u`);
-  }
-  // (9g) the pit's trigger_teleport while pushes are in flight: none of them lands on him after the teleport
-  {
-    const fails = [];
-    for (const sp of SPEEDS) {
-      const sim = await new Sim({ ping: PING }).load();
-      const p = sim.addPlayer(V(-1700, LANE_Y, FLOOR));
-      sim.at(0.1, () => sim.spawnWall(4));
-      sim.at(0.1, () => sim.input('WallSpeed_' + sp));
-      let tpTick = null;
-      sim.run(802 / sp + 1, (s2) => { if (tpTick === null && p._trigTp) tpTick = s2.tick; });
-      const after = p._scriptTpTicks.filter((t) => tpTick !== null && t >= tpTick && t <= tpTick + lagTicks + 2);
-      const dx = Math.abs(p._pos.x - TELE_DEST.x);
-      if (!(tpTick !== null && !after.length && !sim.apiProblems().length)) fails.push(`@${sp}: teleported ${tpTick !== null}, script moves within a round trip after it ${after.length}, end x off the target by ${f1(dx)}; ${sim.apiProblems().join(' | ')}`);
-    }
-    check('(9g) ping: corrections in flight when the pit teleports a player are dropped (none lands after the teleport)', !fails.length, fails.join(' ;; ') || '3 speeds clean');
-  }
-}
-
 async function timing() {
   console.log('\n(T) script time per think, 64 players and 2 walls');
   const sim = await new Sim().load();
@@ -982,7 +767,7 @@ async function timing() {
 // ================================================================ run
 try {
   console.log(`movingwall_sim: ${path.relative(REPO, SCRIPT)} against the stand-in engine, seed ${SEED}`);
-  await s1(); await s2(); await s3(); await s4(); await s5(); await s6(); await s7(); await s8(); await s9(); await timing();
+  await s1(); await s2(); await s3(); await s4(); await s5(); await s6(); await s7(); await s8(); await timing();
 } catch (e) {
   check('test harness', false, e.stack || String(e));
 } finally {
