@@ -58,7 +58,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 |---|---|
 | [autoport/README.md](../autoport/README.md) | **The normal way to port**: name the maps, it runs every stage and builds the good ones |
 | [docs/porting/pipeline.md](porting/pipeline.md) | The pipeline reference: stages A to D and every automatic fix ([quick start for an agent](porting/pipeline.md#quick-start-for-an-agent-by-hand)) |
-| [tools/README.md](../tools/README.md) | Every pipeline tool with its usage line |
+| [tools/README.md](../tools/README.md) | Every pipeline tool with its usage line; pre-build lints: `mapsanity.py` (spawns, lighting, bomb sites / places, nav markup, detail props), `mapcheck.py` (FGD classes and I/O, OnPlayerUse, .vts, mover damage), `csgocompat.py --json` (dangling filters, grenade subclass_name, entity hints) |
 | [docs/porting/conventions.md](porting/conventions.md) | House rules: naming, credits, lights, multi-arena maps |
 | [docs/porting/setup.md](porting/setup.md) | Setting up a PC; which repo file goes where |
 | [docs/porting/manual-workflow.md](porting/manual-workflow.md) | The by-hand method the pipeline replaced |

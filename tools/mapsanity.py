@@ -1,6 +1,6 @@
 """Read-only gameplay sanity checks of a .vmap: spawns, floors and headroom, sun / sky, light probes, lightmap resolution, nav seeds, buyzones.
 
-  python mapsanity.py <map.vmap> [--json] [--mode classic|minigame|course|story] [--light]
+  python mapsanity.py <map.vmap> [--json] [--mode classic|minigame|course|story] [--light] [--bsp <source.bsp>]
 
 Never writes the map. Exit 0 = no errors, 1 = errors. Lines are SEVERITY<tab>CODE<tab>text.
 --light: only the lighting checks (LIGHT_CODES: probe_oversize, probe_origin_void, probe_origin_solid, sky_moondome, sky_shell_missing), exit 1 on any;
@@ -32,6 +32,16 @@ the cs16 arena build (projects/cs21.6/tools/build_all.sh) and stage C step `prob
   info     nav_seed_missing     no point_nav_walkable / func_nav_markup WALKABLESEED (bots get no nav mesh)
   info     buyzone_uncovered    a func_buyzone exists but some spawns of its team stand outside every buyzone
   info     bombsite_missing     classic mode only: no func_bomb_target and no hostage entity
+  warning  bombsite_designation_dup  two func_bomb_target with the same bomb_site_designation (unset = the FGD default 0, "A"): both
+                                plant as one site
+  warning  bombsite_place_missing a func_bomb_target whose centre is in no env_cs_place named Bombsite<letter> (place_name): compiled
+                                CS2 navs on the PC hold no place names (7 navs read, 20 Dec 2026), so the place volume is the only
+                                source, and the cs16 project's r7 notes report radar letters come from it; effect in game Untested
+  info     places_none          a de_ / cs_ map with no env_cs_place: no callout names (needs the map name: run() passes it)
+  info     nav_markup_unknown_tag  a func_nav_markup navProperty_NavGen / navProperty_NavAttributes value the FGD doesn't list
+                                (NavGen WALKABLESEED / NONAV / NONAVNONSOLID / NONAVSPACE; NavAttributes AVOID / SPLIT)
+  info     detail_props         --bsp <source .bsp>: its 'dprp' game lump holds detail props (grass sprites / models), which the
+                                importer does not bring over; CS2 has no documented replacement (18 sampled BSPs held 0)
 
 Floors and headroom are measured on solid mesh faces: world meshes and brush entities, minus trigger / volume classes, meshes with
 physicsType none, and tool materials that don't collide (trigger, lightmapres, hint, skip, nav, fog, areaportal, skybox ...).
@@ -39,7 +49,7 @@ physicsType none, and tool materials that don't collide (trigger, lightmapres, h
 The checks follow check_map in cs2-map-mcp by Rmgs123 (github.com/Rmgs123/cs2-map-mcp, MIT), re-implemented on skink52's vmapedit with
 thresholds from the ports (spawn spacing 32, minigame spawn counts).
 """
-import argparse, collections, json, math, os, sys
+import argparse, collections, json, math, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vmapedit as V
 
@@ -57,7 +67,15 @@ SEV = {'spawn_missing': 'error', 'spawn_in_floor': 'error', 'spawn_low': 'warnin
        'spawn_too_close': 'warning', 'spawn_count': 'warning', 'sun_missing': 'warning', 'sky_missing': 'warning',
        'probe_missing': 'warning', 'probe_uncovered': 'warning', 'probe_oversize': 'warning', 'probe_origin_void': 'warning', 'probe_origin_solid': 'warning',
        'sky_moondome': 'warning', 'sky_shell_missing': 'warning', 'lightmapres_missing': 'info', 'nav_seed_missing': 'info',
-       'buyzone_uncovered': 'info', 'bombsite_missing': 'info'}
+       'buyzone_uncovered': 'info', 'bombsite_missing': 'info', 'bombsite_designation_dup': 'warning', 'bombsite_place_missing': 'warning',
+       'places_none': 'info', 'nav_markup_unknown_tag': 'info', 'detail_props': 'info'}
+# from the local CS2 FGDs (csgo.fgd func_bomb_target / env_cs_place, core markup_volumes.fgd func_nav_markup), 20 Dec 2026;
+# fgd_lists() rereads them from an installed CS2 and test_mapsanity checks they still match
+BOMB_SITES = {'0': 'A', '1': 'B'}           # bomb_site_designation choices; the FGD default is 0
+BOMB_SITE_DEFAULT = '0'
+PLACE_KEY = 'place_name'
+NAV_GEN_TAGS = ('WALKABLESEED', 'NONAV', 'NONAVNONSOLID', 'NONAVSPACE')
+NAV_ATTR_TAGS = ('AVOID', 'SPLIT')
 CELL = 64.0
 LIGHT_CODES = ('probe_oversize', 'probe_origin_void', 'probe_origin_solid', 'sky_moondome', 'sky_shell_missing')
 
@@ -205,7 +223,7 @@ def _inside(p, box, pad=0.0):
     return all(box[0][i] - pad <= p[i] <= box[1][i] + pad for i in range(3))
 
 
-def check(m, mode='minigame', min_spawns=None):
+def check(m, mode='minigame', min_spawns=None, name=None):
     found = []
     def add(code, text, e=None):
         f = {'severity': SEV[code], 'code': code, 'text': text}
@@ -315,7 +333,98 @@ def check(m, mode='minigame', min_spawns=None):
             if outside and boxes: add('buyzone_uncovered', '%d %s outside every buyzone of their team' % (len(outside), SPAWN_CLASSES[team]))
     if mode == 'classic' and not by_cls['func_bomb_target'] and not (by_cls['hostage_entity'] or by_cls['info_hostage_spawn']):
         add('bombsite_missing', 'no func_bomb_target and no hostages')
+    bomb_sites(m, by_cls, add, name)
+    nav_markup_tags(m, by_cls, add)
     return found
+
+
+def fgd_lists(cat=None):
+    """(bomb site choices {value: letter}, default, NavGen tags, NavAttributes tags) from the installed CS2's FGDs (fgdcat), or the
+    constants above when CS2 is not installed"""
+    try:
+        if cat is None:
+            import fgdcat; cat = fgdcat.load()
+        k = cat.keys('func_bomb_target').get('bomb_site_designation')
+        nav = cat.keys('func_nav_markup')
+        g, a = nav.get('navproperty_navgen'), nav.get('navproperty_navattributes')
+        # tags only: fgdcat reads a choice's 4th field (markup_volumes.fgd's NONAV "test detailed description") as another choice
+        tags = lambda key, dflt: tuple(v for v, _ in key.choices if re.fullmatch(r'[A-Z0-9_]+', v)) if key and key.choices else dflt
+        return ({v: l for v, l in k.choices} if k and k.choices else dict(BOMB_SITES), (k.default if k else '') or BOMB_SITE_DEFAULT,
+                tags(g, NAV_GEN_TAGS), tags(a, NAV_ATTR_TAGS))
+    except (OSError, ImportError, ValueError):
+        return dict(BOMB_SITES), BOMB_SITE_DEFAULT, NAV_GEN_TAGS, NAV_ATTR_TAGS
+
+
+def _centre(m, e):
+    b = m.bounds(e)
+    return [(b[0][i] + b[1][i]) / 2 for i in range(3)] if b else m.origin(e)
+
+
+def bomb_sites(m, by_cls, add, name=None, lists=None):
+    """bombsite_designation_dup / bombsite_place_missing / places_none. Report only: what CS2 does with a missing place is Untested."""
+    sites, default = (lists or (BOMB_SITES, BOMB_SITE_DEFAULT))[:2]
+    targets = by_cls['func_bomb_target']
+    places = [(m.P(e, PLACE_KEY, '') or '', _box_of(m, e)) for e in by_cls['env_cs_place']]
+    if name and name.lower().startswith(('de_', 'cs_')) and not places:
+        add('places_none', 'no env_cs_place on a %s map: no callout / bombsite place names (compiled CS2 navs here hold none)' % name.lower()[:3])
+    seen = {}
+    for e in targets:
+        d = (m.P(e, 'bomb_site_designation', '') or default).strip()
+        letter = sites.get(d, d)
+        c = _centre(m, e); at = ' '.join('%g' % round(x) for x in c)
+        if d in seen:
+            add('bombsite_designation_dup', 'func_bomb_target %s at %s: bomb_site_designation %s (%s) again (also %s); set the second site to 1 (B)'
+                % (m.name(e) or '(unnamed)', at, d, letter, m.name(seen[d]) or '(unnamed)'), e)
+        else: seen[d] = e
+        want = 'bombsite' + letter.lower()
+        if not any(p.lower().replace(' ', '') == want and _inside(c, b, 1.0) for p, b in places):
+            add('bombsite_place_missing', 'func_bomb_target %s (site %s) at %s: centre is in no env_cs_place with %s Bombsite%s; add one round the site '
+                '(radar letter / callout; Untested in game)' % (m.name(e) or '(unnamed)', letter, at, PLACE_KEY, letter), e)
+
+
+def nav_markup_tags(m, by_cls, add, lists=None):
+    gen, attr = (lists or (None, None, NAV_GEN_TAGS, NAV_ATTR_TAGS))[2:]
+    for e in [x for c, xs in by_cls.items() if c.startswith('func_nav_') for x in xs]:
+        for key, ok in (('navProperty_NavGen', gen), ('navProperty_NavAttributes', attr)):
+            v = m.P(e, key, '') or ''
+            bad = [t for t in re.split(r'[\s,;]+', v) if t and t.upper() not in ok]
+            if bad: add('nav_markup_unknown_tag', '%s %s: %s %s not in the FGD list (%s)' % (m.cls(e), m.name(e) or '(unnamed)', key, ' '.join(bad), ' / '.join(ok)), e)
+
+
+GAME_LUMP = 35
+DPRP = 0x64707270   # 'dprp' as the game lump id int
+
+
+def _unlzma(raw):
+    import lzma
+    size, = struct.unpack_from('<I', raw, 4); props = raw[12:17]
+    dec = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[{'id': lzma.FILTER_LZMA1, 'dict_size': struct.unpack('<I', props[1:5])[0],
+                                                            'lc': props[0] % 9, 'lp': (props[0] // 9) % 5, 'pb': props[0] // 45}])
+    return dec.decompress(raw[17:], size)
+
+
+def detail_prop_count(bsp_path):
+    """detail props in a Source 1 .bsp: the 'dprp' game lump (model dict, sprite dict, then the prop count), read with texlights.Bsp.
+    None when the BSP has no dprp lump."""
+    import texlights
+    b = texlights.Bsp(bsp_path)
+    gl = b.lump(GAME_LUMP)
+    if len(gl) < 4: return None
+    n, = struct.unpack_from('<i', gl, 0)
+    for i in range(n):
+        gid, flags, ver, off, ln = struct.unpack_from('<iHHii', gl, 4 + 16 * i)
+        if gid != DPRP: continue
+        with open(bsp_path, 'rb') as f:   # compressed: filelen is the unpacked size, the LZMA header holds the packed one
+            f.seek(off); raw = f.read(17)
+            raw += f.read(struct.unpack_from('<I', raw, 8)[0] if raw[:4] == b'LZMA' else max(ln - 17, 0))
+        if raw[:4] == b'LZMA': raw = _unlzma(raw)
+        if len(raw) < 4: return 0
+        p = 0
+        nm, = struct.unpack_from('<i', raw, p); p += 4 + 128 * nm      # model names, 128 chars each
+        ns, = struct.unpack_from('<i', raw, p); p += 4 + 32 * ns       # sprite dict: four Vector2D
+        if p + 4 > len(raw): return 0
+        return struct.unpack_from('<i', raw, p)[0]
+    return None
 
 
 def _mats(m, n):
@@ -324,9 +433,13 @@ def _mats(m, n):
     return [x.decode('utf-8', 'replace') if isinstance(x, (bytes, bytearray)) else str(x) for x in (m.g(md, b'materials') or [])]
 
 
-def run(path, mode='minigame', min_spawns=None):
+def run(path, mode='minigame', min_spawns=None, bsp=None):
     m = V.Map(path)
-    found = check(m, mode, min_spawns)
+    found = check(m, mode, min_spawns, name=os.path.splitext(os.path.basename(path))[0])
+    if bsp:
+        n = detail_prop_count(bsp)
+        if n: found.append({'severity': SEV['detail_props'], 'code': 'detail_props', 'text': '%d detail props in %s are not imported; CS2 has no '
+                            'documented replacement (TO CHECK)' % (n, os.path.basename(bsp))})
     c = collections.Counter('%s/%s' % (f['severity'], f['code']) for f in found)
     return {'map': os.path.basename(path), 'mode': mode, 'errors': sum(f['severity'] == 'error' for f in found),
             'warnings': sum(f['severity'] == 'warning' for f in found), 'counts': dict(sorted(c.items())), 'findings': found}
@@ -338,9 +451,10 @@ def main(argv=None):
     ap.add_argument('--mode', default='minigame', choices=['classic', 'minigame', 'course', 'story'])
     ap.add_argument('--min-spawns', type=int)
     ap.add_argument('--light', action='store_true', help='only the lighting checks; exit 1 on any finding')
+    ap.add_argument('--bsp', help="the CS:GO .bsp the map came from: count its detail props ('dprp' game lump)")
     a = ap.parse_args(argv)
     try:
-        res = run(a.vmap, a.mode, a.min_spawns)
+        res = run(a.vmap, a.mode, a.min_spawns, a.bsp)
         if a.light:
             fl = [f for f in res['findings'] if f['code'] in LIGHT_CODES]
             res.update(findings=fl, errors=len(fl), warnings=0, counts=dict(collections.Counter('light/' + f['code'] for f in fl)))
