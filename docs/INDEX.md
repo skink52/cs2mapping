@@ -74,7 +74,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/creation/models.md](creation/models.md), [smartprops.md](creation/smartprops.md), [sound.md](creation/sound.md), [custom-weapons.md](creation/custom-weapons.md) | Props and models, SmartProps, sound, weapons |
 | [docs/creation/workshop.md](creation/workshop.md) | Publishing to the Workshop, licence files |
 | [docs/creation/vmapmerge.md](creation/vmapmerge.md) | Merging a regenerated map with Hammer edits (`tools/vmapmerge.py`, 3-way by node GUID) |
-| [docs/creation/competitive-analysis.md](creation/competitive-analysis.md) | Movement numbers, crouch-jump reach and first-contact timing (`create/movement.py`, `create/spread.py`) |
+| [docs/creation/competitive-analysis.md](creation/competitive-analysis.md) | Movement numbers, crouch-jump reach and first-contact timing, territory balance, line of scrimmage, site timings and layout topology metrics (`create/movement.py`, `create/spread.py`, `create/layout_metrics.py`) |
 
 ## Projects
 
