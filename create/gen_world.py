@@ -3,6 +3,7 @@
   street(path_xy, width=256, sidewalk=96, kerb=8, z=0, materials=None) -> [(name, shape)]   road + both sidewalks swept along the path
   junction(centre_xy, size=384, z=0, kerb=8, sidewalk=96)                   -> [(name, shape)]   a square with sidewalk corners
   fence(path_xyz, height=48, post_every=96, post=4, rails=2, mat)           -> [(name, shape)]   posts + rails (railing = fence(..., rails=1))
+        clip=True adds a ('playerclip', shape) cap over fences lower than a crouch-jump (create/autoclip.py; grenade=True: grenade clip)
   bank(top_xy_path, drop=128, run=256, z_top=0, mat)                        -> [(name, shape)]   a slope down from the path's left side
   scatter(area_xyxy, spacing=128, models=[...], seed=1, avoid=[boxes], z=fn(x, y) | number, yaw=True) -> [{model, origin, angles}]
   place(scatter_result, cls='prop_static')                                   props into the vmaplib map
@@ -53,13 +54,19 @@ def _seg_points(path, every):
     return pts
 
 
-def fence(path, height=48.0, post_every=96.0, post=4.0, rails=2, rail=3.0, mat=None):
+def fence(path, height=48.0, post_every=96.0, post=4.0, rails=2, rail=3.0, mat=None, clip=False, grenade=False):
+    """clip=True (opt-in, new builds only): adds ('playerclip', autoclip.rail_clip(...)) over a fence lower than a crouch-jump;
+    grenade=True makes that a grenade clip"""
     mat = mat or MATS['fence']
     path = [(p[0], p[1], p[2] if len(p) > 2 else 0.0) for p in path]
     out = [('post', P.box((x - post / 2, y - post / 2, z), (x + post / 2, y + post / 2, z + height), mat)) for x, y, z in _seg_points(path, post_every)]
     for r in range(rails):
         zr = height * (r + 1) / (rails + (0 if rails == 1 else 0.5)) - rail
         out.append(('rail', P.sweep([(x, y, z + zr) for x, y, z in path], P.rect(rail, rail), False, mat)))
+    if clip:
+        import autoclip
+        c = autoclip.rail_clip(path, height, max(post, rail), grenade=grenade)
+        if c: out.append(('grenadeclip' if grenade else 'playerclip', c))
     return out
 
 

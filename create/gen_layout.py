@@ -4,7 +4,8 @@
           'materials': {'floor': ..., 'wall': ..., 'ceiling': ...},
           'rooms': {'hall': [x0, y0, x1, y1], 'side': [...], 'stair': {'box': [...], 'z': 64, 'height': 160}},   (per-room z / height)
           'doors': [['hall', 'side', 64, 96], ...]}        (rooms that share a wall; width, height; the opening is centred on the shared part)
-  out = build(plan)  -> {'shapes': [(name, shape)], 'rooms': {name: {'box', 'z', 'centre', 'floor_z'}}, 'doors': [{'between', 'at', 'width'}]}
+  out = build(plan)  -> {'shapes': [(name, shape)], 'rooms': {name: {'box', 'z', 'centre', 'floor_z'}}, 'doors': [{'between', 'at', 'width'}],
+                         'clearance': [notes]}   (create/clearance.py: doors under 33 x 73 / 55, rooms lower than 73 / 55)
   write(out, group)  -> CMapMesh nodes in the vmaplib map (vmapgen.open_map first)
 
 Walls are the union of every room outline, made as boxes straddling the outline and merged per wall line, so two rooms side by side share
@@ -86,8 +87,10 @@ def build(plan):
                     wall = M.subtract(wall, P.box(d['cut'][0], d['cut'][1], mats['wall']))
             shapes.append(('wall_%s%g_%d' % (axis, c, k), wall))
     for d in doors: d.pop('cut')
-    return {'shapes': shapes, 'rooms': {n: {'box': list(r['box']), 'z': r['z'], 'height': r['height'], 'centre': list(r['centre'])} for n, r in rooms.items()},
-            'doors': doors}
+    import clearance
+    rooms_out = {n: {'box': list(r['box']), 'z': r['z'], 'height': r['height'], 'centre': list(r['centre'])} for n, r in rooms.items()}
+    return {'shapes': shapes, 'rooms': rooms_out, 'doors': doors,
+            'clearance': clearance.check_openings(doors) + clearance.check_ceilings(rooms_out)}
 
 
 def write(out, group='layout'):

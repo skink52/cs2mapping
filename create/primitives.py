@@ -6,6 +6,9 @@ what vmaplib.polymesh() (closed meshes) and vmesh.polymesh_open() take. Units ar
   box(mins, maxs, mat)                         wedge(mins, maxs, rise='+x', mat)     ramp up toward the rise side
   cylinder(center_xy, radius, z0, z1, sides)   prism(polygon_xy, z0, z1, mat)        any simple polygon (concave allowed), extruded in z
   stairs(mins, maxs, steps, rise='+x')         one closed solid, treads + risers + a flat underside
+                                               (strict=True: raise on a riser over 18 / tread under 16; clip=True: -> (stairs, playerclip ramp))
+  cover(kind, at, facing, mat)                 a cover block: 'full' 72, 'headglitch' 58, 'low' 44 high (create/movement.py COVER)
+  cover_class(height) -> 'full' | 'headglitch' | 'crouch' | 'low'
   arch(center, width, height, depth, thickness, segments, axis='x')   a round arch (half ring) over a doorway, extruded along depth
   extrude(profile_2d, depth, plane='xz', at=(0,0,0))                  any simple 2D profile, extruded along the plane's normal
   revolve(profile_rz, sides, center=(0,0,0))   lathe: (r, z) points bottom to top; r = 0 points close the ends (columns, domes, bowls)
@@ -147,9 +150,18 @@ def _profile_solid(prof, ax, span, mat):
     return _finish(verts, faces, [mat] * len(faces))
 
 
-def stairs(mins, maxs, steps, rise='+x', mat=DEFAULT_MAT, tread_mat=None):
-    """steps treads from the low side up to maxs z at the rise side; solid down to mins z"""
+def stairs(mins, maxs, steps, rise='+x', mat=DEFAULT_MAT, tread_mat=None, strict=False, clip=False):
+    """steps treads from the low side up to maxs z at the rise side; solid down to mins z.
+    strict: ValueError when clearance.check_stairs finds a problem (riser over 18, tread under 16);
+    clip: return (stairs, autoclip.stair_clip(...)) instead, the playerclip ramp over the nosings (opt-in, new builds only)"""
     if steps < 1: raise ValueError('steps >= 1')
+    if strict:
+        import clearance
+        bad = [n for n in clearance.check_stairs(mins, maxs, steps, rise) if n.startswith('problem')]
+        if bad: raise ValueError('; '.join(bad))
+    if clip:
+        import autoclip
+        return stairs(mins, maxs, steps, rise, mat, tread_mat), autoclip.stair_clip(mins, maxs, steps, rise)
     ax, sg = _axis_frame(rise)
     lo, hi = mins[ax], maxs[ax]
     run = (hi - lo) / steps; h = (maxs[2] - mins[2]) / steps
@@ -164,6 +176,33 @@ def stairs(mins, maxs, steps, rise='+x', mat=DEFAULT_MAT, tread_mat=None):
     if tread_mat:
         return materials((verts, faces, mats), lambda i, nrm: tread_mat if nrm[2] > 0.99 else None)
     return verts, faces, mats
+
+
+def cover_class(height):
+    """'full' (top at or over the standing eye, 64.09) | 'headglitch' (over 55: a standing player shoots over it, head showing)
+    | 'crouch' (45..55: hides a crouching player) | 'low' (under 45). The class edges are our choice, built on create/movement.py
+    (EYE, PASS_CROUCH; reported, not In-game verified) and the Mapper's Reference crate table (big >= 72, headglitch 56-60, small <= 44)"""
+    import movement as MV
+    h = float(height)
+    if h >= MV.EYE: return 'full'
+    if h > MV.PASS_CROUCH: return 'headglitch'
+    if h >= 45.0: return 'crouch'
+    return 'low'
+
+
+def cover(kind, at, facing=0.0, mat=DEFAULT_MAT):
+    """a cover block standing on `at` (centre of its base): kind 'full' (72 high), 'headglitch' (58, the middle of 56..60), 'low' (44)
+    or a height; 64 x 64, 48 x 48 for low cover. facing: yaw in degrees or a direction (x, y)"""
+    import movement as MV
+    if isinstance(kind, (int, float)): h = float(kind)
+    elif kind in MV.COVER:
+        h = MV.COVER[kind]; h = (h[0] + h[1]) / 2.0 if isinstance(h, tuple) else float(h)
+    else: raise ValueError('cover kind: %s or a height' % ', '.join(MV.COVER))
+    w = 48.0 if cover_class(h) == 'low' else 64.0
+    x, y, z = at
+    s = box((x - w / 2, y - w / 2, z), (x + w / 2, y + w / 2, z + h), mat)
+    yaw = math.degrees(math.atan2(facing[1], facing[0])) if isinstance(facing, (tuple, list)) else float(facing)
+    return rotate_z(s, yaw, (x, y, z)) if yaw % 360 else s
 
 
 def prism(polygon, z0, z1, mat=DEFAULT_MAT, top=None, bottom=None, sides=None):

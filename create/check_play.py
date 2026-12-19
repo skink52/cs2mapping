@@ -936,6 +936,8 @@ def nav_nonav(sc):
     return [b for b in sc['navboxes'] if nav_tags(b[0]) & set(NAV_NONAV_TAGS)]
 
 
+# TODO: create/movement.py now holds the nav generator hull (NAV_RADIUS, NAV_HEIGHT, NAV_CLIMB, NAV_JUMP_*); moving this flood onto
+# them would shift its calibration, so it keeps its own numbers until a calibration run is redone.
 def nav_estimate(G, boxes, seeds, starts=(), cal=None):
     """flood the open walk graph from the WALKABLESEED boxes `seeds` and the node ids `starts` with the nodes inside the NONAV `boxes`
     taken out: the nodes the nav mesh would cover (island removal drops the rest).
