@@ -29,7 +29,7 @@ import movement as MV
 
 KNIFE, RIFLE = MV.WEAPON_SPEED['knife'], MV.WEAPON_SPEED['ak47']       # 250, 215 (knife_s / rifle_s, kept for older readers)
 TEAM_SPEED = dict(MV.TEAM_SPEED)                                         # {'t': 215, 'ct': 225}
-SITE_DESIGNATION = {'a': 0, 'b': 1}          # func_bomb_target bomb_site_designation choices in csgo.fgd (17 Dec 2026 build); default 0 = 'A'
+SITE_DESIGNATION = {'a': 0, 'b': 1}          # func_bomb_target bomb_site_designation choices in the installed csgo.fgd (checked 20 Dec 2026); default 0 = 'A'
 FGD_SPAWN_GAP = 128.0                        # csgo.fgd info_player_*: "at least 128 units away from each other and surrounding walls"
 STANDARD = {'reserve': 11, 'spacing': 64.0, 'hostages': 4}   # opt-in: 5 + 11 = 16 per team (casual size); FGD "usually four hostages"
 MODES = {
@@ -185,7 +185,8 @@ def _areas(areas, floor=0.0):
     """-> ('boxes', [(x0, y0, x1, y1, z)]) or ('points', [(x, y, z)]). Takes gen_layout.build() output, rects, 3D boxes or walk points"""
     if isinstance(areas, dict):
         rooms = areas.get('rooms', areas)
-        return 'boxes', [tuple(float(v) for v in r['box']) + (float(r.get('z', floor)),) for r in rooms.values()]
+        rooms = [r if isinstance(r, dict) else {'box': r} for r in rooms.values()]          # build() output or a plan's raw rects
+        return 'boxes', [tuple(float(v) for v in r['box']) + (float(r.get('z', floor)),) for r in rooms]
     areas = list(areas)
     if not areas: raise ValueError('dm_spawns: no areas')
     first = areas[0]

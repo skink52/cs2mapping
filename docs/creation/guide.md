@@ -75,7 +75,7 @@ Hellmatch and Space Racer use `src/core/` + `src/cs2/` folders and `test/sim.cjs
 | Entity | Keys (source) |
 |---|---|
 | `point_script` | `targetname`, `cs_script maps/scripts/<name>.vjs` |
-| `custom_hud_layout` | `targetname`, `layout panorama/layout/custom_game/<name>.vxml`, `observable 1` (Hellmatch, Space Racer, trench; Puppet Brawl 0; observable 1 = spectators see the spectated player's own copy of the UI, 0 = they don't (csgo.fgd help text; Valve release notes 9 Sep 2026)) |
+| `custom_hud_layout` | `targetname`, `layout panorama/layout/custom_game/<name>.vxml`, `observable 1` (Hellmatch, Space Racer, trench; Puppet Brawl 0; observable 1 = spectators see the spectated player's own copy of the UI, 0 = they don't (csgo.fgd help text; the 9 Sep 2026 CS2 release notes, as mirrored by steamanalyst.com, report the key was added then)) |
 | `point_template` (script prop pool) | `Template01 <src prop>`, `spawnflags 2`, `asynchronous 0`, `timeoutInterval 0`, `spawnGroupType INSERT_INTO_POINT_TEMPLATE_SPAWN_GROUP`, `clientOnlyEntityBehavior CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY` (`vmapgen.template_pool`) |
 | pool source `prop_dynamic` | null model (one 0.01-unit triangle), `solid 0`, `disableshadows 1`, `fademindist -1`, `fademaxdist 0`, `renderamt 255` |
 | cache `prop_dynamic` | one per model the script `SetModel`s to, `solid 0`, `disableshadows 1`, in a sealed cache room |
@@ -95,8 +95,8 @@ What `create/gen_gameplay.py` writes, and where the numbers come from (20 Dec 20
 | Item | Value | Source |
 |---|---|---|
 | Competitive spawns | 5 per team (wingman 2) at `priority 0`, nearest the team anchor | game mode team sizes |
-| Casual / reserve spawns | `reserve=11` more per team at `priority 1` (16 per team); "smaller numbers are used before larger numbers" | csgo.fgd `priority` help text |
-| Spacing | csgo.fgd: "20 start points is typical", "at least 128 units away from each other and surrounding walls"; `plan['balance']` notes spacing under 128 u and spawns under 128 u from a `walls=` box (`wall_boxes(gen_layout.build(...))`) | csgo.fgd `info_player_terrorist` help text (17 Dec 2026 build) |
+| Casual / reserve spawns | `reserve=11` more per team at `priority 1` (16 per team); "smaller numbers are used before larger numbers" | csgo.fgd `priority` help text; 16 per team for 32-player servers is reported by the Valve Developer Community wiki (no method given) |
+| Spacing | csgo.fgd: "20 start points is typical", "at least 128 units away from each other and surrounding walls"; `plan['balance']` notes spacing under 128 u and spawns under 128 u from a `walls=` box (`wall_boxes(gen_layout.build(...))`) | csgo.fgd `info_player_terrorist` help text (installed copy, checked 20 Dec 2026) |
 | Team size | the spawn count caps how many players a team can have | reported by the Valve Developer Community wiki (no method given) |
 | Hostages | `hostages=4` on a ring around the hostage anchor | csgo.fgd: "usually four hostages" |
 | Bomb sites | `func_bomb_target` `bomb_site_designation` 0 = A, 1 = B (FGD default 0, so an unset site B was an A); `bomb_reset=[box]` adds `trigger_bomb_reset` brushes | csgo.fgd |
