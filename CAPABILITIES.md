@@ -71,6 +71,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
   inside a light probe volume, and volumes are added where they don't.
 - Door sounds, ambient sounds and looping sounds converted to CS2 sound events, including stock CS:GO sounds; sound files in formats CS2 can't play re-encoded. Doors that had no sound of their own get CS:GO's default door sound.
 - Named CS:GO sounds ("sound scripts", e.g. a grate clang used by a button) recreated under the same names so they play again.
+- Map ambience ("soundscapes": wind loops plus birds or creaks at random times and places) rebuilt the way Valve converts its own maps, one CS2 sound event per loop and per random sound under a parent, instead of one event that picks a single file *(tested on copies, not in game)*.
 - Every light rebuilt from the original map: real colours, brightness, spotlight cones and aim, flickering and switchable lights, plus lights under water so it isn't pitch black.
 - Steam jets and heat-shimmer effects (gone in CS2) rebuilt as particle effects that switch on and off the same way.
 - Checking a map without opening Hammer: against CS2's own entity definitions, for spawn, light and probe problems, and for floating or buried props; then loading the built map in the running game and reading its errors and script output (learned from cs2-map-mcp).

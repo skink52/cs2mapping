@@ -62,6 +62,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/porting/setup.md](porting/setup.md) | Setting up a PC; which repo file goes where |
 | [docs/porting/manual-workflow.md](porting/manual-workflow.md) | The by-hand method the pipeline replaced |
 | [docs/reference/engine-diff-csgo-cs2.md](reference/engine-diff-csgo-cs2.md) | CS:GO vs CS2 entity classes, inputs, outputs and convars by DLL string scan (`tools/dlldiff.py`); after a compile, `tools/compiledcheck.py` checks the VPK against its vmap |
+| [pipeline.md, Soundscapes](porting/pipeline.md#stage-c-fixes-automatic-the-importers-main-vmap-is-keyvalues2-text-and-is-saved-back-as-binary) | Map ambience: env_soundscape → Valve's csgo_mega parent + child events (`tools/soundscape.py`; `show` previews a map's soundscapes) |
 | [ports/README.md](../ports/README.md) | One folder per ported map |
 
 ## Map generation and original addons
