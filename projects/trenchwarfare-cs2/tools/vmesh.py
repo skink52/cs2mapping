@@ -5,7 +5,133 @@ from dmx import Element, T_ELEMENT, T_INT, T_FLOAT, T_BOOL, T_STRING, T_COLOR, T
 import vmaplib
 from vmaplib import stream, data_array, node_head, node_tail
 
-TEX_SIZE = {}   # material -> (w, h) pixels; default 1024
+TEX_SIZE = {}   # material -> (w, h) pixels; explicit entries win, otherwise tex_size() asks create/texsize.py (fallback 1024)
+FIT_FALLBACKS = [0]   # faces fit_face_params could not solve (colinear corners or a collapsed uv layout) and gave planar axes
+
+
+def tex_size(mat):
+    """(w, h) pixels for a material: TEX_SIZE first, then texsize.size (the addon's source image, the compiled vtex_c header, the
+    tool-material table), else 1024 x 1024 as before. texsize is optional, so project copies of this file without it still work."""
+    if mat in TEX_SIZE: return TEX_SIZE[mat]
+    try:
+        import texsize
+    except ImportError:
+        return (1024, 1024)
+    return texsize.size(mat, vmaplib.OUT or None, fallback=(1024, 1024))
+
+
+def planar_axes(nrm):
+    """Hammer's world-aligned texture axes for a face normal (by its dominant axis)"""
+    ax = int(np.argmax(np.abs(nrm)))
+    if ax == 2: return (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
+    if ax == 0: return (0.0, 1.0, 0.0), (0.0, 0.0, -1.0)
+    return (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
+
+
+def _newell(p):
+    p = np.asarray(p, float); q = np.roll(p, -1, axis=0)
+    return np.array([np.sum((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])), np.sum((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])),
+                     np.sum((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1]))])
+
+
+def _dot3(a, b): return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _best_three(P):
+    """indices of three corners spanning the largest triangle (every triple up to 16 corners; past that each corner with its two
+    neighbours, the larger the better)"""
+    n = len(P); best, pick = -1.0, (0, 1, 2)
+    if n <= 16:
+        for i in range(n - 2):
+            for j in range(i + 1, n - 1):
+                e1 = P[j] - P[i]
+                for k in range(j + 1, n):
+                    a = float(np.linalg.norm(np.cross(e1, P[k] - P[i])))
+                    if a > best: best, pick = a, (i, j, k)
+    else:
+        for k in range(n):
+            i, j = (k - 1) % n, (k + 1) % n
+            a = float(np.linalg.norm(np.cross(P[i] - P[k], P[j] - P[k])))
+            if a > best: best, pick = a, (k, i, j)
+    return pick
+
+
+def face_texcoords(points, U, V, scale, shift, tex_wh):
+    """texcoords (in texture repeats) Hammer derives from a face's parameters:
+    u = (dot(U, p) / scale_u + shift_u) / tex_w, likewise v (scale in world units per texel, shift in texels)"""
+    tw, th = tex_wh; su, sv = scale; ou, ov = shift
+    return [((_dot3(p, U) / su + ou) / tw, (_dot3(p, V) / sv + ov) / th) for p in points]
+
+
+def fit_face_params(points, uvs, tex_wh, axes=None, normal=None, default_scale=0.25, wrap=False):
+    """Hammer face texture parameters for a face's own texcoords: -> (U, V, (scale_u, scale_v), (shift_u, shift_v)), so that
+    face_texcoords(points, U, V, scale, shift, tex_wh) gives back uvs (texture repeats) wherever the layout is affine on the face.
+    U, V are unit 3-vectors, scale is world units per texel per axis, shift is in texels (Hammer keeps it in textureAxisU/V.w).
+
+    The relation is the one ValveResourceFormat's PolygonMesh uses (a port of Facepunch's s&box PolygonMesh, both MIT): solve the
+    world-to-texel gradient of u and of v from three corners; its length is 1 / scale and its direction the axis. Written here in
+    our own words; credit VRF and s&box. Differences: the three corners are the ones spanning the largest triangle, the gradient is
+    solved in the face plane (so U, V lie in the face), and the shift is only wrapped into [0, tex) when wrap=True.
+
+    axes=(U, V): keep these axes and fit only scale and shift along each, from the corners with the smallest and largest projection
+    (meshedit's fit=(repeats_u, repeats_v) path). A face whose corners are colinear, or whose uvs collapse, gets planar_axes of
+    `normal` (or its own Newell normal), default_scale and the shift that puts its first corner at its uv; FIT_FALLBACKS counts them."""
+    P = [tuple(map(float, p)) for p in points]; T = [(float(a) * tex_wh[0], float(b) * tex_wh[1]) for a, b in uvs]
+    if len(P) != len(T): raise ValueError('%d corners but %d uvs' % (len(P), len(T)))
+
+    def wrapped(o, size): return o % size if wrap else o
+
+    if axes is not None:
+        out = []
+        for c, A in enumerate(axes[:2]):
+            A = tuple(map(float, A[:3])); d = [_dot3(p, A) for p in P]
+            lo = min(range(len(d)), key=d.__getitem__); hi = max(range(len(d)), key=d.__getitem__)
+            dt = T[hi][c] - T[lo][c]
+            s = (d[hi] - d[lo]) / dt if abs(d[hi] - d[lo]) > 1e-12 and dt != 0 else default_scale
+            out.append((A, s, wrapped(T[lo][c] - d[lo] / s, tex_wh[c])))
+        (U, su, ou), (V, sv, ov) = out
+        return U, V, (su, sv), (ou, ov)
+
+    A = np.array(P)
+    ok = len(P) >= 3
+    if ok:
+        i, j, k = _best_three(A)
+        E1, E2 = A[j] - A[i], A[k] - A[i]
+        g11, g12, g22 = float(E1 @ E1), float(E1 @ E2), float(E2 @ E2)
+        det = g11 * g22 - g12 * g12                         # |E1 x E2|^2
+        ok = det > 1e-12 * max(g11 * g22, 1e-30)
+    if ok:
+        ext = math.sqrt(max(g11, g22))
+        grads = []
+        for c in (0, 1):
+            d1, d2 = T[j][c] - T[i][c], T[k][c] - T[i][c]
+            a = (g22 * d1 - g12 * d2) / det; b = (g11 * d2 - g12 * d1) / det
+            g = a * E1 + b * E2
+            if float(np.linalg.norm(g)) * ext < 1e-6: ok = False        # the uv barely changes across the face
+            grads.append(g)
+    if not ok:
+        FIT_FALLBACKS[0] += 1
+        nrm = np.asarray(normal, float) if normal is not None else _newell(A) if len(P) >= 3 else np.array([0.0, 0.0, 1.0])
+        U, V = planar_axes(nrm if np.linalg.norm(nrm) > 0 else np.array([0.0, 0.0, 1.0]))
+        s = default_scale
+        return U, V, (s, s), (wrapped(T[0][0] - _dot3(P[0], U) / s, tex_wh[0]), wrapped(T[0][1] - _dot3(P[0], V) / s, tex_wh[1]))
+    res = []
+    for c in (0, 1):
+        g = grads[c]; l = float(np.linalg.norm(g))
+        res.append((tuple(float(x) for x in g / l), 1.0 / l, wrapped(T[i][c] - float(g @ A[i]), tex_wh[c])))
+    (U, su, ou), (V, sv, ov) = res
+    return U, V, (su, sv), (ou, ov)
+
+
+def _per_face(val, nf, name):
+    """a value for every face: a list with one per face, or one value (a number, or a tuple pair) for all faces"""
+    if isinstance(val, list):
+        if len(val) != nf: raise ValueError('%s: %d values for %d faces' % (name, len(val), nf))
+        return val
+    return [val] * nf
+
+
+def _pair(x): return (x[0], x[1]) if isinstance(x, (list, tuple)) else (x, x)
 
 
 def split_pinches(verts, faces, paint=None, tint=None):
@@ -47,15 +173,29 @@ def split_pinches(verts, faces, paint=None, tint=None):
     return verts, new, paint, tint, len(extra)
 
 
-def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None, smooth=None):
+def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None, tint=None, uvs=None, smooth=None, vnormal=None,
+                  shift=None):
     """verts (n,3); faces: list of index loops CCW seen from the visible side; open boundaries allowed (manifold edges; vertices
     where face fans only touch are split by split_pinches). uvs: optional per face a list of (u, v) per corner, in texture repeats
     (the default is a world-aligned planar projection per face, which seams wherever the dominant axis changes: on an organic mesh
-    such as a cave wall give your own); the tangent then follows the uv's u direction.
+    such as a cave wall give your own); the tangent then follows the uv's u direction. Each face's textureAxisU/V (shift in w) and
+    textureScale are fitted to its uvs (fit_face_params), so Hammer's face parameters describe the stored texcoords.
+    scale: world units per texel, one number for all faces or a list per face (a number or a (u, v) pair each).
+    shift: texels added along U / V (textureAxisU/V.w): None, one (u, v) pair for all faces, or a list per face.
+    tex_axes: a list per face of (U, V[, shift, scale]) (or None for a face that keeps the planar default): those values are written
+    and the texcoords derived from them; shift and scale there override the arguments above. Not with uvs.
     smooth: an angle in degrees: each corner's normal is the area-weighted mean of the faces round its vertex that lie within that angle
-    of its own face (a mesh stores its normals and Hammer keeps them, so without this every face shades flat). None: flat (as before)."""
+    of its own face (a mesh stores its normals and Hammer keeps them, so without this every face shades flat). None: flat (as before).
+    vnormal: a function (n, 3) positions -> (n, 3) unit normals, for a surface whose true normal is known (a height field): every
+    corner takes its vertex's normal, so pieces of one surface built as separate meshes shade without a seam where they meet."""
+    if uvs is not None and tex_axes is not None: raise ValueError('give uvs or tex_axes, not both')
     verts, faces, paint, tint, _ = split_pinches(verts, faces, paint, tint)
     verts = np.asarray(verts, float)
+    nf = len(faces)
+    f_scale = [_pair(x) for x in _per_face(scale, nf, 'scale')]
+    f_shift = [(0.0, 0.0) if x is None else _pair(x) for x in _per_face(shift, nf, 'shift')]
+    if tex_axes is not None and len(tex_axes) != nf: raise ValueError('tex_axes: %d entries for %d faces' % (len(tex_axes), nf))
+    sizes = {m: tex_size(m) for m in set(face_mats)}
     mats = sorted(set(face_mats))
     for m in mats:
         if m not in vmaplib.materials_used: vmaplib.materials_used.append(m)
@@ -109,19 +249,36 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
     # per-face normals (Newell) and world-aligned axes
     fn, fu, fv, fa = [], [], [], []
     for loop in faces:
-        p = verts[loop]
-        q = np.roll(p, -1, axis=0)
-        nrm = np.array([np.sum((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])), np.sum((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])),
-                        np.sum((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1]))])
+        nrm = _newell(verts[loop])
         l = np.linalg.norm(nrm); nrm = nrm / l if l > 0 else np.array([0, 0, 1.0])
-        ax = int(np.argmax(np.abs(nrm)))
-        if ax == 2: u, v = (1.0, 0.0, 0.0), (0.0, -1.0, 0.0)
-        elif ax == 0: u, v = (0.0, 1.0, 0.0), (0.0, 0.0, -1.0)
-        else: u, v = (1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
+        u, v = planar_axes(nrm)
         fn.append(tuple(nrm)); fu.append(u); fv.append(v); fa.append(l)
+    custom = [False] * nf                                   # faces whose axes come from uvs or tex_axes (tangent follows U)
+    if tex_axes is not None:
+        for f, ta in enumerate(tex_axes):
+            if ta is None: continue
+            fu[f] = tuple(float(x) for x in ta[0][:3]); fv[f] = tuple(float(x) for x in ta[1][:3]); custom[f] = True
+            if len(ta) > 2 and ta[2] is not None: f_shift[f] = _pair(ta[2])
+            if len(ta) > 3 and ta[3] is not None: f_scale[f] = _pair(ta[3])
+    if uvs is not None:
+        bad0 = FIT_FALLBACKS[0]
+        for f, loop in enumerate(faces):
+            U, V, sc, sh = fit_face_params(verts[loop], uvs[f], sizes[face_mats[f]], normal=fn[f], default_scale=f_scale[f][0], wrap=True)
+            fu[f], fv[f], f_scale[f], f_shift[f] = U, V, sc, sh; custom[f] = True
+        if FIT_FALLBACKS[0] > bad0:
+            import sys
+            print('vmesh: %d face(s) with colinear corners or collapsed uvs kept planar axes' % (FIT_FALLBACKS[0] - bad0), file=sys.stderr)
+    ftan = [None] * nf                                      # the U axis in the face plane, per custom face
+    for f in range(nf):
+        if not custom[f]: continue
+        tv = np.array(fu[f]) - np.dot(fu[f], fn[f]) * np.array(fn[f]); l = np.linalg.norm(tv)
+        ftan[f] = tuple(tv / l) if l > 1e-9 else fu[f]
     tex = np.zeros((nhe, 2)); nrm_ = np.zeros((nhe, 3)); tan = np.zeros((nhe, 4))
     vsm = None
-    if smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
+    if vnormal is not None:                                 # the surface's own normal at every vertex
+        VN = np.asarray(vnormal(verts), float)
+        def vsm(v, f): return VN[v]
+    elif smooth is not None:                                  # per vertex: the faces round it (smooth normals, see the docstring)
         cs_ = math.cos(math.radians(smooth)); FN = np.array(fn); FA = np.array(fa)
         round_ = [[] for _ in range(len(verts))]
         for f, loop in enumerate(faces):
@@ -135,32 +292,26 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
         for f, loop in enumerate(faces):
             n = len(loop)
             for k in range(n): he_uv[face_first[f] + k] = uvs[f][(k + 1) % n]       # half-edge k ends at corner k + 1
-        ftan = []
-        for f, loop in enumerate(faces):                                           # the uv's u direction in 3D, per face
-            p = verts[loop[:3]]; t_ = np.asarray(uvs[f][:3], float)
-            e1, e2 = p[1] - p[0], p[2] - p[0]; d1, d2 = t_[1] - t_[0], t_[2] - t_[0]
-            det = d1[0] * d2[1] - d2[0] * d1[1]
-            tv = (e1 * d2[1] - e2 * d1[1]) / det if abs(det) > 1e-12 else np.array(fu[f])
-            tv = tv - np.dot(tv, fn[f]) * np.array(fn[f]); l = np.linalg.norm(tv)
-            ftan.append(tuple(tv / l) if l > 1e-9 else fu[f])
     for i in range(nhe):
         f = E_face[i]
         if f < 0: continue
         p = verts[E_dest[i]]
-        tw, th = TEX_SIZE.get(face_mats[f], (1024, 1024))
+        tw, th = sizes[face_mats[f]]
         nrm_[i] = fn[f] if vsm is None else vsm(E_dest[i], f)
-        if uvs is not None:
-            tex[i] = he_uv[order[i]]
+        if custom[f]:
+            if uvs is not None: tex[i] = he_uv[order[i]]
+            else: tex[i] = face_texcoords([p], fu[f], fv[f], f_scale[f], f_shift[f], (tw, th))[0]
             w = -1.0 if np.dot(np.cross(fn[f], ftan[f]), fv[f]) < 0 else 1.0
             tan[i] = tuple(ftan[f]) + (w,)
             continue
-        tex[i] = (np.dot(p, fu[f]) / (tw * scale), np.dot(p, fv[f]) / (th * scale))
+        (su, sv), (ou, ov) = f_scale[f], f_shift[f]
+        tex[i] = (np.dot(p, fu[f]) / (tw * su), np.dot(p, fv[f]) / (th * sv))
+        if ou or ov: tex[i] += (ou / tw, ov / th)
         w = -1.0 if np.dot(np.cross(fn[f], fu[f]), fv[f]) < 0 else 1.0
         if vsm is None: tan[i] = fu[f] + (w,)
         else:                                               # the tangent square to the smoothed normal
             tu = np.array(fu[f]) - nrm_[i] * np.dot(fu[f], nrm_[i]); l_ = np.linalg.norm(tu)
             tan[i] = tuple(tu / l_ if l_ > 1e-9 else fu[f]) + (w,)
-    nf = len(faces)
     m = Element('CDmePolygonMesh', 'meshData')
     m.attrs = [
         ['vertexEdgeIndices', T_INT + ARRAY, v_edge.tolist()],
@@ -180,9 +331,9 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
                                                       stream('tangent', T_VEC4, [tuple(t) for t in tan], 1)] + paint_streams(E_dest, E_face, nhe, paint, tint))],
         ['edgeData', T_ELEMENT, data_array(nhe // 2, [stream('flags', T_INT, [0] * (nhe // 2), 3)])],
         ['faceData', T_ELEMENT, data_array(nf, [
-            stream('textureScale', T_VEC2, [(scale, scale)] * nf, 0),
-            stream('textureAxisU', T_VEC4, [fu[f] + (0.0,) for f in range(nf)], 0),
-            stream('textureAxisV', T_VEC4, [fv[f] + (0.0,) for f in range(nf)], 0),
+            stream('textureScale', T_VEC2, f_scale, 0),
+            stream('textureAxisU', T_VEC4, [tuple(fu[f]) + (f_shift[f][0] or 0.0,) for f in range(nf)], 0),
+            stream('textureAxisV', T_VEC4, [tuple(fv[f]) + (f_shift[f][1] or 0.0,) for f in range(nf)], 0),
             stream('materialindex', T_INT, [mats.index(face_mats[f]) for f in range(nf)], 8),
             stream('flags', T_INT, [0] * nf, 3),
             stream('lightmapScaleBias', T_INT, [0] * nf, 1)])],
@@ -191,6 +342,45 @@ def polymesh_open(verts, faces, face_mats, scale=0.25, tex_axes=None, paint=None
     sd.attrs = [['subdivisionLevels', T_INT + ARRAY, [0] * nhe], ['streams', T_ELEMENT + ARRAY, []]]
     m.attrs.append(['subdivisionData', T_ELEMENT, sd])
     return m
+
+
+def _streams(mesh, part):
+    arr = mesh.get(part)
+    return {st.name.split(':')[0]: st.get('data') for st in (arr.get('streams') if arr is not None else [])}
+
+
+def uv_mismatch(mesh, tol=1e-3, tex=None, origin=(0.0, 0.0, 0.0)):
+    """faces of a CDmePolygonMesh whose stored texcoords differ from the ones Hammer would derive from the face's textureAxisU/V,
+    textureScale and texture size (fractional parts compared, so whole-repeat offsets don't count) by more than tol.
+    tex: optional material -> (w, h) function (default tex_size). -> sorted list of (face, largest difference).
+    origin: the CMapMesh node's origin. Hammer's face parameters are in world space (vertex position + node origin): on Valve's
+    Hammer-saved addon_template vmap, dev_measuregeneric01 at 128 matches on 104 of 104 faces with the origin added and on none
+    without (measured offline, 19 Dec 2026). Node angles and scales are not applied (Untested for rotated or scaled nodes); our
+    generators write origin 0, angles 0, scales 1. A zero or NaN scale is read as 0.25."""
+    tex = tex or tex_size
+    ox, oy, oz = (float(x) for x in origin)
+    pos = _streams(mesh, 'vertexData')['position']
+    fv_, fd = _streams(mesh, 'faceVertexData'), _streams(mesh, 'faceData')
+    tc, au, av, sc = fv_['texcoord'], fd['textureAxisU'], fd['textureAxisV'], fd['textureScale']
+    mi = fd.get('materialindex'); mats = mesh.get('materials') or []
+    vdi = mesh.get('vertexDataIndices'); dest = mesh.get('edgeVertexIndices'); efaces = mesh.get('edgeFaceIndices')
+    evd = mesh.get('edgeVertexDataIndices'); fdi = mesh.get('faceDataIndices')
+    sizes = {}; worst = {}
+    for h, f in enumerate(efaces):
+        if f < 0: continue
+        d = fdi[f] if fdi else f
+        mat = mats[mi[d]] if mi is not None and mats else ''
+        if mat not in sizes: sizes[mat] = tex(mat)
+        q = pos[vdi[dest[h]] if vdi else dest[h]]; p = (q[0] + ox, q[1] + oy, q[2] + oz)
+        U, V = au[d], av[d]
+        s2 = tuple(x if abs(x) > 1e-6 and x == x else 0.25 for x in sc[d])
+        c = face_texcoords([p], U[:3], V[:3], s2, (U[3], V[3]), sizes[mat])[0]
+        t = tc[evd[h] if evd else h]
+        err = 0.0
+        for k in (0, 1):
+            e = c[k] - t[k]; err = max(err, abs(e - round(e)))
+        if err > worst.get(f, -1.0): worst[f] = err
+    return sorted((f, e) for f, e in worst.items() if e > tol)
 
 
 def paint_stream(name, data):
@@ -216,8 +406,8 @@ def paint_streams(E_dest, E_face, nhe, paint, tint):
     return out
 
 
-def mesh_node(mesh, group='', attach=True, bake=True, shadows=True, visexclude=False, smoothing=40.0, physics='default'):
-    e = node_head('CMapMesh')
+def mesh_node(mesh, group='', attach=True, bake=True, shadows=True, visexclude=False, smoothing=40.0, physics='default', key=None):
+    e = node_head('CMapMesh', key, group)
     e.attrs.append(['meshData', T_ELEMENT, mesh])
     node_tail(e, (0, 0, 0))
     e.attr('customVisGroup')[2] = group
