@@ -73,7 +73,7 @@ class LightPhysics(unittest.TestCase):
         root = tempfile.mkdtemp(prefix='cs2mcp_lp_')
         try:
             out = F.make_map(os.path.join(root, 'lp.vmap'), LIGHT)
-            import vmapedit as V, collections, subprocess
+            import vmapedit as V, collections
             m = V.Map(out)
             c = collections.Counter(m.cls(e) for e in m.entities())
             for cls in ('env_sky', 'light_environment', 'env_gradient_fog', 'env_combined_light_probe_volume', 'env_cubemap_box', 'light_omni2',
@@ -93,8 +93,8 @@ class LightPhysics(unittest.TestCase):
                 if m.type(n) == b'CMapMesh':
                     mats |= {x.decode() if isinstance(x, bytes) else x for x in m.g(m.g(n, b'meshData'), b'materials')}
             self.assertIn('materials/tools/toolslightmapres.vmat', mats); self.assertIn('materials/tools/toolsinvisibleladder.vmat', mats)
-            r = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), out], capture_output=True, text=True, cwd=F.CREATE)
-            self.assertTrue(r.stdout.strip().endswith(' 0 bad'), r.stdout)
+            r = F.check_mesh().check_map(out)
+            self.assertEqual((r['bad'], r['problems']), (0, []))
         finally:
             shutil.rmtree(root, ignore_errors=True)
 

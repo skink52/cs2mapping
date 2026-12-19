@@ -115,12 +115,13 @@ class WrittenMap(unittest.TestCase):
         shutil.rmtree(cls.root, ignore_errors=True)
 
     def test_meshes_valid(self):
-        r = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), self.vmap], capture_output=True, text=True, cwd=F.CREATE)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        last = r.stdout.strip().splitlines()[-1]
-        self.assertTrue(last.endswith(' 0 bad'), last)
-        self.assertIn(' 5 meshes', last)                 # floor, slab, stairs, column, trigger box. Until 19 Dec 2026 a 6th was counted:
+        r = F.check_mesh().check_map(self.vmap)
+        self.assertEqual((r['meshes'], r['bad'], r['problems']), (5, 0, []))   # floor, slab, stairs, column, trigger box. Until 19 Dec 2026 a 6th was counted:
         # the template's stale visbility entry (a mesh no longer in the world) saved as an orphan; finish() now runs prune_refs()
+        # the command line as build scripts run it: exit 0 and the '<n> meshes <k> bad' last line
+        c = subprocess.run([sys.executable, os.path.join(F.CREATE, 'check_mesh.py'), self.vmap], capture_output=True, text=True, cwd=F.CREATE)
+        self.assertEqual(c.returncode, 0, c.stderr)
+        self.assertTrue(c.stdout.strip().splitlines()[-1].endswith(' 5 meshes 0 bad'), c.stdout)
 
     def test_entities_and_brush_child(self):
         import vmapedit as V

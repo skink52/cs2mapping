@@ -12,7 +12,8 @@ the SMD of a converted model (models/<prefix>/ext/<name>/<name>.smd, e.g. from g
 models; hand-entered example values from mg_trenchwarfare, estimated and kept conservative, so measure your own), then name rules
 for trees (TREE_R), then a 24 x 24 x 24 default. Pass bounds_table={model: ((lo), (hi))} to add your own.
 
-usage (audit of a vmap's props): placer.py <map.vmap> [props.json] [overlaps.json]
+usage (audit of a vmap's props): placer.py <map.vmap> [props.json] [overlaps.json]   (-h / --help: this text; exit 2 on a
+missing argument or map)
 
 From trenchwarfare-cs2/tools/placer.py (MIT), made project-neutral.
 """
@@ -181,8 +182,12 @@ class Placer:
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help'):
+        print(__doc__); sys.exit(0)
+    if len(sys.argv) < 2 or sys.argv[1].startswith('-'):
         print(__doc__); sys.exit(2)
+    if not os.path.isfile(sys.argv[1]):
+        print('placer: no such map: %s' % sys.argv[1], file=sys.stderr); sys.exit(2)
     import dmx, vmapgen
     d = dmx.DMX.load(sys.argv[1])
     PL = Placer(bounds=Bounds(sys.argv[2] if len(sys.argv) > 2 else PROPS_JSON))

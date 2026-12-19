@@ -132,7 +132,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Merge a regenerated map with your Hammer edits object by object: what you changed in Hammer stays, what the generator changed comes in, and anything both changed is shown as a conflict before anything is written ([vmapmerge](docs/creation/vmapmerge.md)). *(unit tested on test maps; a merged map not yet opened in Hammer)*
 - Regenerating keeps every Hammer edit to a generated object, not just moves: a changed key or output, a texture alignment, a vertex pulled in, objects you grouped, and objects you deleted stay deleted (each generated object carries a fixed ID). Removed objects are also taken out of Hammer's visibility and selection lists. *(unit tested on synthetic edits; not yet Hammer verified)*
 - 3D skyboxes (distant terrain and forests), several different skies in one map, lightmap resolution and light probe setup.
-- Check every generated mesh for errors and render previews before you open it.
+- Check every generated mesh for errors and render previews before you open it; the check exits non-zero on a broken mesh (the example build script stops there) and can write a JSON report *(unit tested, 19 Dec 2026)*.
 - Custom texture layouts on generated meshes are stored the way Hammer describes them (texture direction, scale and offset per face, worked out from the layout), and texture sizes are read from the real textures instead of assumed *(unit tested; not yet checked in Hammer)*.
 
 **Models** ([details](docs/creation/models.md))
