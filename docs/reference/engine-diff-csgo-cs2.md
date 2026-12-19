@@ -40,8 +40,9 @@ names that are never linked are mostly game events (`player_death`), convars and
 | Outputs (`OnX`, `m_OnX`) | 361 | 466 | 189 | 296 | 170 |
 | Convars and concommands (prefix match) | 2558 | 2758 | 1310 | 1514 | 1241 |
 
-CS2's inputs are listed in server.dll as `CDynamicProp_API::SetAnimationLooping` style names (the class that declares the input, then the
-input), which CS:GO did not have; CS:GO's datamaps store `InputSetAnimation` beside the map-facing name `SetAnimation`.
+CS2's server.dll has `CDynamicProp_API::SetAnimationLooping` style names (a class, then a name), which CS:GO did not have. They are read
+here as the class's input list because 436 of the FGDs' 629 input names have one (see below); that reading is an inference from the
+strings, not something the binary labels, and an entry may also be reachable only from script or code, not from map I/O; CS:GO's datamaps store `InputSetAnimation` beside the map-facing name `SetAnimation`.
 
 ## Agreement with the CS2 FGDs
 
@@ -66,16 +67,17 @@ of what spawns, so this checks the two sources against each other rather than ei
 
 Of the 34 classes [cs2-gotchas.md](cs2-gotchas.md#entities-that-changed-or-vanished) says are gone, can't spawn or do nothing in CS2:
 
-- 20 have **no string at all** in the CS2 DLLs (agree, and the strongest evidence a string scan can give): `trigger_waterydeath`,
+- 20 have **no string at all** in the CS2 DLLs (agree, and the strongest evidence a string scan can give; except
+  `trigger_waterydeath`, which has no string in CS:GO's server.dll / client.dll either, so its absence from CS2 says nothing): `trigger_waterydeath`,
   `game_ui`, `player_speedmod`, `game_score`, `env_screenoverlay`, `env_spritetrail`, `game_round_end`, `player_weaponstrip`,
   `point_tesla`, `env_steam`, `env_smokestack`, `env_smoketrail`, `func_dustmotes`, `env_embers`, `func_smokevolume`,
   `prop_hallucination`, `func_physbox_multiplayer`, `weapon_bumpmine`, `point_spotlight`, `env_fire`.
 - 31 are in **no CS2 FGD** (agree). The 3 an FGD still lists: `env_fire` (no DLL string, so Hammer offers a class the server has no
   name for; consistent with the gotcha "draws nothing and does no damage"), `keyframe_rope` and `move_rope` (strings and, for
   keyframe_rope, a linked `CRopeKeyframe`; the gotcha says CS2 can't spawn them).
-- 8 still have a **linked C++ class** in CS2's server.dll though Hammer has dropped them: `prop_physics_respawnable`,
-  `info_ladder_dismount`, `env_laser`, `env_beam`, `keyframe_rope`, `func_wall_toggle`, `func_monitor`, `light_dynamic`. The code is
-  there; whether a map can still create them was not tested. Our replacements (respawnable.py, the beam func_brush, func_brush toggles)
+- 8 still have a **linked C++ class** in CS2's server.dll: 7 that Hammer has dropped (`prop_physics_respawnable`,
+  `info_ladder_dismount`, `env_laser`, `env_beam`, `func_wall_toggle`, `func_monitor`, `light_dynamic`) and `keyframe_rope`, which an
+  FGD still lists. The code's names are there; whether a map can still create them was not tested. Our replacements (respawnable.py, the beam func_brush, func_brush toggles)
   stay the method, because the gotchas record what happened in Hammer and in game.
 
 **`game_ui`:** the gotcha row says it is "still in the FGD". In the 16 Dec 2026 install it is in no FGD and has no string in any CS2 DLL
@@ -83,10 +85,11 @@ scanned, so the class looks gone, not just broken (its outputs never firing, as 
 unaffected.
 
 **`prop_dynamic` `SetAnimation`:** the gotchas (and mapcheck's `INPUT_RENAME`) treat `SetAnimation` / `SetAnimationNoReset` as
-gone, from the FGD and from mg_nature_multigames, where the output did nothing. CS2's server.dll still has
-`CDynamicProp_API::SetAnimation`, `...SetAnimationNoReset` and `...SetDefaultAnimation` entries next to the `...Looping` / `...NotLooping`
-ones. A string scan can't say why the old name did nothing; keep the rename (the FGD names are the ones Hammer writes),
-and treat "gone" as "not offered by Hammer, did nothing in that map" until someone tests the old name alone.
+gone: not in the FGD, ignored with only a console line in game (mg_monsoon playtest 1, 12 Nov 2026), and doing nothing on
+mg_nature_multigames. CS2's server.dll still has `CDynamicProp_API::SetAnimation`, `...SetAnimationNoReset` and
+`...SetDefaultAnimation` entries next to the `...Looping` / `...NotLooping` ones. The in-game observations outrank a string: the name is
+in the binary, but a map's `SetAnimation` was seen to do nothing (perhaps the entry is reached only from script or code; not tested).
+Keep the rename.
 
 Other inputs the pipeline rewrites: CS2's `TurnOn` / `TurnOff` API entries are on `CLightEntity`, `CDynamicLight`, beams, lasers,
 `env_global`, fog, props and some physics classes, not on `CBarnLight` (light_barn and the other new lights), which has `Enable` /
@@ -119,7 +122,11 @@ the compiler, not the server, consumes them. `ttt_*` classes are GMod TTT's (cs2
 | `env_screenoverlay`, `env_sun`, `env_shooter`, `point_spotlight`, `point_tesla`, `func_water_analog`, `trigger_waterydeath` (1 each) | no | `env_shooter` only | Panorama HUD by hand; no pass for env_sun or env_shooter; `spotbeam.py`; stage D `tesla`; func_water; mapcheck → trigger_hurt |
 
 Every other class those maps use (brushes, triggers, doors, trains, filters, logic, weapons, `point_servercommand`, `env_fog_controller`,
-`move_rope`) is both a CS2 string and a CS2 FGD entity.
+`move_rope`) is both a CS2 string and a CS2 FGD entity, except `env_cubemap` (a CS2 string, `@exclude`d by csgo.fgd: CS2 maps use
+`env_cubemap_box` and friends) and GMod TTT's `weapon_ttt_*` names.
+
+`func_shatterglass`, the gotchas' second choice for `func_breakable_surf`, is a CS2 string (linked) but csgo.fgd `@exclude`s it too
+(16 Dec 2026 install). The gotchas cite it from mg_n64_goldeneye; this is a note to check, not a correction.
 
 ## Convars worth knowing
 
@@ -133,6 +140,7 @@ are kept. Presence says nothing about whether a Workshop map may set them (`phys
 - Prefix patterns catch events, convars and data names (`prop_data`, `player_death`); the linked test removes most, not all.
 - Absence can be false: names built with a format string, hashed names, or names held only in a resource file are never seen. The
   numbered outputs (`OnCase01`, `OnUser1`...) and the entity names CS2 reads from `.vdata` files are examples.
-- Presence can mislead: CS2 keeps C++ classes it no longer lets Hammer place (the 8 linked classes above).
+- Presence can mislead: CS2 keeps C++ classes it no longer lets Hammer place (the 7 linked classes above), and a name can be in
+  the binary yet do nothing from a map (`SetAnimation` above).
 - The keyvalue comparison (the lower-case name before an `m_` member in CS:GO's datamaps, kept when any CS2 string equals it) is the
   noisiest category; use it to find candidates, then check `python tools/fgdcat.py describe <class>`.
