@@ -132,12 +132,13 @@ def check(nav, data=None, points=(), volumes=(), min_areas=0):
     def add(code, text, **kw):
         found.append(dict(severity=SEV[code], code=code, text=text, **kw))
     gen = nav.get('gen')
-    hull0 = (gen or {}).get('hulls', [{}])[0] if gen and gen.get('hulls') else {}
-    radius = float(hull0.get('radius', 16.0)); climb = float(hull0.get('max_climb', 18.0)); jump_up = float(hull0.get('max_jump_up', 64.0))
-    if nav.get('tail_error'): add('tail_unread', 'generation parameters not read (%s): hull 16 / climb 18 / jump 64 assumed' % nav['tail_error'])
     all_areas = nav['areas']
     hulls = collections.Counter(a['hull'] for a in all_areas)
     main_hull = min(hulls, key=lambda h: (-hulls[h], h)) if hulls else 0
+    hp = (gen or {}).get('hulls') or []                                # the parameters of the hull the checked areas belong to
+    hull0 = hp[main_hull] if 0 <= main_hull < len(hp) else (hp[0] if hp else {})
+    radius = float(hull0.get('radius', 16.0)); climb = float(hull0.get('max_climb', 18.0)); jump_up = float(hull0.get('max_jump_up', 64.0))
+    if nav.get('tail_error'): add('tail_unread', 'generation parameters not read (%s): hull 16 / climb 18 / jump 64 assumed' % nav['tail_error'])
     areas = [a for a in all_areas if a['hull'] == main_hull and len(a['corners']) >= 3]
     summ = dict(version=nav['version'], subversion=nav['subversion'], areas=len(all_areas), hulls=dict(hulls), main_hull=main_hull,
                 crouch_areas=sum(1 for a in all_areas if a['flags'] & CROUCH), ladders=len(nav['ladders']), places=len(nav['places']))

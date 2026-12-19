@@ -36,7 +36,8 @@ def tail(ver=36, sub=1, gen=13):
     b = bytearray(struct.pack('<i', 0))
     b += struct.pack('<iIfffiiffifi', gen, 1, 128, 1.5, 2.0, 8, 20, 120, 2.0, 1200, 45.0, 4)
     if gen >= 7: b += struct.pack('<f', -1)
-    if gen >= 12: b += b'player\0' + b'\0' + struct.pack('<i', 1)
+    if gen >= 12: b += b'player\0' + b'\0'
+    b += struct.pack('<i', 1 if gen >= 12 else 7)                   # hull count: stored always, read as 3 before gen 12
     for _ in range(1 if gen >= 12 else 3):
         if gen >= 9: b += b'\x01'
         b += struct.pack('<ff', 16, 71)
@@ -48,7 +49,7 @@ def tail(ver=36, sub=1, gen=13):
     return bytes(b)
 
 
-def build(ver, full=False):
+def build(ver, full=False, gen=13):
     b = bytearray(struct.pack('<IIIB', N.MAGIC, ver, 1, 1))
     b += struct.pack('<H', 1) + struct.pack('<H', 5) + b'Yard\0' + b'\0'
     def align(): b.extend(b'\0' * (-len(b) % 8))
@@ -81,7 +82,7 @@ def build(ver, full=False):
     if not full:
         b += struct.pack('<i', 0)                            # transformed bounds (not read)
         return bytes(b)
-    b += tail(ver)
+    b += tail(ver, gen=gen)
     if ver >= 36: align(); b += kv3()                        # extra hull params
     align(); b += kv3()                                      # custom data (sub-version 1)
     return bytes(b)
@@ -122,6 +123,13 @@ class Parse(unittest.TestCase):
                 self.assertEqual((h['max_jump_down'], h['max_jump_across'], h['max_jump_up']), (157, 64, 68))
                 self.assertEqual(n['extra_kv3'] is not None, ver >= 36); self.assertIsNotNone(n['custom_kv3'])
                 self.assertEqual(n['areas'][0]['hiding'], 1)
+
+    def test_tail_old_gen(self):
+        """NavGenVersion < 12: the hull count is stored but ignored, 3 hulls follow (ValveResourceFormat NavMeshGenerationParams.cs)"""
+        d = build(36, full=True, gen=11)
+        n = N.read_nav(d, full=True)
+        self.assertEqual(n['end'], len(d)); self.assertEqual(len(n['gen']['hulls']), 3)
+        self.assertNotIn('hull_preset', n['gen'])
 
     def test_tail_cut_or_long(self):
         d = build(36, full=True)

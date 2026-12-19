@@ -11,8 +11,9 @@ NavMeshRadarGenerator (MIT). Nav versions read: 30-36 (the ones ValveResourceFor
 The binary KV3 blocks of v36 are skipped by their v5 header sizes, not decoded (on stock navs the custom-data block is
 zstd-compressed). read_nav(full=True) reads on to the end of the file: transformed bounds, the generation parameters (NavGenVersion,
 cell sizes, per-hull radius / height / climb / slope / jump distances), the v36 extra-hull-params block and, for sub-version > 0,
-the custom-data block, and fails unless that ends exactly at the last byte. 7 compiled navs on the PC read to the last byte
-(Dec 2026: de_dust2, de_nuke, cs_office, de_vertigo and 3 addon maps, all v36.1 NavGenVersion 13).
+the custom-data block, and fails unless that ends exactly at the last byte. Read to the last byte (Dec 2026): the 27 compiled navs of
+a CS2 install's game/csgo/maps (v35 and v36; NavGenVersion 13, 12 on cs_italy, ar_pool_day and the workshop previews) and 3 addon
+maps. Before NavGenVersion 12 the hull count is stored but ignored (3 hulls), as ValveResourceFormat reads it; no such nav was found.
 
   python tools/navradar.py <map.vpk|map.nav> <out.png> [--size 1024|2048] [--overview out.txt] [--expand 16] [--hull N]
                            [--ct X,Y] [--t X,Y] [--min-island N] [--info]
@@ -161,8 +162,9 @@ def read_tail(data, nav):
                  max_sample_error=r.get('f'), max_edge_length=r.get('i'), max_edge_error=r.get('f'), verts_per_poly=r.get('i'))
         gv = g['nav_gen_version']
         if gv >= 7: g['small_area_on_edge_removal'] = r.get('f')
-        if gv >= 12: g['hull_preset'] = r.cstr(); g['hull_definitions_file'] = r.cstr(); nh = r.get('i')
-        else: nh = 3
+        if gv >= 12: g['hull_preset'] = r.cstr(); g['hull_definitions_file'] = r.cstr()
+        nh = r.get('i')                                                # always stored; ignored (3 hulls) before NavGenVersion 12
+        if gv < 12: nh = 3
         if not 0 <= nh <= 64: raise NavError('generation params: %d hulls' % nh)
         hulls = []
         for _ in range(nh):
