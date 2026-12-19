@@ -27,7 +27,7 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
  1 walkability   each world (Adapter.worlds: named point sets, e.g. one team's spawns) is one strongly connected component in the closed
                  state; worlds that must stay apart (Adapter.separate) do not reach each other; every target (Adapter.targets) is
                  reachable from its world and back in its state; stuck pockets (> 200 u2 a player can get into and never out of) with
-                 and without a jump (54 u)
+                 and without a jump (55.83 u) or a crouch-jump (66.02 u; create/movement.py)
  1b routes       walking distance on the walk graph from a world to each route point (Adapter.routes); mirror pairs within 15 %
  2 sightlines    point sets that must not see each other (Adapter.no_sight); hard = solid geometry only
  3 cover         head-height (>= 62 u) cover pieces within a radius of each cover site (Adapter.cover_sites), crouch-height listed
@@ -39,7 +39,8 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
                  the edge, e.g. a revetment, or on a sheet Adapter.user_owned names: listed), sheets overlapping at one height
                  (z-fight), deep walkable spots
  8 terrain       path slopes (Adapter.paths), ground through walk-in floors (Adapter.floors), terrain holes with nothing under them
- 9 nav           WALKABLESEED boxes on walkable ground, NONAV boxes over no protected point (Adapter.nav_protect), ladder volumes
+ 9 nav           WALKABLESEED boxes and point_nav_walkable entities on walkable ground, NONAV / NONAVSPACE / NONAVNONSOLID
+                 boxes over no protected point (Adapter.nav_protect), ladder volumes
                  with walkable ground at the bottom and the top, and the walkable area the seeds flood (an estimate of the nav size).
                  Nav estimate and gate (when the adapter sets nav_cal or lists nav_stations / nav_routes, or with --nav-plan): the open
                  walk graph flooded from the seeds (Adapter.nav_seed_ok) and the worlds in Adapter.nav_starts with every node inside a
@@ -54,6 +55,9 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
                  playtest 1: a spawn inside a berm's player clip passed check 1, which joins a point to any walk node within 40 u
  project checks  Adapter.extra_checks(ctx): [(id, title, fn(ctx) -> dict(result, fail, warn, lines))]
 Exit code 1 when a check fails. Numbers go to Adapter.out_json (or --json).
+
+Helpers for other tools (create/spread.py): open_ctx(path, A) -> Ctx with the grid and walk graph built and no check run;
+jump_graph(G, up) the walk graph with jumps up to `up` u; los(ctx, A, B) line of sight; nav_seeds(sc) / nav_nonav(sc).
 """
 import os, sys, json, math, glob, re, time, pickle
 from collections import Counter, defaultdict
@@ -62,11 +66,15 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 if os.path.join(REPO, 'tools') not in sys.path: sys.path.append(os.path.join(REPO, 'tools'))      # vmapedit, dmx (repo tools/)
+if HERE not in sys.path: sys.path.append(HERE)
+import movement as MV           # shared movement numbers (create/movement.py: reported by cs2-nav / community tables, not In-game verified)
 
 K_TERRAIN, K_WORLD, K_CLIP, K_HULL, K_WATER, K_TRUNK = 0, 1, 2, 3, 4, 5
 KIND_NAME = {K_TERRAIN: 'terrain', K_WORLD: 'world', K_CLIP: 'clip', K_HULL: 'hull', K_WATER: 'water', K_TRUNK: 'trunk'}
 PADW = 12.0                    # blockers are widened by this (player half width 16, a little slack for doorways)
-STEP, JUMP, BODY0, BODY1 = 18.0, 54.0, 18.5, 68.0
+STEP, JUMP, CROUCH_JUMP, BODY0, BODY1 = MV.STEP, MV.JUMP_HEIGHT, MV.CROUCH_JUMP_HEIGHT, 18.5, 68.0     # 18, 55.83, 66.02
+NAV_SEED_TAGS = ('WALKABLESEED',)
+NAV_NONAV_TAGS = ('NONAV', 'NONAVNONSOLID', 'NONAVSPACE')      # core/markup_volumes.fgd navProperty_NavGen: each stops nav generation there
 
 # grid globals, set by setup_grid() from the adapter's extent
 CELL = 16.0
@@ -863,6 +871,32 @@ def reach(g, start, reverse=False):
     return seen
 
 
+def jump_graph(G, up=JUMP):
+    """the walk graph with jumps: a step up to `up` u (JUMP, CROUCH_JUMP) per cell, the body free from up + 0.5 to BODY1 over the feet
+    (a jump clears what is under it). Built once per height and kept on the grid."""
+    cache = G.__dict__.setdefault('_jump_graphs', {})
+    if up not in cache:
+        walk_blocked, lad = G.blocked, getattr(G, 'ladder_nodes', [])
+        G.blocked = G.blocked_jump if up == JUMP else G.blocked_by(G.b_cell, G.b_lo, G.b_hi, None, up + 0.5)
+        try: cache[up] = G.graph(up)
+        finally: G.blocked, G.ladder_nodes = walk_blocked, lad
+    return cache[up]
+
+
+def open_ctx(path, A, verbose=False, sc=None):
+    """the grid, walk graph and context of a vmap with no check run (for other tools: create/spread.py); sc: a scene already loaded"""
+    setup_grid(A.extent, A.cell)
+    sc = sc if sc is not None else load_scene(path, A, verbose)
+    G = Grid(sc, verbose)
+    return Ctx(path, A, sc, G, verbose)
+
+
+def los(ctx, A, B, soft=False, skip=48.0):
+    """line of sight between point arrays A and B (N, 3) on the 2.5D height grid (Sight.los); soft=True: foliage blocks too; the first
+    and last `skip` u are not tested (48 for check 2's spawn points; create/spread.py tests walk cells and uses 8)"""
+    return ctx.SG.los(A, B, soft=soft, skip=skip)
+
+
 # ================================================================ nav estimate (check 9)
 # Ported from projects/monsoon-cs2/tools/check_play.py (pass 3, 12 Nov 2026). There two compiles calibrated it: 378,891 flooded cells
 # = 33,661 areas (0.089 per cell, open valley kept) and 115,469 cells = 15,033 areas (0.130 per cell, mostly bases, village, roads);
@@ -878,6 +912,28 @@ def nonav_nodes(G, boxes):
         zz = Z[:, i0:i1, j0:j1]
         out[:, i0:i1, j0:j1] |= (zz >= z0) & (zz <= z1)
     return out.reshape(G.K * NC)
+
+
+def nav_tags(prop):
+    """the tags of a navProperty_NavGen value (a tag_list: 'NONAV', or several separated by spaces / commas)"""
+    return {t for t in re.split(r'[\s,;|]+', str(prop or '').upper()) if t}
+
+
+def nav_seeds(sc):
+    """[(kind, name, (x0, y0, z0, x1, y1, z1))]: func_nav_markup WALKABLESEED boxes, then every point_nav_walkable entity as a box of
+    no size at its origin (create/gen_gameplay.place_competitive writes those; core/base.fgd: nav is generated there and wherever
+    ground movement reaches from it)"""
+    out = [b for b in sc['navboxes'] if nav_tags(b[0]) & set(NAV_SEED_TAGS)]
+    for e in sc['ents']:
+        if e['cls'] == 'point_nav_walkable':
+            x, y, z = e['o']
+            out.append(('point_nav_walkable', e['name'] or 'point_nav_walkable@%d,%d,%d' % (round(x), round(y), round(z)), (x, y, z, x, y, z)))
+    return out
+
+
+def nav_nonav(sc):
+    """navboxes tagged NONAV, NONAVSPACE or NONAVNONSOLID"""
+    return [b for b in sc['navboxes'] if nav_tags(b[0]) & set(NAV_NONAV_TAGS)]
 
 
 def nav_estimate(G, boxes, seeds, starts=(), cal=None):
@@ -1083,35 +1139,42 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
         ctx.R = Rw
         fwd = reach(G_, np.nonzero(Rw)[0]); back = reach(G_, np.nonzero(Rw)[0], reverse=True)
         stuck = fwd & ~back
-        walk_blocked = G.blocked; G.blocked = G.blocked_jump
-        G.jump = G.graph(JUMP); G.blocked = walk_blocked
+        G.jump = jump_graph(G, JUMP); G.crouch = jump_graph(G, CROUCH_JUMP)
         backj = reach(G.jump, np.nonzero(Rw)[0], reverse=True)
+        backc = reach(G.crouch, np.nonzero(Rw)[0], reverse=True)
         from scipy import ndimage
         pockets = []
         st2 = stuck.reshape(G.K, NX, NY).any(0)
         labp, npk = ndimage.label(st2, structure=np.ones((3, 3)))
-        hardstuck = (stuck & ~backj).reshape(G.K, NX, NY).any(0)
+        nojump = (stuck & ~backj).reshape(G.K, NX, NY).any(0)
+        hardstuck = (stuck & ~backc).reshape(G.K, NX, NY).any(0)
         if npk:
             sizes = ndimage.sum(st2, labp, np.arange(1, npk + 1)); com = ndimage.center_of_mass(st2, labp, np.arange(1, npk + 1))
-            hs = ndimage.sum(hardstuck, labp, np.arange(1, npk + 1))
+            hj = ndimage.sum(nojump, labp, np.arange(1, npk + 1)); hs = ndimage.sum(hardstuck, labp, np.arange(1, npk + 1))
             zz = np.where(stuck.reshape(G.K, NC), G.Z, -np.inf).max(0)
             for k in range(npk):
                 x = X0 + (com[k][0] + 0.5) * CELL; y = Y0 + (com[k][1] + 0.5) * CELL
                 cc = np.nonzero((labp == k + 1).ravel())[0]
                 z = float(np.max(zz[cc]))
                 if not A.inplay(x, y, z): continue
-                pockets.append(dict(x=round(x), y=round(y), z=round(z) if np.isfinite(z) else None, area=int(sizes[k] * CELL * CELL), no_jump_out=int(hs[k] * CELL * CELL)))
+                pockets.append(dict(x=round(x), y=round(y), z=round(z) if np.isfinite(z) else None, area=int(sizes[k] * CELL * CELL), no_jump_out=int(hj[k] * CELL * CELL),
+                                no_crouch_jump_out=int(hs[k] * CELL * CELL)))
         pockets.sort(key=lambda p: -p['area'])
         big = [p for p in pockets if p['area'] > 200]
-        hard = [p for p in big if p['no_jump_out'] > 200]
+        hard = [p for p in big if p['no_crouch_jump_out'] > 200]
+        crouch_only = [p for p in big if p['no_jump_out'] > 200 and p['no_crouch_jump_out'] <= 200]
         res['1'] = dict(worlds=wres, leaks=leaks, targets=tgt_res, unreachable=unreach, walkable_cells=int(Rw.sum()), pockets=len(big), pockets_no_jump=len(hard),
+                        pockets_crouch_jump_out=len(crouch_only),
                         pocket_area=int(sum(p['area'] for p in big)), pocket_list=big[:80])
         print('1 walkability: ' + '; '.join('%s %d/%d points in one world (%d cells)%s' % (w, v['points'] - len(v['split']), v['points'], v['cells'],
               (' NOT JOINED: ' + ', '.join(v['split'][:8])) if v['split'] else '') for w, v in wres.items()))
         print('    separation: %s' % ('; '.join(leaks) if leaks else 'held (%d pairs)' % len(A.separate(ctx))))
-        print('    %d targets, %d unreachable; stuck pockets %d (%d u2), %d of them not escapable by a jump' % (len(tgt_res), len(unreach), len(big), res['1']['pocket_area'], len(hard)))
+        print('    %d targets, %d unreachable; stuck pockets %d (%d u2), %d of them not escapable by a jump or a crouch-jump, %d by a crouch-jump only'
+              % (len(tgt_res), len(unreach), len(big), res['1']['pocket_area'], len(hard), len(crouch_only)))
         for u in unreach[:30]: print('    unreachable:', u)
-        for p in big[:25 if verbose else 12]: print('    pocket at (%d, %d, %s): %d u2%s' % (p['x'], p['y'], p['z'], p['area'], '' if p['no_jump_out'] > 200 else ' (a jump gets out)'))
+        for p in big[:25 if verbose else 12]:
+            print('    pocket at (%d, %d, %s): %d u2%s' % (p['x'], p['y'], p['z'], p['area'], '' if p['no_crouch_jump_out'] > 200 else
+                                                        ' (a crouch-jump gets out)' if p['no_jump_out'] > 200 else ' (a jump gets out)'))
         if leaks: fails.append('separation')
         if unreach or hard: fails.append('walkability')
         lap('1')
@@ -1412,7 +1475,7 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
         if Rw is None:
             Rw = np.zeros(G.K * NC, bool)
             for w in worlds: Rw |= ctx.world_mask(w, 'open')
-        seeds = [b for b in sc['navboxes'] if b[0] == 'WALKABLESEED']; nonav = [b for b in sc['navboxes'] if b[0] == 'NONAV']
+        seeds = nav_seeds(sc); nonav = nav_nonav(sc); seed_points = sum(1 for b in seeds if b[0] == 'point_nav_walkable')
         bad_seed = []; seed_nodes = []
         for prop, name, b in seeds:
             ids = G.nodes_near((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2] - 2.0, 30.0, 24.0)
@@ -1431,11 +1494,11 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
             lad.append(dict(box=[round(v) for v in bx], vg=L_['vg'], bottom_nodes=len(bot), top_nodes=len(topz), bottom_floor=round(max(bot)) if bot else None,
                             top_floor=round(min(topz)) if topz else None, bottom_in_world=ok_b, gap_bottom=round(bx[2] - max(bot), 1) if bot else None))
         flood = reach(ctx.graph('open'), sorted(set(seed_nodes))) if seed_nodes else np.zeros(1, bool)
-        res['9'] = dict(seeds=len(seeds), bad_seeds=bad_seed, nonav=len(nonav), covered=len(covered), ladders=lad,
+        res['9'] = dict(seeds=len(seeds), seed_points=seed_points, bad_seeds=bad_seed, nonav=len(nonav), covered=len(covered), ladders=lad,
                         seed_flood_cells=int(flood.sum()), seed_flood_m2=round(float(flood.sum()) * CELL * CELL * 0.0254 ** 2 * 1, 0))
-        print('9 nav: %d seeds, %d not on the walkable world; %d NONAV boxes cover %d protected points; %d ladder volumes (%d without walkable ground at the bottom, '
+        print('9 nav: %d seeds (%d of them point_nav_walkable), %d not on the walkable world; %d NONAV boxes cover %d protected points; %d ladder volumes (%d without walkable ground at the bottom, '
               '%d at the top); the seeds flood %d cells (%.0f m2) of the open walk graph'
-              % (len(seeds), len(bad_seed), len(nonav), len(covered), len(lad), sum(1 for l in lad if not l['bottom_nodes']), sum(1 for l in lad if not l['top_nodes']),
+              % (len(seeds), seed_points, len(bad_seed), len(nonav), len(covered), len(lad), sum(1 for l in lad if not l['bottom_nodes']), sum(1 for l in lad if not l['top_nodes']),
                  int(flood.sum()), res['9']['seed_flood_m2']))
         for b in bad_seed[:8]: print('    seed', b)
         for c in covered[:10]: print('    NONAV over', c)
@@ -1509,9 +1572,10 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
     return ctx
 
 
-def render(ctx, dst, box=None, marks=(), scale=None):
+def render(ctx, dst, box=None, marks=(), scale=None, field=None, lines=()):
     """top-down picture: the highest surface shaded, the walkable worlds tinted, blocked cells dark red, pockets magenta, prop footprints,
-    ladder volumes cyan, named points; marks: [(x, y, label)] drawn as yellow rings"""
+    ladder volumes cyan, named points; marks: [(x, y, label)] drawn as yellow rings; field: (rgb (NX, NY, 3), mask (NX, NY)) painted
+    over the cells where mask is set (create/spread.py: the arrival field); lines: [((x0, y0), (x1, y1), (r, g, b))] drawn on top"""
     from PIL import Image, ImageDraw
     G = ctx.G
     x0, y0, x1, y1 = box or (X0, Y0, X0 + NX * CELL, Y0 + NY * CELL)
@@ -1529,8 +1593,12 @@ def render(ctx, dst, box=None, marks=(), scale=None):
         rgb[top_walk] = rgb[top_walk] * 0.55 + np.array([60, 160, 255]) * 0.45
     blk = (G.blocked & G.exists).reshape(G.K, NX, NY)[0][i0:i1, j0:j1]
     rgb[blk] = rgb[blk] * 0.6 + np.array([140, 30, 30]) * 0.4
-    w = (G.water.reshape(NX, NY)[i0:i1, j0:j1] > np.nan_to_num(Zf, nan=-1e9) - 0.5)
+    wl = G.water.reshape(NX, NY)[i0:i1, j0:j1]
+    w = (wl > -1e8) & (wl > np.nan_to_num(Zf, nan=-1e9) - 0.5)          # no water (-1e9) over no floor is not water
     rgb[w] = rgb[w] * 0.4 + np.array([40, 90, 200]) * 0.6
+    if field is not None:
+        frgb, fm = field; fm = np.asarray(fm, bool)[i0:i1, j0:j1]
+        rgb[fm] = rgb[fm] * 0.25 + np.asarray(frgb, float)[i0:i1, j0:j1][fm] * 0.75
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8).transpose(1, 0, 2)[::-1])
     k = scale or max(1, int(900 / max(img.size)))
     img = img.resize((img.size[0] * k, img.size[1] * k), Image.NEAREST)
@@ -1549,6 +1617,8 @@ def render(ctx, dst, box=None, marks=(), scale=None):
     for e in ctx.ents:
         if e['cls'] in ('info_teleport_destination', 'info_target') and x0 <= e['o'][0] <= x1 and y0 <= e['o'][1] <= y1:
             a, b = px(e['o'][0], e['o'][1]); dr.ellipse((a - 3, b - 3, a + 3, b + 3), fill=(80, 255, 120))
+    for (pa, pb, col) in lines:
+        dr.line([px(*pa[:2]), px(*pb[:2])], fill=tuple(col), width=2)
     for (x, y, label) in marks:
         a, b = px(x, y); dr.ellipse((a - 14, b - 14, a + 14, b + 14), outline=(255, 255, 0), width=2); dr.text((a + 16, b - 6), str(label), fill=(255, 255, 0))
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)

@@ -78,12 +78,12 @@ Everything runs with Python 3 + numpy, scipy and Pillow, normally on the PC itse
 | File | What it does | Usage |
 |---|---|---|
 | `faceindex.py` | A `.vmap`'s faces (world triangles, material, SOLID / TOOL flags, mesh nodeID) and props (size, triangles and 0-72 u collision footprint from `data/stock_prop_facts.jsonl`; addon models from their source SMD / OBJ) as numpy arrays, cached per map version. Shared by the four below | `python faceindex.py <map.vmap> [--no-cache]` |
-| `reach.py` | Read-only flood fill from the spawns and teleport destinations with the player's hull: `escape` (reached floor outside `--area`), `void_edge` (floor that ends in nothing, no kill trigger), top-view PNG. Exit 1 on warnings | `python reach.py <map.vmap> [--area x0,y0,x1,y1 \| --area-file poly.json] [--png out.png] [--seed x,y,z]` |
+| `reach.py` | Read-only flood fill from the spawns and teleport destinations with the player's hull (step 18, jump 55.83, crouch-jump 66.02 from `create/movement.py`; a two-cell hop up or down a ledge): `escape` (reached floor outside `--area`), `crouch_jump` (floor outside it only a crouch-jump reaches), `void_edge` (floor that ends in nothing, no kill trigger), top-view PNG. Exit 1 on warnings | `python reach.py <map.vmap> [--area x0,y0,x1,y1 \| --area-file poly.json] [--png out.png] [--seed x,y,z]` |
 | `perfcheck.py` | Read-only draw cost: triangles of meshes and props (stock LOD0 from the facts, addon models from source meshes), heaviest models / meshes / 2048-u zones, objects no player sees (viewshed from reached floor), far props with no fade distance | `python perfcheck.py <map.vmap> [--limit 12] [--area ...] [--json]` |
 | `preview3d.py` | Offline picture of a map from its source (no compile, no CS2): top view, perspective views at the game's field of view, or a contact sheet of a top view + four corner views; a colour per material, props as boxes, plants stippled | `python preview3d.py <map.vmap> <out.png> [--view top \| --eye x,y,z --ang p,y] [--box x0,y0,x1,y1]` |
 | `region.py` | Writes one area of a map as `<map>_region.vmap` (source never changed; refuses to overwrite a non-region file): meshes and spatial entities in the boxes, every logic entity, spawns added when none are inside; big crossing meshes kept whole and listed | `python region.py <map.vmap> --box x0,y0,x1,y1 [--box ...] [--out f] [--dry-run]` |
 
-Tests: `python -m unittest discover -s tools/tests -p "test_reach.py"`.
+Tests: `python -m unittest discover -s tools/tests -p "test_reach.py"`; the jump / crouch-jump tiers in `test_movement.py`.
 
 Tests: `python -m unittest discover -s tools/tests` (fake CS2 folder; never runs resourcecompiler).
 

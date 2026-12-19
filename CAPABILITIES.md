@@ -134,6 +134,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - 3D skyboxes (distant terrain and forests), several different skies in one map, lightmap resolution and light probe setup.
 - Check every generated mesh for errors and render previews before you open it; the check exits non-zero on a broken mesh (the example build script stops there) and can write a JSON report *(unit tested, 19 Dec 2026)*.
 - Custom texture layouts on generated meshes are stored the way Hammer describes them (texture direction, scale and offset per face, worked out from the layout), and texture sizes are read from the real textures instead of assumed *(unit tested; not yet checked in Hammer)*.
+- Find where T and CT first see each other when both run out of spawn at once, and who gets where first: a timing map of the layout with the first-contact lines drawn on it, using one shared set of movement and weapon-speed numbers across the tools ([competitive analysis](docs/creation/competitive-analysis.md)). *(simulated, not playtested)*
 
 **Models** ([details](docs/creation/models.md))
 - Convert downloaded 3D models (GLB/glTF, e.g. from Sketchfab) into CS2 props with materials, collision and credits.

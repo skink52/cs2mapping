@@ -6,20 +6,24 @@ Read-only. Exit 0 = nothing at warning level, 1 = warnings, 2 = the map could no
 
   warning escape     reached floor outside the play area (--area box, or --area-file: a JSON list of [x, y] points or
                      {"outline": [[x, y], ...]}): players get out, e.g. through a gap between a fence and a wall
+  warning crouch_jump  floor outside the play area that only a crouch-jump reaches (a 56-66 u ledge): players who know the
+                     trick get out
   warning void_edge  reached floor next to a cell with no floor under it and no wall or clip in the way, outside every
                      trigger_hurt / trigger_teleport: players can walk off the built map into nothing
   info    unreached  starts that stand on no floor the fill could use (on a prop, in a wall, or in the air)
 
 The player is a world-axis box 32 x 32 x 72 (it does not turn with a rotated building: a doorway turned 45 degrees needs
-45 units, not 32), steps 18 units, jumps 56 units up and may drop any height. A node is a floor height in a 16-unit
+45 units, not 32), steps 18 units, jumps 55.83 units up (66.02 crouch-jumping) and may drop any height: create/movement.py,
+reported by cs2-nav, not In-game verified. A node is a floor height in a 16-unit
 cell (32 on big maps) where the box fits: no face between 2 and 72 over the floor, no wall between 18.5 and 72.
 The fill starts at the spawns and at every info_teleport_destination / point_teleport (scripts and triggers move
-players there; --no-teleports leaves them out, --seed x,y,z adds a start). Neighbouring nodes (diagonals too) connect when the step can be walked or jumped. Props block with their collision
+players there; --no-teleports leaves them out, --seed x,y,z adds a start). Neighbouring nodes (diagonals too) connect when the step can be walked or jumped; a hop two cells straight over the strip
+beside a wall (where the box does not fit) joins the floor at a ledge's foot to its top, and its top to the foot. Props block with their collision
 footprint (data/stock_prop_facts.jsonl); props with solid 0 or without collision don't. Deliberate pits into a kill
 trigger are not void edges. --png draws a top view: reached floor green, floor nobody reaches grey, findings red.
 
 Ported from cs2-map-mcp's reach.py (github.com/Rmgs123/cs2-map-mcp v1.5.1, MIT): the flood fill and wall raster are
-theirs; the void-edge check and the stand-alone CLI are ours. Written by Claude (AI); not hand-written.
+theirs; the void-edge check, the two-cell ledge hop, the crouch-jump tier and the stand-alone CLI are ours. Written by Claude (AI); not hand-written.
 """
 import argparse, json, math, os, sys
 from collections import defaultdict, deque
@@ -27,14 +31,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import faceindex as FI
 
+
+def _movement():
+    """create/movement.py (the shared movement numbers) loaded by path; None in the PC copy of tools/, which has no create/"""
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'create', 'movement.py')
+    if not os.path.isfile(p): return None
+    spec = importlib.util.spec_from_file_location('movement', p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+M = _movement()
+if M is not None: _STEP, _JUMP, _CJUMP, _TALL = M.STEP, M.JUMP_HEIGHT, M.CROUCH_JUMP_HEIGHT, M.PLAYER_HEIGHT
+else: _STEP, _JUMP, _CJUMP, _TALL = 18.0, 55.83, 66.02, 72.0     # the same values (reported by cs2-nav, not In-game verified)
+
 CELL = 16.0
 HALF = 16.0
-STEP = 18.5
-JUMP = 56.0
-TALL = 72.0
+STEP = _STEP + 0.5                      # 0.5 u slack for rasterised heights
+JUMP = _JUMP                            # standing jump
+CROUCH_JUMP = _CJUMP                    # crouch-jump: the 56-66 u ledges (boost and escape spots)
+TALL = _TALL
 MAX_CELLS = 3_000_000
 FLOOR_NZ = 0.7
-SEV = {'escape': 'warning', 'void_edge': 'warning', 'unreached': 'info'}
+SEV = {'escape': 'warning', 'crouch_jump': 'warning', 'void_edge': 'warning', 'unreached': 'info'}
 
 
 def _walls(tris, x0, y0, cell, nx, ny):
@@ -154,7 +173,27 @@ def flood(sc, box=None, props=True, teleports=True, extra=()):
                 for j in by_cell.get((gx + dx) * ny + gy + dy, ()):
                     if zs[j] <= sz + 8 and zs[j] >= sz - 96 and (best is None or zs[j] > zs[best]): best = j
         if best is not None: seeds.append(best)
-    reached = np.zeros(len(nodes), bool)
+    wall_at = defaultdict(list)
+    for i, lo, hi in zip(wi.tolist(), wlo.tolist(), whi.tolist()): wall_at[i].append((lo, hi))
+    reached = _fill(nodes, zs, by_cell, ny, wall_at, seeds, JUMP)
+    reached_crouch = _fill(nodes, zs, by_cell, ny, wall_at, np.nonzero(reached)[0].tolist(), CROUCH_JUMP, reached.copy())
+    arr = np.array([[i // ny, i % ny, z] for i, z in nodes], dtype=np.float32)
+    return {'cell': cell, 'origin': (x0, y0), 'shape': (nx, ny), 'nodes': arr, 'reached': reached, 'reached_crouch': reached_crouch,
+            'seeds': len(seeds), 'spawns': len(spawns), 'walls': (wi, wlo, whi), 'any_floor': set(fi.tolist()) | set(oi.tolist())}
+
+
+def _clear(wall_at, by_cell, zs, i, zlo, zhi):
+    """nothing in cell i between zlo and zhi: no wall reaching into the band, no floor inside it"""
+    if any(hi > zlo and lo < zhi for lo, hi in wall_at.get(i, ())): return False
+    return not any(zlo < zs[q] < zhi for q in by_cell.get(i, ()))
+
+
+def _fill(nodes, zs, by_cell, ny, wall_at, seeds, up, reached=None):
+    """breadth-first fill from `seeds` (node indices). Moves: to any of the 8 neighbour cells a step (STEP) up or any height down,
+    straight (not diagonal) neighbours up to `up` (a jump); and a hop two cells straight over the strip beside a wall, where no node
+    stands (a player 16 u from the wall face), up to `up` or any height down, when nothing in the middle cell rises 2 u over the
+    higher of the two floors (the ledge face itself, a curb). Returns the reached flags (bool per node)."""
+    reached = np.zeros(len(nodes), bool) if reached is None else reached
     queue = deque(seeds)
     for s_ in seeds: reached[s_] = True
     while queue:
@@ -163,11 +202,16 @@ def flood(sc, box=None, props=True, teleports=True, extra=()):
         gx, gy = divmod(i, ny)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
             for q in by_cell.get((gx + dx) * ny + gy + dy, ()):
-                if not reached[q] and zs[q] - z <= (JUMP if dx == 0 or dy == 0 else STEP):
+                if not reached[q] and zs[q] - z <= (up if dx == 0 or dy == 0 else STEP):
                     reached[q] = True; queue.append(q)
-    arr = np.array([[i // ny, i % ny, z] for i, z in nodes], dtype=np.float32)
-    return {'cell': cell, 'origin': (x0, y0), 'shape': (nx, ny), 'nodes': arr, 'reached': reached,
-            'seeds': len(seeds), 'spawns': len(spawns), 'walls': (wi, wlo, whi), 'any_floor': set(fi.tolist()) | set(oi.tolist())}
+            if dx and dy: continue
+            mid = (gx + dx) * ny + gy + dy
+            for q in by_cell.get((gx + 2 * dx) * ny + gy + 2 * dy, ()):
+                if reached[q] or zs[q] - z > up: continue
+                top = max(z, float(zs[q]))
+                if _clear(wall_at, by_cell, zs, mid, top + 2.0, top + TALL):
+                    reached[q] = True; queue.append(q)
+    return reached
 
 
 def world(r):
@@ -207,9 +251,9 @@ def _group(points, cell, size=512):
     return sorted(out, key=lambda g: -g['cells'])
 
 
-def escapes(r, poly):
-    """groups of reached floor outside the polygon"""
-    pts = world(r)[r['reached']]
+def escapes(r, poly, crouch=False):
+    """groups of reached floor outside the polygon; crouch=True: floor outside it that only a crouch-jump reaches"""
+    pts = world(r)[(r['reached_crouch'] & ~r['reached']) if crouch else r['reached']]
     return _group([p for p in pts.tolist() if not in_polygon(p[0], p[1], poly)], r['cell'])
 
 
@@ -271,13 +315,16 @@ def check(sc, area=None, props=True, png=None, teleports=True, extra=()):
     if area:
         for g in escapes(r, area)[:12]:
             add('escape', 'players reach %.1f m2 of floor outside the play area around (%g, %g, %g), in %s' % (g['area_m2'], *g['at'], g['box']), g['at'])
+        for g in escapes(r, area, crouch=True)[:12]:
+            add('crouch_jump', 'a crouch-jump (%.2f u ledge; a standing jump makes %.2f) reaches %.1f m2 of floor outside the play area around (%g, %g, %g), in %s'
+                % (CROUCH_JUMP, JUMP, g['area_m2'], *g['at'], g['box']), g['at'])
     for g in void_edges(r, sc.triggers)[:12]:
         add('void_edge', 'reached floor ends in nothing (no floor, wall, clip or kill trigger) along %d cells in %s, e.g. (%g, %g, %g)'
             % (g['cells'], g['box'], *g['at']), g['at'])
     if png:
         picture(r, png, [f['at'][:2] for f in found if f.get('at')])
     nreach = int(r['reached'].sum())
-    return {'cell': r['cell'], 'nodes': len(r['reached']), 'reached': nreach,
+    return {'cell': r['cell'], 'nodes': len(r['reached']), 'reached': nreach, 'crouch_jump_only': int((r['reached_crouch'] & ~r['reached']).sum()),
             'reached_m2': round(nreach * (r['cell'] / 39.37) ** 2), 'seeds': r['seeds'], 'spawns': r['spawns'], 'findings': found}
 
 
@@ -310,8 +357,8 @@ def main(argv=None):
     else:
         for f in res['findings']: print('%s\t%s\t%s' % (f['severity'], f['code'], f['text']))
         if 'reached' in res:
-            print('# %s: %d of %d floor cells reached (%d m2, %g-unit cells) from %d of %d starts; %d warnings'
-                  % (res['map'], res['reached'], res['nodes'], res['reached_m2'], res['cell'], res['seeds'], res['spawns'], warn))
+            print('# %s: %d of %d floor cells reached (%d m2, %g-unit cells) from %d of %d starts, %d more by a crouch-jump only; %d warnings'
+                  % (res['map'], res['reached'], res['nodes'], res['reached_m2'], res['cell'], res['seeds'], res['spawns'], res['crouch_jump_only'], warn))
     return 1 if warn else 0
 
 
