@@ -128,6 +128,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Write a whole map (rooms, terrain, trenches, tracks, lobbies, spawns, lights, sky shells, visibility hints, all the entities the script needs) straight into your
 - Terrain from pictures: a greyscale height picture becomes ground, and the ground can be weathered the way rain does it (stream gullies, scree, terraces, rock breaking through on steep slopes) while flags, bases, roads and water stay exactly as designed; the same pass gives pictures of where rock, mud and grass go and where trees and undergrowth grow, plus before / after relief pictures to judge it by. Facade photos can be straightened and measured (floors, windows, colours), and a photo can be laid beside a game screenshot. *(unit tested; not yet compiled into a map)*
   Hammer map, keeping your own edits; or apply small changes to your latest save without regenerating anything else.
+- Regenerating keeps every Hammer edit to a generated object, not just moves: a changed key or output, a texture alignment, a vertex pulled in, objects you grouped, and objects you deleted stay deleted (each generated object carries a fixed ID). Removed objects are also taken out of Hammer's visibility and selection lists. *(unit tested on synthetic edits; not yet Hammer verified)*
 - 3D skyboxes (distant terrain and forests), several different skies in one map, lightmap resolution and light probe setup.
 - Check every generated mesh for errors and render previews before you open it.
 

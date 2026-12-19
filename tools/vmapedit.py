@@ -89,10 +89,41 @@ class Map:
         dmx.geta(s.E[parent if parent is not None else s.world], b'children')[2].append(e)
         return e
     def remove_node(s, i):
+        """take node i (and its subtree) out of the world; its visibility / selection-set references go too (prune_refs)"""
         for n, p in list(s.walk()):
             if n == i:
-                a = dmx.geta(s.E[p], b'children'); a[2] = [x for x in a[2] if x != i]; return True
+                a = dmx.geta(s.E[p], b'children'); a[2] = [x for x in a[2] if x != i]
+                s.prune_refs()
+                return True
         return False
+    def prune_refs(s):
+        """drop references to nodes no longer in the world tree: root visbility nodes + hiddenFlags (filtered together, same
+        indices) and every selection set's selectedObjects. Otherwise a removed node is still saved through them as an orphan.
+        Returns how many references were removed."""
+        live = {s.world} | {n for n, _ in s.walk()}
+        root = s.E[s.root]; n = 0
+        vis = dmx.get(root, b'visbility')
+        if isinstance(vis, int) and vis >= 0:
+            na = dmx.geta(s.E[vis], b'nodes'); fa = dmx.geta(s.E[vis], b'hiddenFlags')
+            if na is not None:
+                nodes = list(na[2] or [])
+                flags = (list(fa[2] or []) + [0] * len(nodes))[:len(nodes)] if fa is not None else []
+                keep = [k for k, x in enumerate(nodes) if x in live]
+                n += len(nodes) - len(keep)
+                na[2] = [nodes[k] for k in keep]
+                if fa is not None: fa[2] = [flags[k] for k in keep]
+        stack, seen = [dmx.get(root, b'rootSelectionSet')], set()
+        while stack:
+            i = stack.pop()
+            if not isinstance(i, int) or i < 0 or i in seen: continue
+            seen.add(i)
+            data = s.g(i, b'selectionSetData')
+            if isinstance(data, int) and data >= 0:
+                a = dmx.geta(s.E[data], b'selectedObjects')
+                if a is not None and a[2]:
+                    k = [x for x in a[2] if x in live]; n += len(a[2]) - len(k); a[2] = k
+            stack += list(s.children(i))
+        return n
 
     # ---------- copying between maps ----------
     def import_subtree(s, other, i, memo, node_id):
@@ -176,6 +207,10 @@ class Map:
             f.write(out); f.flush(); os.fsync(f.fileno())
         os.replace(tmp, path)
         return len(out)
+
+def prune_refs(m):
+    """module-level spelling of Map.prune_refs (same name as vmapgen.prune_refs)"""
+    return m.prune_refs()
 
 # ---------- math ----------
 def rot_matrix(ang):
