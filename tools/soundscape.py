@@ -34,8 +34,9 @@ Waves are resolved by soundscripts.wave_files (addon, then CS:GO extracted + re-
   python tools/soundscape.py show <soundscapes_x.txt> [name ...]   print the events this step would write (waves not checked)
   python tools/soundscape.py --refresh [--cs2 DIR] [--s2v EXE]      regenerate tools/data/cs2_soundevent_names.txt + cs2_dsp_presets.txt
                                                                      from the install (Source2Viewer-CLI into a temp folder, read-only)
-Prior art read: Ninja-Chris/cs2-slop-porting convert_soundscapes (MIT; first loop only), kristiker/source1import SoundscapeImporter
-(writes legacy .vsc). Neither builds the parent/child tree; this file is written fresh.
+Prior art read: Ninja-Chris/cs2-slop-porting CONVERT_SOUNDSCAPES (MIT; one looping event per soundscape, as reported by the
+researcher), kristiker/source1import SoundscapeImporter (MIT; rewrites the soundscape text as .txt, or one s&box .sndscape per
+soundscape; re-read 20 Dec 2026). Neither builds a csgo_mega parent/child tree; this file is written fresh, no code copied.
 """
 import os, re, sys
 
@@ -310,7 +311,11 @@ def csgo_defs(src):
     """CS:GO's own soundscapes from its VPK (scripts/soundscapes_*.vsc / .txt), only what is present locally"""
     vpk = getattr(src, 'vpk', None)
     if vpk is None: return {}
-    paths = _script_paths(getattr(vpk, 'files', {}).keys())
+    files = getattr(vpk, 'files', {}); arcs = getattr(src, 'arcs', None)
+    def staged(p):    # skip scripts in a VPK chunk that is not staged: src.read would add it to c.need for every map
+        a = files[p]
+        return arcs is None or a[0] == 0x7fff or a[0] in arcs or a[2] == 0
+    paths = [p for p in _script_paths(files.keys()) if p in getattr(src, 'local', {}) or staged(p)]
     return _load_defs(src, paths, lambda p: src.read(p))
 
 

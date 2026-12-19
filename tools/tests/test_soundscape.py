@@ -185,6 +185,14 @@ class FakeSrc:
 
 
 class Step(unittest.TestCase):
+    def test_csgo_defs_skip_unstaged_chunks(self):
+        class Src(FakeSrc):
+            arcs = {}
+            def read(self, p):
+                raise AssertionError('read an unstaged VPK chunk: %s' % p)
+        src = Src({}, {'scripts/soundscapes_x.txt': (3, 0, 10, b''), 'scripts/soundscapes_manifest.txt': (0x7fff, 0, 0, b'')})
+        self.assertEqual(S.csgo_defs(src), {})
+
     def test_soundscripts_skips_soundscape_files(self):
         with tempfile.TemporaryDirectory() as d:
             a = os.path.join(d, 'soundscapes_test.txt'); open(a, 'w').write(TEXT)
