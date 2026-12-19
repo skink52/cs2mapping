@@ -61,6 +61,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/porting/conventions.md](porting/conventions.md) | House rules: naming, credits, lights, multi-arena maps |
 | [docs/porting/setup.md](porting/setup.md) | Setting up a PC; which repo file goes where |
 | [docs/porting/manual-workflow.md](porting/manual-workflow.md) | The by-hand method the pipeline replaced |
+| [docs/reference/engine-diff-csgo-cs2.md](reference/engine-diff-csgo-cs2.md) | CS:GO vs CS2 entity classes, inputs, outputs and convars by DLL string scan (`tools/dlldiff.py`); after a compile, `tools/compiledcheck.py` checks the VPK against its vmap |
 | [ports/README.md](../ports/README.md) | One folder per ported map |
 
 ## Map generation and original addons
@@ -72,6 +73,8 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [create/starter/README.md](../create/starter/README.md) | The starter project `python cs2mapping.py new-project <name>` copies |
 | [docs/creation/models.md](creation/models.md), [smartprops.md](creation/smartprops.md), [sound.md](creation/sound.md), [custom-weapons.md](creation/custom-weapons.md) | Props and models, SmartProps, sound, weapons |
 | [docs/creation/workshop.md](creation/workshop.md) | Publishing to the Workshop, licence files |
+| [docs/creation/vmapmerge.md](creation/vmapmerge.md) | Merging a regenerated map with Hammer edits (`tools/vmapmerge.py`, 3-way by node GUID) |
+| [docs/creation/competitive-analysis.md](creation/competitive-analysis.md) | Movement numbers, crouch-jump reach and first-contact timing (`create/movement.py`, `create/spread.py`) |
 
 ## Projects
 

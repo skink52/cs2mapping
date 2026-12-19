@@ -166,7 +166,8 @@ class Merge(unittest.TestCase):
         nodes, flags = dmx.get(vis, b'nodes'), dmx.get(vis, b'hiddenFlags')
         self.assertEqual(len(nodes), len(flags))
         self.assertEqual(flags[nodes.index(d2)], 1)                  # theirs' visibility entry came with its new node
-        self.assertEqual(len(nodes), 10 + 3 - 2 + 1)                 # template 10, base 3, group + child gone, one new
+        self.assertEqual(len(nodes), 3 - 2 + 1)                      # base 3, group + child gone, one new; the template's 10 stale
+        # entries (none of them in the world tree) are gone too: vmapedit.remove_node runs prune_refs() since 19 Dec 2026, so ours dropped them
 
     def test_e_nodeid_collision_renumbered(self):
         o, t = self.two()
