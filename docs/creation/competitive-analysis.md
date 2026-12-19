@@ -1,4 +1,4 @@
-# Competitive analysis: arrival times and first contact
+# Competitive analysis: arrival times, first contact, territory and layout topology
 
 The core question of a competitive layout is who gets where first and where the two teams first see each other. `create/spread.py`
 answers it offline from the `.vmap`, on the same walk graph and line of sight as `create/check_play.py`, and `create/movement.py`
@@ -113,6 +113,78 @@ Where the numbers are used:
 
 **Todo (In-game):** measure the highest ledge a crouch-jump reaches with `cl_showpos` on a stepped test wall (54, 56, 58 ... 68 u), and
 the run speeds over a timed straight; record them here with the CS2 build.
+
+## Territory and line of scrimmage
+
+`python create/spread.py <map.vmap> --territory [0.35] [--json f] [--png f]` adds a `territory` block (and a yellow line on the PNG);
+`spread.territory(G, t_T, t_CT, safety=0.35, starts=..., W=...)` is the same from code, on the arrival-time fields `simulate()` returns.
+
+- **Safety** of a cell for a team: `(t_other - t_own) / (t_other + t_own)` from the two arrival times (1 where only that team gets there).
+  A team's **safe area** `A_i` is its cells with safety over the threshold (0.35).
+- **Area balance** `b_a = 1 - 1/(W(W-1)) * sum over i != j of |A_i - A_j| / max(A_i, A_j)`, W = 2 teams: 1 = both teams hold the same
+  amount of ground.
+- **Exploration** `E_i`: the share of the walkable cells a team has reached, in its own arrival order, by the time it reaches the enemy
+  spawn; **exploration balance** `b_e` is `b_a`'s formula over `E_i`.
+- **Line of scrimmage**: the cells where the two teams arrive within 1 s of each other (`scrimmage.cells`, `mean_xy`), and as
+  `scrimmage.polylines` the points where `t_T - t_CT` changes sign along a walk edge, averaged per 8 x 8 group and chained nearest first.
+- `spread.balance_warnings(res, min_area_balance=0.8)` turns a low balance and the site flags below into strings, for a generator's
+  `plan['balance']` list.
+
+On the mirrored test corridor `b_a` and `b_e` are 1 and the line sits on the mirror line; a T spawn 128 u nearer its door moves the line
+about 64 u toward CT and lowers `b_a` (`tools/tests/test_spread.py`). **Simulated**; the 0.35 threshold and the 0.8 warning level are
+our defaults, not tuned against play.
+
+## Site timings
+
+`--sites` reads the `func_bomb_target` meshes (`site_a` / `bomb_a` -> `a`), `--site NAME=x0,y0,x1,y1[,z0,z1]` adds or replaces boxes
+(`spread.sites(ctx, starts, boxes)` also takes gen_gameplay's `plan['sites']` boxes). Each team starts from its **spawn centroid** (the
+start cell nearest the mean of its start cells, a typical player rather than the fastest one). Per site and team: `there_s`, `back_s`
+(site to spawn), `asymmetry = back / there` and `one_way_entry` when it is over 1.5 or there is no way back (a drop-in); `ct_lead_s`
+(T time - CT time); per team `site_gap_s` (slowest site - fastest); `rotations` between every pair of sites (distance, T and CT seconds).
+A drop through a doorway with a lintel over it is not a drop on check_play's walk graph (a ledge drop needs nothing over body height
+beside the ledge), so such a site can read as two-way. `flags` lists what falls outside `--targets` (defaults T 12-15 s, CT 6-9 s, CT 5-8 s first, a team's sites within 2 s).
+
+The targets are a **rule of thumb, reported by alby13/CS2-Map-Generator-Kit `AI_GUIDE.md`** (MIT; stated for 215 u/s as starting points
+to adjust after playtesting; no measurements behind them; read 20 Dec 2026). Pass `--speeds 215,215` to compare like for like.
+
+## Layout topology
+
+`python create/layout_metrics.py plan.json [--spawn t=ROOM --spawn ct=ROOM --site a=ROOM]` (a create/gen_layout plan or `build()` output)
+or `python create/layout_metrics.py map.vmap [--extent ...]` (check_play's walk graph). Deterministic JSON (`--json`), one summary line,
+exit 0 / 2.
+
+| Metric | Plan (rooms, doors) | Map (walk graph in 8 x 8 groups) |
+|---|---|---|
+| loops | `E - V + C` | the same over groups |
+| routes | spawn -> site edge-disjoint path counts (Menger, BFS augmenting paths, one unit per door) | - |
+| eccentricity | per room (u, centre -> door -> centre), mean, diameter, radius | per group (centroid to centroid) |
+| betweenness / choke | Brandes, weighted, normalised; the top `--top` rooms with betweenness > 0 | the same over groups |
+| dead ends | rooms with one door | groups with one neighbour (`sketchbook.dead_end_groups`) |
+| sketchbook choke | - | groups with exactly two neighbours (`sketchbook.choke_groups`) |
+| free space | room floor area / the rooms' bounding box | - |
+| symmetry | % of 16-u room cells whose mirror is a room cell: x, y, spawn bisector, max | the same over walkable cells (2D, floors projected; `--axis-x` / `--axis-y`) |
+
+**Simulated** (graph topology only); unit tested on gen_layout fixtures (`tools/tests/test_layout_metrics.py`, 20 Dec 2026). A "choke"
+is a graph property (many shortest paths cross it), not a fight spot anyone has measured.
+
+## Research basis
+
+What each formula is, where it comes from, and the game it was measured in. Every source was read (Xenopoulos et al.: the abstract only); none of their code was copied.
+
+| Formula | Source | Measured in | Our status |
+|---|---|---|---|
+| Safety, safe area, area balance `b_a`, exploration `E_i` and balance `b_e` | Cachia, Liapis & Yannakakis, "Multi-Level Evolution of Shooter Levels", AIIDE 2015 (cdn.aaai.org/ojs, paper 12799) | Cube 2 (Sauerbraten) deathmatch levels: geometric heuristics on the tile grid (the safety threshold 0.35 is theirs); the paper's bot runs measure fighting time and kill ratio, not these | Reimplemented; our safety normalises two teams' arrival times (adapted, not their exact form); simulated |
+| Line of scrimmage (abs(t_T - t_CT) < 1 s band and its zero crossing) | our own reading of the same safety field | - | Simulated |
+| Loops, alternative paths, average eccentricity, free space (walkable / all tiles), x / y / max symmetry | de Donato, Lanzi & Loiacono, "Procedural Generation of First Person Shooter Maps using Map-Elites", arXiv 2605.30570 (May 2026); their code repository (github.com/SimoDedo/MAPElites_FPS_Maps) returned 404 on 19 and 20 Dec 2026, so definitions only. They define no betweenness metric | bot duels in Project Arena (Unity) | Reimplemented; our "routes" counts edge-disjoint paths (Menger), our own reading of "alternative paths"; simulated |
+| Betweenness (and other graph centralities) as features of choke points | Pech, Hingston, Masek & Lam, "Identifying Attributes for Characterizing Game Area Types in Virtual Terrain", DiGRA 2011 (pcgworkshop.com/archive/pech2016identifying.pdf); Brandes 2001 for the algorithm | 70 hand-labelled areas from player-made Savage: The Battle for Newerth maps | They classify area types from many features; flagging the top-betweenness rooms as chokes is our simplification; simulated |
+| Choke tile (2 passable neighbours), dead-end tile (1) | Liapis, Yannakakis & Togelius, Sentient Sketchbook, FDG 2013 | tile-based strategy map sketches | Counted on our 128-u groups (adapted: their tiles); simulated |
+| Site timing targets | alby13/CS2-Map-Generator-Kit `AI_GUIDE.md` (MIT) | none: a rule of thumb | Flags only; not measurements |
+| Site distance as a win signal | Xenopoulos, Doraiswamy & Silva, "Valuing Player Actions in Counter-Strike: Global Offensive", arXiv 2011.01324 (2020) | CS:GO match data (the abstract reports over 70 million in-game events and a graph distance measure for CS:GO) | Cited as evidence only, reported: per-team graph distance to the bomb sites carries win-probability signal (reported held-out AUC about 0.79 on about 18 M game states; those two figures were not confirmed from the abstract on 20 Dec 2026). No target values come from it |
+
+**Not applicable yet** (found, not built): surrogate CNN models that predict a level's heatmaps or balance from its layout image (they need
+training data from many played or simulated matches we do not have); SVM-drawn frontlines between teams' positions (needs real position
+data); calibrating the walk-graph times against demos (needs a demo parser over real matches; the movement numbers stay reported, not
+In-game verified, until then).
 
 ## Sources
 
