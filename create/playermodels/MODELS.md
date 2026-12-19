@@ -13,8 +13,8 @@ Each picture is the converted model in CS2's own pose (skinned to the agent skel
 - **[Page 1](pages/MODELS1.md)**: batches 1 to 10, 873 models
 - **[Page 2](pages/MODELS2.md)**: batches 10 to 17, 829 models
 - **[Page 3](pages/MODELS3.md)**: batches 17 to 18, 728 models
-- **[Page 4](pages/MODELS4.md)**: batches 18 to 21, 722 models
-- **[Page 5](pages/MODELS5.md)**: batch 21, 702 models
+- **[Page 4](pages/MODELS4.md)**: batches 18 to 21, 724 models
+- **[Page 5](pages/MODELS5.md)**: batch 21, 701 models
 - **[Page 6](pages/MODELS6.md)**: batch 21, 662 models
 - **[Page 7](pages/MODELS7.md)**: batch 21, 563 models
-- **[Page 8](pages/MODELS8.md)**: batch 21, 22 models
+- **[Page 8](pages/MODELS8.md)**: batch 21, 21 models

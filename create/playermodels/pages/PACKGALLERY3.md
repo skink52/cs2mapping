@@ -785,7 +785,7 @@
 
 <h2 id="f-fortnite">Fortnite</h2>
 
-16 packs, 267 models:
+17 packs, 285 models:
 
 - <a href="#pack-gb359952">Axolotl - (Fortnite) + arms</a> (1)
 - <a href="#pack-gb373871">CARNAGE + ARMS (Fortnite)</a> (1)
@@ -796,6 +796,7 @@
 - <a href="#pack-gb171738">Fortnite Cuddle Team Leader</a> (1)
 - <a href="#pack-gb171642">Fortnite pack</a> (7)
 - <a href="#pack-1811940956">Fortnite Playermodels(260 Models)</a> (242)
+- <a href="#pack-src-fortnite">Fortnite: game models</a> (18)
 - <a href="#pack-3105637302">Fortnite: Raven Team Leader (Playermodel + Ragdoll)</a> (1)
 - <a href="#pack-gb171947">Hybrid - Fortnite</a> (1)
 - <a href="#pack-1508368791">Jonesy Playermodel</a> (1)
@@ -1237,6 +1238,39 @@
 <tr>
 <td align="center" valign="bottom"><a href="../img/yuletideranger.gif" title="play: the model running"><img src="../img/yuletideranger.jpg" height="130" alt="yuletideranger"></a><br><sub><a href="../img/poses/yuletideranger.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1811940956"><b>Fortnite Playermodels(260 Models): yuletideranger</b></a><br><sub>by CandyApple<br><code>yuletideranger</code></sub></td>
 <td align="center" valign="bottom"><a href="../img/zoey.gif" title="play: the model running"><img src="../img/zoey.jpg" height="130" alt="zoey"></a><br><sub><a href="../img/poses/zoey.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1811940956"><b>Fortnite Playermodels(260 Models): Zoey</b></a><br><sub>by CandyApple<br><code>zoey</code></sub></td>
+</tr>
+</table>
+
+<h3 id="pack-src-fortnite">Fortnite: game models</h3>
+
+18 models · by Epic Games (export supplied by skink52) · not from the Workshop: each name links to its source
+
+<table>
+<tr>
+<td align="center" valign="bottom"><a href="../img/fortnite_ahsoka_tano_clone_wars.gif" title="play: the model running"><img src="../img/fortnite_ahsoka_tano_clone_wars.jpg" height="130" alt="fortnite_ahsoka_tano_clone_wars"></a><br><sub><a href="../img/poses/fortnite_ahsoka_tano_clone_wars.jpg">poses and arms</a></sub><br><b>Ahsoka Tano (Clone Wars) (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_ahsoka_tano_clone_wars</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_anakin_skywalker_clone_wars.gif" title="play: the model running"><img src="../img/fortnite_anakin_skywalker_clone_wars.jpg" height="130" alt="fortnite_anakin_skywalker_clone_wars"></a><br><sub><a href="../img/poses/fortnite_anakin_skywalker_clone_wars.jpg">poses and arms</a></sub><br><b>Anakin Skywalker (Clone Wars) (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_anakin_skywalker_clone_wars</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_awr_trooper.gif" title="play: the model running"><img src="../img/fortnite_awr_trooper.jpg" height="130" alt="fortnite_awr_trooper"></a><br><sub><a href="../img/poses/fortnite_awr_trooper.jpg">poses and arms</a></sub><br><b>AWR Trooper (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_awr_trooper</code><br>similar: trooper</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_captain_phasma.gif" title="play: the model running"><img src="../img/fortnite_captain_phasma.jpg" height="130" alt="fortnite_captain_phasma"></a><br><sub><a href="../img/poses/fortnite_captain_phasma.jpg">poses and arms</a></sub><br><b>Captain Phasma (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_captain_phasma</code><br>similar: captain_phasma</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_chun_li_street_fighter_2026.gif" title="play: the model running"><img src="../img/fortnite_chun_li_street_fighter_2026.jpg" height="130" alt="fortnite_chun_li_street_fighter_2026"></a><br><sub><a href="../img/poses/fortnite_chun_li_street_fighter_2026.jpg">poses and arms</a></sub><br><b>Chun-Li (Street Fighter 2026) (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_chun_li_street_fighter_2026</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/fortnite_d_va.gif" title="play: the model running"><img src="../img/fortnite_d_va.jpg" height="130" alt="fortnite_d_va"></a><br><sub><a href="../img/poses/fortnite_d_va.jpg">poses and arms</a></sub><br><b>D.Va (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_d_va</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_darth_vader_samurai.gif" title="play: the model running"><img src="../img/fortnite_darth_vader_samurai.jpg" height="130" alt="fortnite_darth_vader_samurai"></a><br><sub><a href="../img/poses/fortnite_darth_vader_samurai.jpg">poses and arms</a></sub><br><b>Darth Vader Samurai (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_darth_vader_samurai</code><br>similar: darth_vader, bp_vader, jka_vader_ghost, jka_vader, b4p_vader</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_dr_eggman.gif" title="play: the model running"><img src="../img/fortnite_dr_eggman.jpg" height="130" alt="fortnite_dr_eggman"></a><br><sub><a href="../img/poses/fortnite_dr_eggman.jpg">poses and arms</a></sub><br><b>Dr. Eggman (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_dr_eggman</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_emperor_palpatine_chancellor_p.gif" title="play: the model running"><img src="../img/fortnite_emperor_palpatine_chancellor_p.jpg" height="130" alt="fortnite_emperor_palpatine_chancellor_p"></a><br><sub><a href="../img/poses/fortnite_emperor_palpatine_chancellor_p.jpg">poses and arms</a></sub><br><b>Emperor Palpatine - Chancellor Palpatine (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_emperor_palpatine_chancellor_p</code><br>similar: palpatine, emperor_palpatine</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_games_manager.gif" title="play: the model running"><img src="../img/fortnite_games_manager.jpg" height="130" alt="fortnite_games_manager"></a><br><sub><a href="../img/poses/fortnite_games_manager.jpg">poses and arms</a></sub><br><b>Games Manager (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_games_manager</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/fortnite_general_grievous.gif" title="play: the model running"><img src="../img/fortnite_general_grievous.jpg" height="130" alt="fortnite_general_grievous"></a><br><sub><a href="../img/poses/fortnite_general_grievous.jpg">poses and arms</a></sub><br><b>General Grievous (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_general_grievous</code><br>similar: grievous</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_genji.gif" title="play: the model running"><img src="../img/fortnite_genji.jpg" height="130" alt="fortnite_genji"></a><br><sub><a href="../img/poses/fortnite_genji.jpg">poses and arms</a></sub><br><b>Genji (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_genji</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_jar_jar_binks.gif" title="play: the model running"><img src="../img/fortnite_jar_jar_binks.jpg" height="130" alt="fortnite_jar_jar_binks"></a><br><sub><a href="../img/poses/fortnite_jar_jar_binks.jpg">poses and arms</a></sub><br><b>Jar Jar Binks (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_jar_jar_binks</code><br>similar: sithjarjar</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_mercy.gif" title="play: the model running"><img src="../img/fortnite_mercy.jpg" height="130" alt="fortnite_mercy"></a><br><sub><a href="../img/poses/fortnite_mercy.jpg">poses and arms</a></sub><br><b>Mercy (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_mercy</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_pickle_rick.gif" title="play: the model running"><img src="../img/fortnite_pickle_rick.jpg" height="130" alt="fortnite_pickle_rick"></a><br><sub><a href="../img/poses/fortnite_pickle_rick.jpg">poses and arms</a></sub><br><b>Pickle Rick (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_pickle_rick</code><br>fun</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/fortnite_shadow_the_hedgehog.gif" title="play: the model running"><img src="../img/fortnite_shadow_the_hedgehog.jpg" height="130" alt="fortnite_shadow_the_hedgehog"></a><br><sub><a href="../img/poses/fortnite_shadow_the_hedgehog.jpg">poses and arms</a></sub><br><b>Shadow the Hedgehog (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_shadow_the_hedgehog</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_solid_snake.gif" title="play: the model running"><img src="../img/fortnite_solid_snake.jpg" height="130" alt="fortnite_solid_snake"></a><br><sub><a href="../img/poses/fortnite_solid_snake.jpg">poses and arms</a></sub><br><b>Solid Snake (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_solid_snake</code><br>similar: solid_snake, mgs2_snake, ssnake1</sub></td>
+<td align="center" valign="bottom"><a href="../img/fortnite_sonic_the_hedgehog.gif" title="play: the model running"><img src="../img/fortnite_sonic_the_hedgehog.jpg" height="130" alt="fortnite_sonic_the_hedgehog"></a><br><sub><a href="../img/poses/fortnite_sonic_the_hedgehog.jpg">poses and arms</a></sub><br><b>Sonic the Hedgehog (Fortnite)</b><br><sub>by Epic Games (export supplied by skink52)<br><code>fortnite_sonic_the_hedgehog</code></sub></td>
 </tr>
 </table>
 

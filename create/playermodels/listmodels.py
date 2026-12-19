@@ -30,7 +30,8 @@ STOCK = {l.strip() for l in open(os.path.join(HERE, 'stock_arms.txt'), encoding=
 
 def link(it):
     """the source page: the Workshop item, or a catalog item's own url (an FBX import)"""
-    return it.get('url') or 'https://steamcommunity.com/sharedfiles/filedetails/?id=%s' % it['id']
+    if it.get('url'): return it['url']
+    return '' if str(it['id']) == '0' else 'https://steamcommunity.com/sharedfiles/filedetails/?id=%s' % it['id']   # id 0: an export with no page
 
 
 def picture(slug, previews, img_dir):
@@ -160,8 +161,9 @@ def gallery(cards, out_dir, n_models):
                 if c['fun']: tags.append('fun')
                 if c['dupes']: tags.append('similar: ' + ', '.join(c['dupes']))
                 elif c['warn']: tags.append('fit warning')
-                rows.append('<td align="center" valign="bottom">%s<br><a href="%s"><b>%s</b></a><br><sub>by %s<br><code>%s</code>%s</sub></td>' % (
-                    img, c['url'], html.escape(c['name']), html.escape(c['author']), c['slug'], ('<br>' + html.escape('; '.join(tags))) if tags else ''))
+                nm = '<a href="%s"><b>%s</b></a>' % (c['url'], html.escape(c['name'])) if c['url'] else '<b>%s</b>' % html.escape(c['name'])
+                rows.append('<td align="center" valign="bottom">%s<br>%s<br><sub>by %s<br><code>%s</code>%s</sub></td>' % (
+                    img, nm, html.escape(c['author']), c['slug'], ('<br>' + html.escape('; '.join(tags))) if tags else ''))
             rows.append('</tr>')
         return rows + ['</table>', '']
 
@@ -243,12 +245,18 @@ def gallery(cards, out_dir, n_models):
     groups = {}
     gp = os.path.join(out_dir, 'packgroups.json')
     if os.path.exists(gp): groups = json.load(open(gp, encoding='utf-8'))
+    # models with no Workshop item (id 0: game rips such as the League of Legends models, Fortnite exports) are one "pack" per game,
+    # from their title ("League of Legends - Ahri"); otherwise every id-0 model would land in one pack named after the first of them
+    src = lambda c: (c['title'].split(' - ', 1)[0].strip() if ' - ' in c['title'] else c['title'].strip())
+    pkey = lambda c: 'src-' + re.sub(r'[^a-z0-9]+', '-', src(c).lower()).strip('-') if str(c['id']) == '0' else str(c['id'])
     packs = {}
-    for c in cards: packs.setdefault(str(c['id']), []).append(c)
-    def ptitle(k): return re.sub(r'^\[[^\]]*\]\s*', '', packs[k][0]['title']).strip() or k
+    for c in cards: packs.setdefault(pkey(c), []).append(c)
+    def ptitle(k):
+        if k.startswith('src-'): return '%s: game models' % src(packs[k][0])
+        return re.sub(r'^\[[^\]]*\]\s*', '', packs[k][0]['title']).strip() or k
     LAST = ('Real people', 'Mixed', 'Original and generic', 'Unsorted')
     fr = {}
-    for k in packs: fr.setdefault(groups.get(k, 'Unsorted'), []).append(k)
+    for k in packs: fr.setdefault(groups.get(k) or (src(packs[k][0]) if k.startswith('src-') else 'Unsorted'), []).append(k)
     forder = sorted(fr, key=lambda f: (f in LAST, LAST.index(f) if f in LAST else 0, re.sub(r'^the\s+', '', f.lower())))
     fanchor = lambda f: 'f-' + (re.sub(r'[^a-z0-9]+', '-', f.lower()).strip('-') or 'x')
     secs = []
@@ -257,8 +265,9 @@ def gallery(cards, out_dir, n_models):
         units = []
         for k in ks:
             c0 = packs[k][0]
+            where_from = 'not from the Workshop: each name links to its source' if k.startswith('src-') else '<a href="%s">Workshop page</a>' % c0['url']
             info = ['<h3 id="pack-%s">%s</h3>' % (k, html.escape(ptitle(k), quote=False)), '',
-                    '%d model%s · by %s · <a href="%s">Workshop page</a>' % (len(packs[k]), '' if len(packs[k]) == 1 else 's', html.escape(c0['author']), c0['url']), '']
+                    '%d model%s · by %s · %s' % (len(packs[k]), '' if len(packs[k]) == 1 else 's', html.escape(c0['author']), where_from), '']
             cu = card_units(packs[k])
             units.append(('- <a href="#pack-%s">%s</a> (%d)' % (k, html.escape(ptitle(k), quote=False), len(packs[k])), info + cu[0])); units += cu[1:]
         extra = ['%d pack%s, %d models:' % (len(ks), '' if len(ks) == 1 else 's', n), '']
@@ -302,8 +311,9 @@ def main():
                       'dupes': it.get('possible_dupes', [])})
         pic = ('<a href="%s"><img src="%s" height="110" alt="%s"></a>' % (pic, still(pic), it['slug']) if pic.endswith('.gif') else
                '<img src="%s" height="110" alt="%s">' % (pic, it['slug'])) if pic else ''      # a still; click plays the GIF
-        rows.append('| %d | %s | `models/player/gmod/%s/%s.vmdl` | %s | [%s](%s) by %s | %s | %s | %s |' % (
-            it.get('batch', 0), pic, it['slug'], it['slug'], it.get('name', it['slug']), it['title'].replace('|', '/'), link(it), it['author'],
+        src_cell = ('[%s](%s)' % (it['title'].replace('|', '/'), link(it))) if link(it) else it['title'].replace('|', '/')
+        rows.append('| %d | %s | `models/player/gmod/%s/%s.vmdl` | %s | %s by %s | %s | %s | %s |' % (
+            it.get('batch', 0), pic, it['slug'], it['slug'], it.get('name', it['slug']), src_cell, it['author'],
             r.get('triangles', ''), status, (('**WARN** ' + warn) if warn else '') + (('; ' if warn else '') + 'stand-in/glass: ' + ', '.join(stand) if stand else '')))
     rows.sort(key=lambda r: (int(r.split('|')[1]), r.split('|')[3]))
     # MODELS.md is an index over numbered pages (MODELS1.md..), at most PAGE_BYTES each: GitHub shows only "View raw" for a 2.3 MB table
