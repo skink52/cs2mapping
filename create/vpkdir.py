@@ -5,7 +5,7 @@ iter_vpk(dir_vpk, ext, limit=None) -> yields (path, bytes) for every file ending
 """
 import struct, sys, pickle
 def read_dir(path):
-    d = open(path, 'rb').read()
+    with open(path, 'rb') as f: d = f.read()
     sig, ver, tree = struct.unpack_from('<III', d, 0)
     hdr = 28 if ver == 2 else 12
     p = hdr; end = hdr + tree; out = {}
