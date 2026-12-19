@@ -128,6 +128,15 @@ class BombSites(unittest.TestCase):
         for x, y in f.values(): self.assertTrue(0 <= x <= 1 and 0 <= y <= 1)
         self.assertAlmostEqual(f['B'][0], 0.9); self.assertAlmostEqual(f['B'][1], 0.9)   # averaged, top-left origin
 
+    def test_bomb_targets_origin_fallback(self):
+        class M:                                  # brush-less targets: origin is used; designation and targetname read via m.P
+            def by_class(s, *c): return [7, 8]
+            def children(s, e): return []
+            def type(s, e): return b''
+            def origin(s, e): return [100.0 * e, -50.0, 3.0]
+            def P(s, e, k, d=None): return {'bomb_site_designation': '1' if e == 8 else ''}.get(k, 'site_a' if e == 7 else '')
+        self.assertEqual(R.bomb_targets(M()), [('', 'site_a', (700.0, -50.0)), ('1', '', (800.0, -50.0))])
+
     def test_insets(self):
         ins = R.insets_for((-800, -700), (600, 900), -1000, 1000, 2000)
         self.assertEqual(len(ins), 4)

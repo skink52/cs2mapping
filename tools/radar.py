@@ -186,7 +186,7 @@ def bomb_targets(m):
         out.append((P(e, 'bomb_site_designation', '') if P else '', P(e, 'targetname', '') if P else '', xy))
     return out
 
-SKIP = ('materials/tools/','moondome', 'skybox', 'materials/spotlights/', 'materials/lasers/')   # beams aren't floors or walls
+SKIP = ('materials/tools/', 'moondome', 'skybox', 'materials/spotlights/', 'materials/lasers/')   # beams aren't floors or walls
 
 def cs2_vpks(c=None):
     """CS2's pak01 directories for stock textures: <root>/vpk/cs2_pak01_dir.vpk (cloud workspace), else the CS2 install
