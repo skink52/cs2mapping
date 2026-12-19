@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-19 [create] playermodels MODELS.md split the same way: an index over MODELS1-7.md (batch order, under 400 KB each); its pictures are now stills that play the GIF on click.
 - 2026-12-19 [create] playermodels galleries split into pages GitHub can render: GALLERY.md and PACKGALLERY.md are now index pages over GALLERY1-10.md and PACKGALLERY1-9.md (each under 400 KB; the 2.8-3 MB single pages showed only "View raw").
 - 2026-12-19 [create] playermodels PACKGALLERY.md: the gallery cards grouped by Workshop pack (1,912 packs, index at the top), skink52's request (GitHub markdown cannot sort). ci/check_links.py now also accepts `id=` anchors on any HTML tag.
 - 2026-12-19 [create] playermodels batch 21 (backfill): every usable model not yet taken from Workshop packs already in the library, 2,102 chosen, all compiled (two rounds; the first release freed D: for the second); reviewed on contact sheets, 13 dropped (BATCH21.md). GALLERY.md shows still pictures that link to the running GIFs (the page loaded ~1.1 GB of GIFs; now ~18 MB), skink52: some PCs ran out of memory.
