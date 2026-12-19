@@ -34,8 +34,9 @@ utility, no peeking; ladders cost their horizontal distance only; a group is one
 group is seen only through its two probe cells; the 2.5D height-grid line of sight takes the highest solid over each cell, so it
 errs toward "blocked" under overhangs, lintels and bridges (and through doorways with a wall over them).
 
-Territory (--territory; formulas from Cachia, Liapis & Yannakakis, 'Multi-Level Evolution of Shooter Levels', AIIDE 2015, measured there
-with Cube 2 deathmatch bots; the safety normalisation is adapted for two teams' arrival times, not theirs):
+Territory (--territory; formulas from Cachia, Liapis & Yannakakis, 'Multi-Level Evolution of Shooter Levels', AIIDE 2015, where they are
+geometric heuristics on the tile grid of generated Cube 2 deathmatch levels (that paper's bot runs measure fighting time and kill ratio,
+not these); the safety normalisation is adapted for two teams' arrival times, not theirs):
   safety_i = (t_other - t_own) / (t_other + t_own) per cell (1 where only team i gets there); A_i = cells with safety_i > S (0.35);
   area balance b_a = 1 - 1/(W(W-1)) sum_{i!=j} |A_i - A_j| / max(A_i, A_j)   (W = 2 teams);
   exploration E_i = cells team i fills, in its own arrival order, until it reaches the enemy spawn / walkable cells; b_e as b_a over E_i;
@@ -245,7 +246,7 @@ def territory(G, tT, tCT, safety=0.35, starts=None, W=None, group=8, scrimmage_s
     walk = ft | fc
     nw = int(walk.sum())
     out = {'level': 'simulated', 'safety_threshold': safety, 'scrimmage_s': scrimmage_s, 'walkable_cells': nw,
-           'source': 'Cachia, Liapis & Yannakakis, Multi-Level Evolution of Shooter Levels (AIIDE 2015; Cube 2 deathmatch bots); safety normalisation adapted'}
+           'source': 'Cachia, Liapis & Yannakakis, Multi-Level Evolution of Shooter Levels (AIIDE 2015; tile-grid heuristics on Cube 2 levels); safety normalisation adapted'}
     areas = []
     for own, oth, fo, fx in ((tT, tCT, ft, fc), (tCT, tT, fc, ft)):
         sf = np.full(len(own), -np.inf)

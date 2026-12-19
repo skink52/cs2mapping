@@ -26,9 +26,13 @@ Cell level (a .vmap): check_play's open walk graph, cells reached from either te
                exactly 2 neighbouring groups, dead end = exactly 1.
 
 Sources (definitions only; reimplemented, no code copied):
-  de Donato, Lanzi & Loiacono, arXiv 2605.30570 (May 2026): topology metrics for shooter levels (cycles, paths, eccentricity, betweenness,
-    free space, symmetry); their code repository returned 404 on 19 Dec 2026, licence unknown.
-  Pech et al., DiGRA 2011 (pcgworkshop.com/archive/pech2016identifying.pdf): chokepoint identification on level graphs.
+  de Donato, Lanzi & Loiacono, arXiv 2605.30570 (May 2026), 'Procedural Generation of First Person Shooter Maps using Map-Elites': loops,
+    alternative paths, average eccentricity, free space (walkable / all tiles), x / y / maxSymmetry (bot duels in Project Arena, Unity); it
+    defines no betweenness metric. Their code repository (github.com/SimoDedo/MAPElites_FPS_Maps) returned 404 on 19 and 20 Dec 2026.
+  Pech, Hingston, Masek & Lam, 'Identifying Attributes for Characterizing Game Area Types in Virtual Terrain', DiGRA 2011
+    (pcgworkshop.com/archive/pech2016identifying.pdf): graph-connectivity measures (degree, closeness, betweenness ...) and isovists as
+    features for classifying area types, choke points among them, in 70 areas of Savage: The Battle for Newerth maps. Ranking rooms by
+    betweenness alone and calling the top ones chokes is our simplification, not their classifier.
   Liapis, Yannakakis & Togelius, Sentient Sketchbook, FDG 2013: chokepoint (2 passable neighbours) and dead-end (1) tiles.
   Menger's theorem / Edmonds-Karp; Brandes 2001 (betweenness).
 
@@ -208,8 +212,10 @@ def _rooms_doors(plan):
 
 def plan_metrics(plan, spawns=None, sites=None, top=3):
     rooms, doors = _rooms_doors(plan)
-    spawns = dict(spawns or plan.get('spawns') or {k: k for k in ('t', 'ct') if k in rooms})
-    sites = dict(sites or plan.get('sites_rooms') or {k: k for k in ('a', 'b') if k in rooms})
+    def _names(v):       # only {name: room name}; gen_gameplay's 'spawns' ({2: [points]}) is not a room map and is ignored
+        return v if isinstance(v, dict) and v and all(isinstance(k, str) and isinstance(r, str) for k, r in v.items()) else None
+    spawns = dict(spawns or _names(plan.get('spawns')) or {k: k for k in ('t', 'ct') if k in rooms})
+    sites = dict(sites or _names(plan.get('sites_rooms')) or {k: k for k in ('a', 'b') if k in rooms})
     for k, r in list(spawns.items()) + list(sites.items()):
         if r not in rooms: raise ValueError('%s: no room %r' % (k, r))
     edges = []
