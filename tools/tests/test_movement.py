@@ -102,6 +102,7 @@ class NavTags(unittest.TestCase):
         self.assertEqual(seeds[1][2], (10.0, 20.0, 4.0, 10.0, 20.0, 4.0))
 
 
+@unittest.skipUnless(__import__('fgdcat').fgd_paths(), 'CS2 not installed (the map build reads its FGDs)')
 class Maps(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
