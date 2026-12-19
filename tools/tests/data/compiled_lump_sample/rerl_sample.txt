@@ -1,0 +1,76 @@
+[1/3] maps/test_map/entities/thing_10.vmdl_c
+	Resource Type: Model [Version 1] [Header Version: 12]
+	File Size: 100 bytes
+
+
+--- Resource External Refs: ---
+	Id:               Resource Name:                                  
+	0000000000000001  materials/test/stock_wall.vmat               
+	0000000000000002  materials/test/addon_floor.vmat               
+
+
+--- Data for block "RERL" ---
+ResourceExtRefList_t
+{
+	Struct m_resourceRefInfoList[2] =
+	[
+		ResourceReferenceInfo_t
+		{
+			uint64 m_nId = 0x0000000000000001
+			CResourceString m_pResourceName = "materials/test/stock_wall.vmat"
+		}
+		ResourceReferenceInfo_t
+		{
+			uint64 m_nId = 0x0000000000000002
+			CResourceString m_pResourceName = "materials/test/addon_floor.vmat"
+		}
+	]
+}
+
+[2/3] maps/test_map/world.vwrld_c
+	Resource Type: World [Version 0]
+
+
+--- Data for block "RERL" ---
+ResourceExtRefList_t
+{
+	Struct m_resourceRefInfoList[4] =
+	[
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "maps/test_map/world_visibility.vvis"
+		}
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "_bakeresourcecache/0123456789abcdef.vmesh"
+		}
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "maps/test_map/cubemaps/env_cubemap_array.vtex"
+		}
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "models/test/missing prop.vmdl"
+		}
+	]
+}
+
+[3/3] maps/test_map/entities/default_ents.vents_c
+	Resource Type: EntityLump [Version 0]
+
+
+--- Data for block "RERL" ---
+ResourceExtRefList_t
+{
+	Struct m_resourceRefInfoList[2] =
+	[
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "scripts/test_script.vjs"
+		}
+		ResourceReferenceInfo_t
+		{
+			CResourceString m_pResourceName = "models/test/missing prop.vmdl"
+		}
+	]
+}

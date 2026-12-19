@@ -103,6 +103,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 **Building and checking**
 - Compile maps from the command line one at a time, compiling textures/models/sounds/scripts first and copying the result into the game folder safely.
 - Read the build logs and fix compile errors.
+- Check a built map against its Hammer file without the game: no lost map logic, no missing models or materials, sound names that exist, and whether cubemaps were baked (`tools/compiledcheck.py`; it reads the compiled files back, it does not show how the map plays).
 - Preview the map as pictures (top-down and from each corner) without opening Hammer.
 - Test the map's scripts against a stand-in for CS2 before you load the map.
 - Keep a record of every port: what was fixed, what's still open, the Workshop link.
