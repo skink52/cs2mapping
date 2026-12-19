@@ -180,7 +180,8 @@ def stairs(mins, maxs, steps, rise='+x', mat=DEFAULT_MAT, tread_mat=None, strict
 
 def cover_class(height):
     """'full' (top at or over the standing eye, 64.09) | 'headglitch' (over 55: a standing player shoots over it, head showing)
-    | 'crouch' (45..55: hides a crouching player) | 'low' (under 45). Heights from create/movement.py (reported, not In-game verified)"""
+    | 'crouch' (45..55: hides a crouching player) | 'low' (under 45). The class edges are our choice, built on create/movement.py
+    (EYE, PASS_CROUCH; reported, not In-game verified) and the Mapper's Reference crate table (big >= 72, headglitch 56-60, small <= 44)"""
     import movement as MV
     h = float(height)
     if h >= MV.EYE: return 'full'

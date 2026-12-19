@@ -13,8 +13,8 @@ A note is a string that starts with 'problem:' (players cannot use it) or 'warni
 gen_layout.build and gen_buildings.building put their notes under out['clearance'] (their geometry is unchanged).
 primitives.stairs(..., strict=True) raises ValueError on a stair note.
 
-Numbers: create/movement.py (PASS_*, STAIR_TREAD_MIN, STANDABLE_NZ: reported by Valve's CS:GO Mapper's Reference and
-worldofleveldesign.com; CS2 assumed to match, not In-game verified). The lint itself is Unit tested (tools/tests/test_clearance.py).
+Numbers: create/movement.py (PASS_* and the 16 u tread reported by worldofleveldesign.com; STANDABLE_NZ 0.7 reported by Valve's
+CS:GO Mapper's Reference; CS2 assumed to match, not In-game verified). The lint itself is Unit tested (tools/tests/test_clearance.py).
 Written by Claude (AI); not hand-written.
 """
 import math

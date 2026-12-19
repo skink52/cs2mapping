@@ -14,14 +14,20 @@ How far each number is checked: **reported, not In-game verified** (the words of
   - Weapon speeds: community tables (tradeit.gg "CS2 weapon stats", checked by them against a community spreadsheet and Valve's update
     notes, no measuring method given; cs.money "how to move", which could not be read on 19 Dec 2026). The scoped AWP / AUG / SG 553
     and C4 numbers were not on the page that could be read: treat them as reported only.
-  - Clearance, slopes and cover (PASS_*, STAIR_TREAD_MIN, STANDABLE_NZ, MAX_WALK_DEG, COVER): reported by Valve's CS:GO Mapper's
-    Reference (Valve Developer Community: doorway 73 x 33 standing, 55 crouching; 0.7 standable normal; crate heights for cover) and
-    worldofleveldesign.com "CS:GO SDK beginner 03" (stairs, doorways). CS:GO numbers again: CS2's server.dll still carries the cvar
+  - Clearance and stairs (PASS_*, STAIR_TREAD_MIN): reported by worldofleveldesign.com "CS:GO SDK beginner 03: scale, dimension,
+    proportion" (re-read 20 Dec 2026: minimum height to pass under standing 73, crouching 55, minimum width 33, step 18, stair 16 deep
+    x 8 high; no measuring method given). Using its 16 u stair depth as the shallowest tread is our choice.
+  - Slopes and cover (STANDABLE_NZ, MAX_WALK_DEG, COVER): reported by Valve's CS:GO Mapper's Reference (Valve Developer Community:
+    slopes steeper than sv_standable_normal 0.7 are not walkable by default; crates: big >= 72, headglitch 56-60, small <= 44; the page
+    calls its numbers suggestions, not official). That page refused our fetch on 20 Dec 2026 (HTTP 403); the values were checked
+    against a search engine's extract of it, not the page itself. CS:GO numbers again: CS2's server.dll still carries the cvar
     names sv_walkable_normal, sv_standable_normal and sv_stepsize (found by us in its strings on 20 Dec 2026, 17 Dec build; their
     CS2 values were not read).
     Not In-game verified. create/clearance.py and create/autoclip.py use them.
   - Nav generator hull (NAV_*): read by us from the generation params of 7 compiled .nav files on the PC (NavGenVersion 13, Dec 2026;
-    field layout per ValveResourceFormat's NavMeshGenerationHullParams.cs, MIT). These are what CS2's nav generator was given, which is
+    field layout per ValveResourceFormat's NavMeshGenerationHullParams.cs, MIT; re-read on 20 Dec 2026 from 3 of our generated navs with
+    the same layout: radius 16, height 71, short height 35.5, climb 16, slope 50, jump down 157, MaxJumpHorizDistBase 64 = NAV_JUMP_ACROSS,
+    jump up 68). These are what CS2's nav generator was given, which is
     not the player's own movement; bot use not In-game verified.
   - Todo (In-game): measure the highest ledge a crouch-jump reaches with cl_showpos on a stepped test wall, and the run speeds with
     cl_showpos over a timed straight.
@@ -47,11 +53,11 @@ EYE = 64.093811                # eye over the feet, standing
 EYE_CROUCH = 46.076218
 CHEST = 40.0                   # a target point on the body (our choice, not a game number: between the waist and the shoulders)
 
-# ---- clearance (units); reported by the CS:GO Mapper's Reference / worldofleveldesign.com, see the docstring. Hull + 1 u of play.
+# ---- clearance (units); reported by worldofleveldesign.com (PASS_*, stairs) and the CS:GO Mapper's Reference (0.7), see the docstring. Hull + 1 u.
 PASS_STAND = 73.0              # lowest opening a standing player walks through (hull 72)
 PASS_CROUCH = 55.0             # lowest opening a crouching player gets through (crouched hull 54)
 PASS_WIDTH = 33.0              # narrowest opening a player fits through (hull 32)
-STAIR_TREAD_MIN = 16.0         # shallowest tread (run per step) that reads as a stair and keeps the step feet on it
+STAIR_TREAD_MIN = 16.0         # shallowest tread (run per step) we accept: worldofleveldesign's stair depth, used as a minimum (our choice)
 STANDABLE_NZ = 0.7             # sv_standable_normal: a floor whose normal z is under this is a slope players slide down
 MAX_WALK_DEG = math.degrees(math.acos(STANDABLE_NZ))   # 45.573 degrees: the steepest walkable slope
 FLAT_NZ = 0.98                 # our choice: an up face over this counts as flat floor (11.5 degrees); between STANDABLE_NZ and this, a ramp

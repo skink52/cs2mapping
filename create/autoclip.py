@@ -10,7 +10,8 @@
   AC.from_shapes([(name, shape)], grenade=False) -> {'shapes': [(name, shape)], 'skipped': [notes]}   by name: 'stair' -> stair_clip
         (steps and rise read from the tread faces), 'rail' / 'fence' / 'railing' / 'barrier' -> a box clip over an axis-aligned part
   primitives.stairs(..., clip=True) -> (stairs, clip);  gen_world.fence(..., clip=True) appends ('playerclip', clip)
-Clips are opt-in (new builds only; default outputs are unchanged).
+Clips are opt-in (new builds only; default outputs are unchanged). A rail clip reaches 80 u, so it also stops players jumping over
+the rail: use it only where the rail is meant as a barrier. from_shapes judges a rail by its own height, not its top over the floor.
 
 Tool materials (paths seen in CS2's VPK listings by a researcher, Dec 2026): core materials/tools/toolsplayerclip.vmat and toolsclip.vmat;
 csgo materials/tools/toolsgrenadeclip.vmat and toolsblockbullets_cs.vmat. tools/tests/test_autoclip.py checks they exist where CS2 is installed.
