@@ -91,7 +91,7 @@ the AI routing table (what the user says, which folder, what to read first) is i
 [ai-workflow.md](reference/ai-workflow.md) (working with an AI agent, [prompt cookbook](reference/ai-workflow.md#prompt-cookbook)) ·
 [engineering-notes.md](reference/engineering-notes.md) (settings, dependencies) · [ci/README.md](../ci/README.md) (the repo checks) ·
 [CHANGELOG.md](../CHANGELOG.md) (dated history) ·
-[research-backlog-2026-12-19.md](reference/research-backlog-2026-12-19.md) (web findings not built yet, the next batch)
+[research-backlog-2026-12-20.md](reference/research-backlog-2026-12-20.md) (round 2 findings not built yet, the next batch) and [research-backlog-2026-12-19.md](reference/research-backlog-2026-12-19.md) (web findings not built yet)
 
 ## For AI agents
 
