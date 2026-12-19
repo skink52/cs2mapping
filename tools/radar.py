@@ -1,6 +1,7 @@
 """Radar / minimap from the map geometry: upward-facing surfaces painted with their material (source texture tiled every 128 units,
 or a colour guessed from the material name), darker towards the bottom of the map, higher floors drawn on top, wall edges outlined,
-glass translucent, transparent outside. Writes the png + vtex (content) and resource/overviews/<map>.txt (game)."""
+glass translucent, transparent outside. Writes the png + vtex (content) and resource/overviews/<map>.txt (game).
+Stacked maps: run(split_z='auto') adds <map>_lower_radar_psd and "verticalsections" (auto_split, overview_text; Untested in game)."""
 import io
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -71,7 +72,121 @@ OVERVIEW = '''// Overview (radar) description for %(map)s: rendered from the map
 	"TSpawn_y"	"%(ty).2f"
 }
 '''
-SKIP = ('materials/tools/', 'moondome', 'skybox', 'materials/spotlights/', 'materials/lasers/')   # beams aren't floors or walls
+# Extra overview keys, written only when asked (stacked maps, bomb sites, insets). Key layout read from Valve's stock overview files
+# (de_nuke, de_vertigo; Source 2 Viewer, 20 Dec 2026); the values are ours. Whether CS2 switches images for an addon map is Untested.
+#   "bombA_x" / "bombA_y" / "bombB_x" / "bombB_y"   0..1 of the image, from the top-left corner
+#   "inset_left" / "inset_top" / "inset_right" / "inset_bottom"   0..1 of the image: empty margin around the floors
+#   "verticalsections" { "default" { "AltitudeMax" "AltitudeMin" }  "lower" { "AltitudeMax" "AltitudeMin" } }
+#   lower image: panorama/images/overheadmaps/<map>_lower_radar_psd next to <map>_radar_psd
+OVERVIEW_EXTRA_KEYS = ('bombA_x', 'bombA_y', 'bombB_x', 'bombB_y', 'inset_left', 'inset_top', 'inset_right', 'inset_bottom',
+                       'verticalsections', 'default', 'lower', 'AltitudeMax', 'AltitudeMin')
+
+def altitude_bounds(split, zmin=None, zmax=None):
+    """(split, lo, hi): lo/hi cover the whole map with room to spare (at least -10000..10000, as stock maps do)."""
+    lo = -10000 if zmin is None else min(-10000, int(np.floor(zmin)) - 1024)
+    hi = 10000 if zmax is None else max(10000, int(np.ceil(zmax)) + 1024)
+    return float(split), min(lo, int(np.floor(split)) - 1024), max(hi, int(np.ceil(split)) + 1024)
+
+def overview_text(map, px, py, scale, spawns, sites=None, split=None, insets=None):
+    """resource/overviews/<map>.txt text. spawns = (ctx, cty, tx, ty) as 0..1 of the image. sites = {'A': (x, y), 'B': (x, y)}
+    (0..1), split = altitude between the default (upper) and lower images, or (split, lo, hi), insets = (left, top, right, bottom)
+    0..1. With all three None the text is the one radar.py has always written."""
+    ctx, cty, tx, ty = spawns
+    t = OVERVIEW % dict(map=map, px=px, py=py, scale=scale, ctx=ctx, cty=cty, tx=tx, ty=ty)
+    if sites is None and split is None and insets is None: return t
+    extra = []
+    for s in ('A', 'B'):
+        if sites and s in sites:
+            extra += ['\t"bomb%s_x"\t"%.3f"' % (s, sites[s][0]), '\t"bomb%s_y"\t"%.3f"' % (s, sites[s][1])]
+    if insets is not None:
+        extra.append('')
+        extra += ['\t"inset_%s"\t"%.3f"' % (k, v) for k, v in zip(('left', 'top', 'right', 'bottom'), insets)]
+    if split is not None:
+        z, lo, hi = split if isinstance(split, (tuple, list)) else altitude_bounds(split)
+        extra += ['', '\t// stacked map: players at or above %d see %s_radar_psd, below it %s_lower_radar_psd' % (z, map, map),
+                  '\t"verticalsections"', '\t{',
+                  '\t\t"default"', '\t\t{', '\t\t\t"AltitudeMax"\t"%d"' % hi, '\t\t\t"AltitudeMin"\t"%d"' % z, '\t\t}',
+                  '\t\t"lower"', '\t\t{', '\t\t\t"AltitudeMax"\t"%d"' % z, '\t\t\t"AltitudeMin"\t"%d"' % lo, '\t\t}', '\t}']
+    head, tail = t.rsplit('}', 1)
+    return head + '\n'.join(extra) + '\n}' + tail
+
+def _xy_area(P):
+    P = np.asarray(P, np.float64)
+    return 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1)))
+
+def _cells(faces, cell):
+    out = set()
+    for P in faces:
+        x0, y0 = np.floor(P[:, :2].min(0) / cell).astype(int); x1, y1 = np.ceil(P[:, :2].max(0) / cell).astype(int)
+        out.update((i, j) for i in range(x0, max(x1, x0 + 1)) for j in range(y0, max(y1, y0 + 1)))
+    return out
+
+def auto_split(faces, bin=16.0, min_gap=64.0, min_share=0.2, cell=128.0, min_overlap=0.1, sparse=0.01):
+    """Altitude that splits a stacked map's floors into two images, or None for a single-floor map. faces: [Nx3 loops].
+    The standable floor area (XY) is histogrammed by face centroid z in `bin`-unit bins; a gap is a run of bins holding under
+    `sparse` of the area (stairs and ramps between storeys are small). The longest gap of at least `min_gap` units wins when
+    both sides hold >= `min_share` of the area and their floors overlap in XY (>= `min_overlap` of the smaller side's
+    `cell`-unit cells): floors side by side at different heights need no second image."""
+    faces = [np.asarray(P, np.float64) for P in faces if len(P) >= 3]
+    if not faces: return None
+    area = np.array([_xy_area(P) for P in faces]); cz = np.array([P[:, 2].mean() for P in faces])
+    total = area.sum()
+    if total <= 0: return None
+    z0 = cz.min(); nb = int(np.floor((cz.max() - z0) / bin)) + 1
+    if nb < 3: return None
+    hist = np.zeros(nb); np.add.at(hist, np.floor((cz - z0) / bin).astype(int), area)
+    low = hist < sparse * total
+    best = None; i = 0
+    while i < nb:
+        if not low[i]: i += 1; continue
+        j = i
+        while j < nb and low[j]: j += 1
+        gap = (j - i) * bin
+        if gap >= min_gap and (best is None or gap > best[0]):
+            z = z0 + (i + j) / 2.0 * bin
+            below = cz < z
+            share = area[below].sum() / total
+            if min_share <= share <= 1 - min_share:
+                a = _cells([P for P, b in zip(faces, below) if b], cell); b_ = _cells([P for P, b in zip(faces, below) if not b], cell)
+                if len(a & b_) >= min_overlap * min(len(a), len(b_)) and a & b_: best = (gap, float(np.round(z)))
+        i = j
+    return None if best is None else best[1]
+
+def site_letter(designation, targetname):
+    """'A' / 'B' for a func_bomb_target: bomb_site_designation 0 / 1 when set, else a targetname containing site_a / site_b."""
+    d = (designation or '').strip()
+    if d in ('0', '1'): return 'AB'[int(d)]
+    n = (targetname or '').lower().replace('bombsite', 'site')
+    for s in ('a', 'b'):
+        if 'site_' + s in n or n.endswith('site' + s): return s.upper()
+    return None
+
+def site_fracs(targets, px, py, span):
+    """{'A': (x, y), 'B': (x, y)} as 0..1 of the image from [(designation, targetname, (wx, wy))]; several targets for one letter
+    are averaged, unlabelled ones are left out."""
+    by = {}
+    for des, name, xy in targets:
+        s = site_letter(des, name)
+        if s: by.setdefault(s, []).append(xy)
+    return {s: (float(np.clip((np.mean([p[0] for p in v]) - px) / span, 0, 1)), float(np.clip((py - np.mean([p[1] for p in v])) / span, 0, 1)))
+            for s, v in sorted(by.items())}
+
+def insets_for(lo, hi, px, py, span):
+    """(left, top, right, bottom): the empty margin between the floor extent (lo, hi world corners) and the image edge, 0..1."""
+    f = lambda v: float(np.clip(v / span, 0, 1))
+    return f(lo[0] - px), f(py - hi[1]), f(px + span - hi[0]), f(lo[1] - (py - span))
+
+def bomb_targets(m):
+    """[(designation, targetname, (x, y))] for every func_bomb_target: centre of its mesh bounds, else its origin."""
+    out = []
+    for e in m.by_class('func_bomb_target'):
+        pts = [p for ch in m.children(e) if m.type(ch) == b'CMapMesh' for _, loop, _ in mesh_faces(m, ch) for p in loop]
+        xy = tuple(((np.min(pts, 0) + np.max(pts, 0)) / 2)[:2]) if pts else tuple(m.origin(e)[:2])
+        P = getattr(m, 'P', None)
+        out.append((P(e, 'bomb_site_designation', '') if P else '', P(e, 'targetname', '') if P else '', xy))
+    return out
+
+SKIP = ('materials/tools/','moondome', 'skybox', 'materials/spotlights/', 'materials/lasers/')   # beams aren't floors or walls
 
 def cs2_vpks(c=None):
     """CS2's pak01 directories for stock textures: <root>/vpk/cs2_pak01_dir.vpk (cloud workspace), else the CS2 install
@@ -158,7 +273,7 @@ def raster_z(Z, pts, zs):
         blk = Z[by0:by1, bx0:bx1]
         np.maximum(blk, np.where(ins, z, -1e9), out=blk)
 
-def run(m, c, size=1024, ss=2, pct=0.5, tex=None, extra_polys=None, slopes=False, open_water=False, keep_mats=()):   # keep_mats: material name parts whose floors are drawn even when they fail the standable test (scenery such as ba_jail_seaside's beach); they never widen the radar extent   # slopes: also paint steep ground (0.15 < n.z <= 0.6: cliffs between terrain levels) under the floors; open_water: draw water where nothing is under it (open sea), not only over a floor below the water line   # extra_polys: [(material, Nx3 loop)] drawn as floors too (radar_props.py: prop tops)   # pct: percentile trimmed off each edge of the floor extent (0 = keep every floor); tex: radartex.Textures to paint floors with their materials
+def run(m, c, size=1024, ss=2, pct=0.5, tex=None, extra_polys=None, slopes=False, open_water=False, keep_mats=(), split_z=None, sites=None, insets=None):   # split_z: None (one image), 'auto' (auto_split on the standable floors; None for one floor) or an altitude: faces with centroid z >= it go on <map>_radar_psd, the rest on <map>_lower_radar_psd, same pos/scale, plus "verticalsections" in the overview (Untested in game); sites / insets: write bombA/B (func_bomb_target centres) / inset_* keys (default: only when split)   # keep_mats: material name parts whose floors are drawn even when they fail the standable test (scenery such as ba_jail_seaside's beach); they never widen the radar extent   # slopes: also paint steep ground (0.15 < n.z <= 0.6: cliffs between terrain levels) under the floors; open_water: draw water where nothing is under it (open sea), not only over a floor below the water line   # extra_polys: [(material, Nx3 loop)] drawn as floors too (radar_props.py: prop tops)   # pct: percentile trimmed off each edge of the floor extent (0 = keep every floor); tex: radartex.Textures to paint floors with their materials
     polys = world_faces(m); water = []
     for e in m.entities():                         # solid brush entities (doors, func_brush, breakables...) count too
         if m.cls(e) == 'func_water':               # water surfaces go on as see-through floors (pools show their bottom)
@@ -237,57 +352,76 @@ def run(m, c, size=1024, ss=2, pct=0.5, tex=None, extra_polys=None, slopes=False
     S = size * ss
     def to_img(P): return [((x - px) / scale * ss, (py - y) / scale * ss) for x, y in P[:, :2]]
     zlo, zhi = np.percentile(allp[:, 2], 2), np.percentile(allp[:, 2], 98)
+    zsplit = auto_split([f[1] for f in floors]) if split_z == 'auto' else (None if split_z is None else float(split_z))
+    if split_z == 'auto': c.log.append('radar: auto split ' + ('at z %d (verticalsections default / lower)' % zsplit if zsplit is not None else 'found one floor level: one image'))
     floors = floors + forced                       # kept scenery: drawn, but after the extent is set
-    img = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    Zb = np.full((S, S), -1e9, np.float32)        # height of the top surface at each pixel (interpolated across each face), for the water line
-    for mat, P, cn in sorted(steep, key=lambda f: f[1][:, 2].mean()):   # steep ground first: the floors cover it where they overlap
-        t = float(np.clip((P[:, 2].mean() - zlo) / max(zhi - zlo, 1), 0, 1))
-        if wfaces: raster_z(Zb, to_img(P), P[:, 2])
-        if tex is None: d.polygon(to_img(P), fill=(int(60 + 100 * t), int(65 + 100 * t), int(75 + 105 * t), 255)); continue
-        paint_face(img, to_img(P), P, mat, t * 0.8, tex, px, py, scale, ss, cn)
-    for mat, P, cn in sorted(floors, key=lambda f: f[1][:, 2].mean()):
-        t = float(np.clip((P[:, 2].mean() - zlo) / max(zhi - zlo, 1), 0, 1))
-        if wfaces: raster_z(Zb, to_img(P), P[:, 2])
-        if tex is None:
-            col = (int(70 + 120 * t), int(80 + 120 * t), int(95 + 125 * t), 255)
-            d.polygon(to_img(P), fill=col); continue
-        paint_face(img, to_img(P), P, mat, t, tex, px, py, scale, ss, cn)
-    wstat = []
-    if wfaces:
-        Z = Zb
-        for mat, P, _ in sorted(wfaces, key=lambda f: f[1][:, 2].mean()):
-            wz = float(P[:, 2].max())
-            area = Image.new('L', (S, S), 0); ImageDraw.Draw(area).polygon(to_img(P), fill=255)
-            inside = np.asarray(area) > 0
-            vis = inside & (Z <= wz + 2) & ((Z > -1e8) | open_water)    # a floor under it (or open sea), nothing standing above the water line
-            wstat.append('%s z%d %d%%' % (mat.split('/')[-1].replace('.vmat', ''), wz, 100 * vis.sum() / max(inside.sum(), 1)))
-            if not vis.any(): continue
-            ys, xs = np.nonzero(vis); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-            t = float(np.clip((wz - zlo) / max(zhi - zlo, 1), 0, 1))
-            tile, _ = (tex.get(mat, 4) if tex is not None else (np.array([[[40, 90, 130]]], np.uint8), False))
-            col = np.clip(tile.reshape(-1, 3).mean(0) * (0.55 + 0.5 * t), 0, 255).astype(np.uint8)
-            patch = Image.new('RGBA', (int(x1 - x0), int(y1 - y0)), tuple(int(v) for v in col) + (255,))
-            mask = Image.fromarray((vis[y0:y1, x0:x1] * 190).astype(np.uint8), 'L')
-            img.paste(patch, (int(x0), int(y0)), mask)
-    edge = Image.new('RGBA', (S, S), (0, 0, 0, 0)); de = ImageDraw.Draw(edge)
-    for P in walls:
-        if P[:, 2].max() - P[:, 2].min() < 40: continue        # skip low lips and steps
-        pts = to_img(P)
-        de.line(pts + [pts[0]], fill=(20, 22, 28, 255), width=max(1, ss))
-    img = Image.alpha_composite(img, edge).resize((size, size), Image.LANCZOS)
-    b = io.BytesIO(); img.save(b, 'PNG')
-    c.write('panorama/images/overheadmaps/%s_radar_psd.png' % c.addon, b.getvalue())
-    c.write('panorama/images/overheadmaps/%s_radar_psd.vtex' % c.addon, VTEX.replace('"int" "1024"', '"int" "%d"' % max(1024, size)) % dict(map=c.addon))
+    def render(floors, steep, walls, wfaces):
+        img = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+        Zb = np.full((S, S), -1e9, np.float32)        # height of the top surface at each pixel (interpolated across each face), for the water line
+        for mat, P, cn in sorted(steep, key=lambda f: f[1][:, 2].mean()):   # steep ground first: the floors cover it where they overlap
+            t = float(np.clip((P[:, 2].mean() - zlo) / max(zhi - zlo, 1), 0, 1))
+            if wfaces: raster_z(Zb, to_img(P), P[:, 2])
+            if tex is None: d.polygon(to_img(P), fill=(int(60 + 100 * t), int(65 + 100 * t), int(75 + 105 * t), 255)); continue
+            paint_face(img, to_img(P), P, mat, t * 0.8, tex, px, py, scale, ss, cn)
+        for mat, P, cn in sorted(floors, key=lambda f: f[1][:, 2].mean()):
+            t = float(np.clip((P[:, 2].mean() - zlo) / max(zhi - zlo, 1), 0, 1))
+            if wfaces: raster_z(Zb, to_img(P), P[:, 2])
+            if tex is None:
+                col = (int(70 + 120 * t), int(80 + 120 * t), int(95 + 125 * t), 255)
+                d.polygon(to_img(P), fill=col); continue
+            paint_face(img, to_img(P), P, mat, t, tex, px, py, scale, ss, cn)
+        wstat = []
+        if wfaces:
+            Z = Zb
+            for mat, P, _ in sorted(wfaces, key=lambda f: f[1][:, 2].mean()):
+                wz = float(P[:, 2].max())
+                area = Image.new('L', (S, S), 0); ImageDraw.Draw(area).polygon(to_img(P), fill=255)
+                inside = np.asarray(area) > 0
+                vis = inside & (Z <= wz + 2) & ((Z > -1e8) | open_water)    # a floor under it (or open sea), nothing standing above the water line
+                wstat.append('%s z%d %d%%' % (mat.split('/')[-1].replace('.vmat', ''), wz, 100 * vis.sum() / max(inside.sum(), 1)))
+                if not vis.any(): continue
+                ys, xs = np.nonzero(vis); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+                t = float(np.clip((wz - zlo) / max(zhi - zlo, 1), 0, 1))
+                tile, _ = (tex.get(mat, 4) if tex is not None else (np.array([[[40, 90, 130]]], np.uint8), False))
+                col = np.clip(tile.reshape(-1, 3).mean(0) * (0.55 + 0.5 * t), 0, 255).astype(np.uint8)
+                patch = Image.new('RGBA', (int(x1 - x0), int(y1 - y0)), tuple(int(v) for v in col) + (255,))
+                mask = Image.fromarray((vis[y0:y1, x0:x1] * 190).astype(np.uint8), 'L')
+                img.paste(patch, (int(x0), int(y0)), mask)
+        edge = Image.new('RGBA', (S, S), (0, 0, 0, 0)); de = ImageDraw.Draw(edge)
+        for P in walls:
+            if P[:, 2].max() - P[:, 2].min() < 40: continue        # skip low lips and steps
+            pts = to_img(P)
+            de.line(pts + [pts[0]], fill=(20, 22, 28, 255), width=max(1, ss))
+        return Image.alpha_composite(img, edge).resize((size, size), Image.LANCZOS), wstat
+    def write_image(name, img):
+        b = io.BytesIO(); img.save(b, 'PNG')
+        c.write('panorama/images/overheadmaps/%s_radar_psd.png' % name, b.getvalue())
+        c.write('panorama/images/overheadmaps/%s_radar_psd.vtex' % name, VTEX.replace('"int" "1024"', '"int" "%d"' % max(1024, size)) % dict(map=name))
+    if zsplit is None:
+        img, wstat = render(floors, steep, walls, wfaces)
+        write_image(c.addon, img)
+    else:                                          # face centroid at or above the split: default (upper) image; below: lower image
+        up = lambda P: P[:, 2].mean() >= zsplit
+        img, wstat = render([f for f in floors if up(f[1])], [f for f in steep if up(f[1])], [P for P in walls if up(P)], [f for f in wfaces if up(f[1])])
+        write_image(c.addon, img)
+        img, ws2 = render([f for f in floors if not up(f[1])], [f for f in steep if not up(f[1])], [P for P in walls if not up(P)], [f for f in wfaces if not up(f[1])])
+        write_image(c.addon + '_lower', img); wstat += ws2
     def frac(cls):
         es = m.by_class(cls)
         if not es: return 0.5, 0.5
         o = np.mean([m.origin(e)[:2] for e in es], axis=0)
         return float(np.clip((o[0] - px) / span, 0, 1)), float(np.clip((py - o[1]) / span, 0, 1))
     ctx, cty = frac('info_player_counterterrorist'); tx, ty = frac('info_player_terrorist')
-    c.game_files['resource/overviews/%s.txt' % c.addon] = (OVERVIEW % dict(map=c.addon, px=px, py=py, scale=scale, ctx=ctx, cty=cty, tx=tx, ty=ty)).encode()
+    if sites is None: sites = zsplit is not None
+    if insets is None: insets = zsplit is not None
+    st = (site_fracs(bomb_targets(m), px, py, span) or None) if sites else None
+    ins = insets_for(lo, hi, px, py, span) if insets else None
+    spl = altitude_bounds(zsplit, allp[:, 2].min(), allp[:, 2].max()) if zsplit is not None else None
+    c.game_files['resource/overviews/%s.txt' % c.addon] = overview_text(c.addon, px, py, scale, (ctx, cty, tx, ty), st, spl, ins).encode()
     if wstat: c.log.append('radar water (share of each water face drawn): ' + ', '.join(wstat))
-    c.log.append('radar: rendered from geometry (%d floor faces shaded by height, ' % len(floors) + ('%d steep faces under them, ' % len(steep) if slopes else '') + 'walls outlined) -> panorama/images/overheadmaps/%s_radar_psd.png + game resource/overviews/%s.txt (pos %d %d, scale %.2f)'
-                 % (c.addon, c.addon, px, py, scale))
+    lower = ' + %s_lower_radar_psd.png (split z %d)' % (c.addon, zsplit) if zsplit is not None else ''
+    c.log.append('radar: rendered from geometry (%d floor faces shaded by height, ' % len(floors) + ('%d steep faces under them, ' % len(steep) if slopes else '') + 'walls outlined) -> panorama/images/overheadmaps/%s_radar_psd.png%s + game resource/overviews/%s.txt (pos %d %d, scale %.2f)'
+                 % (c.addon, lower, c.addon, px, py, scale))
 
 def paint_face(img, pts, P, mat, t, tex, px, py, scale, ss, corners=None):
     """Fill one floor polygon with its material, darkened towards the bottom of the map (0.55..1.05 by height).
