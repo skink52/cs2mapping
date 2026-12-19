@@ -18,7 +18,8 @@ For each mover matched by --movers (fnmatch on targetname, case-insensitive):
   OnMapSpawn/OnMultiNewRound -> SetParent), the fallback for movers whose parented func_brush won't render/Enable
   (docs/reference/cs2-gotchas.md: func_rotating, ttt_minecraft's doors).
 
-Status: compiled only (ba_jail_seaside's hole-in-the-wall, 5 Dec 2026); not yet checked in game.
+Status: DOES NOT WORK (skink52, in game 19 Dec 2026, ba_jail_seaside's hole-in-the-wall). Kept for the record; use scriptmover.py
+(the script moves the wall and does the collision) instead.
 
   python moversolid.py <map.vmap> <out.vmap> --movers "movingwall_wall*" [--draw brush|mover] [--suffix _solid]
                        [--onpass-kill movingwall_path2] [--runtime-parent] [--dry-run]
