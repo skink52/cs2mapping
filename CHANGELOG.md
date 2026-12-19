@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-19 [create] playermodels galleries split into pages GitHub can render: GALLERY.md and PACKGALLERY.md are now index pages over GALLERY1-10.md and PACKGALLERY1-9.md (each under 400 KB; the 2.8-3 MB single pages showed only "View raw").
 - 2026-12-19 [create] playermodels PACKGALLERY.md: the gallery cards grouped by Workshop pack (1,912 packs, index at the top), skink52's request (GitHub markdown cannot sort). ci/check_links.py now also accepts `id=` anchors on any HTML tag.
 - 2026-12-19 [create] playermodels batch 21 (backfill): every usable model not yet taken from Workshop packs already in the library, 2,102 chosen, all compiled (two rounds; the first release freed D: for the second); reviewed on contact sheets, 13 dropped (BATCH21.md). GALLERY.md shows still pictures that link to the running GIFs (the page loaded ~1.1 GB of GIFs; now ~18 MB), skink52: some PCs ran out of memory.
 - 2026-12-18 [create] ClothCrashGuard TESTING.md: open questions tested (guard off, each block closed by a control crash on the same client): model changes on players who never died (zombie infection) 60 cycles clean; changes 0.5 s / 2 s after a respawn clean; prop_ragdoll re-skins clean; reverse sequence redone clean. A stale-client mistake (client started before the model copy) found and those runs redone; the rule is documented.
