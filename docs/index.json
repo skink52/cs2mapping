@@ -120,7 +120,7 @@
   {"path": "docs/creation/templates/WORKSHOP_COMPLIANCE.md", "title": "<Game>: Workshop / IP compliance", "kb": 1},
   {"path": "docs/creation/vmapmerge.md", "title": "vmapmerge: keep Hammer edits when a generator writes a new map", "kb": 12},
   {"path": "docs/creation/workshop.md", "title": "Publishing to the Steam Workshop", "kb": 5},
-  {"path": "docs/handoffs/monsoon-shared-files-2026-12-19.md", "title": "Monsoon: shared-file updates and new tools from 19 Dec 2026", "kb": 4},
+  {"path": "docs/handoffs/monsoon-shared-files-2026-12-19.md", "title": "Monsoon: shared-file updates and new tools from 19 Dec 2026", "kb": 5},
   {"path": "docs/porting/borrowed-2026-11.md", "title": "Ideas taken from CS2-Porter and Hammer5Tools (Nov 2026)", "kb": 8},
   {"path": "docs/porting/conventions.md", "title": "House rules for ports", "kb": 10},
   {"path": "docs/porting/manual-workflow.md", "title": "The manual workflow (before the pipeline)", "kb": 3},
