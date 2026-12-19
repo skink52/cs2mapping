@@ -55,13 +55,13 @@ Nitschke ([source](https://github.com/JanEricNitschke/cs2_meeting_points), MIT; 
    group is one patch of floor on one level (cs2_meeting_points uses 5 x 5 to 10 x 10 tiles).
 4. **Sight.** Each group has two probe cells per team: the first cell that team reaches there and the cell nearest the group's middle.
    When a probe is reached it is tested with check_play's 2.5D line of sight, eye (64.09 u over the floor) to chest (40 u), both ways,
-   against the probes the enemy has reached in every group that is not yet spotted. A clear line is a first-contact pair and both
-   groups become spotted.
+   against the probes the enemy has reached; a pair is skipped only when both groups are already spotted (cs2-nav's rule). A clear
+   line is a contact pair and both groups become spotted.
 5. **Spottedness travels.** A cell whose previous step on its shortest path lies in a group spotted for its team marks its own group
-   spotted: a player who was seen and kept running is still seen. A spotted group only makes new contacts with unspotted enemy groups.
+   spotted: a player who was seen and kept running is still seen.
 
-cs2_meeting_points tests every tile against every enemy tile; testing two probes per group is our cheaper stand-in, and the batch rule
-for ties is ours.
+cs2-nav tests each newly reached nav area against every enemy area already reached (from a precomputed visibility table) and orders
+both fronts by walking distance; testing two probes per group, ordering by time at per-team speeds, and the batch rule for ties are ours.
 
 ## Limits
 

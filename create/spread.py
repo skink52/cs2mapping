@@ -16,8 +16,8 @@ github.com/JanEricNitschke/cs2_meeting_points, MIT, and its write-up at janericn
   3. cells grouped about 8 x 8 (--group), each block split by floor layer (a new group where heights jump more than a standing jump).
   4. each group has two probe cells per team: the first cell the team reaches there and the cell nearest the group's middle. When a
      team reaches a probe it is tested with check_play's line of sight (eye 64.09 u over the floor to chest 40 u, both ways) against
-     the probes the enemy has reached in every group not yet spotted. Each clear line is a first-contact pair {t_s, t_cell, ct_cell,
-     dist} and both groups become spotted. Cells reached at the same time are one batch (both teams' probes tested before any group
+     the probes the enemy has reached (a pair is skipped only when both groups are already spotted, as in cs2-nav). Each clear
+     line is a first-contact pair {t_s, t_cell, ct_cell, dist} and both groups become spotted. Cells reached at the same time are one batch (both teams' probes tested before any group
      of the batch counts as spotted), so a mirrored layout gives mirrored contacts; within a batch T is listed first.
   5. spottedness spreads along paths: a cell whose previous step on its shortest path lies in a group spotted for its team marks its own
      group spotted too (a player who was seen and kept running).
@@ -146,7 +146,8 @@ def simulate(ctx, starts, speeds=(215.0, 225.0), group=8, audible=None, state='o
         tested = set()
         for team, g, n in new:
             enemy = 1 - team
-            cand = [(eg, en) for eg in sorted(probes[enemy]) if not before[enemy][eg] for en in probes[enemy][eg]
+            mine = before[team][g]           # cs2-nav's rule: skip a pair only when both groups are already spotted
+            cand = [(eg, en) for eg in sorted(probes[enemy]) if not (mine and before[enemy][eg]) for en in probes[enemy][eg]
                     if ((n, en) if team == T else (en, n)) not in tested]
             if not cand: continue
             for _, en in cand: tested.add((n, en) if team == T else (en, n))

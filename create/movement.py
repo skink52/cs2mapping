@@ -26,7 +26,7 @@ LADDER_SCALE = 0.78            # sv_ladder_scale_speed
 GRAVITY = 800.0                # sv_gravity
 JUMP_HEIGHT = 55.83            # highest ledge a standing jump gets onto
 CROUCH_JUMP_HEIGHT = 66.02     # jump then crouch in the air (cs2-nav: 55.83 + 10.19)
-STEP = 18.0                    # sv_stepsize: walked up without a jump
+STEP = 18.0                    # sv_stepsize default: walked up without a jump (not in cs2-nav; the repo's tools already used 18)
 FOOTSTEP_RANGE = 1100.0        # cs2-nav's audibility range for running footsteps
 
 # ---- player hull; reported by cs2-nav, credited there to Valve's CS:GO Mapper's Reference
