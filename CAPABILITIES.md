@@ -182,6 +182,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - [What breaks in CS2 and how it was fixed](docs/reference/cs2-gotchas.md) — a long list of real problems from these projects.
 - [Scripting notes](docs/reference/cs_script-notes.md) — how map logic is done in CS2's JavaScript.
 - [Working with Claude](docs/reference/ai-workflow.md) — how the work is split, the house rules, and the practical limits.
+- [What CS:GO had that CS2's game files no longer name](docs/reference/engine-diff-csgo-cs2.md) — entity classes, inputs and settings compared straight from both games' program files, checked against Hammer's entity list (a text scan: it shows what the files name, not what works).
 - [Outside tools](docs/reference/external-tools.md) — the non-Valve and Valve tools used alongside this repo, and their traps.
 
 ## Keeping your work safe

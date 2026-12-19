@@ -77,6 +77,7 @@ person still has to look. Today:
 | `tools/stage_c.py` | `<root>/out/<addon>_result.json`: files written, CS:GO files still needed |
 | `tools/rcompile.py`, `tools/mapsanity.py` | JSON on stdout with `--json` (see [tools/README.md](../../tools/README.md)) |
 | `tools/compiledcheck.py --json FILE` | `{map, vpk, s2v_version, level: "Compiled (output checked)", manual_check_required: true, sections: {entities, io, refs, cubemaps, sounds}}`; exit 1 when I/O was lost or a reference is unresolved, 2 when it could not run |
+| `tools/dlldiff.py diff` | `<out>/dlldiff.json`: `{method: "string scan", level: "untested", manual_check_required: true, dlls, builds, diff, ...}`; a string in a game DLL is evidence a name exists, never that it works ([engine-diff-csgo-cs2.md](engine-diff-csgo-cs2.md)) |
 
 A report from an automated check carries `"level"` (one of the names above, lower case) and `"manual_check_required": true` whenever
 its level is below In-game verified. `stage_c.py`, `rcompile.py` and `mapsanity.py --json` do: stage C and mapsanity say `untested`
