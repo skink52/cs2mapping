@@ -57,7 +57,7 @@ when a map is built.
 - **Windows only for the pipeline.** Stage B and D run Valve's Windows tools; autoport and the batch files assume Windows paths.
   The Python tools that only read and write files also run on Linux (the cloud route), but that route is not covered by CI beyond the
   informational Linux job.
-- **Node 22.15+** for anything that reads zstd-compressed CS2 files (`create/s2`, `create/anim`, `tools/vmatc.py`); CI uses Node 22.
+- **Node 22.15+** for anything that reads zstd-compressed CS2 files in `create/s2/*.mjs` and `create/anim`; CI uses Node 22. The Python readers (`create/s2/kv3bin.py`, `tools/vmatc.py`) need Node only for zstd files, and only when Python has no zstd of its own (3.14+ or libzstd).
 - **Python**: the tools are run with 3.13. `tools/weapons/material.py` needs 3.12 or newer. No older version has been tested.
 - **TypeScript 6 or newer** for the projects' `tsconfig.json` files (they set `ignoreDeprecations: "6.0"`).
 - **In-game check**: `autoport/ingame_check.py`'s console connection has been used on the real game; its map loading, screenshots and

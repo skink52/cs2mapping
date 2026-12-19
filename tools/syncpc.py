@@ -32,7 +32,8 @@ RULES = [('tools/', 'tools/', 'workspace'),
          ('autoport/', 'autoport/', 'workspace'),
          ('docs/porting/pipeline.md', 'cs2_port_pipeline.md', 'workspace'),
          ('data/stock_prop_facts.jsonl', 'data/stock_prop_facts.jsonl', 'workspace'),
-         ('data/stock_prop_facts.LICENSE', 'data/stock_prop_facts.LICENSE', 'workspace')] + \
+         ('data/stock_prop_facts.LICENSE', 'data/stock_prop_facts.LICENSE', 'workspace'),
+         ('create/s2/kv3bin.py', 'tools/kv3bin.py', 'workspace')] + \
         [('scripts/' + f, f, 'workspace') for f in SCRIPTS_TO_WORKSPACE] + \
         [('scripts/post_import_cleanup.py', 'game/csgo/import_scripts/post_import_cleanup.py', 'cs2_root'),
          ('scripts/vmap_refs.py', 'game/csgo/import_scripts/vmap_refs.py', 'cs2_root')]
