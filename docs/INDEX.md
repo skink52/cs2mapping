@@ -75,6 +75,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/creation/workshop.md](creation/workshop.md) | Publishing to the Workshop, licence files |
 | [docs/creation/vmapmerge.md](creation/vmapmerge.md) | Merging a regenerated map with Hammer edits (`tools/vmapmerge.py`, 3-way by node GUID) |
 | [docs/creation/competitive-analysis.md](creation/competitive-analysis.md) | Movement numbers, crouch-jump reach and first-contact timing (`create/movement.py`, `create/spread.py`) |
+| [create/README.md, Maps](../create/README.md#maps-vmap) (`clearance.py`, `autoclip.py`) | Player clearance lint (stairs, slopes, doors, ceilings), auto player clip over stairs and rails, cover-height blocks |
 
 ## Projects
 

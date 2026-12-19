@@ -6,6 +6,7 @@
   row(part, start, end, gap=8, normal=..., facing=...) -> placements    as many as fit between start and end, evenly spaced
   stack(part, at, count=2, facing=...)       -> placements    one on top of the other (crates)
   measure(models) -> {model: bounds}          via tools/visualcheck.ModelBounds (Node + create/s2/bounds_batch.mjs), to add parts to a kit
+  measure(models, cover=True) -> {model: {'bounds', 'cover_class'}};  cover_class(part) -> full | headglitch | crouch | low (by height)
   props(placements, group)                    prop_static entities in the vmaplib map
 Part fields: key, model, category, mount (floor | wall | ceiling), front (+x | -x | +y | -y: the model's front axis), bounds, tags.
 
@@ -99,13 +100,21 @@ def stack(p, at, count=2, facing=(1, 0, 0), jitter=0.0):
             for k in range(count)]
 
 
-def measure(models):
+def cover_class(p):
+    """primitives.cover_class of a part's (or a bounds pair's) height: full | headglitch | crouch | low"""
+    b = p['bounds'] if isinstance(p, dict) else p
+    return P.cover_class(b[1][2] - b[0][2])
+
+
+def measure(models, cover=False):
+    """{model: bounds}; cover=True: {model: {'bounds', 'cover_class'}} (cover_class None when the bounds could not be read)"""
     import sys
     tools = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools')
     if tools not in sys.path: sys.path.append(tools)
     import visualcheck
     mb = visualcheck.ModelBounds()
     out = mb.get_many(list(models)); mb.save()
+    if cover: return {m: {'bounds': b, 'cover_class': cover_class(b) if b else None} for m, b in out.items()}
     return out
 
 

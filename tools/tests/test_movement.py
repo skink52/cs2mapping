@@ -74,6 +74,18 @@ class Constants(unittest.TestCase):
         self.assertEqual((CP.STEP, CP.JUMP, CP.CROUCH_JUMP), (18.0, 55.83, 66.02))
         self.assertEqual((R.JUMP, R.CROUCH_JUMP, R.STEP), (55.83, 66.02, 18.5))     # reach.py keeps 0.5 u slack on the step
 
+    def test_clearance_cover_nav(self):
+        self.assertEqual((MV.PASS_STAND, MV.PASS_CROUCH, MV.PASS_WIDTH, MV.STAIR_TREAD_MIN), (73.0, 55.0, 33.0, 16.0))
+        self.assertEqual((MV.PASS_STAND, MV.PASS_CROUCH, MV.PASS_WIDTH), (MV.PLAYER_HEIGHT + 1, MV.PLAYER_CROUCH_HEIGHT + 1, MV.PLAYER_WIDTH + 1))
+        self.assertAlmostEqual(MV.MAX_WALK_DEG, math.degrees(math.acos(0.7))); self.assertAlmostEqual(MV.MAX_WALK_DEG, 45.573, places=3)
+        self.assertEqual(MV.COVER['full'], MV.PLAYER_HEIGHT)
+        lo, hi = MV.COVER['headglitch']
+        self.assertTrue(MV.PLAYER_CROUCH_HEIGHT < lo < hi < MV.EYE)
+        self.assertTrue(MV.COVER['low'] < MV.EYE_CROUCH)
+        self.assertEqual((MV.NAV_RADIUS * 2, MV.NAV_HEIGHT, MV.NAV_CROUCH_HEIGHT, MV.NAV_CLIMB), (32.0, 71.0, 35.5, 16.0))
+        self.assertEqual((MV.NAV_MAX_SLOPE_DEG, MV.NAV_JUMP_UP, MV.NAV_JUMP_DOWN, MV.NAV_JUMP_ACROSS), (50.0, 68.0, 157.0, 64.0))
+        self.assertTrue(MV.NAV_CLIMB <= MV.STEP and MV.NAV_JUMP_UP > MV.CROUCH_JUMP_HEIGHT)
+
 
 class Timing(unittest.TestCase):
     def test_team_speeds(self):

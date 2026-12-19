@@ -2,7 +2,8 @@
 with parapets or gable roofs, rows of varied houses along a street line, and cheap closed "district" blocks for the far parts of big maps.
 
   b = building((x0, y0, x1, y1), floors=2, style='plaster', front='-y', windows=3, door=True, roof='flat' | 'gable', seed=1)
-      -> {'shapes': [(name, shape)], 'door': [x, y, z] (outside the door), 'top': z}
+      -> {'shapes': [(name, shape)], 'door': [x, y, z] (outside the door), 'top': z, 'clearance': [notes]}
+         (create/clearance.py: the door against 33 x 73 / 55, each storey's clear height)
   row = street_front(start_xy, end_xy, depth=384, side='left', min_width=256, max_width=448, floors=(2, 4), styles=None, seed=1)
   blocks = district((x0, y0, x1, y1), block=512, street=192, floors=(2, 6), seed=1)   closed boxes, no interiors (backdrops)
   write(result, group)  -> CMapMesh nodes (vmaplib map open)
@@ -99,7 +100,11 @@ def building(fp, floors=2, floor_h=128.0, wall=12.0, style='plaster', front='-y'
         top = H + rise
     else:
         raise ValueError('roof: flat or gable')
-    return {'shapes': shapes, 'door': door_at, 'top': top, 'footprint': [x0, y0, x1, y1]}
+    import clearance
+    notes = clearance.check_openings([{'name': 'front', 'width': door_size[0], 'height': door_size[1]}]) if door else []
+    clear = {'floor%d' % f: floor_h - (8.0 if interior_floors and f < floors - 1 else 0.0) for f in range(floors)}
+    notes += clearance.check_ceilings(clear)
+    return {'shapes': shapes, 'door': door_at, 'top': top, 'footprint': [x0, y0, x1, y1], 'clearance': notes}
 
 
 def street_front(start, end, depth=384.0, side='left', min_width=256.0, max_width=448.0, floors=(2, 4), styles=None, seed=1, **kw):
