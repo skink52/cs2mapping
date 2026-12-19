@@ -544,7 +544,7 @@ class EditKeeper:
     """Run the generator as: gen.py <user's latest vmap> <out> <addon> <previous generated vmap (what the user was given)>.
     Create the keeper right after open_map(), before writing anything. Generated units (top-level nodes of `group`, or nodes the
     user grouped, with their child nodes) are compared by element GUID first (give generated nodes key= so their GUIDs are stable
-    from run to run; Hammer keeps map-node GUIDs on save):
+    from run to run; Hammer keeps map-node GUIDs on save, as reported by Hammer5Tools; not yet Hammer verified here):
       1. GUID in the previous output and in the user's map, same digest(): untouched; finish() replaces it with the new copy;
       2. same GUID, different digest: a user edit (keys, I/O, texture axes, vertices, position, anything): re-tagged user_group, kept;
       3. GUID in the previous output but not in the user's map: a user deletion; it stays deleted;
@@ -552,8 +552,8 @@ class EditKeeper:
       a unit of `group` in the user's map with a GUID the previous output lacks (a copy-paste) is kept as user_group too.
       4. When no GUID is shared at all (a map generated before keys, then Save As; or another prev file), the old rule applies:
          entities match by class+model, origin < 0.75 u, angles < 1 deg; meshes by material + bbox + vertex count.
-    Every replaced/deleted original goes into edits_json (its 'guid:<hex>' and obj_sig()) and the generator's copy is skipped from
-    then on (filter_new, by GUID or signature). In finish(), a user copy within 12 u / 8 deg of something the generator now makes
+    Every replaced/deleted original goes into edits_json (its 'guid:<hex>', and 'gsig:' + obj_sig() for unkeyed nodes; signature
+    mode records the plain obj_sig()) and the generator's copy is skipped from then on (filter_new, by GUID or signature). In finish(), a user copy within 12 u / 8 deg of something the generator now makes
     itself is dropped (edit adopted). Keep each delivered output (gen_1.vmap, gen_2.vmap...) for the next run's prev argument.
     GUID matching, digests and nested groups: Hammer5Tools VmapMerger (MIT, dertwist), reimplemented here."""
 
@@ -580,10 +580,11 @@ class EditKeeper:
             edits_json or '(not saved)'))
 
     def _forget(self, g):
-        """never generate g again"""
+        """never generate g again: by GUID, and by signature for unkeyed nodes only ('gsig:' entries, see filter_new). A plain
+        signature would also drop every other keyed node that shares it (all nav_seed() entities sit at the origin)."""
         self.skip.add(_gid(g))
         sig = obj_sig(g)
-        if sig: self.skip.add(sig)
+        if sig: self.skip.add('gsig:' + sig)
 
     def _by_guid(self, world, prev, mine, parent, everyone):
         s = self.stats; s['mode'] = 'guid'
@@ -632,8 +633,15 @@ class EditKeeper:
         self.skip |= {obj_sig(g) for g in gone}
 
     def filter_new(self, new):
+        """drop new nodes the user replaced or deleted. A keyed node (stable GUID) goes by its GUID and by signatures from
+        pre-GUID runs; an unkeyed one (random GUID) by signature, including those recorded in GUID mode ('gsig:')."""
         if not self.skip: return list(new)
-        return [c for c in new if _gid(c) not in self.skip and obj_sig(c) not in self.skip]
+        keyed = {id(e) for e in vmaplib.keys_used.values()}
+        def gone(c):
+            if _gid(c) in self.skip: return True
+            sig = obj_sig(c)
+            return sig is not None and (sig in self.skip or (id(c) not in keyed and 'gsig:' + sig in self.skip))
+        return [c for c in new if not gone(c)]
 
     def adopt(self, kept, new):
         """drop user copies the generator now reproduces itself (top-level user_group entities)"""

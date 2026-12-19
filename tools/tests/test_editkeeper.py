@@ -183,6 +183,26 @@ class EditKeeperTests(unittest.TestCase):
         self.assertEqual([G.props_of(c).get('rendercolor') for c in grp[0].get('children')], ['255 0 0'])
         self.assertEqual(len(by_cls(d2, 'visibility_hint')), 1)
 
+    def test_delete_one_of_same_signature(self):
+        """two keyed nav seeds share one obj_sig (func_nav_markup at the origin): deleting one must not drop the other
+        (review fix 19 Dec 2026: GUID-mode signatures are 'gsig:' entries, applied to unkeyed nodes only)"""
+        def gen(src, out, prev=None):
+            def build():
+                d = G.open_map(src, self.tmp)
+                K = G.EditKeeper(d, prev, GROUP, edits_json=self.p('e.json')) if prev else None
+                G.nav_seed((0, 0, 0, 64, 64, 8), group=GROUP, key='seed_a')
+                G.nav_seed((512, 0, 0, 576, 64, 8), group=GROUP, key='seed_b')
+                G.finish(d, out, group=GROUP, keeper=K)
+            return quiet(build)
+        gen(TEMPLATE, self.p('gen_1.vmap'))
+        d = dmx.DMX.load(self.p('gen_1.vmap')); kids = G.world_of(d).attr('children')
+        a = [c for c in by_cls(d, 'func_nav_markup') if c.guid == vmaplib.stable_id(GROUP, 'seed_a')[0]]
+        self.assertEqual(len(a), 1)
+        kids[2] = [c for c in kids[2] if c is not a[0]]; d.elements = [d.root]; d.save(self.p('user_1.vmap'))
+        gen(self.p('user_1.vmap'), self.p('gen_2.vmap'), prev=self.p('gen_1.vmap'))
+        left = by_cls(dmx.DMX.load(self.p('gen_2.vmap')), 'func_nav_markup')
+        self.assertEqual([c.guid for c in left], [vmaplib.stable_id(GROUP, 'seed_b')[0]])
+
     def test_unkeyed_maps(self):
         """maps generated before keys: GUIDs Hammer kept still work (digest), and a Save As (all GUIDs new) falls back to obj_sig"""
         generate(TEMPLATE, self.p('gen_1.vmap'), keys=False)
