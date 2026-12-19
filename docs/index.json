@@ -147,7 +147,7 @@
   {"path": "legacy/README.md", "title": "legacy: helpers from the early (manual) ports", "kb": 1},
   {"path": "ports/README.md", "title": "Ports", "kb": 10},
   {"path": "scripts/README.md", "title": "scripts: what runs on the Windows PC", "kb": 5},
-  {"path": "tools/README.md", "title": "tools: index of the cs2port pipeline files", "kb": 50, "big": true, "sections": ["Entry points", "Passes", "Libraries", "Data files", "weapons/: the custom weapon builder"]},
+  {"path": "tools/README.md", "title": "tools: index of the cs2port pipeline files", "kb": 52, "big": true, "sections": ["Entry points", "Passes", "Libraries", "Data files", "weapons/: the custom weapon builder"]},
   {"path": "tools/tests/data/compiled_lump_sample/README.md", "title": "Synthetic compiled-map fixtures for tools/compiledcheck.py", "kb": 1},
   {"path": "tools/weapons/README.md", "title": "Weapon builder (CS2) — AI-agent generated (Claude)", "kb": 2}
  ],
@@ -254,7 +254,8 @@
   {"file": "tools/momentum.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Momentum Mod triggers (teleport, speed threshold, slide, push) → trigger_multiple + an io-script section (simulated only)"},
   {"file": "tools/stockmodels.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Props with CS:GO chicken / hostage / tm_ / ctm_ agent models → CS2's stock models (closest agent, else tm_phoenix / ctm_sas); custom play..."},
   {"file": "tools/radar.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Radar png + vtex + resource/overviews/<map>.txt from the standable floors, painted with their materials."},
-  {"file": "tools/navradar.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Radar png + overview txt from a compiled map's nav mesh (maps/<map>.nav in the map .vpk, or a loose .nav, v30-36): walkable areas grown 1..."},
+  {"file": "tools/navradar.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Radar png + overview txt from a compiled map's nav mesh (maps/<map>.nav in the map .vpk, or a loose .nav, v30-36): walkable areas grown b..."},
+  {"file": "tools/navcheck.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Checks a compiled map's nav: version, generation / hull parameters, CrouchHeight areas, islands (count, m2, bbox), one-way drops, trap ar..."},
   {"file": "tools/firefx.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "env_fire (no flames, no damage in CS2) → <name>_fx stock particles/burning_fx/env_fire_<size>[_smoke] (generated vpcf66 if missing) + <na..."},
   {"file": "tools/vpcf66.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Writes generated particles in the CS2 particle editor's vpcf66 layout (steam, fire, spark, tesla, glowfix use it)"},
   {"file": "tools/splitfaces.py", "index": "tools/README.md", "section": "Passes (library modules called by stage C / D)", "what": "Lit faces over 512x512 cut on a 512 world grid, one mesh (cs2-slop-porting 3.5, MIT); also mesh_read / mesh_write / mesh_check for half-e..."},

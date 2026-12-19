@@ -62,7 +62,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [docs/porting/conventions.md](porting/conventions.md) | House rules: naming, credits, lights, multi-arena maps |
 | [docs/porting/setup.md](porting/setup.md) | Setting up a PC; which repo file goes where |
 | [docs/porting/manual-workflow.md](porting/manual-workflow.md) | The by-hand method the pipeline replaced |
-| [docs/reference/engine-diff-csgo-cs2.md](reference/engine-diff-csgo-cs2.md) | CS:GO vs CS2 entity classes, inputs, outputs and convars by DLL string scan (`tools/dlldiff.py`); after a compile, `tools/compiledcheck.py` checks the VPK against its vmap |
+| [docs/reference/engine-diff-csgo-cs2.md](reference/engine-diff-csgo-cs2.md) | CS:GO vs CS2 entity classes, inputs, outputs and convars by DLL string scan (`tools/dlldiff.py`); after a compile, `tools/compiledcheck.py` checks the VPK against its vmap and `tools/navcheck.py` checks its bot nav (islands, drops, ladders, spawns and sites on the main island) |
 | [ports/README.md](../ports/README.md) | One folder per ported map |
 
 ## Map generation and original addons

@@ -4,6 +4,8 @@
                                                                                      compile assets (.vmat .vmdl .vtex .vpcf .vsndevts ...);
                                                                                      two or more go to the compiler as one -filelist run
   python rcompile.py map <map.vmap> [--preset fast|nav|full|final|entities|lighting] [--novis] [--threads N] [--log FILE] [--dry-run] [--json]
+                     [--navcheck]                                                    --navcheck: run tools/navcheck.py on the fresh .vpk
+                                                                                     (with the vmap's spawns and sites) after a good build
   python rcompile.py analyze <build log> [--json]                                    read a log someone else wrote (build_maps.ps1, Hammer)
   python rcompile.py presets                                                         the flags of every preset
 
@@ -15,7 +17,9 @@ The compiler runs without a console window (no focus stealing). It writes the .v
 (build_maps.ps1 instead goes through Hammer's outroot and copies; use that for the porting queue).
 
 Result (JSON with --json): ok, exit_code, seconds, output (.vpk when fresh), summary {compiled, failed, skipped}, errors, warnings,
-missing_assets, stage (last stage seen), nav_areas, hints (known causes and what to do).
+missing_assets, stage (last stage seen), nav_areas, nav_small (true under 200 areas), warnings_pre (the map source read before the
+build: --novis on a map with env_soundscape), navcheck (with --navcheck), hints (known causes and what to do).
+--dry-run --json prints {dry_run, argv, warnings_pre} and compiles nothing.
 ok = exit 0, no "N failed", no crash, and for maps a .vpk newer than the start.
 
 Presets and log reading follow compiler.py in cs2-map-mcp by Rmgs123 (github.com/Rmgs123/cs2-map-mcp, MIT), merged with the full / final
@@ -72,6 +76,11 @@ HINTS = [
      "addon's new materials. Compile them first (\"rcompile.py asset <content>/materials/<dir>/*.vmat\"), then build the map again so the "
      'light bake sees them'),
 ]
+NAV_SMALL = 200
+NAV_SMALL_HINT = ('the nav mesh is small (under %d areas; stock maps have 1,300-3,900): bots will only use part of the map. Fine if '
+                  'bots are not used; otherwise add point_nav_walkable seeds on every floor and check it with tools/navcheck.py' % NAV_SMALL)
+NOVIS_SOUNDSCAPE = ('soundscapes may be silent without -vis (reported by Source2Wiki docs/EngineTools/HammerEditor/visibility.md; '
+                    'untested here)')
 GPU_KEYS = ('gpu hang', 'device_lost', 'ray tracing', 'raytracing', 'vk_error', 'no suitable gpu')
 GPU_HINT = 'baked light needs a GPU with hardware ray tracing and a current driver; without one use preset fast or nav'
 
@@ -207,8 +216,32 @@ def analyze(text):
            'compile_errors': sorted(set(_COMPILE_ERR.findall(text)))[:40], 'missing_assets': sorted(missing)[:60],
            'stage': stage, 'crashed': crashed, 'hints': hints}
     nav = _NAV.findall(text)
-    if nav: out['nav_areas'] = int(nav[-1])
+    if nav:
+        out['nav_areas'] = int(nav[-1]); out['nav_small'] = out['nav_areas'] < NAV_SMALL
+        if out['nav_small']: out['hints'].append(NAV_SMALL_HINT)
     return out
+
+
+def source_warnings(vmap, novis=False):
+    """warnings from the map source before a build: --novis on a map with an env_soundscape (the class name is plain text in both
+    the text and the binary .vmap)"""
+    out = []
+    if novis:
+        try:
+            with open(vmap, 'rb') as f: data = f.read()
+        except OSError: data = b''
+        if b'env_soundscape' in data: out.append(NOVIS_SOUNDSCAPE)
+    return out
+
+
+def navcheck_report(vpk, vmap=None):
+    """tools/navcheck.py on a compiled map: {errors, warnings, findings (no info lines), checked}; {error: why} when it can't read"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import navcheck
+    try: r = navcheck.run(vpk, vmap if vmap and os.path.exists(vmap) else None)
+    except Exception as ex: return {'error': '%s: %s' % (type(ex).__name__, ex)}
+    return {'errors': r['errors'], 'warnings': r['warnings'], 'checked': r['checked'],
+            'findings': [f for f in r['findings'] if f['severity'] != 'info']}
 
 
 def _run(argv, log, timeout, cwd=None):
@@ -236,7 +269,7 @@ def _level(res):
     return res
 
 
-def build_map(vmap, preset='fast', threads=None, novis=False, log=None, timeout=None, cs2=None):
+def build_map(vmap, preset='fast', threads=None, novis=False, log=None, timeout=None, cs2=None, navcheck=False):
     rc = compiler_path(cs2)
     if not os.path.exists(rc): raise FileNotFoundError('resourcecompiler.exe not found at %s' % rc)
     if not os.path.exists(vmap): raise FileNotFoundError(vmap)
@@ -249,6 +282,9 @@ def build_map(vmap, preset='fast', threads=None, novis=False, log=None, timeout=
     fresh = bool(vpk and os.path.exists(vpk) and os.path.getmtime(vpk) >= t0 - 2)
     res.update({'exit_code': code, 'seconds': secs, 'output': vpk if fresh else None, 'preset': preset,
                 'ok': code == 0 and fresh and not (res['summary'] or {}).get('failed') and not res['crashed']})
+    pre = source_warnings(vmap, novis)
+    if pre: res['warnings_pre'] = pre
+    if navcheck and res['ok']: res['navcheck'] = navcheck_report(vpk, vmap)
     _level(res)
     if code == 0 and not fresh: res['note'] = 'the compiler exited 0 but wrote no new .vpk (%s)' % vpk
     return res
@@ -286,9 +322,15 @@ def _print(res, as_json):
     s = res.get('summary') or {}
     print('ok: %s  exit: %s  %s compiled, %s failed  stage: %s' % (res.get('ok', '-'), res.get('exit_code', '-'), s.get('compiled', '?'),
                                                                s.get('failed', '?'), res.get('stage') or '-'))
-    for k in ('compile_errors', 'errors', 'missing_assets', 'hints'):
+    for k in ('warnings_pre', 'compile_errors', 'errors', 'missing_assets', 'hints'):
         for x in res.get(k) or []: print('%s\t%s' % (k, x))
-    if 'nav_areas' in res: print('nav_areas\t%d' % res['nav_areas'])
+    if 'nav_areas' in res: print('nav_areas\t%d%s' % (res['nav_areas'], ' (small)' if res.get('nav_small') else ''))
+    nc = res.get('navcheck')
+    if nc:
+        if 'error' in nc: print('navcheck\tnot run: %s' % nc['error'])
+        else:
+            print('navcheck\t%d errors, %d warnings (%s)' % (nc['errors'], nc['warnings'], nc['checked']))
+            for f in nc['findings']: print('navcheck\t%s\t%s\t%s' % (f['severity'], f['code'], f['text']))
     if res.get('output'): print('output\t%s' % res['output'])
     if res.get('note'): print('note\t%s' % res['note'])
 
@@ -302,6 +344,7 @@ def main(argv=None):
     a2 = sub.add_parser('map'); a2.add_argument('vmap'); a2.add_argument('--preset', default='fast', choices=list(PRESETS))
     a2.add_argument('--novis', action='store_true'); a2.add_argument('--threads', type=int); a2.add_argument('--dry-run', action='store_true')
     a2.add_argument('--timeout', type=float)
+    a2.add_argument('--navcheck', action='store_true', help='after a good build, check the compiled nav (tools/navcheck.py)')
     a3 = sub.add_parser('analyze'); a3.add_argument('log')
     sub.add_parser('presets')
     for p in (a1, a2, a3): p.add_argument('--json', action='store_true')
@@ -314,7 +357,10 @@ def main(argv=None):
         res = analyze(read_log(a.log)); _print(res, a.json)
         return 1 if (res['summary'] or {}).get('failed') or res['crashed'] else 0
     if a.cmd == 'map' and a.dry_run:
-        print(subprocess.list2cmdline(map_argv(a.vmap, a.preset, a.threads, a.novis))); return 0
+        argv_, pre = map_argv(a.vmap, a.preset, a.threads, a.novis), source_warnings(a.vmap, a.novis)
+        if a.json: print(json.dumps({'dry_run': True, 'argv': argv_, 'warnings_pre': pre}, indent=1)); return 0
+        for w in pre: print('warning\t%s' % w)
+        print(subprocess.list2cmdline(argv_)); return 0
     if a.cmd == 'asset':
         a.paths = expand_inputs(a.paths, a.list)
         if a.dry_run:
@@ -322,11 +368,12 @@ def main(argv=None):
             print(subprocess.list2cmdline(asset_argv(a.paths, a.force, filelist='<list file>' if len(a.paths) > 1 else None)))
             return 0
     try:
-        res = build_map(a.vmap, a.preset, a.threads, a.novis, a.log, a.timeout) if a.cmd == 'map' else compile_assets(a.paths, a.force, a.log)
+        res = (build_map(a.vmap, a.preset, a.threads, a.novis, a.log, a.timeout, navcheck=a.navcheck) if a.cmd == 'map'
+               else compile_assets(a.paths, a.force, a.log))
     except (FileNotFoundError, RuntimeError, ValueError) as ex:
         print('rcompile: %s' % ex, file=sys.stderr); return 2
     _print(res, a.json)
-    return 0 if res['ok'] else 1
+    return 0 if res['ok'] and not (res.get('navcheck') or {}).get('errors') else 1
 
 
 if __name__ == '__main__':

@@ -97,6 +97,28 @@ class Argv(unittest.TestCase):
         got = R.expand_inputs([os.path.join(d, '*.vmat')], lst)          # a.vmat from both: once
         self.assertEqual([os.path.basename(p) for p in got], ['a.vmat', 'b.vmat'])
 
+    def test_nav_small(self):
+        r = R.analyze(LOG)
+        self.assertFalse(r['nav_small']); self.assertNotIn(R.NAV_SMALL_HINT, r['hints'])
+        r = R.analyze('Nav mesh (maps/mg_x) loaded with 16 nav areas\n')
+        self.assertEqual((r['nav_areas'], r['nav_small']), (16, True)); self.assertIn(R.NAV_SMALL_HINT, r['hints'])
+
+    def test_dry_run_json_novis_soundscape(self):
+        import contextlib, io, json
+        d = tempfile.mkdtemp()
+        with_ss, without = os.path.join(d, 'a.vmap'), os.path.join(d, 'b.vmap')
+        F.write(with_ss, b'<!-- dmx -->\0classname\0env_soundscape\0', 'wb'); F.write(without, b'<!-- dmx -->\0classname\0light_omni\0', 'wb')
+        def run(*args):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf): self.assertEqual(R.main(list(args)), 0)
+            return buf.getvalue()
+        r = json.loads(run('map', with_ss, '--preset', 'full', '--novis', '--dry-run', '--json'))
+        self.assertTrue(r['dry_run']); self.assertNotIn('-vis', r['argv']); self.assertEqual(r['warnings_pre'], [R.NOVIS_SOUNDSCAPE])
+        self.assertIn('untested here', r['warnings_pre'][0])
+        self.assertEqual(json.loads(run('map', with_ss, '--preset', 'full', '--dry-run', '--json'))['warnings_pre'], [])  # -vis kept
+        self.assertEqual(json.loads(run('map', without, '--novis', '--dry-run', '--json'))['warnings_pre'], [])
+        self.assertIn('warning\tsoundscapes may be silent', run('map', with_ss, '--novis', '--dry-run'))
+
     def test_missing_compiler_refused(self):
         with self.assertRaises(FileNotFoundError):
             R.build_map(os.path.join(self.CS2, 'nope.vmap'), cs2=os.path.join(tempfile.gettempdir(), 'no_cs2_here'))
