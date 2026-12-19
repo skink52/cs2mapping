@@ -86,7 +86,8 @@ the AI routing table (what the user says, which folder, what to read first) is i
 [compatibility.md](reference/compatibility.md) (what "tested" means) · [file-safety.md](reference/file-safety.md) (what each tool overwrites, backups) ·
 [ai-workflow.md](reference/ai-workflow.md) (working with an AI agent, [prompt cookbook](reference/ai-workflow.md#prompt-cookbook)) ·
 [engineering-notes.md](reference/engineering-notes.md) (settings, dependencies) · [ci/README.md](../ci/README.md) (the repo checks) ·
-[CHANGELOG.md](../CHANGELOG.md) (dated history)
+[CHANGELOG.md](../CHANGELOG.md) (dated history) ·
+[research-backlog-2026-12-19.md](reference/research-backlog-2026-12-19.md) (web findings not built yet, the next batch)
 
 ## For AI agents
 
