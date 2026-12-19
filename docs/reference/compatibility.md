@@ -76,6 +76,7 @@ person still has to look. Today:
 | `autoport/pclocal.py apply` | `<root>\out\<addon>_apply_<stamp>.json`: each file written, its sha256 before and after, its backup |
 | `tools/stage_c.py` | `<root>/out/<addon>_result.json`: files written, CS:GO files still needed |
 | `tools/rcompile.py`, `tools/mapsanity.py` | JSON on stdout with `--json` (see [tools/README.md](../../tools/README.md)) |
+| `tools/dlldiff.py diff` | `<out>/dlldiff.json`: `{method: "string scan", level: "untested", manual_check_required: true, dlls, builds, diff, ...}`; a string in a game DLL is evidence a name exists, never that it works ([engine-diff-csgo-cs2.md](engine-diff-csgo-cs2.md)) |
 
 A report from an automated check carries `"level"` (one of the names above, lower case) and `"manual_check_required": true` whenever
 its level is below In-game verified. `stage_c.py`, `rcompile.py` and `mapsanity.py --json` do: stage C and mapsanity say `untested`
