@@ -171,6 +171,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 
 ## Reference for anyone
 
+- **Find any page:** [docs/INDEX.md](docs/INDEX.md) lists the known issues and fixes, the picture galleries (player models, hats), the script notes, porting and map generation on one page.
 - [What breaks in CS2 and how it was fixed](docs/reference/cs2-gotchas.md) — a long list of real problems from these projects.
 - [Scripting notes](docs/reference/cs_script-notes.md) — how map logic is done in CS2's JavaScript.
 - [Working with Claude](docs/reference/ai-workflow.md) — how the work is split, the house rules, and the practical limits.

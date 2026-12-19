@@ -7,4 +7,4 @@ no map content or personal details in git, the PC copy of `tools/` is what runs,
 the words of `docs/reference/compatibility.md`.
 
 This file is only a pointer, so that the rules live in one place and cannot drift. Do not copy rules into it; change CLAUDE.md.
-New here: [QUICKSTART.md](../QUICKSTART.md). Ready-to-paste prompts: [docs/reference/ai-workflow.md](../docs/reference/ai-workflow.md#prompt-cookbook).
+Finding a doc or tool: [docs/INDEX.md](../docs/INDEX.md), or `docs/index.json` as data. New here: [QUICKSTART.md](../QUICKSTART.md). Ready-to-paste prompts: [docs/reference/ai-workflow.md](../docs/reference/ai-workflow.md#prompt-cookbook).

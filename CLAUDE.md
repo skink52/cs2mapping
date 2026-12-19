@@ -10,6 +10,10 @@ The user names a project ("work out of cs2mapping, we're on TTT maps"). Find it 
 snapshot of where it stands (resume notes, uncommitted work, scripts, tests, and which section of which document to open), then read
 the project's own instructions file and work in that folder. The snapshot is a map of where to look, not a substitute for the section it points at.
 One clone of this repo covers everything; there are no other repos to clone or push.
+Not a project, or looking for a doc or tool: [docs/INDEX.md](docs/INDEX.md) (one page of pointers) and `docs/index.json` (the same as data:
+routes, every doc with its size and the section titles of the big ones, every indexed tool with its job, the gotcha sections, the galleries;
+refresh with `python ci/docs_index.py`). Files over 40 KB (gotchas, pipeline.md, the tool indexes, STATUS/NOTES files): list the sections
+with `grep -n "^## "` and read only the one you need; never read the gallery `pages/` or `batches/` files or a `.vmap` whole.
 On the PC, Claude Code runs from `C:\source1` and reaches CS2, `C:\source2` and the addon folders through `C:\source1\links\` junctions
 ([docs/porting/setup.md](docs/porting/setup.md#claude-code-on-the-pc-one-folder)). Never search recursively over `links\cs2_root` or `links\csgo`.
 

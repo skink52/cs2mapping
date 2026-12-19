@@ -14,6 +14,9 @@ Everything skink52 and Claude have worked out about **making Counter-Strike 2 ma
 
 **New here? Read [CAPABILITIES.md](CAPABILITIES.md)** — a plain-language list of everything this toolkit can do, no coding knowledge needed —
 then [QUICKSTART.md](QUICKSTART.md): port one map, or start your own map with a script, step by step.
+**Looking for something?** [docs/INDEX.md](docs/INDEX.md) points at everything on one page:
+[known issues and fixes](docs/INDEX.md#known-issues-and-fixes) · [asset galleries](docs/INDEX.md#asset-galleries) (player models, hats) ·
+[scripts](docs/INDEX.md#scripts-cs_script) · [porting](docs/INDEX.md#porting-csgo-maps) · [map generation](docs/INDEX.md#map-generation-and-original-addons).
 To set up a PC: `setup.bat` (Python environment and packages), then `python cs2mapping.py init` and `python cs2mapping.py doctor` ([setup](docs/porting/setup.md#requirements)).
 
 ## How the pieces fit

@@ -6,6 +6,12 @@ listed in the [README](../../README.md#projects). Pipeline fixes run automatical
 [pipeline.md](../porting/pipeline.md)). **Unverified** means it had not been confirmed in CS2 when it was written down. Detailed write-ups for
 the original addons are in [../creation/](../creation/); cs_script API details are in [cs_script-notes.md](cs_script-notes.md).
 
+**Sections:** [importer](#valves-importer) · [models and weapons](#models-modeldoc-and-weapons) · [lighting and materials](#lighting-materials-and-rendering) ·
+[sky and world](#sky-and-world) · [vis and compile](#vis-and-compile) · [entities](#entities-that-changed-or-vanished) · [sound](#sound) ·
+[scripts, players, rounds](#scripts-players-rounds-and-plugins) · [HUD, radar, Workshop](#hud-radar-loading-screens-and-workshop) ·
+[Hammer and workflow](#hammer-and-workflow); dated single findings after those. The file is large: read one section, or `grep -n -i` for the
+entity, key or error text. The section list with entry counts is also in [../index.json](../index.json) (`known_issues`).
+
 ## Valve's importer
 
 | Problem | Fix |

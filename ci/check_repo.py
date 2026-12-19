@@ -15,6 +15,8 @@ Checks (all of them when none is named):
             code is MIT (it has been PolyForm Noncommercial 1.0.0 since 30 Oct 2026; "(MIT)" for third-party work is fine)
   docs      the stage C step list and the stage D pass list in docs/porting/pipeline.md and tools/README.md match tools/stage_c.py
             and tools/stage_d.py
+  index     docs/index.json (the agents' map, built by ci/docs_index.py) names no file that has gone. Out of date but not stale is a note,
+            not a failure, so a doc edit elsewhere never fails CI: refresh it with `python ci/docs_index.py`
 
 The result is one line per problem, a summary line per check, and with --json a machine-readable report:
   {"checks": [{"name", "status": "pass"|"fail"|"skipped", "checked": n, "problems": [...], "note"}], "ok": bool}
@@ -242,8 +244,17 @@ def check_docs(files):
     return 4, probs, '%d stage C steps, %d stage D passes' % (len(c_steps), len(d_set))
 
 
+def check_index(files):
+    if str(ROOT / 'ci') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'ci'))
+    import docs_index
+    probs, note = docs_index.check()
+    return 1, probs, note
+
+
 CHECKS = {'python': check_python, 'node': check_node, 'json': check_json, 'hygiene': check_hygiene, 'private': check_private,
-          'control': check_control, 'licence': check_licence, 'docs': check_docs}
+          'control': check_control, 'licence': check_licence, 'docs': check_docs,
+          'index': check_index}
 
 
 def main(argv=None) -> int:

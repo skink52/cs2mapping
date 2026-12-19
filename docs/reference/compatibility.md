@@ -27,7 +27,7 @@ The GitHub Actions workflow ([`.github/workflows/ci.yml`](../../.github/workflow
 
 | Job | Level | What it runs |
 |---|---|---|
-| Repo checks | none (consistency only) | `ci/check_repo.py`: every `.py` compiles, every `.js` parses, JSON parses, no build output or profile paths tracked, licence files and statements agree, the documented stage C / stage D lists match the code. `ci/check_links.py`: relative Markdown links and anchors |
+| Repo checks | none (consistency only) | `ci/check_repo.py`: every `.py` compiles, every `.js` parses, JSON parses, no build output or profile paths tracked, licence files and statements agree, the documented stage C / stage D lists match the code, `docs/index.json` names no file that has gone. `ci/check_links.py`: relative Markdown links and anchors |
 | Unit tests (Windows) | Unit tested, and Simulated for the console tests | `tools/tests`, `autoport/tests` |
 | Unit tests (Linux) | Unit tested, informational | `tools/tests`; a failure does not block, the tools are Windows tools |
 | Map scripts | Simulated | every `ports/*/scripts/*.js` in the mock engine, the TTT script's suite, the mg_trenchwarfare type-check; `api.py --strict`: no call outside Valve's typings and no deprecated call without a reason in `create/test/api_allow.txt` (ports, the generators in `tools/`, the original addons' built scripts) |

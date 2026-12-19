@@ -5,4 +5,4 @@ here (where it says "Claude", read "you"). It routes each project to its folder,
 cs_script API up with `python create/test/api.py` instead of writing it from memory, no map content or personal details in git,
 the PC copy of tools/ is what runs, and how far something was checked is said in the words of docs/reference/compatibility.md.
 
-Do not copy rules into this file; change CLAUDE.md. New here: QUICKSTART.md. Prompts: docs/reference/ai-workflow.md "Prompt cookbook".
+Do not copy rules into this file; change CLAUDE.md. Finding a doc or tool: docs/INDEX.md, or docs/index.json as data. New here: QUICKSTART.md. Prompts: docs/reference/ai-workflow.md "Prompt cookbook".
