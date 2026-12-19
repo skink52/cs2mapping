@@ -285,7 +285,8 @@ def t_stage_pass(stage, addon, root, steps=None, wait=20, timeout=7200):
 def t_build(vmap, preset='fast', novis=False, dry_run=False, wait=20, timeout=10800):
     import rcompile
     _vmap(vmap)
-    if dry_run: return {'argv': rcompile.map_argv(vmap, preset or 'fast', novis=bool(novis))}
+    if dry_run: return {'argv': rcompile.map_argv(vmap, preset or 'fast', novis=bool(novis)),
+                        'warnings_pre': rcompile.source_warnings(vmap, bool(novis))}
     argv = [sys.executable, os.path.join(HERE, 'rcompile.py'), 'map', vmap, '--preset', preset or 'fast', '--json'] + (['--novis'] if novis else [])
     parse = lambda text: json.loads(text[text.find('{'):]) if '{' in text else None
     return start_job('build', 'build %s (%s)' % (os.path.basename(vmap), preset), argv, HERE, wait, parse, timeout)
