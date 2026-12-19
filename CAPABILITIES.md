@@ -133,6 +133,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Regenerating keeps every Hammer edit to a generated object, not just moves: a changed key or output, a texture alignment, a vertex pulled in, objects you grouped, and objects you deleted stay deleted (each generated object carries a fixed ID). Removed objects are also taken out of Hammer's visibility and selection lists. *(unit tested on synthetic edits; not yet Hammer verified)*
 - 3D skyboxes (distant terrain and forests), several different skies in one map, lightmap resolution and light probe setup.
 - Check every generated mesh for errors and render previews before you open it.
+- Custom texture layouts on generated meshes are stored the way Hammer describes them (texture direction, scale and offset per face, worked out from the layout), and texture sizes are read from the real textures instead of assumed *(unit tested; not yet checked in Hammer)*.
 
 **Models** ([details](docs/creation/models.md))
 - Convert downloaded 3D models (GLB/glTF, e.g. from Sketchfab) into CS2 props with materials, collision and credits.

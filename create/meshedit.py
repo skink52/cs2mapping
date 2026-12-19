@@ -498,11 +498,13 @@ def face_uvs(shape, f, spec, tex=(1024, 1024)):
     if isinstance(su, (tuple, list)): su, sv = su
     shift = list(spec.get('shift') or (0.0, 0.0))
     pts = [shape[0][i] for i in shape[1][f]]
-    if spec.get('fit'):
+    if spec.get('fit'):                                     # the texture spread ru x rv times over the face: vmesh's fitter, axes kept
+        import vmesh
         ru, rv = spec['fit']
         pu = [_dot(p, u) for p in pts]; pv = [_dot(p, v) for p in pts]
-        su = (max(pu) - min(pu)) / (tex[0] * ru) or 0.25; sv = (max(pv) - min(pv)) / (tex[1] * rv) or 0.25
-        shift = [-min(pu) / su, -min(pv) / sv]
+        lu, lv = min(pu), min(pv); du, dv = (max(pu) - lu) or 1.0, (max(pv) - lv) or 1.0
+        want = [((a - lu) / du * ru, (b - lv) / dv * rv) for a, b in zip(pu, pv)]
+        u, v, (su, sv), shift = vmesh.fit_face_params(pts, want, tex, axes=(u, v), default_scale=0.25)
     coords = [(_dot(p, u) / (tex[0] * su) + shift[0] / tex[0], _dot(p, v) / (tex[1] * sv) + shift[1] / tex[1]) for p in pts]
     return u, v, (su, sv), tuple(shift), coords
 
@@ -537,7 +539,7 @@ def apply_uvs(mesh, shape, specs):
     sc = stream('faceData', 'textureScale').attr('data')[2]
     per = {}
     for fi, spec in specs.items():
-        tex = vmesh.TEX_SIZE.get(shape[2][fi], (1024, 1024))
+        tex = vmesh.tex_size(shape[2][fi])
         u, v, (su, sv), shift, coords = face_uvs(shape, fi, spec, tex)
         per[fi] = {vi: c for vi, c in zip(shape[1][fi], coords)}
         au[fi] = tuple(u) + (float(shift[0]),); av[fi] = tuple(v) + (float(shift[1]),); sc[fi] = (float(su), float(sv))
