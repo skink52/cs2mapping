@@ -17,7 +17,7 @@ Ops (op: fields):
   street_front: {start, end, ...}              district: {area, ...}  street: {path, width, sidewalk, ...}  junction: {centre, ...}
   fence: {path, ...}  bank: {path, ...}       scatter: {area, spacing, models, avoid, z}
   kit: {kit, part, at, normal, facing} | {kit, part, row: [start, end]} | {kit, part, stack: count, at}
-  competitive: {kind, anchors, paths}          mode / course: {surf_ramp: {...}} | {bhop: {...}} | {zones: {start, finish, name}}
+  competitive: {kind, anchors, paths, timing} mode / course: {surf_ramp: {...}} | {bhop: {...}} | {zones: {start, finish, name}}
   fx: {effect | precipitation | weather_tiles | lightning: {...}}
   light: {box, preset, sun_angles, sky, lamps: [{origin, kind, color, brightness, range_, name}]}            (gen_light.py)
   physics: {kind: door | button | lift | rotator | breakable | physics_prop | zone | ladder, shape: <primitive op>, ...}  (gen_physics.py)
@@ -132,7 +132,7 @@ def run(job):
                 else: items = [gen_kits.place(part, op['at'], op.get('normal', (0, 0, 1)), op.get('facing', (1, 0, 0)))]
                 gen_kits.props(items, group); res = '%d props' % len(items)
             elif kind == 'competitive':
-                plan = gen_gameplay.competitive(op['kind'], op['anchors'], op.get('paths'), op.get('per_team'))
+                plan = gen_gameplay.competitive(op['kind'], op['anchors'], op.get('paths'), op.get('per_team'), timing=op.get('timing', 'team'))
                 gen_gameplay.place_competitive(plan, group); res = {'timings': plan['timings'], 'balance': plan['balance']}
             elif kind == 'course':
                 if 'surf_ramp' in op: P.add(gen_gameplay.surf_ramp(**op['surf_ramp']), group)

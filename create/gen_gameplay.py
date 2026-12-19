@@ -3,21 +3,25 @@ arms race, aim, surf, bhop, kz) with their convars; movement-course pieces (surf
 
   plan = competitive('defuse', anchors={'t': (x, y, z), 'ct': (...), 'a': (...), 'b': (...)}, paths={'t-a': [(x, y), ...], ...})
        -> {'spawns': {2: [...], 3: [...]}, 'buyzones': {2: box, 3: box}, 'sites': {'a': box, ...}, 'hostages': [...], 'rescue': box,
-           'timings': {'t-a': {'units', 'knife_s', 'rifle_s'}, ...}, 'balance': [...warnings]}
+           'timings': {'t-a': {'units', 'speed', 'team_s', 'knife_s', 'rifle_s'}, ...}, 'balance': [...warnings]}
+     team_s: the path at the team's rifle speed (T 215, CT 225 u/s; create/movement.py); timing='knife' balances on knife_s instead
      (wingman: one site 'a', 2 + 2 spawns; hostage: hostages at 'b' (or 'a'), rescue zone at the CT spawn)
   place_competitive(plan, group)                 entities + buyzone / site / rescue brushes into the vmaplib map
   mode_config(mode, **overrides) -> mechkit "mode" config {name, commands, give};  MODES[mode]['launch'] = the game_type / game_mode line
   surf_ramp(start_xy, end_xy, z_top, width=256, height=256, angle=50)   bhop_platforms(start_xyz, count, gap=160, size=64, rise=0)
   course_zones(start_box, finish_box, name='kz')  -> trigger shapes wired to mechkit's race minigame (<name>_cp_0 / _cp_1)
-Timings use cs2-map-mcp's rule of thumb: CT should reach each site 5-10 s before T (knife 250 u/s, rifle 215 u/s).
+Timings use cs2-map-mcp's rule of thumb: CT should reach each site 5-10 s before T. Speeds come from create/movement.py (community
+tables, not In-game verified): each team at its rifle's speed (T AK-47 215, CT M4A4 225 u/s) by default, or both at knife speed (250).
 
 Ported from competitive.py (add_comp_plan, timings), modes.py (mode_setup, add_surf_ramp, add_bhop_platforms, add_movement_course) of
 cs2-map-mcp by Rmgs123 (github.com/Rmgs123/cs2-map-mcp, MIT). Fresh code; their bot-round playtests are live-game (autoport's part).
 """
 import math
 import primitives as P
+import movement as MV
 
-KNIFE, RIFLE = 250.0, 215.0
+KNIFE, RIFLE = MV.WEAPON_SPEED['knife'], MV.WEAPON_SPEED['ak47']       # 250, 215 (knife_s / rifle_s, kept for older readers)
+TEAM_SPEED = dict(MV.TEAM_SPEED)                                         # {'t': 215, 'ct': 225}
 MODES = {
     'casual':     {'launch': 'game_type 0; game_mode 0', 'commands': []},
     'wingman':    {'launch': 'game_type 0; game_mode 2', 'commands': []},
@@ -50,7 +54,13 @@ def path_length(points):
     return sum(math.dist(a[:2], b[:2]) for a, b in zip(points, points[1:]))
 
 
-def competitive(kind, anchors, paths=None, per_team=None, site_size=(384, 384, 160)):
+def team_seconds(units, team, timing='team'):
+    """seconds to walk `units` for team 't' / 'ct': at its rifle speed (timing='team') or at knife speed (timing='knife')"""
+    return units / (KNIFE if timing == 'knife' else TEAM_SPEED[team])
+
+
+def competitive(kind, anchors, paths=None, per_team=None, site_size=(384, 384, 160), timing='team'):
+    if timing not in ('team', 'knife'): raise ValueError("timing: 'team' (T 215, CT 225 u/s) or 'knife' (250 u/s)")
     if kind not in ('defuse', 'hostage', 'wingman'): raise ValueError('kind: defuse, hostage or wingman')
     need = {'t', 'ct', 'a'} | ({'b'} if kind == 'defuse' else set())
     if need - set(anchors): raise ValueError('anchors needed: %s' % ', '.join(sorted(need)))
@@ -72,11 +82,12 @@ def competitive(kind, anchors, paths=None, per_team=None, site_size=(384, 384, 1
             key = '%s-%s' % (team, s)
             pts = paths.get(key) or [anchors[team], anchors[s]]
             L = path_length([tuple(p) + (0,) * (3 - len(p)) for p in pts])
-            plan['timings'][key] = {'units': round(L), 'knife_s': round(L / KNIFE, 1), 'rifle_s': round(L / RIFLE, 1), 'straight_line': key not in paths}
+            plan['timings'][key] = {'units': round(L), 'speed': KNIFE if timing == 'knife' else TEAM_SPEED[team], 'team_s': round(team_seconds(L, team, timing), 1),
+                                    'knife_s': round(L / KNIFE, 1), 'rifle_s': round(L / RIFLE, 1), 'straight_line': key not in paths}
     for s in [k for k in ('a', 'b') if k in anchors]:
         t, c = plan['timings'].get('t-' + s), plan['timings'].get('ct-' + s)
         if t and c:
-            lead = t['knife_s'] - c['knife_s']
+            lead = t['team_s'] - c['team_s']
             if lead < 5: plan['balance'].append('site %s: CT arrives only %.1f s before T (aim for 5-10 s)' % (s, lead))
             elif lead > 12: plan['balance'].append('site %s: CT arrives %.1f s before T: T can hardly take it' % (s, lead))
     return plan
