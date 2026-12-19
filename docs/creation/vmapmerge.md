@@ -13,8 +13,9 @@ origin within 0.75 u and 1 degree, or meshes by bbox and vertex count. `projects
 these, because it compares whole nodes and does not care what changed inside one.
 
 **How far it is checked: Unit tested (synthetic vmaps, 19 Dec 2026); a merged map has not been opened in Hammer or compiled.** GUID
-stability across Hammer saves is reported by Hammer5Tools, not checked on our maps. Its source code says so in a comment; its own unit
-tests (read 19 Dec 2026) build synthetic maps and do not re-save one in Hammer, so this is a claim without a published method. See
+stability across Hammer saves is reported by Hammer5Tools, not checked on our maps. A comment in its `VmapMerger.cs` says this was
+"verified against Hammer-saved maps", but it publishes neither those maps nor a method. Its own unit tests (`VmapMergerTests.cs`, read
+19 Dec 2026) build synthetic maps and never re-save one in Hammer. Treat it as a report without a published method. See
 [Checking it on a real map](#checking-it-on-a-real-map).
 
 ## Usage
@@ -51,19 +52,22 @@ two maps is then a conflict, because the tool cannot tell which side made the ch
 ## How it works
 
 The approach is reimplemented in our own code from `VmapMerger.cs` in [dertwist/Hammer5Tools](https://github.com/dertwist/Hammer5Tools)
-(MIT, read 19 Dec 2026). It shares that file's block keys, digest exclusions, 3-way table, re-pairing and membership rebuild, and runs
-on this repo's DMX codec (`tools/dmx.py`, through `tools/vmapedit.py`). Visibility and selection pruning, parent moves taken from
-theirs, the nodeID collision report and the stale-element handling are ours.
+(MIT, read 19 Dec 2026). It shares that file's block keys, its digest exclusions (element GUIDs and `children`), 3-way table,
+re-pairing, membership rebuild and nodeID renumbering, and runs on this repo's DMX codec (`tools/dmx.py`, through `tools/vmapedit.py`).
+Leaving `randomSeed` and `nodeID` out of the digest, visibility and selection pruning, parent moves taken from theirs, the nodeID
+collision report and the stale-element handling are ours.
 
 - **Blocks.** A block is one node of the `CMapWorld` tree: any element in a `children` array (`CMapEntity`, `CMapMesh`, `CMapGroup`,
   `CMapSmartProp`, `CMapPath`, `CMapPrefab`, `CMapInstance` and the rest). It includes every element the node owns, such as
   `entity_properties`, `meshData`, `transformPin` and `connectionsData`. The world is a block too, so worldspawn keys merge.
 - **Key.** The block's key is the node element's GUID, which Hammer keeps across saves (reported by Hammer5Tools). The world is keyed by its role.
 - **Digest.** The digest is a SHA-256 over the class, the name and every attribute (sorted by name), recursing into owned
-  sub-elements. A reference to another tree node counts as that node's class and nodeID. Three things are left out:
+  sub-elements. A reference to another tree node counts as that node's class and nodeID. Four things are left out:
   - every element GUID, because sub-element GUIDs change on every save;
   - the `children` array, because membership is merged separately and a new child does not change its group;
-  - `randomSeed`.
+  - `randomSeed`;
+  - `nodeID`, an editor id that this tool renumbers on a collision. Counted, it would make a renumbered node look edited in the next
+    merge and turn the generator's next change to it into a conflict. Hammer5Tools counts it.
 - **Re-pairing.** This runs when a side shares no GUID with the map it is compared against, after a Save As or when a generator writes
   fresh GUIDs on every run. Nodes are paired one-to-one first by identical digest, then by class + entity classname + nodeID. The class is
   part of that key because Hammer reuses nodeIDs across node types. A digest or ident that is not unique on both sides pairs nothing;
@@ -109,6 +113,8 @@ The `level` field is `Unit tested`.
   any vertex, paint or UV change makes the whole mesh differ. Settle the conflict with `--prefer` or in Hammer.
 - **The digest compares exact values.** A float that drifts by 0.001 counts as a change, and `referenceID` is part of the digest. A generator
   that writes different values from run to run makes every node it writes look changed: keep generators deterministic.
+- **A nodeID change alone is not seen.** `nodeID` is left out of the digest, so a node whose only difference is its nodeID counts as unchanged
+  and keeps ours' number (collisions are still renumbered).
 - **Re-pairing needs something to go on.** Two identical nodes with the same nodeID cannot be told apart. Both pairings are reported as
   ambiguous and ours' copy is kept.
 - **Parent loops** that come from combining the two sides' moves (A under B in ours, B under A in theirs) send the node to the world root, listed as an orphan.

@@ -180,6 +180,12 @@ class Merge(unittest.TestCase):
         ids = [r.g(n, b'nodeID') for n, _ in r.walk()]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(r.g(find(r, 'ours_new'), b'nodeID'), o.g(x, b'nodeID'))
+        # next run: base = this theirs, ours = the merged map; the renumbered node must not look edited (no false conflict)
+        tb = t.dumps(); t2 = V.Map(data=tb)
+        t2.setp(find(t2, 'theirs_new'), 'spawnflags', '5')
+        rep2, out2 = M.merge(tb, out, t2.dumps())
+        self.assertEqual(rep2['counts']['conflicts'], 0, rep2['conflicts'])
+        self.assertEqual(V.Map(data=out2).P(find(V.Map(data=out2), 'theirs_new'), 'spawnflags'), '5')
 
     def test_f_roundtrip_digest_and_selection(self):
         o, t = self.two()

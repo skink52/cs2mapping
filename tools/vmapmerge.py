@@ -15,7 +15,8 @@ CMap* node in a `children` array), with every element it owns (entity_properties
 Blocks are keyed by the node element's GUID, which Hammer keeps across saves (reported by Hammer5Tools; not checked on our maps); the
 world is keyed by its role. Each block has a SHA-256 digest of its class, name and attribute values (sorted by name, recursive into the
 elements it owns), leaving out every element GUID (sub-element GUIDs change on every save), the `children` array (membership is merged
-on its own) and randomSeed. When a side shares no GUID with the map it is compared against (a Save As, or a generator that writes
+on its own), randomSeed and nodeID (an editor id this tool renumbers on collision; counting it would make a renumbered node look edited,
+and so a conflict, on the next merge). When a side shares no GUID with the map it is compared against (a Save As, or a generator that writes
 fresh GUIDs), its nodes are re-paired one-to-one by identical digest, then by class + entity classname + nodeID (class is part of it
 because Hammer reuses nodeIDs across node types); a digest or ident that is not unique on both sides pairs nothing and is reported.
 
@@ -36,8 +37,8 @@ Level: Unit tested (synthetic vmaps, tools/tests/test_vmapmerge.py, 19 Dec 2026)
 compiled. Docs: docs/creation/vmapmerge.md.
 
 The approach is reimplemented from VmapMerger.cs in Hammer5Tools by dertwist (github.com/dertwist/Hammer5Tools, MIT): same block
-keys, digest exclusions, 3-way table, re-pairing and membership rebuild; fresh code on this repo's DMX codec. Visibility / selection
-pruning, theirs-side parent moves and the nodeID collision report are ours.
+keys, GUID and children digest exclusions, 3-way table, re-pairing and membership rebuild; fresh code on this repo's DMX codec. Leaving randomSeed
+and nodeID out of the digest, visibility / selection pruning, theirs-side parent moves and the nodeID collision report are ours.
 Python 3.9+, standard library plus tools/dmx.py and tools/vmapedit.py.
 """
 import argparse, hashlib, json, os, random, sys
@@ -48,7 +49,7 @@ from dmx import T_ELEM, T_INT, T_STR, T_BIN, ARR
 
 LEVEL = 'Unit tested'
 WORLD = 'world'
-SKIP_ATTRS = (b'children', b'randomSeed')
+SKIP_ATTRS = (b'children', b'randomSeed', b'nodeID')
 MAX_DEPTH = 64
 
 
