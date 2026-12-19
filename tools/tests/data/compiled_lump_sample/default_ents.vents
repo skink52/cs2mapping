@@ -1,0 +1,93 @@
+====0====
+classname                      "worldspawn"
+targetname                     ""
+hammerUniqueId                 ""
+
+
+====1====
+classname                      "logic_relay"
+targetname                     "[PR#]relay_a"
+origin                         [ 10.0, 20.0, 30.0 ]
+hammerUniqueId                 "10"
+@OnTrigger Delay=0.5 OnlyOnce Open [PR#]door_1
+@OnTrigger Kill [PR#]nobody_home
+@OnTrigger AddOutput [PR#]relay_b OnTrigger>[PR#]door_1>Close>>0>-1
+@OnTrigger Command [PR#]cmd say {hello} world
+@OnTrigger Only3Times Toggle [PR#]door_1
+@OnTrigger Enable [PR#]awp spawner
+@OnTrigger SetHealth !activator 100
+
+
+====2====
+classname                      "func_door"
+targetname                     "[PR#]door_1"
+parentname                     "[PR#]lift"
+hammerUniqueId                 "11"
+
+
+====3====
+classname                      "logic_relay"
+targetname                     "[PR#]relay_b"
+hammerUniqueId                 "13"
+
+
+====4====
+classname                      "point_servercommand"
+targetname                     "[PR#]cmd"
+hammerUniqueId                 "14"
+
+
+====5====
+classname                      "game_player_equip"
+targetname                     "[PR#]awp spawner"
+hammerUniqueId                 "15"
+
+
+====6====
+classname                      "point_template"
+targetname                     "[PR#]tmpl"
+entityLumpName                 "20#entityLumpName"
+hammerUniqueId                 "12"
+@OnEntitySpawned Delay=1.25 Trigger [PR#]relay_b
+
+
+====7====
+classname                      "prop_dynamic"
+targetname                     "[PR#]spawned_prop"
+hammerUniqueId                 "21"
+@OnUser1 Delay=2 FireUser2 [PR#]spawned_prop
+
+
+====8====
+classname                      "point_soundevent"
+targetname                     "[PR#]snd_a"
+soundName                      "Test.Addon_Event"
+hammerUniqueId                 "16"
+
+
+====9====
+classname                      "ambient_generic"
+targetname                     "[PR#]snd_b"
+message                        "test.no_such_event"
+hammerUniqueId                 "17"
+
+
+====10====
+classname                      "point_soundevent"
+targetname                     "[PR#]snd_c"
+soundName                      "Stock.Event_One"
+hammerUniqueId                 "18"
+
+
+====11====
+classname                      "cable_dynamic"
+targetname                     ""
+hammerUniqueId                 "19"
+
+
+====12====
+classname                      "func_button"
+targetname                     "[PR#]button"
+message                        "not a sound"
+hammerUniqueId                 "22"
+

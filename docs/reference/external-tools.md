@@ -18,7 +18,7 @@ Everything used alongside this repo that isn't ours, what it was used for, and t
 | Tool | Used for | Notes |
 |---|---|---|
 | [BSPSource](https://github.com/ata4/bspsrc) | Decompiling CS:GO BSPs with embedded files | Run as a jlink image on Java 21 (`tools/setup_bspsrc.sh`). |
-| [Source 2 Viewer](https://valveresourceformat.github.io/) (VRF, incl. CLI) | Decompiling stock models (agents, weapons), dumping compiled blocks (`-b PHYS`, `-b DATA`) | The **dev build** (s2v.app) is needed for `weapons.vdata_c` ("Unknown KVType 26" otherwise). Use Decompile & Export. |
+| [Source 2 Viewer](https://valveresourceformat.github.io/) (VRF, incl. CLI) | Decompiling stock models (agents, weapons), dumping compiled blocks (`-b PHYS`, `-b DATA`, `-b RERL`), entity lumps (`-e vents_c -d`) for `tools/compiledcheck.py` | Release 21.2 (26 Nov 2026) decompiles `weapons.vdata_c` (checked offline 19 Dec 2026; older releases threw "Unknown KVType 26"). Use Decompile & Export. CLI 21.x exit codes: 0 ok, 1 nothing matched the filters (or bad arguments), 2 a file failed (details in `exceptions.txt` in its working folder). |
 | Hammer5Tools | Loading-screen text and images | Its Loading Editor layout is what `pipeline.md` writes by hand. |
 | RadGen (`C:\source2\apps\RadGen.exe`) | Radars in the manual ports | The selection set must be named `radgen_path`. Replaced by `tools/radar.py`. |
 | VTFEdit Reloaded / VTFCmd | VTF → PNG in the manual ports | `-output` flattens folders; leave it out. Replaced by `tools/vtf.py`. |

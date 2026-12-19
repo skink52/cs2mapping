@@ -1,0 +1,7 @@
+====0====
+classname                      "prop_dynamic"
+targetname                     "[PR#]spawned_prop"
+hammerUniqueId                 "21"
+_template_lump_ent_index       0
+@OnUser1 Delay=2 FireUser2 [PR#]spawned_prop
+

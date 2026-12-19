@@ -1,0 +1,23 @@
+Added addon folder "<addon>" to search paths
+--- soundevents_addon.vsndevts
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
+{
+	Test.Addon_Event = 
+	{
+		type = "csgo_mega"
+		volume = 1.0
+		vsnd_files_track_01 = "sounds/test/one.vsnd"
+	}
+	test.parent = 
+	{
+		soundevent_01 = 
+		[
+			"test.child_a",
+			"test.child_b",
+		]
+		nested = 
+		{
+			not_an_event = 1
+		}
+	}
+}

@@ -13,7 +13,7 @@ is said; **a lower level never stands in for a higher one**. A simulated run or 
 | **Untested** | Written, never run. | none |
 | **Unit tested** | Run by an automated test on real inputs and real files (parsing, conversion, copying) in a temp folder. No game, no Valve tool. | `tools/tests`, `autoport/tests` (the parts that touch files), `create/anim/test_smoke.mjs` |
 | **Simulated** | Run against a stand-in for the game: the mock script engine, a fake CS2 console, a pure-logic simulation. Catches exceptions and known pitfalls; says nothing about rendering, physics, networking or engine quirks. | `create/test/mock_point_script.mjs`, `autoport/tests/fakecs2.py`, the projects' `test/sim*` |
-| **Compiled** | Valve's `resourcecompiler` built it without errors on a real install. The result has not been looked at. | a build log, `tools/rcompile.py` report |
+| **Compiled** | Valve's `resourcecompiler` built it without errors on a real install. The result has not been looked at. | a build log, `tools/rcompile.py` report, `tools/compiledcheck.py` report (Compiled, output checked: entities, I/O, references, cubemaps and sound events read back from the VPK with Source 2 Viewer CLI; no rendering or behaviour) |
 | **Hammer verified** | Opened in Hammer and looked right there. | a person's report |
 | **In-game verified** | Loaded in CS2 and the specific thing was seen to work, alone. | a person's report, or `autoport/ingame_check.py` output for what it checks (the map loads, console errors, script output) |
 | **Playtested** | Played by people in the way it will be used (several players, full rounds). | a playtest report |
@@ -76,6 +76,7 @@ person still has to look. Today:
 | `autoport/pclocal.py apply` | `<root>\out\<addon>_apply_<stamp>.json`: each file written, its sha256 before and after, its backup |
 | `tools/stage_c.py` | `<root>/out/<addon>_result.json`: files written, CS:GO files still needed |
 | `tools/rcompile.py`, `tools/mapsanity.py` | JSON on stdout with `--json` (see [tools/README.md](../../tools/README.md)) |
+| `tools/compiledcheck.py --json FILE` | `{map, vpk, s2v_version, level: "Compiled (output checked)", manual_check_required: true, sections: {entities, io, refs, cubemaps, sounds}}`; exit 1 when I/O was lost or a reference is unresolved, 2 when it could not run |
 
 A report from an automated check carries `"level"` (one of the names above, lower case) and `"manual_check_required": true` whenever
 its level is below In-game verified. `stage_c.py`, `rcompile.py` and `mapsanity.py --json` do: stage C and mapsanity say `untested`
