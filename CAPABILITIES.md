@@ -129,7 +129,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Terrain from pictures: a greyscale height picture becomes ground, and the ground can be weathered the way rain does it (stream gullies, scree, terraces, rock breaking through on steep slopes) while flags, bases, roads and water stay exactly as designed; the same pass gives pictures of where rock, mud and grass go and where trees and undergrowth grow, plus before / after relief pictures to judge it by. Facade photos can be straightened and measured (floors, windows, colours), and a photo can be laid beside a game screenshot. *(unit tested; not yet compiled into a map)*
   Hammer map, keeping your own edits; or apply small changes to your latest save without regenerating anything else.
 - 3D skyboxes (distant terrain and forests), several different skies in one map, lightmap resolution and light probe setup.
-- Check every generated mesh for errors and render previews before you open it; a build script stops on a broken mesh, and the check can write a JSON report *(unit tested, 19 Dec 2026)*.
+- Check every generated mesh for errors and render previews before you open it; the check exits non-zero on a broken mesh (the example build script stops there) and can write a JSON report *(unit tested, 19 Dec 2026)*.
 
 **Models** ([details](docs/creation/models.md))
 - Convert downloaded 3D models (GLB/glTF, e.g. from Sketchfab) into CS2 props with materials, collision and credits.
