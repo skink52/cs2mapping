@@ -197,6 +197,10 @@ Step keys in run order (from `stage_c.run()`; `run_pass.py` takes these names): 
   that opacity, `$selfillum` → `F_SELF_ILLUM` (mask from the texture alpha), `$nocull` → `F_RENDER_BACKFACES` (+
   `F_DONT_FLIP_BACKFACE_NORMALS` on lit shaders), `$ssbump` bump maps rebuilt as real normal maps (`*_ssbn.png`).
 - **Static overlays** (`overlays`) → `csgo_static_overlay` with a translucency mask taken from the original alpha.
+  Overlays on a material CS2 ships itself are listed apart (TO CHECK "overlays on stock CS2 materials", since 20 Dec 2026; before that
+  they were "vmat not in addon"): most of Valve's own decals carry `F_OVERLAY` in their vmat_c (read from the compiled files, not seen in game), so they should draw as they are. Read on 12 older ports: every
+  "not converted" decal was stock or already in the addon, except custom ones with no CS:GO source. `assets.py overlay-decals` checks each
+  (with `--cs2`) and rebuilds any that are truly missing from CS:GO, new files only.
 - **Static overlay geometry** (`overlayfix`, `tools/texfix.py`): the importer's 2x2 placeholder quads are rebuilt from the VMF (texture size x `$decalscale`
   for infodecals, uv extent for info_overlays), laid on the brush face under the decal and the right way up. Hand-edited overlays are skipped. Overlays with
   a projection depth >= 32 are flagged; `overlaydepth` (stage C or D) sets all to 8.
@@ -426,9 +430,12 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
 - `run_pass.py <addon> <root> step[,step]`: any stage C step (stage C key names) on the current vmap, e.g. `alpha,assets` once the CS2 VPK is available, or `sky`.
 - `run_c.py <addon> <root> [steps]`: stage C when CS2's `pak01_dir.vpk` isn't staged. Its default list leaves out `alpha`, `assets`, `doors`, `overlayfix`,
   `facescale`, `matflags` and `probes`; run those with `run_pass.py` later.
-- `laserhurt.py <vmap in> <csgo vmf> <vmap out>` (after stage C): a `trigger_hurt` box along every CS:GO env_laser that did damage and has no trigger_hurt
+- `laserhurt.py <vmap in> <csgo vmf> <vmap out>` (after stage C): a `trigger_hurt` box along every CS:GO env_laser (or env_beam, since 20 Dec 2026) that did damage and has no trigger_hurt
   yet — skink52's rule from 24 Oct 2026 is that damaging lasers are recreated even where the original relied on the laser itself. Same start state as the
-  beam; Enable/Disable/Toggle sent to the beam are copied to `<laser>_hurt`.
+  beam; Enable/Disable/Toggle sent to the beam are copied to `<laser>_hurt`. `--dry-run` in place of `<vmap out>` reports what it would add. Rerun-safe; a hurt an earlier run added is read as its thin beam box, not its bounding box, so a crossing or
+  neighbouring laser inside that box still gets its own hurt (20 Dec 2026).
+  Ports whose decompiled VMF is gone: `bsp2vmf_lite.py <map.bsp> <out.vmf> --entities-only` writes one from the BSP's entity lump
+  (also enough for stage D `spotbeam` and `smoke`; `stage_d.py ... --dry-run` reports a pass without writing).
 - `glowfix.py <vmap in> <vmap out> <addon content root>` converts parented env_particle_glows to following glow particles (see cs2-gotchas). Run it on any
   map that has them; weapon-parented ones also need the glow follow section in `<addon>_io.js` (template: `ports/mg_metal_course_level_2/scripts`).
 - `gameui` (stage D): game_ui → script. Activate/Deactivate outputs become `RunScriptInput GameUIOn_<name>` / `GameUIOff_<name>` on the io script; while a

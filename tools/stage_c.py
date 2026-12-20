@@ -828,11 +828,13 @@ def overlays(m, c, only=None):
     Reads the vmat / colour texture from this run's output first, then the addon."""
     from PIL import Image
     import io as _io
-    mats = only if only is not None else overlay_materials(m); done = []; skipped = []
+    mats = only if only is not None else overlay_materials(m); done = []; skipped = []; stock = []
+    cs2v = getattr(c, 'cs2v', None)
     for mat in mats:
         vp = os.path.join(c.content, mat)
         if mat in c.files: txt = c.files[mat].decode('utf-8', 'replace')
         elif os.path.exists(vp): txt = open(vp, encoding='utf-8', errors='replace').read()
+        elif cs2v is not None and cs2v.has(mat + '_c'): stock.append(mat); continue   # CS2 ships it: its own compiled material is used
         else: skipped.append(mat + ' (vmat not in addon)'); continue
         if 'csgo_static_overlay' in txt and 'TextureTranslucency' in txt: continue
         mcol = re.search(r'TextureColor"?\s+"([^"]+)"', txt)
@@ -863,8 +865,11 @@ def overlays(m, c, only=None):
         c.write(mat, OVERLAY_VMAT % dict(col=col.replace('/', '\\'), mask=mask_rel.replace('/', '\\')))
         done.append(os.path.basename(mat))
     if done: c.log.append('%d static overlay materials -> csgo_static_overlay with translucency masks from the original alpha: %s' % (len(done), ', '.join(done)))
-    c.overlay_skipped = skipped
+    c.overlay_skipped = skipped; c.overlay_stock = stock
     if skipped: c.todo.append('overlay materials not converted: %s' % '; '.join(skipped)[:800])
+    if stock and only is None:   # listed before 20 Dec 2026 as "vmat not in addon"; Valve's own decals carry F_OVERLAY (most of these, checked on 12 ports)
+        c.todo.append('overlays on stock CS2 materials (not in the addon; CS2\'s own is used): `assets.py overlay-decals ... --cs2 <CS2 game/csgo>` '
+                      'lists any without F_OVERLAY: %s' % ', '.join(stock)[:600])
 
 # ------------------------------------------------------------------ sky: env_sky material + moondomes for dropped sky brushes
 SKY_VMAT = """// CS2 sky rebuilt from the CS:GO %(name)s six-face skybox, stitched into a 2:1 equirectangular panorama
@@ -1149,10 +1154,17 @@ def run(addon, root, passes=None):
         plus = sorted(x for x in assets.mesh_materials(m) if '+' in os.path.basename(x))
         if plus: c.todo.append('material file names with "+" (CS:GO animated-texture frames) never compile in CS2 ("fused delimiter"): copy each vmat/png to a name without the +N prefix and repoint the meshes and map_asset_references: %s' % ', '.join(plus))
         retry = [x.split(' (')[0] for x in getattr(c, 'overlay_skipped', []) if x.endswith('(vmat not in addon)') and x.split(' (')[0] in c.files]
+        retry += [x for x in getattr(c, 'overlay_stock', []) if x in c.files and x not in retry]   # stock CS2 stubs the assets pass rebuilt
         if retry and 'overlays' in steps:   # overlay vmats the assets pass just rebuilt from CS:GO
             c.todo = [t for t in c.todo if not t.startswith('overlay materials not converted: ')]
             prev = [x for x in c.overlay_skipped if x.split(' (')[0] not in retry]
+            stock_left = [x for x in getattr(c, 'overlay_stock', []) if x not in retry]
             overlays(m, c, retry)
+            c.overlay_stock = stock_left
+            line = [t for t in c.todo if t.startswith('overlays on stock CS2 materials')]
+            if line:                                       # the rebuilt ones come off the stock line
+                c.todo = [t for t in c.todo if not t.startswith('overlays on stock CS2 materials')]
+                if stock_left: c.todo.append(line[0].split(' lists any without F_OVERLAY: ')[0] + ' lists any without F_OVERLAY: ' + ', '.join(stock_left)[:600])
             c.todo = [t for t in c.todo if not t.startswith('overlay materials not converted: ')]
             c.overlay_skipped = prev + c.overlay_skipped
             if c.overlay_skipped: c.todo.append('overlay materials not converted: %s' % '; '.join(c.overlay_skipped)[:800])

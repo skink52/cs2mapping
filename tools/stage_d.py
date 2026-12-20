@@ -36,6 +36,9 @@ python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alp
         propshadows (prop_static the VMF marks No Shadows (1) and the importer wrote as Only Realtime (2) -> 1; opt-in, see propshadows.py),
         compat = lightio, telekeys, ambientstop, defaultanim, clipvphys, cliplayer (CS:GO entity / I/O behaviour; see csgocompat.py)
 Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/content/<addon>/maps if present).
+Writes only under <root>/out/<addon> (and <addon>_game); --dry-run runs the passes and prints their log, TO CHECK lines and the
+files they would write, and writes nothing. Passes that read the VMF take <root>/source1/maps/<addon>.vmf; for a port whose decompiled VMF
+is gone, `bsp2vmf_lite.py <map.bsp> that.vmf --entities` is enough for spotbeam, smoke and laserhurt.py (not for droppedio / relight).
 """
 import os, re, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -257,11 +260,17 @@ def run(addon, root, passes):
     return c
 
 if __name__ == '__main__':
-    USAGE = 'usage: stage_d.py <addon> <root> pass[,pass...]   (passes: this file\'s docstring, tools/README.md)'
-    if len(sys.argv) != 4: print(USAGE, file=sys.stderr); sys.exit(2)
-    addon, root = sys.argv[1], sys.argv[2]
-    passes = stage_c.names_or_exit(sys.argv[3], KNOWN_PASSES, 'stage_d.py', 'pass', USAGE)   # before anything runs or is written
+    USAGE = 'usage: stage_d.py <addon> <root> pass[,pass...] [--dry-run]   (passes: this file\'s docstring, tools/README.md)'
+    args = [a for a in sys.argv[1:] if a != '--dry-run']; dry = '--dry-run' in sys.argv[1:]
+    if len(args) != 3: print(USAGE, file=sys.stderr); sys.exit(2)
+    addon, root = args[0], args[1]
+    passes = stage_c.names_or_exit(args[2], KNOWN_PASSES, 'stage_d.py', 'pass', USAGE)   # before anything runs or is written
     c = run(addon, root, passes)
+    if dry:                                   # report only: what the passes did and which files they would write under <root>/out
+        print('\n'.join(['- ' + l for l in c.log] + ['TO CHECK: ' + t for t in c.todo]))
+        print('dry run, nothing written: would write %d files under %s (%s)' % (len(c.files) + len(c.game_files), os.path.join(root, 'out', addon),
+              ', '.join(sorted(c.files)[:12]) + (' ...' if len(c.files) > 12 else '')))
+        sys.exit(0)
     out = os.path.join(root, 'out', addon)
     for rel, data in c.files.items():
         p = os.path.join(out, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(data)

@@ -288,6 +288,76 @@ def upgrade_blends(m, c, csgo_vpk, csgo_archives, src=None):
     return done
 
 
+def overlay_use(m):
+    """(materials on CMapStaticOverlay meshes, those of them that a non-overlay mesh uses too). An overlay's meshData is a
+    CDmePolygonMesh, so mesh_materials lists overlay materials as well (checked on ttt_terrortrain, 20 Dec 2026)."""
+    ovl, meshes = set(), set()
+    for n, _ in m.walk():
+        if m.type(n) == b'CMapStaticOverlay':
+            md = m.g(n, b'meshData')
+            if md is None: continue
+            meshes.add(md)
+            for x in m.g(md, b'materials') or []: ovl.add(x.decode().lower().replace('\\', '/'))
+    both = set(mat for mat, idx in mesh_materials(m).items() if mat in ovl and any(i not in meshes for i in idx))
+    return ovl, both
+
+
+def stock_overlay_flags(cs2_vpk, cs2_arcs, mat):
+    """None when CS2 ships no compiled mat; else True when its vmat_c sets F_OVERLAY (Valve's own decals do), False when it doesn't,
+    '?' when its archive isn't at hand (only the directory)"""
+    p = mat + '_c'
+    if cs2_vpk is None or not cs2_vpk.has(p): return None
+    arc = cs2_vpk.archive_of(p)
+    if arc != 0x7fff and arc not in (cs2_arcs or {}): return '?'
+    return b'F_OVERLAY' in cs2_vpk.read(p, cs2_arcs or {})
+
+
+def overlay_decals(m, c, src, cs2_vpk=None, cs2_arcs=None):
+    """Static overlay materials missing from the addon -> csgo_static_overlay vmats rebuilt from CS:GO (vmt + vtf through `src`), the
+    colour texture as <base>.png and its alpha as <base>_mask.png (an all-white mask when the texture has none). Only a material no
+    non-overlay mesh uses is written, under its own name, so the vmap is never changed; one the brush faces use too is listed for stage D
+    `overlays` (which repoints the overlays to <name>_overlay.vmat). Never writes a path c.exists() (the addon or this run). Materials CS2
+    ships itself are not rebuilt: with F_OVERLAY they draw as they are. Returns {material: verdict}."""
+    import stage_c
+    ovl, on_brush = overlay_use(m)
+    res = {}
+    for mat in sorted(ovl):
+        if not mat.endswith('.vmat') or mat.startswith('materials/tools/'): continue
+        if c.exists(mat): res[mat] = 'in the addon already'; continue
+        st = stock_overlay_flags(cs2_vpk, cs2_arcs, mat)
+        if st is True: res[mat] = 'stock CS2 overlay material (F_OVERLAY): draws as it is'; continue
+        if st is False: res[mat] = 'stock CS2 material without F_OVERLAY: left as is (TO CHECK)'; continue
+        if st == '?': res[mat] = 'stock CS2 material (its VPK archive not at hand to check F_OVERLAY): left as is'; continue
+        vmt = mat[:-5] + '.vmt'
+        if not src.has(vmt): res[mat] = 'no CS:GO source'; continue
+        shader, kv = load_vmt(src, vmt)
+        if shader is None: res[mat] = 'CS:GO vmt in a VPK chunk not staged'; continue
+        base = _tex_name(kv.get('$basetexture'))
+        if not base: res[mat] = 'CS:GO %s material has no $basetexture' % shader; continue
+        if mat in on_brush: res[mat] = 'also on brush faces: run stage D overlays after building it (vmap change)'; continue
+        col = 'materials/' + base + '.png'; mask = 'materials/' + base + '_mask.png'
+        img = None
+        if src.has('materials/' + base + '.vtf'):
+            data = src.read('materials/' + base + '.vtf')
+            if data is None: res[mat] = 'CS:GO texture in a VPK chunk not staged'; continue
+            img = vtf.decode(data)
+        if img is None and not c.exists(col): res[mat] = 'CS:GO texture materials/%s.vtf missing' % base; continue
+        if not c.exists(col):
+            b = io.BytesIO(); img.convert('RGBA' if vtf.has_alpha(img) else 'RGB').save(b, 'PNG'); c.write(col, b.getvalue())
+        if not c.exists(mask):
+            from PIL import Image
+            a = img.getchannel('A').convert('L') if img is not None and 'A' in img.getbands() else Image.new('L', (4, 4), 255)
+            b = io.BytesIO(); a.save(b, 'PNG'); c.write(mask, b.getvalue())
+        c.write(mat, stage_c.OVERLAY_VMAT % dict(col=col.replace('/', '\\'), mask=mask.replace('/', '\\')))
+        res[mat] = 'built (CS:GO %s%s)' % (shader, ', no alpha: full mask' if img is None or not vtf.has_alpha(img) else '')
+        if shader in ('decalmodulate',): res[mat] += ' - DecalModulate darkened the wall in CS:GO; drawn translucent here (TO CHECK)'
+    built = [k for k, v in res.items() if v.startswith('built')]
+    if built: c.log.append('overlay decals: %d static overlay materials rebuilt from CS:GO as csgo_static_overlay: %s' % (len(built), ', '.join(os.path.basename(x)[:-5] for x in built)))
+    left = ['%s (%s)' % (k, v) for k, v in res.items() if not v.startswith('built') and not v.startswith('in the addon') and not v.startswith('stock CS2 overlay')]
+    if left: c.todo.append('overlay decals not rebuilt: %s' % '; '.join(left)[:800])
+    return res
+
+
 def stub_materials(c):
     """stock CS2 materials Valve shipped as stubs (error shader), from maps/<addon>_stub_materials.txt written on the PC by vmap_refs.py"""
     rel = 'maps/%s_stub_materials.txt' % c.addon
@@ -337,39 +407,85 @@ def fix_alpha(m, c):
     if done: c.log.append('%d materials were alpha-tested / translucent in CS:GO but imported opaque - fixed with a mask from the texture alpha: %s' % (len(done), ', '.join(done)))
 
 
-def main(argv=None):
-    """python assets.py upgrade-blends <map.vmap> <addon content dir> <out dir> [--root <stage root>] [--csgo <CS:GO csgo folder>]
-    Writes the two-layer vmats and their textures under <out dir> (content-relative paths) for review; it never writes into the addon."""
-    import argparse, glob, sys
-    import vmapedit as V
-    ap = argparse.ArgumentParser(description='rewrite one-layer rebuilt blend vmats as two-layer (writes to <out>, not the addon)')
-    ap.add_argument('cmd', choices=['upgrade-blends']); ap.add_argument('vmap'); ap.add_argument('content'); ap.add_argument('out')
-    ap.add_argument('--root', help='stage root holding vpk/csgo_pak01_dir.vpk and embedded/<addon> (default: the CS:GO install via --csgo)')
-    ap.add_argument('--csgo', help='CS:GO csgo folder (pak01_dir.vpk + pak01_NNN.vpk), read only')
-    a = ap.parse_args(argv)
-    content = os.path.abspath(a.content); out = os.path.abspath(a.out)
-    if os.path.normcase(out).startswith(os.path.normcase(content)): ap.error('<out> must not be inside the addon')
-    class C: pass
-    c = C(); c.addon = os.path.basename(content.rstrip('/\\')); c.root = os.path.abspath(a.root or out); c.content = content
-    c.log = []; c.todo = []; c.files = {}; c.need = set(); c.need_paths = set()
-    c.write = lambda rel, d: c.files.__setitem__(rel, d if isinstance(d, bytes) else d.encode('utf-8'))
-    c.exists = lambda rel: rel.lower() in c.files or os.path.exists(os.path.join(content, rel))
+def write_new_files(files, content):
+    """{content-relative path: bytes} -> written into <content>, new files only: a path that exists, or that leaves <content>
+    (.., a link below it), is never written. Atomic writes (safepath.write_atomic). -> (number written, [paths not written])"""
+    import safepath
+    n, kept = 0, []
+    for rel, data in sorted(files.items()):
+        p = os.path.join(content, rel)
+        if not safepath.inside(content, p) or os.path.exists(p) or safepath.links_below(content, p): kept.append(rel); continue
+        safepath.write_atomic(p, data, root=content); n += 1
+    return n, kept
+
+
+def _csgo_source(a, c):
     if a.csgo:
         v = vpk.VPK(os.path.join(a.csgo, 'pak01_dir.vpk'))
-        arcs = {int(p[-7:-4]): p for p in glob.glob(os.path.join(a.csgo, 'pak01_[0-9][0-9][0-9].vpk'))}
+        arcs = {int(p[-7:-4]): p for p in __import__('glob').glob(os.path.join(a.csgo, 'pak01_[0-9][0-9][0-9].vpk'))}
     else:
         vd = os.path.join(c.root, 'vpk'); v = vpk.VPK(os.path.join(vd, 'csgo_pak01_dir.vpk'))
         arcs = {int(f[11:14]): os.path.join(vd, f) for f in os.listdir(vd) if re.match(r'csgo_pak01_\d{3}\.vpk$', f)}
+    return v, arcs
+
+
+def main(argv=None):
+    """python assets.py upgrade-blends <map.vmap> <addon content dir> <out dir> [--root <stage root>] [--csgo <CS:GO csgo folder>]
+    Writes the two-layer vmats and their textures under <out dir> (content-relative paths) for review; it never writes into the addon.
+
+    python assets.py overlay-decals <map.vmap> <addon content dir> <out dir | -> [--apply] [--csgo <CS:GO csgo folder>] [--cs2 <CS2 game/csgo folder>] [--root <stage root>]
+    Static overlay materials the addon lacks rebuilt from CS:GO as csgo_static_overlay (overlay_decals). `-` with no --apply: report only.
+    <out dir>: written there for review. `-` --apply: written into the addon content dir, new files only (an existing file is never
+    overwritten; each write is atomic and refused through a link below the addon). The vmap is only read."""
+    import argparse
+    import vmapedit as V
+    ap = argparse.ArgumentParser(description='upgrade-blends: rewrite one-layer rebuilt blend vmats as two-layer (writes to <out>, not the addon); '
+                                             'overlay-decals: rebuild missing static overlay materials from CS:GO')
+    ap.add_argument('cmd', choices=['upgrade-blends', 'overlay-decals']); ap.add_argument('vmap'); ap.add_argument('content'); ap.add_argument('out')
+    ap.add_argument('--root', help='stage root holding vpk/csgo_pak01_dir.vpk and embedded/<addon> (default: the CS:GO install via --csgo)')
+    ap.add_argument('--csgo', help='CS:GO csgo folder (pak01_dir.vpk + pak01_NNN.vpk), read only')
+    ap.add_argument('--cs2', help='overlay-decals: CS2 game/csgo folder (pak01_dir.vpk + archives), read only: stock materials are not rebuilt')
+    ap.add_argument('--apply', action='store_true', help='overlay-decals with <out> = -: write the new files into the addon content dir')
+    a = ap.parse_args(argv)
+    content = os.path.abspath(a.content)
+    if a.cmd == 'upgrade-blends' and (a.out == '-' or a.apply): ap.error('upgrade-blends writes to an <out> folder only')
+    if a.apply and a.out != '-': ap.error('--apply writes into the addon: give - as <out>')
+    out = None if a.out == '-' else os.path.abspath(a.out)
+    if out and os.path.normcase(out).startswith(os.path.normcase(content)): ap.error('<out> must not be inside the addon')
+    class C: pass
+    c = C(); c.addon = os.path.basename(content.rstrip('/\\')); c.root = os.path.abspath(a.root or out or content); c.content = content
+    c.log = []; c.todo = []; c.files = {}; c.need = set(); c.need_paths = set()
+    c.write = lambda rel, d: c.files.__setitem__(rel, d if isinstance(d, bytes) else d.encode('utf-8'))
+    c.exists = lambda rel: rel.lower() in c.files or os.path.exists(os.path.join(content, rel))
+    if a.cmd == 'overlay-decals' and not a.root: c.root = os.path.join(content, '__no_embedded__')   # no embedded/<addon>: CS:GO VPK only
+    v, arcs = _csgo_source(a, c)
     m = V.Map(a.vmap)
-    done = upgrade_blends(m, c, v, arcs)
-    for rel, data in sorted(c.files.items()):
-        p = os.path.join(out, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, 'wb') as fh: fh.write(data)
+    if a.cmd == 'upgrade-blends':
+        done = upgrade_blends(m, c, v, arcs)
+    else:
+        cs2v = cs2arcs = None
+        if a.cs2:
+            cs2v = vpk.VPK(os.path.join(a.cs2, 'pak01_dir.vpk'))
+            cs2arcs = {int(p[-7:-4]): p for p in __import__('glob').glob(os.path.join(a.cs2, 'pak01_[0-9][0-9][0-9].vpk'))}
+        res = overlay_decals(m, c, Source(c, v, arcs), cs2v, cs2arcs)
+        for k, verdict in sorted(res.items()): print('%s: %s' % (k, verdict))
+        done = [k for k, x in res.items() if x.startswith('built')]
+    written = 0
+    if a.cmd == 'overlay-decals' and a.apply:
+        written, kept = write_new_files(c.files, content)
+        for rel in kept: print('kept (exists or outside the addon, not written): %s' % rel)
+    elif out:
+        for rel, data in sorted(c.files.items()):
+            p = os.path.join(out, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, 'wb') as fh: fh.write(data)
+            written += 1
     for l in c.log + ['TO CHECK: ' + t for t in c.todo]: print(l)
     if c.need: print('VPK chunks to stage first: %s' % sorted(c.need))
-    print('%d blend vmats, %d files written under %s' % (len(done), len(c.files), out))
+    where = content if a.apply else out
+    what = 'blend vmats' if a.cmd == 'upgrade-blends' else 'overlay vmats'
+    if where: print('%d %s, %d files written under %s' % (len(done), what, written, where))
+    else: print('dry run, nothing written: %d %s, %d files would be written (%s)' % (len(done), what, len(c.files), ', '.join(sorted(c.files))[:600]))
     return 0
-
 
 if __name__ == '__main__':
     raise SystemExit(main())
