@@ -184,6 +184,11 @@ class Context(unittest.TestCase):
             s = context.snapshot(context.find_project(name), lines=5)
             self.assertTrue(s['docs']); self.assertLess(len(context.render(s, 12000).encode('utf-8')), 12200)
 
+    def test_a_map_name_finds_its_project(self):
+        for m, proj in (('mg_hellescape', 'hellmatch-ze-cs2'), ('cs16_dust2', 'cs21.6'), ('mg_neon_racer', 'space-racer-cs2'),
+                        ('mg_trenchwarfare', 'trenchwarfare-cs2')):
+            self.assertEqual(os.path.basename(context.find_project(m)), proj, m)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -100,6 +100,7 @@ and tell me what to build in Hammer (entities, names, outputs) as a numbered lis
 
 ## Where next
 
+- Publish a finished map: [docs/creation/workshop.md](docs/creation/workshop.md#upload) (`tools/release.py`, then the Workshop Manager).
 - More prompts: [docs/reference/ai-workflow.md](docs/reference/ai-workflow.md#prompt-cookbook).
 - What breaks in CS2 and the fix: [docs/reference/cs2-gotchas.md](docs/reference/cs2-gotchas.md); cs_script patterns:
   [docs/reference/cs_script-notes.md](docs/reference/cs_script-notes.md).

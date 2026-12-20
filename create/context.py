@@ -35,7 +35,24 @@ def find_project(arg):
     hits = [d for d in glob.glob(os.path.join(REPO, 'projects', '*')) + glob.glob(os.path.join(REPO, 'ports', '*'))
             if os.path.isdir(d) and arg.lower() in os.path.basename(d).lower()]
     if len(hits) == 1: return hits[0]
+    if not hits:
+        m = by_map_name(arg)
+        if m: return m
     raise SystemExit('context.py: %s' % ('no project matches %r (try --list)' % arg if not hits else '%r matches several: %s' % (arg, ', '.join(os.path.basename(h) for h in hits[:8]))))
+
+
+def by_map_name(name):
+    """a project named by one of its maps (mg_hellescape, cs16_dust2...): the project whose README / STATUS / NOTES mention the word most,
+    when it has at least twice the mentions of the next one"""
+    word = re.compile(r'(?<![\w])%s(?![\w])' % re.escape(name), re.I)
+    counts = []
+    for d in glob.glob(os.path.join(REPO, 'projects', '*')):
+        if not os.path.isdir(d): continue
+        n = sum(len(word.findall(read(os.path.join(d, f)))) for f in ('README.md', 'docs/STATUS.md', 'STATUS.md', 'NOTES.md'))
+        if n: counts.append((n, d))
+    counts.sort(reverse=True)
+    if counts and (len(counts) == 1 or counts[0][0] >= 2 * counts[1][0]): return counts[0][1]
+    return None
 
 
 def read(path):

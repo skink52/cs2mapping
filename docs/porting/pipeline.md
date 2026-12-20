@@ -1,6 +1,6 @@
 # cs2port: the CS:GO → CS2 map port pipeline
 
-> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this pipeline is worked on). Check in game before building on it: `arenashell` (new, opt-in), `moversolid.py` (new), `visfit` corridors per compartment, `smokestack` one particle per solid, `build_maps.ps1` particle pre-compile, autoport `mapchecks` (reach / perfcheck after each build, report only; never run in a real autoport yet), `waterblend.py --horizon` at 1:16 (not compiled), the VConsole "console in front" packet (VFCS: CS2 kept running while minimised; not checked in game), and `preview3d` / `region` / `reach` / `perfcheck` on a real port.
+> **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this pipeline is worked on). Check in game before building on it: `arenashell` (new, opt-in), `moversolid.py` (**does not work**: failed in game 19 Dec 2026, use `scriptmover.py`), `visfit` corridors per compartment, `smokestack` one particle per solid, `build_maps.ps1` particle pre-compile, autoport `mapchecks` (reach / perfcheck after each build, report only; never run in a real autoport yet), `waterblend.py --horizon` at 1:16 (not compiled), the VConsole "console in front" packet (VFCS: CS2 kept running while minimised; not checked in game), and `preview3d` / `region` / `reach` / `perfcheck` on a real port.
 
 > **AI-generated code.** These tools were written by Claude (an AI agent) for skink52's CS:GO to CS2 map ports, not hand-written.
 
@@ -450,7 +450,7 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
   Water at least 48 u deep also gets a sparse grid of dim, unshadowed light_omni2 (map median brightness clamped to 60–250 lumens, range 512,
   ≤16 per volume, none where an existing light already reaches): Source 1 water was lit by the lightmap, CS2 water needs lights. Heuristic,
   listed in TO CHECK. From cs2-slop-porting `rebuild_lighting.py` (MIT).
-- `doorsolid` (stage D): func_door / func_door_rotating flagged "Non-solid to Player" (spawnflags 4) are solid in CS2. The door's meshes move to a
+- `doorsolid` (stage D) (**unproven, don't use**: the brushes stayed invisible on ttt_minecraft, reverted 30 Oct 2026; see the tool index): func_door / func_door_rotating flagged "Non-solid to Player" (spawnflags 4) are solid in CS2. The door's meshes move to a
   never-solid func_brush `<door>_vis` parented to the door, the door keeps a 2-unit nodraw cube on its hinge, so it looks and moves the same but
   blocks nothing, as in CS:GO (ttt_minecraft's hut doors: the open panel left 32 units, too narrow to pass). Double doors sharing a name are split
   (`<name>_2`, outputs copied).

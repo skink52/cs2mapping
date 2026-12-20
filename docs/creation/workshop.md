@@ -5,6 +5,13 @@ Engine/platform facts (game folder is what uploads, renamed-map leftovers, `host
 
 ## Upload
 
+Step by step for one map:
+
+1. `python tools/release.py <content addon>/maps/<map>.vmap [--name NEWADDON]` plans a clean addon with only the files the map uses and
+   prints PUBLISH.md (dry run: it writes nothing). Add `--apply` to copy it into content and game `csgo_addons/<name>`.
+2. Follow PUBLISH.md's "Before you upload" step: `mat_print_error_materials`, then `map_workshop` without `-tools`.
+3. Upload with the Workshop Manager (Workshop Tools launcher), as PUBLISH.md lists. release.py never uploads.
+
 - The Workshop item is the compiled **game** folder (`game\csgo_addons\<addon>`). The build copies README, licence and CREDITS files into `out/game` (and
   `out/addon`) so they ship (Hellmatch's `build_all.sh` last lines; [`create/build/build_all.example.sh`](../../create/build/build_all.example.sh)).
 - Game mode **Custom**. The mapper manages titles and descriptions.
