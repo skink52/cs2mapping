@@ -19,6 +19,7 @@ Separate 3D skybox map (`ba_jail_lightsout_3dskybox.vmap`, referenced by a `skyb
 - 2026-11-03: light_environment brightness 0.15 -> 0.1875 (+25%, skink52 had turned it down too far).
 - 2026-11-03: the build failed on two unused stray materials, `models/props/de_nuke/emergency_lightb_glow_color.vmat` and `..._glow_off_color.vmat`: they pointed at `.tga` sources that had been replaced by `.png` in January. Repointed to the `.png` (backups `*.vmat.bak_tga`).
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-20: **nav seeds** (`navseed.py --apply`): 13 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 1881 -> 1894; no other entity or connection changed. Applied to the vmap, not compiled yet: Untested; next compile with `ba_jail_lightsout`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
 
 ## Import report
 

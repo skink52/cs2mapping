@@ -15,6 +15,7 @@
 - 2026-11-03: **respawn window** (`respawnwindow.py`, skink52): players who die before the spawn AFK killer `spawn_kill` switches on (50 s) respawn; `port_respawn_window` turns `mp_respawn_on_death_t/ct` off 45 s in. Needs a build.
 - 2026-11-03: **z-fight fix undone where it was wrong** (skink52 spotted it): the 2 Nov polish had hidden 115 and moved 2 faces (its buttons and rotating platforms) that only overlap a switched, moving, breakable or undrawn entity, or sit behind a see-through face. Restored from the pre-polish backup; zfight.py now leaves those alone. Needs a lighting build.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-20: **laser hurts, spotlight cones** (`laserhurt.py`, then `stage_d.py spotbeam`): 10 trigger_hurt (`stage5_t_laser13/15/17/19/21/23/25/27/31/33_hurt`, damage 500) along the lasers that did damage in CS:GO and were only visual in CS2; the 10 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 8 new; 1 orphaned element pruned. Entities 482 -> 502, no named entity or connection lost. The VMF the passes read was rebuilt from the BSP entity lump (`bsp2vmf_lite.py --entities-only`). Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_faohu_course`.
 
 ## What the cleanup did
 
@@ -45,6 +46,5 @@
 ## Open / to check
 
 - Vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium).
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 10 point_spotlight (spotlight beams)
-- these lasers did damage in CS:GO but there is no trigger_hurt along them, so in CS2 they are only visual: stage5_t_laser13 at -1056 -1216 416 (damage 500), stage5_t_laser15 at -672 -1216 416 (damage 500), stage5_t_laser17 at -672 -1216 320 (damage 500), stage5_t_laser19 at -672 -1216 336 (damage 500), stage5_t_laser21 at -672 -1216 352 (damage 500), stage5_t_laser23 at -672 -1216 368 (damage 500), stage5_t_laser25 at -672 -1216 384 (damage 500), stage5_t_laser27 at -672 -1216 400 (damage 500), stage5_t_laser31 at -711.542 -1216 244 (damage 500), stage5_t_laser33 at -752.45 -1216 264 (damage 500)
 - beams with no usable end point, removed: finalaser6
+- 20 Dec 2026 laser hurts and cones: check in game after the build that each stage 5 hurt matches its laser.

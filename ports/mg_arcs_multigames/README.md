@@ -19,6 +19,7 @@
 - 2026-11-09: removed 4 outputs that did nothing in CS:GO either (OnMapSpawn on an ambient_generic, a light/env_sprite carrying the godlike negev's OnPlayerPickup by copy-paste, ShowSprite on a func_breakable). The negev itself kept its outputs.
 - 2026-11-09: the first build spent over 20 min in vis, so it was rebuilt with visfit_lean hints: 555 compiled, 0 failed (29 min 19 s). Loading-screen and Steam description credit set to Arcaninesy.
 - 2026-12-13: **func_brushes kept across rounds** (the mg_yolo_multigames bug; [round-reset audit](../../docs/porting/round-reset-brush-audit.md)): CS:GO's func_wall_toggles respawned every round, their func_brush stand-ins don't. `1v1` OnBreak now Disables `1v1_deag_toggle` instead of killing it, and `mg_arcs_multigames_io.js` `resetBrushes()` puts `nope` (13 arena gates) and `1v1_deag_toggle` back to their start state every round start. **Not fixed:** `wall_toggle_shotguns` (its two brushes share the name, both at origin 0 0 0, and start in opposite states, so they need a rename before a reset by name can work; until then the shotgun arena loses both 122 s into its first play), and `spawnroomspotlight` (shares its name with two func_breakables). The deployed script also brings the 18 Nov current-API version, which had never been deployed. Backup: mapbackup pin "pre brush-kill fix". Checked: api.py --strict, tscheck, mock engine OK (resets fire every round start); deployed and built 13 Dec (entity-only for the maps, assets for minecraft); not seen in game.
+- 2026-12-20: **spotlight cones, trail and dust particles** (`stage_d.py spotbeam,smoke`): the 56 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 8 new; 5 info_particle_system (4 from the VMF env_spritetrail, 1 from its func_dustmotes; particles/port_smoke/, puff texture materials/port_smoke/puff.vtex); 0 pruned. Entities 2003 -> 2064, no named entity or connection lost; 34 of the new entities carry the old spotlight and sprite names (light1, Slide_locked_light, sprite3...), none clashing. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_arcs_multigames`.
 
 ## What the cleanup did
 
@@ -108,10 +109,8 @@
 - 8 signs were never packed in the BSP (music credits, six quotes, a skull) and are black panels: ask the author or Briar for the textures if they matter.
 
 - 3 VMF entities with outputs could not be matched 1:1 in the vmap - their outputs were not checked
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 56 point_spotlight (spotlight beams), 1 func_dustmotes (dust motes)
 - 1 up pushes over forward pushes are real trigger_push, scaled from the one case tuned by hand (ba_jail_keimusho 700 -> 40): check the jumps work in game
 - chat messages use "say" from cs_script ServerCommand - if a server blocks it the messages just will not show
-- 4 env_spritetrail (gone in CS2, cosmetic trails) - left out; a trail particle would replace them
 - trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched
 - ambient_generic music8 is set to loop but sounds/blogger/maps/arcs/music/calvin_harris_feel_so_close.mp3 has no loop cue points, so it will play once in CS2
 - ambient_generic music7 is set to loop but sounds/blogger/maps/arcs/music/vicetone_-_nevada_feat._cozi_zuehlsdorff_.mp3 has no loop cue points, so it will play once in CS2
@@ -122,7 +121,6 @@
 - ambient_generic music3 is set to loop but sounds/blogger/maps/arcs/music/marshmello_-_alone_official_music_video_.mp3 has no loop cue points, so it will play once in CS2
 - ambient_generic music2 is set to loop but sounds/blogger/maps/arcs/music/halsey_-_new_americana_olwik_deep_house_remix_.mp3 has no loop cue points, so it will play once in CS2
 - overlay materials not converted: materials/misc/256x256 music credits.vmat (vmat not in addon); materials/misc/64x64 saying_helen_keller.vmat (vmat not in addon); materials/misc/64x64 saying_henry_thoreau.vmat (vmat not in addon); materials/misc/64x64 saying_lucille_ball.vmat (vmat not in addon);...
-- 35 static overlays have a projection depth >= 32 (can show as a box with the overlay invisible) - stage_d overlaydepth sets them to 8
 - placeholder static overlays left alone, no CS:GO texture size: materials/misc/256x256 music credits.vmat, materials/misc/64x64 saying_helen_keller.vmat, materials/misc/64x64 saying_henry_thoreau.vmat, materials/misc/64x64 saying_lucille_ball.vmat, materials/misc/64x64 saying_mark_twain.vmat, mate...
 - faces still with an absurd texture scale (<0.01 or >8), left as imported: 32x32_sprite_replicant_texture x172 (VMF: 10x10), arcy_greyscale_24 x14 (VMF: 0.25x0.25/10x10/0.2498x0.25), arcy_checked_orange x4 (VMF: 0.25x0.25), arcy_cblue_a-04 x2 (VMF: 0.25x0.25/0.125x0.125)
 - face scales fixed but texture coordinates not rewritten (no CS:GO texture size): materials/course_map/black.vmat, materials/grids/128x128_orange_coral_tile.vmat, materials/misc/128x128_random_text.vmat, materials/misc/128x16_arena_text2.vmat, materials/misc/128x16_arena_text3.vmat, materials/misc...
@@ -133,7 +131,6 @@
 - ropes rebuilt as cable_dynamic (29): check the sag, and that each end cap sits where the rope meets a surface
 - ropes whose NextKey target is missing, not rebuilt: keyframe27
 - relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
-- 23 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush nope, func_brush nope, func_brush nope, func_brush nope, func_brush nope, func_brush nope, func_brush nope, fu...
 - check the substituted materials look right: materials/course_map/black.vmat -> materials/effects/black.vmat; materials/misc/arcanine.vmat -> materials/particle/rain.vmat
 - materials still missing: materials/grids/128x128_awp_screenie.vmat (no CS:GO source and no similar stock CS2 material); materials/grids/128x128_knife_screenie.vmat (no CS:GO source and no similar stock CS2 material); materials/grids/128x128_orange_coral_tile.vmat (no CS:GO source and no similar s...
 - 3 outputs from the .vmf are missing in the vmap while their target is still there (OnPlayerPickup->Enable x1, OnPlayerPickup->AddOutput x1, OnPlayerPickup->Alpha x1): see maps/mg_arcs_multigames_dropped_io.txt

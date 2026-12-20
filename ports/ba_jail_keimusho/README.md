@@ -181,6 +181,10 @@ were thickened from 1 u to 2-6 u for the same warning. Both were **undone the sa
 it works in game; skink52), so there was nothing to fix. The vmap is back to `.bak_watersplit_20261114_142035` and rebuilt entities-only;
 the edited version is kept as `.bak_prerevert_*`. The trigger change is on hold until a trigger is shown not to fire in game.
 
+## 2026-12-20: nav seeds
+
+- 2026-12-20: **nav seeds** (`navseed.py --apply`): 8 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 5355 -> 5363; no other entity or connection changed. Applied to the vmap, not compiled yet: Untested; next compile with `ba_jail_keimusho`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
+
 ## Open
 
 - Not tested in game: all of the above. Build, then check the doors, gun room equips, skipping rope cases, samurai mask (speed/invisibility/mask

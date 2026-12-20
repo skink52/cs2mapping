@@ -82,3 +82,13 @@ Follow-up pass (2026-11-09): playercolor, visfit
 - pruned 1200 orphaned elements
 - TO CHECK: vis: 7442 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
 - TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+
+== pbr (pbrmatch.py port)
+- pbr: 92 ported materials given CS2 surface values: 0 by CS2 name, 55 by surface family, 37 importer default; 7 with CS:GO shine (1 per-texel masks), 8 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 56 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration): renamed xenox_tile_blue rock, xenox_tile_green rock, xenox_tile_pink rock, xenox_tile_red rock, xenox_tile_white rock, xenox_tile_yellow rock, xenox_vr_blue rock, xenox_vr_blue_brick rock, xenox_vr_green_brick rock, xenox_vr_red rock, xenox_vr_red_brick rock, xenox_bhop_tile_blue rock, xenox_bhop_tile_darkblue rock, xenox_bhop_tile_darkgreen rock, xenox_bhop_tile_darkgrey rock, xenox_bhop_tile_darkpink rock, xenox_bhop_tile_darkred rock, xenox_bhop_tile_green rock, xenox_bhop_tile_grey rock, xenox_bhop_tile_midblue rock, xenox_bhop_tile_midgreen rock, xenox_bhop_tile_midpink rock, xenox_bhop_tile_midred rock, xenox_bhop_tile_pink rock, xenox_bhop_tile_red rock, xenox_bhop_tile_white rock; 3 detail textures restored
+
+Follow-up pass (2026-12-20): spotbeam, smoke
+- smoke: 6 env_spritetrail -> info_particle_system (1 particle in particles/port_smoke; 6 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- point_spotlight: 145 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 28 orphaned elements
+- TO CHECK: smoke: check the converted env_spritetrail in game (density, size, colour; generated soft puff instead of the map's smoke material)

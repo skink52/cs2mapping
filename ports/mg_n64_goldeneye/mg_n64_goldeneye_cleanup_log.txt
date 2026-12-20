@@ -77,3 +77,15 @@ Follow-up pass (2026-10-29): facescale, matflags
 - $additive materials moved to csgo_unlitgeneric (F_BLEND_MODE 4, additive): glass04
 - pruned 0 orphaned elements
 - TO CHECK: faces still with an absurd texture scale (<0.01 or >8), left as imported: metalwall014a x347 (VMF: 0.01x0.01/0.0078x0.0078/0.0195x0.0195), dev_measuregeneric20 x12 (VMF: 0.125x0.1719), door_metal_hr x7 (VMF: 0.1836x0.1836/0.0117x0.0918/0.0117x0.1836), nuke_metalvent x4 (VMF: 0.2188x0.2188/0.25x0.25), offwndwb x1 (not in the VMF)
+
+== pbr (pbrmatch.py port)
+- pbr: could not convert Goldeneye/multipurpose/glassdistort512_normal (unsupported VTF format 10)
+- pbr: 147 ported materials given CS2 surface values: 9 by CS2 name, 110 by surface family, 28 importer default; 11 with CS:GO shine (9 per-texel masks), 15 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 111 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration): renamed temple007 rock, library001 rock, library002 rock, library006 rock, library010 rock; 12 detail textures restored
+- pbr: matched by CS2 name: brickwall01, metalfence007a, metaltrack001a, grainbasket01, stoneblocks48, cagebulb01, walllight_sheet, lighthanging, rubbertrainfloor001a
+- pbr: CS:GO surface properties with no CS2 equivalent (left default): prodventa (panel)
+
+Follow-up pass (2026-12-20): spotbeam
+- point_spotlight: 14 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 1 orphaned elements
+

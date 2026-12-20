@@ -50,6 +50,7 @@ A CS2 Island17 is on the Workshop: [[TTT] Island17](https://steamcommunity.com/s
   - **Gibs:** 21 models given CS:GO's generic chunks, 40 gib models imported before the build.
   - **Vis:** the first build with the new sight corridors ran past autoport's 20-minute vis limit (about 13 minutes before), so autoport rebuilt with
     `visfit_lean`. Vis then took 8 minutes (206,528 → 48,900 regions); the whole build took 10 minutes.
+- 2026-12-20: **nav seeds** (`navseed.py --apply` on ttt_island.vmap): 35 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 717 -> 752; no other entity or connection changed. The spawns are spread out, so most got their own seed. The 10 spawn_in_floor mapsanity errors were already there. Applied to the vmap, not compiled yet: Untested; next compile with `ttt_island17_pezversion ttt_island`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
 
 ## Open / to check
 

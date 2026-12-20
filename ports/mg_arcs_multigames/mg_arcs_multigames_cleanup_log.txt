@@ -147,3 +147,13 @@ Follow-up pass (2026-11-09): visfit_lean
 - visfit: 0 of 76 sky shell meshes set to Exclude from Vis, 76 kept because they close playable air
 - pruned 2484 orphaned elements
 - TO CHECK: vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
+
+== pbr (pbrmatch.py port)
+- pbr: 99 ported materials given CS2 surface values: 0 by CS2 name, 5 by surface family, 94 importer default; 3 with CS:GO shine (1 per-texel masks), 0 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 2 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 1 detail textures restored
+
+Follow-up pass (2026-12-20): spotbeam, smoke
+- smoke: 4 env_spritetrail, 1 func_dustmotes -> info_particle_system (4 particles in particles/port_smoke; 5 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- point_spotlight: 56 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 0 orphaned elements
+- TO CHECK: smoke: check the converted env_spritetrail, func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)

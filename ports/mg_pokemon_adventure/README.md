@@ -71,18 +71,15 @@
 ## Open / to check
 
 - overlay materials not converted: materials/pkmn/strugen/feebas.vmat (vmat not in addon)
-- 2 static overlays have a projection depth >= 32 (can show as a box with the overlay invisible) - stage_d overlaydepth sets them to 8
 - placeholder static overlays left alone, no CS:GO texture size: materials/pkmn/strugen/feebas.vmat
 - faces still with an absurd texture scale (<0.01 or >8), left as imported: labwindow x28 (VMF: 0.25x0.25/1.5x13/0.5x13), professor_oak x5 (VMF: 0.002x0.2187/0.2187x0.2187), labdoor x4 (VMF: 0.375x0.375/0.0078x0.375/0.0078x0.1875), path_straight x4 (VMF: 0.002x0.375/0.002x1.0002/0.3751x1.0002), pat...
 - face scales fixed but texture coordinates not rewritten (no CS:GO texture size): materials/liquids/canalswater_cheap.vmat
 - splitfaces: check the cut floors / ramps for seams after the bake
 - vis: 14114 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
 - vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
-- these lasers did damage in CS:GO but there is no trigger_hurt along them, so in CS2 they are only visual: F3T2L1 at -1215.79 11104 164 (damage 100), torn11 at -1215.44 11424 544 (damage 100)
 - relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
 - 1 compartments could not get a stationary light without going over 4 overlapping - check them
 - 3 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
-- 60 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush (unnamed), func_brush ...
 - check the substituted materials look right: materials/pkmn/strugen/feebas.vmat -> materials/models/sprays/weeds.vmat; materials/pkmn/strugen/green_cloud.vmat -> materials/effects/fire_cloud2.vmat
 - the map has 8 physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)
 - 1 placeholder static overlays had no infodecal/info_overlay of the same material within 40 units in the VMF - size them by hand (scale = size/2)

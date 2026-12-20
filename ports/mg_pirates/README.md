@@ -26,15 +26,16 @@ Pirate ship battle: cannons and boats steered with the movement keys (game_ui).
 - 2026-11-10: CS:GO's water colour and murkiness, underwater fog in the water only (`fog_volume`), and the ropes rebuilt as cable_dynamic
   parented to the masts (see below). Needs a build.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-20: **ball trails** (`stage_d.py smoke`): the 18 env_spritetrail converted in place to info_particle_system, names, origins and parents kept (e.g. `4c_ball_trail` stays parented to `4c_ball`), all playing particles/port_smoke/spritetrail_0a189b8f7d.vpcf (puff texture materials/port_smoke/puff.vtex). Entity count unchanged (812), no connection lost. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_pirates`.
 
 ## Open / to check
 
 - Cannons: check the shot speed and arc in game (2000 u/s, `MAX_SPEED` in `tools/physlaunch.py` / `speed` in the io script's LAUNCH table). Aiming and boats otherwise untested.
 - Water edge: fade width is `g_flSkyBoxFadeRange` in `pirates_water.vmat` (0.1). The water textures are the stock compiled ones (`g_t… .vtex`): if the water looks flat, the vmat needs the `Texture…` inputs instead.
-- 18 env_spritetrail (cosmetic trails) left out; a trail particle would replace them.
 - If the 3D skybox doesn't render: untick Editor only on the skybox map's sky_camera.
 - 6 trim faces with an absurd texture scale left as imported.
 - Vis: if anything pops in or out of view where players stand, raise the nearest hint (Lower → Low → Medium).
+- 20 Dec 2026 ball trails: they ride moving balls, so check in game that they follow and look like trails.
 
 ## Water (29 Oct 2026)
 

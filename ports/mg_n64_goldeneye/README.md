@@ -36,6 +36,7 @@
   - Loading text: "Original map by [TsM]RoB / HDR recompile by GFLClan / Ported to CS2 by skink52".
 - 2026-10-12, round 1 (manual): soundevents built the same way as Mario Party's. The I/O was diffed against the BSP, and all 41 `Use` → `TriggerForActivatedPlayer` conversions checked. The `elite` equip gave an SSG 08 and now gives Dual Berettas; `item_assaultsuit` restored; leftover CS:GO `weapon_x 1` keys removed. The 14 dropped env_beams restored, 20 medals restored from the BSP's textures, overlays → `csgo_static_overlay` with masks.
 - 2026-10-12, round 2 (manual): all env_beams and their outputs removed ("they can cause crashes"). The 24 signs left on a grey placeholder were rebuilt as properly sized quads. 16 func_breakable_surf windows → func_shatterglass.
+- 2026-12-20: **spotlight cones** (`stage_d.py spotbeam`): the 14 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 3 new; 1 orphaned element pruned. Entities 1524 -> 1538, no named entity or connection lost. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_n64_goldeneye`.
 
 ## What the cleanup did
 
@@ -46,7 +47,7 @@ See [mg_n64_goldeneye_cleanup_log.txt](mg_n64_goldeneye_cleanup_log.txt): 6 pref
 - 2026-10-27 passes, check in Hammer/game: texture alignment on walls/floors (revert = restore the `.vmap.bak`), the new probe volumes, glass04.
   Faces still with an absurd scale and no VMF match: nuke_metalvent 8, dev_measuregeneric20 12, offwndwb 1, blackmetal 8, door_metal_hr 10, rail_rust 1,
   glass01 13, glass04 1, metalrail003a 10, metalwall014a 32. concretefloor016a / dev_measureice01 scales fixed but coordinates not rewritten (no texture size).
-- 14 point_spotlight beams and the env_fog_controller are dropped by the importer (cosmetic).
+- The env_fog_controller is dropped by the importer (cosmetic); the 14 spotlight beams are back as cones (20 Dec 2026).
 - Chat messages go through cs_script `ServerCommand("say ...")`.
 - Vis: if anything pops where players stand, change the nearest Lower hint to Low.
 

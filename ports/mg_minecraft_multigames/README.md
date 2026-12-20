@@ -96,7 +96,6 @@
 - vis: 221 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
 - vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
 - relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
-- 33 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush toggle_breadge_awp, func_brush boss_toggle, func_brush nope, func_brush nope, func_brush nope, func_brush togg...
 - the map has 23 physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)
 - probecover: check the new probe volumes look right next to the existing ones
 - roundend: check a scripted round end in game (FireWinCondition, then the forced fallback if a server blocks it)

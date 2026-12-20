@@ -17,6 +17,7 @@ Part of the first three-map batch with de_rats_1337, mg_lego_course and mg_super
 - 2026-10-14 23:22: three sounds pulled from CS:GO's VPK wavs as `rats.boulder_scrape_rough`, `rats.inferno_loop` and `rats.steam01`.
 - 2026-10-15: a lighter model's `no_material.vmat` repointed at its black material.
 - 2026-11-03: **switched lights** (`mapcheck.py`): 7 lights the map switches are no longer baked: Stationary (Dynamic only if it rides a parent or was already Dynamic; shadows off where more than 4 shadowed stationary lights would overlap), bounce light off, so their light no longer stays on the walls when they are off. Needs a lighting build.
+- 2026-12-20: **nav seeds** (`navseed.py --apply`): 11 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 428 -> 439; no other entity or connection changed. Applied to the vmap, not compiled yet: Untested; next compile with `de_rats_1337`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
 
 ## What the cleanup did
 

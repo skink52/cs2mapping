@@ -25,3 +25,14 @@ Follow-up pass (2026-10-24): alpha, assets
 - CS:GO water materials (no CS2 equivalent shader) -> stock: materials/dev/dev_water3.vmat -> materials/liquids/nuke_water.vmat; materials/dev/dev_water4.vmat -> materials/liquids/nuke_water.vmat
 - pruned 0 orphaned elements
 - TO CHECK: models referenced but not in the addon or CS2: models/props_furniture/piano.vmdl x1
+- models: props_furniture/piano.mdl is an HL2 model that CS:GO never shipped and the BSP didn't pack (it was an error model in CS:GO too) - prop_static removed
+
+== pbr (pbrmatch.py port)
+- pbr: 97 ported materials given CS2 surface values: 39 by CS2 name, 26 by surface family, 32 importer default; 13 with CS:GO shine (9 per-texel masks), 13 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 30 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 8 detail textures restored
+- pbr: matched by CS2 name: dizzy_drywall_patched_color, brick_ext_04, hr_ceiling_tile_001_color, hr_concrete_wall_painted_005b, rooftile02, train_cement_floor_01, train_cement_floor_02, dizzy_insulation_01_color, italy_doorbell, weed_tuft01, bookshelf1, box_office_indoor_32, file_box, light_security, light_security2, offcorkboarda, paperbox_01, plant01a, poster_backing, shelves_stuff, vending_machine, vending_machine_off, arch_h, dust_large_wood_door, bed_rustic, furniturecouch001a, flower_sets_a, cedar_bark_01, cedar_branch_01, joe_pye_weed_01, weeds_flowers_01, nuke_office_binder_color, nuke_office_props_001c, de_train_securityguard, eyeball_l, eyeball_r, mike_facemap, furnitureinteriorcabinetswood, vertigo_door1
+
+Follow-up pass (2026-12-20): smoke
+- smoke: 3 func_dustmotes -> info_particle_system (3 particles in particles/port_smoke; 3 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- pruned 1 orphaned elements
+- TO CHECK: smoke: check the converted func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)

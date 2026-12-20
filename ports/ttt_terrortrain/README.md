@@ -21,6 +21,7 @@ Other CS2 ports on the Workshop: `ttt_cs2_terrortrain_v1` ([3363645918](https://
 - 2026-11-02: plain `visfit` found almost no play space (0.0 billion cubic units, 1 Lowest hint), because the map is open to the void. `visfit_detail` found 1.1 billion: 7 Medium, 11 Low, 1 Lower, 1 Lowest. Vis took 29 s and collapsed 1,164,619 regions to 12,543.
 
 - 2026-11-02: TTT game mode through autoport's TTT profile (cs2mapTTT `ttt_convert`, `ttt.js` and HUD). The first build had no HUD: the four HUD background images aren't in git, and without them `ttt_hud.css` doesn't compile. autoport now copies them in, and `ttt.vjs_c`, `ttt_hud.vxml_c` and `ttt_hud.vcss_c` are all built. The map has no `ttt_*` entities, so there was no map data to add.
+- 2026-12-20: **nav seeds** (`navseed.py --apply`): 10 point_nav_walkable (`port_navseed_*`) 8 u above the floor under the T / CT spawn clusters, so the nav compile has somewhere to flood from (the port compiled an empty nav, so bots stood still: [nav sweep](../../docs/reference/nav-sweep-2026-12-20.md)). Entities 753 -> 763; no other entity or connection changed. Applied to the vmap, not compiled yet: Untested; next compile with `ttt_terrortrain`. (a full build: entities and lighting builds make no nav), then `rcompile.py map --navcheck`; bots not In-game verified.
 
 ## Open / to check
 

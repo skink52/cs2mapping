@@ -126,6 +126,5 @@
 - 1 env_screenoverlay (mg_kohztec_course_overlay_2) - not converted automatically, needs a look
 - 1 point_clientcommand (clcmd) - not converted automatically, needs a look
 - ambient_generic mg_kohztec_course_secret_music_1_sound is set to loop but sounds/megaman/06-metal-man.mp3 has no loop cue points, so it will play once in CS2
-- overlay materials not converted: materials/decals/blood4.vmat (texture has no alpha); materials/decals/blood4model.vmat (vmat not in addon); materials/decals/bloodstain_003.vmat (texture has no alpha); materials/decals/flesh/blood3.vmat (texture has no alpha); materials/decals/ivy02.vmat (vmat not in addon)
 - 1 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
 - materials still missing: materials/decals/blood4model.vmat (custom decal with no CS:GO source - left as is rather than swapped for an unrelated decal); materials/decals/ivy02.vmat (custom decal with no CS:GO source - left as is rather than swapped for an unrelated decal)

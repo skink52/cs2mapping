@@ -108,3 +108,13 @@ Follow-up pass (2026-11-14): watersplit
 - watersplit: func_water - mesh 17013 (2804 x 3092 x 435 u, convex) -> 72 pieces (func_water meshes over ~500 u get no physics hull)
 
 Follow-up (2026-11-14): watersplit undone, vmap restored from mg_nature_multigames.vmap.bak_watersplit_20261114_142035 (the func_water hull warning is harmless: water with it worked in game). The split vmap is kept as mg_nature_multigames.vmap.bak_prerevert_20261114_170518.
+
+== pbr (pbrmatch.py port)
+- pbr: 104 ported materials given CS2 surface values: 16 by CS2 name, 52 by surface family, 36 importer default; 10 with CS:GO shine (8 per-texel masks), 13 normal maps restored, metallic: none; 1 two-layer blends
+- pbr: 49 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 6 detail textures restored
+- pbr: matched by CS2 name: cinderwall03b, flagstones_b_01, grassfloor01, wcrate_32x64_up, bushgreen, flower_barrel, pot_big, blackleather, wood_pallet_01, dishestibet, mall_trees_branches03, urban_trees_barks01, urban_trees_barks01_dry, urban_trees_branches03, urban_trees_branches03_hedges, urban_trees_branches03_small
+
+Follow-up pass (2026-12-20): spotbeam
+- point_spotlight: 9 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 0 orphaned elements
+

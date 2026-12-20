@@ -29,3 +29,13 @@ CS2 post-import clean - mg_bob2 (2026-10-16)
 - TO CHECK: 1 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
 - TO CHECK: check the substituted materials look right: materials/cs_italy/wallpaper02.vmat -> materials/cs_italy/brickwall01.vmat; materials/props/plasticexitsign001b.vmat -> materials/props/metalfan001a.vmat
 - TO CHECK: materials still missing: materials/decals/custom/bob2.vmat (custom decal with no CS:GO source - left as is rather than swapped for an unrelated decal)
+
+== pbr (pbrmatch.py port)
+- pbr: 14 ported materials given CS2 surface values: 6 by CS2 name, 5 by surface family, 3 importer default; 4 with CS:GO shine (2 per-texel masks), 3 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 6 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 0 detail textures restored
+- pbr: matched by CS2 name: picrate1, ceiling_light, wall_lamp_bulb, wall_lamp_bulb_off, floodlight, floodlight_on
+
+Follow-up pass (2026-12-20): spotbeam
+- point_spotlight: 142 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 20 orphaned elements
+

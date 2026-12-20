@@ -66,3 +66,14 @@ Follow-up pass (2026-10-29): renderamt, lights
 - stationary lights: 1 of 30 lights switched Static -> Stationary (directlight 3) across 1 sealed compartments, ranges trimmed so no spot is inside more than 4; 1 of the compartments are open to sky (one stationary light each, on top of light_environment)
 - pruned 1 orphaned elements
 
+
+== pbr (pbrmatch.py port)
+- pbr: 110 ported materials given CS2 surface values: 12 by CS2 name, 63 by surface family, 35 importer default; 12 with CS:GO shine (9 per-texel masks), 8 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 62 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 12 detail textures restored
+- pbr: matched by CS2 name: metal_plate01, metalvent001a, urban_metalwall01a, crate_extralarge, concretebags, borealis_vent001, stuffed_animals, pipeset_metal, pipeset_metal02, electrical_boxes, borealis_vent001, borealis_vent001c
+
+Follow-up pass (2026-12-20): spotbeam, smoke
+- smoke: 4 func_dustmotes -> info_particle_system (4 particles in particles/port_smoke; 4 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- point_spotlight: 19 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 1 orphaned elements
+- TO CHECK: smoke: check the converted func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)

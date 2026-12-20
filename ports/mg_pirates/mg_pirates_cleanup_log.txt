@@ -77,3 +77,12 @@ Follow-up pass (2026-11-14): watersplit
 - watersplit: func_water - mesh 56171 (6080 x 5568 x 256 u, convex) -> 240 pieces (func_water meshes over ~500 u get no physics hull)
 
 Follow-up (2026-11-14): watersplit undone, vmap restored from mg_pirates.vmap.bak_watersplit_20261114_142035 (the func_water hull warning is harmless: water with it worked in game). The split vmap is kept as mg_pirates.vmap.bak_prerevert_20261114_170518.
+
+== pbr (pbrmatch.py port)
+- pbr: 34 ported materials given CS2 surface values: 0 by CS2 name, 28 by surface family, 6 importer default; 2 with CS:GO shine (2 per-texel masks), 11 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 28 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 6 detail textures restored
+
+Follow-up pass (2026-12-20): smoke
+- smoke: 18 env_spritetrail -> info_particle_system (1 particle in particles/port_smoke; 0 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- pruned 0 orphaned elements
+- TO CHECK: smoke: check the converted env_spritetrail in game (density, size, colour; generated soft puff instead of the map's smoke material)

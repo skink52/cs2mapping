@@ -12,6 +12,7 @@
 
 - 2026-10-16: the first pipeline map. Stage C restored 5 outputs, moved game_score and player_speedmod into the script, made 4 songs into soundevents and rebuilt the sky. 10 of 41 lights became stationary, and 25 beams (17 env_beam, 8 env_laser) became func_brush. Its first command-line build failed on the new laser materials, which led to the assets-first build step. Published as 3820639006.
 - 2026-11-03: **respawn window** (`respawnwindow.py`, skink52): players who die before the spawn AFK killer `killer` switches on (60 s) respawn; `port_respawn_window` turns `mp_respawn_on_death_t/ct` off 55 s in. Needs a build.
+- 2026-12-20: **laser hurt, spotlight cones, dust smoke** (`laserhurt.py`, then `stage_d.py spotbeam,smoke`): 1 trigger_hurt `laserhurt_1` (damage 90000000) along the env_beam at 3353 -2020 815, which did damage in CS:GO and was only visual in CS2; the 79 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 9 new; the 7 func_dustmotes as info_particle_system playing generated particles (particles/port_smoke/, puff texture materials/port_smoke/puff.vtex); 5 orphaned elements pruned. Entities 409 -> 496, no named entity or connection lost. The older laser TO CHECK line stays in the cleanup log (laserhurt does not write the log). The VMF the passes read was rebuilt from the BSP entity lump (`bsp2vmf_lite.py --entities-only`). Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_color_dev`.
 
 ## What the cleanup did
 
@@ -39,6 +40,5 @@
 
 ## Open / to check
 
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 79 point_spotlight (spotlight beams), 7 func_dustmotes (dust motes)
-- these lasers did damage in CS:GO but there is no trigger_hurt along them, so in CS2 they are only visual: env_beam at 3353 -2020 815 (damage 9e+07)
 - 1 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
+- 20 Dec 2026 cones, smoke and laser hurt: check in game after the build (cone look, smoke density/size/colour, the hurt follows the beam).

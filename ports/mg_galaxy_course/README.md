@@ -18,6 +18,7 @@
 - 2026-11-03: **music** (`coursemusic.py`): the map had none. Eight songs shuffled from round start, the next when one ends: ba_jail_skylight's four (skink52's favourites) and Midnight City (M83), Let Go Of The Wheel (Mako), jb_seaside's disco1, jb_lightsout's disco3. Each is named after the map it came from (`sounds/port_music/`), since several maps call different songs disco1-3.
 - 2026-11-03: the spawn lights (`light_spawn`) never switched: `spawn_timer_lights` sent CS:GO's TurnOn / TurnOff, which CS2's lights don't have. Now Enable / Disable, and the 4 lights are no longer baked (they were already Dynamic; bounce off) (`mapcheck.py`). Needs a lighting build.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
+- 2026-12-20: **spotlight cones** (`stage_d.py spotbeam`): the 8 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 1 new; 1 orphaned element pruned. Entities 769 -> 777, no named entity or connection lost. The VMF the passes read was rebuilt from the BSP entity lump (`bsp2vmf_lite.py --entities-only`). Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_galaxy_course`.
 
 ## What the cleanup did
 
@@ -47,7 +48,6 @@
 ## Open / to check
 
 - Vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium).
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 8 point_spotlight (spotlight beams)
 - chat messages use "say" from cs_script ServerCommand - if a server blocks it the messages just will not show
 - Gravity script untested in game: the big 0.2 zone (2304..5104 x 2192..3472) should feel like low gravity; the 0.3/1 pair at x 5112-5128 are entry/exit doorways.
 - overlay materials not converted: materials/props/decal_prison04b.vmat (vmat not in addon); materials/realworldtextures2/decals/dirt_decal_02.vmat (vmat not in addon); materials/realworldtextures2/decals/dirt_decal_03.vmat (vmat not in addon)

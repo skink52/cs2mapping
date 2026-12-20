@@ -21,3 +21,13 @@ Follow-up pass (2026-10-16): beams, lights, alpha, radar
 - pruned 100 orphaned elements
 - TO CHECK: these lasers did damage in CS:GO but there is no trigger_hurt along them, so in CS2 they are only visual: env_beam at 3353 -2020 815 (damage 9e+07)
 - TO CHECK: 1 compartments only partly covered by stationary light (overlap cap) - check weapons are lit there
+
+== pbr (pbrmatch.py port)
+- pbr: 3 ported materials given CS2 surface values: 0 by CS2 name, 0 by surface family, 3 importer default; 0 with CS:GO shine (0 per-texel masks), 0 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 0 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 0 detail textures restored
+
+Follow-up pass (2026-12-20): spotbeam, smoke
+- smoke: 7 func_dustmotes -> info_particle_system (7 particles in particles/port_smoke; 7 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- point_spotlight: 79 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 5 orphaned elements
+- TO CHECK: smoke: check the converted func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)

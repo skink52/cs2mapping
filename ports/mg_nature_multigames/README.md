@@ -21,6 +21,7 @@
 - 2026-11-09: loading-screen and Steam description credit set to Punky.
 - 2026-11-14: water cut into ≤384-u pieces (`watersplit`) and rebuilt, then **undone the same day**: the compiler's func_water "Failed to create physics hulls" warning, which the cut was meant to remove, turned out to be harmless (water with it works in game). vmap restored from `.bak_watersplit_20261114_*` and rebuilt entities-only; the cut version is kept as `.bak_prerevert_*`.
 - 2026-12-13: **func_brushes kept across rounds** (the mg_yolo_multigames bug; [round-reset audit](../../docs/porting/round-reset-brush-audit.md)): five Kill outputs removed CS:GO func_wall_toggles (now func_brushes, never respawned) for the rest of the map: the spawn fountain sides (×24), the spawn laser and `spawn_pick_lag_block` once someone reached the picker, and `battleslider_fountain` / `battleslider_floor_clip` after the battleslider explosion. They now Disable instead, and `mg_nature_multigames_io.js` `resetBrushes()` puts those 7 names, plus the toggled `deathrun_pit_blocker` and `slider_3rd_stage_wall`, back to their start state every round start. The deployed script also brings the 18 Nov current-API version, which had never been deployed. Backup: mapbackup pin "pre brush-kill fix". Checked: api.py --strict, tscheck, mock engine OK (resets fire every round start); deployed and built 13 Dec (entity-only for the maps, assets for minecraft); not seen in game.
+- 2026-12-20: **spotlight cones** (`stage_d.py spotbeam`): the 9 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 2 new; 0 pruned. Entities 1798 -> 1807, no named entity or connection lost. The 11 overlay vmats (assets,overlays) were not done. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_nature_multigames`.
 
 ## What the cleanup did
 
@@ -96,19 +97,16 @@
 
 ## Open / to check
 
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 9 point_spotlight (spotlight beams)
 - trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched
 - env_fire without Don't Drop (CS:GO dropped it onto the floor below; CS2 flames/hurt stay where placed): cave_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslider_fire, battleslide...
 - env_fire Enable inputs (CS:GO ignored StartFire while disabled; the particle/hurt start on every StartFire): battleslider_fire
 - overlay materials not converted: materials/de_train/decalgraffiti042a.vmat (vmat not in addon); materials/de_train/train_security_decal_01.vmat (vmat not in addon); materials/decals/blacknumber1.vmat (vmat not in addon); materials/decals/blacknumber2.vmat (vmat not in addon); materials/decals/dec...
-- 33 static overlays have a projection depth >= 32 (can show as a box with the overlay invisible) - stage_d overlaydepth sets them to 8
 - faces still with an absurd texture scale (<0.01 or >8), left as imported: rockwall01 x628 (VMF: 0.0078x0.0078/0.0098x0.0048/0.0117x0.0056), metaltruss017a x2 (VMF: 0.0312x0.2969/0.125x0.2969/2.625x0.0039)
 - face scales fixed but texture coordinates not rewritten (no CS:GO texture size): materials/liquids/inferno_water.vmat
 - splitfaces: check the cut floors / ramps for seams after the bake
 - vis: 1096 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
 - vis: if anything pops in or out of view where players stand, change the nearest Lower hint to Low (or Low to Medium)
 - relight: brightness scale (1000 lumens per 265 _light) is not checked against a real CS2 bake - compare a few rooms with CS:GO
-- 63 static func_breakable / func_brush meshes are not fully inside an env_combined_light_probe_volume, so their lighting will be wrong (stage_d.py ... probecover adds volumes): func_brush slider_3rd_stage_wall, func_brush deathrun_pit_blocker, func_brush spawn_pick_lag_block, func_brush battleslid...
 - the map has 61 physics props: if player pushes on them feel wrong in game (too easy or too hard for the prop's size), run the physpush step (run_pass.py ... physpush)
 - vis: 1391 long sight lines got no Medium corridor (over the 200 cell limit): look for props popping out across long gaps
 - underwater lights are a heuristic (Source water was lightmap-lit, CS2 water needs lights): check the water areas after the bake

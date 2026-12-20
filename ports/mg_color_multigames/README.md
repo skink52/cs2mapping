@@ -15,6 +15,7 @@
 - 2026-11-09: the importer dropped 3 of the 23 `!activator Color` team-tint outputs on the spawn triggers: new stage D pass `playercolor` (`tools/playercolor.py`) re-adds them as script `Color_<r>_<g>_<b>` (SetColor). Its first run also doubled the 20 the importer kept; fixed and the duplicates removed.
 - 2026-11-09: `env_cascade_light` and 6 `env_spritetrail` (blue trails on `knife_spinner`) have no CS2 class and drew nothing: mapcheck now removes them (`SAFE_REMOVE` covers classes no CS2 fgd defines). `postprocess_controller` (CS:GO bloom/vignette) is known-gone.
 - 2026-11-09: built: 906 compiled, 0 failed (14 min 39 s). Loading-screen and Steam description credit set to xGrandx.
+- 2026-12-20: **spotlight cones, trail particles** (`stage_d.py spotbeam,smoke`): the 145 point_spotlight beams the importer dropped rebuilt as never-solid func_brush cones (materials in materials/spotlights/), 6 new; the 6 VMF env_spritetrail as info_particle_system playing generated particles (particles/port_smoke/, puff texture materials/port_smoke/puff.vtex); 28 orphaned elements pruned (logged; none held an entity or connection). Entities 1496 -> 1647, no named entity or connection lost. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_color_multigames`.
 
 ## What the cleanup did
 
@@ -76,9 +77,7 @@
 
 ## Open / to check
 
-- the importer leaves these out (they're on its exclusion list, mostly cosmetic): 145 point_spotlight (spotlight beams)
 - chat messages use "say" from cs_script ServerCommand - if a server blocks it the messages just will not show
-- 6 env_spritetrail (gone in CS2, cosmetic trails) - left out; a trail particle would replace them
 - trigsplit: split triggers keep their outputs on every piece; a counter fed by OnStartTouch/OnTrigger can now count once per piece touched
 - ambient_generic sounds not in the addon (stock CS:GO sounds or not packed in the BSP): sounds/ambient/explosions/explode_5.vsnd, sounds/plats/elevbell1.vsnd
 - faces still with an absurd texture scale (<0.01 or >8), left as imported: xenox_bhop_tile_white x256 (VMF: 0.25x0.25/1000x8.25/10000x10000), xenox_bhop_tile_blue x4 (VMF: 0.25x0.25/0.25x100), xenox_bhop_tile_red x4 (VMF: 0.25x0.25/0.25x100), xenox_bhop_tile_green x4 (VMF: 0.25x0.25/0.25x100), xen...

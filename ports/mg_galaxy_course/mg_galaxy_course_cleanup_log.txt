@@ -40,3 +40,14 @@ Follow-up pass (2026-11-14): watersplit
 - watersplit: func_water - mesh 19680 (448 x 640 x 12 u, convex) -> 4 pieces (func_water meshes over ~500 u get no physics hull)
 
 Follow-up (2026-11-14): watersplit undone, vmap restored from mg_galaxy_course.vmap.bak_watersplit_20261114_142035 (the func_water hull warning is harmless: water with it worked in game). The split vmap is kept as mg_galaxy_course.vmap.bak_prerevert_20261114_170518.
+
+== pbr (pbrmatch.py port)
+- pbr: 88 ported materials given CS2 surface values: 22 by CS2 name, 42 by surface family, 24 importer default; 21 with CS:GO shine (9 per-texel masks), 22 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 45 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 11 detail textures restored
+- pbr: matched by CS2 name: blacktop_ext_01, metal_plate01, metalvent005a, wcrate_32x64, wcrate_32x64_side, wcrate_32x64_up, wcrate_64x64, wcrate_64x64_dirt, light_security, light_security2, dust_aid_pallet, dust_food_crates, dust_metal_box, bomb_tanks, cinderblock, cagebulb01, light_floodlight, light_floodlight2, light_floodlight2_on, light_floodlight_on, fence_alpha, rubbertrainfloor001a
+- pbr: CS:GO surface properties with no CS2 equivalent (left default): prodventa (panel)
+
+Follow-up pass (2026-12-20): spotbeam
+- point_spotlight: 8 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 1 orphaned elements
+

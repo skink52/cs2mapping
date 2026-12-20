@@ -17,6 +17,7 @@
 - 2026-11-03: **music** (`coursemusic.py`): the map had none. Eight songs shuffled from round start, the next when one ends: ba_jail_skylight's four (skink52's favourites) and Nightcall (Kavinsky), Fate Don't Know You (Desi Valentine), jb_lightsout's disco3, jb_seaside's disco3. Each is named after the map it came from (`sounds/port_music/`), since several maps call different songs disco1-3.
 - 2026-11-03: **z-fight fix undone where it was wrong** (skink52 spotted it): the 2 Nov polish had hidden 4 and moved 0 faces that only overlap a switched, moving, breakable or undrawn entity, or sit behind a see-through face. Restored from the pre-polish backup; zfight.py now leaves those alone. Needs a lighting build.
 - 2026-11-08: **music heard everywhere without console spam** (skink52: "like hellmatch"): the 8 `port_music.*` events had been changed by hand (4 Nov) to plain `csgo_music`, which spams "CSosOperatorConvar … Unable to acquire convar value: snd_musicvolume_rush…". Now Hellmatch's form: `csgo_music` + `volume_convar = "snd_menumusic_volume"` + `vsnd_files` (follows the Main Menu Music slider; silent if it is at 0). `soundevents_addon.vsndevts` compiled; backup `.bak_hellmusic_20261108`. Needs a VPK/Workshop update; not checked in game.
+- 2026-12-20: **dust smoke** (`stage_d.py smoke`): the 3 func_dustmotes as info_particle_system playing generated particles (particles/port_smoke/, puff texture materials/port_smoke/puff.vtex); 1 orphaned element pruned. Entities 1142 -> 1145, no named entity or connection lost. Applied to the vmap, not compiled yet: Untested; next compile with `entities mg_insomnia_course`.
 
 ## What the cleanup did
 
@@ -32,7 +33,6 @@
 - 4 compartments only partly covered by stationary light (overlap cap): check weapons are lit
 - model models/props_furniture/piano.mdl failed to import (1 prop missing)
 - ambient_generic `sounds/evens - tell` is a stock CS:GO sound not in the addon (CS:GO VPK chunks not available)
-- 10 blood/bombsite decal overlays not converted (no vmat in the addon); 3 func_dustmotes dropped by the importer
 - vis: if anything pops where players stand, change the nearest Lower hint to Low
 
 ## Scripts

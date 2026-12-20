@@ -50,3 +50,15 @@ Follow-up pass (2026-10-24): alpha, assets
 - CS:GO water materials (no CS2 equivalent shader) -> stock: materials/liquids/boathouse_water.vmat -> materials/liquids/nuke_water.vmat; materials/mytextures/ringel_waterfall_n3.vmat -> materials/liquids/nuke_water.vmat
 - pruned 0 orphaned elements
 - TO CHECK: models referenced but not in the addon or CS2: models/player/slow/zombie_package/slow_1.vmdl x2
+- models: slow_1 zombie (embedded, cs_mdl_import fails on bones bip01_l/r_hand) -> stand-in models/characters/tm_phoenix/tm_phoenix.vmdl on both prop_dynamics (zam + the one on zmm); check the animation in game
+
+== pbr (pbrmatch.py port)
+- pbr: 60 ported materials given CS2 surface values: 3 by CS2 name, 14 by surface family, 43 importer default; 4 with CS:GO shine (1 per-texel masks), 3 normal maps restored, metallic: none; 0 two-layer blends
+- pbr: 15 surface properties set from CS:GO $surfaceprop (footsteps, impacts, bullet penetration); 0 detail textures restored
+- pbr: matched by CS2 name: ironmetal01, train_cautionstripe, claypot02
+
+Follow-up pass (2026-12-20): spotbeam, smoke
+- smoke: 9 env_smokestack, 143 func_dustmotes -> info_particle_system (91 particles in particles/port_smoke; 143 added from the VMF; 0 TurnOn/TurnOff/Enable/Disable -> Start/Stop)
+- point_spotlight: 1 beams rebuilt as never-solid func_brush cones (additive, fading, cut at the first wall/floor; materials/spotlights/); 0 LightOn/LightOff -> Enable/Disable
+- pruned 8 orphaned elements
+- TO CHECK: smoke: check the converted env_smokestack, func_dustmotes in game (density, size, colour; generated soft puff instead of the map's smoke material)
