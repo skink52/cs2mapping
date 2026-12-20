@@ -2,7 +2,10 @@
 import sys, os, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stage_c
-addon, root, passes = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
+USAGE = 'usage: run_pass.py <addon> <root> step[,step...]   (stage C step keys: tools/README.md)'
+if len(sys.argv) != 4: print(USAGE, file=sys.stderr); sys.exit(2)
+addon, root = sys.argv[1], sys.argv[2]
+passes = stage_c.names_or_exit(sys.argv[3], stage_c.KNOWN_STEPS, 'run_pass.py', 'step', USAGE)   # before the log is read or anything runs
 lp = os.path.join(root, 'content', addon, 'maps', addon + '_cleanup_log.txt')
 old = open(lp, encoding='utf-8').read() if os.path.exists(lp) else ''
 c = stage_c.run(addon, root, passes)

@@ -16,7 +16,7 @@ def fake(path):
     return Stub() if path.endswith('cs2_pak01_dir.vpk') else _V(path)
 vpk.VPK = fake
 addon, root = sys.argv[1], sys.argv[2]
-passes = sys.argv[3].split(',') if len(sys.argv) > 3 else [p for p in ['merge','io','wall','equip','push','cmd','roundcfg','score','speed','gravity','dead','trigmat','toolpaths','trigsplit','rendermode','steam','fire','sounds','soundscripts','overlays','culled','displaybrush','splitfaces','sky','vis','beams','ropes','lights','waterprobe','radar','compat','physboxmass','origindup'] ]
+passes = stage_c.names_or_exit(sys.argv[3], stage_c.KNOWN_STEPS, 'run_c.py', 'step') if len(sys.argv) > 3 else [p for p in ['merge','io','wall','equip','push','cmd','roundcfg','score','speed','gravity','dead','trigmat','toolpaths','trigsplit','rendermode','steam','fire','sounds','soundscripts','overlays','culled','displaybrush','splitfaces','sky','vis','beams','ropes','lights','waterprobe','radar','compat','physboxmass','origindup'] ]
 open(os.path.join(root, 'vpk', 'cs2_pak01_dir.vpk'), 'a').close()
 c = stage_c.run(addon, root, passes)
 for rel, data in c.files.items():

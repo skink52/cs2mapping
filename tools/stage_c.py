@@ -1026,6 +1026,44 @@ def vis_hints(m, c, cell=512):   # unused: the old grid hints, replaced by visfi
     for i, j, k in dense: add([i * cell, j * cell, k * cell], [(i + 1) * cell, (j + 1) * cell, (k + 1) * cell], 2)
     c.log.append('visibility hints: lowest 1 (whole map incl. void), low %d (cells with geometry), medium %d (densest cells only)' % (n3, len(dense)))
 
+# ------------------------------------------------------------------ step names
+# Every key run() below acts on (its name-in-steps tests) plus csgocompat's passes. run_pass.py / run_c.py refuse any other name
+# before they run or write anything: a typo used to run nothing, exit 0 and be logged as a pass that ran (20 Dec 2026).
+# tools/tests/test_passnames.py checks this set against run()'s body.
+KNOWN_STEPS = frozenset((
+    'alpha', 'assets', 'beams', 'cmd', 'colorcorrect', 'compat', 'culled', 'dead', 'displaybrush', 'doors', 'droppedio', 'equip',
+    'facescale', 'fire', 'fullbright', 'gravity', 'io', 'launch', 'lightbright', 'lightcal', 'lightcal_apply', 'lights', 'matflags',
+    'matscroll', 'merge', 'momentum', 'nullparams', 'numnames', 'origindup', 'overlaydepth', 'overlayfix', 'overlays', 'ovlquads',
+    'particles', 'pbr', 'physpush', 'probefix', 'probes', 'propshadows', 'push', 'radar', 'relight', 'renderamt', 'rendermode', 'ropes',
+    'roundcfg', 'score', 'sky', 'skyvis', 'smoke', 'sounds', 'soundscapes', 'soundscripts', 'spawndropfix', 'spawnlift', 'spawnliftfix',
+    'speed', 'splitfaces', 'spotbeam', 'steam', 'texlights', 'thintrig', 'thintrigfix', 'toolpaths', 'trigmat', 'trigsplit',
+    'underwaterfog', 'vis', 'wall', 'waterprobe')) | frozenset(csgocompat.PASSES)
+
+
+def parse_names(text, known, what='pass'):
+    """'a,b,c' -> ([names], [error lines]). Empty items are dropped; an unknown name gets difflib's closest known keys."""
+    import difflib
+    names = [x.strip() for x in (text or '').split(',') if x.strip()]
+    errs = []
+    for n in names:
+        if n in known: continue
+        near = difflib.get_close_matches(n, sorted(known), n=3, cutoff=0.6)
+        errs.append('unknown %s %r%s' % (what, n, ' (did you mean %s?)' % ', '.join(near) if near else ''))
+    if not names: errs.append('no %s names given' % what)
+    return names, errs
+
+
+def names_or_exit(text, known, prog, what='pass', usage=''):
+    """parse_names for a CLI: prints the errors to stderr and exits 2 (nothing run, nothing written) when any name is unknown"""
+    names, errs = parse_names(text, known, what)
+    if errs:
+        for e in errs: print('%s: %s' % (prog, e), file=sys.stderr)
+        print('%s: nothing run, nothing written. Known %s names: %s%s' % (prog, what, ', '.join(sorted(known)), ('\n' + usage) if usage else ''),
+              file=sys.stderr)
+        sys.exit(2)
+    return names
+
+
 # ------------------------------------------------------------------ main
 def run(addon, root, passes=None):
     c = Ctx(addon, root)
