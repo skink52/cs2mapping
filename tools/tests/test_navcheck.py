@@ -90,6 +90,10 @@ class Check(unittest.TestCase):
         self.assertIn('func_bomb_target off', txt)
         self.assertNotIn('terrorist spawn', txt); self.assertNotIn('buyzone', txt)
         self.assertEqual([p['what'] for p in s['placed'] if p['ok']], ['terrorist spawn', 'near the edge', 'func_buyzone ok', 'func_buyzone wide'])
+        found, _ = NC.check(*nav(), points=pts, volumes=vols, lobby=True)   # holding-room maps: warnings, not errors
+        c = codes(found)
+        self.assertNotIn('off_island', c); self.assertEqual(len(c['off_island_lobby']), 4)
+        self.assertTrue(all(f['severity'] == 'warning' for f in found if f['code'] == 'off_island_lobby'))
 
     def test_empty_and_min_areas(self):
         found, _ = NC.check(*nav(write_nav(areas=[], links={}, ladders=())))
@@ -123,6 +127,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 1)
         r = json.loads(out)
         self.assertEqual(r['errors'], 1); self.assertEqual(r['level'], 'untested'); self.assertIn('far', r['findings'][-1]['text'])
+        code, _ = self.run_main('--points', 'far:3030,3030,8', '--lobby')
+        self.assertEqual(code, 0)
         code, _ = self.run_main('--min-areas', '50')
         self.assertEqual(code, 1)
         bad = os.path.join(self.tmp, 'bad.nav')

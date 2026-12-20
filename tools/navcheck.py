@@ -1,7 +1,7 @@
 """Check a compiled CS2 map's nav mesh: read the whole .nav (tools/navradar.py read_nav(full=True)) and report what bots will
 have to walk on. It checks the compiled nav; bot behaviour is not In-game verified.
 
-  python tools/navcheck.py <map.vpk|map.nav> [--vmap map.vmap] [--json] [--min-areas N] [--points name:x,y,z ...]
+  python tools/navcheck.py <map.vpk|map.nav> [--vmap map.vmap] [--json] [--min-areas N] [--points name:x,y,z ...] [--lobby]
 
 Reports
   version, generation parameters (NavGenVersion, cell sizes) and the hulls (radius, height, crouch, climb, slope, jump distances)
@@ -17,6 +17,9 @@ Reports
              func_hostage_rescue must lie over a main-island area (XY inside the area grown by the hull radius, area z within
              72 u). A volume whose centre misses passes when a main-island area centre lies inside its box (z padded by 72).
   --points   extra points that must be over the main island, e.g. --points ctspawn:-300,2100,-120
+  --lobby    the map spawns players in a holding room and teleports them in (a script-built lobby, as mg_trenchwarfare,
+             mg_monsoon, mg_cs2_fighter do): spawns / volumes off the main island become warnings (off_island_lobby), not errors.
+             Bots spawned there still need the script to move them; that is not checked here.
 
 Exit 0 = no errors; 1 = no nav areas, fewer than --min-areas, or a spawn / site / point off the main island; 2 = the file can't be
 read. Everything else is a warning or info (text mode prints 5 info lines of each kind, --json up to 20). Lines are
@@ -36,7 +39,7 @@ M2 = 0.0254 ** 2
 CAP = 120.0
 SPAWNS = ('info_player_terrorist', 'info_player_counterterrorist')
 VOLUMES = ('func_bomb_target', 'func_buyzone', 'func_hostage_rescue')
-SEV = {'no_areas': 'error', 'few_areas': 'error', 'off_island': 'error', 'tail_unread': 'warning', 'islands': 'warning',
+SEV = {'no_areas': 'error', 'few_areas': 'error', 'off_island': 'error', 'off_island_lobby': 'warning', 'tail_unread': 'warning', 'islands': 'warning',
        'drop': 'info', 'trap': 'warning', 'jump': 'info', 'ladder_end': 'warning', 'custom_data': 'info', 'small_nav': 'warning'}
 CHECKED = 'the compiled nav; bot behaviour not In-game verified'
 
@@ -125,7 +128,7 @@ def scc(n, out):
     return res
 
 
-def check(nav, data=None, points=(), volumes=(), min_areas=0):
+def check(nav, data=None, points=(), volumes=(), min_areas=0, lobby=False):
     """findings + summary for a read nav (read_nav(full=True), or the partial dict with a 'tail_error'). points: [(label, (x,y,z))]
     that must be over the main island; volumes: [(label, (mins, maxs))] whose centre (or an area centre inside) must be."""
     found = []
@@ -234,7 +237,7 @@ def check(nav, data=None, points=(), volumes=(), min_areas=0):
     for label, p in points:
         w = where(*p)
         placed.append(dict(what=label, at=[round(v, 1) for v in p], ok=w is None))
-        if w: add('off_island', '%s at %s is %s' % (label, _v(p), w))
+        if w: add('off_island_lobby' if lobby else 'off_island', '%s at %s is %s' % (label, _v(p), w))
     cents = np.array([a['corners'].mean(0) for a in areas]) if areas else np.zeros((0, 3))
     mi = np.array(sorted(main))
     for label, (lo, hi) in volumes:
@@ -246,7 +249,7 @@ def check(nav, data=None, points=(), volumes=(), min_areas=0):
                    & (C[:, 2] >= lo[2] - Z_TOL) & (C[:, 2] <= hi[2] + Z_TOL))
             if hit.any(): w = None
         placed.append(dict(what=label, at=[round(v, 1) for v in c], ok=w is None))
-        if w: add('off_island', '%s (centre %s) is %s, and no main-island area lies inside it' % (label, _v(c), w))
+        if w: add('off_island_lobby' if lobby else 'off_island', '%s (centre %s) is %s, and no main-island area lies inside it' % (label, _v(c), w))
     if placed: summ['placed'] = placed
     return found, summ
 
@@ -276,7 +279,7 @@ def parse_point(s):
     return (name or 'point', v)
 
 
-def run(src, vmap=None, points=(), min_areas=0):
+def run(src, vmap=None, points=(), min_areas=0, lobby=False):
     name, data = NR.load(src)
     try: nav = NR.read_nav(data, full=True)
     except NR.NavError as ex:
@@ -284,7 +287,7 @@ def run(src, vmap=None, points=(), min_areas=0):
     pts, vols = list(points), []
     if vmap:
         p2, vols = vmap_targets(vmap); pts += p2
-    found, summ = check(nav, data, pts, vols, min_areas)
+    found, summ = check(nav, data, pts, vols, min_areas, lobby)
     c = collections.Counter('%s/%s' % (f['severity'], f['code']) for f in found)
     return dict(map=name, errors=sum(f['severity'] == 'error' for f in found), warnings=sum(f['severity'] == 'warning' for f in found),
                 counts=dict(sorted(c.items())), summary=summ, findings=found, level='untested', manual_check_required=True, checked=CHECKED)
@@ -297,9 +300,10 @@ def main(argv=None):
     ap.add_argument('--points', nargs='*', default=[], help='name:x,y,z points that must be over the main island')
     ap.add_argument('--min-areas', type=int, default=0, help='error when the nav has fewer areas than this')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--lobby', action='store_true', help='spawns in a holding room the script teleports from: off-island spawns / volumes are warnings')
     a = ap.parse_args(argv)
     try:
-        res = run(a.src, a.vmap, [parse_point(p) for p in a.points], a.min_areas)
+        res = run(a.src, a.vmap, [parse_point(p) for p in a.points], a.min_areas, a.lobby)
     except (OSError, ValueError, KeyError) as ex:
         print('navcheck: cannot read %s: %s' % (a.src, ex), file=sys.stderr); return 2
     if a.json: print(json.dumps(res, indent=1, default=str)); return 1 if res['errors'] else 0
