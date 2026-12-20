@@ -13,6 +13,10 @@ up to 32 v 32. After changing the script or HUD, reload the map fully (`disconne
 - [x] (r15) dust2: guns no longer dark out of the B tunnels onto the site (skink52, 7 Dec: fixed by the sky change).
 - [ ] (r15) The sky looks as before on all three maps (CS2's sky on the toolsskybox faces now, no moondome faces): no holes,
       no grey or black patches where the sky was.
+- [ ] (r18) Player models (all 8 classes, with and without the pack): the 1.6 body in its own proportions, no stretched neck or
+      sunk shoulders; the gun in the visible right hand, left hand on the fore grip; death ragdolls drop like stock agents.
+- [ ] (r18) Hit boxes on the visible body: `sv_showhitregistration 1`, head shots on the head register as head.
+- [ ] (r18) First-person arms are still the 1.6 hands (fingerless gloves, bare forearms), as before r18.
 - [ ] Bots leave spawn and play the map.
 - [ ] `bot_quota 10`, then join: a bot leaves as you take a team (`bot_quota_mode fill`).
 - [ ] `!buy ak47`, `!hud classic`, `!help` work (on the Slime server too).

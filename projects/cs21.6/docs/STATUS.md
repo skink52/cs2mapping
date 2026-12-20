@@ -5,6 +5,23 @@ AI-generated (Claude) for skink52. Words for how far something was checked follo
 
 ## Resume here
 
+20 Dec 2026, r18 (skink52: "update the custom player models on the three cs16 maps to be the new shadow player models with correct
+hitboxes and ragdoll weight ... make sure the first person arms remain too").
+- The 16 player models (8 classes, with and without the pack) rebuilt by the GMod converter in mode `shadow`
+  (`create/playermodels/gmod2cs2.py`), through the new `tools/shadow16.py`: the GoldSrc .mdl in its reference pose goes to the converter
+  as a `.npz` (bones renamed to ValveBiped: Spine3 -> Spine4, Neck / Head -> Neck1 / Head1; the "--" helper bones' vertices moved to
+  the main bone they follow). The 1.6 body keeps its own proportions (one uniform scale) instead of models.py's stretch onto CS2's
+  bind pose, so models.py's HEAD_DROP / SHOULDER_RAISE no longer apply to the bodies. Hit boxes on CS2's joints, cover head 95 %,
+  chest 80-99 %, stomach 87-99 % on every model (leet_pack and guerilla_pack chest exactly 80 %, at the growth caps). Ragdoll: the
+  stock agent's (272 kg over 15 bodies). The hands are mittens (thumb + one finger): the converter holds them rigid on the hand bone.
+- First-person arms unchanged: the vmdls point at models.py's `models/player/cs16/shared/firstperson_arms.dmx` + sleeves. The shadow
+  template's tools preview pose is beside them as `shared/tools_preview_shadow.dmx`. Paths and file names are as before (no script change).
+- `build_all.sh` runs shadow16 after models.py (`CS16_SHADOW=0` keeps models.py's bodies; template `CS16_SHADOW_TEMPLATE`, default
+  `C:/source1/playermodels/template`).
+- Deploy `F:\CS2Offload\cs16_deploy_20261205\r18\deploy_r18.py` (backups of the pre-r18 files in `r18\backups`): 16 vmdls compiled
+  per addon, 0 failed, 22:46 20 Dec. Compiled, not seen in game (TESTING r18 items). Previews: `D:\work\cs16_shadow\preview`.
+- Also in the `skink52/slime-mg-models` release `library-2026-12-16` as `cs16_playermodels.zip` (compiled files, with SHA256SUMS).
+
 8 Dec 2026, r17 (skink52: "the "terrorists" or "counterterrorists" win audio at end of round plays twice").
 - Cause: CS2's announcer (`soundevents/vo/announcer/game_sounds_cs2_classic`: `Event.TERWin`, `Event.CTWin`, `Event.RoundDraw`,
   with a 0.5 s delay, and `Event.BombPlanted` / `Event.BombDefused`) says the result itself when the script ends the round, after the

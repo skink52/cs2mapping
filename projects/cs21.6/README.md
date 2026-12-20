@@ -67,6 +67,7 @@ python3 tools/dump_soundevents.py ".../game/csgo/pak01_dir.vpk" build weapons   
 python3 tools/sounds.py "$HL/cstrike" "$HL/valve" "$ADDON/soundevents/soundevents_addon.vsndevts" build/soundevents_weapons.json out/addon
 python3 tools/convert_map.py "$ADDON/maps/mg_cs16.vmap" "$HL/cstrike" "$HL/valve" out/addon
 python3 tools/models.py "$HL/cstrike" <CS2 agent decompiled to ModelDoc> out/addon     # 1.6 player models
+python3 tools/shadow16.py "$HL/cstrike" <shadow template> build/shadow16 out/addon       # their bodies again, shadow mode
 python3 tools/loading.py out/addon/maps/mg_cs16.vmap out/addon out/game <shot pngs>   # radar, loading screens, icon
 python3 tools/hud.py "$HL/cstrike" out/addon
 node tools/build.mjs                                  # -> out/addon/maps/scripts/cs16.js
@@ -96,6 +97,7 @@ disagrees with the 1.6 map. A map edited in Hammer gets the same `mapsanity --li
 | `tools/hud.py` | the 1.6 HUD and menus for Panorama from the 1.6 sprites, VGUI pictures and `cstrike_english.txt` |
 | `tools/sounds.py` | 1.6 wavs for CS2, the radio events, CS2 weapon events re-pointed at 1.6 sounds |
 | `tools/models.py`, `tools/goldsrc/mdl.py` | the 1.6 player models (.mdl) and the 1.6 view-model hands moved onto CS2's player skeleton, with their textures; needs one CS2 agent decompiled to ModelDoc with Source 2 Viewer (`.vmdl` + `_thirdperson_body.dmx`, first-person arms, sleeves, tools preview), whose skeleton, hit boxes, ragdoll, first-person arms and animation graph are reused |
+| `tools/shadow16.py` | the 1.6 player bodies rebuilt by the GMod converter in mode `shadow` (create/playermodels `gmod2cs2.py`, through a `.npz` of the GoldSrc model): own proportions, hit boxes on CS2's joints with the 95 / 80 % cover, stock ragdoll; keeps models.py's 1.6 first-person arms (since r18, 20 Dec 2026) |
 | `tools/weapons_vdata.py` | the addon's `scripts/weapons.vdata`: CS2's current one with each gun's shot sounds pointed at `cs16.*` events (no CS2 shot before the 1.6 one); `--models` for the 1.6 weapon models (and then 1.6 zoom on the AUG / SG 553: no `aimsight`) |
 | `tools/weapons16.py` | the 1.6 guns (`v_*.mdl` at their idle frame, hands left out) as textured GLBs for the weapon builder, with the CS2 weapon each replaces |
 | `tools/weapons16_build.py` | the 23 1.6 guns as CS2 weapon models: fitted to the stock gun's side silhouette (scale + offset by FFT overlap), centred on its bore, mag / slide / bolt by texture name (a mag texture's pieces outside the stock mag stay put), stray parked parts dropped, back faces on one-sided guns (Galil, FAMAS), the P2000 from the 1.6 USP; writes `weapons16_models.json` for `weapons_vdata.py --models` and a `<gun>_fit.png` each |

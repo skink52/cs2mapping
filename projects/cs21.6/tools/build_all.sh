@@ -53,6 +53,11 @@ python3 tools/hud.py "$HL/cstrike" "$O/addon"
 python3 tools/models.py "$HL/cstrike" "$CS2/content/csgo_addons/mg_mario_party/models/player/custom_player/kuristaja/octodad/cs2" "$O/addon" build/models
 # ragdoll mass / damping / joint friction of the stock agent (else the bodies fly on death)
 python3 ../../create/playermodels/ragdoll_fix.py --out "$O/addon" --root "$O/addon" "$O/addon/models/player/cs16"
+# the third-person bodies again in the GMod converter's shadow mode (r18, 20 Dec 2026: 1.6 proportions, hit boxes on CS2's joints with
+# the 95 / 80 % cover, stock ragdoll); the first-person arms stay models.py's 1.6 hands. CS16_SHADOW=0 keeps models.py's bodies.
+if [ "${CS16_SHADOW:-1}" = 1 ]; then
+  python3 tools/shadow16.py "$HL/cstrike" "${CS16_SHADOW_TEMPLATE:-C:/source1/playermodels/template}" build/shadow16 "$O/addon"
+fi
 node tools/build.mjs
 node test/core_test.cjs
 node test/mock_cs2.mjs 64 300
