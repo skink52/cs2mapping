@@ -34,7 +34,8 @@ Rules (docs/reference/file-safety.md, tools/safepath.py)
 Records (--record-dir): <NAME>_deploy_<stamp>.json after every file (create / modify, sha256 before and after, backup), a line per
 apply in <NAME>_applied.txt, and on a dry run nothing at all unless --json. --rollback <manifest> --apply undoes a run
 (safepath.rollback: only files that still hold what the run wrote).
-How far this is checked: the copy logic is safepath's (unit tested); this wrapper was run as a dry run against the real addon folders.
+How far this is checked: the copy logic is safepath's (unit tested); this wrapper was run as a dry run against the real addon folders,
+and its holds, the .vmap keep rule and the sound events merge are unit tested in temp folders (tools/tests/test_deploy_addon.py).
 What it copies is whatever the project staged: compiling and loading it in CS2 is still to do (level "untested").
 
 Exit codes: 0 ok, 2 a problem that stops the deploy (missing source, bad list, bad merge, no room), 3 held (tools mode / compile /
