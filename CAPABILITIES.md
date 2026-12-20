@@ -192,7 +192,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 ## Reference for anyone
 
 - **Find any page:** [docs/INDEX.md](docs/INDEX.md) lists the known issues and fixes, the picture galleries (player models, hats), the script notes, porting and map generation on one page.
-- [What breaks in CS2 and how it was fixed](docs/reference/cs2-gotchas.md) — a long list of real problems from these projects.
+- [What breaks in CS2 and how it was fixed](docs/reference/cs2-gotchas.md) — a long list of real problems from these projects. Start from what you saw in its [By symptom](docs/reference/cs2-gotchas.md#by-symptom) table (doors stay shut, bots stand still, map too dark, a sound missing...), or type `python cs2mapping.py gotcha doors stay shut` and it prints the rows that fit best.
 - [Scripting notes](docs/reference/cs_script-notes.md) — how map logic is done in CS2's JavaScript.
 - [Working with Claude](docs/reference/ai-workflow.md) — how the work is split, the house rules, and the practical limits.
 - [What CS:GO had that CS2's game files no longer name](docs/reference/engine-diff-csgo-cs2.md) — entity classes, inputs and settings compared straight from both games' program files, checked against Hammer's entity list (a text scan: it shows what the files name, not what works).

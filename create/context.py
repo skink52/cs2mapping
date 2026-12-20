@@ -3,7 +3,8 @@
   python create/context.py <project or path> [--lines 40] [--max-bytes 12000] [--json]
   python create/context.py --list
 
-<project> is a folder under projects/ or ports/ (name or path). The snapshot holds, in this order:
+<project> is a folder under projects/ or ports/ (name or path), a map name or phrase from CLAUDE.md's routing table (mg_hellescape,
+cs16_dust2, "zombie escape": the table's "Maps" and "User says" cells), or part of a folder name. The snapshot holds, in this order:
   where it stands   the sections of its status / notes file whose heading says so (Resume here, To do, Next steps, Open questions,
                     Status), each cut to --lines lines, with the line number to read on from
   what to read      the heading outline of its docs, with sizes, so the right section can be opened instead of the whole file
@@ -32,13 +33,48 @@ HEAD = re.compile(r'^(#{1,4})\s+(.*?)\s*$')
 def find_project(arg):
     for cand in (arg, os.path.join(REPO, arg), os.path.join(REPO, 'projects', arg), os.path.join(REPO, 'ports', arg)):
         if os.path.isdir(cand): return os.path.abspath(cand)
+    m = by_route(arg)                                     # a map name or a phrase from CLAUDE.md's routing table
+    if m: return m
     hits = [d for d in glob.glob(os.path.join(REPO, 'projects', '*')) + glob.glob(os.path.join(REPO, 'ports', '*'))
             if os.path.isdir(d) and arg.lower() in os.path.basename(d).lower()]
     if len(hits) == 1: return hits[0]
     if not hits:
-        m = by_map_name(arg)
+        m = by_route(arg, patterns=True) or by_map_name(arg)
         if m: return m
     raise SystemExit('context.py: %s' % ('no project matches %r (try --list)' % arg if not hits else '%r matches several: %s' % (arg, ', '.join(os.path.basename(h) for h in hits[:8]))))
+
+
+def routes():
+    """CLAUDE.md's "Start here: which project?" rows as ci/docs_index.py reads them (says, folder, read_first, maps); docs/index.json's
+    copy when ci/ is not there"""
+    try:
+        sys.path.insert(0, os.path.join(REPO, 'ci'))
+        import docs_index
+        return docs_index.routes()
+    except Exception:
+        try:
+            return json.loads(read(os.path.join(REPO, 'docs', 'index.json')) or '{}').get('routes', [])
+        except ValueError:
+            return []
+    finally:
+        if sys.path and sys.path[0] == os.path.join(REPO, 'ci'): sys.path.pop(0)
+
+
+def by_route(arg, patterns=False):
+    """the project or port folder of the routing-table row that names `arg` exactly: one of its maps (mg_hellescape, cs16_dust2) or one
+    of the phrases in its "User says" cell (zombie escape, Neon Racer, TTT). With patterns, a map pattern (ttt_*) matches too. Only rows
+    whose folder is a real projects/ or ports/ folder count."""
+    import fnmatch
+    a = arg.strip().lower()
+    for r in routes():
+        dirs = [os.path.join(REPO, f.rstrip('/')) for f in r.get('folder', []) if re.match(r'^(projects|ports)/[^<*]+$', f)]
+        dirs = [d for d in dirs if os.path.isdir(d)]
+        if not dirs: continue
+        maps = [m.lower() for m in r.get('maps', [])]
+        says = [w.strip().lower() for w in re.split(r'[,/]', r.get('says', '')) if w.strip()]
+        if a in says or a in [m for m in maps if '*' not in m] or (patterns and any(fnmatch.fnmatch(a, m) for m in maps if '*' in m)):
+            return os.path.abspath(dirs[0])
+    return None
 
 
 def by_map_name(name):

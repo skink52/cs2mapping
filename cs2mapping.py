@@ -22,6 +22,10 @@
                                            its scripts against Valve's typings (create/test/api.py), and with --vmap a map's
                                            entities, references and wiring (tools/mapdigest.py), cross-checked: RunScriptInput
                                            names the map sends that no script answers. Static: "simulated", not "works in game".
+  python cs2mapping.py gotcha <words ...> [--top 5] [--json]
+                                           look a symptom, an error line or an entity up in docs/reference/cs2-gotchas.md: the
+                                           best-matching rows with their section, line and short id (g-xxxxxx, data/gotchas.json),
+                                           and the "By symptom" row it fits. Reads only
 
 Only init (cs2mapping.toml), new-project (projects/<name>/) and sync-pc --apply (the PC copy) write anything. doctor exit code: 0 = everything required is there,
 1 = something required is missing (listed under PROBLEMS). Optional things that are missing are listed as notes and do not fail it.
@@ -491,9 +495,32 @@ def new_project(name, addon=None, author=None, dest_root=None):
     return 0
 
 
+def gotcha(argv):
+    """`gotcha <words> [--top N] [--json]`: the cs2-gotchas entries that best match a symptom, an error line or an entity name, each with
+    its section, line and id (ci/gotchas_index.py reads docs/reference/cs2-gotchas.md itself, so it is never out of date)"""
+    ap = argparse.ArgumentParser(prog='cs2mapping gotcha', description='look a symptom or error up in docs/reference/cs2-gotchas.md')
+    ap.add_argument('words', nargs='+', help='what you saw, e.g. doors stay shut, or an error line')
+    ap.add_argument('--top', type=int, default=5, help='how many entries to print (default 5)')
+    ap.add_argument('--json', action='store_true', help='print the matches as JSON')
+    a = ap.parse_args(argv)
+    sys.path.insert(0, os.path.join(REPO, 'ci'))
+    import gotchas_index as G
+    syms, res = G.find(G.build(), ' '.join(a.words), a.top)
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    if a.json:
+        print(json.dumps({'symptoms': syms, 'entries': [dict(e, score=sc) for sc, e in res]}, indent=1, ensure_ascii=False))
+    elif res:
+        print(G.show((syms, res)))
+    else:
+        print('No gotcha matches %r. Try fewer or other words (an entity class, a key, a word from the error), or read the '
+              '"By symptom" table: %s#by-symptom' % (' '.join(a.words), G.SRC))
+    return 0 if res else 1
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='cs2mapping', description='init, doctor, check, test, sync-pc, new-project, project-report (see the module docstring)')
-    ap.add_argument('cmd', choices=['init', 'doctor', 'check', 'test', 'sync-pc', 'new-project', 'project-report'])
+    ap = argparse.ArgumentParser(prog='cs2mapping', description='init, doctor, check, test, sync-pc, new-project, project-report, gotcha (see the module docstring)')
+    ap.add_argument('cmd', choices=['init', 'doctor', 'check', 'test', 'sync-pc', 'new-project', 'project-report', 'gotcha'])
     ap.add_argument('project', nargs='?', help='project-report: a folder under projects/ or ports/ (name or path); new-project: the new name')
     ap.add_argument('--vmap', help='project-report: a .vmap to digest as well (read only)')
     ap.add_argument('--json', action='store_true', help='doctor, project-report: print the report as JSON')
@@ -509,6 +536,8 @@ def main(argv=None):
     if argv and argv[0] == 'sync-pc':                 # its own options (tools/syncpc.py)
         import syncpc
         return syncpc.main(argv[1:], repo=REPO)
+    if argv and argv[0] == 'gotcha':                  # free words, not one name
+        return gotcha(argv[1:])
     a = ap.parse_args(argv)
     py = sys.executable
     if a.cmd == 'init':

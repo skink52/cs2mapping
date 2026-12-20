@@ -13,7 +13,7 @@ needed), then [QUICKSTART.md](../QUICKSTART.md).
 
 | | |
 |---|---|
-| [docs/reference/cs2-gotchas.md](reference/cs2-gotchas.md) | **What breaks in CS2 and the fix.** By area: [importer](reference/cs2-gotchas.md#valves-importer), [models and weapons](reference/cs2-gotchas.md#models-modeldoc-and-weapons), [lighting and materials](reference/cs2-gotchas.md#lighting-materials-and-rendering), [sky and world](reference/cs2-gotchas.md#sky-and-world), [vis and compile](reference/cs2-gotchas.md#vis-and-compile), [entities](reference/cs2-gotchas.md#entities-that-changed-or-vanished), [sound](reference/cs2-gotchas.md#sound), [scripts, players and rounds](reference/cs2-gotchas.md#scripts-players-rounds-and-plugins), [HUD, radar and Workshop](reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop), [Hammer and workflow](reference/cs2-gotchas.md#hammer-and-workflow); dated single findings follow those |
+| [docs/reference/cs2-gotchas.md](reference/cs2-gotchas.md) | **What breaks in CS2 and the fix.** Start from what you saw: [by symptom](reference/cs2-gotchas.md#by-symptom), or `python cs2mapping.py gotcha <words>` (ranks every row, with a short id each: [data/gotchas.json](../data/gotchas.json)). By area: [importer](reference/cs2-gotchas.md#valves-importer), [models and weapons](reference/cs2-gotchas.md#models-modeldoc-and-weapons), [lighting and materials](reference/cs2-gotchas.md#lighting-materials-and-rendering), [sky and world](reference/cs2-gotchas.md#sky-and-world), [vis and compile](reference/cs2-gotchas.md#vis-and-compile), [entities](reference/cs2-gotchas.md#entities-that-changed-or-vanished), [sound](reference/cs2-gotchas.md#sound), [scripts, players and rounds](reference/cs2-gotchas.md#scripts-players-rounds-and-plugins), [HUD, radar and Workshop](reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop), [Hammer and workflow](reference/cs2-gotchas.md#hammer-and-workflow); dated single findings follow those |
 | [docs/reference/cs_script-notes.md](reference/cs_script-notes.md) | cs_script patterns and traps: wiring, input, moving things, weapons, rounds, HUD, performance, testing |
 | [docs/porting/scripted-movers.md](porting/scripted-movers.md) | Moving walls and trains that trap players in CS2: the scripted fix, by hand or with an AI assistant |
 | [ports/README.md](../ports/README.md) | Every port and its state; each `ports/<map>/README.md` lists that map's open issues |
@@ -95,7 +95,7 @@ the AI routing table (what the user says, which folder, what to read first) is i
 
 ## For AI agents
 
-- Rules: [CLAUDE.md](../CLAUDE.md) (AGENTS.md, GEMINI.md, `.cursorrules` and Copilot's file point there). Project snapshot: `python create/context.py <project>`.
+- Rules: [CLAUDE.md](../CLAUDE.md) (AGENTS.md, GEMINI.md, `.cursorrules` and Copilot's file point there). Project snapshot: `python create/context.py <project>` (a project, port or map name: `mg_hellescape`, `cs16_dust2`).
 - Routing, the doc list with sizes, the section titles of every big doc, every indexed tool with its job, the gotcha sections and the galleries:
   [index.json](index.json). Look a tool up there (or in its folder's README) before writing a new one.
 - **Don't read a big file whole.** These are over 40 KB; list the sections with `grep -n "^## " <file>`, then read the one you need
@@ -103,7 +103,7 @@ the AI routing table (what the user says, which folder, what to read first) is i
 
 | File | Size | Find things in it by |
 |---|---|---|
-| [docs/reference/cs2-gotchas.md](reference/cs2-gotchas.md) | ~160 KB | section (area), then `grep -i` for the entity, key or error text |
+| [docs/reference/cs2-gotchas.md](reference/cs2-gotchas.md) | ~170 KB | `python cs2mapping.py gotcha <words>` (symptom, entity, key or error text), or a section (area) then `grep -i` |
 | [docs/porting/pipeline.md](porting/pipeline.md) | ~85 KB | the step key: each stage C step and stage D pass is a row or heading |
 | [docs/creation/gmod-playermodels.md](creation/gmod-playermodels.md) | ~90 KB | "Current process" first; the rest is history and notes |
 | [docs/reference/cs_script-notes.md](reference/cs_script-notes.md) | ~50 KB | section; the API itself: `python create/test/api.py <word>` |

@@ -7,7 +7,8 @@
   python ci/docs_index.py --stdout   print it instead of writing
 
 What goes in it, all read from files already in the repo (nothing is typed twice, so it cannot say something they don't):
-  routes        the "Start here: which project?" table in CLAUDE.md: what the user says, the folder, what to read first
+  routes        the "Start here: which project?" table in CLAUDE.md: what the user says, the folder, what to read first, and the
+                maps (the addon / map names in its last column, so a map name finds its project: create/context.py reads them)
   read_first    the few files every session should know about
   docs          every tracked Markdown doc outside projects/ and ports/<map>/ (and the generated gallery pages): path, title, size;
                 for files over BIG_KB its section titles (h2, without a trailing
@@ -62,12 +63,15 @@ KNOWN_ISSUES = [
     ('ports/README.md', 'every port, its status and open issues (each ports/<map>/README.md has the detail)'),
     ('autoport/REVIEW.md', 'how held autoport maps are reviewed'),
     ('ci/known_broken_links.txt', 'links CI accepts as broken for now'),
+    ('data/gotchas.json', 'every cs2-gotchas entry with a short id, plus the By symptom table (ci/gotchas_index.py); '
+                          'look one up with python cs2mapping.py gotcha <words>'),
 ]
 
 SKIP = re.compile(r'^(projects/|ports/[^/]+/|create/playermodels/(pages|batches)/|docs/porting/borrowed-2026-11/|archive/)')
 FENCE = re.compile(r'^\s*(```|~~~)')
 HTML = re.compile(r'</?(?:br|img|a|b|i|em|strong|sub|sup|span|div|p|details|summary|code|kbd)\b[^>]*>', re.I)   # real tags only: <addon> stays
 HEAD = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
+MAP_NAME = re.compile(r'^[a-z0-9]+_[a-z0-9_]*\*?$')
 
 
 def tracked() -> list[str]:
@@ -135,7 +139,9 @@ def routes() -> list[dict]:
                         return f.rstrip('/') + '/' + p
                 return p
             reads = [resolve(p) for p in re.findall(r'`([^`]+)`', c[2]) if p.endswith('.md')] if len(c) > 2 else []
-            out.append({'says': c[0], 'folder': folder, 'read_first': reads})
+            # the "Maps (addon names)" column: map / addon names (`mg_hellescape`, `cs16_dust2`, a `ttt_*` pattern) in backticks
+            maps = [m for m in re.findall(r'`([^`]+)`', c[3]) if MAP_NAME.match(m)] if len(c) > 3 else []
+            out.append({'says': c[0], 'folder': folder, 'read_first': reads, 'maps': maps})
     return out
 
 
@@ -303,6 +309,8 @@ def main(argv=None) -> int:
         return 1 if probs else 0
     text = dump(build())
     if a.stdout:
+        if hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # docs hold arrows; a cp1252 console must not stop it
         sys.stdout.write(text)
     else:
         (ROOT / OUT).write_text(text, encoding='utf-8', newline='\n')

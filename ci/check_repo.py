@@ -17,6 +17,9 @@ Checks (all of them when none is named):
             and tools/stage_d.py
   index     docs/index.json (the agents' map, built by ci/docs_index.py) names no file that has gone. Out of date but not stale is a note,
             not a failure, so a doc edit elsewhere never fails CI: refresh it with `python ci/docs_index.py`
+  gotchas   data/gotchas.json (every cs2-gotchas entry with its short id, built by ci/gotchas_index.py) is there and parses, and every
+            `<a id="g-...">` row anchor in docs/reference/cs2-gotchas.md is the id of its row. Out of date is a note, as for index:
+            refresh it with `python ci/gotchas_index.py`
 
 The result is one line per problem, a summary line per check, and with --json a machine-readable report:
   {"checks": [{"name", "status": "pass"|"fail"|"skipped", "checked": n, "problems": [...], "note"}], "ok": bool}
@@ -252,9 +255,17 @@ def check_index(files):
     return 1, probs, note
 
 
+def check_gotchas(files):
+    if str(ROOT / 'ci') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'ci'))
+    import gotchas_index
+    probs, note = gotchas_index.check()
+    return 1, probs, note
+
+
 CHECKS = {'python': check_python, 'node': check_node, 'json': check_json, 'hygiene': check_hygiene, 'private': check_private,
           'control': check_control, 'licence': check_licence, 'docs': check_docs,
-          'index': check_index}
+          'index': check_index, 'gotchas': check_gotchas}
 
 
 def main(argv=None) -> int:

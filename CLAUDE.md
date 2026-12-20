@@ -17,26 +17,27 @@ with `grep -n "^## "` and read only the one you need; never read the gallery `pa
 On the PC, Claude Code runs from `C:\source1` and reaches CS2, `C:\source2` and the addon folders through `C:\source1\links\` junctions
 ([docs/porting/setup.md](docs/porting/setup.md#claude-code-on-the-pc-one-folder)). Never search recursively over `links\cs2_root` or `links\csgo`.
 
-| User says | Folder | Read first |
-|---|---|---|
-| TTT, TTT script, ttt_ maps | `projects/cs2mapTTT/` (the script) + `ports/ttt_*/` (map ports) | `projects/cs2mapTTT/CLAUDE.md` |
-| Hellmatch, FreeDM, Freedoom DM | `projects/hellmatch-cs2/` | `projects/hellmatch-cs2/docs/STATUS.md` |
-| Hellmatch ZE, zombie escape, mg_hellescape | `projects/hellmatch-ze-cs2/` (standalone; never edits hellmatch-cs2) | `projects/hellmatch-ze-cs2/docs/STATUS.md` (Resume here), `projects/hellmatch-cs2/docs/ZE_DESIGN.md` |
-| Space Racer, Neon Racer, Depth Racer, racing | `projects/space-racer-cs2/` (themes via `SPR_THEME`) | `projects/space-racer-cs2/README.md`, `docs/DESIGN.md` |
-| Puppet Brawl, fighter, fighting game | `projects/cs2-fighter/` | `projects/cs2-fighter/README.md` |
-| Trench warfare, WW1, mg_trenchwarfare, custom rifles | `projects/trenchwarfare-cs2/` | `projects/trenchwarfare-cs2/NOTES.md` |
-| Monsoon, mg_monsoon, valley map, helicopters + firebase, the second battle map | `projects/monsoon-cs2/` | `projects/monsoon-cs2/NOTES.md` (Resume here), `docs/DESIGN.md` |
-| CS 1.6, mg_cs16 | `projects/cs21.6/` | `projects/cs21.6/docs/STATUS.md` (Resume here), `README.md` |
-| Roguelike, Nanite Temple, mg_nanite_temple, vaults/squads/showdown | `projects/cs2-roguelike/` | `projects/cs2-roguelike/docs/DESIGN.md`, `README.md` |
-| IRONFRAME, mech game, Armored Core style, mg_ironframe_* | `projects/ironframe-cs2/` | `projects/ironframe-cs2/docs/STATUS.md`, `docs/DESIGN.md` |
-| Porting, a CS:GO map name, mg_/jb_/ba_ ports | `ports/<map>/`, `tools/`, `scripts/` | `docs/porting/pipeline.md` |
-| Unattended ports, autoport, a port cleanup list | `autoport/` | `autoport/README.md`; `autoport/REVIEW.md` when reviewing held maps |
-| A new original addon | new `projects/<name>/` (`python cs2mapping.py new-project <name>` copies the starter in `create/starter/`) | `docs/creation/guide.md` |
-| GMod player models, converting player models, playermodel batch | `create/playermodels/` (work folder `C:\source1\playermodels\`) | `docs/creation/gmod-playermodels.md`, `create/playermodels/README.md` |
-| GMod hats, hats/accessories for the shop, hat batch | `create/hats/` (work folder `C:\source1\hats\`) | `docs/creation/gmod-hats.md`, `create/hats/README.md` |
+| User says | Folder | Read first | Maps (addon names) |
+|---|---|---|---|
+| TTT, TTT script, ttt_ maps | `projects/cs2mapTTT/` (the script) + `ports/ttt_*/` (map ports) | `projects/cs2mapTTT/CLAUDE.md` | `ttt_*` (the ports) |
+| Hellmatch, FreeDM, Freedoom DM | `projects/hellmatch-cs2/` | `projects/hellmatch-cs2/docs/STATUS.md` | `mg_hellmatch` |
+| Hellmatch ZE, zombie escape, mg_hellescape | `projects/hellmatch-ze-cs2/` (standalone; never edits hellmatch-cs2) | `projects/hellmatch-ze-cs2/docs/STATUS.md` (Resume here), `projects/hellmatch-cs2/docs/ZE_DESIGN.md` | `mg_hellescape` |
+| Space Racer, Neon Racer, Depth Racer, racing | `projects/space-racer-cs2/` (themes via `SPR_THEME`) | `projects/space-racer-cs2/README.md`, `docs/DESIGN.md` | `mg_space_racer`, `mg_neon_racer`, `mg_depth_racer` |
+| Puppet Brawl, fighter, fighting game | `projects/cs2-fighter/` | `projects/cs2-fighter/README.md` | `mg_cs2_fighter` |
+| Trench warfare, WW1, mg_trenchwarfare, custom rifles | `projects/trenchwarfare-cs2/` | `projects/trenchwarfare-cs2/NOTES.md` | `mg_trenchwarfare` |
+| Monsoon, mg_monsoon, valley map, helicopters + firebase, the second battle map | `projects/monsoon-cs2/` | `projects/monsoon-cs2/NOTES.md` (Resume here), `docs/DESIGN.md` | `mg_monsoon` |
+| CS 1.6, cs16 arenas, cs16_dust2 / cs16_train / cs16_nuke | `projects/cs21.6/` | `projects/cs21.6/docs/STATUS.md` (Resume here), `README.md` | `cs16_dust2`, `cs16_train`, `cs16_nuke` (one map per addon; the combined mg_cs16 is retired) |
+| Roguelike, Nanite Temple, mg_nanite_temple, vaults/squads/showdown | `projects/cs2-roguelike/` | `projects/cs2-roguelike/docs/DESIGN.md`, `README.md` | `mg_nanite_temple` |
+| IRONFRAME, mech game, Armored Core style, mg_ironframe_* | `projects/ironframe-cs2/` | `projects/ironframe-cs2/docs/STATUS.md`, `docs/DESIGN.md` | `mg_ironframe_dunes`, `mg_ironframe_sprawl`, `mg_ironframe_orbital` |
+| Porting, a CS:GO map name, mg_/jb_/ba_ ports | `ports/<map>/`, `tools/`, `scripts/` | `docs/porting/pipeline.md` | the CS:GO map's own name (`ports/<addon>/`) |
+| Unattended ports, autoport, a port cleanup list | `autoport/` | `autoport/README.md`; `autoport/REVIEW.md` when reviewing held maps | |
+| A new original addon | new `projects/<name>/` (`python cs2mapping.py new-project <name>` copies the starter in `create/starter/`) | `docs/creation/guide.md` | |
+| GMod player models, converting player models, playermodel batch | `create/playermodels/` (work folder `C:\source1\playermodels\`) | `docs/creation/gmod-playermodels.md`, `create/playermodels/README.md` | |
+| GMod hats, hats/accessories for the shop, hat batch | `create/hats/` (work folder `C:\source1\hats\`) | `docs/creation/gmod-hats.md`, `create/hats/README.md` | |
 
-Bomb Arena (BomberClone-style) has no folder yet; create `projects/<name>/` when its source is first committed.
-New projects get their own folder under `projects/`, a README (with the AI disclaimer), the licence files, and a row in this table and in `README.md`.
+Bomb Arena (BomberClone-style, map `mg_bomb_arena`) has no folder yet; create `projects/<name>/` when its source is first committed.
+New projects get their own folder under `projects/`, a README (with the AI disclaimer), the licence files, and a row in this table (with its map names
+in the last column: `ci/docs_index.py` copies them into `docs/index.json`, and `create/context.py <map>` finds the folder from them) and in `README.md`.
 
 ## Layout
 
