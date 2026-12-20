@@ -201,7 +201,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 
 - Compressed, checked backups of a map before it is changed, kept in tiers (recent, hourly, daily, weekly) with pinned copies kept for ever, and a restore that can itself be undone ([file-safety.md](docs/reference/file-safety.md)).
 - A preview of what copying a cleaned map back into your addon would create and overwrite, before anything changes; every overwritten file backed up first; and a rollback that puts it all back but leaves anything you edited since.
-- A deploy into your addon never overwrites the map you saved in Hammer (it is kept unless it is still the map the changes were made from) and waits while Hammer or a compile has the addon open *(unit tested, 20 Dec 2026)*.
+- A deploy into your addon keeps the map you saved in Hammer unless you force it (it is replaced only when it is still the recorded map the changes were made from, after a backup) and stops while Hammer or a compile has the addon open *(unit tested, 20 Dec 2026)*.
 - Automatic checks on every change to this repo, with no game needed: the tools' own tests, every ported map's script in a simulated engine, links and licence statements ([compatibility.md](docs/reference/compatibility.md#what-ci-covers)).
 
 ## What it can't do

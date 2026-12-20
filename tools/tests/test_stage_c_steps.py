@@ -166,7 +166,8 @@ class Visfit(unittest.TestCase):
             add_box(m, mn, mx)                                                             # a closed room
         m.new_entity('info_player_terrorist', (0, 0, 16), {})
         m.new_entity('visibility_hint', (0, 0, 64), {'hintType': '2', 'box_mins': '-8 -8 -8', 'box_maxs': '8 8 8'})   # "hand-placed"
-        c = Ctx('mg_steptest', tempfile.gettempdir())
+        d = tempfile.mkdtemp(prefix='visfit_'); self.addCleanup(shutil.rmtree, d, True)
+        c = Ctx('mg_steptest', d)
         visfit.run(m, c)
         self.assertIn('(replacing 1 Medium)', c.log[0])
         self.assertEqual(sorted(m.P(e, 'hintType') for e in m.by_class('visibility_hint')), ['3', '9'])   # Low over the room, one Lowest
