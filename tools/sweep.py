@@ -20,7 +20,8 @@ outside the repo for addons that must never be swept, plus --skip PATTERN.
                                  maps: [{addon, map, vpk, vmap, exit, seconds, report | error}], skipped: [{addon, map, why}], totals}
   --jobs N                       checkers run at once (default 4); --timeout S per map (default 600)
 
-Read-only: it starts the checker scripts, which only read; it writes nothing (a progress line per map goes to stderr). The level is
+Read-only: it starts the checker scripts, which only read the maps; nothing is written into an addon (a progress line per map goes
+to stderr). compiledcheck keeps its own cache (S2V extracts in a temp folder, the stock sound-event list under the workspace cache). The level is
 that of the checkers: Untested (a read of the compiled or source files; nothing here is In-game verified).
 Exit 0 = every map's checker exited 0; 1 = at least one exited non-zero (findings, an empty nav, a VPK with no nav ...); 2 = usage
 error or no game root.
