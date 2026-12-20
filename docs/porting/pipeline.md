@@ -428,7 +428,9 @@ All of these keep your Hammer edits and append to the cleanup log. Exact usage l
   `facescale`, `matflags` and `probes`; run those with `run_pass.py` later.
 - `laserhurt.py <vmap in> <csgo vmf> <vmap out>` (after stage C): a `trigger_hurt` box along every CS:GO env_laser that did damage and has no trigger_hurt
   yet — skink52's rule from 24 Oct 2026 is that damaging lasers are recreated even where the original relied on the laser itself. Same start state as the
-  beam; Enable/Disable/Toggle sent to the beam are copied to `<laser>_hurt`.
+  beam; Enable/Disable/Toggle sent to the beam are copied to `<laser>_hurt`. `--dry-run` in place of `<vmap out>` reports what it would add.
+  Ports whose decompiled VMF is gone: `bsp2vmf_lite.py <map.bsp> <out.vmf> --entities-only` writes one from the BSP's entity lump
+  (also enough for stage D `spotbeam` and `smoke`; `stage_d.py ... --dry-run` reports a pass without writing).
 - `glowfix.py <vmap in> <vmap out> <addon content root>` converts parented env_particle_glows to following glow particles (see cs2-gotchas). Run it on any
   map that has them; weapon-parented ones also need the glow follow section in `<addon>_io.js` (template: `ports/mg_metal_course_level_2/scripts`).
 - `gameui` (stage D): game_ui → script. Activate/Deactivate outputs become `RunScriptInput GameUIOn_<name>` / `GameUIOff_<name>` on the io script; while a

@@ -3,13 +3,18 @@ box (8 units wide) between its end points, named <laser>_hurt (or laserhurt_N wh
 every Enable / Disable / Toggle sent to the beam is also sent to the hurt. Run after stage C (the beams are already func_brushes).
 
 usage: laserhurt.py <vmap in> <csgo vmf> <vmap out>
+       laserhurt.py <vmap in> <csgo vmf> --dry-run      report what would be added; writes nothing
+Rerun-safe: a laser with a trigger_hurt along it already (an earlier run's, or the mapper's) is skipped. No VMF left (older ports)?
+`bsp2vmf_lite.py <map.bsp> <out.vmf> --entities` writes one from the BSP's entity lump that this reads the same way.
 """
 import os, sys, re
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dmx, vmapedit as V, vmf as vmfmod, beams
 
-src, vmfp, dst = sys.argv[1:4]
+argv = [a for a in sys.argv[1:] if a != '--dry-run']; dry = '--dry-run' in sys.argv[1:]
+if len(argv) != (2 if dry else 3): sys.exit(__doc__)
+src, vmfp = argv[:2]; dst = None if dry else argv[2]
 m = V.Map(src)
 root = vmfmod.parse(open(vmfp, encoding='utf-8', errors='replace').read())
 ents = [n for n in root.ch if n.name == 'entity']
@@ -57,5 +62,8 @@ for e in ents:
             m.add_conn(src_e, dmx.get(cc, b'outputName').decode(), hname, inp.capitalize(), dmx.get(cc, b'overrideParam').decode(),
                        dmx.get(cc, b'delay'), dmx.get(cc, b'timesToFire')); n_io += 1
     added.append('%s (damage %s%s%s)' % (hname, e.get('damage'), '' if on else ', starts off', ', %d I/O copied' % n_io if n_io else ''))
-open(dst, 'wb').write(m.dumps())
-print('added %d trigger_hurt along lasers: %s' % (len(added), '; '.join(added)))
+if dry:
+    print('dry run, nothing written: would add %d trigger_hurt along lasers: %s' % (len(added), '; '.join(added)))
+else:
+    open(dst, 'wb').write(m.dumps())
+    print('added %d trigger_hurt along lasers: %s' % (len(added), '; '.join(added)))

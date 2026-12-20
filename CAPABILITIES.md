@@ -63,6 +63,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Ported surfaces keep what they're made of, so a metal floor sounds like metal underfoot, sparks like metal when shot and lets bullets through like metal. Their fine detail textures (the grain on brick and concrete) are kept too.
 - Transparent textures (fences, glass, decals) that came through solid made transparent again; glowing/additive and double-sided textures restored.
 - Decals and overlays: correct size, position and orientation on the wall, with transparent backgrounds.
+- Older ports: missing CS:GO decal materials rebuilt from CS:GO's own files into the addon (new files only, the map untouched), and damaging lasers, spotlight beams and dust motes added to ports whose decompiled map is gone, from the original BSP *(unit tested; dry runs on copies of the ports, not yet applied or compiled)*.
 - Texture alignment and scale on brushes repaired where the importer got it wrong.
 - Displacements (terrain) the importer dropped rebuilt from the original map; new ports also get the terrain details the decompiler leaves out filled in before the import, so the importer should keep the terrain itself *(not yet tried with the importer)*.
 - Props that cast no shadow in CS:GO made shadowless again (the importer gives them sun shadows) *(optional step, not yet checked in game)*.
