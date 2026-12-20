@@ -39,6 +39,7 @@ class Map:
         s.content = os.path.join(CS2, 'content', 'csgo_addons', addon)
         s.vmap = os.path.join(s.content, 'maps', addon + '.vmap')
         s.out = os.path.join(WORK, 'out', addon, 'maps', addon + '.vmap')
+        s.vpk = os.path.join(CS2, 'game', 'csgo_addons', addon, 'maps', addon + '.vpk')
     @property
     def status(s): return s.state['status']
     def set_status(s, status):
@@ -502,29 +503,117 @@ def ingame(m):
     import ingame_check
     ingame_check.run_for_autoport(m, seconds=20, launch=getattr(m.opts, 'ingame_launch', False))
 
-MAPCHECK_SECONDS = 900          # each of reach.py / perfcheck.py; mg_monsoon (68 MB, 6 900 props) takes about a minute
+MAPCHECK_SECONDS = 900          # each of reach.py / perfcheck.py / compiledcheck.py / navcheck.py; mg_monsoon (68 MB, 6 900 props) takes about a minute
 
-def _mapcheck(m, name, args):
-    """run tools/<name>.py <vmap> --json ...; -> its JSON (also written to <run dir>/<addon>_<name>.json), or None after a 'minor' note"""
+def _check(m, name, argv):
+    """run tools/<name>.py <argv>; -> (exit code, its JSON from stdout, also written to <run dir>/<addon>_<name>.json), or (None, None)
+    after a 'minor' note when it could not run or printed no JSON. On no JSON the last stderr line is in m.last_check_error."""
+    m.last_check_error = ''
+    script = os.path.join(TOOLS, name + '.py')
+    if not os.path.isfile(script):
+        m.note('minor', '%s.py not run: it is not in %s (copy it from the repo tools folder)' % (name, TOOLS)); return None, None
     try:
-        r = subprocess.run([sys.executable, '-W', 'ignore', os.path.join(TOOLS, name + '.py'), m.vmap, '--json'] + list(args), capture_output=True,
-                           text=True, errors='replace', timeout=MAPCHECK_SECONDS, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        r = subprocess.run([sys.executable, '-W', 'ignore', script] + list(argv), capture_output=True, text=True, errors='replace',
+                           timeout=MAPCHECK_SECONDS, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except subprocess.TimeoutExpired:
-        m.note('minor', '%s.py not run on %s: over its %d s limit' % (name, os.path.basename(m.vmap), MAPCHECK_SECONDS)); return None
+        m.note('minor', '%s.py not run on %s: over its %d s limit' % (name, os.path.basename(m.vmap), MAPCHECK_SECONDS)); return None, None
     except OSError as e:
-        m.note('minor', '%s.py not run: %s' % (name, e)); return None
+        m.note('minor', '%s.py not run: %s' % (name, e)); return None, None
     try:
         data = json.loads(r.stdout)
     except ValueError:
         last = (r.stderr.strip().splitlines() or r.stdout.strip().splitlines() or ['no output'])[-1]
-        m.note('minor', '%s.py not run on %s: %s' % (name, os.path.basename(m.vmap), last[:200])); return None
+        m.last_check_error = last
+        return r.returncode, None
     with open(os.path.join(m.run_dir, '%s_%s.json' % (m.addon, name)), 'w', encoding='utf-8') as f: json.dump(data, f, indent=1)
+    return r.returncode, data
+
+def _mapcheck(m, name, args):
+    """run tools/<name>.py <vmap> --json ...; -> its JSON (also written to <run dir>/<addon>_<name>.json), or None after a 'minor' note"""
+    code, data = _check(m, name, [m.vmap, '--json'] + list(args))
+    if code is not None and data is None:
+        m.note('minor', '%s.py not run on %s: %s' % (name, os.path.basename(m.vmap), m.last_check_error[:200]))
     return data
+
+def built_vpk(m):
+    """the compiled map the build wrote: game/csgo_addons/<addon>/maps/<addon>.vpk"""
+    return getattr(m, 'vpk', None) or os.path.join(CS2, 'game', 'csgo_addons', m.addon, 'maps', m.addon + '.vpk')
+
+def _first(rows, n, fmt):
+    return '; '.join(fmt(r) for r in rows[:n]) + (' ...' if len(rows) > n else '')
+
+def compiled_checks(m):
+    """tools/compiledcheck.py and tools/navcheck.py on the compiled .vpk. Only after a build: 'build' must be in the map's done steps
+    and the .vpk must exist. compiledcheck exit 1 holds the map: connections in the vmap that are not in the compiled map ('io') and
+    references the compiled files need that resolve nowhere ('missing', which --allow-missing lets through). Everything else, and every
+    navcheck result, is a note that does not hold: an empty nav is normal on a port with no point_nav_walkable seeds
+    (docs/reference/nav-sweep-2026-12-20.md); a .vpk with no .nav at all is a 'review' note."""
+    state = getattr(m, 'state', None)
+    if not state or 'build' not in state.get('done', []): return
+    vpk = built_vpk(m)
+    if not os.path.isfile(vpk):
+        m.note('minor', 'Compiled checks not run: the build left no %s' % vpk); return
+    out = os.path.join(m.run_dir, '%s_compiledcheck.json' % m.addon)
+    code, c = _check(m, 'compiledcheck', [vpk, m.vmap, '--json', '-'])
+    if c is None and code is not None:
+        m.note('minor', 'compiledcheck.py not run on %s (exit %s): %s' % (os.path.basename(vpk), code, m.last_check_error[:200]))
+    elif c is not None:
+        s = c.get('sections', {}); io, refs = s.get('io', {}), s.get('refs', {})
+        lost, unres = io.get('io_lost') or [], refs.get('unresolved') or {}
+        explained = False                              # exit 1 with a reason given below
+        if lost:
+            m.note('io', 'Compiled check: %d connections in the vmap are not in the compiled map (first 5: %s). See %s'
+                   % (len(lost), _first(lost, 5, lambda r: '%s %s %s > %s %s' % (r.get('class'), r.get('name'), r.get('output'), r.get('target'), r.get('input'))), out))
+            explained = True
+        if unres and refs.get('note'):
+            m.note('minor', 'Compiled check: %d references unresolved, but %s, so they were not counted. See %s' % (refs.get('unresolved_count', 0), refs['note'], out))
+            explained = True                           # no hold: stock references could not be looked up
+        elif unres:
+            names = sorted({n for v in unres.values() for n in v})
+            m.note('missing', 'Compiled check: %d references the compiled map needs resolve nowhere (first 10: %s). See %s'
+                   % (len(names), ', '.join(names[:10]) + (' ...' if len(names) > 10 else ''), out))
+            explained = True
+        if code == 1 and not explained:
+            m.note('io', 'Compiled check: compiledcheck.py exited 1 with no lost I/O or references the report explains. See %s' % out)
+        ents, sounds = s.get('entities', {}), s.get('sounds', {})
+        if ents.get('entities_lost'):
+            m.note('review', 'Compiled check: %d entities are not in the compiled map (first 5: %s). See %s'
+                   % (len(ents['entities_lost']), _first(ents['entities_lost'], 5, lambda r: '%s %s%s' % (r.get('class'), r.get('name') or '(no name)', ' (%s)' % r['note'] if r.get('note') else '')), out))
+        if sounds.get('unknown_events'):
+            u = sorted(sounds['unknown_events'])
+            m.note('review', 'Compiled check: %d sound events the map plays are in no soundevents file (first 5: %s). See %s'
+                   % (len(u), ', '.join(u[:5]), out))
+        cube = [f.get('code') for f in s.get('cubemaps', {}).get('findings', [])]
+        m.note('minor', 'Compiled check (%s): I/O %s of %s vmap connections compiled, %d lost; references %s, %d unresolved; %d entities lost; '
+               '%d dangling targets%s. See %s'
+               % (c.get('level', 'Compiled (output checked)'), io.get('compiled_edges', '?'), io.get('vmap_edges', '?'), len(lost),
+                  refs.get('references', '?'), refs.get('unresolved_count', 0), len(ents.get('entities_lost') or []),
+                  len(io.get('dangling_targets') or {}), ('; ' + ', '.join(cube)) if cube else '', out))
+    code, n = _check(m, 'navcheck', [vpk, '--vmap', m.vmap, '--json'])
+    if n is None and code is not None:
+        if 'no maps/' in m.last_check_error and '.nav' in m.last_check_error:
+            m.note('review', 'Nav check: NO .nav FILE in %s. The build probably ran without -nav; bots have no nav at all (an empty nav '
+                   'would at least load). Rebuild with the nav step if the map should have one.' % vpk)
+        else:
+            m.note('minor', 'navcheck.py not run on %s (exit %s): %s' % (os.path.basename(vpk), code, m.last_check_error[:200]))
+    elif n is not None:
+        summ = n.get('summary', {}); areas = summ.get('areas', 0)
+        out = os.path.join(m.run_dir, '%s_navcheck.json' % m.addon)
+        if not areas:
+            m.note('minor', 'Nav check: the nav is empty (0 areas), as on most ports: CS2 bots cannot walk here. Fine without bots; a map '
+                   'that should have bots needs point_nav_walkable seeds on each floor. See %s' % out)
+        else:
+            errs = [f['text'] for f in n.get('findings', []) if f.get('severity') == 'error']
+            isl = summ.get('islands') or []
+            m.note('review' if errs else 'minor', 'Nav check (%s): %d areas, %d islands, %d drops, %d traps, %d errors, %d warnings%s. See %s'
+                   % (n.get('checked', 'the compiled nav'), areas, len(isl), summ.get('drops', 0), summ.get('traps', 0), n.get('errors', 0),
+                      n.get('warnings', 0), ('; first error: ' + errs[0][:200]) if errs else '', out))
 
 def mapchecks(m):
     """Report-only checks of the built map (learned from cs2-map-mcp v1.5.1, MIT): tools/reach.py fills the floor players can reach from
     the spawns and teleport destinations and reports floor that ends in nothing (no wall, clip or kill trigger); tools/perfcheck.py
-    counts what the map costs to draw. Each has a time limit; a crash or timeout is a 'minor' note. Nothing here holds the map or edits it."""
+    counts what the map costs to draw. Each has a time limit; a crash or timeout is a 'minor' note. Neither holds the map; nothing here
+    edits it. Then compiled_checks: compiledcheck.py and navcheck.py on the built .vpk, where lost I/O or unresolved references hold."""
     if not os.path.exists(m.vmap): return
     png = os.path.join(m.run_dir, '%s_reach.png' % m.addon)
     r = _mapcheck(m, 'reach', ['--png', png])
@@ -548,6 +637,7 @@ def mapchecks(m):
                   ', %d models unmeasured' % t['props_unmeasured'] if t.get('props_unmeasured') else '',
                   ('; heaviest: ' + heavy) if heavy else '', ('; %d far props with no fade distance' % far) if far else '',
                   os.path.join(m.run_dir, '%s_perfcheck.json' % m.addon)))
+    compiled_checks(m)
 
 FUNCS = {'prep': prep, 'deliver': deliver, 'import': import_, 'root': root, 'stage_c': stage_c, 'fixups': fixups, 'passes': passes, 'profile': profile, 'credit': credit, 'audit': audit, 'build': build, 'mapchecks': mapchecks, 'ingame': ingame, 'report': report, 'description': description}
 

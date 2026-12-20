@@ -35,9 +35,9 @@ A command starts a worker if none is running. A build that fails or logs somethi
 | Kind | Meaning | Usual start |
 |---|---|---|
 | `error` | A step failed or crashed, or the watchdog killed it | The named log, then `review redo` |
-| `missing` | Models, textures, lost outputs or displacements | `WHY MISSING` in `maps\<addon>_cleanup_report.txt`, `maps\<addon>_dropped_io.txt` |
+| `missing` | Models, textures, lost outputs or displacements; a "Compiled check" note: references the built map needs that resolve nowhere | `WHY MISSING` in `maps\<addon>_cleanup_report.txt`, `maps\<addon>_dropped_io.txt`; for a compiled check, `<addon>_compiledcheck.json` in the run folder (`refs.unresolved`) |
 | `unknown` | No rule knows it: a vanished entity class, a new tool message, a new build error | Find out what it did. If it is harmless, add it to `profiles.py` so it never holds a map again |
-| `io` | Map logic that probably doesn't work as it stands | The VMF's outputs against the vmap's |
+| `io` | Map logic that probably doesn't work as it stands; a "Compiled check" note: connections in the vmap that the build did not compile | The VMF's outputs against the vmap's; for a compiled check, `io.io_lost` in `<addon>_compiledcheck.json` against `python tools/mapdigest.py <vmap> --graph` |
 
 ## What past ports needed
 

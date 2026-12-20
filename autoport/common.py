@@ -31,7 +31,8 @@ CLEANUP = os.path.join(LOGS, 'cleanup_list.md')
 
 PREP_STEPS = ['prep', 'deliver', 'import', 'root', 'stage_c', 'fixups', 'passes', 'profile', 'credit', 'audit']
 BUILD_STEPS = ['build', 'mapchecks', 'ingame', 'report', 'description']     # ingame does nothing without --ingame / --ingame-launch;
-                                                                   # mapchecks (reach.py, perfcheck.py) only reports
+                                                                   # mapchecks: reach.py, perfcheck.py, navcheck.py report only;
+                                                                   # compiledcheck.py holds on lost I/O / unresolved references
 STEPS = PREP_STEPS + BUILD_STEPS
 
 # error/missing/unknown/io hold a map back from the build until someone clears them; the rest only go on the list
