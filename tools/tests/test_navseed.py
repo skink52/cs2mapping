@@ -73,6 +73,16 @@ class NavSeed(unittest.TestCase):
         s.assertEqual(m2.dumps(), V.Map(s.vmap).dumps())
         s.assertTrue(any('no seed needed' in l for l in c2.log), c2.log)
 
+    def test_high_spawn_idempotent(s):
+        # a spawn 300 u over its floor is farther than 256 u from its own seed: a second run must still add nothing
+        p = build(os.path.join(s.d, 'h.vmap'), spawns=[(T, (-1000, 0, 300))])
+        m = V.Map(p); c = types.SimpleNamespace(log=[], todo=[])
+        s.assertEqual(N.run(m, c, apply=True)['placed'], 1); m.save(p)
+        m2 = V.Map(p)
+        st = N.run(m2, c, apply=True)
+        s.assertEqual(st['placed'], 0); s.assertEqual(st['covered_existing'], 1)
+        s.assertEqual(len(m2.by_class('point_nav_walkable')), 1)
+
     def test_existing_seed_is_kept_and_respected(s):
         p = build(os.path.join(s.d, 'y.vmap'), seeds=[(-1300, 0, 8)])          # within 256 u of the whole T cluster
         m = V.Map(p); c = types.SimpleNamespace(log=[], todo=[])

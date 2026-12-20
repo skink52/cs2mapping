@@ -10,7 +10,8 @@ Rules:
 - spawns are info_player_terrorist and info_player_counterterrorist (info_player_start / info_deathmatch_spawn only when the map has
   neither), taken in a fixed order (class, then x, y, z);
 - a spawn within --radius (256 u) of a seed, one already in the map or one this run plans, is covered and gets none; so a cluster of
-  spawns gets one seed, and a second run adds nothing (idempotent);
+  spawns gets one seed, and a second run adds nothing (idempotent; a seed point that would land within --radius of a seed is
+  skipped too, so a spawn high over its floor never gets a duplicate on a second run);
 - the seed goes LIFT (8 u) above the highest solid floor found under the spawn's 32 x 32 footprint, from SINK (8 u) above its origin
   down to DROP (512 u) below it (mapsanity.solid_triangles / floor_below: tool, trigger and nav-markup faces are not floor);
   a spawn with no floor under it gets no seed and is listed;
@@ -94,6 +95,15 @@ def plan(m, radius=RADIUS):
         if floor is None:
             res['no_floor'].append(label); continue
         p = [round(floor[0], 2), round(floor[1], 2), round(floor[2] + LIFT, 2)]
+        # the seed point itself near a seed (a spawn high over its floor: farther than radius from its own seed of an earlier run):
+        # covered, so a second run never duplicates it
+        hit = next((i for i, q in enumerate(points) if sum((q[k] - p[k]) ** 2 for k in range(3)) <= r2), None)
+        if hit is not None:
+            res['covered'] += 1
+            j = hit - len(seeds)
+            if j >= 0: res['place'][j]['covers'] += 1
+            else: res['covered_existing'] += 1
+            continue
         points.append(p)
         team = {'info_player_terrorist': 'T', 'info_player_counterterrorist': 'CT'}.get(m.cls(e), m.cls(e))
         res['place'].append({'origin': p, 'team': team, 'spawn': label, 'covers': 1})
