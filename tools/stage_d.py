@@ -32,6 +32,7 @@ python3 stage_d.py <addon> <root> pass[,pass...]      passes: beams, lights, alp
         hostage / agent props -> CS2 stock models),
         arenashell (opt-in: arena maps hollowed in nodraw with the toolsskybox faces dropped -> a toolsskybox_occluder box round each
         arena in the void, before visfit; see arenashell.py),
+        navseed (opt-in: point_nav_walkable seeds on the floor under each T / CT spawn cluster, none within 256 u of a seed; see navseed.py),
         propshadows (prop_static the VMF marks No Shadows (1) and the importer wrote as Only Realtime (2) -> 1; opt-in, see propshadows.py),
         compat = lightio, telekeys, ambientstop, defaultanim, clipvphys, cliplayer (CS:GO entity / I/O behaviour; see csgocompat.py)
 Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/content/<addon>/maps if present).
@@ -39,6 +40,20 @@ Appends to maps/<addon>_cleanup_log.txt (reads the current one from <root>/conte
 import os, re, sys, json, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbrmatch, tesla, probefill, probefix, repair, firefx, splitfaces, waterprobe, vmapedit as V, stage_c, gameui, beams, lighting, assets, vpk, radar, daylight, skyvis, visfit, gravity, texfix, probecover, steam, soundscripts, soundscape, physpush, physlaunch, droppedio, ovlquad, ventlight, doorsolid, watervol, ropes, particles, roundend, texlights, postfx, smokestack, momentum, blendpaint, jsapi, csgocompat
+
+# Every pass run() acts on (its name-in-passes tests) plus csgocompat's passes. The command line refuses any other name before it
+# runs or writes anything: a typo used to run nothing, exit 0 and be logged as a follow-up pass (20 Dec 2026).
+# tools/tests/test_passnames.py checks this set against run()'s body.
+KNOWN_PASSES = frozenset((
+    'alpha', 'arenashell', 'beams', 'blendpaint', 'blendupgrade', 'colorcorrect', 'compat', 'culled', 'daylight', 'displaybrush',
+    'doorhinge', 'doorparent', 'doorsolid', 'droppedio', 'envglobal', 'equipitems', 'facescale', 'fire', 'fullbright', 'gameui',
+    'gravity', 'iofix', 'lightbright', 'lightcal', 'lightcal_apply', 'lightcover', 'lights', 'matflags', 'matscroll', 'momentum',
+    'navseed', 'nullparams', 'numnames', 'origindup', 'overlaydepth', 'overlayfix', 'overlays', 'ovlquads', 'particles', 'pbr',
+    'physlaunch', 'physpush', 'playercolor', 'probecover', 'probedetail', 'probefill', 'probefix', 'probes', 'propshadows',
+    'radar', 'relight', 'renderamt', 'rendermode', 'ropes', 'roundend', 'skyshell', 'skyvis', 'smoke', 'soundscapes',
+    'soundscripts', 'spawndropfix', 'spawnliftfix', 'splitfaces', 'spotbeam', 'steam', 'stockmodels', 'tesla', 'texlights',
+    'thintrigfix', 'toolpaths', 'trigmat', 'trigsplit', 'underwaterfog', 'ventlight', 'visfit', 'visfit_detail', 'visfit_lean',
+    'visfit_lower', 'water', 'waterprobe', 'watersplit', 'weaponmodels')) | frozenset(csgocompat.PASSES)
 
 def run(addon, root, passes):
     c = stage_c.Ctx(addon, root)
@@ -229,6 +244,9 @@ def run(addon, root, passes):
             o = m.origin(spawn)
             m.new_entity('point_script', [o[0], o[1], o[2] + 64], {'targetname': c.script, 'cs_script': 'maps/scripts/%s_io.vjs' % addon})
             c.log.append('added point_script %s (maps/scripts/%s_io.js)' % (c.script, addon))
+    if 'navseed' in passes:                                      # opt-in, never a stage C default: after spawnliftfix / spawndropfix moved spawns
+        import navseed
+        navseed.run(m, c, apply=True)
     if 'droppedio' in passes and os.path.exists(vmfp): droppedio.run(m, c, vmfp)   # last, so it sees what our steps converted
     c.log.append('pruned %d orphaned elements' % m.prune())
     c.write('maps/%s.vmap' % addon, m.dumps())
@@ -239,7 +257,10 @@ def run(addon, root, passes):
     return c
 
 if __name__ == '__main__':
-    addon, root, passes = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
+    USAGE = 'usage: stage_d.py <addon> <root> pass[,pass...]   (passes: this file\'s docstring, tools/README.md)'
+    if len(sys.argv) != 4: print(USAGE, file=sys.stderr); sys.exit(2)
+    addon, root = sys.argv[1], sys.argv[2]
+    passes = stage_c.names_or_exit(sys.argv[3], KNOWN_PASSES, 'stage_d.py', 'pass', USAGE)   # before anything runs or is written
     c = run(addon, root, passes)
     out = os.path.join(root, 'out', addon)
     for rel, data in c.files.items():
