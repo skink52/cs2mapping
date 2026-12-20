@@ -1,6 +1,14 @@
 """Entity problems the way Hammer's Check for Problems sees them, read from CS2's own entity definitions (game/core and game/csgo .fgd files).
 
-  python mapcheck.py <map.vmap> [<out.vmap>]          report; with an out path also fix what has only one right answer
+  python mapcheck.py <map.vmap> [<out.vmap>] [--json] [--cs2 PATH]   report; with an out path also fix what has only one right answer
+
+  --json      one JSON object instead of the lines: {map, vmap, fgd_root, fgd_files, fixed, out, counts, findings: [{kind, text}],
+              remaining, level: "untested", manual_check_required: true, checked}
+  --cs2 PATH  the CS2 install whose game/core and game/csgo .fgd files are read (default: env CS2_ROOT, then tools/cs2paths.py's
+              cs2_root: cs2mapping.toml, the default folder, Steam's library list)
+Exit 0 = nothing to report (or, with an out path, the fixed map was written: the findings left are in the report, and autoport reads
+them from it); 1 = findings (report mode); 2 = usage error, the map can't be read, or no .fgd file was found (it never reports a map
+clean after checking nothing).
 
 Reports, one per line as KIND<tab>text:
   excluded    a class CS2's csgo.fgd removes (@exclude), e.g. info_ladder_dismount
@@ -22,11 +30,11 @@ Reports, one per line as KIND<tab>text:
 Fixes (with an out path): dangling outputs are removed, since they reached nothing in CS:GO either; classes in SAFE_REMOVE are deleted, because CS2
 does their job by itself or never had it; classes in CONVERT become the CS2 entity that does the same job. Everything else is only reported.
 """
-import collections, glob, math, os, re, sys
+import collections, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx, vmapedit as V
+import dmx, fgdcat, vmapedit as V
 
-CS2 = os.environ.get('CS2_ROOT') or r'C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive'
+CS2 = None   # the CS2 install; None = fgdcat.cs2_root() at call time (env CS2_ROOT, then cs2paths: settings file, default folder, Steam library)
 SAFE_REMOVE = {'info_ladder_dismount': 'CS2 ladders dismount on their own', 'info_landmark': 'level transitions', 'func_detail_blocker': 'a compile hint',
                'env_cascade_light': "CS:GO's cascaded sun shadows; CS2's light_environment casts them",
                'env_spritetrail': 'draws nothing in CS2 (no class); a particle trail would replace it'}
@@ -42,8 +50,19 @@ INPUT_RENAME = {'turnon': 'Enable', 'turnoff': 'Disable',   # fixed only where t
                 'setanimationnoreset': 'SetAnimationNoResetNotLooping', 'setanimation': 'SetAnimationNotLooping'}
 DYNAMIC_INPUTS = {'runscriptinput', 'runscriptcode', 'callscriptfunction', 'addoutput', 'fireuser1', 'fireuser2', 'fireuser3', 'fireuser4', 'kill', 'killhierarchy'}
 
-def fgd_files():
-    return sorted(glob.glob(os.path.join(CS2, 'game', 'core', '*.fgd'))) + sorted(glob.glob(os.path.join(CS2, 'game', 'csgo', '*.fgd')))
+def fgd_files(root=None):
+    """CS2's .fgd files, core then csgo (fgdcat.fgd_paths); [] when the install has none"""
+    return fgdcat.fgd_paths(root or CS2)
+
+class NoFGD(RuntimeError): pass
+
+def require_fgds(root=None):
+    """fgd_files(root), or NoFGD when there are none: without them every class would look unknown and nothing else is checked"""
+    paths = fgd_files(root)
+    if not paths:
+        raise NoFGD('no .fgd files under %s (game/core, game/csgo): set CS2_ROOT, cs2mapping.toml cs2_root or --cs2'
+                    % (root or CS2 or fgdcat.cs2_root()))
+    return paths
 
 def parse_fgd(paths):
     """{class: (bases, inputs, outputs)} and the excluded set. Later files (csgo) override core, as Hammer loads them."""
@@ -93,8 +112,9 @@ def io(classes, name, seen=None):
         bi, bo = io(classes, b, seen); ins |= bi; outs |= bo
     return ins, outs
 
-def check(m, fix=False):
-    classes, excluded = parse_fgd(fgd_files())
+def check(m, fix=False, fgds=None):
+    """(found [(kind, text)], entities removed or converted, dangling outputs removed). fgds: the .fgd paths (default fgd_files())"""
+    classes, excluded = parse_fgd(fgd_files() if fgds is None else fgds)
     found = []; removed = 0; dropped = 0
     ents = m.entities()
     by_name = {}
@@ -312,12 +332,48 @@ def switched_lights(m, by_name, fix):
                     (m.cls(x), m.name(x) or '(unnamed)', why, how, '' if fix else ' is needed (fix sets it)')))
     return n, out
 
+KINDS = ('excluded', 'unknown', 'dangling', 'bad_input', 'bad_output', 'baked_switch', 'disco', 'overflow', 'equip_item', 'use_review',
+         'vts_script', 'mover_damage', 'converted')
+CHECKED = "the .vmap's entities and I/O against CS2's .fgd files, offline (nothing in Hammer or in game)"
+
+def report(vmap, found, fix=False, removed=0, dropped=0, out=None, fgds=(), root=None):
+    """the --json object. remaining: findings still in the map (converted ones, and dangling outputs a fix removed, are not)"""
+    left = [k for k, _ in found if k != 'converted' and not (fix and k == 'dangling')]
+    res = {'map': os.path.basename(vmap), 'vmap': os.path.abspath(vmap), 'fgd_root': root or CS2 or fgdcat.cs2_root(), 'fgd_files': len(fgds),
+           'fixed': bool(fix), 'out': out, 'counts': {k: sum(1 for x, _ in found if x == k) for k in KINDS},
+           'findings': [{'kind': k, 'text': t} for k, t in found], 'remaining': len(left),
+           'level': 'untested', 'manual_check_required': True, 'checked': CHECKED}
+    if fix: res.update(removed_or_converted=removed, dangling_removed=dropped)
+    return res
+
+def main(argv=None):
+    import argparse, json
+    ap = argparse.ArgumentParser(prog='mapcheck.py', description=__doc__.split('\n\n')[0],
+                                 epilog='exit 0 clean (or fixed map written), 1 findings, 2 usage error / unreadable map / no .fgd files')
+    ap.add_argument('vmap', help='the .vmap to check')
+    ap.add_argument('out', nargs='?', help='write the map here with the fixes that have one right answer applied')
+    ap.add_argument('--json', action='store_true', help='one JSON object (with level and manual_check_required) instead of KIND<tab>text lines')
+    ap.add_argument('--cs2', help='the CS2 install whose .fgd files are read (default: CS2_ROOT, then cs2paths cs2_root)')
+    a = ap.parse_args(argv)
+    try:
+        fgds = require_fgds(a.cs2)
+    except NoFGD as ex:
+        print('mapcheck: %s' % ex, file=sys.stderr); return 2
+    try:
+        mp = V.Map(a.vmap)
+    except (OSError, ValueError, AssertionError, KeyError, IndexError) as ex:
+        print('mapcheck: cannot read %s: %s' % (a.vmap, ex), file=sys.stderr); return 2
+    fix = bool(a.out)
+    found, removed, dropped = check(mp, fix, fgds)
+    if fix: mp.save(a.out)
+    res = report(a.vmap, found, fix, removed, dropped, a.out, fgds, a.cs2)
+    if a.json:
+        print(json.dumps(res, indent=1))
+    else:
+        for k, t in found: print('%s\t%s' % (k, t))
+        if fix: print('fixed\t%d entities removed or converted, %d dangling outputs removed' % (removed, dropped))
+        print('summary\t' + ', '.join('%d %s' % (res['counts'][kind], kind) for kind in KINDS))
+    return 0 if fix or not res['remaining'] else 1
+
 if __name__ == '__main__':
-    if len(sys.argv) not in (2, 3): sys.exit(__doc__)
-    mp = V.Map(sys.argv[1]); fix = len(sys.argv) == 3
-    found, removed, dropped = check(mp, fix)
-    for k, t in found: print('%s\t%s' % (k, t))
-    if fix:
-        mp.save(sys.argv[2])
-        print('fixed\t%d entities removed or converted, %d dangling outputs removed' % (removed, dropped))
-    print('summary\t' + ', '.join('%d %s' % (sum(1 for k, _ in found if k == kind), kind) for kind in ('excluded', 'unknown', 'dangling', 'bad_input', 'bad_output', 'baked_switch', 'disco', 'overflow', 'equip_item', 'use_review', 'vts_script', 'mover_damage', 'converted')))
+    sys.exit(main())

@@ -352,6 +352,7 @@ def main(argv=None):
     except (OSError, ValueError) as ex:
         print('cannot read %s: %s' % (a.vmap, ex), file=sys.stderr); return 2
     res['map'] = os.path.basename(a.vmap)
+    res.update(level='untested', manual_check_required=True, checked="the .vmap's floors and walls, offline (a walk simulation, no player movement in game)")
     warn = sum(f['severity'] == 'warning' for f in res['findings'])
     if a.json: print(json.dumps(res, indent=1))
     else:

@@ -611,7 +611,8 @@ def main(argv=None):
     f = lint(m, fix=bool(a.fix))
     if a.fix: m.save(a.fix)
     if a.json:
-        print(json.dumps({'map': os.path.basename(a.vmap), 'fixed': bool(a.fix), 'level': 'untested', 'findings': f}, indent=1))
+        print(json.dumps({'map': os.path.basename(a.vmap), 'fixed': bool(a.fix), 'level': 'untested', 'manual_check_required': True,
+                          'checked': "the .vmap's entities, offline", 'findings': f}, indent=1))
     else:
         for x in f: print('%s\t%s %s\t%s' % (x['check'], x['class'], x['name'] or '(unnamed)', ' '.join('%s=%s' % kv for kv in x.get('fix', {}).items()) or x['note']))
         print('# %d findings%s' % (len(f), '; written to %s' % a.fix if a.fix else ' (dry run: --fix OUT applies them)'))

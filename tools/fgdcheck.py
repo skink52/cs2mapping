@@ -289,6 +289,7 @@ def main(argv=None):
         keep = set(a.only.split(','))
         res['findings'] = [f for f in res['findings'] if f['code'] in keep]
     if a.limit: res['findings'] = res['findings'][:a.limit]
+    res.update(level='untested', manual_check_required=True, checked="the .vmap's entities, keys, I/O and assets against CS2's .fgd files, offline")
     if a.json:
         print(json.dumps(res, indent=1))
     else:
