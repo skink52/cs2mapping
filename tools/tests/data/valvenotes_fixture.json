@@ -1,0 +1,24 @@
+{
+ "appnews": {
+  "appid": 730,
+  "count": 2,
+  "newsitems": [
+   {
+    "gid": "1",
+    "title": "Fixture Update A",
+    "url": "https://example.invalid/a",
+    "contents": "[p]\\[ MAPS ][/p][p]Fixture Map:[/p][list][*][p]Fixed a pixel gap near the crates[/p][/*][/list][p]\\[ MAP SCRIPTING ][/p][list][*][p]Added Widget.SpinFixture[/p][/*][*][p]Added Widget.KnownCall[/p][/*][*][p]Added the env_fixture_gadget entity[/p][/*][/list][p]\\[ GAMEPLAY ][/p][list][*][p]Changed sv_fixture_gameplay_only to 2[/p][/*][/list][p]\\[ MISC ][/p][list][*][p]Fixture servers now need the -fixture_round_files startup flag[/p][/*][*][p]Added sv_fixture_known_cvar[/p][/*][*][p]Stability improvements.[/p][/*][/list]",
+    "date": 1790000000,
+    "feedname": "steam_community_announcements"
+   },
+   {
+    "gid": "2",
+    "title": "Fixture Update B",
+    "url": "https://example.invalid/b",
+    "contents": "[ WORKSHOP ]\nMaps using .vfixture files now load\nAdded fixture_ws_upload_flag to the workshop tool",
+    "date": 1795000000,
+    "feedname": "steam_community_announcements"
+   }
+  ]
+ }
+}
