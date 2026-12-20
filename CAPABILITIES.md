@@ -101,6 +101,9 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 - Loading-screen credit to the original author ("original map by … / Ported to CS2 by skink52") and loading-screen pictures *(by hand, from the Workshop images you save on the PC)*.
 - Round settings (no freeze time, long rounds, a knife on spawn for one-team maps).
 - A report of everything that still needs a human look.
+- A list of what is still open across all the ports and which existing fix would close each item (for example damaging lasers that
+  no longer hurt, missing spotlight beams, dust, decals), with the exact commands per map for a person to review and run, and the
+  README lines a later fix already made out of date (`tools/openissues.py`; it only reads and prints) *(unit tested, 20 Dec 2026)*.
 
 A ported map is mostly there, not finished: it still needs a person to load it and check lighting, materials, skyboxes, collisions and
 map logic before it goes on the Workshop. Multi-game and scripted maps need the most.
@@ -197,6 +200,9 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - [Working with Claude](docs/reference/ai-workflow.md) — how the work is split, the house rules, and the practical limits.
 - [What CS:GO had that CS2's game files no longer name](docs/reference/engine-diff-csgo-cs2.md) — entity classes, inputs and settings compared straight from both games' program files, checked against Hammer's entity list (a text scan: it shows what the files name, not what works).
 - Read CS2's compiled files (models, materials, particles, sound events, anim graphs, ...) straight from the game's or an addon's packs, in Python or Node, and turn them into readable text *(unit tested on made-up files; reading stock files is an offline check, not a test)*: [create/README.md](create/README.md#compiled-cs2-files-s2).
+- Check CS2's official update notes against this repo: map, scripting, Workshop and misc lines that name a setting, launch option,
+  entity or script call the repo never mentions, as a reading list for the next research round (`tools/valvenotes.py`; reads Steam's
+  public news feed, changes nothing) *(unit tested on a made-up sample, 20 Dec 2026)*.
 - [Outside tools](docs/reference/external-tools.md) — the non-Valve and Valve tools used alongside this repo, and their traps.
 
 ## Keeping your work safe

@@ -16,7 +16,7 @@ needed), then [QUICKSTART.md](../QUICKSTART.md).
 | [docs/reference/cs2-gotchas.md](reference/cs2-gotchas.md) | **What breaks in CS2 and the fix.** Start from what you saw: [by symptom](reference/cs2-gotchas.md#by-symptom), or `python cs2mapping.py gotcha <words>` (ranks every row, with a short id each: [data/gotchas.json](../data/gotchas.json)). By area: [importer](reference/cs2-gotchas.md#valves-importer), [models and weapons](reference/cs2-gotchas.md#models-modeldoc-and-weapons), [lighting and materials](reference/cs2-gotchas.md#lighting-materials-and-rendering), [sky and world](reference/cs2-gotchas.md#sky-and-world), [vis and compile](reference/cs2-gotchas.md#vis-and-compile), [entities](reference/cs2-gotchas.md#entities-that-changed-or-vanished), [sound](reference/cs2-gotchas.md#sound), [scripts, players and rounds](reference/cs2-gotchas.md#scripts-players-rounds-and-plugins), [HUD, radar and Workshop](reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop), [Hammer and workflow](reference/cs2-gotchas.md#hammer-and-workflow); dated single findings follow those |
 | [docs/reference/cs_script-notes.md](reference/cs_script-notes.md) | cs_script patterns and traps: wiring, input, moving things, weapons, rounds, HUD, performance, testing |
 | [docs/porting/scripted-movers.md](porting/scripted-movers.md) | Moving walls and trains that trap players in CS2: the scripted fix, by hand or with an AI assistant |
-| [ports/README.md](../ports/README.md) | Every port and its state; each `ports/<map>/README.md` lists that map's open issues |
+| [ports/README.md](../ports/README.md) | Every port and its state; each `ports/<map>/README.md` lists that map's open issues ; `python tools/openissues.py` lists them all with the pass that fixes each (`--plan`: commands per port, `--stale`: README lines already fixed) |
 | [autoport/REVIEW.md](../autoport/REVIEW.md) | Why autoport held a map, and what past ports needed |
 | [docs/reference/external-tools.md](reference/external-tools.md) | Outside tools (BSPSource, Source 2 Viewer, Hammer5Tools, ...) and their traps |
 | [docs/reference/compatibility.md](reference/compatibility.md#known-limits) | Known limits of the checks: what "tested" does and does not prove |
@@ -91,6 +91,7 @@ the AI routing table (what the user says, which folder, what to read first) is i
 [ai-workflow.md](reference/ai-workflow.md) (working with an AI agent, [prompt cookbook](reference/ai-workflow.md#prompt-cookbook)) ·
 [engineering-notes.md](reference/engineering-notes.md) (settings, dependencies) · [ci/README.md](../ci/README.md) (the repo checks) ·
 [CHANGELOG.md](../CHANGELOG.md) (dated history) ·
+`python tools/valvenotes.py` (CS2 release-note lines naming things the repo never mentions) ·
 [research-backlog-2026-12-20.md](reference/research-backlog-2026-12-20.md) (round 2 findings not built yet, the next batch) and [research-backlog-2026-12-19.md](reference/research-backlog-2026-12-19.md) (web findings not built yet)
 
 ## For AI agents
