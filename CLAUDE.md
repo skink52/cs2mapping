@@ -26,7 +26,7 @@ On the PC, Claude Code runs from `C:\source1` and reaches CS2, `C:\source2` and 
 | Puppet Brawl, fighter, fighting game | `projects/cs2-fighter/` | `projects/cs2-fighter/README.md` | `mg_cs2_fighter` |
 | Trench warfare, WW1, mg_trenchwarfare, custom rifles | `projects/trenchwarfare-cs2/` | `projects/trenchwarfare-cs2/NOTES.md` | `mg_trenchwarfare` |
 | Monsoon, mg_monsoon, valley map, helicopters + firebase, the second battle map | `projects/monsoon-cs2/` | `projects/monsoon-cs2/NOTES.md` (Resume here), `docs/DESIGN.md` | `mg_monsoon` |
-| CS 1.6, cs16 arenas, cs16_dust2 / cs16_train / cs16_nuke | `projects/cs21.6/` | `projects/cs21.6/docs/STATUS.md` (Resume here), `README.md` | `cs16_dust2`, `cs16_train`, `cs16_nuke` (one map per addon; the combined `mg_cs16` is retired) |
+| CS 1.6, cs16 arenas, cs16_dust2 / cs16_train / cs16_nuke | `projects/cs21.6/` | `projects/cs21.6/docs/STATUS.md` (Resume here), `README.md` | `cs16_dust2`, `cs16_train`, `cs16_nuke` (one map per addon; the combined mg_cs16 is retired) |
 | Roguelike, Nanite Temple, mg_nanite_temple, vaults/squads/showdown | `projects/cs2-roguelike/` | `projects/cs2-roguelike/docs/DESIGN.md`, `README.md` | `mg_nanite_temple` |
 | IRONFRAME, mech game, Armored Core style, mg_ironframe_* | `projects/ironframe-cs2/` | `projects/ironframe-cs2/docs/STATUS.md`, `docs/DESIGN.md` | `mg_ironframe_dunes`, `mg_ironframe_sprawl`, `mg_ironframe_orbital` |
 | Porting, a CS:GO map name, mg_/jb_/ba_ ports | `ports/<map>/`, `tools/`, `scripts/` | `docs/porting/pipeline.md` | the CS:GO map's own name (`ports/<addon>/`) |

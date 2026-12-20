@@ -309,6 +309,8 @@ def main(argv=None) -> int:
         return 1 if probs else 0
     text = dump(build())
     if a.stdout:
+        if hasattr(sys.stdout, 'reconfigure'):
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # docs hold arrows; a cp1252 console must not stop it
         sys.stdout.write(text)
     else:
         (ROOT / OUT).write_text(text, encoding='utf-8', newline='\n')
