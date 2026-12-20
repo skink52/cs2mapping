@@ -241,11 +241,13 @@ def t_validate(vmap, assets=True, addon=None, only=None, limit=200):
       'baked switched lights, discos, int overflow, item_* in game_player_equip.', {'vmap': S('path of the .vmap')}, ['vmap'])
 def t_mapcheck(vmap):
     import mapcheck, vmapedit as V
+    fgds = mapcheck.require_fgds()        # NoFGD (an error result) rather than a clean report after checking nothing
     m = V.Map(_vmap(vmap))
-    found, _, _ = mapcheck.check(m, fix=False)
+    found, _, _ = mapcheck.check(m, fix=False, fgds=fgds)
     import collections
     return {'map': os.path.basename(vmap), 'counts': dict(collections.Counter(k for k, _ in found)),
-            'findings': [{'kind': k, 'text': t} for k, t in found[:300]]}
+            'findings': [{'kind': k, 'text': t} for k, t in found[:300]],
+            'level': 'untested', 'manual_check_required': True, 'checked': mapcheck.CHECKED}
 
 
 @tool('sanity_check', 'mapsanity.py (read-only): spawns on floors with 72 u headroom and spacing, sun / sky, light probes over spawns, '

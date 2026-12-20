@@ -8,13 +8,14 @@
 Library:  cat = fgdcat.load()  (or fgdcat.Catalog.from_texts([...]) for tests);  cat.keys(cls), cat.io(cls), cat.defaults(cls),
 cat.describe(cls), cat.search(text), cat.is_entity(cls), cat.excluded, cat.similar(name).
 
-Files: <CS2>/game/core/*.fgd then <CS2>/game/csgo/*.fgd, in that order, as Hammer loads them (env CS2_ROOT overrides the install path).
+Files: <CS2>/game/core/*.fgd then <CS2>/game/csgo/*.fgd, in that order, as Hammer loads them. <CS2> is env CS2_ROOT, else
+tools/cs2paths.py's cs2_root (cs2mapping.toml, the default folder, Steam's library list).
 Rules followed: a later @...Class of the same name replaces the earlier one, @OverrideClass merges into it, @exclude removes a class until
 something defines it again (csgo.fgd excludes core's env_sky and defines its own), and a key of type remove_key deletes an inherited key.
 
 The idea of an FGD-driven catalog (entity_info, defaults for new entities, key checks) comes from cs2-map-mcp by Rmgs123
 (github.com/Rmgs123/cs2-map-mcp, MIT). This is a fresh implementation for skink52's cs2mapping tools; tools/mapcheck.py has the older,
-class / I/O-only parser and is unchanged.
+class / I/O-only parser (tests/test_fgdcheck.py checks the two agree) and finds the FGDs through fgd_paths() here.
 """
 import difflib, glob, json, os, re, sys
 
@@ -31,7 +32,16 @@ _TOKENS = re.compile(r'''
 
 
 def cs2_root():
-    return os.environ.get('CS2_ROOT') or CS2_DEFAULT
+    """the CS2 install: env CS2_ROOT, else tools/cs2paths.py's cs2_root (the settings file, the default folder, then Steam's library
+    list when the default folder is missing), else the default folder"""
+    if os.environ.get('CS2_ROOT'): return os.environ['CS2_ROOT']
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path: sys.path.insert(0, here)
+        import cs2paths
+        return cs2paths.get('cs2_root') or CS2_DEFAULT
+    except Exception:                    # a broken settings file must not stop a read-only check: fall back to the default folder
+        return CS2_DEFAULT
 
 
 def fgd_paths(root=None):

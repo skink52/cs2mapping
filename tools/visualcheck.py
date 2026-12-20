@@ -368,6 +368,7 @@ def main(argv=None):
         res = run(a.vmap, a.addon, not a.no_zfight, box, limit=a.limit)
     except (OSError, ValueError) as ex:
         print('cannot read %s: %s' % (a.vmap, ex), file=sys.stderr); return 2
+    res.update(level='untested', manual_check_required=True, checked="the .vmap's geometry and props, offline (nothing rendered)")
     if a.json: print(json.dumps(res, indent=1))
     else:
         for f in res['findings']: print('%s\t%s\t%s' % (f['severity'], f['code'], f['text']))

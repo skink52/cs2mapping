@@ -260,6 +260,7 @@ def main(argv=None):
         if a.apply: out['applied'] = p.apply(a.root, a.force)
     except (OSError, ValueError) as ex:
         print('release: %s' % ex, file=sys.stderr); return 2
+    out.update(level='untested', manual_check_required=True, checked='the content and game addon files (a plan; nothing uploaded)')
     if a.json: print(json.dumps(out, indent=1))
     else:
         print(out['publish_md'])

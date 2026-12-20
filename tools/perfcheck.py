@@ -256,6 +256,7 @@ def main(argv=None):
     except (OSError, ValueError) as ex:
         print('cannot read %s: %s' % (a.vmap, ex), file=sys.stderr); return 2
     res['map'] = os.path.basename(a.vmap)
+    res.update(level='untested', manual_check_required=True, checked="the .vmap's meshes and props, offline (triangle counts, not frame times)")
     if a.json:
         print(json.dumps(res, indent=1)); return 0
     t = res['triangles']
