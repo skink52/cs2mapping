@@ -115,7 +115,9 @@ class OpenIssues(unittest.TestCase):
         self.assertNotIn('overlaydepth', old.split('# needs:')[0])     # fixed by the follow-up pass: not planned
         self.assertLess(old.index('run_pass.py'), old.index('stage_d.py'))
         self.assertLess(old.index('stage_d.py'), old.index('laserhurt.py'))
-        self.assertLess(old.index('laserhurt.py'), old.rindex('apply mg_old --dry-run'))
+        self.assertLess(old.index('laserhurt.py'), old.rindex('apply mg_old "W:\\work" --dry-run'))
+        self.assertIn('root mg_old "W:\\work"', old)                     # pclocal gets the same root as the passes
+        self.assertLess(old.index('apply mg_old "W:\\work" --dry-run'), old.index('stage_d.py'))   # a dry run before every apply
         new = text.split('# ---- mg_new')[1].split('# ---- ')[0]
         self.assertNotIn('is missing', new)
         self.assertIn('gameui', new)
@@ -125,6 +127,15 @@ class OpenIssues(unittest.TestCase):
         self.assertEqual(t2, {'laserhurt': 1, 'gravity': 1, 'gameui': 1})
         _, _, t3 = O.plan(O.scan(self.ports), only={'laserhurt', 'spotbeam', 'smoke'}, maps=self.maps, content=r'W:\addons', bsp_dirs=())
         self.assertEqual(t3, {'laserhurt': 1, 'spotbeam': 1, 'smoke': 1})
+
+    def test_plan_moves_earlier_out_aside(self):
+        root = os.path.join(self.tmp, 'work'); os.makedirs(os.path.join(root, 'out', 'mg_old', 'maps'))
+        text, _, _ = O.plan(O.scan(self.ports), root=root, maps=self.maps, content=r'W:\addons', bsp_dirs=())
+        old = text.split('# ---- mg_old')[1].split('# ---- ')[0]
+        d = os.path.join(root, 'out', 'mg_old')
+        self.assertIn('move "%s" "%s.old_before-backfill"' % (d, d), old)
+        self.assertNotIn('move "%s_game"' % d, old)                         # only folders that exist
+        self.assertLess(old.index('move "'), old.index('run_pass.py'))
 
     def test_plan_finds_bsp(self):
         bd = os.path.join(self.tmp, 'bsps', 'ported'); os.makedirs(bd)

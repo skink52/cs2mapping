@@ -310,22 +310,30 @@ def plan(ports, kind=None, only=None, root=None, pc=None, maps=None, content=Non
                 b.append('"%s" -o "%s" "%s"' % (os.path.join(auto, 'bspsrc.bat'), vmf, bsps[0]))
                 if len(bsps) > 1: b.append('#   other BSPs that match: %s' % ', '.join(bsps[1:])[:300])
             else: b.append('#   no BSP named %s* found under %s: decompile it by hand' % (a, ', '.join(bsp_dirs) or '(no BSP folders)'))
-        b.append('python "%s" root %s' % (os.path.join(auto, 'pclocal.py'), a))
+        b.append('python "%s" root %s "%s"' % (os.path.join(auto, 'pclocal.py'), a, root))
         b.append('python "%s" save "%s" --pin %s' % (os.path.join(tools, 'mapbackup.py'), vmap, stamp))
+        # pclocal apply copies every file under out\<addon> (and out\<addon>_game) that differs from the addon, not only this run's:
+        # an earlier run's io script, materials or log left there would go back over newer addon files (backed up, but reverted)
+        b.append('# out\\%s and out\\%s_game must hold only this run\'s files: apply copies every file there that differs from the addon' % (a, a))
+        for d in (os.path.join(root, 'out', a), os.path.join(root, 'out', a + '_game')):
+            if os.path.isdir(d):
+                b.append('#   %s holds an earlier run\'s files: move it aside first' % d)
+                b.append('move "%s" "%s.old_%s"' % (d, d, stamp))
         sd = sorted({x for it in todo if it['how'] == 'stage_d' for x in it['pass_'].split(',')})
         rp = sorted({x for it in todo if it['how'] == 'run_pass' for x in it['pass_'].split(',')}, key=lambda x: ['assets', 'overlays'].index(x) if x in ('assets', 'overlays') else 9)
         wvmap = os.path.join(root, 'content', a, 'maps', a + '.vmap'); ovmap = os.path.join(root, 'out', a, 'maps', a + '.vmap')
         if rp:
             b.append('python "%s" %s "%s" %s' % (os.path.join(tools, 'run_pass.py'), a, root, ','.join(rp)))
-            b.append('python "%s" apply %s' % (os.path.join(auto, 'pclocal.py'), a))
+            b.append('python "%s" apply %s "%s" --dry-run' % (os.path.join(auto, 'pclocal.py'), a, root))
+            b.append('python "%s" apply %s "%s"' % (os.path.join(auto, 'pclocal.py'), a, root))
         if sd:
             b.append('python "%s" %s "%s" %s' % (os.path.join(tools, 'stage_d.py'), a, root, ','.join(sd)))
         if any(it['how'] == 'laserhurt' for it in todo):
             src = ovmap if sd else wvmap
             b.append('python "%s" "%s" "%s" "%s"' % (os.path.join(tools, 'laserhurt.py'), src, os.path.join(root, 'source1', 'maps', a + '.vmf'), ovmap))
         if sd or any(it['how'] == 'laserhurt' for it in todo):
-            b.append('python "%s" apply %s --dry-run' % (os.path.join(auto, 'pclocal.py'), a))
-            b.append('python "%s" apply %s' % (os.path.join(auto, 'pclocal.py'), a))
+            b.append('python "%s" apply %s "%s" --dry-run' % (os.path.join(auto, 'pclocal.py'), a, root))
+            b.append('python "%s" apply %s "%s"' % (os.path.join(auto, 'pclocal.py'), a, root))
         if port.get('other_vmaps'):
             k = b.index('# needs: Hammer closed on this map, no slime_server.lock, CS2 not running on this addon')
             b[k + 1:] = ['# ' + x for x in b[k + 1:]]
