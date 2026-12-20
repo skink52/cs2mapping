@@ -113,6 +113,21 @@ class DryRuns(unittest.TestCase):
         s.assertEqual(r.returncode, 0, r.stderr)
         s.assertIn('would add 4 trigger_hurt', r.stdout)
 
+    def test_laserhurt_earlier_runs_hurt_does_not_hide_a_neighbour(s):
+        """a hurt an earlier run added (old code, or a VMF that lacked the neighbour) is read as its thin segment, not its box"""
+        las = lambda n, o, t, to: ('entity\n{\n"classname" "env_laser"\n"targetname" "%s"\n"LaserTarget" "%s"\n"damage" "500"\n"spawnflags" "1"\n'
+                                    '"origin" "%s"\n}\nentity\n{\n"classname" "info_target"\n"targetname" "%s"\n"origin" "%s"\n}\n' % (n, t, o, t, to))
+        w = 'world\n{\n"classname" "worldspawn"\n}\n'
+        v1 = os.path.join(s.tmp, 'one.vmf'); v2 = os.path.join(s.tmp, 'two.vmf')
+        with open(v1, 'w') as f: f.write(w + las('d1', '0 0 400', 'd1e', '384 0 200'))
+        with open(v2, 'w') as f: f.write(w + las('d1', '0 0 400', 'd1e', '384 0 200') + las('h1', '0 0 300', 'h1e', '384 0 300'))
+        src = os.path.join(s.tmp, 'one.vmap'); blank().save(src); out = os.path.join(s.tmp, 'one_out.vmap')
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'laserhurt.py'), src, v1, out], capture_output=True, text=True)
+        s.assertEqual(r.returncode, 0, r.stderr); s.assertIn('added 1 trigger_hurt', r.stdout)
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'laserhurt.py'), out, v2, '--dry-run'], capture_output=True, text=True)
+        s.assertEqual(r.returncode, 0, r.stderr)
+        s.assertIn('would add 1 trigger_hurt along lasers: h1_hurt', r.stdout)            # d1 stays covered by its own hurt
+
     def test_laserhurt_needs_out_without_dry_run(s):
         r = subprocess.run([sys.executable, os.path.join(TOOLS, 'laserhurt.py'), 'a.vmap', s.vmf], capture_output=True, text=True)
         s.assertNotEqual(r.returncode, 0); s.assertIn('usage', r.stderr)

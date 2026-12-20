@@ -25,10 +25,26 @@ for e in ents:
     if n: names.setdefault(n.lower(), e)
 def org(e): return [float(x) for x in e.get('origin', '0 0 0').split()]
 hurts = []
+added_segs = []                                   # thin laser hurts, this run's or an earlier run's: (a, b) of their 8-wide beam boxes
+LH_NAME = re.compile(r'^(.+_hurt|laserhurt_(\d+))$', re.I); k0 = 0
+def _laserhurt_seg(h):
+    """(a, b) of a trigger_hurt an earlier laserhurt run made (named <laser>_hurt / laserhurt_N, one mesh of build_mesh's 8 points:
+    start, end, end, start, start, end, end, start), else None. Its bounding box would hide a neighbouring laser on a rerun."""
+    if not LH_NAME.match(m.name(h) or ''): return None
+    ms = [n for n in m.children(h) if m.type(n) == b'CMapMesh']
+    if len(ms) != 1 or m.children(ms[0]): return None
+    P = [np.array(p, float) for p in m.mesh_points(ms[0])]
+    if len(P) != 8: return None
+    a = (P[0] + P[3] + P[4] + P[7]) / 4; b = (P[1] + P[2] + P[5] + P[6]) / 4
+    if max(float(np.linalg.norm(P[i] - a)) for i in (0, 3, 4, 7)) > 5 or max(float(np.linalg.norm(P[i] - b)) for i in (1, 2, 5, 6)) > 5: return None
+    return a, b
 for h in m.by_class('trigger_hurt'):
+    mm = LH_NAME.match(m.name(h) or '')
+    if mm and mm.group(2): k0 = max(k0, int(mm.group(2)))
+    seg = _laserhurt_seg(h)
+    if seg is not None: added_segs.append(seg); continue
     bb = m.bounds(h)
     if bb: hurts.append((np.array(bb[0]) - 8, np.array(bb[1]) + 8))
-added_segs = []                                   # hurts this run adds: (a, b) of their 8-wide beam boxes
 def _near_seg(p, a, b, r=8.0):
     a, b = np.array(a, float), np.array(b, float); d = b - a; L = float(d @ d)
     t = 0.0 if L == 0 else min(1.0, max(0.0, float((p - a) @ d) / L))
@@ -41,7 +57,7 @@ def hurt_along(a, b):
     if any(any((p >= lo).all() and (p <= hi).all() for lo, hi in hurts) for p in P): return True
     return any(all(_near_seg(p, sa, sb) for p in P) for sa, sb in added_segs)
 tm = V.Map(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'laser_template.vmap')); tnode = tm.children(tm.world)[0]
-done = set(); added = []; k = 0
+done = set(); added = []; k = k0                # unnamed ones carry on from an earlier run's laserhurt_N
 targeted = {}
 for e, cc in list(m.all_conns()):
     targeted.setdefault(dmx.get(cc, b'targetName').decode().lower(), []).append((e, cc))

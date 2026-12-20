@@ -1120,7 +1120,13 @@ def run(addon, root, passes=None):
         if retry and 'overlays' in steps:   # overlay vmats the assets pass just rebuilt from CS:GO
             c.todo = [t for t in c.todo if not t.startswith('overlay materials not converted: ')]
             prev = [x for x in c.overlay_skipped if x.split(' (')[0] not in retry]
+            stock_left = [x for x in getattr(c, 'overlay_stock', []) if x not in retry]
             overlays(m, c, retry)
+            c.overlay_stock = stock_left
+            line = [t for t in c.todo if t.startswith('overlays on stock CS2 materials')]
+            if line:                                       # the rebuilt ones come off the stock line
+                c.todo = [t for t in c.todo if not t.startswith('overlays on stock CS2 materials')]
+                if stock_left: c.todo.append(line[0].split(' lists any without F_OVERLAY: ')[0] + ' lists any without F_OVERLAY: ' + ', '.join(stock_left)[:600])
             c.todo = [t for t in c.todo if not t.startswith('overlay materials not converted: ')]
             c.overlay_skipped = prev + c.overlay_skipped
             if c.overlay_skipped: c.todo.append('overlay materials not converted: %s' % '; '.join(c.overlay_skipped)[:800])
