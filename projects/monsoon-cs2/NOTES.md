@@ -2,7 +2,18 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (21 Dec 2026: overhaul 6 FINISHED, waiting for a compile time; generated + simulated + unit tested, NOT compiled, NOT deployed, NOT committed, not seen in game)
+## Resume here (21 Dec 2026: overhaul 6 FINISHED, mv-1.4 COMPILED and deployed 21 Dec 14:24; not seen in game)
+
+**Compiled 21 Dec 2026 (mv-1.4, commits 639067b9 + f456a88c).** Deployed 12:11 (`out/deploy/mg_monsoon_deploy_20261221_121131.json`: 81 created,
+830 replaced). Assets: 216 compiled, 0 failed; then 26 stale models / materials (asset check "older than source") plus HUD xml / css and
+the script forced one by one with `resourcecompiler -f` (523 compiled, 0 errors); asset check after: 304 referenced, 0 missing, 0 stale.
+Map `build_maps.ps1 final mg_monsoon` (2048, quality 2): OK in 115.1 min (the PC was shared with other sessions' jobs; mv-1.2.1 took
+62.9), 0 DELETED, 0 missing models / materials, charting 5,957 unique meshes, 445,194 UV charts into 2048, **22,467 nav areas**
+(mv-1.2.1: 21,733; check_play's ~14,990 estimate undercounts by about 1.5x). Skybox OK in 7 min. compiledcheck on both VPKs: nothing
+lost, io 15/15, 0 unresolved refs, 37 sound events known; cubemaps not baked (command-line builds never bake them: run buildcubemaps in
+game). Next: Playtest 8 ([docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md)). Balance on fresh seeds was T 56 % in both set types (just
+over the 55 % edge; 53-54 % over all 8 seed sets): judge in game; a script-only retune needs no map compile.
+
 
 Overhaul 6 (plan [docs/OVERHAUL_6.md](docs/OVERHAUL_6.md), from Playtest 7; tracker [docs/OVERHAUL_6_TRACKER.md](docs/OVERHAUL_6_TRACKER.md);
 per-item logs `out/ov6/progress_{world,script}.md`, gitignored) ran 19-21 Dec: W1-W7 and S1-S4, a review + fix pass per track, the S5
@@ -15,7 +26,7 @@ edits), then three small patches by `out/ov6/fixfinal/patch_{pool,relief,boulder
 by vmapgen's count, 4,037 meshes, 6,189 prop_static. Script `out/addon/maps/scripts/mg_monsoon.js` = `out/ov6/outcrop_bal/final.js` (md5
 2a0fac66, 7,917 lines, **VERSION mv-1.4**; fixfinal e625b15b + the outcrop balance pass). Plugin `plugin/MonsoonMode` rebuilt 21 Dec (0 warnings), unit tests 83/83. Weapons vdata
 `out/addon/scripts/weapons.vdata` (9 entries edited, Galil / FAMAS / SSG 08 / M4A4 / M4A1-S / AWP stock; a fresh decompile of CS2's
-17 Dec pak01 is identical to the 25 Oct base it is built from). Content and game addons untouched since 18 Dec (mv-1.2.1); nothing staged.
+17 Dec pak01 is identical to the 25 Oct base it is built from). Deployed and compiled 21 Dec (above).
 
 **Per track (final numbers; details in the tracker rows):**
 - **W1 backfaces:** check_world 11 (open faces from walkable eyes, GPU) 250 instances -> **2**: the B court west gate doorframe's threshold
