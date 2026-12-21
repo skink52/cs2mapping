@@ -10,7 +10,7 @@ Five flags, two bases and one helicopter a side: fight on foot through paddies, 
 [*][b]D Temple[/b] - an overgrown stone ruin on a knoll
 [*][b]E Crash Site[/b] - a downed transport plane
 [/list]
-US firebase on the hill, PAVN camp under the jungle canopy. The PAVN tunnel network runs from the camp, with a gallery that comes up in the village's west yard near C. The US side has a covered timber sap with fighting positions from the firebase wire to the crash-site terrace near E. Limestone karst towers, a waterfall gorge, a marsh, rain over the flags and thunder in the hills. The minimap carries grid squares A-P / 1-16 and the flag names.
+US firebase on the hill, PAVN camp under the jungle canopy. PAVN tunnels run from the camp to the village's west yard near C; a covered US timber sap runs from the firebase wire to the crash site near E. Limestone karst towers, a waterfall gorge, a marsh, rain over the flags and thunder in the hills.
 
 [h2]How a round runs[/h2]
 [list]
@@ -27,7 +27,7 @@ Hold E on far ground to call a fire mission: three US howitzers (HE, smoke, beeh
 
 [h2]Helicopters[/h2]
 One a side, back on its pad 60 seconds after it is lost: the US [b]AH-64[/b] (chin gun, rockets, four AGM-22) and the PAVN [b]Mi-8TV[/b] (nose gun, rocket pods, four 9M17 Falanga). Both have a door or front gunner seat and room for riders, who fast-rope out from a low, slow hover. Land on your own pad to repair and re-arm.
-Simulated flight: the collective stays where you leave it, the cyclic holds its trim at speed, SAS levels a hover, and the rotor can droop. Shot down to zero by gunfire rather than a big hit, the engine quits and you can [b]autorotate[/b] down. Pilots carry a [b]Five-SeveN[/b] (US) or [b]Tec-9[/b] (PAVN) and a medi-shot, so a downed or bailed-out pilot can still fight.
+Simulated flight: the collective stays where you leave it, SAS levels a hover, the rotor can droop. Shot to zero by gunfire, the engine quits and you can [b]autorotate[/b] down. Pilots carry a [b]Five-SeveN[/b] (US) or [b]Tec-9[/b] (PAVN) and a medi-shot, so a downed or bailed-out pilot can still fight.
 [list]
 [*]SPACE / CTRL - collective up / down
 [*]W / S - nose down / up, A / D - bank; the mouse is the pedals
@@ -41,7 +41,7 @@ Simulated flight: the collective stays where you leave it, the cyclic holds its 
 A locked target hears the lock tone and sees MSL LOCK on its sight.
 
 [h2]Aid stations[/h2]
-Every flag has an aid crate. Walk onto it at a flag your side holds for a [b]medi-shot[/b], once every 60 seconds; everyone who captures a flag gets one too.
+Every flag has an aid crate: at a flag your side holds, walk onto it for a [b]medi-shot[/b], once every 60 seconds.
 
 [h2]Commands[/h2]
 [code]!help [page]            every command (HUD popup)
@@ -59,8 +59,7 @@ Every flag has an aid crate. Walk onto it at a flag your side holds for a [b]med
 [list]
 [*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. No plugin needed (the optional MonsoonMode CounterStrikeSharp plugin keeps points and unlocks per SteamID); the map sets its own cvars on load (respawn on death, no freeze time, no money or buying, [b]mp_ignore_round_win_conditions 1[/b]; the script ends the round).
 [*]Bots: quota 10 by default (fill mode). When a team has fewer than four humans, bots also fly its helicopter, man guns and crew a battery gun, and give the seat up to a human. [b]!bots <n>[/b] needs more than half of the humans to ask for the same number within 30 seconds.
-[*]Plugins likely to conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection, and anything that blocks scripted damage.
-[*]The console prints [b][mv] perf[/b] once a minute; under about 5 ms/tick is comfortable.
+[*]Plugins likely to conflict: position-based AFK managers, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection.
 [/list]
 
 [h2]Credits[/h2]
@@ -73,6 +72,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-1.4 (overhaul 6, 21 Dec 2026). The rules, classes, crates, stealing and helicopters were tested on a simulated server; this version has not been playtested in game yet. Expect rough edges and please report them.[/i]
+[i]Version mv-1.4 (21 Dec 2026). Tested on a simulated server, not yet playtested in game: expect rough edges and please report them.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]
