@@ -283,6 +283,100 @@ Run the same command without `--dry-run`. It saves the map and writes the table 
 | a button does nothing | its output wasn't converted: run step 8 again, and look for its line in the output |
 | the changes vanished | Hammer was open during the run and saved over them: close it and run step 8 again |
 
+## Without Python: filling in the script by hand
+
+The script can't look at the map: cs_script can find an entity by name and read its position, but not a brush's shape, a
+`path_track`'s keys or anyone's outputs. So everything it needs is in the table at the top of the script, and the tool's job
+is to write that table and do the Hammer changes. For a simple mover you can do both yourself.
+
+**Good for:** one or two solid blocks, without holes, on a short path. **Use the tool for:** walls with holes, several
+movers, or a map you'll keep editing. Every box is six numbers read off in Hammer, and a typo lets players walk through part
+of the mover with nothing to warn you.
+
+The example: a block `pusher`, 16 u thick, 128 u wide and 96 u tall, going back and forth between `path_track`s `push_a`
+and `push_b` 512 u apart at 150 u/s, with a button that stops it and another that starts it again.
+
+### In Hammer
+
+1. **Put the mover's origin at the bottom centre of its brush.** The origin is the point the script moves along the path,
+   and each box is measured from it, so a centred origin keeps the numbers simple. If the entity has to keep an origin
+   somewhere else, measure from there instead.
+2. **Place the `path_track`s where the origin should travel:** `push_a` where it starts, `push_b` at the other end. Their
+   names matter; their Next Stop Target and outputs don't, because the script reads those from the table.
+3. **Make the mover a `func_brush`:** keep its name (`pusher`), set **Solidity** to **Never Solid**, and set each of its
+   meshes' **Physics Type** to **None**. If it was a `func_tracktrain`, change its class to `func_brush`.
+4. **Add a `point_script`:** name it, for example, `movers_script`, and set its cs_script to `scripts/movers.vjs`.
+5. **Wire the buttons to the script, not the mover:** `OnPressed` → `movers_script` → `RunScriptInput` with parameter
+   `Stop_pusher`, and the same with `Resume_pusher` for the other button. The parameter must match an input name in the
+   table (step 2 of "In the script" below).
+6. A mover spawned by a `point_template` also needs `OnEntitySpawned` → `movers_script` → `RunScriptInput` → `WallSpawned`
+   on its template.
+
+### In the script
+
+1. Copy `tools/scriptmover.js` to `<addon>\scripts\movers.js`.
+2. Replace the line between `// @scriptmover-begin` and `// @scriptmover-end` with your table. For the example:
+
+```js
+// @scriptmover-begin
+const MOVER = {
+  "version": 2,
+  "groups": [
+    {
+      "names": ["pusher"],
+      "templated": [],
+      "nodes": [
+        {"name": "push_a", "pos": [0, 0, 0], "speed": 0,
+         "out": {"OnPass": [{"target": "!activator", "cmd": "Reverse", "value": "", "delay": 0, "times": -1}]}},
+        {"name": "push_b", "pos": [512, 0, 0], "speed": 0,
+         "out": {"OnPass": [{"target": "!activator", "cmd": "Reverse", "value": "", "delay": 0, "times": -1}]}}
+      ],
+      "loop": false,
+      "height": 0,
+      "killAt": null,
+      "tableLength": 512,
+      "pieces": {
+        "pusher": [{"mins": [-8, -64, 0], "maxs": [8, 64, 96]}]
+      },
+      "train": {
+        "pusher": {"speed": 150, "maxSpeed": 150, "spawnflags": 16, "velocityType": 0, "accel": 0, "decel": 0, "dmg": 0, "out": {}}
+      }
+    }
+  ],
+  "inputs": {
+    "Stop_pusher": [{"target": "pusher", "cmd": "Stop", "value": ""}],
+    "Resume_pusher": [{"target": "pusher", "cmd": "Resume", "value": ""}]
+  }
+};
+// @scriptmover-end
+```
+
+3. Build the map (entities only is enough) and test it as in step 9 of the walkthrough above.
+
+The simulator runs this example table cleanly: `node tools/tests/scriptmover_sim.mjs table=<file.json>` takes the table
+saved as a `.json` file. Run that after you write your own table, too: it catches a missing field or a typo in a name before
+you load the map.
+
+### What each field means
+
+| Field | What to put |
+|---|---|
+| `groups` | one entry per path; several movers can share a path |
+| `names` | the movers' names, as in Hammer |
+| `templated` | the names that a `point_template` spawns (removed at a round restart); `[]` for movers placed in the map |
+| `nodes` | the `path_track`s in path order. `name` must match Hammer. `pos` is only used if the script can't find the entity (it reads the real position), so copy the origin from Hammer. `speed`: New Train Speed (0 = none). Optional `teleport` / `disableTrain`: `true` for those flags |
+| `nodes[].out` | the `path_track`'s outputs. A train input aimed at the mover is `{"target": "!activator", "cmd": "Reverse", ...}`; any other output is `{"target": "relay_1", "input": "Trigger", ...}`. Both take `value` (the parameter), `delay` (seconds) and `times` (-1 = every time) |
+| `loop` | `true` if the last `path_track` leads back to the first |
+| `height` | the train's Height Above Track (added to each `path_track`'s position); 0 if the origin rides the `path_track`s exactly |
+| `killAt` | units along the path where the mover is removed (one-way walls); `null` = never |
+| `tableLength` | the path's length in units; only used to rescale `killAt` if you move `path_track`s later |
+| `pieces` | for each name, its collision boxes: `mins` and `maxs` are the box's lowest and highest corner, measured from the entity's origin (x, y, z). One box per mesh; a wall with a hole is the boxes around the hole |
+| `train` | for each name: `speed` (Initial Speed; above 0 moves at spawn), `maxSpeed`, `spawnflags` (16 = Fixed Orientation, 2 = No User Control, which makes `path_track` speeds apply), `velocityType` (0 instant, 1 linear, 2 ease), `accel` / `decel` (Manual Accel / Decel Speed), `dmg` (block damage), `out` (`OnStart`, `OnNextPoint`, `OnArrivedAtDestinationNode`, written like `nodes[].out`) |
+| `inputs` | each `RunScriptInput` name your map sends, and what it does: `target` (a mover name, wildcards with a trailing `*`, or `*` for all of them), `cmd` (any input in the supported list, or `Kill`) and `value` (its parameter, e.g. `0.5` for `SetSpeed`, a `path_track` name for `TeleportToPathTrack`). `WallSpawned` and `KillWalls` are built in and need no entry |
+
+If you later run the Python tool on a map you set up by hand, it converts only trains: hand-made `func_brush` movers aren't
+recognised, so keep doing those by hand, or start again from your backup with the tool.
+
 ## Using an AI assistant
 
 The script and tools were built with AI. If you work with one, give it this repository (or the files above) and a prompt
