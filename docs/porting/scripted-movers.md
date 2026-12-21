@@ -23,8 +23,14 @@ non-commercial maps (see the repository licence); credit is appreciated.
 - **What a plain solid train does in CS2 (in-game verified, 21 Dec 2026,** test map from `tools/tests/make_trainface_test.py`):
   it catches a player only on the face it is moving towards, and lets go once it stops or moves away. Its trailing face
   and its sides block normally, and players can stand on it. So a mover that players must climb on could stay a real solid
-  train with only its leading face scripted; that mode isn't built yet. A solid core set 16 u back from a non-solid drawn face
-  still catches you once the core reaches you, so the script would have to push players out of that gap first. Trains are also reset at round start: an
+  train with only its leading face scripted. A solid core set 16 u back from a non-solid drawn face still catches you once
+  the core reaches you, so an inset alone fixes nothing.
+- **Leading face scripted, the rest solid: in-game verified on the test map (listen server), 21 Dec 2026.**
+  `tools/tests/trainface_push.js` leaves the trains as real solid trains and only moves a player who is about to be hit
+  just ahead of the leading face, at the train's speed. Players are pushed instead of caught, and stand, walk and jump on
+  the trains normally. No gap is needed: with a 16 u non-solid buffer players could stand inside it while the train was
+  stopped. This suits movers players climb on (ledges sliding out of a wall). It's a prototype with its trains listed by
+  hand: it doesn't check for the world behind a pushed player, and isn't in `scriptmover.py` / `scriptmover.js` yet. Trains are also reset at round start: an
   `OnMapSpawn` input that starts one only lasts the warmup.
 
 ## What doesn't work

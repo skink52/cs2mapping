@@ -1,14 +1,16 @@
 """Builds trainface_test: an in-game test of which faces of a moving func_tracktrain catch players in CS2, and whether a train
 carries a player standing on it. Decides whether scripted movers can keep a real solid train with only its leading face scripted
-(docs/porting/scripted-movers.md). No script in the map: plain engine trains.
+(docs/porting/scripted-movers.md). The map has tools/tests/trainface_push.js (keeps players ahead of each train's leading face);
+--no-script leaves it out for the plain-engine test.
 
-  python tools/tests/make_trainface_test.py <Valve addon_template map .vmap> <out .vmap>
+  python tools/tests/make_trainface_test.py <Valve addon_template map .vmap> <out .vmap> [--no-script] [--inset]
+  (with the script: copy tools/tests/trainface_push.js to <addon>/scripts/trainface_push.js)
 
 Starts from Valve's addon template map (spawns, sky, light); every test sits in its south strip (y -976..-480):
   1. wall      : a plain solid train, 32 x 192 x 48 u, back and forth along x at 80 u/s (OnPass !activator Reverse at both ends).
                  Low enough to jump on. Check each face: leading, trailing, sides, top.
-  2. core_plat : 128 x 128 x 40 u. The drawn mesh has no collision; a toolsplayerclip core inside it is inset 16 u from both
-                 x ends (the faces it moves through). Back and forth along x at 80 u/s. Ride the top; stand in front of it.
+  2. core_plat : 128 x 128 x 40 u, solid, back and forth along x at 80 u/s. Ride the top; stand in front of it.
+                 --inset builds the first version: drawn mesh without collision, a toolsplayerclip core inset 16 u from both x ends.
   4. autostart : a small block with Initial Speed 80 and Reverse only on its far path_track: does Initial Speed work at all?
   1 and 2 start by input: logic_auto StartForward (warmup only: trains reset at round start) and a button (E) by the south strip.
   3. ledge1-3  : solid ledges 96 x 64 x 16 u, sliding 64 u out of a block in the south wall (+y) and back, tops at 48 / 96 / 144,
@@ -58,13 +60,17 @@ def build(src, out):
         p = path(n, [x, y0, 0], nx); m.add_conn(p, 'OnPass', '!activator', 'Reverse')
     label('1 SOLID TRAIN: leading / trailing / side faces, top', [40, y0 + 140, 72])
 
-    # 2. drawn mesh without collision + toolsplayerclip core inset 16 u from both moving faces
+    # 2. a solid platform (default). --inset: the first version, a drawn mesh without collision + a toolsplayerclip core inset 16 u
+    #    from both moving faces; the inset traps players without the script and lets them stand in the gap with it (21 Dec)
     c = train('core_plat', [400, y0, 0], 'core_a', 80, 80)
-    box([336, y0 - 64, 0], [464, y0 + 64, 40], c, DEV2, solid=False)
-    box([352, y0 - 64, 0], [448, y0 + 64, 40], c, CLIP)
+    if '--inset' in sys.argv:
+        box([336, y0 - 64, 0], [464, y0 + 64, 40], c, DEV2, solid=False)
+        box([352, y0 - 64, 0], [448, y0 + 64, 40], c, CLIP)
+    else:
+        box([336, y0 - 64, 0], [464, y0 + 64, 40], c, DEV2)
     for n, x, nx in (('core_a', 400, 'core_b'), ('core_b', 700, None)):
         p = path(n, [x, y0, 0], nx); m.add_conn(p, 'OnPass', '!activator', 'Reverse')
-    label('2 CORE INSET 16 u: ride the top, stand in front', [550, y0 + 140, 72])
+    label('2 PLATFORM: ride the top, stand in front', [550, y0 + 140, 72])
 
     # 3. ledges sliding out of the south wall
     box([830, -976, 0], [1250, -912, 192], mat=STATIC)            # housing; the ledges retract into it
@@ -91,12 +97,17 @@ def build(src, out):
     btn = m.new_entity('func_button', [416, -576, 56], {'targetname': 'start_btn', 'spawnflags': '1025', 'wait': '1', 'speed': '5',
                                                        'lip': '0', 'movedir': '0 0 0', 'sounds': '0', 'locked_sound': '0'})
     box([400, -584, 40], [432, -568, 72], btn, DEV2)
-    for n in ('wall', 'core_plat', 'autostart'): m.add_conn(btn, 'OnPressed', n, 'StartForward')
+    for n in ('wall', 'core_plat', 'autostart'): m.add_conn(btn, 'OnPressed', n, 'StartBackward')   # they park at the far end
     label('START BUTTON (E): starts 1, 2 and 4', [416, -620, 72])
+    # the push script (tools/tests/trainface_push.js, copied to <addon>/scripts/trainface_push.js): keeps players ahead of each
+    # train's leading face; with --no-script the map is the plain-engine test
+    if '--no-script' not in sys.argv:
+        m.new_entity('point_script', [1040, -840, 16], {'targetname': 'push_script', 'cs_script': 'scripts/trainface_push.vjs'})
     label('3 LEDGES: climb out, stand under / beside', [1040, -760, 72])
     m.save(out)
 
 
 if __name__ == '__main__':
-    build(sys.argv[1], sys.argv[2])
-    print('wrote', sys.argv[2])
+    args = [x for x in sys.argv[1:] if not x.startswith('--')]
+    build(args[0], args[1])
+    print('wrote', args[1])
