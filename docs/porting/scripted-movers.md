@@ -20,6 +20,11 @@ non-commercial maps (see the repository licence); credit is appreciated.
   (`node ports/ba_jail_seaside/test/movingwall_sim.mjs script=tools/scriptmover.js`), but no map runs it in game yet.
   Seaside itself still runs the older script.
 - Not yet tested on a dedicated server with real players.
+- **What a plain solid train does in CS2 (in-game verified, 21 Dec 2026,** test map from `tools/tests/make_trainface_test.py`):
+  it catches a player only on the face it is moving towards, and lets go once it stops or moves away. Its trailing face
+  and its sides block normally, and players can stand on it. So a mover that players must climb on could stay a real solid
+  train with only its leading face scripted; that mode isn't built yet. Trains are also reset at round start: an
+  `OnMapSpawn` input that starts one only lasts the warmup.
 
 ## What doesn't work
 
