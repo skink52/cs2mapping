@@ -2,14 +2,16 @@
 
 Conquest in a monsoon river valley, 1968. Two teams fight over five flags with infantry kits, helicopters you fly and ride,
 a howitzer battery against a rocket battery, and emplaced heavy machine guns. Bots fill the empty roles when few people play.
-Up to 64 players. Runs entirely inside the map's own script (`cs_script`): no plugins.
+Up to 64 players. Runs inside the map's own script (`cs_script`). An optional CounterStrikeSharp server plugin, MonsoonMode, keeps
+humans' points and unlocks per SteamID and holds the server-side rules (see "Servers with plugins"); without it everything works
+locally.
 
-AI-generated (Claude) for skink52. Version `mv-0.5 (12 Nov 2026, review pass 3: bot balance)`.
+AI-generated (Claude) for skink52. Version `mv-1.4 (21 Dec 2026, overhaul 6)`.
 
-**Status: compiled, not yet loaded in CS2.** The map, its 3D skybox and the assets compiled without errors on 12 Nov 2026; nobody
-has opened them in Hammer or played them. Everything below describes what the script and map are written to do. The rules were run
-on a mock engine (**simulated**); the map, models, HUD and sounds were checked offline and compiled. Nothing in this file is in-game
-verified. The checklist that turns "written" into "verified" is `TESTING_MONSOON.md`.
+**Status (mv-1.4, 21 Dec 2026): generated and simulated, not yet compiled.** Earlier versions were compiled and played (Playtest 7 on
+mv-1.2.1); the overhaul 6 map, models and script have not been compiled or seen in CS2 yet.
+Everything below describes what the script and map are written to do. The mv-1.4 rules were run on a mock engine (**simulated**);
+the map, models, HUD and sounds were checked offline. Nothing new in mv-1.4 is in-game verified. The checklist that turns "written" into "verified" is `TESTING_MONSOON.md`.
 
 **Which build is this?** A private-server build contains models converted from Garry's Mod Workshop packs and four GMod player
 models (`CREDITS.md`); those must not be uploaded to the public Steam Workshop. A public build uses only this project's own models,
@@ -33,7 +35,7 @@ and back up `maps\mg_monsoon.vmap` if it exists. On skink52's PC `python -I tool
 3. Compile these directly as well, every time they change (a failed layout is ignored silently):
    `game\bin\win64\resourcecompiler.exe -f -i content\csgo_addons\mg_monsoon\<file>` for
    `panorama/layout/custom_game/mg_monsoon.xml`, `panorama/styles/custom_game/mg_monsoon.css`, `maps/scripts/mg_monsoon.js`.
-4. `map mg_monsoon`. The console should print `[mv] mg_monsoon script mv-0.5 (12 Nov 2026, review pass 3: bot balance) - flags 5,
+4. `map mg_monsoon`. The console should print `[mv] mg_monsoon script mv-1.4 (21 Dec 2026, overhaul 6 ...) - flags 5,
    bots on (quota 10)`, then `[mv] points: spawns 16/16, helicopters 3/3, guns 4/3, mounts 8, uniforms cached N` (N = 4 in a
    private-server build, 0 in a public one), and no `[mv] missing entity` line.
 
@@ -50,29 +52,34 @@ Teams: CT = US airmobile, firebase on the south-east hill. T = PAVN, jungle camp
   after). Infantry press R during the countdown to cycle the deploy point (base or a held flag), or type `!spawn a` .. `!spawn e`,
   `!spawn base`.
 
-### Roles
+### Classes, points and unlocks (mv-1.4, overhaul 6)
 
-Type the command to ask for a role; you get it at once if a place is open, otherwise on your next respawn. With no preference
-the script sometimes draws you into a battery seat or an air slot (more often after kills and good fire missions).
+You pick a class in the briefing room's class menu (it opens on arrival once a round; `!class` opens it later). One line per class
+shows its weapon, its one ability and how many hold it. The artillery and the emplaced guns have no class: walk up to a gun.
 
-| Role | Command | Places per team | What you do |
+| Class | Starts with (CT / T) | Ability | Per side |
 |---|---|---|---|
-| Infantry | `!infantry` | everyone else | take flags, call fire missions, ride helicopters, man the heavy guns |
-| Artillery | `!artillery` | CT 3 howitzers, T 4 rocket launchers, 2 crew each | answer fire missions from the plotting board; silence the enemy battery |
-| Aircrew | `!air` | 3 helicopters | fly: carry infantry to flags and karst tops, rocket runs with the gunships |
+| INFANTRY | FAMAS / Galil AR + pistol | takes flags, calls fire missions, rides helicopters | everyone else |
+| SNIPER | SSG 08 + pistol | the AWP unlock | 5 |
+| SUPPORT | M60 (M249) / RPD (Negev) | puts down an ammo crate: F away from a rack, or `!crate` | 4 |
+| PILOT | pistol | flies a helicopter; can steal a landed, empty enemy one (hold E for 3 s) | 3 |
 
-### Infantry kits
+**Points** are your score: kill 2, assist 1, flag capture 4, defence 2, helicopter kill 6, a teammate resupplied at your crate 1. They
+show at the end of the class tag (for example `INFANTRY  FAMAS  12 PTS`), at most 30, and 6 carry into the next round. In the briefing
+room F (or E) opens the armory, where points buy round unlocks: rifle 10 (AK-47 for T; M4A4 or M4A1-S for CT, swap free at a rack),
+AWP 14 (snipers), pilot seat 12, frag pouch 6. PILOT is also given for a flag capture; it ends at death or round end.
 
-At your base arms rack or a held flag's supply crate press E to cycle, or type the command.
+**Ammo crate (SUPPORT):** one alive at a time, 45 s between crates, lasts 120 s or 12 refills. A teammate on foot beside it gets his
+rifle and pistol reserve refilled (once per 30 s).
 
-| Kit | CT | T | Limit |
-|---|---|---|---|
-| Rifleman `!rifle` | M16A1 (CS2 M4A1) + pistol | AK-47 + pistol | none |
-| Machine gunner `!mg` | M60 (M249) | RPD (Negev) | 1 in 4 |
-| Anti-tank `!at` | M72 LAW | RPG-7 | 1 in 4. The Zeus is the trigger: firing it launches a rocket (blast 180 units, 120 damage, 60 to a helicopter). 25 s reload |
-| Marksman (flag crates only) | M21 (G3SG1) | SVD (SCAR-20) | 1 per 8 players |
+**Stealing:** a PILOT holds E for 3 s on a landed, empty enemy helicopter; being shot, letting go or walking off cancels. It is his
+side's until it is destroyed, the round ends, or it stands landed and empty for 60 s; then it goes home.
 
-The weapons are the stock CS2 ones under period names; no custom weapon models ship in this version.
+**Play area:** on foot you must stay inside the rubble and ruined-wall line inside the ring wall. About 200 units past it the
+toast `OUTSIDE THE PLAY AREA - RESPAWNING` shows and you die 3 s later unless you step back. The tops of the two north-west karst
+towers are outside it.
+
+Weapons are stock CS2 weapons; the machine guns, pistols and AK-47 reserve carry period stats (`WEAPONS.md`).
 
 ## Controls
 
@@ -80,7 +87,9 @@ The weapons are the stock CS2 ones under period names; no custom weapon models s
 
 | Key | Does |
 |---|---|
-| E at an arms rack / supply crate | next kit |
+| F in the briefing room | armory (buy unlocks with points) |
+| F away from a rack (SUPPORT) | put down an ammo crate |
+| Hold E 3 s at a landed, empty enemy helicopter (PILOT) | steal it |
 | Hold E about 1.2 s looking at open ground 400+ units away | call a fire mission there (one of yours at a time, five per team, 45 s). An enemy killed near your mark by the battery credits you |
 | E at a friendly helicopter that is landed or hovering low | board (gunner seat first, then rider seats) |
 | E behind an M2 / DShK / quad-50 | man the gun |
@@ -170,6 +179,11 @@ then recompile the `.js`). The ones a mapper or server is likely to change:
 | `PERF_LOG` | 60 | seconds between script-time lines in the console |
 
 ## Servers with plugins
+
+**MonsoonMode (optional, this map's own plugin, CounterStrikeSharp 1.0.379):** keeps each human's points and round unlocks by SteamID
+(a reconnect in another slot keeps them), sets the class limits, the ammo-crate rule and the skin rule for every pawn. The map talks
+to it through `echo mv_evt ...` lines and it answers with `RunScriptInput mv_srv`; with no answer the map keeps everything locally.
+Setup and test steps: `plugin/MonsoonMode/README.md` in the source repository. Load ClothCrashGuard alongside it.
 
 - Cvars the map sets on activation: `mp_respawn_on_death_t 1`, `mp_respawn_on_death_ct 1`, `mp_respawn_immunitytime 0`,
   `mp_respawnwavetime_t 0`, `mp_respawnwavetime_ct 0`, `mp_freezetime 0`, `mp_roundtime 21`, `mp_ignore_round_win_conditions 1`,

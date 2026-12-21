@@ -101,10 +101,10 @@ sand = PAVN (T), blue = US (CT).
 | `mv_xhair`, `mv_p*` | centre / projected | shared sight (SightLayer, hidden with the scoreboard) |
 | `mv_feed_1..3` | right 24, y 198 / 226 / 254, 460 x 26 (under CS2's kill feed, which ends ~y 190) | event feed, newest on top: right-aligned 18 px Label on a dark band that fades out to the left, a 4 px tone tick at the right end; `feed_good` green, `feed_bad` red-orange, none = cream |
 | `mv_brief` | centre, y 216, 640 x 400 | briefing card: role + class, 3 lines, deploy point strip, countdown well, chat-hint line |
-| `mv_info` | right 20, y 290, 360 x 330 | role / help card, under the feed; 360 wide so it clears the briefing card on 4:3 (1440: brief 400-1040, card 1060-1420) |
+| `mv_info` | right 20, y 290, 360 x 330 | role / help card, under the feed; 360 wide so it clears the briefing card on 4:3 (1440: brief 400-1040, card 1060-1420); overhaul 6 S2 review: the armory card also opens in the briefing room (F), beside the briefing card |
 | `mv_banner` | centre, y 300 | title + subtitle between two amber rules |
-| `mv_hold` / `mv_prompt` / `mv_toast` | centre, y 556 / 612 / 680 | hold-USE bar (21 steps; ends y 598, above the 4:3 chat box), `[E]` prompt, toast (SPLASH and the like) |
-| `mv_status` | left, y 336, 360 x 136 (under CS2's radar, clear of the chat) | role (20 px, fits "INFANTRY  /  MACHINE GUNNER") + 3 lines. SCRIPT.md's hint says bottom left; that is CS2's chat box, so it sits under the radar as mg_trenchwarfare's did |
+| `mv_hold` / `mv_prompt` / `mv_toast` | centre, y 556 / 612 / 680 | hold-USE bar (21 steps; ends y 598, above the 4:3 chat box), `[E]` prompt, toast (SPLASH and the like); in the briefing room (S2 review) the prompt shows "F  ARMORY" while an upgrade is affordable, under the briefing card (ends y 596) |
+| `mv_status` | left, y 336, 360 x 136 (under CS2's radar, clear of the chat; overhaul 4: the one-line 300 x 30 class tag; overhaul 6 S2: the tag ends in the player's points, "RIFLEMAN  FAMAS  12 PTS" (S3: "INFANTRY  FAMAS  12 PTS"), the small number that replaced the unexplained "REQ"; longest real tag "RIFLEMAN  GALIL AR  30 PTS", 219 px of 16 px Bahnschrift (0.5 px spacing) in 278, measured with PIL on 19 Dec; "+ FRAGS" dropped on purpose (review S2-A4): with it 292 px and 7 words, over the label and over mv_hud's 5-word tag check; the pouch shows in CS2's weapon bar and as OWNED on the armory card) | role (20 px, fits "INFANTRY  /  MACHINE GUNNER") + 3 lines. SCRIPT.md's hint says bottom left; that is CS2's chat box, so it sits under the radar as mg_trenchwarfare's did |
 | `mv_gun` | right, y 880, 300 x 104 | gun name, belt read-out `mv_gun_ammo` ("BELT 87" / "RELOADING 3 s") under it, 10-segment heat bar; `hot` shows a red wash and an OVERHEAT tag beside the belt line (drawn under the text) |
 | `mv_fly` | full screen container | pilot: the helmet sight (`Hmd`, 1000 wide, centred); everyone: heading tape top centre (y 190), info line y 758, dash bottom centre (716 x 200 at y 792: airframe bar, RTB lamp, rocket counter, airspeed, horizon, radar altimeter, vertical speed), crew list right (y 640). `seat_gunner` / `seat_rider` hide airspeed, vertical speed and the rocket counter; their wells then show a riveted NOT FITTED cover plate instead of an empty hole |
 | `mv_board` | centre + 70 px, y 208, 900 x 772 | under the objective bar and its clock tab, and below CS2's kill feed at every width. 640 px map (4 px per reticle step), state lamps STANDBY / LAYING / LAID / DISABLED, gun, shell, range, grid, legend, controls, footer with next action, mission and stats |
@@ -177,6 +177,35 @@ The loops are built from noise that is periodic over the file and whole numbers 
   sky_camera kept, its light_environment / env_sky set to the main map's sun and sky). 64 terrain sheets from the terrain
   edge (7168 x 6144) out to 30720, all-green Ancient blend, 2212 trees (Aztec banyans near, small banyans and Dust skybox palms
   further, none on the far ridge), 33 karst towers on the horizon. `check_mesh.py`: 97 meshes, 0 bad.
+
+## Overhaul 6 (S3, 19 Dec 2026, script agent): classes, the card, crates, stealing
+
+No new panel, id or class: everything uses panels already in `out/hud.json` (`mv_cls`, `mv_prompt`, `mv_hold`, `mv_toast`, `mv_status`).
+Simulated only (mock scenario=classes and the suite); not seen in CS2.
+
+- **The class card** (`classPopup`, `mv_cls`): the class menu, one line per class (4 lines of the popup's 6: lines 5-6 are sent empty):
+  `> INFANTRY  GALIL AR  TAKES AND HOLDS FLAGS`, `   SNIPER  SSG 08  SCOPE, LONG RANGE  2/5`, `   SUPPORT  RPD  F: AMMO CRATE  1/4`,
+  `   PILOT  TEC-9  E: FLY, HOLD E: STEAL ONE  12 PTS` (the weapon he would deploy with: the bought upgrade once owned; count / limit;
+  the PILOT's price while it is still to earn). The reader's own class is lit (`>`). Title "CLASS: INFANTRY", or what happened
+  ("SNIPER IS FULL (5)", "SUPPORT AT YOUR NEXT DEPLOY"); footer "MOUSE1 / MOUSE2  CHANGE      !class <name>" in the briefing room,
+  "!class <name>: AT YOUR NEXT DEPLOY" in the field. Shown on arrival in the briefing room once a round, at every pick and on `!class`;
+  never by itself in play. Widths (PIL, 20 px Bahnschrift, the line label is 644 px): longest line 510 px ("   PILOT  FIVE-SEVEN  E: FLY,
+  HOLD E: STEAL ONE  12 PTS", 55 characters of the 56 the popup allows); longest title 383 px at 24 px.
+- **The class tag** (`mv_st_role`): the class label is INFANTRY now (was RIFLEMAN): "INFANTRY  GALIL AR  30 PTS" 214 px of 278 (16 px,
+  0.5 px spacing); SUPPORT 174, PILOT with the Five-SeveN 208.
+- **Prompts and the hold bar:** a PILOT next to a landed, empty enemy helicopter: "HOLD E  STEAL AH-64" / "HOLD E  STEAL Mi-8TV"; the
+  hold bar reads STEALING (3 s). A SUPPORT soldier gets no prompt for the crate (F is the key; the card and `!controls` say so).
+- **Toasts** (short, on an event only): "AMMO CRATE DOWN" (or "AMMO CRATE DOWN (NO PROP)" when no prop could be spawned), "AMMO CRATE
+  IN n S" / "ONE AMMO CRATE AT A TIME", "NO ROOM FOR A CRATE", "AMMO CRATES: SUPPORT ONLY", "+1 RESUPPLY" to the crate's owner per
+  teammate refilled, "AMMO" to the teammate, "AMMO CRATE EMPTY" / "AMMO CRATE GONE"; "PILOT EARNED  !pilot" after a capture, "PILOT ENDS
+  WITH YOUR LIFE" at a PILOT's death; "STEAL CANCELLED", "AH-64 STOLEN" / "Mi-8TV BACK". Feed lines for both sides at a steal.
+- **Help:** page 2 of `!help` has "SUPPORT: F OR !crate: AMMO" and "PILOT: HOLD E: STEAL A HELI"; `!controls` on foot gives the class's
+  own key on its last line.
+- (Integration pass, 20 Dec, C16: done) `tools/mv_hud.py`'s preview states now show the four classes as `classLine` writes them
+  (`class_list`: the briefing variant with SUPPORT full and the US PILOT's "NO HELI" line, 56 characters, the longest; `class_card`: the
+  deployed variant, NVA, SNIPER lit; lines 5-6 empty) and the S2 / S3 tags and help page 2 (`infantry`, `capture`, `help`). hud_check
+  19 states, 0 problems; out/hud.json, the layout and the css byte-identical (preview text only). The class tag itself is unchanged
+  (skink52's call on R4 / C10).
 
 ## To look at in CS2 first
 

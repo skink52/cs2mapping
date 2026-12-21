@@ -13,38 +13,43 @@ CONFIG.GAME = {
   TOP_PLAYERS: 3,                          // rows on the win screen
   // ---- DoD capture rules per flag. need = attackers needed in the circle for the bar to move; time = capture time factor on
   // CONQUEST.CAPTURE_SECONDS (man-seconds per capture: n attackers, up to CAPTURE_MAX, fill it n times as fast). A flag not listed: need 1, time 1.
+  // (S5 round 3, 20 Dec) B had a hidden per-side capture time (T x1.2, US x0.8) because it sat 251 u north of the centre, nearer the T
+  // deploy points (out/ov6/bal/fix_r3/steps.md). (Overhaul 6 integration, 20 Dec) gone: the world fixer moves B to the map centre, and a
+  // capture rule the players cannot see should not stand in for a place. Both sides x1 again; the per-side form ({ 2: .., 3: .. })
+  // still works (60_conquest flagRule) if a playtest asks for it. The balance phase re-measures on the new B.
   FLAGS: { b: { need: 2, time: 1 }, d: { need: 2, time: 1 } },
   NEED_FULL: 6,                            // a side with fewer infantry than this needs only 1 man at any flag (DoD lowers the
                                            // requirement for small teams; at 2 v 2 a 2-man flag would never fall)
   DEFEND_RADIUS: 450,                      // a kill this close to a flag your side owns (killer or victim inside) is a defence
-  DEFEND_REQ: 5,                           // REQ for a defence (the capture itself pays CONFIG.REQ.CAPTURE)
+  DEFEND_REQ: 2,                           // points for a defence (the capture itself pays CONFIG.REQ.CAPTURE; overhaul 6 S2 scale)
   // ---- wave reinforcements: the dead deploy together. deployAt = the side's first wave at or after death + LOBBY_RESPAWN (re-checked
   // at every wave, since the period moves with the head count; fix pass 16 Dec: it was max(death + 5, next wave)). The wave period
   // is BASE + PER x living teammates, at most CAP; HOLD_BONUS shorter while the side holds HOLD_FLAGS+ flags; never under MIN.
   // (The brief asked ~6 + 0.4 / man, cap 14: PER 0.2 / CAP 10 keeps the longest wait under the mock's 12 s redeploy expectation at
   // 64 players and the balance runs readable; raise after a playtest if the waves feel too quick.)
   WAVE: { ON: true, BASE: 6, PER: 0.2, CAP: 10, HOLD_FLAGS: 3, HOLD_BONUS: 2, MIN: 4 },
-  // ---- classes, picked in the briefing room (MOUSE1 next, MOUSE2 previous; R cycles the deploy point) or by the kit commands.
-  // A class issues its kit; `grant` = the upgrade the class carries free while it is that class (the REQ armory still sells the
-  // others); per / share = the class limit per side (none: the kit's own limit). duty = the one line on the briefing card.
+  // ---- classes, picked in the briefing room (MOUSE1 next, MOUSE2 previous; R cycles the deploy point) or by !class / the kit commands.
+  // A class issues its kit. Overhaul 6 (S3, Playtest 7: "make it clearer what the roles are ... no need for anti-tank ... unclear how
+  // assault, RTO and support differ"): four classes. ASSAULT, RTO and ANTI-TANK merged into INFANTRY (the artillery stays anyone's,
+  // overhaul 4). The id "rifleman" is kept (plugin ClassLimits, skins, saved state); the label says INFANTRY.
+  //   kit   = the starting kit; up = the unlock that upgrades it (the rifle: AK-47 / M4A4 or M4A1-S; the AWP), a class with its upgrade
+  //           owned this round deploys with the upgraded kit; unlock = the unlock the class itself needs (PILOT)
+  //   max   = the class limit per side (none: the kit's own limit); card = the class's one ability, on the class card (the class menu
+  //           only: the briefing room picker and !class; no HUD text in play, skink52: "less HUD is better")
   CLASSES: {
-    rifleman: { label: "RIFLEMAN",   kit: "rifle",   duty: "Take and hold the flags" },
-    assault:  { label: "ASSAULT",    kit: "carbine", grant: "carbine", per: 4, smoke: true, duty: "Close in, smoke and clear the flag" },
-    support:  { label: "SUPPORT MG", kit: "mg",      duty: "Crouch and stand still: bipod (+20 %)" },
-    sniper:   { label: "SNIPER",     kit: "sniper",  grant: "sniper", per: 8, duty: "Long-range rifle" },
-    rto:      { label: "RTO",        kit: "rifle",   per: 6, smoke: true, duty: "Rifle and a smoke grenade" },      // (fix pass: no script reads smoke as a mark)
-    at:       { label: "ANTI-TANK",  kit: "at",      duty: "Rockets for helicopters and guns" },
+    rifleman: { label: "INFANTRY", kit: "rifle",  up: "rifle", card: "TAKES AND HOLDS FLAGS" },
+    sniper:   { label: "SNIPER",   kit: "scout",  up: "awp",   max: 5, card: "SCOPE, LONG RANGE" },
+    // (S3) the ammo crate: F away from a rack (or !crate) puts one down in front of him (src/28_crate.js; CONFIG.CRATE)
+    support:  { label: "SUPPORT",  kit: "mg",     max: 4, crate: true, card: "F: AMMO CRATE" },
     // overhaul 4: the one class that differs in more than kit. E on a friendly helicopter puts a PILOT in the pilot seat (isPilot,
-    // 20_players.js); everyone else gets a gunner / rider seat. max "airframes" = CONFIG.HELI.PER_SIDE a side (fix pass: it was a fixed
-    // 2 with one airframe a side, and the second PILOT deployed at the pad with a pistol and nothing to fly); kit "pilot" = the side's pilot pistol, no
-    // primary (CONFIG.KITS.pilot, 05_cfg_game2.js). Deploys beside the side's helicopter pad.
-    pilot:    { label: "PILOT",      kit: "pilot",   max: "airframes", duty: "E on a helicopter: fly it" },
+    // 20_players.js); everyone else gets a gunner / rider seat. kit "pilot" = the side's pilot pistol, no primary (CONFIG.KITS.pilot,
+    // 05_cfg_game2.js). Deploys beside the side's helicopter pad.
+    // (S3) earned: 12 points (the pilot seat unlock) or a flag capture (CONFIG.REQ.GRANT_ON), until his death or the round's end
+    // (CONFIG.REQ.LIFE_UNLOCKS); up to 3 a side, more than the side's airframes: the others hold E on a landed, empty enemy helicopter
+    // to steal it (src/32_steal.js). Bots fly by the AI director.
+    pilot:    { label: "PILOT",    kit: "pilot",  max: 3, unlock: "pilot", card: "E: FLY, HOLD E: STEAL ONE" },
   },
-  CLASS_ORDER: ["rifleman", "assault", "support", "sniper", "rto", "at", "pilot"],
-  // RTO_ONLY_ARTY: only an RTO may call fire missions. Off (overhaul 4: classes differ in kit only; any soldier calls them). The RTO
-  // still carries the smoke marker and the duty line.
-  RTO_ONLY_ARTY: false,
-  BOT_RTO: 0.15,                           // share of the bots' riflemen shown as RTOs (cosmetic unless RTO_ONLY_ARTY)
+  CLASS_ORDER: ["rifleman", "sniper", "support", "pilot"],
   // ---- MG bipod: a SUPPORT gunner crouched, still (under SPEED u/s) with the MG in hand for HOLD s is DEPLOYED: his MG does x DAMAGE
   BIPOD: { ON: true, HOLD: 0.6, SPEED: 12, DAMAGE: 1.2, EVERY: 8 },
   // ---- round stings (world track: point_soundevent mv_snd_<event>, optional _a / _b round robin). STINGS false: never looked up.

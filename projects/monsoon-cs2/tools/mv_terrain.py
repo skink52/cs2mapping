@@ -35,6 +35,15 @@ try:
         BLEND_VALLEY = _MG.GROUND[BLEND_VALLEY]; BLEND_ROCK = _MG.GROUND[BLEND_ROCK]
 except ImportError:
     pass
+
+
+def ground_mat(valve):
+    """W6 fix pass (review W6-R1): the drier mv copy of a single-layer Valve ground vmat (paver / dirt / mud) when mv_ground wrote it"""
+    try:
+        import mv_ground
+        return mv_ground.ground_mat(valve)
+    except ImportError:
+        return valve
 # playtest 1: the river was hr_river_water_001, a de_nuke surface with no mapbuilder.water / mapbuilder.nonsolid attributes: a solid
 # floor at the water line over a 32-u bed. Rush's river water is csgo_water_fancy with both attributes (PhysicsSurfaceProperties water),
 # a murky tan-green fog (0.74 0.71 0.52, strength 3.1) and caustics; the paddies keep Aztec's shallow water (the same attributes).
@@ -91,8 +100,10 @@ def img_at(name, x, y, default=1.0):
     return f(x, y) if f is not None else np.full(np.shape(x), float(default))
 
 
-def paint(X, Y, Z):
-    cell = float(X[1, 0] - X[0, 0]) if X.shape[0] > 1 else 32.0
+def paint(X, Y, Z, cell=None):
+    """cell: the slope's sample step, a number or one per vertex (W6 fix pass: build_terrain passes the coarsest cell size of the tiles
+    that meet at each tile-edge vertex, so a vertex two tiles share gets one paint)"""
+    if cell is None: cell = float(X[1, 0] - X[0, 0]) if X.shape[0] > 1 else 32.0
     # (fix pass) central differences of the global height at the cell size: the same as L.grid_slope inside a tile, but its one-sided
     # differences on the tile's edge rows gave each side of a shared edge its own slope (and paint): grass / mud seams on 512-u lines
     Hc = L.height(np.stack([X + cell, X - cell, X, X]), np.stack([Y, Y, Y + cell, Y - cell]))
@@ -110,20 +121,263 @@ def paint(X, Y, Z):
     raised = Z - local_mean(X, Y)
     dry = smoothstep(DRY_H[0], DRY_H[1], raised)
     w = np.clip(w + 0.65 * dry, 0, 1); tint = np.clip(tint + 0.06 * dry, 0.55, 1.0)
-    pa = np.zeros(X.shape + (4,)); pa[..., 0] = w; pa[..., 2] = 0.35
+    pa = np.zeros(X.shape + (4,)); pa[..., 0] = w; pa[..., 1] = layer3_mask(X, Y, w); pa[..., 2] = wet_z(X, Y, Z, dry=dry)
     ti = np.ones(X.shape + (4,)); ti[..., 0] = ti[..., 1] = ti[..., 2] = tint
     return pa, ti
 
 
+# ---------------------------------------------------------------- overhaul 6 W6: wetness paint, the second mud scale, normals, world UVs
+# csgo_environment_blend reads VertexPaintBlendParams .x = layer 2, .y = layer 3, .z = WETNESS (none where z = 0), .w = blend softness
+# (decompiled shader, 20 Dec 2026; tools/mv_ground.py). Before W6 every ground vertex had z = 0.35: the whole map wet and glossy.
+WET_BANK = 300.0          # the wet band beyond BANK_W (u)
+WET_RISE = (12.0, 70.0)   # u over the nearest water level where the ground is still wet / has dried
+WET_MAX = 0.85            # the paddy floors (under 5 u of water; puddles where they show)
+
+
+def wet_z(X, Y, Z, dry=None):
+    """the wetness to paint into VertexPaintBlendParams.z (0 dry .. ~0.85 standing water): the river banks and gullies near the water
+    line, the paddy floors, the moat banks, the waterfall's spray; raised ground (dry, 0..1 from paint) and anything WET_RISE over the
+    water stays dry. A noise mask (two scales) breaks the band's edge into damp patches. wet ~0.5-0.6 with the materials' wetness 0.5 and
+    puddle roughness 0.30 gives mud about 0.6 roughness; z = 0 keeps the texture's own 0.85-0.95."""
+    X = np.asarray(X, float); Y = np.asarray(Y, float); Z = np.asarray(Z, float)
+    wl = np.where(X < L.FALL_X, L.UPPER_WATER_Z, L.WATER_Z)
+    near = 1.0 - smoothstep(L.BANK_W - 60.0, L.BANK_W + WET_BANK, L.water_dist(X, Y))
+    for (hw, dep, pts) in L.GULLIES:
+        d, _ = L.seg_dist(X, Y, pts); near = np.maximum(near, 1.0 - smoothstep(hw, hw * 2.4, d))
+    d, _ = L.seg_dist(X, Y, L.OXBOW); near = np.maximum(near, 1.0 - smoothstep(L.OXBOW_HW, L.OXBOW_HW * 2.0, d))
+    wet = near * (1.0 - smoothstep(WET_RISE[0], WET_RISE[1], Z - wl))
+    d0, d1 = L.moat_band(); rd = np.asarray(L.ring_dist(X, Y), float).reshape(X.shape)
+    band = (rd > d0 - 40.0) & (rd < d1 + 40.0)                     # moat_level gives every point its edge's level: the band only
+    if band.any():
+        lev = np.full(X.shape, np.nan); lev[band] = L.moat_level(X[band], Y[band])[0]
+        wet = np.maximum(wet, np.where(np.isnan(lev), 0.0, 1.0 - smoothstep(WET_RISE[0], WET_RISE[1], Z - np.nan_to_num(lev, nan=-1e4))))
+    fall = 1.0 - smoothstep(180.0, 520.0, np.hypot(X - L.FALL_X, Y - float(L.river_y(L.FALL_X))))
+    wet = np.maximum(wet, fall * (1.0 - smoothstep(40.0, 200.0, Z - L.WATER_Z)))
+    pad = np.asarray(L.in_paddies(X, Y), float)
+    n1 = fbm(X / 260.0, Y / 260.0, 0.3, 3, seed=63) * 0.5 + 0.5
+    n2 = fbm(X / 61.0, Y / 61.0, 0.7, 2, seed=64) * 0.5 + 0.5
+    z = wet * np.clip(0.42 + 0.42 * n1 + 0.16 * n2, 0, 1) * 0.72
+    z = np.maximum(z, pad * WET_MAX)
+    if dry is not None: z = z * (1.0 - np.asarray(dry, float))
+    z = np.where(z < 0.03, 0.0, z)                                # a clean zero: no wetness branch at all on dry ground
+    return np.clip(z, 0.0, WET_MAX)
+
+
+def layer3_mask(X, Y, w):
+    """VertexPaintBlendParams.y: where the mud's second scale (layer 3: the same mud at 0.57 x and -37 deg, mv_ground) shows through
+    the first, by a noise mask (two octaves, ~400-u patches); only over mud (1 - grass), so the grass keeps its own look"""
+    n = fbm(np.asarray(X, float) / 380.0, np.asarray(Y, float) / 380.0, 0.9, 3, seed=57) * 0.5 + 0.5
+    return np.clip(smoothstep(0.40, 0.62, n) * (1.0 - np.asarray(w, float)), 0.0, 1.0)
+
+
+GROUND_UV = 256.0         # u per texture repeat: 1024 px at scale 0.25 (vmesh's planar default for a top face)
+STEEP_NZ = 0.45           # faces steeper than this (~63 deg) keep their own normal: a crease at a real edge
+_GN = {}                  # (2x, 2y) -> summed area-weighted normal of every terrain quad round the point (build_terrain)
+
+
+def _gkey(x, y):
+    return (np.rint(np.asarray(x, float) * 2.0).astype(np.int64), np.rint(np.asarray(y, float) * 2.0).astype(np.int64))
+
+
+def ground_normal(x, y):
+    """one normal per ground point: the terrain mesh's own (area-weighted over every quad that meets there, across tiles) where
+    build_terrain saw the point, else from the height function (central differences, 8 u)"""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float))
+    kx, ky = _gkey(x, y); out = np.zeros((len(x), 3)); miss = np.ones(len(x), bool)
+    for i in range(len(x)):
+        n = _GN.get((int(kx[i]), int(ky[i])))
+        if n is not None: out[i] = n; miss[i] = False
+    if miss.any():
+        e = 8.0; xm, ym = x[miss], y[miss]
+        H = L.height(np.stack([xm + e, xm - e, xm, xm]), np.stack([ym, ym, ym + e, ym - e]))
+        out[miss] = np.stack([-(H[0] - H[1]) / (2 * e), -(H[2] - H[3]) / (2 * e), np.ones(len(xm))], 1)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
+def shared_normal(x, y):
+    """W6 fix pass (review W6-R3): the terrain's shared normal where build_terrain wrote a terrain vertex at (x, y), NaN elsewhere
+    (restream_ground keeps the mesh's own normal there): a ground patch that meets the terrain takes the terrain's normals on the seam"""
+    x = np.atleast_1d(np.asarray(x, float)); y = np.atleast_1d(np.asarray(y, float))
+    kx, ky = _gkey(x, y); out = np.full((len(x), 3), np.nan)
+    for i in range(len(x)):
+        n = _GN.get((int(kx[i]), int(ky[i])))
+        if n is not None: out[i] = n
+    return out
+
+
+def dry_of(X, Y, Z):
+    """raised ground's dryness 0..1 as paint() computes it (DRY_H over the 100-u local mean); W6 fix pass: shared with the tunnel-mouth
+    ground patches (review W6-R3), whose grass weight and wetness lacked it, so they stepped against the terrain where they meet"""
+    return smoothstep(DRY_H[0], DRY_H[1], np.asarray(Z, float) - local_mean(X, Y))
+
+
+def _attr(el, name):
+    for a in el.attrs:
+        if a[0] == name: return a
+    raise KeyError(name)
+
+
+def _stream(arr_el, sem):
+    for st in _attr(arr_el, 'streams')[2]:
+        if _attr(st, 'semanticName')[2] == sem: return _attr(st, 'data')
+    return None
+
+
+def restream_ground(mesh, normal_fn=ground_normal, world_uv=True):
+    """rewrite one generated ground mesh (vmesh.polymesh_open's element) in place: every face-vertex not on a steep face takes the shared
+    ground normal of its point (normal_fn; None keeps the mesh's own, e.g. polymesh_open(smooth=); a NaN row from normal_fn keeps the
+    mesh's own at that corner), the tangent squared to it; world_uv: every face flatter than STEEP_NZ takes the top (x / y) projection,
+    u = x / 256, v = -y / 256 (vmesh had switched every face over 45 deg to an x or y axis: a cut in the texture round every steep cell);
+    the crease faces steeper than STEEP_NZ take vmesh's side axis (W6 fix pass, review W6-R2: the top projection smeared them up to 3 x).
+    Returns (corners re-normalled, faces on a side axis)."""
+    pos = np.asarray(_stream(_attr(mesh, 'vertexData')[2], 'position')[2], float)
+    E_dest = np.asarray(_attr(mesh, 'edgeVertexIndices')[2]); E_face = np.asarray(_attr(mesh, 'edgeFaceIndices')[2])
+    fvd = _attr(mesh, 'faceVertexData')[2]
+    nrm_a = _stream(fvd, 'normal'); tan_a = _stream(fvd, 'tangent'); tex_a = _stream(fvd, 'texcoord')
+    N0 = np.asarray(nrm_a[2], float); T0 = np.asarray(tan_a[2], float); UV = np.asarray(tex_a[2], float)
+    live = E_face >= 0
+    P = pos[E_dest]
+    keep = (~live) | (N0[:, 2] < STEEP_NZ)
+    N = N0.copy()
+    sel = ~keep if normal_fn is not None else np.zeros(len(N), bool)
+    if sel.any():
+        nw = np.asarray(normal_fn(P[sel, 0], P[sel, 1]), float)
+        ok = np.isfinite(nw).all(1)                                              # NaN = keep the mesh's own normal there
+        idx = np.nonzero(sel)[0]; N[idx[ok]] = nw[ok]; sel = np.zeros(len(N), bool); sel[idx[ok]] = True
+    nf = 0
+    if world_uv:
+        # W6 fix pass (review W6-R2): the world top projection stretches a face by 1 / nz along its slope. Faces flatter than STEEP_NZ
+        # (up to ~63 deg, at most 2.2 x) stay on it (continuous across the ground); the crease faces steeper than that (they keep their
+        # own flat normal, so a shading edge already runs round them) go back to vmesh's side axis (x or y by the face normal), so the
+        # texture cut lies on that crease and the steepest gully / bank walls are not smeared up to 3 x.
+        fd = _attr(mesh, 'faceData')[2]
+        au = _stream(fd, 'textureAxisU'); av = _stream(fd, 'textureAxisV')
+        nfc = len(au[2])
+        Fn = np.zeros((nfc, 3)); np.add.at(Fn, E_face[live], N0[live]); Fn /= np.maximum(np.linalg.norm(Fn, axis=1, keepdims=True), 1e-12)
+        side = Fn[:, 2] < STEEP_NZ
+        AU = np.tile([1.0, 0.0, 0.0], (nfc, 1)); AV = np.tile([0.0, -1.0, 0.0], (nfc, 1))
+        xs = side & (np.abs(Fn[:, 0]) >= np.abs(Fn[:, 1])); ys = side & ~xs
+        AU[xs] = (0.0, 1.0, 0.0); AV[xs] = (0.0, 0.0, -1.0); AV[ys] = (0.0, 0.0, -1.0)
+        fi = np.where(live, E_face, 0)
+        UV[live] = np.stack([(P * AU[fi]).sum(1)[live] / GROUND_UV, (P * AV[fi]).sum(1)[live] / GROUND_UV], 1)
+        tu = AU[fi].copy()
+        w = np.where(np.einsum('ij,ij->i', np.cross(Fn[fi], AU[fi]), AV[fi]) < 0, -1.0, 1.0)
+        nf = int(side.sum())
+        au[2] = [tuple(map(float, a)) + (0.0,) for a in AU]; av[2] = [tuple(map(float, a)) + (0.0,) for a in AV]
+    else:
+        tu = T0[:, :3].copy(); w = T0[:, 3].copy()
+    tu = tu - N * (tu * N).sum(1, keepdims=True); l = np.linalg.norm(tu, axis=1, keepdims=True)
+    tu = np.where(l > 1e-9, tu / np.maximum(l, 1e-12), T0[:, :3])
+    T = np.concatenate([tu, w[:, None]], 1)
+    T[~live] = T0[~live]
+    nrm_a[2] = [tuple(map(float, v)) for v in N]; tan_a[2] = [tuple(map(float, v)) for v in T]
+    tex_a[2] = [tuple(map(float, v)) for v in UV]
+    return int(sel.sum()), nf
+
+
+def _coarse_edges(T, tx, ty):
+    """W6 fix pass (review W6-R4): the edges of tile (tx, ty) shared with a COARSER tile -> [(edge, k)], k = the cell-size ratio
+    (vmapgen.Terrain.grid puts the fine tile's in-between edge vertices on the coarse tile's straight edge: T-junctions)"""
+    r = T.tiles[(tx, ty)]; out = []
+    for dx, dy, edge in ((-1, 0, 'x0'), (1, 0, 'x1'), (0, -1, 'y0'), (0, 1, 'y1')):
+        nb = T.tiles.get((tx + dx * T.tile, ty + dy * T.tile))
+        if nb is not None and nb > r: out.append((edge, nb // r))
+    return out
+
+
+def edge_cells(T, tx, ty):
+    """W6 fix pass: per vertex of tile (tx, ty) the cell size paint() samples the slope at: the tile's own inside, and on its edges /
+    corners the coarsest of the tiles that meet there (incl. the diagonal ones at a corner). Before, the two tiles at a resolution
+    change painted their shared corner vertices from different slopes (seam probe: 64 points, grass weight steps up to 0.78)."""
+    r = T.tiles[(tx, ty)]; n = T.tile // r; t = T.tile
+    C = np.full((n + 1, n + 1), float(r))
+    g = lambda dx, dy: T.tiles.get((tx + dx * t, ty + dy * t), 0)
+    C[0, :] = max(r, g(-1, 0)); C[n, :] = max(r, g(1, 0)); C[:, 0] = np.maximum(C[:, 0], max(r, g(0, -1))); C[:, n] = np.maximum(C[:, n], max(r, g(0, 1)))
+    for i, j, dx, dy in ((0, 0, -1, -1), (n, 0, 1, -1), (0, n, -1, 1), (n, n, 1, 1)):
+        C[i, j] = max(C[i, j], g(dx, dy), g(dx, 0), g(0, dy))
+    return C
+
+
+def edge_lerp(T, tx, ty, A):
+    """W6 fix pass (review W6-R4): along every edge shared with a coarser tile, the fine tile's in-between vertices take the straight
+    interpolation of the two coarse vertices round them, as Terrain.grid does for the heights (A: (n+1, n+1, ...) per-vertex values, in
+    place). The coarse tile's face interpolates its corner values along that edge, so normals and paint now meet it without a step."""
+    n = A.shape[0] - 1
+    for edge, k in _coarse_edges(T, tx, ty):
+        line = A[0 if edge == 'x0' else n] if edge in ('x0', 'x1') else A[:, 0 if edge == 'y0' else n]
+        new = line.copy()
+        for j in range(n + 1):
+            j0 = (j // k) * k; j1 = min(j0 + k, n); t = (j - j0) / k if j1 > j0 else 0
+            new[j] = line[j0] * (1 - t) + line[j1] * t
+        if edge in ('x0', 'x1'): A[0 if edge == 'x0' else n] = new
+        else: A[:, 0 if edge == 'y0' else n] = new
+    return A
+
+
 def build_terrain(group, holes_extra=None):
-    """the whole valley floor; holes_extra(CX, CY, r) -> bool adds cells to leave out (tunnel portals)"""
+    """the whole valley floor; holes_extra(CX, CY, r) -> bool adds cells to leave out (tunnel portals).
+    Overhaul 6 W6: two passes over the tiles (vmapgen.Terrain.build did one): the first sums every quad's area-weighted normal into the
+    points it touches (_GN, across tiles, steep quads left out), the second writes the tiles with those shared normals and world UVs
+    (restream_ground). Before, every face carried its own flat normal (cs2-gotchas: the stored normals are what renders), so every 16-128-u
+    cell shaded as its own square, and steep cells switched UV axis."""
     T = G.Terrain(L.height, -L.TERRAIN_X, -L.TERRAIN_Y, L.TERRAIN_X, L.TERRAIN_Y, tile=512, res=tile_res)
     def holes(CX, CY, r):
         cut = karst_cut(CX, CY, r)
         if holes_extra is not None: cut |= np.asarray(holes_extra(CX, CY, r), bool)
         return cut
-    nq = T.build(BLEND_VALLEY, paint=paint, holes=holes, group=group, bake=True, shadows=True)
-    print('terrain: %d tiles, %d quads' % (len(T.tiles), nq))
+    tiles = []
+    _GN.clear()
+    acc_k = []; acc_n = []
+    for (tx, ty), r in T.tiles.items():
+        X, Y, Z = T.grid(tx, ty)
+        CX = (X[:-1, :-1] + X[1:, 1:]) / 2; CY = (Y[:-1, :-1] + Y[1:, 1:]) / 2
+        valid = np.ones(CX.shape, bool)
+        cut = np.asarray(holes(CX, CY, r), bool)
+        if cut.all(): continue
+        if cut.any(): valid = G.fix_pinches(~cut)
+        tiles.append((tx, ty, X, Y, Z, valid if cut.any() else None))
+        Pq = np.stack([X, Y, Z], -1)
+        a, b, c, d = Pq[:-1, :-1], Pq[1:, :-1], Pq[1:, 1:], Pq[:-1, 1:]
+        qn = np.cross(c - a, d - b) * 0.5                       # quad normal x area (the grid runs +x, +y: up-facing)
+        qz = qn[..., 2] / (np.linalg.norm(qn, axis=-1) + 1e-12)
+        use = valid & (qz >= STEEP_NZ)
+        for corner in (a, b, c, d):
+            acc_k.append(corner[use][:, :2]); acc_n.append(qn[use])
+    K = np.concatenate(acc_k); Nn = np.concatenate(acc_n)
+    kx, ky = _gkey(K[:, 0], K[:, 1])
+    key = kx * 4000003 + ky
+    uk, inv = np.unique(key, return_inverse=True)
+    S = np.zeros((len(uk), 3)); np.add.at(S, inv, Nn)
+    S /= np.linalg.norm(S, axis=1, keepdims=True)
+    first = np.zeros(len(uk), np.int64); first[inv[::-1]] = np.arange(len(inv))[::-1]
+    for i in range(len(uk)): _GN[(int(kx[first[i]]), int(ky[first[i]]))] = S[i]
+    # W6 fix pass (review W6-R4): a fine tile's in-between vertices on an edge shared with a coarser tile get the coarse edge's
+    # interpolated normal (the coarse face shades that edge from its two corners); paint the same way below
+    ntj = 0
+    for (tx, ty, X, Y, Z, valid) in tiles:
+        if not _coarse_edges(T, tx, ty): continue
+        kx_, ky_ = _gkey(X, Y)
+        Ng = np.full(X.shape + (3,), np.nan)
+        for i in range(X.shape[0]):
+            for j in range(X.shape[1]):
+                g = _GN.get((int(kx_[i, j]), int(ky_[i, j])))
+                if g is not None: Ng[i, j] = g
+        old = Ng.copy(); edge_lerp(T, tx, ty, Ng)
+        ch = np.isfinite(Ng).all(-1) & ~np.isclose(Ng, old).all(-1)
+        for i, j in zip(*np.nonzero(ch)):
+            v = Ng[i, j] / np.linalg.norm(Ng[i, j]); _GN[(int(kx_[i, j]), int(ky_[i, j]))] = v; ntj += 1
+    nq = 0; nn = 0; nuv = 0
+    for (tx, ty, X, Y, Z, valid) in tiles:
+        pa, ti = paint(X, Y, Z, cell=edge_cells(T, tx, ty))
+        pa = edge_lerp(T, tx, ty, np.array(pa, float)); ti = edge_lerp(T, tx, ty, np.array(ti, float))
+        verts, faces, mats, (pa, ti) = vmesh.grid_sheet(X, Y, Z, lambda i, j: BLEND_VALLEY, valid, vert_attr=(np.asarray(pa), np.asarray(ti)))
+        m = vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti)
+        a_, b_ = restream_ground(m); nn += a_; nuv += b_
+        vmesh.mesh_node(m, group, bake=True, shadows=True)
+        nq += len(faces)
+    vmesh.TEX_SIZE.setdefault(BLEND_VALLEY, (1024, 1024))
+    print('terrain: %d tiles, %d quads; W6: %d shared ground normals (%d T-junction points on coarser edges), %d corners re-normalled, %d steep (crease) faces on a side UV axis'
+          % (len(tiles), nq, len(_GN), ntj, nn, nuv))
     return T
 
 
@@ -213,7 +467,7 @@ def karst_mesh(kx, ky, r, h, seed, landable, group, n_th=44, n_t=22):
     moss = 0.75 * face_up.ravel() * (0.55 + 0.45 * (fbm(X.ravel() / 90.0, Y.ravel() / 90.0, zz.ravel() / 90.0, 3, seed=80 + seed) * 0.5 + 0.5))
     moss = np.clip(moss + 0.35 * (1 - Tt.ravel()) * face_up.ravel(), 0, 1)
     moss = np.concatenate([moss, [0.9 if landable else 0.4]])
-    pa = np.zeros((len(verts), 4)); pa[:, 0] = moss; pa[:, 2] = 0.35
+    pa = np.zeros((len(verts), 4)); pa[:, 0] = moss; pa[:, 2] = wet_z(verts[:, 0], verts[:, 1], verts[:, 2])    # W6: wet only at the water
     ti = np.ones((len(verts), 4)); ti[:, :3] = (0.82 + 0.18 * moss)[:, None]
     m = vmesh.polymesh_open(verts, faces, [BLEND_ROCK] * len(faces), scale=0.5, paint=pa, tint=ti)
     vmesh.mesh_node(m, group, bake=True, shadows=True, smoothing=70.0)
@@ -369,6 +623,20 @@ def water_volume(verts, faces, z_bot, mat, group, name=None, pieces=False):
     return e
 
 
+def upper_river_pts():
+    """the upper reach's centre line, ending at FALL_X - 4 (build_water)"""
+    xs = np.arange(-L.TERRAIN_X, L.FALL_X - 4.0, 96.0)
+    return [(float(x), float(L.river_y(x))) for x in xs] + [(L.FALL_X - 4.0, float(L.river_y(L.FALL_X - 4.0)))]
+
+
+def upper_river_end():
+    """-> (point, direction) of the line the upper reach's water ends on: strip_sheet cuts a strip's end across its last centre-line
+    segment (overhaul 6 W5: the lip's own water starts on this line, mv_waterfall.lip_water, so the two sheets neither gap nor overlap)"""
+    P = np.asarray(upper_river_pts(), float)
+    d = P[-1] - P[-2]; d /= max(np.linalg.norm(d), 1e-9)
+    return P[-1], np.array([-d[1], d[0]])
+
+
 def build_water(group):
     n = 0
     # the river: lower reach from the fall to the marsh, the upper reach above the fall
@@ -377,8 +645,7 @@ def build_water(group):
     pts = [(float(x), float(L.river_y(x))) for x in xs] + [(MX, float(L.river_y(MX)))]
     bot = L.WATER_Z - L.CHANNEL_D - 50.0                                                 # under the deepest bed and the plunge pool
     n += strip_sheet(pts, L.RIVER_HW + 50.0, L.WATER_Z, WATER, group, square=('end',), fit=True, z_bot=bot)        # 12 Nov review: its slanted end overlapped the marsh sheet (z-fight)
-    xs = np.arange(-L.TERRAIN_X, L.FALL_X - 4.0, 96.0)
-    pts = [(float(x), float(L.river_y(x))) for x in xs] + [(L.FALL_X - 4.0, float(L.river_y(L.FALL_X - 4.0)))]
+    pts = upper_river_pts()
     n += strip_sheet(pts, L.RIVER_HW + 50.0, L.UPPER_WATER_Z, WATER, group, fit=True, z_bot=bot + L.FALL_H)        # fitted: a fixed +86 hung over the south bank
     # the marsh: one wide sheet, the ground pokes through as islands; each long edge moves out until the ground along it is 4 u over the water
     xm = np.linspace(MX, L.TERRAIN_X, 160)

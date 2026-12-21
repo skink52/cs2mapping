@@ -48,7 +48,7 @@ def m102_carriage(lod=0, seed=31):
         m.add(MG.cyl((x, y - 3, z), (x, y + 3, z), 1.2, 'gunsteel', p, sides=6))
     # data plate decal on the trail
     PLATE = MG.text_img(['HOWITZER 105MM M102', 'US ARMY  NO. 2217'], 256, 64, color=(0.9, 0.9, 0.86), fonts=MG.SANS, size=22)
-    m.add(geo.decal('plate', (-120, -9.6, 26), (1, 0, 0), (0, 0, 1), (40, 10)))
+    m.add(geo.decal('plate', (-120, -9.6, 26), (1, 0, 0), (0, 0, 1), (40, 10), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     m.recompute_normals(angle=50)
     return m, dict(plate=PLATE)
 
@@ -140,7 +140,13 @@ def rocket_122(lod=0, seed=43):
         f.transform(geo.rot('x', np.degrees(a)))
         m.add(f)
     BAND = MG.text_img(['122'], 64, 32, color=(0.9, 0.85, 0.2), fonts=MG.SANS)
-    m.add(geo.decal('band', (10, -2.5, 2.6), (1, 0, 0), (0, 1, 0), (8, 5)))
+    # overhaul 6 W1 fix pass (open faces, check_world 11: the three rounds on the T rocket tripods): the band decal was a flat quad
+    # floating 0.2 u over the 2.45-u body, its edges out past the curve, so its back showed from the side and below. Now wrapped onto the
+    # body (r 2.51): each vertex keeps its y (so the projected decal UVs are unchanged) at the angle asin(y / r)
+    dec = geo.decal('band', (10, -2.5, 2.6), (1, 0, 0), (0, 1, 0), (8, 5), seg=8)
+    rr = 2.51; yy = np.clip(dec.V[:, 1], -rr * 0.999, rr * 0.999); aa = np.arcsin(yy / rr)
+    dec.V[:, 1] = rr * np.sin(aa); dec.V[:, 2] = rr * np.cos(aa)
+    m.add(dec)
     m.recompute_normals(angle=50)
     return m, dict(band=BAND)
 
@@ -175,7 +181,7 @@ def ammo_rack_105(lod=0, seed=45):
     s1 = shell_105(lod); s1.transform(geo.rot('z', 90), (-12, 0, 56)); m.add(s1)
     s2 = shell_105(lod); s2.transform(geo.rot('z', 86), (6, 2, 56)); m.add(s2)
     STENCIL = MG.text_img(['105MM HE M1', 'LOT ABC-12'], 256, 64, color=(0.1, 0.1, 0.1), fonts=MG.STENCIL, size=22)
-    m.add(geo.decal('stencil', (-30, -32.2, 12), (1, 0, 0), (0, 0, 1), (30, 10)))
+    m.add(geo.decal('stencil', (-30, -32.2, 12), (1, 0, 0), (0, 0, 1), (30, 10), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     m.recompute_normals(angle=50)
     return m, dict(stencil=STENCIL)
 

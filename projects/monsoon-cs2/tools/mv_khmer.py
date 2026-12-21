@@ -17,6 +17,10 @@ Rules kept here:
 Wall model frame: a run goes a -> b, t along it, s across it toward the inside (inward normal), z up. Stock model frames (vmdl bounds,
 docs/OVERHAUL_5_STOCK.md 2 "Axis note"; the fronts were measured from the S2V exports' face normals, out/scratch_ov5/stock):
 trims / frames / crowns / panels face local +y; pilaster_06 faces -y; the 64x64 relief tiles face -x; corner_face_02 faces +x.
+Overhaul 6 W1 (Playtest 7: "stones on corners ... show invisible faces"): the quoins corner_180_02 / _03 carve their two faces toward
+local -x and -y and are open toward +x +y (tools/mv_open_edges.py renders: back faces from n / e / ne); they were placed as if the
+carving faced +x +y, centred on the corner and with one yaw for all four corners, so three corners in four showed the open inside.
+quoin() now sets each one into its corner: the L's outer edge on the body's corner line, the carving on the two outward faces.
 
 Public API (track D builds temple D's C3 / C2 with it):
   wall_run(W, run)                 run = a dict like layout.wall_runs() gives (a, b, H, T, inward, gaps, ext, kind, name)
@@ -24,9 +28,14 @@ Public API (track D builds temple D's C3 / C2 with it):
   breach(W, run, t0, t1)
   corner_tower(W, p, u, H, T, kind)
   build(W)                         the ring, the B court, their gates, breaches, corners and the causeway (mv_places.walls())
+Overhaul 6 W3 (20 Dec 2026): the wall grammar (bay_grammar; reference study out/ov6/w3/ref, docs/OVERHAUL_6.md W3 "Study result"):
+plinth course, core set back on the dressed faces, body modules (field / proud / pier / stepped / framed recess), buttresses, string
+course wrapping the modules, top band, cap whole / broken / missing with a rubble skirt; the doorframes' back plates (door_plate), a
+hood course under the water gates' friezes, quoins and breach jambs set deeper. Checked by tools/test_walls.py and check_world 12.
 AI-generated (Claude) for skink52, 18 Dec 2026. Unit tested / generated only (tools/test_walls.py); not compiled, not seen in game.
 """
-import math, os, sys
+import math
+import zlib, os, sys
 import numpy as np
 import vmesh
 import layout as L
@@ -42,7 +51,7 @@ WALL_MOSS = 'materials/de_ancient/hr_ancient_blend_wall_stone_04_grey-moss-wet-b
 WALL_RUIN = 'materials/de_ancient/hr_ancient_wall_stone_01_grey_wet.vmat'                      # ring outer face, copings, crumbled ends
 WALL_RUIN_MOSS = 'materials/de_ancient/hr_ancient_wall_stone_01_moss_wet.vmat'                 # footings, weirs, breach steps
 ROOF = 'materials/de_ancient/hr_ancient_roof_stone_01_grey_color_wet.vmat'
-PAVER = 'materials/de_ancient/hr_ancient_ground_paver_01_wet.vmat'
+PAVER = TER.ground_mat('materials/de_ancient/hr_ancient_ground_paver_01_wet.vmat')     # W6 fix pass: our dry copy (tools/mv_ground.py)
 for _m in (WALL, WALL_MOSS, WALL_RUIN, WALL_RUIN_MOSS, ROOF, PAVER): vmesh.TEX_SIZE[_m] = (1024, 1024)     # 256 u a repeat at scale 0.25
 SKINS = True             # write material-group names on the stock props (OVERHAUL_5_STOCK 2: names not yet confirmed in game; False = 'default')
 
@@ -211,6 +220,24 @@ def put(W, key, p, yaw, scale=1.0, ref=(0.5, 0.5, 0.0), solid='0', fade=None, sk
     return e
 
 
+QUOIN_SET = {'quoin_02': -1.0, 'quoin_03': -1.75}
+QUOIN_REF = {k: ((QUOIN_SET[k] - KIT[k][1][0]) / (KIT[k][2][0] - KIT[k][1][0]), (QUOIN_SET[k] - KIT[k][1][1]) / (KIT[k][2][1] - KIT[k][1][1]), 0.0)
+             for k in ('quoin_02', 'quoin_03')}         # model point (-1, -1): the carving stands 1-2 u proud of both faces
+# W4 fix pass (review W4-R1): quoin_03's flat margins (model x / y -1) lay in the corner towers' faces (check_world 15: 20 coplanar pairs
+# with the tower meshes, 125-704 u2 each); set at model point -1.75 they sit 1.1 u (x1.5) inside the faces, the carving still ~0.8 u proud
+
+
+def quoin_yaw(a, b):
+    """W1: yaw that turns a quoin's carved faces (local -x, -y) onto the outward normals a, b of a body corner (either order)"""
+    d = (-a[0], -a[1]) if a[0] * b[1] - a[1] * b[0] > 0 else (-b[0], -b[1])        # R x = -a needs b = a turned +90 degrees
+    return math.degrees(math.atan2(d[1], d[0]))
+
+
+def quoin(W, key, p, z, a, b, sxy, sz):
+    """a quoin set into the body corner p (outward face normals a, b), its foot at z, scaled sxy across and sz up"""
+    return put(W, key, (p[0], p[1], z), quoin_yaw(a, b), scale=(sxy, sxy, sz), ref=QUOIN_REF[key])
+
+
 def put_ground(W, key, x, y, yaw, scale=1.0, solid='6', fade=None, skin=None, pitch=0.0, roll=0.0, sink=0.0):
     """ground dressing: on the lowest ground under its footprint (never floats), skipped when it touches anything recorded"""
     skin = default_skin(key, skin)
@@ -236,40 +263,233 @@ def reg_box(W, F, t0, t1, s0, s1, z0, z1, name):
     W.PL.add(dict(c=(float(c[0]), float(c[1])), h=((t1 - t0) / 2, abs(s1 - s0) / 2), a=math.atan2(F.u[1], F.u[0]), z=(z0, z1), model='wall/%s.vmdl' % name))
 
 
+# ---------------------------------------------------------------- W3: the wall grammar
+# Overhaul 6 W3 (Playtest 7: "temple and walls are good but they are quite blocky at times ... lean into using stones and making walls
+# have depth like on shoots and ancient"). Measured first (out/ov6/w3/ref: study.py, depth maps of 8 stock wall faces, 4 ar_shoots + 4
+# de_ancient, on a 4-u grid): their faces are built from a plinth course 5-6 u proud, modules about 116 u wide (median, ar_shoots and
+# de_ancient alike), piers / pilasters 16-24 u wide standing 8-16 u proud and broad projections 112-240 u wide, recessed panels 8-24 u
+# deep (a quarter to three quarters of a face), a top band (cornice / frieze) 8-32 u proud and unbroken over the piers, tops that range
+# 112-444 u on the ruined faces (broken top courses), and rubble, stair rock and fallen courses at the foot (2-26 % of the foot band).
+# The grammar below builds the same depth into our world-mesh walls:
+#   wall  = footing + plinth course (+12, chamfered) + body modules + top band (flush) with the string course and cornice + cap
+#   body  = panels between the buttress lines (every ~180-256 u); each panel takes a template: field (0), proud (+8), pier (a +8 pier
+#           in a 0 field), stepped (-8 / 0 / -8) or a framed recess (16-u stiles at 0, the panel -16); every 3rd panel is a recess
+#           (near the gates every 2nd: a formal rhythm); buttresses +18; the false window of a court bay gets its own framed bay
+#           (piers +8 either side, no buttress and no string course across the window)
+#   cap   = whole (coping, cornice), broken (the coping gone over 128-256 u and the top stepped down 24 + 16-40 u, no cornice on that
+#           bay, a rubble skirt at its foot) or missing (no coping: the top band is the top); never within reach of a gate
+# The core is set RECESS u back on every face that carries modules, so a recess is a real 16-u setback, not a decal.
+RECESS = 16.0
+OFFS = dict(field=0.0, proud=8.0, shallow=-8.0, recess=-RECESS, pier=12.0)
+MODULE = 116.0              # W3 fix: the reference module (median of the 8 measured faces)
+BUTT = 18.0                 # buttress depth (W3: was 16, coplanar with the footing's face where they met)
+BASE_OUT, BASE_H = 12.0, 24.0
+GR = {}                     # (run name, bay t0 rounded) -> dict(cap, top(t), coping(t), mods {sd: [(ta, tb, off)]}, butt {sd: [tc]}, win {sd: tc})
+GR_STATS = dict(panels=0, recess=0, proud=0, pier=0, stepped=0, field=0, broken=0, missing=0, windows=0, skirt=0, foot=0)
+
+
+def _templ(kind, pa, pb):
+    lp = pb - pa
+    if kind == 'recess' and lp >= 72.0:
+        return [(pa, pa + 16.0, 0.0), (pa + 16.0, pb - 16.0, OFFS['recess']), (pb - 16.0, pb, 0.0)]
+    if kind == 'pier' and lp >= 96.0:
+        # W3 fix (review W3-R4): piers 24 u wide, +12, one per ~116-u module (the reference's rhythm), not one 40-96 u slab per panel
+        k = max(1, int(round(lp / MODULE))); out = []; a = pa
+        for j in range(k):
+            c = pa + lp * (j + 0.5) / k
+            out += [(a, c - 12.0, 0.0), (c - 12.0, c + 12.0, OFFS['pier'])]; a = c + 12.0
+        return out + [(a, pb, 0.0)]
+    if kind == 'stepped' and lp >= 96.0:
+        k = lp * 0.3
+        return [(pa, pa + k, OFFS['shallow']), (pa + k, pb - k, 0.0), (pb - k, pb, OFFS['shallow'])]
+    if kind == 'proud':
+        return [(pa, pb, OFFS['proud'])]
+    return [(pa, pb, 0.0)]
+
+
+def _merge(mods):
+    out = []
+    for m in sorted(mods):
+        if m[1] - m[0] < 0.5: continue
+        if out and abs(out[-1][2] - m[2]) < 0.1 and abs(out[-1][1] - m[0]) < 0.5: out[-1] = (out[-1][0], m[1], m[2])
+        else: out.append(m)
+    return out
+
+
+def butt_lines(t0, t1):
+    """the buttress centres of a bay (as before W3: every ~256 u, clear of the bay ends)"""
+    nb = int((t1 - t0 - 96.0) // 256.0)
+    return [t0 + 48.0 + (t1 - t0 - 96.0) * (j + 0.5) / (nb + 1) for j in range(nb + 1)]
+
+
+def bay_grammar(run, bay, sd, rx, counter, window=None, formal=False, lim=None):
+    """-> (modules [(ta, tb, offset)] covering the bay on face sd, buttress centres, window centre or None). lim (ta, tb): the part of
+    the run clear of the corner towers at its ends; outside it the face stays plain (no buttress, pilaster, window or panel set into a
+    tower: check_world 12 found pilasters and false windows half inside the court's corner towers)"""
+    t0, t1 = bay[0], bay[1]
+    bl = butt_lines(t0, t1)
+    if lim is not None:
+        bl = [tc for tc in bl if lim[0] + 34.0 <= tc <= lim[1] - 34.0]
+        if window is not None and not (lim[0] + 117.0 <= window <= lim[1] - 117.0): window = None
+        pre = [(t0, min(t1, lim[0]), 'strip')] if t0 < lim[0] else []
+        post = [(max(t0, lim[1]), t1, 'strip')] if t1 > lim[1] else []
+        t0c, t1c = max(t0, lim[0]), min(t1, lim[1])
+        if t1c - t0c < 64.0:
+            return [(t0, t1, 0.0)], [], None
+    else:
+        pre, post = [], []; t0c, t1c = t0, t1
+    pieces = list(pre) + list(post)                          # (pa, pb, kind)
+    if window is not None:
+        tw = window
+        bl = [tc for tc in bl if abs(tc - tw) > 77.0 + 34.0 + 40.0]
+        pieces += [(tw - 117.0, tw - 85.0, 'proudfix'), (tw - 85.0, tw + 85.0, 'win'), (tw + 85.0, tw + 117.0, 'proudfix')]
+        segs = [(t0c, tw - 117.0), (tw + 117.0, t1c)]
+    else:
+        segs = [(t0c, t1c)]
+    for (sa, sb) in segs:
+        cuts = [sa] + [v for tc in bl if sa + 34.0 < tc < sb - 34.0 for v in (tc - 34.0, tc + 34.0)] + [sb]
+        for k in range(0, len(cuts), 2):
+            pa, pb = cuts[k], cuts[k + 1]
+            if pb - pa < 1.0: continue
+            # the bay ends meet gopuras, towers, breaches and the next bay: a 32-u plain strip there, the rest of the panel takes a template
+            if abs(pa - t0c) < 1.0 and pb - pa > 96.0: pieces.append((pa, pa + 32.0, 'strip')); pa += 32.0
+            if abs(pb - t1c) < 1.0 and pb - pa > 96.0: pieces.append((pb - 32.0, pb, 'strip')); pb -= 32.0
+            if pb - pa < 64.0: pieces.append((pa, pb, 'strip')); continue
+            counter[0] += 1
+            if formal: kind = 'recess' if counter[0] % 2 == 0 else 'field'
+            elif counter[0] % 3 == 0: kind = 'recess'
+            else: kind = ('field', 'proud', 'pier', 'stepped', 'recess')[int(np.searchsorted(np.cumsum([0.2, 0.15, 0.25, 0.2, 0.2]), rx.rand()))]
+            pieces.append((pa, pb, kind))
+        for tc in bl:
+            if sa + 34.0 < tc < sb - 34.0: pieces.append((tc - 34.0, tc + 34.0, 'butt'))
+    mods = []
+    for (pa, pb, kind) in pieces:
+        if kind == 'butt': mods.append((pa, pb, 0.0)); continue
+        if kind in ('win', 'strip'): mods.append((pa, pb, 0.0)); continue
+        if kind == 'proudfix': mods.append((pa, pb, OFFS['proud'])); continue
+        GR_STATS['panels'] += 1; GR_STATS[kind] += 1
+        mods += _templ(kind, pa, pb)
+    return _merge(mods), sorted(tc for tc in bl if any(abs(tc - (p[0] + p[1]) / 2) < 1 for p in pieces if p[2] == 'butt')), window
+
+
+def crest_bays(run, bays):
+    """the bays the eroded crest goes on (ring_1 / ring_4): their cap stays whole"""
+    if run['kind'] != 'ring' or run['name'] not in ('ring_1', 'ring_4'): return set()
+    cand = [b for b in bays if b[1] - b[0] > 300 and not _near_gate(run, (b[0] + b[1]) / 2, 600.0)]
+    return {round(b[0]) for b in cand[len(cand) // 3: len(cand) // 3 + 1] + cand[2 * len(cand) // 3: 2 * len(cand) // 3 + 1]}
+
+
+def gr_of(run, t):
+    """the grammar record of the bay of run at t, or None"""
+    for (nm, k), g in GR.items():
+        if nm == run['name'] and g['t0'] - 0.5 <= t <= g['t1'] + 0.5: return g
+    return None
+
+
 # ---------------------------------------------------------------- wall runs
 def wall_run(W, run, rng):
-    """the bays of one run: footing, body (two courses, moss blend on the faces toward the jungle / water), coping, a gallery ridge on
-    the ring, buttresses every 256 u on both faces, a string course; dressing along it. -> the bays"""
+    """the bays of one run, built by the W3 grammar (above): footing, plinth course, the core set back on the faces with modules, body
+    modules, buttresses (both faces of the court, the ring's inner face; the ring's outer face is plain: helicopters and the skybox
+    only), string courses, the top band, the cap (whole / broken / missing), a gallery ridge on the ring; dressing along it. -> the bays"""
     F, l_ = run_frame(run); T, H = run['T'], run['H']; h = T / 2; ring = run['kind'] == 'ring'
     bays = L.wall_bays(run['a'], run['b'], H, T, run['gaps'], ext=run['ext'])
     outer = WALL_RUIN if ring else WALL_MOSS
+    gfaces = (1,) if ring else (1, -1)                          # faces that carry the grammar
+    rx = np.random.RandomState((zlib.crc32((run['name'] + ':w3').encode())) % (2 ** 31))     # own stream: the dressing's draws are unchanged
+    near = 512.0 if ring else 768.0
+    keep_whole = crest_bays(run, bays)
+    counter = {1: [0], -1: [0]}
+    hs_t = T / 2 + (96.0 if H > 500 else 64.0)                 # the corner towers' half size (corner_tower), turned on the ring's bisectors
+    lim = (hs_t * (1.42 if ring else 1.0) + 24.0, l_ - hs_t * (1.42 if ring else 1.0) - 24.0)
     for (t0, t1, zb, zt) in bays:
         g_lo = zb + L.WALL_FOOT
         zm = zt - H * 0.55                                    # the two courses meet here (the moss fades out by it)
+        # W3 fix (review W3-R3): the modules run up to just under the thin course (was zt - 160, the buttress tops): an 80-u band (court;
+        # 104 on the ring) is left for the cornice and the coping, so the panels read over the whole height seen from the ground
+        zmod = zt - 24.0 - (104.0 if ring else 80.0)
+        mid = (t0 + t1) / 2
+        formal = bool(_near_gate(run, mid, near))
+        # ---- cap: whole / broken / missing
+        r_ = rx.rand()
+        if formal or round(t0) in keep_whole or t1 - t0 < 300.0: cap = 'whole'
+        elif ring: cap = 'broken' if r_ < 0.22 else ('missing' if r_ < 0.32 else 'whole')     # W3 fix (W3-R4): missing fired nowhere
+        else: cap = 'broken' if r_ < 0.2 else ('missing' if r_ < 0.35 else 'whole')
+        steps = []                                            # (ta, tb, top of the body there, coping?)
+        if cap == 'broken':
+            w = rx.uniform(128.0, min(256.0, t1 - t0 - 160.0)); ta = rx.uniform(t0 + 80.0, t1 - 80.0 - w); tb = ta + w
+            # W3 fix (review W3-R4): the notch drops 64-144 u (was 40-64; the reference's ruined tops range 112-444 u over a face)
+            d = 24.0 + rx.uniform(40.0, 120.0); s1 = rx.uniform(24.0, 44.0); s2 = rx.uniform(24.0, 44.0)
+            steps = [(t0, ta, zt - 24.0, True), (ta, ta + s1, zt - 24.0, False), (ta + s1, tb - s2, zt - 24.0 - (d - 24.0), False),
+                     (tb - s2, tb, zt - 24.0 - (d - 24.0) * 0.45, False), (tb, t1, zt - 24.0, True)]
+            GR_STATS['broken'] += 1
+        elif cap == 'missing':
+            steps = [(t0, t1, zt - 24.0, False)]; GR_STATS['missing'] += 1
+        else:
+            steps = [(t0, t1, zt - 24.0, True)]
+        # ---- the window bays (court, both faces drawn apart)
+        win = {}
+        for sd in gfaces:
+            if not ring and t1 - t0 > 300.0 and rx.rand() < 0.75:
+                win[sd] = mid + rx.uniform(-24.0, 24.0); GR_STATS['windows'] += 1
+        mods, butt = {}, {}
+        for sd in gfaces:
+            mods[sd], butt[sd], w_ = bay_grammar(run, (t0, t1), sd, rx, counter[sd], window=win.get(sd), formal=formal, lim=lim)
+            if w_ is None and sd in win: del win[sd]; GR_STATS['windows'] -= 1
+        if ring:
+            butt[-1] = [tc for tc in butt_lines(t0, t1) if lim[0] + 34.0 <= tc <= lim[1] - 34.0]   # the ring's outer face: plain buttresses
         sh = []
-        # footing in 128-u steps that follow the ground (its top 40 u over the lowest ground under each step)
+        # footing in 128-u steps that follow the ground (its top 40 u over the lowest ground under each step), the plinth course on it
         k = max(1, int(math.ceil((t1 - t0) / 128.0)))
         for j in range(k):
             a_, b_ = t0 + (t1 - t0) * j / k, t0 + (t1 - t0) * (j + 1) / k
             gl = float(min(gline(F, a_, b_, -h - 16).min(), gline(F, a_, b_, h + 16).min()))
             sh.append(fbox(F, a_, b_, -h - 16, h + 16, zb, gl + 40.0, WALL_RUIN_MOSS))
-        sh.append(fbox(F, t0, t1, -h, h, zb + 1.0, zm))
-        sh.append(fbox(F, t0, t1, -h, h, zm, zt - 24.0))
-        sh.append(fbox(F, t0, t1, -h - 12, h + 12, zt - 24.0, zt, WALL_RUIN))            # coping
-        if ring: sh.append(fbox(F, t0, t1, -h + 6, h - 6, zt, zt + 40.0, ROOF, top=(0.0, h - 10.0)))   # gallery roof ridge
+            sh.append(fbox(F, a_, b_, -h - BASE_OUT, h + BASE_OUT, gl + 39.0, gl + 40.0 + BASE_H, WALL_RUIN_MOSS, top=(0.0, 5.0)))
+        # the core: set back RECESS on the faces with modules
+        c_lo = -h + (RECESS if -1 in gfaces else 0.0); c_hi = h - (RECESS if 1 in gfaces else 0.0)
+        for (ta, tb, top, cop) in steps:
+            sh.append(fbox(F, ta, tb, c_lo, c_hi, zb + 1.0, zm))
+            sh.append(fbox(F, ta, tb, c_lo, c_hi, zm, top))
+            for sd in gfaces:                                 # the top band, flush with the old face (the cornice and curtains hang on it)
+                a_, b_ = sorted((sd * (h - RECESS), sd * h))
+                sh.append(fbox(F, ta, tb, a_, b_, min(zmod, top - 24.0), top))
+            if cop:
+                sh.append(fbox(F, ta, tb, -h - 12, h + 12, top, top + 24.0, WALL_RUIN))           # coping
+                if ring: sh.append(fbox(F, ta, tb, -h + 6, h - 6, top + 24.0, top + 64.0, ROOF, top=(0.0, h - 10.0)))   # gallery roof ridge
+        # body modules
+        def mod_spans(ta, tb):                                # W3 fix: a module under a deep notch stops 24 u under the notch's floor
+            out = []
+            for (sa, sb, top, cop) in steps:
+                a, b = max(ta, sa), min(tb, sb)
+                if b - a > 0.5: out.append((a, b, min(zmod, top - 24.0)))
+            return out
+        for sd in gfaces:
+            for (ta, tb, off) in mods[sd]:
+                if off <= -RECESS + 0.1: continue
+                a_, b_ = sorted((sd * (h - RECESS), sd * (h + off)))
+                for (ma, mb, z1) in mod_spans(ta, tb):
+                    sh.append(fbox(F, ma, mb, a_, b_, zb + 1.0, z1))
         zs = g_lo + H * 0.45                                                                # string course
         zs2 = zt - 24.0 - (96.0 if ring else 72.0)                                          # ov5 fix pass: a second, thinner course under the coping
         for sd in (-1, 1):
-            sh.append(fbox(F, t0, t1, sd * h, sd * (h + 8), zs, zs + 20.0, WALL_RUIN) if sd > 0 else fbox(F, t0, t1, -h - 8, -h, zs, zs + 20.0, WALL_RUIN))
+            if sd in gfaces and zs + 20.0 < min(zmod, min(st[2] for st in steps) - 24.0):
+                # the string course wraps every module 8 u proud of its face (none across a window)
+                for (ta, tb, off) in mods[sd]:
+                    if sd in win and ta >= win[sd] - 85.5 and tb <= win[sd] + 85.5: continue
+                    a_, b_ = sorted((sd * (h + off), sd * (h + off + 8.0)))
+                    sh.append(fbox(F, ta, tb, a_, b_, zs, zs + 20.0, WALL_RUIN))
+            elif sd not in gfaces:
+                sh.append(fbox(F, t0, t1, sd * h, sd * (h + 8), zs, zs + 20.0, WALL_RUIN) if sd > 0 else fbox(F, t0, t1, -h - 8, -h, zs, zs + 20.0, WALL_RUIN))
             if zs2 > zs + 80.0:
-                sh.append(fbox(F, t0, t1, sd * h, sd * (h + 6), zs2, zs2 + 14.0, WALL_RUIN) if sd > 0 else fbox(F, t0, t1, -h - 6, -h, zs2, zs2 + 14.0, WALL_RUIN))
-        # buttresses every 256 u, both faces, clear of the bay ends
-        nb = int((t1 - t0 - 96.0) // 256.0)
-        for j in range(nb + 1):
-            tc = t0 + 48.0 + (t1 - t0 - 96.0) * (j + 0.5) / (nb + 1)
-            for sd in (-1, 1):
-                s0, s1 = (h, h + 16.0) if sd > 0 else (-h - 16.0, -h)
-                sh.append(fbox(F, tc - 24.0, tc + 24.0, s0, s1, zb + 1.0, zt - 160.0))
+                for (ta, tb, top, cop) in steps:
+                    if zs2 + 14.0 > top - 2.0: continue
+                    sh.append(fbox(F, ta, tb, sd * h, sd * (h + 6), zs2, zs2 + 14.0, WALL_RUIN) if sd > 0 else fbox(F, ta, tb, -h - 6, -h, zs2, zs2 + 14.0, WALL_RUIN))
+        # buttresses on their lines, both faces (the ring's outer face too), clear of the bay ends
+        for sd in (-1, 1):
+            for tc in butt.get(sd, []):
+                s0, s1 = (h, h + BUTT) if sd > 0 else (-h - BUTT, -h)
+                # W1: 68 u wide (was 48): the pilaster_06 on every 2nd one is 61 u wide (x1.1) and open at the back
+                sh.append(fbox(F, tc - 34.0, tc + 34.0, s0, s1, zb + 1.0, zt - 160.0))
         sh = [face_mats(x, F, WALL_MOSS, outer) if x[2][0] in (WALL,) else x for x in sh]
         zt_, zb_, zm_ = zt, zb, zm
         def paint(p, zb_=zb_, zm_=zm_, zt_=zt_):
@@ -279,8 +499,47 @@ def wall_run(W, run, rng):
             return 0.0
         add_mesh(W, sh, paint=paint)
         reg_box(W, F, t0, t1, -h - 16, h + 16, zb, zt + 40.0, run['name'])
+        tops = [(ta, tb, top) for (ta, tb, top, cop) in steps]; cops = [(ta, tb) for (ta, tb, top, cop) in steps if cop]
+        GR[(run['name'], round(t0))] = dict(t0=t0, t1=t1, cap=cap, steps=steps, mods=mods, butt=butt, win=win,
+                                            top=lambda t, tops=tops, zt=zt: min([top for (ta, tb, top) in tops if ta - 0.5 <= t <= tb + 0.5] or [zt - 24.0]),
+                                            coping=lambda t, cops=cops: any(ta - 0.5 <= t <= tb + 0.5 for (ta, tb) in cops))
+        # W3 fix (review W3-R4): a few fallen stones along the foot of the other bays too (the reference: 2-26 % of the foot band), small
+        # rocks only (no piles: no new pockets against the plinth), sunk, skipped where anything is recorded
+        if cap != 'broken':
+            for sd in gfaces:
+                for kk in range(rx.randint(0, 3)):
+                    # (clear of the bay ends by 128: a stone between a gopura's corner quoin and the dressing beside it made a stuck
+                    # pocket north of the B court's north gate, check_play 1, fix pass 1)
+                    if t1 - t0 < 320.0: break
+                    tt = rx.uniform(t0 + 128.0, t1 - 128.0)
+                    key = (ROCKS[rx.randint(len(ROCKS))], 'loose_rock_11')[kk % 2]
+                    p = F.w(tt, sd * (h + BASE_OUT + 14.0 + rx.uniform(0, 40.0)))
+                    if put_ground(W, key, p[0], p[1], rx.uniform(0, 360), scale=rx.uniform(1.0, 1.4) if key != 'loose_rock_11' else rx.uniform(1.2, 1.6),
+                                  pitch=rx.uniform(-15, 15), roll=rx.uniform(-15, 15), fade=1500, skin='moss_wet' if key != 'loose_rock_11' else None,
+                                  sink=4.0) is not None: GR_STATS['foot'] += 1
+        # rubble skirt under a broken top: fallen courses, a pile and stones at the foot, on the faces players see
+        if cap == 'broken':
+            ta, tb = steps[1][0], steps[3][1]
+            for sd in gfaces:
+                for kk in range(rx.randint(3, 6)):
+                    tt = rx.uniform(ta - 30.0, tb + 30.0)
+                    key = ('collapsed_pile', 'rubble_loose', ROCKS[rx.randint(len(ROCKS))], ROCKS[rx.randint(len(ROCKS))], 'loose_rock_11')[kk % 5]
+                    p = F.w(tt, sd * (h + BASE_OUT + 18.0 + rx.uniform(0, 60.0)))
+                    if put_ground(W, key, p[0], p[1], rx.uniform(0, 360), scale=rx.uniform(0.9, 1.4) if key != 'loose_rock_11' else rx.uniform(1.6, 2.2),
+                                  pitch=rx.uniform(-12, 12), roll=rx.uniform(-12, 12), fade=1500 if key in ROCKS or key == 'loose_rock_11' else None,
+                                  skin='moss_wet' if key != 'loose_rock_11' else None, sink=4.0) is not None: GR_STATS['skirt'] += 1
     dress_run(W, run, F, l_, bays, rng)
     return bays
+
+
+def _top_at(g_, zt, ta, tb):
+    """W3: (coping all along ta..tb, the body's top there: zt - 24 where whole) for the grammar record g_ of a bay; (None, None) when
+    ta..tb straddles a step of a broken top or the coping's end"""
+    if g_ is None: return True, zt - 24.0
+    ts = np.linspace(ta, tb, 9)
+    tops = [g_['top'](t_) for t_ in ts]; cops = [g_['coping'](t_) for t_ in ts]
+    if max(tops) - min(tops) > 0.5 or len(set(cops)) > 1: return None, None
+    return cops[0], tops[0]
 
 
 def _near_gate(run, t, reach):
@@ -298,34 +557,48 @@ def dress_run(W, run, F, l_, bays, rng):
     near = 512.0 if ring else 768.0
     skin_face = 'blend_grey_moss_wet'
     for (t0, t1, zb, zt) in bays:
+        g_ = GR.get((run['name'], round(t0)))
+        cap = g_['cap'] if g_ else 'whole'
         for sd in faces:
             yaw_front = F.yaw_n(sd) - 90.0                  # +y-front models face out of this face
             # cornice (style_a, x1.25 tall) under the coping and a coping cap on top: 256-u modules near a gate (K3 default); ov5 fix pass
             # (review 5: long bare faces between the gates): the same moulding along the WHOLE coping elsewhere, as 512-u modules (style_a_256
             # stretched x2 along the run: a horizontal profile, the same triangles for twice the length; trims are not carvings, K3 allows them)
+            # W3: none on a bay whose top is broken (it would hang in front of the notch); no coping cap where the coping is gone
             if _near_gate(run, (t0 + t1) / 2, near): ml = 256.0; m = int((t1 - t0 - 16.0) // ml)
             else: m = 1 if t1 - t0 > 160.0 else 0; ml = min(512.0, t1 - t0 - 16.0)        # one module over the bay (bays are 410-510 u)
+            if cap == 'broken': m = 0
             for j in range(m):
                 tc = t0 + 8.0 + (t1 - t0 - 16.0 - ml * m) / 2 + ml / 2 + ml * j
                 p = F.w(tc, sd * h)
                 put(W, 'style_a_256', (p[0], p[1], zt - 24.0), yaw_front, scale=(ml / 256.0, 1.0, 1.25), ref=(0.5, 0.17, 1.0), fade=3000, skin=skin_face)
-                if not ring and sd == faces[0]:
+                if not ring and sd == faces[0] and cap == 'whole':
                     pc = F.w(tc, 0.0)
                     put(W, 'cap_256', (pc[0], pc[1], zt - 1.0), F.yaw_n(1) - 90.0, scale=(ml / 256.0, (T + 26.0) / 44.2, 1.5), ref=(0.5, 0.5, 0.0), fade=3000)
             # pilasters (wall_02_pilaster_06, stretched in z) on the buttress lines: every 2nd buttress (ov5 fix pass; was every 4th on the
-            # ring, every 3rd in the court; 369 triangles each)
-            nb = int((t1 - t0 - 96.0) // 256.0); every = 2
-            for j in range(nb + 1):
-                if (j + int(t0 // 256.0)) % every: continue
-                tc = t0 + 48.0 + (t1 - t0 - 96.0) * (j + 0.5) / (nb + 1)
-                p = F.w(tc, sd * (h + 16.0)); g = float(gline(F, tc - 28, tc + 28, sd * (h + 20.0)).min())
+            # ring, every 3rd in the court; 369 triangles each). W3: on the buttresses the grammar kept on this face (a window bay drops two)
+            caps = []
+            lines = g_['butt'].get(sd, []) if g_ else butt_lines(t0, t1)
+            for tc in lines:
+                j = int(round((tc - t0 - 48.0) / max(1.0, (t1 - t0 - 96.0)) * (int((t1 - t0 - 96.0) // 256.0) + 1) - 0.5))
+                if (j + int(t0 // 256.0)) % 2: continue
+                # W1: the back set 4 u into the buttress (its open back edges were seen along the wall) and a stone capital (world mesh)
+                # over buttress and pilaster, which closes the pilaster's open top seen from the wall walks above
+                p = F.w(tc, sd * (h + 12.0)); g = float(gline(F, tc - 28, tc + 28, sd * (h + 20.0)).min())
                 ztop = zt - 160.0; sz = (ztop - g + 6.0) / 133.8
-                if sz > 0.5: put(W, 'pilaster_06', (p[0], p[1], ztop), F.yaw_n(sd) + 90.0, scale=(1.1, 1.0, sz), ref=(0.5, 1.0, 1.0), fade=3000, skin=skin_face)
+                if sz > 0.5:
+                    put(W, 'pilaster_06', (p[0], p[1], ztop), F.yaw_n(sd) + 90.0, scale=(1.1, 1.0, sz), ref=(0.5, 1.0, 1.0), fade=3000, skin=skin_face)
+                    a_, b_ = sorted((sd * (h + 8.0), sd * (h + 34.0)))
+                    caps.append(fbox(F, tc - 37.0, tc + 37.0, a_, b_, ztop - 2.0, ztop + 12.0, WALL_RUIN))
+            add_mesh(W, caps)
         if not ring:
-            # false windows (set3_frame_angle_02), the Khmer balustered window, 3 a side: placed per bay so they stay on solid wall
+            # false windows (set3_frame_angle_02), the Khmer balustered window: W3: in the framed window bay the grammar left for it
+            # (piers either side, no buttress, no string course across it); the old draws are kept so the later dressing is unchanged
             for sd in faces:
                 if (t1 - t0) > 300.0 and rng.rand() < 0.75:
-                    tc = (t0 + t1) / 2 + rng.uniform(-40, 40); p = F.w(tc, sd * (h + 2.0)); g = float(gline(F, tc - 64, tc + 64, sd * h).max())
+                    rng.uniform(-40, 40)
+                if g_ and sd in g_['win']:
+                    tc = g_['win'][sd]; p = F.w(tc, sd * (h + 2.0)); g = float(gline(F, tc - 64, tc + 64, sd * h).max())
                     put(W, 'window', (p[0], p[1], g + 210.0), F.yaw_n(sd) - 90.0, scale=1.25, ref=(0.5, 0.5, 0.5), fade=3000)
     # Ta Prohm: banyan roots over the coping every ~1,500 u (ring) / ~900 (court), with root curtains and bundles on the faces
     step = 700.0 if ring else 450.0                         # ov5 fix pass: about every 2-3 bays (was 1,500 / 900)
@@ -334,18 +607,39 @@ def dress_run(W, run, F, l_, bays, rng):
         bay = next((b for b in bays if b[0] + 96 <= t <= b[1] - 96), None)
         if bay is None or _near_gate(run, t, 128.0): t += 200.0; continue
         zt = bay[3]; p = F.w(t, 0.0)
-        key = ['roots_m02', 'roots_m04', 'roots_l01'][rng.randint(3)]
-        sc = (2.2 if key == 'roots_l01' else 2.0) if ring else 1.6
-        put(W, key, (p[0], p[1], zt + (40.0 if ring else 4.0)), rng.uniform(0, 360), scale=sc, ref=(0.5, 0.5, 1.0))
-        for k in range(rng.randint(3, 6)):
-            tt = t + rng.uniform(-260, 260)
+        g_ = gr_of(run, t)
+        # overhaul 6 W1: the banyan root mats (medium_roots_02 / _04, large_roots_01, 200-320 u across at x1.6-2.2) lay over a 64-96 u
+        # wall, so most of each hung in the air and showed its open underside from the ground on both sides (48 of 48 seen so,
+        # tools/mv_open_edges.py place). Those mats are made to lie on a roof or the ground. The kit's closed root pieces carry the
+        # Ta Prohm look instead: more root curtains (roots_edge, made to hang over an edge) and a second bundle.
+        # W1 fix pass (review W1-F5): the shared rng makes exactly the draws the pre-W1 loop made (the mat's key and yaw are drawn and
+        # dropped), so every later piece of the run's dressing (collapse, crests, the foot's ferns, stones and rubble) is drawn as it
+        # was before W1; the added curtains and the second bundle draw from their own stream, seeded by the run and the stop.
+        rng.randint(3); rng.uniform(0, 360)                     # the dropped mat's key and yaw
+        rx = np.random.RandomState((zlib.crc32(run['name'].encode()) + int(t) * 7919) % (2 ** 31))
+        n_old = rng.randint(3, 6)
+        for k in range(n_old + rx.randint(2, 4)):
+            r_ = rng if k < n_old else rx
+            tt = t + r_.uniform(-260, 260)
             if not (bay[0] + 40 <= tt <= bay[1] - 40): continue
-            sd = 1 if (ring or rng.rand() < 0.5) else -1; pe = F.w(tt, sd * (h + 12.0))
-            ek = ROOT_EDGES[rng.randint(len(ROOT_EDGES))]
-            put(W, ek, (pe[0], pe[1], zt - 4.0), F.yaw_n(sd) - 90.0, scale=rng.uniform(1.6, 2.6), ref=(0.5, 0.0, 1.0))
+            sd = 1 if (ring or r_.rand() < 0.5) else -1
+            ek = ROOT_EDGES[r_.randint(len(ROOT_EDGES))]; sc_ = r_.uniform(1.6, 2.6)
+            # W3: hung from the coping's edge where the coping is, else from the top band's face; never across a step of a broken top
+            cop, ztl = _top_at(g_, zt, tt - 60.0, tt + 60.0)
+            if cop is None: continue
+            pe = F.w(tt, sd * (h + (12.0 if cop else 1.0)))
+            put(W, ek, (pe[0], pe[1], ztl + (24.0 if cop else 0.0) - 4.0), F.yaw_n(sd) - 90.0, scale=sc_, ref=(0.5, 0.0, 1.0))
         sd = 1 if ring else (1 if rng.rand() < 0.5 else -1)
-        pb = F.w(t + rng.uniform(-120, 120), sd * (h + 30.0))
-        put(W, 'roots_bundle_0%d' % (1 + rng.randint(2)), (pb[0], pb[1], zt - 30.0), rng.uniform(0, 360), scale=rng.uniform(2.0, 3.0), ref=(0.5, 0.5, 1.0))
+        tb_ = t + rng.uniform(-120, 120); kb = 'roots_bundle_0%d' % (1 + rng.randint(2)); yb = rng.uniform(0, 360); sb = rng.uniform(2.0, 3.0)
+        cop, ztl = _top_at(g_, zt, tb_ - 50.0, tb_ + 50.0)
+        if cop is not None:
+            pb = F.w(tb_, sd * (h + (30.0 if cop else 20.0)))
+            put(W, kb, (pb[0], pb[1], ztl + (24.0 if cop else 0.0) - 30.0), yb, scale=sb, ref=(0.5, 0.5, 1.0))
+        tb_ = t + rx.uniform(-200, 200); kb = 'roots_bundle_0%d' % (1 + rx.randint(2)); yb = rx.uniform(0, 360); sb = rx.uniform(1.6, 2.4)
+        cop, ztl = _top_at(g_, zt, tb_ - 50.0, tb_ + 50.0)
+        if cop is not None:
+            pb = F.w(tb_, sd * (h + (30.0 if cop else 20.0)))
+            put(W, kb, (pb[0], pb[1], ztl + (24.0 if cop else 0.0) - 30.0), yb, scale=sb, ref=(0.5, 0.5, 1.0))
         t += step * rng.uniform(0.8, 1.2)
     # ov5 fix pass (review 5): collapse at the court's bay tops: a collapsed_edge (5 k tris) broken over the coping on about a third of the
     # bays, clear of the gates; the ring keeps its gallery ridge whole (its broken crests are the eroded pieces below)
@@ -355,14 +649,18 @@ def dress_run(W, run, F, l_, bays, rng):
             tc = rng.uniform(t0 + 100.0, t1 - 100.0)
             if _near_gate(run, tc, 200.0): continue
             pc = F.w(tc, 0.0)
-            put(W, 'collapsed_edge', (pc[0], pc[1], zt - 6.0), F.yaw_n(1) - 90.0 + (180.0 if rng.rand() < 0.5 else 0.0), scale=(1.4, (T + 30.0) / 135.0, 0.9),
+            g_ = gr_of(run, tc)
+            ztl = min(g_['top'](t_) for t_ in np.linspace(tc - 50.0, tc + 50.0, 11)) + 24.0 if g_ else zt   # W3: on the lowest top under it
+            put(W, 'collapsed_edge', (pc[0], pc[1], ztl - 6.0), F.yaw_n(1) - 90.0 + (180.0 if rng.rand() < 0.5 else 0.0), scale=(1.4, (T + 30.0) / 135.0, 0.9),
                 ref=(0.5, 0.5, 0.0), fade=3000, skin='blend_grey_moss_wet')
     # the eroded crest (64x256_erroded, 18 k tris, 1 LOD: OVERHAUL_5_STOCK 3.1 caps it at 6): on two ring sides, one stretch each
     if ring and run['name'] in ('ring_1', 'ring_4'):
         cand = [b for b in bays if b[1] - b[0] > 300 and not _near_gate(run, (b[0] + b[1]) / 2, 600.0)]
         for b in cand[len(cand) // 3: len(cand) // 3 + 1] + cand[2 * len(cand) // 3: 2 * len(cand) // 3 + 1]:
             p = F.w((b[0] + b[1]) / 2, 0.0)
-            put(W, 'crest_eroded', (p[0], p[1], b[3] + 30.0), F.yaw_u(), scale=(1.0, (T - 8.0) / 67.9, 1.0), ref=(0.5, 0.5, 0.0), skin='moss_wet')
+            # overhaul 6 W1: sat 30 u up on the gallery ridge with its open underside in the air (seen from the ground below); now its
+            # foot is 1 u into the coping (88 u wide over the 84-u ridge base: the ridge stays inside it)
+            put(W, 'crest_eroded', (p[0], p[1], b[3] - 1.0), F.yaw_u(), scale=(1.0, (T - 8.0) / 67.9, 1.0), ref=(0.5, 0.5, 0.0), skin='moss_wet')
     # the foot: fern edge clusters every ~140 u, fallen stones every ~520 u, a rubble pile now and then (inner faces; both in the court)
     for sd in faces:
         t = rng.uniform(20, 140)
@@ -382,6 +680,42 @@ def dress_run(W, run, F, l_, bays, rng):
                     p = F.w(t + rng.uniform(-90, 90), sd * (h + 72.0))
                     put_ground(W, 'collapsed_pile', p[0], p[1], F.yaw_u() + rng.uniform(-20, 20), scale=rng.uniform(0.8, 1.0), skin='moss_wet', sink=4.0)
             t += rng.uniform(420, 640)
+
+
+# ---------------------------------------------------------------- W3: the doorframe's back plate
+# aztec_decotrim_facade_a_doorframe_01 (257 x 65 x 313, a corbel arch frame) is a facade piece: its arch spandrels are open at the back.
+# Set on a gopura face, the arch reaches 20 u (y scale) into the passage (its jamb plinths 54.5, inside the piers), and from inside the
+# passage, where the ceiling stands higher than the corbel's springing, the open spandrels show (check_world 11: 11 frames, from the
+# passages). The plate closes them: stone courses 6 u thick right behind the arch's back plane, from 6 u inside the frame's opening edge
+# (they overlap the arch stones, so no gap shows at an angle) out to the passage's sides, 8-u bands from where the opening gets narrower
+# than the passage up to its ceiling (a corbelled vault seen from inside); and a sill block behind the threshold stones (their top is
+# 16.8 u under the frame's foot: never a step). Opening half width over the frame's height (model u, measured from its silhouette,
+# out/ov6/w3):
+DOOR_OPEN = [(136.0, 86.0), (144.0, 84.0), (164.0, 82.0), (176.0, 80.0), (184.0, 78.0), (192.0, 76.0), (200.0, 72.0), (208.0, 70.0),
+             (212.0, 68.0), (216.0, 66.0), (220.0, 64.0), (224.0, 60.0), (228.0, 58.0), (232.0, 56.0), (236.0, 54.0), (240.0, 50.0),
+             (244.0, 46.0), (248.0, 42.0), (252.0, 38.0), (256.0, 36.0), (260.0, 32.0), (264.0, 26.0), (268.0, 0.0)]
+DOOR_BACK = 20.5            # the arch's back plane (model y -19.9 .. 10.0 over z 150; the threshold stones -18.1 .. -1.4, top z -16.8)
+DOOR_SILL = (-18.1, -26.0, -16.8)
+
+
+def door_open(z):
+    """the doorframe's opening half width at model height z (88 under the springing)"""
+    if z < DOOR_OPEN[0][0]: return 88.0
+    zs = [a for a, b in DOOR_OPEN]; ws = [b for a, b in DOOR_OPEN]
+    return float(np.interp(z, zs, ws))
+
+
+def door_plate(sxy, sz, hw, ceil):
+    """-> [(w_in, w_out, z0, z1)] bands (relative to the frame's foot) filling the passage (half width hw) round the frame's opening up to
+    the passage ceiling `ceil` (relative), for a frame at scale (sxy, sz)"""
+    out = []; z = 0.0
+    while z < ceil - 0.5:
+        z1 = min(ceil, z + 8.0)
+        w = door_open(z1 / sz) * sxy                          # the narrower top of the band, less 6 u: the plate overlaps the arch stones
+        m = 6.0 * sxy if z1 / sz > 140.0 else 0.0                # (over the springing only: the jambs stay clear)
+        if w - m < hw - 0.5: out.append((max(0.0, w - m), hw, z, z1))
+        z = z1
+    return out
 
 
 # ---------------------------------------------------------------- gopuras
@@ -432,6 +766,29 @@ def gopura(W, run, name, tg, kind, rng):
     z3 = z2 + 128.0
     sh.append(fbox(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3, z3 + 96.0))
     sh.append(fbox(F, tg - HL * 0.48, tg + HL * 0.48, -D * 0.55, D * 0.55, z3 + 96.0, z3 + 150.0, ROOF, top=(HL * 0.30, D * 0.40)))
+    # W3 fix (review W3-R3: the eye-height views along the bridge are mostly gopura and water-gate bodies, which stayed flat boxes): the
+    # body's upper face, over the passage ornament and under the crown band, takes blind panels in the grammar's rhythm (proud-only,
+    # like temple D's faces): a sill course and a head course (+12), stiles 20 u wide (+10) every ~116 u, every 2nd field a raised
+    # panel (+6) inside its frame. Clear of the quoins (48 u from each corner), the doorframe (its corbel reaches 330 u over its foot),
+    # the minor face's lintel stone and the water gate's frieze; the crown band hangs over it at ztop - 26.
+    for sd in ([1] if ring else [1, -1]):
+        full_ = ring or sd < 0
+        if kind == 'water': z0u = zl + 44.0
+        elif kind in ('land', 'blind') and full_: z0u = g_pass + 350.0
+        else: z0u = zl + 52.0
+        z1u = ztop - 44.0
+        if z1u - z0u < 96.0: continue
+        ta, tb = tg - HL + 48.0, tg + HL - 48.0; lp = tb - ta; k = max(2, int(round(lp / MODULE)))
+        def pb(t0_, t1_, off, z0_, z1_, mat=WALL):
+            a_, b_ = sorted((sd * (D - 1.0), sd * (D + off))); return fbox(F, t0_, t1_, a_, b_, z0_, z1_, mat)
+        sh.append(pb(ta - 8.0, tb + 8.0, 12.0, z0u - 14.0, z0u, WALL_RUIN))
+        sh.append(pb(ta - 8.0, tb + 8.0, 12.0, z1u, z1u + 14.0, WALL_RUIN))
+        for j in range(k + 1):
+            c = ta + lp * j / k
+            sh.append(pb(c - 10.0, c + 10.0, 10.0, z0u, z1u))
+            if j < k and j % 2 == 1:
+                sh.append(pb(c + 26.0, ta + lp * (j + 1) / k - 26.0, 6.0, z0u + 24.0, z1u - 24.0))
+        STATS['gopura_panels'] = STATS.get('gopura_panels', 0) + 1
     sh = [face_mats(x, F, WALL, WALL) if x[2][0] == WALL else x for x in sh]
     add_mesh(W, sh, paint=lambda p, zb=zb: 1.0 if p[2] <= zb + 2.0 else 0.0)
     reg_box(W, F, tg - HL - 16, tg + HL + 16, -D - 16, D + 16, zb, z3 + 150.0, name)
@@ -449,7 +806,30 @@ def gopura(W, run, name, tg, kind, rng):
         yf = F.yaw_n(sd) - 90.0
         pc = F.w(tg, sd * D)
         if kind in ('land', 'blind') and full:
-            put(W, 'doorframe', (pc[0], pc[1], g_pass), yf, scale=1.15, ref=(0.5, 54.5 / 64.8, 0.0), fade=fo)
+            # W3: the frame's foot no higher than the lowest ground along the face's opening + its threshold stones' depth (16.8 x 1.15):
+            # on a sloping passage floor the stones stood out of the ground, open at the back (check_world 11)
+            # (overhaul 6 integration, check_world 11: the B court west gate's threshold stones showed their backs, 532 px at 1080p from
+            # the court: the passage floor dips behind the face) the lowest ground across the stones' whole depth and the sill block
+            # behind them (face - 4 .. face - 30), not along the face line only; and 14 u under it (was 6: the terrain MESH under the
+            # passage lies up to ~8 u under the analytic ground it was sampled from, so the stones' open backs still showed, 717 px)
+            zf_ = g_pass if kind == 'blind' else min(g_pass, min(float(gline(F, tg - hw, tg + hw, sd * (D - s_), 8.0).min()) for s_ in (4.0, 16.0, 30.0)) + DOOR_SILL[2] * -1.15 - 14.0)
+            put(W, 'doorframe', (pc[0], pc[1], zf_), yf, scale=1.15, ref=(0.5, 54.5 / 64.8, 0.0), fade=fo)
+            if kind == 'land':                                 # W3: close the frame's open spandrels seen from the passage
+                ub = D - DOOR_BACK * 1.15
+                pl = []
+                for (w_in, w_out, z0, z1) in door_plate(1.15, 1.15, hw, zl - zf_):
+                    for side in (-1, 1):
+                        a_, b_ = sorted((tg + side * w_in, tg + side * w_out)); c_, d_ = sorted((sd * (ub - 6.0), sd * ub))
+                        pl.append(fbox(F, a_, b_, c_, d_, zf_ + z0, zf_ + z1))
+                # (overhaul 6 final fix, check_world 11: the B court west gate still showed a 2-3 px strip of the threshold stones' backs
+                # from inside the court, through the gap between the stones' uneven backs and a block that only touched their deepest
+                # one) the block starts 4 u inside the stones and stands 4 u over them
+                a_, b_ = sorted((sd * (D + DOOR_SILL[0] * 1.15 + 4.0), sd * (D + DOOR_SILL[0] * 1.15 - 6.0)))
+                # W3 fix (W3-R5): the sill block runs under the jambs' feet too (+-128 x 1.15, was +-88): the B court west gate showed the
+                # left jamb foot's back over the dipping terrain mesh
+                pl.append(fbox(F, tg - 128.0 * 1.15, tg + 128.0 * 1.15, a_, b_, zf_ + DOOR_SILL[1] * 1.15 - 12.0, zf_ + DOOR_SILL[2] * 1.15 + 4.0, WALL_RUIN))
+                add_mesh(W, [face_mats(x, F, WALL, WALL) for x in pl])
+                STATS['door_plates'] = STATS.get('door_plates', 0) + 1
             pcr = F.w(tg, sd * D)
             put(W, 'crown_02', (pcr[0], pcr[1], ztop - 26.0), yf, scale=(1.6 if ring else 1.4, 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo)
             if kind == 'blind':                                # the false door: relief tiles in the sealed doorway, 3 x 3
@@ -472,7 +852,12 @@ def gopura(W, run, name, tg, kind, rng):
                 pp = F.w(tg + side * (hw + 24.0 + 46.0), sd * D)
                 put(W, 'panel', (pp[0], pp[1], g_pass + 96.0), yf, ref=(0.5, 0.75, 0.0))
         else:                                                  # water gate: a crown band over the arch
-            put(W, 'crown_02', (pc[0], pc[1], zl + 6.0), yf, scale=(min(2.2, (2 * hw) / 261.0), 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo)
+            sx_ = min(2.2, (2 * hw) / 261.0)
+            put(W, 'crown_02', (pc[0], pc[1], zl + 6.0), yf, scale=(sx_, 1.0, 1.0), ref=(0.5, 68.6 / 82.4, 0.0), fade=fo)
+            # W3 (check_world 12: the frieze hung on the face over the arch with nothing under or over it, 50-57 % supported): a hood
+            # course (world mesh) under it, 16 u proud (the frieze's carved band is 13.8), 10 u high, 8 u longer each end
+            a_, b_ = sorted((sd * (D - 1.0), sd * (D + 16.0)))
+            add_mesh(W, [fbox(F, tg - 130.5 * sx_ - 8.0, tg + 130.5 * sx_ + 8.0, a_, b_, zl - 4.0, zl + 6.0, WALL_RUIN)])
         # ridge trims on the second storey's edge (the only stone set with 2 LODs)
         p2 = F.w(tg, sd * D * 0.78)
         put(W, 'roof_trim', (p2[0], p2[1], z2 + 112.0), F.yaw_n(sd), scale=(1.0, min(1.6, 2 * HL * 0.72 / 257.0), 1.0), ref=(0.0, 0.5, 1.0))
@@ -481,7 +866,7 @@ def gopura(W, run, name, tg, kind, rng):
         for cs in (-1, 1):
             if ring and cs < 0: continue                       # the ring's outer corners: helicopters only
             pq = F.w(tg + ct * HL, cs * D); gq = float(ground(pq[0], pq[1])[0])
-            put(W, 'quoin_02', (pq[0], pq[1], gq - 4.0), F.yaw_u(), scale=(1.4, 1.4, max(1.0, (ztop - gq) / 178.0)), ref=(0.5, 0.5, 0.0))
+            quoin(W, 'quoin_02', pq, gq - 12.0, F.u * ct, F.n * cs, 1.4, max(1.0, (ztop - gq + 8.0) / 178.0))
     pt = F.w(tg, 0.0)
     put(W, 'comb_01', (pt[0], pt[1], z3 + 96.0), F.yaw_n(1) - 90.0, scale=1.4 if ring else 1.2, ref=(0.5, 0.5, 0.0), fade=fo)
     return dict(name=name, t=tg, zl=zl, ztop=ztop, kind=kind)
@@ -499,7 +884,7 @@ def breach(W, run, name, t0, t1, rng):
         a_, b_ = sorted((te, te + side * 48.0)); sh.append(fbox(F, a_, b_, -h, h, zb, g + H * 0.55, WALL_RUIN))
         a_, b_ = sorted((te + side * 48.0, te + side * 84.0)); sh.append(fbox(F, a_, b_, -h + 4, h - 4, zb, g + 128.0, WALL_RUIN_MOSS))
         pj = F.w(te + side * 16.0, 0.0)
-        put(W, 'rubble_corner_01' if side > 0 else 'rubble_corner_02', (pj[0], pj[1], g - 6.0), F.yaw_u() + (0 if side > 0 else 180.0),
+        put(W, 'rubble_corner_01' if side > 0 else 'rubble_corner_02', (pj[0], pj[1], g - 10.0), F.yaw_u() + (0 if side > 0 else 180.0),
             scale=(1.0, T / 100.0 + 0.2, (H * 0.55 + 20.0) / 263.0), ref=(0.5, 0.5, 0.0), solid='6', skin='moss_wet')
         a_, b_ = sorted((te - side * 100.0, te + side * 96.0))
         add_clip(W, fbox(F, a_, b_, -h - 56.0, h + 56.0, g + 100.0, g + H + 80.0, TER.CLIP))
@@ -539,8 +924,9 @@ def corner_tower(W, p, u, H, T, name, rng, inside=None):
         for cs in (-1, 1):
             pq = F.w(ct * hs, cs * hs)
             if inside is not None and not inside(pq): continue
-            gq = float(ground(pq[0], pq[1])[0])
-            put(W, 'quoin_03', (pq[0], pq[1], gq - 4.0), F.yaw_u(), scale=(1.5, 1.5, max(1.0, (zt - gq) / 177.0)), ref=(0.5, 0.5, 0.0))
+            # W3: its foot under the lowest ground of its footprint (check_world 12: 79 % on a slope at the ground of the corner alone)
+            gq = float(min(ground(*F.w(ct * (hs + a_), cs * (hs + b_)))[0] for a_ in (0.0, 30.0) for b_ in (0.0, 30.0)))
+            quoin(W, 'quoin_03', pq, gq - 12.0, F.u * ct, F.n * cs, 1.5, max(1.0, (zt - gq + 8.0) / 177.0))     # (W3: 12 u into the ground: the terrain mesh lies up to 8 u under the analytic ground)
     put(W, 'comb_01', (p[0], p[1], zt + 120.0), F.yaw_u(), scale=1.1, ref=(0.5, 0.5, 0.0), fade=4000 if name.startswith('ring') else None)     # ov5 fix pass
 
 
@@ -602,6 +988,28 @@ def causeway(W, rng):
             ph = F.w(th, s)
             zh = hd(th - nhi, th + nhi) - 1.0 if face else hd(th - nhi, th + nhi) - 1.0
             put(W, 'naga_head', (ph[0], ph[1], zh), F.yaw_u() + face, scale=NS, ref=(rx, 0.5, 0.0), skin='grey_wet')
+            # overhaul 6 W1: corner_face_02 is a facade piece, open at its back (-x), and both heads turn that back toward the deck
+            # between them, so a player on the causeway looked into the hood. A stone newel (world mesh) closes it: 26 u deep behind
+            # the hood's back plane, 6 u into it, 3.5 u wider than the hood (+-37.5 u) on the deck side and flush with the deck edge
+            # outside (W1 fix pass: the first, plain 82-u block hung 3 u past the edge and read as a slab). Now dressed like the
+            # gopura piers: a moss-stained plinth course with a chamfered top, the shaft, a projecting cap course and a low pyramidal
+            # coping, and a carved 64x64 relief tile (0.42) on the shaft's inner face, toward the causeway; the rail end runs into it.
+            tb_ = th + nlo if face == 0.0 else th - nlo                                       # the hood's back plane along t
+            dk = 1.0 if face == 180.0 else -1.0                                               # +t or -t: from the hood toward the deck
+            t0n, t1n = (tb_ - 26.0, tb_ + 6.0) if face == 0.0 else (tb_ - 6.0, tb_ + 26.0)
+            s_in, s_out = s - sd * 41.0, sd * (hw - 1.0)                                      # inner face; the outer face flush with the deck
+            zt = zh + (KIT['naga_head'][2][2] - KIT['naga_head'][1][2]) * NS + 2.0
+            def nb(ext_t, ext_s, z0, z1, mat, top=None):                                       # a course grown ext_t toward the deck, ext_s inward
+                a0, a1 = (t0n, t1n + ext_t) if dk > 0 else (t0n - ext_t, t1n)                 # (and 0.5 u outward: no coplanar face with the shaft)
+                b0, b1 = sorted((s_in - sd * ext_s, s_out + sd * (0.5 if ext_s else 0.0)))
+                return fbox(F, a0, a1, b0, b1, z0, z1, mat, top=top)
+            add_mesh(W, [nb(0.0, 0.0, zh - 6.0, zt - 5.0, WALL),                                 # shaft
+                         nb(3.0, 3.0, zh - 6.0, zh + 5.0, WALL_RUIN_MOSS, top=(1.5, 1.5)),       # plinth course, chamfered
+                         nb(2.0, 2.0, zt - 5.0, zt, WALL_RUIN),                                  # cap course
+                         nb(0.0, 0.0, zt, zt + 5.0, WALL_RUIN, top=(9.0, 9.0))])                 # pyramidal coping
+            tm = (t0n + t1n) / 2.0; pt_ = F.w(tm, s_in)
+            put(W, TILES[(sd + 1 + (1 if face else 0)) % len(TILES)], (pt_[0], pt_[1], (zh + 5.0 + zt - 5.0) / 2.0), F.yaw_n(-sd) + 180.0,
+                scale=0.42, ref=(1.0, 0.5, 0.5), fade=3000, skin='grey_wet')
     W.sites.setdefault('causeway', []).append(dict(a=[x0, y0], b=[x1, y1], z=zdeck, hw=hw))
 
 

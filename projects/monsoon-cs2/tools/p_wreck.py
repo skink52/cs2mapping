@@ -46,19 +46,29 @@ def c123_fuselage(lod=0, seed=131, L=700.0):
         up = 22.0 * (max(0.0, (-150 - x) / 200.0)) ** 1.5              # the rear fuselage sweeps up
         return MG.rrect_section(hw - inset, zlo + up + inset * 0.7, zhi - inset, 3.2, n=24, flat_bottom=0.45)
     outer = MG.loft([(x, sec(x)) for x in xs], 'camo', geo.frame(seed=seed, burnt=1.0, burnt_x=340.0, burnt_w=230.0, panel_u=40.0, panel_v=40.0), n=24, cap_front=False, cap_back=False, seam_split=4)
-    inner = MG.loft([(x, sec(x, 3.0)) for x in xs], 'interior', geo.frame(seed=seed + 1, burnt=1.0, burnt_x=340.0, burnt_w=200.0), n=24, cap_front=False, cap_back=False, seam_split=4)
-    inner.F = inner.F[:, ::-1]
     holes = lambda c: ((c[:, 1] > hw * 0.55) & (c[:, 0] > -232) & (c[:, 0] < -158) & (c[:, 2] > zf + 6) & (c[:, 2] < 104)) | \
                       ((c[:, 2] > 112) & (c[:, 0] > 262) & (c[:, 1] < 24)) | ((c[:, 0] > 310) & (c[:, 1] < -40) & (c[:, 2] > 60))
     m = geo.Mesh()
-    for sk in (outer, inner):
-        MG.remove_faces(sk, holes)
-        V = sk.V                                                      # ragged torn ends, light crumpling everywhere
-        n1 = np.abs(fbm(V[:, 1] * 0.07, V[:, 2] * 0.07, 3.0, 3, seed=seed))
-        V[:, 0] -= np.where(V[:, 0] > 349, n1 * 46, 0.0); V[:, 0] += np.where(V[:, 0] < -349, n1 * 34, 0.0)
-        cr = fbm(V[:, 0] * 0.012, V[:, 1] * 0.02, V[:, 2] * 0.02, 3, seed=seed + 2)
-        V[:, 1] += cr * 3.0 * np.sign(V[:, 1]); V[:, 2] += cr * 3.5 * (V[:, 2] > 60)
-        sk.V = V; sk.recompute_normals(angle=48); m.add(sk)
+    # overhaul 6 W1 fix pass (open faces, check_world 11: 4084 px at 1080p): the outer skin and a separate inner loft 3 u in were two
+    # single-sided shells, so the torn ends, the door and the roof tears showed the gap between them (see-through from outside, at an
+    # angle). Now the crumpled outer skin is solidified: one 4.5-u-thick wall with a rim along every torn edge; the inner skin takes the
+    # interior material and part (the old inner loft's look), the rims stay camo (torn metal). 4.5 u, not the old loft's 3, for the
+    # fitted hulls (in memory, hull_fit fit + measure, out/ov6/w1f/c123_fit.py): 3 u gave 9016 cc of invisible wall (worst 14.0 u,
+    # over KNOWN_RESIDUAL 12), 2 u 21704 cc, 4.5 u 1936 cc (11.7 u); the old two-loft hull measured 3360 cc (11.7 u).
+    sk = outer
+    MG.remove_faces(sk, holes)
+    V = sk.V                                                          # ragged torn ends, light crumpling everywhere
+    n1 = np.abs(fbm(V[:, 1] * 0.07, V[:, 2] * 0.07, 3.0, 3, seed=seed))
+    V[:, 0] -= np.where(V[:, 0] > 349, n1 * 46, 0.0); V[:, 0] += np.where(V[:, 0] < -349, n1 * 34, 0.0)
+    cr = fbm(V[:, 0] * 0.012, V[:, 1] * 0.02, V[:, 2] * 0.02, 3, seed=seed + 2)
+    V[:, 1] += cr * 3.0 * np.sign(V[:, 1]); V[:, 2] += cr * 3.5 * (V[:, 2] > 60)
+    sk.V = V; sk.recompute_normals(angle=48)
+    nf = len(sk.F); nc = len(sk.charts); npart = len(sk.parts)
+    sol = MG.solidify(sk, 4.5)
+    ipart = geo.frame(seed=seed + 1, burnt=1.0, burnt_x=340.0, burnt_w=200.0)
+    sol.charts += [dict(c, mat='interior') for c in sk.charts]; sol.parts.append(dict(ipart, R=ipart['R'].copy(), o=ipart['o'].copy()))
+    sol.FC[nf:2 * nf] += nc; sol.FP[nf:2 * nf] = npart
+    m.add(sol)
     ip = geo.frame(seed=seed + 3, panel_u=44.0, panel_v=44.0)
     m.add(MG.box(-340, -64, zf - 4, 340, 64, zf, 'floor', ip, r=0.4))
     for x in np.arange(-325, 341, 47.5):                               # frames
@@ -357,7 +367,9 @@ def cargo_pallet(lod=0, seed=137):
         z = 8.4 if i < 2 else 30.6
         m.add(p_jungle.crate(48, 28, 22, seed=seed + 5 + i).transform(geo.rot('z', a), (x, y, z)))
         tops.append((x - 24, y - 14, x + 24, y + 14, z + 22))
-    m.add(p_jungle.crate(48, 28, 22, seed=seed + 9).transform(geo.rot('z', 91), (-28, 32, 8.4))); tops.append((-42, 20, -14, 44, 30.4))
+    # (overhaul 6 final fix) this crate stood across the y-6 crate (turned 91 deg, y 8..56: their faces z-fought, check_world 15): now a
+    # narrower crate along the row at y 33 (21..45)
+    m.add(p_jungle.crate(48, 24, 22, seed=seed + 9).transform(geo.rot('z', 2), (-26, 33, 8.4))); tops.append((-50, 21, -2, 45, 30.4))
     for ix in range(2):
         for iy in range(3):
             for iz in range(3 - (ix + iy) % 2):
@@ -371,11 +383,11 @@ def cargo_pallet(lod=0, seed=137):
     for c in net.charts: c['atlas'] = 'cut'
     m.add(net)
     for x in (-30, 26):                                                # webbing straps over the load
-        m.add(MG.box(x - 2.2, -45, 8.4, x + 2.2, -44, 52, 'webbing', p, r=0.2)); m.add(MG.box(x - 2.2, 44, 8.4, x + 2.2, 45, 46, 'webbing', p, r=0.2))
+        m.add(MG.box(x - 2.2, -45, 8.4, x + 2.2, -44, 52, 'webbing', p, r=0.2)); m.add(MG.box(x - 2.2, 45.6, 8.4, x + 2.2, 46.6, 46, 'webbing', p, r=0.2))   # (final fix: off the y-33 crate's face)
     m.add(geo.tube([(-4, -6, 55), (4, 2, 60), (10, -4, 56), (2, -10, 55), (-4, -6, 55)], 1.4, sides=6, mat='webbing', part=p))    # riser bundle on top
     ST = MG.text_img(['CTG 7.62MM', 'LINKED  LOT 4'], 256, 64, color=(0.08, 0.08, 0.07), fonts=MG.STENCIL, size=20)
     R2 = geo.rot('z', 2)
-    m.add(geo.decal('st', R2 @ np.array([-16.0, -14.7, 4.0]) + np.array([-26, -24, 8.4]), R2 @ np.array([1.0, 0, 0]), (0, 0, 1), (32, 9), lift=0.12))
+    m.add(geo.decal('st', R2 @ np.array([-16.0, -14.7, 4.0]) + np.array([-26, -24, 8.4]), R2 @ np.array([1.0, 0, 0]), (0, 0, 1), (32, 9), lift=0.8))     # overhaul 6 final fix: 252 u2 z-fight
     return m, [MG.pts_box(-54, -44, 0, 54, 44, 8.4), MG.pts_box(-52, -40, 8.4, 44, 46, 46)], dict(st=ST)
 
 

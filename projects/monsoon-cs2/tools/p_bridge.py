@@ -50,7 +50,10 @@ def truss_span(lod=0, seed=121, L=600.0, W=160.0, Ht=150.0):
         for x in (xt[0], xt[-1]):
             m.add(beam((x, s * ty, Ht - 34), (x, s * (ty - 34), Ht), 4, 4, 'truss', seed + 110))
     for j, x in enumerate(xb):
-        m.add(beam((x, -ty - 4, -14), (x, ty + 4, -14), 9, 16, 'truss', seed + 120 + j, **pk))                                                  # floor beams
+        # (overhaul 6 final fix) the end beams 5 u in from the span's ends: two spans meeting at the B bridge's joint had their end beams
+        # in the same place (5,662 u2 of coplanar faces, check_world 15, once the check read our models the right way round)
+        xe = x + (5.0 if j == 0 else -5.0 if j == len(xb) - 1 else 0.0)
+        m.add(beam((xe, -ty - 4, -14), (xe, ty + 4, -14), 9, 16, 'truss', seed + 120 + j, **pk))                                                  # floor beams
     for k, y in enumerate(np.linspace(-60, 60, 5)):
         m.add(beam((-L / 2, y, -9), (L / 2, y, -9), 6, 10, 'truss', seed + 130 + k))                                                            # stringers
     rng = np.random.RandomState(seed)
@@ -99,15 +102,17 @@ def checkpoint(lod=0, seed=123):
         w, hs = MG.slab_wall(a, b, 3, 88, 2.6, 'plank', geo.frame(seed=seed + 3 + len(H), tone=0.5), openings=op, r=0.4)
         m.add(w); H += hs
     for (x, y) in ((-36, 86), (36, 86), (-36, 150), (36, 150)):
-        m.add(MG.box(x - 2.5, y - 2.5, 0, x + 2.5, y + 2.5, 98 if y < 100 else 86, 'wood', p, r=0.5))
-    m.add(MG.box(-36, 84, 40, 36, 92, 42.5, 'wood', p, r=0.4))                                      # counter shelf at the front opening
+        m.add(MG.box(x - 2.6, y - 2.6, 0, x + 2.6, y + 2.6, 98 if y < 100 else 86, 'wood', p, r=0.5))     # (final fix: 2.6, its faces 0.6 u past the floor's edge, was 0.5: z-fight)
+    m.add(MG.box(-36, 84, 40, 36, 92, 43.0, 'wood', p, r=0.4))                                      # counter shelf at the front opening (final fix: top 43, 1 u over the opening's sill at 42: was 0.5, z-fight)
     roof = MG.plate((-46, 76, 100), (92, 0, 0), (0, 84, -15), 'tin', geo.frame(R=geo.rot('z', 90), seed=seed + 20), thick=1.2); m.add(roof)
     H.append(np.array([[-46, 76, 98], [46, 76, 98], [-46, 160, 83], [46, 160, 83], [-46, 76, 102], [46, 76, 102], [-46, 160, 87], [46, 160, 87]], float))
-    m.add(MG.box(-30, 84.6, 78, 30, 86.2, 97, 'paint_white', p, r=0.3))
+    # (overhaul 6 final fix) the sign board stood IN the front wall (its face 0.1 u from the wall's at y 84.5: z-fight, check_world 15):
+    # it hangs in front of the wall now, the decal 0.8 u in front of it
+    m.add(MG.box(-30, 82.6, 78, 30, 84.2, 97, 'paint_white', p, r=0.3))
     SIGN = MG.text_img(['CHECKPOINT 4', 'TRAM KIEM SOAT'], 512, 160, color=(0.10, 0.10, 0.10), fonts=MG.STENCIL)
-    m.add(geo.decal('sign', (-28, 84.4, 79.5), (1, 0, 0), (0, 0, 1), (56, 16), lift=0.1))
+    m.add(geo.decal('sign', (-28, 82.6, 79.5), (1, 0, 0), (0, 0, 1), (56, 16), lift=0.8))     # overhaul 6 final fix: 0.1 u z-fought (2,015 u2)
     m.add(MG.cyl((10, 120, 3), (10, 120, 19), 6.5, 'wood', p, sides=10))                             # stool
-    m.add(MG.box(-24, 86, 42.5, -10, 93, 50, 'od', p, r=0.6))                                        # field telephone on the shelf
+    m.add(MG.box(-24, 86, 43.0, -10, 93, 50.5, 'od', p, r=0.6))                                        # field telephone on the shelf
     # barrier: pivot posts at y 72, the pole raised 55 degrees toward -y, counterweight, rest post at y -72
     for q in (-5, 5): m.add(MG.box(q - 2, 70, 0, q + 2, 76, 52, 'wood', p, r=0.5))
     m.add(MG.cyl((-8, 73, 44), (8, 73, 44), 1.4, 'steel', p, sides=6))
@@ -175,7 +180,7 @@ def french_bunker(lod=0, seed=124):
         c = geo.rbox(rng.uniform(6, 16), rng.uniform(5, 12), rng.uniform(4, 9), r=1.2, mat='conc', part=geo.frame(seed=seed + 20 + k))
         c.transform(geo.euler(rng.uniform(0, 360), rng.uniform(-20, 20), rng.uniform(-20, 20)), (112 + rng.uniform(0, 26), -98 - rng.uniform(0, 26), rng.uniform(2, 5))); m.add(c)
     ST = MG.text_img(['P.K. 7', '1951'], 256, 128, color=(0.10, 0.10, 0.10), fonts=MG.STENCIL)
-    m.add(geo.decal('st', (-100.1, 20, 86), (0, -1, 0), (0, 0, 1), (40, 11), lift=0.12))
+    m.add(geo.decal('st', (-100.1, 20, 86), (0, -1, 0), (0, 0, 1), (40, 11), lift=0.8))     # overhaul 6 final fix: 0.22 u z-fought (440 u2)
     return m, H, dict(st=ST)
 
 

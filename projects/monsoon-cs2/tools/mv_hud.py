@@ -23,7 +23,7 @@ from panorama import P, px
 NAME = 'mg_monsoon'
 IMG = 'file://{images}/custom_game/mv/'
 FONT = 'Stratum2, "Stratum2 Bold", Arial'
-SLIDES = 4                               # loading slides the css preloads (render_board.py draws 4: mg_monsoon.png, _1 .. _3)
+SLIDES = 8                               # loading slides the css preloads (render_board.py draws 8: mg_monsoon.png, _1 .. _7; overhaul 6 W7)
 # ---- numbers shared with the script (docs/SCRIPT.md) and render_board.py
 BOARD_EXT, BOARD_STEPS, BOARD_PX = 6400, 160, 640
 STEP = BOARD_PX / BOARD_STEPS            # 4 px per reticle step
@@ -64,7 +64,7 @@ BOARD_Y = 208
 PIPS = ('gun', 'rkt', 'fpm', 'bore')
 # overhaul 2 (16 Dec 2026, playtest feedback 6 / 7 / heli missiles):
 # class popup: bottom centre, under the toast (680-732) and above CS2's money / health row (y 1000): 700 x 252 at y 740 (ends 992).
-#   6 lines of CLS_CHARS at 20 px (the class list has 6 classes), a 24 px title, a footer. 700 wide: x 610-1310 at 1920, 370-1070 at
+#   6 lines of CLS_CHARS at 20 px (overhaul 6 S3: 4 classes use 4; 6 kept so a longer list or a note still fits), a 24 px title, a footer. 700 wide: x 610-1310 at 1920, 370-1070 at
 #   4:3 (there it crosses the chat box only while someone types, like the toast and the dash). classPopup cuts longer lines.
 CLS_W, CLS_H, CLS_Y, CLS_LINES, CLS_CHARS = 700, 252, 740, 6, 56
 CLS_LY, CLS_DY = 52, 27                                     # first line's top, line pitch
@@ -1575,7 +1575,7 @@ def states():
                             ['mv_hold', 'mv_prompt'], ['mv_prompt', 'mv_toast'], ['mv_status', 'mv_feed_1'], ['mv_announce', 'mv_obj']],
             '_max_words': {'mv_an_title': 3, 'mv_an_sub': 8, 'mv_toast_text': 7, 'mv_prompt_text': 4, 'mv_hold_text': 2, 'mv_st_role': 5}}),
         'infantry': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'ANTI-TANK  RPG-7  + FRAGS'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  AK-47  12 PTS'},
             'mv_hold': {'add': ['show']}, 'mv_hold_text': {'text': 'FIRE MISSION'}, 'mv_hold_bar': {'add': ['p13']},
             'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'E  GUNNER'},
             'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'HOLD E ON GROUND: CALL ARTILLERY'},
@@ -1586,36 +1586,39 @@ def states():
         'capture': dict(obj, **{'mv_flag_c': {'add': ['own_t', 'cap6', 'capt_ct', 'here']}, 'mv_fst_c': {'text': 'CAPTURING', 'add': ['fs_ct']},
                                 'mv_announce': {'add': ['show', 'an_good', 'bd_ct', 'ltr_b', 'pop1']}, 'mv_an_title': {'text': 'CRASH SITE CAPTURED'},
                                 'mv_an_sub': {'text': 'US 3  :  PAVN 2 FLAGS'},
-                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'RIFLEMAN  M16A1'},
-                                'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'UPGRADE READY - F AT RACK'}}),
+                                'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'INFANTRY  FAMAS  16 PTS'},
+                                'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': 'UPGRADE READY  F AT RACK'}}),
         'contested': dict(obj, **{'mv_flag_b': {'add': ['own_t', 'cap4', 'capt_ct', 'here', 'contest']}, 'mv_fst_b': {'text': 'CONTESTED', 'add': ['fs_warn']},
                                   'mv_announce': {'add': ['show', 'an_warn', 'bd_n', 'pop2']}, 'mv_an_title': {'text': 'LAST 50 TICKETS'},
                                   'mv_an_sub': {'text': 'TAKE FLAGS BACK'}}),
-        'help': dict(obj, **{'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS  1/3'},
-                             'mv_help_l1': {'text': '!armory: UPGRADES FOR POINTS'}, 'mv_help_l2': {'text': '!rifle !mg !at !marksman: KIT'},
-                             'mv_help_l3': {'text': 'HOLD 3 OF 5 FLAGS: THEY BLEED'}, 'mv_help_l4': {'text': 'E AT A RACK: KIT   F: ARMORY'},
-                             'mv_help_l5': {'text': '!class rifleman | pilot | ..'}, 'mv_help_foot': {'text': '!help 3 for more   (2/3)'},
+        # (overhaul 6 integration, C16) page 2 of src/90_main.js HELP_PAGES as the game writes it (the four S3 classes, the S2 armory)
+        'help': dict(obj, **{'mv_help': {'add': ['show']}, 'mv_help_title': {'text': 'COMMANDS 2/3'},
+                             'mv_help_l1': {'text': '!armory: AK M4 AWP PILOT'}, 'mv_help_l2': {'text': '!rifle !mg !sniper: KIT'},
+                             'mv_help_l3': {'text': 'SUPPORT: F OR !crate: AMMO'}, 'mv_help_l4': {'text': 'PILOT: HOLD E: STEAL A HELI'},
+                             'mv_help_l5': {'text': 'HOLD E ON GROUND: ARTILLERY'}, 'mv_help_foot': {'text': '!help 3 for more   (2/3)'},
                              'mv_xhair': {'add': ['xh_show']}}),
         'fly_pilot': pilot,
         'fly_pilot_2': pilot2,
-        # overhaul 2: the class popup at its fullest (6 lines, the reader's class lit, the longest lines the game writes), the aid
-        # indicator both ways, the missile seeker and lock (on screen and as an edge arrow)
+        # overhaul 2: the class popup, the aid indicator both ways, the missile seeker and lock (on screen and as an edge arrow).
+        # (overhaul 6 integration, C16) the class menu as S3's src/20_players.js classLine writes it: the four classes (INFANTRY,
+        # SNIPER, SUPPORT, PILOT), one line each, weapon + ability + count / limit or the PILOT's price; lines 5-6 stay empty. The
+        # longest real lines: the US PILOT's ("NO HELI" is 7 characters like "12 PTS" + 1) and the SNIPER's with the AWP.
         'class_list': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT MG  M60'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SUPPORT  M60  9 PTS'},
             'mv_toast': {'add': ['show']}, 'mv_toast_text': {'text': '+ MEDI-SHOT'},
-            'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT MG IS FULL (4)'},
-            'mv_cls_l1': {'text': '   RIFLEMAN  11   !class rifleman'}, 'mv_cls_l2': {'text': '   ASSAULT  4/4   !class assault'},
-            'mv_cls_l3': {'text': '> SUPPORT MG  4/4   !class support'}, 'mv_cls_l4': {'text': '   SNIPER  2/2   !class sniper'},
-            'mv_cls_l5': {'text': '   RTO  3/3   !class rto'}, 'mv_cls_l6': {'text': '   ANTI-TANK  6   !class at'},
-            'mv_cls_foot': {'text': '!class <name>   (in the briefing: MOUSE1 / MOUSE2)'}}),
+            'mv_cls': {'add': ['show', 'hl3']}, 'mv_cls_title': {'text': 'SUPPORT IS FULL (4)'},
+            'mv_cls_l1': {'text': '   INFANTRY  M4A1-S  TAKES AND HOLDS FLAGS'}, 'mv_cls_l2': {'text': '   SNIPER  AWP  SCOPE, LONG RANGE  5/5'},
+            'mv_cls_l3': {'text': '> SUPPORT  M60  F: AMMO CRATE  4/4'}, 'mv_cls_l4': {'text': '   PILOT  FIVE-SEVEN  E: FLY, HOLD E: STEAL ONE  NO HELI'},
+            'mv_cls_l5': {'text': ''}, 'mv_cls_l6': {'text': ''},
+            'mv_cls_foot': {'text': 'MOUSE1 / MOUSE2  CHANGE      !class <name>'}}),
         'class_card': dict(obj, **{
-            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'ASSAULT  XM177E2  + FRAGS'},
+            'mv_status': {'add': ['show']}, 'mv_st_role': {'text': 'SNIPER  SSG 08  8 PTS'},
             'mv_prompt': {'add': ['show']}, 'mv_prompt_text': {'text': 'MEDI-SHOT 42 S'},
-            'mv_cls': {'add': ['show']}, 'mv_cls_title': {'text': 'CLASS: ASSAULT'},
-            'mv_cls_l1': {'text': 'At your next deploy'}, 'mv_cls_l2': {'text': 'CAR-15 carbine  +  M1911A1 pistol'},
-            'mv_cls_l3': {'text': 'Close in, smoke and clear the flag'}, 'mv_cls_l4': {'text': 'Carries the CAR-15 carbine free'},
-            'mv_cls_l5': {'text': 'Smoke grenade issued'}, 'mv_cls_l6': {'text': 'Limit 4 on your side  (3 now)  -  2 more after the next cap'},
-            'mv_cls_foot': {'text': '!class <name> changes it at the next deploy'}}),
+            'mv_cls': {'add': ['show', 'hl2']}, 'mv_cls_title': {'text': 'CLASS: SNIPER'},
+            'mv_cls_l1': {'text': '   INFANTRY  GALIL AR  TAKES AND HOLDS FLAGS'}, 'mv_cls_l2': {'text': '> SNIPER  SSG 08  SCOPE, LONG RANGE  3/5'},
+            'mv_cls_l3': {'text': '   SUPPORT  RPD  F: AMMO CRATE  2/4'}, 'mv_cls_l4': {'text': '   PILOT  TEC-9  E: FLY, HOLD E: STEAL ONE  12 PTS'},
+            'mv_cls_l5': {'text': ''}, 'mv_cls_l6': {'text': ''},
+            'mv_cls_foot': {'text': '!class <name>: AT YOUR NEXT DEPLOY'}}),
         'fly_missile': dict(pilot, **{'mv_msl': {'add': ['show', 'ms_seek']}, 'mv_msl_txt': {'text': 'MSL  SEEKING'},
                                       'mv_pmsl': {'add': ['on', gx(-84)]}, 'mv_pmsly': {'add': [gy(-36)]}, 'mv_pmsla': {'add': ['ms_seek']},
                                       'mv_hm_wpn': {'text': 'BRG 16   GUN 400   MSL 2'}}),

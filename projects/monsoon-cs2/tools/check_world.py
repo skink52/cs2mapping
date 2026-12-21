@@ -1,6 +1,6 @@
 """mg_monsoon world checks on the generated vmap.
 
-usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget] [--feet]
+usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget] [--feet] [--no-open] [--no-support] [--no-place]
 
 1 every name in docs/CONTRACT.md is present with the right class and count
 2k world-mesh feet (overhaul 5 Q1): every karst tower's open bottom edge at least 16 u under the terrain mesh, no terrain hole rim
@@ -9,6 +9,8 @@ usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget] [--fe
   a karst crown), except the props mv_places listed as deliberately off the ground (out/world_sites.json "exceptions")
 3 placer overlap audit of the solid props -> out/overlaps.json (top model pairs printed)
 4 spawn / seat points: 80 u of clear headroom, standing on a surface, not inside a prop footprint
+4b briefing rooms (overhaul 6 W7, tools/mv_lobby.py check -> out/lobby_check.json): one sealed room a side, every info_player_* in
+  its side's room, no T spawn in sight of a CT spawn (every pair, 4 x 4 heights), spawn hulls clear, the separator block present
 5 every flag reachable in principle: slope along the straight line from the nearest road stays under 40 degrees
 6 counts per class
 7 every entity model exists: models/mv, models/vehicles, models/player as a .vmdl under out/addon; stock models as <path>_c in
@@ -23,6 +25,15 @@ usage: check_world.py <map.vmap> [--plot out.png [x0,y0,x1,y1]] [--budget] [--fe
   is threshold x K x the instance's max scale, measured to the model's bounds centre; K = 14.4 u at 1920x1080 (main line), 19.2 at
   2560x1440, and 7.2 if CS2 uses half the screen height (the calibration walk decides); also with fade ignored. The LOD0 numbers stay for comparison with earlier passes.
   -> out/render_budget.json. `--budget` runs only this check.
+11 open faces (overhaul 6 W1): no placed prop shows the open inside of a single-sided shell (its back faces) to an eye on the walkable
+  area: tools/mv_open_edges.py placement() (GPU, moderngl; about 2 min) -> out/open_faces_placed.json. `--no-open` skips it.
+12 floating parts (overhaul 6 W3, Playtest 7 "spire fences float where they don't fit"): every placed piece of stone ornament rests on
+  something over at least 80 % of the side it rests on (its bottom; its back for the pieces hung on a face): tools/mv_support.py
+  (samples on the model's own triangles, ray-tested against world meshes, terrain and the collision hulls of solid props; about 30 s)
+  -> out/support_placed.json. `--no-support` skips it.
+13-16 placement (overhaul 6 W4, Playtest 7 placement bugs; tools/mv_placecheck.py -> out/placecheck.json; `--no-place` skips them):
+  13 no scatter instance's core in a stone world mesh; 14 every lion paired (mirrored) with 512 u of clear view; 15 no coplanar
+  overlaps (z-fight) between faces facing the same way, nor faces hugging the terrain mesh; 16 no visible nodraw underside.
 --plot draws a top-down picture (terrain shade, roads, prop footprints, spawns) of the whole map or a box, to look at.
 Exit code 1 when a check fails.
 """
@@ -44,7 +55,8 @@ OK_PAIR = [('sandbag', 'sandbag'), ('truss_span', ''), ('psp_pad', ''), ('camo_n
            ('m2_tripod', 'sandbag'), ('dshk_tripod', 'sandbag'), ('nva_ammo_case', 'nva_ammo_case'), ('camo_net', ''), ('heli_hip', 'rotor_hip'), ('heli_hip', 'tailrotor_hip'), ('heli_hip_gun', 'rotor_hip'),
            ('heli_hip_gun', 'tailrotor_hip'), ('flag_pole', 'sandbag'), ('khmer_tower', 'stone_stairs'),
            ('guard_tower', 'sandbag_a'),     # playtest 1: gun pit 3's ring and the tower's bounds box (its platform bag rows): hulls measured 24 u apart
-           ('camp_hut', 'water_jar')]        # playtest 1: a jar under the T FDC hut's eaves, 36 u from its hull
+           ('camp_hut', 'water_jar'),        # playtest 1: a jar under the T FDC hut's eaves, 36 u from its hull
+           ('aztec_wall_02_pilaster_05', 'aztec_wall_02_pilaster_05')]   # overhaul 6 W1: temple rail posts back to back, 2 u into each other
 
 
 def expected(n_mounts):
@@ -134,6 +146,7 @@ def main(path, plot=None, box=None, budget_only=False):
     tun = sites.get('tunnel'); tp = np.array(tun['samples']) if tun else np.zeros((0, 2)); tf = np.array(tun['floor']) if tun else np.zeros(0)
     P = [r for r in rows if r['cls'] == 'prop_static' or (r['cls'] == 'prop_dynamic' and re.match(r'mv_(gun|heli|flagpole)_', r['name']) and 'heli_' not in r['name'][3:7] or
                                                          (r['cls'] == 'prop_dynamic' and re.fullmatch(r'mv_heli_(t|ct)_\d', r['name'])))]
+    P = [r for r in P if r['o'][2] > L.LOBBY_Z + 1000]          # overhaul 6 W7: the briefing rooms' dressing stands on their floors (check 4b)
     X = np.array([r['o'][0] for r in P]); Y = np.array([r['o'][1] for r in P]); Zp = np.array([r['o'][2] for r in P])
     Zg = L.height(X, Y)
     off = []
@@ -222,6 +235,13 @@ def main(path, plot=None, box=None, budget_only=False):
     print('4 spawns: %d points, %d bad' % (len(sp), len(bad_sp)))
     for b in bad_sp[:15]: print('   ', b)
     if bad_sp: fails.append('spawns')
+    # ---- 4b briefing rooms (overhaul 6 W7): one sealed room a side, every info_player_* in its own, no T spawn sees a CT spawn
+    import mv_lobby
+    lr = mv_lobby.check(path, os.path.join(OUT, 'lobby_check.json'), verbose=False)
+    print('4b lobby: T %d / CT %d spawns in their rooms, %d T x CT segments clear (want 0), rays escaping %s, hull faults %d, separator %d -> %s'
+          % (lr['1_spawns']['t'], lr['1_spawns']['ct'], lr['2_sight']['clear_segments'], '/'.join(str(v['escaped']) for v in lr['3_sealed'].values()),
+             len(lr['4_hulls']['bad']) + len(lr['4_hulls']['props_bad']), lr['5_separation']['separator_meshes'], 'CLEAN' if not lr['fails'] else 'FAILED ' + ', '.join(lr['fails'])))
+    if lr['fails']: fails.append('lobby')
     # ---- 5 flags reachable from a road
     worst = {}
     for l, name, c in L.FLAGS:
@@ -323,6 +343,27 @@ def main(path, plot=None, box=None, budget_only=False):
     print('  prop_static %d (target < 9000)%s' % (ps, '' if ps < 9000 else '  TOO MANY'))
     if ps >= 9000: fails.append('prop count')
     render_budget(d, ents)
+    # ---- 11 open faces (overhaul 6 W1, Playtest 7 "invisible faces"): no placed prop shows the open inside of a single-sided shell to
+    # a walkable eye (tools/mv_open_edges.py placement(): each instance of a model that shows back faces from some side, drawn on the
+    # GPU from up to 32 walkable eyes within 1,500 u, the world, terrain and touching props as occluders) -> out/open_faces_placed.json
+    if '--no-open' not in sys.argv:
+        import mv_open_edges as OE
+        res11 = OE.placement(path, verbose=False)
+        OE.report(res11, n=15)
+        json.dump(res11, open(os.path.join(OUT, 'open_faces_placed.json'), 'w'), indent=1)
+        if res11['visible']: fails.append('open faces (python -I tools/mv_open_edges.py place --shots <dir>)')
+    # ---- 12 floating parts (overhaul 6 W3): ornament resting on less than 80 % of its resting side
+    if '--no-support' not in sys.argv:
+        import mv_support as MSU
+        res12 = MSU.check(path, verbose=False)
+        MSU.report(res12, n=15)
+        json.dump(res12, open(os.path.join(OUT, 'support_placed.json'), 'w'), indent=1)
+        if res12['failed']: fails.append('floating parts (python tools/mv_support.py <vmap>)')
+    # ---- 13-16 placement (overhaul 6 W4): scatter in stone, lions, z-fight, undersides (tools/mv_placecheck.py) -> out/placecheck.json
+    if '--no-place' not in sys.argv:
+        import mv_placecheck as PCK
+        _, f_ = PCK.run(path)
+        fails += f_
     if plot: draw(rows, PLc, plot, box)
     print('RESULT: ' + ('clean' if not fails else 'FAILED: ' + ', '.join(fails)))
     return 1 if fails else 0

@@ -268,12 +268,13 @@ def build(d, group, out, T, clone):
                                chamber=list(L.TUNNEL_CHAMBER) + [L.TUNNEL_CHAMBER_R, PL.tunnel_plan(0)['f_ch']]),
                    aid=S_.get('aid', {}),
                    mounts=len(S_['mounts']), karst=[dict(x=k['x'], y=k['y'], r=k['r'], top=k['top']) for k in W.karst], waypoints=S_.get('waypoints', []),
-                   landing=S_.get('landing', []), interiors=S_.get('interiors', []), weirs=__import__('mv_terrain').MOAT_STATS.get('weir_quads', [])),
+                   landing=S_.get('landing', []), interiors=S_.get('interiors', []), weirs=__import__('mv_terrain').MOAT_STATS.get('weir_quads', []),
+                   vis_blockers=S_.get('vis_blockers', []), cover=S_.get('cover', []), foot=[list(p) for p in getattr(L, 'FOOT', [])]),
               open(os.path.join(os.path.dirname(os.path.abspath(out)), 'world_sites.json'), 'w'))
     print('entities:', ', '.join('%s %d' % kv for kv in sorted(n.items())), '| mounts %d, nav seeds %d, NONAV boxes %d' % (len(S_['mounts']), seeds, len(nonav)))
 
 
-NAV_MARGIN = 64.0           # nav kept this far beyond a road's / trail's own half width (pass 4: 160 -> 64)
+NAV_MARGIN = 64.0           # nav kept this far beyond a road's / trail's own half width (pass 4: 160 -> 64; overhaul 6 W2 tried 40: NONAV cells then cover road edges)
 NAV_CELL = 128.0
 # pass 3 review (bot nav cost): the first compile made 33,661 nav areas ("Compute Approach areas" 26 min; mg_trenchwarfare lost FPS
 # with bots at 44k). Nav is kept only where bots fight and walk: the bases, the five flags and their surroundings, every road and
@@ -283,7 +284,11 @@ NAV_CELL = 128.0
 # ~12,000 (check_play --nav-plan on the pass 3 map: 115,469 -> ~91,000 cells): the CT disc ends 40 u past the wire, the T disc 50 u
 # inside its plateau edge (its pads, AA pits and hooches are all within r 1000), the flag discs 600 u (capture radius 350, flag spawns
 # at 230, cover counted to 600), road margins 64 u. Every station stays on the nav and both bases still route to every flag (check 9).
-NAV_ZONES = dict(ct_base=L.CT_PLATEAU_R - 70.0, t_base=L.T_PLATEAU_R - 50.0, flag=600.0, flag_a=600.0, farm=450.0, c123=450.0, portal=420.0,
+# overhaul 6 integration (critic C3: ~15,571 areas on the W7 map, target 15,000): flag discs 600 -> 550 (capture radius 350, flag
+# spawns at 230; the 13 cover distances are measured on the ground, not the nav) and the bridge box 560 -> 380 u either side of the deck
+# (the bridge heads' spawns, the M2 and the bunker stay inside it); check_play 9 / 1b measure the result
+NAV_ZONES = dict(ct_base=L.CT_PLATEAU_R - 70.0, t_base=L.T_PLATEAU_R - 80.0, flag=550.0, flag_a=550.0,      # (integration: t_base R - 50 -> R - 80)
+                 farm=400.0, c123=400.0, portal=380.0,       # (integration: farm / c123 450 -> 400, portal 420 -> 380)
                  waypoint=160.0, seed=160.0)
 
 
@@ -311,7 +316,7 @@ def nav_play_mask(CX, CY, sites=None):
     m |= d(L.T_BASE) < NAV_ZONES['t_base']
     for l, _, c in L.FLAGS:
         if l == 'a': continue
-        m |= d(c) < NAV_ZONES['flag']
+        m |= d(c) < (600.0 if l == 'd' else NAV_ZONES['flag'])        # (integration) D keeps 600: its court spawns stand 560-730 u out
     fa = L.FLAGS[0][2]
     m |= d(fa) < NAV_ZONES['flag_a']
     yr = CY - L.river_y(CX)                                    # the whole paddy field (flag A) and the north-bank paddies
@@ -319,7 +324,7 @@ def nav_play_mask(CX, CY, sites=None):
     m |= (CX > L.PADDY2_X0 - 120.0) & (CX < L.PADDY2_X1 + 120.0) & (yr > L.PADDY2_YR0 - 120.0) & (yr < L.PADDY2_YR1 + 120.0)
     m |= d(L.FARM) < NAV_ZONES['farm']
     m |= d(L.C123[:2]) < NAV_ZONES['c123']
-    m |= (np.abs(CX - L.BRIDGE_X) < 560.0) & (np.abs(CY - L.BRIDGE_Y) < L.BRIDGE_LEN / 2 + L.BRIDGE_RAMP + 420.0)
+    m |= (np.abs(CX - L.BRIDGE_X) < 380.0) & (np.abs(CY - L.BRIDGE_Y) < L.BRIDGE_LEN / 2 + L.BRIDGE_RAMP + 420.0)
     for p in L.TUNNEL_PORTALS: m |= d(p) < NAV_ZONES['portal']
     for hw, pts in L.ROADS:
         dd, _ = L.seg_dist(CX, CY, pts); m |= dd < hw + NAV_MARGIN
@@ -373,6 +378,8 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
     edge = (np.abs(CX) > L.MAP_X) | (np.abs(CY) > L.MAP_Y)
     # overhaul 5 (walled valley): everything beyond the ring wall's inner face is NONAV (the moat, the outer bank: no bot goes there)
     if hasattr(L, 'ring_dist'): edge |= L.ring_dist(CX, CY) > -L.RING_T / 2
+    # overhaul 6 W2: and beyond the FOOT line (the freed band behind the rubble and its clip): a cell whose centre is 48 u past the line
+    if hasattr(L, 'foot_dist') and (sites or {}).get('vis_blockers'): edge |= L.foot_dist(CX, CY) > 48.0
     karst = L.karst_dist(CX, CY) < -cell * 0.45
     bridge = (np.abs(CX - L.BRIDGE_X) < cell * 0.5 + 110.0) & (np.abs(CY - L.BRIDGE_Y) < L.BRIDGE_LEN / 2 + L.BRIDGE_RAMP + cell * 0.5)
     play = nav_play_mask(CX, CY, sites)
@@ -397,6 +404,13 @@ def nonav_boxes(W, cell=NAV_CELL, sites=None):
             dd, _ = L.seg_dist(CX.ravel(), CY.ravel(), [(x0_, y0_), (x1_, y1_)])
             m_ = (dd <= ht_ + cell * 0.5).reshape(CX.shape)
             WT = np.where(m_, np.maximum(WT, zt_), WT)
+    # overhaul 6 W2: the ruins (mv_ruins: foot line walls and mounds, breakers, karst boulders) are walls here too: no nav on their tops
+    for b_ in (sites or {}).get('vis_blockers', []):
+        if b_.get('kind') == 'disc':
+            m_ = np.hypot(CX - b_['c'][0], CY - b_['c'][1]) <= b_['r'] / 0.8 + cell * 0.25
+        else:
+            dd, _ = L.seg_dist(CX.ravel(), CY.ravel(), [tuple(b_['a']), tuple(b_['b'])]); m_ = (dd <= b_['hw'] + cell * 0.25).reshape(CX.shape)
+        WT = np.where(m_, np.maximum(WT, b_['top'] + 140.0), WT)
     wall = WT > -1e8
     zt = np.where(wall, np.maximum(zt, WT + 64.0), zt)
     wallonly = wall & ~no

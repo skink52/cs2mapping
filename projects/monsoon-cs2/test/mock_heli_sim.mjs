@@ -107,7 +107,7 @@ src += `\nglobalThis.__heli = { CONFIG, helis, allHelis, players, P, loadHelis, 
   rocketDir, rocketCCIP, clampAimBody, damageHeli, boardable, fireRockets, letDown, stats, setTime: (t) => { TNOW = t; },
   rockets, tickRockets, fireMissile, mslCfg, tickMissileAI, mslTrack, respawnHeli,
   pilotCam, pilotAimPoint, camCfg,
-  heliStreak, boardable, launchRocket, aiStrafeTarget, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
+  heliStreak, boardable, launchRocket, aiStrafeTarget, stealTarget, stealable, tickSteal, stealHeli, unsteal, tickStolen, explodeHeli, ownHeli, seatKnife, airframeOpen, setRoster: (r) => { roster = r; }, streak: (a, v, src) => { dmgSrc = src; heliStreak(a, v); dmgSrc = ""; } };\n`;
 // overhaul 4: the R1 seat rule reads isPilot (track A, 20_players.js); until it lands, the rule as designed is stubbed in here
 if (!/function isPilot\(/.test(src)) src += 'function isPilot(p) { return !!p && (p.bot ? p.aiRole === "pilot" : p.cls === "pilot"); }\n';
 fs.writeFileSync(dest, src);
@@ -969,6 +969,149 @@ scenario('overhaul 4: seat rule: a PILOT gets the pilot seat (a bot gives it up)
   const p2 = mk(73, 'pilot'), b5 = X.boardable(p2.p, h.pos);
   check(b5 && h.seats[b5.idx].kind === 'gunner', 'a second PILOT while a human flies: the gunner seat');
   unseatAll();
+});
+
+// overhaul 6, S3: a PILOT steals an empty, landed enemy airframe: hold E 3 s (cancelled by damage to him or to it, by letting go, by
+// anyone aboard, by lift-off); it changes sides (helis[], h.team: its rockets and its loss are the thief side's), he is in its pilot
+// seat; destroyed, it goes home (its side, its own pad at the respawn). Simulated only.
+scenario('S3 steal: hold E on a landed empty enemy airframe', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const h = X.helis[2][0], home = { ...h.pad.pos };
+  resetHeli(h, { x: 0, y: 0, z: 0 }, 0); h.rotorSpeed = 0; h.owner = -1;                  // landed in the field
+  const mk = (slot, team, cls, bot) => { const c = new Ctl(slot, team, !!bot); ctls[slot] = c; const p = X.P(slot); p.ctl = c; p.bot = !!bot; p.team = team; p.deployed = true; p.cls = cls; p.role = 'infantry'; p.aiRole = ''; p.heli = null; p.seat = -1; p.steal = null; if (cls === 'pilot') p.unlocks.add('pilot'); c.pawn.pos = { x: h.pos.x + 160, y: h.pos.y + 40, z: 0 }; return { p, c, pawn: c.pawn }; };
+  const thief = mk(80, 3, 'pilot'), rifle = mk(81, 3, 'rifleman'), tpil = mk(82, 2, 'pilot', true);
+  check(X.stealTarget(thief.p, thief.pawn.pos) === h, 'S3 steal: a CT PILOT on foot next to the empty T airframe has it as a target');
+  check(!X.stealTarget(rifle.p, rifle.pawn.pos), 'S3 steal: a rifleman has no steal target');
+  check(!X.stealTarget(thief.p, { x: h.pos.x + 900, y: h.pos.y, z: 0 }), 'S3 steal: 900 u away: none');
+  // someone aboard (a bot in the gunner seat): not stealable; in the air: not stealable
+  X.enterHeli(tpil.p, tpil.pawn, h, 1);
+  check(!X.stealable(h), 'S3 steal: an airframe with a man aboard is not stealable');
+  X.leaveHeli(tpil.p, tpil.pawn, ''); h.landed = false; h.state = 'flying';
+  check(!X.stealable(h), 'S3 steal: an airframe in the air is not stealable');
+  h.landed = true; h.state = 'parked';
+  const t = (held, pressed) => { time += DT; X.setTime(time); return X.tickSteal(thief.p, thief.pawn, thief.pawn.pos, held, pressed); };
+  // a press starts it; damage to him cancels it
+  let r = t(IN.USE, IN.USE); check(!!thief.p.steal && r && r.hold > 0, 'S3 steal: E press starts the hold');
+  for (let i = 0; i < 64; i++) t(IN.USE, 0);
+  thief.p.stealHurtAt = time; r = t(IN.USE, 0);
+  check(!thief.p.steal && h.team === 2, 'S3 steal: damage to the thief cancels it');
+  // a held E without a fresh press does not start one; a hit on the airframe cancels it; letting go cancels it
+  t(IN.USE, 0); check(!thief.p.steal, 'S3 steal: an E still held starts nothing');
+  t(0, 0); t(IN.USE, IN.USE); for (let i = 0; i < 32; i++) t(IN.USE, 0);
+  X.damageHeli(h, 1, -1, 'crash'); t(IN.USE, 0);
+  check(!thief.p.steal && h.team === 2, 'S3 steal: a hit on the airframe cancels it');
+  t(0, 0); t(IN.USE, IN.USE); for (let i = 0; i < 32; i++) t(IN.USE, 0); t(0, 0);
+  check(!thief.p.steal && h.team === 2, 'S3 steal: letting go of E cancels it');
+  // the full 3 s
+  t(IN.USE, IN.USE); const t0 = time; let done = false, n = 0;
+  while (!done && n++ < 64 * 5) { const q = t(IN.USE, 0); done = !!(q && q.done); }
+  const took = time - t0;
+  check(done && h.team === 3 && X.helis[3].includes(h) && !X.helis[2].includes(h) && h.stolen, 'S3 steal: after the hold it is the CT side\'s (team ' + h.team + ')');
+  check(Math.abs(took - CONFIG.STEAL.HOLD) < 0.05, 'S3 steal: the hold takes ' + CONFIG.STEAL.HOLD + ' s (' + took.toFixed(2) + ')');
+  check(thief.p.heli === h && thief.p.seat === 0 && h.owner === thief.p.slot, 'S3 steal: the thief sits in its pilot seat and owns it');
+  check(h.pads.length >= 2 && h.pad !== h.homePad, 'S3 steal: its pads are the thief side\'s now');
+  // its weapons fire for the thief side
+  if (h.M.ROCKETS) { h.rockets = h.M.ROCKETS; h.rocketAt = 0; h.landed = false; const n0 = X.rockets.length; X.fireRockets(h, thief.pawn, { x: 1, y: 0, z: -0.2 }, 0); const rk = X.rockets[X.rockets.length - 1];
+    check(X.rockets.length > n0 && rk.team === 3 && rk.slot === thief.p.slot, 'S3 steal: its rockets are the CT side\'s (team ' + (rk && rk.team) + ')'); X.rockets.length = n0; h.landed = true; }
+  // its old side shoots it down: their kill, the CT side's loss; it goes home
+  const shooter = mk(83, 2, 'rifleman', true);
+  const lost0 = X.stats.heliLostTeam[3];
+  X.leaveHeli(thief.p, thief.pawn, ''); X.damageHeli(h, 9999, shooter.p.slot, 'rifle');
+  check(X.stats.heliLostTeam[3] === lost0 + 1, 'S3 steal: the loss is the thief side\'s');
+  check(h.team === 2 && X.helis[2].includes(h) && !X.helis[3].includes(h) && !h.stolen, 'S3 steal: destroyed, it is the T side\'s again');
+  time += CONFIG.HELI.RESPAWN + 1; X.setTime(time); X.tickHeli(h, DT);
+  check(h.state === 'parked' && Math.hypot(h.pos.x - home.x, h.pos.y - home.y) < 1, 'S3 steal: it respawns on its own pad (' + Math.round(h.pos.x) + ', ' + Math.round(h.pos.y) + ')');
+  notes.push('S3 steal: held ' + took.toFixed(2) + ' s; cancels ' + JSON.stringify(X.stats.stealCancels) + '; steals ' + X.stats.steals);
+});
+
+// S3 review R6: a stolen airframe parked and left empty for CONFIG.STEAL.ABANDON s goes home (its own side, its own pad); a rider stops
+// the count. Simulated only.
+scenario('S3 steal: an abandoned stolen airframe goes home', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  const h = X.helis[2][0], home = { ...h.pad.pos };
+  resetHeli(h, { x: 0, y: 0, z: 0 }, 0); h.rotorSpeed = 0; h.owner = -1; h.landed = true; h.state = 'parked';
+  const mk = (slot, team, cls) => { const c = new Ctl(slot, team, false); ctls[slot] = c; const p = X.P(slot); p.ctl = c; p.bot = false; p.team = team; p.deployed = true; p.cls = cls; p.role = 'infantry'; p.aiRole = ''; p.heli = null; p.seat = -1; p.steal = null; p.unlocks.add('pilot'); c.pawn.pos = { x: h.pos.x + 160, y: h.pos.y + 40, z: 0 }; return { p, c, pawn: c.pawn }; };
+  const thief = mk(84, 3, 'pilot');
+  X.stealHeli(h, thief.p, thief.pawn);
+  check(h.stolen && h.team === 3, 'S3 abandon: stolen');
+  const A = CONFIG.STEAL.ABANDON, run = (secs) => { const end = time + secs; while (time < end) { time += 0.25; X.setTime(time); X.tickStolen(); } };
+  // the thief aboard: no count
+  run(A + 5);
+  check(h.stolen && h.team === 3, 'S3 abandon: with the thief aboard it stays stolen');
+  X.leaveHeli(thief.p, thief.pawn, ''); h.landed = true; h.state = 'parked';
+  run(A * 0.5);
+  check(h.stolen, 'S3 abandon: empty half the time: still stolen');
+  X.enterHeli(thief.p, thief.pawn, h, 0); run(2); X.leaveHeli(thief.p, thief.pawn, ''); h.landed = true; h.state = 'parked';
+  run(A * 0.7);
+  check(h.stolen, 'S3 abandon: boarding again restarts the count');
+  const r0 = X.stats.stealAbandoned || 0;
+  run(A * 0.4);
+  check(!h.stolen && h.team === 2 && X.helis[2].includes(h) && !X.helis[3].includes(h) && (X.stats.stealAbandoned || 0) === r0 + 1, 'S3 abandon: empty ' + A + ' s: home to the T side');
+  check(Math.hypot(h.pos.x - home.x, h.pos.y - home.y) < 1 && h.owner === -1, 'S3 abandon: on its own pad (' + Math.round(h.pos.x) + ', ' + Math.round(h.pos.y) + '), no owner');
+  notes.push('S3 abandon: home after ' + A + ' s empty; returns ' + X.stats.stealAbandoned);
+});
+
+// (S5 balance pass) a respawned airframe cannot be stolen for CONFIG.STEAL.RESPAWN_GUARD s (a PILOT camping the enemy pad took each one
+// as it appeared); a stolen airframe with only a bot gunner aboard still goes home after ABANDON; a PILOT seat is open to a human only
+// while an airframe is (airframeOpen). Simulated only.
+scenario('S5 steal guard, gunner-only abandon, airframe open', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  unseatAll();
+  const h = X.helis[2][0], G = CONFIG.STEAL.RESPAWN_GUARD;
+  for (const x of X.allHelis) { x.owner = -1; x.yieldTo = -1; }
+  X.respawnHeli(h); h.rotorSpeed = 0; h.owner = -1;
+  check(G > 0 && !X.stealable(h), 'S5 guard: a respawned airframe is not stealable at once');
+  time += G * 0.5; X.setTime(time); check(!X.stealable(h), 'S5 guard: not at half the guard (' + (G * 0.5) + ' s)');
+  time += G * 0.5 + 0.1; X.setTime(time); check(X.stealable(h), 'S5 guard: stealable after ' + G + ' s');
+  const mk = (slot, team, cls, bot) => { const c = new Ctl(slot, team, !!bot); ctls[slot] = c; const p = X.P(slot); p.ctl = c; p.bot = !!bot; p.team = team; p.deployed = true; p.cls = cls; p.role = 'infantry'; p.aiRole = ''; p.heli = null; p.seat = -1; p.steal = null; if (cls === 'pilot') p.unlocks.add('pilot'); c.pawn.pos = { x: h.pos.x + 160, y: h.pos.y + 40, z: 0 }; return { p, c, pawn: c.pawn }; };
+  // airframe open: free -> yes; another human owns the side's only one -> no; his own -> yes; an AI pilot's -> yes
+  const a1 = mk(90, 2, 'rifleman'), a2 = mk(91, 2, 'rifleman'), ab = mk(92, 2, 'rifleman', true);
+  const live2 = X.helis[2].filter((x) => x.ent);
+  check(X.airframeOpen(a1.p), 'S5 open: a free airframe is open');
+  for (const x of live2) x.owner = a2.p.slot;
+  check(!X.airframeOpen(a1.p) && X.airframeOpen(a2.p), 'S5 open: every airframe another human\'s: closed to him, open to its owner');
+  for (const x of live2) x.owner = ab.p.slot;
+  check(X.airframeOpen(a1.p), 'S5 open: an AI pilot\'s airframe is open (it comes home for him)');
+  for (const x of live2) x.owner = -1;
+  // stolen, then left with only a bot gunner aboard: home after ABANDON
+  resetHeli(h, { x: 0, y: 0, z: 0 }, 0); h.rotorSpeed = 0; h.landed = true; h.state = 'parked';
+  const thief = mk(93, 3, 'pilot'), gun = mk(94, 3, 'rifleman', true);
+  X.stealHeli(h, thief.p, thief.pawn);
+  check(h.stolen && h.team === 3, 'S5 abandon: stolen');
+  X.leaveHeli(thief.p, thief.pawn, ''); h.landed = true; h.state = 'parked';
+  const gi = h.seats.findIndex((s, i) => i > 0 && s.kind === 'gunner');
+  if (gi > 0) X.enterHeli(gun.p, gun.pawn, h, gi);
+  const A = CONFIG.STEAL.ABANDON, r0 = X.stats.stealAbandoned || 0, end = time + A + 3;
+  while (time < end) { time += 0.25; X.setTime(time); X.tickStolen(); }
+  check(gi > 0 && !h.stolen && h.team === 2 && (X.stats.stealAbandoned || 0) === r0 + 1, 'S5 abandon: a bot gunner alone does not keep it: home after ' + A + ' s');
+  check(!gun.p.heli && h.seats.every((s) => s.slot !== gun.p.slot), 'S5 abandon: the thief side\'s bot gunner gets out before it goes home (round 2, P3)');
+  unseatAll();
+  notes.push('S5 steal guard ' + G + ' s; gunner-only abandon home; airframeOpen 4 cases');
+});
+
+// (overhaul 6, S4) knife sparks: the seated pawn swung its knife into the hull. Every seat stows bare (no knife; a human door gunner
+// holds only the empty dummy MG); a knife swung aboard anyway is taken (OnKnifeAttack -> seatKnife); leaving re-equips the knife
+scenario('S4 no knife aboard', () => {
+  CONFIG.HELI.PER_SIDE = PER_SIDE0; X.loadHelis(); groundZ = () => 0;
+  unseatAll();
+  const h = X.helis[3][0]; resetHeli(h, { x: 2000, y: -2000, z: 0 }, 0); h.owner = -1;
+  const kinds = h.seats.map((x) => x.kind), out = [];
+  for (let i = 0; i < h.seats.length; i++) {
+    const r = seat(h, i);
+    r.pawn.GiveNamedItem('weapon_knife'); r.pawn.GiveNamedItem('weapon_p250');     // he walked up with a kit
+    X.leaveHeli(r.p, r.pawn, ''); X.enterHeli(r.p, r.pawn, h, i);
+    const held = r.pawn.weapons.map((w) => w.n), want = kinds[i] === 'gunner' && r.p.heldGun ? [r.p.heldGun] : [];
+    out.push(kinds[i] + ' [' + held + ']');
+    check(held.join(',') === want.join(','), 'S4: the ' + kinds[i] + ' seat ' + i + ' holds [' + held + '], expected [' + want + ']');
+    for (let k = 0; k < 16; k++) { X.tickSeat(r.p, r.pawn, DT, 0, 0); }
+    check(!r.pawn.weapons.some((w) => /knife/.test(w.n)), 'S4: no knife in the ' + kinds[i] + ' seat after 16 ticks');
+    r.pawn.GiveNamedItem('weapon_knife'); const k0 = X.stats.seatKnife || 0;
+    check(X.seatKnife(r.p, r.pawn, r.pawn.FindWeapon('weapon_knife')) && !r.pawn.FindWeapon('weapon_knife') && (X.stats.seatKnife || 0) === k0 + 1, 'S4: a knife swung in the ' + kinds[i] + ' seat is taken');
+  }
+  const r = [...X.players.values()].find((p) => p.heli === h && p.seat === 0);
+  if (r) { const pawn = ctls[r.slot].pawn; X.leaveHeli(r, pawn, 'role'); check(!!pawn.FindWeapon('weapon_knife'), 'S4: a role change out of the seat gives the knife back'); check(!X.seatKnife(r, pawn, pawn.FindWeapon('weapon_knife')), 'S4: on foot a knife is left alone'); }
+  unseatAll();
+  notes.push('S4 seats: ' + out.join(', '));
 });
 
 // ov5 fix pass (review 5): where the soft wall takes the stick at full cruise. HARD 300 + AHEAD 2.5 took it over the T base (y 3300-3470)

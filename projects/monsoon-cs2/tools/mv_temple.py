@@ -28,6 +28,8 @@ import mv_stock as S
 import mv_terrain as TER
 import vmesh
 import mv_places as MP
+import mv_khmer as KH
+import mv_placecheck as PCK
 P = MP.P
 ME = MP.ME
 
@@ -40,7 +42,7 @@ for _n in range(1, 6): K['hr_aztec_roots_edge_0%d' % _n] = AZ + 'aztec_foliage/h
 WALL = 'materials/de_ancient/hr_ancient_wall_stone_04_grey_wet.vmat'
 WALL_MOSS = 'materials/de_ancient/hr_ancient_wall_stone_04_moss_wet.vmat'
 RUIN = 'materials/de_ancient/hr_ancient_wall_stone_01_moss_wet.vmat'
-PAVER = 'materials/de_ancient/hr_ancient_ground_paver_01_wet.vmat'
+PAVER = TER.ground_mat('materials/de_ancient/hr_ancient_ground_paver_01_wet.vmat')     # W6 fix pass: our dry copy (tools/mv_ground.py)
 ROOF = 'materials/de_ancient/hr_ancient_roof_stone_01_grey_base.vmat'
 STEP = MP.STONE_TOP
 NODRAW = TER.NODRAW
@@ -221,6 +223,77 @@ def _wall_run(axis, f, s0, s1, top, nrm, gaps=(), name='c3'):
     return spans
 
 
+# ---------------------------------------------------------------- W3: depth on temple D's faces (the mv_khmer wall grammar, proud-only)
+FD = dict(plinth=0, slabs=0, butt=0, panels={})
+
+
+def _rbox(axis, f, nrm, t0, t1, u0, u1, z0, z1, name='c3face', top=None, keep=True):
+    """a box on a C3 run: t along the axis, u from the wall's centre line toward nrm"""
+    a, b = sorted((f + u0 * (nrm[1] if axis == 'x' else nrm[0]), f + u1 * (nrm[1] if axis == 'x' else nrm[0])))
+    lo, hi = ((t0, a), (t1, b)) if axis == 'x' else ((a, t0), (b, t1))
+    return box((lo[0], lo[1], z0), (hi[0], hi[1], z1), side=WALL, outer=WALL_MOSS, nrm=nrm, top=top, bottom=NODRAW, name=name, keep=keep)
+
+
+def face_depth(axis, f, spans, top, nrm, rng, inner_avoid=(), outer=True):
+    """W3 (Playtest 7 "quite blocky at times"): the C3 faces of one run. Both faces: a two-step plinth course (+12 to 18 u, +7 to 30 u
+    over the lowest ground of each 128-u step). The outer face (nrm): body panels between buttresses every ~384 u (+18, 56 wide), each
+    panel a template like mv_khmer's grammar but proud-only (the run is a 48-u box): plain, proud (+8), a pier (+10), a stepped panel
+    (+6 in the middle) or a framed recess (16-u stiles and a lintel at +10 round the panel at 0), every 3rd panel framed; all stop 104 u
+    under the wall top, where the cornice band runs unbroken. The inner face (-nrm): buttress strips (+12, 40 wide, a capital 2 u wider)
+    midway between the false windows, clear of the drapes (inner_avoid: t values)."""
+    T_ = C3['T']; zmod = top - 104.0; k_ = 0
+    for (p, q) in spans:
+        n128 = max(1, int(math.ceil((q - p) / 128.0))) if outer else 0    # W3 fix (review W3-R1): the plinth goes on both faces in the
+        for j in range(n128):                                                  # outer call only (face_depth runs twice per run: it was doubled)
+            a_, b_ = p + (q - p) * j / n128, p + (q - p) * (j + 1) / n128
+            for sg in (1, -1):
+                nn = (nrm[0] * sg, nrm[1] * sg)
+                gl = _glow(axis, f, nn, a_, b_, T_ + 14.0)
+                _rbox(axis, f, nn, a_, b_, T_ - 1.0, T_ + 12.0, gl - 40.0, gl + 18.0, name='plinth')
+                _rbox(axis, f, nn, a_, b_, T_ - 1.0, T_ + 7.0, gl + 18.0, gl + 30.0, keep=False)
+                FD['plinth'] += 1
+        if outer:
+            lines = [t for t in np.arange(p + 192.0, q - 150.0, 384.0)]
+            cuts = [p + 40.0] + [v for t in lines for v in (t - 28.0, t + 28.0)] + [q - 40.0]
+            for t in lines:
+                g0 = _glow(axis, f, nrm, t - 28.0, t + 28.0, T_ + 18.0)
+                _rbox(axis, f, nrm, t - 28.0, t + 28.0, T_ - 1.0, T_ + 18.0, g0 - 48.0, zmod, name='buttress'); FD['butt'] += 1
+            for i in range(0, len(cuts), 2):
+                pa, pb = cuts[i], cuts[i + 1]
+                if pb - pa < 72.0: continue
+                k_ += 1
+                kind = 'frame' if k_ % 3 == 0 else ('plain', 'proud', 'pier', 'stepped', 'frame')[int(np.searchsorted(np.cumsum([0.15, 0.2, 0.25, 0.2, 0.2]), rng.rand()))]
+                FD['panels'][kind] = FD['panels'].get(kind, 0) + 1
+                g0 = _glow(axis, f, nrm, pa, pb, T_ + 12.0) - 48.0
+                # W3 fix (review W3-R3 / R4: "a plinth line and faint slabs"): deeper (proud +12, piers +16, steps +10, frames +14, the
+                # reference's 8-16) and the piers 24 u wide on the ~116-u module rhythm (were one 40-88 u slab per panel)
+                if kind == 'proud': mods = [(pa, pb, 12.0, zmod)]
+                elif kind == 'pier':
+                    k8 = max(1, int(round((pb - pa) / 116.0)))
+                    mods = [(c_ - 12.0, c_ + 12.0, 16.0, zmod) for c_ in (pa + (pb - pa) * (j + 0.5) / k8 for j in range(k8))]
+                elif kind == 'stepped':
+                    kk = (pb - pa) * 0.25; mods = [(pa + kk, pb - kk, 10.0, zmod)]
+                elif kind == 'frame':
+                    mods = [(pa, pa + 16.0, 14.0, zmod), (pb - 16.0, pb, 14.0, zmod)]
+                    _rbox(axis, f, nrm, pa + 16.0, pb - 16.0, T_ - 1.0, T_ + 14.0, zmod - 18.0, zmod, keep=False); FD['slabs'] += 1
+                else: mods = []
+                for (ta, tb, off, z1) in mods:
+                    _rbox(axis, f, nrm, ta, tb, T_ - 1.0, T_ + off, g0, z1, name='c3face'); FD['slabs'] += 1
+        else:
+            for t in np.arange(p + 384.0, q - 100.0, 384.0):
+                if any(abs(t - a) < 100.0 for a in inner_avoid): continue
+                inn = (-nrm[0], -nrm[1])
+                g0 = _glow(axis, f, inn, t - 20.0, t + 20.0, T_ + 12.0)
+                _rbox(axis, f, inn, t - 20.0, t + 20.0, T_ - 1.0, T_ + 12.0, g0 - 48.0, top - 60.0, name='buttress')
+                _rbox(axis, f, inn, t - 22.0, t + 22.0, T_ - 1.0, T_ + 14.0, top - 60.0, top - 48.0, keep=False); FD['butt'] += 1
+
+
+def _glow(axis, f, nrm, t0, t1, u):
+    """the lowest ground under a strip t0..t1 of a C3 run from its centre line out to u toward nrm"""
+    if axis == 'x': return grect(t0, f, t1, f + u * nrm[1], 16.0)[0]
+    return grect(f, t0, f + u * nrm[0], t1, 16.0)[0]
+
+
 def _breach(axis, f, sc_, hw, top, nrm, rng):
     """a collapsed run (the wall is cut +-hw about sc_): two broken stubs each side step down into the gap, the open +-(hw - 52) carries a
     rubble mound a player walks over (world-mesh crest and two ramps under 30 deg), stock rubble on and round it"""
@@ -255,6 +328,22 @@ def _breach(axis, f, sc_, hw, top, nrm, rng):
         put('aztec_wall_03_collapsed_edge_01', (0, 0, 0), (x, y, gz(x, y) - 4.0), yaw_front('+x', (-nrm[0], -nrm[1])) + rng.uniform(-20, 20), tag='rock', check=True)
 
 
+def _door_plate(F, o, hw_, u_face, sg, z_floor, s, ceil, name='doorplate'):
+    """W3 (check_world 11: the doorframes' open spandrels seen from inside the passages): stone courses right behind the frame's deepest
+    plane, round its opening, up to the passage ceiling (mv_khmer.door_plate)"""
+    ub = u_face - sg * KH.DOOR_BACK * s
+    n = 0
+    for (w_in, w_out, z0, z1) in KH.door_plate(s, s, hw_, ceil):
+        for side in (-1, 1):
+            a_, b_ = sorted((o + side * w_in, o + side * w_out)); c_, d_ = sorted((ub, ub - sg * 6.0))
+            lbox(F, a_, b_, c_, d_, z_floor + z0, z_floor + z1, side=WALL, keep=False); n += 1
+    us = u_face + sg * KH.DOOR_SILL[0] * s                                     # the sill block behind the threshold stones (under the floor)
+    c_, d_ = sorted((us, us - sg * 6.0))
+    lbox(F, o - 88.0 * s, o + 88.0 * s, c_, d_, z_floor + KH.DOOR_SILL[1] * s - 12.0, z_floor + KH.DOOR_SILL[2] * s, side=RUIN, keep=False)
+    STATS['door_plates'] = STATS.get('door_plates', 0) + 1
+    return n
+
+
 def _gopura3(c, n, half, passages, top_run, comb='aztec_decotrim_facade_a_comb_01', name='gopura', zo_min=None):
     """a C3 gopura (world mesh) centred on the wall line at c, outward n: body along +-half, 220 deep; passages [(offset, half width, frame
     scale)]; each passage floor is a flight from the outer threshold to the inner one. -> {offset: (z_out, z_in)}"""
@@ -281,8 +370,10 @@ def _gopura3(c, n, half, passages, top_run, comb='aztec_decotrim_facade_a_comb_0
         lbox(F, o - hw_, o + hw_, -0.5, 0.5, min(zo, zi) + 260.0 * s, max(zo, zi) + 260.0 * s, side=WALL, keep=False) if abs(zo - zi) > 1 else None
         # frames on both faces (front +y, the opening +-88 x s, corbel to 265 x s)
         put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(o, D), zo), yaw_front('+y', n), scale=s)
+        _door_plate(F, o, hw_, D, 1.0, zo, s, 260.0 * s)
         if s >= 1.0:                                                        # (budget: the side passages have a frame on the outer face only)
             put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(o, -D), zi), yaw_front('+y', (-n[0], -n[1])), scale=s)
+            _door_plate(F, o, hw_, -D, -1.0, zi, s, 260.0 * s)
     # storeys
     lbox(F, -half + 30.0, half - 30.0, -90.0, 90.0, pier_top, pier_top + 112.0, side=WALL, name=name)
     lbox(F, -half * 0.6, half * 0.6, -66.0, 66.0, pier_top + 112.0, pier_top + 202.0, side=WALL, name=name)
@@ -292,7 +383,9 @@ def _gopura3(c, n, half, passages, top_run, comb='aztec_decotrim_facade_a_comb_0
     # crown band under the first storey on both faces, the crest on the top, quoins up the four corners
     for sg in (1, -1):
         nn = (n[0] * sg, n[1] * sg)
-        put('aztec_decotrim_facade_a_crown_02', (0, 0, 306.0), (*F(0.0, sg * D), pier_top), yaw_front('+y', nn))
+        # W3: the crown's carved band (model y -3 .. 13.8) stood 13.8 u out past the pier face over nothing, its back in the storey; now
+        # its front sits 1 u inside the face, the band on the 20-u ledge between the pier face and the first storey
+        put('aztec_decotrim_facade_a_crown_02', (0, 13.8, 306.0), (*F(0.0, sg * (D - 1.0)), pier_top), yaw_front('+y', nn))
     if comb.endswith('02'): put(comb, (0, -63.0, -0.4), (*F(0.0, 0.0), ztop), yaw_front('+y', n), scale=0.9)
     else: put(comb, (0, -39.0, -24.0), (*F(0.0, 0.0), ztop), yaw_front('+y', n))
     for ss in (-1, 1):
@@ -302,14 +395,16 @@ def _gopura3(c, n, half, passages, top_run, comb='aztec_decotrim_facade_a_comb_0
 
 
 def _quoin(F, s, u, ss, su, n, ztop):
-    """corner_180_02 (carved faces model +x, +y) set into the corner (s, u) of a body whose faces look ss along t and su along n"""
+    """corner_180_02 set into the corner (s, u) of a body whose faces look ss along t and su along n.
+    Overhaul 6 W1: the carved faces are model -x and -y (the L opens toward +x +y; mv_open_edges renders), not +x +y as written here
+    before: the piece sat inside the body with its open back on the faces. Now -x / -y turn onto the two outward normals and the
+    model point (-1, -1) (just inside the carving's outer edge) lands on the corner line, so the carving stands 1-2 u proud."""
     t = (-n[1], n[0]); a = (t[0] * ss, t[1] * ss); b = (n[0] * su, n[1] * su)
     x, y = F(s, u)
     zb = gz(x, y) - 6.0
     sz = (ztop - zb) / 177.8
-    if a[0] * b[1] - a[1] * b[0] > 0: yaw, mp = yaw_front('+x', a), (25.0, 26.0, 7.3)
-    else: yaw, mp = yaw_front('+x', b), (25.0, 26.0, 7.3)
-    put('aztec_wall_stone_04_corner_180_02', mp, (x, y, zb), yaw, scale=(1.0, 1.0, sz))
+    yaw = yaw_front('-x', a) if a[0] * b[1] - a[1] * b[0] > 0 else yaw_front('-x', b)      # then -y lands on the other normal
+    put('aztec_wall_stone_04_corner_180_02', (-1.0, -1.0, 7.3), (x, y, zb), yaw, scale=(1.0, 1.0, sz))
 
 
 def _cornice(F, s0, s1, u_face, z, n, cap_z=None):
@@ -336,15 +431,25 @@ def c3(rng, notes):
     cw = [c_['z'] + 0.5 for c_ in W().sites.get('causeway', []) if abs(c_['b'][0] - x0) < 1.0 and abs(c_['b'][1] - 900.0) < 1.0]
     gates['w'] = _gopura3((x0, 900.0), (-1.0, 0.0), 360.0, [(0.0, 84.0, 1.0), (-230.0, 66.0, 0.78), (230.0, 66.0, 0.78)], tw,
                           comb='aztec_decotrim_facade_a_comb_02', name='gopura_w', zo_min={0.0: cw[0]} if cw else None)
-    _wall_run('y', x0, yw0, y1 + C3['T'], tw, (-1.0, 0.0), gaps=[(900 - 360, 900 + 360)], name='c3w')
+    spans_w = _wall_run('y', x0, yw0, y1 + C3['T'], tw, (-1.0, 0.0), gaps=[(900 - 360, 900 + 360)], name='c3w')
     # north: the single gopura on the axis, a breach at x 2100
     gates['n'] = _gopura3((2600.0, y1), (0.0, 1.0), 200.0, [(0.0, 84.0, 1.0)], tn, name='gopura_n')
-    _wall_run('x', y1, x0 - C3['T'], x1 + C3['T'], tn, (0.0, 1.0), gaps=[(2400.0, 2800.0), (2100 - 128, 2100 + 128)], name='c3n')
+    spans_n = _wall_run('x', y1, x0 - C3['T'], x1 + C3['T'], tn, (0.0, 1.0), gaps=[(2400.0, 2800.0), (2100 - 128, 2100 + 128)], name='c3n')
     _breach('x', y1, 2100.0, 128.0, tn, (0.0, 1.0), rng)
     # east: the single gopura at y 1000, a breach at y 1550
     gates['e'] = _gopura3((x1, 1000.0), (1.0, 0.0), 200.0, [(0.0, 84.0, 1.0)], te, name='gopura_e')
-    _wall_run('y', x1, ye0, y1 + C3['T'], te, (1.0, 0.0), gaps=[(800.0, 1200.0), (1550 - 128, 1550 + 128)], name='c3e')
+    spans_e = _wall_run('y', x1, ye0, y1 + C3['T'], te, (1.0, 0.0), gaps=[(800.0, 1200.0), (1550 - 128, 1550 + 128)], name='c3e')
     _breach('y', x1, 1550.0, 128.0, te, (1.0, 0.0), rng)
+    # W3: depth on the C3 faces (plinths, buttresses and panels outside, buttress strips inside between the false windows and drapes)
+    rd = np.random.RandomState(3303)
+    def wins(s0, s1, sgn): return tuple(sgn * v for v in np.arange(s0 + 192.0, s1 - 128.0, 384.0))     # the false windows' places (below)
+    ww = wins(-(y1 - 80), -(yw0 + 80), -1.0); wn = wins(-(x1 - 80), -(x0 + 80), -1.0); we = wins(ye0 + 80, y1 - 80, 1.0)
+    face_depth('y', x0, spans_w, tw, (-1.0, 0.0), rd)
+    face_depth('y', x0, spans_w, tw, (-1.0, 0.0), rd, inner_avoid=(1500.0, 1750.0) + ww, outer=False)
+    face_depth('x', y1, spans_n, tn, (0.0, 1.0), rd)
+    face_depth('x', y1, spans_n, tn, (0.0, 1.0), rd, inner_avoid=(1860.0, 3150.0) + wn, outer=False)
+    face_depth('y', x1, spans_e, te, (1.0, 0.0), rd)
+    face_depth('y', x1, spans_e, te, (1.0, 0.0), rd, inner_avoid=(1760.0, 640.0) + we, outer=False)
     # corner bastions (NW, NE) and the river-end bastions (they stand into the bank)
     for (bx_, by_, top) in ((x0, y1, max(tw, tn)), (x1, y1, max(te, tn)), (x0, yw0, tw), (x1, ye0, te)):
         g0, _ = grect(bx_ - 56, by_ - 56, bx_ + 56, by_ + 56)
@@ -366,7 +471,9 @@ def c3(rng, notes):
     for (F_, s0, s1, n_, top) in ((Fw, -(y1 - 80), -(yw0 + 80), (1.0, 0.0), tw), (Fn, -(x1 - 80), -(x0 + 80), (0.0, -1.0), tn), (Fe, ye0 + 80, y1 - 80, (-1.0, 0.0), te)):
         for s in np.arange(s0 + 192.0, s1 - 128.0, 384.0):
             x, y = F_(s, 0.0)
-            if any(math.hypot(x - gx, y - gy) < 300.0 for (gx, gy) in ((x0, 900.0), (2600.0, y1), (x1, 1000.0), (2100.0, y1), (x1, 1550.0))): continue
+            # W3: clear of each gap by the window's half width + 20 (the west gopura is 360 u half long: a window at y 1244 stood half on its body,
+            # check_world 12)
+            if any(math.hypot(x - gx, y - gy) < r_ for (gx, gy, r_) in ((x0, 900.0, 445.0), (2600.0, y1, 300.0), (x1, 1000.0, 300.0), (2100.0, y1, 300.0), (x1, 1550.0, 300.0))): continue
             put('aztec_decotrim_set3_frame_angle_02', (0, 0, 0), (x + n_[0] * (C3['T'] + 2.0), y + n_[1] * (C3['T'] + 2.0), gz(x, y) + 190.0),
                 yaw_front('+y', n_)); nw += 1
     # lianas over the outer faces from the coping edge (Ta Prohm), clear of the gopuras and breaches
@@ -414,7 +521,9 @@ def c2(c, zc, rng, notes):
                 for b_ in (-8.0, 8.0):
                     lbox(F, (f0 + f1) / 2 + b_ - 3.0, (f0 + f1) / 2 + b_ + 3.0, D - Tw + 10.0, D - 10.0, zc + 40.0, zc + 100.0, side=STEP, keep=False)
                 x, y = F((f0 + f1) / 2, D + 4.2)
-                put('aztec_decotrim_set3_frame_64x56_01', (0, 0, 0), (x, y, zc + 70.0), yaw_front('+y', n)); nwin += 1
+                # W3: x1.4 / x1.42: the frame's own opening (35 x 43, measured) now takes the 48 x 60 window, its 11-u ring on the stone
+                # round it (at x1 two thirds of the ring's back hung over the opening: check_world 12)
+                put('aztec_decotrim_set3_frame_64x56_01', (0, 0, 0), (x, y, zc + 70.0), yaw_front('+y', n), scale=(1.4, 1.0, 1.42)); nwin += 1
             elif kind == 'bay':                                             # broken down to 40 u over the floor, stepped ends
                 lbox(F, f0, f1, D - Tw, D, base, zc + 40.0 + rng.uniform(-6, 6), side=RUIN, bottom=NODRAW, name='c2bay')
                 for sg, ss in ((1, f0), (-1, f1)):
@@ -431,8 +540,10 @@ def c2(c, zc, rng, notes):
                 W().shape(P.wedge((lo_[0], lo_[1], zc - 2.0), (hi_[0], hi_[1], zc + 40.0), rise={'s': '-y', 'n': '+y', 'e': '+x', 'w': '-x'}[key], mat=RUIN)); STATS['boxes'] += 1
                 for j in range(4):                                          # the fallen roof slabs and courses
                     x, y = F(rng.uniform(f0 + 20, f1 - 20), D - Tw - rng.uniform(20, walk - 30))
-                    put(('aztec_wall_stone_01_rubble_loose_128', 'aztec_stairs_02_rock_09', 'aztec_wall_03_collapsed_pile_01', 'aztec_stairs_02_rock_05')[j],
-                        (0, 0, 0), (x, y, zc - 3.0), rng.uniform(0, 360), tag='rock', check=True)
+                    nm_ = ('aztec_wall_stone_01_rubble_loose_128', 'aztec_stairs_02_rock_09', 'aztec_wall_03_collapsed_pile_01', 'aztec_stairs_02_rock_05')[j]
+                    # overhaul 6 W4: the pile sat 7 u over the gallery floor at zc - 3 (check_play 6, W4 pass 1, once the stone rule freed
+                    # its spot); piles sink 8 like the ones outside (-6 on the ground)
+                    put(nm_, (0, 0, 0), (x, y, zc - (8.0 if 'pile' in nm_ else 3.0)), rng.uniform(0, 360), tag='rock', check=True)
             if kind != 'end': a = f1
         # coping on the wall top
         cs = Lh + 4.0 if sd['full'] else Lh - Tw - 4.0
@@ -441,6 +552,24 @@ def c2(c, zc, rng, notes):
             pts = [p_] + [v for b in bs for v in b] + [q_]
             for k in range(0, len(pts), 2):
                 lbox(F, pts[k], pts[k + 1], D - Tw - 4.0, D + 4.0, zt, zt + 12.0, side=STEP, keep=False)
+        # W3: a two-step plinth course along the outer face (+12 to 18 u, +7 to 30 u over the lowest ground of each 128-u step, never
+        # over the floor + 10: the window frames), none across the gopura or a collapsed bay; and stepped piers (+10, 24 wide) either
+        # side of the gopura block, from the plinth to the coping
+        skip = [(-160.0, 160.0)] + [(b0_, b1_) for (b0_, b1_, k_) in feats if k_ == 'bay']
+        pts = [-e_] + [v for (a0_, b0_) in sorted(skip) for v in (a0_, b0_)] + [e_]
+        for k in range(0, len(pts), 2):
+            p_, q_ = pts[k], pts[k + 1]
+            n128 = max(1, int(math.ceil((q_ - p_) / 128.0)))
+            for j in range(n128):
+                a_, b_ = p_ + (q_ - p_) * j / n128, p_ + (q_ - p_) * (j + 1) / n128
+                if b_ - a_ < 4.0: continue
+                gl_ = grect(*F(a_, D), *F(b_, D + 14.0), 16.0)[0]
+                z1_ = min(gl_ + 18.0, zc + 10.0); z2_ = min(gl_ + 30.0, zc + 10.0)
+                if z1_ > base + 1.0: lbox(F, a_, b_, D - 1.0, D + 12.0, base, z1_, side=WALL, outer=WALL_MOSS, nrm=n, bottom=NODRAW, name='c2plinth')
+                if z2_ > z1_ + 1.0: lbox(F, a_, b_, D - 1.0, D + 7.0, z1_, z2_, side=WALL, outer=WALL_MOSS, nrm=n, keep=False)
+        for sg_ in (-1, 1):
+            a_, b_ = sorted((sg_ * 160.0, sg_ * 184.0))
+            lbox(F, a_, b_, D - 1.0, D + 10.0, base, zt, side=WALL, outer=WALL_MOSS, nrm=n, bottom=NODRAW, name='c2pier')
         # the roofed walk: slab, stepped upper roof, inner colonnade; none over the gopura, the corner squares or a collapsed bay
         r0, r1 = -(Lh - 144.0), Lh - 144.0
         spans = [(r0, -160.0), (160.0, r1)]
@@ -472,6 +601,8 @@ def c2(c, zc, rng, notes):
         lbox(F, -96.0, 96.0, D - Tw - walk + 24.0, D, zc + 320.0, zc + 370.0, side=WALL, top=ROOF, keep=False)
         put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(0.0, D + 40.0), zc), yaw_front('+y', n), scale=0.8)
         put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(0.0, D - Tw - walk - 26.0), zc), yaw_front('+y', (-n[0], -n[1])), scale=0.8)
+        _door_plate(F, 0.0, 66.0, D + 40.0, 1.0, zc, 0.8, 208.0)                    # W3: the frames' open spandrels from the passage
+        _door_plate(F, 0.0, 66.0, D - Tw - walk - 26.0, -1.0, zc, 0.8, 208.0)
         put('aztec_decotrim_facade_a_crown_02', (0, 0, 306.0), (*F(0.0, D + 20.0), zc + 260.0), yaw_front('+y', n))
         put('aztec_decotrim_facade_a_comb_01', (0, -39.0, -24.0), (*F(0.0, D - Tw - walk / 2.0 + 12.0), zc + 370.0), yaw_front('+y', n), scale=0.85)
         for ss in (-1, 1): _quoin(F, ss * 160.0, D + 40.0, ss, 1, n, zc + 260.0)
@@ -496,6 +627,21 @@ def c2(c, zc, rng, notes):
 
 
 # ---------------------------------------------------------------- C1: the central terrace and the prasat
+def _antefix_ring(cx, cy, r, z, w, mid=True):
+    """W3: lotus-petal antefixes (world-mesh frusta, w square at the foot, 1.8 w tall, a 1-u point) round an octagonal cornice ring of
+    flat radius r at z: one on each corner (on the corner's bisector, inside the octagon) and, with mid, one on each face's middle.
+    Each lies wholly on the ring (support 100 % by construction)."""
+    k8 = 1.0 / math.cos(math.radians(22.5)); n = 0
+    for i in range(8):
+        spots = [(math.radians(22.5 + 45.0 * i), r * k8 - w * 0.75 - 1.0)] + ([(math.radians(45.0 * i), r - w / 2.0 - 1.0)] if mid else [])
+        for (ang, rr) in spots:
+            u = (math.cos(ang), math.sin(ang)); nn = (-u[1], u[0])
+            F_ = KH.Frame((cx + u[0] * rr, cy + u[1] * rr), u, nn)
+            W().shape(KH.fbox(F_, -w / 2, w / 2, -w / 2, w / 2, z - 0.5, z + 1.8 * w, WALL, top=(w / 2 - 0.5, w / 2 - 0.5))); STATS['boxes'] += 1; n += 1
+    STATS['antefix'] = STATS.get('antefix', 0) + n
+    return n
+
+
 def c1(c, zc, rng, notes):
     cx, cy = c
     zl, zu = zc + 80.0, zc + 144.0
@@ -528,16 +674,34 @@ def c1(c, zc, rng, notes):
     z_ = zc + 344.0; r_ = 62.0
     for k in range(5):                                                               # storeys: 44 u, 6 % batter, a 6-u cornice
         octa(r_, r_ * 0.94, z_, z_ + 44.0, top=WALL); octa(r_ * 0.98, r_ * 0.98, z_ + 44.0, z_ + 50.0)
-        if k in (0, 2, 4):
-            for nn in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
-                put('aztec_decotrim_facade_a_crown_02', (0, 0, 306.0), (cx + nn[0] * (r_ * 0.98 - 12.0), cy + nn[1] * (r_ * 0.98 - 12.0), z_ + 50.0), yaw_front('+y', nn),
-                    scale=(min(1.0, 0.85 * r_ / 131.0), 0.8, 0.8))
+        # W3 (Playtest 7: "spire fences float where they don't fit"): the crown_02 friezes (105 / 70 / 47 u long) stood on cornice
+        # rings whose faces are 49 / 33 / 22 u long and only 10 / 7 / 5 u deep, so their ends and fronts hung in the air (check_world 11:
+        # 4 seen from the back). Fitted to the measured outline instead: no crown fits a face that short at a readable scale (it needs
+        # 0.45 x 261 u), so each ring gets lotus-petal antefixes (world mesh, the Khmer prasat's own crest): one on every corner of the
+        # octagon and one mid-face where the face is at least 3 petals long, each wholly on the cornice ring.
+        w_ = max(4.0, 0.13 * r_)
+        _antefix_ring(cx, cy, r_ * 0.98, z_ + 50.0, w_, mid=(0.81 * r_ * 0.98 >= 3.0 * w_))
         z_ += 50.0; r_ *= 0.82
     for (ra_, rb_, h_) in ((r_ * 1.1, r_ * 0.95, 26.0), (r_ * 0.95, r_ * 0.7, 22.0), (r_ * 0.7, r_ * 0.35, 18.0), (r_ * 0.35, 0.0, 16.0)):   # the lotus bud
         octa(ra_, rb_, z_, z_ + h_); z_ += h_
-    for nn in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):                  # the cornice crowns over the cella
-        put('aztec_decotrim_facade_a_crown_02', (0, 0, 306.0), (cx + nn[0] * 62.0, cy + nn[1] * 62.0, zc + 344.0), yaw_front('+y', nn), scale=(148.0 / 261.0, 1.0, 1.0))
+    # the cornice crowns over the cella: W3 mitred: each 2 x 17 u shorter than the 148-u face (they crossed at the corners, each one's end
+    # hanging past the other's front), their fronts flush with the face, and a closed corner stone (world mesh) on each corner
+    cl = 148.0 - 2.0 * 17.0
+    for nn in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+        put('aztec_decotrim_facade_a_crown_02', (0, 13.8, 306.0), (cx + nn[0] * 73.5, cy + nn[1] * 73.5, zc + 344.0), yaw_front('+y', nn), scale=(cl / 261.0, 1.0, 1.0))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x0_, x1_ = sorted((cx + sx * 74.0, cx + sx * 56.0)); y0_, y1_ = sorted((cy + sy * 74.0, cy + sy * 56.0))
+            box((x0_, y0_, zc + 344.0), (x1_, y1_, zc + 369.0), side=WALL, top=STEP, keep=False)
+            W().shape(KH.fbox(KH.Frame(((x0_ + x1_) / 2, (y0_ + y1_) / 2), (1.0, 0.0), (0.0, 1.0)), -9.0, 9.0, -9.0, 9.0, zc + 369.0, zc + 383.0, WALL, top=(8.0, 8.0)))
+            STATS['boxes'] += 1
     put('aztec_stelle_01_assembly_01', (38.2, 0, -7.6), (cx - 80.0, cy, zu), yaw_front('-x', (-1.0, 0.0)))     # the false door against the plinth's west face
+    # W3 (check_world 11: the stela's open back over the plinth top, seen from the C1 top): the stela (129 u) stands 89 u over the
+    # 40-u plinth; a closed stone backing (world mesh) behind it from the plinth top to its crown, 2 u wider each side
+    box((cx - 80.0, cy - 70.0, zc + 183.0), (cx - 72.0, cy + 70.0, zu + 121.0), side=WALL, top=STEP, keep=False)
+    # (overhaul 6 integration, check_world 11: the stela's crown is open at the top, 1,934 px at 1080p from the C1 terraces above it):
+    # a 4-u capstone over the stela and its backing, 1 u proud of the stela's footprint, its underside 2 u into the crown
+    box((cx - 117.5, cy - 69.0, zu + 119.0), (cx - 72.0, cy + 69.0, zu + 123.0), side=WALL, top=STEP, keep=False)
     for (dy, nm) in ((-40.0, 'ancient_lighting_candle_cluster_01_lit'), (34.0, 'ancient_lighting_candle_cluster_02_lit'), (0.0, 'ancient_lighting_candle_cluster_01_lit')):
         put(nm, (0, 0, 0), (cx - 128.0 - abs(dy) * 0.1, cy + dy, zu), rng.uniform(0, 360), tag='platform', solid='0')      # (ov5 fix pass: in front of the stela)
     W().sites['waypoints'].append(('temple C1 top', cx - 120.0, cy + 100.0, zu))
@@ -562,7 +726,9 @@ def rails(x0, x1, yc, zd, out_sign, rng, head=False):
             x += L_ + 1.5; posts.append(x - 0.75)                                  # a 0.5-u joint under the post (check_world 3)
     for px in posts:
         for nn in (n_out, n_in):
-            put('aztec_wall_02_pilaster_05', (0.0, 3.0, 1.6), (px, yc + nn[1] * 0.5, zd + 28.5), yaw_front('-y', nn))
+            # overhaul 6 W1: the two posts' open backs 1 u apart left a slit through which each showed the other's open inside from
+            # along the rail; their backs now pass 1 u into each other (check_world OK_PAIR pilaster_05 + pilaster_05)
+            put('aztec_wall_02_pilaster_05', (0.0, 3.0, 1.6), (px, yc - nn[1] * 1.0, zd + 28.5), yaw_front('-y', nn))
     if head: put('aztec_sculpture_corner_face_02', (-14.0, 0.0, -49.6), (x0 + 30.0, yc, zd), yaw_front('+x', (-1.0, 0.0)), scale=0.62)
     return len(posts)
 
@@ -574,31 +740,110 @@ def lion_for(yaw, ox, oy):
     return 'guardian_statue_l' if (ox * -math.sin(a) + oy * math.cos(a)) > 0 else 'guardian_statue'
 
 
-def lion_pair(ax, ay, face, lat, z=None, match=None):
+LION_FAN = (-8.0, -4.0, 0.0, 4.0, 8.0)      # overhaul 6 W4.2: the clear-view rays, degrees off the lion's facing
+
+
+def _view_tris():
+    """the visible world meshes placed so far (mv_places.World.view_solids), concatenated once per lion pass"""
+    Wd = W(); vs = getattr(Wd, 'view_solids', None) or Wd.solids
+    key = (id(vs), len(vs))
+    if STATS.get('_vt_key') != key:
+        STATS['_vt'] = np.concatenate(vs) if vs else np.zeros((0, 3, 3)); STATS['_vt_key'] = key
+        T_ = STATS['_vt']; STATS['_vt_lo'] = T_.min(1) if len(T_) else np.zeros((0, 3)); STATS['_vt_hi'] = T_.max(1) if len(T_) else np.zeros((0, 3))
+    return STATS['_vt'], STATS['_vt_lo'], STATS['_vt_hi']
+
+
+def lion_view(x, y, z, face, dist=None):
+    """overhaul 6 W4.2 (Playtest 7: "four between the temple and the bridge stare into a wall"): the distance each LION_FAN ray from the
+    lion's head (z + 72, 50 u out) runs before it meets a world mesh, the ground or a solid prop placed so far (to dist, 512 u: the
+    same rays as check_world 14, mv_placecheck.lion_rays). -> (clear: every ray ran the whole way, the shortest run, what stopped it)"""
+    import mv_support as MSU
+    dist = dist or PCK.LION_VIEW
+    T_, lo_, hi_ = _view_tris(); worst = dist; why = ''
+    for da in LION_FAN:
+        a = math.radians(face + da); d = (math.cos(a), math.sin(a))
+        x1, y1 = x + d[0] * dist, y + d[1] * dist
+        p0 = np.array([x + d[0] * 50.0, y + d[1] * 50.0, z + 72.0]); p1 = np.array([x1, y1, max(gz(x1, y1) + 40.0, z + 72.0 - dist * 0.25)])
+        ts = np.linspace(0.0, 1.0, 65); Pp = p0[None] + (p1 - p0)[None] * ts[:, None]
+        run = 1.0
+        g_ = H(Pp[:, 0], Pp[:, 1]); under = np.nonzero(g_ > Pp[:, 2] - 4.0)[0]
+        if len(under): run = float(ts[under[0]]); why = 'ground'
+        if len(T_):
+            bl = np.minimum(p0, p1) - 2.0; bh = np.maximum(p0, p1) + 2.0
+            sel = np.nonzero((lo_ <= bh).all(1) & (hi_ >= bl).all(1))[0]
+            if len(sel):
+                h_ = MSU.seg_hits(Pp[:-1], Pp[1:], T_[sel]); k_ = np.nonzero(h_)[0]
+                if len(k_) and ts[k_[0]] < run: run = float(ts[k_[0]]); why = 'world mesh'
+        for k_, q in enumerate(Pp[::4]):                                   # solid props (huts, rocks, kit pieces) placed so far
+            f_ = dict(c=(float(q[0]), float(q[1])), h=(6.0, 6.0), a=0.0, z=(float(q[2]) - 6.0, float(q[2]) + 6.0), model='probe')
+            hit = W().hit_soft(f_, soft=('keepout/', 'wall/', 'world/'), ignore=('foliage', 'fern', 'banyan', 'palm', 'grass', 'guardian_statue'))
+            if hit is not None and ts[k_ * 4] < run: run = float(ts[k_ * 4]); why = hit.get('model', '?').split('/')[-1][:-5]; break
+        worst = min(worst, 50.0 + run * (dist - 50.0))
+    return worst >= dist - 1.0, worst, why
+
+
+def lion_pair(ax, ay, face, lat, z=None, match=None, site=''):
     """two lions either side of an axis point (ax, ay), looking along `face` (degrees), lat u out each side. Each stands on a stone base
     slab (world mesh) fitted to the ground under its 92 x 66 pedestal, so it never floats on a slope; on a deck (z) it stands on it.
     match (ov5 fix pass, the causeway pair): both plinths share one top, `match` u over the HIGHER ground of the two, with a stepped
-    base 12 u wider and 16 u lower (the pair beside the causeway stood 19 u apart in height and sank behind its rail)"""
-    n = 0; f = (math.cos(math.radians(face)), math.sin(math.radians(face))); l_ = (-f[1], f[0])
+    base 12 u wider and 16 u lower (the pair beside the causeway stood 19 u apart in height and sank behind its rail).
+    Overhaul 6 W4.2: a pair is placed whole or not at all, and only where each lion has LION_VIEW (512 u) of clear view in front
+    (lion_view); a view corridor (keepout/lion_view) then keeps later trees, cover and kit out of it. Bases are built only for a placed
+    pair (a lion that did not fit used to leave its base behind)."""
+    f = (math.cos(math.radians(face)), math.sin(math.radians(face))); l_ = (-f[1], f[0])
     zm = None
     if match is not None:
         zm = max(grect(ax + l_[0] * sg * lat - 56, ay + l_[1] * sg * lat - 56, ax + l_[0] * sg * lat + 56, ay + l_[1] * sg * lat + 56, 12.0)[1]
                  for sg in (-1, 1)) + match
+    plan = []
     for sg in (-1, 1):
         x, y = ax + l_[0] * sg * lat, ay + l_[1] * sg * lat
         nm = lion_for(face, l_[0] * sg, l_[1] * sg)
         if z is None:
             g0, g1 = grect(x - 56, y - 56, x + 56, y + 56, 12.0)
             zz = g1 + 4.0 if zm is None else zm
+        else: g0 = g1 = zz = z
+        ok_, run, why = lion_view(x, y, zz, face)
+        fp = W().PL.footprint(S.mv(nm), x, y, zz, face, (1.0, 1.0, 1.0), 1.0); h_ = W().PL.hits(fp)
+        plan.append((x, y, nm, g0, zz, ok_, run, why, h_))
+    bad = [p for p in plan if not p[5] or p[8] is not None]
+    if bad:
+        for p in bad:
+            STATS.setdefault('lion_skips', []).append('%s (%.0f, %.0f): %s' % (site, p[0], p[1], ('view %.0f u (%s)' % (p[6], p[7])) if not p[5] else
+                                                                               'taken by ' + p[8]['model'].split('/')[-1][:-5]))
+        return 0
+    n = 0
+    for (x, y, nm, g0, zz, *_r) in plan:
+        if z is None:
             hx_, hy_ = (54.0, 40.0) if abs(f[0]) > 0.5 else (40.0, 54.0)
             box((x - hx_, y - hy_, g0 - 16.0), (x + hx_, y + hy_, zz), side=STEP, bottom=NODRAW, name='lionbase')
             if zm is not None and zz - 16.0 > g0 - 16.0:
                 box((x - hx_ - 12.0, y - hy_ - 12.0, g0 - 16.0), (x + hx_ + 12.0, y + hy_ + 12.0, zz - 16.0), side=STEP, bottom=NODRAW, name='lionbase')
-        else: zz = z
         if W().prop(nm, x, y, zz, face, tag='platform', check=True, pad=1.0, _quiet=True) is not None: n += 1
-        else:
-            f_ = W().PL.footprint(S.mv(nm), x, y, zz, face, (1.0, 1.0, 1.0), 1.0); h_ = W().PL.hits(f_)
-            STATS.setdefault('lion_skips', []).append('(%.0f, %.0f): %s' % (x, y, h_['model'].split('/')[-1] if h_ else 'rotor / ring'))
+        # the view corridor: nothing tall placed later between the lion and LION_VIEW (low plants pass under its floor)
+        c_ = (x + f[0] * (60.0 + PCK.LION_VIEW) / 2, y + f[1] * (60.0 + PCK.LION_VIEW) / 2)
+        W().PL.add(dict(c=c_, h=((PCK.LION_VIEW - 60.0) / 2, 56.0), a=math.radians(face), z=(zz + 40.0, zz + 220.0), model='keepout/lion_view.vmdl'))
+        # W4 fix pass (review W4-R6): plants placed BEFORE the pair are dropped from the same corridor (mv_places.World.sweep_stone)
+        if not hasattr(W(), 'lion_views'): W().lion_views = []
+        W().lion_views.append((c_[0], c_[1], (PCK.LION_VIEW - 60.0) / 2, 56.0, math.radians(face), zz + 40.0, zz + 220.0))
+    STATS.setdefault('lion_sites', []).append('%s %d' % (site, n))
+    return n
+
+
+def gate_lions():
+    """overhaul 6 W4.2: a guardian pair before the B court land gates that a road reaches from outside (north to the village, south to
+    the crash site; west to the paddies left out, see below), on the approach, their bases flush with the gopura's footing, either side of the road. The
+    east gate opens onto the causeway (the temple's west gopura 250 u on): no pair there"""
+    n = 0
+    for nm_, (gx, gy), side, kind in L.court_gates():
+        # (W4 pass 1: the west pair's view corridor pushed the W2 cover off the paddy road in front of the west gate: check_play 13
+        # paddies 4.2 % of cells over 256 u, FAIL. The paddies need that cover more than the gate needs guardians: no pair there)
+        if kind != 'land' or side in ('e', 'w'): continue
+        out = {'n': (0.0, 1.0), 's': (0.0, -1.0), 'w': (-1.0, 0.0), 'e': (1.0, 0.0)}[side]
+        D = L.B_COURT_T / 2 + 64.0                                     # mv_khmer.gopura: half depth across the wall; footing D + 16
+        s_ = D + 16.0 + 55.0
+        face = math.degrees(math.atan2(out[1], out[0]))
+        n += lion_pair(gx + out[0] * s_, gy + out[1] * s_, face, L.GATE_HW + 84.0, site=nm_)
     return n
 
 
@@ -615,13 +860,9 @@ def approaches(c, zc, gates, tops, rng, notes):
     # east face and the gopura face beside the side passages, were stuck pockets (generate 4: a low filler left the slot over it). The
     # bases stand 10 u off the deck side, and a 72-u buttress closes the slot between lion and gopura wherever it is not the passage's
     # own foot (track W's court keeps the lions from moving west)
-    nl += lion_pair(xg - 70.0, 900.0, 180.0, L.CAUSEWAY_HW + 50.0, match=L.CAUSEWAY_H + 4.0)     # ov5 fix pass: one plinth top at the deck's height
-    for sg in (-1.0, 1.0):
-        yb = 900.0 + sg * (L.CAUSEWAY_HW + 50.0); yp = 900.0 + sg * 230.0
-        ya, yb_ = sorted((yb - sg * 40.0, yp - sg * 66.0))                      # from the base's deck-side edge to the passage's side
-        if yb_ - ya > 2.0:
-            g0, g1 = grect(xg - 18.0, ya, xg, yb_, 8.0)
-            box((xg - 18.0, ya, g0 - 16.0), (xg + 2.0, yb_, g1 + 72.0), side=WALL, top=STEP, bottom=NODRAW, name='lionbase')   # a buttress up past the lion's back
+    # overhaul 6 W4.2 (Playtest 7): the pair here, either side of the causeway at the gopura's outer face, looked west 74 u into the B
+    # court's east gopura, and the pair at the cruciform stair's foot (below) 72 u into this gopura's inner face: both removed, with
+    # the buttress that closed the slot between this pair's bases and the gopura. Lions stand only where lion_view finds 512 u clear
     # ---- the cruciform stair from the triple gopura's inner threshold up to the C2 west gopura. It spans both axes (the C3 gate at
     # y 900, the C2 gate at y 1000); a 40-u landing at its head runs on to the C2 wall face (no slot between them)
     xin = x0 + 110.0; xw = cx - C2['hx']; xc2 = xw - 80.0
@@ -632,7 +873,6 @@ def approaches(c, zc, gates, tops, rng, notes):
     W().surface(xc2, 816.0, xw, 1160.0, zc)
     nst = flight(frame((xc2, 0.0), (-1.0, 0.0)), -1066.0, -816.0, 0.0, xc2 - xin - 2.0, zc, zi, name='cruciform W')
     stair_copings(frame((xc2, 0.0), (-1.0, 0.0)), -1066.0, -816.0, 0.0, xc2 - xin - 2.0, zc, zi, min(zi, grect(xin, 800.0, xc2, 1082.0)[0]) - 16.0)
-    nl += lion_pair(xin + 72.0, 941.0, 180.0, 179.0)                            # either side of its foot, bases 14 u off its sides
     # ---- north and east: processional flights from the C3 gopuras' inner thresholds to the C2 gopuras' outer thresholds
     zo_n, zi_n = gates['n'][0][0.0]
     Fn_ = frame((cx, cy + C2['hy'] + 40.0), (0.0, 1.0)); un_ = (y1 - 110.0) - (cy + C2['hy'] + 40.0) - 2.0
@@ -642,8 +882,9 @@ def approaches(c, zc, gates, tops, rng, notes):
     Fe_ = frame((cx + C2['hx'] + 40.0, cy), (1.0, 0.0)); ue_ = (x1 - 110.0) - (cx + C2['hx'] + 40.0) - 2.0
     flight(Fe_, -66.0, 66.0, 0.0, ue_, zc, zi_e, name='processional E')
     stair_copings(Fe_, -66.0, 66.0, 0.0, ue_, zc, zi_e, min(zi_e, grect(cx + C2['hx'] + 40.0, cy - 82.0, x1 - 110.0, cy + 82.0)[0]) - 16.0)
-    nl += lion_pair(2600.0, y1 + 110.0 + 70.0, 90.0, 150.0)
-    nl += lion_pair(x1 + 110.0 + 70.0, 1000.0, 0.0, 150.0)
+    nl += lion_pair(2600.0, y1 + 110.0 + 70.0, 90.0, 150.0, site='C3 north gate')
+    nl += lion_pair(x1 + 110.0 + 70.0, 1000.0, 0.0, 150.0, site='C3 east gate')
+    nl += gate_lions()                                                       # overhaul 6 W4.2: the B court's land gates
     # (no pair at the C1 west stair's foot: the west strip of the inner court (182 u between the colonnade and the C1 ledge) holds the
     # flag, its kit crate and the aid post; scratch generate 1: the lions there took the crate's and the aid prompt's room)
     # ---- south: the ghat. The bank under the C2 south wall drops from about 150 to the water in 80 u, so the landing outside the south
@@ -656,7 +897,12 @@ def approaches(c, zc, gates, tops, rng, notes):
     zfoot = L.WATER_Z + 6.0; s_run = math.ceil((zc - zfoot) / RISE) * TREAD
     yf0, yf1 = yl, yl + 96.0
     flight(frame((xa, (yf0 + yf1) / 2), (1.0, 0.0)), -48.0, 48.0, 0.0, -s_run, zc, zfoot, base=zfb, name='ghat flight')
-    rails(xa + 1.0, xb - 1.0, yl + 34.0, zc, -1, rng)                           # the river edge of the jetty, posts 12 u in from it (check_play 6)
+    # overhaul 6 W1 fix pass: pilaster_05 is 54 u wide (model x -26.5 .. 27) with an open bottom, so the end posts of a rail run from
+    # xa + 1 to xb - 1 hung 25 u and 16 u out past the jetty's ends: their open undersides showed from the river and the ghat flight
+    # (check_world 11, 4 posts; moving the line 18 u inward across the deck, the first try, did not touch this and is undone). One 128 rail
+    # module centred on the jetty: posts at xm -+ 64.75, their outer faces 38 u inside its ends
+    xm = (xa + xb) / 2.0
+    rails(xm - 64.75, xm + 64.75, yl + 34.0, zc, -1, rng)                      # the river edge of the jetty, posts 12 u in from it (check_play 6)
     notes.append('approaches: west passage outer threshold z %.0f at x %d (the causeway deck is track W\'s), cruciform stair %d risers (z %.0f -> %.0f), '
                  'ghat flight %.0f u (z %.0f -> %.0f), %d lions' % (zo, xg, nst, zi, zc, s_run, zc, zfoot, nl))
     return nl
@@ -679,7 +925,9 @@ def library(x, y, door_n, rng):
     lbox(F, -40.0, 40.0, dh - 20.0, dh, zf + 120.0, zt, side=WALL, keep=False)
     lbox(F, -hx_ - 10, hx_ + 10, -dh - 10, dh + 10, zt, zt + 22.0, side=WALL, top=ROOF, keep=False)
     lbox(F, -hx_ + 14, hx_ - 14, -dh + 14, dh - 14, zt + 22.0, zt + 70.0, side=WALL, top=ROOF, keep=False)
-    put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(0.0, dh), zf), yaw_front('+y', door_n), scale=(0.5, 1.0, 0.9))
+    # W3 (check_world 11: the frame stood 258 u over a 170-u wall and 54 u deep into the room, its open back seen from inside and over
+    # the roof): z 0.6 (172 u: up to the roof slab), y 0.35 (19 u: inside the 20-u wall)
+    put('aztec_decotrim_facade_a_doorframe_01', (0, 0, 0), (*F(0.0, dh), zf), yaw_front('+y', door_n), scale=(0.5, 0.35, 0.6))
     run_ = 0.0                                                                  # out until the 34-deg line meets the ground
     for k in range(1, 40):
         run_ = TREAD * k
@@ -697,7 +945,9 @@ def dressing(c, zc, rng, notes):
     cx, cy = c
     n = 0
     # carved floors and paver patches in the inner court (no collision issue: 4-6 u reliefs on the floor)
-    put('aztec_sculpture_floor_relief_siteb_01', (0, 0, -1.3), (cx + 290.0, cy + 250.0, zc - 0.8), 0.0, tag='platform')
+    # (overhaul 6 final fix, check_world 11: the relief's carved grooves showed their single-sided walls from the C2 stair, 1,158 px at
+    # 1080p) 2.6 u into the floor, not 0.8: the grooves' lower walls go under the paving; 4.9 u stays proud (34.7 % buried: check_play 6's limit is 35 %)
+    put('aztec_sculpture_floor_relief_siteb_01', (0, 0, -1.3), (cx + 290.0, cy + 250.0, zc - 2.6), 0.0, tag='platform')
     put('aztec_sculpture_floor_relief_sitea_01', (0, 0, -1.8), (cx + 290.0, cy - 250.0, zc - 1.0), 90.0, tag='platform')
     for k in range(16):
         x, y = cx + rng.uniform(-400, 400), cy + rng.uniform(-340, 340)
@@ -722,9 +972,14 @@ def dressing(c, zc, rng, notes):
             W().prop(None, x, y, gz(x, y) + 4.0, rng.uniform(0, 360), stock=S.ROOTS[0], solid='0', reg=False, tag='roots'); n += 1
     # lianas over the C2 outer wall from its coping (top zc + 212, 4 u proud of the face), clear of the windows, gopuras and the bays
     # (in the side frames the free stretches are 160-226 off the axis on N / S and 254-306 on E / W: windows, gopuras, bays, corner towers)
-    for (dx, dy, nn) in ((195.0, C2['hy'], (0.0, 1.0)), (-195.0, -C2['hy'], (0.0, -1.0)), (195.0, -C2['hy'], (0.0, -1.0)), (C2['hx'], 280.0, (1.0, 0.0)),
+    # W3: the C2 windows' frames are now x1.4 (78 u wide): the drapes go between the two windows of the N / S faces (290-340 off the
+    # axis, 40-46 wide); the E / W faces have no free stretch left between gopura piers, windows and corner towers, so their three
+    # drapes are dropped (their rng draws are kept: the dressing after them is unchanged)
+    for (dx, dy, nn) in ((315.0, C2['hy'], (0.0, 1.0)), (315.0, -C2['hy'], (0.0, -1.0)), (-315.0, -C2['hy'], (0.0, -1.0)), (C2['hx'], 280.0, (1.0, 0.0)),
                          (C2['hx'], -280.0, (1.0, 0.0)), (-C2['hx'], -280.0, (-1.0, 0.0))):
-        drape(cx + dx + nn[0] * 4.5, cy + dy + nn[1] * 4.5, zc + C2['H'] + 12.0, yaw_front('+y', nn), rng.uniform(44.0, 56.0), rng.uniform(110.0, 170.0)); n += 1
+        w_, h_ = rng.uniform(44.0, 56.0), rng.uniform(110.0, 170.0)
+        if nn[0]: continue
+        drape(cx + dx + nn[0] * 4.5, cy + dy + nn[1] * 4.5, zc + C2['H'] + 12.0, yaw_front('+y', nn), min(w_, 46.0) - 4.0, h_); n += 1
     notes.append('dressing: %d pieces (pavers, fallen blocks, ferns, banyans, root drapes)' % n)
 
 
@@ -769,6 +1024,7 @@ def build():
     W().sites.setdefault('interiors', []).extend([(c[0], c[1], 504.0), (c[0], C3['y1'] - 100.0, 220.0), (C3['x1'] - 100.0, c[1], 220.0)])
     W().sites['plat_seed'] = [(fx + 80.0, fy + 90.0, zc), (c[0] - 120.0, c[1] + 100.0, zu)]
     for nn in notes: print('temple D: ' + nn)
+    if STATS.get('lion_sites'): print('temple D / court gates (W4.2): lion pairs ' + ', '.join(STATS['lion_sites']))
     if STATS.get('lion_skips'): print('temple D: lions not placed: ' + '; '.join(STATS['lion_skips']))
     print('temple D: %d world-mesh pieces, %d stock kit props; stairs: %s' % (STATS['boxes'], STATS['props'],
           ', '.join('%s %+.0f' % kv for kv in STATS.get('stair_ground_over', []))))

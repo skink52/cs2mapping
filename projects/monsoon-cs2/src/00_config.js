@@ -1,8 +1,8 @@
 // mg_monsoon - Conquest in a monsoon valley: infantry kits, helicopters you fly and ride, a howitzer battery against a rocket
-// battery, five flags, tickets. cs_script only, no plugins. Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
+// battery, five flags, tickets. cs_script, with the optional MonsoonMode server plugin (plugin/MonsoonMode; everything works without it). Rules: docs/DESIGN.md 3; names: docs/CONTRACT.md; HUD ids: docs/SCRIPT.md.
 // Every tunable is in CONFIG. Units: Hammer units (40 u = 1 m), seconds, degrees.
 
-const VERSION = "mv-1.2.1 (18 Dec 2026, overhaul 5 + review fix pass: walled valley + moat, temple D, stone lions, karst feet, tunnel grade, LODs, chase camera)";
+const VERSION = "mv-1.4 (21 Dec 2026, overhaul 6 complete: S1-S4 plugin bridge, points + unlocks, four classes, crates, stealing, no knife aboard, skin gate; S5 balance; integration: flag B on the moved bridge, foot-line rule, stock vdata; final fix: unit-agnostic crate refill, CT-hill outcrops in the AI height grid)";
 
 const CONFIG = {
   HUD: "mv_hud", PARAMS: "mv_params",
@@ -12,7 +12,12 @@ const CONFIG = {
   SPAWN_PROTECT: 3,                      // seconds after deploying in which enemy damage is refused (ends early when the player fires)
   // overhaul 5 (walled valley): a living player on foot more than OUT_M u outside the ring wall's centre line (layout.json map.ring:
   // a bail-out over the moat or the outer bank, where there is no way back in) is told, then killed after OUT_S s and respawns
-  RING: { OUT_M: 120, OUT_S: 3, EVERY: 8 },
+  // Overhaul 6 integration (C9): the play area on foot is now the FOOT line (layout.json map.foot, W2: rubble and collapsed walls with a
+  // player clip CLIP_OFF 170 u behind them, tools/mv_ruins.py): more than FOOT_M u past it (the freed band between the line and the ring,
+  // a karst top outside it) counts as outside too. FOOT_M 200: behind the clip a standing man reaches at most 167 u past the line (at
+  // the mitred corners; 154 on the straight runs), so nobody at the rubble is told. The ring rule stays for the river notches (there the
+  // FOOT line runs on the ring's centre line) and for a map without map.foot.
+  RING: { OUT_M: 120, OUT_S: 3, EVERY: 8, FOOT_M: 200 },
   BASE_RADIUS: 1700,                     // "at the base" for an immediate role change (elsewhere a role request waits for the next deploy)
   AFK: { TIME: 120, MOVE: 48, EVERY: 1.0 },   // a human with no key, no look and no step for TIME s frees their seat and stops counting
   FEED: { LINES: 3, TIME: 6, UNDER_ATTACK: 20, TICKETS_LOW: [100, 50, 20] },   // event feed (HUD additions, pass 1); toasts stand in without it
@@ -35,47 +40,93 @@ const CONFIG = {
   // from the addon's scripts/weapons.vdata (tools/mv_weapons.py), never from the script. One class = one model for both sides.
   PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" },
   PISTOL_NAME: { 2: "TT-33", 3: "M1911A1" },
-  // `unlock`: a kit only for a player who has requisitioned it this round (WEAPONS.md "Earned upgrades"; REQ / UNLOCKS below)
+  // `unlock`: the upgrade (CONFIG.UNLOCKS id) a kit needs, requisitioned this round (WEAPONS.md "Earned upgrades"; REQ / UNLOCKS below).
+  // Overhaul 6 (S2, Playtest 7): everyone starts on the weaker rifle (Galil AR / FAMAS) and the sniper on the SSG 08; points unlock the
+  // AK-47 / M4A4 or M4A1-S (the US player picks: two kits under one unlock) and the AWP. Stock names: the feedback asked for them by name.
+  // (The marksman SKS / M14 and the shotgun went: weapon_galilar is the T rifle now. Integration S2-A1: tools/mv_weapons.py leaves the
+  // Galil AR, FAMAS, SSG 08, M4A4, M4A1-S and AWP stock, and checks it; docs/WEAPONS.md "Stats".)
   KITS: {
-    rifle:    { label: "RIFLEMAN",       weapon: { 2: "weapon_ak47", 3: "weapon_m4a1" },   name: { 2: "AK-47", 3: "M16A1" } },
-    mg:       { label: "MACHINE GUNNER", weapon: { 2: "weapon_negev", 3: "weapon_m249" },  name: { 2: "RPD", 3: "M60" }, share: 0.25 },
-    at:       { label: "ANTI-TANK",      weapon: { 2: "weapon_taser", 3: "weapon_taser" }, name: { 2: "RPG-7", 3: "M79" }, share: 0.25 },
-    marksman: { label: "MARKSMAN",       weapon: { 2: "weapon_galilar", 3: "weapon_scar20" }, name: { 2: "SKS", 3: "M14" }, per: 6 },
-    carbine:  { label: "CARBINE",        weapon: { 2: "weapon_mac10", 3: "weapon_m4a1_silencer" }, name: { 2: "K-50M", 3: "XM177E2" }, per: 5, unlock: true },
-    shotgun:  { label: "SHOTGUN",        weapon: { 2: "weapon_nova", 3: "weapon_nova" }, name: { 2: "ITHACA 37", 3: "ITHACA 37" }, per: 6, unlock: true },
-    sniper:   { label: "SNIPER",         weapon: { 2: "weapon_ssg08", 3: "weapon_g3sg1" }, name: { 2: "MOSIN PU", 3: "M21" }, per: 8, unlock: true },
+    rifle:    { label: "RIFLEMAN",       weapon: { 2: "weapon_galilar", 3: "weapon_famas" }, name: { 2: "GALIL AR", 3: "FAMAS" } },
+    // (S3) max = a fixed limit per side (the class's: SUPPORT 4, SNIPER 5); per / share = a share of the side
+    mg:       { label: "MACHINE GUNNER", weapon: { 2: "weapon_negev", 3: "weapon_m249" },  name: { 2: "RPD", 3: "M60" }, max: 4 },
+    // (S3) the launcher is the AI's only: ANTI-TANK left the classes (Playtest 7 "no need for anti-tank"); no rack issues it, the
+    // AT bots (CONFIG.AI.AT_BOTS) keep their scripted rockets at flying helicopters (85_ai), which the balance runs are tuned with
+    at:       { label: "ANTI-TANK",      weapon: { 2: "weapon_taser", 3: "weapon_taser" }, name: { 2: "RPG-7", 3: "M79" }, share: 0.25, aiOnly: true },
+    scout:    { label: "SNIPER",         weapon: { 2: "weapon_ssg08", 3: "weapon_ssg08" }, name: { 2: "SSG 08", 3: "SSG 08" }, max: 5 },
+    ak:       { label: "RIFLE",          weapon: { 2: "weapon_ak47", 3: "weapon_m4a1" },   name: { 2: "AK-47", 3: "M4A4" }, unlock: "rifle" },
+    m4s:      { label: "RIFLE",          weapon: { 2: "weapon_ak47", 3: "weapon_m4a1_silencer" }, name: { 2: "AK-47", 3: "M4A1-S" }, unlock: "rifle", ctOnly: true },
+    awp:      { label: "AWP",            weapon: { 2: "weapon_awp", 3: "weapon_awp" },     name: { 2: "AWP", 3: "AWP" }, max: 5, unlock: "awp" },
+    // (S3: the ASSAULT class's carbine went with the class)
   },
-  KIT_ORDER: ["rifle", "mg", "at", "marksman", "carbine", "shotgun", "sniper"],
+  KIT_ORDER: ["rifle", "ak", "m4s", "mg", "scout", "awp"],
   INF_ARMOR: 50, INF_HELMET: true,
   // the launcher (the Zeus is its trigger). AT_TEAM overrides per side: the US grenadier's M79 lobs a 40 mm grenade at its real 76 m/s
   // (3040 u/s) under real gravity (392 u/s2) and reloads in seconds; the NVA's RPG-7 flies flat and hits harder but reloads slowly
   AT: { SPEED: 2200, GRAVITY: 60, BLAST: 180, DAMAGE: 120, HELI: 45, RELOAD: 25, LIFE: 5, GUN_DISABLE: 150, PROX: 44 },
   AT_TEAM: { 3: { SPEED: 3040, GRAVITY: 392, BLAST: 150, DAMAGE: 100, HELI: 24, RELOAD: 8, LIFE: 4, GUN_DISABLE: 110 } },
   // rifle rounds on a helicopter, by weapon class (OnBulletImpact); anything else = DEFAULT
-  BULLET_VS_HELI: { DEFAULT: 1.2, weapon_m249: 3, weapon_negev: 3, weapon_scar20: 2, weapon_galilar: 1.8, weapon_g3sg1: 2.5, weapon_ssg08: 3, weapon_nova: 0.6, weapon_mac10: 0.9 },
+  // (S2: the starting Galil AR / FAMAS 1.0, the bought AK-47 / M4 DEFAULT 1.2: the bots' carbines (0.9) and shotguns (0.6) became
+  // rifles, and with the starters at 1.2 the bots-set helicopter life median fell from 61-65 s to 49-50 s in sim_balance; the SSG 08 both
+  // sides 2.5 (the old M21 figure); the AWP 2 (review S2-A3: at 3 the bots-set helicopter life averaged 54.5 s over 4 seed sets
+  // against 59.3 s before S2; at 2 it is 59.8 s))
+  BULLET_VS_HELI: { DEFAULT: 1.2, weapon_galilar: 1.0, weapon_famas: 1.0, weapon_m249: 3, weapon_negev: 3, weapon_scar20: 2, weapon_g3sg1: 2.5, weapon_ssg08: 2.5, weapon_awp: 2, weapon_nova: 0.6, weapon_mac10: 0.9, weapon_mp7: 0.9 },
 
-  // ---- requisition and the armory (docs/WEAPONS.md). Points for what helps the side, spent on optional upgrades that last the round.
+  // ---- score points and the armory (docs/WEAPONS.md). Points for what helps the side, spent on optional upgrades that last the round.
+  // Overhaul 6 (S2, Playtest 7): the score IS the currency, on a small scale: kill 2, assist 1, capture 4, defence 2 (CONFIG.GAME.DEFEND_REQ),
+  // helicopter 6, resupply given 1; the knocked-out gun / mission assist / repair / bounty scaled the same way (old / 5). Unlocks: the
+  // rifle 10, the pilot seat 12, the AWP 14. The catch-up multiplier keeps the remainder (p.rqFrac, hundredths) so x1.3 is x1.3 on a
+  // 2-point kill, not x1.5 by rounding. Unlocks end with the round; the points reset at a map change (a new script / plugin start).
   REQ: {
     ON: true,
-    KILL: 10, ASSIST: 5, ASSIST_DMG: 30, ASSIST_TIME: 10, CAPTURE: 15, BOUNTY: 5, HELI: 25, GUN: 10, FO_ASSIST: 5, REPAIR: 5,
-    CAP: 100,                            // balance ceiling: no hoarding a war chest
-    CARRY: 30,                           // what a player keeps into the next round (the unlocks themselves end with the round)
+    KILL: 2, ASSIST: 1, ASSIST_DMG: 30, ASSIST_TIME: 10, CAPTURE: 4, BOUNTY: 1, HELI: 6, GUN: 2, FO_ASSIST: 1, REPAIR: 1, RESUPPLY: 1,
+    CAP: 30,                             // balance ceiling: no hoarding a war chest (the dearest unlock is 14)
+    CARRY: 6,                            // what a player keeps into the next round on this map (the unlocks themselves end with the round)
     BEHIND: 60, BEHIND_MULT: 1.3,        // the side this many tickets behind earns x BEHIND_MULT (catch-up, no snowball)
     KEEP: 900,                           // a disconnected player's points and unlocks wait this long for him under his name
-    SHOW_EVERY: 8,                       // ticks between REQ row refreshes
+    // (overhaul 6, S3) the PILOT seat lasts "until death or round end"; a flag capture earns it free. The plugin gets both rules in
+    // `hello` (its Economy.LifeUnlocks / GrantOn, when its own config leaves them empty) so the two keep the same account
+    LIFE_UNLOCKS: ["pilot"],
+    GRANT_ON: { capture: "pilot" },
+    SHOW_EVERY: 8,                       // ticks between "upgrade ready" checks
   },
-  // id -> { cost, kit (a primary upgrade = an unlock kit) | perk, labels }. `!armory <id>`; aliases name the weapons.
+  // id -> { cost, kit (a primary upgrade: the kit it opens; `alt` = the other kit the same unlock opens, the US M4A1-S) | perk | cls (a
+  // class it opens), labels }. `!armory <id>`; aliases name the weapons. `sold: false` = never in the armory (a class's free grant).
   UNLOCKS: {
-    grenades: { cost: 20, perk: true, label: "FRAG POUCH", name: { 2: "RGD-5 + SMOKE", 3: "M26 + SMOKE" }, give: ["weapon_hegrenade", "weapon_smokegrenade"] },
-    shotgun:  { cost: 30, kit: "shotgun", label: "SHOTGUN" },
-    carbine:  { cost: 35, kit: "carbine", label: "CARBINE" },
-    sniper:   { cost: 45, kit: "sniper",  label: "SNIPER" },
+    rifle:    { cost: 10, kit: "ak", alt: "m4s", label: "RIFLE" },
+    pilot:    { cost: 12, cls: "pilot", label: "PILOT", name: { 2: "PILOT SEAT", 3: "PILOT SEAT" } },
+    awp:      { cost: 14, kit: "awp", label: "AWP" },
+    grenades: { cost: 6, perk: true, label: "FRAG POUCH", name: { 2: "RGD-5 + SMOKE", 3: "M26 + SMOKE" }, give: ["weapon_hegrenade", "weapon_smokegrenade"] },
   },
-  UNLOCK_ORDER: ["grenades", "shotgun", "carbine", "sniper"],
-  UNLOCK_ALIAS: { nades: "grenades", frags: "grenades", pouch: "grenades", ithaca: "shotgun", xm177: "carbine", car15: "carbine", k50: "carbine", k50m: "carbine",
-                  smg: "carbine", m21: "sniper", m40: "sniper", mosin: "sniper", scope: "sniper" },
-  // bots buy one thing when they deploy with enough REQ: their slot picks from PICKS; at most SNIPERS bot snipers per side
-  BOT_BUY: { ON: true, PICKS: ["grenades", "carbine", "grenades", "shotgun", "carbine", "grenades", "sniper", "carbine"], SNIPERS: 1 },
+  UNLOCK_ORDER: ["rifle", "pilot", "awp", "grenades"],
+  UNLOCK_ALIAS: { ak: "rifle", ak47: "rifle", m4: "rifle", m4a4: "rifle", m4a1: "rifle", m4s: "rifle", m4a1s: "rifle", silencer: "rifle", upgrade: "rifle",
+                  nades: "grenades", frags: "grenades", pouch: "grenades", sniper: "awp", scope: "awp", seat: "pilot", heli: "pilot", fly: "pilot" },
+  // the alias words that pick the US M4A1-S (the rifle unlock's `alt` kit) rather than the M4A4
+  UNLOCK_ALT_WORDS: ["m4s", "m4a1s", "silencer"],
+  // bots buy one thing when they deploy with enough points: their slot picks from PICKS; at most SNIPERS bot AWPs per side
+  BOT_BUY: { ON: true, PICKS: ["rifle", "grenades", "rifle", "rifle", "grenades", "rifle", "awp", "rifle"], SNIPERS: 1 },
+
+  // ---- (overhaul 6, S3) the SUPPORT class's ammo crate (src/28_crate.js). One alive per soldier and the cooldown: CONFIG.SERVER
+  // CRATES_ALIVE / CRATE_COOLDOWN (45 s; the plugin's Economy rule in server mode). AHEAD: put down this far in front of him (pulled in
+  // short of a wall; STEP = most height difference from his feet); LIFE s, REFILLS teammates; RADIUS / Z = reach; a teammate is
+  // refilled when he lacks at least MIN_ROUNDS reserve (in the API's unit) or MIN_FRAC of the maximum (magazine-counted vdata), each teammate once per AGAIN s per crate; EVERY s between checks.
+  // The prop: a map pool POOL<k> (k 1..POOL_MAX; none yet), else Entities.Spawn of CLASS with the side's MODEL (both already in the map:
+  // the NVA ammo case, the US ammo crate) and KEYVALUES (massScale: heavy, so walking teammates do not shove it about). BOTS: bots
+  // put none down (their ammo is the CS2 bot's own).
+  // PAY_ROUND (S5): resupply points a SUPPORT can earn a round (one a teammate per AGAIN s, for a primary short of MIN_ROUNDS)
+  CRATE: { ON: true, AHEAD: 56, STEP: 48, LIFE: 120, REFILLS: 12, RADIUS: 110, Z: 90, MIN_ROUNDS: 10, MIN_FRAC: 0.2, AGAIN: 30, EVERY: 0.5, BOTS: false, PAY_ROUND: 8,
+           POOL: "mv_crate_", POOL_MAX: 8, SPAWN: true, PRECACHE: true, CLASS: "prop_physics_override", KEYVALUES: { massScale: 6 },
+           MODEL: { 2: "models/mv/ext/nva_ammo_case/nva_ammo_case.vmdl", 3: "models/mv/ammo_crate/ammo_crate.vmdl" } },
+  // ---- (overhaul 6, S3) pilots steal enemy helicopters (src/32_steal.js). A PILOT on foot holds E for HOLD s within RADIUS of an enemy
+  // airframe that is landed (on its pad or in the field), empty and not engine-out: it changes sides and he is in its pilot seat. Any
+  // damage to him or to it, letting go of E, walking off, or anyone boarding cancels it. A stolen airframe is the thief side's until
+  // it is destroyed or the round ends (it then comes back on its own pad for its own side); its ground crew is the thief side's: an
+  // abandoned stolen one is fetched to one of their spare pads (any of their pads repairs it). FEED: both sides are told.
+  // ABANDON (S3 review R6): a stolen airframe landed with nobody in any seat for ABANDON s goes home (its own side, its own pad), so a
+  // side does not lose its one live airframe for the round to a thief who parks it and walks away. 0 = off (stays the thief side's).
+  // RESPAWN_GUARD (S5): a respawned airframe cannot be stolen for that long (a PILOT camping the enemy pad took each new one as it
+  // appeared: the 3 s SPAWN_GUARD stops damage only). ABANDON counts a stolen airframe as in use only with its pilot seat taken or a
+  // human aboard (a bot gunner left in it kept the other side's only airframe away all round).
+  STEAL: { ON: true, HOLD: 3, RADIUS: 300, Z: 220, FEED: true, ABANDON: 60, RESPAWN_GUARD: 20 },
 
   // ---- uniforms: applied only when a cache prop mv_cache_1..16 holds that model (so a missing model is never set).
   // The four converted GMod player models (create/playermodels), copied into the addon at their own paths.
@@ -143,7 +194,16 @@ const CONFIG = {
     apache: {
       // CS2's prop_dynamic has no "SetAnimation" input (playtest 1: the rotors never turned): SetAnimationLooping plays a sequence,
       // SetIdleAnimationLooping makes it the one the prop returns to, SetPlaybackRate spools it (core/base.fgd)
-      label: "AH-64", HEALTH: 100, NOSE_YAW: -90, ROTOR_R: 303, ROTOR_Z: 156, ANIMATED: true, ANIM_INPUT: "SetAnimationLooping",
+      // (S5 round 3, 20 Dec) HEALTH 100 -> 120. Each airframe takes about the same AT damage a round (sim_balance mixed: about 470 on the
+      // AH-64, 510 on the Mi-8TV), but the RPG-7's 45 a hit was 45 % of the AH-64 against the M79's 24 = 15 % of the Mi-8TV, so an AH-64
+      // going home hurt rarely got there: it lost 3.8 airframes a round against the Mi-8TV's 2.0 (258 damage taken per airframe lost,
+      // against 920). At 120 the mixed set loses 2.1 / 2.7 (CT airframe life median 77 -> 133 s); the AI AH-64 goes home at half (RTB_HP
+      // 60, 04_cfg_heli2.js) as it did at 100. 130 overshot in round 2 (CT life 225 s). out/ov6/bal/fix_r3/steps.md
+      // (overhaul 6 integration, balance round 2, 21 Dec) 120 -> 125. On the integrated world (B centred) the mixed set (human pilots)
+      // still lost 2.81 AH-64s a round against 2.07 Mi-8TVs (CT 36 % over T; target within 25 %). At 125: 2.46 / 2.07 (19 %), T win 50 ->
+      // 51 %, CT airframe life median 121 -> 155 s (inside 60-180). sim_balance 80 x 32, seed sets 101 / 2001 / 4001 / 6001.
+      // out/ov6/integ/bal2/steps.md
+      label: "AH-64", HEALTH: 125, NOSE_YAW: -90, ROTOR_R: 303, ROTOR_Z: 156, ANIMATED: true, ANIM_INPUT: "SetAnimationLooping",
       IDLE_INPUT: "SetIdleAnimationLooping", RATE_INPUT: "SetPlaybackRate",
       ANIMS: { off: "idle", slow: "spin_slow", full: "spin" },
       // the pilot can fire the chin gun himself (MOUSE2, slaved to his crosshair) while nobody sits in the gunner seat, as the real AH-64
@@ -152,8 +212,11 @@ const CONFIG = {
               { kind: "rider", off: [-4.6, 79.3, 80.2] }, { kind: "rider", off: [-4.6, -79.3, 80.2] }],
       EXIT: [[40, 150, 0], [40, -150, 0], [-60, 170, 0], [-60, -170, 0]],
       ROCKETS: 4, REARM_TIME: 20, PODS: [[27.1, 63.6, 59.6], [27.1, -63.6, 59.6], [27, 95, 60], [27, -95, 60]],
+      // (S5 balance pass) damage 24 -> 36: the 30 mm round hit for less than the Mi-8TV's 7.62 mm PK (32); 36 at 0.1 s is about the
+      // PK's damage a second (360 against 356). The sims (bots set: CT's airframe killed 5-6 a round, T's 12-13) had the AH-64 the
+      // weaker gunship by far, and a helicopter that kills little costs its side the men in it (docs/SCRIPT.md "Fix pass 2 balance").
       GUN: { name: "M230 30 MM", muzzle: [153, 0, 27.2], cam: [118, 0, 74], yaw: 0, cone: 110, up: 15, down: 60,
-             interval: 0.1, damage: 24, heli: 2.5, range: 5200, spread: 0.012, overheat: 6, cool: 4, belt: 120, reload: 5 },
+             interval: 0.1, damage: 36, heli: 2.5, range: 5200, spread: 0.012, overheat: 6, cool: 4, belt: 120, reload: 5 },
     },
     // Mi-8 slick: pilot left seat, PK in the open left door, four riders on the cabin floor (floor z 30, cockpit floor z 40)
     hip: {
@@ -259,6 +322,7 @@ const CONFIG = {
 
   HUDCFG: { ASI_MAX_KMH: 100, OBJ_EVERY: 0.25, STATUS_EVERY: 16 },   // STATUS_EVERY: ticks between status-box rebuilds
   PERF_LOG: 60,                          // seconds between script-time lines in the console
+  PERF_MODULES: true,                    // (overhaul 6, S1) time each module of the think (stats.mod; the perf line's "top"); false = off
 
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0",
           "mp_freezetime 0", "mp_roundtime 21", "mp_ignore_round_win_conditions 1", "mp_buy_anywhere 0", "mp_buytime 0",

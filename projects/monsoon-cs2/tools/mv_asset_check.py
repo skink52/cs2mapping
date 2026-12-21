@@ -1,7 +1,7 @@
 """Missing-asset check (overhaul 2, playtest finding 13: a pink / black checker near the wide western river): every model, material,
 particle and post-processing file the map references must exist, with everything it references in turn.
 
-usage: python -I tools/mv_asset_check.py [vmap] [--addon out/addon] [--content <content addon>] [--json out/asset_check.json]
+usage: python -I tools/mv_asset_check.py [vmap] [--addon out/addon] [--content <content addon>] [--json out/asset_check.json] [--open-edges]
        default vmap: the live content addon's maps/mg_monsoon.vmap (read only)
 
 What is followed:
@@ -9,11 +9,16 @@ What is followed:
   skyname, ...); CMapMesh 'materials' (every face material, including tool textures)
 - an addon .vmdl (in --addon or the content addon): its material remaps (`to = "..."`) and its mesh / hull SMD files; an addon .vmat: every
   Texture* file it names (png / tga / vtex) and its csgo_environment_blend / layer references
+- (W6 fix pass) addon models AND materials whose compiled copy in the game addon is older than the source (a material: its vmat or any
+  texture it names in --addon), so a re-written vmat / texture is listed for the assets compile instead of passing silently
 - a game asset (not in the addon): looked up in the game's pak01 index (<path>_c); a game .vmdl_c / .vpcf_c is read and every .vmat /
   .vpcf / .vmdl path inside it must exist as well (a model whose material is missing draws the error checker)
 An asset is "missing" when neither the addon (source or compiled) nor the game has it. Each missing one is listed with the entities
 (classname, targetname, origin) that use it, nearest the river first, so a pink spot can be traced to its file.
 
+--open-edges (overhaul 6 W1, Playtest 7 "invisible faces"): also, per placed model, the open-edge count of its LOD0 single-sided faces and
+the share of back faces seen from 26 directions (GPU), and every placed instance of a model that shows them, with the world directions
+(tools/mv_open_edges.py models; out/open_edges.json).
 Level: reads files only. AI-generated (Claude) for skink52.
 """
 import argparse, json, os, re, sys
@@ -138,6 +143,7 @@ def main(argv=None):
     ap.add_argument('vmap', nargs='?', default=os.path.join(CONTENT, 'maps', 'mg_monsoon.vmap'))
     ap.add_argument('--addon', default=os.path.join(PROJ, 'out', 'addon')); ap.add_argument('--content', default=CONTENT)
     ap.add_argument('--json', default=os.path.join(PROJ, 'out', 'asset_check.json'))
+    ap.add_argument('--open-edges', action='store_true', help='overhaul 6 W1: also the open-edge / back-face audit of every placed model')
     a = ap.parse_args(argv)
     use = map_refs(a.vmap)
     F = Finder(a.addon, a.content)
@@ -179,9 +185,28 @@ def main(argv=None):
         t_src = max(os.path.getmtime(os.path.join(d_, f)) for f in os.listdir(d_) if os.path.isfile(os.path.join(d_, f)))
         if t_src > os.path.getmtime(cmp_) + 1.0: older.append(r)
     for r in older[:40]: print('COMPILED COPY OLDER THAN SOURCE %s' % r)
+    # overhaul 6 W6 fix pass (review W6-R5): the same for materials: a compiled addon vmat_c older than its source vmat in out/addon or
+    # than any texture file it names there (a re-run of mv_ground / mv_waterfall): the game draws the old material until recompiled
+    older_m = []
+    for r in sorted(F.addon_used):
+        if not r.endswith('.vmat') or not F.compiled(r): continue
+        src = os.path.join(a.addon, r.replace('/', os.sep)); cmp_ = os.path.join(GAME_ADDON, (r + '_c').replace('/', os.sep))
+        if not os.path.isfile(src): continue
+        txt = open(src, errors='replace').read()
+        fs = [src] + [os.path.join(a.addon, t.replace('/', os.sep)) for _k, t in re.findall(r'"?(Texture\w*)"?\s+"([^"\[]+)"', txt)]
+        t_src = max(os.path.getmtime(f) for f in fs if os.path.isfile(f))
+        if t_src > os.path.getmtime(cmp_) + 1.0: older_m.append(r)
+    for r in older_m[:60]: print('COMPILED MATERIAL OLDER THAN SOURCE %s' % r)
     print('mv_asset_check: %d referenced assets, %d missing, %d addon assets not compiled in the game addon' % (len(use), len(rep), len(stale)))
-    print('  %d compiled addon materials name a compiled texture that is not there; %d compiled models older than their source (recompile)' % (len(broken), len(older)))
-    rep = dict(missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken], older_than_source=older)
+    print('  %d compiled addon materials name a compiled texture that is not there; %d compiled models and %d compiled materials older than their source (recompile)' % (len(broken), len(older), len(older_m)))
+    rep = dict(missing=rep, not_compiled=stale, broken_compiled=[list(b) for b in broken], older_than_source=older, materials_older_than_source=older_m)
+    if a.open_edges:
+        # overhaul 6 W1: per placed model the LOD0 open (boundary) edges of its single-sided faces and the sides it shows back faces to
+        # (GPU), then every placed instance of those with the world directions it shows them to (tools/mv_open_edges.py; whether a player
+        # can see them from where he walks is check_world 11) -> out/open_edges.json
+        import mv_open_edges as OE
+        orep, oinst = OE.main_models(['models', a.vmap, '--json', os.path.join(PROJ, 'out', 'open_edges.json')])
+        rep['open_edges'] = {m: dict(open=v.get('open'), worst=v.get('worst')) for m, v in orep.items() if v.get('tris')}
     if a.json: json.dump(rep, open(a.json, 'w'), indent=1)
     return 1 if (rep['missing'] or rep['broken_compiled']) else 0
 

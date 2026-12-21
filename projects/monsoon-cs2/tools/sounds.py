@@ -941,6 +941,10 @@ def events():
     ev.append(ev_rand('mv.amb.frogs', files('amb_frog', 3), 0.45, 500, 1600, 9.0, 26.0, (0.94, 1.06)))
     ev.append(ev_rand('mv.amb.thunder', files('amb_thunder', 3), 0.80, 3500, 7000, 28.0, 75.0, (0.92, 1.05)))
     ev.append(ev_rand('mv.amb.guns', files('amb_guns', 4), 0.70, 3000, 6500, 12.0, 40.0, (0.93, 1.05)))
+    # overhaul 6 W5: the waterfall's point_soundevent (tools/mv_waterfall.py, mv_waterfall_snd at the foot of the fall). Stock first:
+    # Valve's de_aztec swamp waterfall loop (its vsnd_c has LoopStart 0: it loops; one-shots have -1), on a 3D curve so it is heard
+    # from the banks and the shelf and gone by the A ford. check_events checks the path against the game's pak01 index.
+    ev.append(ev3d('mv.amb.waterfall', ['sounds/ambient/aztec2/swamp_waterfall.vsnd'], 0.60, [(0, 1), (260, 1), (900, 0.38), (1700, 0.1), (2600, 0)]))
     return ev
 
 

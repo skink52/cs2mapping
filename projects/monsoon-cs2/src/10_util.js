@@ -18,6 +18,22 @@ function ringOut(x, y) {
   }
   return d;
 }
+// overhaul 6 integration (C9): the FOOT line (layout.py FOOT, CCW, not convex: the river notches), as layout.json map.foot; footOut(x, y)
+// = the signed distance from it (> 0 outside, the freed band and beyond), as layout.foot_dist: the nearest edge, the sign by crossings
+const FOOT_POLY = (LAYOUT.map.foot && LAYOUT.map.foot.length >= 3) ? LAYOUT.map.foot : null;
+function footOut(x, y) {
+  if (!FOOT_POLY) return -1e9;
+  let best = 1e18, inside = false;
+  for (let i = 0, n = FOOT_POLY.length; i < n; i++) {
+    const a = FOOT_POLY[i], b = FOOT_POLY[(i + 1) % n], ex = b[0] - a[0], ey = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1)));
+    best = Math.min(best, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+    if ((a[1] > y) !== (b[1] > y) && x < ex * (y - a[1]) / (ey || 1e-12) + a[0]) inside = !inside;
+  }
+  return inside ? -best : best;
+}
+// on foot outside the play area: past the FOOT line by more than RING.FOOT_M, or past the ring's centre line by more than RING.OUT_M
+const playOut = (x, y) => footOut(x, y) > CONFIG.RING.FOOT_M || ringOut(x, y) > CONFIG.RING.OUT_M;
 
 let TNOW = 0;                                    // game time, read once per think
 const now = () => Instance.GetGameTime();
@@ -419,8 +435,11 @@ function sting(event, delay) {
 let hitIgnore = [];                              // every helicopter, rotor and wreck prop: world traces look through them
 // optional height samples in layout.json: LAYOUT.terrain = { x0, y0, cell, nx, ny, z: [row-major, y then x] }
 const TERRAIN = LAYOUT.terrain && Array.isArray(LAYOUT.terrain.z) ? LAYOUT.terrain : null;
-// a safe guess of the ground height without a trace (AI altitude planning): samples if the layout has them, else plateaus + karst
-function approxGround(x, y) {
+// a safe guess of the ground height without a trace (AI altitude planning): samples if the layout has them, else plateaus + karst.
+// rm: how far round a karst tower / outcrop its top counts (default 260; the AI pilot passes its rotor radius + 80: overhaul 6 outcrop
+// balance, 21 Dec: at 260 an AI AH-64 (rotor 303) passing a CT-hill outcrop below its top struck it with the rotor)
+function approxGround(x, y, rm) {
+  const m = rm !== undefined ? rm : 260;
   let z = 0;
   if (TERRAIN) {
     const i = clampN(Math.round((x - TERRAIN.x0) / TERRAIN.cell), 0, TERRAIN.nx - 1), j = clampN(Math.round((y - TERRAIN.y0) / TERRAIN.cell), 0, TERRAIN.ny - 1);
@@ -430,7 +449,9 @@ function approxGround(x, y) {
     z = 60 + Math.max(0, Math.abs(y) - 1800) * 0.16;                       // valley floor rising to the slopes
     for (const tg of ["t", "ct"]) { const b = LAYOUT[tg]; const d = Math.hypot(x - b.centre[0], y - b.centre[1]); if (d < 1500) z = Math.max(z, b.z * clampN((1500 - d) / 600, 0, 1)); }
   }
-  for (const k of LAYOUT.karst) if (Math.hypot(x - k.x, y - k.y) < k.r + 260) z = Math.max(z, k.top);
+  for (const k of LAYOUT.karst) if (Math.hypot(x - k.x, y - k.y) < k.r + m) z = Math.max(z, k.top);
+  // (overhaul 6 final fix) the CT-hill outcrops (layout.CT_OUTCROPS, 620-700 u; also raised in the terrain grid)
+  for (const k of (LAYOUT.outcrops || [])) if (Math.hypot(x - k.x, y - k.y) < k.r + m) z = Math.max(z, k.top);
   return z;
 }
 function groundZ(x, y, top) {

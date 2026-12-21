@@ -7,7 +7,7 @@ mv_user (vmapgen.EditKeeper, pass the previous generated output as argv[4]). Eac
 obstacle never reshuffles another section. Stages:
   1 world: terrain tiles, karst towers, water, sky shell, edge clips, lightmap shells
   2 environment: sun, sky, fog, post, probes, soundscape, 3D skybox reference, vis hints
-  3 lobby: briefing room, banner, 32+32 spawns, intro entities, script / HUD / params, effect pools
+  3 lobby: two sealed briefing rooms (one per side, tools/mv_lobby.py), banners, 32+32 spawns, dressing, intro entities, script / HUD / params
   4 places: firebase, camp, flags, village, temple, crash site, bridge, paddies dressing, jungle   (mv_places.py)
   5 entities for the script: helicopters, guns, stations, mounts, flags, spawns, caches             (mv_entities.py)
 """
@@ -143,52 +143,80 @@ def main(src, out_vmap, out_addon, prev=None):
     stamp('done: %d entities' % sum(counts.values()))
 
 
-# ---------------------------------------------------------------- lobby (briefing room) with the banner
+# ---------------------------------------------------------------- lobby: two sealed briefing rooms with the banner
+# overhaul 6 W7 (Playtest 7: "two separate boxes, one per team ... no line of fire between them"): one closed room per side
+# (tools/mv_lobby.py ROOMS: T south, CT north, 128 u apart with a closed block between them), each with its own banner, lights,
+# probe volume, nav seed and dressing; every info_player_* in its side's room. Checked by `mv_lobby.py check` (check_world 4b).
+import mv_lobby as LB
 LZ = L.LOBBY_Z
-LW, LD, LH = 1536.0, 1152.0, 352.0
+LW, LH = LB.LW, LB.LH
 WOODW = 'materials/de_ancient/hr_ancient_ceiling_wood_01_base.vmat'
 FLOORM = 'materials/cs_italy/wood/wood_boards_worn_1.vmat'
-BANNER = 'materials/mv/briefing_banner.vmat'
-for m in (WOODW, FLOORM): vmesh.TEX_SIZE[m] = (1024, 1024)
+# W7 review (W7-R3): plaster walls over plank panelling, timber posts / beams / rails (mv_lobby.trim); the ceiling keeps WOODW
+PLASTER = 'materials/de_ancient/hr_ancient_wall_plaster_01_base.vmat'
+TRIM_MAT = {'plank': 'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat',
+            'timber': 'materials/de_train/hr_train_s2/wood/hrts2_wood_timber_framing_01_wet.vmat'}
+BANNERS = {t: 'materials/mv/briefing_banner_%s.vmat' % t for t in ('t', 'ct')}
+for m in (WOODW, FLOORM, PLASTER) + tuple(TRIM_MAT.values()): vmesh.TEX_SIZE.setdefault(m, (1024, 1024))
+LIGHT = {'ct': ('255 222 176', 9000), 't': ('255 196 140', 8000)}       # US: bulbs; PAVN: lantern light
+LIGHT_XY = [(-224.0, -208.0), (224.0, -208.0), (-224.0, 208.0), (224.0, 208.0)]   # (W7 review: 4 lights, each 0.55 of the old 2, between the beams)
 
 
-def lobby(d, clone):
-    vmesh.mesh_node(vmesh.box_mesh(-LW / 2, -LD / 2, LZ, LW / 2, LD / 2, LZ + LH, dict(bottom=FLOORM, top=WOODW, side=WOODW), inward=True), GROUP)
-    bw, bh = 1100.0, 260.0
-    by = LD / 2 - 2
-    verts = [(-bw / 2, by, LZ + 60), (bw / 2, by, LZ + 60), (bw / 2, by, LZ + 60 + bh), (-bw / 2, by, LZ + 60 + bh),
-             (-bw / 2, by + 1, LZ + 60), (bw / 2, by + 1, LZ + 60), (bw / 2, by + 1, LZ + 60 + bh), (-bw / 2, by + 1, LZ + 60 + bh)]
-    vmesh.TEX_SIZE[BANNER] = (2048, int(2048 * bh / bw))
-    bm = vmesh.polymesh_open(verts, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]],
-                             [BANNER] + [TER.NODRAW] * 5, scale=0.25)
+def banner(team):
+    x0, y0, z0, x1, y1, z1 = LB.room(team)
+    bw, bh, bz = LB.BANNER_W, LB.BANNER_H, LB.BANNER_Z
+    by = y1 - 2
+    verts = [(-bw / 2, by, LZ + bz), (bw / 2, by, LZ + bz), (bw / 2, by, LZ + bz + bh), (-bw / 2, by, LZ + bz + bh),
+             (-bw / 2, by + 1, LZ + bz), (bw / 2, by + 1, LZ + bz), (bw / 2, by + 1, LZ + bz + bh), (-bw / 2, by + 1, LZ + bz + bh)]
+    mat = BANNERS[team]
+    vmesh.TEX_SIZE[mat] = (2048, int(2048 * bh / bw))
+    # W7 (found by mv_lobby check 3): the loops were wound for a box seen from OUTSIDE its +y face, so the picture faced the wall
+    # (polymesh_open: CCW seen from the visible side) and the room saw the nodraw back plate: every loop reversed, face 0 faces -y
+    bm = vmesh.polymesh_open(verts, [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [2, 6, 7, 3], [1, 5, 6, 2], [3, 7, 4, 0]],
+                             [mat] + [TER.NODRAW] * 5, scale=0.25)
     fvd = bm.get('faceVertexData'); tex = fvd.get('streams')[0].get('data')
     E_dest = bm.get('edgeVertexIndices'); E_face = bm.get('edgeFaceIndices')
     for i, f in enumerate(E_face):
         if f == 0:
             vx, vy, vz = verts[E_dest[i]]
-            tex[i] = ((vx + bw / 2) / bw, 1 - (vz - LZ - 60) / bh)
+            tex[i] = ((vx + bw / 2) / bw, 1 - (vz - LZ - bz) / bh)
     vmesh.mesh_node(bm, GROUP, bake=False, shadows=False)
-    for i in range(32):
-        x = -560 + (i % 8) * 160; y = -420 + (i // 8) * 80
-        ent('info_player_terrorist', (x - 40, y, LZ + 8), (0, 90, 0), group=GROUP, enabled='1', priority='0')
-        ent('info_player_counterterrorist', (x + 40, y + 340, LZ + 8), (0, 90, 0), group=GROUP, enabled='1', priority='0')
-    for (lx, ly) in ((-400, -250), (400, -250), (-400, 250), (400, 250)):
-        ent('light_omni2', (lx, ly, LZ + LH - 40), (90, 0, 0), group=GROUP, brightness_units='1', brightness_lumens='9000', brightness='2',
-            color='255 220 170', range='1100', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
-    clone('env_combined_light_probe_volume', (0, 0, LZ + LH / 2), box_mins='%g %g %g' % (-LW / 2, -LD / 2, -LH / 2), box_maxs='%g %g %g' % (LW / 2, LD / 2, LH / 2),
-          voxel_size='48.0', targetname='lobby_probe', indoor_outdoor_level='2')
-    for cls, pos, ang in (('counterterrorist_team_intro', (300, 300, LZ + 64), (0, 90, 0)), ('terrorist_team_intro', (-300, 300, LZ + 64), (0, 90, 0)),
-                          ('team_select', (0, -300, LZ + 64), (0, 90, 0)), ('end_of_match', (0, 0, LZ + 64), (0, 90, 0))):
-        clone(cls, pos, ang)
-    G.hint((-LW / 2 - 64, -LD / 2 - 64, LZ - 64, LW / 2 + 64, LD / 2 + 64, LZ + LH + 64), 'Low', GROUP)
-    G.lmres_box((-LW / 2, -LD / 2, LZ, LW / 2, LD / 2, LZ + 160), GROUP)
-    G.nav_seed((-200, -480, LZ + 2, 200, -400, LZ + 34), GROUP)
-    G.nav_seed((-200, 400, LZ + 2, 200, 480, LZ + 34), GROUP)
-    # script, HUD, params
-    ent('point_script', (0, 0, LZ + 100), group=GROUP, targetname='mv_script', cs_script='maps/scripts/%s.vjs' % NAME)
-    ent('custom_hud_layout', (32, 0, LZ + 100), group=GROUP, targetname='mv_hud', layout='panorama/layout/custom_game/%s.vxml' % NAME, observable='1')
-    ent('info_map_parameters', (-32, 0, LZ + 100), group=GROUP, targetname='mv_params', buying='3', usenormalspawnsfordm='1', disableautogenerateddmspawns='1')
-    banner_png()
+
+
+def lobby(d, clone):
+    for team in ('t', 'ct'):
+        x0, y0, z0, x1, y1, z1 = LB.room(team)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        vmesh.mesh_node(vmesh.box_mesh(x0, y0, z0, x1, y1, z1, dict(bottom=FLOORM, top=WOODW, side=PLASTER), inward=True), GROUP)
+        for (b, mk) in LB.trim(team):
+            vmesh.mesh_node(vmesh.box_mesh(*b, TRIM_MAT[mk]), GROUP)
+        banner(team)
+        for (x, y, z, yaw) in LB.spawns(team):
+            ent(LB.SPAWN_CLS[team], (x, y, z), (0, yaw, 0), group=GROUP, enabled='1', priority='0')
+        col, lm = LIGHT[team]
+        for (lx, ly) in LIGHT_XY:
+            ent('light_omni2', (lx, cy + ly, z1 - LB.BEAM[1] - 20), (90, 0, 0), group=GROUP, brightness_units='1', brightness_lumens=str(int(lm * 0.55)), brightness='2',
+                color=col, range='1000', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
+        clone('env_combined_light_probe_volume', (cx, cy, z0 + LH / 2), box_mins='%g %g %g' % (-(x1 - x0) / 2, -(y1 - y0) / 2, -LH / 2),
+              box_maxs='%g %g %g' % ((x1 - x0) / 2, (y1 - y0) / 2, LH / 2), voxel_size='48.0', targetname='lobby_probe_' + team, indoor_outdoor_level='2')
+        G.lmres_box((x0, y0, z0, x1, y1, z0 + 160), GROUP)
+        G.nav_seed((-200, y0 + 40, z0 + 2, 200, y0 + 120, z0 + 34), GROUP)
+        for (nm, x, y, z, yaw) in LB.dressing(team):
+            ent('prop_static', (x, y, z), (0, yaw, 0), group=GROUP, model=LB.model(nm), rendercolor='255 255 255', skin='default', solid='6',
+                bakelighting='1', disableshadows='0', lodlevel='-1', baketoworld='0', rendertocubemaps='1')
+    # the wall between the rooms: a closed block filling the gap, 8 u clear of both rooms' wall faces (no coplanar faces to z-fight)
+    vmesh.mesh_node(vmesh.box_mesh(*LB.SEPARATOR, WOODW), GROUP, bake=False, shadows=False)
+    tx0, ty0, tz0, tx1, ty1, tz1 = LB.room('t'); cx0, cy0, cz0, cx1, cy1, cz1 = LB.room('ct')
+    for cls, team, x in (('terrorist_team_intro', 't', -300.0), ('end_of_match', 't', 300.0),
+                         ('counterterrorist_team_intro', 'ct', 300.0), ('team_select', 'ct', -300.0)):
+        x0, y0, z0, x1, y1, z1 = LB.room(team)
+        clone(cls, (x, y0 + 620.0, z0 + 64), (0, 90, 0))          # the free band between the spawn grid and the banner
+    G.hint((-LW / 2 - 64, ty0 - 64, LZ - 64, LW / 2 + 64, cy1 + 64, LZ + LH + 64), 'Low', GROUP)
+    # script, HUD, params (point entities: inside the CT room, under its ceiling)
+    ent('point_script', (0, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_script', cs_script='maps/scripts/%s.vjs' % NAME)
+    ent('custom_hud_layout', (32, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_hud', layout='panorama/layout/custom_game/%s.vxml' % NAME, observable='1')
+    ent('info_map_parameters', (-32, cy0 + 100, LZ + 300), group=GROUP, targetname='mv_params', buying='3', usenormalspawnsfordm='1', disableautogenerateddmspawns='1')
+    for team in ('t', 'ct'): banner_png(team)
 
 
 def _font(names, size):
@@ -201,33 +229,35 @@ def _font(names, size):
     return ImageFont.load_default()
 
 
-def banner_png():
-    bw, bh = 1100.0, 260.0
+def banner_png(team):
+    bw, bh = LB.BANNER_W, LB.BANNER_H
     W, H = 2048, int(2048 * bh / bw)
-    im = Image.new('RGB', (W, H), (28, 33, 26))
+    bg, edge, accent = ((26, 33, 30), (150, 160, 120), (150, 190, 230)) if team == 'ct' else ((36, 28, 22), (176, 140, 90), (226, 186, 96))
+    im = Image.new('RGB', (W, H), bg)
     dr = ImageDraw.Draw(im)
     f1 = _font(['impact.ttf', 'DejaVuSerif-Bold.ttf'], 96); f2 = _font(['arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf'], 38)
     f3 = _font(['arialbd.ttf', 'DejaVuSansCondensed-Bold.ttf'], 30); f4 = _font(['arial.ttf', 'DejaVuSansCondensed.ttf'], 26)
-    dr.rectangle((14, 14, W - 15, H - 15), outline=(160, 150, 100), width=6)
+    dr.rectangle((14, 14, W - 15, H - 15), outline=edge, width=6)
     def centre(t, y, f, col):
         bb = dr.textbbox((0, 0), t, font=f); dr.text(((W - (bb[2] - bb[0])) / 2 - bb[0], y), t, fill=col, font=f)
     centre('MONSOON VALLEY', 22, f1, (226, 214, 176))
-    dr.line((W * 0.3, 134, W * 0.7, 134), fill=(160, 150, 100), width=3)
-    centre('FIVE FLAGS, ONE VALLEY, HOLD THREE TO BLEED THEM OUT', 152, f2, (214, 186, 96))
-    centre('FLY, RIDE, CALL FIRE, LAY THE GUNS', 200, f2, (214, 186, 96))
-    centre('!ROLES  TO VIEW COMBAT ROLES      !RIFLE / !MG / !AT  FOR YOUR KIT', 262, f3, (214, 206, 188))
-    centre('HOLD E ON OPEN GROUND TO CALL A FIRE MISSION    E ON A HELICOPTER DOOR TO RIDE', 304, f3, (214, 206, 188))
+    dr.line((W * 0.3, 134, W * 0.7, 134), fill=edge, width=3)
+    # overhaul 6 W7: one banner a side, the side named; the keys are the S2 / S3 briefing-room keys (src/90_main.js lobby())
+    centre('US FORCES  BRIEFING ROOM' if team == 'ct' else 'PAVN  BRIEFING ROOM', 150, f2, accent)
+    centre('FIVE FLAGS, ONE VALLEY: HOLD THREE AND THE ENEMY BLEEDS', 200, f2, (214, 186, 96))
+    centre('MOUSE1 / MOUSE2 OR !CLASS <NAME> PICKS YOUR CLASS      R PICKS YOUR DEPLOY POINT', 262, f3, (214, 206, 188))
+    centre('F OPENS THE ARMORY, E BUYS      E AT A HELICOPTER TO FLY OR RIDE      !HELP FOR EVERY KEY', 304, f3, (214, 206, 188))
     centre('CREATED FOR SLIME SERVERS', 372, f4, (170, 160, 136))
     centre('DISCORD.GG/SLIMESERVERS', 406, f4, (150, 200, 140))
     arr = np.asarray(im, np.float32)
     yy, xx = np.mgrid[0:H, 0:W]
-    grain = fbm(xx / 60.0, yy / 60.0, 1.0, 3, seed=4)[..., None]
+    grain = fbm(xx / 60.0, yy / 60.0, 1.0, 3, seed=4 if team == 'ct' else 5)[..., None]
     arr = arr * (0.9 + 0.12 * grain)
     p = os.path.join(OUT, 'materials/mv'); os.makedirs(p, exist_ok=True)
-    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(os.path.join(p, 'briefing_banner_color.png'))
-    open(os.path.join(p, 'briefing_banner.vmat'), 'w', newline='\n').write(
-        '// mg_monsoon briefing banner (generated)\nLayer0\n{\n\tshader "csgo_unlitgeneric.vfx"\n\tF_BLEND_MODE 0\n'
-        '\tTextureColor "materials/mv/briefing_banner_color.png"\n\tg_vColorTint "[1.000000 1.000000 1.000000 0.000000]"\n}\n')
+    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(os.path.join(p, 'briefing_banner_%s_color.png' % team))
+    open(os.path.join(p, 'briefing_banner_%s.vmat' % team), 'w', newline='\n').write(
+        '// mg_monsoon briefing banner, %s room (generated)\nLayer0\n{\n\tshader "csgo_unlitgeneric.vfx"\n\tF_BLEND_MODE 0\n'
+        '\tTextureColor "materials/mv/briefing_banner_%s_color.png"\n\tg_vColorTint "[1.000000 1.000000 1.000000 0.000000]"\n}\n' % (team.upper(), team))
 
 
 if __name__ == '__main__':

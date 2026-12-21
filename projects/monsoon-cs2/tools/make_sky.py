@@ -154,7 +154,7 @@ def karst(kx, ky, r, h, seed, z0, n_th=28, n_t=10):
     faces = back_cull(verts, faces, n_th, n_t)
     used = sorted(set(v for f in faces for v in f)); remap = {v: i for i, v in enumerate(used)}
     verts = verts[used]; moss = moss[used]; faces = [[remap[v] for v in f] for f in faces]
-    pa = np.zeros((len(verts), 4)); pa[:, 0] = moss; pa[:, 2] = 0.35
+    pa = np.zeros((len(verts), 4)); pa[:, 0] = moss; pa[:, 2] = 0.0      # overhaul 6 W6: z is the WETNESS amount (the sky karst is dry rock)
     ti = np.ones((len(verts), 4)); ti[:, :3] = (0.62 + 0.20 * moss)[:, None]              # hazy and dark: silhouettes
     m = vmesh.polymesh_open(verts / K, faces, [ROCK] * len(faces), scale=0.5 / K, paint=pa, tint=ti)
     vmesh.mesh_node(m, GROUP, bake=True, shadows=True, smoothing=70.0)

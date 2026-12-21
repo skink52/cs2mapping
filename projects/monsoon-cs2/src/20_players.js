@@ -11,11 +11,11 @@ function P(slot) {
           heli: null, seat: -1, cam: null, camParent: undefined, camKind: "", camBack: 0, camSentBack: 0, camSentAt: -99, camLift: 0, camSentLift: 0, camClip: 1, camCache: null, ringOutAt: 0, hidden: false, moveNone: false,
           mount: -1, crew: -1, board: false, u: 0.5, v: 0.5, msnSel: -1, carrying: "", carryEnt: -1, shellSel: 0,
           holdT: 0, holdKind: "", holdShow: false, atReadyAt: 0, atGiveAt: 0, ropeUntil: 0, noFallUntil: 0,
-          uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "", skinKey: "", skinModel: "", aidAt: -999, aidBotAt: 0, kitNext: "", protectUntil: 0, sane: false,
+          uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "", skinKey: "", skinModel: "", skinPend: "", spawnAt: TNOW,     /* (S4) a record first made at its spawn (a slot that changed hands) gets the grace too */ aidAt: -999, aidBotAt: 0, kitNext: "", protectUntil: 0, sane: false,
           afk: false, afkAt: 0, afkEye: 0, afkPos: null, afkCheck: 0, statusAt: 0,
           fired: 0, hits: 0, missions: 0, here: "",
           // requisition and the armory (25_weapons): points, this round's unlocks, damage taken per enemy (assists), the card, grenades held
-          name: "", rq: 0, unlocks: new Set(), dmgBy: new Map(), rqGain: 0, rqGainUntil: 0, rqDrawAt: 0, armory: false, armSel: 0, nadesHeld: [], stowed: false,
+          name: "", rq: 0, rqFrac: 0, rifleAlt: false, unlocks: new Set(), dmgBy: new Map(), rqGain: 0, rqGainUntil: 0, rqDrawAt: 0, armory: false, armSel: 0, nadesHeld: [], stowed: false,
           // bots
           aiRole: "", aiGun: null, goal: "", leashAt: 0, leashPos: null, leashMoved: 0, lastCombat: -99, deployedAt: 0,
           // overhaul 1: class (CONFIG.GAME.CLASSES; clsPick = chosen in the briefing room, so it carries its grant), the unlocks a class
@@ -104,6 +104,20 @@ function takeHeli(p, team) {
   }
   return "";
 }
+// (S5 balance pass) is there an airframe of his side p could fly as a PILOT: his own, one coming home for him, a free one (parked or
+// respawning), or one an AI pilot holds that nobody else waits for. Not one another human owns or waits for. With one live airframe a
+// side (CONFIG.HELI.PER_SIDE 1) a second human PILOT had paid 12 points to stand at the pad with a pistol until he died.
+function airframeOpen(p) {
+  for (const h of helis[p.team] || []) {
+    if (!h.ent) continue;
+    if (h.owner === p.slot || h.yieldTo === p.slot) return true;
+    if (h.yieldTo >= 0) continue;
+    if (h.owner < 0) return true;
+    const q = players.get(h.owner);
+    if (!q || q.bot) return true;
+  }
+  return false;
+}
 // a human who asked for a helicopter the AI was flying and then wants something else: the AI keeps it (it no longer comes home)
 function cancelAirWait(p) {
   p.waitRole = "";
@@ -134,6 +148,7 @@ function requestRole(p, role, force) {
   if (role === "artillery") { toast(p, "GUNS: WALK TO THE BATTERY", 3); return; }
   const c = role === "air" ? "pilot" : "rifleman";
   if (c !== "pilot") cancelAirWait(p);
+  if (lockedAsk(p, c)) return;                                       // (overhaul 6, S2) the pilot seat is earned: 12 points
   if (p.cls === c && p.clsPick) { if (c === "pilot" && p.deployed && !ownHeli(p) && takeHeli(p, team) === "wait") { p.waitRole = "air"; toast(p, "HELICOPTER COMING HOME", 3); } else toast(p, classOf(c).label + " ALREADY", 2); return; }
   if (!classFree(p, c)) { stats.kitDenied++; toast(p, classOf(c).label + " IS FULL", 2.5); return; }
   if (!changeClass(p, c)) { stats.roleDeferred++; toast(p, classOf(c).label + " AT NEXT DEPLOY", 3); return; }
@@ -161,24 +176,60 @@ function classOf(c) { return CONFIG.GAME.CLASSES[c] || CONFIG.GAME.CLASSES.rifle
 // next deploy (p.clsNext); a PILOT on foot who takes another class lets his airframe go at once (it was left owned by a non-pilot).
 function changeClass(p, c) {
   if (!p.bot && p.cls === "pilot" && c !== "pilot" && p.heli) { p.clsNext = c; return false; }
-  p.cls = c; p.clsPick = true; p.kitNext = classOf(c).kit === p.kit ? "" : classOf(c).kit; stats.classPicks++; p.clsNext = "";
+  const k = classKit(p, c);
+  p.cls = c; p.clsPick = true; p.kitNext = k === p.kit ? "" : k; stats.classPicks++; p.clsNext = "";
   if (!p.bot && c !== "pilot") { leaveHeliRole(p); cancelAirWait(p); }
   return true;
 }
 function classLabel(p) { return classOf(p.cls).label; }
+// (S3) four classes: the rifles and the AI's launcher are INFANTRY ("rifleman"), the MG SUPPORT, the SSG 08 / AWP SNIPER
 function classOfKit(kit, cur) {
-  if (kit === "rifle" || kit === "marksman") return cur === "rto" ? "rto" : "rifleman";
   if (kit === "mg") return "support";
-  if (kit === "at") return "at";
-  if (kit === "carbine" || kit === "shotgun") return "assault";
-  if (kit === "sniper") return "sniper";
+  if (kit === "scout" || kit === "awp") return "sniper";
   if (kit === "pilot") return "pilot";
   return "rifleman";
 }
+// (overhaul 6, S2) the kit a class deploys with for this player: its upgrade (C.up) once he owns it this round (a US rifleman's M4A4 or
+// M4A1-S: the one he took last, p.rifleAlt), else the class's starting kit. inClass: the kit is the class's own or its upgrade.
+function classKit(p, c) {
+  const C = classOf(c), U = C.up ? CONFIG.UNLOCKS[C.up] : null;
+  if (U && U.kit && p.unlocks.has(C.up)) {
+    const k = U.alt && p.rifleAlt && p.team === CT ? U.alt : U.kit;
+    if (kitAllowed(p, k, false)) return k;
+  }
+  return C.kit;
+}
+function inClass(kit, c) { const C = classOf(c); return kit === C.kit || (!!C.up && kitUnlockId(kit) === C.up); }
+// (overhaul 6, S2) a class a human must earn this round first (the PILOT: the pilot seat unlock, 12 points). Bots fly by the AI director.
+function classLocked(p, c) {
+  const C = classOf(c);
+  return !!C.unlock && !p.bot && !!CONFIG.REQ.ON && !!CONFIG.UNLOCKS[C.unlock] && !p.unlocks.has(C.unlock);
+}
+// (S3) a human in a class he no longer holds (the PILOT whose seat ended: death, a new round, the server took it) becomes INFANTRY:
+// his kit follows at the next deploy, the airframe goes back to the side. Returns true when he was moved.
+function dropLockedClass(p) {
+  if (p.bot || !classLocked(p, p.cls)) return false;
+  p.cls = "rifleman"; p.clsPick = false; p.clsNext = "";
+  if (p.kit === "pilot") p.kit = "rifle";
+  if (!inClass(p.kit, "rifleman")) p.kitNext = classKit(p, "rifleman");
+  leaveHeliRole(p); cancelAirWait(p);
+  return true;
+}
+// asked for a locked class (!pilot, !air, !class pilot): with the points he buys the seat at once (the purchase then makes him PILOT);
+// else the price. Returns true when the request was handled here (the caller stops).
+function lockedAsk(p, c) {
+  if (!classLocked(p, c)) return false;
+  const id = classOf(c).unlock, cost = costOf(p, id);
+  stats.classLocked = (stats.classLocked || 0) + 1;
+  if (p.rq >= cost) { reqBuy(p, id, pawnOf(p.slot), true); return true; }
+  toast(p, classOf(c).label + " NEEDS " + cost + " POINTS", 3);
+  return true;
+}
 function classLimit(team, c) {
+  const sl = srvLimit(c); if (sl > 0) return sl;                   // (overhaul 6, S1) the server's limit (MonsoonMode ClassLimits)
   const C = classOf(c), n = teamCount(team);
-  if (C.max === "airframes") return Math.max(1, (CONFIG.HELI && CONFIG.HELI.PER_SIDE) || 1);   // (fix pass: PILOT = one per airframe of the side)
-  if (C.max) return C.max;                                   // a fixed limit per side
+  if (C.max === "airframes") return Math.max(1, (CONFIG.HELI && CONFIG.HELI.PER_SIDE) || 1);   // (fix pass: one per airframe; S3: PILOT max 3)
+  if (C.max) return C.max;                                   // a fixed limit per side (S3: SNIPER 5, SUPPORT 4, PILOT 3)
   if (C.per) return Math.max(1, Math.floor(n / C.per));
   if (C.share) return Math.max(1, Math.floor(n * C.share));
   return kitLimit(team, C.kit);
@@ -189,55 +240,68 @@ function pickClass(p, dir) {
   const order = CONFIG.GAME.CLASS_ORDER, n = order.length, i = Math.max(0, order.indexOf(p.cls));
   for (let k = 1; k < n; k++) {
     const c = order[((i + dir * k) % n + n) % n];
-    if (!classFree(p, c)) continue;
-    const C = classOf(c);
-    p.cls = c; p.clsPick = true; p.kitNext = C.kit === p.kit ? "" : C.kit;
+    if (!classFree(p, c) || classLocked(p, c)) continue;                 // (S2: the PILOT once his seat is bought)
+    const kc = classKit(p, c);
+    p.cls = c; p.clsPick = true; p.kitNext = kc === p.kit ? "" : kc;
     classCard(p, c, "");
     return true;
   }
   toast(p, "EVERY OTHER CLASS FULL", 2);
   return false;
 }
-// the class popup (overhaul 2: bottom centre via uiClass; the toast it replaces was cut off). One class: weapon, duty, what it carries free,
-// how many the side may have; footer = how to change. note = an extra first line ("At your next deploy").
-// overhaul 4 fix pass (R2, "no HUD wall of text"): two short upper-case lines, no footer: the weapon (+ SMOKE when issued), and for the
-// PILOT the one rule that differs. The briefing card already says MOUSE1 / MOUSE2 CLASS. note = "NEXT DEPLOY" when changed in the field.
+// (overhaul 6, S3) THE CLASS CARD: the class menu, one line per class: its weapon (the one he would deploy with: the upgrade once owned),
+// its one ability, how many the side has / may have (the PILOT, still to earn: its price). The reader's own class is lit (">").
+// Shown in the class menu only: the briefing room (on arrival once a round, and at every MOUSE1 / MOUSE2 pick) and !class; no class
+// text in play (skink52, Playtest 7: "less HUD is better"; the class tag in the status box is the only standing line). Lines stay
+// within CONFIG.HUDCFG.CLS.CHARS (56; measured in docs/HUD.md "Overhaul 6 (S3)").
+function classWeapon(p, c) {
+  const C = classOf(c), team = p.team === CT ? CT : T;
+  if (C.kit === "pilot") return (CONFIG.PILOT_PISTOL_NAME && CONFIG.PILOT_PISTOL_NAME[team]) || "PISTOL";
+  const K = CONFIG.KITS[classKit(p, c)];
+  return K ? K.name[team] || K.label : C.kit.toUpperCase();
+}
+function classLine(p, c) {
+  const C = classOf(c), n = teamCount(p.team, (q) => q.cls === c && q.role === "infantry" && !q.afk), lim = classLimit(p.team, c);
+  // (S5) the PILOT still to buy while no airframe is open to him: "NO HELI" (the purchase is refused then; 7 characters keep the line to 56)
+  const tail = classLocked(p, c) ? (c === "pilot" && !airframeOpen(p) ? "NO HELI" : costOf(p, C.unlock) + " PTS") : lim >= 99 ? "" : n + "/" + lim;
+  return (p.cls === c ? "> " : "   ") + C.label + "  " + classWeapon(p, c) + "  " + (C.card || "") + (tail ? "  " + tail : "");
+}
+function classMenuLines(p) { return CONFIG.GAME.CLASS_ORDER.map((c) => classLine(p, c)); }
+// note = the first thing to say ("NEXT DEPLOY", "SNIPER IS FULL (5)"); the title otherwise names his class
 function classCard(p, c, note) {
   if (p.bot) return;
-  const C = classOf(c), K = CONFIG.KITS[C.kit], team = p.team;
-  const lines = [];
-  if (note) lines.push(String(note).toUpperCase());
-  lines.push(C.kit === "pilot" ? (K ? K.name[team] : "PISTOL") : (K ? K.name[team] || K.label : C.kit.toUpperCase()) + (C.smoke ? "  + SMOKE" : ""));
-  if (C.kit === "pilot") lines.push("E ON HELICOPTER: FLY");
-  uiClass(p, C.label, lines, "", CONFIG.GAME.CLASS_POPUP_SECS);
+  const title = note ? String(note).toUpperCase() : "CLASS: " + classOf(c).label;
+  const foot = p.deployed ? "!class <name>: AT YOUR NEXT DEPLOY" : "MOUSE1 / MOUSE2  CHANGE      !class <name>";
+  stats.classCards = (stats.classCards || 0) + 1;
+  uiClass(p, title, classMenuLines(p), foot, CONFIG.GAME.CLASS_POPUP_SECS + (p.deployed ? 2 : 0));
 }
-// !class with no name (or a full class): every class with its count / limit on this side
-function classListPopup(p, title) {
-  if (p.bot) return;
-  const lines = CONFIG.GAME.CLASS_ORDER.map((c) => {
-    const C = classOf(c), n = teamCount(p.team, (q) => q.cls === c && q.role === "infantry" && !q.afk);
-    const lim = classLimit(p.team, c);
-    return (p.cls === c ? "> " : "   ") + C.label + "  " + n + (lim >= 99 ? "" : "/" + lim) + "   !class " + c;
-  });
-  uiClass(p, title || "CLASSES", lines, "!class <name>   (in the briefing: MOUSE1 / MOUSE2)", CONFIG.GAME.CLASS_POPUP_SECS + 2);
-}
+// !class with no name (or a full class): the same card
+function classListPopup(p, title) { if (!p.bot) classCard(p, p.cls, title || "CLASSES"); }
 // at the deploy: a grant the class no longer has goes back, the picked class's grant comes in, and its kit is asked for
 function applyClass(p) {
   if (p.role !== "infantry") return;
-  if (p.clsNext && !p.heli) { const c = p.clsNext; p.clsNext = ""; if (classFree(p, c)) changeClass(p, c); }     // (overhaul 4: a PILOT's change made aboard)
+  if (p.clsNext && !p.heli) { const c = p.clsNext; p.clsNext = ""; if (classFree(p, c) && !classLocked(p, c)) changeClass(p, c); }     // (overhaul 4: a PILOT's change made aboard)
+  // (overhaul 6, S2) a PILOT whose seat unlock is gone (a new round; the server took it) deploys as a RIFLEMAN
+  if (!p.bot && classLocked(p, p.cls)) { toast(p, classOf(p.cls).label + ": " + costOf(p, classOf(p.cls).unlock) + " POINTS OR A CAPTURE", 3); dropLockedClass(p); }
   // the class limit is checked again here (fix pass 16 Dec: it was checked only at the pick, so a team switch or a slot freed and
   // re-taken could put a third SNIPER on a side allowed two)
-  if (p.clsPick && p.cls !== "rifleman" && !classFree(p, p.cls)) {
+  // (S5) whatever way he came by the class (a pick, a rack's kit, a kit asked for in the field): the limit holds at the deploy
+  if (p.cls !== "rifleman" && !classFree(p, p.cls)) {
     if (!p.bot) toast(p, classOf(p.cls).label + " FULL: RIFLEMAN", 3);
     p.cls = "rifleman"; p.clsPick = false; stats.classDenied = (stats.classDenied || 0) + 1;
-    if (p.kitNext && p.kitNext !== "rifle") p.kitNext = "rifle";
-    if (p.kit !== "rifle" && classOfKit(p.kit, "rifleman") !== "rifleman") p.kitNext = "rifle";
+    const rk = classKit(p, "rifleman");                                // (S2: his bought rifle, if he has one)
+    if (p.kitNext && !inClass(p.kitNext, "rifleman")) p.kitNext = rk;
+    if (!inClass(p.kit, "rifleman") && classOfKit(p.kit, "rifleman") !== "rifleman") p.kitNext = rk;
   }
   const C = classOf(p.cls);
   if (!p.bot && p.cls !== "pilot") { leaveHeliRole(p); cancelAirWait(p); }      // overhaul 4: no longer a PILOT: the airframe goes back to the side
   for (const id of [...p.granted]) if (id !== C.grant || !p.clsPick) { p.granted.delete(id); p.unlocks.delete(id); }
   if (p.clsPick && C.grant && !p.unlocks.has(C.grant) && CONFIG.UNLOCKS[C.grant]) { p.unlocks.add(C.grant); p.granted.add(C.grant); }
-  if (p.clsPick && p.kit !== C.kit && !p.kitNext) p.kitNext = C.kit;
+  // (S2) off the class's kits: its kit; on its starting kit with the upgrade owned this round: the upgrade
+  if (!p.kitNext) {
+    const k = classKit(p, p.cls);
+    if (!inClass(p.kit, p.cls) ? p.clsPick : (p.kit === C.kit && k !== C.kit)) p.kitNext = k;
+  }
 }
 // the render alpha of a pawn: 254 = drawn for everyone but not as the local first-person body (cs2-gotchas), 0 = hidden, 255 = normal
 function setTint(p, pawn, a) {
@@ -249,15 +313,25 @@ function setTint(p, pawn, a) {
 // ------------------------------------------------------------------ kits
 function kitLimit(team, kit) {
   const K = CONFIG.KITS[kit]; if (!K) return 0;
+  if (K.max) return K.max;                                             // (S3) a fixed number per side
   const n = teamCount(team);
   if (K.per) return Math.max(1, Math.floor(n / K.per));
   if (K.share) return Math.max(1, Math.floor(n * K.share));
   return 99;
 }
-function kitFree(p, kit) { return teamCount(p.team, (q) => q !== p && q.kit === kit && q.role === "infantry" && !q.afk) < kitLimit(p.team, kit); }
+// (S5 balance pass) a kit of a class with a fixed limit (the SSG 08 and the AWP: SNIPER 5; the MG: SUPPORT 4) counts every kit of that
+// class against the class limit too: the SSG 08 and AWP limits (5 each) had let a side carry up to 10 sniper rifles past SNIPER 5
+function kitFree(p, kit) {
+  if (teamCount(p.team, (q) => q !== p && q.kit === kit && q.role === "infantry" && !q.afk) >= kitLimit(p.team, kit)) return false;
+  const c = classOfKit(kit, "rifleman"), C = classOf(c);
+  if (c === "rifleman" || c === "pilot" || !C.max) return true;
+  return teamCount(p.team, (q) => q !== p && classOfKit(q.kit, "rifleman") === c && q.role === "infantry" && !q.afk) < classLimit(p.team, c);
+}
 function kitAllowed(p, kit, atFlag) {
   const K = CONFIG.KITS[kit]; if (!K) return false;
   if (K.flagOnly && !atFlag) return false;
+  if (K.aiOnly && !p.bot) return false;                                // (S3) the AT launcher: the AI's only
+  if (K.ctOnly && p.team !== CT) return false;                         // (S2) the M4A1-S line: the US pick only
   if (K.unlock && !kitOpen(p, kit)) return false;                      // an upgrade kit: only once requisitioned this round
   if (p.kit === kit) return true;
   return kitFree(p, kit);
@@ -270,31 +344,33 @@ function settleKit(p) {
     if (w === "mg" && kitFree(p, w)) p.kit = w;
     if (w === "at" && kitFree(p, w) && teamCount(p.team, (q) => q.bot && q !== p && q.kit === "at") < CONFIG.AI.AT_BOTS) p.kit = w;
   }
-  if (p.bot) {                                 // bots wear the class of their kit; some riflemen carry the radio (RTO)
-    p.cls = classOfKit(p.kit, p.cls);
-    if (p.cls === "rifleman" && ((p.slot * 37) % 100) / 100 < CONFIG.GAME.BOT_RTO && classFree(p, "rto")) p.cls = "rto";
-  }
+  if (p.bot) p.cls = classOfKit(p.kit, p.cls);   // bots wear the class of their kit (S3: the AT bots are INFANTRY)
   if (p.kitNext) { if (kitAllowed(p, p.kitNext, false)) p.kit = p.kitNext; p.kitNext = ""; }
   if (!CONFIG.KITS[p.kit] || !kitOpen(p, p.kit) || (p.kit !== "rifle" && p.role === "infantry" && !kitFree(p, p.kit))) {
-    p.kit = "rifle"; stats.kitDenied++;
+    // (S2) the class's own starting kit first (an AWP gone: the SSG 08, still a SNIPER), else the rifle
+    const base = classOf(p.cls).kit, K = CONFIG.KITS[base];
+    p.kit = base !== p.kit && K && !K.unlock && p.role === "infantry" && kitFree(p, base) ? base : "rifle"; stats.kitDenied++;
     // fix pass: the class follows the kit it fell back to (the tag read "SNIPER  AK-47"); a PILOT keeps his class (his kit is the pistol)
-    if (!p.bot && p.cls !== "pilot" && classOfKit("rifle", p.cls) !== p.cls) { const was = classOf(p.cls).label; p.cls = classOfKit("rifle", "rifleman"); p.clsPick = false; toast(p, was + " FULL: RIFLEMAN", 3); }
+    if (!p.bot && p.cls !== "pilot" && classOfKit(p.kit, p.cls) !== p.cls) { const was = classOf(p.cls).label; p.cls = classOfKit(p.kit, "rifleman"); p.clsPick = false; toast(p, was + " FULL: RIFLEMAN", 3); }
   }
 }
 function setKit(p, pawn, kit, atFlag) {
   if (!kitAllowed(p, kit, atFlag)) {
     stats.kitDenied++;
     const K = CONFIG.KITS[kit], id = K && K.unlock ? kitUnlockId(kit) : "";
-    toast(p, !K ? "NO SUCH KIT" : id && !p.unlocks.has(id) ? K.label + " NEEDS " + CONFIG.UNLOCKS[id].cost + " POINTS" : K.label + ": ALL ISSUED", 3);
+    toast(p, !K ? "NO SUCH KIT" : id && !p.unlocks.has(id) ? K.label + " NEEDS " + costOf(p, id) + " POINTS" : K.label + ": ALL ISSUED", 3);
     return false;
   }
   const nc = classOfKit(kit, p.cls);                // a kit command or a rack sets the class the kit belongs to
-  if (nc !== p.cls && classOf(nc).per && !classFree(p, nc)) {      // (fix pass 16 Dec: a kept grant let a rack hand out a full class)
+  // (fix pass 16 Dec: a kept grant let a rack hand out a full class; S5: every limited class, not only a `per` one: S3's classes use max,
+  // so E at a rack or !sniper / !awp there made a sixth SNIPER)
+  if (nc !== p.cls && nc !== "rifleman" && !classFree(p, nc)) {
     stats.kitDenied++; stats.classDenied = (stats.classDenied || 0) + 1;
     toast(p, classOf(nc).label + " FULL (" + classLimit(p.team, nc) + ")", 3);
     return false;
   }
   p.kit = kit; p.kitNext = "";
+  if (p.team === CT && (kit === "ak" || kit === "m4s")) p.rifleAlt = kit === "m4s";     // (S2) the US rifle he picked, kept for his deploys
   if (nc !== p.cls) { p.cls = nc; p.clsPick = !!classOf(nc).grant && p.granted.has(classOf(nc).grant); if (!p.bot && nc !== "pilot") { leaveHeliRole(p); cancelAirWait(p); } }   // (overhaul 4: a PILOT who takes a rack's kit lets his airframe go)
   if (pawn && pawn.IsAlive() && p.deployed && p.role === "infantry" && !p.heli && p.mount < 0 && !p.board) equip(p, pawn, true);
   toast(p, CONFIG.KITS[kit].label + " - " + CONFIG.KITS[kit].name[p.team], 3);
@@ -333,7 +409,7 @@ function equip(p, pawn, fresh, deployIssue) {
     else { give(pawn, CONFIG.KITS[kit].weapon[team], true); if (kit === "at") p.atGiveAt = 0; }
   }
   if (p.role === "infantry") {
-    if (deployIssue) { givePerks(p, pawn); if (classOf(p.cls).smoke) give(pawn, "weapon_smokegrenade", false); }     // the class's smoke (ASSAULT, RTO marker)
+    if (deployIssue) givePerks(p, pawn);           // (S3: no class carries its own smoke now; the frag pouch has one)
     else for (const c of p.nadesHeld) give(pawn, c, false);
   } else if (!deployIssue) { for (const c of p.nadesHeld) if (c === aidItem()) give(pawn, c, false); }     // a pilot keeps his medi-shot through the seat
   // overhaul 4 (HUD track, item 11): every soldier deploys with one medi-shot, given and checked (giveAid, 60_conquest: no message;
@@ -343,11 +419,15 @@ function equip(p, pawn, fresh, deployIssue) {
   if (fresh) { try { pawn.SetArmor(CONFIG.INF_ARMOR); pawn.SetHasHelmet(CONFIG.INF_HELMET); } catch (e) {} }
 }
 // a seat that reads MOUSE1 (helicopter, emplaced gun, plotting board): the pawn's own weapons are put away so they do not fire too
-// (the grenades he held are remembered and come back with equip)
-function stow(pawn) {
+// (the grenades he held are remembered and come back with equip). bare (overhaul 6, S4, the helicopter seats): not even the knife. The
+// seated pawn rides shrunk inside the hull, and a knife swing (MOUSE1 fires the rockets / the door gun) struck the hull: every rider
+// heard and saw the sparks. A human door gunner still gets the dummy MG (giveHeldGun: dry clicks only); leaveHeli's equip gives the
+// knife back with the kit. (Integration, C16) the emplaced guns and the plotting board stow bare too (leaveMount / leaveBoard equip).
+function stow(pawn, bare) {
   const p = players.get(slotOfPawn(pawn));
   if (p && !p.stowed) { p.nadesHeld = nadesOf(pawn); p.stowed = true; if (p.aidGivenAt === TNOW && !p.nadesHeld.includes(aidItem())) p.nadesHeld.push(aidItem()); }
-  try { pawn.DestroyWeapons(); } catch (e) {} give(pawn, "weapon_knife", false);
+  try { pawn.DestroyWeapons(); } catch (e) {}
+  if (!bare) give(pawn, "weapon_knife", false);
 }
 // the AT kit: the Zeus is only the trigger. OnGunFire (or ATTACK with it in hand) launches the scripted rocket; the Zeus is re-given after RELOAD.
 // the launcher of a side: CONFIG.AT with that side's AT_TEAM numbers on top (US M79, NVA RPG-7; docs/WEAPONS.md)
@@ -410,6 +490,8 @@ function skinList(team, key) {
   const S = CONFIG.SKINS && CONFIG.SKINS[team];
   const pick = (k) => (S && Array.isArray(S[k]) ? S[k].filter(modelUsable) : []);
   let list = pick(key);
+  // (S3) the merged classes' uniforms join the infantry's pool, each model once
+  for (const k of ((CONFIG.SKIN_MERGE || {})[key] || [])) for (const m of pick(k)) if (!list.includes(m)) list.push(m);
   if (!list.length && key !== "RIFLEMAN" && key !== "PILOT") list = pick("RIFLEMAN");      // AT, ARTILLERY (no list of their own)
   if (!list.length) list = (CONFIG.UNIFORMS[team] || []).filter(modelUsable);
   return list;
@@ -419,6 +501,10 @@ function skinList(team, key) {
 function applySkin(p, pawnIn) {
   if (!CONFIG.UNIFORMS_ON || p.noUniform || (p.team !== T && p.team !== CT) || TNOW < p.uniformAt) return "";
   const pawn = pawnIn || pawnOf(p.slot); if (!pawn) return "";
+  // (overhaul 6, S4) a dead pawn: nothing (the death ragdoll keeps the model it died in); uniformDone stays as it is, so the living
+  // pawn's next tick decides
+  let alive = false; try { alive = pawn.IsAlive(); } catch (e) {}
+  if (!alive) return "";
   const key = skinKey(p), sk = p.team + ":" + key;
   if (p.uniformDone && p.skinKey === sk) return p.skinModel || "";
   p.uniformDone = true; p.skinKey = sk;
@@ -430,16 +516,52 @@ function applySkin(p, pawnIn) {
     // the agent model, for !uniform: taken again at every spawn that shows one (fix pass: it was kept from the first life, so after a team
     // switch !uniform put the old side's agent on; 90_main clears it on a switch)
     if (!list.includes(cur) && !isSkinModel(cur)) p.stockModel = cur;
-    if (cur !== m) {
-      pawn.SetModel(m); stats.skinSets = (stats.skinSets || 0) + 1;
-      // (integration pass, skins track: a model change may reset the render colour and the model scale; put back what the script had
-      // set: a seated pawn stays shrunk inside the airframe, a tinted one keeps its tint)
-      if (p.hidden) { try { pawn.SetModelScale(0.02); } catch (e) {} }
-      if (p.tint >= 0 && p.tint !== 255) { const a = p.tint; p.tint = -1; setTint(p, pawn, a); }
+    if (cur !== m && !setModelSafe(p, pawn, m)) {
+      // (overhaul 6, S4) held: dead or inside the spawn grace. Not done yet, so the next tick of a living pawn asks again (the same
+      // model, or a newer one if his class / seat changed meanwhile: the last request wins)
+      p.uniformDone = false; p.skinKey = ""; return "";
     }
+    if (cur === m) p.skinPend = "";
   } catch (e) { log("skin: " + e); return ""; }
   p.skinModel = m;
   return m;
+}
+// (overhaul 6, S4) the ClothCrashGuard rule (create/serverplugins/ClothCrashGuard/README.md, "Building it into your own plugin"): a model
+// set on a pawn whose death ragdoll still exists (dead, or not yet respawned on the client) can crash every client when the model has
+// cloth (jiggle) bones. Every SetModel this script makes goes through here: never on a dead pawn, never in the first SKIN_GRACE s after
+// its spawn (OnPlayerReset stamps spawnAt). A held model is remembered (skinPend, the last request wins) and set by skinFlush from the
+// tick of the living pawn; the scale (a seated pawn stays shrunk) and the tint go back on after it (skinRestore). Server mode with the
+// plugin's skins: the plugin holds by the same rule (SkinGate) and the script only asks. Returns true when the model was set or asked.
+function skinSafe(p, pawn) {
+  let alive = false; try { alive = !!pawn && !!live(pawn) && pawn.IsAlive(); } catch (e) {}
+  return alive && TNOW - (p.spawnAt === undefined ? -99 : p.spawnAt) >= (CONFIG.SKIN_GRACE === undefined ? 0.2 : CONFIG.SKIN_GRACE);
+}
+function setModelSafe(p, pawn, m) {
+  if (!m || !pawn) return false;
+  if (srv.on && srv.skins) { p.skinPend = ""; srvSkin(p, m); return true; }
+  if (!skinSafe(p, pawn)) {
+    if (p.skinPend !== m) stats.skinHeld = (stats.skinHeld || 0) + 1;
+    p.skinPend = m; return false;
+  }
+  p.skinPend = "";
+  try { pawn.SetModel(m); } catch (e) { log("skin: " + e); return false; }
+  stats.skinSets = (stats.skinSets || 0) + 1;
+  skinRestore(p, pawn);
+  return true;
+}
+// a held model whose pawn is alive and past the grace now (the !uniform agent model: applySkin's own holds re-ask by themselves)
+function skinFlush(p, pawn) {
+  if (!p.skinPend || !skinSafe(p, pawn)) return;
+  const m = p.skinPend;
+  let cur = ""; try { cur = pawn.GetModelName(); } catch (e) {}
+  if (cur === m) { p.skinPend = ""; return; }
+  if (setModelSafe(p, pawn, m)) stats.skinLate = (stats.skinLate || 0) + 1;
+}
+// (integration pass, skins track: a model change may reset the render colour and the model scale; put back what the script had
+// set: a seated pawn stays shrunk inside the airframe, a tinted one keeps its tint)
+function skinRestore(p, pawn) {
+  if (p.hidden) { try { pawn.SetModelScale(0.02); } catch (e) {} }
+  if (p.tint >= 0 && p.tint !== 255) { const a = p.tint; p.tint = -1; setTint(p, pawn, a); }
 }
 // (overhaul 1 name, kept for callers): the uniform is the skin now
 function uniform(p, pawn, team) { if (p.team === team) applySkin(p, pawn); }

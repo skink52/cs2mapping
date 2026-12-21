@@ -110,7 +110,7 @@ def quad50_mount(lod=0, seed=55):
     m.add(MG.cyl((0, 0, 22), (0, 0, 40), 24, 'od', p, sides=sides))                     # turret ring / tub base
     tub = MG.loft([(0, MG.rrect_section(30, 40, 72, 2.4, n=16)), (24, MG.rrect_section(30, 40, 72, 2.4, n=16))], 'od', p, n=16, cap_front=False, cap_back=False)
     MG.remove_faces(tub, lambda c: c[:, 0] > 22)
-    m.add(tub)
+    m.add(MG.solidify(tub, 1.2))   # overhaul 6 W1 fix pass: the armoured tub was a single open skin (check_world 11: 570 px at 1080p from nw)
     m.add(MG.box(-30, -10, 40, 22, 10, 48, 'seat', p))                                    # gunner's seat
     for s in (-1, 1): m.add(MG.box(-10, s * 30, 40, 14, s * 34, 74, 'gunsteel', p))      # trunnion cheeks
     m.add(MG.box(-70, -14, 22, -52, 14, 46, 'od', p, r=1.5))                             # generator box at the rear

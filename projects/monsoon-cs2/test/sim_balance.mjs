@@ -6,8 +6,10 @@
 //     ttk=<s> engage=<u> helihits=<n>   the infantry stand-in's rates (see mock.mjs FIGHT)
 //     label=<text>          printed in the header        md=1   print the table as markdown
 //     fwd=<0-1>             share of the mixed set's human deploys made at the front flag (default 0 = always the base, as before; 0.6 = a forward-deploying crowd)
+//     world=<dir>           layout.json / entities.json / hud.json from that folder (a snapshot; the script= build must carry the same layout)
 //     seed0=<n>             first seed (default 101; seeds are seed0 + 7 i): a second seed set to check a tuning on
 //     script=<file>         run that built script (e.g. out/review3/before_review3.js) instead of building src/
+//     workers=<n>           parallel matches (default cpus - 2, at most 10; the shared PC: 6)
 //     raw=<file>            also write every match's JSON result line to that file (one line each), for later analysis
 //     mock=<file>           run that copy of the mock instead of test/mock.mjs (it must sit in test/; name it test/_run*.mjs, which git
 //                           ignores: fix pass 2 used one that split "AI pilot time by state" per side, docs/SCRIPT.md "Fix pass 2 balance")
@@ -25,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2), pos = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const SEEDS = +(pos[0] || 40), N = +(pos[1] || 32);
-const pass = Object.entries(opt).filter(([k]) => k.startsWith('cfg.') || k.startsWith('move.') || k.startsWith('spawnflip.') || ['ttk', 'engage', 'helihits', 'script', 'fwd'].includes(k)).map(([k, v]) => k + '=' + v);
+const pass = Object.entries(opt).filter(([k]) => k.startsWith('cfg.') || k.startsWith('move.') || k.startsWith('spawnflip.') || ['ttk', 'engage', 'helihits', 'helisize', 'heliaim', 'script', 'fwd', 'world'].includes(k)).map(([k, v]) => k + '=' + v);
 const sets = (opt.set || 'both') === 'both' ? ['bots', 'mixed'] : [opt.set];
 const SRC = ['rifle', 'mg', 'at', 'heligun', 'helirocket', 'arty', 'mount'];
 
@@ -47,7 +49,7 @@ const pc = (x) => (Number.isFinite(x) ? (x * 100).toFixed(0) + ' %' : '-');
 const rows = [];
 const verdicts = [];
 for (const set of sets) {
-  const res = await pool(Array.from({ length: SEEDS }, (_, i) => () => run(set, +(opt.seed0 || 101) + i * 7)), Math.max(2, Math.min(10, os.cpus().length - 2)));
+  const res = await pool(Array.from({ length: SEEDS }, (_, i) => () => run(set, +(opt.seed0 || 101) + i * 7)), opt.workers ? Math.max(1, +opt.workers) : Math.max(2, Math.min(10, os.cpus().length - 2)));
   if (opt.raw) fs.appendFileSync(opt.raw, res.map((r) => JSON.stringify(Object.assign({ set }, r))).join('\n') + '\n');
   const bad = res.filter((r) => r.crash || r.errors);
   const ok = res.filter((r) => !r.crash);
@@ -87,13 +89,21 @@ for (const set of sets) {
     'deaths per round, CT side by source': SRC.concat(['crash', 'other']).map((k) => k + ' ' + (sum((r) => ((r.killsOn || {})[3] || {})[k] || 0) / ok.length).toFixed(0)).join(', '),
     'deaths per player-minute (model)': (sum((r) => r.deaths) / Math.max(1, sum((r) => r.secs * r.players / 60))).toFixed(2),
     'helicopter airframe life p25 / median / p75 (s), lost per round': [q(lives, 0.25), q(lives, 0.5), q(lives, 0.75)].join(' / ') + ', ' + (sum((r) => r.heliLost) / ok.length).toFixed(1),
+    // (S5 balance pass) the airframe-life median by side (the 60-180 s target holds for each side's airframe, not only for the pool)
+    'helicopter airframe life median T / CT (s)': (() => { const g = (k) => ok.flatMap((r) => (r.heliLivesTeam ? r.heliLivesTeam[k] || [] : [])); return q(g('t'), 0.5) + ' / ' + q(g('ct'), 0.5); })(),
     'helicopters lost T : CT': sum((r) => r.heliLostTeam.t) + ' : ' + sum((r) => r.heliLostTeam.ct),
     'helicopters lost to': Object.entries(ok.reduce((a, r) => { for (const [k, v] of Object.entries(r.heliLostBy)) a[k] = (a[k] || 0) + v; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', '),
+    // (S5 round 2) the same by side (heliLostByTeam, script stat)
+    'helicopters lost to, T airframes / CT airframes': ['t', 'ct'].map((s) => Object.entries(ok.reduce((a, r) => { for (const [k, v] of Object.entries((r.heliLostByTeam || {})[s] || {})) a[k] = (a[k] || 0) + v; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ') || '-').join(' / '),
     'artillery: rounds fired / round, men hit per round fired': (sum((r) => r.fired) / ok.length).toFixed(0) + ', ' + (sum((r) => r.shellHits) / Math.max(1, sum((r) => r.shells))).toFixed(2),
     'artillery: fire missions / round, men hit per mission round': (sum((r) => r.missions) / ok.length).toFixed(1) + ', ' + (sum((r) => r.missionShells) ? (sum((r) => r.missionHits) / sum((r) => r.missionShells)).toFixed(2) : '-'),
     'guns knocked out per round': (sum((r) => r.gunsDisabled) / ok.length).toFixed(1),
     'AI role uptime pilot flying / gunner seated / crew at gun': set === 'bots' ? [ai('pilot'), ai('gunner'), ai('crew')].map(pc).join(' / ') : 'n/a (enough humans)',
     'AI pilot time by state, both sides (share of side-seconds)': set === 'bots' ? (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries(r.pilotWhy || {})) t[k] = (t[k] || 0) + v; const n = Object.values(t).reduce((a, b) => a + b, 0) || 1; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pc(v / n)).join(', '); })() : 'n/a',
+    // (overhaul 6, S2) the score currency: points earned a player a round, how much ran into the cap, what was bought a round
+    'points earned per player per round, share lost to the cap': (sum((r) => (r.req ? r.req.earned : 0)) / Math.max(1, sum((r) => r.players))).toFixed(1) + ', ' + pc(sum((r) => (r.req ? r.req.capped : 0)) / Math.max(1, sum((r) => (r.req ? r.req.earned + r.req.capped : 0)))),
+    'points earned by reason (share)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.by) || {})) t[k] = (t[k] || 0) + v; const n = Object.values(t).reduce((a, b) => a + b, 0) || 1; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pc(v / n)).join(', ') || '-'; })(),
+    'upgrades bought per round (by id; bots of them)': (() => { const t = {}; for (const r of ok) for (const [k, v] of Object.entries((r.req && r.req.unlockBy) || {})) t[k] = (t[k] || 0) + v; return Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / ok.length).toFixed(1)).join(', ') + '; bots ' + (sum((r) => (r.req ? r.req.botBuys : 0)) / ok.length).toFixed(1); })(),
     'script ms/tick avg, worst max': mean(ok.map((r) => r.perf.avg)).toFixed(3) + ', ' + Math.max(...ok.map((r) => r.perf.max)).toFixed(1),
   };
   rows.push(R);

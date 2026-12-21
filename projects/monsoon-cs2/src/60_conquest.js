@@ -10,7 +10,13 @@ const game = { tickets: { 2: 0, 3: 0 }, bleed: { 2: 0, 3: 0 }, bleeding: { 2: fa
                // answers), the side's next reinforcement wave, one-shot warnings, the win screen's data
                phase: "prep", phaseEnd: 0, round: 0, score: { 2: 0, 3: 0 }, wave: { 2: 0, 3: 0 }, warned: { final: false, 2: false, 3: false },
                bleedWas: { 2: false, 3: false }, end: null, endDrawAt: 0, capChatAt: -99, why: "" };
-function flagRule(id) { const r = (CONFIG.GAME.FLAGS || {})[id] || {}; return { need: Math.max(1, r.need | 0 || 1), time: r.time > 0 ? r.time : 1 }; }
+// (S5 round 3) time may also be given per side, { 2: t, 3: t } (Day of Defeat sets a capture area's requirement per team): a factor on
+// CAPTURE_SECONDS for that side's attackers. flagTime(f, team) reads either form.
+function flagRule(id) {
+  const r = (CONFIG.GAME.FLAGS || {})[id] || {}, tm = (x) => (x > 0 ? +x : 1);
+  return { need: Math.max(1, r.need | 0 || 1), time: r.time && typeof r.time === "object" ? { 2: tm(r.time[2]), 3: tm(r.time[3]) } : tm(r.time) };
+}
+function flagTime(f, team) { return typeof f.time === "object" ? f.time[team] || 1 : f.time || 1; }
 function loadFlags() {
   flags.length = 0;
   for (const f of LAYOUT.flags) {
@@ -321,7 +327,7 @@ function tickFlags(dt) {
     if (team && f.owner !== team) {
       f.att = men;
       if (men < flagNeed(f, team)) { f.state = "blocked"; continue; }   // not enough men to move the bar ("1/2" on the strip); it holds
-      const rate = cnt * dt / (C.CAPTURE_SECONDS * f.time);
+      const rate = cnt * dt / (C.CAPTURE_SECONDS * flagTime(f, team));
       f.state = "capturing";
       if (f.capTeam && f.capTeam !== team && f.prog > 0) { f.prog -= rate; if (f.prog <= 0) { f.prog = 0; f.capTeam = team; } }
       else {

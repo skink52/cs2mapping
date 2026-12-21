@@ -307,12 +307,28 @@ What was wrong and what changed:
   40 % of earth props (dike crowns, berms, mounds) goes rougher and a little paler. The paddy water materials are untouched.
   Compare sheet: out/review/ground_ov2.png. The terrain picks the new blends when world-geo points `mv_terrain.BLEND_VALLEY / BLEND_ROCK`
   at `mv_ground.GROUND`.
+- **Ground sheen and grid (overhaul 6 W6, 20 Dec 2026)**: `mv_ground` now sets dry roughness (mud 0.88, grass 0.90, rock 0.85, moss 0.91),
+  wetness 0.5 toward puddle roughness 0.30 (wet only where the vertex paint's z is painted: `mv_terrain.wet_z`; z = wetness amount in
+  csgo_environment_blend), a third layer on the valley blend (the mud again at 0.57 x, -37 deg; vertex paint y) and a macro colour overlay
+  on both blends (`materials/mv/ground/mv_ground_macro.png`, 1 / 16 scale, 23 deg). Details: docs/OVERHAUL_6.md W6.
+  W6 fix pass (review W6-R1): also our copies of Valve's three single-layer `_wet` ground materials on walkable world meshes
+  (`mv_ground.SINGLE`; mv_places / mv_temple / mv_khmer take them through `mv_terrain.ground_mat`): `mv_ground_paver_01.vmat` (temple
+  courts, causeway decks; roughness 0.49 -> 0.85, F_WETNESS 0), `mv_ground_dirt_02.vmat` (berms, wedge decks, gallery spoil; 0.81 -> 0.88,
+  F_WETNESS 0), `mv_ground_mud_03.vmat` (gallery floors; 0.49 -> 0.88, wetness 0.5 toward 0.30; its normal / height / AO / roughness are the
+  blend's `mv_mud_*` files, colour `mv_mud03_color.png` is Valve's). Props that use stock.py 'mud' (Valve's mud_03_wet) are unchanged.
 - **Pink / black at the waterfall** (east end of the wide upper river, FALL_X): the curtain is 7 x Valve's
   `models/de_anubis/unique/water_wall02`, whose compiled material names two `hr_massive/liquids/survival_river_*` textures CS2 no longer
   ships. `python tools/mv_tiles.py waterfall` writes an addon material at the same path (it mounts over the game's), so the placed props
   need no change: mg_kohztec_course's waterfall texture (CS:GO's watersource waterfallfull_1024_clear, already seen working in game on
   kohztec 1 Dec), unlit, translucent, turned to the anubis model's uv (U runs up the curtain) and scrolling down at 0.45 /s. A copy sits at
   materials/mv/water/mv_waterfall.vmat. The texture is a CS:GO community map's: fine for this private map, ask before a Workshop release.
+  **Overhaul 6 W5 (20 Dec 2026): the anubis curtains are no longer placed.** The fall is `tools/mv_waterfall.py`: three world-mesh sheets
+  in `materials/mv/water/mv_fall_{back,core,veil}[_l|_r].vmat` + `mv_fall_foam.vmat` (`python tools/mv_waterfall.py materials`), made
+  from Valve's de_aztec `aztec_water_cascades_02` picture and `dev/water_foam` mask (decompiled with Source2Viewer-CLI into
+  out/ov6/w5/src), so the kohztec texture is no longer used by anything placed (the override files stay harmless in the addon).
+  W5 fix pass: the sheets are translucent (`F_BLEND_MODE 1` + mask); the foam ring is additive (`F_BLEND_MODE 4`, the plan's "additive
+  foam"), its colour `mv_fall_foam_add.png` with the mask multiplied in (additive has no mask). The dev water_foam picture is CS2's own
+  stock texture, decompiled and rebuilt as our file, so nothing points at a dev material at run time.
 - **Film look**: `python tools/mv_post.py` writes postprocess/mg_monsoon.vpost: bloom (1.25, threshold 2.2, warm), filmic tone mapping
   (soft toe and shoulder) and a 32^3 LUT grade (teal shadows, amber highlights, greens kept, other colours a little flatter, blues 0.82,
   black 0.025 / white 0.975). Mid-grey moves under 3 % (1.97 %, asserted), so far targets stay as visible as before. Preview from the

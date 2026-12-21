@@ -207,6 +207,20 @@ def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=
     keep = m.V[m.F][:, :, 2].max(1) > -3.0
     m.F = m.F[keep]; m.FC = m.FC[keep]; m.FP = m.FP[keep]
     m.culled = cull_hidden(m) if cull else 0                  # drops faces only: m.V (spec()'s hull points) keeps every bag
+    # overhaul 6 W1 fix pass (open faces): the cull above treats everything under GROUND_Z as solid and the clip drops what is wholly
+    # under -3 u, so the bottom of a segment is open (the bags' undersides and the cut footing). On flat ground nothing sees it; where a
+    # segment sits on a crest edge (the karst gun pits) or the ground falls away beside it, an eye below looked up into the wall (check_world
+    # 11: sandbag_a232_h1 x3, sandbag_w_h3/h4 x4). A closed burlap slab under the footprint, top at -2.5 u (inside the footing bags),
+    # seals it. Faces only: m.V's first len(V) rows (spec()'s hull points) are unchanged, the slab's vertices come after them, and after
+    # the arc bend they are clamped (x, y) into the bags' own drawn extent, so the model's bounds (props.json, which the placement and
+    # check_play 6 read) stay what they were: a full-footprint rectangle bent round r 118 stuck its outer corners 4 u past the bags.
+    used = np.unique(m.F.ravel()); U = m.V[used]; U = U[U[:, 2] < 0.0]
+    nv0 = len(m.V)
+    if len(U):
+        (sx0, sy0), (sx1, sy1) = U[:, :2].min(0) + 0.5, U[:, :2].max(0) - 0.5
+        slab = geo.rbox(sx1 - sx0, sy1 - sy0, 1.5, r=0.1, seg=1, mat='burlap', part=geo.frame(seed=seed + 977), div=(max(2, int((sx1 - sx0) / 10)), 1, 1),
+                        center=((sx0 + sx1) / 2, (sy0 + sy1) / 2, -3.25))
+        m.add(slab)
     if radius:
         r = float(radius)
         S, Y = m.V[:, 0].copy(), m.V[:, 1].copy(); ph = S / r
@@ -214,6 +228,9 @@ def wall(height=38.0, length=SEG, radius=None, base=30.0, top=21.0, seed=1, lod=
         c, s_ = np.cos(ph), np.sin(ph)
         Nx, Ny = m.N[:, 0].copy(), m.N[:, 1].copy()
         m.N[:, 0] = c * Nx - s_ * Ny; m.N[:, 1] = s_ * Nx + c * Ny
+    if len(m.V) > nv0:
+        ub = np.unique(m.F.ravel()); ub = ub[ub < nv0]; B = m.V[ub]
+        m.V[nv0:, :2] = np.clip(m.V[nv0:, :2], B[:, :2].min(0), B[:, :2].max(0))
     return m, nbag, k
 
 

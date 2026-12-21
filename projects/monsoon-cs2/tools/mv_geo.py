@@ -184,6 +184,43 @@ def remove_faces(m, pred):
     return m
 
 
+def solidify(m, thick, weld=0.01):
+    """close a single-sided open shell (a hull with its top cut away, a berm, an arched mat) into a solid one (overhaul 6 W1, Playtest 7
+    "invisible faces": CS2 draws only the front of a face, so the inside of an open shell is see-through): an inner skin `thick` u inside
+    it (along the area-weighted normal of each welded position), wound the other way, and a rim strip along every open edge (edges used
+    by one face once positions are welded at `weld` u; UV seams are not edges). Inner and rim faces keep their source face's chart and
+    part, so they bake from the same texels. The rim gets its own vertices with the UV nudged 0.002 so no UV triangle is degenerate.
+    -> a new Mesh; mv_open_edges.open_edges() on it gives 0 open edges for a manifold input."""
+    V, F = m.V, m.F
+    q = np.round(V / weld).astype(np.int64)
+    _, w = np.unique(q, axis=0, return_inverse=True); w = w.ravel()
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    nw = np.zeros((w.max() + 1, 3))
+    for k in range(3): np.add.at(nw, w[F[:, k]], fn)
+    nw /= np.maximum(np.linalg.norm(nw, axis=1, keepdims=True), 1e-12)
+    n = nw[w]; nv = len(V)
+    out = m.copy()
+    Vin = V - n * thick
+    # boundary: welded undirected edges used once
+    a = np.concatenate([F[:, 0], F[:, 1], F[:, 2]]); b = np.concatenate([F[:, 1], F[:, 2], F[:, 0]]); fi = np.tile(np.arange(len(F)), 3)
+    ka = np.minimum(w[a], w[b]); kb = np.maximum(w[a], w[b])
+    _, inv, cnt = np.unique(np.stack([ka, kb], 1), axis=0, return_inverse=True, return_counts=True)
+    bd = np.nonzero(cnt[inv.ravel()] == 1)[0]
+    a, b, fi = a[bd], b[bd], fi[bd]
+    k = len(bd)
+    # rim vertices: b, a, a_in, b_in per edge (their own copies)
+    rv = np.concatenate([V[b], V[a], Vin[a], Vin[b]])
+    rT = np.concatenate([m.T[b], m.T[a], m.T[a] + [0.0, 0.002], m.T[b] + [0.0, 0.002]])
+    side = np.cross(V[a] - V[b], n[a]); side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-12)
+    rN = np.concatenate([side] * 4)
+    base = 2 * nv; e = np.arange(k)
+    rF = np.concatenate([np.stack([base + e, base + k + e, base + 2 * k + e], 1), np.stack([base + e, base + 2 * k + e, base + 3 * k + e], 1)])
+    out.V = np.vstack([V, Vin, rv]); out.N = np.vstack([m.N, -m.N, rN]); out.T = np.vstack([m.T, m.T, rT])
+    out.F = np.vstack([F, F[:, ::-1] + nv, rF]).astype(np.int64)
+    out.FC = np.concatenate([m.FC, m.FC, m.FC[fi], m.FC[fi]]); out.FP = np.concatenate([m.FP, m.FP, m.FP[fi], m.FP[fi]])
+    return out
+
+
 def pts_box(x0, y0, z0, x1, y1, z1):
     return np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
 

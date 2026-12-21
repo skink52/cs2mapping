@@ -252,6 +252,13 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   `ttt_srv_msg`, `ttt_srv_hello`; 8 Nov 2026). Without a plugin the line only prints in the server console.
 - The other way, plugin to script: the plugin sends the `point_script` `RunScriptInput <name>` and the script's `OnScriptInput(name)` runs. Scripts can't
   read cvars, and `RegisterCheatCommand` needs `sv_cheats`, so this is how a server switches a map script off (cs2mapTTT `ttt:server`; untested with a real plugin).
+- Data from plugin to script rides in an entity's **targetname**, read with `GetEntityName()` (IRONFRAME: the plugin renames a map
+  info_target with `AddOutput "targetname ..."` before the input; unverified). A variant that needs no map entity (mg_monsoon's
+  MonsoonMode, 19 Dec 2026, also unverified in CS2): the plugin spawns an `info_target` with the payload as its targetname
+  (`CEntityKeyValues` at `DispatchSpawn`, so no AddOutput parsing of `:` or spaces) and passes it as both the activator and the caller of
+  `RunScriptInput`; the script reads `inputData.caller || inputData.activator` (`OnScriptInput` hands both, per the typings). Put a sequence
+  number in the name (`mv_mail.<seq>.<payload>`): if an input arrives with neither, the script can look the next unread mailbox up
+  (`Entities.FindByClass("info_target")`) and drop one it already read, instead of applying an old payload twice. Keep payload fields to `[a-z0-9.-]`. Contract and mock: `projects/monsoon-cs2/docs/SCRIPT.md` "Server plugin bridge".
 
 ## Players: parking, cameras and input
 - **The GOTV client is a player controller with `IsBot()` false** (24 Nov 2026, IRONFRAME): `GetAllPlayerControllers()` returns it,

@@ -8,6 +8,7 @@ Edit the PATCH section below for one-off changes, or pass a JSON file:
   {"group": "gen",                                  vis group for added entities
    "drop_classes": ["cs_minimap_boundary"],         remove every entity of these classes
    "drop_names": ["old_relay"],                     remove entities by targetname (a trailing * matches a prefix)
+   "drop_at": [{"model": "models/x.vmdl", "near": [x, y], "r": 4}],   remove entities of a model within r of (x, y), at any group depth
    "set": {"sun": {"brightness": "2.0"}},           change keys of named entities
    "add": [{"classname": "prop_dynamic", "origin": [0, 0, 64], "angles": [0, 90, 0],
             "targetname": "spinner", "model": "models/props/spinner.vmdl", "solid": "0"}]}
@@ -52,6 +53,21 @@ def patch(src, out_path, addon_out='', p=PATCH):
             have.add(key_of(c))
         kept.append(c)
     kids[2] = kept
+    # drop_at: an entity of a model within r of (x, y), at any depth of vis groups (from mg_monsoon, Dec 2026)
+    def _walk(node):
+        n_ = 0; ch = node.attr('children')
+        if ch is None: return 0
+        keep_ = []
+        for c in ch[2]:
+            if c.type == 'CMapEntity':
+                ep = c.get('entity_properties'); o = c.get('origin')
+                if any(ep.get('model') == q['model'] and ((o[0] - q['near'][0]) ** 2 + (o[1] - q['near'][1]) ** 2) ** 0.5 <= q.get('r', 4.0) for q in p.get('drop_at', [])):
+                    n_ += 1; continue
+            elif c.type in ('CMapGroup', 'CMapWorld'): n_ += _walk(c)
+            keep_.append(c)
+        ch[2] = keep_
+        return n_
+    if p.get('drop_at'): dropped += _walk(world)
     added = 0
     for a in p.get('add', []):
         a = dict(a); cls = a.pop('classname'); o = tuple(a.pop('origin', (0, 0, 0))); an = tuple(a.pop('angles', (0, 0, 0)))

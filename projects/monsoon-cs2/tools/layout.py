@@ -103,20 +103,34 @@ def river_dir(x):
     return 1.0 / l, dy / l
 
 
+BRIDGE_X = 0.0
+RIVER_B = float(river_y(BRIDGE_X))       # where the river's centre line crosses the bridge's line (y 251): the roads still end from here
+# overhaul 6 integration (critic C5): flag B's pole (BRIDGE_X + FLAG_B_DX, BRIDGE_Y, on the span joint over the pier: the only spot on
+# the deck clear of the trusses' top bracing) stood at (50, 251), 4,975 u from the CT base and 4,756 u from the T base (the layout point
+# (0, 251): 5,014 / 4,715, 299 u nearer T), and the script evened it out with a hidden per-side capture time. The bridge now moves
+# 184 u south along its own line so the joint, and the pole on it, lies on the perpendicular bisector of the two bases: 4,861 u from
+# each. Its south span runs over the low south floodplain (the bank line is at y -9), the north one over the channel; the roads keep
+# their ends (RIVER_B), so the valley floor, the B court and the trails do not move.
+FLAG_B_DX = 50.0
+def _bisector_y(x, a=(3900.0, -2900.0), b=(-3900.0, 2900.0)):
+    """y on the line of points equidistant from a and b, at x (a, b = CT_BASE, T_BASE, defined below; asserted there)"""
+    return (a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2 - 2.0 * x * (a[0] - b[0])) / (2.0 * (a[1] - b[1]))
+BRIDGE_Y = float(_bisector_y(BRIDGE_X + FLAG_B_DX))
+assert _bisector_y(0.0, CT_BASE, T_BASE) is not None and abs(math.hypot(BRIDGE_X + FLAG_B_DX - CT_BASE[0], BRIDGE_Y - CT_BASE[1]) - math.hypot(BRIDGE_X + FLAG_B_DX - T_BASE[0], BRIDGE_Y - T_BASE[1])) < 0.01
+
+
 # flags (conquest points): letter, name, (x, y). A and B sit where the river geometry puts them.
 def _flags():
     # A stands on a paddy dike junction (column line 2, row line 1), not in the water of a cell
     xa = PADDY_X0 + 2 * PADDY_CELL_X
     ya = float(river_y(xa)) + PADDY_YR0 + PADDY_CELL_Y
-    yb = float(river_y(0.0))
+    yb = BRIDGE_Y           # overhaul 6 integration: the bridge's joint on the bases' bisector (see BRIDGE_Y)
     return [('a', 'Paddies', (xa, ya)), ('b', 'Bridge', (0.0, yb)), ('c', 'Village', VILLAGE),
             ('d', 'Temple', TEMPLE_FLAG), ('e', 'Crash Site', CRASH)]
 
 
 FLAGS = _flags()
 FLAG_R = 350.0           # capture radius
-BRIDGE_X = 0.0
-BRIDGE_Y = float(river_y(0.0))
 BRIDGE_LEN = 1200.0               # two 600-u truss spans along y, centred on the river
 BRIDGE_DECK_Z = 56.0              # top of the deck (flag B stands on it); ramps run down to the road at both ends
 BRIDGE_RAMP = 200.0               # length of each approach ramp beyond the span ends
@@ -137,14 +151,14 @@ ROAD_MAX_GRADE = math.tan(math.radians(13.0))             # road and trail profi
 # roads: (half width, [(x, y), ...]); trails are narrower
 ROADS = [
     (60.0, [(3240.0, -2400.0), (2700.0, -2650.0), (1300.0, -2420.0), (300.0, -2400.0),
-            (-100.0, -1600.0), (0.0, BRIDGE_Y - 420.0)]),          # 12 Nov review: down the spur (the old switchback was up to 38 deg)
-    (60.0, [(0.0, BRIDGE_Y + 420.0), (-150.0, 1200.0), (-300.0, 2400.0), (-1500.0, 2700.0), (-2700.0, 2750.0), (-3900.0, 2900.0)]),
+            (-100.0, -1600.0), (0.0, RIVER_B - 420.0)]),          # 12 Nov review: down the spur (the old switchback was up to 38 deg)
+    (60.0, [(0.0, RIVER_B + 420.0), (-150.0, 1200.0), (-300.0, 2400.0), (-1500.0, 2700.0), (-2700.0, 2750.0), (-3900.0, 2900.0)]),
     # overhaul 5 (track W): out of the B court's east gopura (1400, 900), along the naga causeway (CAUSEWAY) to temple D's west gopura
     # (1750, 900) and into its west court (was (1500, 950) -> (2150, 870), the old temple foot)
     (45.0, [(-200.0, 1400.0), (600.0, 1150.0), (1250.0, 920.0), (1400.0, 900.0), (1750.0, 900.0), (1990.0, 980.0)]),
     # 12 Nov review: both trails used to start inside the paddies and cut their cells; they start at the paddy edge now (dikes lead in)
     (35.0, [(FLAGS[0][2][0], float(river_y(FLAGS[0][2][0])) + PADDY_YR0 - 80.0), (-1200.0, -1950.0), (300.0, -2400.0)]),   # trail A - E, from the south edge under the flag dike
-    (35.0, [(PADDY_X1 + 150.0, float(river_y(PADDY_X1 + 150.0)) + PADDY_YR0 + PADDY_CELL_Y), (-1300.0, -800.0), (-200.0, BRIDGE_Y - 420.0)]),   # trail A - bridge, from the east end of the flag dike (150 out: at 80 its blend ate the dike's outer flank)
+    (35.0, [(PADDY_X1 + 150.0, float(river_y(PADDY_X1 + 150.0)) + PADDY_YR0 + PADDY_CELL_Y), (-1300.0, -800.0), (-200.0, RIVER_B - 420.0)]),   # trail A - bridge, from the east end of the flag dike (150 out: at 80 its blend ate the dike's outer flank)
     # trail village - temple. Overhaul 5 (track W): in through temple D's north gopura (2600, 1900) to the C2 north gate (was
     # (1200, 1900) -> (2250, 1150): it crossed the C3 west wall at (1750, 1507), where there is no gate)
     (35.0, [(-300.0, 2400.0), (1200.0, 1950.0), (2200.0, 2080.0), (2600.0, 2000.0), (2600.0, 1560.0)]),
@@ -492,6 +506,45 @@ def in_ring(x, y, margin=0.0):
     """inside the ring wall, at least `margin` from its centre line (props, nav, the script's on-foot rule)"""
     return ring_dist(x, y) < -margin
 
+
+# overhaul 6 W2 (OVERHAUL_6 W2.3, Playtest 7: "shrink the foot-playable area, preferably with rubble and destroyed walls"): the FOOT line.
+# The ring wall stays where it is (and so does the helicopter box, AIR_HARD 600); a line of collapsed walls and rubble fields
+# (tools/mv_ruins.py, player clips behind them) stands 350 u inside the straight sides and 450 u inside the two chamfers, with
+# corner cuts at the south-east (the firebase's back) and the north-west (between karst 1 and 2). It keeps the river's two ends
+# whole: the waterfall, its pool and the shelf behind it (west), the intact PBR and the marsh channel (east) stay in play up to the
+# ring. Foot area 13.6 % smaller (50-u grid count inside the ring wall). Everything between the FOOT line and the ring is the freed band: no props (the jungle
+# rule cuts them, mv_places.World.ring_keep), no nav. CCW, vertices; the edges on the ring itself are the river notches' outer sides.
+FOOT = [(-5450.0, -1216.0), (-2709.0, -4250.0), (4400.0, -4250.0), (5250.0, -3400.0), (5250.0, -560.0), (5600.0, -560.0), (5600.0, 520.0),
+        (5250.0, 520.0), (5250.0, 1217.0), (2706.0, 4250.0), (-4700.0, 4250.0), (-5450.0, 3500.0), (-5450.0, 300.0), (-5800.0, 300.0),
+        (-5800.0, -760.0), (-5450.0, -760.0)]
+
+
+def foot_dist(x, y):
+    """signed distance from the FOOT line (< 0 inside the foot area, > 0 in the freed band or beyond)"""
+    x = np.asarray(x, float); y = np.asarray(y, float)
+    best = np.full(np.broadcast(x, y).shape, 1e18); inside = np.zeros(best.shape, bool)
+    n = len(FOOT)
+    for i in range(n):
+        (ax, ay), (bx, by) = FOOT[i], FOOT[(i + 1) % n]
+        ex, ey = bx - ax, by - ay
+        t = np.clip(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey), 0.0, 1.0)
+        best = np.minimum(best, np.hypot(x - ax - t * ex, y - ay - t * ey))
+        inside ^= ((ay > y) != (by > y)) & (x < ex * (y - ay) / (ey + 1e-12) + ax)
+    return np.where(inside, -best, best)
+
+
+def in_foot(x, y, margin=0.0):
+    return foot_dist(x, y) < -margin
+
+
+def foot_lines():
+    """the FOOT edges that are not on the ring wall: [(a, b)] (each gets collapsed walls and rubble, mv_ruins.foot_line)"""
+    out = []
+    for i in range(len(FOOT)):
+        a, b = FOOT[i], FOOT[(i + 1) % len(FOOT)]
+        if abs(float(ring_dist(*a))) < 1.0 and abs(float(ring_dist(*b))) < 1.0: continue
+        out.append((a, b))
+    return out
 
 def in_court(x, y, margin=0.0):
     x0, y0, x1, y1 = B_COURT
@@ -958,7 +1011,16 @@ def flag_spawns(letter):
         if l == letter:
             if l == 'b':     # both bridge heads, beside the road beyond the ramps (never in the river)
                 e = BRIDGE_LEN / 2 + BRIDGE_RAMP + 90.0
-                return [(c[0] + dx, c[1] + s * (e + dy)) for s in (-1, 1) for (dx, dy) in ((-150.0, 0.0), (150.0, 0.0), (-150.0, 110.0), (150.0, 110.0))]
+                out = []
+                for s in (-1, 1):
+                    for (dx, dy) in ((-150.0, 0.0), (150.0, 0.0), (-150.0, 110.0), (150.0, 110.0)):
+                        p = (c[0] + dx, c[1] + s * (e + dy))
+                        # overhaul 6 integration: with the bridge 184 u further south, the south head's outer east spawn fell in the
+                        # oxbow lake (96 u from its line, half width 110): such a spawn steps west in 30-u steps, clear of the lake by 60
+                        while float(seg_dist(np.array([p[0]]), np.array([p[1]]), OXBOW)[0][0]) < OXBOW_HW + 60.0: p = (p[0] - 30.0, p[1])
+                        if p in out: p = (p[0] - 120.0, p[1])
+                        out.append(p)
+                return out
             if l == 'd': return [(TEMPLE[0] + dx, TEMPLE[1] + dy) for (dx, dy) in TEMPLE_SPAWNS]     # overhaul 5 track D: in the C2 court
             return ring(c, 230.0, 8, start=0.4)
     raise KeyError(letter)
@@ -969,6 +1031,13 @@ def mounted_guns():
     b = FLAGS[1][2]; d = TEMPLE
     return [('bridge', 'm2', (b[0] + 150.0, b[1] - BRIDGE_LEN / 2 - 150.0), 90.0),
             ('temple', 'dshk', (d[0] + 112.0, d[1] - 110.0), -50.0)]      # overhaul 5 track D: on the central terrace C1 (z from mv_temple, behind its stone parapet), covering the ford and the south air approach; yaw -50: its arc (+-40, check_play 5) falls between flag D's spawns
+
+
+# overhaul 6 integration (critic C2): four limestone outcrops on the CT hill's N / W shoulders (built by tools/mv_ruins.py; why and how
+# they were picked is in its comment). (x, y, base radius, height over the ground at the centre). Final fix (21 Dec): they live here so
+# export() can put them in the AI pilots' height grid and the 'outcrops' list (approxGround, the mock world): before, the script's
+# altitude planner and both sims flew through them as bare hill.
+CT_OUTCROPS = [(2420.0, -1950.0, 190.0, 700.0), (2330.0, -2230.0, 200.0, 700.0), (3600.0, -1200.0, 240.0, 620.0), (3250.0, -1420.0, 230.0, 620.0)]
 
 
 # ---------------------------------------------------------------- export for the script / radar / board
@@ -996,9 +1065,17 @@ def export(path):
         dd, _ = seg_dist(GX.ravel(), GY.ravel(), [(x0_, y0_), (x1_, y1_)])
         m_ = (dd <= ht_ + cell * 0.75).reshape(ZG.shape)
         ZG = np.where(m_, np.maximum(ZG, zt_), ZG)
+    # (final fix) the CT-hill outcrops in the grid too, one cell wider than their base, at their top
+    data['outcrops'] = []
+    for (ox, oy, orr, oh) in CT_OUTCROPS:
+        top = max([float(gz(ox, oy))] + [float(gz(ox + orr * math.cos(a_), oy + orr * math.sin(a_))) for a_ in np.linspace(0, 2 * math.pi, 12, endpoint=False)]) + oh   # the highest ground under it + H: errs high
+        data['outcrops'].append(dict(x=ox, y=oy, r=orr, h=oh, top=round(top, 1)))
+        m_ = (np.hypot(GX - ox, GY - oy) <= orr + cell * 0.75)
+        ZG = np.where(m_, np.maximum(ZG, top), ZG)
     data['terrain'] = dict(x0=tx0, y0=ty0, cell=cell, nx=nx, ny=ny, z=[int(round(v)) for v in ZG.ravel()])
     data['map']['air_hard'] = AIR_HARD
     data['map']['ring'] = [list(p) for p in RING]
+    data['map']['foot'] = [list(p) for p in FOOT]      # overhaul 6 W2: the foot line (rubble + clips; for the script's on-foot rule if wanted)
     data['walls'] = dict(ring=dict(poly=[list(p) for p in RING], h=RING_H, t=RING_T), court=dict(rect=list(B_COURT), h=B_COURT_H, t=B_COURT_T),
                          gates=[dict(name=n_, x=p_[0], y=p_[1], kind=k_) for n_, p_, _, k_ in ring_gates() + court_gates()],
                          breaches=[dict(name=n_, x=p_[0], y=p_[1], hw=hw_) for n_, p_, _, hw_ in COURT_BREACHES],

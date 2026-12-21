@@ -392,7 +392,8 @@ function enterBoard(p, pawn, g) {
   for (const s of g.crew.slice()) { const q = players.get(s); if (q && q.bot && !p.bot && typeof aiRelease === "function") { aiRelease(q, true); stats.crewReleased++; } }
   dropCarryCheck(p);
   g.aimer = p.slot; p.board = true; p.crew = g.k; p.msnSel = -1;
-  stow(pawn);
+  stow(pawn, true);                                          // (integration, C16) bare: MOUSE1 on the board swung the knife into the table
+
   if (g.seat) { try { pawn.Teleport({ position: v3(g.seat.pos.x, g.seat.pos.y, g.seat.pos.z + 4), velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: 8, yaw: g.yaw, roll: 0 }); } catch (e) {} }
   freeze(p, pawn, true);
   try { pawn.Teleport({ velocity: v3(0, 0, 0) }); } catch (e) {}

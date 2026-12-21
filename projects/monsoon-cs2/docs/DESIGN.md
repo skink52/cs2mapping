@@ -99,7 +99,8 @@ preference first). Bots are infantry only.
 
 ### 3.1 Ground (infantry)
 
-Kits picked at the base arms rack or at any held flag's supply crate (E on the crate, or `!rifle` / `!mg` / `!at`):
+Kits picked at the base arms rack or at any held flag's supply crate (E on the crate, or `!rifle` / `!mg` / `!sniper`; the batch G era
+table below is history: the current kits are in the S2 and S3 paragraphs after it):
 
 | Kit | CT (US) | T (PAVN) | Notes |
 |---|---|---|---|
@@ -112,27 +113,62 @@ Custom weapon models come through `tools/weapons` (cs2mapping) from GLB/FBX, or 
 `mdl` input added for this map (a `WEAPONS.md` for it is not written yet). Until a model is built, the stock CS2 weapon stands in; the
 loadout logic never depends on a model existing.
 
-**Classes (overhaul 1, Day of Defeat style).** In the briefing room MOUSE1 / MOUSE2 cycle the class and R the deploy point
-(`!class <name>` works anywhere and applies at the next deploy). A class is a kit plus, for two of them, the upgrade that kit needs,
-granted free while the player is that class (REQ still buys every upgrade; a grant is not kept, not carried in the ledger and earns no
-bounty):
+**Overhaul 6 (S2, Playtest 7): weapon progression.** The table above is the batch G era loadout. Now everyone starts on the weaker rifle
+(NVA Galil AR, US FAMAS) and the SNIPER on the SSG 08; score points (kill 2, assist 1, capture 4, defence 2, helicopter 6, resupply 1)
+buy, for the round, the AK-47 / M4A4 or M4A1-S (10), the pilot seat (12: a human PILOT needs it) and the AWP (14). The points show as a
+small number at the end of the class tag. Full rules: `docs/WEAPONS.md` "Overhaul 6 (S2)". Simulated only.
 
-| Class | Kit | Limit | Extra |
+**Classes (overhaul 6, S3, Playtest 7; replaces the overhaul 1 six-class table).** Four classes. In the briefing room MOUSE1 / MOUSE2
+cycle the class and R the deploy point; `!class <name>` works anywhere (at the base at once, in the field at the next deploy). The
+old names land on INFANTRY (`!class assault`, `rto`, `at`); `!infantry`, `!pilot` / `!air` as before.
+
+| Class (id) | Kit | Limit per side | Its one ability (the class card) |
 |---|---|---|---|
-| RIFLEMAN | rifle | none | default |
-| ASSAULT | carbine (granted) | 1 per 4 | smoke grenade |
-| SUPPORT MG | mg | the mg kit's limit (1 in 4) | bipod: crouched and still for 0.6 s with the MG in hand = DEPLOYED, damage x1.2 |
-| SNIPER | sniper (granted) | 1 per 8 | |
-| RTO | rifle | 1 per 6 | smoke grenade (the marker); fire missions stay open to everyone (`GAME.RTO_ONLY_ARTY` false; true makes them RTO-only) |
-| ANTI-TANK | at | the at kit's limit | kept as a sixth class: the only answer to a helicopter on foot |
+| INFANTRY (`rifleman`) | Galil AR / FAMAS, then the bought AK-47 / M4A4 or M4A1-S | none | takes and holds flags |
+| SNIPER (`sniper`) | SSG 08, then the bought AWP | 5 | scope, long range |
+| SUPPORT (`support`) | RPD (`weapon_negev`) / M60 (`weapon_m249`) | 4 | F (away from a rack) or `!crate`: an ammo crate; the bipod as before |
+| PILOT (`pilot`) | the pilot pistol (Tec-9 / Five-SeveN), no primary | 3 | E: fly a friendly helicopter; hold E: steal a landed, empty enemy one |
 
-The kit commands and the racks still work and set the class their kit belongs to. Bots wear the class of their kit (some riflemen are RTOs).
+- ASSAULT, RTO and ANTI-TANK merged into INFANTRY. Their uniforms stay in the infantry's skin pool (`CONFIG.SKIN_MERGE`). The ASSAULT
+  carbine and the class smoke grenades went (the frag pouch has a smoke). Fire missions stay anyone's (overhaul 4). The AT launcher is
+  the AI's only (`KITS.at.aiOnly`): no rack or command gives it to a human, and the AT bots keep their scripted rockets at flying
+  helicopters, which the balance runs are tuned with.
+- **The class card** is the class menu: one line per class with the weapon he would deploy with, its one ability and the side's count /
+  limit (the PILOT, still to earn, shows its price). It shows on arrival in the briefing room once a round, at every MOUSE1 / MOUSE2
+  pick and on `!class`. There is no class text in play (skink52: "less HUD is better"); the class tag in the status box is unchanged.
+  Lines are within the popup's 56 characters (longest 510 px of 644 at 20 px Bahnschrift, measured 19 Dec).
+- **The PILOT is earned:** 12 points (the pilot seat unlock) or a flag capture (`CONFIG.REQ.GRANT_ON`: "PILOT EARNED  !pilot"), and it
+  lasts until his death or the round's end (`CONFIG.REQ.LIFE_UNLOCKS`). A dead PILOT redeploys as INFANTRY. Three a side, more than the
+  side's one live airframe: the others steal (3.2), or wait on foot by the pad. With the MonsoonMode plugin the same two rules are the
+  plugin's (`Economy.LifeUnlocks` / `GrantOn`; the map sends its own in `hello` when the server config leaves them empty).
+  (S5, 20 Dec) The 12 points are refused ("NO AIRFRAME FREE"; the card's PILOT line ends "NO HELI") while every airframe of his side is
+  another human PILOT's or is coming home for one: a second paying PILOT had nothing to fly. A free one, one respawning, or one an AI
+  pilot holds counts as open (`airframeOpen`). The capture grant is still given (a granted PILOT may steal one), but its "PILOT EARNED"
+  toast shows only while an airframe and a PILOT place are open to him, and once a round.
+- **The ammo crate (SUPPORT):** F on foot away from a rack, or `!crate`, puts a crate down 56 u in front of him (pulled in short of a
+  wall; refused on a step over 48 u or in water). One alive per soldier and 45 s between two (the plugin's rule in server mode); after
+  the cooldown a new one replaces the old. A teammate on foot within 110 u who lacks at least 10 reserve rounds gets his primary and
+  pistol reserve filled to the weapon's own maximum; the crate's owner gets "+1 RESUPPLY" (1 point) per teammate refilled, each teammate
+  once per 30 s per crate. A crate lasts 120 s or 12 refills. (S5, 20 Dec: the point is paid only for a teammate whose primary was 10+
+  rounds short, at most once per 30 s per teammate across all of the owner's crates (a replacement crate no longer resets it), and at
+  most 8 a round (`CRATE.PAY_ROUND`): a squad firing ten rounds and stepping back in had farmed about 6 points a minute. An unpaid
+  refill shows no toast to the owner.) The prop is the side's ammo case from the map (NVA case, US crate) as a
+  `prop_physics_override` spawned by the script (`Entities.Spawn`, experimental) or taken from an `mv_crate_<k>` pool if the map ever
+  has one; with neither it still works, unseen. Bots put none down. Simulated only: the spawn, the prop's physics and the refill on
+  real weapons are unchecked in CS2.
+
+The kit commands and the racks still set the class their kit belongs to (MG -> SUPPORT, SSG 08 / AWP -> SNIPER, rifles -> INFANTRY).
+Bots wear the class of their kit. (S5, 20 Dec) The class limits hold on every route: a rack or a kit command checks every limited class
+(it checked only the old `per` classes, so E at a rack or `!sniper` there made a sixth SNIPER), the deploy re-checks the class whether
+it was picked or came with a kit, and the SSG 08 and AWP count together against SNIPER 5 (their own kit limits of 5 each had allowed 10
+sniper rifles a side; the MG likewise against SUPPORT 4).
 
 Infantry extras:
 - **Capture** (overhaul 1, DoD rules): stand within 350 u of a flag (not in a vehicle). Bridge (B) and Temple (D) need 2 men in the
   circle before the bar moves (1 while the side has under 6 infantry); the rest need 1. 15 s per man, up to 3 counting (x2 / x3 on the
-  prompt). Each flag shows a state: idle, capturing, blocked (one defender on his own flag, or too few attackers), contested (both sides on
-  a neutral flag), reverting (the bar running back). A kill within 450 u of a flag your side holds is a defence (REQ 5, on the win screen).
+  prompt). (S5 round 3 gave B a hidden per-side time, T x1.2 / US x0.8, because the bridge sat 251 u north of the centre; the overhaul 6
+  integration pass, 20 Dec, set it back to x1 for both sides as the world fixer moves B to the centre: no capture rule players cannot see.) Each flag shows a state: idle, capturing, blocked (one defender on his own flag, or too few attackers), contested (both sides on
+  a neutral flag), reverting (the bar running back). A kill within 450 u of a flag your side holds is a defence (2 points since overhaul 6 S2, on the win screen).
 - **Call a fire mission**: hold USE 1.2 s while looking at open ground beyond 400 u (not at a station or a prop you can
   use). A smoke-marker ring appears at the traced point and a mission with your name and the grid reference appears on
   your artillery crews' board for 45 s. One per player; 5 per team. If an enemy dies within 320 u of your mark within 15 s
@@ -159,7 +195,12 @@ model: [HELI_SIM.md](HELI_SIM.md). `"arcade"` keeps the model described below.
 pad 3 and the CT AH-64 on pad 1; the other pads stay as landing / repair spots. Both carry rockets (MOUSE1), a gun (MOUSE2) and 4
 guided missiles (SHIFT + MOUSE1: homing when locked, else steered to the crosshair). The Apache's pilot eye sits just ahead of the
 windscreen. Pilots carry a Five-SeveN (US) / Tec-9 (PAVN) and a medi-shot. Details: [OVERHAUL_2.md](OVERHAUL_2.md),
-[HELI_SIM.md](HELI_SIM.md) "Missiles".
+[HELI_SIM.md](HELI_SIM.md) "Missiles". (S5 round 3, 20 Dec) The AH-64 has 120 hp (was 100; the Mi-8TV 160): the RPG-7's 45 a hit had
+made it lose about twice the airframes the Mi-8TV did in the mixed balance set (simulated; `CONFIG.HELI_MODELS.apache.HEALTH`).
+(Integration balance round 2, 21 Dec) 125 hp: on the integrated world it still lost 36 % more airframes than the Mi-8TV with human
+pilots; at 125, 19 %. The AI Mi-8TV fights as a stand-off gunship (patrols 1,300 u short of its flag, holds there with the nose on
+the nearest enemy, rocket runs break off at about 960 u); the AI AH-64 keeps the over-the-flag patrol (simulated; docs/SCRIPT.md
+"Integration pass").
 
 Per team 3 helicopters at the base pads: 2 transports (slicks) and 1 gunship. CT: UH-1H slick, UH-1C gunship (rocket
 pods + nose minigun). T: Mi-8 slick, Mi-8 gunship (rocket pods). All procedural models; main and tail rotors are split
@@ -193,6 +234,37 @@ Flight model (`CONFIG.HELI`, see the script):
 - Bounds: soft box blends the aim toward home as mg_trenchwarfare's planes; the hard wall +600 destroys.
 - Pilots never take friendly or world damage inside the helicopter (`OnModifyPlayerDamage` guard, as mg_trenchwarfare);
   enemy rifle fire that hits the helicopter prop hits the helicopter (health), not the pawn.
+
+**Stealing (overhaul 6, S3, Playtest 7: "pilots can steal enemy helicopters").** A PILOT on foot near an enemy airframe that is landed
+(on its pad or in the field), empty (no one in any seat) and not engine-out sees "HOLD E  STEAL <model>" and holds E for 3 s (the hold
+bar reads STEALING). Damage to him, any hit on the airframe, letting go, walking off, anyone boarding it or a lift-off cancels it. Then
+the airframe is his side's: it moves to that side's list, so its rockets, guns, missiles and kills are theirs and it is a target for its
+old side; he is in its pilot seat. The models differ by side (Mi-8 / AH-64) and have one skin each, so the markings stay as they are (no
+per-side skin to swap). While stolen its "pad" is a spare pad of the thief side (the ground crew fetch it there when it is abandoned) and
+any of their pads repairs and re-arms it; no AI pilot flies a stolen one. Destroyed, it is its old side's again (the loss counts for the
+side that flew it; the kill credit is the shooter's) and it respawns on its own pad; a round's end gives it back too. A PILOT of the old
+side can steal it back the same way (it goes home). The robbed side has no live airframe meanwhile: one a side (`PER_SIDE` 1, unchanged).
+Left landed with nobody in any seat for 60 s (`CONFIG.STEAL.ABANDON`, S3 review R6), a stolen airframe goes home by itself: its own side,
+its own pad, where its AI pilots may take it again ("Our <model> is back on its pad"), so a thief who parks it and walks away does not
+cost the other side its helicopter for the rest of the round. Simulated only (test/mock_heli_sim.mjs "S3 steal" and "S3 steal: an
+abandoned stolen airframe goes home", test/mock.mjs scenario=classes).
+(S5, 20 Dec) A respawned airframe cannot be stolen for 20 s (`CONFIG.STEAL.RESPAWN_GUARD`; the 3 s spawn guard stops damage only), so a
+PILOT camping the enemy pad no longer takes each new airframe as it appears. For ABANDON a stolen airframe is in use only with its pilot
+seat taken or a human aboard: a bot gunner left in it no longer keeps the other side's only airframe away, and no AI gunner is moved
+into a stolen one. Simulated only (mock_heli_sim "S5 steal guard, gunner-only abandon, airframe open"). The steal is not exercised by
+any balance run (no driver steals), so its effect on the balance is unmeasured.
+(S5 round 2, 20 Dec) When an abandoned stolen airframe goes home, anyone of the thief's side still in a seat (a bot gunner) gets out
+first, so he does not arrive in the enemy's airframe on its pad. Simulated only (same mock_heli_sim case).
+
+**Hands aboard (overhaul 6, S4, Playtest 7: "knife sparks in the helicopter").** Nobody aboard a helicopter holds a weapon: the seat
+stows the kit and the knife too (the parked pawn's knife swung into the hull on MOUSE1, and the whole crew saw and heard the sparks). A
+human door gunner still holds his side's MG with an empty clip, so CS2 draws a gun in his hands; MOUSE1 only dry-clicks, the script's
+hitscan does the damage. The kit and the knife come back on every way out. Simulated only.
+
+**Skins and the crash rule (overhaul 6, S4).** A player's skin is never changed while he is dead or in the first 0.2 s of a life (the
+ClothCrashGuard rule: a model with cloth bones set on a pawn whose death ragdoll still exists crashes clients); a change asked for
+then goes on at the next chance. Every skin the map ships has no cloth bones (checked 19 Dec). docs/SCRIPT.md "Knife sparks and the
+skin gate".
 
 Why helicopters work here where mg_trenchwarfare dropped them: the whole thing is a script-moved `prop_dynamic` like the
 biplanes (no physics, no thrusters), the pawn is parked at `MOVETYPE_NONE` and `Move`d with the prop, and riders are
@@ -349,8 +421,15 @@ Modules joined by `create/build/build.mjs`: `00_config`, `10_util` (vectors, ang
 (roles, spawn flow, kits, uniforms), `30_heli` (flight, seats, door guns, rockets, damage, wrecks), `40_arty` (board,
 missions, laying, loading, shells, counter-battery, repair), `50_mounted` (emplaced guns), `60_conquest` (flags, tickets,
 spawns, round end), `70_hud` (role cards, instruments, board, objective bar), `80_ambient` (smoke columns, distant fire,
-birds), `90_main` (think, events, chat, damage guard, bots). Mock: `test/mock.mjs` (from mg_trenchwarfare's, with seats,
+birds), `90_main` (think, events, chat, damage guard, bots); overhaul 6 added `07_cfg_server` + `27_server` (the plugin bridge), `25_weapons`
+(points, unlocks), `28_crate` (the SUPPORT's ammo crate) and `32_steal` (pilots stealing helicopters). Mock: `test/mock.mjs` (from mg_trenchwarfare's, with seats,
 flags and guns), `tsc` types. Performance budget: < 2 ms per tick at 32 players on the mock.
+
+**Server plugin (overhaul 6, S1).** On skink52's server the CounterStrikeSharp plugin `plugin/MonsoonMode` takes the humans' score
+currency, the round's unlocks, the server's class / pilot limit numbers (the script still counts who holds each class and pilot seat), its prices, the ammo-crate rule and the skin rule (models only on living pawns);
+the script keeps the per-tick world and asks the plugin through `echo mv_evt ...` lines, the plugin answers with `RunScriptInput`
+(docs/SCRIPT.md "Server plugin bridge"). Without the plugin the script does it all itself. Private use: the plugin runs only on
+skink52's or a local server. Built and simulated, not yet run in CS2.
 
 ## 7. Verification plan (before CS2)
 

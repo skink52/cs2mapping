@@ -593,7 +593,7 @@ def supply_crate(lod=0, seed=28):
     ST = MG.text_img(['SUPPLIES', 'E: RIFLE  MG  AT'], 256, 96, color=(0.08, 0.08, 0.07), fonts=MG.STENCIL, size=30)
     R3 = geo.rot('z', 3)
     o = R3 @ np.array([-17.0, -14.6, 5.0]) + np.array([0, -16, 0])
-    m.add(geo.decal('st', o, R3 @ np.array([1.0, 0, 0]), (0, 0, 1), (34, 12.5), lift=0.12))
+    m.add(geo.decal('st', o, R3 @ np.array([1.0, 0, 0]), (0, 0, 1), (34, 12.5), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     return m, dict(st=ST)
 
 

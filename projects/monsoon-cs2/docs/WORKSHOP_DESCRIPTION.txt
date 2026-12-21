@@ -22,7 +22,7 @@ US firebase on the hill, PAVN camp under the jungle canopy. The PAVN tunnel netw
 [/list]
 
 [h2]Classes and skins[/h2]
-RIFLEMAN, ASSAULT (carbine, smoke), SUPPORT MG (crouch still to deploy the bipod: +20 % damage), SNIPER, RTO (smoke, fire missions) and ANTI-TANK. Some classes have a limit per side. Each side is dressed by class, with separate lists for pilots and gun crews; [b]!uniform[/b] puts your own CS2 agent back on. Kills, assists and captures earn REQ to spend in the [b]!armory[/b] (grenades, shotgun, carbine, sniper).
+Four classes: [b]INFANTRY[/b] (takes and holds flags), [b]SNIPER[/b] (scoped rifle, up to 5 a side), [b]SUPPORT[/b] (machine gun, crouch still to deploy the bipod: +20 % damage; F puts down an [b]ammo crate[/b] that refills teammates, up to 4 a side) and [b]PILOT[/b] (up to 3 a side, earned with points or a flag capture; hold E for 3 s on a landed, empty enemy helicopter to [b]steal[/b] it). Everyone starts with the Galil AR (PAVN) or FAMAS (US), snipers with the SSG 08. Your score is your currency: kill 2, assist 1, capture 4, defence 2, helicopter kill 6, resupply 1; in the briefing room F opens the [b]!armory[/b]: AK-47 or M4A4 / M4A1-S (10), AWP (14), pilot seat (12), frag pouch (6). Each side is dressed by class, with separate lists for pilots and gun crews; [b]!uniform[/b] puts your own CS2 agent back on.
 Hold E on far ground to call a fire mission: three US howitzers (HE, smoke, beehive) against four PAVN rocket launchers. Ten emplaced M2 / DShK / quad .50 guns; the bridge and temple guns belong to whoever holds the flag. Long bursts overheat.
 
 [h2]Helicopters[/h2]
@@ -45,19 +45,19 @@ Every flag has an aid crate. Walk onto it at a flag your side holds for a [b]med
 
 [h2]Commands[/h2]
 [code]!help [page]            every command (HUD popup)
-!infantry !artillery !air      choose a role
-!class <name>          rifleman assault support sniper rto at
-!rifle !mg !at !marksman       kit at an arms rack
+!class <name>          infantry sniper support pilot
+!rifle !mg !sniper     kit at an arms rack (!ak !m4 !m4s !awp once bought)
+!crate                 SUPPORT: put down an ammo crate
 !spawn a-e | base | heli       where you deploy next
 !swap                  next helicopter seat / next kit
-!armory [item]  !req   upgrades for REQ
+!armory [item]         unlocks for points (rifle, awp, pilot, frags)
 !controls              keys for your seat or gun
 !roles  !pos  !uniform  !nohud
 !bots <0-24>           vote the bot count[/code]
 
 [h2]Server setup[/h2]
 [list]
-[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. No plugins: the map sets its own cvars on load (respawn on death, no freeze time, no money or buying, [b]mp_ignore_round_win_conditions 1[/b]; the script ends the round).
+[*]Map [b]mg_monsoon[/b], game type Custom, up to 64 players. No plugin needed (the optional MonsoonMode CounterStrikeSharp plugin keeps points and unlocks per SteamID); the map sets its own cvars on load (respawn on death, no freeze time, no money or buying, [b]mp_ignore_round_win_conditions 1[/b]; the script ends the round).
 [*]Bots: quota 10 by default (fill mode). When a team has fewer than four humans, bots also fly its helicopter, man guns and crew a battery gun, and give the seat up to a human. [b]!bots <n>[/b] needs more than half of the humans to ask for the same number within 30 seconds.
 [*]Plugins likely to conflict: AFK managers that judge by position, noblock / anti-stuck, third-person or FOV changers, loadout givers, spawn protection, and anything that blocks scripted damage.
 [*]The console prints [b][mv] perf[/b] once a minute; under about 5 ms/tick is comfortable.
@@ -73,6 +73,6 @@ Private use, credited, no licence granted: Garry's Mod Workshop packs by Gredwit
 Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Original art, sounds and map: CC BY-NC 4.0, "mg_monsoon by skink52". Not affiliated with or endorsed by Valve or any author named above.
 
 [h2]Status[/h2]
-[i]Version mv-0.9 (overhaul 2, 16 Dec 2026). The rules, helicopters and missiles were tested on a simulated server; this version has not been playtested in game yet. Expect rough edges and please report them.[/i]
+[i]Version mv-1.4 (overhaul 6, 21 Dec 2026). The rules, classes, crates, stealing and helicopters were tested on a simulated server; this version has not been playtested in game yet. Expect rough edges and please report them.[/i]
 
 [i]Private server build: shared with friends only, not for public release.[/i]

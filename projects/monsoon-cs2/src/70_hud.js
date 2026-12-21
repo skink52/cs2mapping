@@ -391,14 +391,18 @@ function drawBoard(p, g) {
   // held back while he sat here and only showed after he left)
   hText(p, "mv_b_grid", ""); hText(p, "mv_b_state", p.sightShot ? "" : "WASD AIM  R MARK  MOUSE1 FIRE  E OFF"); hText(p, "mv_b_stats", "");
 }
-// the class tag (overhaul 4, item 9): one line at the left, "RIFLEMAN  M16A1" / "PILOT  FIVE-SEVEN", "+ FRAGS" with the pouch. No
+// the class tag (overhaul 4, item 9): one line at the left, "RIFLEMAN  FAMAS  12 PTS" / "PILOT  FIVE-SEVEN  14 PTS" (S2). No
 // kills, merit, deploy cover or fire-mission line (the scoreboard, the world ring and the toasts carry those).
 function classTag(p, team) {
   const pilot = isPilot(p);
   const K = CONFIG.KITS[p.kit];
   const cls = pilot ? "PILOT" : p.role === "artillery" ? "GUNNER" : classLabel(p);
   const gun = pilot || !K ? pistolName(p, team) : K.name[team];
-  return cls + "  " + gun + (p.unlocks && p.unlocks.has("grenades") ? "  + FRAGS" : "");
+  // (overhaul 6, S2) the points: a small number at the end of the tag (replaces the unexplained "REQ"). The label is 278 px of 16 px
+  // Bahnschrift (0.5 px spacing): the longest real tag, "RIFLEMAN  GALIL AR  30 PTS", measures 219 px. "+ FRAGS" was dropped on
+  // purpose (review S2-A4): with it the longest is 292 px (over 278) and 7 words (mv_hud's tag check allows 5); the frag and smoke show
+  // in CS2's own weapon bar, and the armory card says OWNED.
+  return cls + "  " + gun + (CONFIG.REQ.ON && (p.team === T || p.team === CT) ? "  " + (p.rq | 0) + " PTS" : "");
 }
 function drawStatus(p, team) {
   hClass(p, "mv_status", "show", true);

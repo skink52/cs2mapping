@@ -338,9 +338,11 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 | `00_config.js` | `VERSION`, the one `CONFIG` object |
 | `03_cfg_game.js` | overhaul 1, game track: `CONFIG.GAME` (phases, per-flag `FLAGS` need / time, `WAVE`, `CLASSES`, `BIPOD`, stings, `MOUNT_GEOM`) |
 | `05_cfg_game2.js` | overhaul 2, game track: `CONFIG.AID` (aid stations), `PILOT_PISTOL`, `SKIN_KEY` / `SKIN_EVERY` / `CACHE_PROPS`, `MOUNT.BASE_FALLOFF`, `MOUNT.FLAG_TIE`, `GAME.CLASS_POPUP_SECS` |
+| `07_cfg_server.js` | overhaul 6 S1: `CONFIG.SERVER` (the MonsoonMode plugin bridge: hellos, answer wait, lines per tick, the local crate rule) |
 | `10_util.js` | vectors, angle bases (`angleBasis`, `anglesFromBasis`, `anglesNear`), entity cache (`ent`, `need`, `fire`), HUD cache (`hText`, `hClass`, `hSwap`), effect pools, tracers, smoke screens, `hitscan`, `groundZ` / `approxGround` |
 | `20_players.js` | player state `P(slot)`, roles (`chooseRole`, `requestRole`), kits (upgrade kits only once unlocked) and the AT rocket trigger (`atCfg`: per side), grenades kept through seats, uniforms, deploy points, `deploy` |
 | `25_weapons.js` | batch G (docs/WEAPONS.md): requisition points (`reqEarn`, assists from `OnPlayerDamage`, bounty), `reqBuy`, the armory card at a rack (F / E), the frag pouch, `botBuy`, the REQ HUD row, round / disconnect ledger (`reqNewRound`, `reqRemember`, `reqRestore`) |
+| `27_server.js` | overhaul 6 S1: the MonsoonMode plugin bridge (`srv`, `srvSend`, `srvInput` / `srvMail`, `srvTick`, `srvLost`), the plugin's limits (`srvLimit`), skins (`srvSkin`), the ammo-crate rule (`crateRequest` / `crateGone`, `crateHooks.granted` for S3). "Server plugin bridge" below |
 | `30_heli.js` | helicopters: pose to entities, seats and cameras, boarding / leaving / fast-rope, shared gun code (heat, tracers), rockets, damage, crash, wreck, respawn, the flight model `tickHeli` |
 | `40_arty.js` | guns (laying, loading, firing, recoil, disable / repair), shells, `blast` (damage + assist split), fire missions, each gun's sight (overhaul 4: `enterBoard` / `tickBoard` / `leaveBoard`, `sightFields` for the HUD), auto-load while manned, hand load, the battery prompts for any soldier (`tickBattery`) |
 | `50_mounted.js` | emplaced guns: gunner at the grips (`mountGeom`, `mountGround`, `mountStandPos`), sight camera, `mountAimPoint` (convergence), the sight (`uiSight`) |
@@ -350,7 +352,7 @@ Build: `node tools/build_script.mjs` joins `src/NN_*.js` in name order under one
 | `85_ai.js` | bot director, AI pilot / gunner / battery crew, infantry bot deploy choice and leash (DESIGN lists bots under `90_main`; split out for size) |
 | `90_main.js` | roster, think loop (try/catch per player and per helicopter, `SetNextThink` first), events, chat, damage guard, per-minute script-time log, `globalThis.__mvDebug` |
 
-One think per tick: load points (first tick of a round) -> roster -> AI director and AI pilots' stick inputs -> every player
+One think per tick: load points (first tick of a round) -> roster -> AI director and AI pilots' stick inputs -> the plugin bridge's queue -> every player
 (keys, seats, stations, HUD) -> helicopters -> guns, shells, rockets, tracers, missions, flags (4 Hz), tickets, ambience.
 
 Things worth knowing:
@@ -614,11 +616,15 @@ node test/mock.mjs 32 300 scenario=edge piece="shot down"  # one bug class alone
 node test/mock.mjs 32 450 scenario=review2 humans=4         # review pass 2's bug classes (docs/REVIEW_SCRIPT_2.md)
 node test/mock.mjs 32 450 scenario=review3 humans=4         # review pass 3's fixes (REVIEW_SCRIPT_2.md "Round 3")
 node test/mock.mjs 12 240 scenario=pt1 humans=4             # playtest 1 (docs/FIX_PT1_S.md); add script=out/pt1/before_pt1.js: 11 failures
-node test/mock.mjs 14 300 scenario=weapons humans=6         # batch G (docs/FIX_PT1_G.md): requisition, armory, upgrades kept / cleared, launchers, bots
+node test/mock.mjs 14 300 scenario=weapons humans=6         # batch G + overhaul 6 S2 (docs/WEAPONS.md): starting loadouts, points (kill 2, remainder), armory, AWP / rifle (M4A4 or M4A1-S) / pilot seat, kept / cleared, launchers, bots
 node test/mock.mjs 32 450 scenario=review3 humans=4 script=out/review3/before_review3.js   # the same against the build before
 node test/mock.mjs 12 240 scenario=pt1 humans=4 cfg.CHAT.HELP=true cfg.CHAT.CAPTURES=true cfg.GAME.STINGS=false   # overhaul 1: pt1 with the legacy chat
 node test/mock.mjs 32 200 scenario=overhaul1 humans=20       # overhaul 1 (docs/OVERHAUL_1.md): round phases, waves, DoD capture rules, !help popup, HUD budget, emplaced gun, door gunner, autorotation, end screen
 node test/mock.mjs 32 420 scenario=overhaul2 humans=20      # overhaul 2 (docs/OVERHAUL_2.md): one helicopter a side + respawn, missiles (lock, homing, command guidance, re-arm), Mi-8TV MOUSE2 gun, pilot pistols / medi-shot, aid stations, class skins, !class popup with no chat
+node test/mock.mjs 14 200 scenario=server humans=6          # overhaul 6 S1: the MonsoonMode bridge with the stand-in plugin (mailmode=spawn|rename|none)
+node test/mock.mjs 20 300 scenario=classes humans=12        # overhaul 6 S3: four classes + the card, the PILOT earned / lost, the ammo crate, stealing (plugin=1 too; MOCK_NOSPAWN=1 ... piece=crate: no prop)
+node test/mock.mjs 32 600 plugin=1                          # any run in server mode (the stand-in plugin answers)
+(cd plugin/MonsoonMode/tests && C:/dotnet10/dotnet.exe run -c Release)   # the plugin core's unit tests (83 since S3)
 node test/mock.mjs 1 1 scenario=heli                        # the sim flight model's own harness (test/mock_heli_sim.mjs; also runs on its own)
 node test/mock.mjs 32 600 'cfg.HELI.MODEL="arcade"'         # overhaul 1: the old flight model still runs (the fallback switch)
 node test/sim_balance.mjs 40 32                             # many seeded rounds, real CONFIG: balance report (about 1 min per set)
@@ -669,12 +675,375 @@ Mock switches: `hudthrow=1`, `MOCK_NORESTART=1` (CS2 never starts a new round: e
 `out/review3/before_review3.js`, the builds before each review pass), `river=1` (the river bed lies 120 u below the water, 180 u each
 side of the layout's river line, the bridge dry: on in `scenario=review2`), `fwd=<0-1>` (balance mode: the share of the test humans'
 deploys made at the held flag nearest the front instead of the base; default 0 = always the base, as every earlier balance run).
-`test/sim_balance.mjs` passes `cfg.*`, `move.*`, `spawnflip.*`, `ttk`, `engage`, `helihits`, `script`, `fwd` through, and takes
+`world=<dir>` (S5: read layout.json / entities.json / hud.json from that folder, a snapshot; the `script=` build must carry the same
+layout), `helisize=0` (S5: the old flat rifle-vs-helicopter rate), `heliaim=<k>` (S5 round 2: the human helicopter gunner's aim
+error as a multiple of the steady gunner's 1.1 / 0.8 deg; default 5).
+`test/sim_balance.mjs` passes `cfg.*`, `move.*`, `spawnflip.*`, `ttk`, `engage`, `helihits`, `helisize`, `heliaim`, `script`, `fwd`, `world` through, and takes
 `seed0=<n>` (first seed; seeds are seed0 + 7 i), `set=bots|mixed|both`, `md=1`. Its report also gives captures per flag by side,
 the rounds in which both sides took each flag, contested seconds, and where the AI pilot's time goes (flying, pad repair / re-arm /
 hold, helicopter dead, bot dead or briefing). The mock uses `out/entities.json` and the real HUD xml/css when they exist (otherwise it synthesises the
 entities from layout.json) and checks the HUD against the contract above. Default runs use 30 tickets (40 before overhaul 1; restart: 5; overhaul1: 400, it ends its own round) and 8 s captures
 so rounds end inside the run; `mode=balance` (sim_balance) uses the real CONFIG.
+
+Overhaul 6 S2 in the mock: the test's pilot drivers stand for players who earned the pilot seat: a human asking for the PILOT class
+(`!air`, `!pilot`, `!class pilot`) short of its 12 points is topped up to the price first (in the stand-in plugin's ledger too) and the
+script's own path buys the seat (`pilotgift=0` turns the top-up off). The balance mode's human loadout model (`FIGHTW`): Galil AR / FAMAS
+x1.12 time-to-kill against the bought AK-47 / M4A4 (x1, the review-pass rifle numbers), the M4A1-S x1.05 close / x0.97 far, the SSG 08
+x0.7 far / x1.0 mid / x1.75 close, the AWP x0.5 / x0.75 / x1.45, MAC-10 / MP7 as the old carbine; humans buy from `HUMAN_PICKS` (mostly
+the rifle, one in four the AWP), bots from `CONFIG.BOT_BUY`. sim_balance reports the points earned per player per round, the share lost
+to the cap, the points by reason and the upgrades bought per round.
+
+## Weapon progression and score currency (overhaul 6, S2)
+
+Rules and numbers: `docs/WEAPONS.md` "Overhaul 6 (S2)". Code: `CONFIG.KITS` / `REQ` / `UNLOCKS` / `UNLOCK_ALT_WORDS` / `BOT_BUY`
+(`00_config.js`), `CLASSES[c].up` (the unlock that upgrades a class's weapon) and `CLASSES.pilot.unlock` (`03_cfg_game.js`), `classKit` /
+`inClass` / `classLocked` / `lockedAsk` (`20_players.js`), `reqEarn` (the multiplier remainder `p.rqFrac`), `reqBuy(p, id, pawn, atRack, pick)` /
+`buyKit` / `armoryEntries` / `reqResupply` (`25_weapons.js`), the pick carried through the plugin buy (`srvBuy` / `b1`, `27_server.js`),
+`KIT_WORDS` and the `!armory <word>` pick (`90_main.js`), the points at the end of the class tag (`classTag`, `70_hud.js`). A kit's
+`unlock` is now the unlock id (a string) and one unlock may open two kits (`rifle`: `ak` and the US-only `m4s`). The plugin
+(`Core/Economy.cs`) keeps `Account.Frac` and sums the same way, so the mirror stays equal; its map defaults are 30 / 6 until the hello.
+For S3: `reqResupply(giver, n)` pays the resupply points; `CLASSES.pilot.unlock` / `classLocked` is the pilot gate (a flag capture can grant
+the `pilot` unlock through the plugin's `GrantOn`, or in the script by adding it to `p.unlocks`); the plugin's `LifeUnlocks` ends it at a death.
+Review fixes (19 Dec, S2-A2 / A5): the armory card also works in the briefing room (`lobby()` calls `tickArmory`: F opens it and steps,
+E buys; the prompt "F  ARMORY" only while something is affordable; a rifle or AWP bought there is the kit at the deploy, with its class); the
+MOUSE1 / MOUSE2 class picker still skips a PILOT whose seat is not bought (the seat is bought on the card or with `!pilot`, so a mouse
+cycle never spends points). Bots buy by the humans' rule (`botUpgradeOk`): the rifle on a rifle, the AWP on the SSG 08 or on a rifle
+while the SNIPER class has room (he becomes the SNIPER). `weapons` scenario pieces 'S2 lobby armory' and 'S2 bot AWP'.
+
+## Classes, ammo crates and stealing (overhaul 6, S3)
+
+Rules: `docs/DESIGN.md` 3.1 "Classes (overhaul 6, S3)" and 3.2 "Stealing"; the HUD side: `docs/HUD.md` "Overhaul 6 (S3)". Checked:
+generated and simulated (mock `scenario=classes`, the suite, `test/mock_heli_sim.mjs` "S3 steal", the plugin's unit tests); nothing has run in CS2.
+
+- **Classes** (`CONFIG.GAME.CLASSES`, `03_cfg_game.js`): `rifleman` (label INFANTRY), `sniper` (max 5), `support` (max 4, `crate: true`),
+  `pilot` (max 3, `unlock: "pilot"`); `card` = the one ability on the class card. `CLASS_ORDER` is those four. A numeric `max` is the
+  class limit; kits got `max` too (`mg` 4, `scout` / `awp` 5; `kitLimit`). `KITS.at.aiOnly`: `kitAllowed` refuses it to a human; the
+  AT bots keep it. `carbine` (kit and unlock), `RTO_ONLY_ARTY`, `BOT_RTO` and the class smoke went. `CONFIG.SKIN_MERGE` puts the
+  ASSAULT / RTO / AT uniforms into the infantry's pool (`skinList`). Chat: `CLASS_WORDS` (`90_main.js`) maps old class names to INFANTRY.
+- **The class card** (`classLine` / `classMenuLines` / `classCard`, `20_players.js`): the class menu, through `uiClass` -> `classPopup`
+  (`mv_cls`). `classListPopup` is the same card. `lobby()` shows it once a round on arrival (`p.cardRound`).
+- **The PILOT seat** lasts a life: `CONFIG.REQ.LIFE_UNLOCKS` (`reqLifeEnd` in `OnPlayerKill`, then `dropLockedClass`), and a capture
+  grants it (`CONFIG.REQ.GRANT_ON`, `reqGrant` in `reqEarn` before the cap). `dropLockedClass` is the one place a human leaves a class he
+  no longer holds (death, `reqNewRound`, `applyClass`, and `srvState` when the plugin's `s1` took the unlock away).
+- **Ammo crates** (`src/28_crate.js`, `CONFIG.CRATE`): `crateKey` (F away from a rack in the on-foot tick, or `!crate` / `!ammo`) ->
+  `crateSpot` -> `crateRequest(p, replace)` (`27_server.js`: the local rule or the plugin's `crate [1]` -> `k1`) -> `crateHooks.granted`
+  = `crateDrop` (the old crate of his ends as "replaced", without a `crategone`: the rule counted it out; a grant more than
+  `ANSWER_WAIT` + 1 s late places nothing and leaves the old crate down and counted, the local cooldown given back: S3 review R5) -> `crateProp` (pool
+  `mv_crate_<k>`, else `Entities.Spawn` of `CLASS` with the side's `MODEL`, precached once with `Instance.Precache`, else none).
+  `tickCrates` (every `EVERY` s, from `think`): `refillAmmo` (primary + pistol reserve to `GetData().GetMaxReserveAmmo()`), `reqResupply`
+  per teammate, `crateEnd` on time / used / owner gone / round (every end but "replaced" sends `crategone`, also when the owner is on
+  the other side by then: R5) (`clearWorld` -> `crateDropAll`); a spawned prop is `Remove()`d, a
+  pooled one parked. **Map contract (optional):** `mv_crate_1..8` props (any class with the crate model; parked anywhere): none in the
+  map yet; the world lane may add them if `Entities.Spawn` proves unusable in CS2.
+- **Stealing** (`src/32_steal.js`, `CONFIG.STEAL`): `stealTarget` / `stealable` (landed, parked or flying-but-landed, not engine-out,
+  `crewCount(h) === 0`), `tickSteal(p, pawn, pos, held, pressed)` from the on-foot tick (after the boarding prompt: returns the prompt or
+  the hold fraction for `drawHold` "STEALING"; cancels on let go / `p.stealHurtAt` (`OnPlayerDamage`) / `h.dmgAt` (`damageHeli`, any
+  damage) / not stealable / walked off), `stealHeli` (`moveHeli` between `helis[T]` and `helis[CT]`, `h.team`, `h.stolen`, `h.home`,
+  `h.homePad` / `homePads` kept, `h.pad` = `awayPad` (a spare pad of the thief side), `h.pads` = all their pads, `enterHeli` seat 0) and
+  `unsteal` (`explodeHeli` end, `resetRound` before the respawn, and `tickStolen` once a second from `think`: landed with no one in any
+  seat for `STEAL.ABANDON` 60 s -> `unsteal` + `recallHeli` to its home pad; S3 review R6). Park slots and the respawn time go by `h.home`. `85_ai.js`: no AI pilot
+  is given a stolen airframe (`!h.stolen`); the AI pilot who owned one that is stolen is released.
+- **Plugin** (`plugin/MonsoonMode`): `hello` carries two more arguments, the life unlocks and the grants (`pilot`, `capture-pilot`):
+  `Economy.MapRules`, used while the server config's `LifeUnlocks` / `GrantOn` are empty; `crate 1` = replace (`Economy.CrateAsk(...,
+  replace)`). Unit tests 83 (S3 added 10).
+- **Mock:** `Entities.Spawn` (spawned entities can be `Remove()`d; removing a map entity fails the run; `MOCK_NOSPAWN=1` returns
+  nothing), `Instance.Precache`, `GetData().GetMaxReserveAmmo` / `GetReserveAmmo` / `GetClipAmmo`, `mv_crate_<k>` optional. Scenario
+  `classes` (`20 300 scenario=classes humans=12`: 6 humans a side, so no AI roles): "S3 four classes and the card", "S3 pilot earned and
+  lost", "S3 ammo crate" (with the R5 late grant and owner-off-side checks), "S3 steal an enemy helicopter". Older pieces adapted: the AT pieces arm a record by hand (no human launcher), the
+  low-population yield asks for the pilot seat again after a death, review2's "pilot back on his pad" re-takes PILOT after his death (the
+  airframe may come home with an AI pilot), the FEATURES "kits" piece frees the SNIPER class first (the drivers' MOUSE1 in the briefing
+  room lands on SNIPER first now), the weapons "S2 bot AWP" piece sets `max`.
+
+## Knife sparks and the skin gate (overhaul 6, S4)
+
+Plan: `docs/OVERHAUL_6.md` S4. Checked: generated and simulated (mock `scenario=classes` S4 pieces, the per-tick seat check in every
+mock run, `test/mock_heli_sim.mjs` "S4 no knife aboard"); nothing has run in CS2.
+
+- **No knife aboard** (`20_players.js` `stow(pawn, bare)`, `30_heli.js`). The seated pawn rides shrunk (scale 0.02) inside the hull, and
+  it held a knife: MOUSE1 (the rockets, the door gun) also swung it into the airframe, and everyone aboard saw and heard the sparks.
+  `enterHeli` now stows **bare**: every helicopter seat holds nothing, except a human door gunner's empty dummy MG (`giveHeldGun`, dry
+  clicks only). Every exit re-equips as before (`leaveHeli` -> `equip`); the `role` exit, which re-equips through `deploy` or not at
+  all (an AI hand-off), gives the knife back so an AI crewman is never left empty-handed on foot. Backstop: `Instance.OnKnifeAttack`
+  (`90_main.js`) -> `seatKnife`: a knife swung by anyone aboard (given by another plugin or a command) is destroyed at that first swing
+  (`stats.seatKnife`). The point_script API has no call that blocks an input (only reads: `IsInputPressed`), so taking the knife away is
+  the fix. Emplaced guns and the plotting board stowed with the knife until the integration pass (20 Dec), which stows them bare too
+  (see "Integration pass" below).
+- **Skin gate** (`20_players.js` `setModelSafe` / `skinSafe` / `skinFlush`): the ClothCrashGuard rule
+  (`create/serverplugins/ClothCrashGuard/README.md`, "Building it into your own plugin"), built into the script. Every `SetModel` the script
+  makes goes through `setModelSafe`: only on a valid, living pawn (`IsAlive`) at least `CONFIG.SKIN_GRACE` (0.2 s, `05_cfg_game2.js`) after
+  its spawn (`p.spawnAt`, stamped in `OnPlayerReset`; a player record made fresh at a spawn, such as a slot that changed hands in the
+  same tick, starts with `spawnAt` = now, so it gets the grace too: the mock's churn run found 21 such sets at 0.0 s before that). Otherwise the model is remembered (`p.skinPend`, the last request wins) and set
+  later from the living pawn's tick (`skinFlush`, on the skin check's ticks; `applySkin`'s own holds simply re-ask), followed by
+  `skinRestore` (a seated pawn shrunk again, its tint back). `applySkin` returns "" on a dead pawn; `!uniform` off goes through the gate;
+  a team switch drops a held model, a respawn drops a held `!uniform` agent (CS2 sets the side's agent itself). With the plugin's skins
+  (`srv.skins`) the script only asks (`srvSkin`) and the plugin's `SkinGate` holds by the same rule; the `m1` answer runs `skinRestore`.
+  The tick never reaches the skin check for a dead pawn (`if (!r.alive) return` comes first), so the gate is the second line.
+- **Models checked** 19 Dec: `python -I create/playermodels/clothcheck.py --all` on the addon's 15 compiled player models (all of
+  `CONFIG.SKINS` incl. both PILOT skins, and the `UNIFORMS`): **0 cloth bones in every one** (`out/ov6/s4/clothcheck.txt`), and their
+  `.vmdl` sources carry no JiggleBone: nothing to rebuild with `PM_JIGGLE=0`. The `SKINS_NEXT` models are not in the addon: check
+  them before they ship. Recommended on the server anyway: ClothCrashGuard loaded alongside (it also covers CS2's own and other plugins'
+  model changes, which neither the script nor MonsoonMode hook).
+- **Mock:** `Instance.OnKnifeAttack` (`hooks.knife`); `pawn.bornAt`; every run now fails on a `SetModel` on a dead pawn (was plugin mode
+  only) and on a script `SetModel` inside 0.2 s of a spawn (`stats.setModelGrace`); the per-tick seat check expects no weapon aboard a
+  helicopter (the held gun alone for a human gunner). Scenario `classes` pieces "S4 skins: a dead pawn gets no SetModel" (the gate,
+  `applySkin` and `!uniform` tried on the corpse; the model goes on after the respawn and its grace) and "S4 no knife aboard, held skin
+  keeps the seat scale" (no knife in the seat, one swung aboard taken, the knife back on foot, a model held in the grace while seated set
+  shrunk and tinted). `mock_heli_sim` "S4 no knife aboard": every seat of an airframe.
+- **Review fixes (19 Dec, S4 review R1-R3).** R1, the last request wins for real: `skinFlush` now only sets a held `!uniform` agent model;
+  a class skin `applySkin` held re-asks by itself and decides afresh (flushing it first put the superseded model on, then the class skin:
+  two `SetModel`s and a flash at 0.20 s). `OnPlayerReset` drops any held model (not only the `!uniform` one), and `!uniform` ON (and OFF)
+  drops the held one before deciding. Mock: the dead-pawn piece now requires exactly one set on the new pawn (script mode) and checks
+  `!uniform` OFF then ON inside the grace (the agent model never goes on); the seated grace piece holds through `applySkin`, its real
+  caller. R2: a soft round reset (`resetRound(true)`: `unseat(..., "deploy")`, no deploy until the lobby ends) left a seated pawn with no
+  weapon at all; `leaveHeli` now gives the knife back for `deploy` as well as `role` (`deploy()`'s `equip` replaces it anyway); mock
+  piece "soft-reset unseat gives the knife back". R3: the per-tick weapon-aboard check now covers bots in helicopter seats too (it was
+  humans only). Not checkable in the mock: what a CS bot does with no weapon while frozen in a seat. Plugin mode: the stand-in plugin
+  still shows 2 sets when a model was asked for a dead pawn directly (the test's own call); the script never asks for a dead pawn
+  (`applySkin` returns first, `!uniform` needs a living pawn), so the plugin's held model and the script's next ask do not race in play.
+
+## S5 balance pass and obvious issues (overhaul 6, 20 Dec 2026)
+
+Simulated only. skink52 (20 Dec): obvious issues such as the mixed set's 88 % T win rate are to be corrected before the overhaul is
+presented. Steps, one lever at a time, each on 4 seed sets x 40 (101 / 1001 / 2001 / 3001), both set types where the lever can touch
+them: `out/ov6/bal/fix_r1/steps.md` (table, reasons, logs, raw results). Every step ran against one world snapshot (`world=`) so the
+world lane's regenerates could not move the numbers between steps; the last check ran on the world lane's current layout.
+
+**Sim artifacts fixed in the drivers / rate model (test/mock.mjs), each with its reason in a comment:**
+- `humanBuys` reads `HUMAN_PICKS` from `(slot >> 1)`: the team is the slot's parity, so `(slot + k)` gave T humans the rifle first and
+  CT humans the frag pouch first. The walker kit ask is `(slot >> 1) % 4 < 2 -> !mg` (two a side; the T-only `!at` is gone).
+- One pilot driver a side while `CONFIG.HELI.PER_SIDE` is 1 (the second stood at the pad all round); stand-off rocket runs (fire
+  2200-1300 u, break at 1200 u, not over the rifle crowd at 650 u); home at 45 % of the airframe's health (not an absolute 45); a door-gun
+  gunship with its gunner aboard circles the fight door-on after its rockets; the break turn by `(slot >> 1)`.
+- `PISTOLW`: a man with only a pistol (a PILOT on foot) fights as a pistol and does not shoot helicopters (he counted as a rifle).
+- `heliSize`: the rifle-vs-helicopter rate scales with hull area (`HELI_AREA`: AH-64 0.64 of the Mi-8; `helisize=0` = the old flat rate).
+- The crew driver fires once the gun is full (`ARTY.MAX_LOAD`) or after 9 s: the CT howitzer (one shell, 5 s) had stood loaded 4 s in 9.
+  This was the largest single cause left after the buy lists: T deaths to artillery 23 -> 37 a round, mixed 71 -> 53 %.
+- Outside balance runs a pilot-job human asks for the seat again once a new round's battle begins (review2 waited 200 s for one).
+
+**Game changes (CONFIG / rules), with reasons:**
+- AH-64 `GUN.damage` 24 -> 36 (`00_config.js`): the 30 mm round hit for less than the Mi-8TV's PK (32); 36 at 0.1 s = the PK's damage a
+  second. Bots set: the AH-64 killed 5-6 a round against the Mi-8TV's 12-13; an airframe that kills little costs its side its crew.
+- AI Mi-8 `RTB_HP` 65 / 70 (`HELI_MODELS.hip_gun.AI` / `hip.AI`, `04_cfg_heli2.js`; `CONFIG.AI.RTB_HP` 50 stays for the AH-64): 50 was
+  under a third of a Mi-8 (T airframe life 59 s after the M230 change); half (80 / 85) overshot (bots 44 %).
+- Obvious issues: class limits on every route (`setKit` checks every limited class, `applyClass` re-checks at the deploy without a
+  pick, `kitFree` counts SSG 08 + AWP against SNIPER 5 and the MG against SUPPORT 4); no PILOT seat bought with no airframe open
+  (`airframeOpen`, "NO AIRFRAME FREE", card tail "NO HELI"); the "PILOT EARNED" toast only when usable, once a round; crate resupply
+  pay per owner (`rsSeen`, `rsPaid`, `CRATE.PAY_ROUND` 8, a primary 10+ short); `STEAL.RESPAWN_GUARD` 20 s; ABANDON counts only a pilot
+  seat or a human aboard (`stolenInUse`); no AI gunner moved into a stolen airframe. New stat `stats.heliLivesTeam` (sim_balance row
+  "airframe life median T / CT"), `stats.pilotNoAirframe`, `stats.crateUnpaid`.
+
+**Result (snapshot world, final build):** bots 55 / 40 / 42 / 58 % = 49 % pooled (ticket difference -19 +- 13), mixed 60 / 38 / 50 / 42 %
+= 48 % pooled (-8 +- 12); before: bots 53 % (+6), mixed 78 % (+98). Airframe life median bots T 81 / CT 95 s, mixed T 125 / CT 90 s
+(before 70 / 53 and 110 / 53). Round medians 12:46 / 17:03 (before 12:48 / 17:16), captures 25.7 / 28.1 a round (25.4 / 27.8).
+The shipped build re-run on the world lane's current layout (20 Dec 06:20; only the aid stations moved) gave the same matches.
+Per-set 42-58 % is not met in every set (40 rounds a set: about 8 points of chance; C4 of the diagnosis); the pooled rates and the ticket
+difference are inside the targets.
+
+**Measured, not adopted:** `fwd=0.5` forward deploys (74 %, not the cause); flag B moved onto the centre line (`move.b=0,-251`: mixed
+-65 tickets but bots 27 %): B's place is a strong lever both ways, for the world lane to keep in mind, not a change made here.
+**Not simulated:** stealing (no driver steals), the ammo crate (no driver drops one), the real vdata (the sims assume stock for the
+Galil / FAMAS / M4A4 / M4A1-S / SSG 08 / AWP; since the integration pass, 20 Dec, S2-A1, tools/mv_weapons.py writes them stock, so the
+sims and the vdata agree).
+
+### S5 round 2 (fixer round 2, 20 Dec 2026)
+
+Simulated only. Steps: `out/ov6/bal/fix_r2/steps.md`, judged on 8 seed sets x 40 (101-3001 and the verifier's 4001-7001; the pooled
+ticket difference then has an s.e. of about 9). The verifier of round 1 found the bots set leaning CT on fresh seeds (8 sets: T 45 %,
+-29 +- 9) and a stolen airframe going home with the thief side's bot gunner aboard.
+
+**Game:**
+- The AI Mi-8TV pilot fires the A-12.7 nose gun (`HELI_MODELS.hip_gun.AI.PILOT_GUN = true`, `04_cfg_heli2.js`), as the AI AH-64 pilot
+  fires his chin gun. Fix pass 2 held it back when the bots set leaned T; since then the bots set had come to lean CT. Bots set 8 x 40:
+  45 % (-29 +- 9) -> 50 % (+0 +- 9), every set 45-58 %, airframe life T 84 / CT 84 s, lost 3.3 / 3.2 a round, bleed 97 / 97. Not kept:
+  AI Mi-8 RTB 57 / 62 (no change), `AI.PLAN.PACE` 1 (noise), flag A need 2 or D need 1 (25-40 tickets toward CT: a flag rule helps
+  whoever holds the flag).
+- A stolen airframe that goes home after ABANDON first unseats anyone of the thief's side (`tickStolen`): `recallHeli` carries riders
+  along, so a thief-side bot gunner arrived sitting in the enemy's airframe (verifier P3; mock_heli_sim checks it).
+- New stat `stats.heliLostByTeam` (sim_balance row "helicopters lost to, T airframes / CT airframes").
+
+**Drivers (test/mock.mjs), each with its reason in a comment:**
+- The helicopter gunner aims from his sight (GUN.EYE / cam), not from the hull centre + 60: the script fires down the look line from the
+  eye, so the old aim ran about 120 u wide of every target for the Mi-8's left-door PK (eye 119 u ahead, the target to the left) and much
+  less for the AH-64's chin gun. The mixed set's T helicopter had killed 2.6 a round against the CT one's 12, with both gunners on a
+  target about 270 s a round. With the sight fixed a gunner at the steady error (1.1 / 0.8 deg) killed about 80 a round; `HELI_AIM_ERR`
+  x5 (`heliaim=`) gives 13-15 a round on both sides, the order of the script's own AI gunner (11-12 in the bots set).
+- A gunship with its gunner aboard stays out after its rockets: the Mi-8TV circles door-on 800 u out (round 1), the AH-64 now 1400 u out
+  with the fight 50 deg off the nose, in the chin gun's arc (it went home 40 s after its last rocket).
+- The pilot fires his own gun (A-12.7, or the AH-64's chin gun with its gunner seat empty) on MOUSE2 while the nose is on the target.
+
+**Result:** bots 8 sets 50 % (+0 +- 9; target sets 48 / 45 / 48 / 58 %). Mixed 8 sets 59 % (+38 +- 8; target sets 60 / 52 / 65 / 70 % =
+62 %): **the mixed target is not met.** The round-1 mixed 48-50 % had depended on the broken door gun. The per-job kills and deaths are
+even between the sides; the gap is the bleed, and that is flag B (held T 61 % / CT 34 %), 300 u nearer the T base. With B on the centre
+line the mixed set is 49 %; with every flag point-symmetric (B centred, A at D's mirror point) bots 43 % and mixed 51 %, with shorter
+rounds and fewer captures. Flag positions are the world lane's; nothing script-side that was tried (B capture time, wave hold bonus,
+AH-64 health 130, forward deploys) moved the mixed set beyond the noise.
+**Also found, not changed:** the mount driver (`driveMountBal`) hardly moves while it has no gun (it returns on 127 ticks in 128);
+letting it walk to its gun made the emplaced guns kill 115 a round (the steady aim error, no cover) and the mixed set 80 %. It needs the
+same aim calibration as the helicopter gunner, and a look at the neutral guns by A and B (layout), before it is changed.
+
+### S5 round 3 (fixer round 3, 20 Dec 2026)
+
+Simulated only. Steps: `out/ov6/bal/fix_r3/steps.md`, judged on the 4 target seed sets (101-3001) and checked on fresh 4001-7001. The
+round-2 build was mixed 62 % (+50 +- 12) on the target sets, with CT losing twice the airframes (1.9 / 3.9 a round, verifier V2).
+
+**Game:**
+- Flag B's capture time is per side, T x1.2 / US x0.8 (`CONFIG.GAME.FLAGS.b.time = { 2: 1.2, 3: 0.8 }`; `flagRule` takes a number or
+  `{ 2, 3 }`, `flagTime(f, team)` reads it). B is where the bridge crosses the river, 251 u north of the centre the bases are symmetric
+  about: 4603 u from the T deploy points against 4979 u from the US ones, and nearer C than E. A / C and D / E pair off, so B decides
+  the bleed (T held it 61 / 34 %). A per-team capture rule is Day of Defeat's (dod_capture_area). Mixed 62 % -> 52 %, bots 49 -> 50 %.
+  Set it back to 1 if the world lane moves B to the centre. **Integration pass (20 Dec): back to 1 for both sides** (`FLAGS.b.time = 1`),
+  as the world fixer moves B to the centre; the per-side form stays supported; the balance phase re-measures on the new B.
+- AH-64 HEALTH 100 -> 120 and the AI AH-64 goes home at 60 (`HELI_MODELS.apache.AI.RTB_HP`, half its health as 50 was at 100). The AT
+  damage taken a round is even (about 470 / 510), but the RPG-7's 45 a hit was 45 % of the AH-64 (the M79's 24 is 15 % of the Mi-8TV),
+  so a hurt AH-64 rarely got home: 258 damage per airframe lost against 920. Mixed lost 2.0 / 3.8 -> 2.1 / 2.7, CT airframe life 77 ->
+  133 s; with RTB_HP left at 50 the bots set went to 44 %, at 60 51 %.
+
+**Drivers:** none kept. The AH-64 chin-gun orbit at 1900 u instead of 1400 was measured (`mkdiag3.py`: hits a second by pilot-driver
+phase) and changed nothing: the AH-64's losses are AT chunks on a small airframe, not the orbit.
+
+**Result:** target sets bots 52 / 50 / 45 / 58 % = 51 % (-13 +- 13), mixed 50 / 58 / 45 / 40 % = 48 % (-8 +- 12); airframe life bots
+T 79 / CT 107 s, mixed 111 / 133 s. Fresh 4001-7001: bots 44 % (-29 +- 13), mixed 51 % (-6 +- 12). All 8 sets: bots 48 % (-21 +- 9),
+mixed 49 % (-7 +- 9). The bots set now leans a little CT: B's rule removes a T advantage that had been offsetting D's (D is 511 u nearer
+the US deploy than A is to the T one). Round lengths, captures and deaths are unchanged within the noise.
+**Tests:** the 'flags and tickets' piece expects the capture rate with the flag's T factor (B: x1.2). Two set pieces failed on timing
+the changes shifted, not on game behaviour, and were made robust: 'wave reinforcements' (overhaul1) keeps its two men god until it
+shoots them (a bot had killed one first, so the shot hit a man already in the briefing room), and 'spawn modes' (m64_600) allows a round
+end in its aboard-a-helicopter redeploy wait, as its flag loop already did.
+
+## Integration pass (overhaul 6, 20 Dec 2026)
+
+Closes the completeness critic's script leftovers before the compile. Generated and simulated only; nothing has run in CS2.
+
+- **Weapons vdata (S2-A1, critic C1):** `tools/mv_weapons.py` leaves the S2 loadout classes stock (Galil AR, FAMAS, SSG 08, M4A4,
+  M4A1-S, AWP) and `--check` fails if an edit reaches one; reasons per weapon in docs/WEAPONS.md "Overhaul 6 (S2)". The sims already
+  assumed stock, so the script, the sims and the vdata now agree. No script change beyond a comment.
+- **On-foot rule follows the FOOT line (C9):** `10_util.js` `footOut(x, y)` is the signed distance from `LAYOUT.map.foot` (W2's rubble
+  line, layout.py FOOT, embedded by `tools/build_script.mjs` with the rest of out/layout.json, as `map.ring` is), the same sum as
+  `layout.foot_dist` (nearest edge, sign by crossings; the polygon is not convex). `playOut` = more than `CONFIG.RING.FOOT_M` (200) past
+  the FOOT line, or more than `RING.OUT_M` (120) past the ring's centre line (kept for the river notches, where the FOOT line runs on the
+  ring). FOOT_M: the player clip stands 170 u behind the line (`mv_ruins.CLIP_OFF`, mitred); a standing man reaches at most 167 u past
+  the line (measured on a 10 u grid at the mitred corners, 154 on the straight runs), so nobody at the rubble is told. Toast
+  `OUTSIDE THE PLAY AREA - RESPAWNING`, kill after `OUT_S` as before (`stats.ringOut`). A man set down on karst 1 or 2 (their centres
+  250 / 100 u past the line) by a helicopter is told and respawned too: they are outside the foot area by W2's design. Mock:
+  `scenario=review3` piece "on foot outside the ring": 150 u past the line kept, 320 u (freed band, inside the ring) toast, re-entry
+  reset, kill, a bot the same, then 300 u past the ring wall still told.
+- **Emplaced guns and the plotting board stow bare (C16):** they kept the knife after S4. At an M2 / DShK the pawn origin is 46 / 42 u
+  behind the pintle with the spade grips 17 u in front of it, the quad .50 gunner stands inside its tub, and MOUSE1 fires the gun (or
+  works the board): the knife's swing (about 48 u reach) met the gun's own mesh, the S4 spark again. `takeMount` / `enterBoard` now
+  `stow(pawn, true)`; `leaveMount` / `leaveBoard` equip gives the knife back; the `OnKnifeAttack` backstop (`seatKnife`) covers these
+  seats too. Mock: the per-tick seat check expects nothing in hand at a gun / board seat; `scenario=overhaul1` "emplaced gun: stand,
+  convergence, sight" checks no knife, a given one taken at its swing, the knife back on exit.
+- **Flag B per-side time removed (item 4):** `CONFIG.GAME.FLAGS.b.time` 1 for both sides (was T 1.2 / US 0.8), as the world fixer moves
+  B to the centre. The AH-64 numbers stay for the balance phase.
+- **HUD preview (C16):** `tools/mv_hud.py` preview states `class_list`, `class_card`, `help`, `infantry`, `capture` show the four S3
+  classes and S2 weapons as the game writes them (out/hud.json, the layout and the css unchanged byte for byte). The class tag stays as
+  it is (skink52's call on R4 / C10).
+- **Balance on the integrated world (balance fixer round 1, 20-21 Dec):** the script rebuilt from the final out/layout.json (B at
+  (0, 67.2)), then sim_balance 80 x 32 on seed sets 101 / 2001 / 4001 / 6001, both set types. Start: bots **37 %** (-52 +- 8 tickets),
+  mixed 50 %. One change, AI only: `CONFIG.HELI_MODELS.hip_gun.AI.HELI_GUNNER = false` (04_cfg_heli2.js): the AI Mi-8TV flies alone
+  and fires its own nose gun, as the AI AH-64 does since fix pass 2 (one doctrine for both AI gunships; the gunner slot goes to an
+  emplaced gun; a human pilot still gets a bot gunner). Bots **49 %** (-12 +- 8; 49 / 59 / 45 / 44 %), mixed **50 %** (unchanged round
+  for round: no AI pilots there). Airframe life medians bots 78 / 133 s, mixed 104 / 121 s. AH-64 120 hp / AI RTB 60 kept: 100 / 50
+  evens the bots losses but S5 measured the mixed set at 3.8 / 2.0; health moves both sets the same way and they need opposite moves.
+  Airframes lost a round stay outside the 25 % band: bots 3.4 / 1.7 (the AI Mi-8TV is lost 5-6 s after turning for home, at the
+  fight; the rifle model hits it by its 1.56x hull area), mixed 2.1 / 2.8 (half the AH-64 losses are empty airframes after a human
+  crew's autorotation). Tried and not kept: AI RTB at 50 % / 45 % of health for every airframe, RTB at full speed. Details:
+  out/ov6/integ/bal/steps.md.
+- **PILOT class after the seat ends in the air (server mode, found by the suite on the integrated world):** `30_heli leaveHeli` now
+  drops a human's class when he leaves a seat in a class he no longer holds (`dropLockedClass`), as `27_server srvState` intends (it
+  keeps the class only while he is aboard). Mock `scenario=arty4` "AI crew fires under the new loop" counts crewed gun-seconds only
+  while the side has a target by `aiCrewTarget`'s rule (the pinned run had idle crews with nothing in sight on the new world).
+- **Balance round 2 (balance fixer round 2, 21 Dec): airframe-loss parity.** Round 1 left the airframes lost a round outside the 25 %
+  band in both set types and pointing opposite ways (bots T 3.37 / CT 1.68, mixed T 2.07 / CT 2.81). Health moves both sets alike, so
+  each set got its own lever. (1) `HELI_MODELS.apache.HEALTH` 120 -> **125** (00_config.js), for the set with human pilots: mixed
+  2.07 / 2.46 (19 %), T 51 % (-2 +- 9), CT life median 121 -> 155 s. (2) AI only, the AI Mi-8TV is a **stand-off gunship**
+  (04_cfg_heli2.js `hip_gun.AI`): new per-airframe AI keys in 85_ai.js, read through `aiK` like RTB_HP: `PATROL_OFF` 1300 (`aiWaypoint`
+  puts the patrol point that far short of the flag on the line to its own pad), `LOITER` 15 (at the patrol point it holds 15 s before
+  the next flag), `LOITER_AIM` (`aiLoiterLook`: while holding, the nose on the nearest enemy on foot near a flag inside `AI.GUN_RANGE`,
+  so the fixed A-12.7 bears), `STRAFE_FIRE_MIN` 1200 (rocket runs end at 960 u, not 520), `RTB_HP` 45 (28 %). `CRUISE`, `STRAFE_ALT`,
+  `STRAFE_FIRE_MAX` are per-airframe keys now too (not set). The diagnostic (test/_run_r2diag.mjs) had the AI Mi-8TV taking most of
+  its damage on patrol over the flags, at 1.5-1.9x the AH-64's rate a second (hull 1.56x to the rifle model, fixed forward guns).
+  (3) AI AH-64 `RTB_HP` 60 -> **50** (40 % of 125: the same absolute margin on station it had at 120 / 60). Bots: T 49 % -> **51 %**
+  (-6 +- 9; 41 / 49 / 55 / 58 %), lost **2.50 / 2.08** (20 %), life T 88 / CT 113 s. The stand-off alone cost T 8-13 points (the
+  Mi-8TV over the flag wins small fights there); the later RTB and the nose on a target gave it back. Both gunships standing off made
+  the AH-64 safer still (ratio 1.7-2.0), so the AH-64 keeps the over-the-flag patrol. Every key defaults off (no RNG use added: the
+  keys unset give round 1's matches). Mock `scenario=arty4` "AI crew fires": under 20 target gun-seconds in the window it now fails
+  (it passed without measuring, verifier F5). Details and every run: out/ov6/integ/bal2/steps.md.
+- **Out-of-area timer and the suite on the round-2 build (21 Dec).** The new AI play ends rounds at other moments inside the mock runs,
+  and the first suite run (out/ov6/integ/bal2/suite_run1/) failed 4 of 34; all 4 pass on round 1's build and on this build with the
+  round-2 numbers set back (`cfg.`), so they are scenes, and the trace showed what each one was. One script fix: `ringOutAt` (the
+  out-of-area timer) was cleared only by an on-foot check inside the line, so a man sent to the lobby by a new round (or killed)
+  kept it; now `resetRound` and the lobby entry clear it (90_main). Mock fixes: review3 "on foot outside the ring" runs (a)-(c) again
+  once with a man of the new round when a round ends inside it, and asserts the timer did not carry; classes "S3 steal" grabs the T
+  humans before it picks the airframe and takes any empty T airframe on the ground (a T pilot driver boarded the first one in the
+  1-30 s between); weapons "S2 rifle upgrade" puts its man back on the starting rifle before it takes the rifle unlock away (the
+  reload piece's man was still on his M4A1-S, and the per-tick check saw a kit held without its unlock).
+
+## Server plugin bridge (overhaul 6, S1: MonsoonMode)
+
+**MAP CONTRACT** between `src/27_server.js` and `plugin/MonsoonMode` (`Core/Protocol.cs`; the plugin's README). Add, never rename.
+Checked: plugin built (dotnet, `C:\dotnet10`), its core unit tested (`plugin/MonsoonMode/tests`, 83 checks after S3), the script's half
+simulated against a stand-in plugin (`test/mock_plugin.mjs`, `scenario=server`, `plugin=1`). **Nothing of it has run in CS2.**
+
+**What goes where.** Per-tick world logic stays in the script (helicopters, artillery, flags, AI, HUD). With the plugin on the server
+("server mode", `srv.on`) the plugin owns, for **humans**: the score currency (requisition points: balance, cap, carry into the next
+round, an account kept by SteamID through a disconnect for `KEEP` s, in any slot), the round's unlocks, the server's class / pilot
+limit numbers (`ClassLimits`; 0 = the map's rule; who holds a class or a pilot seat is still counted and enforced by the script,
+`classFree` / `classLimit`, which knows every player's class each tick), the prices (`Economy.Costs`, sent as `c1`: `costOf(p, id)`
+is the price everywhere a human sees or pays one), the ammo-crate rule (one alive, a cooldown), and, for **every pawn**, the skin rule: the
+plugin sets the model only on a living pawn past a 0.2 s spawn grace (the ClothCrashGuard rule, `create/serverplugins/ClothCrashGuard`
+"Building it into your own plugin"). Bots' points and buys stay in the script (they buy at their deploy, in the same tick). The
+script keeps a mirror (`p.rq`, `p.unlocks`) for its HUD and kit logic; the plugin's `s1` answers overwrite it. A class's free grant
+(`p.granted`) is the script's. **Without the plugin** (no answer to 3 hellos, or a buy / crate / ping unanswered for `ANSWER_WAIT` s; the script
+pings every `PING_EVERY` = 10 s in server mode, so a plugin that goes away while nobody buys is noticed within 13 s) the script
+does everything itself, exactly as before; a request in flight is finished locally and every skin is the script's again (`srvLost`).
+After `LOST_MAX` = 3 losses in one activation the script stops saying hello (an unasked `on` still counts).
+
+**Channel** (researched 19 Dec 2026: cs_script-notes "Talking to a server plugin", cs2-gotchas Workshop command filter, slime-mg-gm
+`MgStat.cs` / `IronFrame/Contract.cs`, ironframe-cs2 `70_server.js`): map -> plugin `Console.ServerCommand("echo mv_evt <slot> <op>
+[args]")` (echo is on Valve's Workshop allow list; the plugin listens to echo, and to a plain `mv_evt` for unfiltered builds). Scripts
+can't read cvars, so plugin -> map is `RunScriptInput` on `mv_script`: `mv_srv_on` (the plugin is here) and `mv_srv` (one payload).
+The payload is the targetname of an `info_target` the plugin spawns (`mv_mail.<seq>.<payload>`, `MailMode` "spawn"; removed after
+0.5 s) or renames with AddOutput (`"rename"`, IronFrame's way), passed as the input's activator **and** caller. The script reads
+`caller || activator`, always. An input that brings neither: the script looks among the info_targets (`MAIL_SCAN`) for the mailbox
+with the next unread sequence number (`mv_srv_on`: the newest `on`), and drops a payload whose number it has read already
+(`srv.stale`): a spawned mailbox still alive or an unchanged renamed one is never applied twice. An `on` whose payload cannot be read
+at all: the script stays local (no server mode that would only time out) and sends `-1 nomail`; in `spawn` the plugin switches to
+`rename` and says `on` again, in `rename` it logs an error. Which of these reaches a cs_script in CS2 is unverified (the mock runs
+`mailmode=spawn|rename|none|spawnnone|blind`). No map entity is needed: the mailboxes are the plugin's.
+
+| map -> plugin (`echo mv_evt ...`) | when |
+|---|---|
+| `-1 hello <protocol> <version> <cap> <carry> <keep>` | activation, a round start while no plugin answered, every `HELLO_EVERY` s up to `HELLO_MAX`, an unasked `on` |
+| `-1 round <n>` | `resetRound` in server mode (CS2's restart or the script's own): unlocks end, points carry (idempotent per n) |
+| `<slot> join` | a new human controller in a slot (`reqRestore`): the plugin answers his state (a rejoin: his account back) |
+| `<slot> earn <why> <base> <mult100>` | every `reqEarn` for a human (why: kill incl. bounty, assist, capture, defend, heli, gun, fo, repair; S3: resupply) |
+| `<slot> buy <id> <cost>` | `reqBuy` for a human, after the script's own checks (mirror balance, kit limit) |
+| `<slot> skin <model.vmdl>` | `applySkin` when the wanted model differs (again after `SKIN_RESEND` s if still not set); `!uniform` off |
+| `<slot> crate` / `<slot> crategone` | `crateRequest` / `crateGone` (S3 places the crate) |
+| `-1 ping` | every `PING_EVERY` s in server mode (answer `p1`; none in `ANSWER_WAIT` s = `srvLost`) |
+| `-1 nomail` | an `mv_srv_on` arrived whose payload the script could not read (at most every 2 s) |
+
+| plugin -> map (payload in `mv_mail.<seq>.<payload>`; a name without `<seq>.` is read too) | effect in the script |
+|---|---|
+| `on.<protocol>.<version>.<flags>` (input `mv_srv_on`) | server mode; flag 1: the plugin sets the skins (the script stops calling SetModel) |
+| `s1.<slot>.<points>.<ids joined by - or 0>.<gain>.<why>` | the mirror: `p.rq`, `p.unlocks` (+ his class grant); a lost kit unlock -> rifle at the next deploy |
+| `b1.<slot>.<id>.<code>.<cost>` | 0 sold / 3 owned: `reqBought` issues it; 1 points, 4 closed, 6 busy (10 buys / 10 s): refused, toast |
+| `l1.<class>-<n>...` or `l1.0` | `classLimit` uses the server's per-side limit for those classes |
+| `c1.<id>-<cost>...` or `c1.0` | `srv.costs`: `costOf` for humans (armory card, prompts, refusals, the local "enough points?" check before asking) |
+| `p1.<n>` | the ping answered |
+| `k1.<slot>.<ok>.<wait>` | `crateAnswer`: `crateHooks.granted(p)`, or "AMMO CRATE IN n S" / "ONE AMMO CRATE AT A TIME" |
+| `m1.<slot>.<1 set / 0 held>` | 1: `skinRestore` (a seated pawn shrunk again, its tint back) |
+
+Skin gate details (plugin `Core/SkinGate.cs`, review 19 Dec): a request for a pawn that is alive by `LifeState` while the gate still
+says dead (the line came before the plugin's `player_spawn` handler, or the plugin loaded late) counts as a spawn and is held one grace;
+a "fake" death seen through the next frame ends the hold without a new grace; a different pawn handle behind the slot gets a fresh
+grace. The plugin hooks no `SetModelFunc`: model changes by CS2 or other plugins are covered only by loading ClothCrashGuard too
+(recommended).
+
+**Think time** (per-module timing, `stats.mod`, the perf line's `top`, the mock's `script modules` line): see the overhaul 6 tracker for
+the before / after numbers. The economy was never a per-tick cost (it runs on events), so the split moves state and authority, not
+think time; the per-tick work is the seats (`p.seat`), soldiers on foot (`p.foot`) and the helicopters (`heli`).
 
 ## Simulated vs NOT YET TESTED IN CS2
 
@@ -704,6 +1073,15 @@ Not yet tested in CS2 (every item is an assumption):
 - The assist rule behind the loader / observer damage share (inherited from mg_trenchwarfare, unverified there too).
 - Flight feel, and AI altitude over the real terrain: layout.json has no height samples, so `approxGround` guesses from the
   bases and the karst list, backed by a look-ahead trace; a `LAYOUT.terrain = { x0, y0, cell, nx, ny, z[] }` grid is used if exported.
+- Overhaul 6 S1, the MonsoonMode bridge: `echo mv_evt` lines reaching the plugin's echo listener from a cs_script (SlimeMG's `mgstat`
+  works this way from Hellmatch); `RunScriptInput` from CounterStrikeSharp arriving with the plugin's info_target as `caller` /
+  `activator`; a plugin-spawned info_target's targetname read by `GetEntityName()`; the plugin's `SetModel` racing the script's scale /
+  tint (the `m1` answer re-applies them). First server test: `mv_log 1`, `mv_status` (plugin README "Check it on a server").
+- Overhaul 6 S3: `Entities.Spawn` of a `prop_physics_override` with `model` / `massScale` keyvalues (experimental API) and its `Remove()`;
+  `Instance.Precache` of the two crate models; `GetData().GetMaxReserveAmmo()` / `SetReserveAmmo` on the vdata weapons; F on foot
+  (CS2's inspect animation plays as the crate goes down); a stolen helicopter's sounds, which stay its own side's emitters.
+- Overhaul 6 S4: a pawn with no weapon at all in a helicopter seat (what CS2 shows and does on MOUSE1 / the weapon keys; whether CS2
+  gives a weapon back by itself); `Instance.OnKnifeAttack` with the knife's `GetOwner()`; `DestroyWeapon` on a knife mid-swing.
 - Script time on a server: the mock measured 0.09-0.11 ms/tick average, max 5.8-7.4 ms, at 64 players (32 humans + 32 bots), its
   own trace stand-ins included. The per-minute `perf:` console line reports the real figure.
 - Balance: `test/sim_balance.mjs` runs the script's own vehicles, guns and AI against a rate model of the infantry fight; T/CT

@@ -299,7 +299,7 @@ def school(lod=0, seed=93):
         m.add(MG.box(-60 + k * 60, -40, 28, -30 + k * 60, 0, 31, 'wood', rp))
     m.add(MG.plate((-L / 2 + 7, -50, 40), (0, 100, 0), (0, 0, 60), 'blackboard', rp, thick=1.0))
     BOARD = MG.text_img(['TRUONG TIEU HOC', 'BINH AN'], 512, 128, color=(0.1, 0.1, 0.1), fonts=MG.SANS)
-    m.add(geo.decal('board', (L / 2 - 80, -W / 2 - 1.3, 92), (1, 0, 0), (0, 0, 1), (64, 16)))
+    m.add(geo.decal('board', (L / 2 - 80, -W / 2 - 1.3, 92), (1, 0, 0), (0, 0, 1), (64, 16), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     m.recompute_normals(angle=50)
     return m, dict(board=BOARD)
 
@@ -330,7 +330,9 @@ def well(lod=0, seed=95):
     p = geo.frame(seed=seed)
     m = geo.Mesh()
     m.add(geo.lathe([(0, 0), (38, 0), (38, 36), (30, 36), (30, 2), (0, 2)], sides=20, mat='stone', part=p))
-    m.add(geo.disk((0, 0, 1.5), [(29 * np.cos(a), 29 * np.sin(a), 1.5) for a in np.linspace(0, 2 * np.pi, 20, endpoint=False)], (0, 0, 1), 'water_dark', p))
+    # overhaul 6 final fix: the water sat at z 1.5, 0.5 u under the shaft's floor (z 2): 2,599 u2 z-fight (check_world 15) and no water seen.
+    # Now 22 u down from the rim, inside the shaft (r 30)
+    m.add(geo.disk((0, 0, 14.0), [(29 * np.cos(a), 29 * np.sin(a), 14.0) for a in np.linspace(0, 2 * np.pi, 20, endpoint=False)], (0, 0, 1), 'water_dark', p))
     for s in (-1, 1): m.add(MG.cyl((0, s * 36, 0), (0, s * 36, 96), 3.2, 'wood_dark', p, sides=8))
     m.add(MG.cyl((0, -40, 92), (0, 40, 92), 2.2, 'wood_dark', p, sides=8))
     m.add(MG.cyl((0, -10, 92), (0, 10, 92), 4.5, 'wood', p, sides=10))
@@ -389,7 +391,7 @@ def rice_basket(lod=0, seed=97):
     p = geo.frame(seed=seed)
     rng = np.random.RandomState(seed)
     prof = [(13, 0.5), (16, 3), (18.5, 10), (20, 20), (20.3, 27), (21.2, 29.5), (20.6, 31.2), (19.2, 31)]
-    m = woven_lathe(prof, segs=6, per=4, part=p, seed=seed)
+    m = MG.solidify(woven_lathe(prof, segs=6, per=4, part=p, seed=seed), 0.8)     # overhaul 6 W1: the rolled rim's inner lip was open
     m.recompute_normals(angle=60)
     # woven base (the spiral of the texture)
     cu, cv, cr = BASKET_BASE
@@ -556,7 +558,9 @@ def sampan(lod=0, seed=103, roof=True):
         secs.append((x, loop))
     hull = MG.loft(secs, 'wood', p, n=12)
     MG.remove_faces(hull, lambda c: (c[:, 2] > 22) & (np.abs(c[:, 0]) < 112))   # open top
-    m.add(hull)
+    # overhaul 6 W1 (Playtest 7: "a boat in the river" with invisible faces): the open hull was one single-sided skin, so its inside and
+    # the far side seen over the gunwale drew nothing. Now planking 2.2 u thick with a gunwale strip along the cut.
+    m.add(MG.solidify(hull, 2.2))
     m.add(MG.box(-84, -17, 6, 84, 17, 8, 'wood_dark', p))                         # bottom boards (inside the hull, not past it)
     for xx in (-70, -20, 30, 76): m.add(MG.box(xx, -25, 8, xx + 3, 25, 20, 'wood', p))   # ribs
     if roof:
@@ -564,7 +568,7 @@ def sampan(lod=0, seed=103, roof=True):
         P = np.zeros((2, len(th), 3))
         for i, x in enumerate((-60, 40)):
             P[i, :, 0] = x; P[i, :, 1] = 30 * np.cos(th); P[i, :, 2] = 22 + 34 * np.sin(th)
-        m.add(geo.surface(P, 'wicker', p))
+        m.add(MG.solidify(geo.surface(P, 'wicker', p), 1.4))                   # W1: a woven mat both sides, edges closed
     m.add(MG.cyl((-124, 0, 24), (-150, 0, 56), 1.6, 'wood', p, sides=6))            # steering oar
     m.add(MG.plate((-150, -3, 56), (-30, 0, 0), (0, 6, 0), 'wood', p, thick=1.0))
     m.recompute_normals(angle=50)
@@ -600,7 +604,7 @@ def propaganda_board(lod=0, seed=106):
     for s in (-1, 1): m.add(bamboo_pole((0, s * 60, 0), (0, s * 60, 110), 3.0, seed + s))
     m.add(MG.box(-1.5, -64, 56, 1.5, 64, 106, 'paint_red', p, r=0.4))
     img = MG.text_img(['QUYET TAM DANH THANG', 'GIAC MY XAM LUOC'], 1024, 400, color=(0.95, 0.9, 0.3), fonts=MG.SANS)
-    m.add(geo.decal('txt', (1.7, -62, 58), (0, 1, 0), (0, 0, 1), (124, 46)))
+    m.add(geo.decal('txt', (2.1, -62, 58), (0, 1, 0), (0, 0, 1), (124, 46)))     # overhaul 6 W4.3: 0.66 u off the board (was 0.26: z-fight)
     m.recompute_normals(angle=50)
     return m, dict(txt=img)
 
@@ -612,7 +616,9 @@ def punji_stakes(lod=0, seed=107):
     for k in range(14):
         x, y = rng.uniform(-30, 30), rng.uniform(-30, 30)
         m.add(MG.cyl((x, y, -8), (x + rng.uniform(-4, 4), y + rng.uniform(-4, 4), rng.uniform(16, 26)), 1.1, 'bamboo', p, sides=5, r1=0.1))
-    m.add(geo.disk((0, 0, -7.5), [(40 * np.cos(a), 40 * np.sin(a), -7.5) for a in np.linspace(0, 2 * np.pi, 16, endpoint=False)], (0, 0, 1), 'mud', p))
+    # overhaul 6 W1: the pit floor was a one-sided disc, seen from below wherever the ground fell away past its rim; now a 4-u slab
+    # (top at -4, so its foot stays at the stakes' -8: check_play 6's buried share is measured on the bounds)
+    m.add(MG.solidify(geo.disk((0, 0, -4.0), [(40 * np.cos(a), 40 * np.sin(a), -4.0) for a in np.linspace(0, 2 * np.pi, 16, endpoint=False)], (0, 0, 1), 'mud', p), 4.0))
     m.recompute_normals(angle=50)
     return m
 

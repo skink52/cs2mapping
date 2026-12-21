@@ -1,6 +1,6 @@
 """mg_monsoon gameplay checks on the generated vmap (offline; "simulated" in the words of docs/reference/compatibility.md).
 
-usage: check_play.py <map.vmap> [--json out.json] [--only 1,2,...,12] [--verbose] [--nav-plan]
+usage: check_play.py <map.vmap> [--json out.json] [--only 1,2,...,14] [--verbose] [--nav-plan]
 
 The scene is rebuilt from the vmap itself, not from layout.py: terrain tiles, world meshes (terraces, stairs, ramps, berms, boulders,
 karst, the tunnel), player clips, water sheets, and every solid prop's physics hulls (the *_hull*.smd files the .vmdl compiles;
@@ -54,6 +54,14 @@ and a directed walk graph is built over it (step up 18 u per cell, drops allowed
                  reachable from outside the slice (not the seams between fitted pieces or the filled inside of a shut room). The door box
                  stays square to the world axes, as a CS2 player's does (a 44-u door turned 40 degrees blocked it).
                  --focus x,y,r: only the buildings within r of (x, y), every one listed (e.g. the farm by flag A: --focus a,900)
+13 cover        (overhaul 6 W2) per zone (flags: 900 u round each flag; paddies; river banks: 150-700 u from the centre line; fields: the
+                 rest inside the ring, base plateaus left out): the walkable land cells' distance to the nearest cover (a solid: world mesh,
+                 prop hull or trunk, COVER_H 48 u over the lowest walkable ground in the 5 x 5 cells round it). Reports the largest
+                 cover-free radius, p98 and the share over COVER_R (256); FAILS when a zone's p98 is over COVER_P98 (256; fields 320).
+                 Writes out/cover_dist.npy (the distance per 16-u cell) for the cover pass (out/ov6/w2/sight/cover_pick.py)
+14 sniper lanes (overhaul 6 W2) per spawn group (both base spawn rings, the five flag spawn groups): the 5-degree bins in which any
+                 walkable ground 2,500-6,000 u away (a standing player, 64 u over his feet, inside the ring) is in line of sight of any
+                 spawn point at eye height, solid only (and with foliage). FAILS over LANE_TARGET (base 10, flag 8 of 72 bins)
 Exit code 1 when a check fails. Numbers go to out/check_play.json (before / after tables in docs/REVIEW_WORLD_*.md).
 """
 import os, sys, json, math, glob, re, time, pickle
@@ -210,7 +218,7 @@ def hull_sig():
 def load_scene(path, verbose=False):
     """entities + triangle soup of the vmap, cached in out/cache by the vmap's size and time and by the state of our models'
     collision (collision track: a hull refit changes the scene without touching the vmap)"""
-    st = os.stat(path); key = '%d_%d_%s_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'), hull_sig()) + '_bc1'   # (+ how terrain is told apart; _bc1: banyan copies read as stock)
+    st = os.stat(path); key = '%d_%d_%s_%s' % (st.st_size, int(st.st_mtime), '-'.join(TERRAIN_MATS)[-40:].replace('/', '_'), hull_sig()) + '_bc1_fx1'   # (+ how terrain is told apart; _bc1: banyan copies read as stock)
     cp = os.path.join(OUT, 'cache', 'play_scene_%s.pkl' % key)
     if os.path.exists(cp):
         return pickle.load(open(cp, 'rb'))
@@ -230,7 +238,7 @@ def load_scene(path, verbose=False):
                          s=tuple(float(v) for v in (m.g(e, b'scales', None) or (1, 1, 1))), solid=str(m.P(e, 'solid', '') or ''), msg=m.P(e, 'message', '') or '',
                          nav=m.P(e, 'navProperty_NavGen', '') or ''))
     # ---- world meshes
-    tris = []; kinds = []; srcs = []; meshes = []; ladders = []; navboxes = []
+    tris = []; kinds = []; srcs = []; meshes = []; ladders = []; navboxes = []; fxmeshes = []
     par = m.parent_of()
     for n, _ in m.walk():
         if m.type(n) != b'CMapMesh': continue
@@ -256,6 +264,11 @@ def load_scene(path, verbose=False):
             navboxes.append((prop, m.name(p_) if p_ is not None else '', P.min(0).tolist() + P.max(0).tolist())); continue
         if 'toolsinvisibleladder' in mat0: ladders.append(P.min(0).tolist() + P.max(0).tolist()); continue
         if any(k in mat0 for k in ('toolstrigger', 'toolslightmapres', 'toolsskybox', 'toolsnodraw', 'briefing')): continue
+        if 'materials/mv/water/mv_fall_' in mat0:
+            # overhaul 6 W5: the waterfall's sheets and foam ring (tools/mv_waterfall.py) are non-solid visuals (mapbuilder.nonsolid),
+            # not water surfaces: read as water, the vertical sheets raised the cells' water level to the lip (80 u) and the foam's
+            # edges in mid-pool would read as hanging water edges (check 7). Listed, not used
+            fxmeshes.append(dict(mat=mat0, mats=mats, lo=P.min(0).tolist(), hi=P.max(0).tolist(), faces=len(fei))); continue
         kind = K_CLIP if 'toolsplayerclip' in mat0 else K_WATER if 'water' in mat0 else K_TERRAIN if any(k in mat0 for k in TERRAIN_MATS) else K_WORLD
         mid = len(meshes); meshes.append(dict(kind=kind, mat=mat0, lo=P.min(0).tolist(), hi=P.max(0).tolist(), mats=mats))
         for f, he in enumerate(fei):
@@ -286,7 +299,7 @@ def load_scene(path, verbose=False):
                 p['hull'] = 'trunk'; trunks.append((r['o'][0], r['o'][1], r['o'][2] - 10.0, r['o'][2] + h[2] * r['s'][2], h[1] * r['s'][0], len(props)))
         props.append(p)
     sc_ = dict(ents=ents, tris=np.array(tris, float), kinds=np.array(kinds, np.int8), srcs=np.array(srcs, np.int64), meshes=meshes, props=props, trunks=trunks,
-               ladders=ladders, navboxes=navboxes, key=key)
+               ladders=ladders, navboxes=navboxes, key=key, fxmeshes=fxmeshes)
     os.makedirs(os.path.dirname(cp), exist_ok=True)
     for old in glob.glob(os.path.join(OUT, 'cache', 'play_scene_*.pkl')):
         try: os.remove(old)
@@ -1178,6 +1191,28 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
         print('3 cover within 600 u (head-height / crouch-height pieces): ' + ', '.join('%s %d / %d' % (l.upper(), v['head'], v['crouch']) for l, v in cover.items()))
         if min(v['head'] for v in cover.values()) < 14: fails.append('cover')
 
+    # ---------------------------------------------------------------- 13 cover-free radius, 14 sniper lanes (overhaul 6 W2)
+    if want(13):
+        r13 = cover_radius(G, SG, R)
+        res['13'] = r13
+        print('13 cover (solid >= %d u over the ground beside it; walkable land in the ring): largest cover-free radius / p98 / share over %d u per zone:' % (COVER_H, COVER_R))
+        for z_, v in r13['zones'].items():
+            print('    %-14s %5d cells: max %4d u at (%d, %d), p98 %4d u, %4.1f %% over %d u%s' % (
+                z_, v['cells'], v['max'], v['at'][0], v['at'][1], v['p98'], 100 * v['over'], COVER_R, '  FAIL' if v['fail'] else ''))
+        bad = [z_ for z_, v in r13['zones'].items() if v['fail']]
+        if bad: fails.append('cover radius (%s)' % ', '.join(bad))
+        for z_, v in r13['zones'].items():
+            if v['max'] > COVER_R and not v['fail']: warn.append('cover: %s has ground %d u from any cover at (%d, %d) (%.2f %% of its cells over %d u)' % (
+                z_, v['max'], v['at'][0], v['at'][1], 100 * v['over'], COVER_R))
+    if want(14):
+        r14 = sniper_lanes(G, SG, R, ents)
+        res['14'] = r14
+        print('14 sniper lanes (%d-deg bins with walkable ground over %d u seen from the group at eye height; solid only / with foliage), target per group:' % (LANE_BIN, LANE_LEN))
+        for g_, v in r14['groups'].items():
+            print('    %-10s %2d eyes: %2d / %2d lanes (target <= %d)%s; longest %d u' % (g_, v['eyes'], v['hard'], v['soft'], v['target'], '  FAIL' if v['fail'] else '', v['longest']))
+        bad = [g_ for g_, v in r14['groups'].items() if v['fail']]
+        if bad: fails.append('sniper lanes (%s)' % ', '.join(bad))
+
     # ---------------------------------------------------------------- 4 helicopters
     if want(4):
         lay = json.load(open(os.path.join(OUT, 'layout.json'))) if os.path.exists(os.path.join(OUT, 'layout.json')) else {}
@@ -1788,8 +1823,96 @@ def main(path, only=None, out_json=None, verbose=False, nav_plan=False):
     res['fails'] = fails; res['warnings'] = warn
     for w in warn: print('WARNING ' + w)
     json.dump(res, open(out_json or os.path.join(OUT, 'check_play.json'), 'w'), indent=1, default=lambda o: o.item() if hasattr(o, 'item') else str(o))
-    print('RESULT: %s  (%.0f s)' % ('clean (12 checks)' if not fails else 'FAILED: ' + ', '.join(fails), time.time() - t0))
+    print('RESULT: %s  (%.0f s)' % ('clean (%d checks)' % (14 if only is None else len(only)) if not fails else 'FAILED: ' + ', '.join(fails), time.time() - t0))
     return 1 if fails else 0
+
+
+# ================================================================ checks 13 / 14 (overhaul 6 W2)
+COVER_H = 48.0          # cover: a solid (world mesh, prop hull, trunk) this far over the walkable ground beside it
+COVER_R = 256.0         # the rule (OVERHAUL_6 W2.4): from any point of an open section, cover within this
+COVER_P98 = {'flags': 256.0, 'paddies': 256.0, 'banks': 256.0, 'fields': 256.0}     # fail over these (p98 of the zone's walkable cells)
+# (W2 fix pass, review W2-R6) the rule is "from any point": p98 alone let the worst 2 % break it (fields max 400 u, 2.76 % of cells over
+# 256). Now also a fail when more than COVER_OVER of a zone's cells are over COVER_R, and a warning naming the worst spot whenever any is
+# The plan's open sections (flags, paddies, banks) may have 1 % of their cells over COVER_R; 'fields' (the rest of the ring, slopes and
+# jungle edges included, not in the plan's rule) 2 %
+COVER_OVER = {'flags': 0.01, 'paddies': 0.01, 'banks': 0.01, 'fields': 0.02}
+LANE_LEN, LANE_BIN, LANE_MAX = 2500.0, 5, 6000.0
+LANE_TARGET = {'ct_base': 10, 't_base': 10, 'flag': 8}   # open bins (of 72) per group; 'flag' for each of the five flag spawn groups
+
+
+def _foot(G, R):
+    """per cell: the highest reachable walking surface (-inf where none)"""
+    Rk = R.reshape(G.K, NC)
+    z = np.where(Rk, G.Z, -np.inf)
+    return z.max(0)
+
+
+def _zones(X, Y):
+    fl = np.zeros(X.shape, bool)
+    for _, _, (fx, fy) in L.FLAGS: fl |= np.hypot(X - fx, Y - fy) < 900.0
+    pd = L.in_paddies(X, Y) & ~fl
+    wd = L.water_dist(X, Y)
+    bk = (wd > L.RIVER_HW) & (wd < 700.0) & ~fl & ~pd
+    base = (np.hypot(X - L.CT_BASE[0], Y - L.CT_BASE[1]) < L.CT_PLATEAU_R) | (np.hypot(X - L.T_BASE[0], Y - L.T_BASE[1]) < L.T_PLATEAU_R)
+    fd = ~fl & ~pd & ~bk & ~base
+    return dict(flags=fl, paddies=pd, banks=bk, fields=fd)
+
+
+def cover_radius(G, SG, R):
+    """13: per zone, how far a walkable land cell is from the nearest cover (EDT on the 16-u grid). Water a player swims in, roads
+    and the base plateaus are counted only where they fall in a zone (roads are part of the open ground they cross)."""
+    from scipy import ndimage
+    foot = _foot(G, R)
+    hard = SG.hard.ravel()
+    # the ground beside: the lowest walkable surface in the 5 x 5 cells round each cell (terrain where none)
+    fg = np.where(np.isfinite(foot), foot, np.where(G.terr > -1e8, G.terr, np.inf)).reshape(NX, NY)
+    low = ndimage.minimum_filter(fg, size=5, mode='nearest').ravel()
+    cover = (hard - low >= COVER_H) & np.isfinite(low) & (hard > np.where(G.terr > -1e8, G.terr, -1e9) + 8.0)
+    dist = ndimage.distance_transform_edt(~cover.reshape(NX, NY)) * CELL
+    cx = X0 + (np.arange(NX) + 0.5) * CELL; cy = Y0 + (np.arange(NY) + 0.5) * CELL
+    XX, YY = np.meshgrid(cx, cy, indexing='ij')
+    land = np.isfinite(foot).reshape(NX, NY) & (np.maximum(G.water, -1e9).reshape(NX, NY) < foot.reshape(NX, NY) + SWIM)
+    land &= L.in_ring(XX, YY, 160.0)
+    out = {}
+    for z_, m in _zones(XX, YY).items():
+        m = m & land
+        if not m.any(): continue
+        d = dist[m]; i = int(np.argmax(d))
+        p98 = float(np.percentile(d, 98))
+        out[z_] = dict(cells=int(m.sum()), max=int(d.max()), at=(int(XX[m][i]), int(YY[m][i])), p98=int(p98), over=round(float((d > COVER_R).mean()), 4),
+                       fail=bool(p98 > COVER_P98[z_] or float((d > COVER_R).mean()) > COVER_OVER[z_]))
+    np.save(os.path.join(OUT, 'cover_dist.npy'), np.where(land, dist, -1).astype(np.float32))
+    return dict(cover_h=COVER_H, rule=COVER_R, zones=out)
+
+
+def sniper_lanes(G, SG, R, ents):
+    """14: for each spawn group (the two base spawn rings, the five flag spawn groups), the 5-degree bins in which some walkable ground
+    LANE_LEN..LANE_MAX u away (a standing player, 64 u over his feet) is in line of sight of some spawn point at eye height"""
+    foot = _foot(G, R)
+    groups = {'ct_base': [e for e in ents if re.fullmatch(r'mv_spawn_ct_\d+', e['name'])], 't_base': [e for e in ents if re.fullmatch(r'mv_spawn_t_\d+', e['name'])]}
+    for l in 'abcde': groups['flag_' + l] = [e for e in ents if re.fullmatch(r'mv_flagspawn_%s_\d+' % l, e['name'])]
+    az = np.radians(np.arange(0, 360, LANE_BIN) + LANE_BIN / 2.0); ds = np.arange(LANE_LEN, LANE_MAX + 1, 64.0)
+    out = {}
+    for g_, es in groups.items():
+        if not es: continue
+        E = np.array([(e['o'][0], e['o'][1], e['o'][2] - 8.0 + 64.0) for e in es])
+        hard = np.zeros(len(az), bool); soft = np.zeros(len(az), bool); longest = 0.0
+        for e in E:
+            tx = e[0] + np.cos(az)[:, None] * ds[None]; ty = e[1] + np.sin(az)[:, None] * ds[None]
+            i = ((tx - X0) // CELL).astype(np.int64); j = ((ty - Y0) // CELL).astype(np.int64)
+            ok = (i >= 0) & (i < NX) & (j >= 0) & (j < NY)
+            c = np.where(ok, i * NY + j, 0); fz = np.where(ok, foot[c], -np.inf)
+            ok &= np.isfinite(fz) & L.in_ring(tx, ty, 160.0)
+            ai, di = np.nonzero(ok)
+            if not len(ai): continue
+            T_ = np.c_[tx[ai, di], ty[ai, di], fz[ai, di] + 64.0]; A_ = np.repeat(e[None], len(T_), 0)
+            vh = SG.los(A_, T_); vs = SG.los(A_, T_, soft=True, skip=96.0)
+            np.logical_or.at(hard, ai[vh], True); np.logical_or.at(soft, ai[vs], True)
+            if vh.any(): longest = max(longest, float(ds[di[vh]].max()))
+        tgt = LANE_TARGET['flag' if g_.startswith('flag') else g_]
+        out[g_] = dict(eyes=len(E), hard=int(hard.sum()), soft=int(soft.sum()), target=tgt, fail=bool(hard.sum() > tgt), longest=int(longest),
+                       bins=[int(v) for v in np.nonzero(hard)[0] * LANE_BIN])
+    return dict(len=LANE_LEN, bin=LANE_BIN, groups=out)
 
 
 def tunnel_galleries():

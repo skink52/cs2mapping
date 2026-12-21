@@ -136,7 +136,9 @@ function takeMount(p, pawn, m) {
   unseat(p, pawn, "seat");
   if (p.carrying) dropCarryCheck(p);                // (overhaul 4 fix pass: a carried round no longer floats beside the gun)
   m.user = p.slot; p.mount = mounts.indexOf(m);
-  stow(pawn);
+  // (overhaul 6 integration, C16) bare like a helicopter seat: the gunner stands at the grips (17 u from the pawn origin; the quad .50's
+  // inside its tub) and MOUSE1 fires the gun, so a held knife swung into the gun's own mesh (the S4 sparks). leaveMount's equip gives it back.
+  stow(pawn, true);
   freeze(p, pawn, true);
   // at the grips, feet on the ground, facing down the gun's rest direction (playtest 1: he stood 60 u back, 10 u in the air)
   m.standYaw = m.aimYaw;

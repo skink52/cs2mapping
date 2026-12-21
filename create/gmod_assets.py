@@ -14,6 +14,10 @@ usage (always with -I: the downloads are untrusted data and nothing in them is e
                                                                              rejected outputs (--gma: archives too)
   python -I create/gmod_assets.py <catalog.json> normals [--only name,name]   vertex normals turned to agree with the winding, LODs
                                                                              decimated again (convert does it too)
+  python -I create/gmod_assets.py <catalog.json> lods    [--only name,name] [--out DIR]   as normals, and every item's LOD1-4 decimated
+                                                                             again from LOD0 (stale LODs from an older decimator); --out: on
+                                                                             copies under DIR/<model_sub>/, reports to DIR/gmod_reports/, the
+                                                                             addon tree and report untouched (scratch runs)
   common options: --work DIR  --addon DIR  --prefix P (model_sub = models/P/ext, mat_sub = materials/models/P/ext)  --report FILE
 
 Catalog: {"config": {...}, "addons": [...]}
@@ -364,9 +368,10 @@ def smooth_normals(P, G):
     return out.reshape(n, 3, 3)
 
 
-def fix_normals(name, rep, vdir):
+def fix_normals(name, rep, vdir, relod=False, addon=None):
     """orient_normals on every LOD0 mesh of a converted item; a mesh that changed gets its LOD1-4 decimated again (they were built from
-    the bad normals). -> {mesh: (tris, flipped)}"""
+    the bad normals); relod=True decimates them again whatever (the `lods` command). addon: the tree make_lods writes to (default the
+    catalog's). -> {mesh: (tris, flipped)}"""
     import mdl2cs2
     res = {}
     for key, e in rep['models'].items():
@@ -374,29 +379,38 @@ def fix_normals(name, rep, vdir):
         f = os.path.join(vdir, mname + '.smd')
         if not os.path.exists(f): continue
         n, fl = orient_normals(f)
-        res[mname] = (n, fl)
-        if fl:
+        res[mname] = (n, fl or relod)
+        if fl or relod:
             for g in glob.glob(os.path.join(vdir, mname + '_lod*d.smd')): os.remove(g)
             P = smd_points(f)
-            counts, notes = mdl2cs2.make_lods(C['addon'], '%s/%s' % (C['sub'], name), mname, float((P.max(0) - P.min(0)).max()))
-            e['tris'] = counts; e['lod_notes'] = notes
+            counts, notes = mdl2cs2.make_lods(addon or C['addon'], '%s/%s' % (C['sub'], name), mname, float((P.max(0) - P.min(0)).max()))
+            e['tris'] = counts; e['lod_notes'] = notes; log('    %s' % '; '.join(notes))
             log('    normals %s: %d of %d triangles faced into the mesh, turned; LODs again %s' % (mname, fl, n, counts))
     return res
 
 
-def cmd_normals(only):
-    """orient_normals over converted items already in the addon tree (the conversion now does it itself)"""
+def cmd_normals(only, relod=False, out=None):
+    """orient_normals over converted items already in the addon tree (the conversion now does it itself). relod (the `lods` command):
+    every item's LOD1-4 decimated again from its LOD0 with the current lod_decimate (from mg_monsoon, 16 Dec 2026: LODs written by an
+    older decimator had 5-44 % of their edges wound against a neighbour; decimated again under 1 %). out: work on copies there."""
     for ad in catalog()['addons']:
         for it in ad.get('items', []):
             if only and it['name'] not in only: continue
+            if relod and it.get('lods') is False: log('  %s: single LOD ("lods": false), skipped' % it['name']); continue
             rp = os.path.join(C['work'], 'reports', it['name'] + '.json'); vdir = os.path.join(C['addon'], C['sub'], it['name'])
             if not os.path.exists(rp) or not os.path.isdir(vdir): continue
             rep = json.load(open(rp, encoding='utf-8'))
-            res = fix_normals(it['name'], rep, vdir)
+            if out:                                      # scratch: work on a fresh copy of the model folder
+                sdir = os.path.join(out, C['sub'], it['name'])
+                if os.path.isdir(sdir): shutil.rmtree(sdir)
+                shutil.copytree(vdir, sdir); vdir = sdir
+                rp = os.path.join(out, 'gmod_reports', it['name'] + '.json'); os.makedirs(os.path.dirname(rp), exist_ok=True)
+            log('  %s' % it['name'])
+            res = fix_normals(it['name'], rep, vdir, relod, out)
             if any(fl for _, fl in res.values()):
                 json.dump(rep, open(rp, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
             else: log('  %s: normals agree with the winding' % it['name'])
-    cmd_report()
+    if not out: cmd_report()
 
 
 def merge_parts(ad, it, vdir, rep, roots):
@@ -679,6 +693,7 @@ def main():
     elif cmd == 'view': cmd_view(only)
     elif cmd == 'prune': cmd_prune('--gma' in a)
     elif cmd == 'normals': cmd_normals(only)
+    elif cmd == 'lods': cmd_normals(only, relod=True, out=os.path.abspath(opt('--out')) if opt('--out') else None)
     else: print(__doc__)
 
 

@@ -88,10 +88,10 @@ function loadHelis() {
       const padPos = padE ? padE.GetAbsOrigin() : (e ? e.GetAbsOrigin() : v3(lay.pads[n - 1][0], lay.pads[n - 1][1], lay.z));
       const yaw = Number.isFinite(lay.pad_yaw) ? lay.pad_yaw : 0;
       const spare = AP.all.filter((k) => !AP.live.includes(k)).map((k) => padPosOf(team, k)).filter((q) => !!q);   // pads with no live airframe
-      const h = { team, n, tag, name, ent: e, kind, M, pad: { pos: padPos, yaw }, pads: [padPos].concat(spare), groundOff: 0,
+      const h = { team, home: team, homePad: null, homePads: null, stolen: false, n, tag, name, ent: e, kind, M, pad: { pos: padPos, yaw }, pads: [padPos].concat(spare), groundOff: 0,
                   snd: null, aud: null,
                   rotor: M.ANIMATED ? undefined : need("mv_rotor_" + tag), tail: M.ANIMATED ? undefined : need("mv_tail_" + tag), hubOff: M.HUB, tailOff: M.TAIL,
-                  wreck: need("mv_wreck_" + tag), owner: -1, yieldTo: -1,
+                  wreck: need("mv_wreck_" + tag), owner: -1, yieldTo: -1, dmgAt: -99,
                   state: "parked", landed: true, pos: v3(padPos.x, padPos.y, padPos.z), vel: v3(0, 0, 0), yaw, pitch: 0, roll: 0,
                   hp: M.HEALTH || H.HEALTH, maxHp: M.HEALTH || H.HEALTH, rockets: M.ROCKETS, rearmAcc: 0, rocketAt: 0, podI: 0, brg: 0, brgAt: 0,
                   msl: M.MSL ? M.MSL.COUNT | 0 : 0, mslAt: 0, mslI: 0, mslAcc: 0, mslTgt: null, mslSince: 0, mslSt: "off", mslStAt: 0, mslAim: null, lockedAt: 0, mslInAt: 0,
@@ -368,7 +368,7 @@ function enterHeli(p, pawn, h, idx) {
       h.owner = p.slot; h.yieldTo = -1;
     }
   }
-  stow(pawn);
+  stow(pawn, true);                               // (S4) no knife aboard: its swing sparked off the hull
   p.heldGun = "";
   if (!p.bot && s.kind === "gunner" && CONFIG.HELI.GUNNER_HELD && CONFIG.HELI.GUNNER_HELD !== "off") giveHeldGun(p, pawn);
   freeze(p, pawn, true); hidePawn(p, pawn, true);
@@ -385,6 +385,10 @@ function leaveHeli(p, pawn, why) {
   const sp = seatPos(h, idx);
   if (h.seats[idx] && h.seats[idx].slot === p.slot) h.seats[idx].slot = -1;
   p.heli = null; p.seat = -1;
+  // (overhaul 6 integration) a PILOT whose seat unlock ended while he sat in it (server mode: the plugin's s1 at a new round, 27_server
+  // srvState keeps the class while he is aboard) becomes INFANTRY once he is out, as srvState says; the mock's "PILOT without the pilot
+  // seat" invariant caught it once rounds ended inside scenario=server on the integrated world
+  if (!p.bot && classLocked(p, p.cls)) dropLockedClass(p);
   stripHeldGun(p, pawn);
   restoreCamera(p);
   hClass(p, "mv_fly", "show", false); hClass(p, "mv_gun", "show", false);
@@ -396,6 +400,7 @@ function leaveHeli(p, pawn, why) {
   if (!alive) return;                             // moveNone stays set: OnPlayerReset gives the new life its legs back
   if (why === "crash") return;                    // about to be killed where it sits
   freeze(p, pawn, false);
+  if (why === "role" || why === "deploy") give(pawn, "weapon_knife", false);     // (S4: the seat took the knife too; a role change re-equips, a bare AI hand-off keeps the knife as before; S4 review R2: a soft round reset unseats with "deploy" and no deploy follows until the lobby ends, so the knife comes back here too: deploy()'s equip replaces it anyway)
   if (why === "deploy") return;                   // deploy() places the pawn itself
   const ex = h.M.EXIT[idx] || [0, 160, 0];
   try {
@@ -464,6 +469,15 @@ function heldGunDropped(p, w) {
   if (!cls || !(cls === p.heldGun || (p.heldLast === cls && TNOW - (p.heldLastAt || -99) < 2))) return false;
   try { w.Remove(); } catch (e) {}                  // (p.heldGun stays set while he is in the seat: keepHeldGun gives him another)
   stats.heldDrops = (stats.heldDrops || 0) + 1;
+  return true;
+}
+// (overhaul 6, S4) a knife swung by anyone aboard a helicopter (Instance.OnKnifeAttack): the seat gives none (stow bare), so this is a
+// knife from somewhere else (another plugin, a give command); it is taken away at its first swing so no second spark follows.
+// (integration, C16) the same at an emplaced gun or the plotting board, which stow bare now too
+function seatKnife(p, pawn, w) {
+  if (!p || !(p.heli || p.mount >= 0 || p.board) || !pawn || !w) return false;
+  try { pawn.DestroyWeapon(w); } catch (e) { return false; }
+  stats.seatKnife = (stats.seatKnife || 0) + 1;
   return true;
 }
 function stripHeldGun(p, pawn) {
@@ -1029,6 +1043,7 @@ function damageHeli(h, dmg, attackerSlot, src) {
     if (TNOW < h.guardUntil) { stats.heliGuard++; return; }      // a helicopter just rolled out on its pad: no kills before anyone can reach it
     h.lastHitBy = attackerSlot; h.lastHitAt = TNOW; h.lastSrc = src || "rifle";
   }
+  h.dmgAt = TNOW;                                  // (S3: any damage cancels a steal hold on it, 32_steal.js)
   const k = attackerSlot >= 0 ? src || "rifle" : "crash";
   stats.heliDmgBy[k] = (stats.heliDmgBy[k] || 0) + dmg;
   h.hp -= dmg; stats.heliDamage += dmg;
@@ -1071,7 +1086,8 @@ function explodeHeli(h, quiet) {
   if (!kq || kq.team !== otherTeam(h.team)) killerSlot = -1;          // the slot changed hands or sides since the hit
   const killer = creditOf(killerSlot, otherTeam(h.team)), src = killerSlot >= 0 ? h.lastSrc || "rifle" : "crash";
   stats.heliLostBy[src] = (stats.heliLostBy[src] || 0) + 1; stats.heliLostTeam[h.team]++;
-  if (h.firstFlightAt) { if (stats.heliLives.length < 400) stats.heliLives.push(Math.round(TNOW - h.firstFlightAt)); h.firstFlightAt = 0; }
+  { const lt = stats.heliLostByTeam || (stats.heliLostByTeam = {}); const o = lt[h.team] || (lt[h.team] = {}); o[src] = (o[src] || 0) + 1; }   // (S5 round 2: by side, for sim_balance)
+  if (h.firstFlightAt) { const life = Math.round(TNOW - h.firstFlightAt); if (stats.heliLives.length < 400) stats.heliLives.push(life); if (stats.heliLivesTeam[h.team] && stats.heliLivesTeam[h.team].length < 200) stats.heliLivesTeam[h.team].push(life); h.firstFlightAt = 0; }   // (S5: by side too, for sim_balance)
   const pos = v3(h.pos.x, h.pos.y, h.pos.z + 20);
   const victims = [];
   for (const s of h.seats) {
@@ -1080,7 +1096,7 @@ function explodeHeli(h, quiet) {
     if (q) { leaveHeli(q, pw, "crash"); if (pw) victims.push([q, pw]); }
     s.slot = -1;
   }
-  h.state = "dead"; h.landed = true; h.respawnAt = TNOW + ((H.RESPAWN_TEAM && H.RESPAWN_TEAM[h.team]) || H.RESPAWN); h.wreckUntil = TNOW + H.WRECK_TIME; h.vel = v3(0, 0, 0);
+  h.state = "dead"; h.landed = true; h.respawnAt = TNOW + ((H.RESPAWN_TEAM && H.RESPAWN_TEAM[h.home || h.team]) || H.RESPAWN); h.wreckUntil = TNOW + H.WRECK_TIME; h.vel = v3(0, 0, 0);
   h.rotorSpeed = 0; h.pitch = 0; h.roll = 0; h.ai = null; h.inp = null;
   setEngine(h, false); setDust(h, false); setAnim(h, false); heliAudioOff(h);
   stats.heliLost++;
@@ -1089,7 +1105,7 @@ function explodeHeli(h, quiet) {
   const sm = ent("mv_heli_smoke_" + h.tag);
   if (sm) { try { sm.Teleport({ position: v3(h.pos.x, h.pos.y, h.pos.z + 40) }); } catch (e) {} }
   h.smoking = false; setSmoke(h, true);
-  parkEnt(h.ent, 20 + h.n + h.team * 4); parkEnt(h.rotor, 30 + h.n); parkEnt(h.tail, 40 + h.n);
+  parkEnt(h.ent, 20 + h.n + (h.home || h.team) * 4); parkEnt(h.rotor, 30 + h.n + ((h.home || h.team) === CT ? 8 : 0)); parkEnt(h.tail, 40 + h.n + ((h.home || h.team) === CT ? 8 : 0));   // (S3: by its home side: a stolen one never lands on the other side's spot)
   for (const [q, pw] of victims) {
     let a = false; try { a = pw.IsAlive(); } catch (e) {}
     if (a) scriptKill(pw, killer, src);
@@ -1108,6 +1124,8 @@ function explodeHeli(h, quiet) {
     feed(otherTeam(h.team), nameOf(killerSlot) + " shot down a " + h.M.label, "good", false);
     feed(h.team, "We lost a " + h.M.label + " to " + nameOf(killerSlot), "bad", false);
   } else feed(h.team, "Our " + h.M.label + " crashed", "bad", false);
+  // (S3) a stolen airframe goes back to the side it was built for: its wreck burns out and it respawns on its own pad (32_steal.js)
+  if (h.stolen) unsteal(h);
 }
 function respawnHeli(h) {
   const H = CONFIG.HELI;
@@ -1115,7 +1133,7 @@ function respawnHeli(h) {
   h.msl = h.M.MSL ? h.M.MSL.COUNT | 0 : 0; h.mslAcc = 0; h.mslAt = 0; h.mslTgt = null; h.lockedAt = 0; h.mslInAt = 0; h.pgun = gunFresh();
   h.pos = v3(h.pad.pos.x, h.pad.pos.y, h.pad.pos.z); h.vel = v3(0, 0, 0); h.yaw = h.pad.yaw; h.pitch = 0; h.roll = 0; h.spin = 0;
   h.lastHitBy = -1; h.padT = 0; h.gun = gunFresh(); h.alt = 0; h.speed = 0;
-  h.guardUntil = TNOW + H.SPAWN_GUARD; h.idleT = 0; h.firstFlightAt = 0; h.overWater = false;
+  h.guardUntil = TNOW + H.SPAWN_GUARD; h.stealGuardUntil = TNOW + ((CONFIG.STEAL && CONFIG.STEAL.RESPAWN_GUARD) || 0); h.idleT = 0; h.firstFlightAt = 0; h.overWater = false;
   simReset(h);
   setSmoke(h, false);
   heliAudioOff(h); h.wantSpin = 0;               // (fix pass) a fresh airframe is silent: no shutdown whine on the pad after a round reset
@@ -1128,7 +1146,7 @@ function onOwnPad(h) { for (const q of h.pads || [h.pad.pos]) if (dist2(h.pos, q
 function hideWreck(h) {
   if (!h.wreckOut) return;
   h.wreckOut = false; stats.wrecksCleared++;
-  parkEnt(h.wreck, 50 + h.n + h.team * 4);
+  parkEnt(h.wreck, 50 + h.n + (h.home || h.team) * 4);
   setSmoke(h, false);
 }
 // an empty, ownerless helicopter standing in the field goes back to its pad as it is (the pad then repairs and re-arms it)

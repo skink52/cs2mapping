@@ -31,6 +31,14 @@ def log_wall(x0, x1, y, z0, z1, mat, seed, r=4.2, lod=0):
     return m
 
 
+BERM_THICK = 2.0     # overhaul 6 W1: the berm shell's thickness (MG.solidify). W1 fix pass (review W1-F3): 8 u (the first try) left an 8-u
+                     # hollow between the berm's two skins that the fitted hulls bridged: invisible wall 608 -> 3464 cc on bunker_large
+                     # (worst 6.6 -> 8.5 u), 88 -> 2360 cc on bunker_small. Measured in memory (fit + measure, out/ov6/w1f/berm_fit.py):
+                     # 3 u: 920 cc / 8.0 u large, 8 cc / 4.5 u small; 2 u: 544 cc / 7.5 u large, 40 cc / 4.5 u small, but on the small
+                     # bunker check_play 12 then found a hull 11.5 u off the drawn mesh (36 u of wall): 2 u large, 3 u small
+BERM_THICK_BY_KIND = {'large': 2.0, 'small': 3.0}
+
+
 def bunker_berm(L, W, H, seed):
     bp = geo.frame(seed=seed + 50)
     berm = MG.loft([(-L / 2 - 40, MG.rrect_section(W / 2 + 44, -6, H - 30, 2.4, n=16)), (-L / 2 + 10, MG.rrect_section(W / 2 + 30, -6, H - 8, 2.8, n=16)),
@@ -131,7 +139,7 @@ def bunker(lod=0, seed=61, kind='large', gun=False):
         m.add(MG.cyl((L / 2 - 22, 0, floor_z + 4.4), (L / 2 - 22, 0, SL0 + 2), 2.2, 'gunsteel', p, sides=8))
         m.add(MG.cyl((L / 2 - 22, 0, SL0 + 2), (L / 2 - 22, 0, SL0 + 6), 3.4, 'gunsteel', p, sides=8))
     # sand/earth berm around the outside up to the roof line
-    m.add(bunker_berm(L, W, H, seed))
+    m.add(MG.solidify(bunker_berm(L, W, H, seed), BERM_THICK_BY_KIND.get(kind, BERM_THICK)))   # overhaul 6 W1: the berm's cut ends showed its open inside (seen through)
     m.recompute_normals(angle=50)
     return m
 
@@ -169,7 +177,13 @@ def fdc_bunker(lod=0, seed=62):
     m.add(MG.cyl((-100, 30, h + 160), (-100, 30, h + 200), 0.6, 'gunsteel', p, sides=6))
     m.add(MG.cyl((-60, -30, h), (-60, -30, h + 110), 0.8, 'gunsteel', p, sides=6))
     SIGN = MG.text_img(['FDC', 'B BTRY 1/21 ARTY'], 256, 96, color=(0.92, 0.9, 0.85), fonts=MG.STENCIL, size=34)
-    m.add(geo.decal('fdc', (cx1 + 24, -62.2, 50), (1, 0, 0), (0, 0, 1), (64, 24)))
+    # overhaul 6 W1 fix pass (open faces, check_world 11: 3751 px at 1080p): the sign decal sat at y -62.2, inside the porch's -y sandbag
+    # wall, so from inside the porch its back showed through the bags. Now a painted board nailed to the CONEX's -y side, proud of the
+    # ribs, with the decal on its face (the board closes the decal's back)
+    m.add(MG.box(cx0 + 28, -w - 3.4, 33, cx0 + 96, -w - 1.6, 63, 'wood_dark', p, r=0.3))
+    for xx in (cx0 + 31, cx0 + 93):
+        for zz in (35.5, 60.5): m.add(MG.cyl((xx, -w - 3.4, zz), (xx, -w - 3.9, zz), 0.5, 'gunsteel', p, sides=5))   # nail heads
+    m.add(geo.decal('fdc', (cx0 + 30, -w - 3.4, 36), (1, 0, 0), (0, 0, 1), (64, 24), lift=0.8))     # overhaul 6 final fix: 0.06 u z-fought (check_world 15, 1,536 u2); 0.8 u (W4.3's 1-2 u rule, over check 15's 0.5)
     m.recompute_normals(angle=50)
     return m, dict(fdc=SIGN)
 
@@ -193,7 +207,7 @@ def psp_pad(lod=0, seed=63, size=600):
     vs = np.unique(m.F[fp].ravel())
     m.T[vs] = np.stack([(m.V[vs, 0] + size / 2) / PSP_S, (m.V[vs, 1] + size / 2) / PSP_S], 1)
     H = MG.text_img(['H'], 256, 256, color=(0.9, 0.88, 0.8), fonts=MG.SANS, size=230)
-    m.add(geo.decal('H', (-110, -130, 1.6), (1, 0, 0), (0, 1, 0), (220, 260)))
+    m.add(geo.decal('H', (-110, -130, 1.6), (1, 0, 0), (0, 1, 0), (220, 260), lift=1.0))     # overhaul 6 W4.3: 0.06 u over the planks z-fought (check_world 15); fix pass (review W4-R2): 0.5 sat on check 15's 0.5-u limit, 1.0 u (the plan's 1-2 u)
     m.recompute_normals(angle=50)
     return m, dict(H=H)
 
@@ -204,7 +218,7 @@ def windsock(lod=0, seed=63):
     m = geo.Mesh()
     m.add(MG.cyl((0, 0, 0), (0, 0, 130), 1.8, 'gunsteel', p, sides=6))
     m.add(MG.cyl((0, 0, 0), (0, 0, 6), 6.0, 'gunsteel', p, sides=8))
-    m.add(geo.tube([(0, 0, 128), (-30, -10, 124), (-60, -24, 118)], [7, 6, 4], sides=10, mat='canvas_or', part=p, caps=False))
+    m.add(MG.solidify(geo.tube([(0, 0, 128), (-30, -10, 124), (-60, -24, 118)], [7, 6, 4], sides=10, mat='canvas_or', part=p, caps=False), 0.6))   # W1: open sock, cloth both sides
     m.recompute_normals(angle=50)
     return m
 
@@ -291,7 +305,7 @@ def conex(lod=0, seed=66):
         for sy in (-1, 1): m.add(MG.box(xx, sy * W / 2, 3, xx + 3.5, sy * (W / 2 + 1.4), H - 3, 'od', p))
     for s in (-1, 1): m.add(MG.cyl((L / 2 + 1, s * 12, 10), (L / 2 + 1, s * 12, H - 10), 1.2, 'gunsteel', p, sides=6))   # door bars
     STEN = MG.text_img(['US ARMY', 'TRANSPORTATION CORPS'], 256, 64, color=(0.9, 0.9, 0.86), fonts=MG.STENCIL, size=22)
-    m.add(geo.decal('sten', (-30, -W / 2 - 1.6, 50), (1, 0, 0), (0, 0, 1), (60, 16)))
+    m.add(geo.decal('sten', (-30, -W / 2 - 1.6, 50), (1, 0, 0), (0, 0, 1), (60, 16), lift=0.8))     # overhaul 6 final fix: 0.26 u off the ribs z-fought
     m.recompute_normals(angle=50)
     return m, dict(sten=STEN)
 
@@ -405,7 +419,7 @@ def water_trailer(lod=0, seed=71):
     m.add(MG.cyl((0, 0, 86), (0, 0, 92), 8, 'od', p, sides=12))
     m.add(MG.cyl((110, 0, 0), (110, 0, 16), 1.6, 'gunsteel', p, sides=6))              # jack leg
     WB = MG.text_img(['POTABLE WATER'], 256, 48, color=(0.9, 0.9, 0.86), fonts=MG.STENCIL, size=30)
-    m.add(geo.decal('wb', (-40, -32.2, 48), (1, 0, 0), (0, 0, 1), (80, 14)))
+    m.add(geo.decal('wb', (-40, -32.2, 48), (1, 0, 0), (0, 0, 1), (80, 14), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     m.recompute_normals(angle=50)
     return m, dict(wb=WB)
 
@@ -459,7 +473,7 @@ def ammo_crate(lod=0, seed=75, mat='od'):
     m.add(geo.plank(L, W, H, mat='wood', seed=seed, r=0.6, div=(3, 1, 1), t=(0, 0, H / 2)))
     for s in (-1, 1): m.add(MG.cyl((s * (L / 2 + 0.5), -4, H * 0.6), (s * (L / 2 + 0.5), 4, H * 0.6), 0.8, 'rope', p, sides=6))
     ST = MG.text_img(['840 CTGS 5.56MM', 'BALL M193  LOT LC'], 256, 64, color=(0.1, 0.1, 0.1), fonts=MG.STENCIL, size=20)
-    m.add(geo.decal('st', (-14, -W / 2 - 0.2, 3), (1, 0, 0), (0, 0, 1), (28, 8)))
+    m.add(geo.decal('st', (-14, -W / 2 - 0.2, 3), (1, 0, 0), (0, 0, 1), (28, 8), lift=0.8))     # overhaul 6 final fix: 0.26 u z-fought (49 crates placed)
     return m, dict(st=ST)
 
 
@@ -519,7 +533,7 @@ def arms_rack(lod=0, seed=79, side='ct'):
     SIGN = MG.text_img(['ARMS' if side == 'ct' else 'VU KHI', 'E: RIFLE  MG  AT'], 256, 72, color=(0.92, 0.9, 0.85), fonts=MG.STENCIL, size=26)
     # sign board nailed to the front top rail (was a horizontal slab floating above the frame)
     m.add(geo.plank(40, 14, 2, mat='wood', seed=seed + 40, R=geo.rot('x', 90), t=(0, -15, 53)))
-    m.add(geo.decal('sign', (-19, -16.1, 46.5), (1, 0, 0), (0, 0, 1), (38, 13)))
+    m.add(geo.decal('sign', (-19, -16.1, 46.5), (1, 0, 0), (0, 0, 1), (38, 13), lift=0.8))     # overhaul 6 final fix (decal cards 0.8 u off)
     m.recompute_normals(angle=50)
     return m, dict(imgs, sign=SIGN)      # child decal images (the ammo crate's stencil) merged in
 
@@ -530,7 +544,13 @@ def sign_post(lines, w=64, h=24, lod=0, seed=80, color=(0.92, 0.9, 0.85), bg='od
     m.add(MG.cyl((0, 0, 0), (0, 0, height), 2.0, 'wood', p, sides=6))
     m.add(MG.box(-w / 2, -1.5, height - h, w / 2, 1.5, height, bg, p, r=0.4))
     img = MG.text_img(lines, 512, int(512 * h / w), color=color, fonts=fonts)
-    m.add(geo.decal('txt', (-w / 2 + 1, -1.7, height - h + 1), (1, 0, 0), (0, 0, 1), (w - 2, h - 2)))
+    m.add(geo.decal('txt', (-w / 2 + 1, -1.7, height - h + 1), (1, 0, 0), (0, 0, 1), (w - 2, h - 2), lift=0.8))     # overhaul 6 final fix: 0.26 u z-fought (mines / claymore / lz / fsb signs)
+    # (final fix) a 1-u frame round the board's face, 1.5 u proud: the lifted card left a 1-u gap over the board's top edge, and from
+    # above and behind the sign the card's back showed through it (check_world 11, claymore signs, once the check read our models the
+    # right way round)
+    for (x0, z0, x1, z1) in ((-w / 2, height - 1, w / 2, height), (-w / 2, height - h, w / 2, height - h + 1),
+                             (-w / 2, height - h + 1, -w / 2 + 1, height - 1), (w / 2 - 1, height - h + 1, w / 2, height - 1)):
+        m.add(MG.box(x0, -3.0, z0, x1, -1.4, z1, bg, p, r=0.2))
     m.recompute_normals(angle=50)
     return m, dict(txt=img)
 
@@ -550,8 +570,8 @@ def fsb_sign(lod=0, seed=83):
     for s in (-1, 1): m.add(MG.cyl((0, s * 80, 0), (0, s * 80, 130), 4.0, 'wood_dark', p, sides=8))
     m.add(MG.box(-3, -84, 60, 3, 84, 124, 'paint_white', p, r=0.5))
     img = MG.text_img(['FSB MONSOON', 'B BTRY 1/21 ARTY', 'WELCOME TO THE VALLEY'], 1024, 384, color=(0.1, 0.1, 0.1), fonts=MG.STENCIL)
-    m.add(geo.decal('txt', (-3.2, 82, 62), (0, -1, 0), (0, 0, 1), (164, 60)))
-    m.add(geo.decal('txt', (3.2, -82, 62), (0, 1, 0), (0, 0, 1), (164, 60)))
+    m.add(geo.decal('txt', (-3.6, 82, 62), (0, -1, 0), (0, 0, 1), (164, 60)))
+    m.add(geo.decal('txt', (3.6, -82, 62), (0, 1, 0), (0, 0, 1), (164, 60)))     # overhaul 6 W4.3: 0.66 u off the board (was 0.26: z-fight)
     m.recompute_normals(angle=50)
     return m, dict(txt=img)
 

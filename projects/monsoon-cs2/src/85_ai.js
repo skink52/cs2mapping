@@ -19,7 +19,7 @@ function aiRelease(q, redeploy) {
   let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {}
   if (redeploy && alive && q.deployed) deploy(q, pawn);
 }
-// (fix pass 3) AI.HELI_GUNNER false (the Apache) holds only while the AI flies it or nobody does: a human pilot gets a bot gunner as before
+// (fix pass 3) AI.HELI_GUNNER false (the AH-64, and the Mi-8TV since the integration pass) holds only while the AI flies it or nobody does: a human pilot gets a bot gunner as before
 function soloAI(h) {
   if (aiK(h, "HELI_GUNNER") !== false) return false;
   // (overhaul 4: a human PILOT flies an airframe he does not own: the man in the pilot seat counts, then the owner)
@@ -84,7 +84,7 @@ function tickDirector() {
       const nearPad = (x) => { if (!x.deployed) return true; const pw = pawnOf(x.slot); let o; try { o = pw && pw.GetAbsOrigin(); } catch (e) {} return !o || helis[team].some((h) => h.pad && dist2(o, h.pad.pos) < (A.PILOT_PAD_RADIUS || 1500)); };
       const idlePilots = [...players.values()].filter((x) => x.team === team && !x.bot && !x.afk && isPilot(x) && !(x.heli && x.seat === 0) && !ownHeli(x) && !x.heli && nearPad(x)).length;   // (one that already holds an airframe has his)
       while (have.pilot < pilotsWanted && total < cap) {
-        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.seats[0].slot < 0);     // (not one a PILOT already sits in)
+        const list = helis[team].filter((h) => h.ent && !h.stolen && h.owner < 0 && h.yieldTo < 0 && h.seats[0].slot < 0);     // (not one a PILOT already sits in; S3: never a stolen one, the AI flies its own side's)
         if (list.length <= idlePilots) break;
         // (overhaul 2 integration: one airframe a side; a pilot is never handed a dead one to wait 60 s for: the director comes back
         // when it is on its pad again)
@@ -117,7 +117,7 @@ function tickDirector() {
       // airframe or an emplaced gun (never from one in the air): bot gunners stayed bound to the airframe they took first, so a human
       // PILOT whose gunner died flew alone (mock review2 "AI gunner in an abandoned helicopter")
       for (const h of helis[team]) {
-        if (!h.ent || h.state !== "parked" || h.engineOut || soloAI(h) || dist2(h.pos, h.pad.pos) > CONFIG.HELI.PAD_RADIUS) continue;   // on its own pad only
+        if (!h.ent || h.stolen || h.state !== "parked" || h.engineOut || soloAI(h) || dist2(h.pos, h.pad.pos) > CONFIG.HELI.PAD_RADIUS) continue;   // on its own pad only (S5: not a stolen one)
         const s0 = h.seats[0].slot >= 0 ? players.get(h.seats[0].slot) : null, ow = h.owner >= 0 ? players.get(h.owner) : null;
         if (!((s0 && !s0.bot) || (ow && !ow.bot))) continue;
         if (h.M.PILOT_GUN === "chin") continue;          // (fix pass: a gunner takes the Apache's chin gun from a human pilot flying solo on purpose)
@@ -137,7 +137,7 @@ function tickDirector() {
         const own = ownHeli(q);
         if (own && own.state !== "dead" && own.state !== "crashing") continue;
         if (q.heli) continue;                                  // still aboard the one going down
-        const list = helis[team].filter((h) => h.ent && h.owner < 0 && h.yieldTo < 0 && h.state === "parked" && !h.engineOut && h.seats[0].slot < 0 && dist2(h.pos, h.pad.pos) < CONFIG.HELI.PAD_RADIUS);
+        const list = helis[team].filter((h) => h.ent && !h.stolen && h.owner < 0 && h.yieldTo < 0 && h.state === "parked" && !h.engineOut && h.seats[0].slot < 0 && dist2(h.pos, h.pad.pos) < CONFIG.HELI.PAD_RADIUS);
         const h = list.find((x) => x.M.ROCKETS > 0) || list[0];
         // (overhaul 2 integration: no other airframe on the side, one a side: he fights on foot until his is back, and the director
         // gives it to a pilot again then, instead of a bot standing on the pad through the whole respawn)
@@ -415,7 +415,24 @@ function aiWaypoint(h, ai) {
   }
   if (!best) return;
   ai.wp = best.id;
-  ai.goal = v3(best.pos.x + (Math.random() - 0.5) * 700, best.pos.y + (Math.random() - 0.5) * 700, best.pos.z);
+  // (integration round 2) PATROL_OFF (per airframe, 04_cfg_heli2.js): patrol that far short of the flag on the line home to its own pad,
+  // a stand-off over the fight instead of over it (0 = over the flag, as before)
+  const off = aiK(h, "PATROL_OFF") || 0, hx = h.pad.pos.x - best.pos.x, hy = h.pad.pos.y - best.pos.y, hd = Math.hypot(hx, hy) || 1, o = Math.min(off, hd * 0.8);
+  ai.goal = v3(best.pos.x + hx / hd * o + (Math.random() - 0.5) * 700, best.pos.y + hy / hd * o + (Math.random() - 0.5) * 700, best.pos.z);
+  ai.look = v3(best.pos.x, best.pos.y, best.pos.z); ai.flagPos = ai.look; ai.loiterUntil = 0;
+}
+// (integration round 2) what a loitering AI gunship points its nose at: the nearest enemy on foot near a flag inside the AI gun range
+// (a fixed nose gun is aimed by turning the airframe), else the flag it came for
+function aiLoiterLook(h, ai) {
+  let best = null, bd = CONFIG.AI.GUN_RANGE;
+  for (const r of roster) {
+    if (!r.alive || r.team === h.team || r.team < 2 || r.seated || !r.p.deployed) continue;
+    const d = dist2(r.pos, h.pos); if (d >= bd) continue;
+    let near = false;
+    for (const f of flags) if (dist2(f.pos, r.pos) < CONFIG.AI.CLUSTER_FLAG) { near = true; break; }
+    if (near) { bd = d; best = r; }
+  }
+  ai.look = best ? v3(best.pos.x, best.pos.y, best.pos.z) : ai.flagPos || ai.look;
 }
 function aiStrafeTarget(h) {
   const A = CONFIG.AI, B = CONFIG.HELI.BARRAGE;
@@ -466,7 +483,7 @@ function aiPilotThink(h, ai) {
   }
   if (ai.state === "takeoff") {
     ai.goal = v3(h.pos.x, h.pos.y, h.pos.z); ai.land = false;
-    if (!h.landed && h.alt > A.CRUISE * 0.5) { ai.state = hurtNow && padD > H.PAD_RADIUS ? "rtb" : "patrol"; aiWaypoint(h, ai); }
+    if (!h.landed && h.alt > aiK(h, "CRUISE") * 0.5) { ai.state = hurtNow && padD > H.PAD_RADIUS ? "rtb" : "patrol"; aiWaypoint(h, ai); }
     return;
   }
   if (ai.state === "patrol") {
@@ -475,7 +492,14 @@ function aiPilotThink(h, ai) {
       const t = aiStrafeTarget(h);
       if (t) { ai.state = "attack"; ai.target = t; ai.reactAt = TNOW + A.REACT; ai.rocketsAt = h.rockets; ai.brgAt = h.brg || 0; ai.attackAt = TNOW; return; }
     }
-    if (dist2(h.pos, ai.goal) < A.ARRIVE) aiWaypoint(h, ai);
+    // (integration round 2) LOITER (per airframe): at its patrol point it holds there that many seconds, the nose on the flag (its
+    // fixed forward guns on the fight), before the next flag (0 = straight on, as before)
+    if (dist2(h.pos, ai.goal) < A.ARRIVE) {
+      const lo = aiK(h, "LOITER") || 0;
+      if (lo > 0 && !ai.loiterUntil) ai.loiterUntil = TNOW + lo;
+      if (!(ai.loiterUntil > TNOW)) aiWaypoint(h, ai);
+      else if (aiK(h, "LOITER_AIM")) aiLoiterLook(h, ai);
+    }
     return;
   }
   if (ai.state === "attack") {
@@ -485,7 +509,7 @@ function aiPilotThink(h, ai) {
     // (overhaul 4) single rockets: the run ends after STRAFE_ROCKETS of them, or once a loaded barrage is all gone
     const brgRun = (ai.brgAt || 0) > 0, fired = brgRun ? ai.brgAt - (h.brg || 0) : ai.rocketsAt - h.rockets;
     const done = brgRun ? !(h.brg > 0) : fired >= (A.STRAFE_ROCKETS || 2 * (A.STRAFE_PAIRS || 1));
-    if (hurtNow || ai.release || !ai.target || !r || !r.alive || done || d < A.STRAFE_FIRE_MIN * 0.8 || TNOW - ai.attackAt > 25) {
+    if (hurtNow || ai.release || !ai.target || !r || !r.alive || done || d < aiK(h, "STRAFE_FIRE_MIN") * 0.8 || TNOW - ai.attackAt > 25) {
       ai.state = hurtNow || ai.release ? "rtb" : "patrol"; ai.target = null; ai.nextStrafe = TNOW + A.STRAFE_COOLDOWN; aiWaypoint(h, ai);
       if (fired > 0) stats.aiStrafes++;
       return;
@@ -520,15 +544,17 @@ function tickAIPilot(h, dt) {
   const attack = ai.state === "attack" && !!ai.target;
   // speed toward the goal, slowing in; an attack run holds off at firing distance
   let sp = Math.min(H.V_FWD * A.CRUISE_SPEED, d * 0.6);
-  if (attack) sp = d > A.STRAFE_FIRE_MAX * 0.8 ? H.V_FWD * A.CRUISE_SPEED : H.V_FWD * 0.25;
+  if (attack) sp = d > aiK(h, "STRAFE_FIRE_MAX") * 0.8 ? H.V_FWD * A.CRUISE_SPEED : H.V_FWD * 0.25;
   const vx = dx / d * sp, vy = dy / d * sp, cy = Math.cos(h.yaw * D2R), sy = Math.sin(h.yaw * D2R);
   inp.fwd = clampN((vx * cy + vy * sy) / H.V_FWD, -1, 1);
   inp.side = clampN((vx * sy - vy * cy) / H.V_SIDE, -1, 1);
   if (d > 250) inp.yaw = Math.atan2(dy, dx) * R2D; else if (ai.land || ai.state === "rtb") inp.yaw = h.pad.yaw;
+  if (ai.state === "patrol" && ai.loiterUntil > TNOW && ai.look) inp.yaw = Math.atan2(ai.look.y - h.pos.y, ai.look.x - h.pos.x) * R2D;
   // height: over the ground guessed ahead (and the real ground below), down the last metres over the pad
   const la = A.LOOKAHEAD;
-  let floor = Math.max(h.gz, approxGround(h.pos.x, h.pos.y), approxGround(h.pos.x + h.vel.x * la * 0.5, h.pos.y + h.vel.y * la * 0.5), approxGround(h.pos.x + h.vel.x * la, h.pos.y + h.vel.y * la));
-  let wantZ = floor + (attack ? A.STRAFE_ALT : A.CRUISE);
+  const rm = Math.max(260, (h.M.ROTOR_R || 0) + 80);        // (overhaul 6 outcrop balance) a rock's top counts out to the rotor tips
+  let floor = Math.max(h.gz, approxGround(h.pos.x, h.pos.y, rm), approxGround(h.pos.x + h.vel.x * la * 0.5, h.pos.y + h.vel.y * la * 0.5, rm), approxGround(h.pos.x + h.vel.x * la, h.pos.y + h.vel.y * la, rm));
+  let wantZ = floor + (attack ? aiK(h, "STRAFE_ALT") : aiK(h, "CRUISE"));
   if (ai.state === "rtb" && d < 500) wantZ = Math.max(h.gz, h.pad.pos.z) + 200;
   if (ai.land) inp.coll = d < 110 && h.speed < 110 ? -0.6 : clampN((h.pad.pos.z + 160 - h.pos.z) / 150, -0.6, 0.6);
   else inp.coll = clampN((wantZ - h.pos.z) / 150, -0.7, 1);
@@ -543,14 +569,15 @@ function tickAIPilot(h, dt) {
   if (attack) {
     const t = ai.target.pos;
     inp.yaw = Math.atan2(t.y - h.pos.y, t.x - h.pos.x) * R2D;
-    if (TNOW >= ai.reactAt && d < A.STRAFE_FIRE_MAX && d > A.STRAFE_FIRE_MIN && Math.abs(wrap180(inp.yaw - h.yaw)) < A.AIM_YAW && !h.landed) {
+    if (TNOW >= ai.reactAt && d < aiK(h, "STRAFE_FIRE_MAX") && d > aiK(h, "STRAFE_FIRE_MIN") && Math.abs(wrap180(inp.yaw - h.yaw)) < A.AIM_YAW && !h.landed) {
       inp.fire = true;
       inp.aim = vnorm(vsub(v3(t.x, t.y, t.z + 30), heliCentre(h)));
     }
   }
   // (fix pass 2) PILOT_GUN (per airframe, 04_cfg_heli2.js: the Apache): the AI pilot fires his own gun (pilotGun: the Apache's chin gun
   // while its gunner seat is empty) at what an AI gunner would pick inside its arc, with the AI gunner's reaction, bursts and spread.
-  // Not for the Mi-8TV's 7-degree A-12.7 nose gun (it would make the AI Mi-8TV the stronger again: bots-only T 65 -> 79 %, SCRIPT.md)
+  // The Mi-8TV's 7-degree A-12.7 nose gun was left out in fix pass 2 (bots-only T 65 -> 79 % then); S5 round 2 turned it on
+  // (04_cfg_heli2.js hip_gun.AI.PILOT_GUN: the bots set had come to lean CT, 45 % -> 50 % with it)
   if (aiK(h, "PILOT_GUN") && !h.landed) {
     const pg = pilotGun(h);
     if (pg) {

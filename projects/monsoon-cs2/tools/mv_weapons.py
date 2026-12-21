@@ -15,9 +15,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = 'C:/source2/projects/trenchwarfare/weapons.vdata'
 
 # class -> (era name, side, {key: vdata value text}); the remodel's model path goes in 'model' (used only when it exists)
+# Overhaul 6 integration (S2-A1, 20 Dec 2026): the S2 loadout classes are STOCK here, so the vdata gives what the script names and the
+# sims assume: weapon_galilar (T starter Galil AR, was the semi-auto 10-round SKS), weapon_ssg08 (starter SSG 08, was the 110-damage
+# Mosin PU that one-shot a body like the AWP unlock), weapon_m4a1 (the M4A4 unlock, was the 20-round M16A1: a smaller magazine than the
+# FAMAS it upgrades) and weapon_m4a1_silencer (the M4A1-S pick, was the 31-damage XM177E2) are not edited (docs/WEAPONS.md "Stats").
+# weapon_ak47 keeps only its era spare-magazine count (4, the M4A4's stock 4). STOCK lists them so --check proves no edit reaches them.
+STOCK = ('weapon_galilar', 'weapon_famas', 'weapon_ssg08', 'weapon_m4a1', 'weapon_m4a1_silencer', 'weapon_awp')
 W = {
-    'weapon_m4a1': ('M16A1', 'US rifleman', {
-        'm_iMaxClip1': '20', 'm_nPrimaryReserveAmmoMax': '6', 'm_flCycleTime': '0.08', 'm_flRecoilMagnitude': '[ 21.0, 21.0 ]'}),
     'weapon_ak47': ('AK-47 / Type 56', 'NVA rifleman', {
         'm_nPrimaryReserveAmmoMax': '4'}),
     'weapon_m249': ('M60', 'US machine gunner', {
@@ -31,9 +35,6 @@ W = {
         'm_flMaxSpeed': '[ 220.0, 160.0 ]', 'm_flInaccuracyStand': '[ 0.008, 0.004 ]', 'm_flInaccuracyCrouch': '[ 0.006, 0.003 ]',
         'm_flRecoilMagnitude': '[ 32.0, 32.0 ]',
         'model': 'models/weapons/mv/m14/m14.vmdl'}),
-    'weapon_galilar': ('SKS', 'NVA marksman', {
-        'm_nDamage': '46', 'm_iMaxClip1': '10', 'm_nPrimaryReserveAmmoMax': '5', 'm_bIsFullAuto': 'false', 'm_flCycleTime': '0.14',
-        'm_nZoomLevels': '1', 'm_nZoomFOV1': '60', 'm_flInaccuracyStand': '[ 0.007, 0.007 ]', 'm_flRecoilMagnitude': '[ 26.0, 26.0 ]'}),
     'weapon_hkp2000': ('M1911A1', 'US pistol', {
         'm_nDamage': '40', 'm_iMaxClip1': '7', 'm_nPrimaryReserveAmmoMax': '5', 'm_flCycleTime': '0.2', 'm_flRangeModifier': '0.85',
         'm_flArmorRatio': '0.95', 'm_flRecoilMagnitude': '[ 30.0, 30.0 ]',
@@ -43,8 +44,6 @@ W = {
         'm_flArmorRatio': '1.2', 'm_flPenetration': '1.5'}),
     'weapon_nova': ('Ithaca 37', 'upgrade (both sides)', {
         'm_nDamage': '24', 'm_iMaxClip1': '5', 'm_nPrimaryReserveAmmoMax': '25', 'm_flCycleTime': '0.75'}),
-    'weapon_m4a1_silencer': ('XM177E2', 'US upgrade', {
-        'm_nDamage': '31', 'm_iMaxClip1': '20', 'm_nPrimaryReserveAmmoMax': '6', 'm_flCycleTime': '0.075', 'm_flMaxSpeed': '[ 230.0, 230.0 ]'}),
     'weapon_mac10': ('K-50M', 'NVA upgrade', {
         'm_nDamage': '30', 'm_iMaxClip1': '35', 'm_nPrimaryReserveAmmoMax': '4', 'm_flCycleTime': '0.067', 'm_flRange': '4000.0',
         'm_flRangeModifier': '0.82', 'm_flArmorRatio': '1.25', 'm_flMaxSpeed': '[ 235.0, 235.0 ]'}),
@@ -52,9 +51,6 @@ W = {
         'm_nDamage': '85', 'm_iMaxClip1': '20', 'm_nPrimaryReserveAmmoMax': '3', 'm_bIsFullAuto': 'false', 'm_flCycleTime': '0.35',
         'm_flArmorRatio': '1.8', 'm_nZoomFOV1': '30', 'm_nZoomFOV2': '12', 'm_flRecoilMagnitude': '[ 34.0, 30.0 ]',
         'model': 'models/weapons/mv/m21/m21.vmdl'}),
-    'weapon_ssg08': ('Mosin-Nagant M91/30 PU', 'NVA upgrade', {
-        'm_nDamage': '110', 'm_iMaxClip1': '5', 'm_nPrimaryReserveAmmoMax': '4', 'm_flCycleTime': '1.5', 'm_flArmorRatio': '1.9',
-        'm_nZoomFOV1': '35', 'm_nZoomFOV2': '15', 'm_flMaxSpeed': '[ 220.0, 110.0 ]'}),
 }
 
 
@@ -95,6 +91,11 @@ def main(argv):
     text = open(base, encoding='utf-8').read()
     if not text.startswith('<!-- kv3'): raise SystemExit('mv_weapons: %s is not a kv3 text vdata' % base)
     out, rows, bad = apply(text, addon)
+    for cls in STOCK:  # the S2 loadout classes must come out byte-identical to the base entry
+        if cls in W: bad.append('%s: an S2 loadout class is edited (keep it stock)' % cls); continue
+        a, b = block(text, cls); a2, b2 = block(out, cls)
+        if text[a:b] != out[a2:b2]: bad.append('%s: entry differs from the stock base' % cls)
+        else: print('%-22s %-24s stock (S2 loadout)' % (cls, '-'))
     for r in rows:
         print('%-22s %-24s %-22s %s' % (r['cls'], r['name'], r['side'], ', '.join('%s %s' % (k.replace('m_', ''), v) for k, v in r['edits'].items())))
     for b in bad: print('PROBLEM:', b)

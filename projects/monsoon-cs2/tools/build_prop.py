@@ -1,6 +1,6 @@
 """Bakes and writes one prop: LOD meshes (same chart layout), atlas textures, vmat, vmdl, physics hulls, preview.
 Spec 'hulls': a list of point sets (one convex hull each), or 'fit' / {'tol': u, 'max': n, 'ground': z} for hulls fitted to LOD0
-(tools/hull_fit.py; ground: the plane under which nothing is fitted, default the origin or the model's lowest point).
+(needs hull_fit.py on the path: mg_monsoon's tools/hull_fit.py, not in create/ yet; ground: the plane under which nothing is fitted, default the origin or the model's lowest point).
 Settings (toolkit.json next to this file, see modelio.CONF; env vars otherwise): out_env (env var naming the output dir, default
 CS2_ADDON_OUT), model_prefix ($CS2_MODEL_PREFIX, default props), preview_dir ($CS2_PREVIEW_DIR), stock_preview_dir
 ($STOCK_PREVIEW_DIR), tag (prefixed to the vmat comment), texel_density ({"px_per_unit", "min", "max"}: every opaque atlas is

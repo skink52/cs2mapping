@@ -49,7 +49,7 @@ CONFIG.HELI_MODELS.hip_gun.GUN.snd = "door";
 // (MSL LOCK on the target's helmet sight); a locked missile homes on the helicopter
 // (keys: the overhaul 4 note below; overhaul 2's command-guided shot is gone). A homing missile that loses sight of its target for LOS_LOSE s flies on straight.
 // Numbers: SPEED u/s after a LAUNCH kick and ACCEL; it leaves the rail at most RAIL deg off the nose; TURN deg/s (superseded by LAT below); CONE / AI_CONE deg; RANGE / MIN u; PROX u proximity fuze on
-// the target helicopter; LEAD = share of the target's travel led; HELI = direct damage to a helicopter (Apache 100 hp, Mi-8TV 160: two /
+// the target helicopter; LEAD = share of the target's travel led; HELI = direct damage to a helicopter (Apache 120 hp since S5 round 3, Mi-8TV 160: two /
 // three hits), BLAST / DAMAGE = the warhead on the ground (infantry, GUN_DISABLE: guns); INTERVAL s between launches; REARM_TIME s for a
 // full load on a pad; AI pilots fire only locked missiles at helicopters, after LOCK_TIME x AI_LOCK s.
 CONFIG.HELI.MSL = { SPEED: 2200, LAUNCH: 700, ACCEL: 2600, TURN: 30, RAIL: 10, CONE: 8, AI_CONE: 6, RANGE: 6500, MIN: 350,
@@ -76,10 +76,48 @@ CONFIG.HELI_MODELS.hip_gun.PILOT_GUN = Object.assign({}, CONFIG.HELI_MODELS.hip.
 
 // ---- the AI Apache (fix pass 2, docs/SCRIPT.md "Fix pass 2 balance"): a bot pilot flies it alone and fires the chin gun himself (the
 // gunner seat stays free, the side's AI gunner slot with it), so the 100 hp airframe costs CT one bot off the ground, not two. Bots-only
-// T win rate 65 % -> 56-61 % on 2 x 80 seeds (the AI Mi-8TV keeps its door gunner: it earns its crew back). HELI_MODELS[kind].AI holds
-// per-airframe CONFIG.AI keys for the AI pilot (85_ai aiK): HELI_GUNNER, PILOT_GUN, RTB_HP. HELI_GUNNER false applies only while a bot
+// T win rate 65 % -> 56-61 % on 2 x 80 seeds (the AI Mi-8TV kept its door gunner then; alone too since the integration pass, below). HELI_MODELS[kind].AI holds
+// per-airframe CONFIG.AI keys for the AI pilot (85_ai aiK): HELI_GUNNER, PILOT_GUN, RTB_HP (and since integration round 2 CRUISE, STRAFE_ALT, STRAFE_FIRE_MIN, STRAFE_FIRE_MAX, PATROL_OFF, LOITER, LOITER_AIM; 85_ai). HELI_GUNNER false applies only while a bot
 // flies it or nobody does (85_ai soloAI, fix pass 3): a human Apache pilot gets a bot gunner when AI roles are on, as before mv-1.0.
-CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true };
+// (S5 round 3) RTB_HP 60: half the AH-64's 120 hp (HELI_MODELS.apache.HEALTH 100 -> 120), where CONFIG.AI.RTB_HP 50 had put it at 100. Left
+// at 50 the tougher AI AH-64 stayed out to 42 % and the bots set went to T 44 % (-32 +- 13); at 60: 51 % (-13 +- 13).
+CONFIG.HELI_MODELS.apache.AI = { HELI_GUNNER: false, PILOT_GUN: true, RTB_HP: 60 };
+// (S5 balance pass) the AI Mi-8s go home hurt nearer the AH-64's share of its health: CONFIG.AI.RTB_HP 50 is half the 100 hp AH-64 but
+// under a third of the 160 / 170 hp Mi-8s, so the AI Mi-8TV stayed out until it was nearly gone (bots set, AH-64 M230 at 36: T airframe
+// life median 59 s, under the 60-180 s target). Half (80 / 85) was measured too far the other way (bots 4 x 40: T 44 %, life 86 s):
+// 65 / 70 = about 40 %, docs/SCRIPT.md "S5 balance pass".
+CONFIG.HELI_MODELS.hip_gun.AI = Object.assign({}, CONFIG.HELI_MODELS.hip_gun.AI, { RTB_HP: 65 });
+CONFIG.HELI_MODELS.hip.AI = Object.assign({}, CONFIG.HELI_MODELS.hip.AI, { RTB_HP: 70 });
+// (S5 balance pass, round 2) the AI Mi-8TV pilot fires the A-12.7 nose gun the airframe has had since overhaul 2 ("missiles AND guns for
+// both"; a human pilot has it on MOUSE2), as the AI AH-64 pilot fires his chin gun. It was held back in fix pass 2, when the bots set
+// leaned T (65 -> 79 % with it). Since then the AI AH-64 flies alone with its chin gun, the M230 does 36, the rifle model hits by hull
+// size and the AI Mi-8s go home at 65 / 70, and the bots set leaned CT: 8 seed sets x 40, T 45 % (-29 +- 9 tickets). With the nose
+// gun: T 50 % (+0 +- 9), every set in 45-58 %, airframe life T 84 / CT 84 s, lost 3.3 / 3.2 a round (out/ov6/bal/fix_r2/steps.md).
+CONFIG.HELI_MODELS.hip_gun.AI.PILOT_GUN = true;
+// (overhaul 6 integration, balance) the AI Mi-8TV flies alone too, as the AI AH-64 has since fix pass 2: one doctrine for both AI
+// gunships (a bot pilot, his own gun, the side's AI gunner slot left for an emplaced gun). The door gunner was kept in fix pass 2, when
+// the bots set leaned T and B sat nearer the T deploy; with B centred (world integration) and B's per-side time gone the bots set leaned
+// CT: sim_balance 80 x 32 on seed sets 101 / 2001 / 4001 / 6001, T 37 % (-52 +- 8 tickets) -> 49 % (-12 +- 8). A human pilot still gets
+// a bot gunner (soloAI). The mixed set has no AI pilots and is not touched. out/ov6/integ/bal/steps.md
+CONFIG.HELI_MODELS.hip_gun.AI.HELI_GUNNER = false;
+// (overhaul 6 integration, balance round 2, 21 Dec) the two AI gunships fought one way, over the flags, and the Mi-8TV lost twice the
+// airframes the AH-64 did (bots set 3.37 / 1.68 a round; target within 25 %): its hull is 1.56x the AH-64's to every rifle and MG in
+// reach, its guns are fixed forward (the A-12.7 in a 7-degree cone, the UB-16 pods), and it was lost 5-6 s after turning for home, still
+// over the fight. The AI Mi-8TV now fights as a stand-off gunship: it patrols PATROL_OFF 1300 u short of its flag on the line home and
+// holds there LOITER 15 s with the nose on the nearest enemy at a flag (LOITER_AIM: the fixed gun is aimed by turning the airframe),
+// its rocket runs break off at STRAFE_FIRE_MIN 1200 (x 0.8) instead of 650 (the human driver's stand-off pass since S5), and as it is
+// out of most of the fire it stays out to RTB_HP 45 (28 %). The AI AH-64 (now 125 hp, 00_config.js) goes home at 50 (40 %): it has the
+// small hull and the turreted chin gun and keeps the over-the-flag patrol. Bots set (sim_balance 80 x 32, seed sets 101 / 2001 / 4001
+// / 6001): T 49 % (-12 +- 8) -> 51 % (-6 +- 9; 41 / 49 / 55 / 58 %), airframes lost 3.37 / 1.68 -> 2.50 / 2.08 (20 %), life medians T
+// 78 -> 88 / CT 133 -> 113 s. Tried (out/ov6/integ/bal2/steps.md): the stand-off alone (T 41 %), both gunships standing off (the AH-64
+// grew safer still, ratio 1.7-2.0), the loiter without the nose on a target (T 43 %).
+Object.assign(CONFIG.HELI_MODELS.hip_gun.AI, { PATROL_OFF: 1300, LOITER: 15, LOITER_AIM: true, RTB_HP: 45, STRAFE_FIRE_MIN: 1200 });
+CONFIG.HELI_MODELS.apache.AI.RTB_HP = 50;
+// (overhaul 6 outcrop balance, 21 Dec) the AI Mi-8TV goes home at 55 (34 %), was 45: once the AI pilots' rock margin covered the rotor
+// (85_ai / approxGround rm: the AI AH-64 had been striking the CT-hill outcrops with its rotor, crash damage 2,244 -> 276 over the four
+// seed sets) the bots set leaned T: 55 % (59 / 61 / 46 / 55), airframes lost T : CT 776 : 623 (T +25 %). At 55: 50 % (60 / 51 / 44 /
+// 46), 704 : 623 (T +13 %), life medians T 98 / CT 134 s (out/ov6/outcrop_bal/steps.md). AI only: a human pilot flies as he likes.
+CONFIG.HELI_MODELS.hip_gun.AI.RTB_HP = 55;
 
 // ---- overhaul 4 (docs/OVERHAUL_4.md 5-8; heli weapons track). Rockets: CONFIG.HELI.ROCKET (00_config.js, R3 numbers).
 // The killstreak barrage: KILLS kills made by the airframe (its guns, rockets or missiles; the gunner's kills count for the pilot) while

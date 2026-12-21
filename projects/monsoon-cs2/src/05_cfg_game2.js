@@ -22,7 +22,11 @@ CONFIG.KITS.pilot = { label: "PILOT", weapon: CONFIG.PILOT_PISTOL, name: CONFIG.
 
 // ---- skins (CONFIG.SKINS: 06_cfg_skins.js). Which list a class wears (AT and the artillery crews have no list of their own in the
 // contract: they wear RIFLEMAN unless the skins file adds AT / ARTILLERY). PILOT: role "air", or sitting in a pilot seat.
-CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", assault: "ASSAULT", support: "SUPPORT", sniper: "SNIPER", rto: "RTO", at: "AT", pilot: "PILOT" };
+CONFIG.SKIN_KEY = { rifleman: "RIFLEMAN", support: "SUPPORT", sniper: "SNIPER", pilot: "PILOT" };
+// (overhaul 6, S3) ASSAULT, RTO and AT merged into INFANTRY: their uniforms stay in the infantry's pool (skinList draws RIFLEMAN and
+// these lists, each model once), so the merged class keeps the old variety (the VC look, the radioman, the marines)
+CONFIG.SKIN_MERGE = { RIFLEMAN: ["ASSAULT", "RTO", "AT"] };
+CONFIG.SKIN_GRACE = 0.2;                   // (overhaul 6, S4) s after a spawn before the script sets a model (ClothCrashGuard README: "0.2 s after spawn is safe")
 CONFIG.SKIN_EVERY = 8;                     // ticks between skin checks per player (a check is a string compare; SetModel only on a change)
 CONFIG.CACHE_PROPS = 64;                   // mv_cache_1..64 are looked up once a round (skins need more cache props than the 4 uniforms)
 

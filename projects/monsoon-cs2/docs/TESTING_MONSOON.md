@@ -9,6 +9,9 @@ helicopter keys in section E are now the sim keys, docs/HELI_SIM.md).**
 **Playtest 4 (overhaul 2, mv-0.9, 16 Dec 2026): start with "Playtest 4 checklist" below, then Playtest 3's.**
 **Playtest 5 (overhaul 3 + fix pass, mv-1.0.1, 17 Dec 2026): start with "Playtest 5 checklist" below, then Playtest 4's (still unplayed).**
 **Playtest 7 (overhaul 5, mv-1.2.1, 18 Dec 2026; the version string is in NOTES.md "Resume here"): start with "Playtest 7 checklist" below (your mv-1.0.1 feedback on pillars, tunnel, FPS, walls, temple and lions, plus the LOD and camera items), then Playtest 6 (overhaul 4), then section F.**
+**Playtest 8 (overhaul 6, mv-1.4, 21 Dec 2026): start with "Playtest 8 checklist" below (your Playtest 7 feedback, track by track, and the new
+rules: classes, points and unlocks, ammo crates, helicopter stealing, the server plugin). Where an older checklist names the six classes,
+REQ, the SKS / M16A1 / M14 / shotgun unlocks or the "OUTSIDE THE VALLEY WALLS" toast, Playtest 8 replaces it.**
 
 This is the first time any of it meets CS2. Until now: the map, the 3D skybox and the assets are **compiled** (no errors), the
 script is **simulated** on a mock engine, the rest was checked offline. **NOT YET TESTED IN CS2**: every item below is an
@@ -22,6 +25,106 @@ CS2 agents. Say which one you tested; sections E, F, G and L differ between them
 
 Useful: `!pos` in chat prints your position and grid square: quote it for anything about a place. Console filter: every script
 line starts `[mv]`. After copying new files: `disconnect`, then `map mg_monsoon` again.
+
+## Playtest 8 checklist (overhaul 6, mv-1.4, 21 Dec 2026)
+
+What changed and why: [OVERHAUL_6.md](OVERHAUL_6.md) (one track per piece of your Playtest 7 feedback) and its tracker
+[OVERHAUL_6_TRACKER.md](OVERHAUL_6_TRACKER.md). Nothing below has been seen in CS2: the map was generated and checked offline, the script
+simulated on the mock engine, the plugin unit tested. Report only what fails, with `!pos`. The console's first `[mv]` line names the
+version: it must say **mv-1.4**. Test without the plugin first (everything works locally), then with it (section S1).
+
+**Before you start**
+- [ ] The build log shows the asset compile ran (it carries the new waterfall, ground and briefing-banner materials and the rebuilt
+      models): the waterfall has moving white water, not a missing-texture checker, and the briefing rooms have their banners.
+
+**W1 invisible faces** ("stones on corners and a boat in the river show invisible faces")
+- [ ] Walk the ring wall's inside and the B court: the corner stones (quoins) are solid from every side. The sampan / boats in the
+      river, the berms, punji pits, the windsock and the rice baskets have no see-through side.
+- [ ] B court west gate (about (-1496, -984)): look out through the passage from inside the court. Offline a 2-3 px strip of the
+      threshold stones' backs still shows at the far end of the passage floor (judged acceptable): say if you see a gap there.
+
+**W2 performance, smaller area, cover** ("performance is still lacking", "a distinct lack of cover")
+- [ ] FPS: `cl_showfps 1` at each flag, at both bases and on the CT firebase hill looking west / north-west; send the numbers with
+      your mv-1.2.1 ones. Offline (proxy with occlusion) 3.27 M average / 4.09 M max triangles in view, was 4.6 M average.
+- [ ] Four tall limestone outcrops on the CT hill's north and west shoulders: they block the view over the valley from the hill; walking
+      from the CT base to flag D you pass beside them with open slope, no squeeze. Helicopters fly over them, AI ones included: watch an
+      AI helicopter leave the CT pads for flag E; it must climb over the outcrop at about (2330, -2230), not fly into it. In the mixed
+      bots + humans sims the CT helicopters were lost twice as often as the T ones once the outcrops were in the sim world: say whether
+      flying out of the firebase past them feels exposed, and how often each side loses its helicopter.
+- [ ] The foot area is about 14 % smaller: ruined walls and rubble mounds stand inside the ring wall. Walk past the line: the toast
+      `OUTSIDE THE PLAY AREA - RESPAWNING` shows about 200 u past the rubble line (a clip stops you about 170 u past it), you die 3 s
+      later, stepping back in cancels it. The ring wall rule still applies at the river notches (120 u past its centre line).
+- [ ] Karst 1 and 2 (north-west) stand outside the foot line: a man set down on their tops by a helicopter (or fast-roping there) gets
+      the toast and dies after 3 s. That is meant (no sniper perches); say if it feels unfair.
+- [ ] Cover in the open: in the paddies, fields and on the banks there is low stone cover (broken ashlar stubs, fallen lintels) and
+      21 sight-line breakers (walls, boulders). A sniper on a base or a karst foot should not see across a whole field. Say where cover is
+      still missing.
+- [ ] Nav: `!bots 14`; bots still reach every flag (nav estimate about 14,989 areas, was 15,656).
+
+**W3 walls and temple depth** ("quite blocky", "spire fences float", "depth like on shoots and ancient")
+- [ ] Ring and court walls: plinth, recessed panels, piers, a string course, broken or missing caps with rubble at the foot. Say if
+      they still read as blocky, and where.
+- [ ] The "spire fences" were taken to be the prasat crown friezes and replaced by stone antefix rings: tell us if you meant something else.
+- [ ] Climb test: the new 8-24 u ledges on the walls must not let you climb anywhere you could not before.
+- [ ] Temple D: the outer court (C3) panels stand proud of the wall; say if the depth reads at eye height.
+
+**W4 placement** ("tree stumps inside the large wall around the bridge", "lions that make no sense", z-fighting, wall undersides)
+- [ ] No tree stump or plant stands inside a wall, gopura or temple stone. If you still see the stumps you meant, send `!pos` there.
+- [ ] Lions: six, in three mirrored pairs at temple D's gates, each facing an open approach (512 u clear), none staring into a wall.
+- [ ] Z-fighting: no flicker on the ammo crates, the minefield / claymore / LZ / FSB signs, the checkpoint and FDC bunker signs, the
+      well (its water now sits inside the shaft) or anywhere else you saw it before (send `!pos`). No black or untextured underside
+      over the C walkway or under any wall.
+
+**W5 waterfall** ("doesn't make a waterfall: scrolls the wrong way, only a few units wide")
+- [ ] The fall at the west end runs the full 392-u width of the lip, the water moves DOWN, white foam and spray at its foot, and you hear
+      it from the pool. The curtain's bottom disappears into the pool (no hard edge). Two rounded wet boulders stand in the pool, not
+      across the fall's foot. Walk the shelf behind the curtain from bank to bank: headroom is fine.
+- [ ] Say if it looks right (it is the one item that needed your eye: the offline renders are only a proxy).
+
+**W6 ground sheen and grid** ("shine more than expected", "the grid squares show")
+- [ ] Dry ground (paths, fields, courts) is matte; only wet ground (banks, paddies, puddles) shines. No square grid pattern in the
+      ground anywhere, from the ground or from a helicopter. Courts, decks and gallery floors use our drier paver / dirt / mud.
+
+**W7 spawn rooms, minimap, loading screen**
+- [ ] Each team arrives in its own sealed briefing room: no line of sight or fire between the two rooms, no way out but the deploy.
+- [ ] The radar matches the map (walls, temple D, the smaller area, the five flags on the right spots, flag B on the moved bridge).
+- [ ] The 8 loading slides show the new walls, temple, falls and ground, and their numbers match the rules below.
+
+**Flag B and the bridge** (moved in integration)
+- [ ] The bridge and flag B are 184 u further south: both bases are now the same distance from B (4,861 u). The pole stands on the span
+      joint, the deck cover, M2, French bunker and checkpoint moved with it, and the aid crate stands on the bank 200 u off the bridge.
+      Capture time at B is the same for both sides now.
+
+**S2 points and unlocks** (Galil / FAMAS / Scout start; points unlock AK-47, M4A4 / M4A1-S, AWP and pilot)
+- [ ] You start with the Galil AR (T) or FAMAS (CT); a SNIPER with the SSG 08. These are stock CS2 weapons now (no SKS, Mosin, M16A1
+      or XM177 stats).
+- [ ] Points: kill 2, assist 1, capture 4, defend 2, helicopter kill 6, resupply 1. They show at the end of the class tag
+      ("INFANTRY  FAMAS  12 PTS"); there is no "REQ" on screen. Cap 30, and 6 carry into the next round.
+- [ ] In the briefing room, F (or E) opens the armory: rifle 10 (AK-47; the US side picks M4A4 or M4A1-S, swap free at a rack),
+      AWP 14, pilot seat 12, frag pouch 6. Each is bought once for the round. `!armory` works too.
+
+**S3 classes, pilots, crates, stealing** ("make roles clearer", "up to 5 snipers", "support putting down ammo crates", "3 pilots", "steal")
+- [ ] The class menu (briefing room, or `!class`) lists four classes, one line each with the weapon, one ability and count / limit:
+      INFANTRY, SNIPER (5 a side), SUPPORT (4, MG + ammo crate), PILOT (3, its price). ASSAULT, RTO and ANTI-TANK are gone.
+- [ ] PILOT: earned with 12 points or by a flag capture; lost at death and at round end (back to INFANTRY).
+- [ ] SUPPORT ammo crate: F away from a rack (or `!crate`) puts the crate down in front of you. A teammate standing at it gets his
+      rifle and pistol reserve refilled and you get "+1 RESUPPLY" (at most once per teammate per 30 s, 8 a round); a teammate with full
+      ammo gets nothing. One crate alive; F again within 45 s says "AMMO CRATE IN .. S". It lasts 120 s or 12 refills. **Check the
+      refill really happens** (the reserve count on the HUD goes back up): CS2 counts rifle reserve in magazines
+      here, which the script was made to handle but nobody has seen. If no crate prop appears, the crate still works (toast "AMMO CRATE DOWN (NO PROP)"):
+      report it, the map then needs a crate pool.
+- [ ] Stealing: as PILOT, hold E for 3 s on a landed, empty enemy helicopter: it turns to your side and you are in the pilot seat. Being
+      shot, letting go or walking off cancels. It goes home when destroyed, at round end, or after 60 s landed and empty.
+
+**S4 knife and skins** (knife sparks in the helicopter; the cloth crash)
+- [ ] In any helicopter seat, and at an emplaced gun or the plotting board, MOUSE1 makes no knife swing, sparks or sound; you get the
+      knife back when you get out.
+- [ ] No crash when dying in a helicopter, changing class or using `!uniform` (run ClothCrashGuard alongside on the server).
+
+**S1 the MonsoonMode server plugin** (on a server with CounterStrikeSharp; follow `plugin/MonsoonMode/README.md` in the source repo)
+- [ ] Without the plugin: all of the above works (the script keeps points and rules itself).
+- [ ] With it: the console shows `MonsoonMode 1.0.0 loaded` and the map's `[mv]` hello; `mv_status` (the plugin's status line) shows
+      `on=True`. Points and unlocks survive a reconnect (by SteamID). Say which mail mode the README test settled on.
 
 ## Playtest 7 checklist (overhaul 5, mv-1.2.1 after the review fix pass, 18 Dec 2026)
 
@@ -46,6 +149,7 @@ script simulated. Report only what fails, with `!pos`.
       four breaches, and for anything you can climb that you should not. `noclip` out past the ring wall and stop: standing on the wall top does nothing; 120 u past the wall's
       CENTRE LINE (about 72 u beyond its outer face) the toast `OUTSIDE THE VALLEY WALLS - RESPAWNING` shows, and you die 3 s later;
       coming back inside first cancels it.
+      (mv-1.4: the on-foot rule now follows the W2 rubble line and the toast reads `OUTSIDE THE PLAY AREA - RESPAWNING`: Playtest 8, W2.)
 - [ ] **B court gates.** Walk through the north and south road gates, the west gate and the east gate (onto the naga causeway): no step,
       no snag. Then `!bots 14`: bots that take B must leave the court again (the first generate trapped them; fixed, checked offline).
 - [ ] **Temple D.** The bigger temple: the flag in the south-west court, the DShK on the central terrace, the causeway from the B court.
@@ -347,7 +451,7 @@ Report only what fails.
 - [ ] Reticle and bore pip: the impacts agree with the screen centre inside the cone. The reticle shows `limit` past the arc. No
   near-plane clipping into the receiver at 42-46 u back.
 
-**7. Classes**
+**7. Classes** (mv-1.4: four classes, INFANTRY / SNIPER / SUPPORT / PILOT; ASSAULT, RTO and AT are gone: Playtest 8, S3)
 - [ ] SUPPORT: crouched and still with the M60 / RPD shows DEPLOYED; MG damage to enemies is ×1.2.
 - [ ] ASSAULT and SNIPER get their granted weapon within the class limits (1 per 4, 1 per 8). With the class full, a man who picked it
   earlier is put back to RIFLEMAN at deploy, and a rack refuses the kit. After a team switch you start as RIFLEMAN.
@@ -425,7 +529,7 @@ World (findings 8-15):
 - [ ] Bots cross at the three fords and do not get stuck at the deep channel; they still reach flag B under the bridge. FPS with
       bots: the nav is 13,739 areas now (12,597 in playtest 1); send the `[mv] perf` line and FPS with 14+ bots.
 
-Weapons and requisition (finding 19, batch G):
+Weapons and requisition (finding 19, batch G; mv-1.4 replaces REQ, the SKS / M16A1 / M14 kits and the shotgun / carbine unlocks: Playtest 8, S2):
 - [ ] Each side spawns with its era kit (US M16A1 / M60 / M79 / M14 / M1911, NVA AK / RPD / RPG-7 / SKS / TT-33 by class); the
       M1911, M14 and M21 models look right in first and third person with the stock animations (hands, op-rod handle, magazine on the
       reload). CS2's own kill feed still names the stock weapons (SCAR-20 for the M14): expected.

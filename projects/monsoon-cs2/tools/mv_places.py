@@ -32,8 +32,8 @@ import primitives as P
 import meshedit as ME
 import fxkit
 
-DIRT = 'materials/de_ancient/hr_ancient_ground_dirt_02_wet.vmat'
-MUD = 'materials/de_ancient/hr_ancient_ground_mud_03_wet.vmat'
+DIRT = TER.ground_mat('materials/de_ancient/hr_ancient_ground_dirt_02_wet.vmat')     # W6 fix pass: our dry copies (tools/mv_ground.py)
+MUD = TER.ground_mat('materials/de_ancient/hr_ancient_ground_mud_03_wet.vmat')
 STONE = 'materials/de_ancient/hr_ancient_wall_stone_03_moss_wet.vmat'
 STONE_TOP = 'materials/de_ancient/hr_ancient_wall_stone_01_grey_wet.vmat'
 CONCRETE = 'materials/concrete/hr_c/hr_concrete_wall_004.vmat'
@@ -136,6 +136,7 @@ def local(x, y, yaw, lx, ly):
 # helicopter flies (it draws behind everything). MV_RING_CULL=0 turns the filter off; MV_RING_CULL=1 applies it with the approved LEAD A
 # polygon before layout has RING; MV_RING_CANOPY=0 also leaves out the canopy (the bare outer bank then shows from the air).
 RING_LEADA = [(-5800.0, -1500.0), (-3000.0, -4600.0), (5600.0, -4600.0), (5600.0, 1500.0), (3000.0, 4600.0), (-5800.0, 4600.0)]
+BAND_TREE_FADE = (2600.0, 3200.0)   # overhaul 6 W2 fix pass: trees in the freed band behind the foot line (World.ring_keep)
 RING_CLEAR = 0.5 * float(getattr(L, 'RING_T', 96.0)) + 16.0     # wall half thickness (layout RING_T) + 16: no prop's footprint inside that
 RING_BANK = 100.0                  # canopy trunks stand this far past the moat's outer edge, on the bank, not in the water
 RING_CANOPY_H = 300.0              # tree models at least this tall (bounds x scale) make the canopy; undergrowth goes
@@ -172,6 +173,11 @@ class World:
         self.count = {}; self.skipped = {}; self.exc = []; self.missing = set(); self.big_skips = []; self.rotors = []; self.rotor_skips = {}; self.bld = []; self.hut_lifts = []
         self.berms = []; self.berm_avoid = False      # overhaul 3: berm arcs (centre, r, half foot, a0, a1); clutter skips them when berm_avoid
         self.solids = []; self._solid_cat = None
+        # overhaul 6 W4.1 (Playtest 7: "tree stumps inside the large wall around the bridge"): the stone footprint mask (every stone world
+        # mesh over the ground, mv_placecheck.StoneMask). Scatter layers keep STONE_MARGIN off it; the walls' own dressing (dressing True:
+        # mv_khmer / mv_temple / mv_ruins) keeps its core out of the stone; sweep_stone() drops what later stone covered
+        import mv_placecheck as PCK
+        self.PCK = PCK; self.stone = PCK.StoneMask(); self.view_solids = []; self.dressing = False; self.scatter_ents = []; self.stone_cut = Counter(); self.stone_swept = Counter()
         # perf track (overhaul 2 point 11): stock banyan -> our LOD'd copy (tools/lod_banyan.py) where that copy is in the addon. Only the
         # entity's model changes: bounds, footprints, rotor / roof rules and every random draw still use the stock model
         self.lod_swap = LB.swap_table(out)
@@ -179,6 +185,8 @@ class World:
         if hasattr(LB, 'stock_swap_table'): self.lod_swap.update(LB.stock_swap_table(out))
         # overhaul 5 (track K): the walled valley (ring_keep)
         self.ring = ring_polygon(); self.ring_cut = Counter(); self.ring_canopy = Counter()
+        self.foot_cut = Counter(); self.foot_other = Counter()          # overhaul 6 W2 (ring_keep)
+        self.foot_band = Counter(); self.band_tree = False               # W2 fix pass: the band dressed again (ring_keep)
         self.sites = dict(kit={}, flagpole={}, mounts=[], racks=dict(ct=[], t=[]), board={}, guns=dict(ct=[], t=[]), pads=dict(ct=[], t=[]),
                           tunnels=[], surfaces=[], fires=[], nonav=[], seeds=[], waypoints=[], landing=[])
 
@@ -210,6 +218,27 @@ class World:
         elif tree: r = 0.12 * max(hi[0] - lo[0], hi[1] - lo[1]) * abs(sc[0])       # about the trunk and root flare of a banyan / palm
         else: r = 0.5 * math.hypot((hi[0] - lo[0]) * abs(sc[0]), (hi[1] - lo[1]) * abs(sc[1]))
         d = float(L.ring_dist(x, y)) if hasattr(L, 'ring_dist') and getattr(L, 'RING', None) is not None else ring_dist(self.ring, x, y)
+        # overhaul 6 W2: the freed band between the FOOT line (mv_ruins' rubble and walls) and the ring: no trees, foliage or loose rocks
+        # (nobody walks there; their triangles were drawn over the rubble from most of the valley). Anything else placed there is listed
+        # (W.foot_other) for review, not cut: base and site layouts are fixed and were checked to stay inside the line
+        # (W2 fix pass, review W2-R2) the band is no longer stripped: cut bare it read from the helicopters as a bald strip between the
+        # ruins and the ring wall's exposed foot (443 -> 123 plants). Foliage, rocks and logs stay as the jungle places them; trees stay
+        # too, faded out past BAND_TREE_FADE and without sun shadows (World.band_tree: prop() applies it), so they hide the wall's foot
+        # from the helicopters and the foot line's players but cost nothing in the long views across the valley (occlusion proxy:
+        # the band's 320 plants back unfaded +0.25 M on the grid average, trees faded at 3,200 u +0.08 M, foliage alone +0.03 M).
+        # MV_FOOT_BAND=cut restores the W2 cut
+        self.band_tree = False
+        if d < -(r + RING_CLEAR) and hasattr(L, 'foot_dist') and os.environ.get('MV_FOOT', '1') != '0':
+            fd = float(L.foot_dist(x, y))
+            if fd > -min(r, 60.0):
+                if tree or any(k in model for k in FOLIAGE_KEYS + ('rock', 'stone_0', 'rubble', 'collapsed', 'stump', 'log')):
+                    if os.environ.get('MV_FOOT_BAND', 'dress') == 'cut':
+                        self.foot_cut[model] += 1
+                        return False
+                    self.foot_band[model] += 1
+                    self.band_tree = bool(tree) and fd > 0.0
+                    return True
+                self.foot_other[model] += 1
         if d < -(r + RING_CLEAR): return True
         moat_out = L.moat_band()[1] if hasattr(L, 'moat_band') else 48.0 + 96.0 + 600.0       # the moat's outer edge from the centre line
         if (tree and os.environ.get('MV_RING_CANOPY', '1') != '0' and d > moat_out + RING_BANK + r
@@ -254,6 +283,8 @@ class World:
         sc = (scale,) * 3 if isinstance(scale, (int, float)) else tuple(scale)
         ring_ok = kw.pop('ring_ok', False)          # overhaul 5: dressing that belongs on or outside the ring wall (gates, moat ghats)
         if self.ring is not None and not ring_ok and not self.ring_keep(model, x, y, sc, trunk): return None
+        if self.ring is not None and not ring_ok and self.band_tree:     # W2 fix pass: a tree in the freed band (see ring_keep)
+            kw.update(fademindist='%g' % BAND_TREE_FADE[0], fademaxdist='%g' % BAND_TREE_FADE[1], disableshadows='1'); self.band_tree = False
         z_fit = False
         if z is None:
             z_fit = True
@@ -275,6 +306,14 @@ class World:
             z = z2
         z += dz
         if dz and tag is None and abs(dz) > 6.0: tag = 'offset'
+        stone_rec = None
+        if self.PCK.is_scatter(model) and os.environ.get('MV_STONE_KEEP', '1') != '0':
+            # (the walls' own kit, mv_khmer.put / put_ground, passes ring_ok: dressing, core only)
+            ok_, r_c, h_c, cs_c = self.stone_keep(model, x, y, z, sc, trunk, dressing=self.dressing or ring_ok, yaw=yaw)
+            if not ok_:
+                self.stone_cut[model] += 1
+                return None
+            stone_rec = (model, cs_c, z, r_c, h_c, z + self.B(model)[1][2] * sc[2])
         if trunk is not None:
             lo, hi = self.B(model)
             f = dict(c=(x, y), h=(trunk * sc[0] + pad, trunk * sc[0] + pad), a=0.0, z=(z, z + hi[2] * sc[2]), model=model)
@@ -336,6 +375,7 @@ class World:
                 bakelighting='0' if self.probed(model, sc) else '1', disableshadows=shadows, lodlevel='-1', baketoworld='0', rendertocubemaps='1', **kw)
         if sc != (1, 1, 1): e.attr('scales')[2] = tuple(float(v) for v in sc)
         self.count[model] = self.count.get(model, 0) + 1
+        if stone_rec is not None: self.scatter_ents.append((e,) + stone_rec)
         if stock is None and name not in self.built: self.missing.add(name)
         if tag:
             self.exc.append([model, round(x, 1), round(y, 1), round(z, 1), tag])
@@ -571,14 +611,192 @@ class World:
         tri = [(V[f[0]], V[f[k]], V[f[k + 1]]) for f in faces for k in range(1, len(f) - 1)]
         if tri: self.solids.append(np.array(tri, float))
 
+    def undersides(self, shape):
+        """overhaul 6 W4.4 (Playtest 7: "no texture on the underside of the wall on the walkway between C and the bridge"): a face that
+        points down and has a nodraw material stays nodraw only where it is buried (every vertex at most 2 u over the ground). Over the
+        ground (a gopura's passage soffit, a water gate's arch, a course or panel that overhangs the one under it, a cornice) it takes
+        the shape's own side stone. check_world 16 (tools/mv_placecheck.py) tests the result on the vmap."""
+        v, f, m = shape
+        V = np.asarray(v, float); idx = []
+        for i, (fc, mm) in enumerate(zip(f, m)):
+            if mm != TER.NODRAW or len(fc) < 3: continue
+            nrm = np.asarray(P.newell(v, fc), float)
+            ln = float(np.linalg.norm(nrm))
+            if ln > 1e-9 and nrm[2] / ln < -0.5: idx.append(i)
+        if not idx: return shape
+        side = Counter(mm for fc, mm in zip(f, m) if 'materials/tools/' not in mm)
+        if not side: return shape
+        stone = side.most_common(1)[0][0]
+        vs = sorted({j for i in idx for j in f[i]}); g = dict(zip(vs, L.height(V[vs, 0], V[vs, 1]).tolist()))
+        m2 = list(m); n_ = 0
+        for i in idx:
+            if any(V[j, 2] > g[j] + 2.0 for j in f[i]): m2[i] = stone; n_ += 1
+        if n_: self.under_fixed = getattr(self, 'under_fixed', 0) + n_
+        return (v, f, m2) if n_ else shape
+
+    def stone_add(self, v, f, m):
+        """W4.1: the stone faces of a world mesh into the stone mask (the parts over the ground)"""
+        if not any(self.PCK.is_stone(mm) for mm in m): return
+        V = np.asarray(v, float)
+        tri = [(V[fc[0]], V[fc[k]], V[fc[k + 1]]) for fc, mm in zip(f, m) if self.PCK.is_stone(mm) for k in range(1, len(fc) - 1)]
+        if not tri: return
+        T = np.array(tri, float); c = T.mean(1)
+        T = T[T[:, :, 2].max(1) > L.height(c[:, 0], c[:, 1]) - 2.0]
+        self.stone.add_tris(T)
+
+    def stone_keep(self, model, x, y, z, sc, trunk=None, dressing=False, yaw=0.0):
+        """W4.1: may this scatter instance stand here, given the stone? -> (ok, core radius, core height, core centres)
+        (W4 fix pass, review W4-R3: a model without a known trunk is tested round its bounds' centre too)"""
+        lo, hi = self.B(model)
+        r, h = self.PCK.core(model, lo, hi, sc, trunk=trunk)
+        cs = [(x + dx, y + dy) for dx, dy in self.PCK.core_centres(model, lo, hi, sc, yaw, trunk=trunk)]
+        for cx, cy in cs:
+            if self.stone.hit(cx, cy, r, z, z + h, 0.0 if dressing else self.PCK.STONE_MARGIN): return False, r, h, cs
+        return True, r, h, cs
+
+    def sweep_stone(self):
+        """W4.1: after the last stone (mv_ruins' cover comes after the jungle): drop every scatter instance whose core a later stone mesh
+        covers (no margin here: the cover's own overgrowth stays)"""
+        import vmaplib as VL
+        drop = []; self.lion_swept = Counter(); lion_ids = set()
+        for rec in self.scatter_ents:
+            e, model, cs, z, r, h, top = rec
+            if any(self.stone.hit(x, y, r, z, z + h, 0.0) for x, y in cs): drop.append(rec); continue
+            # W4 fix pass (review W4-R6): a plant placed before a lion pair, standing in its view corridor above the corridor's floor
+            for (cx, cy, hx, hy, a, z0, z1) in getattr(self, 'lion_views', ()):
+                if top <= z0 or z >= z1: continue
+                ca, sa = math.cos(a), math.sin(a)
+                if any(abs((x - cx) * ca + (y - cy) * sa) <= hx + r and abs(-(x - cx) * sa + (y - cy) * ca) <= hy + r for x, y in cs):
+                    drop.append(rec); self.lion_swept[model] += 1; lion_ids.add(id(e)); break
+        if not drop: return 0
+        ids = {id(rec[0]) for rec in drop}
+        VL.new_children[:] = [c for c in VL.new_children if id(c) not in ids]
+        for e, model, *_ in drop:
+            VL.counts['prop_static'] = VL.counts.get('prop_static', 1) - 1
+            self.count[model] = self.count.get(model, 1) - 1
+            if id(e) not in lion_ids: self.stone_swept[model] += 1
+        return len(drop)
+
+    def unfight(self, shape):
+        """overhaul 6 W4.3 (Playtest 7: "z-fighting in several areas"): a face of this shape that lies in the plane of an earlier face
+        (of this shape or of any world mesh placed before it) facing the same way (within 0.5 u, normals within 5 deg) and overlaps it
+        is moved ZF_NUDGE (0.75 u) back into its own solid (W4 fix pass: or 0.75 u out, see below), so one face alone shows there (wall corners: a run's end face in the
+        next run's outer face; a buttress's side in a module's side; bay ends; temple gallery soffits). Only faces whose neighbours all
+        stand square to them are moved (boxes, the top of a frustum), so every face stays flat; check_world 15 tests the result."""
+        v, f, m = shape
+        V = np.asarray(v, float); nf = len(f)
+        if not hasattr(self, 'zf_reg'): self.zf_reg = {}; self.zf_moved = 0; self.zf_skipped = 0
+        reg = self.zf_reg; PCK = self.PCK
+        N = []; D = []
+        for fc in f:
+            nn = np.asarray(P.newell(v, fc), float); ln = float(np.linalg.norm(nn)); nn = nn / ln if ln > 1e-9 else nn
+            N.append(nn); D.append(float(nn @ V[fc[0]]))
+        vf = {}
+        for i, fc in enumerate(f):
+            for j in fc: vf.setdefault(j, []).append(i)
+        def key(nn, d): return (int(round(nn[0] * 40)), int(round(nn[1] * 40)), int(round(nn[2] * 40)), int(math.floor(d)))
+        def tris(fc): return [np.array([V[fc[0]], V[fc[k]], V[fc[k + 1]]]) for k in range(1, len(fc) - 1)]
+        moved = set(); local = []
+        def flat(g):
+            q = V[f[g]]
+            if len(q) < 4: return True
+            nn = np.asarray(P.newell(V, f[g]), float); ln = float(np.linalg.norm(nn))
+            return ln > 1e-9 and float(np.abs((q - q[0]) @ (nn / ln)).max()) < 1e-3
+        def inner(i):
+            """face i lies at least 1 u inside the shape's extent along its own normal"""
+            return float(V[f[i][0]] @ N[i]) < float((V @ N[i]).max()) - 1.0
+        def try_move(i, out_=False):
+            """move face i 0.75 u back along its normal (out_: 0.75 u out) when every face that shares a corner with it stays flat
+            (boxes, frustums)"""
+            if not out_ and float((V @ N[i]).max() - (V @ N[i]).min()) <= 3.0: return False
+            old = {j: V[j].copy() for j in f[i]}
+            for j in f[i]: V[j] = V[j] + N[i] * (0.75 if out_ else -0.75)
+            if all(flat(g) for j in f[i] for g in vf[j]): return True
+            for j, p in old.items(): V[j] = p
+            return False
+        skip_m = lambda mm: 'materials/tools/' in mm or 'water' in mm or 'mv/ground/' in mm or 'groundmud' in mm
+        def find(i, Ti, lo, hi, di):
+            """the first earlier face (registry or this shape) coplanar with face i at plane di, same facing, overlapping it"""
+            k0 = key(N[i], di); cands = []
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        for dd in (-1, 0, 1): cands += reg.get((k0[0] + dx, k0[1] + dy, k0[2] + dz, k0[3] + dd), ())
+            cands += local
+            for (nn, d, lo2, hi2, T2, *li) in cands:
+                if float(nn @ N[i]) < 0.996 or abs(d - di) > 0.5: continue
+                if (lo2 > hi + 0.01).any() or (hi2 < lo - 0.01).any(): continue
+                ov_ = sum(PCK.tri_overlap(a, b, N[i]) for a in Ti for b in T2)
+                if ov_ > 0.5: return True, (li[0] if li else None), ov_, T2
+            return False, None, 0.0, None
+        for i, fc in enumerate(f):
+            if skip_m(m[i]) or float(np.linalg.norm(N[i])) < 0.5: continue
+            Ti = tris(fc); lo = V[fc].min(0); hi = V[fc].max(0)
+            hit, other, ov_, T2_ = find(i, Ti, lo, hi, D[i])
+            if hit:
+                # W4 pass 2 lesson: moving a face that lies on the shape's own outer extent BACK opened 0.75-u see-through slits where
+                # the next bay (a later mesh) abuts it. So a face moves back only when it lies inside its shape's extent (a buttress
+                # side in a module's side, a course end inside the bay) or when the other face covers it whole (nothing of it is left
+                # to open a slit). W4 fix pass (review W4-R1): every other pair (wall corners across two runs, bay ends at the extent,
+                # gallery soffits, partial overlaps) has the face moved 0.75 u OUT instead: the solid grows over the other face, which
+                # can never open a slit (it pushes 0.75 u into whatever abuts it)
+                ar_ = lambda TT: sum(0.5 * float(np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0]))) for t in TT)
+                cov_i = ov_ / max(ar_(Ti), 1e-6); cov_o = ov_ / max(ar_(T2_), 1e-6)
+                done = None
+                if other is None:
+                    if cov_i > 0.97 and try_move(i): done = i
+                    elif try_move(i, out_=True): done = i; self.zf_out = getattr(self, 'zf_out', 0) + 1
+                else:
+                    if inner(i) and try_move(i): done = i
+                    elif other not in moved and inner(other) and try_move(other): done = other
+                    elif cov_i > 0.97 and try_move(i): done = i
+                    elif other not in moved and cov_o > 0.97 and try_move(other): done = other
+                    elif try_move(i, out_=True): done = i; self.zf_out = getattr(self, 'zf_out', 0) + 1
+                # W4 fix pass 2 lesson: two later faces over one earlier face both moved out 0.75 u and met again (the C2 gallery
+                # soffits 3040 / 3218 at z 357.8): a face moved out is tested again at its new plane and moved on, up to 3 steps
+                if done == i:
+                    for _ in range(2):
+                        Ti_ = tris(fc); d_ = float(N[i] @ V[fc[0]])
+                        h2 = find(i, Ti_, V[fc].min(0), V[fc].max(0), d_)
+                        if not h2[0] or not try_move(i, out_=True): break
+                        self.zf_out2 = getattr(self, 'zf_out2', 0) + 1
+                if done is None: self.zf_skipped += 1
+                else:
+                    moved.add(done); self.zf_moved += 1
+                    if done == i: Ti = tris(fc); lo = V[fc].min(0); hi = V[fc].max(0)
+                    else:
+                        for k_l, e_l in enumerate(local):
+                            if e_l[5] == other:
+                                fo = f[other]; local[k_l] = (N[other], float(N[other] @ V[fo[0]]), V[fo].min(0), V[fo].max(0), tris(fo), other)
+            local.append((N[i], float(N[i] @ V[fc[0]]), lo, hi, Ti, i))
+        # (overhaul 6 integration: a second pass that re-tested the faces next to a moved face was tried and taken out again: on the
+        # ring it pushed bay ends and outer faces round until the inner faces overlapped over 2,100-2,500 u2, out/ov6/integ/placecheck_pass1.json)
+        out = (([tuple(map(float, p)) for p in V], f, m) if moved else shape)
+        # register every visible face of the result
+        V2 = np.asarray(out[0], float)
+        for i, fc in enumerate(f):
+            if skip_m(m[i]) or float(np.linalg.norm(N[i])) < 0.5: continue
+            d = float(N[i] @ V2[fc[0]])
+            reg.setdefault(key(N[i], d), []).append((N[i], d, V2[fc].min(0), V2[fc].max(0), [np.array([V2[fc[0]], V2[fc[k]], V2[fc[k + 1]]]) for k in range(1, len(fc) - 1)]))
+        return out
+
     def shape(self, shape, bake=True, shadows=True, visexclude=False, paint=None, smoothing=40.0):
         probs = P.check(shape)
         if probs: raise ValueError('bad shape: ' + '; '.join(probs[:3]))
+        if not visexclude:
+            shape = self.undersides(shape)
+            if os.environ.get('MV_UNFIGHT', '1') != '0':
+                shape = self.unfight(shape)
+                probs = P.check(shape)
+                if probs: raise ValueError('bad shape after the z-fight nudge: ' + '; '.join(probs[:3]))
         v, f, m = shape
-        self.solid_tris(v, f)
+        n0 = len(self.solids); self.solid_tris(v, f)
+        if not visexclude and len(self.solids) > n0: self.view_solids.append(self.solids[-1])      # W4.2: what a lion's view rays test (no clips)
+        self.stone_add(v, f, m)
         pa = ti = None
         if paint is not None:
-            pa = np.array([[float(paint(p)), 0.0, 0.35, 0.0] for p in v]); ti = np.ones((len(v), 4))
+            pa = np.array([[float(paint(p)), 0.0, 0.0, 0.0] for p in v]); ti = np.ones((len(v), 4))
+            pa[:, 2] = TER.wet_z(np.asarray(v)[:, 0], np.asarray(v)[:, 1], np.asarray(v)[:, 2])     # W6: z = wetness, only near water
         return vmesh.mesh_node(vmesh.polymesh_open(v, f, m, paint=pa, tint=ti), self.group, bake=bake, shadows=shadows, visexclude=visexclude,
                                smoothing=smoothing)
 
@@ -1392,6 +1610,10 @@ def _tunnel_system(t, rng):
                 fr_ = np.abs(L.detail(x_, y_)) > 0.5
                 w_ = np.where(fr_, np.clip(w_ - 0.8 * TER.img('mud')(x_, y_) - 0.6 * TER.img('rock')(x_, y_), 0, 1), w_)
                 tint_ = np.where(fr_, np.clip(tint_ * (1.12 - 0.24 * TER.img('cavity')(x_, y_)), 0.55, 1.0), tint_)
+            # W6 fix pass (review W6-R3): the terrain's raised-ground dryness too (mv_terrain.paint: grass +0.65 x dry, tint +0.06 x dry,
+            # no wetness), so the patch's grass, layer-3 mask and wetness meet the terrain's own values at the cut-out's edge
+            dry_ = TER.dry_of(x_, y_, z_)
+            w_ = np.clip(w_ + 0.65 * dry_, 0, 1); tint_ = np.clip(tint_ + 0.06 * dry_, 0.55, 1.0)
             reg = t['region']; bx0, by0 = t['reg_origin']
             fine = np.kron(reg, np.ones((4, 4), bool))                                     # the cut-out on an 8-u grid
             edt = ndimage_edt(fine) * 8.0
@@ -1400,9 +1622,10 @@ def _tunnel_system(t, rng):
             dax = np.min([_gal_cols(G, x_, y_)[0] for G in G_], axis=0)
             mud = np.maximum(1.0 - smoothstep(48.0, 120.0, dax), np.clip(spoil(x_, y_) / 9.0, 0, 1)) * keep_
             w_ = w_ * (1.0 - 0.95 * mud); tint_ = tint_ * (1.0 - 0.08 * mud)
-            pa = np.zeros((len(pv), 4)); pa[:, 0] = w_; pa[:, 2] = 0.35
+            pa = np.zeros((len(pv), 4)); pa[:, 0] = w_; pa[:, 1] = TER.layer3_mask(x_, y_, w_); pa[:, 2] = TER.wet_z(x_, y_, z_, dry=dry_)   # W6: x grass, y mud 2, z wet
             ti = np.ones((len(pv), 4)); ti[:, 0] = ti[:, 1] = ti[:, 2] = tint_
-            m_ = vmesh.polymesh_open(pv, pf, [TER.BLEND_VALLEY] * len(pf), paint=pa, tint=ti)        # scale 0.25 as the terrain tiles
+            m_ = vmesh.polymesh_open(pv, pf, [TER.BLEND_VALLEY] * len(pf), paint=pa, tint=ti, smooth=60.0)    # scale 0.25 as the terrain tiles
+            TER.restream_ground(m_, normal_fn=TER.shared_normal)                            # W6: smoothed normals, the terrain's own on shared points (fix pass R3), world UVs as the terrain
             vmesh.mesh_node(m_, W.group, bake=True, shadows=True, smoothing=60.0)
             W.solid_tris(pv, pf)
         nb += len(pf)
@@ -1622,7 +1845,11 @@ def firebase():
         a += rng.uniform(16.0, 34.0)
     a = rng.uniform(10.0, 30.0)
     while a < 360.0:
-        x, y = L.pol(c, wr + 150.0 + rng.uniform(-30, 40), a); W.prop('mines_sign', x, y, None, a + 90 + rng.uniform(-18, 18), check=True)
+        r_ = wr + 150.0 + rng.uniform(-30, 40); ya_ = a + 90 + rng.uniform(-18, 18)
+        # (W2 fix pass, review W2-R7) a sign the foot line's ruins took (two of seven in W2) steps in toward the wire, same draws
+        for dr_ in (0.0, -50.0, -90.0):
+            x, y = L.pol(c, r_ + dr_, a)
+            if W.prop('mines_sign', x, y, None, ya_, check=True) is not None: break
         a += rng.uniform(32.0, 62.0)
     # ---- gate: the firebase sign, guard post, sandbag stubs
     ga = fb['gate_angle']
@@ -1673,7 +1900,7 @@ def firebase():
     # and the track (scanned on a 40-u grid); the converted comm stations at the TOC and the FDC carry the whip antennas instead
     # ---- ammo point: CONEXes and crate stacks behind a low wall
     ax, ay = fb['ammo']
-    W.prop('conex', ax, ay, None, 200.0); W.prop('conex', ax + 6, ay + 88, None, 196.0)
+    W.prop('conex', ax, ay, None, 200.0); W.prop('conex', ax - 1, ay + 107, None, 200.0)     # W4 fix pass: was (+6, +88) yaw 196: the roofs overlapped 401 u2 at one height (z-fight; the box is 98 u long on its model y, props.json lists x / y swapped); now side by side 2 u apart
     for (dx, dy, n) in ((-90, 0, 3), (-92, 46, 2), (-88, 92, 3), (-132, 30, 2)): W.stack('ammo_crate', ax + dx, ay + dy, rng.uniform(-10, 10), n, jitter=rng)     # playtest 1: the last stack 8 u east, against the new battered wall, not in it
     W.bag_line((ax - 176, ay - 90), (ax - 176, ay + 140), layers=2); W.bag_line((ax - 140, ay - 96), (ax + 70, ay - 96), layers=2)      # playtest 1: 4 u east (the new wall is 30 thick at its base): ~8 u clear of the FDC bunker and the crates
     clutter(rng, [('ammo_can', 6), ('jerry_can', 2), ('drum_od', 2), ('ammo_crate', 3)], ax - 80, ay + 40, 30.0, 150.0)
@@ -2006,6 +2233,9 @@ def aid_stations():
             if not on_plat and (g < L.WATER_Z + 6.0 or float(L.slope(x, y)) > 9.0): why['wet/slope'] += 1; continue
             # the bridge flag: on the deck or at a bridge head (overhaul 2 regen: the deck's sandbag walls leave no room for the crate)
             if math.hypot(x - px, y - py) < 120.0: continue
+            # (overhaul 6 integration) with the bridge 184 u south the bridge flag's crate found the south bank right beside the truss
+            # (x 150, under its side: check_world 15, 168 u2 against the truss): on the ground it keeps 200 u off the bridge's axis
+            if letter == 'b' and not on_plat and abs(x - L.BRIDGE_X) < 200.0: why['beside the truss'] += 1; continue
             for dyaw in (0.0, 90.0, -90.0, 180.0):                          # the crate's front (+x) toward the pole first, then the other sides
                 yaw = math.degrees(math.atan2(py - y, px - x)) + dyaw
                 done = _aid_try(letter, px, py, pz, pyaw, x, y, z, yaw, on_plat, hi, why)
@@ -2203,17 +2433,17 @@ def bridge():
     # and fighting positions on both banks beside the piers (four-course bags), the fight under the span
     for s_ in (-1, 1):
         for sx_ in (-1, 1):
-            yb_ = by + s_ * (L.BANK_W + 70.0); x0_ = bx + sx_ * 170.0
+            yb_ = L.RIVER_B + s_ * (L.BANK_W + 70.0); x0_ = bx + sx_ * 170.0      # (integration: from the river, the bridge moved 184 u south)
             if gz(x0_, yb_) > L.WATER_Z + 12.0 and float(L.slope(x0_, yb_)) < 18.0: W.bag_line((x0_, yb_), (x0_ + sx_ * 96.0, yb_), layers=4)
     for s_ in (-1, 1):
         for (dx, dyb) in ((-230.0, 60.0), (250.0, 90.0), (-380.0, 150.0), (400.0, 40.0)):
-            px_ = bx + dx; py_ = by + s_ * (L.BANK_W + dyb)
+            px_ = bx + dx; py_ = L.RIVER_B + s_ * (L.BANK_W + dyb)
             if gz(px_, py_) > L.WATER_Z + 16.0 and float(L.slope(px_, py_)) < 20.0:
                 W.prop('bamboo_clump', px_, py_, gz(px_, py_) - 3.0, rng.uniform(0, 360), trunk=S.TRUNK_MV['bamboo_clump'], check=True, pad=20.0, scale=rng.uniform(0.85, 1.05))
     # the burnt truck is 135 wide and the deck 160: on the span it would close the bridge, so it sits run off the road at the south ramp
     # south head: the French bunker and the neutral M2; north head: the shot-up checkpoint
     name, kind, (mx, my), myaw = L.mounted_guns()[0]
-    W.prop('french_bunker', bx - 300.0, by - half - 150.0, None, 90.0, fit='min')
+    W.prop('french_bunker', bx - 300.0, by - half - 150.0, None, 90.0, fit='min', dz=1.5)     # W4.3: its floor lay in the terrain's plane (14,056 u2 z-fight)
     W.mount('m2', 'any', mx, my, myaw)
     # the burnt truck: run off the road south of the ramp (too wide for the deck), clear of the gun pit and the spawns
     tp_ = W.park('truck_us', bx + 330.0, by - half - ramp - 220.0, 62.0, search=320.0, max_slope=10.0)
@@ -2417,7 +2647,7 @@ def crash_site():
     flag_site('e', c[0] + 60.0, c[1] - 130.0, crate=(c[0] + 190.0, c[1] - 230.0), crate_yaw=60.0)
     # the C-123: fuselage north of the road, a wing torn off behind it, an engine further along the slide, burning
     fx, fy, fyaw = L.C123                                   # layout flattens the ground under its cargo floor
-    W.prop('c123_fuselage', fx, fy, None, fyaw, fit='min')
+    W.prop('c123_fuselage', fx, fy, None, fyaw, fit='min', dz=-2.0)      # W4 fix pass: 2 u lower (aimed at check 15's ground hug, 1,598 u2; that turned out to be the curved hull crossing the flat ground, not a face lying in it: the check now tests the face's tilt against the ground)
     # the torn wing: on the flattest free spot of the slide (12 Nov review: on a slope fit='min' buried half of it; a wing is 20 u thick)
     cand = sorted(((relief(S.mv('c123_wing'), *local(fx, fy, fyaw, wx_, wy_), fyaw + 64.0), wx_, wy_) for wx_ in (-360.0, -260.0, -160.0, -60.0) for wy_ in (480.0, 560.0, 640.0, 720.0, 800.0)))
     for (rl_, wx_, wy_) in cand:
@@ -2455,21 +2685,21 @@ def crash_site():
 
 # ================================================================ waterfall, marsh, karst, roads, craters
 def waterfall():
+    import mv_waterfall as WF
     rng = np.random.RandomState(4121)
     x = L.FALL_X; y = float(L.river_y(x)); wz = L.UPPER_WATER_Z
-    lo, hi = W.B(S.WATER_WALL); wd = hi[0] - lo[0]
-    sz = (wz - (L.WATER_Z - 26.0)) / (hi[2] - lo[2])
     # 12 Nov review: the designed path behind the fall was missing. The river now leaves the cliff over a rock lip and falls 112 u out from
     # it; a shelf 10 u over the pool runs behind the curtain from bank to bank (80 u of headroom under the lip).
-    CUR = 112.0
-    for k in range(-3, 4):
-        W.prop(None, x + CUR, y + k * (wd * 1.6 - 4.0), wz - hi[2] * sz, 90.0, stock=S.WATER_WALL, scale=(1.6, 1.0, sz), solid='0', reg=False, tag='water')
-    for dy in (-90.0, 90.0):
-        W.particle(x + CUR + 40.0, y + dy, L.WATER_Z + 4.0, 'particles/water_fx/waterfall_base.vpcf')
-    W.shape(P.box((x - 30.0, y - 222.0, wz - 18.0), (x + CUR + 4.0, y + 222.0, wz - 2.0), mat=TER.BLEND_ROCK), paint=lambda p: 0.15)
-    TER.rect_sheet(x + 2.0, y - 216.0, x + CUR, y + 216.0, wz, TER.WATER, W.group, cell=128.0)
-    for sg in (-1, 1):                     # rock curbs along both sides of the lip: the sheet's long edges end in them, not in the air
-        W.shape(ME.noise(ME.subdivide(P.box((x - 30.0, y + sg * 206.0 - 18.0, wz - 18.0), (x + CUR + 4.0, y + sg * 206.0 + 18.0, wz + 12.0), mat=TER.BLEND_ROCK), 1), 2.5, 40.0, 21 + sg), paint=lambda p: 0.2)
+    # overhaul 6 W5 (Playtest 7: "the small waterfall doesn't make a waterfall"): the 7 de_anubis water_wall02 curtains (7 u thick, 690 u
+    # wide over a 432-u lip, scrolling up) are gone; tools/mv_waterfall.py builds the fall (three layered sheets over the full lip width,
+    # from the lip water to under the pool, foam ring, stock particles, sound, wet lip rocks) after the lip below. Its numbers live there.
+    CUR = WF.CUR
+    slab, curbs = WF.lip_shapes(P, ME, TER.BLEND_ROCK)       # the rock lip under the lip water and its two side curbs (overhaul 6 W5: moved there)
+    W.shape(slab, paint=lambda p: 0.15)
+    WF.lip_water(W.group, TER.WATER)       # the lip's water, from the upper river's slanted end line to the lip edge (W5)
+    for cb in curbs:                       # rock curbs along both sides of the lip: the sheet's long edges end in them, not in the air
+        W.shape(cb, paint=lambda p: 0.2)
+    WF.build(W)                            # overhaul 6 W5: the fall itself
     shelf_z = L.WATER_Z + 10.0
     # playtest 1: down to under the plunge pool's new bed (the channel is CHANNEL_D deep now; at WATER_Z - 60 the shelf floated over it)
     W.shape(P.box((x + 22.0, y - 240.0, L.WATER_Z - L.CHANNEL_D - 50.0), (x + 100.0, y + 240.0, shelf_z), mat=TER.BLEND_ROCK), paint=lambda p: 0.3)
@@ -2478,12 +2708,51 @@ def waterfall():
     for dy in (-280.0, 280.0): W.prop(None, x + 60.0, y + dy, gz(x + 60.0, y + dy) - 1.0, rng.uniform(0, 360), stock=S.FERNS[rng.randint(len(S.FERNS))], solid='0', reg=False, scale=1.3)      # at the shelf ends, not under the lip
     # boulders flanking the fall and in the pool: noise-deformed blocks with the rock / moss blend painted by height
     for (dx, dy, sx, sy, sh, seed) in ((-40, -372, 230, 190, 230, 1), (-30, 382, 250, 180, 260, 2), (200, -330, 150, 130, 120, 3), (210, 340, 140, 150, 110, 4),
-                                       (260, -60, 90, 80, 60, 5), (330, 120, 80, 100, 50, 6), (-200, -340, 260, 200, 280, 7), (-210, 350, 240, 220, 300, 8)):
+                                       (-200, -340, 260, 200, 280, 7), (-210, 350, 240, 220, 300, 8)):
+        # (overhaul 6 final fix) 5 and 6, the two pool boulders at (260, -60) / (330, 120), are gone: the river rocks below stand there
+        # (moved onto the bank in the 21 Dec generation they read as flat mossy boxes in the falls shot; out/ov6/fixfinal/patch_boulders.py)
         cx, cy = x + dx, y + dy; zb = min(gz(cx - sx / 2, cy), gz(cx + sx / 2, cy), gz(cx, cy)) - 50.0
-        b = ME.noise(ME.subdivide(P.box((cx - sx / 2, cy - sy / 2, zb), (cx + sx / 2, cy + sy / 2, zb + sh + 50.0), mat=TER.BLEND_ROCK), 3), min(sx, sy) * 0.11, 80.0, seed)
+        # W7 review (W7-R2): the two pool boulders (5, 6) stood on the deep bed: one topped out 11 u over the water as a flat mossy
+        # slab, the other under it. A pool boulder now breaks the surface by 22-30 u, rounder (more noise, one more subdivision) and
+        # mostly bare wet rock (moss only on its crown)
+        pool = zb + sh + 50.0 < L.WATER_Z + 24.0
+        if pool: sh = L.WATER_Z + 22.0 + 4.0 * seed % 9 - zb - 50.0
+        if pool:
+            # overhaul 6 integration (W7 leftover: the noised box still read as a flat mossy slab on the water in the falls shot): a pool
+            # boulder is one of Valve's carved stair rocks (de_aztec rock_07, moss_wet) at 2.8 x, tipped 12-28 deg, breaking the surface
+            # by about 30 u, on the old block sunk 18 u under the water
+            import mv_khmer as KH
+            rr = np.random.RandomState(7300 + seed); ang = float(rr.uniform(0, 360))
+            # (integration: map pass 1 placed three, 3.6 / 3.0 / 2.4 x, which check_world 3 called interpenetrating solids; pass 2 made the
+            # two leaning ones non-solid at 2.4 / 2.0 x and check_play 6 called them dressing inside a solid. One rock per boulder now: the
+            # final map had the two small ones dropped by patch_vmap (out/ov6/integ/patch_rocks.json), which this matches; the draws of
+            # the other two are kept so the big rock's pose stays the same)
+            for k_, (key, sc_, off, dz_) in enumerate((('rock_07', 2.8, 0.0, 4.0), ('rock_05', 2.4, 0.62, -3.0), ('rock_03', 2.0, 0.58, -6.0))):
+                a_ = math.radians(ang + 140.0 * k_); r_ = off * 0.5 * max(sx, sy)
+                if k_:
+                    rr.uniform(0, 360); rr.uniform(12, 28); rr.choice([-1, 1]); rr.uniform(8, 20); rr.choice([-1, 1]); continue
+                # (overhaul 6 final fix) no boulder of this list is in the pool any more (5 and 6 moved onto the bank, see below): the
+                # pool rocks are placed after this loop
+                continue
+            sh = L.WATER_Z - 18.0 - zb - 50.0         # the noised block below stays as their footing, 18 u under the water (its noise +-16)
+        b = ME.noise(ME.subdivide(P.box((cx - sx / 2, cy - sy / 2, zb), (cx + sx / 2, cy + sy / 2, zb + sh + 50.0), mat=TER.BLEND_ROCK), 4 if pool else 3),
+                     min(sx, sy) * (0.2 if pool else 0.11), 60.0 if pool else 80.0, seed)
         zt = zb + sh + 50.0
-        W.shape(b, paint=lambda p, zt=zt, sh=sh: max(0.0, min(1.0, 0.25 + 0.75 * (p[2] - (zt - sh * 0.5)) / (sh * 0.5))), smoothing=70.0)
+        if pool: W.shape(b, paint=lambda p, zt=zt: max(0.0, min(0.55, 0.55 * (p[2] - (zt - 18.0)) / 18.0)), smoothing=70.0)
+        else: W.shape(b, paint=lambda p, zt=zt, sh=sh: max(0.0, min(1.0, 0.25 + 0.75 * (p[2] - (zt - sh * 0.5)) / (sh * 0.5))), smoothing=70.0)
         W.keep(cx, cy, max(sx, sy) * 0.6, name='boulder')
+        # overhaul 6 W5: the boulders join the stone mask (W4.1), so sweep_stone() drops scatter the wall dressing put where a boulder
+        # now stands (W4 fix pass: check_world 13's one hit was an edge-cluster fern at (-5712, 154) inside boulder 2)
+        bv, bf = np.asarray(b[0], float), b[1]
+        bt = np.array([(bv[fc[0]], bv[fc[k]], bv[fc[k + 1]]) for fc in bf for k in range(1, len(fc) - 1)], float)
+        bt = bt[bt[:, :, 2].max(1) > L.height(bt.mean(1)[:, 0], bt.mean(1)[:, 1]) - 2.0]
+        W.stone.add_tris(bt)
+    # (overhaul 6 final fix, the falls shot: the pool boulders were Valve's carved stair rock, read as two flat slabs lying across the
+    # fall's foot) two rounded wet river rocks (de_aztec aztec_river_rock_03, the lip's kind) at 2.3 x, level, their tops 26 / 34 u over
+    # the pool, bottoms under its bed, where the pool boulders 5 / 6 stood; those two noised blocks moved onto the bank (above). In the
+    # 21 Dec map these two came by patch (out/ov6/fixfinal/patch_pool.py: the generation had moved the boulders without them)
+    for (model_, px_, py_, pz_, yaw_, sc_) in WF.pool_rocks():
+        W.prop(None, px_, py_, pz_, yaw_, stock=model_, scale=sc_, solid='6', reg=False, tag='water', ring_ok=True)
     for _ in range(40):
         fx, fy = x + rng.uniform(-300, 520), y + rng.choice([-1, 1]) * rng.uniform(230, 520)
         m = (S.FERNS + S.TROPICAL_M)[rng.randint(len(S.FERNS) + 2)]
@@ -2942,13 +3211,19 @@ def build(d, group, out, T, karst, clone):
     W.rotors = rotor_plan()
     for kk, (kx, ky, kr, kh, ks) in zip(W.karst, L.KARST):      # 12 Nov review: the towers before anything else (a camp hut stood inside karst 1)
         W.keep_disc(kx, ky, kr * 1.12, z=kk['z0'], name='karst', h=kh + 400.0)
+    W.dressing = True                                # overhaul 6 W4.1: the walls' own dressing (core out of the stone, no margin)
     walls()                                          # overhaul 5 (track W): the ring, the B court, their gopuras and the causeway
+    ruins = None
+    if os.environ.get('MV_RUINS', '1') != '0' and getattr(L, 'RING', None) is not None:
+        import mv_ruins as ruins                     # overhaul 6 W2: the foot line (rubble, collapsed walls, clips) and the sightline breakers
+        ruins.build_lines(W)
+    W.dressing = False
     M.ensure_dyn(out)                                # the prop_dynamic twin of the converted crash hulk
     M.ensure_tall_grass(out)                         # overhaul 1: pre-scaled elephant grass (uniform scales instance)
     tunnels()
     firebase()
     camp()
-    temple()            # platforms before the flag keep-outs that stand on them
+    W.dressing = True; temple(); W.dressing = False      # platforms before the flag keep-outs that stand on them (W4.1: its dressing)
     paddies(); bridge(); village(); crash_site()
     waterfall(); marsh(); karst_dressing()
     roads_and_craters()
@@ -2956,13 +3231,30 @@ def build(d, group, out, T, karst, clone):
     mirror_guns()                                    # overhaul 2: mv_mount_9 / 10, after every other gun (the numbers stay)
     cnt = jungle()
     zone_rings()                                     # overhaul 1: after the jungle (placed first they cost the flags trunk cover: check_play 3)
+    if ruins is not None:
+        W.dressing = True; ruins.build_cover(W); W.dressing = False   # overhaul 6 W2: stone cover where check_play 13 found none within 256 u
+    nsw = W.sweep_stone()                            # overhaul 6 W4.1: scatter a later stone mesh covered (+ fix pass: plants in a lion's view)
+    print('  lion views (W4 fix pass): %d plants placed before a lion pair dropped from its view corridor (%s)' % (
+        sum(W.lion_swept.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.lion_swept.most_common(6))))
     weather()
+    print('  stone footprints (W4.1): %d scatter props kept off the stone (%s); %d swept after the cover (%s); %d nodraw undersides over the ground given stone (W4.4)' % (
+        sum(W.stone_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.stone_cut.most_common(8)),
+        nsw, ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.stone_swept.most_common(6)), getattr(W, 'under_fixed', 0)))
+    print('  z-fight (W4.3 + fix pass): %d world-mesh faces moved 0.75 u off a coplanar overlapping face (%d of them out, over the other face; %d moved on a further step), %d left (a neighbour would bend)' % (
+        getattr(W, 'zf_moved', 0), getattr(W, 'zf_out', 0), getattr(W, 'zf_out2', 0), getattr(W, 'zf_skipped', 0)))
     n = sum(W.count.values())
     for b in W.big_skips: print('  did not fit: ' + b)
     if W.ring is not None:          # overhaul 5 (track K)
         print('  ring wall: %d props outside the ring or in the wall footing left out (%s); %d canopy trees kept beyond the moat (%s)' % (
             sum(W.ring_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.ring_cut.most_common(8)),
             sum(W.ring_canopy.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.ring_canopy.most_common(5))))
+    if W.foot_band:
+        print('  foot line (W2 fix pass): %d plants / trees / rocks kept in the freed band, trees faded at %g-%g u (%s)' % (
+            sum(W.foot_band.values()), BAND_TREE_FADE[0], BAND_TREE_FADE[1], ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.foot_band.most_common(8))))
+    if W.foot_cut or W.foot_other:
+        print('  foot line (W2): %d props left out of the freed band (%s); not cut, in the band: %s' % (
+            sum(W.foot_cut.values()), ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.foot_cut.most_common(6)),
+            ', '.join('%s %d' % (m.split('/')[-1][:-5], n) for m, n in W.foot_other.most_common(10)) or 'nothing'))
     if W.hut_lifts: print('  huts lifted / turned on rising ground (floor over the terrain, doorway clear): ' + ', '.join('%s (%d, %d) +%.0f u' % h for h in W.hut_lifts))
     if W.rotor_skips: print('  kept out of the rotor cylinders: ' + ', '.join('%s %d' % kv for kv in sorted(W.rotor_skips.items(), key=lambda kv: -kv[1])))
     print('places: %d prop_static (%d models), %d skipped for overlap, %d exceptions; props not built yet: %s' % (

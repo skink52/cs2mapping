@@ -6,6 +6,8 @@ usage: python lod_banyan.py [--addon out/addon] [--src out/banyan_src] [--props 
                             (overhaul 5, OVERHAUL_5_STOCK.md K5: LOD wrappers for the 11 heavy hr_aztec stone pieces, STOCK_HEAVY, under
                             models/mv/stock_lod/<name>/, the stock skins (MaterialGroupList) copied over; a model with more than one
                             render mesh is skipped)
+       python lod_banyan.py --far [threshold] [names...]   (overhaul 6 W2: append a far LOD, default threshold FAR_T, to each copy's
+                            chain; the meshes already there are not touched; report out/banyan_far_lods.json)
        (default: the six banyans mg_monsoon places, mv_stock.BANYAN_L / _M / _S)
 
 Why: the stock banyans have ONE LOD (docs/SKYBOX_PERF.md): 4.6-25 k triangles drawn at any distance, 6.5 M of the 11 M triangles a
@@ -213,7 +215,9 @@ def transfer(V, F, NP, NF):
     dropped = 0
     if 'normal$0' in NV:                                          # drop faces wound against their own normals (counted and reported)
         ok = (fnn * NV['normal$0'][NFo].sum(1)).sum(1) > 0
-        dropped = int((~ok).sum()); NFo = NFo[ok]
+        dropped = int((~ok).sum())
+        if WOUND == 'flip': NFo = NFo.copy(); NFo[~ok] = NFo[~ok][:, [0, 2, 1]]
+        else: NFo = NFo[ok]
     transfer.last = dict(dropped=dropped, faces=int(len(key) // 3), exact=int(hit.sum()), verts=int(nk))
     return NV, NFo
 
@@ -368,6 +372,13 @@ STOCK_HEAVY = ['models/props/de_aztec/hr_aztec/%s.vmdl' % m for m in (
 STOCK_PREFIX = 'models/mv/stock_lod/'
 STOCK_THRESH = (40.0, 100.0)              # 576 / 1,440 u at 1080p (hard surface; half a pixel of budget: 0.4 / 1.0 u)
 STOCK_TARGET = (0.35, 0.15)
+# (overhaul 6 W2 fix pass, review W2-R1) faces the edge collapse left wound against their own interpolated normals: the banyans drop them
+# (their trunks are open shells anyway), the stock hard-surface pieces flip them instead. Dropping opened the closed comb / rubble corner
+# meshes (open edges 0 -> 30-80, 'FAIL: open edges grew'), which is why comb_01 / _02 and rubble_corner_01 / _05 had no wrapper; flipped,
+# all four stay closed (0 -> 0) and their max deviation falls (comb_01 at t 40: 2.30 -> 0.51 u). Only these four flip (FLIP_WOUND): the
+# five overhaul 5 wrappers stay as they were built and compiled
+WOUND = 'drop'
+FLIP_WOUND = ('aztec_decotrim_facade_a_comb_01', 'aztec_decotrim_facade_a_comb_02', 'aztec_wall_03_rubble_corner_01', 'aztec_wall_03_rubble_corner_05')
 
 
 def stock_lod_model(stock):
@@ -470,6 +481,54 @@ def check_compiled(game=GAME_ADDON):
     return 1 if (miss or smiss) else 0
 
 
+# ---------------------------------------------------------------- overhaul 6 W2: a far LOD appended to the existing chain
+FAR_T = 250.0                       # switch threshold: 3,600 u at 1080p (K 14.4), 4,800 u at 1440p
+FAR_TARGET = 0.10                   # floor: share of the trunk's triangles qem may go down to (the half-pixel budget decides: 2.5 u at 250)
+
+
+def far_lod(stock, addon, src, report, t=FAR_T, target=FAR_TARGET):
+    """W2 (OVERHAUL_6 W2.1: 70 % of the triangles a grid eye draws are banyans past 2,500 u, at LOD1 / LOD2 with 60-90 % of LOD0's
+    trunk): one more LOD, decimated from LOD0 by the same rules (leaf cards whole, trunk by quadric edge collapse to half a pixel at
+    the switch, the same audit), appended to the copy's chain. The LOD0 / LOD1 / LOD2 meshes already there are not touched, so the
+    deployed copies only gain a mesh. A second run replaces the far LOD it wrote (same threshold)."""
+    name = stock.split('/')[-1][:-5]
+    rel = (PREFIX + name).rstrip('/'); dst = os.path.join(addon, rel.replace('/', os.sep)); vp = os.path.join(dst, name + '.vmdl')
+    if not os.path.exists(vp): print('%-28s no copy in the addon: skipped' % name); return None
+    vm = open(vp, encoding='utf-8').read()
+    names = re.findall(r'mesh_name = "([^"]+)"', vm); ths = [float(v) for v in re.findall(r'switch_threshold = ([0-9.]+)', vm)]
+    meshes = [(n, t_) for n, t_ in zip(names, ths) if t_ < t - 1e-3]
+    if meshes[-1][1] >= t: print('%-28s its chain already reaches %g' % (name, meshes[-1][1])); return None
+    ph = re.search(r'PhysicsMeshFile"\s*filename = "[^"]*/([^"/]+)"\s*parent_bone = ""\s*surface_prop = "([^"]*)"', vm)
+    lod0 = os.path.join(dst, name + '_lod0.dmx')
+    D, vd, V, sets = read_mesh(lod0)
+    n0 = sum(len(s['F']) for s in sets)
+    last = os.path.join(dst, meshes[-1][0] + '.dmx'); nlast = sum(len(s['F']) for s in read_mesh(last)[3])
+    r = lods_for(V, sets, (t,), (target,))
+    tt, NV, nsets, rep, aud = r[0]
+    rec = dict(model='%s/%s.vmdl' % (rel, name), lod0=n0, prev_last=dict(mesh=meshes[-1][0], threshold=meshes[-1][1], tris=nlast), threshold=t, note=rep, audit=aud)
+    if NV is None or aud['fail']:
+        rec['result'] = 'not written (%s)' % ('no gain' if NV is None else '; '.join(aud['fail']))
+        report[name] = rec; print('%-28s far LOD %s' % (name, rec['result'])); return rec
+    mname = '%s_lod%d' % (name, len(meshes))
+    D2, vd2, _, sets2 = read_mesh(lod0)
+    bym = {s_['el'].name: s_ for s_ in nsets}
+    for s2 in sets2: s2['F'] = bym[s2['el'].name]['F']
+    tris = sum(len(s2['F']) for s2 in sets2)
+    if tris > nlast * MIN_GAIN:
+        rec['result'] = 'not written (%d tris against %d at the last LOD)' % (tris, nlast); report[name] = rec; print('%-28s far LOD %s' % (name, rec['result'])); return rec
+    write_mesh(D2, vd2, NV, sets2, os.path.join(dst, mname + '.dmx'))
+    meshes.append((mname, t))
+    extra = material_groups(vm) if 'MaterialGroupList' in vm else ''
+    open(vp, 'w', newline='\n').write(vmdl_text(name, rel, meshes, (ph.group(1), ph.group(2)) if ph else None, extra))
+    keep = {m + '.dmx' for m, _ in meshes}
+    for f in glob.glob(os.path.join(dst, name + '_lod*.dmx')):
+        if os.path.basename(f) not in keep: os.remove(f); print('  removed stale %s' % os.path.basename(f))
+    rec.update(result='written', mesh=mname, tris=int(tris))
+    report[name] = rec
+    print('%-28s lod0 %d, last LOD %d (t %g) -> far LOD %d at t %g; %s' % (name, n0, nlast, meshes[-2][1], tris, t, rep))
+    return rec
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a and a[0] == '--check-compiled': sys.exit(check_compiled(a[1] if len(a) > 1 else GAME_ADDON))
@@ -480,14 +539,25 @@ if __name__ == '__main__':
     src = opt('--src', os.path.join(OUT, 'banyan_src'))
     props = opt('--props', os.path.join(os.path.dirname(os.path.abspath(addon)), 'props.json'))
     rep_path = opt('--report', os.path.join(os.path.dirname(os.path.abspath(addon)), 'banyan_lods.json'))
+    if '--far' in a:                       # overhaul 6 W2: python lod_banyan.py --far [threshold] [names...]
+        i = a.index('--far'); del a[i]
+        t_ = float(a.pop(i)) if i < len(a) and a[i].replace('.', '').isdigit() else FAR_T
+        report = {}
+        for m in [m for m in stock_models() if not a or m.split('/')[-1][:-5] in a]: far_lod(m, addon, src, report, t_)
+        json.dump(report, open(rep_path.replace('banyan_lods.json', 'banyan_far_lods.json'), 'w'), indent=1)
+        sys.exit(0)
     stock_mode = '--stock' in a
     if stock_mode: a.remove('--stock'); rep_path = rep_path.replace('banyan_lods.json', 'stock_lods.json')
     todo = [m for m in (STOCK_HEAVY if stock_mode else stock_models()) if not a or m.split('/')[-1][:-5] in a]
     report = {}
     for m in todo:
+        WOUND = 'flip' if stock_mode and m.split('/')[-1][:-5] in FLIP_WOUND else 'drop'
         if stock_mode: build(m, addon, src, report, STOCK_PREFIX, STOCK_THRESH, STOCK_TARGET, skins=True)
         else: build(m, addon, src, report)
     register_bounds(props, report)
+    # (W2 fix pass) a run on some names updates the report instead of replacing it: stock_swap_table swaps only what the report lists,
+    # so a run of BUILD.md 1d's five names used to drop every other wrapper from the map
+    if stock_mode and os.path.exists(rep_path): old_ = json.load(open(rep_path)); old_.update(report); report = old_
     json.dump(report, open(rep_path, 'w'), indent=1)
     print('-> %s, %s' % (rep_path, props))
     bad = ['%s t %g: %s' % (n, l['threshold'], '; '.join(l['audit']['fail'])) for n, r in report.items() for l in r['lods'] if l.get('audit') and l['audit']['fail']]

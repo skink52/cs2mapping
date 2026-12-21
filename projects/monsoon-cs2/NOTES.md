@@ -2,7 +2,107 @@
 
 Read this first when resuming. Newest state at the top. Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Resume here (18 Dec 2026 pm: overhaul 6 PLANNED in docs/OVERHAUL_6.md, work starts 19 Dec 13:31. Before that, 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
+## Resume here (21 Dec 2026: overhaul 6 FINISHED, waiting for a compile time; generated + simulated + unit tested, NOT compiled, NOT deployed, NOT committed, not seen in game)
+
+Overhaul 6 (plan [docs/OVERHAUL_6.md](docs/OVERHAUL_6.md), from Playtest 7; tracker [docs/OVERHAUL_6_TRACKER.md](docs/OVERHAUL_6_TRACKER.md);
+per-item logs `out/ov6/progress_{world,script}.md`, gitignored) ran 19-21 Dec: W1-W7 and S1-S4, a review + fix pass per track, the S5
+balance pass, an integration pass (flag B on the moved bridge, the foot-line rule, stock vdata, CT-hill outcrops), two balance rounds,
+final end checks, then a final fix pass on three critics' findings (21 Dec; tracker "Integration" row, `out/ov6/fixfinal/`).
+In-game test list: [docs/TESTING_MONSOON.md](docs/TESTING_MONSOON.md) "Playtest 8 checklist".
+
+**Live state.** Map `out/addon/maps/mg_monsoon.vmap` (sha1 a80bf71f): generated 21 Dec from `out/mg_monsoon_pre_integ4.vmap` (no Hammer
+edits), then three small patches by `out/ov6/fixfinal/patch_{pool,relief,boulders}.py` (the code now generates the same); 7,321 entities
+by vmapgen's count, 4,037 meshes, 6,189 prop_static. Script `out/addon/maps/scripts/mg_monsoon.js` = `out/ov6/outcrop_bal/final.js` (md5
+2a0fac66, 7,917 lines, **VERSION mv-1.4**; fixfinal e625b15b + the outcrop balance pass). Plugin `plugin/MonsoonMode` rebuilt 21 Dec (0 warnings), unit tests 83/83. Weapons vdata
+`out/addon/scripts/weapons.vdata` (9 entries edited, Galil / FAMAS / SSG 08 / M4A4 / M4A1-S / AWP stock; a fresh decompile of CS2's
+17 Dec pak01 is identical to the 25 Oct base it is built from). Content and game addons untouched since 18 Dec (mv-1.2.1); nothing staged.
+
+**Per track (final numbers; details in the tracker rows):**
+- **W1 backfaces:** check_world 11 (open faces from walkable eyes, GPU) 250 instances -> **2**: the B court west gate doorframe's threshold
+  (a 2-3 px strip at the far end of the passage floor, 431 px over all eyes; three fixes tried, judged acceptable, in-game look) and one
+  stock pilaster at temple D (44 px). The check had read our own models 90 deg turned (SMD axes): fixed 21 Dec, rerun clean of new faults.
+- **W2 performance + smaller area + cover:** foot area 13.6 % smaller (rubble line), 21 sight-line breakers, cover stubs, 4 karst outcrops
+  on the CT hill. Occlusion proxy 3.27 / 3.80 / 4.09 M avg / p90 / max (targets 3.5 / 4.5 met); 1080p budget 5.84 / 6.49 M; nav ~14,991
+  (target 15,000 met). The on-foot rule follows the foot line ("OUTSIDE THE PLAY AREA - RESPAWNING"); karst 1 / 2 tops are outside it.
+- **W3 wall depth:** wall grammar, gopura panels, temple D proud panels; check_world 12 support 0 of 441.
+- **W4 placement:** scatter in stone 0, lions 6 paired with 512 u clear, undersides 0; z-fight: every decal card in our models now 1 u off its
+  board (ammo crate, all signs, checkpoint, FDC, French bunker, conex, pallet, arms racks, well water) = 0 inside those models; left: 30
+  same-material world-mesh slivers (0.8-1.5 u, judged in W4 / integration) and the two B bridge spans' chord ends (172 u2 at the joint).
+  GMod conversions (m113, m101) keep their own coplanar faces.
+- **W5 waterfall:** three sheets, foam, particles, sound, lip rocks; final fix: the two flat stair-rock slabs across the fall's foot replaced by
+  two rounded wet river rocks in the pool, the sheets go 18 u under the pool (was 6). `mv_waterfall.py check` clean. The GPU proxy still
+  shows the curtain's bottom edge through the clear pool water: judge in game (fog, foam, particles are not in the proxy).
+- **W6 ground sheen + grid:** wetness only on wet ground, matte dry ground, no grid; needs the assets compile.
+- **W7 spawns / minimap / loading:** sealed briefing rooms (check 4b 0 of 16,384 lines clear), radar, 8 slides, board; Workshop art
+  re-rendered 21 Dec with the title plate off flag B (bottom-left; thumbnail plate at the bottom).
+- **S1 plugin:** points / unlocks per SteamID, class limits, crate rule, skin gate, echo / RunScriptInput bridge; all local without it.
+- **S2 progression:** Galil / FAMAS / SSG 08 start; rifle 10, AWP 14, pilot 12, frags 6; points kill 2, assist 1, capture 4, defend 2,
+  heli 6, resupply 1. **S3 classes:** INFANTRY / SNIPER 5 / SUPPORT 4 (ammo crate) / PILOT 3, stealing. Final fix: the crate's refill and
+  its resupply pay no longer assume rounds (this vdata counts rifle reserve in magazines: AK 4, AWP 2); pay = 10 short or 20 % of the max,
+  mock-tested both ways (`MOCK_CLIPS=1`). **S4:** no knife aboard / at guns, skin gate.
+- **AI and the outcrops (final fix):** the four CT-hill outcrops (620-700 u) are in the AI pilots' height grid and `LAYOUT.outcrops`
+  (approxGround), and in the mock world. With the old script and a mock that did not know them, a CT helicopter flew 695 u under an outcrop's top; now 0 incursions by an AI
+  helicopter in every suite run and balance probe (the mock fails a run on one). The test's own pilot drivers now look 0-5 s ahead and
+  along the line to their goal (they flew into them on a 2.5-s look-ahead).
+- **Balance (simulated, 80 x 32, seed sets 101 / 2001 / 4001 / 6001; outcrop balance pass 21 Dec, `out/ov6/outcrop_bal/steps.md`):**
+  bots T win **50 %** (161:159; 60 / 51 / 44 / 46), mixed **52 %** (167:153; 44 / 54 / 52 / 59); airframes lost T : CT bots 704 : 623
+  (T +13 %), mixed 680 : 713 (CT +5 %); life medians bots T 98 / CT 134, mixed 100 / 169 s. All targets met (pooled 45-55, no set under
+  40, losses within 25 %, life 60-180). **Cause of the final fix's 58 % / CT 2x:** rotor strikes on the outcrops, not fire. The mock's
+  crash damage (no attacker; credited to the last hitter, so it read as "rifle") was 57,700 over the mixed sets with the outcrops in
+  the mock world and 2,232 without (same seeds; without: 44 %, losses +16 %). The test's human pilot driver flew straight at a rock
+  and only climbed; a hurt AH-64 (LIMITED POWER) met its side with the 303-u rotor (ROTOR STRIKE 12 hp each 0.5 s) until it fell.
+  The outcrops stand as two twin pillars whose clusters are 565 u apart, less than either rotor disc, on CT's routes home. The AI had
+  the same, smaller: approxGround counted a rock's top only to r + 260, inside the rotor. **Fixes:** test/mock.mjs balance driver
+  flies round rock groups (`roundRock`, a player sees two pillars); script: AI altitude floor counts rocks out to rotor + 80
+  (`approxGround(x, y, rm)`, 85_ai; bots crash damage 2,244 -> 312), then AI Mi-8TV RTB_HP 45 -> 55 (AI only; the rotor fix had put
+  bots at 55 %, T losses +25 %). Map unchanged. Playtest 8: watch CT pilots between the outcrop pairs (the gap is narrower than a rotor
+  disc). Caveats as before: the sim world is bases + karst + outcrops only (no walls, cover, ruins or breakers; rifles hit helicopters
+  with no line of sight), one rifle curve a pair, no crates or stealing. A regression check, not a measure of the overhaul's world.
+
+**Checks on the final map + script (21 Dec, `out/ov6/fixfinal/logs`, `suite/`, `bal/`):** check_mesh 4,037 / 0 bad; check_world exits 1
+on rule 11 (2, above) and 15 (31, above) only: 2 ground 0, 3 overlaps 0, 4b CLEAN, 12 0, 13 0, 14 6 / 6, 15b 0, 16 0; check_play CLEAN 14
+(same 4 warnings), nav ~14,991, routes B 1.01; hull_fit --strict 73 within limits; mv_mesh_audit --hulls 16 bad (known kinds), 0 hulls
+over; mv_asset_check 304 / 0 missing / 18 not compiled + 43 models / 58 materials older than source; pit_jump clean; waterfall clean;
+api --strict 0, tscheck OK (also on the outcrop-balance build 2a0fac66, whose suite `out/ov6/outcrop_bal/suite` is 35 / 35 PASS); mock suite **35 / 35 PASS** (the 34 + classes with the reserve in magazines; o2_s41 now seed 41; 7 test fragilities the outcrops' timing showed fixed in test/mock.mjs); plugin 83/83.
+
+**Needs the compile (ask skink52 for a time):** map (~63 min) + 3D skybox (~7 min) + **the assets compile, which must not be skipped**:
+mv_asset_check lists 18 NOT COMPILED (the waterfall's `mv_fall_*` and `mv_fall_foam`, `mv_ground_dirt_02 / mud_03 / paver_01`,
+`briefing_banner_ct / t`, 3 stock_lod wrappers) and 43 models / 58 materials older than their source (the rebuilt decal-card props, the
+signs, truss_span, checkpoint, pallet, well, the W1-W4 models). Without it the map ships with missing or stale materials. Then
+`lod_banyan.py --check-compiled`, the HUD / script compiles, deploy (`deploy_monsoon.py`, it copies TESTING / README / WORKSHOP text too),
+and the plugin onto the server if wanted (plugin/MonsoonMode/README.md).
+
+**Open (none blocks the compile):** the mixed-set balance shift above (decide: investigate, lower / move the outcrops, or accept and judge in
+Playtest 8; the bots sets are fine); the doorframe strip and the pilaster (W1); the cover stubs still read as stacked ashlar boxes (misalignment
+cut to +-1.2 u, footing 26 u deeper; a proper stone redesign is art work); the waterfall's bottom edge in the proxy; the CT airframe losses in
+the mixed sims (above); `Entities.Spawn` of the crate prop and the plugin's mail mode are unverified in CS2; m4's low-population run no
+longer exercised a seat hand-over (its ask window crossed a round end; reported as NOT EXERCISED, the code is unchanged); the GMod models'
+own z-fight; the 3D skybox's freed band; no far banyan LOD; questions below.
+
+**Commit (lead; not done here):** add with explicit paths, never `git add -A` (other sessions' edits sit in the tree: cs_script-notes'
+IRONFRAME lines, cs21.6 / hellmatch-ze / trenchwarfare TESTING and STATUS). Untracked and needed: `plugin/MonsoonMode/` (sources only;
+bin / obj ignored), `src/07_cfg_server.js`, `27_server.js`, `28_crate.js`, `32_steal.js`, `test/mock_plugin.mjs`, `tools/mv_lobby.py`,
+`mv_open_edges.py`, `mv_placecheck.py`, `mv_ruins.py`, `mv_shots.py`, `mv_support.py`, `mv_waterfall.py`, `tools/test_*.py`,
+`docs/OVERHAUL_6_TRACKER.md`. Stage the deleted handoff with `git rm docs/handoffs/monsoon-shared-files-2026-12-19.md` (check_links reads
+`git ls-files` and stops on it otherwise). `test/mock_point_script.mjs` is now the libsync master copy (`libsync.py check` expects it):
+commit it with the rest, the old "never stage" rule predates the 21 Dec push. `tools/banyan_o.npy` stays out (gitignored). docs/index.json
+was regenerated with another session's cs_script-notes edit in the tree: regenerate it after picking the files. Then `ci/check_repo.py`,
+`ci/check_links.py --anchors --baseline ci/known_broken_links.txt`, `create/libsync.py check`, and the private-project diff grep.
+
+**Renders to send skink52 (GPU):** the textured shots `out/shots/shot_{walls,temple,waterfall,lobby_ct,lobby_t}.png` (21 Dec, final map;
+before: `out/ov6/fixfinal/shots_before/`), `out/workshop/mg_monsoon_preview.jpg` + `mg_monsoon_thumb.jpg`, `out/radar_preview.png`,
+`out/ov6/w7/radar/radar_vs_top.png`, `out/ov6/w5fix/renders/w5_waterfall_{front,lip,aerial,behind}_w5fix.png`,
+`out/ov6/w3fix/renders/{eye_3way_sheet,massing_3way_sheet}.png`, `out/ov6/w4/renders/{sheet_lions,sheet_undersides}.png`,
+`out/ov6/w6/renders/w6_{paddy_side,path}_compare.png`, `out/ov6/w2fix/renders/ba/*.png`, `out/ov6/w1/renders/W1_corner_stones_before_after.png`.
+
+**Questions for skink52 with the renders:** where the stumps and the z-fighting he saw were (position or screenshot); whether "spire
+fences" meant the prasat friezes; whether the in-play class tag with the points may stay; the bunker_small hull allowance; whether the
+karst 1 / 2 tops should be playable (they are outside the foot line now).
+
+**Next step: skink52 sets a compile time.** Map ~63 min + skybox ~7 min + the assets compile above (models, LOD wrappers, new materials).
+Ask first; check no cs2.exe -tools game is open on mg_monsoon and respect slime_server.lock. Then Playtest 8 (TESTING_MONSOON.md).
+
+## Earlier: (18 Dec 2026 pm: overhaul 6 PLANNED in docs/OVERHAUL_6.md. Before that, 11:00: mv-1.2.1 COMPILED and deployed; not seen in game)
 
 Overhaul 5 (+ overhaul 4, whose own compile was stopped) compiled: deploy 07:0x (`--overwrite-map` for the skybox vmap,
 which the 12 Nov skybox copy tool had put there, so the "edited in Hammer?" hold was a false alarm; backup .vmap.bak_<stamp>).

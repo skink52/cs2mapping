@@ -535,7 +535,9 @@ KNOWN_RESIDUAL = {
     'khmer_tower': (18.0, 'the carved upper storeys, all above 160 u (17.2 u): out of reach on foot'),
     'truss_span': (26.0, 'the top lateral bracing at 149-153 u over the deck (25.6 u): out of reach on foot; a grenade lobbed up can bounce'),
     'c123_fuselage': (12.0, 'the top of the hull, 118-151 u (11.7 u)'),
-    'pbr': (10.5, 'gunwales and canopy frame, 62-120 u (10.0 u)'),
+    'bunker_small': (11.5, 'the sealed void between the log walls (|y| 60) and the berm\'s inner skin (|y| 87), z 0-80: overhaul 6 W1 '
+                           'closed the berm into a 3-u shell, so the hulls fill the enclosed earth between; nobody can get in (11.0 u at z +36)'),
+    'pbr': (10.5,'gunwales and canopy frame, 62-120 u (10.0 u)'),
 }
 
 

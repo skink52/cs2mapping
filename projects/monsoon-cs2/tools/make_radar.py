@@ -3,7 +3,10 @@ Same conventions as mg_trenchwarfare's make_radar.py (the cs2port radar that wor
 no lod), and game resource/overviews/<map>.txt with pos_x / pos_y = world position of the image's top-left corner and
 scale = world units per pixel.
 
-usage: make_radar.py [<addon content out> [<addon game out>]]        defaults ../out/addon ../out/game
+usage: make_radar.py [<addon content out> [<addon game out>]] [--vmap <map.vmap>] [--compare]     defaults ../out/addon ../out/game
+  --vmap: the generated map the structures and trees are read from (default <addon>/maps/mg_monsoon.vmap; overhaul 6 W7);
+          without one the radar is drawn from layout.py alone with stand-ins, as before
+  --compare: also the W7 check against a top-down GPU render of the map (out/ov6/w7/radar/radar_vs_top.png, radar_compare.json)
   writes <addon>/panorama/images/overheadmaps/mg_monsoon_radar_psd.png + .vtex
          <game>/resource/overviews/mg_monsoon.txt
          ../out/radar_region.json  {x0, y0, span, scale, size}       (render_board.py and the docs read it)
@@ -17,7 +20,7 @@ script's gridRef() / !pos report.
 
 Also the map renderer for render_board.py (the board picture and the loading slides): View, fields(), render_sat(), render_topo().
 """
-import os, sys, json, math, hashlib
+import os, sys, json, math, hashlib, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage
@@ -197,11 +200,181 @@ def rect_pts(x, y, w, d, yaw):
 
 
 # ================================================================ the "from the air" picture (radar)
-def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=True, label_scale=1.0, radar=False):
+# ---------------------------------------------------------------- the generated map's structures and trees (overhaul 6 W7)
+# Playtest 7 / OVERHAUL_6 W7: "regenerate the minimap from the current layout: walls, temple D, the smaller area". The pictures were
+# drawn from layout.py alone, with stand-ins for every building and a random canopy. use_world(vmap) reads the generated map
+# (tools/mv_shots.py load_scene: world meshes and props with their own meshes and textures) and render_sat() then draws the real
+# walls, gopuras, temple D, bridge, buildings, sandbags and rubble from a GPU top-down raster (shaded by their normals, coloured by
+# their textures, outlined, with drop shadows by height), and one crown per tree the map places.
+WORLD = {}
+TREE_KEYS = ('banyan', 'jungle_tree', 'palm', 'rubber_tree', 'mangrove', 'nypa', 'coconut', 'bamboo_bundle')
+SKIP_KEYS = ('fern', 'grass', 'reeds', 'rice_clump', 'bush', 'taro', 'yucca', 'tropical_foliage', 'roots_edge', 'weeds', 'vine', 'zone_stake',
+             'flag_pole', 'water_jar', 'jerry_can', 'ammo_can', 'rucksack', 'shell_105', 'mv_tracer', 'heli_wreck_dyn', 'rocket_122', 'marker',
+             'apache', 'heli_hip', 'rotor_hip', 'tailrotor_hip', 'hip_rotor', 'hip_tail', 'rotor_huey', 'tailrotor_huey', 'mv_rocket', 'mv_pip')   # (they fly)
+_TEXMEAN = {}
+
+
+def _tex_mean(key, default=(140, 132, 116)):
+    import mv_shots as SH
+    if key in _TEXMEAN: return _TEXMEAN[key]
+    im = SH._GLBTEX.get(key) if key and key.startswith('glb:') else (SH.load_image(key, 256) if key else None)
+    if im is None: c = np.array(default, float) / 255.0
+    else:
+        a = np.asarray(im.convert('RGBA').resize((32, 32)), np.float32) / 255.0
+        w = a[..., 3:4] > 0.4
+        c = (a[..., :3] * w).sum((0, 1)) / max(w.sum(), 1) if w.any() else a[..., :3].mean((0, 1))
+    _TEXMEAN[key] = c
+    return c
+
+
+def flag_points():
+    """[(letter, name, (x, y))]: where the generated map put each flag (mv_flag_<l> in out/entities.json, written with the map) when
+    use_world() has read it; layout.FLAGS otherwise. Overhaul 6 W7: the generator moves three of them off the layout point (C 128 u,
+    E 143 u, B 50 u), so a radar drawn from the layout put C and E 10-11 px from the flag CS2 shows"""
+    fx = WORLD.get('flags') or {}
+    return [(l, n, tuple(fx[l]) if l in fx else c) for l, n, c in LY.FLAGS]
+
+
+def use_world(vmap):
+    """load the generated map's structures (triangles + colours) and trees for render_sat; False when the vmap is missing"""
+    if not vmap or not os.path.exists(vmap): return False
+    import mv_shots as SH
+    sc = SH.load_scene(vmap)
+    T, C = [], []
+    for mat, rows in sc['groups'].items():
+        if any(k in mat for k in ('mv_blend_mud_grass', 'mv_blend_rock_moss', 'mv_ground_mud_03', 'mv_fall_')): continue
+        info = SH.vmat_info(mat)
+        col = _tex_mean(info['layers'][0]['c'] if info['layers'] else None)
+        if 'stone' in mat or 'roof' in mat: col = col * 0.55 + np.array([0.60, 0.58, 0.52]) * 0.45      # stone reads light on the radar
+        T.append(rows[:, :, :3].astype(np.float64)); C.append(np.tile(col, (len(rows), 1)))
+    trees = []
+    nprop = 0
+    for p in sc['props']:
+        m = p['model'].lower(); nm = os.path.basename(m)
+        if any(k in nm for k in SKIP_KEYS) or re.match(r'mv_(heli|wreck|rotor|tail|rocket|tracer|marker|pip|shell|round)_', p.get('name') or ''): continue
+        parts = SH.model_parts(p['model'])
+        if not parts: continue
+        R = SH.rot_matrix(p['a']); s_ = np.array(p['s']); o = np.array(p['o'])
+        if any(k in nm for k in TREE_KEYS) and 'roots' not in nm:
+            P = np.concatenate([q[0].reshape(-1, 3) for q in parts])
+            ext = (P.max(0) - P.min(0)) * s_
+            trees.append((o[0], o[1], 0.42 * max(ext[0], ext[1]), 'palm' in nm or 'nypa' in nm or 'coconut' in nm))
+            continue
+        P = np.concatenate([q[0].reshape(-1, 3) for q in parts]); ext = (P.max(0) - P.min(0)) * s_
+        if max(ext[0], ext[1]) < 40.0: continue
+        for (Pp, N, UV, key, alpha, tint) in parts:
+            if alpha: continue
+            W = (Pp * s_) @ R.T + o
+            T.append(W); C.append(np.tile(_tex_mean(key), (len(W), 1)))
+        nprop += 1
+    fl = {}
+    ej = os.path.join(os.path.dirname(os.path.abspath(vmap)), '..', '..', 'entities.json')       # out/entities.json beside out/addon/maps
+    if not os.path.exists(ej): ej = os.path.join(HERE, '..', 'out', 'entities.json')
+    if os.path.exists(ej):
+        for e in json.load(open(ej)):
+            if re.fullmatch(r'mv_flag_[a-e]', e.get('name', '')): fl[e['name'][-1]] = (float(e['origin'][0]), float(e['origin'][1]))
+    G_ = np.concatenate([r[:, :, :3] for k, r in sc['groups'].items() if 'mv_fall_' not in k]).astype(np.float64)
+    WORLD.clear()
+    WORLD.update(T=np.concatenate(T), C=np.concatenate(C), trees=trees, vmap=vmap, props=nprop, flags=fl, ground=G_, water=sc['water'].astype(np.float64))
+    print('radar world: %s, %d structure triangles (%d props), %d trees' % (os.path.basename(vmap), len(WORLD['T']), nprop, len(trees)), flush=True)
+    return True
+
+
+def world_trees(W_, px, plen, dsh, dc):
+    """one crown per placed tree: soft shadow, three stacked discs (palms: a star of fronds)"""
+    rng = np.random.RandomState(1968)
+    for (x, y, r, palm) in sorted(W_['trees'], key=lambda t: -t[2]):
+        r = max(r, 40.0)
+        p = px(x + r * 0.45, y - r * 0.45); rr = plen(r)
+        dsh.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=140)
+    for (x, y, r, palm) in sorted(W_['trees'], key=lambda t: -t[2]):
+        r = max(r, 40.0); p = px(x, y); rr = plen(r); tn = rng.uniform(0.85, 1.15)
+        if palm:
+            for k in range(7):
+                a = k * 2 * math.pi / 7 + x
+                dc.line([p, (p[0] + rr * math.cos(a), p[1] + rr * math.sin(a))], fill=(64, 112, 48, 255), width=max(2, int(plen(14))))
+            continue
+        b = np.array([40, 76, 34]) * tn
+        for k, f_ in enumerate((1.0, 0.70, 0.38)):
+            cc = np.clip(b * (1 + 0.24 * k), 0, 255).astype(int); off = rr * 0.20 * k
+            dc.ellipse([p[0] - rr * f_ - off, p[1] - rr * f_ - off, p[0] + rr * f_ - off, p[1] + rr * f_ - off], fill=(int(cc[0]), int(cc[1]), int(cc[2]), 255))
+
+
+def map_water(W_, box, W, H):
+    """bool (H, W): where a water sheet of the generated map is the top surface (they run on under the banks)"""
+    import mv_shots as SH
+    G_, Wt = W_['ground'], W_['water']
+    rgb, _, _, cov = SH.top_buffers(np.concatenate([G_, Wt]), np.concatenate([np.zeros((len(G_), 3)), np.ones((len(Wt), 3))]), box, W, H)
+    return cov & (rgb[..., 0] > 0.5)
+
+
+def world_structures(W_, V, F, out):
+    """the map's walls and buildings over the picture: GPU top-down raster at the view's pixels (mv_shots.top_buffers), lit from the
+    north-west by their normals, dark outlines where the top surface steps, a drop shadow to the south-east by height over the ground"""
+    import mv_shots as SH
+    box = (V.x0, V.y0 - V.H * V.upp, V.x0 + V.W * V.upp, V.y0)
+    T = W_['T']; c = T.mean(1)
+    sel = (c[:, 0] > box[0] - 600) & (c[:, 0] < box[2] + 600) & (c[:, 1] > box[1] - 600) & (c[:, 1] < box[3] + 600)
+    rgb, z, nrm, m = SH.top_buffers(T[sel], W_['C'][sel], box, V.W, V.H)
+    zg = F['Z']
+    hrel = np.where(m, np.clip(z - zg, 0, 800), 0.0)
+    m &= hrel > 6.0                                          # floors flush with the ground (decks, courts) keep the ground's picture
+    Ld = np.array([-0.55, 0.45, 0.70]); Ld /= np.linalg.norm(Ld)
+    lam = np.clip((nrm * Ld).sum(-1), 0, 1)
+    col = rgb * (0.50 + 0.62 * lam)[..., None]
+    # outlines: the top surface steps by more than 20 u to a neighbour, or the edge of the mask
+    zz = np.where(m, z, -1e4)
+    step = np.zeros(m.shape, bool)
+    for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        step |= np.abs(zz - np.roll(np.roll(zz, dy, 0), dx, 1)) > 20.0
+    edge = m & step
+    col[edge] *= 0.45
+    # drop shadow on everything under it: 0.55 u of shadow per u of height, toward the south-east (sun from the north-west)
+    sh = np.zeros(m.shape, np.float32)
+    k_max = int(hrel.max() * 0.55 / V.upp / 1.414) + 1
+    for k in range(1, min(k_max, 120)):
+        src = hrel > k * 1.414 * V.upp / 0.55
+        if not src.any(): break
+        sh = np.maximum(sh, np.roll(np.roll(src, k, 0), k, 1).astype(np.float32))
+    sh[m] = 0
+    o = np.asarray(out, np.float32).copy()
+    # the map's water the layout picture has no field for (the moat round the ring, pools): painted as water
+    wm = map_water(W_, box, V.W, V.H) & ~F['water'] & ~F['paddy'] & ~F['dike']
+    wm = ndimage.binary_opening(wm, iterations=1)
+    o[wm, :3] = o[wm, :3] * 0.35 + np.array([0.26, 0.36, 0.36]) * 255.0 * 0.65
+    o[..., :3] *= (1 - 0.42 * ndimage.gaussian_filter(sh, 0.8))[..., None]
+    o[m, :3] = np.clip(col[m] * 255.0, 0, 255)
+    return Image.fromarray(o.clip(0, 255).astype(np.uint8))
+
+
+def topo_ink(W_, V, F, canvas, lw):
+    """the generated map's structures on the printed map (render_topo): everything standing over 6 u above its ground, as a dark
+    ink fill (lighter grey-brown for the big stone pieces, so the ring and the courts read as walls and the huts as black blocks) with a
+    black outline; trees stay the vegetation tint"""
+    import mv_shots as SH
+    box = (V.x0, V.y0 - V.H * V.upp, V.x0 + V.W * V.upp, V.y0)
+    T = W_['T']; c = T.mean(1)
+    sel = (c[:, 0] > box[0] - 600) & (c[:, 0] < box[2] + 600) & (c[:, 1] > box[1] - 600) & (c[:, 1] < box[3] + 600)
+    if not sel.any(): return canvas
+    rgb, z, nrm, m = SH.top_buffers(T[sel], W_['C'][sel], box, V.W, V.H)
+    m &= np.where(m, z - F['Z'], 0.0) > 6.0
+    m = ndimage.binary_opening(m, iterations=1)            # specks (a single kit rock) off
+    if not m.any(): return canvas
+    o = np.asarray(canvas, np.float32).copy()
+    lum = rgb.mean(-1)
+    fill = np.where((lum > 0.42)[..., None], np.array([118, 106, 92], np.float32), np.array([44, 40, 36], np.float32))
+    o[m, :3] = fill[m]
+    edge = m & ~ndimage.binary_erosion(m, iterations=max(1, lw))
+    o[edge, :3] = (32, 28, 24)
+    return Image.fromarray(o.clip(0, 255).astype(np.uint8))
+
+
+def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=True, label_scale=1.0, radar=False, world=True):
     """the valley as seen from above, painted for a minimap: returns an RGB image v.W x v.H
     radar=True (the shipped minimap, overhaul 2): the grid and the flags come from radar_marks() instead, drawn crisp over the
     finished picture (no vignette / grain on them): every square named, flags as letter discs with a name plate."""
     V = View(v.x0, v.y0, v.upp / ss, v.W * ss, v.H * ss)
+    W_ = WORLD if (world and WORLD) else None                  # overhaul 6 W7: the generated map's structures and trees (use_world)
     F = fields(V)
     X, Y, Z, J, G, PW = F['X'], F['Y'], F['Z'], F['J'], F['G'], F['PW']
     n1 = fbm(X / 700.0, Y / 700.0, 0.4, 4, seed=21)[..., None]; n2 = fbm(X / 120.0, Y / 120.0, 1.7, 3, seed=22)[..., None]
@@ -265,44 +438,45 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     def sh_poly(P, off=30.0, a=150): dsh.polygon([px(p[0] + off, p[1] - off) for p in P], fill=a)
     lw = max(1, int(round(ss)))
     del LABEL_BOXES[:]
-    # bridge: deck, truss shadows, the burnt truck
-    bx, by = LY.BRIDGE_X, LY.BRIDGE_Y; hl = LY.BRIDGE_LEN / 2
-    deck = [(bx - 62, by - hl), (bx + 62, by - hl), (bx + 62, by + hl), (bx - 62, by + hl)]
-    sh_poly(deck, 46, 170)
-    poly(deck, fill=(132, 126, 112, 255), outline=(40, 38, 34, 255), width=lw)
-    for k in range(11):
-        yy = by - hl + 2 * hl * k / 10
-        dr.line([px(bx - 62, yy), px(bx + 62, yy)], fill=(64, 60, 54, 255), width=lw)
-        if k < 10: dr.line([px(bx - 62, yy), px(bx + 62, yy + 2 * hl / 10)], fill=(84, 80, 72, 255), width=lw)
-    poly(rect_pts(bx + 8, by + 40, 70, 150, 8), fill=(52, 46, 40, 255))
-    poly(rect_pts(bx + 150, by - LY.BANK_W - 160, 150, 120, 0), fill=(150, 146, 136, 255), outline=(50, 48, 44, 255), width=lw)      # French bunker
-    # village: thatch roofs with ridge lines
-    for (hx, hy, w, d, yaw) in village_huts():
-        P = rect_pts(hx, hy, w, d, yaw); sh_poly(P, 26, 150)
-        poly(P, fill=(164, 138, 84, 255), outline=(70, 56, 34, 255), width=lw)
-        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-        dr.line([px(hx - c * w / 2, hy - s * w / 2), px(hx + c * w / 2, hy + s * w / 2)], fill=(104, 84, 50, 255), width=lw)
-    # temple: outer wall, galleries, the central tower
-    tx, ty = LY.TEMPLE
-    for sz, colr, wd in ((330, (128, 124, 112, 255), 3), (210, (150, 146, 132, 255), 2)):
-        P = rect_pts(tx, ty, sz * 2, sz * 2, 0); dr.polygon([px(*p) for p in P], outline=colr, width=wd * lw)
-    P = rect_pts(tx, ty, 150, 150, 45); sh_poly(P, 60, 190); poly(P, fill=(168, 162, 146, 255), outline=(60, 58, 52, 255), width=lw)
-    P = rect_pts(tx, ty, 70, 70, 0); poly(P, fill=(196, 190, 172, 255))
-    for a in range(4):
-        gx_, gy_ = tx + 330 * math.cos(a * math.pi / 2), ty + 330 * math.sin(a * math.pi / 2)
-        poly(rect_pts(gx_, gy_, 90, 90, 0), fill=(150, 146, 132, 255), outline=(60, 58, 52, 255), width=lw)
-    # crash site: the C-123 hulk (fuselage, one wing, tail) and the skid scar
-    cx, cy = LY.CRASH
-    scar = [(cx - 700, cy + 160), (cx - 120, cy + 30)]
-    dr.line([px(*scar[0]), px(*scar[1])], fill=(74, 60, 44, 200), width=int(plen(70)))
-    for P, colr in ((rect_pts(cx + 40, cy, 620, 96, -12), (150, 152, 146, 255)), (rect_pts(cx + 90, cy + 190, 150, 380, -18), (140, 142, 136, 255)),
-                    (rect_pts(cx - 250, cy + 56, 70, 250, -12), (132, 134, 128, 255)), (rect_pts(cx + 420, cy - 300, 330, 120, 40), (126, 128, 122, 255))):
-        sh_poly(P, 30, 150); poly(P, fill=colr, outline=(40, 40, 38, 255), width=lw)
-    # rubber plantation rows south of the crash site
-    for r in range(7):
-        for k in range(12):
-            x_ = cx - 600 + k * 105; y_ = cy - 330 - r * 95
-            if math.hypot(x_ - cx, y_ - cy) < LY.CRASH_R + 380: disc(x_, y_, 30, fill=(44, 82, 40, 255))
+    if not W_:                                                 # (W7: bridge, huts, temple, hulk and plantation come from the map)
+        # bridge: deck, truss shadows, the burnt truck
+        bx, by = LY.BRIDGE_X, LY.BRIDGE_Y; hl = LY.BRIDGE_LEN / 2
+        deck = [(bx - 62, by - hl), (bx + 62, by - hl), (bx + 62, by + hl), (bx - 62, by + hl)]
+        sh_poly(deck, 46, 170)
+        poly(deck, fill=(132, 126, 112, 255), outline=(40, 38, 34, 255), width=lw)
+        for k in range(11):
+            yy = by - hl + 2 * hl * k / 10
+            dr.line([px(bx - 62, yy), px(bx + 62, yy)], fill=(64, 60, 54, 255), width=lw)
+            if k < 10: dr.line([px(bx - 62, yy), px(bx + 62, yy + 2 * hl / 10)], fill=(84, 80, 72, 255), width=lw)
+        poly(rect_pts(bx + 8, by + 40, 70, 150, 8), fill=(52, 46, 40, 255))
+        poly(rect_pts(bx + 150, by - LY.BANK_W - 160, 150, 120, 0), fill=(150, 146, 136, 255), outline=(50, 48, 44, 255), width=lw)      # French bunker
+        # village: thatch roofs with ridge lines
+        for (hx, hy, w, d, yaw) in village_huts():
+            P = rect_pts(hx, hy, w, d, yaw); sh_poly(P, 26, 150)
+            poly(P, fill=(164, 138, 84, 255), outline=(70, 56, 34, 255), width=lw)
+            c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+            dr.line([px(hx - c * w / 2, hy - s * w / 2), px(hx + c * w / 2, hy + s * w / 2)], fill=(104, 84, 50, 255), width=lw)
+        # temple: outer wall, galleries, the central tower
+        tx, ty = LY.TEMPLE
+        for sz, colr, wd in ((330, (128, 124, 112, 255), 3), (210, (150, 146, 132, 255), 2)):
+            P = rect_pts(tx, ty, sz * 2, sz * 2, 0); dr.polygon([px(*p) for p in P], outline=colr, width=wd * lw)
+        P = rect_pts(tx, ty, 150, 150, 45); sh_poly(P, 60, 190); poly(P, fill=(168, 162, 146, 255), outline=(60, 58, 52, 255), width=lw)
+        P = rect_pts(tx, ty, 70, 70, 0); poly(P, fill=(196, 190, 172, 255))
+        for a in range(4):
+            gx_, gy_ = tx + 330 * math.cos(a * math.pi / 2), ty + 330 * math.sin(a * math.pi / 2)
+            poly(rect_pts(gx_, gy_, 90, 90, 0), fill=(150, 146, 132, 255), outline=(60, 58, 52, 255), width=lw)
+        # crash site: the C-123 hulk (fuselage, one wing, tail) and the skid scar
+        cx, cy = LY.CRASH
+        scar = [(cx - 700, cy + 160), (cx - 120, cy + 30)]
+        dr.line([px(*scar[0]), px(*scar[1])], fill=(74, 60, 44, 200), width=int(plen(70)))
+        for P, colr in ((rect_pts(cx + 40, cy, 620, 96, -12), (150, 152, 146, 255)), (rect_pts(cx + 90, cy + 190, 150, 380, -18), (140, 142, 136, 255)),
+                        (rect_pts(cx - 250, cy + 56, 70, 250, -12), (132, 134, 128, 255)), (rect_pts(cx + 420, cy - 300, 330, 120, 40), (126, 128, 122, 255))):
+            sh_poly(P, 30, 150); poly(P, fill=colr, outline=(40, 40, 38, 255), width=lw)
+        # rubber plantation rows south of the crash site
+        for r in range(7):
+            for k in range(12):
+                x_ = cx - 600 + k * 105; y_ = cy - 330 - r * 95
+                if math.hypot(x_ - cx, y_ - cy) < LY.CRASH_R + 380: disc(x_, y_, 30, fill=(44, 82, 40, 255))
     # CT firebase
     fb = LY.firebase(); c = fb['centre']
     wire = [(c[0] + fb['wire_r'] * math.cos(t), c[1] + fb['wire_r'] * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 49)[:-1]]
@@ -320,19 +494,20 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
         qx, qy = q_[0], q_[1]
         P = rect_pts(qx, qy, ps, ps, fb.get('pad_angles', [0, 0, 0, 0])[i_ % 4]); poly(P, fill=(120, 116, 104, 255), outline=(60, 58, 52, 255), width=lw)
         f = font(plen(ps * 0.6)); dr.text(px(qx, qy), 'H', font=f, fill=(226, 220, 196, 255), anchor='mm')
-    for i, b_ in enumerate(fb['bunkers']):
-        bx_, by_ = b_[0], b_[1]
-        P = rect_pts(bx_, by_, 120, 90, math.degrees(math.atan2(by_ - c[1], bx_ - c[0])) + 90); sh_poly(P, 18, 150)
-        poly(P, fill=(150, 132, 96, 255), outline=(60, 50, 36, 255), width=lw)
-    for P, colr in ((rect_pts(fb['fdc'][0], fb['fdc'][1], 170, 120, 0), (140, 124, 92, 255)), (rect_pts(fb['toc'][0], fb['toc'][1], 190, 130, 30), (116, 122, 96, 255)),
-                    (rect_pts(fb['ammo'][0], fb['ammo'][1], 110, 90, 0), (130, 114, 84, 255))) + tuple((rect_pts(t[0], t[1], 200, 110, 0), (112, 118, 88, 255)) for t in fb['tents']):
-        sh_poly(P, 20, 150); poly(P, fill=colr, outline=(50, 46, 36, 255), width=lw)
-    for key in ('tower', 'quad50'):
-        if key in fb: disc(fb[key][0], fb[key][1], 50, fill=(110, 96, 70, 255), outline=(40, 34, 26, 255), width=lw)
-    if hasattr(LY, 'FARM'):
-        for k_ in range(4):
-            P = rect_pts(LY.FARM[0] + (k_ % 2) * 230 - 115, LY.FARM[1] + (k_ // 2) * 190 - 95, 170, 110, 20 + 50 * k_); sh_poly(P, 24, 150)
-            poly(P, fill=(164, 138, 84, 255), outline=(70, 56, 34, 255), width=lw)
+    if not W_:                                                 # (W7: the real buildings come from the map)
+        for i, b_ in enumerate(fb['bunkers']):
+            bx_, by_ = b_[0], b_[1]
+            P = rect_pts(bx_, by_, 120, 90, math.degrees(math.atan2(by_ - c[1], bx_ - c[0])) + 90); sh_poly(P, 18, 150)
+            poly(P, fill=(150, 132, 96, 255), outline=(60, 50, 36, 255), width=lw)
+        for P, colr in ((rect_pts(fb['fdc'][0], fb['fdc'][1], 170, 120, 0), (140, 124, 92, 255)), (rect_pts(fb['toc'][0], fb['toc'][1], 190, 130, 30), (116, 122, 96, 255)),
+                        (rect_pts(fb['ammo'][0], fb['ammo'][1], 110, 90, 0), (130, 114, 84, 255))) + tuple((rect_pts(t[0], t[1], 200, 110, 0), (112, 118, 88, 255)) for t in fb['tents']):
+            sh_poly(P, 20, 150); poly(P, fill=colr, outline=(50, 46, 36, 255), width=lw)
+        for key in ('tower', 'quad50'):
+            if key in fb: disc(fb[key][0], fb[key][1], 50, fill=(110, 96, 70, 255), outline=(40, 34, 26, 255), width=lw)
+        if hasattr(LY, 'FARM'):
+            for k_ in range(4):
+                P = rect_pts(LY.FARM[0] + (k_ % 2) * 230 - 115, LY.FARM[1] + (k_ // 2) * 190 - 95, 170, 110, 20 + 50 * k_); sh_poly(P, 24, 150)
+                poly(P, fill=(164, 138, 84, 255), outline=(70, 56, 34, 255), width=lw)
     # T camp: rocket pits, pads under netting, hooches
     cp = LY.camp(); c2 = cp['centre']
     for g_ in cp['rockets']:
@@ -347,9 +522,10 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
             hw_ = math.sqrt(max(300.0 ** 2 - (k * 40.0) ** 2, 0.0))
             dr.line([px(qx - hw_, qy + k * 40), px(qx + hw_, qy + k * 40)], fill=(70, 90, 50, 200), width=lw)
             dr.line([px(qx + k * 40, qy - hw_), px(qx + k * 40, qy + hw_)], fill=(70, 90, 50, 200), width=lw)
-    for h_ in cp['hooches']:
-        hx, hy = h_[0], h_[1]
-        P = rect_pts(hx, hy, 190, 120, h_[2] if len(h_) > 2 else (hx * 7 + hy) % 180); sh_poly(P, 22, 140); poly(P, fill=(150, 128, 80, 255), outline=(70, 56, 34, 255), width=lw)
+    if not W_:
+        for h_ in cp['hooches']:
+            hx, hy = h_[0], h_[1]
+            P = rect_pts(hx, hy, 190, 120, h_[2] if len(h_) > 2 else (hx * 7 + hy) % 180); sh_poly(P, 22, 140); poly(P, fill=(150, 128, 80, 255), outline=(70, 56, 34, 255), width=lw)
     for a_ in cp['aa']:
         ax_, ay_ = a_[0], a_[1]
         disc(ax_, ay_, 70, fill=(120, 104, 74, 255), outline=(50, 44, 32, 255), width=lw)
@@ -366,35 +542,38 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
 
     # ---- canopy: one crown per tree, drawn over the ground with soft shadows
     crowns = Image.new('RGBA', (M, Hh), (0, 0, 0, 0)); dc = ImageDraw.Draw(crowns)
-    rng = np.random.RandomState(1968)
-    sp = 104.0
-    gx0 = math.floor(V.x0 / sp) * sp; gy1 = math.ceil(V.y0 / sp) * sp
-    nx = int(V.W * V.upp / sp) + 3; ny = int(V.H * V.upp / sp) + 3
-    cxs = gx0 + (np.arange(nx)[None, :] + rng.uniform(0.1, 0.9, (ny, nx))) * sp
-    cys = gy1 - (np.arange(ny)[:, None] + rng.uniform(0.1, 0.9, (ny, nx))) * sp
-    m = master()
-    jn = m['J'].shape[0]
-    jc = ndimage.map_coordinates(m['J'], [(EXT - cys) / (2 * EXT) * jn - 0.5, (cxs + EXT) / (2 * EXT) * jn - 0.5], order=1, mode='nearest')
-    keep = rng.uniform(0, 1, jc.shape) < np.clip(jc * 1.25, 0, 1) ** 0.8
-    rad = rng.uniform(54, 96, jc.shape) * (0.8 + 0.35 * jc); tone = rng.uniform(0.82, 1.18, jc.shape)
-    trees = sorted(zip(cxs[keep], cys[keep], rad[keep], tone[keep]), key=lambda t: -t[2])
-    for (x, y, r, tn) in trees:
-        p = px(x + r * 0.45, y - r * 0.45); rr = plen(r)
-        dsh.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=150)
-    for (x, y, r, tn) in trees:
-        p = px(x, y); rr = plen(r)
-        b = np.array([38, 74, 34]) * tn
-        for k, f_ in enumerate((1.0, 0.70, 0.38)):
-            cc = np.clip(b * (1 + 0.24 * k), 0, 255).astype(int); off = rr * 0.20 * k
-            dc.ellipse([p[0] - rr * f_ - off, p[1] - rr * f_ - off, p[0] + rr * f_ - off, p[1] + rr * f_ - off], fill=(int(cc[0]), int(cc[1]), int(cc[2]), 255))
-    # palms along the river
-    for xw in np.arange(V.x0 + 60, V.x0 + V.W * V.upp, 170.0):
-        for side in (-1, 1):
-            if rng.rand() < 0.55 and abs(xw - LY.BRIDGE_X) > 300 and LY.FALL_X + 200 < xw < LY.MARSH_X0:
-                yy = float(LY.river_y(xw)) + side * (LY.BANK_W + rng.uniform(20, 90)); p = px(xw + rng.uniform(-50, 50), yy); rr = plen(34)
-                for k in range(6):
-                    a = k * math.pi / 3 + xw
-                    dc.line([p, (p[0] + rr * math.cos(a), p[1] + rr * math.sin(a))], fill=(64, 110, 48, 255), width=max(2, int(plen(12))))
+    if W_:                                                     # overhaul 6 W7: the trees the map places, where it places them
+        world_trees(W_, px, plen, dsh, dc)
+    else:
+        rng = np.random.RandomState(1968)
+        sp = 104.0
+        gx0 = math.floor(V.x0 / sp) * sp; gy1 = math.ceil(V.y0 / sp) * sp
+        nx = int(V.W * V.upp / sp) + 3; ny = int(V.H * V.upp / sp) + 3
+        cxs = gx0 + (np.arange(nx)[None, :] + rng.uniform(0.1, 0.9, (ny, nx))) * sp
+        cys = gy1 - (np.arange(ny)[:, None] + rng.uniform(0.1, 0.9, (ny, nx))) * sp
+        m = master()
+        jn = m['J'].shape[0]
+        jc = ndimage.map_coordinates(m['J'], [(EXT - cys) / (2 * EXT) * jn - 0.5, (cxs + EXT) / (2 * EXT) * jn - 0.5], order=1, mode='nearest')
+        keep = rng.uniform(0, 1, jc.shape) < np.clip(jc * 1.25, 0, 1) ** 0.8
+        rad = rng.uniform(54, 96, jc.shape) * (0.8 + 0.35 * jc); tone = rng.uniform(0.82, 1.18, jc.shape)
+        trees = sorted(zip(cxs[keep], cys[keep], rad[keep], tone[keep]), key=lambda t: -t[2])
+        for (x, y, r, tn) in trees:
+            p = px(x + r * 0.45, y - r * 0.45); rr = plen(r)
+            dsh.ellipse([p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr], fill=150)
+        for (x, y, r, tn) in trees:
+            p = px(x, y); rr = plen(r)
+            b = np.array([38, 74, 34]) * tn
+            for k, f_ in enumerate((1.0, 0.70, 0.38)):
+                cc = np.clip(b * (1 + 0.24 * k), 0, 255).astype(int); off = rr * 0.20 * k
+                dc.ellipse([p[0] - rr * f_ - off, p[1] - rr * f_ - off, p[0] + rr * f_ - off, p[1] + rr * f_ - off], fill=(int(cc[0]), int(cc[1]), int(cc[2]), 255))
+        # palms along the river
+        for xw in np.arange(V.x0 + 60, V.x0 + V.W * V.upp, 170.0):
+            for side in (-1, 1):
+                if rng.rand() < 0.55 and abs(xw - LY.BRIDGE_X) > 300 and LY.FALL_X + 200 < xw < LY.MARSH_X0:
+                    yy = float(LY.river_y(xw)) + side * (LY.BANK_W + rng.uniform(20, 90)); p = px(xw + rng.uniform(-50, 50), yy); rr = plen(34)
+                    for k in range(6):
+                        a = k * math.pi / 3 + xw
+                        dc.line([p, (p[0] + rr * math.cos(a), p[1] + rr * math.sin(a))], fill=(64, 110, 48, 255), width=max(2, int(plen(12))))
 
     # ---- karst towers: long shadows, fluted cliff ring, lit crown
     kl = Image.new('RGBA', (M, Hh), (0, 0, 0, 0)); dk = ImageDraw.Draw(kl)
@@ -430,6 +609,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     cr = np.asarray(crowns, np.float32)                       # the canopy takes the hill shading too, so the valley sides read
     cr[..., :3] *= (0.62 + 0.46 * np.clip(sh, 0, 1.3))[..., None]
     out = Image.alpha_composite(out, Image.fromarray(cr.clip(0, 255).astype(np.uint8)))
+    if W_: out = world_structures(W_, V, F, out)
     # tower shadows fall over the canopy too
     ks = Image.new('L', (M, Hh), 0); dks = ImageDraw.Draw(ks)
     for k in LY.KARST:
@@ -441,22 +621,26 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     o = np.asarray(out, np.float32); o[..., :3] *= (1 - 0.42 * (np.asarray(ks, np.float32) / 255.0)[..., None])
     out = Image.alpha_composite(Image.fromarray(o.clip(0, 255).astype(np.uint8)), kl)
 
-    # ---- the play space is bright, the valley sides beyond it dimmed
+    # ---- the play space is bright, the valley sides beyond it dimmed. Overhaul 6 W7: the foot area (layout.FOOT, the W2 line of
+    # collapsed walls) is the bright part; the freed band between it and the ring wall (helicopters only) a little dimmer; beyond the
+    # ring (the moat and the valley sides) dimmed as before. A dashed line marks the FOOT line where it is not the ring itself.
     if dim_outside:
         o = np.asarray(out, np.float32)[..., :3]
-        e = np.maximum(np.abs(X) - LY.MAP_X, np.abs(Y) - LY.MAP_Y)
-        pm_ = np.clip(-e / 160.0, 0, 1)[..., None]
+        fd = LY.foot_dist(X, Y); rd_ = LY.ring_dist(X, Y)
+        pf = np.clip(-fd / 90.0 + 0.5, 0, 1)[..., None]              # 1 inside the foot area
+        pr_ = np.clip(-rd_ / 90.0 + 0.5, 0, 1)[..., None]            # 1 inside the ring wall's centre line
         lum = o.mean(-1, keepdims=True)
+        band = (o * 0.80 + lum * 0.20) * 0.80
         dim = (o * 0.55 + lum * 0.45) * 0.58
-        o = o * pm_ + dim * (1 - pm_)
+        o = o * pf + band * (1 - pf) * pr_ + dim * (1 - pf) * (1 - pr_)
         out = Image.fromarray(o.clip(0, 255).astype(np.uint8)).convert('RGBA')
         dr = ImageDraw.Draw(out)
-        P = [px(-LY.MAP_X, LY.MAP_Y), px(LY.MAP_X, LY.MAP_Y), px(LY.MAP_X, -LY.MAP_Y), px(-LY.MAP_X, -LY.MAP_Y)]
-        for a_, b_ in zip(P, P[1:] + P[:1]):
-            n = max(1, int(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) / (14 * ss)))
+        for (a0, b0) in LY.foot_lines():
+            a_, b_ = px(*a0), px(*b0)
+            n = max(1, int(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) / (12 * ss)))
             for k in range(0, n, 2):
                 dr.line([(a_[0] + (b_[0] - a_[0]) * k / n, a_[1] + (b_[1] - a_[1]) * k / n), (a_[0] + (b_[0] - a_[0]) * (k + 1) / n, a_[1] + (b_[1] - a_[1]) * (k + 1) / n)],
-                        fill=(226, 214, 176, 150), width=lw)
+                        fill=(236, 214, 150, 170), width=lw)
     clean = out.copy()
     ov = Image.new('RGBA', (M, Hh), (0, 0, 0, 0)); dr = ImageDraw.Draw(ov)
     ink = (236, 226, 192)
@@ -465,7 +649,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
         c_ = px(*cen); rr = plen(r_)
         dr.ellipse([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], outline=colr + (230,), width=3 * lw)
     if flag_badges and not radar:
-        for l, name, (fx, fy) in LY.FLAGS:
+        for l, name, (fx, fy) in flag_points():
             c_ = px(fx, fy); rr = plen(LY.FLAG_R)
             for k in range(0, 36, 2):                         # dashed capture radius
                 dr.arc([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], k * 10, k * 10 + 10, fill=(255, 255, 255, 210), width=2 * lw)
@@ -475,7 +659,7 @@ def render_sat(v, ss=2, labels=True, grid=True, dim_outside=True, flag_badges=Tr
     out = Image.alpha_composite(out, ov)
     if labels:
         fs = lambda s_: font(s_ * ss * label_scale)
-        for l, name, (fx, fy) in (() if radar else LY.FLAGS):
+        for l, name, (fx, fy) in (() if radar else flag_points()):
             dy = -LY.FLAG_R - 150 if l in ('a', 'e') else LY.FLAG_R + 150
             spaced(out, px(fx, fy + dy), name.upper(), fs(12), ink + (235,), 0.14, w=ss)
         spaced(out, px(LY.CT_BASE[0], LY.CT_BASE[1] - LY.CT_PLATEAU_R - 190), 'FIREBASE', fs(14), CT_COL + (255,), 0.22, w=ss)
@@ -532,7 +716,7 @@ def radar_marks(V, ss, grid=True, flags=True):
                 dr.line([(q, 0), (q, Hh)], fill=col, width=w); dr.line([(0, q), (M, q)], fill=col, width=w)
     if flags:
         fL = font(24 * ss, weight='Bold'); fN = font(15 * ss, weight='Bold SemiCondensed')
-        for l, name, (fx, fy) in LY.FLAGS:
+        for l, name, (fx, fy) in flag_points():
             c_ = px(fx, fy); rr = plen(LY.FLAG_R)
             for a in range(0, 360, 20):                          # dashed capture radius, dark under light
                 dr.arc([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], a, a + 11, fill=dark + (150,), width=k_(3.4))
@@ -590,6 +774,19 @@ def finish(img, v, ss, vignette=0.30):
 PAPER = np.array([0.905, 0.875, 0.770])
 
 
+def tree_canopy(V, trees):
+    """0..1 canopy cover on view V from [(x, y, crown radius, palm)]: each crown a soft disc (render_topo's vegetation tint)"""
+    out = np.zeros((V.H, V.W), np.float32)
+    yy, xx = np.mgrid[0:V.H, 0:V.W]
+    for (x, y, r, palm) in trees:
+        c = V.px(x, y); rr = max(1.0, r / V.upp)
+        x0, x1 = int(max(0, c[0] - rr - 1)), int(min(V.W, c[0] + rr + 2)); y0, y1 = int(max(0, c[1] - rr - 1)), int(min(V.H, c[1] + rr + 2))
+        if x1 <= x0 or y1 <= y0: continue
+        d = np.hypot(xx[y0:y1, x0:x1] - c[0], yy[y0:y1, x0:x1] - c[1]) / rr
+        out[y0:y1, x0:x1] = np.maximum(out[y0:y1, x0:x1], np.clip(1.25 - d, 0, 1) * (0.7 if palm else 1.0))
+    return out
+
+
 def render_topo(v, ss=2, grid=True, labels=True, flags=True, bases=True, label_scale=1.0, grid_labels=True, age=1.0):
     """a 1:25 000-style printed tactical map: paper, green vegetation tint, blue water, brown contours, red roads, black grid.
     Returns an RGB image v.W x v.H."""
@@ -600,6 +797,10 @@ def render_topo(v, ss=2, grid=True, labels=True, flags=True, bases=True, label_s
     lw = max(1, int(round(ss * label_scale)))
     img = np.empty((Hh, M, 3)); img[:] = PAPER
     veg = np.array([0.69, 0.80, 0.58]); eg = np.array([0.86, 0.86, 0.62])
+    if WORLD and WORLD.get('trees'):
+        # overhaul 6 integration (W7 leftover): the green tint from the generated map's own trees (the canopy discs render_sat draws),
+        # not the layout's jungle field, so the printed slides show the clearings, the freed foot band, the ruins' and outcrops' gaps
+        J = tree_canopy(V, WORLD['trees'])
     js = ndimage.gaussian_filter(J, 1.5 * ss)
     img = img + (veg - img) * np.clip(js * 1.3, 0, 1)[..., None]
     img = img + (eg - img) * (np.clip(G * 1.2, 0, 1) * (1 - js))[..., None] * 0.8
@@ -656,12 +857,18 @@ def render_topo(v, ss=2, grid=True, labels=True, flags=True, bases=True, label_s
         dr.polygon([px(*p) for p in top], fill=(226, 208, 176, 255), outline=(104, 70, 44, 255), width=lw)
         if labels:
             dr.text(px(k[0], k[1]), '%d' % round((LY.gz(k[0], k[1]) + k[3]) / 10), font=font(9.5 * ss * label_scale), fill=ink, anchor='mm')
-    # buildings as black squares
-    for (hx, hy, w, d, yaw) in village_huts(): dr.polygon([px(*p) for p in rect_pts(hx, hy, max(w, 150), max(d, 120), yaw)], fill=ink)
-    tx, ty = LY.TEMPLE
-    dr.polygon([px(*p) for p in rect_pts(tx, ty, 520, 520, 0)], outline=ink, width=2 * lw); dr.polygon([px(*p) for p in rect_pts(tx, ty, 170, 170, 45)], fill=ink)
-    cx, cy = LY.CRASH
-    dr.polygon([px(*p) for p in rect_pts(cx + 40, cy, 620, 90, -12)], fill=ink); dr.polygon([px(*p) for p in rect_pts(cx + 90, cy + 60, 130, 560, -12)], fill=ink)
+    if WORLD:
+        # W7 review (W7-R4): the printed map inks the generated map's own walls, courts, temple D, buildings, sandbags and hulks
+        # (the same GPU top-down raster as render_sat), not the pre-overhaul stand-ins below
+        canvas = topo_ink(WORLD, V, F, canvas, lw)
+        dr = ImageDraw.Draw(canvas)
+    else:
+        # buildings as black squares
+        for (hx, hy, w, d, yaw) in village_huts(): dr.polygon([px(*p) for p in rect_pts(hx, hy, max(w, 150), max(d, 120), yaw)], fill=ink)
+        tx, ty = LY.TEMPLE
+        dr.polygon([px(*p) for p in rect_pts(tx, ty, 520, 520, 0)], outline=ink, width=2 * lw); dr.polygon([px(*p) for p in rect_pts(tx, ty, 170, 170, 45)], fill=ink)
+        cx, cy = LY.CRASH
+        dr.polygon([px(*p) for p in rect_pts(cx + 40, cy, 620, 90, -12)], fill=ink); dr.polygon([px(*p) for p in rect_pts(cx + 90, cy + 60, 130, 560, -12)], fill=ink)
     if bases:
         fb = LY.firebase(); c = fb['centre']; cp = LY.camp(); c2 = cp['centre']
         blue_i = (30, 70, 150, 255)
@@ -695,7 +902,7 @@ def render_topo(v, ss=2, grid=True, labels=True, flags=True, bases=True, label_s
                 c_ = px(-EXT, -wx); dr.text((max(c_[0], 0) + 10 * ss * label_scale, c_[1]), str(k + 1), font=fG, fill=ink, anchor='mm', stroke_width=2 * ss, stroke_fill=(232, 224, 198, 255))
     if flags:
         dr = ImageDraw.Draw(out)
-        for l, name, (fx, fy) in LY.FLAGS:
+        for l, name, (fx, fy) in flag_points():
             c_ = px(fx, fy); rr = plen(LY.FLAG_R)
             dr.ellipse([c_[0] - rr, c_[1] - rr, c_[0] + rr, c_[1] + rr], outline=(20, 20, 20, 255), width=2 * lw)
             q = 11 * ss * label_scale
@@ -703,7 +910,7 @@ def render_topo(v, ss=2, grid=True, labels=True, flags=True, bases=True, label_s
             dr.text((c_[0], c_[1] + ss * 0.5), l.upper(), font=font(15 * ss * label_scale), fill=(20, 20, 20, 255), anchor='mm')
     if labels:
         halo = (232, 224, 198, 235); fs = lambda s_: font(s_ * ss * label_scale)
-        for l, name, (fx, fy) in LY.FLAGS:
+        for l, name, (fx, fy) in flag_points():
             dy = -LY.FLAG_R - 170 if l in ('a', 'e') else LY.FLAG_R + 170
             spaced(out, px(fx, fy + dy), name.upper(), fs(11.5), ink, 0.12, halo=halo, w=2 * ss)
         if bases:
@@ -771,9 +978,86 @@ VTEX = '''<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->
 '''
 
 
+def compare(vmap, od):
+    """OVERHAUL_6 W7 check: the overview against a top-down GPU render of the generated map (mv_shots.top), same square.
+    Writes <od>/radar_vs_top.png (radar | render | edge overlay) and returns the numbers: the water mask's overlap (layout.py's
+    river / marsh, which the radar paints, against the map's water meshes), the shift that best lines the two pictures' edges up
+    (phase correlation, px), and every flag entity's place through the overview's pos_x / pos_y / scale against where the radar
+    draws its flag."""
+    import mv_shots as SH
+    os.makedirs(od, exist_ok=True)
+    sc = SH.load_scene(vmap)
+    R_ = SH.Renderer(sc)
+    top = SH.top(R_, os.path.join(od, 'top_render.png'), OUT_N, box=(X0, Y0 - 2 * EXT, X0 + 2 * EXT, Y0))
+    rad = Image.open(os.path.join(HERE, '..', 'out', 'radar_clean.png')).convert('RGB').resize((OUT_N, OUT_N))
+    # water: the map's water meshes vs the layout's water field, both on the radar's pixels
+    v = View(X0, Y0, SCALE, OUT_N, OUT_N); F = fields(v)
+    Wt = sc['water'].astype(np.float64)
+    Gt = np.concatenate([r[:, :, :3] for k, r in sc['groups'].items() if 'mv_fall_' not in k]).astype(np.float64)
+    # water and everything else together: a pixel is water where the water sheet is the top surface (the sheets run on under the banks)
+    rgbw, _, _, cov = SH.top_buffers(np.concatenate([Gt, Wt]), np.concatenate([np.zeros((len(Gt), 3)), np.ones((len(Wt), 3))]),
+                                     (X0, Y0 - 2 * EXT, X0 + 2 * EXT, Y0), OUT_N, OUT_N)
+    wm = cov & (rgbw[..., 0] > 0.5)
+    lw_ = F['water']
+    inter = (wm & lw_).sum(); uni = (wm | lw_).sum()
+    lay_wet = lw_ | F['paddy'] | F['dike']                         # what the layout picture knows as wet: river / marsh / oxbow, paddies
+    prec = float((lw_ & wm).sum() / max(lw_.sum(), 1)); rec = float((wm & lay_wet).sum() / max(wm.sum(), 1))   # the rest (the moat) is painted from the map
+    # edges -> phase correlation
+    def edges(im):
+        g = np.asarray(im.convert('L'), np.float32)
+        e = np.hypot(ndimage.sobel(g, 0), ndimage.sobel(g, 1)); return (e - e.mean()) / (e.std() + 1e-6)
+    ea, eb = edges(rad), edges(top)
+    Fa = np.fft.fft2(ea); Fb = np.fft.fft2(eb); Rr = Fa * np.conj(Fb); Rr /= np.abs(Rr) + 1e-9
+    pc = np.fft.ifft2(Rr).real; iy, ix = np.unravel_index(pc.argmax(), pc.shape)
+    dy = iy if iy < OUT_N // 2 else iy - OUT_N; dx = ix if ix < OUT_N // 2 else ix - OUT_N
+    # flags: entity origin through the overview numbers vs the radar's own flag positions (layout)
+    ents = json.load(open(os.path.join(HERE, '..', 'out', 'entities.json')))
+    fl = {e['name'][8:]: e['origin'] for e in ents if re.fullmatch(r'mv_flag_[a-e]', e['name'])}
+    ov = open(os.path.join(HERE, '..', 'out', 'game', 'resource', 'overviews', MAP + '.txt')).read()
+    px_ = float(re.search(r'"pos_x"\s+"([-\d.]+)"', ov).group(1)); py_ = float(re.search(r'"pos_y"\s+"([-\d.]+)"', ov).group(1))
+    sc_ = float(re.search(r'"scale"\s+"([-\d.]+)"', ov).group(1))
+    ferr = {}
+    for l, name, (fx, fy) in flag_points():
+        if l not in fl: continue
+        ex, ey = fl[l][0], fl[l][1]
+        u_e, v_e = (ex - px_) / sc_, (py_ - ey) / sc_            # where CS2 puts the flag entity on the radar picture
+        u_r, v_r = (fx - X0) / SCALE, (Y0 - fy) / SCALE          # where the radar draws it (flags(): the entity when the map is read)
+        lx, ly_ = dict((a, c) for a, _, c in LY.FLAGS)[l]
+        ferr[l] = [round(math.hypot(u_e - u_r, v_e - v_r), 2), round(math.hypot(u_e - (lx - X0) / SCALE, v_e - (Y0 - ly_) / SCALE), 2)]   # drawn, layout point
+    # the picture: radar | render | edges (radar red, render green)
+    ov_ = np.zeros((OUT_N, OUT_N, 3), np.uint8)
+    ov_[..., 0] = np.clip(ea * 60, 0, 255); ov_[..., 1] = np.clip(eb * 60, 0, 255)
+    sheet = Image.new('RGB', (OUT_N * 3, OUT_N)); sheet.paste(rad, (0, 0)); sheet.paste(top.resize((OUT_N, OUT_N)), (OUT_N, 0)); sheet.paste(Image.fromarray(ov_), (2 * OUT_N, 0))
+    sheet.save(os.path.join(od, 'radar_vs_top.png'))
+    res = dict(water_iou=round(float(inter / max(uni, 1)), 3), river_on_map_water=round(prec, 3), map_water_in_layout=round(rec, 3), water_px_map=int(wm.sum()), water_px_radar=int(lw_.sum()), edge_shift_px=[int(dx), int(dy)],
+               edge_peak=round(float(pc.max()), 4), flag_err_px=ferr, flag_err_note='[as drawn now, at the layout point (before W7)]', overview=dict(pos_x=px_, pos_y=py_, scale=sc_))
+    json.dump(res, open(os.path.join(od, 'radar_compare.json'), 'w'), indent=1)
+    print('radar vs top render: river/marsh painted from the layout %.1f %% on map water; map water the layout picture covers %.1f %% (the rest, the moat, is painted from the map; IoU river-only %.3f); edge shift %s px (peak %.4f); flag error px [drawn, layout point] %s'
+          % (100 * prec, 100 * rec, res['water_iou'], res['edge_shift_px'], res['edge_peak'], ferr))
+    return res
+
+
+def fit_square():
+    """the radar square, checked: it must hold the ring wall (+ moat), the foot area and the helicopter box (layout AIR_X / AIR_Y), and
+    stay the script's 16 x 16 grid (CONFIG.BOARD.EXT, gridRef, !pos): returns (x0, y0, scale)"""
+    xs = [p[0] for p in LY.RING] + [p[0] for p in LY.FOOT] + [-LY.AIR_X, LY.AIR_X]
+    ys = [p[1] for p in LY.RING] + [p[1] for p in LY.FOOT] + [-LY.AIR_Y, LY.AIR_Y]
+    need = max(max(abs(v) for v in xs), max(abs(v) for v in ys))
+    assert need <= EXT, 'the play space (%d) no longer fits the radar square (%d)' % (need, EXT)
+    return X0, Y0, SCALE, need
+
+
 def main(argv):
+    vmap = None
+    if '--vmap' in argv:
+        i = argv.index('--vmap'); vmap = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+    cmp_ = '--compare' in argv; argv = [a for a in argv if a != '--compare']
     out = argv[0] if len(argv) > 0 else os.path.join(HERE, '..', 'out', 'addon')
     game = argv[1] if len(argv) > 1 else os.path.join(HERE, '..', 'out', 'game')
+    vmap = vmap or os.path.join(out, 'maps', MAP + '.vmap')
+    if not use_world(vmap): print('radar: no generated map at %s: drawn from layout.py alone (stand-ins)' % vmap)
+    x0_, y0_, sc_, need = fit_square()
+    print('radar square: x / y in [-%d, %d], pos %d %d, scale %.2f (the play space needs %d: ring, foot area, helicopter box)' % (EXT, EXT, x0_, y0_, sc_, need))
     v = View(X0, Y0, SCALE, OUT_N, OUT_N)
     final, clean = render_sat(v, ss=2, radar=True)
     dst = os.path.join(out, 'panorama/images/overheadmaps'); os.makedirs(dst, exist_ok=True)
@@ -804,10 +1088,11 @@ def main(argv):
 ''' % (MAP, MAP, MAP, X0, Y0, SCALE, ctx, cty, tx, ty))
     json.dump(dict(x0=X0, y0=Y0, span=2 * EXT, scale=SCALE, size=OUT_N, grid=GRID_N), open(os.path.join(od, 'radar_region.json'), 'w'))
     # self-check: the flags must land where the overview says they are
-    for l, name, (fx, fy) in LY.FLAGS:
+    for l, name, (fx, fy) in flag_points():
         u, w_ = (fx - X0) / SCALE, (Y0 - fy) / SCALE
         assert 0 <= u < OUT_N and 0 <= w_ < OUT_N, 'flag %s is off the radar' % l
     print('radar: %s (pos %d %d, scale %.2f, %d px) + overview -> %s' % (dst, X0, Y0, SCALE, OUT_N, game))
+    if cmp_ and WORLD: compare(vmap, os.path.join(HERE, '..', 'out', 'ov6', 'w7', 'radar'))
 
 
 if __name__ == '__main__':
