@@ -70,7 +70,7 @@ let simCount = 0;
 const TEMP = [];
 class Sim {
   constructor(table, opt = {}) {
-    this.id = ++simCount; this.table = table;
+    this.id = ++simCount; this.table = table; this.src = opt.src || SRC;
     this.tick = 0; this.time = 0;
     this.arena = opt.arena || { x0: -2000, x1: 2000, y0: -2000, y1: 2000 };
     this.boxes = opt.boxes || [];     // extra world solids { mins: [..], maxs: [..] }
@@ -248,8 +248,8 @@ class Sim {
     globalThis.__smsim = { Instance: this.Instance, Entities: this.Entities, Console: this.Console };
     const stub = path.join(tmp, `smsim_stub_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(stub, 'const s = globalThis.__smsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = { JUMP: 1 << 6 };\nexport const CSDamageTypes = { CRUSH: 1 };\n');
-    const i = SRC.indexOf('// @scriptmover-begin'), j = SRC.indexOf('// @scriptmover-end');
-    let src = SRC.slice(0, i) + '// @scriptmover-begin\nconst MOVER = ' + JSON.stringify(this.table) + ';\n' + SRC.slice(j);
+    const S = this.src, i = S.indexOf('// @scriptmover-begin'), j = S.indexOf('// @scriptmover-end');
+    let src = S.slice(0, i) + '// @scriptmover-begin\nconst MOVER = ' + JSON.stringify(this.table) + ';\n' + S.slice(j);
     src = src.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(pathToFileURL(stub).href));
     const file = path.join(tmp, `smsim_script_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(file, src);
@@ -328,6 +328,15 @@ async function s1() {
   check('(1b) each pass fires the path_track\'s other outputs (relay) with the mover as !activator; the spawn pass did not reverse the train',
     sim.passes('ppB') >= 2 && sim.passes('ppA') >= 3 && sim.fired.every((f) => f.to !== 'relay_ppB' || (f.activator && f.activator._base === 'pp')),
     `ppA passes ${sim.passes('ppA')} (incl. spawn), ppB passes ${sim.passes('ppB')}`);
+  // PASS_LOOKAHEAD = 0: the Reverse arrives on the tick the wall reaches the end node, which must not count as a dead end
+  const src0 = SRC.replace(/const PASS_LOOKAHEAD = [\d.]+;/, 'const PASS_LOOKAHEAD = 0;');
+  const sim0 = await new Sim(PP(), { src: src0 }).load();
+  sim0.run(15);
+  const l0 = sim0.wallLog.get(sim0.wall('pp')) || [];
+  const xs = l0.map((q) => q.x), stuck = speeds(l0).filter((q) => q.t > 1 && q.v < 1).length;
+  check('(1c) PASS_LOOKAHEAD 0: turns exactly at the end path_tracks (x 0 and 600) and keeps going',
+    src0 !== SRC && Math.max(...xs) === 600 && Math.min(...xs.slice(5)) === 0 && stuck === 0 && !sim0.apiProblems().length,
+    withApi(sim0, `x range ${f1(Math.min(...xs))}..${f1(Math.max(...xs))}, ticks standing still ${stuck}`));
 }
 
 async function s2() {

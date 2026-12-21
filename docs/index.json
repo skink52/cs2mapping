@@ -129,7 +129,7 @@
   {"path": "docs/porting/pipeline.md", "title": "cs2port: the CS:GO → CS2 map port pipeline", "kb": 92, "big": true, "sections": ["The normal way: autoport", "Quick start for an agent", "Who does what", "Before porting: duplicate check and names", "Stage C fixes", "Stage D: command-line build", "Loading-screen credit", "Loading-screen background images", "Follow-up passes", "Checks before the build", "Standard prompt"]},
   {"path": "docs/porting/recompile-2026-12-20.md", "title": "Recompile list, 20 Dec 2026", "kb": 4},
   {"path": "docs/porting/round-reset-brush-audit.md", "title": "Round-reset audit: func_brushes that a round Kills or switches (13 Dec 2026)", "kb": 15},
-  {"path": "docs/porting/scripted-movers.md", "title": "Moving walls that don't trap players: the scripted mover fix (CS2)", "kb": 16},
+  {"path": "docs/porting/scripted-movers.md", "title": "Moving walls that don't trap players: the scripted mover fix (CS2)", "kb": 23},
   {"path": "docs/porting/setup.md", "title": "Setup: the PC, and the cloud route", "kb": 26},
   {"path": "docs/reference/ai-workflow.md", "title": "Working with an AI agent (Claude) on CS2 maps", "kb": 10},
   {"path": "docs/reference/compatibility.md", "title": "Compatibility and what \"tested\" means", "kb": 9},

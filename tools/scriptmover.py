@@ -29,7 +29,8 @@ Then a point_script `<script>` (cs_script = --cs-script) is added if missing (it
 and the table between `// @scriptmover-begin` and `// @scriptmover-end` in --js is rewritten: per group the names, the path_tracks, the
 removal distance (where a mover used to touch a kill trigger that filters on the movers' names and Kills !activator; none = it stops at the
 end of its path, as in Source), each train's speeds, flags and outputs, and the pieces; and the inputs.
-A rerun on a converted map refreshes the table (pieces, paths, outputs) without touching the wiring again.
+A rerun on a converted map refreshes the table (pieces, paths, outputs) and converts only outputs aimed at the movers that are new
+since the last run (wiring already done is left as it is).
 
   python scriptmover.py <map.vmap> <out.vmap> --movers "movingwall_wall*" --script movingwall_script
                         --cs-script scripts/movingwall.vjs --js <scriptmover.js copy> [--kill-at U] [--dry-run]
@@ -277,18 +278,18 @@ def run(m, c, movers, script, cs_script, kill_at_override=None):
     table = {'version': 2, 'groups': groups, 'inputs': {}}
     chain_nodes = {nd['name'].lower() for g in groups for nd in g['nodes']}
 
+    legacy = {}
     if refresh:
         ex = by_name(m, script)
-        try: table['inputs'] = json.loads(m.P(ex[0], 'scriptmover_inputs', '') or '{}') if ex else {}
-        except ValueError: table['inputs'] = {}
-        if not table['inputs']:   # converted by the first version of this tool: only WallSpeed_X existed
+        try: has_key = bool(ex and json.loads(m.P(ex[0], 'scriptmover_inputs', '') or '{}'))
+        except ValueError: has_key = False
+        if not has_key:   # converted by the first version of this tool: only WallSpeed_X existed
             for _, cn in m.all_conns():
                 ct = m.conn_tuple(cn)
                 if ct[1] == script and ct[3].startswith('WallSpeed_'):
                     sp = int(round(fnum(ct[3][len('WallSpeed_'):])))
-                    table['inputs']['WallSpeed_%d' % sp] = [{'target': '*', 'cmd': 'SetSpeedReal', 'value': sp}]
-        c.log.append('scriptmover: table refreshed: %d paths, %d movers, %d inputs' % (len(groups), len(names), len(table['inputs'])))
-        return table
+                    legacy['WallSpeed_%d' % sp] = [{'target': '*', 'cmd': 'SetSpeedReal', 'value': sp}]
+        # and on: outputs aimed at the movers since the last run (a new button in Hammer) are converted like the first time
 
     # moversolid's twins and what pointed at them
     twins = {n + '_solid' for n in low}
@@ -336,7 +337,9 @@ def run(m, c, movers, script, cs_script, kill_at_override=None):
             elif hits and (il in KILLS or il in TWIN_INPUTS):
                 # the script renames adopted movers <name>_live<n>: the same output to those, the original stays for unadopted ones
                 if not tgt.endswith('*'): twins_out.append((e, o, tgt + '_live*', inp, p, dl, times))
-                if il in KILLS:
+                done = il in KILLS and any(m.conn_tuple(x)[0] == o and m.conn_tuple(x)[1] == script and m.conn_tuple(x)[3].startswith('Kill')
+                                           for x in m.conns(e))
+                if il in KILLS and not done:
                     if len(hits) == len(low): name = 'KillWalls'
                     else:
                         action = [{'target': tgt, 'cmd': 'Kill', 'value': ''}]
@@ -383,8 +386,12 @@ def run(m, c, movers, script, cs_script, kill_at_override=None):
     if m.cls(ex[0]) == 'point_script':
         try: old = json.loads(m.P(ex[0], 'scriptmover_inputs', '') or '{}')
         except ValueError: old = {}
-        old.update(inputs); table['inputs'] = old
+        old = {**legacy, **old, **inputs}; table['inputs'] = old
         m.setp(ex[0], 'scriptmover_inputs', json.dumps(old, separators=(',', ':')))
+    if refresh:
+        c.log.append('scriptmover: table refreshed: %d paths, %d movers, %d inputs (%d new outputs converted: %s)' % (
+            len(groups), len(names), len(table['inputs']), n_conv + n_kill, ', '.join(sorted(inputs)) or 'none'))
+        return table
     c.log.append('scriptmover: %d movers -> never-solid func_brush on %d paths (%s); %d inputs converted (%s); %d kill outputs; templates %s' % (
         len(trains), len(groups), '; '.join('%s: %s%s' % (g['nodes'][0]['name'], ', '.join(g['names']), ' (loop)' if g['loop'] else '') for g in groups),
         n_conv, ', '.join(sorted(inputs)) or 'none', n_kill, ', '.join(sorted(spawner_of)) or 'none'))

@@ -618,11 +618,6 @@ function moveWall(w, dt) {
     if (w.dest && (vs > 0 ? s >= w.dest.at : vs < 0 ? s <= w.dest.at : false)) {
         s = w.dest.at; const i = w.dest.i; w.dest = null; w.s = s; stop(w);
         trainOut(w, "OnArrivedAtDestinationNode", nodeEnt(g, i));
-    } else if (!g.loop && (s > g.L || s < 0)) {
-        // dead end: coast to the last path_track and stop; Source's DeadEnd() then sends that path_track InPass (its OnPass fires again)
-        s = clamp(s, 0, g.L); w.s = s; stop(w);
-        const i = s > 0 ? g.nodes.length - 1 : 0;
-        fireList(g.nodes[i].out && g.nodes[i].out.OnPass, w, w.ent, nodeEnt(g, i));
     }
     w.s = s;
     if (g.kill != null && w.dir > 0 && w.s >= g.kill) return false;
@@ -637,6 +632,17 @@ function moveWall(w, dt) {
         else arrive(w, i);
         if (w.dir !== dirWas) w.next = nextNode(g, w.s, w.dir);
         planBlend(w);
+    }
+    // past the end of an open path: back on it; still heading out (no Reverse at the end node) is a dead end: stop there, and
+    // Source's DeadEnd() sends that path_track InPass again (its OnPass fires again)
+    if (!g.loop && (w.s > g.L || w.s < 0)) {
+        const out = w.s > g.L ? 1 : -1;
+        w.s = clamp(w.s, 0, g.L);
+        if (w.dir === out && w.speed > 0) {
+            stop(w);
+            const i = out > 0 ? g.nodes.length - 1 : 0;
+            fireList(g.nodes[i].out && g.nodes[i].out.OnPass, w, w.ent, nodeEnt(g, i));
+        }
     }
     if (g.loop && Math.abs(w.s) > 1e6) { const base = Math.floor(w.s / g.L) * g.L; w.s -= base; if (w.next) w.next.at -= base; if (w.dest) w.dest.at -= base; }
     return !w.dead;

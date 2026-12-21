@@ -129,6 +129,15 @@ class Convert(Base):
         self.assertTrue(any('refreshing the table only' in x for x in c2.log))
         self.assertEqual(json.dumps(t2, sort_keys=True), json.dumps(self.t, sort_keys=True))
 
+    def test_refresh_converts_new_outputs(self):
+        btn2 = self.m.new_entity('func_button', [0, 300, 0], {'targetname': 'btn2'})
+        self.m.add_conn(btn2, 'OnPressed', 'pp', 'Reverse')
+        t2, c2 = self.run_tool()
+        self.assertEqual(t2['inputs']['Reverse_pp'], [{'target': 'pp', 'cmd': 'Reverse', 'value': ''}])
+        self.assertIsNotNone(conn(self.m, btn2, 'OnPressed', 'mover_script', 'RunScriptInput', 'Reverse_pp'))
+        for k, v in self.t['inputs'].items(): self.assertEqual(t2['inputs'][k], v)
+        self.assertTrue(any('1 new outputs converted: Reverse_pp' in x for x in c2.log))
+
     def test_written_into_the_template_parses(self):
         d = tempfile.mkdtemp()
         try:

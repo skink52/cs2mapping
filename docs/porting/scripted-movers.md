@@ -121,56 +121,167 @@ table, so the script works with whatever your walls, paths, templates and kill t
 - **Outputs the tool can't convert** are listed as warnings: inputs aimed at the movers that the script doesn't handle, and
   outputs on the trains that aren't train outputs. Each one is something to wire by hand or add to the script.
 
-## Steps
+## Setting it up by hand, step by step
 
-1. **Close Hammer.** Then **back up your `.vmap`**: copy it somewhere safe. The tool rewrites the map
-   ([file-safety.md](../reference/file-safety.md) explains the repo's backup rule).
-2. **Copy `tools/scriptmover.js`** into your addon, under any name: `content\csgo_addons\<addon>\scripts\movingwall.js` here.
-3. **Do a dry run.** It writes nothing and reports what it found:
-   ```
-   python tools\scriptmover.py "<addon>\maps\<map>.vmap" "<addon>\maps\<map>.vmap" --movers "movingwall_wall*" --script movingwall_script --cs-script scripts/movingwall.vjs --js "<addon>\scripts\movingwall.js" --dry-run
-   ```
-   - `--movers`: your movers' names (see "Your map's names" above).
-   - `--script`: the name of the `point_script` entity the tool adds.
-   - `--cs-script`: the script's path in the addon, with a `.vjs` extension.
-   - `--js`: the copy you made in step 2.
+This is the whole job without an AI assistant. It takes about half an hour the first time. You run two Python commands; every
+other step is in Hammer or Windows Explorer. The examples use a map called `my_map` in an addon called `my_addon`, with
+trains named `wall_1`, `wall_2` and so on: put your own names in their place.
 
-   Read the warnings. They cover meshes that aren't boxes, outputs it can't convert, and paths it can't follow.
-4. **Run it for real:** the same command without `--dry-run`. It does the following:
-   - converts the trains to never-solid `func_brush`es;
-   - rewires the train inputs aimed at them (speeds, start, stop, reverse and the rest) and `Kill` outputs to the script;
-   - adds `OnEntitySpawned` → `WallSpawned` to the templates;
-   - adds the `point_script`;
-   - writes the table (piece boxes, paths, `path_track` speeds, flags and outputs, train settings and outputs, kill
-     distances, inputs) into your copy of the script between the `@scriptmover` markers.
-5. **Build the map.** In Hammer, Build with entities only, or a full build, which compiles the script with it. To compile
-   only the script:
+### 1. Install what you need (once)
+
+1. **Python 3:** download it from [python.org](https://www.python.org/downloads/). In the installer, tick **Add
+   python.exe to PATH**. To check it worked, open a Command Prompt (Start menu, type `cmd`) and type `python --version`.
+   It should print a version number, 3.8 or later.
+2. **This repository:** [download the ZIP](https://github.com/skink52/cs2mapping/archive/refs/heads/main.zip) and extract
+   it somewhere short, such as `C:\cs2mapping`. The folder you want is the one with `tools` and `docs` inside it.
+3. **Node.js** is only for the optional tests, so you can skip it.
+
+### 2. Get the map ready in Hammer
+
+Open your map in Hammer and check each train you want fixed (Entity Report, or Object Properties on the train):
+
+- **It has a name** (Name / `targetname`). Unnamed trains can't be converted, so give each one a name. Several trains can
+  share a pattern, such as `wall_1`, `wall_2`, which you then match with `wall_*`.
+- **Its First Stop Target** is the first `path_track` of its path, and the `path_track`s are chained by their Next Stop
+  Target. A chain that comes back to its first `path_track` is a loop.
+- **Fixed Orientation is ticked** (spawnflag 16) if the path turns corners. The script never turns a mover, so a train
+  that used to turn with its path will keep facing one way.
+- **For a train that goes back and forth:** on the path_track at each end, add the output `OnPass` → `!activator` →
+  `Reverse`. Start the train at one end (its First Stop Target). Leave its other `path_track`s without `Reverse`.
+- **Its brushes are boxes,** without slopes or rotations, because the script collides each mesh as its bounding box. A wall
+  with a hole is fine as several boxes around the hole.
+
+Then **save, and close Hammer.** The tool edits the `.vmap` file, and if Hammer is still open its next save undoes the
+changes.
+
+### 3. Back up the map
+
+In Explorer, go to your addon's content folder:
+`...\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\my_addon\maps\`.
+Copy `my_map.vmap` to a safe place, such as a `backup` folder next to it, and name the copy something like
+`my_map_before_scriptmover.vmap`. If anything goes wrong, copy it back.
+
+### 4. Put the script in your addon
+
+Copy `tools\scriptmover.js` from the repository into `content\csgo_addons\my_addon\scripts\`. Create the `scripts` folder
+if it doesn't exist. You can rename the copy: this page calls it `movers.js`. Don't use
+`ports\ba_jail_seaside\scripts\movingwall.js`; that's the older one-path script and the tool refuses it.
+
+### 5. Open a Command Prompt in the repository
+
+```
+cd /d C:\cs2mapping
+```
+
+In the commands below, put your own path in place of `<addon>`: the full path of your addon's content folder, in quotes,
+for example `"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\content\csgo_addons\my_addon"`.
+
+### 6. List your trains
+
+```
+python tools\mapdigest.py "<addon>\maps\my_map.vmap" --class func_tracktrain --pretty
+```
+
+This only reads the map. It lists every train with its name, position and path. Run it again with `--class func_tanktrain`
+if your map has tank trains, and `--name wall_1 --graph` shows everything that sends an output to `wall_1`.
+
+### 7. Dry run
+
+```
+python tools\scriptmover.py "<addon>\maps\my_map.vmap" "<addon>\maps\my_map.vmap" --movers "wall_*" --script movers_script --cs-script scripts/movers.vjs --js "<addon>\scripts\movers.js" --dry-run
+```
+
+- `--movers`: your train names. Use wildcards, and separate several patterns with commas (`"wall_*,pusher_a"`).
+- `--script`: a name for the `point_script` entity the tool adds. Any unused name is fine.
+- `--cs-script`: the script's path inside the addon. It's your copy from step 4 with `.vjs` in place of `.js`.
+- `--js`: the full path of that copy.
+
+`--dry-run` writes nothing. Read what it prints:
+
+| Line | What it means |
+|---|---|
+| `path X: N path_tracks, a loop` | the path it found for a group of movers |
+| `kill trigger K at D along the path` | the movers will be removed D units along their path, where they used to touch trigger K |
+| `no kill trigger filters on these movers: they stop at the end of the path` | normal for back-and-forth and looping trains; for one-way walls, check that something removes them (an `OnPass` → `!activator` → `Kill` on the last `path_track` works) |
+| `N inputs converted (Reverse_wall_1, WallSpeed_400, ...)` | the script inputs your buttons and relays will send instead; you'll see these names in Hammer afterwards |
+| `WARNING ... mesh that is not a box` | that mesh collides as its bounding box: fine for a plain block, wrong for a ramp |
+| `WARNING ... not Fixed Orientation and its path turns` | tick Fixed Orientation in Hammer, or accept that the mover won't turn |
+| `WARNING ... is not handled by the script` | an output aimed at a mover that the script can't run; you'll need to wire it another way |
+| `WARNING ... starts disabled` / `alternate path` | the path stops at a disabled `path_track`, and branches aren't followed |
+| `WARNING ... goes up or down` | vertical movement isn't tested; players standing on the mover won't ride it up |
+
+An error (no `scriptmover:` lines, and a message telling you what's wrong) means nothing was changed. Fix what it says,
+such as two different trains with the same name, then run the dry run again.
+
+### 8. Run it for real
+
+Run the same command without `--dry-run`. It saves the map and writes the table into `movers.js`. It prints
+`saved ... bytes` and `table -> ...` when it's done. What it changed:
+
+- each train is now a never-solid `func_brush` with the same name and brushes (its train settings are kept in a
+  `scriptmover_train` key, so you can rerun the tool later);
+- outputs that sent train inputs (`Reverse`, `StartForward`, `SetSpeed`...) to a mover now send
+  `RunScriptInput <name>` to the `point_script`;
+- `Kill` outputs also tell the script, and `point_template`s that spawn movers tell the script when they do;
+- a `point_script` named as `--script` is added near the first `path_track`.
+
+### 9. Build and test
+
+1. Open the map in Hammer. You'll see the movers as `func_brush`es and the new `point_script`. The `path_track`s keep their
+   outputs, because the script reads them from the table.
+2. Build: **entities only** is enough, and a full build works too. The script compiles with the map. To compile only the
+   script after editing it:
    ```
-   "<CS2>\game\bin\win64\resourcecompiler.exe" -f -i "<addon>\scripts\movingwall.js"
+   "<CS2>\game\bin\win64\resourcecompiler.exe" -f -i "<addon>\scripts\movers.js"
    ```
-6. **Test it in game:**
-   - walls move smoothly at every speed;
-   - standing in front gets you pushed (into the pit);
-   - you can't walk or jump into either face;
-   - the holes work, and so does crouching or crouch-jumping through them;
-   - nobody ever gets stuck;
-   - the map's stop or kill button removes the walls;
-   - for a mover that reverses or loops: watch the turns and corners (a pushed player should stop with the mover, not fly on),
-     and stand at each end of its path (you're left inside it, or take its block damage, but never stuck);
-   - every button, trigger and relay that drives a mover still does what it did.
+3. Play it, and check:
+   - movers move smoothly at every speed and follow their paths, turns and corners included;
+   - standing in front of a moving face gets you pushed, and when the mover stops or turns you stop with it, not fly on;
+   - you can't walk or jump into any face, from either side;
+   - holes work, and so does crouching or crouch-jumping through them;
+   - standing at each end of a back-and-forth path: you're left inside the mover (or take its block damage) but are never
+     stuck;
+   - every button, trigger and relay that drives a mover still does what it did;
+   - the map's stop or kill button removes the movers;
+   - after a round restart, movers placed in the map start again from the beginning of their path;
    - on a map whose round setup sets `mp_solid_teammates 0` (stage C `roundcfg` does on every mg_ map): play once with it
      and once with `mp_solid_teammates 1`. The S2ZE Map Porting Guide reports, with no method, that under 0 a
      `func_movelinear` with block damage kills players and one without stalls, and that players touching a `func_button`
      riding one take collision damage (its fix, func_tracktrain, also catches players here). Untested here.
+4. To see what the script is doing, set `const DEBUG = true;` near the top of `movers.js` and compile it. The collision
+   boxes are drawn every tick, and the console shows `[scriptmover]` lines for node passes, inputs and skipped pushes.
+   Set it back to `false` before you release the map.
 
-**If you change the walls in Hammer later**, run step 4 again. On an already-converted map it only refreshes the table.
-Never edit the table by hand.
+### 10. Changing the map later
+
+- **Moving a `path_track`, changing a mover's brushes, or adding or editing `path_track` outputs:** close Hammer and run
+  step 8's command again. On a converted map it refreshes the table and leaves the wiring alone.
+- **A new button or relay aimed at a mover:** wire it to the mover in Hammer as you would for a train (for example
+  `OnPressed` → `wall_1` → `Reverse`), close Hammer, and run step 8 again. The rerun converts outputs that are new since
+  the last run.
+- **Never edit the table** between `// @scriptmover-begin` and `// @scriptmover-end` by hand; rerun the tool instead.
+- **To undo everything,** copy your backup `.vmap` back and delete `movers.js`.
 
 **Settings at the top of the script:**
 - `DEBUG = true`: draws each mover's collision boxes every tick and logs node passes and inputs.
 - `TELEPORT_OVER`: pushes shorter than this use `Move`, which keeps the client's smoothing. Set it to `0` if pushed players
   rubber-band.
 - `CHECK_WORLD`: never push into the world. Leave it on.
+- `PASS_LOOKAHEAD`: how early a `path_track`'s `OnPass` fires (0.1 s of travel, as in Source). Set it to `0` to make a
+  mover turn exactly at its end `path_track`.
+
+### If something's wrong
+
+| Problem | Likely cause |
+|---|---|
+| `python` isn't recognised | Python wasn't added to PATH: rerun its installer, choose Modify, and tick it |
+| `no func_tracktrain (or converted mover) matches` | `--movers` doesn't match the names; check them with step 6 (names are case-insensitive) |
+| `two different movers are both named` | rename one in Hammer, and update the outputs that name it |
+| `takes the older one-path table` | `--js` points at `movingwall.js`; copy `tools\scriptmover.js` instead (step 4) |
+| movers don't move in game | the `point_script` isn't there or its `cs_script` path is wrong; check the console for errors, and that `scripts\movers.js` compiled |
+| a mover goes the wrong way at the start, or stops at once | a `Reverse` on the path_track it starts at (see "The start node" above), or Initial Speed 0 |
+| a button does nothing | its output wasn't converted: run step 8 again, and look for its line in the output |
+| the changes vanished | Hammer was open during the run and saved over them: close it and run step 8 again |
 
 ## Using an AI assistant
 
