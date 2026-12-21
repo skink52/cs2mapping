@@ -49,7 +49,7 @@ and sweepers. Today's tool and script handle this kind of mover:
 | Supported | Not yet (the script needs extending) |
 |---|---|
 | A straight path: the first `path_track` to the last one in its chain | Paths that turn corners or curve |
-| One way: it moves from spawn and is removed at the end or at its kill trigger | Looping, reversing, `StartForward` / `Stop` / `Toggle` inputs |
+| One way: it moves from spawn and is removed at the end or at its kill trigger | Looping, reversing, `StartForward` / `Stop` / `Toggle` inputs (see "Extending it" below) |
 | Speed changes by `SetSpeedReal` | Other speed inputs |
 | Walls spawned by a `point_template`, or placed in the map | |
 | Meshes that are axis-aligned boxes, and walls that never rotate | Sloped or rotated meshes, which are handled as their bounding box |
@@ -57,6 +57,44 @@ and sweepers. Today's tool and script handle this kind of mover:
 
 For anything in the right column, the same method applies, but the script needs the extra behaviour added. That's a good
 job for an AI assistant (see the end of this page).
+
+### Extending it: back-and-forth movers
+
+Not built or tested yet. These notes are for whoever extends the script, so they start with the traps rather than finding them
+in game.
+
+- **The collision code already works in both directions.** It reads the wall's real velocity (`w.vel`): for which face a
+  player hit, for the check that catches a player the wall skipped past in a long tick, and for carrying a player only on the
+  face the wall is driving. When the wall reverses, its back face pushes and its front face only blocks. Leave
+  `collidePlayer()` alone.
+- **Motion (`step()`) is what changes.** Today it adds speed x time and removes the wall at `killAt`. A back-and-forth wall
+  needs a position, a direction (+1 / -1) and a state (moving, waiting, stopped). At an end it reverses, waits (the
+  `path_track`'s wait time), then reverses, or stops. If it goes past an end in one tick, send the extra distance back the
+  other way. Set `w.vel = pathDir * speed * direction`. A wall that is never removed just runs every tick.
+- **Take the push speed back off players at every turn.** `uncarry()` only runs when a wall is removed, and it only removes
+  forward speed (`along > 0`). Call it at each reversal, using the direction the wall was going. Otherwise a player pushed at
+  500 u/s keeps flying forward after the wall turns round.
+- **Decide what happens to a player pinned at an end.** A one-way wall has one dead end (the pit). A back-and-forth wall can
+  pin a player against the world at both ends. Today the world check skips that push and leaves the player inside the
+  non-solid wall until it passes, here on the way back. That is safe, but choose on purpose: pass through (today's),
+  stop until he moves, reverse early, or block damage (the train's `dmg` key).
+- **`scriptmover.py` needs to know about turning.**
+  - Inputs aimed at the wall, such as `Reverse`, `StartForward`, `StartBackward` and `Stop`, are only reported as warnings.
+    Turn them into `RunScriptInput` calls.
+  - `Toggle` is wired to the drawn func_brush today, where it hides and shows the wall. On a train it started and stopped it,
+    so give it to the script instead.
+  - Turning points usually come from `path_track` outputs (`OnPass -> !activator Reverse` or `-> <train> Reverse`) and from
+    their wait times. The tool doesn't read those, and it would remove the wall at the path end. Read them into the table.
+  - The train's own outputs (`OnStart`, `OnNext` and the rest) are never fired by a func_brush. Fire them from the script.
+- **Add simulator checks** (`ports/ba_jail_seaside/test/movingwall_sim.mjs`). The arena (lane, fences, pit, door) is written
+  into the constants at the top; make it match your map.
+  - A player pushed up to a turn keeps none of the wall's speed afterwards.
+  - A player pinned at each end is never stuck after the wall leaves.
+  - The back face pushes after a reversal.
+  - No player gets through the wall on the reversal tick (64 random players at the top speed).
+  - `Reverse` in mid-path, and `Stop` then `StartBackward`.
+- **In game, watch the turns.** Each player's client predicts its own movement through the non-solid wall, so a sudden
+  reversal is where rubber-banding would show. Judge it on a server, or with the simulated-ping mode.
 
 ## What you need
 
