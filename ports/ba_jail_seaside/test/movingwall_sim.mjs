@@ -9,7 +9,9 @@
 // reports startedInSolid when the hull at `start` leaves that box. Walls are never solid: only the script collides them.
 // Every call the script makes is checked against create/test/point_script.d.ts.
 //
-// usage: node ports/ba_jail_seaside/test/movingwall_sim.mjs [seed=N] [verbose]
+// usage: node ports/ba_jail_seaside/test/movingwall_sim.mjs [seed=N] [verbose] [script=tools/scriptmover.js]
+// script=: run the same checks against another script that takes a version 2 table (the generic tools/scriptmover.js), with this
+// map's table converted to that form here (one group, path1 -> path2, removed at killAt, every input aimed at movingwall_wall*).
 // Prints one PASS/FAIL line per check, exits 1 on any FAIL. Deterministic for a given seed.
 //
 // What it cannot tell you: anything CS2 does differently from this stand-in (Entity.Move smoothness on a func_brush, how
@@ -36,8 +38,24 @@ const TEMPLATE_ORIGIN = { x: -2372.01, y: -1364, z: 424 };   // where the templa
 const PATH1 = { x: -2375.68, y: -1360, z: 416 }, PATH2 = { x: -1560, y: -1360, z: 416 };
 
 // the wall table, read from the script itself (same data the script uses)
-const SRC = fs.readFileSync(SCRIPT, 'utf8');
-const MOVER = JSON.parse(SRC.slice(SRC.indexOf('@scriptmover-begin'), SRC.indexOf('// @scriptmover-end')).match(/const MOVER = ([\s\S]*);\s*$/)[1]);
+const SRC0 = fs.readFileSync(SCRIPT, 'utf8');
+const MOVER = JSON.parse(SRC0.slice(SRC0.indexOf('@scriptmover-begin'), SRC0.indexOf('// @scriptmover-end')).match(/const MOVER = ([\s\S]*);\s*$/)[1]);
+const ALT = (ARGS.find((a) => a.startsWith('script=')) || '').slice(7);
+const SRC = ALT ? withTable(fs.readFileSync(path.resolve(REPO, ALT), 'utf8'), v2Table(MOVER)) : SRC0;
+// this map's (version 1) table as a version 2 one
+function v2Table(t) {
+  const len = Math.hypot(t.end[0] - t.start[0], t.end[1] - t.start[1], t.end[2] - t.start[2]);
+  const node = (name, pos) => ({ name, pos, speed: 0, out: {} });
+  const train = Object.fromEntries(t.names.map((n) => [n, { speed: t.speed[n], maxSpeed: t.maxSpeed[n], spawnflags: 16, velocityType: 0, accel: 0, decel: 0, dmg: 0, out: {} }]));
+  const inputs = Object.fromEntries(t.speeds.map((sp) => ['WallSpeed_' + sp, [{ target: 'movingwall_wall*', cmd: 'SetSpeedReal', value: sp }]]));
+  return { version: 2, groups: [{ names: t.names, templated: t.names, nodes: [node(t.pathStart, t.start), node(t.pathEnd, t.end)], loop: false, height: t.height,
+    killAt: t.killAt, tableLength: len, pieces: t.pieces, train }], inputs };
+}
+function withTable(src, table) {
+  const i = src.indexOf('// @scriptmover-begin'), j = src.indexOf('// @scriptmover-end');
+  if (i < 0 || j < i) throw new Error(ALT + ' has no @scriptmover block');
+  return src.slice(0, i) + '// @scriptmover-begin\nconst MOVER = ' + JSON.stringify(table) + ';\n' + src.slice(j);
+}
 const PIECES = MOVER.pieces;
 
 // ---------------------------------------------------------------- point_script.d.ts: declared methods per class/interface
@@ -277,9 +295,9 @@ class Sim {
     const tmp = os.tmpdir();
     globalThis.__mwsim = { Instance: this.Instance, Entities: this.Entities, Console: this.Console };
     const stub = path.join(tmp, `mwsim_stub_${process.pid}_${this.id}.mjs`);
-    fs.writeFileSync(stub, 'const s = globalThis.__mwsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = { JUMP: 1 << 6 };\n');
+    fs.writeFileSync(stub, 'const s = globalThis.__mwsim;\nexport const Instance = s.Instance, Entities = s.Entities, Console = s.Console;\nexport class CSPlayerPawn {}\nexport const CSInputs = { JUMP: 1 << 6 };\nexport const CSDamageTypes = { CRUSH: 1 };\n');
     const src = SRC.replace(/from\s+["']cs_script\/point_script["']/g, 'from ' + JSON.stringify(pathToFileURL(stub).href));
-    if (src === SRC) throw new Error('import line of movingwall.js not found');
+    if (src === SRC) throw new Error('import line of the script not found');
     const file = path.join(tmp, `mwsim_script_${process.pid}_${this.id}.mjs`);
     fs.writeFileSync(file, src);
     TEMP.push(stub, file);
@@ -766,7 +784,7 @@ async function timing() {
 
 // ================================================================ run
 try {
-  console.log(`movingwall_sim: ${path.relative(REPO, SCRIPT)} against the stand-in engine, seed ${SEED}`);
+  console.log(`movingwall_sim: ${ALT || path.relative(REPO, SCRIPT)} against the stand-in engine, seed ${SEED}`);
   await s1(); await s2(); await s3(); await s4(); await s5(); await s6(); await s7(); await s8(); await timing();
 } catch (e) {
   check('test harness', false, e.stack || String(e));

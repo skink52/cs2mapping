@@ -40,7 +40,7 @@ mean are in [docs/reference/compatibility.md](docs/reference/compatibility.md); 
 
 **Automatic fixes after import** ([details](docs/porting/pipeline.md))
 - Put back map logic (outputs) the importer silently drops.
-- Stop moving walls and trains trapping players: the script moves them and pushes or blocks players itself, the way CS:GO did (played and working on a hole-in-the-wall game; [how to do it on your own map](docs/porting/scripted-movers.md)).
+- Stop moving walls and trains trapping players: the script moves them and pushes or blocks players itself, the way CS:GO did (played and working on a hole-in-the-wall game; trains that go back and forth, loop or turn corners are built and simulated, not yet played; [how to do it on your own map](docs/porting/scripted-movers.md)).
 - Merge the importer's separate prefab pieces back into one map.
 - Replace things CS2 no longer has, with scripts that behave like the original:
   push triggers (CS:GO-style speed), low-gravity zones, player speed changers, scoreboard points, server commands, weapon givers (with the right slots),

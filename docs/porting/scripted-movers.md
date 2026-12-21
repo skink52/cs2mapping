@@ -9,11 +9,16 @@ non-commercial maps (see the repository licence); credit is appreciated.
 
 ## Status
 
-- **In-game verified (listen server), 19 Dec 2026,** on `ba_jail_seaside`'s hole-in-the-wall (six walls, three speeds).
-  Pushing, both faces, the holes and the pit all play as they did in CS:GO.
+- **One-way walls: in-game verified (listen server), 19 Dec 2026,** on `ba_jail_seaside`'s hole-in-the-wall (six walls,
+  three speeds), with the older one-path script `ports/ba_jail_seaside/scripts/movingwall.js`. Pushing, both faces, the
+  holes and the pit all play as they did in CS:GO.
 - **Also played with 50 ms of simulated ping.** Pushes feel a little bouncy but fine. This test mode is in commit
   [`63b8b026`](https://github.com/skink52/cs2mapping/commit/63b8b026) if you want to try it; the released script doesn't
   include it.
+- **The generic script, `tools/scriptmover.js` (21 Dec 2026), is simulated only.** It adds reversing, loops, corners,
+  every train input and output, several paths in one script, and block damage. It also passes all the Seaside checks
+  (`node ports/ba_jail_seaside/test/movingwall_sim.mjs script=tools/scriptmover.js`), but no map runs it in game yet.
+  Seaside itself still runs the older script.
 - Not yet tested on a dedicated server with real players.
 
 ## What doesn't work
@@ -24,77 +29,63 @@ non-commercial maps (see the repository licence); credit is appreciated.
 
 ## The fix
 
-Nothing about the wall is solid any more. A cs_script moves it and does the collision itself:
+Nothing about the mover is solid any more. A cs_script moves it and does the collision itself:
 
-1. **The wall becomes a never-solid `func_brush` that is only drawn.** Its name, meshes and `point_template` stay as they
-   were.
-2. **The script moves the wall** along its path every tick, at the speeds the map sets, and removes it where the train
-   used to hit its kill trigger.
-3. **Every tick the script checks each player against the wall's box pieces:**
-   - a player in front of the wall is pushed ahead of it at the wall's speed;
-   - no player can walk or jump into either face;
-   - a player who fits the hole passes through untouched, and inside the hole the edges, the top and the sill all block;
+1. **The mover becomes a never-solid `func_brush` that is only drawn.** Its name, meshes, outputs and `point_template` stay
+   as they were.
+2. **The script moves it along its `path_track`s** every tick, the way Source's `func_tracktrain` did (see the next section):
+   speeds, inputs, reversing, loops, dead ends, and removal where it used to hit its kill trigger.
+3. **Every tick the script checks each player against the mover's box pieces:**
+   - a player in front of a moving face is pushed ahead of it at the mover's speed;
+   - no player can walk or jump into any face;
+   - a player who fits a hole passes through untouched, and inside the hole the edges, the top and the sill all block;
    - a low sill can be stepped onto, stood on and jumped off;
    - a push that would put a player inside the world is never made, so the script can't cause anyone to get stuck either.
-4. **When the walls are killed** (the map's Stop button), the script takes the wall's push speed back off the players it
-   was carrying.
+     The player is left inside the never-solid mover until it has passed. If the train had a Block Damage (`dmg`) value,
+     he also takes it as crush damage and is shoved away, as Source did.
+4. **When a mover stops, slows, turns a corner, reverses or is killed,** the script takes the push speed back off the
+   players it was carrying, so nobody flies on after a turn.
 
-**Side effect:** the walls no longer stop bullets, grenades or line of sight.
+**Side effect:** the movers no longer stop bullets, grenades or line of sight.
 
 ## Will it work for my mover?
 
-The idea applies to **any `func_tracktrain` (or `func_tanktrain`) that players must never get stuck in**: walls, pushers
-and sweepers. Today's tool and script handle this kind of mover:
+The idea applies to **any `func_tracktrain` (or `func_tanktrain`) that players must never get stuck in**: walls, pushers,
+sweepers, platforms going back and forth. The script follows Source SDK 2013's train code (`trains.cpp`, `pathtrack.cpp`):
 
-| Supported | Not yet (the script needs extending) |
+| Supported | Not yet |
 |---|---|
-| A straight path: the first `path_track` to the last one in its chain | Paths that turn corners or curve |
-| One way: it moves from spawn and is removed at the end or at its kill trigger | Looping, reversing, `StartForward` / `Stop` / `Toggle` inputs (see "Extending it" below) |
-| Speed changes by `SetSpeedReal` | Other speed inputs |
-| Walls spawned by a `point_template`, or placed in the map | |
-| Meshes that are axis-aligned boxes, and walls that never rotate | Sloped or rotated meshes, which are handled as their bounding box |
-| Movement along the ground | **Vertical movement (lifts, crushers): not tested yet** |
+| Paths with corners: straight between `path_track`s, open or closed into a loop | Movers that turn with the path (Fixed Orientation off): they keep their angles, and the tool warns |
+| One way, back and forth (`OnPass -> !activator Reverse`), loops, dead ends (the train stops at the last `path_track`) | Alternate paths and branches; `EnablePath` / `DisablePath` at run time (a `path_track` disabled at map start ends the path) |
+| Inputs: `SetSpeed`, `SetSpeedReal`, `SetSpeedDir`, `SetSpeedDirAccel`, `SetSpeedForwardModifier`, `SetMaxSpeed`, `Stop`, `Resume`, `StartForward`, `StartBackward`, `Toggle`, `Reverse`, `TeleportToPathTrack`, `MoveToPathNode`, `MoveToPathNodeBackward`, `Kill` | Other inputs aimed at a mover: the tool reports them |
+| Outputs: `path_track` `OnPass` / `OnTeleport`, train `OnStart` / `OnNextPoint` / `OnArrivedAtDestinationNode` (the script fires them) | Outputs from triggers the train used to touch (other than its kill trigger) |
+| `path_track` New Train Speed (No User Control trains), Teleport and Disable Train flags; Change Velocity instant / linear / ease | |
+| Several paths and mover groups in one script; movers spawned by a `point_template`, or placed in the map | |
+| Meshes that are axis-aligned boxes | Sloped or rotated meshes, which are handled as their bounding box |
+| Movement along the ground | **Vertical movement (lifts, crushers): not tested.** A player standing on a mover isn't carried up |
 
-For anything in the right column, the same method applies, but the script needs the extra behaviour added. That's a good
-job for an AI assistant (see the end of this page).
+`SetMaxSpeed`, `MoveToPathNode` and `MoveToPathNodeBackward` are in CS:GO's FGD but not in the SDK code, so their behaviour
+is assumed: set the max speed; go to that `path_track` at max speed and stop there.
 
-### Extending it: back-and-forth movers
+### How it behaves, and where it differs from Source
 
-Not built or tested yet. These notes are for whoever extends the script, so they start with the traps rather than finding them
-in game.
-
-- **The collision code already works in both directions.** It reads the wall's real velocity (`w.vel`): for which face a
-  player hit, for the check that catches a player the wall skipped past in a long tick, and for carrying a player only on the
-  face the wall is driving. When the wall reverses, its back face pushes and its front face only blocks. Leave
-  `collidePlayer()` alone.
-- **Motion (`step()`) is what changes.** Today it adds speed x time and removes the wall at `killAt`. A back-and-forth wall
-  needs a position, a direction (+1 / -1) and a state (moving, waiting, stopped). At an end it reverses, waits (the
-  `path_track`'s wait time), then reverses, or stops. If it goes past an end in one tick, send the extra distance back the
-  other way. Set `w.vel = pathDir * speed * direction`. A wall that is never removed just runs every tick.
-- **Take the push speed back off players at every turn.** `uncarry()` only runs when a wall is removed, and it only removes
-  forward speed (`along > 0`). Call it at each reversal, using the direction the wall was going. Otherwise a player pushed at
-  500 u/s keeps flying forward after the wall turns round.
-- **Decide what happens to a player pinned at an end.** A one-way wall has one dead end (the pit). A back-and-forth wall can
-  pin a player against the world at both ends. Today the world check skips that push and leaves the player inside the
-  non-solid wall until it passes, here on the way back. That is safe, but choose on purpose: pass through (today's),
-  stop until he moves, reverse early, or block damage (the train's `dmg` key).
-- **`scriptmover.py` needs to know about turning.**
-  - Inputs aimed at the wall, such as `Reverse`, `StartForward`, `StartBackward` and `Stop`, are only reported as warnings.
-    Turn them into `RunScriptInput` calls.
-  - `Toggle` is wired to the drawn func_brush today, where it hides and shows the wall. On a train it started and stopped it,
-    so give it to the script instead.
-  - Turning points usually come from `path_track` outputs (`OnPass -> !activator Reverse` or `-> <train> Reverse`) and from
-    their wait times. The tool doesn't read those, and it would remove the wall at the path end. Read them into the table.
-  - The train's own outputs (`OnStart`, `OnNext` and the rest) are never fired by a func_brush. Fire them from the script.
-- **Add simulator checks** (`ports/ba_jail_seaside/test/movingwall_sim.mjs`). The arena (lane, fences, pit, door) is written
-  into the constants at the top; make it match your map.
-  - A player pushed up to a turn keeps none of the wall's speed afterwards.
-  - A player pinned at each end is never stuck after the wall leaves.
-  - The back face pushes after a reversal.
-  - No player gets through the wall on the reversal tick (64 random players at the top speed).
-  - `Reverse` in mid-path, and `Stop` then `StartBackward`.
-- **In game, watch the turns.** Each player's client predicts its own movement through the non-solid wall, so a sudden
-  reversal is where rubber-banding would show. Judge it on a server, or with the simulated-ping mode.
+- **Speeds.** `StartForward`, `StartBackward` and `Toggle` (when stopped) go at **max speed**, not the old speed. `Resume`
+  carries on at the speed `Stop` saved. `Reverse` keeps the speed and flips the direction. `SetSpeed` is a fraction of max
+  speed, and `SetSpeedReal` is clamped to max. A train with Initial Speed above 0 starts moving at spawn.
+- **`OnPass` fires about 0.1 s early.** Source's train reaches a `path_track` when it is 0.1 s of travel away, so a
+  `Reverse` there turns the mover about 20 u short of the node at 200 u/s. The script does the same. At a dead end the
+  last `path_track`'s `OnPass` fires once more when the train comes to rest, as in Source.
+- **The start node.** Its `OnPass` fires at spawn, as in Source, but train inputs it aims at `!activator` are skipped
+  there. In Source a `Reverse` on the start node races the train's first move, and what CS:GO made of it isn't settled.
+  Skipping it keeps the usual ping-pong working: both end `path_track`s `OnPass -> !activator Reverse`, the train starting
+  at one end. If your map relied on that start-node `Reverse` doing something, check it in game.
+- **`OnNextPoint`** fires once per `path_track` reached. Source fires it every frame, which nothing relies on.
+- **`SetSpeedDirAccel`** ramps at Manual Accel / Decel Speed only when Change Velocity is linear or ease. With
+  instantaneous it changes the speed at once. Source's code barely moves the train in that case, which looks like a bug.
+- **No kill trigger:** a one-way mover stops at the end of its path, as in Source. The first version of the tool removed
+  it there instead. If your map removed movers some other way, wire it as an output (`OnPass -> !activator Kill` works),
+  or pass `--kill-at`.
+- **Round restart:** template-spawned movers are removed, and movers placed in the map go back to their path's start.
 
 ## What you need
 
@@ -102,10 +93,11 @@ in game.
 - **Python 3.** The tools use only the standard library, so there's nothing to install.
 - **This repository:** [download ZIP](https://github.com/skink52/cs2mapping/archive/refs/heads/main.zip) or
   `git clone https://github.com/skink52/cs2mapping`. You need these files:
-  - `tools/scriptmover.py`: converts the map and writes the script's wall table;
+  - `tools/scriptmover.py`: converts the map and writes the script's table;
   - `tools/vmapedit.py` and `tools/dmx.py`: the `.vmap` reader and writer it uses;
-  - `ports/ba_jail_seaside/scripts/movingwall.js`: the script, used as your template;
-  - `ports/ba_jail_seaside/test/movingwall_sim.mjs` (optional): a stand-in engine test, run with Node.js.
+  - `tools/scriptmover.js`: the script, used as your template;
+  - `tools/tests/scriptmover_sim.mjs` (optional): a stand-in engine test, run with Node.js.
+    `ports/ba_jail_seaside/test/movingwall_sim.mjs` is the one-way hole-in-the-wall test.
 
 ## Your map's names
 
@@ -120,18 +112,20 @@ table, so the script works with whatever your walls, paths, templates and kill t
 - **An unnamed train must be given a name first** (in Hammer), or the script can't find it.
 - **Two different movers with the same name** are refused, with both listed: rename one in Hammer, and update the outputs
   that name it. Several copies of the same wall, such as one template spawned many times, are fine.
-- **Movers on different paths** are refused too: convert each path's movers in their own run, each with its own `--script`
-  name and its own copy of the `.js` file.
+- **Movers on different paths are fine:** one run converts them all, grouped by path, into one script.
 - **The kill point** is found from a trigger that kills the movers by name (a `filter_activator_name` matching them). If your
-  map removes them some other way, pass `--kill-at <units along the path>`; otherwise they're removed at the path's end.
+  map removes them some other way, wire it as an output or pass `--kill-at <units along the path>`; otherwise a one-way
+  mover stops at the end of its path.
+- **The script inputs the tool makes** are named after what they do: `SetSpeedReal X` on all the movers is `WallSpeed_X`,
+  anything else `<Input>[_<value>][_<mover>]`, such as `Reverse_lift_a` or `SetSpeed_0p5`. The dry run lists them.
 - **Outputs the tool can't convert** are listed as warnings: inputs aimed at the movers that the script doesn't handle, and
-  the train's own outputs, which a `func_brush` never fires. Each one is something to wire by hand or add to the script.
+  outputs on the trains that aren't train outputs. Each one is something to wire by hand or add to the script.
 
 ## Steps
 
 1. **Close Hammer.** Then **back up your `.vmap`**: copy it somewhere safe. The tool rewrites the map
    ([file-safety.md](../reference/file-safety.md) explains the repo's backup rule).
-2. **Copy `movingwall.js`** into your addon: `content\csgo_addons\<addon>\scripts\movingwall.js`.
+2. **Copy `tools/scriptmover.js`** into your addon, under any name: `content\csgo_addons\<addon>\scripts\movingwall.js` here.
 3. **Do a dry run.** It writes nothing and reports what it found:
    ```
    python tools\scriptmover.py "<addon>\maps\<map>.vmap" "<addon>\maps\<map>.vmap" --movers "movingwall_wall*" --script movingwall_script --cs-script scripts/movingwall.vjs --js "<addon>\scripts\movingwall.js" --dry-run
@@ -144,11 +138,11 @@ table, so the script works with whatever your walls, paths, templates and kill t
    Read the warnings. They cover meshes that aren't boxes, outputs it can't convert, and paths it can't follow.
 4. **Run it for real:** the same command without `--dry-run`. It does the following:
    - converts the trains to never-solid `func_brush`es;
-   - rewires `SetSpeedReal` and `Kill` outputs to the script;
+   - rewires the train inputs aimed at them (speeds, start, stop, reverse and the rest) and `Kill` outputs to the script;
    - adds `OnEntitySpawned` → `WallSpawned` to the templates;
    - adds the `point_script`;
-   - writes the wall table (piece boxes, path, speeds, kill distance) into your `movingwall.js` between the
-     `@scriptmover` markers.
+   - writes the table (piece boxes, paths, `path_track` speeds, flags and outputs, train settings and outputs, kill
+     distances, inputs) into your copy of the script between the `@scriptmover` markers.
 5. **Build the map.** In Hammer, Build with entities only, or a full build, which compiles the script with it. To compile
    only the script:
    ```
@@ -160,7 +154,10 @@ table, so the script works with whatever your walls, paths, templates and kill t
    - you can't walk or jump into either face;
    - the holes work, and so does crouching or crouch-jumping through them;
    - nobody ever gets stuck;
-   - the map's stop or kill button removes the walls.
+   - the map's stop or kill button removes the walls;
+   - for a mover that reverses or loops: watch the turns and corners (a pushed player should stop with the mover, not fly on),
+     and stand at each end of its path (you're left inside it, or take its block damage, but never stuck);
+   - every button, trigger and relay that drives a mover still does what it did.
    - on a map whose round setup sets `mp_solid_teammates 0` (stage C `roundcfg` does on every mg_ map): play once with it
      and once with `mp_solid_teammates 1`. The S2ZE Map Porting Guide reports, with no method, that under 0 a
      `func_movelinear` with block damage kills players and one without stalls, and that players touching a `func_button`
@@ -169,8 +166,8 @@ table, so the script works with whatever your walls, paths, templates and kill t
 **If you change the walls in Hammer later**, run step 4 again. On an already-converted map it only refreshes the table.
 Never edit the table by hand.
 
-**Settings at the top of `movingwall.js`:**
-- `DEBUG = true`: draws each wall's collision boxes every tick.
+**Settings at the top of the script:**
+- `DEBUG = true`: draws each mover's collision boxes every tick and logs node passes and inputs.
 - `TELEPORT_OVER`: pushes shorter than this use `Move`, which keeps the client's smoothing. Set it to `0` if pushed players
   rubber-band.
 - `CHECK_WORLD`: never push into the world. Leave it on.
@@ -182,16 +179,16 @@ like this:
 
 > I'm fixing a CS2 map where a moving `func_tracktrain` traps players. Use the scripted mover fix from
 > github.com/skink52/cs2mapping: read `docs/porting/scripted-movers.md`, the docstring of `tools/scriptmover.py` and the
-> header of `ports/ba_jail_seaside/scripts/movingwall.js` first.
+> header of `tools/scriptmover.js` first.
 > My map is `<path to .vmap>` and Hammer is closed. Find the movers with `tools/mapdigest.py` (my names won't match the
 > example map's).
 > 1. Back up the map before writing to it.
 > 2. Run `scriptmover.py` with `--dry-run` and explain every warning before the real run.
-> 3. If my mover needs something the script doesn't support yet (corners, looping, start/stop inputs, vertical movement),
->    say so, and extend `movingwall.js` instead of forcing it. Look up every cs_script call in Valve's `point_script.d.ts`
+> 3. If my mover needs something the script doesn't support yet (see "Not yet" on that page: branches, turning movers,
+>    vertical movement), say so, and extend my copy of `tools/scriptmover.js` instead of forcing it. Look up every cs_script call in Valve's `point_script.d.ts`
 >    (the repo copy is `create/test/point_script.d.ts`; `python create/test/api.py <word>` prints a declaration), never
 >    from memory.
-> 4. Test changes in `ports/ba_jail_seaside/test/movingwall_sim.mjs` (adapt the arena to my map) before I play it.
+> 4. Test changes in `tools/tests/scriptmover_sim.mjs` (add a scenario shaped like my map) before I play it.
 >    "Simulated" isn't "works in game": tell me what to check in game.
 
 Things the assistant should know:
@@ -200,7 +197,9 @@ Things the assistant should know:
   - `tools/vmapedit.py` edits it from Python (rename, keys, outputs);
   - `tools/scriptmover.py` converts the movers;
   - `create/test/api.py` and `create/test/tscheck.sh` check a script's calls and types;
-  - `create/test/mock_point_script.mjs` and `ports/ba_jail_seaside/test/movingwall_sim.mjs` run a script outside the game.
+  - `tools/tests/scriptmover_sim.mjs` runs the script outside the game (`table=<file.json>` smoke-runs a table the tool wrote);
+    `ports/ba_jail_seaside/test/movingwall_sim.mjs script=tools/scriptmover.js` runs the one-way Seaside checks on it;
+    `tools/tests/test_scriptmover.py` tests the tool.
 
   The full list is in `tools/README.md` and `create/README.md`.
 - **The table between `// @scriptmover-begin` and `// @scriptmover-end` belongs to the tool.** Change the walls in
