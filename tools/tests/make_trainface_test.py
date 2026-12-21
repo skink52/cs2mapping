@@ -1,10 +1,10 @@
 """Builds trainface_test: an in-game test of which faces of a moving func_tracktrain catch players in CS2, and whether a train
 carries a player standing on it. Decides whether scripted movers can keep a real solid train with only its leading face scripted
-(docs/porting/scripted-movers.md). The map has tools/tests/trainface_push.js (keeps players ahead of each train's leading face);
---no-script leaves it out for the plain-engine test.
+(docs/porting/scripted-movers.md). With --js, tools/trainpush.py is run on the map (it adds the point_script and writes the trains'
+table into that copy of tools/trainpush.js); without it the map is the plain-engine test.
 
-  python tools/tests/make_trainface_test.py <Valve addon_template map .vmap> <out .vmap> [--no-script] [--inset]
-  (with the script: copy tools/tests/trainface_push.js to <addon>/scripts/trainface_push.js)
+  python tools/tests/make_trainface_test.py <Valve addon_template map .vmap> <out .vmap> [--js <addon>/scripts/trainpush.js] [--inset]
+  (--js: copy tools/trainpush.js there first; the map's point_script runs scripts/trainpush.vjs)
 
 Starts from Valve's addon template map (spawns, sky, light); every test sits in its south strip (y -976..-480):
   1. wall      : a plain solid train, 32 x 192 x 48 u, back and forth along x at 80 u/s (OnPass !activator Reverse at both ends).
@@ -27,7 +27,7 @@ STATIC = b'materials/dev/reflectivity_30.vmat'
 CLIP = b'materials/tools/toolsplayerclip.vmat'
 
 
-def build(src, out):
+def build(src, out, js=None):
     m = V.Map(src)
     tm = V.Map(watervol.TEMPLATE)
     tnode = tm.children(tm.world)[0]
@@ -99,15 +99,22 @@ def build(src, out):
     box([400, -584, 40], [432, -568, 72], btn, DEV2)
     for n in ('wall', 'core_plat', 'autostart'): m.add_conn(btn, 'OnPressed', n, 'StartBackward')   # they park at the far end
     label('START BUTTON (E): starts 1, 2 and 4', [416, -620, 72])
-    # the push script (tools/tests/trainface_push.js, copied to <addon>/scripts/trainface_push.js): keeps players ahead of each
-    # train's leading face; with --no-script the map is the plain-engine test
-    if '--no-script' not in sys.argv:
-        m.new_entity('point_script', [1040, -840, 16], {'targetname': 'push_script', 'cs_script': 'scripts/trainface_push.vjs'})
+    # the push script, by the real tool (tools/trainpush.py + tools/trainpush.js); without --js the map is the plain-engine test
+    if js:
+        import types, trainpush as TP
+        c = types.SimpleNamespace(log=[])
+        table = TP.run(m, c, 'wall,core_plat,autostart,ledge*', 'push_script', 'scripts/trainpush.vjs')
+        print('\n'.join(c.log))
+        if not table: raise SystemExit('trainpush failed')
+        TP.write_js(js, table)
     label('3 LEDGES: climb out, stand under / beside', [1040, -760, 72])
     m.save(out)
 
 
 if __name__ == '__main__':
-    args = [x for x in sys.argv[1:] if not x.startswith('--')]
-    build(args[0], args[1])
+    import argparse
+    ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--js'); ap.add_argument('--inset', action='store_true')
+    a = ap.parse_args()
+    args = [a.src, a.out]
+    build(a.src, a.out, a.js)
     print('wrote', args[1])

@@ -4,6 +4,13 @@ In CS2, moving brush entities such as `func_tracktrain` catch players and leave 
 "hole in the wall" game, where walls slide down a lane and players must fit through the hole or be pushed into a pit, is
 broken by this. This page explains the fix and how to apply it to your own map, by hand or with an AI assistant.
 
+There are two fixes, for two kinds of mover:
+
+| Your mover | Use | What it does |
+|---|---|---|
+| Players climb on it, ride it or stand on it (ledges sliding out of a wall, platforms, thick blocks) | **`tools/trainpush.py`** ([below](#movers-players-climb-on-trainpush)) | The train stays a real, solid train. A small script only keeps players out of the way of its leading face |
+| Thin walls with holes players must fit through (hole-in-the-wall), or anything else | **`tools/scriptmover.py`** (the rest of this page) | The mover becomes never solid; the script moves it and does all of the collision |
+
 Technique and testing: skink52. Code: written with AI assistance (Claude), like the rest of this repository. Free to use for
 non-commercial maps (see the repository licence); credit is appreciated.
 
@@ -26,11 +33,12 @@ non-commercial maps (see the repository licence); credit is appreciated.
   train with only its leading face scripted. A solid core set 16 u back from a non-solid drawn face still catches you once
   the core reaches you, so an inset alone fixes nothing.
 - **Leading face scripted, the rest solid: in-game verified on the test map (listen server), 21 Dec 2026.**
-  `tools/tests/trainface_push.js` leaves the trains as real solid trains and only moves a player who is about to be hit
+  The prototype of `tools/trainpush.js` leaves the trains as real solid trains and only moves a player who is about to be hit
   just ahead of the leading face, at the train's speed. Players are pushed instead of caught, and stand, walk and jump on
   the trains normally. No gap is needed: with a 16 u non-solid buffer players could stand inside it while the train was
-  stopped. This suits movers players climb on (ledges sliding out of a wall). It's a prototype with its trains listed by
-  hand: it doesn't check for the world behind a pushed player, and isn't in `scriptmover.py` / `scriptmover.js` yet. Trains are also reset at round start: an
+  stopped. That prototype had its trains typed in by hand; it is now the tool `tools/trainpush.py` (22 Dec 2026, see
+  [Movers players climb on](#movers-players-climb-on-trainpush)), with a check for walls behind a pushed player. The tool's
+  version is simulated and unit tested, and its test map is compiled; not yet seen in game. Trains are also reset at round start: an
   `OnMapSpawn` input that starts one only lasts the warmup.
 
 ## What doesn't work
@@ -388,6 +396,54 @@ you load the map.
 
 If you later run the Python tool on a map you set up by hand, it converts only trains: hand-made `func_brush` movers aren't
 recognised, so keep doing those by hand, or start again from your backup with the tool.
+
+## Movers players climb on: trainpush
+
+For trains players stand on, ride or climb. The train stays exactly as you built it: a solid `func_tracktrain` (or
+`func_tanktrain`) that the engine moves, with every input, output, path and speed working natively. The tool only adds a
+script that keeps players out of the way of the face the train is moving towards.
+
+**Why that's enough:** in CS2 a solid train catches a player only on the face it's moving towards, and lets go once it moves
+away. Its trailing face and its sides block normally, and players stand on it fine (in game, 21 Dec 2026). So every tick the
+script finds each train's leading face from how it moved, and moves any player about to be hit to just ahead of it, at the
+train's speed.
+
+**Status:** the approach is in-game verified on a test map (listen server, 21 Dec 2026). The tool, the template and its wall
+check are unit tested (`tools/tests/test_trainpush.py`) and simulated (`tools/tests/trainpush_sim.mjs`); the test map built
+with the tool is compiled, not yet played.
+
+**Limits:**
+- **Movement along the axes.** The script pushes along the train's main axis. A path with diagonal segments works only
+  roughly, and the tool warns about it.
+- **A train that turns with its path** (Fixed Orientation off) is measured unturned; the tool warns.
+- **Pinned against a wall:** if a wall or another train is in the way, the player isn't pushed, and the train then catches
+  him as a plain train would, until it stops or turns back. Give the train Block Damage if that should hurt.
+- **Thin walls with holes:** use `scriptmover.py`. A solid train can't let a player through a hole while it pushes him.
+- **Lifts** (vertical movement) are untested; the tool warns.
+
+**Setting it up** (same tools, folders and backups as the walkthrough above):
+
+1. Close Hammer and back up the `.vmap`.
+2. Copy `tools\trainpush.js` into the addon as `scripts\trainpush.js` (any name works).
+3. Dry run:
+   ```
+   python tools\trainpush.py "<addon>\maps\my_map.vmap" "<addon>\maps\my_map.vmap" --movers "ledge*,platform_?" --script trainpush_script --cs-script scripts/trainpush.vjs --js "<addon>\scripts\trainpush.js" --dry-run
+   ```
+   It lists the trains it found and their boxes, and warns about the limits above. Two different trains with the same name
+   are refused; copies of one template are fine (with Preserve Entity Names, so the copies keep the name).
+4. Run it without `--dry-run`. It adds a `point_script` and writes the trains' boxes into your `trainpush.js`. The trains
+   themselves aren't changed.
+5. Build the map. If the script doesn't land next to the map, compile it on its own:
+   `resourcecompiler.exe -f -i "<addon>\scripts\trainpush.js"` (from `game\bin\win64`).
+6. Test in game: stand in front of each moving face (you should be pushed, never caught); ride and climb the trains; stand
+   against a wall in a train's way (you're caught, as by a plain train, never pushed through it).
+
+After changing the trains in Hammer, close it and run step 4 again: it refreshes the table. `DEBUG = true` at the top of the
+script shows each push on screen and logs skipped ones.
+
+**Test map:** `python tools\tests\make_trainface_test.py <Valve addon_template map> <out.vmap> --js <addon>\scripts\trainpush.js`
+builds the map these results came from: a solid wall, a platform, three ledges sliding out of a wall and a start button.
+Leave out `--js` for the same map with no script.
 
 ## Using an AI assistant
 
