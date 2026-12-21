@@ -23,7 +23,8 @@ non-commercial maps (see the repository licence); credit is appreciated.
 - **What a plain solid train does in CS2 (in-game verified, 21 Dec 2026,** test map from `tools/tests/make_trainface_test.py`):
   it catches a player only on the face it is moving towards, and lets go once it stops or moves away. Its trailing face
   and its sides block normally, and players can stand on it. So a mover that players must climb on could stay a real solid
-  train with only its leading face scripted; that mode isn't built yet. Trains are also reset at round start: an
+  train with only its leading face scripted; that mode isn't built yet. A solid core set 16 u back from a non-solid drawn face
+  still catches you once the core reaches you, so the script would have to push players out of that gap first. Trains are also reset at round start: an
   `OnMapSpawn` input that starts one only lasts the warmup.
 
 ## What doesn't work
