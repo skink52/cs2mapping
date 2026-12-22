@@ -71,7 +71,7 @@ LIMITS = {                       # (source, limit(s), text)
     'far_from_cover': ('T', 0.10, 'share of walkable ground over 160 u from any cover'),
 }
 # guessed cost per item: (LOD0 triangles, dressing props, scene objects, world meshes, fragments); buildings add 9 tris per u of wall
-COST = {'building': (4000, 14, .6, 5, 10), 'canopy': (1500, 4, .3, 1, 2), 'walls': (900, 2, 0, 1, 2), 'fences': (1500, 3, 0, 0, 3), 'hedges': (4000, 6, 0, 0, 6), 'railcars': (9000, 3, 1, 0, 1),
+COST = {'building': (4000, 14, .6, 5, 10), 'ruin': (3500, 9, .3, 3, 6), 'pier': (500, 0, 0, 1, 1), 'canopy': (1500, 4, .3, 1, 2), 'walls': (900, 2, 0, 1, 2), 'fences': (1500, 3, 0, 0, 3), 'hedges': (4000, 6, 0, 0, 6), 'railcars': (9000, 3, 1, 0, 1),
         'cover': (1200, 1, 0, 0, 1), 'props': (2500, 1, .3, 0, 1), 'landmarks': (15000, 10, 2, 6, 6), 'bridge': (8000, 10, 1, 4, 6), 'bollards': (1500, 4, 0, 0, 1), 'tree': (5000, 1, 0, 0, 1)}
 STOP = {'static_props': 6500, 'scene_objects': 1200, 'world_meshes': 4000, 'fragments': 12000}
 AIM = {'static_props': 5000, 'scene_objects': 800, 'world_meshes': 2500, 'fragments': 8000}
@@ -104,7 +104,7 @@ class Eval:
         self.fid = [f['id'] for f in L.flags]; self.F = {f['id']: f for f in L.flags}; self.sides = ('west', 'east'); self.arr = {}
         for s in ('foot', 'sight', 'spawn', 'orbit', 'tanks', 'cover', 'vis', 'area'): getattr(self, s)(); self.lap(s)
         import layout_extra as X
-        LIMITS.update({k: v for k, v in X.LIMITS.items() if k not in LIMITS}); X.run(self); self.lap('extra')
+        LIMITS.update({k: v for k, v in X.LIMITS.items() if k not in LIMITS}); (X.run(self) if self.L.d.get('buildings') and self.L.d.get('aa') else None); self.lap('extra')      # these checks need a whole map, not a test box
         self.table()
 
     def lap(self, k): self.times[k] = round(time.time() - self.t0 - sum(self.times.values()), 2)
@@ -390,7 +390,7 @@ class Eval:
             v = np.maximum(R.at(R.surf, p[:, 0], p[:, 1]), C.FIELD); e['drive_s'] = r1(float((32 / v).sum()) + sum(t['deg'] for t in e['turns']) / C.TANK_TURN); out[ln['id']] = e
         self.m['tank_lanes'] = out; self.check('tank_straight', bool(lanes) and not nar, min((v['narrowest'] for v in out.values() if v['narrowest'] is not None), default=None), 'clear width across the lane, to 8 u', nar); self.check('tank_corner', not cor, len(cor), 'narrowest clear width within 400 u of the turn; also covers "corner to gate 400"', cor)
         self.check('tank_sweep', not sweep, len(sweep), 'hull on the lane with corners rounded over 350 u', sweep); self.check('tank_slope', not slo, max((v['steepest_deg'] for v in out.values()), default=0), '', slo); self.check('tank_drop', not drop, len(drop), '', drop)
-        br = {b['id']: int(b.get('w', 440) - 24) for b in L['bridges'] if b.get('tank')}; self.check('tank_bridge', all(v >= self.lim('tank_bridge') - 24 for v in br.values()), br, 'inside the parapets; w 440 passes'); cr = []
+        br = {b['id']: int(b.get('w', 440) - 24) for b in L['bridges'] if b.get('tank')}; one = {b['id'] for b in L['bridges'] if b.get('oneway')}; self.check('tank_bridge', all(v >= (260 if k in one else self.lim('tank_bridge') - 24) for k, v in br.items()), br, 'inside the parapets; w 440 passes; one-way bridges need 260 (%s)' % ', '.join(sorted(one))); cr = []
         dk = ~np.isnan(R.deck) & R.deck_tank
         for ln in lanes:
             p, _ = C.resample(ln['line'], 32); i = np.flatnonzero(R.at(dk, p[:, 0], p[:, 1]))
@@ -443,6 +443,7 @@ class Eval:
         for it in R.items:
             k = it['kind']; o = it['o']; c = COST.get(k, COST['props']); h = it.get('h', 100); kinds[k] = kinds.get(k, 0) + 1; mul = 1.0
             if k == 'building': p = it['poly']; per = float(np.hypot(*(p - np.roll(p, 1, 0)).T).sum()); t = c[0] + 9 * per; mul = 1.6 if o.get('enter') else 1.0; q = [(*(v * .97 + C.centroid(p) * .03), it['z'] + f * h) for v in p for f in (.5, 1.02)] + [(*C.centroid(p), it['top'] + 4)]
+            elif k == 'ruin': p = it['poly']; t = c[0] + 9 * sum(float(np.hypot(*np.diff(np.array(w['line'], float), axis=0).T).sum()) for w in o['ruin']['walls']); q = [(*v, it['z'] + w['h'] + 4) for w in o['ruin']['walls'] for v in w['line']] + [(*C.centroid(p), it['z'] + 40)]
             elif 'line' in it: ln = C.resample(it['line'], 400)[0]; mul = max(1.0, len(ln) - 1.0); t = c[0] * mul; q = [(*v, it['z'] + h + 4) for v in ln]; q = [(a, b, float(R.height(a, b)) + h + 4) for a, b, _ in q] if k != 'bridge' else q
             elif k == 'bollards': t = c[0]; q = [(*it['pts'][len(it['pts']) // 2], it['z'] + h)]
             else: p = C.centroid(it['poly']); t = float(o.get('tris', c[0])); q = [(*p, it['z'] + h * f) for f in (.5, 1.02)]
@@ -534,7 +535,7 @@ def main(argv=None):
         try: r, e = evaluate(f, o.fine)
         except (ValueError, KeyError, OSError) as x: print('%s: cannot be measured: %s: %s' % (f, type(x).__name__, x)); rc = 2; continue
         base = os.path.join(o.out or os.path.dirname(os.path.abspath(f)), os.path.splitext(os.path.basename(f))[0]); allr.append(r)
-        with open(base + '.eval.json', 'w', encoding='utf8') as h: json.dump(r, h, indent=1)
+        with open(base + '.eval.json', 'w', encoding='utf8') as h: json.dump(r, h, indent=1, default=lambda v: v.item() if hasattr(v, 'item') else v.tolist() if hasattr(v, 'tolist') else str(v))
         if not o.no_npz: np.savez_compressed(base + '.eval.npz', **e.fields_npz())
         if not o.quiet: show(r)
         rc = max(rc, 0 if r['score']['hard_passed'] == r['score']['hard'] else 1)

@@ -18,8 +18,8 @@ def _polite():
     k.SetProcessAffinityMask.argtypes = [wintypes.HANDLE, ctypes.c_size_t]
     h = k.GetCurrentProcess(); n = os.cpu_count() or 4
     c = max(1, min(n, int(os.environ.get('COLDFRONT_CPUS', '2'))))
-    k.SetPriorityClass(h, 0x40)                                    # IDLE_PRIORITY_CLASS
-    k.SetProcessAffinityMask(h, ((1 << c) - 1) << (n - c))         # the last c threads
+    k.SetPriorityClass(h, 0x4000)                                  # BELOW_NORMAL_PRIORITY_CLASS (rule of the v3 step)
+    k.SetProcessAffinityMask(h, ((1 << c) - 1) << max(0, n // 2 - c))   # two threads in the middle, the last ones are shared by the other jobs
 
 
 def wait_slot(n=None, limit_s=1800):

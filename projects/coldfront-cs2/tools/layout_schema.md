@@ -56,6 +56,19 @@ Anything along a line takes `"line": [[x,y],...]`. `"gaps": [[x,y,width],...]` c
 `ridges` {line, w full width, top crest width, h}; `cuts` {line, w, top bed width, depth}; `plateaus` {footprint, z, blend 256}. Then embankments, water, level roads, pads under enterable buildings.
 A smooth hill's steepest slope is about 1.57 x h / (r x (1 - top)): keep it under 1.0 to walk, 0.58 to drive.
 
+## Layout change 1: states, ruins, bridges, river parts
+
+Every file without these keys is read as before.
+
+- `buildings[].state`: `whole` (default), `damaged`, `ruin`. `h` of a ruin is its highest standing wall, `h_before` the eave before the fire.
+- `damage`: `{holes: [[x, y, r]], scorch}`. Looks only; footprint, roof and collision stay those of a whole house.
+- `ruin`: `{walls: [{line, h, t}], rubble: [{poly, h}]}`. `h` counts from the floor of the ruin, `t` is 20 when missing. No roof, no ceiling. A gap between two pieces is a way through or a sight hole. A wall of 48 is a sill to fire over, 60 a low wall, 90 to 112 breast to head height, 150 and more is full cover.
+- Rubble lifts the floor to `h`. Polygons may overlap, the highest wins. Steps of 16 are walked without a jump (step height 18), so a stub at 144 needs nine steps. The whole footprint is closed to hulls: the build puts a vehicle clip round it.
+- `bridges[]`: contract keys `kind` (road, foot, rail, blown), `width` (over the parapets), `deck_z` (one or a list, spread evenly along the line), `clear` (width between the parapets), `tank`, `parapet`. The older keys `w`, `z`, `thick` stay beside them with the same values. `headroom` is the free height under the highest point. `oneway: true` = one hull wide, 260 is enough. `under: false` = no way under it is meant. `rail: true` = a railing one sees through, but the eval counts its parapet as closed.
+- `river_parts[]`: `quay` (line, the wall face; the drop itself comes from the water item with a steep `bank_slope`), `steps` (line from the water `z0` up to `z1`, width `w`), `weir` (line, crest `z1`, `gaps` as in walls), `pier` (poly, solid from `z0` to `z1`), `bank` (line, looks only).
+- `water[].flat`: `["start"]`, `["end"]`: this end is cut square (at a weir) and not rounded. `foot_routes[].wade: true` = this route is meant to go through water.
+- `story`, `war`: text and axis of the fighting, for the people who dress the map.
+
 ## What the evaluation reports
 
 `x.eval.json`: `score`, `warnings` (read them first), `checks` (id, ok, hard, source, value, limit, note, up to 12 places), then the tables behind them:
@@ -87,3 +100,5 @@ A smooth hill's steepest slope is about 1.57 x h / (r x (1 - top)): keep it unde
 - No limit has been calibrated on a map that was played.
 
 Written by Claude (AI); not hand-written.
+
+Added with layout change 1 (all hard): `bridges`, `crossings`, `no_traps`, `ruins`, `full_houses` (0.667 of the 84 houses before), `town_shape` (0.62 of the ring front). Everything is simulated on grey boxes.

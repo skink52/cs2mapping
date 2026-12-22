@@ -116,7 +116,12 @@ def top(R, out, res=None, npz=None, heat=None, px=2400):
         if r.get('tank'): g.line(r['line'], COL['tank'] + (54,), min(260, r.get('w', 300)), True)
     for t in R.items:
         if t['kind'] == 'tree': g.circle(t['at'], t['r'], (70, 100, 60, 110))
-    for b in L['bridges']: w = b.get('w', 440); g.line(b['line'], (60, 56, 52), w, True); g.line(b['line'], (188, 182, 170), w - 28, True)
+    for b in L['bridges']: w = b.get('w', 440); c = {'foot': (196, 160, 104), 'blown': (176, 120, 110)}.get(b.get('kind'), (188, 182, 170)); g.line(b['line'], (60, 56, 52), w, True); g.line(b['line'], c, w - (28 if w > 200 else 14), True)
+    for r in L['river_parts']:
+        c = {'quay': (70, 66, 62), 'steps': (240, 226, 150), 'weir': (240, 248, 255), 'bank': (110, 128, 70), 'pier': (120, 112, 104)}[r['kind']]
+        if 'poly' in r: g.poly(r['poly'], c, (50, 46, 44), .8)
+        elif r['kind'] == 'steps': g.line(r['line'], (60, 56, 40), r.get('w', 72) + 8, True); g.line(r['line'], c, r.get('w', 72) - 6, True)
+        else: _lines(g, dict(r, t=r.get('w', 14)), c)
     for p in L['passages']: g.line(p['line'], (90, 50, 130), 2, dash=70)
     for w in L['hedges']: _lines(g, w, (64, 100, 48))
     for w in L['walls']: _lines(g, w, (52, 46, 44))
@@ -127,7 +132,13 @@ def top(R, out, res=None, npz=None, heat=None, px=2400):
     for t in L['cover']: g.poly(C.poly_of(t), (84, 88, 78), (30, 32, 28), .7)
     for t in L['props']: g.poly(C.poly_of(t), (120, 108, 88), (50, 44, 36), .7)
     for b in L['buildings']:
-        p = C.poly_of(b); g.poly(p, COL['enter'] if b.get('enter') else COL['closed'], (44, 36, 32), 1.3)
+        p = C.poly_of(b)
+        if C.is_ruin(b):
+            g.poly(p, (120, 104, 92, 120), (120, 90, 80), .6)
+            for r in sorted(b['ruin'].get('rubble', []), key=lambda r: r['h']): v = int(np.clip(118 + r['h'] * .7, 118, 225)); g.poly(r['poly'], (v, v - 12, v - 26), (90, 78, 66), .5)
+            for w in b['ruin']['walls']: g.line(w['line'], (150, 40, 24) if w['h'] >= 170 else (196, 84, 40) if w['h'] >= 90 else (226, 150, 70), max(w.get('t', C.RUIN_T), 14), True)
+            g.text(C.centroid(p), b['id'], 7, (60, 10, 0)); continue
+        g.poly(p, COL['enter'] if b.get('enter') else COL['closed'], (44, 36, 32), 1.3); b.get('state') == 'damaged' and g.circle((b.get('damage', {}).get('holes') or [[*C.centroid(p), 40]])[0][:2], 44, (60, 40, 34), (220, 90, 30), 1.6)
         if len(p) == 4 and C.roof_kind(b, p) in ('gable', 'hip'): c, hl, hw, ax = C.obb(p); e = hl - (hw if C.roof_kind(b, p) == 'hip' else 0); g.line([c - ax * e, c + ax * e], (44, 36, 32, 130), .8)
         for q in b.get('doors') or []: g.circle(q[:2], 26, (250, 236, 120), (40, 30, 20), .6)
         if g.s / g.ss * min(np.ptp(p, 0)) > 34: g.text(C.centroid(p), str(int(b.get('h', 260))) + ('' if not b.get('upper') else ' ^'), 8, (30, 24, 20), halo=None)
@@ -196,7 +207,7 @@ def _frame(im, R, L, res, heat, s):
         for i in range(180): d.line([x + i, y, x + i, y + 16], fill=tuple(int(v) for v in ramp(i / 179)))
         d.text((x, y + 20), '0', font=f, fill=(40, 40, 40)); d.text((x + 180, y + 20), (k[3] % (k[1] * k[4])) + '+', font=f, fill=(40, 40, 40), anchor='ra'); y += 56
     if heat == 'front': [d.rectangle([x + 100 * i, y, x + 100 * i + 16, y + 16], fill=COL[k]) or d.text((x + 100 * i + 22, y), k + ' first', font=f, fill=(40, 40, 40)) for i, k in enumerate(('west', 'east'))]; y += 40
-    rows = [('box', COL['enter'], 'building, enterable (eave height)'), ('box', COL['closed'], 'building, closed'), ('dot', (250, 236, 120), 'door;  ^ = upper windows'), ('box', (236, 220, 170), 'roof without walls'), ('line', (52, 46, 44), 'wall'), ('line', (64, 100, 48), 'hedge'), ('line', (120, 60, 60), 'fence (see-through)'), ('box', (84, 88, 78), 'cover piece'), ('box', (110, 74, 60), 'rail wagon'),
+    rows = [('box', COL['enter'], 'building, enterable (eave height)'), ('box', COL['closed'], 'building, closed'), ('dot', (60, 40, 34), 'damaged roof'), ('line', (150, 40, 24), 'ruin wall 170 u +'), ('line', (196, 84, 40), 'ruin wall 90-169 u'), ('line', (226, 150, 70), 'ruin wall under 90 u'), ('box', (168, 156, 142), 'rubble, lighter = higher'), ('box', (196, 160, 104), 'foot bridge'), ('box', (176, 120, 110), 'blown bridge'), ('box', (240, 226, 150), 'steps to the water'), ('dot', (250, 236, 120), 'door;  ^ = upper windows'), ('box', (236, 220, 170), 'roof without walls'), ('line', (52, 46, 44), 'wall'), ('line', (64, 100, 48), 'hedge'), ('line', (120, 60, 60), 'fence (see-through)'), ('box', (84, 88, 78), 'cover piece'), ('box', (110, 74, 60), 'rail wagon'),
             ('line', COL['tank'], 'tank lane (260 u band)'), ('line', COL['foot'], 'foot route from the JSON'), ('line', COL['west'], 'quickest way, west'), ('line', COL['east'], 'quickest way, east'), ('line', (230, 0, 90), 'open crossing over 350 u'), ('line', (200, 30, 40), 'border'), ('dot', COL['west'], 'deploy point, west'), ('dot', COL['east'], 'deploy point, east'), ('line', (90, 50, 130), 'cellar, tunnel, culvert'), ('dot', (120, 40, 150), 'AA gun'), ('dot', (250, 210, 40), 'launcher rack'), ('box', (255, 255, 255), 'repair'), ('line', (150, 20, 20), 'play line'), ('line', (120, 96, 62), 'contour, every 40 u')]
     for k, c, n in rows:
         if k == 'box': d.rectangle([x, y + 2, x + 20, y + 16], fill=c, outline=(40, 40, 40))
@@ -268,6 +279,22 @@ def _house(m, b, p, z, rng):
                 if f or not any(abs(s - d) < w / 2 + 34 for d, w in doors): pane(s, 48, 44 + 144 * f, 104 + 144 * f, dark)
 
 
+def _ruin(m, b, z, rng):
+    """a burnt-out shell: wall pieces with a broken crest (looks only: the measured height is the piece's own), rubble in steps with loose stones"""
+    base = np.array((168, 156, 140)) + rng.uniform(-12, 8); soot = np.array((92, 84, 78))
+    for w in b['ruin']['walls']:
+        q, s = C.resample(w['line'], 26); g = np.gradient(q, axis=0); g /= np.maximum(np.hypot(*g.T), 1e-6)[:, None]; t = w.get('t', C.RUIN_T) / 2; n = np.stack([-g[:, 1], g[:, 0]], 1) * t; h = float(w['h'])
+        for i in range(len(q) - 1):
+            p = [q[i] - n[i], q[i + 1] - n[i + 1], q[i + 1] + n[i + 1], q[i] + n[i]]; j = rng.uniform(-14, 10, 2) if h > 60 else rng.uniform(-4, 4, 2); a, c = h + j[0], h + j[1]; k = max(20, h * .55); m.prism(p, z - 60, z + k, base * rng.uniform(.94, 1.03)); m.prism(p, z + k, [z + a, z + c, z + c, z + a], base * .5 + soot * .5 if h > 90 else base * .9)
+        L_ = s[-1]
+        if h >= 170 and L_ > 90: mid = (len(q) - 1) // 2; [m.box(q[mid] + sg * n[mid] / t * (t + 1), (46, 3), math.degrees(math.atan2(g[mid, 1], g[mid, 0])), z + 60, z + 116, (40, 36, 34)) for sg in (-1, 1)]
+    for r in sorted(b['ruin'].get('rubble', []), key=lambda r: r['h']):
+        p = C.poly_of(r); c = np.array((142, 128, 114)) * rng.uniform(.88, 1.06); m.prism(p, z - 30, z + r['h'], c); a, d = p.min(0), p.max(0)
+        for _ in range(int(min(40, C.area(p) and abs(C.area(p)) / 900))):
+            x = rng.uniform(a, d)
+            if C.inside(x[:1], x[1:], p)[0]: v = rng.uniform(8, 24); m.box(x, (v * 1.5, v), rng.uniform(0, 180), z + r['h'] - 6, z + r['h'] + v * .3, c * rng.uniform(.75, 1.15))
+
+
 def _ribbon(m, R, o, col, base=-20):
     q, s = C.resample(o['line'], 48); ok = np.ones(len(q) - 1, bool); mid = (s[1:] + s[:-1]) / 2
     for h in o.get('gaps', []): a, _ = C.arc_at(o['line'], h); ok &= np.abs(mid - a) > h[2] / 2.0
@@ -289,19 +316,53 @@ def _blob(m, c, r, rz, col):
 def man(m, x, y, z, col): m.box((x, y), (20, 28), 0, z, z + 34, np.array(col) * .7); m.box((x, y), (22, 32), 0, z + 34, z + 58, col); m.box((x, y), (14, 14), 0, z + 59, z + 72, (196, 160, 132))
 
 
+def _river(m, R, L):
+    """quay faces with a coping, stairs step by step, the weir crest with white water, railing posts of foot bridges, bars at the torn edges: looks only, the measured shape is in the raster"""
+    P = L['river_parts']; ST = [(np.array(r['line'], float), r.get('w', 72)) for r in P if r['kind'] == 'steps']; stone = np.array((166, 158, 142))
+    def ribbon(ln, t, z0, z1, col, off=0, skip=None, jit=0):
+        q, s = C.resample(ln, 24); g = np.gradient(q, axis=0); g /= np.maximum(np.hypot(*g.T), 1e-6)[:, None]; n = np.stack([-g[:, 1], g[:, 0]], 1)
+        for i in range(len(q) - 1):
+            c = (q[i] + q[i + 1]) / 2
+            if skip and skip(c): continue
+            a, b = off - t / 2, off + t / 2; m.prism([q[i] + n[i] * a, q[i + 1] + n[i + 1] * a, q[i + 1] + n[i + 1] * b, q[i] + n[i] * b], z0, z1, np.array(col) * (1 - jit * ((i * 7) % 5) / 40))
+    for r in P:
+        if r['kind'] == 'quay' and not r.get('culvert'):
+            sk = lambda c: any(C.line_dist(c[:1], c[1:], l)[0][0] < w / 2 + 6 for l, w in ST); ribbon(r['line'], 40, r['z0'] - 10, r['z1'] - 6, stone, skip=sk, jit=1); ribbon(r['line'], 48, r['z1'] - 6, r['z1'] + 3, stone * 1.12, skip=sk)
+        elif r.get('culvert'): c = np.array(r['line'], float).mean(0); u = np.diff(np.array(r['line'], float), axis=0)[0]; m.box(c, (62, 52), math.degrees(math.atan2(u[1], u[0])), -62, -26, (22, 22, 24)); m.box(c, (74, 50), math.degrees(math.atan2(u[1], u[0])), -26, -18, stone * 1.1)
+        elif r['kind'] == 'steps':
+            a, b = np.array(r['line'][0], float), np.array(r['line'][-1], float); u = b - a; N = float(np.hypot(*u)); u /= N; n = np.array([-u[1], u[0]]); k = max(2, round((r['z1'] - r['z0']) / 11)); w = r.get('w', 72) / 2
+            for i in range(k): m.prism([a + u * (N * i / k) - n * w, a + u * N - n * w, a + u * N + n * w, a + u * (N * i / k) + n * w], r['z0'] - 10, r['z0'] + (r['z1'] - r['z0']) * (i + 1) / k, stone * (.95 + .1 * (i % 2)))
+            for sg in (-1, 1): m.prism([a + n * sg * w, b + n * sg * w, b + n * sg * (w + 14), a + n * sg * (w + 14)], r['z0'] - 10, r['z1'] + 4, stone * .9)
+        elif r['kind'] == 'weir' and 'line' in r:
+            q, s = C.resample(r['line'], 24); G = [C.arc_at(r['line'], g)[0] for g in r.get('gaps', [])]; W_ = [g[2] / 2 for g in r.get('gaps', [])]; ho = lambda c: any(abs(C.line_dist(c[:1], c[1:], np.array(r['line'], float))[1][0] - a) < h for a, h in zip(G, W_)); ribbon(r['line'], r.get('w', 48), r['z0'] - 10, r['z1'], stone * .8, skip=ho); ribbon(r['line'], r.get('w', 48) + 6, r['z1'] - 2, r['z1'] + 1, (226, 238, 244), skip=ho)
+            for sg in (-1, 1): z = float(R.at(R.water, *(q[len(q) // 3] + sg * 60 * np.array([-(q[1] - q[0])[1], (q[1] - q[0])[0]]) / 24))); z == z and z < r['z1'] - 6 and ribbon(r['line'], 34, z - 4, z + 2, (214, 230, 238), off=sg * (r.get('w', 48) / 2 + 16))
+    for t in R.items:
+        if t['kind'] != 'bridge': continue
+        o = t['o']; q, s = C.resample(t['line'], 56); zz = np.interp(s, np.linspace(0, s[-1], len(t['zz'])), t['zz']); g = np.gradient(q, axis=0); g /= np.hypot(*g.T)[:, None]; n = np.stack([-g[:, 1], g[:, 0]], 1)
+        if o.get('kind') == 'foot': [m.box(q[i] + sg * n[i] * (t['hw'] - 7), (6, 6), 0, zz[i], zz[i] + o.get('parapet', 40), (110, 106, 100)) for i in range(len(q)) for sg in (-1, 1)]
+        if o.get('kind') == 'blown' and o.get('parapet'):
+            e = -1 if o['id'].endswith('_w') else 0; d = g[e] * (1 if e else -1); rng = np.random.default_rng(3)
+            for a in np.arange(-t['hw'] + 12, t['hw'], 22): m.prism([q[e] + n[e] * a, q[e] + n[e] * (a + 4), q[e] + n[e] * (a + 4 + rng.uniform(-8, 8)) + d * rng.uniform(20, 52), q[e] + n[e] * a + d * 24], zz[e] - 14, zz[e] - 10, (92, 60, 44))
+
+
 def scene(R, air=False):
-    L = R.L; m = Mesh(); rng = np.random.default_rng(5)
+    L = R.L; m = Mesh(); rng = np.random.default_rng(5); _river(m, R, L)
     for t in R.items:
         k, o, z, h = t['kind'], t['o'], t.get('z', 0), t.get('h', 0)
-        if k == 'building': _house(m, o, t['poly'], z, rng)
+        if k == 'building':
+            _house(m, o, t['poly'], z, rng)
+            if o.get('state') == 'damaged':
+                for x, y, r in o.get('damage', {}).get('holes', []): zz = z + h + float(C.roof_rise(o, t['poly'], np.array([x], float), np.array([y], float))[0]); m.box((x, y), (r * 1.7, r * 1.5), o.get('yaw', 0) + 12, zz - 60, zz + 9, (46, 40, 38)); [m.box((x + a, y), (7, r * 1.6), o.get('yaw', 0) + 12, zz + 4, zz + 16, (70, 54, 44)) for a in (-r * .5, 0, r * .5)]
+        elif k == 'ruin': _ruin(m, o, z, rng)
+        elif k == 'pier': m.prism(t['poly'], z - 20, z + h, (150, 142, 128))
         elif k == 'canopy':
             m.prism(t['poly'], z, t['top'], (150, 128, 96)); p = t['poly']; [m.box(q * .94 + C.centroid(p) * .06, (12, 12), 0, float(R.height(*q)) - 10, z, (96, 78, 60)) for q in p]
         elif k == 'bridge':
             q, s = C.resample(t['line'], 64); zz = np.interp(s, np.linspace(0, s[-1], len(t['zz'])), t['zz']); g = np.gradient(q, axis=0); g /= np.hypot(*g.T)[:, None]; n = np.stack([-g[:, 1], g[:, 0]], 1); hw = t['hw']; ph = o.get('parapet', 44)
             for i in range(len(q) - 1):
-                Z = np.array([zz[i], zz[i + 1], zz[i + 1], zz[i]]); m.prism([q[i] - n[i] * hw, q[i + 1] - n[i + 1] * hw, q[i + 1] + n[i + 1] * hw, q[i] + n[i] * hw], Z - o.get('thick', 24), Z, (168, 160, 146))
-                for sg in (-1, 1): a, b = sorted((sg * (hw - 14), sg * hw)); m.prism([q[i] + n[i] * a, q[i + 1] + n[i + 1] * a, q[i + 1] + n[i + 1] * b, q[i] + n[i] * b], Z, Z + ph, (150, 142, 128))
-                if i % 5 == 2: gz = float(R.at(R.ground, *q[i])); gz < zz[i] - 60 and m.prism(C.rot_box(q[i], (60, hw * 1.7), math.degrees(math.atan2(g[i, 1], g[i, 0]))), gz - 40, zz[i] - 20, (150, 142, 128))
+                Z = np.array([zz[i], zz[i + 1], zz[i + 1], zz[i]]); m.prism([q[i] - n[i] * hw, q[i + 1] - n[i + 1] * hw, q[i + 1] + n[i + 1] * hw, q[i] + n[i] * hw], Z - o.get('thick', 24), Z, {'foot': (150, 122, 86), 'blown': (158, 154, 148)}.get(o.get('kind'), (168, 160, 146)))
+                for sg in (-1, 1): a, b = sorted((sg * (hw - 14), sg * hw)); ph and m.prism([q[i] + n[i] * a, q[i + 1] + n[i + 1] * a, q[i + 1] + n[i + 1] * b, q[i] + n[i] * b], Z + (ph - 7 if o.get('kind') == 'foot' else 0), Z + ph, (150, 142, 128))
+                if i % 5 == 2 and not any(r['kind'] == 'pier' and r.get('bridge') == o['id'] for r in L['river_parts']): gz = float(R.at(R.ground, *q[i])); gz < zz[i] - 60 and m.prism(C.rot_box(q[i], (60, hw * 1.7), math.degrees(math.atan2(g[i, 1], g[i, 0]))), gz - 40, zz[i] - 20, (150, 142, 128))
         elif k == 'tree':
             x, y = t['at']; r = t['r']; m.box((x, y), (20, 20), 0, z - 20, z + .5 * h, (92, 74, 58)); c = np.array((96, 116, 70)) + rng.uniform(-12, 12, 3) * (1, 1, .5)
             for a in range(3): u = rng.uniform(-.35, .35, 2) * r; _blob(m, (x + u[0], y + u[1], z + h * (.58 + .12 * a)), r * .72, h * .24, c)
@@ -333,6 +394,8 @@ def _landmark(m, t, o, z, h):
     if k == 'cone':
         a = np.linspace(0, 2 * math.pi, 41); w = 1 + .05 * np.sin(a * 5); q = np.stack([c[0] + r * w * np.cos(a), c[1] + r * w * np.sin(a)], 1)
         for i in range(40): m.tri([[(*q[i], z - 40), (*q[i + 1], z - 40), (*c, z + h)]], col)
+    elif k == 'crane':                              # tower crane: mast, long jib, short counter jib with its weight
+        a = math.radians(o.get('jib', 0)); u = np.array([math.cos(a), math.sin(a)]); ye = (206, 168, 60); y_ = o.get('jib', 0); m.box(c, (110, 110), 0, z - 20, z + 24, (150, 146, 140)); [m.box(c + (x, y), (8, 8), 0, z, z + h, ye) for x in (-20, 20) for y in (-20, 20)]; [m.box(c, (48, 48), 0, z + q, z + q + 6, ye) for q in range(40, int(h), 60)]; m.box(c + u * 190, (460, 26), y_, z + h - 40, z + h - 18, ye); m.box(c - u * 80, (160, 26), y_, z + h - 40, z + h - 24, ye); m.box(c - u * 130, (60, 40), y_, z + h - 90, z + h - 30, (140, 138, 134)); m.box(c + u * 300, (4, 4), 0, z + 190, z + h - 40, (60, 60, 60)); m.box(c + u * 300, (90, 60), y_, z + 150, z + 190, (170, 120, 90))
     elif k == 'headframe':                         # mine winding tower: four legs, two raking struts, two wheels
         w = r * .5
         for x, y in ((-w, -w), (w, -w), (w, w), (-w, w)): m.box(c + (x, y), (26, 26), 0, z - 20, z + h, (120, 74, 60))
@@ -411,7 +474,7 @@ class View:
         if hole is not None: T = T[~hole]
         return self._vao(d, T.reshape(-1))
 
-    def _terrain(self): R = self.R; return self._grid(R.xs[::2], R.ys[::2], R.ground[::2, ::2])
+    def _terrain(self): R = self.R; return self._grid(R.xs[::2], R.ys[::2], np.where(R.rubble, R.sheet, R.ground)[::2, ::2])
 
     def _outer(self):
         """ground beyond the raster, in steps that grow until the fog hides it; invented, for looks only"""

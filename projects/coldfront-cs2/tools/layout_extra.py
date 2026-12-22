@@ -31,6 +31,12 @@ LIMITS = {
     'gate_rooms': ('V', 0.35, 'share of the market circle seen from a gate room'),
     'cluster_vis': ('R', 0.25, 'mean share possibly drawn from a 460 u vis cluster near the ground'),
     'vehicles': ('V', 0, 'vehicle slots smaller than the stock model'),
+    'bridges': ('V', 0, 'faults of a bridge: clear width (two-way 440, one-way 260, men 64), slope (tanks 22.8, men 35 deg), parapet, joined at both ends, the right traffic over it, men under it'),
+    'crossings': ('V', 0, 'places where a quickest way, a lane or a route wades outside a declared ford, step or weir'),
+    'no_traps': ('V', 0, 'walkable cells a man can get into but not out of (river, pits, ruins)'),
+    'ruins': ('V', 0, 'ruins with fewer than two ways in, with a gap of 2-40 u (a man is 32 wide) beside a wall (pixel hole), or whose stub cannot be climbed'),
+    'full_houses': ('V', 0.667, 'houses still to be detailed (whole or damaged) as a share of the 84 before layout change 1'),
+    'town_shape': ('V', 0.62, 'share of the ring whose street front is a wall, a house or a ruin of 100 u or more: the town still reads as a town'),
 }
 MAXD = 1e9
 
@@ -68,9 +74,9 @@ def run(e):
             if b2 is b or np.hypot(*(C.centroid(p2) - C.centroid(q))) > 250: continue
             i = C.inside(Mq[:, 0], Mq[:, 1], p2).sum() * 64.0; best = max(best, i / (abs(C.area(p)) + abs(C.area(p2)) - i))
         if best > .7: tw.append(b['id'])
-    e.check('twins', len(tw) / len(B) <= e.lim('twins'), round(len(tw) / len(B), 3), '%d of %d: %s' % (len(tw), len(B), ', '.join(tw)))
+    e.check('twins', len(tw) / max(1, len(B)) <= e.lim('twins'), round(len(tw) / max(1, len(B)), 3), '%d of %d: %s' % (len(tw), len(B), ', '.join(tw)))
     # ---- solids in solids
-    sol = [('building', b['id'], p, bool(b.get('enter'))) for b, p in B] + [(k, o['id'], C.poly_of(o), False) for k in ('railcars', 'cover', 'props', 'landmarks') for o in L[k] if 'line' not in o]; bad = []
+    sol = [('building', b['id'], p, bool(b.get('enter'))) for b, p in B if not C.is_ruin(b)] + [(k, o['id'], C.poly_of(o), False) for k in ('railcars', 'cover', 'props', 'landmarks') for o in L[k] if 'line' not in o]; bad = []
     for k in ('walls', 'fences'):
         for o in L[k]:
             q, s = C.resample(o['line'], 8); ok = np.ones(len(q), bool)
@@ -144,7 +150,7 @@ def run(e):
         z = float(at(R.ground, *o['at'])) + 60; lo = float(o.get('min_deg', -8))
         for g in L.flags:
             n = e.flag_pts[g['id']]; q = W.P[n][W.layer[n] < 2] + (0, 0, 45); el = np.degrees(np.arctan2(q[:, 2] - z, np.hypot(q[:, 0] - o['at'][0], q[:, 1] - o['at'][1]))); d = np.hypot(q[:, 0] - o['at'][0], q[:, 1] - o['at'][1]); k = S.matrix([[*o['at'], z]], q)[0]; out['%s>%s' % (o['id'], g['id'])] = round(float((k & (el >= lo) & (d < 3000)).mean()), 3)
-    e.check('aa_flags', max(out.values()) <= e.lim('aa_flags'), max(out.values()), json.dumps(out)); m['aa_flags'] = out
+    e.check('aa_flags', max(out.values(), default=0) <= e.lim('aa_flags'), max(out.values(), default=0), json.dumps(out)); m['aa_flags'] = out
     # ---- nav
     nv = D.get('nav')
     if nv:
@@ -244,6 +250,7 @@ def run(e):
         z = r['floor'] + EYE; n = e.flag_pts['C']; q = W.P[n][W.layer[n] < 2] + (0, 0, 45); A = [[w[0], w[1], z] for w in r['windows']]; k = S.matrix(A, q); ray = np.array([[w[3], w[2]] for w in r['windows']]); dx = q[None, :, :2] - np.array(A)[:, None, :2]; yaw = np.degrees(np.arctan2(dx[..., 1], dx[..., 0])); k &= np.abs((yaw - ray[:, :1] + 180) % 360 - 180) <= np.array([w[4] for w in r['windows']])[:, None]; t = np.array([W.P[i] + (0, 0, 60) for i in e.grid_nodes(160)]); k2 = S.matrix(A, t); d = np.hypot(*(t[None, :, :2] - np.array(A)[:, None, :2]).transpose(2, 0, 1)); y2 = np.degrees(np.arctan2(t[None, :, 1] - np.array(A)[:, None, 1], t[None, :, 0] - np.array(A)[:, None, 0])); k2 &= np.abs((y2 - ray[:, :1] + 180) % 360 - 180) <= np.array([w[4] for w in r['windows']])[:, None]
         out[r['id']] = {'market_circle': round(float(k.any(0).mean()), 2), 'longest': int((d * k2).max()), 'exits': len(r.get('exits', []))}
     m['gate_rooms'] = out; e.check('gate_rooms', bool(out) and all(v['market_circle'] <= e.lim('gate_rooms') and v['exits'] > 1 for v in out.values()), {k: v['market_circle'] for k, v in out.items()}, json.dumps(out))
+    change1(e, clear)
     b = m.get('budget', {}); e.check('cluster_vis', b.get('cluster_share', {}).get('mean', 1) <= e.lim('cluster_vis'), b.get('cluster_share', {}).get('mean'), json.dumps(b.get('cluster_mtris')))
     bad = []; need = {'bus': (404, 110), 'coach': (404, 110), 'lorry': (270, 94), 'car': (168, 77), 'van': (211, 78)}
     for o in L['cover']:
@@ -254,3 +261,73 @@ def run(e):
         w = (540, 126) if 'freight' in o.get('note', '') or 'salt wagon' in o.get('note', '') else (688, 146) if 'coach' in o.get('note', '') else None
         if w and (o['size'][0] < w[0] - 2 or o['size'][1] < w[1] - 2): bad.append(dict(item=o['id'], size=o['size'], need=w))
     e.check('vehicles', not bad, len(bad), '', bad)
+
+
+# ------------------------------------------------------------------ layout change 1: bridges, water, ruins
+def change1(e, clear):
+    L, R, W, T = e.L, e.R, e.W, e.T; m = e.m; at = R.at; P2 = lambda q: [int(round(float(q[0]))), int(round(float(q[1])))]; HOUSES_BEFORE = 84
+    node = lambda p, l, r=72: (lambda d: int(d.argmin()) if d.min() <= r else -1)(np.where(W.layer == l, np.hypot(W.P[:, 0] - p[0], W.P[:, 1] - p[1]), 1e9)); rg = lambda x, y: e.rg[np.clip(((np.asarray(y) - R.y0) / C.TC).astype(int), 0, T.ny - 1), np.clip(((np.asarray(x) - R.x0) / C.TC).astype(int), 0, T.nx - 1)]
+    out = {}; bad = []
+    for b in L['bridges']:
+        ln = np.array(b['line'], float)[:, :2]; q, s = C.resample(ln, 16); g = np.gradient(q, axis=0); g /= np.hypot(*g.T)[:, None]; n = np.stack([-g[:, 1], g[:, 0]], 1); hw = b['w'] / 2; k = np.arange(-hw + 2, hw, 4.0); X, Y = (q[2:-2, a:a + 1] + n[2:-2, a:a + 1] * k[None] for a in (0, 1)); free = at(R.deck_foot, X, Y).astype(bool) & ~np.isnan(at(R.deck, X, Y)); wide = int(free.sum(1).min() * 4)
+        z = b.get('z'); z = np.array(z if isinstance(z, list) else [z, z], float); zz = np.interp(s, np.linspace(0, s[-1], len(z)), z); sl = float(np.degrees(np.arctan(np.abs(np.gradient(zz, s)).max()))); tank = bool(b.get('tank')); thick = b.get('thick', 24); gz = at(R.ground, q[:, 0], q[:, 1]); head = zz - thick - gz
+        ends = [node(p, 1, 64) for p in (q[1], q[-2])]; ok_ends = all(i >= 0 and np.isfinite(e.tmin[i]) for i in ends); over = None
+        if ok_ends: over = float(W.field([ends[0]], 3 * s[-1])[0][ends[1]])
+        i = int(np.argmax(ndi.uniform_filter1d(head, 5))); u = [node(q[i] + g[i] * 0 + sg * n[i] * (hw + 40), 0, 120) for sg in (1, -1)]; under = float(W.field([u[0]], 3 * b['w'] + 700)[0][u[1]]) if min(u) >= 0 else np.inf; hulls = float(rg(q[2:-2, 0], q[2:-2, 1]).mean())
+        r = dict(kind=b.get('kind'), length=int(s[-1]), clear=wide, slope_deg=round(sl, 1), deck_z=[int(zz.min()), int(zz.max())], parapet=b.get('parapet', 44), headroom=int(head.max()), men_over=ok_ends and over is not None and over < 1.25 * s[-1], men_under=bool(under < 3 * b['w'] + 700), tanks_over=hulls > .95, oneway=bool(b.get('oneway'))); out[b['id']] = r; w_ = []
+        if wide < ((256 if b.get('oneway') else 436) if tank else 64): w_.append('clear width %d' % wide)
+        if sl > (22.8 if tank else 35): w_.append('slope %.1f' % sl)
+        if tank and b.get('parapet', 44) < 44 or not tank and b.get('parapet', 44) < 30 and b.get('kind') != 'blown' and zz.max() - gz.min() > 60 and not b.get('rail'): w_.append('parapet %s' % b.get('parapet'))
+        if not r['men_over']: w_.append('men cannot walk over it: ends %s, way %s' % (ok_ends, over))
+        if b.get('under', True) and not r['men_under']: w_.append('no way under it, headroom %d' % r['headroom'])
+        if tank and hulls <= .95 or not tank and hulls > 0: w_.append('hulls on %d %% of it' % (100 * hulls))
+        if tank and head.max() + 0 < 73: w_.append('headroom %d' % head.max())
+        if w_: bad.append(dict(bridge=b['id'], faults=w_, at=P2(q[len(q) // 2])))
+    m['bridges'] = out; e.check('bridges', bool(out) and not bad, len(bad), json.dumps({k: [v['clear'], v['slope_deg'], v['headroom']] for k, v in out.items()}), bad)
+    # ---- who wades where
+    wet = lambda x, y: at(R.water, x, y) - at(R.ground, x, y); ways = [('%s>%s' % k, p) for k, p in e.paths.items()] + [(r['id'], np.array(r['line'], float)) for r in L['foot_routes'] if not r.get('wade')] + [(l['id'], np.array([q[:2] for q in l['line']], float)) for l in e.lanes]; bad = []; tab = {}
+    parts = [(r['id'], np.array(r['line'], float), 130) for r in L['river_parts'] if r['kind'] in ('steps', 'weir') and 'line' in r]
+    for name, p in ways:
+        q, s = C.resample(p, 12); dk = ~np.isnan(at(R.deck, q[:, 0], q[:, 1])); w = (wet(q[:, 0], q[:, 1]) > 18) & ~dk; lab_, c = ndi.label(w)
+        for b in L['bridges']:
+            if C.line_dist(q[:, 0], q[:, 1], b['line'])[0].min() < 24 and dk.any(): tab.setdefault(b['id'], []).append(name)
+        for i in range(1, c + 1):
+            k = np.flatnonzero(lab_ == i); mid = q[k[len(k) // 2]]
+            if len(k) < 3: continue
+            hit = next((w_['id'] + ' ford' for w_ in L['water'] for f in w_.get('fords', []) if math.dist(mid, f[:2]) <= f[2] / 2 + 60), None) or next((i_ for i_, l_, r_ in parts if C.line_dist(mid[:1], mid[1:], l_)[0][0] < r_), None)
+            if hit: tab.setdefault(hit, []).append(name)
+            else: bad.append(dict(way=name, at=P2(mid), wet_u=int(12 * len(k)), depth=int(wet(q[k, 0], q[k, 1]).max())))
+    m['crossings'] = tab; e.check('crossings', not bad, len(bad), json.dumps({k: len(v) for k, v in tab.items()}), bad)
+    # ---- nobody gets stuck
+    d = C.dijkstra(W.G.T.tocsr(), directed=True, indices=[e.fnode['C']], min_only=True); k = np.isfinite(e.tmin) & ~np.isfinite(d) & (W.layer < 2); G = np.zeros((W.ny, W.nx), bool); p = W.P[k]; G[((p[:, 1] - R.y0) / 16).astype(int), ((p[:, 0] - R.x0) / 16).astype(int)] = True; lab_, c = ndi.label(G, np.ones((3, 3)))
+    bad = [dict(cells=int((lab_ == i).sum()), at=P2((R.x0 + 16 * np.argwhere(lab_ == i)[:, 1].mean(), R.y0 + 16 * np.argwhere(lab_ == i)[:, 0].mean()))) for i in range(1, c + 1)]; bad.sort(key=lambda v: -v['cells']); e.check('no_traps', not bad, int(k.sum()), '', bad)
+    # ---- ruins
+    bad = []; out = {}; ru = [(b, C.poly_of(b)) for b in L['buildings'] if C.is_ruin(b)]; fin = np.zeros((W.ny, W.nx), bool); i0 = W.ids[0]; o_ = i0 >= 0; fin[o_] = np.isfinite(e.tmin[i0[o_]]) & np.isfinite(d[i0[o_]])
+    solid = [np.vstack([p, p[:1]]) for b, p in ((b, C.poly_of(b)) for b in L['buildings']) if not C.is_ruin(b)]; walls = [(b['id'], np.array(w['line'], float), float(w['h']), w.get('t', C.RUIN_T)) for b, _ in ru for w in b['ruin']['walls']]
+    for w in L['walls']:
+        q, s = C.resample(w['line'], 12); ok = np.ones(len(q), bool)
+        for g in w.get('gaps', []): a, _ = C.arc_at(w['line'], g); ok &= np.abs(s - a) > g[2] / 2
+        solid += [q[r] for r in np.split(np.arange(len(q)), np.flatnonzero(np.diff(ok.astype(int))) + 1) if ok[r[0]] and len(r) > 1]
+    for b, p in ru:
+        a, c_ = p.min(0) - 24, p.max(0) + 24; X, Y = W.P[:, 0], W.P[:, 1]; k = np.flatnonzero((X > a[0]) & (X < c_[0]) & (Y > a[1]) & (Y < c_[1]) & (W.layer == 0)); ins = C.inside(X[k], Y[k], p); edge = C.line_dist(X[k], Y[k], p, True)[0] < 30; kk = k[ins & edge & np.isfinite(e.tmin[k]) & np.isfinite(d[k])]; H = np.zeros((W.ny, W.nx), bool); H[((Y[kk] - R.y0) / 16).astype(int), ((X[kk] - R.x0) / 16).astype(int)] = True
+        l2, nc = ndi.label(H, np.ones((3, 3))); doors = sum(int((l2 == i).sum()) >= 2 for i in range(1, nc + 1)); inn = k[ins & np.isfinite(e.tmin[k])]; z0 = R.bz[[x['id'] for x in L['buildings']].index(b['id'])]; top = float((W.P[inn, 2] - z0).max()) if len(inn) else 0; w_ = []
+        if doors < 2 and not b['ruin'].get('closed'): w_.append('%d way(s) in' % doors)
+        want = max([float(r['h']) for r in b['ruin'].get('rubble', [])] + [0])
+        if top < want - 2: w_.append('rubble of %d cannot be climbed, a man reaches %d' % (want, top))
+        for w in b['ruin']['walls']:
+            for v in (np.array(w['line'][0], float), np.array(w['line'][-1], float)):
+                o_ = np.array(w['line'][-1] if v is not None and np.allclose(v, w['line'][0]) else w['line'][0], float) - v; o_ /= max(1, np.hypot(*o_)); t = 1e9          # a wall met along the piece itself is a corner, not a slit
+                for l, t_ in [(l, t_) for i_, l, h_, t_ in walls if not (l.shape == np.array(w['line']).shape and np.allclose(l, np.array(w['line'], float)))] + [(l, 20) for l in solid]:
+                    q, _s = C.resample(l, 4); d_ = q - v; j = int(np.hypot(*d_.T).argmin()); r_ = float(np.hypot(*d_[j]))
+                    if r_ - t_ / 2 <= 1.5 or d_[j] @ o_ < .5 * r_: t = min(t, r_ - t_ / 2)
+                if 1.5 < t < 40: w_.append('slit of %d u at %s' % (t, P2(v)))
+        out[b['id']] = dict(ways_in=doors, highest_stand=int(top), highest_wall=int(max([w['h'] for w in b['ruin']['walls']] + [0])), walls_u=int(sum(np.hypot(*np.diff(np.array(w['line'], float), axis=0).T).sum() for w in b['ruin']['walls'])))
+        if w_: bad.append(dict(ruin=b['id'], faults=w_))
+    m['ruins'] = out; e.check('ruins', bool(out) and not bad, len(bad), '%d ruins' % len(out), bad)
+    st = {s: [b['id'] for b in L['buildings'] if b.get('state', 'whole') == s] for s in ('whole', 'damaged', 'ruin')}; full = len(st['whole']) + len(st['damaged']); m['house_states'] = {k: len(v) for k, v in st.items()}; m['house_states'].update(before=HOUSES_BEFORE, enterable=sum(bool(b.get('enter')) for b in L['buildings']), lists=st)
+    e.check('full_houses', full <= e.lim('full_houses') * HOUSES_BEFORE + .01, round(full / HOUSES_BEFORE, 3), '%d whole, %d damaged, %d ruins; %d open to players' % (len(st['whole']), len(st['damaged']), len(st['ruin']), m['house_states']['enterable']))
+    r = next((r for r in L['tank_routes'] if r.get('loop')), None)
+    if r:
+        q, s = C.resample(r['line'] + [r['line'][0]], 24); g = np.gradient(q, axis=0); g /= np.hypot(*g.T)[:, None]; v = []
+        for sg in (1, -1): D = np.arange(130, 420, 8.0); X, Y = (q[:, a:a + 1] + sg * [-g[:, 1:2], g[:, 0:1]][a] * D[None] for a in (0, 1)); v.append(((at(R.lo, X, Y) - at(R.ground, q[:, 0], q[:, 1])[:, None]).max(1) >= 100).mean())
+        m['ring_front'] = [round(float(x), 3) for x in v]; e.check('town_shape', min(v) >= e.lim('town_shape'), m['ring_front'], 'left and right of the loop')

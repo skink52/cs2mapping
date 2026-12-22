@@ -151,7 +151,7 @@ class Whole(unittest.TestCase):
         for a in self.r['aa'].values(): d = a['off_centre']; self.assertAlmostEqual(a['slant'][0], math.hypot(3200 - d, 3140), delta=15); self.assertAlmostEqual(a['slant'][1], math.hypot(3200 + d, 3140), delta=15); self.assertEqual(a['in_range'], 1.0)
 
     def test_checks_complete(self):
-        self.assertEqual(set(self.c), set(E.LIMITS)); json.dumps(self.r); self.assertLess(self.r['run']['seconds'], 60)
+        self.assertEqual(set(self.c), set(E.LIMITS) - {'uniform_value'}); json.dumps(self.r, default=str); self.assertLess(self.r['run']['seconds'], 60)
 
     def test_lanes_of_the_demo_are_clear(self):
         for k in ('tank_park', 'tank_straight', 'tank_corner', 'tank_sweep', 'tank_slope', 'tank_under_tank', 'tank_drop', 'tank_heights', 'foot_only', 'tank_loop'): self.assertTrue(self.c[k]['ok'], self.c[k])

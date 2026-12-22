@@ -112,6 +112,12 @@ def obb(p):
     return best[1:]
 
 
+RUIN_T = 20.0
+
+
+def is_ruin(b): return b.get('state') == 'ruin' and isinstance(b.get('ruin'), dict)
+
+
 def roof_kind(b, p): return b.get('roof', 'gable' if len(p) == 4 else 'flat')
 
 
@@ -140,8 +146,8 @@ SOLID = {   # defaults per list: h, thickness, see-through, foot / tank may pass
     'landmarks': dict(h=600, see=False, foot=False, tank=False, world=True),
 }
 LISTS = ('buildings', 'walls', 'fences', 'hedges', 'embankments', 'railcars', 'cover', 'props', 'landmarks', 'roads', 'water', 'bridges', 'passages', 'canopies', 'trees',
-         'woods', 'bollards', 'blocked', 'flags', 'tank_parks', 'repair', 'tank_routes', 'aa', 'racks', 'foot_routes', 'links', 'story')
-OTHER = ('name', 'boundary', 'datum', 'terrain', 'bases', 'orbit', 'targets', 'mirror', 'notes', 'version', 'author', 'max_z',
+         'woods', 'bollards', 'blocked', 'flags', 'tank_parks', 'repair', 'tank_routes', 'river_parts', 'aa', 'racks', 'foot_routes', 'links', 'story')
+OTHER = ('name', 'war', 'boundary', 'datum', 'terrain', 'bases', 'orbit', 'targets', 'mirror', 'notes', 'version', 'author', 'max_z',
          'shell', 'edge', 'border', 'grounds', 'lamps', 'crash', 'portals', 'rooms', 'nav', 'light', 'vault', 'vista', 'uniforms')      # read by layout_extra.py, the draw tool, the generator and the script
 
 
@@ -159,6 +165,7 @@ class Layout:
         for k in LISTS[:-3]:
             for i, o in enumerate(d[k]):
                 if isinstance(o, dict): o.setdefault('id', '%s%d' % (k.rstrip('s'), i))
+        for b in d['bridges']: b.setdefault('w', b.get('width', 440)); 'deck_z' in b and b.setdefault('z', b['deck_z'])      # contract of layout change 1: width, deck_z
         self.flags = d['flags']; self.bases = d.get('bases', {})
         o = d.get('orbit') or {}
         self.orbit = dict(c=o.get('c', [0, 0]), r=float(o.get('r', 3200)), h=float(o.get('h', 3200)), lap=float(o.get('lap', 60)))
@@ -207,12 +214,12 @@ class Raster:
         sh = (self.ny, self.nx); d = L.d
         self.items = []                      # what the vis proxy counts and layout_draw builds
         self.surf = np.zeros(sh, np.float32); self.road = np.zeros(sh, bool)
-        self._terrain(d.get('terrain', {})); self._embankments(); self._water(); self._roads(); self._pads()
+        self._terrain(d.get('terrain', {})); self._embankments(); self._water(); self._roads(); self._pads(); self.sheet = self.z.copy(); self._river_ground(); self._rubble()      # sheet = the ground without steps, weir and rubble
         self.ground = self.z
         self.foot_block = np.zeros(sh, bool); self.tank_block = np.zeros(sh, bool); self.bld = np.full(sh, -1, np.int32)
         self.lo = self.ground.copy(); self.slo = np.full(sh, 1e9, np.float32); self.shi = np.full(sh, -1e9, np.float32)
         self.deck = np.full(sh, np.nan, np.float32); self.deck_tank = np.zeros(sh, bool); self.deck_foot = np.zeros(sh, bool)
-        self._buildings(); self._canopies(True); self._bridges(); self._solids(True)
+        self._buildings(); self._river_solid(); self._canopies(True); self._bridges(); self._solids(True)
         self.vlo, self.vslo, self.vshi = self.lo.copy(), self.slo.copy(), self.shi.copy()
         self._solids(False); self._canopies(False); self._trees(); self._tank_ground()
 
@@ -270,6 +277,7 @@ class Raster:
             dep, bs = float(w.get('depth', 60)), float(w.get('bank_slope', 0.6)); ref = np.array(w['line'], float)[:, :2] if 'line' in w else poly_of(w); half = w.get('w', 0) / 2.0
             s, X, Y = self.win(ref, half + 800)
             D = np.maximum(0, line_dist(X, Y, ref)[0] - half) if 'line' in w else np.where(inside(X, Y, ref), 0, line_dist(X, Y, ref, True)[0])
+            for a, b in [(ref[0], ref[1])] * ('start' in w.get('flat', [])) + [(ref[-1], ref[-2])] * ('end' in w.get('flat', [])): D = np.where((X - a[0]) * (b[0] - a[0]) + (Y - a[1]) * (b[1] - a[1]) < 0, 1e6, D)      # cut square at a weir
             dd = np.full(X.shape, dep)
             for f in w.get('fords', []): k = np.clip(1 - (np.hypot(X - f[0], Y - f[1]) - f[2] / 2) / 96, 0, 1); dd = dd * (1 - k) + f[3] * k
             self.z[s] = np.where(D <= 0, w['z'] - dd, np.minimum(self.z[s], w['z'] - dd + bs * D)); m = (self.z[s] < w['z']) & (D < 200)
@@ -293,7 +301,38 @@ class Raster:
         for b in self.L['buildings']:
             p = poly_of(b); q = np.vstack([p, centroid(p)[None]]); z = float(b['z']) if 'z' in b else float(np.median(self.at(self.z, q[:, 0], q[:, 1])))
             self.bz.append(z)
-            if b.get('enter'): self._pad(p, z, 96, 24)
+            if b.get('enter') or is_ruin(b): self._pad(p, z, 96 if b.get('enter') else 48, 24 if b.get('enter') else 0)
+
+    def _rubble(self):
+        """floor of a ruin: every rubble polygon lifts the ground to its height over the ruin's floor (steps of 16 u are walked, see layout_schema.md)"""
+        self.rubble = np.zeros(self.z.shape, bool)
+        for i, b in enumerate(self.L['buildings']):
+            if not is_ruin(b): continue
+            for r in b['ruin'].get('rubble', []): p = poly_of(r); s, X, Y = self.win(p); m = inside(X, Y, p); self.z[s] = np.where(m, np.maximum(self.z[s], self.bz[i] + float(r['h'])), self.z[s]); self.rubble[s] |= m
+
+    def _river_ground(self):
+        """steps are cut into the quay, a weir crest stands in the bed; quay faces come from the steep bank of the water item"""
+        for r in self.L['river_parts']:
+            if r['kind'] not in ('steps', 'weir') or 'line' not in r: continue
+            w = float(r.get('w', 72 if r['kind'] == 'steps' else 48)) / 2; ln = np.array(r['line'], float); s, X, Y = self.win(ln, w + 16); D, S, _ = line_dist(X, Y, ln); a, c = ln[1] - ln[0], ln[-1] - ln[-2]; n = float(np.hypot(*np.diff(ln, axis=0).T).sum())
+            m = (D <= w) & ((X - ln[0][0]) * a[0] + (Y - ln[0][1]) * a[1] >= -8) & ((X - ln[-1][0]) * c[0] + (Y - ln[-1][1]) * c[1] <= 8)
+            if r['kind'] == 'steps': self.z[s] = np.where(m, np.minimum(self.z[s], r['z0'] + (r['z1'] - r['z0']) * np.clip(S / n, 0, 1)), self.z[s])
+            else:
+                for g in r.get('gaps', []): k, _ = arc_at(r['line'], g); m &= np.abs(S - k) > g[2] / 2.0
+                self.z[s] = np.where(m, np.maximum(self.z[s], r['z1']), self.z[s])
+
+    def _river_solid(self):
+        for r in self.L['river_parts']:
+            if r['kind'] != 'pier' or 'poly' not in r: continue
+            p = np.array(r['poly'], float); s, X, Y = self.win(p); m = inside(X, Y, p); self.lo[s] = np.where(m, np.maximum(self.lo[s], r['z1']), self.lo[s]); self.foot_block[s] |= m; self.tank_block[s] |= m
+            self.items.append(dict(kind='pier', o=r, poly=p, z=float(r['z0']), h=float(r['z1'] - r['z0'])))
+
+    def _ruin(self, i, b, p, z, s, I):
+        """standing wall pieces {line, h[, t]} over the floor; the footprint is closed to hulls (vehicle clip), open to men"""
+        ws = b['ruin']['walls']; h = max([float(w['h']) for w in ws] + [16.0]); self.items.append(dict(kind='ruin', o=b, poly=p, z=z, h=h, top=z + h)); self.tank_block[s] |= I
+        for w in ws:
+            t = float(w.get('t', RUIN_T)) / 2; ln = np.array(w['line'], float); s2, X, Y = self.win(ln, t + 16); D, S, K = line_dist(X, Y, ln); m = D <= np.maximum(t, 0.5 * self.cell * K + 0.01); self.lo[s2] = np.where(m, np.maximum(self.lo[s2], z + float(w['h'])), self.lo[s2]); self.tank_block[s2] |= m
+            self.foot_block[s2] |= m & (z + float(w['h']) - self.ground[s2] > STEP)
 
     def _slab(self, s, m, a, b):
         self.slo[s] = np.where(m, np.minimum(self.slo[s], a), self.slo[s]); self.shi[s] = np.where(m, np.maximum(self.shi[s], b), self.shi[s])
@@ -303,6 +342,7 @@ class Raster:
         self.windows = []                    # upper-floor eye points: x, y, z, building index
         for i, b in enumerate(self.L['buildings']):
             p = poly_of(b); z = self.bz[i]; h = float(b.get('h', 260)); s, X, Y = self.win(p, 8); I = inside(X, Y, p); top = z + h + roof_rise(b, p, X, Y)
+            if is_ruin(b): self._ruin(i, b, p, z, s, I); continue
             self.items.append(dict(kind='building', o=b, poly=p, z=z, h=h, top=float(top[I].max()) if I.any() else z + h))
             for j in np.unique(self.bld[s][I & (self.bld[s] >= 0)]):
                 if (self.bld[s][I] == j).sum() * self.cell ** 2 > 2500: self.overlaps.append((self.L['buildings'][int(j)]['id'], b['id']))
@@ -337,6 +377,7 @@ class Raster:
             self._slab(s, inside(X, Y, p), z, z + c.get('t', 12)); self.items.append(dict(kind='canopy', o=c, poly=p, z=z, top=z + c.get('t', 12), h=c.get('t', 12)))
 
     def _bridges(self):
+        self.dthick = np.zeros(self.z.shape, np.float32)
         for b in self.L['bridges']:
             ln = np.array(b['line'], float)[:, :2]; hw = b.get('w', 440) / 2.0; P, q = resample(ln, 32); e = self.at(self.ground, *ln[[0, -1]].T).astype(float); z = b.get('z')
             zz = e if z is None else (np.array(z, float) if isinstance(z, list) else np.array([z, z], float))
@@ -344,10 +385,10 @@ class Raster:
             I = (D <= hw) & ((X - ln[0][0]) * a[0] + (Y - ln[0][1]) * a[1] >= 0) & ((X - ln[-1][0]) * c[0] + (Y - ln[-1][1]) * c[1] <= 0)
             dz = np.interp(S, np.linspace(0, q[-1], len(zz)), zz); ph = float(b.get('parapet', 44)); par = I & (D > hw - 12)
             self._slab(s, I, dz - b.get('thick', 24), dz + np.where(par & (ph > 0), ph, 0))
-            self.deck[s] = np.where(I, dz, self.deck[s]); self.deck_foot[s] = np.where(I, ~(par & (ph > STEP)), self.deck_foot[s])
+            self.dthick[s] = np.where(I, b.get('thick', 24), self.dthick[s]); self.deck[s] = np.where(I, dz, self.deck[s]); self.deck_foot[s] = np.where(I, ~(par & (ph > STEP)), self.deck_foot[s])
             self.deck_tank[s] = np.where(I, bool(b.get('tank')), self.deck_tank[s])
             self.items.append(dict(kind='bridge', o=b, line=ln, hw=hw, zz=zz, z=float(np.mean(zz)), h=30.0))
-        self.lowdeck = ~np.isnan(self.deck) & (self.deck - 24 - self.ground < MV.PASS_STAND); self.foot_block |= self.lowdeck
+        self.lowdeck = ~np.isnan(self.deck) & (self.deck - self.dthick - self.ground < MV.PASS_STAND); self.foot_block |= self.lowdeck
 
     def _solids(self, world):
         for k in SOLID:
@@ -397,7 +438,7 @@ class Raster:
     def _tank_ground(self):
         dk = self.deck_tank & ~np.isnan(self.deck); self.tz = np.where(dk, self.deck, self.ground).astype(np.float32); tb = self.tank_block & ~dk
         tb |= dk & ~self.deck_foot                                                        # parapets
-        head = np.where(np.isnan(self.deck) | dk, self.slo, np.minimum(self.slo, self.deck - 24)); tb |= ~dk & (head < 1e8) & (head - self.ground < TANK_HEAD)
+        head = np.where(np.isnan(self.deck) | dk, self.slo, np.minimum(self.slo, self.deck - self.dthick)); tb |= ~dk & (head < 1e8) & (head - self.ground < TANK_HEAD)
         self.edge = np.zeros_like(tb)
         for ax in (0, 1):
             j = np.abs(np.diff(self.tz, axis=ax)) > TANK_STEP; a = [slice(None)] * 2; b = [slice(None)] * 2; a[ax], b[ax] = slice(1, None), slice(None, -1)
