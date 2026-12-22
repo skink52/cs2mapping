@@ -91,7 +91,7 @@ function laDrop(p, pawn, why) {
   if (up) laStrip(pawn, h.weapon);
   if (why === "round" || why === "deploy" || why === "team" || why === "disconnect") return;
   if (h.rounds > 0 && why !== "lost") {
-    if (up && h.cls === "class" && classOf(p.cls).engineer) enStock(p).rockets = Math.min(CONFIG.ENGINEER.ROCKETS, enStock(p).rockets + h.rounds);
+    if (up && h.cls === "class" && classOf(p.cls).engineer) enStock(p).rockets = Math.min(2 * CONFIG.ENGINEER.ROCKETS, enStock(p).rockets + h.rounds);
     else laPut(p, h, up);
   }
   if (up) laReturn(p, pawn, h.stored, why === "seat" ? 0 : 0.05);

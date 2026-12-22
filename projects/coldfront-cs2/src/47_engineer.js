@@ -111,7 +111,7 @@ function enRefill(p, r, secs) {
   const E = CONFIG.ENGINEER, s = enStock(p); if (s.rockets + (p.held && p.held.cls === "class" ? p.held.rounds : 0) >= E.ROCKETS && s.mines >= E.MINES) { s.near = 0; return; }
   if (!crates.some((c) => c.slot === p.slot && dist3(c.pos, r.pos) < E.R) && !laRacks.some((q) => q.kind === "at" && laMayUse(q, p.team) && dist3(q.pos, r.pos) < E.R)) return;
   s.near += secs; if (s.near < E.REFILL) return;
-  s.near = 0; if (!(p.held && p.held.cls === "class")) s.rockets = Math.min(E.ROCKETS, s.rockets + 1); s.mines = Math.min(E.MINES, s.mines + 1);
+  s.near = 0; if (!(p.held && p.held.cls === "class")) s.rockets = Math.max(s.rockets, Math.min(E.ROCKETS, s.rockets + 1)); s.mines = Math.min(E.MINES, s.mines + 1);
   toast(p, "RESUPPLIED", 1.2);
 }
 mod({
