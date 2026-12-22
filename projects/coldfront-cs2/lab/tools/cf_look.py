@@ -19,6 +19,7 @@ def cameras():
         e = (eye[0], eye[1], z(*eye) + up); t = (to[0], to[1], z(*to) + upto); h = math.dist(e[:2], t[:2])
         out.append(dict(name=name, eye=e, ang=(math.degrees(math.atan2(e[2] - t[2], h)), math.degrees(math.atan2(t[1] - e[1], t[0] - e[0])))))
     add('over_sw', (-3000, -3000), (0, 0), 1500); add('over_ne', (3000, 3000), (0, 0), 1500)
+    add('gunship', (2300, -1900), (0, 0), 3200)      # the gunner's place in the circle, wide view
     for f in d['flags']:
         x, y = f['at']; s = 1 if x + y < 0 or f['id'] == 'C' else -1; n = math.hypot(x, y) or 1; u = (-x / n, -y / n) if n > 1 else (.7, .7)
         add(f['id'] + '_high', (x + u[0] * 900 - u[1] * 300, y + u[1] * 900 + u[0] * 300), (x, y), 520); add(f['id'] + '_street', (x + u[0] * 520 + u[1] * 90, y + u[1] * 520 - u[0] * 90), (x, y), 66)

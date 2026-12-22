@@ -562,11 +562,12 @@ class Game:
 
     def fill(self, n, wait=150):
         self.cmd('sv_cheats 1', 'bot_join_after_player 0', 'mp_limitteams 0', 'mp_autoteambalance 0', 'bot_quota_mode normal', 'bot_quota %d' % n, wait=0.5)
-        t, got = time.time(), -1
+        t, got, grew = time.time(), -1, time.time()
         while time.time() - t < wait:
             time.sleep(4)
             new = self.bot_count()
-            if new >= n or (new == got and new > 0 and time.time() - t > 40):
+            if new > got: grew = time.time()
+            if new >= n or (new > 0 and time.time() - t > 40 and time.time() - grew > 25):      # a loaded PC adds them in jerks
                 return new
             got = new
         return max(got, 0)

@@ -20,7 +20,7 @@ def inner(b):
             g.cmd('sv_password cf%d' % os.getpid(), wait=.5); t0 = time.time()
             while time.time() - t0 < 120 and '[cf]' not in '\n'.join(g.c.texts(0)): g.alive(); time.sleep(2)
             if '[cf]' not in '\n'.join(g.c.texts(0)): print('THE SCRIPT DID NOT START'); return 4
-            print('script running after %.0f s; bots: %s' % (time.time() - t0, g.fill(b.bots, 60)), flush=True); t1 = time.time(); cur = len(g.c.texts(0))
+            print('script running after %.0f s; bots: %s' % (time.time() - t0, g.fill(b.bots, 180)), flush=True); g.cmd('mp_warmup_end', wait=.5); t1 = time.time(); cur = len(g.c.texts(0))
             while time.time() - t1 < b.secs and not late():
                 g.alive(); time.sleep(2); new = g.c.since(cur); cur += len(new)
                 for l in new:
