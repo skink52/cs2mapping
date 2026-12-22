@@ -68,7 +68,9 @@ def lobby(C):
         for i, (dx, dy) in enumerate(((-150, 0), (150, 0), (-150, 300), (150, 300))):
             C.ent('light_omni2', (c[0] + dx, c[1] + dy, z + LOBBY_H - 24), (90, 0, 0), key='lobby/%s/light%d' % (s, i), brightness_units='1', brightness_lumens='3000', brightness='2',
                 color='255 226 190', range='1000', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
-        C.lobbies = getattr(C, 'lobbies', []) + [(s, box)]; X.G.nav_seed((c[0] - 60, c[1] - 30, z + 2, c[0] + 60, c[1] + 30, z + 34), X.GROUP, key='nav/lobby_' + s)
+        C.lobbies = getattr(C, 'lobbies', []) + [(s, box)]
+        # no nav in here (NONAV, no seed): nobody can walk to this room, so a bot that hunts the area not seen for longest came to stand above it for ever (server test, 23 Dec)
+        C.brush('func_nav_markup', X.P.box((x0 - 32, y0 - 32, z - 32), (x1 + 32, y1 + 32, z + LOBBY_H + 32)), 'nav', key='nav/no_lobby_' + s, at=(0, 0, 0), navProperty_NavGen='NONAV', flags='1')
         # picture places of the game, turned 0; the room each one needs round it is SCENE_ROOM (docs/reference/cs2-gotchas.md l. 538)
         for cls, at in ((('counterterrorist_team_intro', (x0 + 90, back + 110, z)), ('team_select', (x1 - 130, back + 300, z + 7))) if s == 'w' else
             (('terrorist_team_intro', (x0 + 90, back + 110, z)), ('end_of_match', (x1 - 190, back + 370, z)))): C.ent(cls, at, (0, 0, 0), copy=True); C.scenes.append((cls, at, box))

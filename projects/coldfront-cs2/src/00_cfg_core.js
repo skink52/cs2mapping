@@ -7,7 +7,7 @@ const CONFIG = /** @type {any} */ ({
   TEAMS: { 2: "EAST", 3: "WEST" },
   // read back and set again, because the mode's own config is executed after this script has started: every CHECK_EVERY s for CHECK_FOR s after the map
   // starts and ROUND_FOR s after each round start and join. mp_maxrounds and mp_timelimit are the server's: both 0 end a custom match after one round
-  ROUNDCFG: { CHECK_EVERY: 2, CHECK_FOR: 45, ROUND_FOR: 6, END_WARMUP: 1,
+  ROUNDCFG: { CHECK_EVERY: 2, CHECK_FOR: 45, ROUND_FOR: 6, END_WARMUP: 1, WARMUP_AGAIN: 3, WARMUP_TRIES: 20,
     ENFORCE: { mp_freezetime: 0, mp_team_intro_time: 0, mp_respawn_on_death_t: 1, mp_respawn_on_death_ct: 1, mp_ignore_round_win_conditions: 1, mp_roundtime: 31, mp_death_drop_gun: 0, mp_solid_teammates: 1, mp_free_armor: 0, mp_buytime: 0, mp_halftime: 0, mp_match_can_clinch: 0 },
     BOOL: ["mp_respawn_on_death_t", "mp_respawn_on_death_ct", "mp_ignore_round_win_conditions", "mp_halftime", "mp_match_can_clinch"] },      // read with GetConvarBoolean
   // must equal the number of entities the map has (LAYOUT.pools, plan 12.4)

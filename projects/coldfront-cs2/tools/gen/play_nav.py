@@ -1,14 +1,14 @@
 """play_nav.py: bot navigation: seeds, and NONAV boxes over all ground, roofs and upper floors no bot path needs (called by play.build).
 
 Men walk everywhere; bots walk on the layout's `nav` strips, discs and areas. Every box is a whole entity of its own (form: monsoon mv_entities.nav_markup). The estimate is the one of
-tools/layout_extra.py: walkable cells of 16 u inside the list x 0.23 areas a cell (measured 23 Dec: 8,085 areas on 34,931 cells), stop at 53,000 cells = 12,000 areas (monsoon runs with 22,467). A compile must confirm it. AI-generated (Claude) for skink52."""
+tools/layout_extra.py: walkable cells of 16 u inside the list x 0.18 areas a cell (guess from the first compile: 8,097 areas on 49,553 cells, a sixth of them not reached), stop at 75,000 cells = 13,500 areas (monsoon runs with 22,467). A compile must confirm it. AI-generated (Claude) for skink52."""
 import json, math, os
 import numpy as np
 from scipy import ndimage
 import ctx as X
 import shapes as S
 
-CELL, STOP, PER = 64.0, 53000, 0.23                              # u a cell (32 costs twice the boxes for 2 % fewer cells), walkable 16 u cells at most, areas a cell
+CELL, STOP, PER = 64.0, 75000, 0.18                              # u a cell (32 costs twice the boxes for 2 % fewer cells), walkable 16 u cells at most, areas a cell
 
 
 WIDEN = 0.0                                                      # u added to each side of the strips (tools/nav_flood.py)
@@ -101,5 +101,5 @@ def build(C):
         C.nav_up.append((b['id'], q, z)); box(q, z, 1500, 'nav/up/' + b['id'])
     for r in C.d['rooms']: q = S.bounds(C.core.poly_of(r)); C.nav_up.append((r['id'], q, r['floor'] - 8)); box(q, r['floor'] - 8, 1500, 'nav/up/' + r['id'])
     C.nav_est = e = estimate(C)
-    C.note('nav: %d seeds, %d NONAV boxes on the ground, %d over roofs and first floors; about %d walkable cells of 16 u left = %d areas (stop 12,000), %.0f %% in one piece' % (
+    C.note('nav: %d seeds, %d NONAV boxes on the ground, %d over roofs and first floors; about %d walkable cells of 16 u left = %d areas (stop 13,500), %.0f %% in one piece' % (
         n, len(C.nav_rects), len(C.nav_up), e['cells'], e['areas'], 100 * e['share']))

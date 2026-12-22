@@ -173,10 +173,15 @@ function enforceCvars() {
     if (!cvarSaid.has(k + v)) { cvarSaid.add(k + v); log("server had " + k + " " + v + ", set to " + E[k]); }
   }
 }
+let warmupTries = 0;
 function cvarWatch(secs, first) { cvarUntil = Math.max(cvarUntil, TNOW + secs); cvarAt = TNOW + (first || CONFIG.ROUNDCFG.CHECK_EVERY); warmupAt = TNOW + CONFIG.ROUNDCFG.END_WARMUP; }
 function tickRoundCfg() {
   if (cvarUntil && TNOW >= cvarAt) { cvarAt = TNOW + CONFIG.ROUNDCFG.CHECK_EVERY; if (TNOW > cvarUntil) cvarUntil = 0; step("cvars", enforceCvars); }
-  if (warmupAt && TNOW >= warmupAt) { warmupAt = 0; try { if (GameRules.IsWarmupPeriod()) { log("warmup ended"); GameRules.EndWarmup(); } } catch (e) { logErr("warmup", e); } }
+  // a dedicated server with bots only stayed in its warm-up after one EndWarmup (first server test, 23 Dec): asked again until it is over
+  if (warmupAt && TNOW >= warmupAt) {
+    warmupAt = 0;
+    try { if (GameRules.IsWarmupPeriod()) { if (warmupTries++ < CONFIG.ROUNDCFG.WARMUP_TRIES) { if (warmupTries < 3) log("warmup ended, try " + warmupTries); GameRules.EndWarmup(); warmupAt = TNOW + CONFIG.ROUNDCFG.WARMUP_AGAIN; } } else warmupTries = 0; } catch (e) { logErr("warmup", e); }
+  }
 }
 function wake() { Instance.SetThink(think); Instance.SetNextThink(now()); }
 on("OnActivate", () => {
@@ -199,7 +204,7 @@ on("OnPlayerReset", ({ player }) => {
   const pawn = live(player), s = pawn ? slotOfPawn(pawn) : -1; if (s < 0) return;
   if (botTaken.has(s)) return;
   const r = rosterRow(s), p = P(s); if (!p.name) rosterRead(s);
-  dropAll(p, pawn, "deploy"); r.pawn = pawn; p.spawnAt = TNOW; p.skinAt = TNOW + CONFIG.SKINS.DELAY; p.skinDone = false; p.skinPend = ""; p.skinAsk = ""; p.deployDue = false; p.stowed = null;
+  dropAll(p, pawn, "deploy"); r.pawn = pawn; p.spawnAt = TNOW; p.skinAt = TNOW + CONFIG.SKINS.DELAY; p.skinDone = false; p.skinBase = ""; p.skinPend = ""; p.skinAsk = ""; p.deployDue = false; p.stowed = null;
   if (p.hidden) setHidden(p, pawn, false);
   const was = p.deployed; p.deployed = false; rosterState(r); if (r.alive && r.posAt < 0) rosterPos(r);      // else his place is read within two ticks, as always
   if (onSide(p) && (p.team === r.team)) lobbyIn(p, was || p.diedAt > 0); p.diedAt = 0;

@@ -74,7 +74,7 @@ function stkDamage(vp, as, dmg) {
 }
 // counts = false for a kill far from the own base zone it was made in: no reward, no event
 function stkKill(vp, a, counts, src) {
-  if (a && counts) { if (!GS_GUNS.includes(src)) stkAdd(a, STK.KILL); srvEvent(a, vp.bot ? "killbot" : "kill"); }
+  if (a && counts) { if (!GS_GUNS.includes(src)) stkAdd(a, STK.KILL); srvEvent(a, vp.bot ? "killbot" : GS_GUNS.includes(src) ? "gunkill" : "kill"); }
   if (counts) for (const [s, e] of vp.dmgBy) {
     if ((a && s === a.slot) || TNOW - e.at > STK.ASSIST_TIME || e.d < STK.ASSIST_DMG) continue;
     const q = players.get(s); if (q && onSide(q) && q.team !== vp.team) { bump("assists"); srvEvent(q, "assist"); }

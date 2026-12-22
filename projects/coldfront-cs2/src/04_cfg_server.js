@@ -10,5 +10,5 @@ CONFIG.SERVER = {
   PACK_MAX: 24,                 // announced models at most (as monsoon): each one is memory on every client
   WEAR_WAIT: 5, WEAR_TRIES: 3, WEAR_SLOW: 60,
   WIN_SECS: 120,                // roundwon only for a man this long on the winning side
-  EVENTS: ["kill", "killbot", "assist", "capture", "defend", "aircraft", "airassist", "tank", "tankassist", "repair", "resupply", "roundwon"],
+  EVENTS: ["kill", "gunkill", "killbot", "assist", "capture", "defend", "aircraft", "airassist", "tank", "tankassist", "repair", "resupply", "roundwon"],
 };

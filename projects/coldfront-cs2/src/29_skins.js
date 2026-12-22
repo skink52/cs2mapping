@@ -23,7 +23,7 @@ function skinTake(f) {
   const S = CONFIG.SERVER, [, id, kind, side, keys, path] = f, own = f[6] === "map", model = "models/" + path + ".vmdl";
   const K = keys === "all" ? SKIN_KEYS.slice() : String(keys || "").split("-").filter((k) => SKIN_KEYS.includes(k)), had = skinItems.get(id);
   const ok = kind === "skin" && f.length <= (own ? 7 : 6) && /^[a-z][a-z0-9]{1,15}$/.test(id || "") && (side === "t" || side === "ct") && K.length > 0 && /^player\/[A-Za-z0-9_/-]+$/.test(path || "") &&
-    (own ? cachedModels.has(model) : (had && had.pack) || [...skinItems.values()].filter((x) => x.pack).length < S.PACK_MAX);
+    (own ? mapModels.has(model) : (had && had.pack) || [...skinItems.values()].filter((x) => x.pack).length < S.PACK_MAX);
   if (!ok) { skinItems.delete(id); bump("skinNotTaken"); return false; }
   skinItems.set(id, { side: side === "t" ? T : CT, keys: K, model, pack: !own }); skinRefused.delete(id);
   if (S.PACK && !own) cachedModels.add(model);      // the plugin only announces what it loaded this map (contract)

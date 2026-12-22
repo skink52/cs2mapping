@@ -18,7 +18,7 @@ function P(slot) {
     streak: 0, stk: stkRec(), dmgBy: new Map(), rsPaid: 0, rsSeen: new Map(),
     rk: 0, rdeaths: 0, caps: 0, defs: 0, teamAt: -99, here: "", hereT: 0, afkTry: 0, afkN: 0, crateNext: -99, refillMain: false,
     afkAt: 0, afkPos: null, afkYaw: 999, afk: false, aidAt: -99, aidLook: 0,
-    skinKey: "", skinModel: "", skinDone: false, skinPend: "", skinAt: 0, skinAsk: "", skinAskAt: -99, wear: {}, wearGot: false, wearAskAt: -99, wearAsks: 0,
+    skinKey: "", skinBase: "", skinModel: "", skinDone: false, skinPend: "", skinAt: 0, skinAsk: "", skinAskAt: -99, wear: {}, wearGot: false, wearAskAt: -99, wearAsks: 0,
     aiRole: "", aiMod: null, aiAt: 0, leashPos: null, leashMoved: 0, fightAt: -99, bipodSince: 0, bipod: false, tkBar: 0, tkLost: 0,
     goal: "", lobbyAt: 0, readyAt: 0, deployDue: false, diedAt: 0, cam: null, camMode: "",
   };
@@ -153,12 +153,12 @@ function setHidden(p, pawn, on) {
 }
 
 // ------------------------------------------------------------------ uniforms: only models the map has loaded, never on a dead or just spawned pawn
-const cachedModels = new Set(); let modelsRead = false;
+const cachedModels = new Set(), mapModels = new Set(); let modelsRead = false;      // mapModels: what this build of the map loads itself; cachedModels: also what the server's plugin has loaded
 function loadModels() {                          // once a map: the cache props are the same in every round
   if (modelsRead) return; modelsRead = true; cachedModels.clear();
   for (let i = 1; i <= CONFIG.SKINS.CACHE; i++) { const e = /** @type {any} */ (ent("cf_cache_" + i)); if (!e) break; try { const m = e.GetModelName(); if (m) cachedModels.add(m); } catch (err) {} }
   const add = (v) => { if (typeof v === "string") { if (/\.vmdl$/.test(v)) cachedModels.add(v); } else if (v && typeof v === "object") Object.values(v).forEach(add); };
-  add(LAYOUT.precache); add(LAYOUT.skins);
+  add(LAYOUT.precache); add(LAYOUT.skins); mapModels.clear(); for (const m of cachedModels) mapModels.add(m);
 }
 const inHull = (p) => !!(p.seat && p.seat.v);
 // inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the crew uniform
@@ -184,9 +184,11 @@ function tickSkin(p, pawn) {
   if (!CONFIG.SKINS.ON || !onSide(p) || TNOW < p.skinAt) return;
   const key = p.team + ":" + skinKey(p); if (p.skinDone && p.skinKey === key) return;
   if (!skinSafe(p, pawn)) return;
-  const m = skinFor(p, skinKey(p)); p.skinDone = true; p.skinKey = key;
+  let cur = ""; try { cur = pawn.GetModelName(); } catch (e) { return; }
+  if (!p.skinBase) p.skinBase = cur;               // what the game gave him: the way back when the build has no uniform for his class
+  const m = skinFor(p, skinKey(p)) || p.skinBase; p.skinDone = true; p.skinKey = key;
   if (!m) return;
-  try { if (pawn.GetModelName() === m) { p.skinModel = m; p.skinPend = ""; return; } } catch (e) { return; }
+  if (cur === m) { p.skinModel = m; p.skinPend = ""; return; }
   if (setModelSafe(p, pawn, m)) p.skinModel = m; else p.skinDone = false;
 }
 

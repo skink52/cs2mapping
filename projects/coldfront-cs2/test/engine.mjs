@@ -181,7 +181,7 @@ export async function makeSim(o = {}) {
   }
   const defs = entities(); sim.entityCount = defs.length;
   sim.makeWorld = () => {
-    for (const e of sim.world.values()) e.valid = false; sim.world.clear(); sim.solids = []; sim.running.clear(); sim.hud.clear(); sim.models = new Set(o.cache || []);
+    for (const e of sim.world.values()) e.valid = false; sim.world.clear(); sim.solids = []; sim.running.clear(); sim.hud.clear(); sim.models = new Set((o.cache || []).concat("agents/t.vmdl", "agents/ct.vmdl"));
     for (const d of defs) { const e = new (d.c === "custom_hud_layout" ? Hud : Ent)(d.n, d.c, { x: d.pos[0], y: d.pos[1], z: d.pos[2] }, { yaw: d.yaw }); e.model = d.model || ""; if (d.solid) { e.solid = d.solid; sim.solids.push(e); } sim.world.set(d.n, e); }
   };
   sim.makeWorld();

@@ -136,7 +136,7 @@ def throws(C):
 # ---------------------------------------------------------------- bots
 def nav(C):
     e = play_nav.estimate(C)
-    yield 'nav: walkable cells for bots (stop 53,000 = 12,000 areas)', \
+    yield 'nav: walkable cells for bots (stop 75,000 = 13,500 areas)', \
         False if e['cells'] > play_nav.STOP else None if e['cells'] > .95 * play_nav.STOP else True, \
         '%d = about %d areas' % (e['cells'], e['areas']), ''
     yield 'nav: flags and bases in one piece', not e['cut_off'] and e['share'] > .97, '%.1f %%' % (100 * e['share']), short(e['cut_off'])

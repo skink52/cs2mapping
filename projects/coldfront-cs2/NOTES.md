@@ -2,13 +2,17 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (23 Dec 2026, 07:00)
-State: **design, script and generator stand; the map is generated and staged, but not compiled and not seen in CS2.** Only the tank yard `mg_tanklab` has run in CS2.
-skink52 allows CS2 on screen until 15:00 on 23 Dec; then off screen if the PC has room, or ask. Every compile, deploy and CS2 start needs a slot from the management session.
+## Resume here (23 Dec 2026, 08:45)
+State: **the first grey build (no baked light) compiled at the first try, loads in CS2 in about 30 s and its script runs without errors.** Pictures: `D:/work/warfare3/look/20261223_075844/shots`.
+skink52 allows CS2 on screen until 15:00 on 23 Dec; then off screen if the PC has room, or ask. Every compile, deploy and CS2 start needs a slot from the management session (the one of 23 Dec was given back at 08:08).
 Plan with times: DESIGN section 15. Cut 24 Dec 12:00 UTC, last compile starts 25 Dec 15:00 UTC, end 26 Dec 03:00 UTC.
 
-**Next, in the slot** (asked 06:40): (a) 2 min: `python lab/tools/try_tank.py --go --check 60`, then tell the management session that the one-click tank start stands; (b) `python tools/make_addon.py --gen D:/work/warfare3/gen/v5/out --apply`;
-(c) `python tools/compile_addon.py --go`; (d) `python lab/tools/cf_look.py --launch --onscreen`; (e) `K4_ADDON=mg_coldfront`, script cost on a dedicated server (perf lines). All in `docs/BUILD.md`.
+**Results of the first slot:** compile 446 s (nav 8,097 areas), vpk 20 MB. Script on a dedicated server with 47 bots: 0.49 ms a tick on average, worst tick 13 / 5 / 2 ms in the three minutes. That is the idle cost only: nobody moved.
+**Bots stood still.** Two things found, neither confirmed in CS2 yet: (1) the server stayed in its warm-up after our one `EndWarmup` call: the script now repeats it; (2) the whole way from the East base to flags D and E was missing from the
+navigation, because NONAV boxes and solids left no gap: `tools/nav_flood.py --fix` opened 993 cells (`data/nav_open.json`), new map files in `D:/work/warfare3/gen/v6/out`.
+
+**Next slot:** (a) `python tools/make_addon.py --gen D:/work/warfare3/gen/v6/out --script-only --debug --apply`, `compile_addon.py --go --only script` if there is one, `python lab/tools/cf_server.py --go --bots 64 --secs 100`: the `[cf] dbg` lines say why bots stand;
+(b) `make_addon.py --gen .../v6/out --apply`, `compile_addon.py --go --preset full` (baked light), `python ../../tools/navcheck.py`, `python D:/work/warfare3/t/navcover.py` (share of the planned ground with nav); (c) `cf_look.py --launch --onscreen --fps`; (d) `cf_server.py` with driving tanks (test build).
 
 1. **Layout** (`data/layout_blockout.json`, `docs/LAYOUT_CHANGE_1.md`): 58 of 58 hard checks. Eight simulated 64-player rounds: 4 to East, 4 to West, sides swapped halfway (old layout: 10 of 11 to East). No critic has looked at it yet.
 2. **Generator** (`tools/gen/`, `PLAN.md`): 285 s; two harmless red lines (one wall, one cover piece without a place; six terrain slivers under others). `mapsanity` clean. Output `D:/work/warfare3/gen/v5/out`.
