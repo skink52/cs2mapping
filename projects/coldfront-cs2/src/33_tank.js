@@ -5,7 +5,7 @@
 const tkAll = [];
 /** @type {any} */ let tkSpec = null;
 /** @type {any[]} */ const tkMemo = [];                   // by slot: what the push remembers of a man
-let tkNearMen = /** @type {any[]} */ ([]), tkActs = { acts: /** @type {any[]} */ ([]), now: 0, halts: 0, both: 0 };
+let tkNearMen = /** @type {any[]} */ ([]), tkActs = { acts: /** @type {any[]} */ ([]), now: 0, halts: 0, both: 0, all: /** @type {any} */ (null), vel: (slot) => tkVel(slot) };
 const tkHeard = new Map();                                // slot -> warning level of the nearest enemy tank
 const TK_NONE = { fwd: 0, turn: 0, slow: false, stop: true, k: 1 };
 const tkMan = (v, i) => (v.seats[i].slot >= 0 ? players.get(v.seats[i].slot) : undefined);
@@ -26,7 +26,7 @@ vehKind({
     v.data = { n: tkAll.length, S: TC.make(tkSpec, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), V: null, ang: {}, still: 9, gunStill: 9, offT: 0, camZ: 0, sent: [0, 0, 0, 0], track: [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }],
       env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
       open: false, openAt: 0, press: 0, emptyAt: 0, tried: { f: 0, b: 0, t: 0, hit: 0, x: 0, y: 0, yaw: 0 }, use0: 0, use1: 0, freedAt: -99, fresh: null, padAt: 0, hogT: 0, idleT: 0, dust: false, hum: false, ai: null };
-    v.home0 = park; v.box0 = null;
+    v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.near = []; v.home0 = park; v.box0 = null;
     if (!taApply.bind(v)) return null;
     taApply.park(v, false); tkAll.push(v);
     return v;
@@ -215,49 +215,72 @@ function tkFreeSpot(v) {
 
 // ------------------------------------------------------------------ hulls against men
 // the men who may be touched: looked up at 16 Hz, their place read every tick only when they are close to the plates
+// v.near = those of them who can have a part in this hull's push, in the same order (TC.push says how far that is). His speed is read when a hull touches him (TC.man)
+const TK_FAR = 460, TK_R = 300, TK_X = new Float64Array(16), TK_Y = new Float64Array(16), TK_L = new Float64Array(16), TK_W = new Float64Array(16);
+const tkVel = (slot) => { const r = rosterAt[slot]; let w; try { w = r && r.pawn && r.pawn.GetAbsVelocity(); } catch (e) {} return finiteV(w) ? w : r ? r.vel : v3(0, 0, 0); };
+/** @type {any[]} */ const tkMen = [], tkUp = [];
 function tkMenList() {
-  if ((TICK & 3) === 1) { tkNearMen = []; for (const r of roster) { if (!r.alive || !r.pawn || r.team < T || !r.p.deployed || r.p.seat) continue; for (const v of tkAll) if (vehAlive(v) && Math.abs(r.pos.x - v.pose.pos.x) < 420 && Math.abs(r.pos.y - v.pose.pos.y) < 420 && Math.abs(r.pos.z - v.pose.pos.z) < 260) { tkNearMen.push(r); break; } } }
-  /** @type {any[]} */ const out = [];
-  for (const r of tkNearMen) {
-    if (!r.alive || !r.pawn || r.p.seat || !r.p.deployed) continue; let close = false;
-    for (const v of tkAll) { if (!vehAlive(v)) continue; const S = v.data.S, dx = r.pos.x - S.x, dy = r.pos.y - S.y, m = 34 + (Math.abs(S.v) + 260) * 0.05; if (Math.abs(dx * S.c + dy * S.s) < tkSpec.HL + m && Math.abs(dy * S.c - dx * S.s) < tkSpec.HW + m) { close = true; break; } }
-    if (!close) continue; let o, w; try { o = r.pawn.GetAbsOrigin(); w = r.pawn.GetAbsVelocity(); } catch (e) { continue; } if (!finiteV(o)) continue; if (!finiteV(w)) w = r.vel;
-    const team = safeCovered(r.p) ? 0 : r.team;      // under deploy cover: pushed like a friend
-    out.push(TC.man(tkMemo[r.slot] || (tkMemo[r.slot] = {}), r.slot, o.x, o.y, o.z, w.x, w.y, w.z, team, TNOW));
+  const V = tkUp, out = tkMen; V.length = 0; out.length = 0; for (let i = 0; i < tkAll.length; i++) { const v = tkAll[i]; if (vehAlive(v)) { V.push(v); v.near.length = 0; } } const nv = V.length;
+  if ((TICK & 3) === 1) {
+    tkNearMen.length = 0; for (let k = 0; k < nv; k++) { const c = V[k].pose.pos; TK_X[k] = c.x; TK_Y[k] = c.y; }
+    for (let i = 0, n = roster.length; i < n; i++) {
+      const r = roster[i], q = r.pos, x = q.x, y = q.y;
+      for (let k = 0; k < nv; k++) {
+        const dx = x - TK_X[k]; if (dx >= 420 || dx <= -420) continue; const dy = y - TK_Y[k]; if (dy >= 420 || dy <= -420 || Math.abs(q.z - V[k].pose.pos.z) >= 260) continue;
+        if (r.alive && r.pawn && r.team >= T && r.p.deployed && !r.p.seat) tkNearMen.push(r); break;
+      }
+    }
+  }
+  if (!tkNearMen.length) return out;
+  for (let k = 0; k < nv; k++) { const S = V[k].data.S, m = 34 + (Math.abs(S.v) + 260) * 0.05; TK_X[k] = S.x; TK_Y[k] = S.y; TK_L[k] = tkSpec.HL + m; TK_W[k] = tkSpec.HW + m; }
+  for (let i = 0; i < tkNearMen.length; i++) {
+    const r = tkNearMen[i]; if (!r.alive || !r.pawn || r.p.seat || !r.p.deployed) continue; const x = r.pos.x, y = r.pos.y; let close = false, bits = 0;
+    for (let k = 0; k < nv; k++) {
+      const dx = x - TK_X[k]; if (dx > TK_FAR || dx < -TK_FAR) continue; const dy = y - TK_Y[k]; if (dy > TK_FAR || dy < -TK_FAR) continue; bits |= 1 << k; if (close || dx > TK_R || dx < -TK_R || dy > TK_R || dy < -TK_R) continue;
+      const S = V[k].data.S, c = S.c, s = S.s; if (Math.abs(dx * c + dy * s) < TK_L[k] && Math.abs(dy * c - dx * s) < TK_W[k]) close = true;
+    }
+    if (!close) continue; let o = r.pos; if (r.posAt !== TNOW) { try { o = r.pawn.GetAbsOrigin(); } catch (e) { continue; } if (!finiteV(o)) continue; }      // the roster has read half of them in this tick
+    const slot = r.slot, m = TC.man(tkMemo[slot] || (tkMemo[slot] = {}), slot, o.x, o.y, o.z, NaN, NaN, NaN, safeCovered(r.p) ? 0 : r.team, TNOW);      // under deploy cover: pushed like a friend
+    m.friend = m.team === 0; out.push(m); for (let k = 0; k < nv; k++) if (bits & (1 << k)) V[k].near.push(m);
   }
   return out;
 }
 // may this man stand here? Open tank ground needs no trace; elsewhere a box of his size is tried (TracePlayer would stop at the others in the crowd). Other hulls and wrecks are asked by the solver's own box
-const MAN_LO = v3(-16, -16, 0), MAN_HI = v3(16, 16, 72);
+const MAN_LO = v3(-16, -16, 0), MAN_HI = v3(16, 16, 72), ROOM_LO = v3(-28, -28, -4), ROOM_HI = v3(28, 28, 76);
+/** @type {any[]} */ const tkRoom = [];                   // by slot: where a box 12 u wider than a man was free last, for the men on the decks
 let tkPushing = null;
 function tkFree(x, y, z, slot) {
-  for (const q of tkAll) if (q !== tkPushing && (vehAlive(q) || q.state === "wreck") && Math.abs(q.pose.pos.x - x) < 200 && Math.abs(q.pose.pos.y - y) < 200 && TC.inHull(q.data.S, x, y, z, 0)) return false;
+  for (let i = 0; i < tkAll.length; i++) { const q = tkAll[i]; if (q === tkPushing) continue; const c = q.pose.pos, dx = c.x - x; if (dx < 200 && dx > -200 && Math.abs(c.y - y) < 200 && (vehAlive(q) || q.state === "wreck") && TC.inHull(q.data.S, x, y, z, 0)) return false; }
   if (grClear(x, y) > 30 && Math.abs(z - grHeight(x, y)) < 14) return true;
-  const r = rosterAt[slot]; if (!r || !r.pawn) return false;
-  const a = v3(x, y, z + 2), b = v3(x, y, z + 3), tr = trace("guard", { start: a, end: b, mins: MAN_LO, maxs: MAN_HI, ignoreEntity: ignoreFor(a, b), ignorePlayers: true }, "box"); return !!tr && !tr.startedInSolid && !tr.didHit;
+  const r = rosterAt[slot]; if (!r || !r.pawn) return false; const deck = grClear(x, y) > 44, k = tkRoom[slot];
+  if (deck && k && TICK - k.t < 16 && TICK >= k.t && Math.abs(x - k.x) <= 12 && Math.abs(y - k.y) <= 12 && Math.abs(z - k.z) <= 4) return true;      // inside the room found free a moment ago
+  const a = v3(x, y, z + 2), b = v3(x, y, z + 3);
+  if (deck && !(k && k.x > 1e8 && TICK - k.t < 8 && TICK >= k.t)) { const big = trace("guard", { start: a, end: b, mins: ROOM_LO, maxs: ROOM_HI, ignoreEntity: ignoreFor(a, b), ignorePlayers: true }, "box"); if (big && !big.startedInSolid && !big.didHit) { tkRoom[slot] = { x, y, z, t: TICK }; return true; } tkRoom[slot] = { x: 1e9, y, z, t: TICK }; }
+  const tr = trace("guard", { start: a, end: b, mins: MAN_LO, maxs: MAN_HI, ignoreEntity: ignoreFor(a, b), ignorePlayers: true }, "box"); return !!tr && !tr.startedInSolid && !tr.didHit;
 }
+/** @type {any[]} */ const tkHulls = [];
 function tkPush() {
   const O = tkActs; O.acts.length = 0; O.now = TNOW; O.halts = 0; O.both = 0; const men = tkMenList(); if (!men.length) return;
-  /** @type {any[]} */ const S = [];
-  for (const v of tkAll) {
-    if (!vehAlive(v)) continue; tkPushing = v; const team = v.team, n = O.acts.length;
-    for (const m of men) if (m.team === 0 || m.friend) { m.friend = m.team === 0 || m.friend; m.team = team; }
-    TC.push(v.data.S.old, v.data.S, men, team, tkFree, O); for (let i = n; i < O.acts.length; i++) O.acts[i].v = v; S.push(v.data.S);
+  const S = tkHulls; S.length = 0; O.all = men;
+  for (let k = 0; k < tkUp.length; k++) {
+    const v = tkUp[k], L = v.near; S.push(v.data.S); if (!L.length) continue; tkPushing = v; const n = O.acts.length;
+    TC.push(v.data.S.old, v.data.S, L, v.team, tkFree, O); for (let i = n; i < O.acts.length; i++) O.acts[i].v = v;
   }
-  tkPushing = null; TC.settle(S, men, O); for (const m of men) m.friend = false;
+  tkPushing = null; TC.settle(S, men, O);
   if (O.halts) bump("tankHalts", O.halts); if (O.both) bump("tankBoth", O.both);
 }
+const TK_COUNT = { move: "tankPush_move", glide: "tankPush_glide", deck: "tankPush_deck" };
 function tkMoveMen() {
-  for (const a of tkActs.acts) {
-    const r = rosterAt[a.slot]; if (!r || !r.pawn || !r.alive) continue;
+  const L = tkActs.acts; for (let i = 0; i < L.length; i++) {
+    const a = L[i], r = rosterAt[a.slot]; if (!r || !r.pawn || !r.alive) continue;
     if (a.kind === "hurt" || a.kind === "kill") {
       const p = tkMan(a.v, 0), by = p ? creditOf(p.slot, p.team) : undefined; bump(a.kind === "kill" ? "runOver" : "runHurt");
       if (a.kind === "kill") scriptKill(r.pawn, by, "run"); else hurt(r.pawn, a.dmg, by, CSDamageTypes.VEHICLE, "run"); continue;
     }
-    const vel = v3(a.vx, a.vy, a.vz); bump("tankPush_" + a.kind);
-    const to = v3(a.x, a.y, a.z), o = a.kind === "glide" ? { velocity: vel } : { position: to, velocity: vel };      // as measured in the lab: Move, a Teleport only for a step of 8 u or more
-    try { if (a.kind !== "glide" && dist3(to, r.pos) >= 8) r.pawn.Teleport(o); else r.pawn.Move(o); } catch (e) { continue; }
-    if (a.kind !== "glide") { r.pos = v3(a.x, a.y, a.z); r.vel = vel; r.posAt = TNOW; }
+    const vel = v3(a.vx, a.vy, a.vz); bump(TK_COUNT[a.kind]); if (a.kind === "glide") { try { r.pawn.Move({ velocity: vel }); } catch (e) {} continue; }
+    const to = v3(a.x, a.y, a.z), o = { position: to, velocity: vel };      // as measured in the lab: Move, a Teleport only for a step of 8 u or more
+    try { if (dist3(to, r.pos) >= 8) r.pawn.Teleport(o); else r.pawn.Move(o); } catch (e) { continue; }
+    r.pos = to; r.vel = vel; r.posAt = TNOW;
   }
   tkActs.acts.length = 0;
 }
@@ -265,36 +288,42 @@ function tkMoveMen() {
 // ------------------------------------------------------------------ one tick
 function tkPose(v, dt) {
   const D = v.data, S = taApply.read(v), o = D.S.old; if (!D.S.moved && D.still > 1) { if (v.vel.x || v.vel.y || v.vel.z) v.vel = v3(0, 0, 0); return; }
-  v.pose = { pos: v3(S.x, S.y, S.z), ang: { pitch: S.pitch, yaw: S.yaw, roll: S.roll }, B: S.B }; v.vel = v3((D.S.x - o.x) / dt, (D.S.y - o.y) / dt, (D.S.z - o.z) / dt); v.w = D.S.w; prMove("tank" + v.id, v.pose.pos);
+  v.pose = { pos: v3(S.x, S.y, S.z), ang: { pitch: S.pitch, yaw: S.yaw, roll: S.roll }, B: S.B }; v.vel = v3((D.S.x - o.x) / dt, (D.S.y - o.y) / dt, (D.S.z - o.z) / dt); v.w = D.S.w; prMove(D.pr, v.pose.pos);
+}
+// a tank with nobody in it that stands settled on ground it knows sleeps: it is not solved, posed, aimed or sent. The men who touch it are still pushed out.
+// Awake in the same tick when somebody takes a seat, a hull or the push moves it, it is set anew, or a wreck comes or goes (envAt = -1)
+function tkNap(v) {
+  const D = v.data, S = D.S; if (!S.settled || S.moved || S.v || S.w || D.envAt < 0 || v.seats[0].slot >= 0 || v.seats[1].slot >= 0) return (D.nap = false);
+  if (D.nap) return true; const u = v.vel;
+  return (D.nap = D.V === S && S.wallT <= 0 && !S.gun && !D.press && !D.dust && !u.x && !u.y && !u.z && D.still > TA_QUIET && D.still > 1.1 && D.gunStill > TA_QUIET && Math.abs(D.camZ - S.z) <= 0.05);
 }
 function tkDrive(dt) {
   if (!tkAll.length) return;
   if ((TICK & 15) === 9 && tkBusy()) tkRule();
   let n = 0;
-  for (const v of tkAll) {
-    if (!vehAlive(v)) continue; n++; const D = v.data, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined, i = tkKeys(v, p, r && r.alive ? r.pawn : undefined, dt);
+  for (let k = 0; k < tkAll.length; k++) {
+    const v = tkAll[k]; if (!vehAlive(v)) continue; n++; if (tkNap(v)) continue; const D = v.data, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined, i = tkKeys(v, p, r && r.alive ? r.pawn : undefined, dt);
     taApply.drive(v, i, dt, tkEnv(v)); D.fwd = i.fwd; tkGuard(v); if (p) tkStuck(v, i, dt);
     if (D.S.impact > 60) { sndAt("tankbump", v.pose.pos); bump("tankBumps"); }
     if (D.S.hitBox && i.fwd && D.S.wallT > 0) { D.press += dt; if (D.press >= CONFIG.TANK.RULE.WRECK_PRESS) { D.press = 0; const w = tkAll.find((q) => q.box0 && q.box0.id === D.S.hitBox); if (w) { fxBoom(w.pose.pos); sndAt("wreckbreak", w.pose.pos); tkWreckGone(w); } } } else D.press = Math.max(0, D.press - dt * 0.5);
   }
   if (!n) return;
   for (let a = 0; a < tkAll.length; a++) for (let b = a + 1; b < tkAll.length; b++) {
-    const A = tkAll[a], B = tkAll[b]; if (!vehAlive(A) || !vehAlive(B) || Math.abs(A.data.S.x - B.data.S.x) > 340 || Math.abs(A.data.S.y - B.data.S.y) > 340) continue;
+    const A = tkAll[a], B = tkAll[b]; if ((A.data.nap && B.data.nap) || !vehAlive(A) || !vehAlive(B) || Math.abs(A.data.S.x - B.data.S.x) > 340 || Math.abs(A.data.S.y - B.data.S.y) > 340) continue;
     const k = CONFIG.TANK.PAIR.PARKED, rel = TC.pair(A.data.S, B.data.S, A.data.env, vehCrew(A) ? 1 : k, vehCrew(B) ? 1 : k); if (rel > 80) sndAt("tankbump", A.pose.pos);
   }
   tkPush();
-  for (const v of tkAll) if (vehAlive(v)) { tkPose(v, dt); tkAim(v, dt); v.boxAt = -1; }
+  for (let k = 0; k < tkAll.length; k++) { const v = tkAll[k]; if (!vehAlive(v) || (v.data.nap && tkNap(v))) continue; tkPose(v, dt); tkAim(v, dt); v.boxAt = -1; }
 }
 function tkApply(dt) {
-  for (const v of tkAll) {
-    if (!vehAlive(v)) continue; const D = v.data; taApply.apply(v, dt); if (vehCrew(v)) { vehBody(v); if (v.seats[0].slot >= 0) tkZoom(v, dt); }
+  for (let k = 0; k < tkAll.length; k++) {
+    const v = tkAll[k], D = v.data; if (!vehAlive(v) || D.nap) continue; taApply.apply(v, dt); if (vehCrew(v)) { vehBody(v); if (v.seats[0].slot >= 0) tkZoom(v, dt); }
     const F = CONFIG.TANK.FX.DUST, sp = Math.abs(D.S.v); if (D.dust ? sp < F * 0.7 : sp > F) tkDust(v, !D.dust);
   }
   tkMoveMen();
 }
 
 // ------------------------------------------------------------------ camera and aim
-function tkCam(v, e) { const c = v.seats[0].cam, B = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }), S = v.data.V; return local(v3(S.x, S.y, v.data.camZ + c.pivot.z), B, [-c.back, 0, c.lift]); }
 // farther back on open ground, nearer in the streets; eased, and only after a second on the new ground
 function tkZoom(v, dt) {
   const D = v.data, C = CONFIG.TANK.CAM, c = v.seats[0].cam, p = tkMan(v, 0); if (!p || p.bot || !p.cam || p.camMode !== "chase") return; const s = grSurf(D.S.x, D.S.y), open = s === 0 || s === 2;
@@ -308,7 +337,8 @@ function tkAim(v, dt) {
   const D = v.data, S = D.S, V = D.V, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined; let aim = null;
   if (p && r && r.pawn && tkBusy()) {
     if (p.bot) aim = D.ai && D.ai.aim; else {
-      const e = eyeOf(r.pawn), dir = dirOf(e), cam = tkCam(v, e), from = vadd(cam, dir, v.seats[0].cam.back); D.eye = e; D.cam = cam; afkLook(p, e);
+      const e = eyeOf(r.pawn), c = v.seats[0].cam; if (!D.eB || e.pitch !== D.eP || e.yaw !== D.eY) { D.eP = e.pitch; D.eY = e.yaw; D.eB = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }); }
+      const B = D.eB, dir = B.f, u = B.u, back = c.back, lift = c.lift, cam = v3(V.x - dir.x * back + u.x * lift, V.y - dir.y * back + u.y * lift, D.camZ + c.pivot.z - dir.z * back + u.z * lift), from = vadd(cam, dir, back); D.eye = e; D.cam = cam; afkLook(p, e);
       if (D.aimAt < 0 || ((TICK + D.n) & 1) === 0) { D.aimAt = TICK; const end = vadd(from, dir, 7000), tr = trace("gun", { start: from, end, ignoreEntity: ignoreFor(from, end, v.ent.hull), ignorePlayers: true }); let d = tr && tr.didHit ? tr.fraction * 7000 : 7000; const h = vehHit(from, vadd(from, dir, d), { team: 0, skip: v, r: 0 }); if (h) d *= h.t; D.aimD = d; }
       aim = vadd(from, dir, D.aimD);
     }
@@ -338,7 +368,7 @@ function tkFire(v, p) {
 function tkMg(v, dt) {
   const D = v.data, G = CONFIG.TANK.MG, g = D.mg, p = tkMan(v, 1), r = p ? rosterAt[p.slot] : undefined; if (!p || !r || !r.alive || !r.pawn) { if (g.st.heat > 0) gunTick(g.st, G, false, dt); return; }
   let firing = false, out = false;
-  if (p.bot) { const o = aiGunner(g.ai, vadd(TC.mgPose(D.V, 0, 0).pos, v3(0, 0, 1), 12), D.S.yaw + D.S.tyaw, 180, G.UP, G.DOWN, p.team), a = angOf(o.dir), st = 160 * dt; g.yaw = wrap180(g.yaw + clampN(wrap180(a.yaw - g.yaw), -st, st)); g.pitch += clampN(clampN(a.pitch, -G.UP, G.DOWN) - g.pitch, -st, st); firing = o.fire && Math.abs(wrap180(a.yaw - g.yaw)) < 4; }
+  if (p.bot) { const o = aiGunner(g.ai, vadd(TC.mgPos(D.V), v3(0, 0, 1), 12), D.S.yaw + D.S.tyaw, 180, G.UP, G.DOWN, p.team), a = angOf(o.dir), st = 160 * dt; g.yaw = wrap180(g.yaw + clampN(wrap180(a.yaw - g.yaw), -st, st)); g.pitch += clampN(clampN(a.pitch, -G.UP, G.DOWN) - g.pitch, -st, st); firing = o.fire && Math.abs(wrap180(a.yaw - g.yaw)) < 4; }
   else {
     if (tkSeatKey(v, p, r.pawn, 1)) return;
     const e = eyeOf(r.pawn), pi = wrap180(e.pitch); g.yaw = wrap180(e.yaw); g.pitch = clampN(pi, -G.UP, G.DOWN); out = pi !== g.pitch; afkLook(p, e); firing = tkBusy() && inHeld(p, IN.ATTACK) && !out;
@@ -350,8 +380,8 @@ function tkMg(v, dt) {
   if (g.st.shots & 1) { const mz = local(m.pos, m.B, [52, 0, 4]); fxMuzzle(mz, m.ang); tracer(mz, dir, far); } if (g.st.shots % 3 === 1) sndAt("mgfire", m.pos);
 }
 function tkShoot(dt) {
-  for (const v of tkAll) {
-    if (!vehAlive(v)) continue; const D = v.data, p = tkMan(v, 0);
+  for (let k = 0; k < tkAll.length; k++) {
+    const v = tkAll[k]; if (!vehAlive(v)) continue; const D = v.data; if (D.nap && !D.clack && !(D.mg.st.heat > 0)) continue; const p = tkMan(v, 0);
     if (D.clack && TNOW >= D.clack) { D.clack = 0; sndWarn("tankreload", { pos: v.pose.pos, r: CONFIG.TANK.NEARBY.RELOAD, team: otherTeam(v.team), id: v.id }); }
     if (p && tkBusy()) {
       const want = p.bot ? !!D.ai && D.ai.fire : inHeld(p, IN.ATTACK); if (want && TNOW >= D.reload) tkFire(v, p);
@@ -366,10 +396,12 @@ function tkShoot(dt) {
 
 // ------------------------------------------------------------------ warnings, bay
 // each man hears the nearest crewed enemy tank, at three distances; the nearest one also shows where it is
+/** @type {number[][]} */ let tkTurn = [];                 // for each tick of the round of `span`: the slots that are asked then
 function tkWarn() {
-  const N = CONFIG.TANK.NEARBY, span = Math.max(1, Math.round(N.EVERY * 64)); if (!tkAll.some((v) => vehAlive(v) && vehCrew(v))) return;
-  for (const r of roster) {
-    if (r.p.bot || !r.alive || !r.p.deployed || r.team < T || ((TICK + r.slot * 7) % span) !== 0) continue; let best = null, bd = N.R[2] + N.KEEP;
+  const N = CONFIG.TANK.NEARBY, span = Math.max(1, Math.round(N.EVERY * 64)); let some = false; for (let i = 0; i < tkAll.length && !some; i++) some = vehAlive(tkAll[i]) && vehCrew(tkAll[i]) > 0; if (!some) return;
+  if (span !== tkTurn.length) { tkTurn = []; for (let i = 0; i < span; i++) tkTurn.push([]); for (let i = 0; i < 64; i++) tkTurn[(span - (i * 7) % span) % span].push(i); } const due = tkTurn[TICK % span];
+  for (let i = 0; i < due.length; i++) {
+    const r = rosterAt[due[i]]; if (!r || r.p.bot || !r.alive || !r.p.deployed || r.team < T) continue; let best = null, bd = N.R[2] + N.KEEP;
     for (const v of tkAll) if (vehAlive(v) && v.team !== r.team && vehCrew(v)) { const d = dist3(v.pose.pos, r.pos); if (d < bd) { bd = d; best = v; } }
     const was = tkHeard.has(r.slot) ? tkHeard.get(r.slot) : 9; let lv = 9; for (let i = 2; i >= 0; i--) if (bd < N.R[i] + (was <= i ? N.KEEP : 0)) lv = i;
     if (!best || lv > 2) { tkHeard.delete(r.slot); continue; }
@@ -448,7 +480,7 @@ function tkAiShoot(v, p, A) {
 
 mod({
   name: "tank", order: 6, drive: tkDrive, apply: tkApply, shoot: tkShoot,
-  load() { tkRoads = null; if (CONFIG.TANK.AI.ON && grOk) tkRoadNet(); tkHeard.clear(); tkNearMen = []; },
+  load() { tkRoads = null; if (CONFIG.TANK.AI.ON && grOk) tkRoadNet(); tkHeard.clear(); tkNearMen = []; tkRoom.length = 0; },
   tick() { tkWarn(); if ((TICK & 15) === 3) tkBays(); if ((TICK & 15) === 11) for (const v of tkAll) if (vehAlive(v)) tkHog(v); },
   hud(p) {
     const S = p.seat, v = S && S.v; if (!v || v.kind !== "tank") return; const D = v.data, mate = tkMan(v, 1 - S.i);

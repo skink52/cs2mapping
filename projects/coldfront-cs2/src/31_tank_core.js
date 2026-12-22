@@ -11,7 +11,8 @@ const TC = (() => {
     for (let i = -2; i <= 2; i++) C.push([e * i / 2, 0, HW + sk]);                 // five as wide as the hull, one small in each corner
     for (const a of [-1, 1]) for (const b of [-1, 1]) C.push([a * (HL - q), b * (HW - q), q + sk]);
     const mg = model && model.mg ? [model.mg[0] - cfg.RING[0], model.mg[1], model.mg[2] - cfg.RING[2]] : [5, 18, 56];
-    return { cfg, HL, HW, HH: cfg.BOX.H, DECK: cfg.BOX.DECK, D: cfg.DRIVE, F: cfg.FIT, T: cfg.TURRET, M: cfg.MEN, ring: cfg.RING, trun: cfg.TRUNNION, barrel: cfg.BARREL, mg, box: cfg.TURRET_BOX || [150, 120, 43],
+    const end = C.map((c, i) => (i < 5 ? -1 : c[0] < 0 ? 0 : 4)), near = C.map((c, i) => (i < 5 ? 0 : Math.hypot(c[0] - C[end[i]][0], c[1]) + c[2] + 8));
+    return { cfg, HL, HW, HH: cfg.BOX.H, end, near, DECK: cfg.BOX.DECK, D: cfg.DRIVE, F: cfg.FIT, T: cfg.TURRET, M: cfg.MEN, ring: cfg.RING, trun: cfg.TRUNNION, barrel: cfg.BARREL, mg, box: cfg.TURRET_BOX || [150, 120, 43],
       cx: C.map((c) => c[0]), cy: C.map((c) => c[1]), cr: C.map((c) => c[2]), far: C.map((c) => Math.hypot(c[0], c[1]) + c[2] + 8), n: C.length, all: Math.max(...C.map((c) => Math.hypot(c[0], c[1]) + c[2])) + 8,
       drop: cfg.GUN.G / (2 * cfg.GUN.V * cfg.GUN.V) };
   }
@@ -44,14 +45,17 @@ const TC = (() => {
     if (L) for (let i = 0; i < L.length; i++) { const b = L[i]; if (skip.length && skip.includes(b.id)) continue; const e = boxDist(b, x, y); if (e < d) d = e; }
     return d;
   }
+  const DE = new Float64Array(9);                 // the field at each circle, -1e9 = not asked
   function worst(P, x, y, c, s) {
-    W.pen = 0; const d0 = field(x, y); if (d0 > P.all) return 0;
-    for (let i = 0; i < P.n; i++) {
-      if (d0 > P.far[i]) continue;
-      const px = x + P.cx[i] * c - P.cy[i] * s, py = y + P.cx[i] * s + P.cy[i] * c, p = P.cr[i] - field(px, py);
-      if (p > W.pen) { W.pen = p; W.x = px; W.y = py; }
+    W.pen = 0; const L = E.boxes, ask = L && L.length ? field : E.clear, d0 = ask(x, y); if (d0 > P.all) return 0;
+    const far = P.far, near = P.near, end = P.end, X = P.cx, Y = P.cy, R = P.cr, n = P.n; let pen = 0;
+    for (let i = 0; i < n; i++) {
+      if (d0 > far[i]) { DE[i] = -1e9; continue; }
+      if (i > 4 && DE[end[i]] > near[i]) continue;                                                      // the end of the hull beside it has room for it
+      const a = X[i], b = Y[i], px = x + a * c - b * s, py = y + a * s + b * c, d = ask(px, py), p = R[i] - d; DE[i] = d;
+      if (p > pen) { pen = p; W.x = px; W.y = py; }
     }
-    return W.pen;
+    return (W.pen = pen);
   }
   // push the candidate A out of what it overlaps. assist = degrees a wall may turn it; keys = the turn the driver wants; way = +-1
   function relax(P, assist, keys, way) {
@@ -146,10 +150,19 @@ const TC = (() => {
   }
 
   // ---------------------------------------------------------------- the ground under two rows of six samples: height, pitch, roll
-  const ROW = [-120, -72, -24, 24, 72, 120], Z = new Float64Array(12), DEN = 41472, GAUGE = 52;
-  function fit(S, dt, height) {
+  const ROW = [-120, -72, -24, 24, 72, 120], Z = new Float64Array(12), DEN = 41472, GAUGE = 52; let kDt = -1, kFit = 0;
+  /** flat(x, y) (may be left out) = the height when all the ground a hull can touch there has the same one, else NaN */
+  function fit(S, dt, height, flat) {
     if (S.settled) return S;
-    const F = S.spec.F, c = S.c, s = S.s; dt = Math.min(num(dt), 0.05);
+    const F = S.spec.F, c = S.c, s = S.s; dt = Math.min(num(dt), 0.05); if (dt !== kDt) { kDt = dt; kFit = 1 - Math.exp(-dt / F.TAU); }
+    if (flat) {
+      const h = flat(S.x, S.y); if (h === h) {
+        const zm = F.VZ * dt, pm = F.VP * dt; S.z += clampN((h - S.z) * kFit, -zm, zm); S.pitch += clampN(-S.pitch * kFit, -pm, pm); S.roll += clampN(-S.roll * kFit, -pm, pm); S.grade = 0;
+        S.settled = !S.v && !S.w && !S.moved && Math.abs(h - S.z) < 0.02 && Math.abs(S.pitch) < 0.01 && Math.abs(S.roll) < 0.01; if (!S.settled) S.moved = true;
+        if (Math.abs(S.pitch) < 1e-10 && Math.abs(S.roll) < 1e-10) { S.pitch = 0; S.roll = 0; S.B = { f: v3(S.c, S.s, 0), l: v3(-S.s, S.c, 0), u: v3(0, 0, 1) }; } else S.B = angleBasis(S);
+        return S;
+      }
+    }
     let ml = 0, mr = 0, sl = 0, sr = 0;
     for (let i = 0; i < 6; i++) {
       const a = ROW[i], bx = S.x + a * c, by = S.y + a * s; let l = height(bx - GAUGE * s, by + GAUGE * c), r = height(bx + GAUGE * s, by - GAUGE * c);
@@ -158,7 +171,7 @@ const TC = (() => {
     }
     const mean = (ml + mr) / 12, m = (sl + sr) / (2 * DEN), q = (ml - mr) / 6 / (2 * GAUGE); let lift = 0;
     for (let i = 0; i < 6; i++) { const b = mean + m * ROW[i]; lift = Math.max(lift, Z[i] - b - q * GAUGE - F.SINK, Z[i + 6] - b + q * GAUGE - F.SINK); }      // a stiff hull rests on the high points
-    const k = 1 - Math.exp(-dt / F.TAU), tz = mean + lift, tp = -Math.atan(m) * R2D, tr = Math.atan(q) * R2D, zm = F.VZ * dt, pm = F.VP * dt, ff = S.v * m * dt;
+    const k = kFit, tz = mean + lift, tp = -Math.atan(m) * R2D, tr = Math.atan(q) * R2D, zm = F.VZ * dt, pm = F.VP * dt, ff = S.v * m * dt;
     S.z += clampN((tz - S.z - ff) * k + ff, -zm, zm); S.pitch += clampN((tp - S.pitch) * k, -pm, pm); S.roll += clampN((tr - S.roll) * k, -pm, pm); S.grade = m;
     if (!S.v && !S.w && !S.moved && Math.abs(tz - S.z) < 0.02 && Math.abs(tp - S.pitch) < 0.01 && Math.abs(tr - S.roll) < 0.01) S.settled = true; else S.moved = true;
     S.B = angleBasis(S); return S;
@@ -171,6 +184,13 @@ const TC = (() => {
     if (!up) return { f, l, u };
     c = Math.cos(up * D2R); s = Math.sin(up * D2R); return { f: v3(f.x * c + u.x * s, f.y * c + u.y * s, f.z * c + u.z * s), l, u: v3(u.x * c - f.x * s, u.y * c - f.y * s, u.z * c - f.z * s) };
   }
+  // the turret's and the gun's axes, worked out once for a pose: turret(), the parts, the boxes, the muzzle and the roof gun all ask in one tick
+  function ringB(S) { if (S.tb && S.tbB === S.B && S.tbY === S.tyaw) return S.tb; S.tbB = S.B; S.tbY = S.tyaw; S.gb = null; return (S.tb = spin(S.B, S.tyaw, 0)); }
+  function gunB(S) {
+    const t = ringB(S), up = S.gpitch; if (!up) return t; if (S.gb && S.gbP === up) return S.gb;
+    const c = Math.cos(up * D2R), s = Math.sin(up * D2R), f = t.f, u = t.u; S.gbP = up;
+    return (S.gb = { f: v3(f.x * c + u.x * s, f.y * c + u.y * s, f.z * c + u.z * s), l: t.l, u: v3(u.x * c - f.x * s, u.y * c - f.y * s, u.z * c - f.z * s) });
+  }
   /** aim = a world point, or null: the gun stays where it is on the hull. Between two calls the gun keeps its direction in the world, as a stabiliser does */
   function turret(S, dt, aim) {
     const P = S.spec, T = P.T, B = S.B; if (!aim || !Number.isFinite(aim.x + aim.y + aim.z)) { S.gun = null; S.onAim = false; return S; }
@@ -182,19 +202,27 @@ const TC = (() => {
     const flat = Math.max(120, Math.sqrt(x * x + y * y)), to = Math.atan2(y, x) * R2D; S.tyaw = wrap180(S.tyaw + clampN(wrap180(to - S.tyaw), -T.YAW * dt, T.YAW * dt));
     const far = flat - P.trun[0], want = Math.atan2(z - P.trun[1] + far * far * P.drop, far) * R2D; S.gpitch = toward(S.gpitch, clampN(want, -T.DOWN, T.UP), T.PITCH * dt);      // drop: the shell falls a little on its way
     S.onAim = Math.abs(wrap180(to - S.tyaw)) < T.ON && Math.abs(want - S.gpitch) < T.ON;
-    S.gun = spin(B, S.tyaw, S.gpitch).f; return S;
+    S.gun = gunB(S).f; return S;
   }
-  const at = (S) => local(S, S.B, S.spec.ring), angles = (B) => anglesFromBasis(B.f, B.l, B.u);
-  function turretPose(S) { const B = spin(S.B, S.tyaw, 0); return { pos: at(S), ang: angles(B), B }; }
-  function barrelPose(S) { const T = S.spec.trun, t = spin(S.B, S.tyaw, 0), B = spin(S.B, S.tyaw, S.gpitch); return { pos: local(at(S), t, [T[0], 0, T[1]]), ang: angles(B), B }; }
-  function muzzle(S) { const b = barrelPose(S); return { pos: vadd(b.pos, b.B.f, S.spec.barrel), dir: b.B.f, trunnion: b.pos }; }
+  const at = (S) => local(S, S.B, S.spec.ring), angles = (B) => B.a || (B.a = anglesFromBasis(B.f, B.l, B.u));
+  function turretPose(S) { const B = ringB(S); return { pos: at(S), ang: angles(B), B }; }
+  function barrelPose(S) { const T = S.spec.trun, t = ringB(S), B = gunB(S); return { pos: local(at(S), t, [T[0], 0, T[1]]), ang: angles(B), B }; }
+  function muzzle(S) { const T = S.spec.trun, B = gunB(S), p = local(at(S), ringB(S), [T[0], 0, T[1]]); return { pos: vadd(p, B.f, S.spec.barrel), dir: B.f, trunnion: p }; }
   /** the roof gun: its place on the turret, turned to yaw and pitch of the world */
-  function mgPose(S, yaw, pitch) { const ang = { pitch, yaw, roll: 0 }; return { pos: local(at(S), spin(S.B, S.tyaw, 0), S.spec.mg), ang, B: angleBasis(ang) }; }
+  function mgPose(S, yaw, pitch) { const ang = { pitch, yaw, roll: 0 }; return { pos: mgPos(S), ang, B: angleBasis(ang) }; }
+  function mgPos(S) { return local(at(S), ringB(S), S.spec.mg); }
+  /** where turret, barrel and roof gun are, for the entities: { t, ta, b, ba, m }. The same object at every call */
+  const PT = { t: /** @type {any} */ (null), ta: /** @type {any} */ (null), b: /** @type {any} */ (null), ba: /** @type {any} */ (null), m: /** @type {any} */ (null) };
+  function parts(S) {
+    const P = S.spec, T = P.trun, M = P.mg, B = ringB(S), G = gunB(S), p = at(S), f = B.f, l = B.l, u = B.u, x = p.x, y = p.y, z = p.z; PT.t = p; PT.ta = angles(B); PT.ba = angles(G);
+    PT.b = v3(x + f.x * T[0] + u.x * T[1], y + f.y * T[0] + u.y * T[1], z + f.z * T[0] + u.z * T[1]); PT.m = v3(x + f.x * M[0] + l.x * M[1] + u.x * M[2], y + f.y * M[0] + l.y * M[1] + u.y * M[2], z + f.z * M[0] + l.z * M[1] + u.z * M[2]);
+    return PT;
+  }
 
   // ---------------------------------------------------------------- boxes for shots
   function boxes(S) {
-    const P = S.spec, b = P.box, t = spin(S.B, S.tyaw, 0);
-    return [{ key: "hull", o: vadd(S, S.B.u, P.DECK / 2), B: S.B, h: [P.HL, P.HW, P.DECK / 2] }, { key: "turret", o: vadd(at(S), t.u, b[2] / 2), B: t, h: [b[0] / 2, b[1] / 2, b[2] / 2] }];
+    const P = S.spec, b = P.box, t = ringB(S); if (S.bx && S.bxT === t && S.bxX === S.x && S.bxY === S.y && S.bxZ === S.z) return S.bx; S.bxT = t; S.bxX = S.x; S.bxY = S.y; S.bxZ = S.z;
+    return S.bx = [{ key: "hull", o: vadd(S, S.B.u, P.DECK / 2), B: S.B, h: [P.HL, P.HW, P.DECK / 2] }, { key: "turret", o: vadd(at(S), t.u, b[2] / 2), B: t, h: [b[0] / 2, b[1] / 2, b[2] / 2] }];
   }
   /** the plate a shooter sees. hit = { axis: 0 front/back, 1 side, 2 top, sign, B: the box's }; dir = the way the round flies. A flat shot that skims the roof counts for the plate under it */
   function face(hit, dir) {
@@ -204,42 +232,50 @@ const TC = (() => {
   }
 
   // ---------------------------------------------------------------- the hull and a man (32 x 32 x 72, on the world's axes)
-  const H = 16, TALL = 72, O = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, d: 0 })), byDepth = (a, b) => a.d - b.d;
+  const H = 16, TALL = 72, O = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, d: 0 }));
+  // the four of them by depth, equal ones as they were
+  function order() { for (let i = 1; i < 4; i++) { const q = O[i], d = q.d; let j = i - 1; while (j >= 0 && O[j].d > d) { O[j + 1] = O[j]; j--; } O[j + 1] = q; } }
+  function ways(c, s, dx, dy, f, l, d0, d1, d2, d3) {
+    const sf = f < 0 ? -1 : 1, sl = l < 0 ? -1 : 1, a = O[0], b = O[1], e = O[2], g = O[3];
+    a.x = c * sf; a.y = s * sf; a.d = d0; b.x = -s * sl; b.y = c * sl; b.d = d1; e.x = dx < 0 ? -1 : 1; e.y = 0; e.d = d2; g.x = 0; g.y = dy < 0 ? -1 : 1; g.d = d3; order();
+  }
   /** depth of the overlap seen from above, 0 = none; with list also the four ways out in O, the shortest first. q = a pose with c and s */
   function sat(P, q, px, py, skin, list) {
     const c = q.c, s = q.s, dx = px - q.x, dy = py - q.y, L = P.HL + skin, Q = P.HW + skin, ac = Math.abs(c), as = Math.abs(s), m = H * (ac + as), f = dx * c + dy * s, l = -dx * s + dy * c;
     const d0 = L + m - Math.abs(f); if (d0 <= 0) return 0; const d1 = Q + m - Math.abs(l); if (d1 <= 0) return 0;
     const d2 = L * ac + Q * as + H - Math.abs(dx); if (d2 <= 0) return 0; const d3 = L * as + Q * ac + H - Math.abs(dy); if (d3 <= 0) return 0;
-    if (list) {
-      const sf = f < 0 ? -1 : 1, sl = l < 0 ? -1 : 1, a = O[0], b = O[1], e = O[2], g = O[3];
-      a.x = c * sf; a.y = s * sf; a.d = d0; b.x = -s * sl; b.y = c * sl; b.d = d1; e.x = dx < 0 ? -1 : 1; e.y = 0; e.d = d2; g.x = 0; g.y = dy < 0 ? -1 : 1; g.d = d3; O.sort(byDepth);
-    }
+    if (list) ways(c, s, dx, dy, f, l, d0, d1, d2, d3);
     return Math.min(d0, d1, d2, d3);
   }
   // height of the hull's plane under a point (the hull may stand on a slope)
-  const deckZ = (S, x, y) => S.z - ((x - S.x) * S.c + (y - S.y) * S.s) * Math.tan(S.pitch * D2R) + ((y - S.y) * S.c - (x - S.x) * S.s) * Math.tan(S.roll * D2R);
+  function deckZ(S, x, y) {
+    if (S.tnP !== S.pitch) { S.tnP = S.pitch; S.tnA = Math.tan(S.pitch * D2R); } if (S.tnR !== S.roll) { S.tnR = S.roll; S.tnB = Math.tan(S.roll * D2R); }
+    const dx = x - S.x, dy = y - S.y; return S.z - (dx * S.c + dy * S.s) * S.tnA + (dy * S.c - dx * S.s) * S.tnB;
+  }
   /** is a man with his feet here inside the hull? */
   function inHull(S, x, y, z, skin) { if (!sat(S.spec, S, x, y, skin || 0, false)) return false; const b = deckZ(S, x, y); return z + TALL > b && z < b + S.spec.DECK - 1; }
 
   // ---------------------------------------------------------------- tanks against men. men: objects the caller keeps from tick to tick for everyone near a tank
-  // man() sets { slot, x, y, z, vx, vy, vz, team } anew each tick; everything else on them is this module's memory.
+  // man() sets { slot, x, y, z, vx, vy, vz, team } anew each tick; everything else on them is this module's memory. vx = NaN: his speed is asked with out.vel(slot)
+  // when something needs it, so for a man who only stands near no engine call is made.
   // free(x, y, z, slot) = may he stand there? Walls, and the hulls of the OTHER tanks. out = { acts: [], now }
   // push() once for every tank that is near men (also a parked one), then settle() once for all: it writes one "move" for each man who was moved.
   function man(m, slot, x, y, z, vx, vy, vz, team, now) {
     if (m.slot !== slot || Math.abs(x - m.x) + Math.abs(y - m.y) > 150 || now - m.at > 0.5 || m.dead) { m.slot = slot; m.gx = x; m.gy = y; m.gz = z; m.good = false; m.run = 0; m.pin = 0; m.stuck = 0; m.shove = 0; m.hurt = -99; m.wx = 0; m.wy = 0; m.wt = -99; m.slAt = -99; }
-    const mine = now - m.wt < 0.3; m.ox = vx - (mine ? m.wx : 0); m.oy = vy - (mine ? m.wy : 0);      // what he runs himself: without the speed we gave him
-    m.x = x; m.y = y; m.z = z; m.vx = vx; m.vy = vy; m.vz = vz; m.team = team; m.at = now; m.dead = false; m.kind = ""; m.pinned = false; m.run0 = false; m.glide = false; m.px = x; m.py = y; m.pz = z; return m;
+    const mine = now - m.wt < 0.3; m.ask = vx !== vx; m.mx = mine ? m.wx : 0; m.my = mine ? m.wy : 0; m.ox = vx - m.mx; m.oy = vy - m.my;      // what he runs himself: without the speed we gave him
+    m.x = x; m.y = y; m.z = z; m.vx = vx; m.vy = vy; m.vz = vz; m.team = team; m.at = now; m.dead = false; m.kind = ""; m.mk = false; m.clr = true; m.pinned = false; m.run0 = false; m.glide = false; m.px = x; m.py = y; m.pz = z; return m;
   }
-  const meet = (a, b) => !b.dead && Math.abs(a.x - b.x) < 2 * H - 0.01 && Math.abs(a.y - b.y) < 2 * H - 0.01 && Math.abs(a.z - b.z) < TALL;
+  /** @type {any} */ let RD = null;               // out.vel of the push() or settle() that runs
+  function speed(m) { m.ask = false; const w = RD(m.slot); m.vx = w.x; m.vy = w.y; m.vz = w.z; m.ox = w.x - m.mx; m.oy = w.y - m.my; if (m.mk) { m.s5 = w.x; m.s6 = w.y; m.s7 = w.z; } }
   /** @type {any[]} */ const undo = [];
   const back = (n) => { while (undo.length > n) { const y = undo.pop(), x = undo.pop(), kd = undo.pop(), m = undo.pop(); m.x = x; m.y = y; m.kind = kd; } };
   let left = 0;                                  // tries this push() still has: a crowd in a dead end would ask thousands of times
   // set him down at (x, y) and push on whoever stands there; false and nothing changed when the chain ends at a wall
   function place(men, a, x, y, free, depth) {
     const n0 = undo.length; if (left <= 0) return false; left--; if (!free(x, y, a.z, a.slot)) return false;
-    undo.push(a, a.kind, a.x, a.y); a.x = x; a.y = y; a.kind = "move";
-    for (let j = 0; j < men.length; j++) {
-      const b = men[j]; if (b === a || !meet(a, b)) continue;
+    a.clr = false; if (!a.mk) mark(a); undo.push(a, a.kind, a.x, a.y); a.x = x; a.y = y; a.kind = "move"; const LIM = 2 * H - 0.01, n = men.length;
+    for (let j = 0; j < n; j++) {
+      const b = men[j], bx = b.x - x; if (bx >= LIM || bx <= -LIM) continue; const by = b.y - y; if (by >= LIM || by <= -LIM || b === a || b.dead || Math.abs(a.z - b.z) >= TALL) continue;
       let seen = false; for (let i = 0; i < undo.length; i += 4) if (undo[i] === b) { seen = true; break; } if (seen) continue;      // moved in this chain already: solved next tick
       if (depth <= 0) { back(n0); return false; }
       const ox = 2 * H - Math.abs(b.x - a.x) + 0.05, oy = 2 * H - Math.abs(b.y - a.y) + 0.05, sx = b.x >= a.x ? ox : -ox, sy = b.y >= a.y ? oy : -oy, first = ox < oy;
@@ -259,9 +295,9 @@ const TC = (() => {
     }
     return best;
   }
-  const mark = (m) => { m.s0 = m.x; m.s1 = m.y; m.s2 = m.z; m.s3 = m.dead; m.s4 = m.kind; m.s5 = m.vx; m.s6 = m.vy; m.s7 = m.vz; };
+  const mark = (m) => { m.mk = true; m.s0 = m.x; m.s1 = m.y; m.s2 = m.z; m.s3 = m.dead; m.s4 = m.kind; m.s5 = m.vx; m.s6 = m.vy; m.s7 = m.vz; };
   const unmark = (m) => { m.x = m.s0; m.y = m.s1; m.z = m.s2; m.dead = m.s3; m.kind = m.s4; m.vx = m.s5; m.vy = m.s6; m.vz = m.s7; m.glide = false; };
-  const toGood = (m) => { if (!m.good) return; m.x = m.gx; m.y = m.gy; if (m.gz > m.z) m.z = m.gz; m.vx = 0; m.vy = 0; m.vz = Math.max(0, m.vz); m.kind = "move"; m.wx = 0; m.wy = 0; };
+  const toGood = (m) => { if (!m.good) return; if (m.ask) speed(m); m.x = m.gx; m.y = m.gy; if (m.gz > m.z) m.z = m.gz; m.vx = 0; m.vy = 0; m.vz = Math.max(0, m.vz); m.kind = "move"; m.wx = 0; m.wy = 0; };
   /** the tank goes back to where it was before solve(); hold = it keeps its speed (a stall of a few ticks) */
   function restore(S, hold) {
     const o = S.old; S.x = o.x; S.y = o.y; S.z = o.z; S.yaw = o.yaw; S.pitch = o.pitch; S.roll = o.roll; rebase(S); S.blocked = "man"; if (!hold) { S.impact = Math.max(S.impact, Math.abs(S.v)); S.v = 0; S.w = 0; } S.settled = false; return S;
@@ -272,41 +308,50 @@ const TC = (() => {
     const P = S.spec, M = P.M; if (!M.GLIDE || hs <= M.CREEP) return;
     const c = S.c, s = S.s, f = (m.x - S.x) * c + (m.y - S.y) * s, l = -(m.x - S.x) * s + (m.y - S.y) * c, e = H * (Math.abs(c) + Math.abs(s)), ahead = (vf < 0 ? -f : f) - P.HL, room = P.HW + e + M.SKIN + 0.5;
     if (ahead < -24 || ahead > e + M.SKIN + hs * dt * M.LEAD || Math.abs(l) >= room) return;
+    if (m.ask) speed(m);
     if (now - m.slAt > 0.3) { m.slSide = Math.abs(l) > 3 ? Math.sign(l) : Math.sign(m.oy * c - m.ox * s) || 1; m.slLost = 0; m.slFlip = 0; m.slV = 0; }
     else if (m.slAt !== now) { m.slLost = m.slSide * (l - m.slL) < 0.2 * m.slV * dt ? m.slLost + 1 : 0; if (m.slLost >= M.STALL) { m.slLost = 0; m.slFlip++; m.slSide = -m.slSide; } }
-    m.slAt = now; m.slL = l; if (m.slFlip > 1) { m.slV = 0; return; }
+    m.slAt = now; m.slL = l; if (m.slFlip > 1) { m.slV = 0; return; } if (!m.mk) mark(m);
     const want = Math.min(M.GLIDE_MAX, hs + M.GLIDE, (room - m.slSide * l) / dt), k = m.slSide * (want - m.slSide * (m.vy * c - m.vx * s)); m.slV = want;
     if (m.slSide * k > 0) { m.vx -= s * k; m.vy += c * k; }
     const had = m.wt === now; m.wx = (had ? m.wx : 0) - s * m.slSide * want; m.wy = (had ? m.wy : 0) + c * m.slSide * want; m.wt = now; m.glide = true;
   }
+  /** men = who may be touched, near this hull: farther than NEAR + 200 from it nobody has a part in it. out.all = everybody of this tick, when men is only a part of them */
+  /** @type {any[]} */ const IN = [];           // the men within NEAR of the hull that push() works on
   function push(o, S, men, team, free, out) {
-    const P = S.spec, M = P.M, dt = S.dt || STEP, now = out.now, R2 = M.NEAR * M.NEAR; let near = 0;
-    for (let i = 0; i < men.length; i++) { const m = men[i]; mark(m); m.in = !m.dead && (m.x - S.x) * (m.x - S.x) + (m.y - S.y) * (m.y - S.y) < R2; if (m.in) near++; }
+    const P = S.spec, M = P.M, dt = S.dt || STEP, now = out.now, R2 = M.NEAR * M.NEAR, x0 = S.x, y0 = S.y, N = men.length; let near = 0; RD = out.vel; IN.length = 0;
+    for (let i = 0; i < N; i++) { const m = men[i]; m.mk = false; m.run0 = false; const dx = m.x - x0, dy = m.y - y0; if (m.friend) m.team = team; if ((m.in = !m.dead && dx * dx + dy * dy < R2)) { IN.push(m); near++; } }
     if (!near) return S;
     const ux = (S.x - o.x) / dt, uy = (S.y - o.y) / dt, vf = ux * S.c + uy * S.s, ow = wrap180(S.yaw - o.yaw) * D2R / dt, n0 = out.acts.length; let stop = 0, who = null; left = M.TRIES;
-    for (let i = 0; i < men.length; i++) men[i].run0 = false;
+    // the hull stands still while it pushes: the sums of sat() and glide() that are the same for every man
+    const c = S.c, s = S.s, ac = Math.abs(c), as = Math.abs(s), hm = H * (ac + as), L = P.HL + M.SKIN, Q = P.HW + M.SKIN, e0 = L + hm, e1 = Q + hm, e2 = L * ac + Q * as + H, e3 = L * as + Q * ac + H, av = Math.abs(vf), rolls = av > M.CREEP && M.GLIDE > 0, lead = hm + M.SKIN + av * dt * M.LEAD, room = P.HW + hm + M.SKIN + 0.5;
     for (let rep = 0; rep < 4 && !stop; rep++) {
       let any = false;
-      for (let i = 0; i < men.length; i++) {
-        const m = men[i]; if (!m.in || m.dead || m.kind === "deck") continue; if (!sat(P, S, m.x, m.y, M.SKIN, true)) { if (!rep && (vf > M.CREEP || vf < -M.CREEP) && m.z < S.z + 90 && m.z > S.z - 90) glide(S, m, vf, Math.abs(vf), dt, now); continue; }
-        const base = deckZ(S, m.x, m.y), top = base + P.DECK; if (m.z >= top + 2 || m.z + TALL <= base) continue;
+      for (let i = 0; i < near; i++) {
+        const m = IN[i]; if (m.dead || (rep ? m.kind !== "move" : m.kind === "deck")) continue;       // after the first round only who was moved can touch the hull anew
+        const dx = m.x - x0, dy = m.y - y0, f = dx * c + dy * s, l0 = -dx * s + dy * c, d0 = e0 - Math.abs(f), d1 = e1 - Math.abs(l0), d2 = e2 - Math.abs(dx), d3 = e3 - Math.abs(dy);
+        if (d0 <= 0 || d1 <= 0 || d2 <= 0 || d3 <= 0) {
+          if (!rep && rolls && l0 < room && l0 > -room) { const ahead = (vf < 0 ? -f : f) - P.HL; if (ahead >= -24 && ahead <= lead && m.z < S.z + 90 && m.z > S.z - 90) glide(S, m, vf, av, dt, now); }
+          continue;
+        }
+        const base = deckZ(S, m.x, m.y), top = base + P.DECK; if (m.z >= top + 2 || m.z + TALL <= base) continue; m.clr = false; if (m.ask) speed(m); ways(c, s, dx, dy, f, l0, d0, d1, d2, d3);
         const hx = ux - ow * (m.y - S.y), hy = uy + ow * (m.x - S.x);                                  // the hull's own speed where he is
         if (m.z > top - 8 || (m.vz < -30 && m.z > top - 34)) {                                         // the top: he slides off to the nearer side, never through the tank
-          const l = -(m.x - S.x) * S.s + (m.y - S.y) * S.c, k = l >= 0 ? 1 : -1; if (free(m.x, m.y, top + 0.05, m.slot)) { m.kind = "deck"; m.z = top + 0.05; m.vx = hx - S.s * k * M.SLIDE; m.vy = hy + S.c * k * M.SLIDE; m.vz = 0; continue; }
+          const l = l0, k = l >= 0 ? 1 : -1; if (free(m.x, m.y, top + 0.05, m.slot)) { if (!m.mk) mark(m); m.kind = "deck"; m.z = top + 0.05; m.vx = hx - S.s * k * M.SLIDE; m.vy = hy + S.c * k * M.SLIDE; m.vz = 0; continue; }
         }
         any = true; let hs = O[0].x * hx + O[0].y * hy, nx = O[0].x, ny = O[0].y; const D0 = O[0].d;
         for (let k = 1; k < 4; k++) if (O[k].d <= D0 + 12 && O[k].x * hx + O[k].y * hy > hs + 1) { hs = O[k].x * hx + O[k].y * hy; nx = O[k].x; ny = O[k].y; }      // at a corner: the face that comes at him
         if (!m.run0) {                                                                                 // once a tick and tank: running away helps for RUN seconds, running at it never counts against him
           m.run0 = true; m.run = hs >= M.HURT ? m.run + dt : Math.max(0, m.run - dt);
           const cs = m.run > M.RUN ? hs : hs - Math.max(0, nx * m.ox + ny * m.oy);
-          if (m.team !== team && cs >= M.KILL) { m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "run", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
+          if (m.team !== team && cs >= M.KILL) { if (!m.mk) mark(m); m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "run", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
           if (m.team !== team && cs >= M.HURT && now - m.hurt >= M.COOL) { m.hurt = now; out.acts.push({ slot: m.slot, kind: "hurt", why: "run", x: m.x, y: m.y, z: m.z, dmg: Math.round(40 + 60 * (cs - M.HURT) / (M.KILL - M.HURT)) }); }
           m.shove = hs > M.CREEP && !M.GLIDE ? m.shove + dt : 0;
         }
-        if (m.shove > M.SHOVE) { m.shove = 0; const g = beside(S, men, m, free, true); if (g) { m.x = g.x; m.y = g.y; m.vx = 0; m.vy = 0; m.kind = "move"; continue; } }      // pushed ahead for a second: set down beside it
-        const ways = [O[0].x, O[0].y, O[0].d, O[1].x, O[1].y, O[1].d, O[2].x, O[2].y, O[2].d, O[3].x, O[3].y, O[3].d], fast = 8 + Math.max(0, hs) * dt; let done = false;
-        for (let r = 0; r < WAYS.length && !done; r++) for (let k = 0; k < 12 && !done; k += 3) {
-          const wx = ways[k], wy = ways[k + 1], wd = ways[k + 2]; if (wd > D0 && wd > M.SQUEEZE + fast) break;
+        if (m.shove > M.SHOVE) { m.shove = 0; const g = beside(S, men, m, free, true); if (g) { if (!m.mk) mark(m); m.x = g.x; m.y = g.y; m.vx = 0; m.vy = 0; m.kind = "move"; continue; } }      // pushed ahead for a second: set down beside it
+        const fast = 8 + Math.max(0, hs) * dt; let done = false;
+        for (let r = 0; r < WAYS.length && !done; r++) for (let k = 0; k < 4 && !done; k++) {
+          const q = O[k], wx = q.x, wy = q.y, wd = q.d; if (wd > D0 && wd > M.SQUEEZE + fast) break;
           const ca = WAYS[r][0], sa = WAYS[r][1], x = wx * ca - wy * sa, y = wx * sa + wy * ca, far = (wd + 0.02) / ca; if (r && far > M.SQUEEZE + 12) continue;
           undo.length = 0; if (!place(men, m, m.x + x * far, m.y + y * far, free, M.CHAIN)) continue;
           done = true; const vn = m.vx * wx + m.vy * wy, hn = Math.max(0, hx * wx + hy * wy) + 20; if (vn < hn) { m.vx += wx * (hn - vn); m.vy += wy * (hn - vn); } m.wx = wx * hn; m.wy = wy * hn; m.wt = now;
@@ -314,7 +359,7 @@ const TC = (() => {
         if (done) { if (!rep) glide(S, m, vf, hs, dt, now); continue; }
         m.pinned = true; if (left <= 0) { m.pin += dt * 1.25; stop = 1; who = m; out.capped = (out.capped || 0) + 1; break; }      // no more tries: the tank waits a tick, nobody is crushed for it
         m.stuck++; const sp = Math.max(Math.abs(hs), Math.sqrt(hx * hx + hy * hy));     // nowhere to go
-        if (m.team !== team && sp > M.CREEP) { if (m.stuck < M.HOLD) { stop = 1; break; } m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "pin", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
+        if (m.team !== team && sp > M.CREEP) { if (m.stuck < M.HOLD) { stop = 1; break; } if (!m.mk) mark(m); m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "pin", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
         m.pin += dt * 1.25; stop = 2; who = m; break;
       }
       if (!any) break;
@@ -322,7 +367,7 @@ const TC = (() => {
     }
     if (!stop) return S;
     // the tank stays where it was, everybody is back at his place; a man pinned for too long is set down beside it
-    out.acts.length = n0; for (let i = 0; i < men.length; i++) unmark(men[i]); const sp = Math.max(80, Math.abs(vf)); restore(S, stop === 1); out.halts = (out.halts || 0) + 1;
+    out.acts.length = n0; const all = out.all || men; for (let i = 0; i < all.length; i++) all[i].glide = false; for (let i = 0; i < N; i++) if (men[i].mk) unmark(men[i]); const sp = Math.max(80, Math.abs(vf)); restore(S, stop === 1); out.halts = (out.halts || 0) + 1;
     for (let i = 0; i < men.length; i++) { const m = men[i]; if (m.in && !m.dead && m.kind !== "deck" && m.z < S.z + 90 && m.z > S.z - 90) glide(S, m, vf, sp, dt, now); }      // everybody before it steps aside at a brisk walk
     if (who && who.pin > M.EJECT) { const g = beside(S, men, who, free, false); if (g) { who.x = g.x; who.y = g.y; who.vx = 0; who.vy = 0; who.kind = "move"; who.pin = 0; who.stuck = 0; } }
     for (let i = 0; i < men.length; i++) { const m = men[i]; if (m.in && !m.dead && m.kind !== "deck" && inHull(S, m.x, m.y, m.z, M.SKIN * 0.5)) toGood(m); }
@@ -330,20 +375,21 @@ const TC = (() => {
   }
   /** after push() for all: nobody may be inside ANY hull. Who still is sends the tanks round him back, and himself to his last good place. tanks: S[] */
   function settle(tanks, men, out) {
-    const inside = (m) => { for (let i = 0; i < tanks.length; i++) { const S = tanks[i]; if (Math.abs(S.x - m.x) < 200 && Math.abs(S.y - m.y) < 200 && inHull(S, m.x, m.y, m.z, 0)) return true; } return false; };
+    const nt = tanks.length, inside = (m) => { const x = m.x, y = m.y; for (let i = 0; i < nt; i++) { const S = tanks[i], dx = S.x - x; if (dx >= 200 || dx <= -200) continue; const dy = S.y - y; if (dy < 200 && dy > -200 && inHull(S, x, y, m.z, 0)) return true; } return false; };
+    RD = out.vel; let clean = false;               // clean: the first look found nobody inside, and nothing has moved since
     for (let pass = 0; pass < 2; pass++) {
       let bad = false;
-      for (const m of men) {
-        if (m.dead || m.kind === "deck" || !inside(m)) continue;
+      for (let i = 0; i < men.length; i++) {
+        const m = men[i]; if (m.dead || m.kind === "deck" || (m.clr && !out.halts && !out.both) || !inside(m)) continue;      // clr: no hull touched him, and none was set back: he is in none
         bad = true; out.both = (out.both || 0) + 1; for (const S of tanks) if (Math.hypot(S.x - m.x, S.y - m.y) < 260 && S.blocked !== "man") restore(S, false); toGood(m);
       }
-      if (!bad) break;
+      if (!bad) { clean = !pass; break; }
     }
-    for (const m of men) {
-      if (!m.pinned) { m.pin = Math.max(0, m.pin - 0.004); m.stuck = 0; } if (m.dead) continue;
-      if (m.kind && (m.kind === "deck" || Math.abs(m.x - m.px) + Math.abs(m.y - m.py) + Math.abs(m.z - m.pz) > 0.01)) out.acts.push({ slot: m.slot, kind: m.kind, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, dmg: 0 });
+    for (let i = 0; i < men.length; i++) {
+      const m = men[i]; if (!m.pinned) { m.pin = Math.max(0, m.pin - 0.004); m.stuck = 0; } if (m.dead) continue; const deck = m.kind === "deck";
+      if (m.kind && (deck || Math.abs(m.x - m.px) + Math.abs(m.y - m.py) + Math.abs(m.z - m.pz) > 0.01)) { if (m.ask) speed(m); out.acts.push({ slot: m.slot, kind: m.kind, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, dmg: 0 }); }
       else if (m.glide) out.acts.push({ slot: m.slot, kind: "glide", x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, dmg: 0 });
-      if (!inside(m)) { m.gx = m.x; m.gy = m.y; m.gz = m.z; m.good = true; }
+      if ((clean && !deck) || !inside(m)) { m.gx = m.x; m.gy = m.y; m.gz = m.z; m.good = true; }
     }
     return out;
   }
@@ -384,5 +430,5 @@ const TC = (() => {
   function exits(S, seat, height) {
     return (FIRST[seat && seat.key] || FIRST.driver).map((i) => { const f = OUT[i][0], l = OUT[i][1], x = S.x + f * S.c - l * S.s, y = S.y + f * S.s + l * S.c, g = height ? height(x, y) : NaN, b = deckZ(S, x, y); return v3(x, y, Number.isFinite(g) && Math.abs(g - b) < 80 ? g : b); });
   }
-  return { SPEC, make, put, solve, fit, turret, turretPose, barrelPose, muzzle, mgPose, boxes, face, man, push, settle, restore, pair, exits, inHull, sat, spin, boxPen, rebase, deckZ };
+  return { SPEC, make, put, solve, fit, turret, turretPose, barrelPose, muzzle, mgPose, mgPos, parts, boxes, face, man, push, settle, restore, pair, exits, inHull, sat, spin, boxPen, rebase, deckZ };
 })();

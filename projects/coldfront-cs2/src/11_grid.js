@@ -34,6 +34,14 @@ function grHeight(x, y) {        // NaN outside
   u -= i; v -= j; const k = j * grHn + i, q = k + grHn, a = grH[k], b = grH[q];
   const lo = a + (grH[k + 1] - a) * u; return lo + (b + (grH[q + 1] - b) * u - lo) * v;
 }
+// the height when all the ground within a hull's reach (131 u) has the same one, else NaN. Found once for each cell a tank comes to
+const grF = new Uint8Array(grH.length);
+function grFlat(x, y) {
+  const i = Math.floor((x - grHx) * grHk), j = Math.floor((y - grHy) * grHk); if (!(i >= 3 && j >= 3 && i < grHn - 4 && j < grHm - 3)) return NaN;
+  const k = j * grHn + i, h = grH[k]; let f = grF[k];
+  if (!f) { f = 1; for (let b = -3; b < 5 && f === 1; b++) for (let a = k + b * grHn - 3, e = a + 8; a < e; a++) if (grH[a] !== h) { f = 2; break; } grF[k] = f; }
+  return f === 1 ? h : NaN;
+}
 // 0 field, 1 street, 2 road, 3 yard, 4 water, 5 no-go: the nearest point of the lattice
 function grSurf(x, y) {
   const i = Math.round((x - grHx) * grHk), j = Math.round((y - grHy) * grHk);

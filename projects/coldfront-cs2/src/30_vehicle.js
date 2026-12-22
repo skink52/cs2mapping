@@ -27,7 +27,7 @@ function vehLoad() {
 }
 const vehAlive = (v) => v.state === "ready" || v.state === "live";
 const vehDef = (v) => VK[v.kind];
-function vehCrew(v) { let n = 0; for (const s of v.seats) if (s.slot >= 0) n++; return n; }
+function vehCrew(v) { const q = v.seats; let n = 0; for (let i = 0; i < q.length; i++) if (q[i].slot >= 0) n++; return n; }
 
 // ------------------------------------------------------------------ boxes: no engine calls
 // the segment p0 -> p1 against one oriented box, made thicker by pad. t = 0 when it starts inside. axis 0 front/back, 1 side, 2 top
@@ -57,7 +57,7 @@ function vehHit(p0, p1, o) {
     const R = (vehDef(v).reach || 260) + (o.r || 0), c = v.pose.pos;
     if (Math.min(p0.x, p1.x) > c.x + R || Math.max(p0.x, p1.x) < c.x - R || Math.min(p0.y, p1.y) > c.y + R || Math.max(p0.y, p1.y) < c.y - R ||
         Math.min(p0.z, p1.z) > c.z + R || Math.max(p0.z, p1.z) < c.z - R) continue;
-    for (const b of vehBoxes(v)) { const h = vehSegBox(p0, p1, b, o.r || 0); if (h && h.t < bt) { bt = h.t; best = { v, t: h.t, b, axis: h.axis, sign: h.sign }; } }
+    const L = vehBoxes(v); for (let j = 0; j < L.length; j++) { const b = L[j], h = vehSegBox(p0, p1, b, o.r || 0); if (h && h.t < bt) { bt = h.t; best = { v, t: h.t, b, axis: h.axis, sign: h.sign }; } }
   }
   if (!best) return null;
   const b = best.b, n = best.axis === 0 ? b.B.f : best.axis === 1 ? b.B.l : b.B.u, d = vsub(p1, p0);
@@ -181,8 +181,8 @@ function vehSwap(p, pawn, v, i) {
 // Teleport starts it anew: only for the first tick in a seat and for a jump
 const SEAT_JUMP = 100;
 function vehBody(v) {
-  for (const s of v.seats) {
-    if (s.slot < 0) continue;
+  for (let i = 0; i < v.seats.length; i++) {
+    const s = v.seats[i]; if (s.slot < 0) continue;
     const r = rosterAt[s.slot]; if (!r || !r.pawn || !r.alive) continue;
     v.crewedAt = TNOW;
     if (s.exposed || ((TICK + s.slot) & 3) === 0) {
