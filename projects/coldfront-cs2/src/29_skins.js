@@ -2,25 +2,38 @@
 // The plugin says which skins there are (i1, with a model path) and what a man wears (w1). The map puts one on only when the id is known, the side and
 // the class fit and the model is loaded; else he keeps the uniform of his class and the plugin is told once why.
 const SKIN_KEYS = ["rifleman", "sniper", "support", "crew"];
-/** @type {Map<string, { side: number, keys: string[], model: string }>} */
+/** @type {Map<string, { side: number, keys: string[], model: string, pack: boolean }>} */
 const skinItems = new Map();
 const skinRefused = new Set();
+/** @type {any[]} */ const skinInbox = [];           // the i1 of this tick, answered in one go
 const sideWord = (team) => (team === T ? "t" : "ct");
-function skinsHello() { skinItems.clear(); skinRefused.clear(); srvSend(-1, "items", ["skin", 0]); }      // "I can show skins and have none of my own"
-function skinsForget() { skinItems.clear(); skinRefused.clear(); for (const p of players.values()) wearClear(p); }
+// also after a second "on": what men wore is asked again, or an id not announced yet would be refused for the rest of the map
+function skinsHello() { skinsForget(); srvSend(-1, "items", ["skin", 0]); }      // "I can show skins and have none of my own"
+function skinsForget() { skinItems.clear(); skinRefused.clear(); skinInbox.length = 0; for (const p of players.values()) wearClear(p); }
 function wearClear(p) { p.wear = {}; p.wearGot = false; p.wearAskAt = -99; p.wearAsks = 0; p.skinDone = false; }
 function wearAsk(p, fresh) {
   if (!srv.on || !srv.wear || p.bot || !onSide(p)) return;
   if (fresh) p.wearAsks = 0;
   p.wearAskAt = TNOW; p.wearAsks++; srvSend(p.slot, "wear", [sideWord(p.team)]);
 }
-// i1.<id>.<kind>.<side>.<keys|all>.<path>: only skins under player/; listed back once accepted
-function skinItem(f) {
-  const [, id, kind, side, keys, path] = f;
-  if (!srv.wear || kind !== "skin" || !/^[a-z0-9]{1,16}$/.test(id || "") || !/^player\/[A-Za-z0-9_/-]+$/.test(path || "") || (side !== "t" && side !== "ct") || skinItems.has(id)) return;
-  skinItems.set(id, { side: side === "t" ? T : CT, keys: keys === "all" ? SKIN_KEYS.slice() : String(keys).split("-"), model: "models/" + path + ".vmdl" });
-  if (CONFIG.SERVER.PACK) cachedModels.add("models/" + path + ".vmdl");      // the plugin only announces what it loaded this map (contract)
-  srvSend(-1, "items", [kind, id]);
+// i1.<id>.<kind>.<side>.<keys|all>.<path>[.map]: only skins under player/, at most PACK_MAX of the server's pack; listed back once accepted.
+// ".map" = a model of the map's own addon: taken only when a cache prop holds it. The same id again replaces the old look
+function skinItem(f) { if (srv.wear) skinInbox.push(f); }
+function skinTake(f) {
+  const S = CONFIG.SERVER, [, id, kind, side, keys, path] = f, own = f[6] === "map", model = "models/" + path + ".vmdl";
+  const K = keys === "all" ? SKIN_KEYS.slice() : String(keys || "").split("-").filter((k) => SKIN_KEYS.includes(k)), had = skinItems.get(id);
+  const ok = kind === "skin" && f.length <= (own ? 7 : 6) && /^[a-z][a-z0-9]{1,15}$/.test(id || "") && (side === "t" || side === "ct") && K.length > 0 && /^player\/[A-Za-z0-9_/-]+$/.test(path || "") &&
+    (own ? cachedModels.has(model) : (had && had.pack) || [...skinItems.values()].filter((x) => x.pack).length < S.PACK_MAX);
+  if (!ok) { skinItems.delete(id); bump("skinNotTaken"); return false; }
+  skinItems.set(id, { side: side === "t" ? T : CT, keys: K, model, pack: !own }); skinRefused.delete(id);
+  if (S.PACK && !own) cachedModels.add(model);      // the plugin only announces what it loaded this map (contract)
+  return true;
+}
+function skinsTake() {
+  const ids = new Set(skinInbox.splice(0).filter(skinTake).map((f) => f[1])), L = [...ids], parts = [];
+  for (let i = 0; i < L.length; i += 9) parts.push(L.slice(i, i + 9).join("-"));
+  for (let i = 0; i < parts.length; i += 2) srvSend(-1, "items", ["skin", ...parts.slice(i, i + 2)]);
+  for (const p of players.values()) if (!p.bot && p.wearGot) p.skinDone = false;
 }
 // w1.<slot>.<side>.<kind>.<key>-<id>... | 0: everything on that side, replacing what was known
 function skinWear(p, f) {
@@ -37,6 +50,7 @@ function wearModel(p, key) {
 }
 // no answer: three times after 5 s, then once a minute. Never a sign that the plugin is gone
 function tickWear() {
+  if (skinInbox.length) skinsTake();
   if (!srv.on || !srv.wear || (TICK & 15)) return;
   const S = CONFIG.SERVER;
   for (const p of players.values()) if (!p.bot && onSide(p) && !p.wearGot && TNOW - p.wearAskAt >= (p.wearAsks > S.WEAR_TRIES ? S.WEAR_SLOW : S.WEAR_WAIT)) wearAsk(p, false);

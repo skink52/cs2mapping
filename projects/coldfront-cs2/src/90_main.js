@@ -198,7 +198,7 @@ on("OnPlayerReset", ({ player }) => {
   const pawn = live(player), s = pawn ? slotOfPawn(pawn) : -1; if (s < 0) return;
   if (botTaken.has(s)) return;
   const r = rosterRow(s), p = P(s); if (!p.name) rosterRead(s);
-  dropAll(p, pawn, "deploy"); r.pawn = pawn; p.spawnAt = TNOW; p.skinAt = TNOW + CONFIG.SKINS.DELAY; p.skinDone = false; p.skinPend = ""; p.deployDue = false; p.stowed = null;
+  dropAll(p, pawn, "deploy"); r.pawn = pawn; p.spawnAt = TNOW; p.skinAt = TNOW + CONFIG.SKINS.DELAY; p.skinDone = false; p.skinPend = ""; p.skinAsk = ""; p.deployDue = false; p.stowed = null;
   if (p.hidden) setHidden(p, pawn, false);
   const was = p.deployed; p.deployed = false; rosterState(r); if (r.alive && r.posAt < 0) rosterPos(r);      // else his place is read within two ticks, as always
   if (onSide(p) && (p.team === r.team)) lobbyIn(p, was || p.diedAt > 0); p.diedAt = 0;

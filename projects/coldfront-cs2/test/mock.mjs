@@ -223,6 +223,27 @@ const S = {
   async skins() {
     const s = await stand(8, { cache: ["models/x/a.vmdl", "models/x/b.vmdl"], config: (C) => { C.SKINS[2].rifleman = ["models/x/a.vmdl", "models/x/none.vmdl"]; C.SKINS[3].rifleman = ["models/x/b.vmdl"]; } }); s.run(6); ok(s.ctls[0].pawn.model === "models/x/a.vmdl" && s.ctls[1].pawn.model === "models/x/b.vmdl", "uniforms by side"); uncover(s); kill(s, 1, 0); s.run(12); ok(s.ctls[0].pawn.model === "models/x/a.vmdl", "again after a death"); end(s);
   },
+  // a bought skin stays on through a death, a class change, a side change and back, a tank and the gunship; the list is capped and can change
+  async wearing() {
+    const pack = ["wa.skin.ct.rifleman-support.player/x/a", "wb.skin.ct.sniper.player/x/b", "wt.skin.t.all.player/x/t", "own.skin.ct.all.player/x/own.map", "gone.skin.ct.all.player/x/gone.map", "junk.skin.ct.pilot.player/x/j"];
+    for (let i = 0; i < 30; i++) pack.push("n" + i + ".skin.ct.all.player/x/n" + i);
+    const s = await stand(24, { fake: FAKE, plugin: { pack, wear: { 1: { ct: { rifleman: "wa", support: "wa", sniper: "wb" }, t: { rifleman: "wt" } }, 3: { ct: { rifleman: "own" } }, 5: { ct: { rifleman: "wa", crew: "own" } } } },
+      cache: ["models/x/u.vmdl", "models/x/crew.vmdl", "models/player/x/own.vmdl"], config: (C) => { C.PHASE.ROUND = 9999; C.SAFE.INTRUDER = 9999; C.SKINS[2].rifleman = C.SKINS[3].rifleman = ["models/x/u.vmdl"]; C.SKINS[3].crew = ["models/x/crew.vmdl"]; }, wait: 14 });
+    const D = s.D, pl = s.plugin, m = (i) => s.ctls[i].pawn.model, A = "models/player/x/a.vmdl", B = "models/player/x/b.vmdl", W = "models/player/x/t.vmdl", U = "models/x/u.vmdl", O = "models/player/x/own.vmdl", L = [...(pl.items.get("skin") || [])];
+    ok(L.length === 25 && L.includes("own") && !L.includes("gone") && !L.includes("junk"), "24 of the pack and the map's own model; no model it has not, no class it has not", L.length); ok(m(1) === A && m(3) === O && m(7) === U, "worn, and only by who has it", [m(1), m(3), m(7)]);
+    street(s); uncover(s); kill(s, 2, 1); s.run(16); ok(D.P(1).deployed && m(1) === A, "after a death", m(1));
+    s.chat(1, "!class sniper"); uncover(s); kill(s, 2, 1); s.run(16); ok(D.P(1).cls === "sniper" && m(1) === B, "another class: what he has for that one", [D.P(1).cls, m(1)]); s.chat(1, "!class support"); uncover(s); kill(s, 2, 1); s.run(16); ok(D.P(1).cls === "support" && m(1) === A, "and back", [D.P(1).cls, m(1)]);
+    s.team(1, T); s.run(16); ok(D.P(1).deployed && m(1) === W, "the other side: his skin of that side", m(1)); s.team(1, CT); s.run(16); ok(D.P(1).deployed && m(1) === A, "and back again", m(1)); ok(!pl.refused.some((r) => r[0] === 1), "nothing refused on the way", pl.refused);
+    const v = D.vehs.find((q) => q.id === "w1"), at = v.pose.pos, ride = (i) => { s.put(i, at.x, at.y - 110); s.run(0.3); press(s, i, KEY.USE); s.run(1.5); }, out = (i) => { s.key(i, KEY.USE, 0.8); s.run(1.5); };
+    for (const [i, inside, name] of [[3, O, "his class skin stays on in a tank"], [5, O, "a crew skin he bought"], [7, "models/x/crew.vmdl", "the crew uniform for who bought nothing"]]) { const was = m(i); ride(i); ok(D.P(i).seat && m(i) === inside, name, [!!D.P(i).seat, m(i)]); out(i); ok(!D.P(i).seat && m(i) === was && s.ctls[i].pawn.scale === 1, "and outside again, full size", [!!D.P(i).seat, m(i), s.ctls[i].pawn.scale]); }
+    // a changed item, then a plugin that was loaded again
+    pl.send("i1.wa.skin.ct.all.player/x/a2"); pl.send("w1.5.ct.skin.rifleman-wa"); s.run(2); ok(m(5) === "models/player/x/a2.vmdl", "an item that changed: the new look", m(5)); const n = pl.refused.length; pl.items.clear(); pl.sendOn(); s.run(4); ok(pl.refused.length === n && m(3) === O, "a plugin loaded again: nothing refused, all as before", [pl.refused.slice(n), m(3)]);
+    ok(pl.stats.skinOnDead === 0 && pl.stats.bad === 0, "never on a dead man, no bad line", pl.stats); end(s);
+    { // the real gunship
+      const g = await stand(24, { plugin: { pack, wear: { 1: { ct: { rifleman: "wa" } } } }, config: (C) => { C.PHASE.ROUND = 9999; C.STREAK.SEAT_FROM = 0; C.GUNSHIP.RULES.FIRST = 0; }, wait: 14 }), G = g.D, mm = () => g.ctls[1].pawn.model; ok(mm() === A, "worn before the flight", mm());
+      G.stkGrant(G.P(1), "gunship"); g.key(1, KEY.LOOK_AT_WEAPON, 0.7); let up = false; for (let i = 0; i < 40 && !up; i++) { g.run(0.5); up = !!G.P(1).seat; } ok(up, "he is in the gunship"); g.run(3); g.key(1, KEY.USE, 1.5); g.run(25); ok(!G.P(1).seat && G.P(1).deployed && mm() === A && g.ctls[1].pawn.scale === 1, "after the gunship", [!!G.P(1).seat, G.P(1).deployed, mm(), g.ctls[1].pawn.scale]); end(g);
+    }
+  },
   // people come and go in every way there is
   async churn() { for (const seed of [11, 5, 12]) await S0.churn(seed); },
   async edge() {

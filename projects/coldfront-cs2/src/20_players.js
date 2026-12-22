@@ -161,7 +161,8 @@ function loadModels() {                          // once a map: the cache props 
   add(LAYOUT.precache); add(LAYOUT.skins);
 }
 const inHull = (p) => !!(p.seat && p.seat.v);
-function skinKey(p) { return inHull(p) && (CONFIG.SKINS[p.team].crew.length || p.wear.crew) ? "crew" : p.cls; }
+// inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the crew uniform
+function skinKey(p) { return inHull(p) && (p.wear.crew || (CONFIG.SKINS[p.team].crew.length && !p.wear[p.cls])) ? "crew" : p.cls; }
 function skinFor(p, key) {
   const own = wearModel(p, key); if (own) return own;
   const S = CONFIG.SKINS[p.team]; let L = (S[key] || []).filter((m) => cachedModels.has(m));
