@@ -208,7 +208,7 @@ changed, and with the rule changes below every check gives the live map's own re
 
 If batches 2 and 3 are approved and ready before step 7, they go into that build instead.
 
-**Check rules that must change** (the deploy refuses the map otherwise, question 10): the new trench's outline in `check_seams` and `check_play`, the briefing room's
+**Check rules that must change** (the deploy refuses the map otherwise; approved): the new trench's outline in `check_seams` and `check_play`, the briefing room's
 non-solid timber in `check_play` and `check_world`, the fog's new name in `check_contract`, and a new `check_look` for the mud. Faults planted on purpose showed that
 the mud and briefing room rules do not hide real ones; the others have no such test on record.
 
@@ -221,7 +221,7 @@ the chain stops as soon as skink52 moves a prop this step added.
 **Way back:** before step 5, copy the live map, the skybox map and the script into a dated folder outside `out/step9/`. The copies inside `out/step9/` are overwritten
 by the chain and the deploy. The skybox patch always starts from the original skybox file.
 
-**What stops the build:** a new Hammer save (it is captured first), CS2 tools open on the addon, too little free memory, no yes to the check rules.
+**What stops the build:** a new Hammer save (it is captured first), CS2 tools open on the addon, too little free memory.
 
 **In-game tests, in this order**
 1. Fog at night, dawn and dusk from both fire steps: enemy heads clear at 3,282 u, mist in the shell holes. Briefing room clear, furniture too. A gallery at 800 u.
@@ -246,8 +246,8 @@ by the chain and the deploy. The skybox patch always starts from the original sk
 8. **The SPADs** carry French stork markings beside an R.F.C. sign, and you moved the two parked ones. British squadron markings, or a French sign? Default: leave as
    is.
 9. **Shop list.** Are the nine looks of section 3 the right ones to sell? Default: yes. Nothing is sold before you say so.
-10. **Go-ahead** for the look (pictures in section 4), the trench extension, the changed deploy checks and the soldiers' hit boxes. No default: the build waits for
-    your yes.
+
+**Approved by skink52 on 22 Dec for the live map:** the look, the trench extension, the changed deploy checks and one shared set of soldier hit boxes.
 
 ## 8. Not known until it runs in CS2
 
