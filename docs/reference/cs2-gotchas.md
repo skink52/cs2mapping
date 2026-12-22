@@ -507,6 +507,13 @@ column. A symptom can have several causes: check them in the order given.
 - **A CS2 update can crash a CounterStrikeSharp server a second after every map load** (12 Nov 2026, 1.41.9.7: the log stops after `Created physics for <map>`, no dump). Update CSS to the release that names the game update before starting the server again.
 - **Text on a mesh face reads backwards on faces looking -x or +y** with Hammer's default texture axes (u = +y on x-facing faces, +x on y-facing ones; create/meshedit.py `_axes`). A sign generated with `fit` UVs needs its u axis set per face (IRONFRAME sprawl_ops `READ_U`, 12 Nov 2026).
 - <a id="g-35447d"></a>**CS2 1.41.9.7 (Nov 2026): a CS2 bot joining a custom map can crash the dedicated server a tick later** (IRONFRAME mg_ironframe_dunes: no dump, the console just stops; de_dust2 with bots stays up; found by switching parts of the map script off). Keep bot fill switchable. **Cause: MultiAddonManager 1.7.3** (bots crash de_dust2 too); **1.7.4** ("Updated for the 11/11/2026 CS2 update") fixes it (14 Nov 2026). After a CS2 update, update Metamod plugins as well as CSS.
+- **Starting a loose (not uploaded) addon map from a script** (mg_tanklab, 22 Dec 2026, CS2 1.42.0.2, one PC). Only tools mode worked:
+  `cs2.exe -tools -addon <name> ...`, then `map_workshop <name> <name>` over the console. Without `-tools` the client mounts the addon, then stops with
+  `Failed to mount world vpk file maps\<name>.vpk` and `NETWORK_DISCONNECT_CLIENT_NO_MAP`. A dedicated server (`-dedicated -addon <name> +map <name>`) says
+  `invalid map name` and has no `map_workshop` command (only `host_workshop_map` and its kin), so it needs a Workshop copy or the vpk in `game/csgo/maps`.
+- **A tools-mode load that takes 7 minutes: leave out `-gpuraytracing`.** With it (`-tools -gpuraytracing -playtest`, Intel Arc, 3 loads) CS2 sat at `SIGNONSTATE_SPAWN` for 422 to 454 s,
+  about 11 threads busy, nothing printed, then `Failed to write pipeline cache blob file`: it builds its Vulkan shaders at every start and cannot save them. `-dx11` beside it changed nothing
+  (still Vulkan). Without it and with `-dx11` the same map loaded in 9 s. `-vulkan` without it: not tried.
 
 ## Volumetric fog does not exist in CS2 (found 18 Nov 2026, mg_trenchwarfare)
 
