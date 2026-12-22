@@ -1,0 +1,60 @@
+"""run_gen.py: one command that writes mg_coldfront.vmap and mg_coldfront_3dskybox.vmap from data/layout_blockout.json, then checks them.
+
+  python tools/gen/run_gen.py                      grey look, all passes, both files, checks -> D:/work/warfare3/gen
+  python tools/gen/run_gen.py --look full          stock materials instead of grey
+  python tools/gen/run_gen.py --only town          one builder's pass, seconds; the terrain sheet is left out unless ground is named; give --out a folder of your own
+  python tools/gen/run_gen.py --no-tools           skip mapdigest, check_mesh and mapsanity; --no-checks skips all; --own uses our compiled models
+  --strict: exit 1 when a check is red.  Run it below normal priority with OMP_NUM_THREADS=2; it does that for itself where it can.
+Same layout and same code give the same bytes. No CS2 and no compiler is started. AI-generated (Claude) for skink52."""
+import argparse, hashlib, importlib, json, os, sys, time
+os.environ.setdefault('OMP_NUM_THREADS', '2'); sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ctx as X
+
+PASSES = ('ground', 'town', 'play', 'light')              # order of build; plan() runs first for all of them, in the order below
+PLANS = ('town', 'play', 'light', 'ground')
+
+
+def digest(p): h = hashlib.sha256(); h.update(open(p, 'rb').read()); return h.hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--look', choices=('grey', 'full'), default='grey')
+    ap.add_argument('--out', default=X.GEN); ap.add_argument('--layout', default=X.LAYOUT); ap.add_argument('--only', default='')
+    for f in ('--own', '--no-checks', '--no-tools', '--no-sky', '--strict'): ap.add_argument(f, action='store_true')
+    a = ap.parse_args(); t0 = time.time(); only = [q for q in a.only.split(',') if q]; go = [q for q in PASSES if not only or q in only or q == 'ground']
+    def say(s): print('[%6.1f s] %s' % (time.time() - t0, s), flush=True)
+    say('layout, raster, template'); C = X.Ctx(a.layout, a.out, a.look, a.own, log=say); X.polite()
+    C.quick = bool(only) and 'ground' not in only; M = {q: importlib.import_module(q) for q in PASSES}
+    for q in PLANS: M[q].plan(C)
+    say('plan: %d holes, %d kept-clear places' % (len(C.holes), len(C.keep)))
+    for i, q in enumerate(go): t = time.time(); n = dict(C.stats); M[q].build(C); say('pass %d of %d %-6s %5.1f s  %s' % (i + 1, len(go), q, time.time() - t, sums(C.stats, n)))
+    vmaps = [C.finish()]; C.main = dict(names=dict(C.names), keys=set(C._n), stats=dict(C.stats)); C.world_json(); say('written ' + vmaps[0])
+    if not a.no_sky and not only: C.names, C._n = {}, {}; vmaps.append(M['light'].build_sky(C)); say('written ' + vmaps[-1])
+    for n in C.notes: say('note: ' + n)
+    red = 0
+    if not a.no_checks:
+        import checks
+        for n, ok, v, t in checks.run(C, vmaps, not a.no_tools) if not only else partial(checks, C):
+            red += ok is False; print('  %-6s %-52s %s%s' % ({True: 'ok', False: 'RED', None: 'yellow'}[ok], n, v, '  | ' + t if t and ok is not True else ''))
+    rep = dict(seconds=round(time.time() - t0, 1), look=a.look, passes=go, layout=X.sha(a.layout), stats=C.main['stats'], notes=C.notes, refused=C.bad, red=red,
+        sha256={os.path.basename(p): digest(p) for p in vmaps}, peak_mb=peak())
+    with open(C.out + '/run.json', 'w', encoding='utf8') as f: json.dump(rep, f, indent=1)
+    say('done: %d red, peak %s MB, %s' % (red, rep['peak_mb'], ' '.join('%s %s' % (k, v[:12]) for k, v in rep['sha256'].items()))); return 1 if red and a.strict else 0
+
+
+def partial(checks, C):
+    """a run of some passes only: just what the writer refused"""
+    red = [n for n in C.notes if n.startswith('RED')] + C.bad; return [('shapes the writer refused, places a pass could not fill', not red, len(red), '; '.join(red[:12]))]
+
+
+def sums(new, old):
+    return ', '.join('%s %d' % (k, v - old.get(k, 0)) for k, v in sorted(new.items()) if v != old.get(k,
+        0) and not k.startswith('ent/')) + ', entities %d' % (sum(v - old.get(k, 0) for k, v in new.items() if k.startswith('ent/')))
+
+
+def peak():
+    try: import psutil; m = psutil.Process().memory_info(); return round(getattr(m, 'peak_wset', m.rss) / 1e6)
+    except ImportError: return None
+
+
+if __name__ == '__main__': sys.exit(main())
