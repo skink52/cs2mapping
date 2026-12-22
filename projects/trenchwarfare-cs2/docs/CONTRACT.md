@@ -83,15 +83,18 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `woodsopen` | prop_dynamic | 1 of 1 (2 entities) | the user (blockers), made prop_dynamic by patch_unlocks.py | OK | Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots' ladder post. Step 5: model `revet_planks_broken_128_dyn.vmdl` |
 | `undergroundopen` | prop_dynamic | 1 of 1 (2 entities) | the user (blockers), made prop_dynamic by patch_unlocks.py | OK | Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots' sap-head post. Step 5: model `revet_planks_broken_dyn.vmdl` |
 | `tw_script` | point_script | 1 of 1 | make_map.py | OK | runs the script (not looked up by it) |
-| `tw_uniform_1..4` | prop_dynamic | 4 of 4 | patch_uniforms.py | OK | hidden precache props for the uniform models (not looked up by the script) |
+| `tw_uniform_1..4` | prop_dynamic | 4 of 4 | patch_uniforms.py | OK | hidden precache props, one per player model. 20_points readUniforms looks up `tw_uniform_1..64` and reads each one's model: those are the models this map has loaded, and the script sets no other on a pawn. A new model needs its prop and a row in CONFIG |
+| `tw_uniform_5..24` | prop_dynamic | 20 of 20 (staged, chain stage 8u_uniforms) | patch_uniforms.py | OK | the same for the 20 Battlefield 1 soldiers (`models/tw/players/bf1_uk_*`, `bf1gw_*`) |
 | `info_player_terrorist / _counterterrorist` | spawns | 32 / 32 | make_map.py | OK | lobby spawns (the script teleports from there; not looked up) |
 
 ## Models
 Models the script sets (`SetModel`; each also needs a precache prop in the map), then the models on the prop_dynamics the script moves.
-On `!uniform` the script sets the player's own stock agent model back (read from the pawn, not listed). Rule (12 Nov, from the user):
-the giant first-person weapons came from a pawn set to a model the game could not load (picked in Hammer without its assets), so
-every model the script sets on a pawn must be compiled in the game addon (`.vmdl_c`) or be the pawn's own; `check_contract.py` fails
-on any other `SetModel` argument and on a uniform model without its `.vmdl_c` (a compile older than the `.vmdl` is noted).
+Rule (12 Nov, from the user): the giant first-person weapons came from a pawn set to a model the game could not load (picked in Hammer
+without its assets). So the script has one `SetModel` (50_roles `setModelSafe`), and only models that a `tw_uniform_N` prop shows reach it
+(or a uniform of the server's own pack that the plugin has loaded, [SERVER_SHOP.md](SERVER_SHOP.md)). `check_contract.py` fails on a second `SetModel`, and on a
+uniform that a prop shows but that is not compiled in the game addon. A uniform of CONFIG that no prop shows is **NOT YET**: never set, the
+script wears the four present ones instead (`CONFIG.UNIFORMS_OLD`), and no edit is needed when the models arrive.
+Props whose names the script does not know at all: the four present ones are set unasked, as before.
 
 | Model | Use | Made by | Status | Notes |
 |---|---|---|---|---|
@@ -99,6 +102,8 @@ on any other `SetModel` argument and on a uniform model without its `.vmdl_c` (a
 | `models/tw/players/tw_de_b/tw_de_b.vmdl` | SetModel (CONFIG.UNIFORMS) | tools/soldiers.py (+ arms tools) | OK | content yes, game vmdl_c yes, precache tw_uniform_2 |
 | `models/tw/players/tw_gb_a/tw_gb_a.vmdl` | SetModel (CONFIG.UNIFORMS) | tools/soldiers.py (+ arms tools) | OK | content yes, game vmdl_c yes, precache tw_uniform_3 |
 | `models/tw/players/tw_gb_b/tw_gb_b.vmdl` | SetModel (CONFIG.UNIFORMS) | tools/soldiers.py (+ arms tools) | OK | content yes, game vmdl_c yes, precache tw_uniform_4 |
+| `models/tw/players/<slug>/<slug>.vmdl`, T: `bf1gw_inf_1` to `bf1gw_inf_6`; CT: `bf1_uk_assault`, `bf1_uk_scout`, `bf1_uk_support`, `bf1_uk_scout_2`, `bf1_uk_assault_2` | SetModel (CONFIG.UNIFORMS): the normal uniform, by slot | separate work | NOT YET (11) | each needs its `.vmdl_c` and a `tw_uniform_N` prop |
+| the same path, CT: `bf1_uk_gasmask`, `bf1_uk_medic`, `bf1_uk_pilot`; T: `bf1gw_stoss`, `bf1gw_stoss_mask`, `bf1gw_pioneer`, `bf1gw_greatcoat`, `bf1gw_nco`, `bf1gw_officer` | SetModel when the server plugin announces it: shop uniforms | separate work | not in the map yet (9) | as above. The script does not name them: `check_contract.py` lists each once its prop is in the map |
 | `models/tw/ext/plane_dr1/plane_dr1_dyn.vmdl` | on tw_plane_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |
 | `models/tw/ext/plane_dr1/plane_dr1_prop.vmdl` | on tw_prop_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |
 | `models/tw/ext/plane_spad7/plane_spad7_dyn.vmdl` | on tw_plane_<tg>_N | map (prop_dynamic model key) | OK | content yes, game vmdl_c yes |
@@ -195,11 +200,18 @@ are not validated offline.
 | `bot_quota 0` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
 | `bot_kick` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
 | `say <text>` | script say() | OK | chat announcements (unlocks, roles) |
+| `echo tw_evt <slot> <op> [args]` | script srvSend() | OK | lines for the server plugin WarfareMode ([SERVER_SHOP.md](SERVER_SHOP.md)). Without it: at most 3 hellos per map start and round |
 
 ## Known missing
 Rows that are MISSING on purpose or until a later remaster step; `tools/check_contract.py` lets exactly these through.
 - `tw_rain_tin_<tg>_1..3`: map-only: the rain relay `tw_rain` starts and stops them. 4 of the 6 the row expects: since the short front
   there are 2 dressing stations a side (`layout.SHELTER_Y`), so `tools/patch_sounds.py` makes `_1` and `_2` only. Nothing is missing.
+
+## Names shared with the server plugin
+All in [SERVER_SHOP.md](SERVER_SHOP.md); none is needed to play. Script inputs on `tw_script`: `tw_srv_on`, `tw_srv` (RunScriptInput). Mailbox: an
+`info_target` named `tw_mail.<seq>.<payload>`, spawned by the plugin, so no map entity may have a name that starts with `tw_mail.`. Console word:
+`tw_evt`. Item ids are only in the server's catalogue. What the two share about a shop uniform is its model
+path, `models/tw/players/<slug>/<slug>.vmdl`: renaming such a model folder breaks the item until the catalogue follows.
 
 ## Bots (remaster step 4)
 No new entity names: bots use the posts, the blockers, the crew seats and the aircraft above. CONFIG names the script and the map share:
@@ -214,4 +226,4 @@ No new entity names: bots use the posts, the blockers, the crew seats and the ai
   `patch_bots.py` would delete every tw_nav node, the NONAV boxes too.
 
 ## Chat commands (script, not checked by the tool)
-`!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`. A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.
+`!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!random`. There is no chat command for looks: the server shop is the only place that changes them. A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.

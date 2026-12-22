@@ -17,7 +17,7 @@ function fireMortar(team, k, firerSlot) {
   const c = crews[team][k];
   if (!c.loaded || !c.target || now() < c.cooldown || now() < (c.spikedUntil || 0)) return false;
   const pit = pitPos(team, k); if (!pit) return false;
-  c.loaded = false; c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
+  c.loaded = false; c.firedAt = now(); c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
   const tg = tagOf(team) + "_" + (k + 1);
   fire("tw_launch_snd_" + tg, "StartSound");
   const tube = live(points.mortar[team][k]);                             // the mortar prop_dynamic, when the map has one (fire animation)
@@ -84,6 +84,8 @@ function impact(sh) {
       }
     }
     if (!pawn.IsAlive()) continue;
+    const vp = players.get(s);
+    if (vp) vp.loadedBy = loader ? { by: sh.loaderSlot, gen: sh.loaderGen, firer: sh.firerSlot, t: now() } : null;   // 80_score scoreKill: his "assist"
     hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, attacker: firer, inflictor: firer }, src);
   }
 }

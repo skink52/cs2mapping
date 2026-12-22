@@ -19,6 +19,12 @@ usage (from the project folder):
             like the gate: the rebuilt shelter of step 13) -> 8_fog (patch_fog_2, 17 Nov 2026: gradient + cubemap fog) -> 8s_start (patch_start, 1 Dec 2026: the start cameras' scenes) -> 8f_flares (patch_flares, 10 Dec 2026: star shell rigs) -> 8g_gas (patch_gas, 10 Dec 2026: gas cloud rigs) -> 8w_screens (patch_screens, 10 Dec 2026: hessian screens along the trench -> woods runs) -> 8p_float (patch_float, 11 Dec 2026: floating / buried generated props seated) -> 8d_dress (patch_dress, 11 Dec 2026: woven revetments, telegraph line, crater scorch, distant gun flash rigs) -> 8h_hud (patch_hud, 10 Dec 2026: HUD layout copies tw_hud2..N) -> 9_user -> 9s_signs (patch_signs, 2 Dec 2026)
             (tools/user_edits.py apply: the user's Hammer edits, 18 Nov 2026)
             = the final map.
+            22 Dec 2026 (docs/OVERHAUL_WARFARE.md), eight new stages, all guarded: 5x_extend (patch_extend: the trench line south of the last
+            bays), 5t_trail (patch_trail: the track to the wood), 5p_period (patch_period: Mark IV wrecks for the 1918 tanks, no pallets) run
+            BEFORE 6_sounds / 7_nav, so the nav boxes, 8p_float and the checks know them; 8m_life (patch_life: trench life in the fire bays),
+            8u_uniforms (patch_uniforms --in: precache props of the new soldiers) and 8l_look (patch_look objects: mud, the briefing room)
+            BEFORE 9_user, so skink52 can move or delete what they add and the next chain still finds it; 9t_tint (patch_look keys: colour, fade,
+            LOD pin) last. The final map is 9t_tint.vmap. The 3D skybox is its own file: tools/patch_extend_sky.py, once, on the original.
             Then the radar is re-made from the final map (tools/make_radar.py --vmap <final>, tools/check_radar.py; outputs are
             step 8's staging in out/addon + out/game, their hashes recorded so a later re-make is noticed).
             Before stage 1 the user's map must be the recorded BASE (CRC32 2e3f90d0, the tw34 delivery the patches' target tables were
@@ -77,7 +83,7 @@ MAP_REL = 'maps/mg_trenchwarfare.vmap'
 BASE = dict(crc32='2e3f90d0', size=67206918, sha256='9fb68e43ff31e7f87b129909489b0c1a594c2e83e66eaa07440ed6da0da5f73f')
 # earlier steps' own outputs (default flags), for the determinism comparison
 REFS = {'1_world_1': 'mg_trenchwarfare_patched.vmap', '2_models': 'mg_trenchwarfare_models.vmap', '3_terrain': 'mg_trenchwarfare_terrain.vmap'}
-STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27)   # 27 = root plate roots attached, buttress roots on trees / stumps, rebuilt tins, lantern, periscope, bag pile, shell pile, casings (16 Dec 2026); 26 = brown mud (terrain blend + prop mud), rebuilt shattered trees / stumps / fallen log (15 Dec 2026); 25 = trench dressing (woven revetments, telegraph poles, crater overlays, gun flashes) and the LOD / backface model fixes; 24 = gas shells (particles, alarm sound, HUD tint); 23 = air spotting marker, woods-run screen models; 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
+STEP_LISTS = (5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28)   # 28 = the overhaul's look (room and mud materials, tints, ammo_niche, signs; 22 Dec 2026); 27 = root plate roots attached, buttress roots on trees / stumps, rebuilt tins, lantern, periscope, bag pile, shell pile, casings (16 Dec 2026); 26 = brown mud (terrain blend + prop mud), rebuilt shattered trees / stumps / fallen log (15 Dec 2026); 25 = trench dressing (woven revetments, telegraph poles, crater overlays, gun flashes) and the LOD / backface model fixes; 24 = gas shells (particles, alarm sound, HUD tint); 23 = air spotting marker, woods-run screen models; 22 = front score HUD + script, star shell particles; 16 = the short front (sight pictures, plotting board); 17 = sleeves + start scene twins; 18 = shelter, wreck_tank, rain; 19 = rifle scopes, Lee-Enfield height; 20 = parked planes without pilots; 21 = loading-screen credit; 8, 10-14 optional (a note when missing); 10 = release docs (CREDITS, licences, Steam description), 11 = weapons, 12 = licence-replacement assets, 13 = the rebuilt shelter, 14 = prop rebuilds (staged by another session)
 OPTIONAL_LISTS = (8, 10, 11, 12, 13, 14)
 PY = sys.executable
 OLD_BAT_LOG = r'C:\source1\cs2port\logs\mg_trenchwarfare_applied.txt'
@@ -158,6 +164,7 @@ SIDE_FILES = {   # what each patch tool writes into an earlier step's folder bes
     '4_seams': [],
     '5_world_3': [],
     '5s_smooth': [],
+    '5x_extend': [], '5t_trail': [], '5p_period': [], '8m_life': [], '8u_uniforms': [], '8l_look': [], '9t_tint': [],      # 22 Dec 2026
     '6_sounds': [],
     '7_nav': [],
     '8_fog': [],
@@ -249,7 +256,9 @@ def chain_flags(a):
 
 
 def chain(a):
-    os.makedirs(SIDE, exist_ok=True)
+    os.makedirs(SIDE, exist_ok=True); done = {}
+    if getattr(a, 'resume', False) and os.path.isfile(os.path.join(STEP9, 'chain.json')):
+        done = {s['stage']: s for s in json.load(open(os.path.join(STEP9, 'chain.json'), encoding='utf-8')).get('stages', [])}
     rec = dict(started=datetime.datetime.now().isoformat(timespec='seconds'), base=BASE, flags=chain_flags(a), stages=[], ok=False)
     out_json = os.path.join(STEP9, 'chain.json')
 
@@ -313,6 +322,15 @@ def chain(a):
         # 1 Dec 2026: smooth ground normals over every ground mesh there is by now
         ('5s_smooth', [PY, '-u', 'tools/patch_smooth.py', '--targets', os.path.join(CHAIN, '5s_smooth.targets.json'),
                        '--report', os.path.join(CHAIN, '5s_smooth.report.json')], '5s_smooth.targets.json'),
+        # 22 Dec 2026 (docs/OVERHAUL_WARFARE.md): the trench line carried on south of the last bays (ground, trench, props); 7_nav plans its own boxes over it
+        ('5x_extend', [PY, '-u', 'tools/patch_extend.py', '--targets', os.path.join(CHAIN, '5x_extend.targets.json'),
+         '--report', os.path.join(CHAIN, '5x_extend.report.json')], '5x_extend.targets.json'),
+        # 22 Dec 2026: the track that thins out from the last ladder to the wood, both sides
+        ('5t_trail', [PY, '-u', 'tools/patch_trail.py', '--no-guard', '--targets', os.path.join(CHAIN, '5t_trail.targets.json'),
+         '--report', os.path.join(CHAIN, '5t_trail.report.json')], '5t_trail.targets.json'),
+        # 22 Dec 2026: period: Mark IV wrecks for the A7V and the Renault, no pallets, no brass in the pits, lanterns for the modern candles
+        ('5p_period', [PY, '-u', 'tools/patch_period.py', '--no-guard', '--targets', os.path.join(CHAIN, '5p_period.targets.json'),
+         '--report', os.path.join(CHAIN, '5p_period.report.json')], '5p_period.targets.json'),
         ('6_sounds', [PY, '-u', 'tools/patch_sounds.py'], None),
         ('7_nav', [PY, '-u', 'tools/patch_nav.py', '--estimate', '--stage', os.path.join(OUT, 'addon'), '--targets', os.path.join(CHAIN, '7_nav.targets.json'),
                    '--report', os.path.join(CHAIN, '7_nav.report.json')], '7_nav.targets.json'),
@@ -336,18 +354,31 @@ def chain(a):
         # 11 Dec 2026: trench dressing (woven revetments, telegraph line, crater scorch overlays, distant gun flash rigs; step 25's list)
         ('8d_dress', [PY, '-u', 'tools/patch_dress.py', '--no-guard', '--stage', os.path.join(OUT, 'addon'), '--targets', os.path.join(CHAIN, '8d_dress.targets.json'),
                       '--report', os.path.join(CHAIN, '8d_dress.report.json')], '8d_dress.targets.json'),
+        # 22 Dec 2026: trench life in the ten fire bays (vis group tw_life, not solid)
+        ('8m_life', [PY, '-u', 'tools/patch_life.py', '--no-guard', '--targets', os.path.join(CHAIN, '8m_life.targets.json'),
+         '--report', os.path.join(CHAIN, '8m_life.report.json')], '8m_life.targets.json'),
+        # 22 Dec 2026: hidden precache props of the new soldier models
+        ('8u_uniforms', [PY, '-u', 'tools/patch_uniforms.py', '--stage', os.path.join(OUT, 'addon'), '--targets', os.path.join(CHAIN, '8u_uniforms.targets.json'),
+         '--report', os.path.join(CHAIN, '8u_uniforms.report.json')], '8u_uniforms.targets.json'),
         # 10 Dec 2026: copies of the HUD layout (CS2 packs each into ~16 KB; the script spreads the humans over them)
         ('8h_hud', [PY, '-u', 'tools/patch_hud.py', '--no-guard', '--targets', os.path.join(CHAIN, '8h_hud.targets.json'),
                     '--report', os.path.join(CHAIN, '8h_hud.report.json')], '8h_hud.targets.json'),
+        # 22 Dec 2026: the look, first half: everything it ADDS (mud, the briefing room), before the user's edits, so they can move or delete it
+        ('8l_look', [PY, '-u', 'tools/patch_look.py', 'objects', '--targets', os.path.join(CHAIN, '8l_look.targets.json'),
+         '--report', os.path.join(CHAIN, '8l_look.report.json')], '8l_look.targets.json'),
         # 18 Nov 2026: the user's Hammer edits (user_edits.json) last, so they win over everything generated
         ('9_user', [PY, '-u', 'tools/user_edits.py', 'apply', '--targets', os.path.join(CHAIN, '9_user.targets.json'),
                     '--report', os.path.join(CHAIN, '9_user.report.json')], '9_user.targets.json'),
         # 2 Dec 2026: signs out of the props they stood in (after the user's edits, so a sign moved in Hammer is cleared where it was left)
         ('9s_signs', [PY, '-u', 'tools/patch_signs.py', '--no-guard', '--targets', os.path.join(CHAIN, '9s_signs.targets.json'),
                       '--report', os.path.join(CHAIN, '9s_signs.report.json')], '9s_signs.targets.json'),
+        # 22 Dec 2026: the look, second half: keyvalues only (colour, fade, LOD pin), never on what is skink52's
+        ('9t_tint', [PY, '-u', 'tools/patch_look.py', 'keys', '--targets', os.path.join(CHAIN, '9t_tint.targets.json'),
+         '--report', os.path.join(CHAIN, '9t_tint.report.json')], '9t_tint.targets.json'),
     ]
     prev = dict(path=src, **h0)
     for name, cmd, tfile in stages:
+        if getattr(a, 'to', None) and rec['stages'] and rec['stages'][-1]['stage'] == a.to: return stop('--to %s' % a.to)
         print('chain %s:' % name, flush=True)
         if name == '6_sounds':
             if not os.path.isfile(SOUNDS_TOOL):
@@ -364,6 +395,14 @@ def chain(a):
             return stop('%s: the input %s changed after the stage before wrote it (sha256 %s, expected %s)'
                         % (name, rel(prev['path']), now['sha256'][:12], prev['sha256'][:12]))
         outp = os.path.join(CHAIN, name + '.vmap')
+        tool = hashes(os.path.join(PROJ, *next(c for c in cmd if c.startswith('tools/')).split('/')))['sha256']
+        if name in ('5t_trail', '5p_period', '8p_float', '8m_life', '8l_look', '9_user', '9t_tint'): tool += '+' + hashes(os.path.join(PROJ, 'user_edits.json'))['crc32']      # these read skink52's edits
+        old = done.get(name)
+        if old and old.get('input_sha256') == prev['sha256'] and old.get('cmd') == ' '.join(cmd) and old.get('tool_sha256') == tool and old.get('guard_exit', 0) == 0 and old.get('guard') \
+                and os.path.isfile(outp) and hashes(outp)['sha256'] == old.get('output_sha256'):
+            rec['stages'].append(old); save(); prev = dict(path=outp, sha256=old['output_sha256'], crc32=old['output_crc32'], size=old['output_bytes'])
+            print('  kept from the run before (--resume): CRC32 %s' % prev['crc32'], flush=True); continue
+        done = {}                                                # one stage redone = every later one is redone
         if os.path.exists(outp): os.remove(outp)
         snap = snapshot(name)
         code, text, secs = run(cmd + ['--in', prev['path'], '--out', outp], os.path.join(CHAIN, name + '.log'))
@@ -378,7 +417,7 @@ def chain(a):
             else:
                 rec['stages'].append(dict(stage=name, exit=code)); save()
                 return stop('6_sounds: no target list found for the guard (<out>.targets.json or out/**/*sounds*targets*.json)')
-        st = dict(stage=name, cmd=' '.join(cmd), input=rel(prev['path']), input_sha256=prev['sha256'], input_crc32=prev['crc32'],
+        st = dict(stage=name, cmd=' '.join(cmd), tool_sha256=tool, input=rel(prev['path']), input_sha256=prev['sha256'], input_crc32=prev['crc32'],
                   exit=code, seconds=round(secs, 1), side=side, summary=last_line(text, r'patched map|patch_nav: \d+ NONAV|wrote '))
         rec['stages'].append(st); save()
         if code != 0 or not os.path.isfile(outp):
@@ -605,6 +644,8 @@ def gate(final):
             ('check_contract', [PY, '-u', 'tools/check_contract.py', '--vmap', fin, '--stage', stage], PROJ),
             # 11 Dec 2026: nothing generated floats or is buried (8p_float seats them; skink52's own are listed only)
             ('check_float', [PY, '-u', 'tools/check_float.py', fin, '--stage', stage, '--json', os.path.join(GATE, 'check_float.json')], PROJ),
+            # 22 Dec 2026: what the mud / briefing-room skips of the checks above could hide, and skink52's objects across the colour stage
+            ('check_look', [PY, '-u', 'tools/check_look.py', fin, os.path.join(CHAIN, '9s_signs.vmap')], PROJ),
             ('api_strict', [PY, 'create/test/api.py', '--strict', '--check', js], REPO),
             ('tscheck', [bash() or 'sh', 'create/test/tscheck.sh', js.replace('\\', '/')], REPO),
             ('mock_32', ['node', 'test/mock.mjs', '32', '300'], PROJ),
@@ -625,7 +666,7 @@ def gate(final):
                 new = [f for f in fails if f not in known]
                 c.update(fails=fails, new=new, fixed=sorted(known - set(fails)), ok=not new)
                 if new: c['why'] = 'new failures: %s' % ', '.join(new)
-        elif name == 'check_seams':
+        elif name in ('check_seams', 'check_look'):
             c['result'] = last_line(text, r'^RESULT')
             c['ok'] = code == 0 and c['result'].startswith('RESULT: clean')
         elif name == 'check_contract':
@@ -678,6 +719,8 @@ def main(argv=None):
                     help="one more sandbag course on the mortar pits' enemy-facing arc (patch_world_3; default both, the user's decision of 14 Nov 2026; 'off' to drop)")
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--show', action='store_true')
+    ap.add_argument('--resume', action='store_true', help='with --chain, dry runs only: keep the stages whose input, command and tool file are the ones of the run before (a change in a module a tool imports is NOT noticed)')
+    ap.add_argument('--to', help='with --chain: stop after this stage (work on one stage; the chain counts as not finished)')
     ap.add_argument('--no-gate', action='store_true', help='skip the gate (dry run only)')
     ap.add_argument('--force-vmap', action='store_true', help='replace an addon map that is not the base (backed up first)')
     ap.add_argument('--allow-open', action='store_true', help='passed to deploy_addon: the person at the game said go')
@@ -686,8 +729,8 @@ def main(argv=None):
     for s in (sys.stdout, sys.stderr):
         if hasattr(s, 'reconfigure'):
             s.reconfigure(encoding='utf-8', errors='replace')
-    if a.apply and a.no_gate:
-        print('--no-gate is for dry runs only'); return 2
+    if a.apply and (a.no_gate or a.resume or a.to):
+        print('--no-gate, --resume and --to are for dry runs only'); return 2
     os.makedirs(STEP9, exist_ok=True)
     t0 = time.time()
     if a.chain:

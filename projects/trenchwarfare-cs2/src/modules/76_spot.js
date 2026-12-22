@@ -59,7 +59,7 @@ function spotKill(a, vp, team, t) {
   if (!s || a.role !== "mortar" || t >= s.until) return;
   const sp = players.get(s.by);
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
-  addScore(team, CONFIG.SPOT.POINTS, sp, "spot");
+  addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");
   stats.spotKills++;
   toast(sp, "Your spotting: the mortars got him  +" + CONFIG.SPOT.POINTS, 3);
 }

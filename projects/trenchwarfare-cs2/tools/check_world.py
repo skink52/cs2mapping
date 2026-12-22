@@ -168,10 +168,11 @@ def main(path, out_json=None, verbose=False):
         if m.type(n_) != b'CMapMesh': continue
         md = m.g(n_, b'meshData')
         mats = ' '.join(x.decode().lower() for x in m.g(md, b'materials') or [])
-        if 'toolsskybox' in mats or 'briefing' in mats or 'wood_boards_worn' in mats:
+        if 'toolsskybox' in mats or 'briefing' in mats or 'wood_boards_worn' in mats or 'stock/boards_dark' in mats:
             b = m.bounds(n_)
+            if 'toolsskybox' not in mats and 'wood_boards_worn' not in mats and (b[1][2] > -2400 or (m.g(n_, b'customVisGroup', b'') or b'') != b'tw_gen'): continue      # the room itself, not another mesh in its boards
             if 'toolsskybox' in mats: sky = b
-            elif lobby is None or b[0][2] < lobby[0][2]: lobby = b if 'wood_boards_worn' in mats else lobby
+            elif lobby is None or b[0][2] < lobby[0][2]: lobby = b if 'wood_boards_worn' in mats or 'stock/boards_dark' in mats else lobby
     def inbox(o, b, pad=0.0): return b is not None and all(b[0][k] - pad <= o[k] <= b[1][k] + pad for k in range(3))
     out_b = []
     for r in rows:

@@ -279,7 +279,8 @@ def capture(a):
     if a.dry_run or not edits:
         if not edits: print('user_edits: no entity changes (a re-save)')
         if a.dry_run: return 0
-    E['captures'].append(dict(date=time.strftime('%Y-%m-%d %H:%M'), from_sha256=s_sha, against_sha256=want, edits=edits))
+    # look: the save was made on a map that has the look (stages 8l_look / 9t_tint): a generated prop moved there already had its colour, look_lib.Owner keeps it
+    E['captures'].append(dict(date=time.strftime('%Y-%m-%d %H:%M'), from_sha256=s_sha, against_sha256=want, look=any((A.g(n, b'customVisGroup', b'') or b'') == b'tw_mud' for n in ma.values()), edits=edits))
     tmp = EDITS + '.part'
     json.dump(E, open(tmp, 'w', encoding='utf-8', newline='\n'), indent=1); os.replace(tmp, EDITS)
     print('user_edits: capture %d written to %s' % (len(E['captures']), os.path.relpath(EDITS, PROJ)))

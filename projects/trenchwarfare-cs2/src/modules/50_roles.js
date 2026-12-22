@@ -125,11 +125,22 @@ function leaveTeam(p, pawn) {
   if (p.aiRole) aiDrop(p, pawn);
   leaveSeat(p);
   p.role = null; p.deployed = false; p.sortie = false;
+  p.fought = 0;                                                  // 35_server foughtFor: his time for this side is over
   stats.teamLeft++;
 }
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
+// grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
+// again after it, one of each. Not to a pilot: he has no hands free, and his are gone with the flight
+const EARNED = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_flashbang", "weapon_decoy"];
+function heldGrenades(pawn) { try { return EARNED.filter((n) => pawn.FindWeapon(n)); } catch (e) { return []; } }
 function equip(p, pawn, swap) {
+  const nades = p.role === "air" ? [] : heldGrenades(pawn);
+  issueKit(p, pawn, swap);
+  for (const n of nades) { try { pawn.GiveNamedItem(n, false); stats.nadesKept++; } catch (e) {} }
+}
+function issueKit(p, pawn, swap) {
+  p.lookKeep = true;                                             // weapons out: his model stays until the next spawn, even if this deploy fails
   try { pawn.DestroyWeapons(); } catch (e) {}
   pawn.GiveNamedItem("weapon_knife", false);
   const team = pawn.GetTeamNumber();
@@ -203,6 +214,7 @@ function deploy(p, pawn, swap) {
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
   p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
+  foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
   const sub = p.role === "infantry" ? "Hold the fire trench." :
@@ -212,20 +224,43 @@ function deploy(p, pawn, swap) {
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
 // mode made the local player's own third-person body and weapon draw in first person)
-// soldier model: once per life, a moment after the spawn (the engine sets its own agent on reset), and only in the briefing room:
-// never on a shrunk pilot, and never after deploying, when the pawn holds its real weapons (SetModel under drawn weapons is the
-// script's only route to the "giant first-person weapon" report; the weapons are issued fresh by deploy, after the model is on)
+// ---- the uniform: the server shop's if he wears one for his role (36_shop, humans only), else one of his side's normal ones by slot. It
+// goes on a moment after the spawn (the engine sets its own agent on reset) and only in the briefing room: never on a shrunk pilot, and
+// never after deploying, when the pawn holds its real weapons (SetModel under drawn weapons is the script's only route to the "giant
+// first-person weapon" report; the weapons are issued fresh by deploy, after the model is on). So whatever changes in the field shows
+// in the next life. Decided once per life, and again when his role, his side or what he wears from the shop changes in there.
+// p.lookKeep: he holds a kit (equip), so not now. A spawn ends that, but OnPlayerReset also comes for a man who only changed side: he must be
+// back in the briefing room as well
+function normalUniforms(team) {
+  const old = CONFIG.UNIFORMS_OLD[team] || [], list = (CONFIG.UNIFORMS[team] || []).filter(modelLoaded);
+  return list.length ? list : uniformsBlind ? old : old.filter(modelLoaded);
+}
+function inBriefing(pawn) { try { return pawn.GetAbsOrigin().z < CONFIG.BOTS.LOBBY_Z; } catch (e) { return true; } }
 function uniform(p, pawn, team, t) {
-  const list = CONFIG.UNIFORMS[team] || [];
-  if (!CONFIG.UNIFORMS_ON || p.noUniform || !list.length || p.uniformDone || t < p.uniformAt) return;
-  if (p.air || p.hidden || p.deployed) return;
-  p.uniformDone = true;
+  if (p.uniformDone && p.lookRole === p.role) return;
+  if (p.deployed || p.air || p.hidden || t < p.uniformAt) return;
+  if (p.lookFresh) { p.lookFresh = false; if (inBriefing(pawn)) p.lookKeep = false; }
+  if (p.lookKeep) {
+    // moved to the other side alive (another plugin can do that) and waiting in the trench for his new kit: the old one goes just before, so
+    // that he does not fight a whole life in the enemy's uniform
+    if (p.lookTeam === team || !p.lookTeam || t < p.deployAt - 2 * SPAWN_WAIT) return;
+    try { pawn.DestroyWeapons(); } catch (e) { return; }
+    p.lookKeep = false; p.uniformAt = t + SPAWN_WAIT;
+    return;
+  }
+  if (!p.role && p.wear && p.wear.size) return;                  // which one depends on his role: chosen later in this same tick
+  const list = CONFIG.UNIFORMS_ON ? normalUniforms(team) : [];
+  const m = (p.role ? shopSkin(p, p.role) : "") || (list.length ? list[p.slot % list.length] : "");
+  if (m && !setModelSafe(pawn, m)) return;                       // dead: the next tick tries again
+  p.uniformDone = true; p.lookRole = p.role; p.lookTeam = team;
+}
+// the one place that changes a pawn's model, never a dead one's (the first moments after a spawn: p.uniformAt). false = he is dead
+function setModelSafe(pawn, m) {
   try {
-    const cur = pawn.GetModelName();
-    if (!list.includes(cur)) p.stockModel = cur;
-    const m = list[p.slot % list.length];
-    if (cur !== m) { pawn.SetModel(m); stats.uniforms++; }
+    if (!pawn.IsAlive()) return false;
+    if (modelKey(pawn.GetModelName()) !== modelKey(m)) { pawn.SetModel(m); stats.uniforms++; }
   } catch (e) { Console.Log("[tw] uniform: " + e); }
+  return true;
 }
 // a pawn the script may have left shrunk, frozen or on a camera (a script reload, a round restart in flight, a record lost with its
 // seat): back on its feet. The camera is only touched on a shrunk pawn (GetCustomCamera creates one on demand)

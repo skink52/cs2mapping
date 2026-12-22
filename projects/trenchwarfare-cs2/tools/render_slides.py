@@ -252,7 +252,7 @@ def slide_front():
     plate(im, (268, 838, 1316, 936))
     d = ImageDraw.Draw(im)
     x = 296
-    for key, txt in (('!roles', 'roles and numbers'), ('!swap', 'change weapon'), ('!uniform', 'period uniform'), ('!pos', 'your grid square')):
+    for key, txt in (('!roles', 'roles and numbers'), ('!swap', 'change weapon'), ('!pos', 'your grid square')):
         f = font(20, 'sans'); kw = f.getlength(key) + 22
         d.rounded_rectangle((x, 872, x + kw, 906), 5, outline=CREAM, width=2)
         d.text((x + kw / 2, 889), key, font=f, fill=CREAM, anchor='mm')

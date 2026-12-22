@@ -8,7 +8,23 @@ function findList(prefix, max) {
   for (let i = 1; i <= max; i++) { const e = byName(prefix + i); if (e) out.push(e); }
   return out;
 }
+// the player models this map has loaded: what its hidden props tw_uniform_1..UNIFORM_PROPS show (tools/patch_uniforms.py). A pawn never gets a
+// model that is not in here: one the game has not loaded gives giant first-person weapons (docs/ASSETS.md). A loaded model stays loaded
+const UNIFORM_PROPS = 64;
+const loadedModels = new Set();
+let uniformsBlind = false;   // the props are there but not one of them names a player model of this map: today's four are used unasked, as before
+const modelKey = (m) => String(m || "").toLowerCase().replace(/\\/g, "/").replace(/\.vmdl_c$/, ".vmdl");
+function modelLoaded(m) { return loadedModels.has(modelKey(m)); }
+function readUniforms() {
+  const had = loadedModels.size, blind = uniformsBlind, props = findList("tw_uniform_", UNIFORM_PROPS);
+  for (const e of props) { try { const m = modelKey(e.GetModelName()); if (m) loadedModels.add(m); } catch (err) {} }
+  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => m.startsWith("models/tw/players/"));
+  if (loadedModels.size === had && had && uniformsBlind === blind) return;
+  Console.Log("[tw] uniforms: " + loadedModels.size + " models in the map; normal T " + normalUniforms(T).length + ", CT " + normalUniforms(CT).length +
+              (uniformsBlind ? ". The " + props.length + " props name no player model of this map: the old ones are put on unasked" : ""));
+}
 function loadPoints() {
+  readUniforms();
   points = { trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
   for (const u of CONFIG.UNLOCKS) {
     points.locks[u.name] = [];

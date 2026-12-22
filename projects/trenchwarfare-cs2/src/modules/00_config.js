@@ -95,13 +95,17 @@ const CONFIG = {
     // GAP s have passed. No free emitter (or a map without them): that dive is silent
     DIVE: { PITCH: 25, REARM: 10, SPEED: 900, GAP: 6, LEN: 3, EMITTERS: 4 },
   },
-  // soldier player models (tools/soldiers.py; each precached by a hidden prop_dynamic tw_uniform_N under the lobby). Applied a moment
-  // after every spawn, picked by player slot. UNIFORMS_ON false = stock agents; players can opt out with !uniform.
+  // The normal uniforms: put on in the briefing room after every spawn, picked by player slot (50_roles uniform). A uniform from the server's
+  // shop (SHOP below) goes before them; there is no other way to change a look. UNIFORMS_ON false = stock agents instead of these.
+  // Only models the map itself has loaded are ever used: each needs a hidden prop_dynamic tw_uniform_N (tools/patch_uniforms.py adds one per
+  // model in models/tw/players), and the script reads what those props show. So a list may name models before the map has them: while none
+  // of a side's UNIFORMS is there it wears UNIFORMS_OLD, and when the build that has them is up nothing here needs an edit.
   UNIFORMS_ON: true, UNIFORM_DELAY: 0.25,
   UNIFORMS: {
-    2: ["models/tw/players/tw_de_a/tw_de_a.vmdl", "models/tw/players/tw_de_b/tw_de_b.vmdl"],   // German
-    3: ["models/tw/players/tw_gb_a/tw_gb_a.vmdl", "models/tw/players/tw_gb_b/tw_gb_b.vmdl"],   // British
+    2: ["bf1gw_inf_1", "bf1gw_inf_2", "bf1gw_inf_3", "bf1gw_inf_4", "bf1gw_inf_5", "bf1gw_inf_6"].map(soldierModel),                          // German
+    3: ["bf1_uk_assault", "bf1_uk_scout", "bf1_uk_support", "bf1_uk_scout_2", "bf1_uk_assault_2"].map(soldierModel),                       // British
   },
+  UNIFORMS_OLD: { 2: ["tw_de_a", "tw_de_b"].map(soldierModel), 3: ["tw_gb_a", "tw_gb_b"].map(soldierModel) },
   // blocked areas opened during the round: every map entity with this targetname is blown open (removed + explosion) at whichever
   // comes first, enemy kills by anyone since the round started or seconds since the round started. Map entities return every round.
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
@@ -146,10 +150,16 @@ const CONFIG = {
   // that holds HOLD s and burns off over BURN s to a thin cool haze; no star shells. Dusk: a clear warm start that closes in to the
   // night mist over DARK s; star shells only after that. STEP s between fog updates (inputs sent only when a value moved).
   WEATHER: { P_NIGHT: 0.5, P_DAWN: 0.25, STEP: 2,
-             BASE: { C: [84, 90, 102], MAX: 0.62, START: 120, END: 5200 },
-             DAWN: { FROM: { C: [148, 150, 152], MAX: 0.95, START: 10, END: 1400 }, TO: { C: [112, 116, 124], MAX: 0.42, START: 220, END: 6500 },
+             BASE: { C: [48, 54, 64], MAX: 0.22, START: 900, END: 7000 },
+             DAWN: { FROM: { C: [88, 92, 98], MAX: 0.45, START: 150, END: 4200 }, TO: { C: [60, 65, 74], MAX: 0.20, START: 900, END: 7000 },
                      HOLD: [40, 80], BURN: [150, 210] },
-             DUSK: { FROM: { C: [126, 114, 108], MAX: 0.40, START: 260, END: 7000 }, DARK: [150, 210] },
+             DUSK: { FROM: { C: [68, 60, 55], MAX: 0.20, START: 900, END: 7000 }, DARK: [150, 210] },
+             // the map build with the ground band (entity tw_mist_low, heightfog on; tools/patch_fog_2.py GRADIENT = BAND.BASE): full at and below
+             // world height Z0, gone at Z1, shaped by VE (sandbag crest 22, eyes on the fire step 36): crests, heads and skyline stay clear
+             BAND: { BASE: { C: [66, 73, 88], MAX: 0.52, START: 200, END: 950, Z0: -24, Z1: 34, VE: 1.5 },
+                     DAWN: { FROM: { C: [98, 101, 106], MAX: 0.80, START: 100, END: 1100, Z0: -20, Z1: 60, VE: 2 },
+                             TO: { C: [74, 80, 92], MAX: 0.48, START: 200, END: 1000, Z0: -24, Z1: 34, VE: 1.5 } },
+                     DUSK: { FROM: { C: [84, 79, 78], MAX: 0.50, START: 200, END: 1000, Z0: -24, Z1: 34, VE: 1.5 } } },
              // distant gun flashes in the dark (rigs tw_gunflash_<ct|t>_1..RIGS far behind each side, tools/patch_dress.py): a battery's
              // ripple of SHOTS flashes on neighbouring rigs GAP s apart, every EVERY s; each flash ON s; the side's rumble SND_DELAY s later
              GUNS: { RIGS: 6, EVERY: [7, 18], SHOTS: [2, 5], GAP: [0.25, 0.8], ON: 0.22, SND_DELAY: [0.8, 1.6] } },
@@ -202,7 +212,37 @@ const CONFIG = {
   AFK: { PILOT: 60, CREW: 120 },   // seconds with no key, look or step: a pilot is brought down to the trench (infantry), a crew seat is freed
   ASSIST_MIN: 41,                  // the mortar loader's share of a hit is at least this much health damage when the victim can take it (assist)
   PERF_EVERY: 60,                  // seconds between "[tw] perf:" console lines (script time per tick, players, flights, shells, errors)
+  // ---- the server plugin WarfareMode (35_server.js, 36_shop.js; docs/SERVER_SHOP.md). It sells uniforms for the server's credits and pays
+  // credits for what happens here. The map reports and asks, never more: no price, no amount and no SteamID is in this script. No plugin on
+  // the server: at most three console lines after the map start and after each round start, and the map plays as it always did.
+  SERVER: {
+    ON: true,                  // false = never send a line
+    PROTOCOL: 1, VERSION: "1.1",
+    CMD: "tw_evt",             // map -> plugin: "echo tw_evt <slot> <op> [args]"
+    MAIL: "tw_mail.",          // plugin -> map: the name of the entity that comes with the input (tw_mail.<seq>.<payload>)
+    HELLO_EVERY: 20, HELLO_MAX: 3,   // seconds between hellos until it answers; at most this many per map start and round
+    PING_EVERY: 10, ANSWER_WAIT: 3,  // a ping that often; no answer in ANSWER_WAIT s = asked once more, then the plugin is gone
+    LOST_MAX: 3,               // gone that often on one map: it is not called any more
+    LINES_PER_TICK: 12,        // console lines a tick at most, the rest wait
+    MAIL_SCAN: true,           // an input without its entity: look the newest mailbox up among the info_targets
+    // what this map reports (srvEvent; the places are in docs/SERVER_SHOP.md). What each is worth is the server's credits.json, trench part
+    EVENTS: ["kill", "killbot", "assist", "mortar", "aircraft", "defend", "spotter", "raid", "gun", "roundwon"],
+    RAID_TICKS: 5,             // "raid": every 5th FRONT.RAID_EVERY tick that scores for him in the enemy's works = 20 s held
+    RAID_LOOK: 1,              // looked at that often between two ticks: a man seen outside gets no part of a "raid" for the second one
+    GUN_USED: 60,              // "gun": only a mortar that a crew serves, or that fired in the last GUN_USED s (an empty pit is no deed)
+    AWAKE: 60,                 // "raid" and "roundwon", and the crew of a "gun": a key or a turn of the view in the last AWAKE s
+    WIN_SECS: 120,             // "roundwon": only for a man who first deployed for the winners at least this many seconds ago
+  },
+  SHOP: {
+    ON: true,                  // false: nobody wears anything from the shop. The credits go on
+    PACK: true,                // also uniforms of the server's own model pack (models/player/..., loaded by the plugin), not only models of this map
+    MAX: 24,                   // uniforms at most: each one of the server's pack costs every player memory (those of this map are loaded anyway)
+    SETTLE: 5,                 // the list has settled when nothing was announced for so many seconds: only then is an id the map does not know refused
+    ASK: 5, ASK_TRIES: 3, ASK_SLOW: 60, PUMP: 0.5,   // no answer to "what does he wear": again after ASK s, ASK_TRIES times, then every ASK_SLOW s
+  },
 };
+// (a function declaration: CONFIG above already uses it)
+function soldierModel(slug) { return "models/tw/players/" + slug + "/" + slug + ".vmdl"; }
 const T = 2, CT = 3;
 const tagOf = (team) => (team === T ? "t" : "ct");
 const enemyOf = (team) => (team === T ? CT : T);

@@ -10,11 +10,11 @@ usage: python tools/patch_fog_2.py [--in V] [--out V] [--targets T] [--report R]
   then (here unless --no-guard): python tools/patch_guard.py <in> <out> <targets> --strict
 
 Changes (by class, so it runs on any stage of the chain, and on the short-front map later):
-  env_cubemap_fog (exactly one): CUBEMAP below. The far fire trench (3,282 u, fire step to fire step) goes from ~29 % fog to ~12 %
+  env_cubemap_fog (exactly one): CUBEMAP below. Since 22 Dec 2026 it starts 6,000 u out: none of it lies on the battlefield, only on the backdrop
       (opacity = max * ((d - start) / (end - start)) ** exponent, the formula REVIEW_WORLD_3 checked against the old values).
   env_volumetric_fog_controller: removed (CS2 renders no volumetric fog: csgo.fgd @exclude; found 18 Nov 2026, round 2).
-  env_gradient_fog tw_mist: added when there is none (GRADIENT below = make_map.py), or its keys set: a ground mist, dense near the
-      ground and thinning with height, ~22 % at the far fire trench. Vis group tw_gen.
+  env_gradient_fog: added when there is none, or its keys set (GRADIENT below; make_map.py's tw_mist becomes tw_mist_low, the name the script uses to
+      tell which weather table applies): a thin mist in the trench floor and the hollows, none at eye level on the fire step. Vis group tw_gen.
   The prefix's per-class entity counts follow.
 Level: "simulated" (patch_guard --strict); how it looks is only known in CS2 (docs/TESTING.md L5). AI-generated (Claude) for skink52.
 """
@@ -31,16 +31,12 @@ import dmx                # noqa: E402
 import safepath           # noqa: E402
 
 GROUP = 'tw_gen'
-# 1 Dec 2026 (the user: "need to re introduce fog"): the round-2 fog is in the compiled map (read back from its entity lump) and did not
-# show. Both fogs had height fog on, the ground sitting low in the band (-250 .. 900 / -200 .. 1600); which end of the band is the dense one
-# is not documented, and a factor of ~0.1 at the ground would explain a fog nobody sees. de_overpass, de_nuke, de_cache and Hellmatch (seen
-# in game) run their gradient fog by distance only, so this does too: height fog off in both, linear from 120 u out.
-CUBEMAP = dict(cubemapfogstartdistance='400', cubemapfogenddistance='9000', cubemapfogfalloffexponent='1.6', cubemapfogmaxopacity='0.6',
+# 22 Dec 2026 (skink52: remove the greying at distance; still a light mist on the ground). Sky haze only behind the enemy pits (backdrop). The mist is full at and
+# below z -24 and gone at z 34 (sandbag crest 21-22, eyes on the fire step 36). fogstartheight = the dense end (read from the client's fog constants, 22 Dec 2026).
+CUBEMAP = dict(cubemapfogstartdistance='6000', cubemapfogenddistance='22000', cubemapfogfalloffexponent='1.2', cubemapfogmaxopacity='0.45',
                cubemapheightfog='0', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2')
-# 18 Nov 2026 (round 2): CS2 has no volumetric fog (csgo.fgd @exclude env_volumetric_fog_controller): a controller is removed and
-# replaced by env_gradient_fog, CS2's coloured distance / height fog (one per map) = make_map.py's tw_mist
-GRADIENT = [('targetname', 'tw_mist'), ('fogcolor', '84 90 102'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.62'), ('fogstart', '120'),
-            ('fogend', '5200'), ('fogfalloffexponent', '1.0'), ('heightfog', '0'), ('fogstartheight', '-250'), ('fogendheight', '900'),
+GRADIENT = [('targetname', 'tw_mist_low'), ('fogcolor', '66 73 88'), ('fogstrength', '1.0'), ('fogmaxopacity', '0.52'), ('fogstart', '200'),
+            ('fogend', '950'), ('fogfalloffexponent', '1.0'), ('heightfog', '1'), ('fogstartheight', '-24'), ('fogendheight', '34'),
             ('fogverticalexponent', '1.5'), ('fadetime', '1.0'), ('farz', '-1'), ('StartDisabled', '0')]
 VFOG_AT = (192.0, 0.0, 2000.0)
 SPAN = 3282.0                 # fire step to fire step (layout XF 1641 a side)
@@ -95,8 +91,8 @@ def main(argv=None):
     else:
         e = m.new_entity('env_gradient_fog', VFOG_AT, dict(GRADIENT))
         dmx.set_(m.E[e], b'customVisGroup', dmx.T_STR, GROUP.encode())
-        T['add'].append(dict(type='CMapEntity', **{'class': 'env_gradient_fog'}, name='tw_mist', why='ground mist (CS2 gradient fog)'))
-        rep['gradient'] = 'added tw_mist'
+        T['add'].append(dict(type='CMapEntity', **{'class': 'env_gradient_fog'}, name='tw_mist_low', why='ground mist (CS2 gradient fog)'))
+        rep['gradient'] = 'added tw_mist_low'
     if rep.get('removed') or not gf:
         counts = {}
         for x in m.entities(): counts[m.cls(x)] = counts.get(m.cls(x), 0) + 1

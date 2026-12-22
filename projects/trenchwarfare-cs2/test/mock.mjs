@@ -7,7 +7,8 @@
 //   seed=<n>         random seed (the script's Math.random too); default 7
 //   humans=<n>       how many players are human (default 2 x round(players / 3), split evenly between the sides; the rest bots)
 //   scenario=<name>  one bug class: round | churn | crew | air | reload | edge, or a bot case: bots | lopsided | full | yield |
-//                    threshold | botround | handover | nobots (BOTS_ON false)   (all = every one, each in its own process)
+//                    threshold | botround | handover | nobots (BOTS_ON false), or the server plugin: shop | server | events | farm | looks
+//                    (all = every one, each in its own process)
 //   fill=1           bots come and go through the script's bot_quota / bot_quota_mode (CS2's "fill"): only humans are created, split
 //                    by split=<T>,<CT> (default humans / 2 each); the bot scenarios always run this way
 //   mode=balance     one round window with the real CONFIG, a JSON result line (test/sim_balance via create/sim_balance.mjs); json=1 only that
@@ -15,10 +16,15 @@
 //   script=<file>    run this build of the script instead of src/mg_trenchwarfare.js (no stale check)
 //   sounds=0         leave out the sound emitters of tools/patch_sounds.py (out/step8/patch_sounds.entities.json, added to the
 //                    deployed map's out/entities.json by default): the script must then fire nothing at them
+//   plugin=1         a stand-in for the server plugin WarfareMode answers (test/mock_plugin.mjs), every human wears a shop uniform and the map
+//                    holds every model of CONFIG.UNIFORMS and of the plugin's list; without it nobody answers, as on a server with no plugin
+//   uniforms=<n>     what the map holds: new = those models, none = no uniform props at all; default the four of today's map (scenario looks: props that
+//                    do not say their model)
 //   MOCK_LOG=1       print the script's console lines as they come
 // Fails (exit 1) on: a script error, a stale build, a call outside the current API, an input fired at a missing entity or one its
 // class lacks, a HUD id / class the xml / css lacks, a HUD call for a bot, SetModel on a shrunk pawn or after the kit was issued,
-// a team kill credited, and every invariant below. Default runs with 16+ players and 300+ s print a coverage table: a feature at 0 fails.
+// a model the map has not loaded, on a dead pawn or within 0.2 s of its spawn, a line to the plugin that names more than who and what,
+// a kill reported wrongly (expectKill), a team kill credited, and every invariant below. Default runs with 16+ players and 300+ s print a coverage table: a feature at 0 fails.
 // Invariants every 16 ticks: crew seats and aircraft point only at connected players of that side who hold them; no live pawn out of
 // an aircraft left shrunk or on a camera, none frozen outside the sight; no non-finite position.
 import fs from 'node:fs';
@@ -26,12 +32,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../../../create/build_script.mjs';
+import { MockPlugin, CATALOG, modelOf } from './mock_plugin.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck'];
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades'];
 // the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
@@ -56,7 +63,7 @@ const fail = (m) => { if (!fails.includes(m) && fails.length < 40) fails.push(m)
 let time = 0, tick = 0;
 const stats = { hud: 0, vars: 0, hudBots: 0, hudLost: 0, screenChecks: 0, screenBad: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
                 killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0, noCreditBlast: { 2: 0, 3: 0 },
-                planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {} };
+                planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {}, echo: [] };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
 
 // ------------------------------------------------------------------ the shipped script must be the build of the modules
@@ -111,6 +118,23 @@ if (opt.guns !== '0' && fs.existsSync(GFF)) {
   const have = new Set(ENTS.map((e) => e.name));
   for (const e of JSON.parse(fs.readFileSync(GFF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
 }
+// what the hidden props tw_uniform_N show (tools/patch_uniforms.py): out/entities.json names each one's model (tools/restage_out.py); a file
+// from before 22 Dec 2026 does not: then the four old ones, in the order that tool numbers them. A scenario starts from those four; addUniforms (plugin=1, uniforms=new, scenarios) = a later map build, one more prop per model
+const mapModels = new Set();                // every model the map has loaded so far
+const TODAY = ['tw_de_a', 'tw_de_b', 'tw_gb_a', 'tw_gb_b'].map((n) => 'models/tw/players/' + n + '/' + n + '.vmdl');
+for (const e of ENTS) { const k = /^tw_uniform_(\d+)$/.exec(e.name || ''); if (!k) continue; if (opt.scenario && +k[1] > 4) { e.name = ''; continue; } if (opt.uniforms === 'none') { e.name = ''; continue; } e.model = e.model || TODAY[+k[1] - 1]; mapModels.add(e.model);
+  if (!['out/addon', '../../../links/content_addons/mg_trenchwarfare'].some((d) => fs.existsSync(path.join(root, d, e.model)))) fail(   // the soldiers of 22 Dec 2026 went straight into the addon
+    'the map shows a model the addon lacks: ' + e.model); }
+function addUniforms(list) {
+  for (const model of list) if (!mapModels.has(model)) {
+    const d = { name: 'tw_uniform_' + (mapModels.size + 1), cls: 'prop_dynamic', origin: [0, 0, -3000], angles: [0, 0, 0], model }; mapModels.add(model); ENTS.push(d);
+    const e = new Ent(d.name, d.cls, { x: 0, y: 0, z: -3000 }); e.model = model; byName.set(d.name, [e]);
+  }
+}
+// fog=low: the map build with the ground band (tw_mist renamed tw_mist_low); fog=none: no gradient fog at all
+if (!opt.fog && ENTS.some((e) => e.name === 'tw_mist_low')) opt.fog = 'low';   // integration, 22 Dec 2026: a restaged band map names it itself (scenario=all and the plain gate run pass no fog=)
+if (opt.fog === 'low') for (const e of ENTS) if (e.name === 'tw_mist') e.name = 'tw_mist_low';
+if (opt.fog === 'none') for (let i = ENTS.length - 1; i >= 0; i--) if (ENTS[i].name === 'tw_mist') ENTS.splice(i, 1);
 const xml = fs.readFileSync(path.join(root, 'out/addon/panorama/layout/custom_game/mg_trenchwarfare.xml'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'out/addon/panorama/styles/custom_game/mg_trenchwarfare.css'), 'utf8');
 const RADAR = JSON.parse(fs.readFileSync(path.join(root, 'out/radar_region.json'), 'utf8'));
@@ -119,12 +143,14 @@ const cssHas = new Map();
 const hasClass = (c) => { if (!cssHas.has(c)) cssHas.set(c, new RegExp('\\.' + c + '(?![\\w-])').test(css)); return cssHas.get(c); };
 const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity'], info_particle_system: ['Start', 'Stop'], env_shake: ['StartShake'],
                  prop_dynamic: ['SetAnimation'], light_omni2: ['Enable', 'Disable', 'SetBrightnessScale'],
-                 env_gradient_fog: ['SetFogColor', 'SetFogMaxOpacity', 'SetFogStartDistance', 'SetFogEndDistance'] };
+                 env_gradient_fog: ['SetFogColor', 'SetFogMaxOpacity', 'SetFogStartDistance', 'SetFogEndDistance', 'SetFogStartHeight', 'SetFogEndHeight', 'SetFogVerticalExponent'],
+                 env_cubemap_fog: ['Enable', 'Disable'] };
 const fin = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 class Ent {
   constructor(name, cls, pos, ang) { this.name = name || ''; this.cls = cls; this.pos = { ...pos }; this.ang = ang ? { ...ang } : { pitch: 0, yaw: 0, roll: 0 }; this.valid = true; this.scale = 1; }
   IsValid() { return this.valid; } GetAbsOrigin() { return { ...this.pos }; } GetAbsAngles() { return { ...this.ang }; }
   GetClassName() { return this.cls; } GetEntityName() { return this.name; } GetTeamNumber() { return 0; }
+  GetModelName() { return this.model || ''; }
   Remove() { this.valid = false; this.removed = true; stats.removed = (stats.removed || 0) + 1; }
   SetModelScale(v) { if (!Number.isFinite(v) || v <= 0) throw new Error('bad scale ' + v); this.scale = v; } GetModelScale() { return this.scale; }
   Teleport(o) { place(this, o); stats.teleports++; }
@@ -151,15 +177,20 @@ function entInput(e, input, value) {
     if (input === 'SetFogMaxOpacity') { const v = +value; if (!(v >= 0 && v <= 1)) fail('SetFogMaxOpacity ' + value); e.fog.max = v; }
     if (input === 'SetFogStartDistance') { const v = +value; if (!(v >= 0)) fail('SetFogStartDistance ' + value); e.fog.start = v; }
     if (input === 'SetFogEndDistance') { const v = +value; if (!(v > 0)) fail('SetFogEndDistance ' + value); e.fog.end = v; }
+    if (input === 'SetFogStartHeight') { const v = +value; if (!Number.isFinite(v)) fail('SetFogStartHeight ' + value); e.fog.z0 = v; }
+    if (input === 'SetFogEndHeight') { const v = +value; if (!Number.isFinite(v)) fail('SetFogEndHeight ' + value); e.fog.z1 = v; }
+    if (input === 'SetFogVerticalExponent') { const v = +value; if (!(v > 0)) fail('SetFogVerticalExponent ' + value); e.fog.ve = v; }
     if (e.fog.start !== undefined && e.fog.end !== undefined && !(e.fog.start < e.fog.end)) fail('fog start ' + e.fog.start + ' >= end ' + e.fog.end);
   }
   if (input === 'SetBrightnessScale') { const v = +value; if (!(v >= 0 && v <= 1.5)) fail('SetBrightnessScale ' + value + ' at ' + e.name); e.bright = v; }
 }
-let byName = new Map();
+let byName = new Map(), skyHaze = [];
 function buildWorld() {           // map entities are re-created every round
   byName = new Map(); planeList = null;
+  skyHaze = [new Ent('', 'env_cubemap_fog', { x: 128, y: 0, z: 2000 })];      // no name in the map: found by class (74_weather)
   for (const d of ENTS) if (d.name) {
     const e = new Ent(d.name, d.cls, { x: d.origin[0], y: d.origin[1], z: d.origin[2] }, { pitch: d.angles[0], yaw: d.angles[1], roll: d.angles[2] });
+    e.model = d.model;
     if (!byName.has(d.name)) byName.set(d.name, []);
     byName.get(d.name).push(e);
   }
@@ -283,21 +314,24 @@ class Pawn extends Ent {
   SetMoveType(m) { this.mt = m; } GetMoveType() { return this.mt; }
   GetModelName() { return this.model; }
   SetModel(mdl) {
-    if (!fs.existsSync(path.join(root, 'out/addon', mdl)) && mdl !== STOCK) fail('SetModel to a model the addon lacks: ' + mdl);
+    if (!mapModels.has(mdl) && !(plugin && plugin.precached.has(mdl))) fail('SetModel to a model nobody loaded: ' + mdl);
+    if (this.hp <= 0) fail('SetModel on a dead pawn (slot ' + this.ctl.slot + ')');
+    if (time - this.spawnedAt < 0.2 - 1e-6) fail('SetModel ' + (time - this.spawnedAt).toFixed(3) + ' s after the spawn (slot ' + this.ctl.slot + ')');
     if (this.scale !== 1) fail('SetModel on a shrunk pawn (slot ' + this.ctl.slot + ')');
     if (this.issued) fail('SetModel after the kit was issued (weapons out: the giant first-person weapon path), slot ' + this.ctl.slot);
     this.model = mdl; stats.setModel++;
   }
   GetCustomCamera() { return this.cam || (this.cam = new Cam(this)); }
-  DestroyWeapons() { for (const w of this.weapons) w.valid = false; this.weapons = []; this.active = undefined; }
+  DestroyWeapons() { for (const w of this.weapons) w.valid = false; this.weapons = []; this.active = undefined; this.issued = false; }
   DestroyWeapon(w) { if (!w || !w.valid) throw new Error('Invalid entity (DestroyWeapon)'); w.valid = false; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0]; }
   GiveNamedItem(n, deploy) { if (this.weapons.find((w) => w.n === n)) fail('duplicate weapon ' + n); const w = new Weapon(n, this); this.weapons.push(w); if (deploy || !this.active) this.active = w; this.issued = true; }
   FindWeapon(n) { return this.weapons.find((w) => w.n === n); } FindWeaponBySlot(s) { return this.weapons.find((w) => w.slot === s); }
   GetActiveWeapon() { return this.active; } SwitchToWeapon(w) { if (this.weapons.includes(w)) this.active = w; }
   TakeDamage(d) { return hurt(this, d); }
 }
+let sidNext = 1;                            // who he is, for the plugin (a new man in the same slot is somebody else)
 class Ctl {
-  constructor(slot, team, bot) { this.slot = slot; this.team = team; this.bot = bot; this.connected = true; this.pawn = new Pawn(this); this.respawnAt = time + 0.1; this.since = time; this.ready = false; this.readyAt = time + (opt.hudwipe ? 2.5 : 0.3); }
+  constructor(slot, team, bot) { this.sid = 'id' + sidNext++; this.slot = slot; this.team = team; this.bot = bot; this.connected = true; this.pawn = new Pawn(this); this.respawnAt = time + 0.1; this.since = time; this.ready = false; this.readyAt = time + (opt.hudwipe ? 2.5 : 0.3); }
   IsValid() { return this.connected; } GetPlayerSlot() { return this.slot; } GetPlayerPawn() { return this.connected && this.pawn.hp > 0 || this.connected ? this.pawn : undefined; }
   IsBot() { return this.bot; } GetPlayerName() { return (this.bot ? 'bot' : 'p') + this.slot; } GetTeamNumber() { return this.team; } IsConnected() { return this.connected; }
   GetClassName() { return 'cs_player_controller'; } GetEntityName() { return ''; }
@@ -335,6 +369,7 @@ function hurt(v, d) {
   hpLoss = Math.max(1, Math.round(hpLoss));
   stats.dmg++;
   const a = d.attacker && d.attacker.ctl ? d.attacker : undefined;
+  if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags) v.share = { by: a.ctl, gen: a.ctl.gen, t: time };   // only a mortar loader's share comes as blast with a flag
   if (a && a !== v) v.dmgBy.set(a.ctl, (v.dmgBy.get(a.ctl) || 0) + Math.min(hpLoss, v.hp));
   v.hp -= hpLoss;
   if (v.hp <= 0) { v.hp = 0; die(v, d.attacker, d.inflictor, d.weapon); }
@@ -353,8 +388,49 @@ function die(pawn, attacker, inflictor, weapon) {
   }
   if (curSrc) stats.killsBy[curSrc] = (stats.killsBy[curSrc] || 0) + 1;
   if (a && a !== pawn && a.ctl.team !== c.team) { const tb = (stats.killsTeamBy[a.ctl.team] = stats.killsTeamBy[a.ctl.team] || {}); if (curSrc) tb[curSrc] = (tb[curSrc] || 0) + 1; }
-  hooks.kill && hooks.kill({ player: pawn, attacker, inflictor, weapon });
+  expectKill(c, a, () => { if (hooks.kill) hooks.kill({ player: pawn, attacker, inflictor, weapon }); });
   c.respawnAt = time + 2;          // mp_respawn_on_death
+}
+
+// every kill of the run against what the script tells the plugin about it, line by line (docs/SERVER_SHOP.md "Events"): the rules are
+// written out here again, not read from the script
+function expectKill(v, a, tell) {
+  const D = dbg(), vp = D.players.get(v.slot), A = a && a.ctl, ap = A && D.players.get(A.slot), want = [];
+  const told = plugin && D.srv.cred && !D.front.over && !warm && a && a !== v.pawn && A.team !== v.team;
+  if (told && !A.bot) {
+    want.push(A.slot + (v.bot ? ' killbot' : ' kill')); if (ap && ap.role === 'mortar') want.push(A.slot + ' mortar');
+    if (vp && vp.role === 'air' && vp.sortie) want.push(A.slot + ' aircraft'); else if (vp && vp.raiding) want.push(A.slot + ' defend');
+  }
+  const s = vp && vp.spot && vp.spot[A && A.team], sp = s && D.players.get(s.by);
+  if (told && ap && ap.role === 'mortar' && s && time < s.until && sp && sp.gen === s.gen && sp.team === A.team && !sp.bot) want.push(s.by + ' spotter');
+  const L = v.pawn.share, lp = L && L.t === time && D.players.get(L.by.slot);                     // the shell's loader hurt him first, in the same blast
+  if (told && lp && L.by !== A && !L.by.bot && L.by.team === A.team && curSrc !== 'rifle') want.push(L.by.slot + ' assist');
+  const q = () => D.srv.queue.map((l) => l.split(' ').slice(2)).filter((w) => w[1] === 'ev'), n = plugin ? plugin.said.length : 0, q0 = plugin ? q().length : 0;
+  tell();
+  if (!plugin) return;
+  const got = [...plugin.said.slice(n).map((l) => l.w), ...q().slice(q0)].filter((w) => w[1] === 'ev').map((w) => w[0] + ' ' + w[2]).sort().join(', ');
+  if (!q0 && got !== want.sort().join(', ')) fail('a kill was reported as "' + got + '", want "' + want.join(', ') + '"');
+  stats.killsChecked = (stats.killsChecked || 0) + (told ? 1 : 0);
+}
+
+// ------------------------------------------------------------------ the server plugin (test/mock_plugin.mjs), or null: nobody answers
+let plugin = null, warm = false, nofight = false;   // nofight: the rate model rests (scenario farm)
+const mailEnts = new Set();
+function inputOf(name, data) { const f = hooks.inputs && hooks.inputs[name]; if (!f) { fail('the script has no input ' + name); return; } f(data); }
+function pluginEnv() {
+  return { now: () => time, ctl: (s) => (ctls[s] && ctls[s].connected ? ctls[s] : undefined), input: inputOf,
+           makeEnt: (name, hidden) => { const e = new Ent(name, 'info_target', { x: 0, y: 0, z: 0 }); if (!hidden) mailEnts.add(e); return e; } };
+}
+// another plugin takes over (scenario server): the last one's mailboxes go with it
+function newPlugin(opts) { for (const e of mailEnts) e.valid = false; plugin = new MockPlugin(pluginEnv(), opts); plugin.sendOn(); }
+// a line for the plugin: who and what, nothing else (no amount, no player text), short, and at most LINES_PER_TICK of them a tick of the script
+let echoTick = -1, echoN = 0;
+function echoLine(c) {
+  if (!/^echo tw_evt (-1|\d+) [a-z]+( [A-Za-z0-9_.\/-]{1,160})*$/.test(c) || c.length > 400) fail('a bad line to the plugin: ' + c);
+  const w = c.split(' '); if (w[3] === 'ev' && (w.length !== 5 || !/^[a-z]+$/.test(w[4]))) fail('an event that says more than what happened: ' + c);
+  const tk = globalThis.__twDebug && dbg().srv ? dbg().srv.tick : 0; if (tk !== echoTick) { echoTick = tk; echoN = 0; } if (++echoN > 12) fail('more than 12 lines to the plugin in one tick');
+  stats.echo.push(c); if (stats.echo.length > 2000) stats.echo.splice(0, 1000);
+  if (plugin) plugin.line(c);
 }
 
 // ------------------------------------------------------------------ the API (current names only)
@@ -396,11 +472,13 @@ const Instance = strict('Instance', {
   OnPlayerActivate: (f) => { hooks.pact = f; }, OnPlayerTeamChanged: (f) => { hooks.team = f; },
   OnPlayerKill: (f) => { hooks.kill = f; }, OnPlayerChat: (f) => { hooks.chat = f; }, OnBulletImpact: (f) => { hooks.bullet = f; }, OnModifyPlayerDamage: (f) => { hooks.mod = f; },
   OnScriptReload: (c) => { hooks.reloadCfg = c; },
+  OnScriptInput: (name, f) => { if (typeof name !== 'string' || typeof f !== 'function') throw new Error('OnScriptInput(name, callback)'); (hooks.inputs = hooks.inputs || {})[name] = f; },
   // a disconnected player's controller may stay in its slot (IsConnected false) until the slot is reused: linger[s] (set by a scenario)
   GetPlayerController: (s) => (ctls[s] && ctls[s].connected ? ctls[s] : ctls[s] ? undefined : linger[s]), TraceLine: traceLine,
 });
 const Entities = strict('Entities', {
   FindByName: (n) => (byName.get(n) || []).filter((e) => e.valid),
+  FindByClass: (c) => c === 'info_target' ? (() => { for (const e of mailEnts) if (!e.valid) mailEnts.delete(e); return [...mailEnts]; })() : (c === 'env_cubemap_fog' ? skyHaze : [...byName.values()].flat().filter((e) => e.cls === c)).filter((e) => e.valid),
   FireInput: (o) => {
     const list = (byName.get(o.name) || []).filter((e) => e.valid);
     if (!list.length) { fail('Entities.FireInput at a missing entity ' + o.name); return; }
@@ -412,10 +490,11 @@ const Console = strict('Console', {
   Log: (msg) => { const s = String(msg); stats.msgs.push(s); if (stats.msgs.length > 4000) stats.msgs.splice(0, 1000); if (process.env.MOCK_LOG) console.log(time.toFixed(2), s); },
   ServerCommand: (c) => {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
+    if (w === 'echo') { echoLine(String(c)); return; }
     if (w === 'bot_quota') quota = +String(c).split(' ')[1]; if (w === 'bot_quota_mode') quotaMode = String(c).split(' ')[1];
     if (w === 'bot_kick') kickAll = true;
     if (w === 'mp_roundtime') ROUNDTIME = 60 * +String(c).split(' ')[1];
-    if (!/^(mp_|bot_|say$)/.test(w)) fail('server command outside mp_ / bot_ / say: ' + c);
+    if (!/^(mp_|bot_|say$)/.test(w)) fail('server command outside mp_ / bot_ / say / echo tw_evt: ' + c);
     if (/[;\n\r]/.test(c) || (w === 'say' && /"/.test(c))) fail('unsafe characters in a server command: ' + c);
     if (w === 'say') stats.says = (stats.says || []).concat([String(c).slice(4)]).slice(-50);
   },
@@ -425,7 +504,7 @@ const Console = strict('Console', {
 let ROUNDTIME = 480, roundT0 = 0, endPending = null;
 const teamScore = { 2: 0, 3: 0 };
 const GameRules = strict('GameRules', {
-  IsWarmupPeriod: () => false,
+  IsWarmupPeriod: () => warm,
   GetRoundRemainingTime: () => Math.max(0, ROUNDTIME - (time - roundT0)),
   SetRoundRemainingTime: (s) => { roundT0 = time - (ROUNDTIME - s); },
   GetTeamScore: (t) => teamScore[t] || 0,
@@ -484,10 +563,13 @@ else {
     order.forEach(([s], k) => { ctls[s] = new Ctl(s, team, k >= want[team]); });
   }
 }
+// the plugin is there before the map starts (scenario server brings its own kinds later)
+if (opt.plugin === '1' || ['shop', 'events', 'farm', 'looks'].includes(SCEN)) plugin = new MockPlugin(pluginEnv(), { ownAll: opt.plugin === '1' });
 hooks.activate();
 hooks.round && hooks.round(); stats.rounds++;
 fillBots();
 const CFG = dbg().CONFIG;
+if (opt.plugin === '1' || opt.uniforms === 'new') addUniforms([...CFG.UNIFORMS[2], ...CFG.UNIFORMS[3], ...Object.values(CATALOG).map(modelOf)]);
 
 // ------------------------------------------------------------------ helpers for drivers / set pieces
 const PR = (slot) => dbg().players.get(slot);
@@ -781,9 +863,10 @@ if (SCEN === 'gas') {
 if (SCEN === 'weather') {
   // 74_weather: dawn's mist starts thick and pale, burns off to the thin haze and sends no star shells; dusk starts clear and warm,
   // closes in to the night mist and the star shells start once it is dark; night puts the map's own fog back
-  const W = CFG.WEATHER, D = dbg(), mist = () => (byName.get('tw_mist') || [])[0], near = (a, b, e) => Math.abs(a - b) <= (e || 0.02);
+  const low = opt.fog === 'low', W = low ? CFG.WEATHER.BAND : CFG.WEATHER, D = dbg(), mist = () => (byName.get(low ? 'tw_mist_low' : 'tw_mist') || [])[0], near = (a, b, e) => Math.abs(a - b) <= (e || 0.02);
   let f0 = 0, f1 = 0;
   let g0 = 0; const rigs = () => ENTS.some((e) => e.name === 'tw_gunflash_ct_1');
+  const haze = () => { const L = skyHaze.filter((e) => e.valid); return L.length ? L.every((e) => e.lit === false) : undefined; };
   when(3, () => { D.weatherReset(time, 'dawn', time + 4, time + 16); f0 = D.stats.flares; g0 = D.stats.gunFlashes; });
   when(5.5, () => { const m = mist(); if (!m || !m.fog) { fail('weather: dawn sent no fog'); return; }
     if (!near(m.fog.max, W.DAWN.FROM.MAX) || m.fog.end !== W.DAWN.FROM.END || m.fog.c.join() !== W.DAWN.FROM.C.join()) fail('weather: dawn did not start thick ' + JSON.stringify(m.fog));
@@ -800,7 +883,10 @@ if (SCEN === 'weather') {
   when(100, () => { if (!(D.stats.flares > f1)) fail('weather: no star shells after dark at dusk'); else piece('dusk: star shells after dark');
     if (rigs()) { if (!(D.stats.gunFlashes > g0)) fail('weather: no distant gun flashes after dark'); else piece('dusk: gun flashes after dark'); }
     D.weatherReset(time, 'night'); });
-  when(104, () => { const m = mist(); if (!near(m.fog.max, W.BASE.MAX) || m.fog.start !== W.BASE.START || m.fog.end !== W.BASE.END) fail('weather: night did not keep the base fog'); else piece('night: base fog'); });
+  when(104, () => { const m = mist(); if (!near(m.fog.max, W.BASE.MAX) || m.fog.start !== W.BASE.START || m.fog.end !== W.BASE.END) fail('weather: night did not keep the base fog'); else piece('night: base fog');
+    if (low && (m.fog.z0 !== W.BASE.Z0 || m.fog.z1 !== W.BASE.Z1 || !near(m.fog.ve, W.BASE.VE))) fail('weather: the ground band was not sent ' + JSON.stringify(m.fog)); else if (low) piece('night: ground band');
+    if (!low && m.fog.z0 !== undefined) fail('weather: heights sent to the flat map');
+    const h = haze(); if (h === undefined) fail('weather: no env_cubemap_fog in the stand-in world'); else if (h === low) fail('weather: sky haze ' + (h ? 'off' : 'on') + ' with fog=' + (opt.fog || 'tw_mist')); else piece(low ? 'sky haze kept' : 'sky haze off'); });
 }
 if (SCEN === 'barrage') {
   // the British lead by more than the gap all round: the German guns open after AFTER s (not before), the shells walk along the British
@@ -1068,8 +1154,8 @@ if (SCEN === 'air') {
       when(time + 2, poll);
     };
     when(time + 2, poll);
-    // (b) !uniform while flying: no SetModel on the shrunk pawn (the mock's SetModel fails on it)
-    pl[1].pawn.model = STOCK; say(pl[1], '!uniform'); say(pl[1], '!uniform'); tickOnce(); tickOnce(); piece('!uniform while flying');
+    // (b) his uniform is to be decided again while he flies: no SetModel on the shrunk pawn (the mock's SetModel fails on it)
+    pl[1].pawn.model = STOCK; PR(pl[1].slot).uniformDone = false; tickOnce(); tickOnce(); piece('no uniform change while flying');
     // (c) !infantry while flying: waits for the next deploy, he keeps flying
     say(pl[2], '!infantry');
     if (!PR(pl[2].slot).air) fail('!infantry in the air took the pilot out at once (should wait for the next deploy)');
@@ -1167,8 +1253,9 @@ if (SCEN === 'edge') {
     pr.pref = 'mortar';
     c.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET });
     when(time + 6, () => { const q = PR(c.slot); if (q && q.role !== 'mortar' && dbg().crews[c.team].some((k) => k.a < 0 || k.b < 0)) fail('the preferred role was not applied at the next deploy'); else piece('deferred role applied'); });
-    // (b) !uniform in the field: nothing until the next spawn (the mock fails SetModel after the kit was issued)
-    const u = everyone().find((q) => !q.bot && onGround(q) && q !== c); if (u) { u.pawn.model = STOCK; say(u, '!uniform'); say(u, '!uniform'); tickOnce(); tickOnce(); piece('!uniform in the field'); }
+    // (b) his uniform is to be decided again in the field: nothing until the next spawn (the mock fails SetModel after the kit was issued);
+    // !uniform is gone (22 Dec 2026): the words do nothing
+    const u = everyone().find((q) => !q.bot && onGround(q) && q !== c); if (u) { u.pawn.model = STOCK; PR(u.slot).uniformDone = false; say(u, '!uniform'); tickOnce(); tickOnce(); piece('no uniform change in the field'); }
     // (c) !pos: the radar square agrees with out/radar_region.json (the overview the radar picture was made for)
     for (const [x, y] of [[0, 0], [-4299, 4699], [4301, -3901], [1649, -2752], [-9000, 0], [0, 4800]]) {
       c.pawn.pos = { x, y, z: 0 }; stats.says = [];
@@ -1180,7 +1267,7 @@ if (SCEN === 'edge') {
     }
     c.pawn.pos = pos; piece('!pos radar squares');
     // (d) chat from a spectator / no team
-    const s = everyone().find((q) => !q.bot && q !== c && q !== u); if (s) { switchTeam(s, 1); for (const txt of ['!mortar', '!air', '!roles', '!pos', '!swap', '!uniform']) say(s, txt); piece('chat from a spectator'); }
+    const s = everyone().find((q) => !q.bot && q !== c && q !== u); if (s) { switchTeam(s, 1); for (const txt of ['!mortar', '!air', '!roles', '!pos', '!swap']) say(s, txt); piece('chat from a spectator'); }
     if (s) when(time + 1, () => {
       const st = hudState.get(s.slot);
       if (ctls[s.slot] === s && s.team === 1 && st && (st.get('tw_status.show') || st.get('tw_brief.show'))) fail('a spectator kept the role card / orders sheet on screen (slot ' + s.slot + ')');
@@ -1544,6 +1631,465 @@ if (SCEN === 'hudstuck') {
   }, 'hudstuck: no 4 deployed humans');
 }
 
+// ------------------------------------------------------------------ the server plugin (35_server, 36_shop; docs/SERVER_SHOP.md)
+// what a human of a side gets from the map itself: the new list as far as its models are in the map, else the old one
+const normalLook = (c) => { const has = (l) => (l || []).filter((x) => mapModels.has(x)), l = has(CFG.UNIFORMS[c.team]).length ? has(CFG.UNIFORMS[c.team]) : has(CFG.UNIFORMS_OLD[c.team]); return l.length ? l[c.slot % l.length] : STOCK; };
+const itemModel = (id) => modelOf(plugin.catalog.get(id));
+const toastOf = (c) => { for (const h of hudList) { const x = h.pk.text.get(c.slot); if (x && x.get('tw_toast_text')) return x.get('tw_toast_text'); } const r = PR(c.slot) && PR(c.slot).hud.get('tw_toast_text'); return r ? r.t : ''; };   // (after a new round: the script's own record)
+const inLobby = (c) => alive(c) && PR(c.slot) && !PR(c.slot).deployed && !PR(c.slot).air;
+const rifleman = (team, not) => humansOf(team).find((c) => onGround(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !c.used && !(not || []).includes(c));
+const kill = (c) => { c.god = false; c.pawn.TakeDamage({ damage: 9999, damageTypes: DT.BULLET }); };
+const lines = (op, slot) => (plugin ? plugin.said : []).filter((l) => l.w[1] === op && (slot === undefined || +l.w[0] === slot)).map((l) => l.w.join(' '));
+const wantLook = (c, m, what) => { if (c.pawn.model !== m) fail(SCEN + ': ' + what + ': slot ' + c.slot + ' wears ' + path.basename(c.pawn.model) + ', want ' + path.basename(m)); else piece(what); };
+// he dies and is looked at in his next life, in the briefing room once the uniform must be on
+function nextLife(c, fn) { const t0 = time; say(c, '!infantry'); if (alive(c)) kill(c); poll(() => inLobby(c) && c.pawn.spawnedAt > t0 && time - c.pawn.spawnedAt > 0.4, 8, () => { c.god = true; fn(); }, SCEN + ': slot ' + c.slot + ' never came back to the briefing room', 0.1); }
+const pingNow = () => { dbg().srv.pingAt = -99; };                  // the next ping goes out in the next tick (a test need not wait 10 s for it)
+const stayPut = (c) => { c.used = true; c.god = true; };
+const letGo = (c) => { c.used = false; c.god = false; };           // the next pieces may use him again
+
+if (SCEN === 'nades') {
+  // grenades a server plugin gives (50_roles heldGrenades): the kit of a deploy and of a swap in the same life keeps them, a flight and a
+  // new life do not, and a man who has none gets none
+  const G = ['weapon_hegrenade', 'weapon_smokegrenade', 'weapon_incgrenade'], has = (c) => G.filter((n) => c.pawn.FindWeapon(n)).length;
+  const want = (c, n, what) => { if (has(c) !== n) fail('nades: ' + what + ': slot ' + c.slot + ' has ' + has(c) + ' grenades, want ' + n); else piece(what); };
+  poll(() => rifleman(2) && rifleman(3), 30, () => {
+    for (const c of [rifleman(2), rifleman(3)]) { stayPut(c);
+      nextLife(c, () => {
+        want(c, 0, 'a new life has none');
+        for (const n of G) c.pawn.GiveNamedItem(n, false);
+        poll(() => PR(c.slot).deployed, 20, () => {
+          want(c, 3, 'kept through the deploy');
+          if (!c.pawn.FindWeapon(CFG.INF_RIFLE[c.team])) fail('nades: no rifle beside the grenades');
+          let asked = 0;                                             // neither under fire, nor on the cooldown, nor every seat taken
+          poll(() => { const r = PR(c.slot); if (r.role === 'mortar' && r.deployed) return true;
+            if (time - asked > 1.5) { asked = time; for (const q of humansOf(c.team)) if (PR(q.slot) && PR(q.slot).role === 'mortar' && PR(q.slot).deployed) { PR(q.slot).lastFight = PR(q.slot).roleSwapAt = -99; say(q, '!infantry'); break; }
+              r.lastFight = r.roleSwapAt = -99; say(c, '!mortar'); }
+            return false; }, 30, () => {
+            want(c, 3, 'kept through a swap in the same life');
+            when(time + 2, () => (PR(c.slot).lastFight = PR(c.slot).roleSwapAt = -99, nextLife)(c, () => {   // (back to the rifle first: in his pit nothing but an enemy hurts him)
+              for (const n of G) c.pawn.GiveNamedItem(n, false);
+              say(c, '!air');
+              poll(() => PR(c.slot).air, 25, () => want(c, 0, 'a pilot has none'), 'nades: slot ' + c.slot + ' never flew');
+            }));
+          }, 'nades: slot ' + c.slot + ' never got to a mortar');
+        }, 'nades: never deployed');
+      });
+    }
+  }, 'nades: no rifleman on each side');
+}
+if (SCEN === 'shop') {
+  // a map build that holds every model, the plugin on the server from the start
+  addUniforms([...CFG.UNIFORMS[2], ...CFG.UNIFORMS[3], ...Object.values(CATALOG).map(modelOf)]);
+  // besides the nine: one of the server's own pack, seven that are not taken (five of them named on the console), and more than there is room for
+  plugin.catalog.set('pkdoughboy', { side: 'ct', keys: ['infantry'], path: 'player/tw_pack/pk_doughboy/pk_doughboy' });
+  const NO = { nopath: { path: 'weapons/not_allowed' }, nodots: { path: 'player/../weapons/x' }, noother: { path: 'tw/ext/plane_dr1/plane_dr1_dyn' }, notinmap: { path: 'tw/players/not_in_map/not_in_map' },
+               noside: { side: 'x' }, noroles: { keys: ['rifleman'] }, noprefix: { path: 'xplayer/a/a' } };
+  for (const [id, x] of Object.entries(NO)) plugin.catalog.set(id, { ...CATALOG.gerstoss, ...x });
+  for (let i = 0; i < 16; i++) plugin.catalog.set('spare' + 'abcdefghijklmnop'[i], { side: 't', keys: [], path: 'player/tw_pack/spare/s' + i });
+  const S = () => dbg().stats, known = () => [...dbg().shop.items.keys()], since = (op, n) => lines(op).slice(n), notTaken = () => stats.msgs.filter((x) => / not taken: /.test(x));
+  when(0.6, () => {
+    const hello = lines('hello')[0]; if (hello !== '-1 hello 1 ' + CFG.SERVER.VERSION + ' 0 0 0 0 0 1') fail('shop: hello is "' + hello + '"');
+    if (lines('items').join(' | ') !== '-1 items skin 0 | -1 items skin ukgasmask-ukindianmedic-ukflyingcoat-gerstoss-gerstossmask-gerpioneer-gergreatcoat-gernco-gerofficer ' +
+      'pkdoughboy-sparea-spareb-sparec-spared-sparee-sparef-spareg-spareh | -1 items skin sparei-sparej-sparek-sparel-sparem-sparen') fail('shop: items is "' + lines('items').join(' | ') + '"'); else piece('the announced uniforms are taken in one answer');
+    if (known().length !== 24 || S().shopNo !== 9) fail('shop: ' + known().length + ' uniforms known, ' + S().shopNo + ' not taken'); else piece('at most 24');
+    const why = ['nopath path', 'nodots path', 'noother path', 'notinmap its model', 'noside not a uniform'];
+    if (notTaken().length !== 5 || why.some((w, i) => { const [id, r] = [w.split(' ')[0], w.slice(w.indexOf(' ') + 1)]; return !notTaken()[i].includes(' ' + id + '.') || !notTaken()[i].includes('not taken: ' + r); })) fail('shop: not taken: ' + notTaken().join(' | ')); else piece('what is not taken is said, five lines at most');
+    if (lines('events')[0] !== '-1 events kill-killbot-assist-mortar-aircraft-defend-spotter-raid-gun roundwon') fail('shop: events is "' + lines('events')[0] + '"');
+    for (const c of humansOf()) { const l = lines('wear', c.slot); if (l.length !== 1 || l[0] !== c.slot + ' wear ' + tagOf(c.team)) fail('shop: slot ' + c.slot + ' asked "' + l.join(' | ') + '"'); }
+    for (const c of everyone()) if (inLobby(c)) wantLook(c, normalLook(c), 'nothing worn: the normal uniform by slot');
+    piece('hello, items, events and wear as the contract says');
+  });
+  // (a) a purchase in the briefing room shows at once; for a pilot it does not; a role change decides again
+  let a, b, pk;
+  when(1, () => {
+    a = humansOf(2).find((c) => inLobby(c) && PR(c.slot).role === 'infantry'); b = humansOf(3).find((c) => inLobby(c) && PR(c.slot).role === 'infantry');
+    pk = humansOf(3).find((c) => inLobby(c) && c !== b && PR(c.slot).role === 'infantry');
+    if (!a || !b || !pk) { fail('shop: no riflemen in the briefing room at 1 s'); return; }
+    for (const c of [a, b, pk]) { stayPut(c); say(c, '!infantry'); }
+    const m = humansOf(3).find((c) => inLobby(c) && PR(c.slot).role === 'mortar'); if (m) say(m, '!infantry');     // a free seat for b
+    plugin.give(a, 'gerstossmask'); plugin.give(b, 'ukflyingcoat', ['infantry']); plugin.give(pk, 'pkdoughboy');
+  });
+  when(1.1, () => {
+    if (!a) return;
+    wantLook(a, itemModel('gerstossmask'), 'bought in the briefing room: on at once'); wantLook(b, itemModel('ukflyingcoat'), 'worn for one role');
+    wantLook(pk, 'models/player/tw_pack/pk_doughboy/pk_doughboy.vmdl', 'a pack uniform');
+    say(b, '!mortar');
+  });
+  when(1.2, () => { if (b && PR(b.slot).role === 'mortar') wantLook(b, normalLook(b), 'another role in the briefing room: the normal uniform'); else fail('shop: !mortar in the briefing room did not work'); say(b, '!infantry'); });
+  when(1.3, () => { wantLook(b, itemModel('ukflyingcoat'), 'and back'); say(a, '!air'); });
+  when(1.4, () => { if (PR(a.slot).role !== 'air') fail('shop: !air in the briefing room did not work'); wantLook(a, normalLook(a), 'a pilot gets no shop uniform'); say(a, '!infantry'); });
+  when(2.2, () => { wantLook(a, itemModel('gerstossmask'), 'back from the air'); });
+  // (b) bought in the field: nothing changes in this life, the toast says so; the next life wears it. Taken off again: the same way
+  when(9, () => {
+    const c = rifleman(2); if (!c) { fail('shop: no German rifleman in the field'); return; }
+    stayPut(c); const m0 = c.pawn.model;
+    plugin.give(c, 'gerstoss');
+    when(time + 0.3, () => {
+      if (c.pawn.model !== m0) fail('shop: a purchase in the field changed the model with the weapons out'); else piece('bought in the field: nothing changes yet');
+      if (toastOf(c) !== 'New uniform from your next deployment') fail('shop: the toast of a field purchase is "' + toastOf(c) + '"');
+      nextLife(c, () => {
+        wantLook(c, itemModel('gerstoss'), 'bought in the field: on in the next life');
+        plugin.give(c, 'gerpioneer'); tickOnce(); if (toastOf(c) !== 'New uniform') fail('shop: the toast of a purchase in the briefing room is "' + toastOf(c) + '"'); wantLook(c, itemModel('gerpioneer'), 'another one');
+        const says = (want) => { tickOnce(); if (toastOf(c) !== want) fail('shop: the toast is "' + toastOf(c) + '", want "' + want + '"'); else piece('toast: ' + want); };
+        plugin.wearOf(c).delete('t:infantry'); plugin.sendWear(c); says('Issued uniform'); wantLook(c, normalLook(c), 'taken off for this role, kept for another');
+        plugin.give(c, 'gergreatcoat', ['mortar']); says('Shop uniform changed for another role'); plugin.give(c, 'gerstoss'); says('New uniform');
+        when(time + 4, () => { stayPut(c); plugin.clear(c); when(time + 0.3, () => { if (c.pawn.model !== itemModel('gerstoss')) fail('shop: taking a uniform off in the field changed the model'); if (!/^Issued uniform from/.test(toastOf(c))) fail('shop: toast "' + toastOf(c) + '"'); nextLife(c, () => { wantLook(c, normalLook(c), 'taken off: the normal uniform in the next life'); letGo(c); }); }); });
+      });
+    });
+  });
+  // (c) each refused code, told once however often he spawns, and he wears the normal uniform
+  when(4, () => {                                                   // (the list has settled again by then)
+    plugin.announce('sparea', { ...plugin.catalog.get('sparea'), keys: ['air'] });
+    const it = plugin.catalog.get('gernco'); plugin.announce('gernco', { ...it, path: 'tw/players/BF1GW_NCO/Bf1gw_nco' }); tickOnce(); plugin.catalog.set('gernco', it);
+    const x = dbg().shop.items.get('gernco'); if (!x || x.model !== modelOf(it)) fail('shop: a path in other letters gives ' + (x && x.model)); else piece('a path in other letters: the name the map loaded');
+  });
+  when(9.5, () => {
+    for (const [team, id, code] of [[2, 'nosuchitem', 1], [3, 'gerstossmask', 2], [2, 'sparea', 3], [2, 'notinmap', 1]]) poll(() => rifleman(team), 30, (c) => {
+      stayPut(c); c.pawn.model = normalLook(c); say(c, '!infantry');
+      plugin.loading.add(c.sid);                                   // (its own answers must not come between)
+      plugin.send('w1.' + c.slot + '.' + tagOf(team) + '.skin.infantry-' + id + '.mortar-' + id);
+      nextLife(c, () => {
+        wantLook(c, normalLook(c), 'refused ' + code + ': the normal uniform');
+        when(time + 4, () => nextLife(c, () => {
+          const l = lines('refused', c.slot); if (l.length !== 1 || l[0] !== c.slot + ' refused skin infantry ' + id + ' ' + code) fail('shop: refused ' + code + ' was told as "' + l.join(' | ') + '"'); else piece('refused ' + code + ' told once');
+          letGo(c); plugin.loaded(c);
+        }));
+      });
+    }, 'shop: no rifleman for refused code ' + code);
+  });
+  // (c2) the answer names a uniform that was not announced yet: the normal one, no refusal, and it goes on as soon as it is. The same id again with
+  // another model (the catalog was changed): in the field nothing, the new one in the next life. Announced again but no longer to be shown: dropped
+  poll(() => time > 21 && rifleman(2), 40, () => {
+    const c = rifleman(2), it = { side: 't', keys: [], path: 'player/tw_pack/late/a' }, id = 'gerlate'; stayPut(c); say(c, '!infantry'); plugin.loading.add(c.sid);
+    plugin.catalog.set('sparen', { ...plugin.catalog.get('sparen'), side: 'x' }); plugin.announce('sparen'); tickOnce();                       // (room for one)
+    if (known().length !== 23) fail('shop: ' + known().length + ' uniforms after one was withdrawn');
+    nextLife(c, () => {
+      plugin.announce('sparem'); tickOnce(); plugin.send('w1.' + c.slot + '.t.skin.infantry-' + id + '.mortar-' + id); tickOnce();
+      if (toastOf(c).includes("can't")) fail('shop: refused before it could be announced'); wantLook(c, normalLook(c), 'w1 before i1: the normal uniform');
+      plugin.announce(id, it); tickOnce(); wantLook(c, modelOf(it), 'w1 before i1: on when it is announced'); if (lines('refused', c.slot).some((l) => l.includes(id))) fail('shop: a uniform that was still to be announced was refused');
+      if (lines('items').at(-1) !== '-1 items skin ' + id) fail('shop: one more uniform was answered with "' + lines('items').at(-1) + '"');
+      const n = stats.setModel; plugin.announce(id, it); tickOnce(); tickOnce(); if (c.pawn.model !== modelOf(it) || stats.setModel !== n) fail('shop: the same uniform again set a model'); else piece('announced again unchanged: nothing happens');
+      when(time + 4, () => { stayPut(c); if (!PR(c.slot).deployed) fail('shop: he is not in the field'); const b = { ...it, path: 'player/tw_pack/late/b' }; plugin.announce(id, b); tickOnce(); tickOnce();
+        if (c.pawn.model !== modelOf(it)) fail('shop: a changed uniform went on in the field');
+        nextLife(c, () => { wantLook(c, modelOf(b), 'announced with another model: on in the next life'); plugin.announce(id, { ...b, path: 'weapons/x' }); tickOnce(); tickOnce(); wantLook(c, normalLook(c), 'announced with a path that is not allowed: the normal uniform');
+          plugin.catalog.delete(id); plugin.loaded(c); letGo(c); }); });
+    });
+  }, 'shop: no rifleman for the order of w1 and i1');
+  // (d) his account loads late: asked again after 5 s, three times, then every 60 s, and the plugin is not taken for lost. The answer comes while he is dead
+  when(12, () => {
+    const slot = ctls.findIndex((c) => !c) >= 0 ? ctls.findIndex((c) => !c) : (() => { const o = humansOf(3).find((c) => !c.used); const s = o.slot; disconnect(o, 'left'); return s; })();
+    const c = connect(slot, 3, false), t0 = time; c.used = true; plugin.loading.add(c.sid); plugin.wearOf(c).set('ct:infantry', 'ukgasmask'); plugin.wearOf(c).set('ct:mortar', 'ukgasmask');
+    when(t0 + 2, () => { if (alive(c)) wantLook(c, normalLook(c), 'no answer yet: the normal uniform'); });
+    when(t0 + 50, () => {
+      const n = plugin.said.filter((l) => l.t > t0 && +l.w[0] === slot && l.w[1] === 'wear').length;
+      if (n !== 4) fail('shop: asked ' + n + ' times in 50 s without an answer (want 4: at once and three more)'); else piece('asked again three times');
+      if (!dbg().srv.on) fail('shop: a missing w1 was taken for a lost plugin');
+      say(c, '!infantry'); kill(c); plugin.loaded(c);
+      when(time + 2.6, () => { if (PR(slot).role !== 'air') wantLook(c, itemModel('ukgasmask'), 'the answer came while he was dead'); });
+    });
+    when(t0 + 54, () => {
+      // answered: not asked again however long ago it was. Not answered after four times: once every 60 s
+      const pr = PR(slot), n = () => lines('wear', slot).length, n0 = n(), step = (ok, ago) => { pr.wearOk = ok; pr.wearAsks = 4; pr.wearAt = time - ago; for (let i = 0; i < 40; i++) tickOnce(); return n() - n0; };
+      plugin.loading.add(c.sid);
+      if (step(true, 999) !== 0) fail('shop: asked again after the answer'); if (step(false, 50) !== 0) fail('shop: asked a fifth time within 60 s'); if (step(false, 61) !== 1) fail('shop: not asked again after 60 s'); else piece('then once a minute');
+      plugin.loaded(c);
+    });
+  });
+  // (e) he changes side between the question and the answer: the late answer for the old side is dropped; each side has its own look
+  when(20, () => {
+    const c = rifleman(2); if (!c) { fail('shop: no German to change sides'); return; }
+    c.used = true; plugin.give(c, 'gerofficer'); plugin.wearOf(c).set('ct:infantry', 'ukindianmedic'); plugin.wearOf(c).set('ct:mortar', 'ukindianmedic'); say(c, '!infantry');
+    c.god = true;
+    when(time + 0.5, () => {
+      const stale = S().shopStale, w0 = lines('wear', c.slot).length; plugin.loading.add(c.sid); switchTeam(c, 3); tickOnce();
+      if (PR(c.slot).wear) fail('shop: what he wore on the old side was kept');
+      plugin.send('w1.' + c.slot + '.t.skin.infantry-gerofficer');
+      if (S().shopStale !== stale + 1 || PR(c.slot).wear) fail('shop: an answer for his old side was taken'); else piece('late answer for the old side dropped');
+      const w = lines('wear', c.slot); if (w.length !== w0 + 1 || !w[w0].endsWith(' ct')) fail('shop: after the change he asked "' + w.slice(w0).join(' | ') + '"');
+      plugin.loaded(c);
+      when(time + 1.6, () => { wantLook(c, itemModel('ukindianmedic'), 'the other side: its own shop uniform'); switchTeam(c, 1); tickOnce(); if (PR(c.slot).wear) fail('shop: a spectator kept his set'); switchTeam(c, 2);
+        when(time + 1.6, () => wantLook(c, itemModel('gerofficer'), 'and back on the first side')); });
+    });
+  });
+  // (f) his slot goes to somebody else, with and without the disconnect event
+  when(25, () => {
+    for (const quiet of [false, true]) {
+      const o = rifleman(3); if (!o) { fail('shop: nobody to leave'); return; }
+      plugin.give(o, 'ukgasmask'); o.used = true; const slot = o.slot;
+      when(time + 0.5, () => {
+        if (quiet) { o.connected = false; o.pawn.valid = false; } else disconnect(o, 'left');
+        const n = connect(slot, 3, false); n.used = true;
+        when(time + 1.2, () => wantLook(n, normalLook(n), 'the next man in the slot' + (quiet ? ' (no disconnect event)' : '') + ' wears nothing of the last one'));
+      });
+    }
+  });
+  // (g) rounds restart in both orders with shop uniforms on (the mock fails a model change with the weapons out, on a dead or just spawned pawn)
+  for (const [t, order] of [[34, 0], [38, 1]]) when(t, () => {
+    const w = humansOf(2).filter((c) => !c.used && onGround(c) && PR(c.slot).role !== 'air').slice(0, 3); for (const c of w) plugin.give(c, 'gergreatcoat');
+    const n0 = plugin.rounds.length, i0 = lines('items').length, k0 = known().length; tickOnce(); roundRestart(order);
+    when(time + 0.6, () => { for (const c of w) if (inLobby(c) && PR(c.slot).role !== 'air') wantLook(c, itemModel('gergreatcoat'), 'a new round, order ' + order); for (const c of w) plugin.clear(c); });
+    when(time + 0.2, () => { if (plugin.rounds.length !== n0 + 1 || (n0 && plugin.rounds[n0] !== plugin.rounds[n0 - 1] + 1)) fail('shop: round lines ' + plugin.rounds.join()); else piece('a new round is told with its number');
+      if (known().length !== k0 || lines('items').length !== i0) fail('shop: a new round changed the list'); else piece('a new round keeps the list'); });
+  });
+  // (h) the script is reloaded: hello again, nobody in the field changes, the next life wears the shop uniform again
+  poll(() => time > 70 && rifleman(2), 77, () => {
+    const c = rifleman(2);
+    stayPut(c); say(c, '!infantry'); plugin.give(c, 'gernco');
+    nextLife(c, () => when(time + 3, async () => {
+      wantLook(c, itemModel('gernco'), 'before the reload'); const models = new Map(everyone().map((q) => [q, q.pawn.model])), n = lines('hello').length, set0 = stats.setModel, round = dbg().srv.round;
+      const mem = hooks.reloadCfg.before(), it = lines('items').length; hooks.reloadCfg = null; Instance._next = undefined; await loadScript(); hooks.reloadCfg.after(mem);
+      // announced before the script has read the map: kept, and taken with the rest once it has
+      plugin.tick(); if (!dbg().shop.on || dbg().points) fail('shop: the plugin did not answer before the map was read'); plugin.announce('gernco'); if (known().length) fail('shop: taken before the models were read');
+      for (let i = 0; i < 40; i++) tickOnce();
+      if (lines('hello').length !== n + 1) fail('shop: ' + (lines('hello').length - n) + ' hellos after a reload');
+      if (known().length !== 24 || since('items', it)[0] !== '-1 items skin 0') fail('shop: after a reload the list has ' + known().length + ' uniforms'); else piece('script reload: the list is full again');
+      if (dbg().srv.round !== round) fail('shop: the round number was not carried over a reload');
+      if (!dbg().shop.on || !PR(c.slot).wear || PR(c.slot).wear.get('infantry') !== 'gernco') fail('shop: after a reload the plugin was not asked again');
+      for (const [q, m] of models) if (alive(q) && q.pawn.model !== m && time - q.pawn.spawnedAt > 1) fail('shop: a reload changed the uniform of slot ' + q.slot);
+      piece('script reload: said hello again, nobody changed (' + (stats.setModel - set0) + ' new spawns)');
+      when(time + 3, () => { say(c, '!infantry'); nextLife(c, () => wantLook(c, itemModel('gernco'), 'after the reload: the shop uniform in the next life')); });
+    }));
+  }, 'shop: nobody for the reload');
+  // (i) the plugin is reloaded (its numbers start again), then comes back without the shop, then stops for good and returns
+  // The ping falls into the second in which it is reloaded: not lost, it answers the next one. An owner in the briefing room is not undressed for it
+  when(84, () => { const c = a; if (!c) return; stayPut(c); plugin.give(c, 'gerofficer'); nextLife(c, () => {
+    const pr = PR(c.slot), n = lines('hello').length, it = lines('items').length, no = notTaken().length, seen = new Set(), t0 = time; pr.deployAt = time + 60;
+    wantLook(c, itemModel('gerofficer'), 'before the plugin is reloaded');
+    const watch = () => { seen.add(c.pawn.model); if (time < t0 + 5) when(time + 0.001, watch); }; watch();
+    plugin.mute = true; pingNow(); when(t0 + 1, () => plugin.reload());
+    when(t0 + 5, () => {
+      const l = since('items', it), D = dbg();
+      if (!D.srv.on || D.srv.lost || !D.shop.on) fail('shop: one ping lost in a plugin reload: on ' + D.srv.on + ', lost ' + D.srv.lost); else piece('plugin reload: one lost ping is no lost plugin');
+      if (lines('hello').length !== n + 1 || l[0] !== '-1 items skin 0' || known().length !== 24 || plugin.listed.size !== 24) fail('shop: after a plugin reload: ' + l.join(' | ')); else piece('plugin reload: the list is full again');
+      if (seen.size !== 1 || !pr.wearOk || pr.deployed) fail('shop: an owner in the briefing room wore ' + [...seen].map((m) => path.basename(m)).join(', ') + ' while the plugin was reloaded'); else piece('plugin reload: nobody changes his clothes');
+      if (notTaken().length !== no + 5) fail('shop: after a plugin reload ' + (notTaken().length - no) + ' lines about what is not taken'); else piece('plugin reload: what is not taken is said again');
+      pr.deployAt = time;
+    });
+  }); });
+  let g;
+  poll(() => time > 92 && rifleman(3), 96, () => { g = rifleman(3); stayPut(g); say(g, '!infantry'); plugin.give(g, 'ukgasmask'); nextLife(g, () => wantLook(g, itemModel('ukgasmask'), 'before the shop is switched off')); }, 'shop: nobody for the feature test');
+  when(99, () => { if (!g) return; stayPut(g); plugin.tick(); plugin.features = 'skins-credits'; plugin.sendOn(); when(time + 0.2, () => { if (PR(g.slot).wear || dbg().shop.on) fail('shop: an "on" without the shop left it on'); nextLife(g, () => wantLook(g, normalLook(g), 'no shop feature any more: the normal uniform')); }); });
+  when(106, () => { plugin.features = 'skins-shop-credits'; plugin.sendOn(); });
+  when(107, () => { if (g) { stayPut(g); nextLife(g, () => wantLook(g, itemModel('ukgasmask'), 'the shop is back')); } });
+  when(110.5, () => { if (g) stayPut(g); plugin.mute = true; pingNow(); });
+  when(115.5, () => { if (!dbg().srv.on) fail('shop: lost after one ping'); });
+  when(118, () => {
+    if (dbg().srv.on) fail('shop: two pings without an answer and the plugin is not lost'); else piece('two lost pings: the plugin is lost');
+    const ev = lines('ev').length; if (g) nextLife(g, () => { wantLook(g, normalLook(g), 'plugin lost: the normal uniform'); if (lines('ev').length !== ev) fail('shop: events reported to a lost plugin'); });
+  });
+  when(128, () => { if (g) stayPut(g); plugin.mute = false; });
+  when(145, () => { if (!dbg().srv.on) fail('shop: the plugin was not found again by the next hello'); else { if (known().length !== 24) fail('shop: the plugin is back, the list has ' + known().length); if (g) nextLife(g, () => wantLook(g, itemModel('ukgasmask'), 'the plugin is back: found by the next hello')); } });
+  when(SECONDS - 0.2, () => { if (g && !stats.pieces['the plugin is back: found by the next hello'] || !stats.pieces['plugin reload: nobody changes his clothes']) fail('shop: the last piece did not run'); });
+  for (let t = 3; t < SECONDS; t += 1) when(t, () => {
+    for (const c of everyone()) {
+      const it = [...plugin.catalog].find(([, x]) => modelOf(x) === c.pawn.model); if (!it || !alive(c)) continue;
+      if (c.bot) fail('shop: bot ' + c.slot + ' wears ' + it[0]); if (it[1].side !== tagOf(c.team)) fail('shop: slot ' + c.slot + ' wears ' + it[0] + ' of the other side');
+      if (PR(c.slot) && PR(c.slot).air) fail('shop: a pilot in the air wears ' + it[0]);
+    }
+  });
+}
+if (SCEN === 'server') {
+  // today's map (four uniforms) against every kind of plugin: none, an old one, one with the shop, one that can't be read, one that keeps dying
+  const mine = () => { for (const c of everyone()) if (inLobby(c) && time - c.pawn.spawnedAt > 0.4) { if (!CFG.UNIFORMS_OLD[c.team].includes(c.pawn.model)) fail('server: slot ' + c.slot + ' wears ' + c.pawn.model); else stats.pieces["the map's present uniforms"] = 1; } };
+  for (let t = 1; t < SECONDS; t += 0.5) when(t, mine);
+  when(61, () => { const l = stats.echo; if (l.length !== 3 || l.some((x) => !/^echo tw_evt -1 hello 1 /.test(x))) fail('server: without a plugin the script said ' + l.length + ' lines: ' + l.slice(0, 5).join(' | ')); else piece('no plugin: three hellos in a minute, nothing else'); });
+  when(62, () => { newPlugin({ features: '' }); });
+  when(66, () => { if (plugin.said.some((l) => !['hello', 'ping'].includes(l.w[1])) || dbg().shop.on || dbg().srv.cred || !dbg().srv.on) fail('server: to an old plugin the script said ' + plugin.said.map((l) => l.w.join(' ')).join(' | ')); else piece('an old plugin: hello and pings only'); });
+  when(67, () => { newPlugin({}); plugin.sendOn(); });
+  when(68, () => {
+    if (lines('items').some((l) => l !== '-1 items skin 0') || !lines('items').length || dbg().shop.items.size) fail('server: a map without shop models listed "' + lines('items').join(' | ') + '"'); else piece('no shop model in the map: nothing offered');
+    if (dbg().stats.shopNo < 9 || stats.msgs.filter((x) => / not taken: /.test(x)).length !== 5) fail('server: ' + dbg().stats.shopNo + ' uniforms not taken, ' + stats.msgs.filter((x) => / not taken: /.test(x)).length + ' lines');
+    const c = humansOf(2).find((q) => alive(q)); plugin.give(c, 'gerstossmask'); if (PR(c.slot).wear && PR(c.slot).wear.size) fail('server: something worn that was not listed');
+    const u = dbg().srv.unknown; plugin.send('z9.1.2.x'); plugin.send('s1.3.10.0.0.0'); plugin.send('w1.63.t.skin.infantry-gerstossmask'); plugin.send('w1.x.t.skin.0'); plugin.send('w1'); plugin.send('i1..skin');
+    if (dbg().srv.unknown !== u + 2) fail('server: unknown payloads not ignored'); else piece('payloads of a newer plugin and broken ones ignored');
+    const bad = dbg().srv.bad; inputOf('tw_srv', {}); if (dbg().srv.bad !== bad) piece('an input that brings nothing');
+  });
+  when(70, () => { newPlugin({ mailMode: 'none' }); });
+  when(74, () => { if (!dbg().srv.on || !dbg().shop.on || !lines('wear').length || !dbg().srv.scans) fail('server: payloads were not found among the info_targets'); else piece('an input without its entity: the mailbox is looked up'); });
+  when(75, () => { const D = dbg(); plugin.mute = true; pingNow(); when(time + 14, () => { if (D.srv.on || D.srv.lost !== 1) fail('server: not lost'); newPlugin({ mailMode: 'blind' }); }); });
+  when(94, () => { const D = dbg(); if (D.srv.on || !plugin.stats.nomail || plugin.stats.nomail > 3) fail('server: blind plugin: on ' + D.srv.on + ', nomail ' + plugin.stats.nomail); else piece('a plugin that cannot be read: stays local, says nomail'); plugin.mute = true; });
+  when(96, () => { newPlugin({ mailMode: 'spawnnone' }); });
+  when(97, () => { if (!dbg().srv.on) fail('server: spawnnone'); plugin.mute = true; pingNow(); });
+  when(111, () => { plugin.mute = false; if (dbg().srv.lost !== 2) fail('server: lost ' + dbg().srv.lost + ' times, want 2'); plugin.sendOn(); when(time + 0.5, () => { plugin.mute = true; pingNow(); }); });
+  when(127, () => { if (dbg().srv.lost !== 3) fail('server: lost ' + dbg().srv.lost + ' times, want 3'); stats.echo.length = 0; roundRestart(1); });
+  when(SECONDS - 1, () => { if (stats.echo.length) fail('server: a plugin lost three times is still called: ' + stats.echo[0]); else piece('lost three times: silence'); });
+  // some new models in the map: that side wears those, the other keeps its old ones
+  when(130, () => { addUniforms(CFG.UNIFORMS[2].slice(0, 2)); CFG.UNIFORMS_OLD[2] = CFG.UNIFORMS[2].slice(0, 2); roundRestart(0); });
+  when(131, () => { for (const c of everyone()) if (inLobby(c)) wantLook(c, c.team === 2 ? CFG.UNIFORMS[2][c.slot % 2] : CFG.UNIFORMS_OLD[3][c.slot % 2], 'a map with some of the new models'); });
+}
+if (SCEN === 'events') {
+  // each event once from its real place. The rate model fights on around the pieces; `expectKill` (die) checks every single kill of the run
+  addUniforms([...CFG.UNIFORMS[2], ...CFG.UNIFORMS[3]]);
+  const evs = (c, from) => plugin.said.slice(from).filter((l) => l.w[1] === 'ev' && +l.w[0] === c.slot).map((l) => l.w[2]).sort().join(' ');
+  const mark = () => plugin.said.length;
+  const want = (c, from, w, what) => { const g = evs(c, from); if (g !== w) fail('events: ' + what + ': reported "' + g + '", want "' + w + '"'); else piece(what); };
+  const shell = (firer, v, loader) => { const o = v.pawn.pos = { x: 200, y: -900, z: groundAt(200, -900) };      // alone out there: the blast takes nobody else
+    v.god = false; v.pawn.hp = 5; v.pawn.armor = 0; dbg().impact({ team: firer.team, k: -1, firerSlot: firer.slot, firerGen: PR(firer.slot).gen, loaderSlot: loader ? loader.slot : -1, loaderGen: loader ? PR(loader.slot).gen : 0, src: 'mortar', x: o.x, y: o.y, z: o.z }); if (alive(v)) fail('events: the test shell did not kill'); };
+  const crewman = (team) => humansOf(team).find((c) => PR(c.slot) && PR(c.slot).role === 'mortar' && PR(c.slot).deployed && alive(c));
+  const shoot = (a, v) => { v.god = false; v.pawn.hp = 100; curSrc = 'rifle'; v.pawn.TakeDamage({ damage: 9999, damageTypes: DT.BULLET, attacker: a.pawn, inflictor: a.pawn, weapon: a.pawn.active }); curSrc = ''; };
+  const bot = (team) => everyone().find((c) => c.bot && c.team === team && onGround(c)), man = (team, not) => humansOf(team).find((c) => onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !c.used && c !== not);
+  when(2, () => forceAir(4));
+  const men = (team) => humansOf(team).filter((c) => onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !c.used).length;
+  poll(() => time > 12 && men(3) > 1 && men(2) > 1 && bot(2) && bot(3), 40, () => {
+    const a = man(3), v = man(2), b = bot(2);
+    let n = mark(); shoot(a, v); want(a, n, 'kill', 'kill: an enemy human'); n = mark(); shoot(a, b); want(a, n, 'killbot', 'killbot: an enemy bot');
+    const ba = bot(3), v2 = man(2); n = mark(); shoot(ba, v2); if (plugin.said.slice(n).some((l) => l.w[1] === 'ev')) fail('events: a bot\'s kill was reported'); else piece('a bot reports nothing');
+    const s = man(3, a); n = mark(); s.pawn.TakeDamage({ damage: 9999, damageTypes: DT.BLAST, attacker: s.pawn }); want(s, n, '', 'his own death'); n = mark(); kill(a); want(a, n, '', 'killed by nobody');
+  }, 'events: nobody for the kill pieces');
+  poll(() => time > 14 && crewman(2) && man(3), 30, () => { const c = crewman(2), v = man(3), n = mark(); shell(c, v); want(c, n, 'kill mortar', 'mortar: a kill with the tube'); }, 'events: no German crew');
+  // the man who loaded the shell: an assist; the same man loading and firing, a loader who left (another gen) and a rifle kill just after: none
+  poll(() => time > 15 && crewman(2) && men(3) > 0 && humansOf(2).some((q) => q !== crewman(2) && alive(q)), 60, () => {
+    const c = crewman(2), l = humansOf(2).find((q) => q !== c && alive(q)); let v = man(3), n = mark();
+    for (const w of everyone()) if (PR(w.slot) && w.team === 3) PR(w.slot).spot = undefined;             // no spotter's share in here
+    shell(c, v, l); want(l, n, 'assist', 'assist: the man who loaded the shell'); if (evs(c, n) !== 'kill mortar') fail('events: the firer of a loaded shell: ' + evs(c, n));
+    const b = bot(3); if (b) { n = mark(); shell(c, b, c); want(c, n, 'killbot mortar', 'assist: none for loading his own shell'); }
+    const b2 = bot(3); if (b2) { n = mark(); const g = PR(l.slot).gen; PR(b2.slot).loadedBy = { by: l.slot, gen: g + 1, firer: c.slot, t: time }; shoot(c, b2); want(l, n, '', 'assist: none for whoever holds the loader\'s slot now'); }
+    const b3 = bot(3); if (b3) { n = mark(); PR(b3.slot).loadedBy = { by: l.slot, gen: PR(l.slot).gen, firer: c.slot, t: time - 1 }; shoot(c, b3); want(l, n, '', 'assist: none for a later kill by the firer'); }
+  }, 'events: nobody for the assist piece');
+  poll(() => time > 16 && crewman(2) && man(3), 30, () => {
+    // the shell lands on a man an aircraft had spotted
+    const c = crewman(2), v = man(3), pilot = humansOf(2).find((q) => q !== c && alive(q)); if (!pilot) { fail('events: no spotter'); return; }
+    PR(v.slot).spot = { 2: { until: time + 5, by: pilot.slot, gen: PR(pilot.slot).gen } };
+    const n = mark(); shell(c, v); want(pilot, n, 'spotter', 'spotter: the pilot who marked him');
+  }, 'events: nobody for the spotter piece');
+  poll(() => flying().find((c) => c.team === 2 || c.team === 3), 60, () => {
+    const v = flying()[0], a = man(5 - v.team); if (!a) { fail('events: nobody to shoot the aircraft down'); return; }
+    const n = mark(); shoot(a, v); want(a, n, 'aircraft kill', 'aircraft: a pilot shot down in the air');
+  }, 'events: nobody flew in 60 s');
+  // a raid of 20 s: 5 ticks that score, none before; then he is stopped, which is the defender's deed
+  poll(() => time > 20 && man(2), 24, () => {
+    const F = dbg().front, r = man(2); stayPut(r); r.pawn.hp = 100; r.pawn.pos = { x: 1649, y: 64, z: -52 };
+    const n = mark(), k0 = PR(r.slot).rraid || 0; let done = false;
+    for (let t = time + 0.25; t < time + 34; t += 0.25) when(t, () => {
+      if (done || !alive(r)) return; r.pawn.hp = 100; r.pawn.pos = { x: 1649, y: 64, z: -52 };
+      const g = plugin.said.slice(n).filter((l) => l.w[1] === 'ev' && +l.w[0] === r.slot && l.w[2] === 'raid').length, N5 = PR(r.slot).raidN;
+      if (g !== Math.floor(N5 / 5)) fail('events: ' + g + ' raid reports after ' + N5 + ' ticks that scored');
+      if (N5 < 6) return;
+      done = true; piece('raid: one report at the fifth tick that scores'); if (!(PR(r.slot).rraid > k0) || !(F.raiders[2] >= 1)) fail('events: the raid did not score');
+      const d = man(3) || humansOf(3).find(alive), m = mark(); shoot(d, r); want(d, m, 'defend kill', 'defend: a raider stopped');
+    });
+    when(time + 35, () => { if (!done) fail('events: the raid never reached 6 ticks'); });
+  }, 'events: no raider');
+  poll(() => time > 58 && man(3), 75, () => {
+    const s = man(3), pit = dbg().pitPos(2, 0); dbg().crews[2][0].firedAt = time - 5; stayPut(s);   // its crew may be empty in a small round: it fired a moment ago, so it counts (the rule itself: scenario farm)
+    s.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; s.spiking = time + 4; const n = mark();
+    when(time + 3.6, () => { if (!evs(s, n).split(' ').includes('gun')) fail('events: spiking a mortar reported "' + evs(s, n) + '"'); else piece('gun: a mortar spiked'); letGo(s); });
+  }, 'events: nobody to spike');
+  // the raid and the gun are done: those men may be used again, and everybody else is asked into the infantry
+  when(62, () => { for (const c of humansOf()) if (!PR(c.slot).air && !c.used) say(c, '!infantry'); });
+  poll(() => time > 63 && men(3) && men(2), 105, () => { warm = true; const a = man(3), v = man(2), n = mark(); shoot(a, v); want(a, n, '', 'nothing in warmup'); warm = false; }, 'events: nobody for the warmup piece');
+  poll(() => time > 64 && men(3) && men(2), 108, () => { plugin.tick(); plugin.features = 'skins-shop'; plugin.sendOn(); const a = man(3), v = man(2), n = mark(); tickOnce(); shoot(a, v); want(a, n, '', 'nothing without the feature');
+    plugin.features = 'skins-shop-credits'; const n5 = mark(); plugin.sendOn(); when(time + 0.5, () => { if (!plugin.said.slice(n5).some((l) => l.w[1] === 'events')) fail('events: the list is not sent after every "on"'); else piece('the list after every "on"'); }); }, 'events: nobody for the feature piece');
+  // the end of a round: the winners who fought two minutes and are awake; not the one who came late, the sleeper, a bot, the losers
+  let late, sleeper;
+  poll(() => time > 66 && rifleman(2) && rifleman(3), 112, () => { late = rifleman(2); if (late) { late.used = true; switchTeam(late, 3); } sleeper = rifleman(3); if (sleeper) { stayPut(sleeper); sleeper.afk = true; } }, 'events: nobody for the round end');
+  when(131, () => { const F = dbg().front; F.score[3] = F.score[2] + 60; GameRules.SetRoundRemainingTime(3); });
+  let n1 = 0;
+  when(133.9, () => {
+    const F = dbg().front; if (!F.over) { fail('events: the round did not end on the clock'); return; }
+    const won = plugin.said.filter((l) => l.w[1] === 'ev' && l.w[2] === 'roundwon').map((l) => +l.w[0]); n1 = plugin.said.length;
+    if (!won.length) fail('events: nobody won the round'); if (new Set(won).size !== won.length) fail('events: a man won twice');
+    for (const s of won) { const c = ctls[s]; if (!c || c.team !== 3 || c.bot) fail('events: roundwon for slot ' + s); }
+    if (late && late.team === 3 && won.includes(late.slot)) fail('events: the man who came over late won'); else piece('roundwon: not for the one who came over late');
+    if (sleeper && won.includes(sleeper.slot)) fail('events: the sleeper won'); else piece('roundwon: not for a sleeper');
+    const others = humansOf(3).filter((c) => c !== late && c !== sleeper && c.since < 5 && !won.includes(c.slot)); if (others.length) fail('events: ' + others.length + ' winners were not reported: ' + others.map((c) => c.slot)); else piece('roundwon: ' + won.length + ' winners');
+    const a = humansOf(3).find(onGround), v = humansOf(2).find((c) => alive(c) && !(PR(c.slot) || {}).air); if (a && v) { const n = mark(); shoot(a, v); want(a, n, '', 'nothing after the end of the round'); }
+  });
+  when(140.2, () => { if (plugin.said.slice(n1).some((l) => l.w[1] === 'ev' && l.t < 139)) fail('events: reports between the end of a round and the next'); });
+  when(147, () => { const F = dbg().front, n = mark(); F.score[2] = F.score[3] = F.limit + 5; when(time + 0.2, () => { if (!F.over || F.winner) fail('events: no stalemate'); if (plugin.said.slice(n).some((l) => l.w[2] === 'roundwon')) fail('events: a stalemate has winners'); else piece('a stalemate: nobody'); }); });
+  when(SECONDS - 0.1, () => { const E = {}; for (const e of plugin.events) E[e.name] = (E[e.name] || 0) + 1; for (const n of CFG.SERVER.EVENTS) if (!E[n]) fail('events: "' + n + '" was never reported'); console.log('events reported: ' + JSON.stringify(E)); });
+}
+
+if (SCEN === 'farm') {
+  // what must earn nothing (22 Dec 2026, after the review): an empty mortar, a raider asleep, one who only steps in for the tick, a winner who
+  // slept and was shot awake; and a round that began while the plugin had no credits. Nobody fights: the reports are these men's alone
+  nofight = true;
+  const evs = (c, from, name) => plugin.said.slice(from).filter((l) => l.w[1] === 'ev' && +l.w[0] === c.slot && l.w[2] === name).length, mark = () => plugin.said.length;
+  const crews = () => dbg().crews[2], F = () => dbg().front;
+  when(0.5, () => { for (const c of humansOf()) say(c, '!infantry'); });
+  let a, m, sleeper, awake;
+  // he spikes the pit (3 s of E): did it pay (want), and did the side get its points either way
+  const spike = (k, want, what, then) => { const pit = dbg().pitPos(2, k), n = mark(), s0 = F().score[3]; crews()[k].spikedUntil = 0; a.god = true; a.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; a.spiking = time + 4;
+    when(time + 3.6, () => { const g = evs(a, n, 'gun'); if (g !== want) fail('farm: ' + what + ': ' + g + ' gun reports, want ' + want); else if (F().score[3] < s0 + CFG.FRONT.SPIKE.POINTS) fail('farm: ' + what + ': the side got no points'); else piece(what); a.god = true; if (then) then(); }); };
+  when(12, () => {
+    a = rifleman(3); stayPut(a); m = rifleman(2); m.used = true; sleeper = rifleman(3); stayPut(sleeper); sleeper.afk = true; awake = rifleman(3); stayPut(awake);
+    if (crews().some((c) => c.a >= 0 || c.b >= 0)) fail('farm: a German crew is there already');
+    spike(0, 0, 'gun: an empty mortar pays nothing', () => { crews()[1].firedAt = time - 30; spike(1, 1, 'gun: it fired half a minute ago', () => { for (const c of crews()) c.spikedUntil = 0; say(m, '!mortar'); kill(m); }); });
+  });
+  poll(() => time > 20 && PR(m.slot).role === 'mortar' && PR(m.slot).deployed && time - PR(m.slot).inputAt < 0.5, 40, () => {
+    m.god = true; const k = PR(m.slot).crew; crews()[k].firedAt = -999;
+    spike(k, 1, 'gun: a mortar with its crew', () => { m.afk = true; const t0 = time; when(time + 66, () => { const c = crews()[k];
+      if (c.a !== m.slot && c.b !== m.slot) fail('farm: the sleeping crewman lost his seat before the test'); if (time - c.firedAt < 60) fail('farm: the sleeping crew fired'); if (time - PR(m.slot).inputAt < 60) fail('farm: a sleeper counts as awake after ' + (time - t0).toFixed(0) + ' s');
+      spike(k, 0, 'gun: a crew that sleeps'); }); });
+  }, 'farm: the crew never came');
+  // three raiders for 26 s: one asleep, one who is inside only at the instants of the ticks, one who holds
+  when(14, () => {
+    const zz = rifleman(2), step = rifleman(2, [zz]), hold = rifleman(2, [zz, step]), n = mark(), t0 = time; let inside = 0;
+    for (const c of [zz, step, hold]) { stayPut(c); PR(c.slot).rraid = 0; } zz.afk = true; when(time + 1.5, () => { PR(zz.slot).inputAt = time - 61; });   // (his last turn of the view may be read a moment later)
+    const home = { ...step.pawn.pos };
+    const put = () => { if (time > t0 + 26) { done(); return; } const near = F().raidAt - time < 0.03; if (near) inside++;
+      zz.pawn.pos = { x: 1649, y: -200, z: -52 }; hold.pawn.pos = { x: 1649, y: 200, z: -52 }; step.pawn.pos = near ? { x: 1649, y: 0, z: -52 } : { ...home }; when(time + 0.001, put); };
+    const done = () => {
+      const r = [zz, step, hold].map((c) => [PR(c.slot).rraid, evs(c, n, 'raid'), PR(c.slot).raidN]);
+      if (r.some((x) => x[0] < 5)) fail('farm: the front score of the raiders is ' + r.map((x) => x[0]).join()); if (r[2][1] !== 1) fail('farm: the raider who held 20 s has ' + r[2][1] + ' reports'); else piece('raid: held and awake');
+      if (r[0][1] || r[0][2]) fail('farm: a sleeping raider was reported, ' + r[0].join()); else piece('raid: not for a sleeper');
+      if (r[1][1] || r[1][2]) fail('farm: a raider who was inside for ' + (inside / 64).toFixed(1) + ' s was reported, ' + r[1].join()); else piece('raid: not for one who only steps in');
+      for (const c of [zz, step, hold]) { c.pawn.pos = { ...home }; zz.afk = false; letGo(c); } };
+    when(time + 0.001, put);
+  });
+  // both men are shot half a minute before the end and deployed again: that wakes nobody
+  when(104, () => { for (const c of [sleeper, awake]) { kill(c); c.god = false; } }); when(107, () => { for (const c of [sleeper, awake]) c.god = true; });
+  let n1 = 0; when(131, () => { n1 = mark(); F().score[3] = F().score[2] + 60; GameRules.SetRoundRemainingTime(3); });
+  when(134, () => {
+    if (!F().over) { fail('farm: the round did not end'); return; }
+    if (time - PR(sleeper.slot).lastActive > 40) fail('farm: the sleeper was not deployed again');
+    if (evs(sleeper, n1, 'roundwon')) fail('farm: a man with no input for two minutes won because he was shot'); else piece('roundwon: a sleeper who was shot and sent up again');
+    if (!evs(awake, n1, 'roundwon')) fail('farm: the man who is awake did not win'); else piece('roundwon: the man beside him');
+  });
+  // a round that starts while the plugin has no credits: told with the next "on" that has them, after the list
+  when(135, () => { plugin.tick(); plugin.features = 'skins-shop'; plugin.sendOn(); });
+  when(143, () => { const n = mark(), r = dbg().srv.round; if (plugin.rounds.includes(r) || dbg().srv.cred) fail('farm: round ' + r + ' was told without the feature'); plugin.features = 'skins-shop-credits'; plugin.sendOn();
+    when(time + 0.3, () => { const l = plugin.said.slice(n).map((x) => x.w.join(' ')), e = l.findIndex((x) => x.startsWith('-1 events ')), q = l.indexOf('-1 round ' + r); if (e < 0 || q < e) fail('farm: after "on" the script said ' + l.join(' | ')); else piece('a round that began without credits is told'); }); });
+}
+if (SCEN === 'looks') {
+  // the uniform when something goes wrong. The map's present four, but its props do not say their names (nobody has seen GetModelName on a hidden
+  // prop in CS2): they are put on all the same, as they always were
+  const props = [...byName].filter(([n]) => /^tw_uniform_/.test(n)).flatMap(([, l]) => l); props.forEach((e, i) => { e.model = i % 2 ? '' : 'something/else'; });
+  const all = () => addUniforms([...CFG.UNIFORMS[2], ...CFG.UNIFORMS[3], ...Object.values(CATALOG).map(modelOf)]);
+  when(1, () => { for (const c of everyone()) if (inLobby(c)) wantLook(c, CFG.UNIFORMS_OLD[c.team][c.slot % 2], 'props without a name: the four uniforms of the map all the same');
+    if (!stats.msgs.some((x) => /put on unasked/.test(x))) fail('looks: the console does not say so'); if (lines('items').some((l) => l !== '-1 items skin 0')) fail('looks: "' + lines('items').join(' | ') + '" listed without knowing what is loaded'); });
+  // the names can be read, but the map holds shop models only and none of its normal ones: the stock agents, never a model that is not loaded
+  const four = ENTS.filter((e) => TODAY.includes(e.model));
+  when(4, () => { addUniforms(Object.values(CATALOG).map(modelOf)); for (const e of four) { mapModels.delete(e.model); e.model = ''; } roundRestart(0); });
+  when(5, () => { for (const c of everyone()) if (inLobby(c)) wantLook(c, STOCK, 'shop models but no normal uniform in the map: the stock agents'); });
+  when(8, () => { four.forEach((e, i) => { e.model = TODAY[+/\d+$/.exec(e.name)[0] - 1]; mapModels.add(e.model); }); all(); roundRestart(0); plugin.reload(); });
+  when(9, () => { for (const c of everyone()) if (inLobby(c)) wantLook(c, normalLook(c), 'names again: the new ones'); });
+  // a deploy that fails after the kit was handed out: whatever he buys now waits for his next life (the mock fails a SetModel with a kit in hand)
+  poll(() => time > 13 && rifleman(3), 25, () => {
+    const c = rifleman(3), T0 = c.pawn.Teleport; let n = 0; nextLife(c, () => { stayPut(c); c.pawn.Teleport = function (o) { if (o.position && n++ < 2) throw new Error('mock: teleport failed'); return T0.call(this, o); };
+      poll(() => n === 1, 5, () => { if (!c.pawn.issued || PR(c.slot).deployed) fail('looks: the deploy did not fail halfway'); const m0 = c.pawn.model; plugin.give(c, 'ukgasmask');
+        when(time + 0.3, () => { if (c.pawn.model !== m0) fail('looks: a purchase after a failed deploy changed the model'); if (!toastOf(c).includes('from your next deployment')) fail('looks: toast "' + toastOf(c) + '"'); });
+        when(time + 4, () => { if (!PR(c.slot).deployed) fail('looks: the deploy was not tried again'); nextLife(c, () => { wantLook(c, itemModel('ukgasmask'), 'a purchase after a failed deploy: on in the next life'); letGo(c); }); }); }, 'looks: no deploy', 0.02); });
+  }, 'looks: no British rifleman');
+  // moved to the other side alive and armed, as another plugin can do: with and without OnPlayerReset. He gets his new side's uniform with the new kit, unarmed
+  for (const t of [26, 43]) when(t, () => { for (const c of humansOf(2)) if (!c.used) say(c, '!infantry'); });          // a small round may have no free rifleman otherwise
+  for (const [t, reset] of [[30, false], [46, true]]) poll(() => time > t && rifleman(2), t + 13, () => {
+    const c = rifleman(2); stayPut(c); const m0 = c.pawn.model, z = c.pawn.pos.z; if (!c.pawn.issued) fail('looks: he has no kit');
+    const o = c.team; c.team = 3; if (hooks.team) hooks.team({ player: c.pawn, oldTeam: o }); if (reset) hooks.reset({ player: c.pawn });
+    when(time + 0.6, () => { if (c.pawn.model !== m0 && c.pawn.weapons.length) fail('looks: new uniform with the old kit in hand'); if (c.pawn.pos.z !== z) fail('looks: he was moved'); });
+    poll(() => PR(c.slot).deployed && time > t + 1, CFG.LOBBY_FIRST + 3, () => { if (PR(c.slot).team !== 3) fail('looks: the side was not taken over'); if (!CFG.UNIFORMS[3].includes(c.pawn.model)) fail('looks: after the change' + (reset ? ' with a reset' : '') + ' he fights in ' + c.pawn.model); else piece('changed side alive' + (reset ? ', with a reset event' : '')); letGo(c); }, 'looks: never deployed for the new side');
+  }, 'looks: no German rifleman');
+  // the shop switched off in the script: the credits go on, and nothing is listed, asked or worn
+  when(62, () => { CFG.SHOP.ON = false; newPlugin({}); plugin.catalog.set('pkdoughboy', { side: 'ct', keys: ['infantry'], path: 'player/tw_pack/pk/pk' }); });
+  when(64, () => { const h = lines('hello')[0]; if (!h || !h.endsWith(' 1')) fail('looks: SHOP.ON false: hello is "' + h + '"'); if (!dbg().srv.cred || lines('events').length < 1) fail('looks: SHOP.ON false took the credits away too');
+    if (lines('items').length || lines('wear').length || dbg().shop.on) fail('looks: SHOP.ON false and the script still speaks of the shop'); else piece('SHOP.ON false: credits, no shop'); CFG.SHOP.ON = true; plugin.sendOn(); });
+  when(65, () => { if (!lines('items').some((l) => l.includes('-pkdoughboy') || l.includes(' pkdoughboy'))) fail('looks: SHOP.ON true again: no items'); });
+  // a round that starts while the plugin is silent: told when it is found again
+  when(66, () => { plugin.mute = true; pingNow(); });
+  when(82, () => { if (dbg().srv.on) fail('looks: not lost'); roundRestart(1); }); when(84, () => { plugin.mute = false; });
+  when(108, () => { const r = dbg().srv.round; if (!dbg().srv.on) fail('looks: not found again'); else if (plugin.rounds.at(-1) !== r) fail('looks: round ' + r + ' began without the plugin and was never told (' + plugin.rounds.join() + ')'); else piece('a round that began without the plugin is told'); });
+}
+
 // default runs (no scenario): small set pieces so every guard shows in the coverage table
 if (!SCEN && !BAL && botsOf().length + (FILL ? 1 : 0)) leashPieces(150);
 if (!SCEN && !BAL) {
@@ -1564,6 +2110,7 @@ const DTK = 1 / 64;
 const perf = { ms: [], hud: 0, traces: 0 };
 function tickOnce() {
   time += DTK; tick++;
+  if (plugin) plugin.tick();
   if (endPending !== null && time >= endPending) roundRestart(1);
   else if (endPending === null && time - roundT0 >= ROUNDTIME) { stats.clockEnds++; endPending = time + 7; }   // CS2's own round end
   for (const c of everyone()) if (time >= c.respawnAt && c.team >= 2) spawn(c);
@@ -1600,7 +2147,7 @@ function tickOnce() {
     if (Math.abs(F.score[2] - F.score[3]) < gap + 2) F.score[2] = Math.max(0, F.score[3] - gap - 2);
   }
   for (const c of everyone()) if (c.spiking) { if (time < c.spiking && alive(c)) c.pawn.keys |= IN.USE; else { c.spiking = 0; c.god = false; } }
-  if (tick % 16 === 0) fightModel();
+  if (tick % 16 === 0 && !nofight) fightModel();
   if (tick % 16 === 0) {                                   // balance bookkeeping: when areas open, how long each flight lasts
     const un = D.unlocked; if (un && un.size > (stats.unlockAt || []).length) (stats.unlockAt = stats.unlockAt || []).push(Math.round(time));
     // star shells: never more lit than MAX_LIT; a lit one is in the air over the battlefield, an unlit one is parked
@@ -1619,7 +2166,7 @@ function tickOnce() {
     const c = h.find((q) => PR(q.slot).role === 'infantry') || h.find((q) => PR(q.slot).role === 'mortar');
     if (c) say(c, PR(c.slot).role === 'infantry' ? '!mortar' : '!infantry');
   }
-  if (!SCEN && !BAL && tick % 640 === 3) { const h = humansOf(); if (h.length) say(h[(tick / 640 | 0) % h.length], ['!mortar', '!air', '!roles', '!pos', '!infantry', '!random', '!swap', '!uniform'][(tick / 640 | 0) % 8]); }
+  if (!SCEN && !BAL && tick % 640 === 3) { const h = humansOf(); if (h.length) say(h[(tick / 640 | 0) % h.length], ['!mortar', '!air', '!roles', '!pos', '!infantry', '!random', '!swap', 'hello'][(tick / 640 | 0) % 8]); }
   if (Instance._next !== undefined && Instance._next <= time + 1e-9) {
     Instance._next = undefined;
     const h0 = hudTick, t0 = stats.traces, c0 = performance.now();
@@ -1647,6 +2194,8 @@ const errs = stats.msgs.filter((x) => x.includes('[tw] error') && !x.includes('m
 for (const e of errs.slice(0, 3)) fail('script error: ' + e.slice(0, 300));
 if (stats.hudBots) fail(stats.hudBots + ' HUD calls for bots');
 if (stats.clockEnds && !SCEN) fail('CS2 ended ' + stats.clockEnds + ' round(s) on its own clock: the script should end every round first');
+if (plugin && plugin.stats.bad) fail('the plugin got ' + plugin.stats.bad + ' bad line(s): ' + plugin.bads.slice(0, 4).join(' | '));
+if (!plugin && !SCEN && stats.echo.some((l) => l.split(' ')[3] !== 'hello')) fail('without a plugin the script said more than hello: ' + stats.echo.find((l) => l.split(' ')[3] !== 'hello'));
 if (stats.termTwice) fail('TerminateRound called ' + stats.termTwice + ' more time(s) after the round had ended');
 for (const e of stats.terminations) { const s = e.score, w = e.reason === ENUMS.CSRoundEndReason.TERRORISTS_WIN ? 2 : e.reason === ENUMS.CSRoundEndReason.CTS_WIN ? 3 : 0;
   if (w !== (s[2] > s[3] ? 2 : s[3] > s[2] ? 3 : 0)) fail('round end reason ' + e.reason + ' does not match the score ' + JSON.stringify(s)); }
@@ -1670,6 +2219,7 @@ console.log('mg_trenchwarfare mock: ' + everyone().length + ' players (' + every
 console.log(JSON.stringify({ kills: stats.kills, killsTeam: stats.killsTeam, killsBy, hud: stats.hud, vars: stats.vars, fires: stats.fires, dmg: stats.dmg, blocked: stats.blocked || 0,
   teleports: stats.teleports, moves: stats.moves, setModel: stats.setModel, removed: stats.removed || 0, restarts: stats.restarts, churn: stats.churn,
   roundEnds: stats.terminations, teamScore, clockEnds: stats.clockEnds }));
+if (plugin) console.log('server plugin: ' + plugin.stats.lines + ' lines read (' + JSON.stringify(plugin.stats.ops) + '), ' + plugin.stats.sent + ' sent, ' + (stats.killsChecked || 0) + ' kills checked against their reports; script ' + JSON.stringify({ ...S.srvEvents, wear: S.shopWear, late: S.shopStale, refused: S.shopRefused }));
 if (Object.keys(stats.pieces).length) console.log('set pieces: ' + Object.entries(stats.pieces).map(([k, v]) => k + (v > 1 ? ' x' + v : '')).join('; '));
 // the sounds the script starts (patch_sounds.py emitters): counted at the emitters; the script's own counters must agree (no reload:
 // a reloaded script counts from 0)
@@ -1700,10 +2250,11 @@ if (!SCEN) {
     ['gas: shells fired (' + S.gasShells + ', AI ' + S.aiGas + '), clouds / men hurt / killed by gas (' + S.gasClouds + ' / ' + S.gasHits + ' / ' + S.gasKills + ')']: S.gasShells,
     ['barrages / pushes (' + S.barrages + ' / ' + S.pushes + '; blast hits nobody is credited with, T / CT ' + stats.noCreditBlast[2] + ' / ' + stats.noCreditBlast[3] + ')']: S.barrages && S.pushes ? S.barrages + S.pushes : 0,
     ['star shells sent up (' + S.flaresRaid + ' over raiders; pops / burns heard ' + sndP + ' / ' + sndB + '; lit ' + Math.round((stats.flareLitTicks || 0) / 4) + ' s in all)']: opt.flares === '0' ? 1 : S.flares,
-    '!pos / !roles / !uniform': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0) + (stats.chats['!uniform'] || 0), 'per-minute perf line': S.perfLines,
+    '!pos / !roles': (stats.chats['!pos'] || 0) + (stats.chats['!roles'] || 0), 'per-minute perf line': S.perfLines,
     ['sounds: attack whistle / plane dives (' + sndW + ' / ' + sndD + ' started, ' + S.divesSilent + ' dives silent: pool busy or no emitters)']: sndW && sndD ? sndW + sndD : 0,
   };
   if (BAL || N < 16 || HUMANS < 16) delete table['air: AFK pilot taken home'];   // few humans: the AFK pilot may be shot down first
+  if (opt.uniforms === 'none') delete table['uniforms set'];         // nothing to put on
   const need = N >= 16 && SECONDS >= 300;
   // fill=1 runs check the bot rows below; with 4 humans the human-pair rows (a loader beside a firer) may stay at 0
   console.log('coverage (feature -> times exercised)' + (need && !FILL ? '' : FILL ? ' (not enforced in fill=1 runs: the bot rows are)' : ' (not enforced: runs of 16+ players and 300+ s only)') + ':');

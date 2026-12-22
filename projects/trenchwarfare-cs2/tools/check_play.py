@@ -67,7 +67,7 @@ class Trench(CP.Adapter):
     model_roots = [CONTENT]
     # 11 Dec 2026: the crater scorch overlays (tools/patch_dress.py, csgo_static_overlay, no physics) are decals 0.75 u over the ground:
     # not a surface to stand on, bury a prop in or count a seam against
-    skip_mats = CP.Adapter.skip_mats + ('materials/tw/craters/',)
+    skip_mats = CP.Adapter.skip_mats + ('materials/tw/craters/', 'materials/tw/ground/tw_mud_bank')
     vpk_dir = os.path.join(LINKS, 'cs2_root', 'game', 'csgo')
     cache_dir = os.path.join(REVIEW, 'cache')
     out_json = os.path.join(REVIEW, 'check_play.json')
@@ -90,6 +90,8 @@ class Trench(CP.Adapter):
 
     def clip_tag(self, p):
         m = p['model']
+        if (p.get('vg') or '') == 'tw_room' and p['o'][2] < -2400 and not p['solid'] or '/ammo_niche' in m: return 'float'      # briefing room dressing, boxes let into the parapet
+        if (p.get('vg') or '') == 'tw_life' and not p['solid']: return 'float'      # stands on a crate that is not solid either; check_float.py and check_life.py measure it
         if any(k in m for k in ('revet_', 'firestep', 'tunnel_set', 'shelter', 'hangar')): return 'bury'      # set into the trench walls / the bank by design
         if any(k in m for k in ('stump_', 'helmet_', 'debris_metal', 'aztec_river_rock')): return 'bury'   # sunk into the churned mud as dressing
         # the generator's scatter dressing sunk in the shell-torn ground (make_map scatter(): zoff -2..-4, tilt 3-8 on the origin's ground,
@@ -160,7 +162,7 @@ class Trench(CP.Adapter):
         if _FS.get('key') == key: return _FS['out']
         out = []
         for p in ctx.props:
-            if 'models/tw/firestep/' not in p['model']: continue
+            if 'models/tw/firestep/' not in p['model'] or p['o'][1] < -992: continue      # south of the end wall: scenery behind the clip (stage 5x_extend)
             tg = 't' if p['o'][0] < 0 else 'ct'
             yaw = math.radians(p['a'][1]); fx, fy = math.sin(yaw), -math.cos(yaw)     # local -y (toward the trench) in world space
             best = None

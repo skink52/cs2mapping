@@ -1284,7 +1284,7 @@ clone('env_sky', (64, 0, 2000), targetname='sky', skyname='materials/skybox/sky_
 # fog (18 Nov 2026, round 2): CS2 has NO volumetric fog (csgo.fgd: @exclude env_volumetric_fog_controller / _volume; the tw13-tw35
 # tw_vfog and the 17 Nov one never rendered). CS2's fog is env_cubemap_fog (sky-coloured distance haze) + env_gradient_fog (one per map:
 # coloured fog by distance and height). A ground mist: dense near the ground, thinning with height (pilots see over it); the far
-# fire trench (3,300 u) ~22 % (tools/patch_fog_2.py GRADIENT / CUBEMAP hold the same values and fix older maps).
+# fire trench (3,300 u) ~22 %. OLD VALUES, kept so this stage's output stays byte-identical: tools/patch_fog_2.py (stage 8_fog) sets the real ones (22 Dec 2026).
 clone('env_cubemap_fog', (128, 0, 2000), cubemapfogstartdistance='400', cubemapfogenddistance='9000', cubemapfogfalloffexponent='1.6',
       cubemapheightfog='0', cubemapfogheightstart='-200.0', cubemapfogheightend='1600.0', cubemapfogheightexponent='1.2', cubemapfogmaxopacity='0.6',
       cubemapfogskyentity='sky')

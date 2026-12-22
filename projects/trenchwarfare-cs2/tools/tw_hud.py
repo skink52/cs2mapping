@@ -608,7 +608,7 @@ def states():
     s['infantry'] = {'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'RIFLEMAN'}, 'tw_st_l1': {'text': 'Rifle: Lee-Enfield'},
                      'tw_st_l2': {'text': 'Streak 2 / 3 for an upgrade'}, 'tw_st_l3': {'text': 'Kills: 7'},
                      'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'Dressing station - patching you up'},
-                     'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Standard agent model from your next deploy - !uniform to undo'},
+                     'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Austro-Hungarian medic from your next deployment'},
                      'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'MARKSMAN'}, 'tw_banner_sub': {'text': 'Mondragon self-loader issued.  SHIFT+E or !swap: back to the Gewehr 98'}}
     s['gas'] = {'tw_gas': {'add': ['show']}}
     s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_text': {'text': 'GERMANS  87   -   104  BRITISH'},

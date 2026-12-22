@@ -129,7 +129,7 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] L2. **Mud stretch:** look at the steep crater walls (48 faces). Expect the texture is not visibly smeared. Record: R (`!pos` of the worst).
 - [ ] L3. **Ruts:** the tank tracks behind the 4 wrecks and the twin lorry ruts along both airfield edges (y about +-1100). Expect them to read at player scale. Record: R.
 - [ ] L4. Parked aircraft and props sit on the ground, not floating or sunk. The lightmap over the re-gridded tiles has no blotches. Record: R.
-- [ ] L5. **Fog (18 Nov 2026: CS2 has no volumetric fog; now a gradient-fog ground mist `tw_mist` + cubemap haze):** stand on a fire step and look across: the enemy fire trench (about 3,300 u) must read clearly, with a soft mist drifting over no man's land and the aerodromes fading into haze. Too thick or too thin: tell Claude (volumetric `FogStrength` 0.35 and the cubemap fog in `tools/patch_fog_2.py`). Check the frame rate looking across against before (it was the fog particles that cost frames in tw32; this has none). Record: R.
+- [ ] L5. **Fog (22 Dec 2026: a low ground mist `tw_mist_low`, no haze on the battlefield):** stand on a fire step and look across: the enemy fire trench (about 3,300 u) reads clearly with no grey over it, and a thin mist lies in the trench floor, the shell holes and the hollows, gone at sandbag height. Too thick or too thin: `ent_fire tw_mist_low SetFogMaxOpacity 0.3 .. 0.7`, then `tools/patch_fog_2.py` GRADIENT and `CONFIG.WEATHER.BAND`. Check the frame rate looking across against before (it was the fog particles that cost frames in tw32; this has none). Record: R.
 
 ## M. Rain
 
@@ -209,7 +209,7 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] X1. Ground: no squares anywhere over no man's land, the parapets, the rear or round the pits (`!pos` of any). Record: R.
 - [ ] X2. Mortar dugouts: plank lining and bank all round, no way out to be seen, bushes over the rear lip; you can see and shoot over the
   front bags standing; crews cannot climb the lining; nothing blocks the walk tube - table - ammo box. Record: R.
-- [ ] X3. Fog: clearly there from the fire step; enemy fire trench still readable. Too much / too little: `ent_fire tw_mist SetFogMaxOpacity 0.4 .. 0.8`. Record: the value you like.
+- [ ] X3. Fog: superseded by L5 (22 Dec 2026).
 - [ ] X4. No man's land: full and broken; nothing floats; lanes of fire still open. Record: R.
 - [ ] X5. Sandbags and trench props: none hanging or buried (`!pos`). Record: R.
 - [ ] X8. Start cameras: team select in the mine chamber (Germans left, British right, feet on the floor, lanterns lit, nobody standing in a prop);
@@ -322,6 +322,18 @@ I1-I6 apply only with `BOTS_ON: true`.
   and no "PackEntity" / overflow crash. Reconnect mid-round and change team: the HUD comes back whole (score, info card, prompts) within a
   second of spawning. Console: no "[tw] HUD byte budget" line in a normal round (it means sends were held). Record: R, player count, any
   player with a stuck or empty HUD (their slot).
+
+## Z. The overhaul (22 Dec 2026, docs/OVERHAUL_WARFARE.md; every item is only simulated so far)
+
+- [ ] Z1. South end: from the last bay's fire step and from the air, the trench line runs on south. No hole, no floating edge, no wall of nothing. You cannot walk into it (clip at the end wall). Record: R, `!pos`.
+- [ ] Z2. Mud: banked against wall feet, stumps and crates, the same brown as the floor in moonlight and under a star shell; no open strip ends, no flicker where it meets the ground. Record: R, `!pos`.
+- [ ] Z3. Props: brown wood, no green posts; wire, crates and tins stay visible at any distance (they used to vanish at 2,000-3,000 u). FPS from the fire step, before and after. Record: R, both numbers.
+- [ ] Z4. Briefing room: timber walls and posts, the banner readable, no mist indoors, all 64 spawns free. Record: R.
+- [ ] Z5. Bays: grenade boxes sit IN the parapet boards (not on them, not turned sideways), open side to you; crates, tins, bag piles stand on the floor at the rear wall; walking and bots never catch on them. Record: R, `!pos`.
+- [ ] Z6. Wrecks: four Mark IV, none floating, each at the end of its own track ruts; you can walk round each. No pallets at the aerodromes, no brass in the mortar pits, lamps in the dressing stations. The German aerodrome board reads JAGD-STAFFEL. Record: R.
+- [ ] Z7. The track from the last ladder toward the wood: bags, planks, a log beside the run, never on it; bots still run it. Record: R.
+- [ ] Z8. New soldiers (once the script uses them): each stands, runs, crouches, dies right; nobody invisible or ERROR. Record: R per model.
+- [ ] Z9. A Hammer edit on something new (move a bench of the briefing room, a crate in a bay), save, and the next chain keeps it. Not tried with Hammer itself yet. Record: R.
 
 ## Results
 
