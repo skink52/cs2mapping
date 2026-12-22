@@ -99,7 +99,7 @@ def site_pic(slug, img_dir):
     gifs as the preview"). '' when cs2view has not drawn it."""
     import shutil
     src, out = os.path.join(SITE, slug + '_run.gif'), os.path.join(img_dir, slug + '.gif')
-    if not os.path.exists(src): return ''
+    if not os.path.exists(src): return 'img/%s.gif' % slug if os.path.exists(out) else ''      # the site folder is cleared now and then: keep the picture it has
     if not os.path.exists(out) or os.path.getmtime(src) > os.path.getmtime(out):
         os.makedirs(img_dir, exist_ok=True); shutil.copyfile(src, out)
     return 'img/%s.gif' % slug

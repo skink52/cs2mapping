@@ -1,9 +1,12 @@
 # Player model gallery by pack, page 2 of 9
 
-[previous page](PACKGALLERY1.md) · [index](../PACKGALLERY.md) · [next page](PACKGALLERY3.md): Deltarune (42) to Flower Knight Girl (2). Click a picture to play the model running; "poses and arms" shows it in CS2's own poses (rifle idle, crouch walk, in air, look up, look down; then close-ups of the head and shoulders) and its first-person arms (rifle, pistol, knife; weapon not drawn; "CS2 arms": the model keeps those of the game); click a name for its Workshop page (the Workshop author is under it).
+[previous page](PACKGALLERY1.md) · [index](../PACKGALLERY.md) · [next page](PACKGALLERY3.md): Dead Space (16) to Flower Knight Girl (2). Click a picture to play the model running; "poses and arms" shows it in CS2's own poses (rifle idle, crouch walk, in air, look up, look down; then close-ups of the head and shoulders) and its first-person arms (rifle, pistol, knife; weapon not drawn; "CS2 arms": the model keeps those of the game); click a name for its Workshop page (the Workshop author is under it).
 
 **On this page:**
 
+- <a href="#f-dead-space">Dead Space (16)</a>
+- <a href="#f-death-note">Death Note (2)</a>
+- <a href="#f-death-stranding">Death Stranding (1)</a>
 - <a href="#f-deltarune">Deltarune (42)</a>
 - <a href="#f-demon-slayer">Demon Slayer (3)</a>
 - <a href="#f-despicable-me">Despicable Me (3)</a>
@@ -47,6 +50,62 @@
 - <a href="#f-fistful-of-frags">Fistful of Frags (4)</a>
 - <a href="#f-five-nights-at-freddy-s">Five Nights at Freddy's (201)</a>
 - <a href="#f-flower-knight-girl">Flower Knight Girl (2)</a>
+
+<h2 id="f-dead-space">Dead Space (16)</h2>
+
+<table>
+<tr>
+<td align="center" valign="bottom"><a href="../img/earthgov_securityplayer.gif" title="play: the model running"><img src="../img/earthgov_securityplayer.jpg" height="130" alt="earthgov_securityplayer"></a><br><sub><a href="../img/poses/earthgov_securityplayer.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=193373182"><b>Dead Space 2 Titan security NPC/PLAYERMODEL</b></a><br><sub>by Professor Heavy<br><code>earthgov_securityplayer</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/ds2_arctic.gif" title="play: the model running"><img src="../img/ds2_arctic.jpg" height="130" alt="ds2_arctic"></a><br><sub><a href="../img/poses/ds2_arctic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Arctic</b></a><br><sub>by Legion<br><code>ds2_arctic</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/ds2_earthgov.gif" title="play: the model running"><img src="../img/ds2_earthgov.jpg" height="130" alt="ds2_earthgov"></a><br><sub><a href="../img/poses/ds2_earthgov.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 EarthGov</b></a><br><sub>by Legion<br><code>ds2_earthgov</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/security_suit_elite.gif" title="play: the model running"><img src="../img/security_suit_elite.jpg" height="130" alt="security_suit_elite"></a><br><sub><a href="../img/poses/security_suit_elite.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Elite</b></a><br><sub>by Legion<br><code>security_suit_elite</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/security_suit_patrol.gif" title="play: the model running"><img src="../img/security_suit_patrol.jpg" height="130" alt="security_suit_patrol"></a><br><sub><a href="../img/poses/security_suit_patrol.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Patrol</b></a><br><sub>by Legion<br><code>security_suit_patrol</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/security_suit_riot.gif" title="play: the model running"><img src="../img/security_suit_riot.jpg" height="130" alt="security_suit_riot"></a><br><sub><a href="../img/poses/security_suit_riot.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Riot</b></a><br><sub>by Legion<br><code>security_suit_riot</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/security_suit_soldier.gif" title="play: the model running"><img src="../img/security_suit_soldier.jpg" height="130" alt="security_suit_soldier"></a><br><sub><a href="../img/poses/security_suit_soldier.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Soldier</b></a><br><sub>by Legion<br><code>security_suit_soldier</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/security_suit_triage.gif" title="play: the model running"><img src="../img/security_suit_triage.jpg" height="130" alt="security_suit_triage"></a><br><sub><a href="../img/poses/security_suit_triage.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Triage</b></a><br><sub>by Legion<br><code>security_suit_triage</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/security_suit_zealot.gif" title="play: the model running"><img src="../img/security_suit_zealot.jpg" height="130" alt="security_suit_zealot"></a><br><sub><a href="../img/poses/security_suit_zealot.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Zealot</b></a><br><sub>by Legion<br><code>security_suit_zealot</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/ds2_security.gif" title="play: the model running"><img src="../img/ds2_security.jpg" height="130" alt="ds2_security"></a><br><sub><a href="../img/poses/ds2_security.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Security</b></a><br><sub>by Legion<br><code>ds2_security</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/isaac_arctic.gif" title="play: the model running"><img src="../img/isaac_arctic.jpg" height="130" alt="isaac_arctic"></a><br><sub><a href="../img/poses/isaac_arctic.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_arctic</b></a><br><sub>by Darnias<br><code>isaac_arctic</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/isaac_egov.gif" title="play: the model running"><img src="../img/isaac_egov.jpg" height="130" alt="isaac_egov"></a><br><sub><a href="../img/poses/isaac_egov.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_egov</b></a><br><sub>by Darnias<br><code>isaac_egov</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/isaac_riot.gif" title="play: the model running"><img src="../img/isaac_riot.jpg" height="130" alt="isaac_riot"></a><br><sub><a href="../img/poses/isaac_riot.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_riot</b></a><br><sub>by Darnias<br><code>isaac_riot</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/isaac_soldier.gif" title="play: the model running"><img src="../img/isaac_soldier.jpg" height="130" alt="isaac_soldier"></a><br><sub><a href="../img/poses/isaac_soldier.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_soldier</b></a><br><sub>by Darnias<br><code>isaac_soldier</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/isaac_triage.gif" title="play: the model running"><img src="../img/isaac_triage.jpg" height="130" alt="isaac_triage"></a><br><sub><a href="../img/poses/isaac_triage.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_triage</b></a><br><sub>by Darnias<br><code>isaac_triage</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/isaac_zealot.gif" title="play: the model running"><img src="../img/isaac_zealot.jpg" height="130" alt="isaac_zealot"></a><br><sub><a href="../img/poses/isaac_zealot.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_zealot</b></a><br><sub>by Darnias<br><code>isaac_zealot</code><br>fit warning</sub></td>
+</tr>
+</table>
+
+[top of page](#player-model-gallery-by-pack-page-2-of-9)
+
+<h2 id="f-death-note">Death Note (2)</h2>
+
+<table>
+<tr>
+<td align="center" valign="bottom"><a href="../img/lightyagami.gif" title="play: the model running"><img src="../img/lightyagami.jpg" height="130" alt="lightyagami"></a><br><sub><a href="../img/poses/lightyagami.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1661442093"><b>Jump Force - Light Yagami (Death Note) (PM+NPC)</b></a><br><sub>by Konnie<br><code>lightyagami</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/ryuk.gif" title="play: the model running"><img src="../img/ryuk.jpg" height="130" alt="ryuk"></a><br><sub><a href="../img/poses/ryuk.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1660557286"><b>Jump Force - Ryuk (Death Note) (PM+NPC)</b></a><br><sub>by Konnie<br><code>ryuk</code></sub></td>
+</tr>
+</table>
+
+[top of page](#player-model-gallery-by-pack-page-2-of-9)
+
+<h2 id="f-death-stranding">Death Stranding (1)</h2>
+
+<table>
+<tr>
+<td align="center" valign="bottom"><a href="../img/sam_bridges.gif" title="play: the model running"><img src="../img/sam_bridges.jpg" height="130" alt="sam_bridges"></a><br><sub><a href="../img/poses/sam_bridges.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3818416616"><b>Sam Porter Bridges</b></a><br><sub>by sammy sam<br><code>sam_bridges</code></sub></td>
+</tr>
+</table>
+
+[top of page](#player-model-gallery-by-pack-page-2-of-9)
 
 <h2 id="f-deltarune">Deltarune (42)</h2>
 
