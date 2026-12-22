@@ -1,0 +1,2655 @@
+{
+ "units": "Source units, z up, forward +x, left +y",
+ "normal_maps": "OpenGL (+Y up), as modelio.py writes them",
+ "models": {
+  "cf_aa_w": {
+   "units_per_metre": 43.5,
+   "points": {
+    "trunnion": [
+     0,
+     0,
+     60.0
+    ],
+    "elevation": [
+     -5,
+     85
+    ],
+    "traverse": 360,
+    "muzzle": [
+     84.0,
+     0,
+     0
+    ],
+    "muzzles": [
+     [
+      84.0,
+      6.6,
+      0
+     ],
+     [
+      84.0,
+      -6.6,
+      0
+     ]
+    ],
+    "sight_eye": [
+     -30.0,
+     0.0,
+     24.0
+    ],
+    "sight_centre": [
+     4.2,
+     0,
+     24
+    ],
+    "case_ejection": [
+     [
+      -12.2,
+      6.6,
+      -6.6
+     ],
+     [
+      -12.2,
+      -6.6,
+      -6.6
+     ]
+    ],
+    "seat": [
+     -74.0,
+     0,
+     0
+    ],
+    "seat_cushions": [
+     [
+      -40.5,
+      0,
+      26
+     ]
+    ],
+    "handwheels": [
+     [
+      -14.6,
+      18.2,
+      40
+     ],
+     [
+      -14.6,
+      -18.2,
+      40
+     ]
+    ],
+    "exhaust": [
+     [
+      25.4,
+      6.4,
+      38.8
+     ]
+    ],
+    "frames": "muzzle, sight and case points: the guns part (origin on the trunnions); seat (where the script stands the gunner), cushions, handwheels, exhaust: the mount part at yaw 0",
+    "script_layout_models": {
+     "trunnion": [
+      0,
+      0,
+      60.0
+     ],
+     "muzzle": [
+      84.0
+     ],
+     "seat": [
+      -74.0,
+      0
+     ]
+    }
+   },
+   "parts": {
+    "wreck": {
+     "model": "models/cf/cf_aa_w/cf_aa_w_wreck.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "fixed",
+     "triangles": [
+      6221,
+      1844,
+      496
+     ],
+     "bounds": [
+      [
+       -40.82,
+       -56.25,
+       0.0
+      ],
+      [
+       78.3,
+       49.8,
+       85.2
+      ]
+     ],
+     "material": "cf_aa_w_wreck",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 19,
+       "bounds": [
+        [
+         -20.41,
+         -21.49,
+         5.0
+        ],
+        [
+         21.96,
+         21.92,
+         23.93
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         15.8,
+         -5.65,
+         0.0
+        ],
+        [
+         67.75,
+         5.65,
+         23.42
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -36.76,
+         13.5,
+         0.0
+        ],
+        [
+         -8.9,
+         49.8,
+         23.97
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -36.76,
+         -49.8,
+         0.0
+        ],
+        [
+         -8.9,
+         -15.42,
+         15.4
+        ]
+       ]
+      },
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -40.82,
+         -31.38,
+         24.01
+        ],
+        [
+         35.02,
+         38.43,
+         79.65
+        ]
+       ]
+      },
+      {
+       "points": 14,
+       "bounds": [
+        [
+         -40.82,
+         10.09,
+         14.0
+        ],
+        [
+         -20.68,
+         44.73,
+         39.83
+        ]
+       ]
+      }
+     ]
+    },
+    "base": {
+     "model": "models/cf/cf_aa_w/cf_aa_w_base.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "fixed",
+     "triangles": [
+      2380,
+      1071,
+      474,
+      128
+     ],
+     "bounds": [
+      [
+       -36.75,
+       -50.01,
+       0.0
+      ],
+      [
+       67.75,
+       50.01,
+       17.4
+      ]
+     ],
+     "material": "cf_aa_w_mount",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 19,
+       "bounds": [
+        [
+         -17.8,
+         -17.92,
+         5.0
+        ],
+        [
+         17.8,
+         17.62,
+         17.4
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         15.8,
+         -5.8,
+         0.0
+        ],
+        [
+         67.75,
+         5.8,
+         17.4
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -36.75,
+         13.45,
+         0.0
+        ],
+        [
+         -11.66,
+         50.01,
+         15.59
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -36.75,
+         -50.01,
+         0.0
+        ],
+        [
+         -8.36,
+         -13.45,
+         15.59
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -4.31,
+         17.32,
+         5.6
+        ],
+        [
+         4.31,
+         28.0,
+         15.1
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -4.31,
+         -28.0,
+         5.6
+        ],
+        [
+         4.31,
+         -17.32,
+         15.1
+        ]
+       ]
+      }
+     ]
+    },
+    "mount": {
+     "model": "models/cf/cf_aa_w/cf_aa_w_mount.vmdl",
+     "parent": "base",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "yaw about z",
+     "triangles": [
+      6819,
+      3122,
+      792,
+      204
+     ],
+     "bounds": [
+      [
+       -51.3,
+       -34.0,
+       17.6
+      ],
+      [
+       29.0,
+       34.0,
+       68.63
+      ]
+     ],
+     "material": "cf_aa_w_mount",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -22.0,
+         -19.0,
+         17.6
+        ],
+        [
+         27.8,
+         19.0,
+         40.0
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -11.99,
+         14.4,
+         26.14
+        ],
+        [
+         9.53,
+         20.0,
+         65.74
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -11.99,
+         -20.0,
+         26.14
+        ],
+        [
+         9.53,
+         -14.4,
+         65.74
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -30.4,
+         20.9,
+         28.5
+        ],
+        [
+         12.9,
+         34.0,
+         46.94
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -30.4,
+         -34.0,
+         28.5
+        ],
+        [
+         12.9,
+         -20.9,
+         46.94
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -51.3,
+         -8.0,
+         19.2
+        ],
+        [
+         -32.04,
+         8.0,
+         36.97
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         -23.1,
+         12.6,
+         44.0
+        ],
+        [
+         -20.0,
+         20.98,
+         67.0
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -20.6,
+         -20.98,
+         44.0
+        ],
+        [
+         -20.0,
+         -12.6,
+         67.0
+        ]
+       ]
+      }
+     ]
+    },
+    "guns": {
+     "model": "models/cf/cf_aa_w/cf_aa_w_guns.vmdl",
+     "parent": "mount",
+     "pivot": [
+      0,
+      0,
+      60.0
+     ],
+     "moves": "pitch about y, after the mount's yaw",
+     "triangles": [
+      5871,
+      1796,
+      546,
+      120
+     ],
+     "bounds": [
+      [
+       -30.2,
+       -15.0,
+       -16.4
+      ],
+      [
+       84.0,
+       15.0,
+       28.21
+      ]
+     ],
+     "material": "cf_aa_w_gun",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -30.2,
+         -13.95,
+         -7.87
+        ],
+        [
+         22.6,
+         13.95,
+         9.0
+        ]
+       ]
+      },
+      {
+       "points": 24,
+       "bounds": [
+        [
+         26.0,
+         -8.45,
+         -1.85
+        ],
+        [
+         84.0,
+         8.45,
+         1.85
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -7.59,
+         -4.0,
+         7.24
+        ],
+        [
+         15.0,
+         4.0,
+         14.2
+        ]
+       ]
+      }
+     ]
+    },
+    "belt": {
+     "model": "models/cf/cf_aa_w/cf_aa_w_belt.vmdl",
+     "parent": "guns",
+     "pivot": [
+      0,
+      0,
+      60.0
+     ],
+     "moves": "with guns",
+     "triangles": [
+      800,
+      448,
+      104,
+      48
+     ],
+     "bounds": [
+      [
+       -16.4,
+       -14.48,
+       1.0
+      ],
+      [
+       -5.2,
+       14.48,
+       8.83
+      ]
+     ],
+     "material": "cf_aa_w_gun",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -16.4,
+         9.41,
+         1.0
+        ],
+        [
+         -5.2,
+         14.48,
+         8.83
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -16.4,
+         -14.48,
+         1.0
+        ],
+        [
+         -5.2,
+         -9.41,
+         8.83
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_aa_e": {
+   "units_per_metre": 43.5,
+   "points": {
+    "trunnion": [
+     0,
+     0,
+     60.0
+    ],
+    "elevation": [
+     -5,
+     85
+    ],
+    "traverse": 360,
+    "muzzle": [
+     88.0,
+     0,
+     0
+    ],
+    "muzzles": [
+     [
+      88.0,
+      5.2,
+      0
+     ],
+     [
+      88.0,
+      -5.2,
+      0
+     ]
+    ],
+    "sight_eye": [
+     -30.0,
+     0.0,
+     24.0
+    ],
+    "sight_centre": [
+     0.4,
+     0,
+     24
+    ],
+    "case_ejection": [
+     [
+      -13.2,
+      5.2,
+      -6.4
+     ],
+     [
+      -13.2,
+      -5.2,
+      -6.4
+     ]
+    ],
+    "seat": [
+     -68.0,
+     0,
+     0
+    ],
+    "seat_cushions": [
+     [
+      -35,
+      17,
+      33.8
+     ],
+     [
+      -35,
+      -17,
+      33.8
+     ]
+    ],
+    "handwheels": [
+     [
+      -23.2,
+      21.3,
+      43.6
+     ],
+     [
+      -26.4,
+      26.6,
+      39.4
+     ],
+     [
+      -23.2,
+      -23.4,
+      41
+     ]
+    ],
+    "exhaust": [],
+    "frames": "muzzle, sight and case points: the guns part (origin on the trunnions); seat (where the script stands the gunner), cushions, handwheels, exhaust: the mount part at yaw 0",
+    "script_layout_models": {
+     "trunnion": [
+      0,
+      0,
+      60.0
+     ],
+     "muzzle": [
+      88.0
+     ],
+     "seat": [
+      -68.0,
+      0
+     ]
+    }
+   },
+   "parts": {
+    "wreck": {
+     "model": "models/cf/cf_aa_e/cf_aa_e_wreck.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "fixed",
+     "triangles": [
+      6337,
+      2178,
+      600
+     ],
+     "bounds": [
+      [
+       -44.82,
+       -52.22,
+       -2.2
+      ],
+      [
+       84.21,
+       77.4,
+       86.15
+      ]
+     ],
+     "material": "cf_aa_e_wreck",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -21.95,
+         -21.87,
+         4.6
+        ],
+        [
+         21.79,
+         20.82,
+         23.95
+        ]
+       ]
+      },
+      {
+       "points": 20,
+       "bounds": [
+        [
+         15.4,
+         -5.07,
+         0.0
+        ],
+        [
+         61.85,
+         5.07,
+         19.64
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -38.2,
+         10.37,
+         0.0
+        ],
+        [
+         -11.6,
+         34.97,
+         23.75
+        ]
+       ]
+      },
+      {
+       "points": 14,
+       "bounds": [
+        [
+         -38.2,
+         -34.97,
+         0.0
+        ],
+        [
+         -11.6,
+         -11.72,
+         21.78
+        ]
+       ]
+      },
+      {
+       "points": 20,
+       "bounds": [
+        [
+         -29.92,
+         -29.97,
+         24.04
+        ],
+        [
+         29.46,
+         15.3,
+         79.98
+        ]
+       ]
+      },
+      {
+       "points": 19,
+       "bounds": [
+        [
+         -15.69,
+         36.12,
+         0.32
+        ],
+        [
+         71.9,
+         77.4,
+         25.61
+        ]
+       ]
+      },
+      {
+       "points": 19,
+       "bounds": [
+        [
+         -14.32,
+         -52.22,
+         6.16
+        ],
+        [
+         10.32,
+         -27.28,
+         20.64
+        ]
+       ]
+      }
+     ]
+    },
+    "base": {
+     "model": "models/cf/cf_aa_e/cf_aa_e_base.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "fixed",
+     "triangles": [
+      4553,
+      1901,
+      624,
+      244
+     ],
+     "bounds": [
+      [
+       -38.27,
+       -52.72,
+       0.0
+      ],
+      [
+       61.85,
+       52.72,
+       17.7
+      ]
+     ],
+     "material": "cf_aa_e_mount",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -17.69,
+         -18.0,
+         4.6
+        ],
+        [
+         17.88,
+         18.0,
+         17.7
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         15.4,
+         -5.12,
+         0.0
+        ],
+        [
+         61.85,
+         5.12,
+         17.7
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -38.27,
+         9.87,
+         0.0
+        ],
+        [
+         -13.69,
+         34.93,
+         17.7
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -38.27,
+         -34.93,
+         0.0
+        ],
+        [
+         -13.69,
+         -9.87,
+         17.7
+        ]
+       ]
+      },
+      {
+       "points": 26,
+       "bounds": [
+        [
+         -14.54,
+         27.28,
+         6.06
+        ],
+        [
+         10.54,
+         52.72,
+         17.14
+        ]
+       ]
+      },
+      {
+       "points": 26,
+       "bounds": [
+        [
+         -14.54,
+         -52.72,
+         6.06
+        ],
+        [
+         10.54,
+         -27.28,
+         17.14
+        ]
+       ]
+      }
+     ]
+    },
+    "mount": {
+     "model": "models/cf/cf_aa_e/cf_aa_e_mount.vmdl",
+     "parent": "base",
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "yaw about z",
+     "triangles": [
+      3570,
+      1715,
+      670,
+      144
+     ],
+     "bounds": [
+      [
+       -45.55,
+       -27.4,
+       18.0
+      ],
+      [
+       18.27,
+       32.02,
+       58.6
+      ]
+     ],
+     "material": "cf_aa_e_mount",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 20,
+       "bounds": [
+        [
+         -17.9,
+         -13.91,
+         18.0
+        ],
+        [
+         17.9,
+         13.91,
+         26.4
+        ]
+       ]
+      },
+      {
+       "points": 17,
+       "bounds": [
+        [
+         -17.57,
+         9.95,
+         21.5
+        ],
+        [
+         13.5,
+         13.91,
+         50.0
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -17.4,
+         -13.91,
+         21.5
+        ],
+        [
+         13.5,
+         -9.95,
+         50.0
+        ]
+       ]
+      },
+      {
+       "points": 22,
+       "bounds": [
+        [
+         -45.55,
+         9.5,
+         18.5
+        ],
+        [
+         -28.1,
+         25.54,
+         45.88
+        ]
+       ]
+      },
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -45.55,
+         -24.5,
+         18.5
+        ],
+        [
+         -28.5,
+         -9.5,
+         44.77
+        ]
+       ]
+      },
+      {
+       "points": 17,
+       "bounds": [
+        [
+         -31.82,
+         15.85,
+         20.89
+        ],
+        [
+         -19.0,
+         32.02,
+         53.01
+        ]
+       ]
+      },
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -27.42,
+         -26.4,
+         21.5
+        ],
+        [
+         -19.3,
+         -14.3,
+         45.6
+        ]
+       ]
+      }
+     ]
+    },
+    "guns": {
+     "model": "models/cf/cf_aa_e/cf_aa_e_guns.vmdl",
+     "parent": "mount",
+     "pivot": [
+      0,
+      0,
+      60.0
+     ],
+     "moves": "pitch about y, after the mount's yaw",
+     "triangles": [
+      5198,
+      2241,
+      884,
+      188
+     ],
+     "bounds": [
+      [
+       -31.2,
+       -13.4,
+       -12.91
+      ],
+      [
+       88.0,
+       13.4,
+       28.59
+      ]
+     ],
+     "material": "cf_aa_e_gun",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -31.2,
+         -8.25,
+         -7.6
+        ],
+        [
+         20.0,
+         8.25,
+         5.1
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         19.36,
+         -8.25,
+         -4.99
+        ],
+        [
+         88.0,
+         8.25,
+         3.96
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         -12.98,
+         8.6,
+         -12.91
+        ],
+        [
+         12.98,
+         13.4,
+         13.0
+        ]
+       ]
+      },
+      {
+       "points": 18,
+       "bounds": [
+        [
+         -12.98,
+         -13.4,
+         -12.91
+        ],
+        [
+         12.98,
+         -8.6,
+         13.0
+        ]
+       ]
+      },
+      {
+       "points": 20,
+       "bounds": [
+        [
+         -7.75,
+         -5.4,
+         5.1
+        ],
+        [
+         7.7,
+         5.4,
+         16.4
+        ]
+       ]
+      }
+     ]
+    },
+    "belt": {
+     "model": "models/cf/cf_aa_e/cf_aa_e_belt.vmdl",
+     "parent": "guns",
+     "pivot": [
+      0,
+      0,
+      60.0
+     ],
+     "moves": "with guns",
+     "triangles": [
+      2256,
+      1064,
+      152,
+      32
+     ],
+     "bounds": [
+      [
+       -12.4,
+       -25.3,
+       -7.0
+      ],
+      [
+       11.13,
+       25.3,
+       8.5
+      ]
+     ],
+     "material": "cf_aa_e_gun",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 22,
+       "bounds": [
+        [
+         -12.4,
+         14.11,
+         -7.0
+        ],
+        [
+         11.13,
+         25.3,
+         8.5
+        ]
+       ]
+      },
+      {
+       "points": 22,
+       "bounds": [
+        [
+         -12.4,
+         -25.3,
+         -7.0
+        ],
+        [
+         11.13,
+         -14.11,
+         8.5
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_at_w": {
+   "units_per_metre": 39.37,
+   "points": {
+    "grip": [
+     0,
+     0,
+     0
+    ],
+    "muzzle": [
+     13.7,
+     0,
+     5.2
+    ],
+    "exhaust": [
+     -21.0,
+     0,
+     5.2
+    ],
+    "sight_eye": [
+     -2.6,
+     1.5,
+     8.35
+    ],
+    "round_in_tube": [
+     14.0,
+     0,
+     5.2
+    ],
+    "round_exhaust": [
+     -10.3,
+     0,
+     0
+    ],
+    "frames": "launcher points: tube part (origin in the fist on the grip); round_exhaust: the rocket / missile part"
+   },
+   "parts": {
+    "tube": {
+     "model": "models/cf/cf_at_w/cf_at_w_tube.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      5513,
+      1871,
+      875
+     ],
+     "bounds": [
+      [
+       -21.0,
+       -2.75,
+       -2.51
+      ],
+      [
+       25.3,
+       2.25,
+       9.2
+      ]
+     ],
+     "material": "cf_at_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -21.0,
+         -2.34,
+         2.83
+        ],
+        [
+         25.3,
+         2.25,
+         9.2
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -11.06,
+         -1.58,
+         -2.51
+        ],
+        [
+         16.1,
+         1.49,
+         4.2
+        ]
+       ]
+      }
+     ]
+    },
+    "empty": {
+     "model": "models/cf/cf_at_w/cf_at_w_empty.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4889,
+      1773,
+      796
+     ],
+     "bounds": [
+      [
+       -21.0,
+       -2.75,
+       -2.51
+      ],
+      [
+       13.7,
+       2.25,
+       9.2
+      ]
+     ],
+     "material": "cf_at_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -21.0,
+         -2.34,
+         2.83
+        ],
+        [
+         13.7,
+         2.25,
+         9.2
+        ]
+       ]
+      },
+      {
+       "points": 17,
+       "bounds": [
+        [
+         -11.06,
+         -1.58,
+         -2.51
+        ],
+        [
+         13.7,
+         1.49,
+         4.2
+        ]
+       ]
+      }
+     ]
+    },
+    "racked": {
+     "model": "models/cf/cf_at_w/cf_at_w_racked.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      5429,
+      1787,
+      831
+     ],
+     "bounds": [
+      [
+       -21.0,
+       -2.0,
+       -2.51
+      ],
+      [
+       25.3,
+       2.25,
+       9.2
+      ]
+     ],
+     "material": "cf_at_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -21.0,
+         -2.0,
+         2.83
+        ],
+        [
+         25.3,
+         2.25,
+         9.2
+        ]
+       ]
+      },
+      {
+       "points": 17,
+       "bounds": [
+        [
+         -9.4,
+         -1.5,
+         -2.51
+        ],
+        [
+         16.1,
+         1.49,
+         4.2
+        ]
+       ]
+      }
+     ]
+    },
+    "rocket": {
+     "model": "models/cf/cf_at_w/cf_at_w_rocket.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      599,
+      168
+     ],
+     "bounds": [
+      [
+       -10.72,
+       -1.75,
+       -2.0
+      ],
+      [
+       11.3,
+       1.75,
+       2.0
+      ]
+     ],
+     "material": "cf_at_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -10.72,
+         -1.75,
+         -2.0
+        ],
+        [
+         11.3,
+         1.75,
+         2.0
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_at_e": {
+   "units_per_metre": 39.37,
+   "points": {
+    "grip": [
+     0,
+     0,
+     0
+    ],
+    "muzzle": [
+     5.8,
+     0,
+     4.9
+    ],
+    "exhaust": [
+     -31.6,
+     0,
+     4.9
+    ],
+    "sight_eye": [
+     -13.0,
+     2.25,
+     7.45
+    ],
+    "round_in_tube": [
+     5.9,
+     0,
+     4.9
+    ],
+    "round_exhaust": [
+     -12.8,
+     0,
+     0
+    ],
+    "frames": "launcher points: tube part (origin in the fist on the grip); round_exhaust: the rocket / missile part"
+   },
+   "parts": {
+    "tube": {
+     "model": "models/cf/cf_at_e/cf_at_e_tube.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      5557,
+      1881,
+      802
+     ],
+     "bounds": [
+      [
+       -31.6,
+       -2.65,
+       -2.39
+      ],
+      [
+       18.9,
+       3.5,
+       8.8
+      ]
+     ],
+     "material": "cf_at_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 26,
+       "bounds": [
+        [
+         -31.6,
+         -2.64,
+         2.5
+        ],
+        [
+         18.9,
+         3.15,
+         8.8
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -12.13,
+         -1.58,
+         -2.39
+        ],
+        [
+         12.99,
+         1.13,
+         3.9
+        ]
+       ]
+      }
+     ]
+    },
+    "empty": {
+     "model": "models/cf/cf_at_e/cf_at_e_empty.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4891,
+      1778,
+      718
+     ],
+     "bounds": [
+      [
+       -31.6,
+       -2.65,
+       -2.39
+      ],
+      [
+       5.8,
+       3.5,
+       8.8
+      ]
+     ],
+     "material": "cf_at_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -31.6,
+         -2.64,
+         2.5
+        ],
+        [
+         5.8,
+         3.15,
+         8.8
+        ]
+       ]
+      },
+      {
+       "points": 15,
+       "bounds": [
+        [
+         -12.13,
+         -1.58,
+         -2.39
+        ],
+        [
+         5.75,
+         1.08,
+         3.9
+        ]
+       ]
+      }
+     ]
+    },
+    "racked": {
+     "model": "models/cf/cf_at_e/cf_at_e_racked.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      5473,
+      1797,
+      758
+     ],
+     "bounds": [
+      [
+       -31.6,
+       -2.64,
+       -2.39
+      ],
+      [
+       18.9,
+       3.5,
+       8.8
+      ]
+     ],
+     "material": "cf_at_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 26,
+       "bounds": [
+        [
+         -31.6,
+         -2.64,
+         2.5
+        ],
+        [
+         18.9,
+         3.15,
+         8.8
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -8.8,
+         -1.13,
+         -2.39
+        ],
+        [
+         12.99,
+         1.13,
+         3.9
+        ]
+       ]
+      }
+     ]
+    },
+    "rocket": {
+     "model": "models/cf/cf_at_e/cf_at_e_rocket.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      798,
+      231
+     ],
+     "bounds": [
+      [
+       -15.39,
+       -1.72,
+       -1.69
+      ],
+      [
+       13.0,
+       1.72,
+       1.69
+      ]
+     ],
+     "material": "cf_at_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -15.39,
+         -1.72,
+         -1.69
+        ],
+        [
+         13.0,
+         1.72,
+         1.69
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_aa_msl_w": {
+   "units_per_metre": 39.37,
+   "points": {
+    "grip": [
+     0,
+     0,
+     0
+    ],
+    "muzzle": [
+     19.8,
+     0,
+     4.8
+    ],
+    "exhaust": [
+     -40.0,
+     0,
+     4.8
+    ],
+    "sight_eye": [
+     -6.6,
+     1.78,
+     8.75
+    ],
+    "round_in_tube": [
+     -8.7,
+     0,
+     4.8
+    ],
+    "round_exhaust": [
+     -27.0,
+     0,
+     0
+    ],
+    "frames": "launcher points: tube part (origin in the fist on the grip); round_exhaust: the rocket / missile part"
+   },
+   "parts": {
+    "tube": {
+     "model": "models/cf/cf_aa_msl_w/cf_aa_msl_w_tube.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4194,
+      1651,
+      722
+     ],
+     "bounds": [
+      [
+       -40.0,
+       -3.1,
+       -4.4
+      ],
+      [
+       19.8,
+       3.04,
+       12.9
+      ]
+     ],
+     "material": "cf_aa_msl_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -40.0,
+         -2.44,
+         2.4
+        ],
+        [
+         19.8,
+         3.04,
+         12.9
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -3.6,
+         -1.6,
+         -2.58
+        ],
+        [
+         16.5,
+         1.6,
+         3.77
+        ]
+       ]
+      }
+     ]
+    },
+    "empty": {
+     "model": "models/cf/cf_aa_msl_w/cf_aa_msl_w_empty.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4146,
+      1651,
+      722
+     ],
+     "bounds": [
+      [
+       -40.0,
+       -3.1,
+       -4.4
+      ],
+      [
+       19.8,
+       3.04,
+       12.9
+      ]
+     ],
+     "material": "cf_aa_msl_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -40.0,
+         -2.44,
+         2.4
+        ],
+        [
+         19.8,
+         3.04,
+         12.9
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -3.6,
+         -1.6,
+         -2.58
+        ],
+        [
+         16.5,
+         1.6,
+         3.77
+        ]
+       ]
+      }
+     ]
+    },
+    "racked": {
+     "model": "models/cf/cf_aa_msl_w/cf_aa_msl_w_racked.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      3854,
+      1387,
+      658
+     ],
+     "bounds": [
+      [
+       -40.0,
+       -2.44,
+       -2.58
+      ],
+      [
+       19.8,
+       3.04,
+       10.0
+      ]
+     ],
+     "material": "cf_aa_msl_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 25,
+       "bounds": [
+        [
+         -40.0,
+         -2.44,
+         2.4
+        ],
+        [
+         19.8,
+         3.04,
+         10.0
+        ]
+       ]
+      },
+      {
+       "points": 16,
+       "bounds": [
+        [
+         -3.6,
+         -1.6,
+         -2.58
+        ],
+        [
+         16.5,
+         1.6,
+         3.77
+        ]
+       ]
+      }
+     ]
+    },
+    "missile": {
+     "model": "models/cf/cf_aa_msl_w/cf_aa_msl_w_missile.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      572,
+      208
+     ],
+     "bounds": [
+      [
+       -27.0,
+       -3.13,
+       -3.13
+      ],
+      [
+       27.0,
+       3.13,
+       3.13
+      ]
+     ],
+     "material": "cf_aa_msl_w_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -27.0,
+         -3.13,
+         -3.13
+        ],
+        [
+         27.0,
+         3.13,
+         3.13
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_aa_msl_e": {
+   "units_per_metre": 39.37,
+   "points": {
+    "grip": [
+     0,
+     0,
+     0
+    ],
+    "muzzle": [
+     18.2,
+     0,
+     5.2
+    ],
+    "exhaust": [
+     -40.4,
+     0,
+     5.2
+    ],
+    "sight_eye": [
+     -3.0,
+     1.65,
+     8.8
+    ],
+    "round_in_tube": [
+     -11.3,
+     0,
+     5.2
+    ],
+    "round_exhaust": [
+     -28.0,
+     0,
+     0
+    ],
+    "frames": "launcher points: tube part (origin in the fist on the grip); round_exhaust: the rocket / missile part"
+   },
+   "parts": {
+    "tube": {
+     "model": "models/cf/cf_aa_msl_e/cf_aa_msl_e_tube.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4838,
+      1744,
+      770
+     ],
+     "bounds": [
+      [
+       -40.4,
+       -3.0,
+       -2.48
+      ],
+      [
+       18.2,
+       2.49,
+       9.64
+      ]
+     ],
+     "material": "cf_aa_msl_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -40.4,
+         -2.26,
+         2.81
+        ],
+        [
+         18.2,
+         2.49,
+         9.64
+        ]
+       ]
+      },
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -11.75,
+         -1.6,
+         -2.48
+        ],
+        [
+         16.4,
+         1.36,
+         4.17
+        ]
+       ]
+      }
+     ]
+    },
+    "empty": {
+     "model": "models/cf/cf_aa_msl_e/cf_aa_msl_e_empty.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4790,
+      1720,
+      750
+     ],
+     "bounds": [
+      [
+       -40.4,
+       -3.0,
+       -2.48
+      ],
+      [
+       18.2,
+       2.49,
+       9.64
+      ]
+     ],
+     "material": "cf_aa_msl_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -40.4,
+         -2.26,
+         2.81
+        ],
+        [
+         18.2,
+         2.49,
+         9.64
+        ]
+       ]
+      },
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -11.75,
+         -1.6,
+         -2.48
+        ],
+        [
+         16.4,
+         1.36,
+         4.18
+        ]
+       ]
+      }
+     ]
+    },
+    "racked": {
+     "model": "models/cf/cf_aa_msl_e/cf_aa_msl_e_racked.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      4714,
+      1668,
+      726
+     ],
+     "bounds": [
+      [
+       -40.4,
+       -2.26,
+       -2.48
+      ],
+      [
+       18.2,
+       2.49,
+       9.64
+      ]
+     ],
+     "material": "cf_aa_msl_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 24,
+       "bounds": [
+        [
+         -40.4,
+         -2.26,
+         2.81
+        ],
+        [
+         18.2,
+         2.49,
+         9.64
+        ]
+       ]
+      },
+      {
+       "points": 23,
+       "bounds": [
+        [
+         -11.75,
+         -1.6,
+         -2.48
+        ],
+        [
+         16.4,
+         1.36,
+         4.17
+        ]
+       ]
+      }
+     ]
+    },
+    "missile": {
+     "model": "models/cf/cf_aa_msl_e/cf_aa_msl_e_missile.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "free",
+     "triangles": [
+      548,
+      212
+     ],
+     "bounds": [
+      [
+       -31.1,
+       -2.52,
+       -2.52
+      ],
+      [
+       28.0,
+       2.52,
+       2.52
+      ]
+     ],
+     "material": "cf_aa_msl_e_a",
+     "texture": 2048,
+     "hulls": [
+      {
+       "points": 21,
+       "bounds": [
+        [
+         -31.1,
+         -2.52,
+         -2.52
+        ],
+        [
+         28.0,
+         2.52,
+         2.52
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "cf_rack": {
+   "units_per_metre": 39.37,
+   "points": {
+    "slots": {
+     "cf_at_w": [
+      {
+       "origin": [
+        5.93,
+        -18.0,
+        27.77
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        5.93,
+        -6.0,
+        27.77
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        5.93,
+        6.0,
+        27.77
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        5.93,
+        18.0,
+        27.77
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      }
+     ],
+     "cf_at_e": [
+      {
+       "origin": [
+        3.97,
+        -18.0,
+        38.19
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        3.97,
+        -6.0,
+        38.19
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        3.97,
+        6.0,
+        38.19
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        3.97,
+        18.0,
+        38.19
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      }
+     ],
+     "cf_aa_msl_w": [
+      {
+       "origin": [
+        2.56,
+        -18.0,
+        46.47
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.56,
+        -6.0,
+        46.47
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.56,
+        6.0,
+        46.47
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.56,
+        18.0,
+        46.47
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      }
+     ],
+     "cf_aa_msl_e": [
+      {
+       "origin": [
+        2.89,
+        -18.0,
+        46.93
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.89,
+        -6.0,
+        46.93
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.89,
+        6.0,
+        46.93
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      },
+      {
+       "origin": [
+        2.89,
+        18.0,
+        46.93
+       ],
+       "angles": [
+        -81.0,
+        180.0,
+        180.0
+       ]
+      }
+     ]
+    },
+    "frames": "origin and QAngle (pitch, yaw, roll) of the racked model in the rack frame",
+    "front": [
+     1,
+     0,
+     0
+    ]
+   },
+   "parts": {
+    "rack": {
+     "model": "models/cf/cf_rack/cf_rack_rack.vmdl",
+     "parent": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "moves": "fixed",
+     "triangles": [
+      2492,
+      782,
+      182
+     ],
+     "bounds": [
+      [
+       -9.58,
+       -26.12,
+       0.0
+      ],
+      [
+       12.5,
+       26.12,
+       45.26
+      ]
+     ],
+     "material": "cf_rack_a",
+     "texture": 1024,
+     "hulls": [
+      {
+       "points": 19,
+       "bounds": [
+        [
+         -9.58,
+         -26.12,
+         0.0
+        ],
+        [
+         12.5,
+         26.12,
+         8.43
+        ]
+       ]
+      },
+      {
+       "points": 14,
+       "bounds": [
+        [
+         -9.58,
+         -26.12,
+         0.0
+        ],
+        [
+         2.0,
+         26.12,
+         45.26
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "texels_per_unit": {
+  "cf_at_e_a": 47.3
+ }
+}

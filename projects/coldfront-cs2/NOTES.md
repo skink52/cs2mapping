@@ -15,12 +15,20 @@ skink52 confirmed the name (Coldfront) and allowed CS2 tests on screen until 15:
    writes the layout converter and tunes the balance on the real layout.
 3. **Known script doubts:** gunship shot down 55 % in 64-player rounds (target 35 to 45), tank life 56 s with 32+32 bots (target 90 or more; likely the parks see each other in the synthetic
    layout), tank shell 46 % of kills with 10 players (max 40), a script reload costs 1,083 calls in one tick. Tune on the real layout.
-4. **Tank yard**: results in `lab/STATUS.md`; `excl` hull settled (bullets stop on the move). Fourth session 23 Dec 00:15 to 00:50 (`tools/slot_0015.sh`, log `out/wd_run8.log`): script cost, push-out. CS2 on a hidden desktop: `lab/tools/desk.py`.
-5. **Questions for skink52**: `docs/QUESTIONS.md`, one message to the monsoon session by 05:40 and 14:15 on 23 Dec.
-6. **Usage: skink52 allows more until 06:00** (63 % used at 23:34). Running: design repair and the workflow `coldfront-tanks` (both tanks, on this PC, output in `models/tanks/`,
-   scratch `D:\work\warfare3\models\`). Gunships and AA guns / launchers run in the cloud since 23:40
-   (`cloud/coldfront-gunships`, `cloud/coldfront-aa`; read with `python D:\work\warfare-cloud\tools\comms.py`; corrections go through the monsoon session). New cloud
-   jobs: brief in `docs/CLOUD_JOBS.md`, title to the monsoon session, which may start them. Quiet window for CS2: 00:10 to 00:50.
+4. **Tank yard**: hull form settled in CS2 (`excl` with glide). **Script time is over its limit** on a dedicated server (23 Dec 01:26, `lab/STATUS.md` last section: four tanks 0.65 to 0.93 ms,
+   limit 0.5; with crowds about 1.2 to 1.5, limit 1.0). Being cut offline by `coldfront-tank-cost` (work in `D:\work\warfare3\perf\`; its patch is applied after the script workflow ends);
+   then one more server turn of 5 minutes: `python lab/tools/server_cost.py --go`. Model work orders for the script: `docs/SCRIPT_NEEDS_models.md`, `docs/LAUNCHER_HANDS.md`.
+5. **skink52 answered all questions** (end of `docs/DECISIONS.md`): layout approved with bridges and destroyed quarters (change being made in `D:\work\warfare3\design\v3\`), 1980s soldiers
+   from the Workshop (four items), support gets a second rocket load at 5, temporary map copy for the dedicated-server test.
+   Running for these: `coldfront-layout-change-1` (run `wf_91fdb373-1e1`) and `coldfront-soldiers` (run `wf_f7c6f448-a90`, work folder `D:\work\warfare3\soldiers\`, never into git).
+6. **Allowance: 84 % at 02:45, out at about 05:00, reset at about 06:30.** No new agent jobs until then. Each running job is stopped at the end of its current step and goes on after the reset with
+   `Workflow {scriptPath, resumeFromRunId}` (finished steps come from cache; scripts in this session's `workflows/scripts/`): script `wf_ea709e2e-193` (fix), tanks `wf_e0555626-72e` (build),
+   generator `wf_d042665e-fdf` (town), layout `wf_91fdb373-1e1` (change), soldiers `wf_f7c6f448-a90` (convert), tank cost `wf_488707c7-e88` (cut). State at a glance: `python D:\work\warfare3\wf_state.py`.
+   **After the reset, in this order:** layout change finished and measured; its corrections below; generator run on it; `check_mesh` 0 bad (pinched vertices hang the compiler); first grey compile (ask first);
+   tank cost patch and the model work orders into `src/`; second server turn; soldiers; launchers.
+   **Corrections for the layout** (from the house kit and the generator): ground windows of E_hall (2092 and 2428, 1480), E_garage (2034.8, 1000), A_barn (-1960, -1374.4) lie inside their own doors; 7 deploy
+   points stand in stairs (4 in A_house, 1 in N1, 2 in E_hall); flag B's pole blocks the mill door; `beet_cut` blocks tank lane l_w3r_0; new layout only: 6 terrain pieces overlap near (-4880, 1320), one wall
+   and one cover piece missing. The house kit (`cloud/coldfront-houses`) reads `state`, `ruin`, `damage` and `side` on a building; it splits West and East at the border line, `side` overrules it (17 differ).
 
 ## Rules that are easy to forget
 - **No shop, points or prices in the map script** (skink52, 22 Dec). Work order: `docs/SCRIPT_NEEDS_noshop.md`; check it is done after the integration step.

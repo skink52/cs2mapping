@@ -2,3 +2,8 @@ out/
 __pycache__/
 _run_*.mjs
 *.pyc
+models/*/renders/
+models/*/out/
+models/*/scratch/
+test/point_script.d.ts
+.warfare-cloud

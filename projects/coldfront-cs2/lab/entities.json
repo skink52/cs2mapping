@@ -1,0 +1,4522 @@
+[
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P1_hull",
+  "origin": [
+   -3328,
+   -2304,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P1_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P1_turret",
+  "origin": [
+   -3338.0,
+   -2304.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P1_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P1_cam",
+  "origin": [
+   -3328,
+   -2304,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P1_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P2_hull",
+  "origin": [
+   -2304,
+   -2304,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P2_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P2_turret",
+  "origin": [
+   -2314.0,
+   -2304.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P2_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P2_cam",
+  "origin": [
+   -2304,
+   -2304,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P2_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P3_hull",
+  "origin": [
+   -1280,
+   -2304,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P3_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P3_turret",
+  "origin": [
+   -1290.0,
+   -2304.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P3_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P3_cam",
+  "origin": [
+   -1280,
+   -2304,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P3_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P4_hull",
+  "origin": [
+   -256,
+   -2304,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P4_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2816",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P4_turret",
+  "origin": [
+   -266.0,
+   -2304.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P4_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2816",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P4_cam",
+  "origin": [
+   -256,
+   -2304,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P4_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_physics_override",
+  "name": "tk_P5_hull",
+  "origin": [
+   768,
+   -2304,
+   2
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P5_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "health": "100000",
+   "spawnflags": "2",
+   "massScale": "6",
+   "inertiaScale": "2",
+   "forcenavignore": "1",
+   "nonavmeshblocker": "1",
+   "fademindist": "-1",
+   "fademaxdist": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P5_turret",
+  "origin": [
+   758.0,
+   -2304.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P5_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P5_cam",
+  "origin": [
+   768,
+   -2304,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P5_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P6_hull",
+  "origin": [
+   -3328,
+   -3200,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P6_hull",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P6_turret",
+  "origin": [
+   -3338.0,
+   -3200.0,
+   72.8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P6_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P6_cam",
+  "origin": [
+   -3328,
+   -3200,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P6_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P7_hull",
+  "origin": [
+   -2304,
+   -3200,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P7_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "100000",
+   "interactExclude": "player",
+   "rendermode": "kRenderNone"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P7_vis",
+  "origin": [
+   -2304,
+   -3200,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P7_vis",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P7_turret",
+  "origin": [
+   -2314.0,
+   -3200.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P7_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P7_cam",
+  "origin": [
+   -2304,
+   -3200,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P7_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P8_hull",
+  "origin": [
+   -1280,
+   -3200,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P8_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player,player_movement"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_P8_turret",
+  "origin": [
+   -1290.0,
+   -3200.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P8_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player,player_movement"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_P8_cam",
+  "origin": [
+   -1280,
+   -3200,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_P8_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D1_hull",
+  "origin": [
+   -1536,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D1_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "100000",
+   "interactExclude": "player",
+   "rendermode": "kRenderNone"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D1_vis",
+  "origin": [
+   -1536,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D1_vis",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D1_turret",
+  "origin": [
+   -1546.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D1_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_D1_cam",
+  "origin": [
+   -1536,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D1_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D2_hull",
+  "origin": [
+   -1024,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D2_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D2_turret",
+  "origin": [
+   -1034.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D2_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_D2_cam",
+  "origin": [
+   -1024,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D2_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D3_hull",
+  "origin": [
+   -512,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D3_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D3_turret",
+  "origin": [
+   -522.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D3_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_D3_cam",
+  "origin": [
+   -512,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D3_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D4_hull",
+  "origin": [
+   0,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D4_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_D4_turret",
+  "origin": [
+   -10.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D4_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_D4_cam",
+  "origin": [
+   0,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_D4_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_physics_override",
+  "name": "tk_X1_hull",
+  "origin": [
+   640,
+   -32,
+   2
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X1_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "health": "100000",
+   "spawnflags": "2",
+   "massScale": "6",
+   "inertiaScale": "2",
+   "forcenavignore": "1",
+   "nonavmeshblocker": "1",
+   "fademindist": "-1",
+   "fademaxdist": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_X1_turret",
+  "origin": [
+   630.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X1_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_X1_cam",
+  "origin": [
+   640,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X1_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_physics_override",
+  "name": "tk_X2_hull",
+  "origin": [
+   1152,
+   -32,
+   2
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X2_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "health": "100000",
+   "spawnflags": "2",
+   "massScale": "6",
+   "inertiaScale": "2",
+   "forcenavignore": "1",
+   "nonavmeshblocker": "1",
+   "fademindist": "-1",
+   "fademaxdist": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_X2_turret",
+  "origin": [
+   1142.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X2_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_X2_cam",
+  "origin": [
+   1152,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_X2_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_L1_hull",
+  "origin": [
+   1664,
+   -32,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_L1_hull",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "1",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "tk_L1_turret",
+  "origin": [
+   1654.0,
+   -32.0,
+   88
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_L1_turret",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "1",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "100000",
+   "interactExclude": "player"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "tk_L1_cam",
+  "origin": [
+   1664,
+   -32,
+   150
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "tk_L1_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "gear_skin8",
+  "origin": [
+   -2300,
+   3000,
+   0
+  ],
+  "angles": [
+   0,
+   270,
+   0
+  ],
+  "keys": {
+   "targetname": "gear_skin8",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "gear_skin16",
+  "origin": [
+   -1900,
+   3000,
+   0
+  ],
+  "angles": [
+   0,
+   270,
+   0
+  ],
+  "keys": {
+   "targetname": "gear_skin16",
+   "model": "models/vehicles/tank_monument_01/tank_monument_01.vmdl",
+   "model_archetype": "",
+   "solid": "6",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "gear_anim",
+  "origin": [
+   -1500,
+   3000,
+   160
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "gear_anim",
+   "model": "models/props/de_inferno/hr_i/inferno_ceiling_fan/inferno_ceiling_fan.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0",
+   "StartingAnim": "idle",
+   "idleanim": "idle"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_1",
+  "origin": [
+   -1626,
+   34,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_1",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_2",
+  "origin": [
+   -1566,
+   34,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_2",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_3",
+  "origin": [
+   -1506,
+   34,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_3",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_4",
+  "origin": [
+   -1446,
+   34,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_4",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_5",
+  "origin": [
+   -1626,
+   -98,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_5",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_6",
+  "origin": [
+   -1566,
+   -98,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_6",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_7",
+  "origin": [
+   -1506,
+   -98,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_7",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "wheel_8",
+  "origin": [
+   -1446,
+   -98,
+   25
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "wheel_8",
+   "model": "models/props/de_inferno/hr_i/inferno_apc/inferno_apc_wheel.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_1",
+  "origin": [
+   3616,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_1",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_2",
+  "origin": [
+   3632,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_2",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_3",
+  "origin": [
+   3648,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_3",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_4",
+  "origin": [
+   3664,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_4",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_5",
+  "origin": [
+   3680,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_5",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_6",
+  "origin": [
+   3696,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_6",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_7",
+  "origin": [
+   3712,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_7",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_8",
+  "origin": [
+   3728,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_8",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_9",
+  "origin": [
+   3744,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_9",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_10",
+  "origin": [
+   3760,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_10",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_11",
+  "origin": [
+   3776,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_11",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_12",
+  "origin": [
+   3792,
+   2600,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_12",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_13",
+  "origin": [
+   3616,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_13",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_14",
+  "origin": [
+   3632,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_14",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_15",
+  "origin": [
+   3648,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_15",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_16",
+  "origin": [
+   3664,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_16",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_17",
+  "origin": [
+   3680,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_17",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_18",
+  "origin": [
+   3696,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_18",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_19",
+  "origin": [
+   3712,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_19",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_20",
+  "origin": [
+   3728,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_20",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_21",
+  "origin": [
+   3744,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_21",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_22",
+  "origin": [
+   3760,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_22",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_23",
+  "origin": [
+   3776,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_23",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "shell_24",
+  "origin": [
+   3792,
+   2624,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "shell_24",
+   "model": "models/props/de_dust/hr_dust/dust_soccerball/dust_soccer_ball001.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "1",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_1",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_1",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_2",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_2",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_3",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_3",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_4",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_4",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_5",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_5",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_6",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_6",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_7",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_7",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_boom_8",
+  "origin": [
+   3700,
+   2700,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_boom_8",
+   "effect_name": "particles/explosions_fx/explosion_hegrenade_brief.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_dust_1",
+  "origin": [
+   3700,
+   2740,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_dust_1",
+   "effect_name": "particles/ambient_fx/apc_wheeldust.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "info_particle_system",
+  "name": "fx_dust_2",
+  "origin": [
+   3700,
+   2740,
+   32
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fx_dust_2",
+   "effect_name": "particles/ambient_fx/apc_wheeldust.vpcf",
+   "start_active": "0"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_idle_D1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_idle_D1",
+   "soundName": "bank.truck",
+   "sourceEntityName": "tk_D1_hull",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "1"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_drive_D1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_drive_D1",
+   "soundName": "train_move",
+   "sourceEntityName": "tk_D1_hull",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "1"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_idle_X1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_idle_X1",
+   "soundName": "bank.truck",
+   "sourceEntityName": "tk_X1_hull",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "1"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_fix_1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_fix_1",
+   "soundName": "bank.truck",
+   "sourceEntityName": "",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "0"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_fix_2",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_fix_2",
+   "soundName": "train_move",
+   "sourceEntityName": "",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "0"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_fire_1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_fire_1",
+   "soundName": "BaseGrenade.Explode",
+   "sourceEntityName": "",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "0"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_boom_1",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_boom_1",
+   "soundName": "c4.explode",
+   "sourceEntityName": "",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "0"
+  }
+ },
+ {
+  "cls": "point_soundevent",
+  "name": "snd_boom_2",
+  "origin": [
+   -1536,
+   -32,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "snd_boom_2",
+   "soundName": "BaseGrenade.Explode",
+   "sourceEntityName": "",
+   "startOnSpawn": "0",
+   "toLocalPlayer": "0",
+   "stopOnNew": "1",
+   "saveAndRestore": "0",
+   "entityIndexSelection": "0"
+  }
+ },
+ {
+  "cls": "prop_dynamic_override",
+  "name": "gs_hull",
+  "origin": [
+   3400,
+   0,
+   3500
+  ],
+  "angles": [
+   0,
+   90,
+   0
+  ],
+  "keys": {
+   "targetname": "gs_hull",
+   "model": "models/vehicles/airplane_medium_01/airplane_medium_01_landed.vmdl",
+   "model_archetype": "",
+   "solid": "0",
+   "spawnflags": "2560",
+   "LagCompensate": "0",
+   "NoInterpolate": "0",
+   "CreateNavObstacle": "0",
+   "fademindist": "-1",
+   "fademaxdist": "0",
+   "disableshadows": "0",
+   "health": "0"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "gs_cam",
+  "origin": [
+   3400,
+   0,
+   3420
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "gs_cam",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "info_target",
+  "name": "gs_dolly",
+  "origin": [
+   3400,
+   0,
+   3420
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "gs_dolly",
+   "spawnflags": "2"
+  }
+ },
+ {
+  "cls": "env_fog_controller",
+  "name": "fog_main",
+  "origin": [
+   0,
+   0,
+   256
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fog_main",
+   "spawnflags": "1",
+   "fogenable": "1",
+   "fogcolor": "150 160 170",
+   "fogstart": "1500",
+   "fogend": "9000",
+   "fogmaxdensity": "0.6",
+   "farz": "12000"
+  }
+ },
+ {
+  "cls": "env_fog_controller",
+  "name": "fog_gun",
+  "origin": [
+   0,
+   0,
+   288
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "fog_gun",
+   "spawnflags": "0",
+   "fogenable": "1",
+   "fogcolor": "40 44 48",
+   "fogstart": "6000",
+   "fogend": "16000",
+   "fogmaxdensity": "0.15",
+   "farz": "20000"
+  }
+ },
+ {
+  "cls": "light_environment",
+  "name": "sun",
+  "origin": [
+   0,
+   0,
+   5000
+  ],
+  "angles": [
+   48,
+   35,
+   0
+  ],
+  "keys": {
+   "targetname": "sun"
+  }
+ },
+ {
+  "cls": "env_sky",
+  "name": "sky",
+  "origin": [
+   0,
+   0,
+   512
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "sky"
+  }
+ },
+ {
+  "cls": "env_combined_light_probe_volume",
+  "name": "probes",
+  "origin": [
+   0,
+   0,
+   0
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "probes"
+  }
+ },
+ {
+  "cls": "info_map_parameters",
+  "name": "map_params",
+  "origin": [
+   0,
+   0,
+   64
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "map_params",
+   "buying": "3",
+   "usenormalspawnsfordm": "1",
+   "disableautogenerateddmspawns": "1"
+  }
+ },
+ {
+  "cls": "point_script",
+  "name": "script",
+  "origin": [
+   0,
+   0,
+   96
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "targetname": "script",
+   "cs_script": "maps/scripts/mg_tanklab.vjs"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3840,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3840,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3744,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3744,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3648,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3648,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3552,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3552,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3456,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3456,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3360,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3360,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3264,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3264,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3168,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3168,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3072,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3072,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2976,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2976,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2880,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2880,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2784,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2784,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2688,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2688,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2592,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2592,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2496,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2496,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2400,
+   -352,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2400,
+   128,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3840,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3840,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3744,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3744,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3648,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3648,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3552,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3552,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3456,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3456,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3360,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3360,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3264,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3264,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3168,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3168,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -3072,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -3072,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2976,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2976,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2880,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2880,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2784,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2784,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2688,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2688,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2592,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2592,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2496,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2496,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_terrorist",
+  "name": "",
+  "origin": [
+   -2400,
+   -256,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "info_player_counterterrorist",
+  "name": "",
+  "origin": [
+   -2400,
+   224,
+   8
+  ],
+  "angles": [
+   0,
+   0,
+   0
+  ],
+  "keys": {
+   "enabled": "1",
+   "priority": "0"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight500",
+  "origin": [
+   -3212,
+   -1696,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight500",
+   "message": "500 u / 13 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight1000",
+  "origin": [
+   -2712,
+   -1568,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight1000",
+   "message": "1000 u / 25 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight1500",
+  "origin": [
+   -2212,
+   -1696,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight1500",
+   "message": "1500 u / 38 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight2000",
+  "origin": [
+   -1712,
+   -1568,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight2000",
+   "message": "2000 u / 51 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight3000",
+  "origin": [
+   -712,
+   -1696,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight3000",
+   "message": "3000 u / 76 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight4000",
+  "origin": [
+   288,
+   -1568,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight4000",
+   "message": "4000 u / 102 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sight6000",
+  "origin": [
+   2288,
+   -1696,
+   88
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sight6000",
+   "message": "6000 u / 152 m",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P1",
+  "origin": [
+   -2676,
+   -2304,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P1",
+   "message": "E2 P1\nsolid",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P2",
+  "origin": [
+   -1652,
+   -2304,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P2",
+   "message": "E2 P2\nsolidpush",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P3",
+  "origin": [
+   -628,
+   -2304,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P3",
+   "message": "E2 P3\nexcl",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P4",
+  "origin": [
+   396,
+   -2304,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P4",
+   "message": "E2 P4\nnocol",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P5",
+  "origin": [
+   1420,
+   -2304,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P5",
+   "message": "E2 P5\nphys",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P6",
+  "origin": [
+   -2676,
+   -3200,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P6",
+   "message": "E2 P6\nmixed",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P7",
+  "origin": [
+   -1652,
+   -3200,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P7",
+   "message": "E2 P7\npair",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pad_P8",
+  "origin": [
+   -628,
+   -3200,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pad_P8",
+   "message": "E2 P8\nexclmove",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_lanes",
+  "origin": [
+   -3700,
+   -1024,
+   128
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_lanes",
+   "message": "E1 lanes\nA south / E north",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_ramps",
+  "origin": [
+   -3650,
+   640,
+   128
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_ramps",
+   "message": "ramps\n10 20 30 40",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_trench",
+  "origin": [
+   -3650,
+   1216,
+   128
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_trench",
+   "message": "trench 72 / pit 96 / dock 64",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_alley",
+  "origin": [
+   -3650,
+   1856,
+   200
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_alley",
+   "message": "alley + door 190",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_sbend",
+  "origin": [
+   -1580,
+   1856,
+   200
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_sbend",
+   "message": "street 260",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_pen",
+  "origin": [
+   210,
+   2176,
+   180
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_pen",
+   "message": "E10 crowd",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_range",
+  "origin": [
+   2100,
+   -2304,
+   180
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_range",
+   "message": "E3 range",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_tvt",
+  "origin": [
+   2048,
+   640,
+   160
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_tvt",
+   "message": "tank v tank",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_gear",
+  "origin": [
+   -1900,
+   3100,
+   200
+  ],
+  "angles": [
+   0,
+   270,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_gear",
+   "message": "E8  8/s   16/s   anim",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_result",
+  "origin": [
+   -2300,
+   -80,
+   150
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_result",
+   "message": "!help",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "200 255 200 255",
+   "font_size": "48",
+   "world_units_per_pixel": "0.3",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ }
+]

@@ -89,7 +89,8 @@ trigger. 4. Positioned sound from a Workshop-mounted (packed) build on the dedic
 - Second run, 22:10: bullets stop on a moving `solidpush` hull (16/16 traces; 115/115 live shots at the standing one). `excl` on the move not measured yet.
 - Third run, 23:16: bullets stop on a moving `excl` hull too (16/16 traces; 32/32 aimed live shots at the standing one). **`excl` is the hull form.**
 - The 228 u set-down is replaced by a sideways glide at hull speed + 40 u/s (simulated: longest step 9 u in the open, 15 u in a corner). Not seen in CS2 yet.
-- Still open: script cost, zoom, launcher trigger, sound, vis levers.
+- Fourth run, 23 Dec 00:49: glide push-out 540 passes, 0 stuck, step 13 u at most; riding and exits clean; four tanks 0.66 to 1.04 ms a tick on a busy listen server. **Build: `excl` hull + `Move` + glide.**
+  Still open: script time on a dedicated server, how the turret looks on a client, zoom, launcher trigger, sound, vis levers.
 
 ## Design approved, 22 Dec 2026, midnight (main session; skink52 can still change it)
 `docs/DESIGN.md` and `data/layout_blockout.json` are the design. All changes against this file that `docs/DESIGN_REVIEW.md` lists are accepted:
@@ -102,3 +103,27 @@ trigger. 4. Positioned sound from a Workshop-mounted (packed) build on the dedic
 The **work order for the script** in `docs/DESIGN_REVIEW.md` is approved and belongs to the script fixer. Who writes what: `tools/layout_export.py` (layout to script data and grids) = script fixer;
 `tools/gen/` (layout to .vmap) = generator. Both read only `data/layout_blockout.json`.
 Still off target, to be tuned: tank shells 30 % of kills with 10 players (limit 25), gunships shot down 8 of 8 in two 64-player rounds (aim 35 to 45 %).
+
+## skink52's answers, 23 Dec 00:20 (they win over everything above)
+1. **Layout approved with changes:** "good but the river would need bridges etc. also with the amount of buildings thats a lot of detail that will be needed, so some areas could be
+   destroyed to allow for it." So: believable bridges wherever men, tanks or the line cross the water, and what belongs to a river (banks, quay walls, steps, a weir, a blown bridge);
+   one or two destroyed quarters (burnt-out shells, collapsed roofs, rubble, a cleared lot), the rest nearly whole; fewer full houses. The 52 checks are measured again.
+2. Shorter rounds under 20 players: yes. 3. AA guns neutral: yes. 4. Gunship seat for six kills or the man longest in the circle: yes.
+5. **Support class at a streak of 5: a second rocket load** ("rockets would be cool"), not grenades. Smoke, incendiary and HE grenades also come from the server's upgrade shop: plugin side only.
+6. **1980s soldiers from the Workshop,** "but make sure theyre unique": the two armies clearly different, a few different men a side, none that monsoon or trench warfare uses. Exactly the
+   four items named in the question may be downloaded. They and anything made from them stay out of both GitHub repos; note the authors.
+7. Script cost on a dedicated server: "however you can do it without me there" = the temporary copy in `game/csgo/maps`, removed afterwards. No Workshop upload.
+8. WARFARE art and fonts for Coldfront may go into this public repo, with the font licences beside them (`design/warfare/CREDITS.md`). Nothing else from the private repo.
+
+### Layout change 1: contract between the layout and the generator
+The new layout file comes later tonight. Additions to the format; code must accept files with and without them:
+- every building has `state`: `whole` | `damaged` | `ruin` (missing = whole). Damaged: roof holes, broken windows, scorched walls, footprint and collision as before. Ruin: walls of uneven height
+  from `ruin.walls` (a list of `{line, h}`), no roof, floor of rubble from `ruin.rubble` (polygons with height), walk-through where the layout says so.
+- `bridges`: `{id, kind: road|foot|rail|blown, line, width, deck_z, clear, tank: true|false, parapet}`; `river_parts`: `{id, kind: quay|steps|weir|bank|pier, line or poly, z0, z1}`.
+
+## Script time budget for the tanks (23 Dec, 64 players, dedicated server)
+- Four tanks driving, nobody near: at most **0.5 ms a tick** (our own limit since phase 1). Four tanks with men crowding round them: at most **1.0 ms** (the coordinator's suggestion, taken).
+  Worst single tick at most 4 ms (a tick has 15.6 ms). Measured with `lab/tools/server_cost.py`: 20 and 60 bots, long and short run.
+- If it is over, this goes first, in this order: (1) `grid` ground instead of traces; (2) far men tested every 4th tick, only men within 400 u every tick; (3) hull solved at 32 Hz when no man is
+  within 400 u; (4) a parked or empty tank costs nothing; (5) three tanks at once instead of four. The push-out itself is not touched.
+- 23 Dec 01:28, coordinator: 0.5 / 1.0 ms stays the aim; 0.6 / 1.2 ms on a quiet PC is accepted for a first build; a worst tick over 4 ms is not.
