@@ -121,6 +121,17 @@ The new layout file comes later tonight. Additions to the format; code must acce
   from `ruin.walls` (a list of `{line, h}`), no roof, floor of rubble from `ruin.rubble` (polygons with height), walk-through where the layout says so.
 - `bridges`: `{id, kind: road|foot|rail|blown, line, width, deck_z, clear, tank: true|false, parapet}`; `river_parts`: `{id, kind: quay|steps|weir|bank|pier, line or poly, z0, z1}`.
 
+## Rules changed by the script fixer, 23 Dec 2026 (tuned on the real layout, simulated only)
+Whole rounds of the script on `data/layout_blockout.json` through `tools/export_layout.py` (this file calls it `layout_export.py`). Results and assumptions: `docs/SCRIPT_REVIEW_1.md`, "Balance".
+| Rule | Was | Now | Why |
+|---|---|---|---|
+| Gunship HP | 500 + 22 x enemies | 100 x enemies, at least 400, no more than 15 enemies count (500 / 800 / 1,500) | the damage it takes grows with the men only until both AA guns and both AA racks are in use. With the old rule 15 of 17 were shot down with 64 players |
+| Tickets, 20 and more players | 150 + 22 x players a side, bleed 0.62 | 80 + 22 x players a side, bleed 0.56 | the ways of the real map are longer: 32 players needed 22:47, and 28 % of the losses were bleed |
+| Tickets, under 20 players | 30 + 22 x players a side, bleed 0.62 | 10 + 14 x players a side, bleed 0.38 | 10 players meet less often: 24 minutes and 37 % bleed. Now 15 minutes and 24 % |
+| Gunship guns | g1's numbers | 25 mm 12 damage in 30 u, 6 a second; 40 mm 60 in 40 to 110 u, 3 rounds, 10 s; 105 mm 120 in 80 to 200 u, 20 s | 25 kills a sortie before, 4 to 5 now with 32 and more players (the work order's "hard cut") |
+| Seat for the gunship | a token for every man who takes a flag | six kills, or the man longest in the circle; one seat a side at a time, not before 3:00, gone after 90 s; he boards only from the briefing room, his base or an own flag | everybody had one; standing at the home flag earned it |
+| Enemy in a base | dead after 6 s | 6 s on his screen; outside the count runs back at half speed instead of starting anew; the area is the base with a disc at each opening | stepping out for a moment allowed camping behind the walls |
+
 ## Script time budget for the tanks (23 Dec, 64 players, dedicated server)
 - Four tanks driving, nobody near: at most **0.5 ms a tick** (our own limit since phase 1). Four tanks with men crowding round them: at most **1.0 ms** (the coordinator's suggestion, taken).
   Worst single tick at most 4 ms (a tick has 15.6 ms). Measured with `lab/tools/server_cost.py`: 20 and 60 bots, long and short run.

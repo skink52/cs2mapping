@@ -1,0 +1,51 @@
+// ------------------------------------------------------------------ 07_cfg_weapons: projectiles, blasts, launchers, missiles, mines, repair, AA guns
+// Numbers: DECISIONS, then the phase 1 reports g1 (AA gun, missile damage) and g2 (hold, trigger, flight, flares), then r6. u, seconds, degrees.
+// What a hit does to a tank is CONFIG.TANK.DMG (05), not here. Nothing here has been seen in CS2.
+CONFIG.PROJ = {
+  OUT: 1500, SKY: 9000, DEEP: 1500,              // u outside the play area at which a projectile is forgotten
+  LINGER: 0.12,                                  // s a spent rocket's prop waits where it hit, trail off, before it is parked: no smoke line to the parking place
+  PLATE: 0.7071,                                 // a roof hit counts as "top" only when it comes down at 45 deg or steeper; else the plate the gunner saw
+};
+// men in a blast: full damage inside r0, EDGE at r1, one line of sight each. TRACES a tick; the outer men (beyond NEAR of r1) wait for the next tick first
+CONFIG.BLAST = { TRACES: 12, NEAR: 0.7, COVER: 0.4, QUEUE: 128, LIFT: 12 };
+// Four stock shotgun classes carry our launcher models; their own shot is made harmless in the addon's weapons.vdata and refused in the script.
+// w / e = the side the tube was built for. The walking speed with a tube (200 u/s) is vdata, not script.
+CONFIG.LAUNCHER = {
+  WEAPON: { at: { w: "weapon_nova", e: "weapon_mag7" }, aa: { w: "weapon_xm1014", e: "weapon_sawedoff" } },
+  RACK: { R: 90, TUBES: 3, REFILL: 15, BACK_R: 130 },      // BACK_R: a tube dropped this near to its rack goes back on it
+  DRAW: 0.5,                    // s after taking a tube before the key alone (no shot event) may fire it
+  TWICE: 0.15,                  // both detectors saw one shot: the later one inside this time is dropped
+  RELOAD: 5, BACK: 0.9,         // class launcher: s between two rockets; s from the last round to the rifle
+  NOSE: 40,                     // u that must be free in front of the eyes, or the round stays in the tube
+  GUARD: 64,                    // ticks between two looks whether the tube is still in his hands
+  AT: { V: 2200, G: 60, LIFE: 2, R0: 40, R1: 180, DMG: 80, EDGE: 10, DIRECT: 200, AIR: 100 },     // DIRECT = a man hit by the rocket itself; AIR = the gunship
+  // behind the tube: off for the first playtest (g2 7.6). TEAM: true = own men too
+  BACKBLAST: { ON: false, LEN: 120, CONE: 30, DMG: 40, WALL: 60, SELF: 25, TEAM: false },
+  PICKUP: { R: 70, LIFE: 20 },
+  FIXED: { GAP: 1.5 },          // LAB.LAUNCHER.HANDS "fixed": he stands at the rack and the rack's own tubes fire
+  BOT: { ON: true, MIN: 300, RANGE: 1400, EVERY: 32, SEEN: 0.9, MAN_GAP: 45, TEAM_GAP: 18, SPREAD: 0.045, LEAD: [0.55, 1.15],
+         AIR_GAP: 20, AIR_MAN: 40 },             // a side's bots: s between two rockets, between two missiles; SEEN = s he must have had the tank in view
+};
+// at a rack, a pick-up or his crate SUPPORT carries ROCKETS and MINES a life; one of each comes back every REFILL s near a rack or his own crate
+CONFIG.ENGINEER = { ROCKETS: 2, MINES: 2, REFILL: 25, R: 130 };
+// 72 of 72 hits on the orbit without flares (test/test_weapons.mjs): what decides is the lock, the supply and the flares
+CONFIG.MISSILE = {
+  V: 700, ACC: 3000, VMAX: 2600, LAT: 2600, TURN: 120, LEAD: 0.9, LIFE: 6, PROX: 90, DAMAGE: 200,
+  CONE: 8, LOCK: 1.5, LOSE: 0.5, RANGE: 7500, MIN: 400, EVERY: 8, SIGHT_EVERY: 4,
+  FLARE: { TURN: 400, SECS: 1.0, R: 60 },        // a beaten missile turns to the flare, cannot hit any more and bursts there or after SECS
+  WARN: 0.5,                    // s between two warnings to the gunner while one is on its way
+};
+// laid with E held while he looks at the ground (LOOK deg down). GAP between two mines, PARK round a tank's start; PAD = u from the hull's box at which it goes
+// off, under a tank faster than SPEED. AFTER = s a mine outlives its owner. R0, R1, DMG, EDGE: men beside it
+CONFIG.MINE = { ALIVE: 2, LIFE: 120, AFTER: 30, SIDE_MAX: 10, HOLD: 1.5, AHEAD: 40, STEP: 40, LOOK: 50, GAP: 150, PARK: 260, PAD: 8, SPEED: 20, STOP: 3, R0: 40, R1: 150, DMG: 90, EDGE: 15, HIT_R: 16, CHAIN: 0.12 };
+// BACK = the work place, u behind the middle of the hull. 5 % a second, one man counts, half for SLOW s after a hit. PAY = share of the HP that makes one `repair` event, only for what enemies took
+CONFIG.REPAIR = { RATE: 0.05, SLOW: 5, SLOW_K: 0.5, R: 120, BACK: 110, MOVE: 30, FULL: 0.995, EVERY: 8, PAY: 0.25 };
+// the two neutral anti-air guns (DECISIONS): elevation 10 to 85 deg (no flag circle can be hit), 10 rounds a second, 6 HP a hit on the gunship, 12 on a man, hot after 4 s
+CONFIG.AA = {
+  RANGE: 8500, UP: 85, DOWN: -10, ARC: 180, V: 5000, RPS: 10, HEAT: 4, COOL: 3, HIT_AIR: 6, HIT_MAN: 12, SPREAD: 0.004, MAN_RANGE: 3000,
+  WINDOW: 0.11,                 // s before and after the meeting point that the round is tested for: more than half the hull's length
+  USE_R: 90, STAND: 46, PIVOT: 60, MUZZLE: 90, CAM_BACK: 30, CAM_UP: 24, TRACE_EVERY: 3, SIGHT_EVERY: 2, TURN: 90,
+  NAME: { zu23: "ZU-23", rh202: "RH 202" },
+  // a bot at the gun: its miss in degrees (a new one every DRIFT ticks, slid to in between), s until its first round, s of fire and of pause
+  BOT: { ERR: 5, DRIFT: 48, REACT: 1.5, BURST: 1.6, PAUSE: 0.9 },
+};

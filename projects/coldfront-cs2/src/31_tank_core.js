@@ -1,0 +1,388 @@
+// ------------------------------------------------------------------ 31_tank_core: the tank as pure maths (docs/SCRIPT_PLAN.md section 5.5, docs/SCRIPT_TANK.md)
+// One module out of two research prototypes. From the street solver (g3): nine circles against a baked distance field, the fallbacks, the numbers,
+// pushing men in chains. From the lab's core: speed kept ALONG a wall and lost once, a wall that turns the hull but never against the keys, slopes, a
+// stabilised gun with parallax, box faces, two hulls sharing a push, ways out at an angle, a man's own speed told from the one we gave him.
+// No engine call, no clock, no random. State in degrees; x forward, y left; yaw + = left, pitch + = nose down, roll + = right side down, gpitch + = up.
+const TC = (() => {
+  const STEP = 1 / 64, EPS = 0.25, num = (v) => (Number.isFinite(v) ? v : 0), toward = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
+  /** @param {any} cfg CONFIG.TANK  @param {any} [model] LAYOUT.models.tank_<side> */
+  function SPEC(cfg, model) {
+    const HL = cfg.BOX.L / 2, HW = cfg.BOX.W / 2, sk = cfg.DRIVE.SKIN, q = 24, e = HL - HW, C = [];
+    for (let i = -2; i <= 2; i++) C.push([e * i / 2, 0, HW + sk]);                 // five as wide as the hull, one small in each corner
+    for (const a of [-1, 1]) for (const b of [-1, 1]) C.push([a * (HL - q), b * (HW - q), q + sk]);
+    const mg = model && model.mg ? [model.mg[0] - cfg.RING[0], model.mg[1], model.mg[2] - cfg.RING[2]] : [5, 18, 56];
+    return { cfg, HL, HW, HH: cfg.BOX.H, DECK: cfg.BOX.DECK, D: cfg.DRIVE, F: cfg.FIT, T: cfg.TURRET, M: cfg.MEN, ring: cfg.RING, trun: cfg.TRUNNION, barrel: cfg.BARREL, mg, box: cfg.TURRET_BOX || [150, 120, 43],
+      cx: C.map((c) => c[0]), cy: C.map((c) => c[1]), cr: C.map((c) => c[2]), far: C.map((c) => Math.hypot(c[0], c[1]) + c[2] + 8), n: C.length, all: Math.max(...C.map((c) => Math.hypot(c[0], c[1]) + c[2])) + 8,
+      drop: cfg.GUN.G / (2 * cfg.GUN.V * cfg.GUN.V) };
+  }
+  const head = (S) => { const a = S.yaw * D2R; S.c = Math.cos(a); S.s = Math.sin(a); };
+  const rebase = (S) => { head(S); S.B = angleBasis(S); return S; };
+  const keep = (S) => { const o = S.old; o.x = S.x; o.y = S.y; o.z = S.z; o.yaw = S.yaw; o.pitch = S.pitch; o.roll = S.roll; o.c = S.c; o.s = S.s; o.v = S.v; o.w = S.w; };
+  function make(spec, at) {
+    const S = { spec, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, v: 0, w: 0, tyaw: 0, gpitch: 0, distL: 0, distR: 0, c: 1, s: 0, B: /** @type {any} */ (null), dt: STEP, t: 0,
+      blocked: "", impact: 0, touch: 0, grade: 0, onAim: false, settled: false, moved: false, hitBox: "", wallT: 0, wnx: 0, wny: 0,
+      ignore: /** @type {string[]} */ ([]), known: /** @type {string[]} */ ([]), gun: /** @type {any} */ (null), old: /** @type {any} */ ({}) };
+    return put(S, at);
+  }
+  /** @param {any} at { x, y, z, yaw, pitch?, roll? }: at rest at this pose */
+  function put(S, at) {
+    S.x = num(at.x); S.y = num(at.y); S.z = num(at.z); S.yaw = wrap180(num(at.yaw)); S.pitch = num(at.pitch); S.roll = num(at.roll); S.v = 0; S.w = 0; S.wallT = 0; S.blocked = ""; S.impact = 0; S.gun = null; S.settled = false; S.moved = true;
+    rebase(S); keep(S); return S;
+  }
+
+  // ---------------------------------------------------------------- the field: the baked grid, and the boxes of wrecks and rings of forbidden ground
+  const W = { pen: 0, x: 0, y: 0 }, A = { x: 0, y: 0, yaw: 0, nx: 0, ny: 0, hit: 0 };
+  /** @type {any} */ let E = null;
+  /** @type {string[]} */ let skip = [];
+  function boxDist(b, x, y) {                      // { x, y, r } is a disc, else { x, y, c, s, hl, hw }
+    const dx = x - b.x, dy = y - b.y; if (b.r) return Math.sqrt(dx * dx + dy * dy) - b.r;
+    const p = Math.abs(dx * b.c + dy * b.s) - b.hl, q = Math.abs(-dx * b.s + dy * b.c) - b.hw;
+    return p > 0 && q > 0 ? Math.sqrt(p * p + q * q) : Math.max(p, q);
+  }
+  function field(x, y) {
+    let d = E.clear(x, y); const L = E.boxes;
+    if (L) for (let i = 0; i < L.length; i++) { const b = L[i]; if (skip.length && skip.includes(b.id)) continue; const e = boxDist(b, x, y); if (e < d) d = e; }
+    return d;
+  }
+  function worst(P, x, y, c, s) {
+    W.pen = 0; const d0 = field(x, y); if (d0 > P.all) return 0;
+    for (let i = 0; i < P.n; i++) {
+      if (d0 > P.far[i]) continue;
+      const px = x + P.cx[i] * c - P.cy[i] * s, py = y + P.cx[i] * s + P.cy[i] * c, p = P.cr[i] - field(px, py);
+      if (p > W.pen) { W.pen = p; W.x = px; W.y = py; }
+    }
+    return W.pen;
+  }
+  // push the candidate A out of what it overlaps. assist = degrees a wall may turn it; keys = the turn the driver wants; way = +-1
+  function relax(P, assist, keys, way) {
+    for (let k = 0; k < 4; k++) {
+      const a = A.yaw * D2R, c = Math.cos(a), s = Math.sin(a);
+      if (worst(P, A.x, A.y, c, s) <= EPS) return true;
+      const px = W.x, py = W.y, pen = W.pen, h = 6; let gx = field(px + h, py) - field(px - h, py), gy = field(px, py + h) - field(px, py - h);
+      const l = Math.sqrt(gx * gx + gy * gy); if (l < 1e-3) return false; gx /= l; gy /= l;
+      if (pen > A.hit) A.hit = pen; A.nx = gx; A.ny = gy;
+      if (assist > 0) {
+        const into = -(gx * c + gy * s) * way, tq = (px - A.x) * gy - (py - A.y) * gx;
+        if (into > 0.01 && tq * keys >= 0) { const m = Math.asin(Math.min(1, into)) * R2D * 0.5, t = clampN(clampN(tq * pen / 150, -assist, assist), -m, m); A.yaw += t; assist -= Math.abs(t); }
+      }
+      A.x += gx * (pen + 0.05); A.y += gy * (pen + 0.05);
+    }
+    const a = A.yaw * D2R; return worst(P, A.x, A.y, Math.cos(a), Math.sin(a)) <= EPS;
+  }
+  // overlap of the hull with one box or disc, by the circles
+  function boxPen(S, b) { const P = S.spec; let m = -1e9; for (let i = 0; i < P.n; i++) m = Math.max(m, P.cr[i] - boxDist(b, S.x + P.cx[i] * S.c - P.cy[i] * S.s, S.y + P.cx[i] * S.s + P.cy[i] * S.c)); return m; }
+  // a wreck or a ring that appears round a hull is ignored until the hull is clear of it
+  function mind(S) {
+    const L = E.boxes || [], I = S.ignore, N = S.known;
+    if (!L.length && !N.length && !I.length) return;
+    for (let i = I.length - 1; i >= 0; i--) { const b = L.find((q) => q.id === I[i]); if (!b || boxPen(S, b) <= 0) I.splice(i, 1); }
+    for (const b of L) if (!I.includes(b.id) && boxPen(S, b) > (N.includes(b.id) ? 20 : 1)) I.push(b.id);
+    if (N.length !== L.length || L.some((b, i) => N[i] !== b.id)) { N.length = 0; for (const b of L) N.push(b.id); }
+  }
+
+  /** One tick. inp = { fwd, turn: -1..1 (+ = left), slow, stop: brake hard, k: share of the top speed }; env = { clear(x, y), surf(x, y), boxes }. Changes S, allocates nothing */
+  function solve(S, inp, dt, env) {
+    dt = Math.min(num(dt), 0.05); keep(S); S.blocked = ""; S.impact = 0; S.touch = 0; S.moved = false; if (S.wallT <= 0) S.hitBox = ""; if (!(dt > 0)) return S;
+    const P = S.spec, D = P.D, fwd = clampN(num(inp.fwd), -1, 1), turn = clampN(num(inp.turn), -1, 1); S.dt = dt; S.t += dt;
+    if (!fwd && !turn && !S.v && !S.w && S.settled && !(env.boxes && env.boxes.length)) return S;      // parked
+    E = env; skip = S.ignore; mind(S);
+    // ---- speed and turn rate
+    const v0 = S.v, w0 = S.w, sf = env.surf ? env.surf(S.x, S.y) : 1, way0 = fwd ? Math.sign(fwd) : Math.sign(v0), up = -Math.sin(S.pitch * D2R), climb = up * way0;
+    let top = fwd < 0 ? D.REV : sf === 0 ? D.FIELD : sf === 2 ? D.ROAD : D.STREET; if (inp.slow) top = Math.min(top, D.SLOW); top *= inp.k === undefined ? 1 : inp.k;
+    if (climb > 0) top *= clampN(1 - 1.2 * climb, 0.3, 1);
+    const wall = S.wallT > 0.17; let into = wall ? -(S.wnx * S.c + S.wny * S.s) * way0 : 0;
+    if (into > 0.02) top *= Math.sqrt(1 - Math.min(1, into * into)) * (1 - D.SCRAPE * into);           // on a wall only the part along it drives
+    const n = Math.max(1, Math.ceil(dt / STEP - 1e-6)), h = dt / n;
+    for (let k = 0; k < n; k++) {
+      const wm = D.PIVOT + (D.WFAST - D.PIVOT) * Math.min(1, Math.abs(S.v) / D.ROAD), wr = Math.min(1, Math.abs(S.w) / wm);
+      const want = inp.stop ? 0 : fwd * top * (1 - D.TURN_DROP * wr * wr); let a;                      // the hull's own turning costs speed, a tap does not
+      if (inp.stop || want * S.v < 0) a = D.BRAKE; else if (!fwd) a = Math.max(D.COAST, D.GRAV * Math.abs(up) + 30); else a = Math.abs(want) > Math.abs(S.v) ? D.ACC : D.COAST;
+      if (climb > Math.sin(D.CLIMB * D2R) && fwd && !inp.stop) { a = 0; S.blocked = "slope"; }
+      let v = toward(S.v, want, a * h); if (v * S.v < 0) v = 0;                                         // to rest first, then the other way
+      if ((fwd && !inp.stop) || Math.abs(v) > 5) {
+        if (Math.abs(up) > 0.005) { const lim = Math.max(top * 1.15, Math.abs(v)); v = clampN(v - D.GRAV * up * h, -lim, lim); }
+      } else v = 0;
+      S.v = v; S.w = toward(S.w, turn * wm, (turn * S.w <= 0 ? D.WSTOP : D.WACC) * h);
+    }
+    // ---- the way of this tick: straight on, or along the wall it leans on
+    const vm = (v0 + S.v) / 2, wd = (w0 + S.w) / 2 * dt, my = (S.yaw + wd / 2) * D2R, fx = Math.cos(my), fy = Math.sin(my), way = Math.sign(vm), run = Math.abs(vm) * dt;
+    let dx = fx * vm * dt, dy = fy * vm * dt; into = wall && way ? -(S.wnx * fx + S.wny * fy) * way : 0;
+    if (into > 0.02 && into < 0.97) {
+      const tx = fx * way + S.wnx * into, ty = fy * way + S.wny * into, l = Math.sqrt(tx * tx + ty * ty), p = Math.min(0.6, run * into);
+      dx = tx / l * run - S.wnx * p; dy = ty / l * run - S.wny * p;
+    }
+    const full = Math.sqrt(dx * dx + dy * dy);
+    A.x = S.x + dx; A.y = S.y + dy; A.yaw = S.yaw + wd; A.hit = 0; A.nx = 0; A.ny = 0;
+    let ok = relax(P, Math.abs(S.v) > 15 ? D.ASSIST * dt : 0, turn, way || 1), out = false;
+    if (!ok) { A.x = S.x + dx; A.y = S.y + dy; A.yaw = S.yaw; ok = relax(P, 0, 0, 1); if (ok) S.w = 0; }                        // with the old heading
+    if (!ok) { A.x = S.x; A.y = S.y; A.yaw = S.yaw + wd; ok = relax(P, 0, 0, 1); if (ok) { S.impact = Math.abs(S.v); S.v = 0; } } // only turn
+    if (!ok) {                                                                                                                  // stay, or back out of what is inside us
+      const hit = Math.max(A.hit, 1); A.x = S.x; A.y = S.y; A.yaw = S.yaw;
+      if (worst(P, S.x, S.y, S.c, S.s) > EPS) { relax(P, 0, 0, 1); const ex = A.x - S.x, ey = A.y - S.y, l = Math.sqrt(ex * ex + ey * ey), m = Math.min(1, 4 / (l || 1)); A.x = S.x + ex * m; A.y = S.y + ey * m; A.yaw = S.yaw; out = l > 0.01; }
+      S.impact = Math.abs(S.v); S.v = 0; S.w = 0; A.hit = hit;
+    }
+    // a wall never carries the hull further than it drove plus a little: no pops where two cells of the grid meet
+    let ex = A.x - S.x, ey = A.y - S.y, went = Math.sqrt(ex * ex + ey * ey);
+    if (!out && went > full + Math.abs(wd) * D2R * 170 + 2) {
+      const in0 = worst(P, S.x, S.y, S.c, S.s) > EPS, k = in0 ? 4 / went : 0; if (!in0) S.impact = Math.abs(S.v);      // it stood inside something already: out, 4 u a tick
+      A.x = S.x + ex * k; A.y = S.y + ey * k; A.yaw = S.yaw; S.v = 0; S.w = 0; went *= k;
+    }
+    S.wallT = Math.max(0, S.wallT - dt);
+    if (A.hit > EPS) {
+      S.touch = 1; if (!S.blocked) S.blocked = "wall";
+      const a = A.yaw * D2R, sg = Math.sign(S.v) || 1, cx = Math.cos(a) * sg, cy = Math.sin(a) * sg, k = -(A.nx * cx + A.ny * cy);
+      if (k > 0.02) {
+        const c = Math.sqrt(1 - Math.min(1, k * k));
+        if (S.wallT <= 0) { S.impact = Math.max(S.impact, Math.abs(S.v) * k); S.v *= c < 0.24 ? 0 : c; }           // what goes into the wall is lost once
+        else { const turned = Math.abs(S.wnx * A.nx + S.wny * A.ny); if (turned < 0.995) S.v *= turned; else if (c < 0.24) S.v = 0; }
+        S.wnx = A.nx; S.wny = A.ny; S.wallT = 0.25;
+        if (went < 0.5 * full * c && Math.abs(S.v) > 20) S.v = sg * Math.min(Math.abs(S.v), went / dt + 10);
+      }
+      if (E.boxes && E.boxes.length) { let m = -8; for (const b of E.boxes) { const p = boxPen(S, b); if (p > m && !S.ignore.includes(b.id)) { m = p; S.hitBox = b.id; } } }
+    }
+    S.moved = went > 1e-4 || Math.abs(A.yaw - S.yaw) > 1e-5; S.x = A.x; S.y = A.y; S.yaw = wrap180(A.yaw); if (S.moved) S.settled = false;
+    const side = S.w * D2R * 52; S.distL += (S.v - side) * dt; S.distR += (S.v + side) * dt;
+    head(S); return S;
+  }
+
+  // ---------------------------------------------------------------- the ground under two rows of six samples: height, pitch, roll
+  const ROW = [-120, -72, -24, 24, 72, 120], Z = new Float64Array(12), DEN = 41472, GAUGE = 52;
+  function fit(S, dt, height) {
+    if (S.settled) return S;
+    const F = S.spec.F, c = S.c, s = S.s; dt = Math.min(num(dt), 0.05);
+    let ml = 0, mr = 0, sl = 0, sr = 0;
+    for (let i = 0; i < 6; i++) {
+      const a = ROW[i], bx = S.x + a * c, by = S.y + a * s; let l = height(bx - GAUGE * s, by + GAUGE * c), r = height(bx + GAUGE * s, by - GAUGE * c);
+      if (!(l > -1e9)) l = S.z; if (!(r > -1e9)) r = S.z;
+      Z[i] = l; Z[i + 6] = r; ml += l; mr += r; sl += l * a; sr += r * a;
+    }
+    const mean = (ml + mr) / 12, m = (sl + sr) / (2 * DEN), q = (ml - mr) / 6 / (2 * GAUGE); let lift = 0;
+    for (let i = 0; i < 6; i++) { const b = mean + m * ROW[i]; lift = Math.max(lift, Z[i] - b - q * GAUGE - F.SINK, Z[i + 6] - b + q * GAUGE - F.SINK); }      // a stiff hull rests on the high points
+    const k = 1 - Math.exp(-dt / F.TAU), tz = mean + lift, tp = -Math.atan(m) * R2D, tr = Math.atan(q) * R2D, zm = F.VZ * dt, pm = F.VP * dt, ff = S.v * m * dt;
+    S.z += clampN((tz - S.z - ff) * k + ff, -zm, zm); S.pitch += clampN((tp - S.pitch) * k, -pm, pm); S.roll += clampN((tr - S.roll) * k, -pm, pm); S.grade = m;
+    if (!S.v && !S.w && !S.moved && Math.abs(tz - S.z) < 0.02 && Math.abs(tp - S.pitch) < 0.01 && Math.abs(tr - S.roll) < 0.01) S.settled = true; else S.moved = true;
+    S.B = angleBasis(S); return S;
+  }
+
+  // ---------------------------------------------------------------- turret and gun
+  // B turned left by yaw degrees, then its nose raised by up degrees
+  function spin(B, yaw, up) {
+    let c = Math.cos(yaw * D2R), s = Math.sin(yaw * D2R); const f = v3(B.f.x * c + B.l.x * s, B.f.y * c + B.l.y * s, B.f.z * c + B.l.z * s), l = v3(B.l.x * c - B.f.x * s, B.l.y * c - B.f.y * s, B.l.z * c - B.f.z * s), u = B.u;
+    if (!up) return { f, l, u };
+    c = Math.cos(up * D2R); s = Math.sin(up * D2R); return { f: v3(f.x * c + u.x * s, f.y * c + u.y * s, f.z * c + u.z * s), l, u: v3(u.x * c - f.x * s, u.y * c - f.y * s, u.z * c - f.z * s) };
+  }
+  /** aim = a world point, or null: the gun stays where it is on the hull. Between two calls the gun keeps its direction in the world, as a stabiliser does */
+  function turret(S, dt, aim) {
+    const P = S.spec, T = P.T, B = S.B; if (!aim || !Number.isFinite(aim.x + aim.y + aim.z)) { S.gun = null; S.onAim = false; return S; }
+    if (S.gun && S.moved) {
+      const g = S.gun, ty = Math.atan2(vdot(g, B.l), vdot(g, B.f)) * R2D;
+      if (Math.abs(wrap180(ty - S.tyaw)) < 10) { S.tyaw = wrap180(ty); S.gpitch = clampN(Math.asin(clampN(vdot(g, B.u), -1, 1)) * R2D, -T.DOWN, T.UP); }
+    }
+    const R = P.ring, dx = aim.x - S.x, dy = aim.y - S.y, dz = aim.z - S.z, x = dx * B.f.x + dy * B.f.y + dz * B.f.z - R[0], y = dx * B.l.x + dy * B.l.y + dz * B.l.z - R[1], z = dx * B.u.x + dy * B.u.y + dz * B.u.z - R[2];
+    const flat = Math.max(120, Math.sqrt(x * x + y * y)), to = Math.atan2(y, x) * R2D; S.tyaw = wrap180(S.tyaw + clampN(wrap180(to - S.tyaw), -T.YAW * dt, T.YAW * dt));
+    const far = flat - P.trun[0], want = Math.atan2(z - P.trun[1] + far * far * P.drop, far) * R2D; S.gpitch = toward(S.gpitch, clampN(want, -T.DOWN, T.UP), T.PITCH * dt);      // drop: the shell falls a little on its way
+    S.onAim = Math.abs(wrap180(to - S.tyaw)) < T.ON && Math.abs(want - S.gpitch) < T.ON;
+    S.gun = spin(B, S.tyaw, S.gpitch).f; return S;
+  }
+  const at = (S) => local(S, S.B, S.spec.ring), angles = (B) => anglesFromBasis(B.f, B.l, B.u);
+  function turretPose(S) { const B = spin(S.B, S.tyaw, 0); return { pos: at(S), ang: angles(B), B }; }
+  function barrelPose(S) { const T = S.spec.trun, t = spin(S.B, S.tyaw, 0), B = spin(S.B, S.tyaw, S.gpitch); return { pos: local(at(S), t, [T[0], 0, T[1]]), ang: angles(B), B }; }
+  function muzzle(S) { const b = barrelPose(S); return { pos: vadd(b.pos, b.B.f, S.spec.barrel), dir: b.B.f, trunnion: b.pos }; }
+  /** the roof gun: its place on the turret, turned to yaw and pitch of the world */
+  function mgPose(S, yaw, pitch) { const ang = { pitch, yaw, roll: 0 }; return { pos: local(at(S), spin(S.B, S.tyaw, 0), S.spec.mg), ang, B: angleBasis(ang) }; }
+
+  // ---------------------------------------------------------------- boxes for shots
+  function boxes(S) {
+    const P = S.spec, b = P.box, t = spin(S.B, S.tyaw, 0);
+    return [{ key: "hull", o: vadd(S, S.B.u, P.DECK / 2), B: S.B, h: [P.HL, P.HW, P.DECK / 2] }, { key: "turret", o: vadd(at(S), t.u, b[2] / 2), B: t, h: [b[0] / 2, b[1] / 2, b[2] / 2] }];
+  }
+  /** the plate a shooter sees. hit = { axis: 0 front/back, 1 side, 2 top, sign, B: the box's }; dir = the way the round flies. A flat shot that skims the roof counts for the plate under it */
+  function face(hit, dir) {
+    if (hit.axis === 0) return hit.sign > 0 ? "front" : "rear"; if (hit.axis === 1) return "side";
+    const f = vdot(dir, hit.B.f), l = vdot(dir, hit.B.l), u = vdot(dir, hit.B.u);
+    return u <= -Math.SQRT1_2 * vlen(dir) + 1e-9 ? "top" : Math.abs(l) * 2 > Math.abs(f) ? "side" : f < 0 ? "front" : "rear";
+  }
+
+  // ---------------------------------------------------------------- the hull and a man (32 x 32 x 72, on the world's axes)
+  const H = 16, TALL = 72, O = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, d: 0 })), byDepth = (a, b) => a.d - b.d;
+  /** depth of the overlap seen from above, 0 = none; with list also the four ways out in O, the shortest first. q = a pose with c and s */
+  function sat(P, q, px, py, skin, list) {
+    const c = q.c, s = q.s, dx = px - q.x, dy = py - q.y, L = P.HL + skin, Q = P.HW + skin, ac = Math.abs(c), as = Math.abs(s), m = H * (ac + as), f = dx * c + dy * s, l = -dx * s + dy * c;
+    const d0 = L + m - Math.abs(f); if (d0 <= 0) return 0; const d1 = Q + m - Math.abs(l); if (d1 <= 0) return 0;
+    const d2 = L * ac + Q * as + H - Math.abs(dx); if (d2 <= 0) return 0; const d3 = L * as + Q * ac + H - Math.abs(dy); if (d3 <= 0) return 0;
+    if (list) {
+      const sf = f < 0 ? -1 : 1, sl = l < 0 ? -1 : 1, a = O[0], b = O[1], e = O[2], g = O[3];
+      a.x = c * sf; a.y = s * sf; a.d = d0; b.x = -s * sl; b.y = c * sl; b.d = d1; e.x = dx < 0 ? -1 : 1; e.y = 0; e.d = d2; g.x = 0; g.y = dy < 0 ? -1 : 1; g.d = d3; O.sort(byDepth);
+    }
+    return Math.min(d0, d1, d2, d3);
+  }
+  // height of the hull's plane under a point (the hull may stand on a slope)
+  const deckZ = (S, x, y) => S.z - ((x - S.x) * S.c + (y - S.y) * S.s) * Math.tan(S.pitch * D2R) + ((y - S.y) * S.c - (x - S.x) * S.s) * Math.tan(S.roll * D2R);
+  /** is a man with his feet here inside the hull? */
+  function inHull(S, x, y, z, skin) { if (!sat(S.spec, S, x, y, skin || 0, false)) return false; const b = deckZ(S, x, y); return z + TALL > b && z < b + S.spec.DECK - 1; }
+
+  // ---------------------------------------------------------------- tanks against men. men: objects the caller keeps from tick to tick for everyone near a tank
+  // man() sets { slot, x, y, z, vx, vy, vz, team } anew each tick; everything else on them is this module's memory.
+  // free(x, y, z, slot) = may he stand there? Walls, and the hulls of the OTHER tanks. out = { acts: [], now }
+  // push() once for every tank that is near men (also a parked one), then settle() once for all: it writes one "move" for each man who was moved.
+  function man(m, slot, x, y, z, vx, vy, vz, team, now) {
+    if (m.slot !== slot || Math.abs(x - m.x) + Math.abs(y - m.y) > 150 || now - m.at > 0.5 || m.dead) { m.slot = slot; m.gx = x; m.gy = y; m.gz = z; m.good = false; m.run = 0; m.pin = 0; m.stuck = 0; m.shove = 0; m.hurt = -99; m.wx = 0; m.wy = 0; m.wt = -99; m.slAt = -99; }
+    const mine = now - m.wt < 0.3; m.ox = vx - (mine ? m.wx : 0); m.oy = vy - (mine ? m.wy : 0);      // what he runs himself: without the speed we gave him
+    m.x = x; m.y = y; m.z = z; m.vx = vx; m.vy = vy; m.vz = vz; m.team = team; m.at = now; m.dead = false; m.kind = ""; m.pinned = false; m.run0 = false; m.glide = false; m.px = x; m.py = y; m.pz = z; return m;
+  }
+  const meet = (a, b) => !b.dead && Math.abs(a.x - b.x) < 2 * H - 0.01 && Math.abs(a.y - b.y) < 2 * H - 0.01 && Math.abs(a.z - b.z) < TALL;
+  /** @type {any[]} */ const undo = [];
+  const back = (n) => { while (undo.length > n) { const y = undo.pop(), x = undo.pop(), kd = undo.pop(), m = undo.pop(); m.x = x; m.y = y; m.kind = kd; } };
+  let left = 0;                                  // tries this push() still has: a crowd in a dead end would ask thousands of times
+  // set him down at (x, y) and push on whoever stands there; false and nothing changed when the chain ends at a wall
+  function place(men, a, x, y, free, depth) {
+    const n0 = undo.length; if (left <= 0) return false; left--; if (!free(x, y, a.z, a.slot)) return false;
+    undo.push(a, a.kind, a.x, a.y); a.x = x; a.y = y; a.kind = "move";
+    for (let j = 0; j < men.length; j++) {
+      const b = men[j]; if (b === a || !meet(a, b)) continue;
+      let seen = false; for (let i = 0; i < undo.length; i += 4) if (undo[i] === b) { seen = true; break; } if (seen) continue;      // moved in this chain already: solved next tick
+      if (depth <= 0) { back(n0); return false; }
+      const ox = 2 * H - Math.abs(b.x - a.x) + 0.05, oy = 2 * H - Math.abs(b.y - a.y) + 0.05, sx = b.x >= a.x ? ox : -ox, sy = b.y >= a.y ? oy : -oy, first = ox < oy;
+      if (!(place(men, b, b.x + (first ? sx : 0), b.y + (first ? 0 : sy), free, depth - 1) || place(men, b, b.x + (first ? 0 : sx), b.y + (first ? sy : 0), free, depth - 1))) { back(n0); return false; }
+    }
+    return true;
+  }
+  const WAYS = [0, 35, -35, 60, -60, 75, -75].map((a) => [Math.cos(a * D2R), Math.sin(a * D2R)]);
+  const SPOTS = []; for (const f of [-130, -65, 0, 65, 130]) SPOTS.push([f, 102], [f, -102]); for (const l of [-50, 0, 50]) SPOTS.push([-184, l], [184, l]);
+  // the nearest free spot round the hull; behind = none ahead of it
+  function beside(S, men, a, free, behind) {
+    let best = null, bd = 1e9; const w = S.v < 0 ? -1 : 1;
+    for (const [f, l] of SPOTS) {
+      if (behind && f * w > 70) continue; const x = S.x + f * S.c - l * S.s, y = S.y + f * S.s + l * S.c, d = Math.hypot(x - a.x, y - a.y); if (d >= bd) continue;
+      let ok = true; for (const b of men) if (b !== a && !b.dead && Math.abs(b.x - x) < 33 && Math.abs(b.y - y) < 33) { ok = false; break; }
+      if (ok && free(x, y, a.z, a.slot)) { bd = d; best = v3(x, y, a.z); }
+    }
+    return best;
+  }
+  const mark = (m) => { m.s0 = m.x; m.s1 = m.y; m.s2 = m.z; m.s3 = m.dead; m.s4 = m.kind; m.s5 = m.vx; m.s6 = m.vy; m.s7 = m.vz; };
+  const unmark = (m) => { m.x = m.s0; m.y = m.s1; m.z = m.s2; m.dead = m.s3; m.kind = m.s4; m.vx = m.s5; m.vy = m.s6; m.vz = m.s7; m.glide = false; };
+  const toGood = (m) => { if (!m.good) return; m.x = m.gx; m.y = m.gy; if (m.gz > m.z) m.z = m.gz; m.vx = 0; m.vy = 0; m.vz = Math.max(0, m.vz); m.kind = "move"; m.wx = 0; m.wy = 0; };
+  /** the tank goes back to where it was before solve(); hold = it keeps its speed (a stall of a few ticks) */
+  function restore(S, hold) {
+    const o = S.old; S.x = o.x; S.y = o.y; S.z = o.z; S.yaw = o.yaw; S.pitch = o.pitch; S.roll = o.roll; rebase(S); S.blocked = "man"; if (!hold) { S.impact = Math.max(S.impact, Math.abs(S.v)); S.v = 0; S.w = 0; } S.settled = false; return S;
+  }
+  // he is before the end that comes at him: he gets speed to the nearer side, from LEAD ticks before the touch. Speed only: the engine moves him and stops him at walls.
+  // A side where he gets nowhere for STALL ticks is given up for the other one; both blocked = he is pushed on
+  function glide(S, m, vf, hs, dt, now) {
+    const P = S.spec, M = P.M; if (!M.GLIDE || hs <= M.CREEP) return;
+    const c = S.c, s = S.s, f = (m.x - S.x) * c + (m.y - S.y) * s, l = -(m.x - S.x) * s + (m.y - S.y) * c, e = H * (Math.abs(c) + Math.abs(s)), ahead = (vf < 0 ? -f : f) - P.HL, room = P.HW + e + M.SKIN + 0.5;
+    if (ahead < -24 || ahead > e + M.SKIN + hs * dt * M.LEAD || Math.abs(l) >= room) return;
+    if (now - m.slAt > 0.3) { m.slSide = Math.abs(l) > 3 ? Math.sign(l) : Math.sign(m.oy * c - m.ox * s) || 1; m.slLost = 0; m.slFlip = 0; m.slV = 0; }
+    else if (m.slAt !== now) { m.slLost = m.slSide * (l - m.slL) < 0.2 * m.slV * dt ? m.slLost + 1 : 0; if (m.slLost >= M.STALL) { m.slLost = 0; m.slFlip++; m.slSide = -m.slSide; } }
+    m.slAt = now; m.slL = l; if (m.slFlip > 1) { m.slV = 0; return; }
+    const want = Math.min(M.GLIDE_MAX, hs + M.GLIDE, (room - m.slSide * l) / dt), k = m.slSide * (want - m.slSide * (m.vy * c - m.vx * s)); m.slV = want;
+    if (m.slSide * k > 0) { m.vx -= s * k; m.vy += c * k; }
+    const had = m.wt === now; m.wx = (had ? m.wx : 0) - s * m.slSide * want; m.wy = (had ? m.wy : 0) + c * m.slSide * want; m.wt = now; m.glide = true;
+  }
+  function push(o, S, men, team, free, out) {
+    const P = S.spec, M = P.M, dt = S.dt || STEP, now = out.now, R2 = M.NEAR * M.NEAR; let near = 0;
+    for (let i = 0; i < men.length; i++) { const m = men[i]; mark(m); m.in = !m.dead && (m.x - S.x) * (m.x - S.x) + (m.y - S.y) * (m.y - S.y) < R2; if (m.in) near++; }
+    if (!near) return S;
+    const ux = (S.x - o.x) / dt, uy = (S.y - o.y) / dt, vf = ux * S.c + uy * S.s, ow = wrap180(S.yaw - o.yaw) * D2R / dt, n0 = out.acts.length; let stop = 0, who = null; left = M.TRIES;
+    for (let i = 0; i < men.length; i++) men[i].run0 = false;
+    for (let rep = 0; rep < 4 && !stop; rep++) {
+      let any = false;
+      for (let i = 0; i < men.length; i++) {
+        const m = men[i]; if (!m.in || m.dead || m.kind === "deck") continue; if (!sat(P, S, m.x, m.y, M.SKIN, true)) { if (!rep && (vf > M.CREEP || vf < -M.CREEP) && m.z < S.z + 90 && m.z > S.z - 90) glide(S, m, vf, Math.abs(vf), dt, now); continue; }
+        const base = deckZ(S, m.x, m.y), top = base + P.DECK; if (m.z >= top + 2 || m.z + TALL <= base) continue;
+        const hx = ux - ow * (m.y - S.y), hy = uy + ow * (m.x - S.x);                                  // the hull's own speed where he is
+        if (m.z > top - 8 || (m.vz < -30 && m.z > top - 34)) {                                         // the top: he slides off to the nearer side, never through the tank
+          const l = -(m.x - S.x) * S.s + (m.y - S.y) * S.c, k = l >= 0 ? 1 : -1; if (free(m.x, m.y, top + 0.05, m.slot)) { m.kind = "deck"; m.z = top + 0.05; m.vx = hx - S.s * k * M.SLIDE; m.vy = hy + S.c * k * M.SLIDE; m.vz = 0; continue; }
+        }
+        any = true; let hs = O[0].x * hx + O[0].y * hy, nx = O[0].x, ny = O[0].y; const D0 = O[0].d;
+        for (let k = 1; k < 4; k++) if (O[k].d <= D0 + 12 && O[k].x * hx + O[k].y * hy > hs + 1) { hs = O[k].x * hx + O[k].y * hy; nx = O[k].x; ny = O[k].y; }      // at a corner: the face that comes at him
+        if (!m.run0) {                                                                                 // once a tick and tank: running away helps for RUN seconds, running at it never counts against him
+          m.run0 = true; m.run = hs >= M.HURT ? m.run + dt : Math.max(0, m.run - dt);
+          const cs = m.run > M.RUN ? hs : hs - Math.max(0, nx * m.ox + ny * m.oy);
+          if (m.team !== team && cs >= M.KILL) { m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "run", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
+          if (m.team !== team && cs >= M.HURT && now - m.hurt >= M.COOL) { m.hurt = now; out.acts.push({ slot: m.slot, kind: "hurt", why: "run", x: m.x, y: m.y, z: m.z, dmg: Math.round(40 + 60 * (cs - M.HURT) / (M.KILL - M.HURT)) }); }
+          m.shove = hs > M.CREEP && !M.GLIDE ? m.shove + dt : 0;
+        }
+        if (m.shove > M.SHOVE) { m.shove = 0; const g = beside(S, men, m, free, true); if (g) { m.x = g.x; m.y = g.y; m.vx = 0; m.vy = 0; m.kind = "move"; continue; } }      // pushed ahead for a second: set down beside it
+        const ways = [O[0].x, O[0].y, O[0].d, O[1].x, O[1].y, O[1].d, O[2].x, O[2].y, O[2].d, O[3].x, O[3].y, O[3].d], fast = 8 + Math.max(0, hs) * dt; let done = false;
+        for (let r = 0; r < WAYS.length && !done; r++) for (let k = 0; k < 12 && !done; k += 3) {
+          const wx = ways[k], wy = ways[k + 1], wd = ways[k + 2]; if (wd > D0 && wd > M.SQUEEZE + fast) break;
+          const ca = WAYS[r][0], sa = WAYS[r][1], x = wx * ca - wy * sa, y = wx * sa + wy * ca, far = (wd + 0.02) / ca; if (r && far > M.SQUEEZE + 12) continue;
+          undo.length = 0; if (!place(men, m, m.x + x * far, m.y + y * far, free, M.CHAIN)) continue;
+          done = true; const vn = m.vx * wx + m.vy * wy, hn = Math.max(0, hx * wx + hy * wy) + 20; if (vn < hn) { m.vx += wx * (hn - vn); m.vy += wy * (hn - vn); } m.wx = wx * hn; m.wy = wy * hn; m.wt = now;
+        }
+        if (done) { if (!rep) glide(S, m, vf, hs, dt, now); continue; }
+        m.pinned = true; if (left <= 0) { m.pin += dt * 1.25; stop = 1; who = m; out.capped = (out.capped || 0) + 1; break; }      // no more tries: the tank waits a tick, nobody is crushed for it
+        m.stuck++; const sp = Math.max(Math.abs(hs), Math.sqrt(hx * hx + hy * hy));     // nowhere to go
+        if (m.team !== team && sp > M.CREEP) { if (m.stuck < M.HOLD) { stop = 1; break; } m.dead = true; out.acts.push({ slot: m.slot, kind: "kill", why: "pin", x: m.x, y: m.y, z: m.z, dmg: 1000 }); continue; }
+        m.pin += dt * 1.25; stop = 2; who = m; break;
+      }
+      if (!any) break;
+      if (rep === 3 && !stop) for (let i = 0; i < men.length; i++) { const m = men[i]; if (m.in && !m.dead && m.kind !== "deck" && inHull(S, m.x, m.y, m.z, 0)) { stop = 2; who = m; break; } }
+    }
+    if (!stop) return S;
+    // the tank stays where it was, everybody is back at his place; a man pinned for too long is set down beside it
+    out.acts.length = n0; for (let i = 0; i < men.length; i++) unmark(men[i]); const sp = Math.max(80, Math.abs(vf)); restore(S, stop === 1); out.halts = (out.halts || 0) + 1;
+    for (let i = 0; i < men.length; i++) { const m = men[i]; if (m.in && !m.dead && m.kind !== "deck" && m.z < S.z + 90 && m.z > S.z - 90) glide(S, m, vf, sp, dt, now); }      // everybody before it steps aside at a brisk walk
+    if (who && who.pin > M.EJECT) { const g = beside(S, men, who, free, false); if (g) { who.x = g.x; who.y = g.y; who.vx = 0; who.vy = 0; who.kind = "move"; who.pin = 0; who.stuck = 0; } }
+    for (let i = 0; i < men.length; i++) { const m = men[i]; if (m.in && !m.dead && m.kind !== "deck" && inHull(S, m.x, m.y, m.z, M.SKIN * 0.5)) toGood(m); }
+    return S;
+  }
+  /** after push() for all: nobody may be inside ANY hull. Who still is sends the tanks round him back, and himself to his last good place. tanks: S[] */
+  function settle(tanks, men, out) {
+    const inside = (m) => { for (let i = 0; i < tanks.length; i++) { const S = tanks[i]; if (Math.abs(S.x - m.x) < 200 && Math.abs(S.y - m.y) < 200 && inHull(S, m.x, m.y, m.z, 0)) return true; } return false; };
+    for (let pass = 0; pass < 2; pass++) {
+      let bad = false;
+      for (const m of men) {
+        if (m.dead || m.kind === "deck" || !inside(m)) continue;
+        bad = true; out.both = (out.both || 0) + 1; for (const S of tanks) if (Math.hypot(S.x - m.x, S.y - m.y) < 260 && S.blocked !== "man") restore(S, false); toGood(m);
+      }
+      if (!bad) break;
+    }
+    for (const m of men) {
+      if (!m.pinned) { m.pin = Math.max(0, m.pin - 0.004); m.stuck = 0; } if (m.dead) continue;
+      if (m.kind && (m.kind === "deck" || Math.abs(m.x - m.px) + Math.abs(m.y - m.py) + Math.abs(m.z - m.pz) > 0.01)) out.acts.push({ slot: m.slot, kind: m.kind, x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, dmg: 0 });
+      else if (m.glide) out.acts.push({ slot: m.slot, kind: "glide", x: m.x, y: m.y, z: m.z, vx: m.vx, vy: m.vy, vz: m.vz, dmg: 0 });
+      if (!inside(m)) { m.gx = m.x; m.gy = m.y; m.gz = m.z; m.good = true; }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- two hulls. ka, kb = weights; env as in solve(): the one with a wall behind it does not give way
+  function pair(a, b, env, ka, kb) {
+    let rel = 0; const P = a.spec;
+    for (let pass = 0; pass < 2; pass++) {
+      const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy > 335 * 335 || Math.abs(b.z - a.z) > P.HH) return rel;
+      let best = 1e9, nx = 0, ny = 0;
+      for (let k = 0; k < 4; k++) {
+        const S = k < 2 ? a : b, x = k & 1 ? -S.s : S.c, y = k & 1 ? S.c : S.s, d = dx * x + dy * y;
+        const e = P.HL * (Math.abs(a.c * x + a.s * y) + Math.abs(b.c * x + b.s * y)) + P.HW * (Math.abs(-a.s * x + a.c * y) + Math.abs(-b.s * x + b.c * y)) - Math.abs(d);
+        if (e <= 0) return rel; if (e < best) { best = e; const s = d < 0 ? -1 : 1; nx = x * s; ny = y * s; }
+      }
+      const need = best + 0.05, fits = (S, k) => { skip = S.ignore; return worst(P, S.x + nx * need * k, S.y + ny * need * k, S.c, S.s) <= 1; };
+      let sa = (kb || 1) / ((ka || 1) + (kb || 1)), sb = 1 - sa; rel = Math.max(rel, 0.01);
+      const fa = a.c * nx + a.s * ny, fb = b.c * nx + b.s * ny, va = a.v * fa, vb = b.v * fb, slow = P.cfg.PAIR.PUSH;
+      if (va > 0 && vb > -1 && va > vb) { sb = Math.max(sb, Math.min(1, (Math.min(va, slow) - vb) / (va - vb))); sa = 1 - sb; }      // one that stands is shoved on slowly, however heavy it is
+      else if (vb < 0 && va < 1 && va > vb) { sa = Math.max(sa, Math.min(1, (va - Math.max(vb, -slow)) / (va - vb))); sb = 1 - sa; }
+      if (env) {
+        E = env;
+        if (!fits(a, -sa) || !fits(b, sb)) {
+          if (fits(a, -1)) { sa = 1; sb = 0; } else if (fits(b, 1)) { sa = 0; sb = 1; } else { restore(a, false); restore(b, false); a.blocked = b.blocked = "tank"; return Math.max(rel, 1); }
+        }
+      }
+      const r = Math.max(0, va - vb); rel = Math.max(rel, r);
+      if (r > 0) { const vc = !sb ? 0 : !sa ? va : va * sb + vb * sa; a.v += (vc - va) * fa; b.v += (Math.max(vc, vb) - vb) * fb; }
+      a.x -= nx * need * sa; a.y -= ny * need * sa; b.x += nx * need * sb; b.y += ny * need * sb; if (sa) { a.moved = true; a.settled = false; } if (sb) { b.moved = true; b.settled = false; }
+      if (!a.blocked) a.blocked = "tank"; if (!b.blocked) b.blocked = "tank"; if (r > 5) { a.impact = Math.max(a.impact, r); b.impact = Math.max(b.impact, r); }
+    }
+    return rel;
+  }
+
+  // ---------------------------------------------------------------- where a crewman gets out: twelve places, the sides first
+  const OUT = [[60, 102], [-20, 102], [-100, 102], [60, -102], [-20, -102], [-100, -102], [-184, 0], [-184, 45], [-184, -45], [184, 0], [184, 45], [184, -45]];
+  const FIRST = { driver: [0, 1, 3, 4, 2, 5, 6, 7, 8, 9, 10, 11], mg: [1, 4, 2, 5, 6, 7, 8, 0, 3, 9, 10, 11] };
+  function exits(S, seat, height) {
+    return (FIRST[seat && seat.key] || FIRST.driver).map((i) => { const f = OUT[i][0], l = OUT[i][1], x = S.x + f * S.c - l * S.s, y = S.y + f * S.s + l * S.c, g = height ? height(x, y) : NaN, b = deckZ(S, x, y); return v3(x, y, Number.isFinite(g) && Math.abs(g - b) < 80 ? g : b); });
+  }
+  return { SPEC, make, put, solve, fit, turret, turretPose, barrelPose, muzzle, mgPose, boxes, face, man, push, settle, restore, pair, exits, inHull, sat, spin, boxPen, rebase, deckZ };
+})();

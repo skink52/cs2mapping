@@ -1,0 +1,109 @@
+// ------------------------------------------------------------------ 32_tank_apply: a tank's pose on the map's entities (docs/SCRIPT_PLAN.md section 5.5)
+// CONFIG.LAB.ARCH decides, read at every call: "A" = every part is moved to the solved pose, one Move a part and tick, none once it stands still.
+// "E" = the hull is a physics body that gets speeds; the parts and the men hang on the pose it really has.
+// v.data: S = the solved state, V = the shown one (the same object in A), ang[part] = angles sent last, still / stillT = s without change, camZ, track.
+const TA_PARTS = ["hull", "turret", "barrel", "roof_mg", "track_l", "track_r", "wreck", "cam", "dust", "snd"];
+const TA_QUIET = 0.5, TA_OFF = 24, TA_OFF_SECS = 0.3, TA_K = 6, TA_PULL = 150, TA_BLUR = 160;
+const taTag = (v) => "cf_tank_" + v.id;
+// angles continuous from tick to tick: a jump from 180 to -180 would spin the part round
+function taMove(v, part, pos, ang) {
+  const e = v.ent[part]; if (!e) return; const D = v.data, a = ang ? anglesNear(ang, D.ang[part]) : undefined; if (a) D.ang[part] = a;
+  try { e.Move(pos ? (a ? { position: pos, angles: a } : { position: pos }) : { angles: a }); } catch (err) {}
+}
+function taPut(v, part, pos, ang) { const e = v.ent[part]; if (!e) return; v.data.ang[part] = ang; try { e.Teleport({ position: pos, angles: ang, velocity: v3(0, 0, 0) }); } catch (err) {} }
+const taAng = (S) => ({ pitch: S.pitch, yaw: S.yaw, roll: S.roll });
+const taPos = (S) => v3(S.x, S.y, S.z);
+// the turret with the barrel and the roof gun
+function taTurret(v, send) {
+  const S = v.data.V, t = TC.turretPose(S), b = TC.barrelPose(S), m = TC.mgPose(S, v.data.mg.yaw, v.data.mg.pitch), fixed = CONFIG.LAB.TURRET_MOUNT === "parent" && send === taMove;
+  send(v, "turret", fixed ? null : t.pos, t.ang); send(v, "barrel", fixed ? null : b.pos, b.ang); send(v, "roof_mg", fixed ? null : m.pos, m.ang);
+}
+// eight texture phases of one link. A step of more than three of them would look like the belt running backwards; faster than that the blurred belt shows
+function taTracks(v) {
+  const D = v.data, S = D.S, F = CONFIG.TANK.FX; if (CONFIG.LAB.TRACK_ANIM !== "skin" || ((TICK + D.n) % F.TRACK_EVERY) !== 0) return;
+  for (const [part, dist, k] of [["track_l", S.distL, 0], ["track_r", S.distR, 1]]) {
+    const T0 = D.track[k], run = dist - T0.at; if (Math.abs(run) < 0.2) continue; T0.at = dist;
+    const speed = Math.abs(run) / (F.TRACK_EVERY / 64); T0.p = (((T0.p + clampN(Math.round(run / F.LINK * 8), -3, 3)) % 8) + 8) % 8;
+    const skin = speed > TA_BLUR ? 8 : T0.p; if (skin !== T0.skin) { T0.skin = skin; fireEnt(v.ent[part], "Skin", skin); }
+  }
+}
+// the camera's anchor follows at once in the plane, softly in height, so a kerb does not shake the picture
+function taCam(v, dt, snap) { const D = v.data, S = D.V; D.camZ = snap ? S.z : D.camZ + (S.z - D.camZ) * (1 - Math.exp(-dt / 0.15)); if (CONFIG.LAB.CAM_ANCHOR !== "hull") (snap ? taPut : taMove)(v, "cam", v3(S.x, S.y, D.camZ), { pitch: 0, yaw: 0, roll: 0 }); }
+
+const taKinds = {
+  A: {
+    name: "A",
+    drive(v, inp, dt, env) { TC.solve(v.data.S, inp, dt, env); TC.fit(v.data.S, dt, grHeight); },
+    apply(v, dt) {
+      const D = v.data, S = D.S;
+      D.still = S.moved ? 0 : D.still + dt;
+      if (D.still < TA_QUIET) { const p = taPos(S), a = taAng(S); taMove(v, "hull", p, a); taMove(v, "track_l", p, a); taMove(v, "track_r", p, a); }
+      if (D.still < TA_QUIET || Math.abs(D.camZ - S.z) > 0.05) taCam(v, dt, false);
+      taGun(v, dt, D.still < TA_QUIET && CONFIG.LAB.TURRET_MOUNT !== "parent");
+    },
+    read(v) { return v.data.S; },
+  },
+  E: {
+    name: "E",
+    drive(v, inp, dt, env) {
+      const D = v.data, S = D.S; taReal(v);
+      if (D.real) { const off = Math.hypot(D.V.x - S.x, D.V.y - S.y, D.V.z - S.z); D.offT = off > TA_OFF ? D.offT + dt : 0; if (D.offT > TA_OFF_SECS) { const sp = S.v, w = S.w; TC.put(S, { x: D.V.x, y: D.V.y, z: D.V.z, yaw: D.V.yaw, pitch: D.V.pitch, roll: D.V.roll }); S.v = sp * 0.5; S.w = w * 0.5; D.offT = 0; bump("tankAdopted"); } }
+      TC.solve(S, inp, dt, env); TC.fit(S, dt, grHeight);
+    },
+    apply(v, dt) {
+      const D = v.data, S = D.S, V = D.V, o = S.old, e = v.ent.hull;
+      D.still = S.moved || Math.hypot(V.x - S.x, V.y - S.y, V.z - S.z) > 0.5 || Math.abs(wrap180(V.yaw - S.yaw)) > 0.3 ? 0 : D.still + dt;
+      if (e && D.still < TA_QUIET) {               // where it should be next tick, minus where it is
+        const k = TA_K, lim = (d) => clampN(d * k, -TA_PULL, TA_PULL), vel = v3((S.x - o.x) / dt + lim(S.x - V.x), (S.y - o.y) / dt + lim(S.y - V.y), (S.z - o.z) / dt + lim(S.z - V.z));
+        const p = (S.pitch - V.pitch) * k, y = S.w + wrap180(S.yaw - V.yaw) * k, r = (S.roll - V.roll) * k;      // roll about x, pitch about y, yaw about z, turned into the world
+        try { e.Teleport({ velocity: vel, angularVelocity: v3(r * V.c - p * V.s, r * V.s + p * V.c, y) }); } catch (err) {}
+      }
+      V.tyaw = S.tyaw; V.gpitch = S.gpitch;
+      if (D.still < TA_QUIET) { const p = taPos(V), a = taAng(V); taMove(v, "track_l", p, a); taMove(v, "track_r", p, a); taCam(v, dt, false); }
+      taGun(v, dt, D.still < TA_QUIET);
+    },
+    read(v) { return v.data.V; },
+  },
+};
+function taGun(v, dt, hull) {
+  const D = v.data, S = D.S, a = D.sent, turned = Math.abs(wrap180(S.tyaw - a[0])) + Math.abs(S.gpitch - a[1]) + Math.abs(wrap180(D.mg.yaw - a[2])) + Math.abs(D.mg.pitch - a[3]) > 0.02;
+  if (turned) { D.sent = [S.tyaw, S.gpitch, D.mg.yaw, D.mg.pitch]; D.gunStill = 0; } else D.gunStill += dt;
+  if (hull || D.gunStill < TA_QUIET) taTurret(v, taMove);
+  taTracks(v);
+}
+// E: the pose the body has now
+function taReal(v) {
+  const D = v.data, e = v.ent.hull, V = D.V; D.real = false; if (!e) return;
+  try {
+    const p = e.GetAbsOrigin(), a = e.GetAbsAngles(); if (!finiteV(p) || !Number.isFinite(a.pitch + a.yaw + a.roll)) return;
+    V.x = p.x; V.y = p.y; V.z = p.z; V.yaw = wrap180(a.yaw); V.pitch = wrap180(a.pitch); V.roll = wrap180(a.roll); TC.rebase(V); D.real = true;
+  } catch (err) {}
+}
+const taKind = () => taKinds[CONFIG.LAB.ARCH] || taKinds.A;
+const taApply = {
+  // the entities of a tank, once a round. false = this map has no hull for it
+  bind(v) {
+    for (const k of TA_PARTS) { const e = ent(taTag(v) + "_" + k); if (e) v.ent[k] = e; }
+    if (!v.ent.hull) { logOnce("tank" + v.id, "tank " + v.id + " has no hull on this map"); return false; }
+    hitIgnore.push({ ent: v.ent.hull, v });      // the only part of it a trace could stop at
+    const S = v.data.S; v.data.V = taKind() === taKinds.A ? S : Object.assign({}, S, { old: {}, ignore: [], known: [] });
+    return true;
+  },
+  // at once at this pose: at the start and after a loss
+  reset(v, pose) {
+    const D = v.data, S = D.S; TC.put(S, pose); for (let i = 0; i < 60 && !S.settled; i++) { S.moved = false; TC.fit(S, 0.05, grHeight); } S.moved = true; S.tyaw = 0; S.gpitch = 0; S.gun = null; S.distL = S.distR = 0;
+    if (D.V !== S) { const { old, ignore, known, ...rest } = S; Object.assign(D.V, rest); }
+    D.still = 0; D.gunStill = 0; D.offT = 0; D.sent = [999, 0, 0, 0]; D.track = [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }]; D.mg.yaw = S.yaw; D.mg.pitch = 0;
+    const p = taPos(S), a = taAng(S); taPut(v, "hull", p, a); taPut(v, "track_l", p, a); taPut(v, "track_r", p, a); taTurret(v, taPut); taCam(v, 0, true); if (v.ent.wreck) parkEnt(v.ent.wreck, 60);
+    for (const [k, x, z] of /** @type {[string, number, number][]} */ ([["dust", -150, 12], ["snd", -60, 50]])) { const e = v.ent[k], off = [x, 0, z]; if (!e) continue; try { e.SetParent(undefined); e.Teleport({ position: local(p, S.B, off), angles: a }); e.SetParent(v.ent.hull); } catch (err) {} }
+    if (CONFIG.LAB.TURRET_MOUNT === "parent") { try { v.ent.turret.SetParent(v.ent.hull); v.ent.barrel.SetParent(v.ent.turret); v.ent.roof_mg.SetParent(v.ent.turret); } catch (err) {} }
+  },
+  drive(v, inp, dt, env) { taKind().drive(v, inp, dt, env); },
+  apply(v, dt) { taKind().apply(v, dt); },
+  read(v) { return taKind().read(v); },
+  // out of the world; wreck = the burnt hull takes its place
+  park(v, wreck) {
+    const S = v.data.V; let i = 0; for (const k of ["turret", "barrel", "roof_mg", "track_l", "track_r", "hull"]) parkEnt(v.ent[k], 40 + i++);
+    if (v.ent.wreck) { if (wreck) { try { v.ent.wreck.Teleport({ position: taPos(S), angles: taAng(S) }); } catch (err) {} } else parkEnt(v.ent.wreck, 60); }
+  },
+};
