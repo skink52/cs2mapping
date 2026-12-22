@@ -74,7 +74,8 @@ C:\source2\                   original addons (creation)
     notes\                     server details, old notes and snippets
     archive\                   unused: Neon Racer's Tripo GLBs, dogfight.rar, jb_clouds.vpk, loose texture work
 <CS2>\
-    csgo\                      CS:GO content the importer reads (gameinfo.txt, materials\, models\...). C:\cscontent is a junction to it
+    csgo\                      CS:GO content the importer reads (gameinfo.txt, materials\, models\...). C:\cscontent is a junction to it.
+                               On skink52's PC a junction to F:\CS2Offload\csgo, so each new port's unpacked materials land on F:
     content\csgo_addons\<addon>\   addon sources (vmap, materials, scripts...)
     game\csgo_addons\<addon>\      compiled addon (what the game loads)
     game\csgo\import_scripts\      Valve's importer + post_import_cleanup.py, vmap_refs.py, modelsfromrefs.py
@@ -118,7 +119,16 @@ Explorer delete), then move the folder back to undo. The disk survey behind thes
 | `C:\VTF\VTFInput` | `F:\CS2Offload\VTFInput` |
 | `C:\cs2server` (slime-mg test server) | `F:\CS2Offload\cs2server` (slower server starts and test runs) |
 | `<CS2>\game\csgo_addons\vpks` (16 Dec 2026, Workshop Manager's local copy of uploads) | `F:\CS2Offload\vpks` |
+| `C:\steamcmd\steamapps\workshop\content\4000` (22 Dec 2026, SteamCMD's GMod downloads, 136 items; 132 had no extract, so not deleted) | `F:\CS2Offload\steamcmd_content_4000` |
+| `<CS2>\csgo` (22 Dec 2026, the extracted CS:GO content and its VPKs, 49 GB, 146,819 files, SHA-256 checked; `C:\cscontent`, `links\csgo` and `source1\sound` follow it) | `F:\CS2Offload\csgo` |
 | `%USERPROFILE%\Videos` | `F:\Offload\Videos` |
+
+**`<CS2>\csgo` notes (22 Dec 2026).** New ports need no extra step: `run_import.bat` and autoport unpack `assets\<addon>*.zip` into `<CS2>\csgo`, which
+is the junction, so the materials and models go to F: by themselves (checked with a new file, same `tar -xkf` command). Always write to `<CS2>\csgo`, never to
+the F: path in a script. If `<CS2>\csgo` is ever a real folder again on this PC, stop and restore the junction before importing. Tested through the junction with throwaway addons: `mg_pokemon_adventure` (import + `post_import_cleanup.py`, whole run)
+and `mg_damons_headshot` (the same, stopped during the final VTF to PNG conversion) gave the same model, material and missing-file results as the original ports.
+Stage C and later were not run. Don't delete the loose `materials\` as "duplicates of the VPK" (44,632 of 51,734 files are): `autoport.py` copies the files stage C
+asks for from the loose folder only, and `tar -k` keeps the stock copy when a map packs its own version of a stock file.
 
 Plain moves (no junction): `F:\CS2Offload\ironframe_backups\` (IRONFRAME .vmap backups of 9 Nov) and `F:\CS2Offload\source1_sound_extra\`
 (skink52's Pokemon music zip). Deleted the same day: the SteamCMD GMod downloads of catalog items that are already extracted
