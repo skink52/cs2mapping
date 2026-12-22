@@ -53,7 +53,8 @@ def main():
                 if re.search(r'NO_MAP|Failed to mount world vpk', txt): print('THE MAP DID NOT LOAD'); return 4
                 if 'SIGNONSTATE_SPAWN -> SIGNONSTATE_FULL' in txt: break
                 if time.time() - t0 > b.load_wait or late(): print('LOAD TIMEOUT'); return 4
-            res['load'] = round(time.time() - t0, 1); print('loaded in %.0f s' % res['load'], flush=True); time.sleep(5); g.cmd('fps_max 0', wait=.2); g.spectate(); time.sleep(3); print('throttle:', g.throttle(), flush=True)
+            res['load'] = round(time.time() - t0, 1); print('loaded in %.0f s' % res['load'], flush=True); time.sleep(5); g.cmd('fps_max 0', 'fps_max_tools 0', wait=.2)      # tools mode holds itself at about 30 while another window has the focus
+            g.spectate(); time.sleep(3); print('throttle:', g.throttle(), flush=True)
             for c in cams:
                 if late(): print('STOP: the slot ends'); break
                 try: p = g.go(c)

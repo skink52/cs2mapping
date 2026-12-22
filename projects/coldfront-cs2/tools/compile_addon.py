@@ -21,7 +21,7 @@ def main():
         if a.only and n not in a.only.split(','): continue
         print('== %s, about %d s (guess): %s' % (n, t, ' '.join(c[1:4]) + ' …'), flush=True)
         if not a.go: continue
-        t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', str(t * 4), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--'] + c, cwd='D:/work/warfare3').returncode
+        t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', '900', '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
         print('== %s: exit %d after %.0f s' % (n, r, time.time() - t0), flush=True)
         if r: return r
     print('%d parts' % len(parts)); return 0
