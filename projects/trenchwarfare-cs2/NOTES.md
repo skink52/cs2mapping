@@ -4,6 +4,10 @@ Read this first when resuming. Newest state at the top.
 
 > **Committed untested, 14 Dec 2026** (skink52: commit now, test the next time this project is worked on). Check in game before building on it: `TESTER_NOTE_HUD.md` (the HUD failsafe note for testers) next to the 13 Dec HUD failsafe: read it against what the game shows.
 
+> **Warfare overhaul, phase 1 done, 22 Dec 2026: read [docs/OVERHAUL_WARFARE.md](docs/OVERHAUL_WARFARE.md) first.** Fog, trench extension, Battlefield 1 soldiers, look and shop:
+> causes, measured plan, build order, open questions. Nothing is in the map or the script yet. The staged patches to build from are in `out/ov_warfare/integrate/` (not in git).
+> The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
+
 ## Resume here: attached roots, buttress roots, small props rebuilt (16 Dec 2026, step 27)
 
 skink52: "some of the models are still a bit lacklustre, and further visual improvement of the map would be good. The tree root ball

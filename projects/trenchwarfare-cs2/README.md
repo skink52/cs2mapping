@@ -120,6 +120,7 @@ Do not rerun it on the user's map. Layout constants live in `tools/layout.py`.
 | [docs/REVIEW_WORLD_1.md](docs/REVIEW_WORLD_1.md), [docs/REVIEW_SCRIPT_1.md](docs/REVIEW_SCRIPT_1.md) | review pass 1: world findings and patches, script bugs and bots (pass 2: `docs/REVIEW_*_2.md`) |
 | [docs/TESTING.md](docs/TESTING.md) | the in-game checklist: everything only CS2 can confirm |
 | [docs/WORKSHOP.md](docs/WORKSHOP.md) | Workshop page text, tags, credits, pre-upload checklist |
+| [docs/OVERHAUL_WARFARE.md](docs/OVERHAUL_WARFARE.md) | the 22 Dec 2026 overhaul plan: fog, trench extension, soldiers, look, shop (planned, not built) |
 | [docs/weapons_handover.md](docs/weapons_handover.md), [docs/tripo_prompts.md](docs/tripo_prompts.md), [docs/research/](docs/research/) | weapon builder notes, soldier model prompts, remaster research |
 
 ## Licence
