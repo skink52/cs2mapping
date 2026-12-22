@@ -46,4 +46,12 @@ class T(unittest.TestCase):
         m = json.loads(json.dumps(MINI)); m['flags'][0]['spawns'][0]['at'] = [600, 500]; m['tank_parks'][0]['at'] = [-1990, 0]; f = os.path.join(c.out, 'bad.json'); json.dump(m, open(f, 'w')); X, _, _ = E.export(f); c.assertTrue(any('stands in a house' in b for b in X.bad)); c.assertTrue(any('park w1' in b for b in X.bad))
 
 
+class Notes(unittest.TestCase):
+    def test_tree_in_a_deck_and_pole_in_a_wagon(c):
+        a = [q for q in MINI['flags'] if q['id'] == 'A'][0]['at']; d = json.loads(json.dumps(MINI)); d['railcars'] = [dict(id='loco', at=[a[0] + 100, a[1]], size=[270, 90], h=130, yaw=0)]
+        d['bridges'] = [dict(id='br', line=[[-200, -500], [200, -500]], w=440, z=[40, 40], tank=True)]; d['trees'] = [dict(id='willow', at=[0, -500], r=100, h=300), dict(id='oak', at=[-600, 900], r=100, h=300)]
+        f = os.path.join(tempfile.mkdtemp(), 'mini.json'); json.dump(d, open(f, 'w')); X, L, G = E.export(f)
+        s = ' | '.join(X.notes); c.assertIn('tree willow stands in a bridge deck', s); c.assertNotIn('oak', s); c.assertIn('the pole of flag a stands in a', s)
+
+
 if __name__ == '__main__': unittest.main()

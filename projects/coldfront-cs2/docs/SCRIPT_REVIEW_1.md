@@ -84,13 +84,27 @@ Enemies in a base: in no round did one of the test's men go in, so camping is co
 - How well people aim an AA gun: half of the rounds hit in these rounds.
 - The older results in the first report came from the synthetic map with men who walked through a 64 u grid. They are not comparable line by line.
 
-**Not explained**: in two early 64-player rounds a man stood 6 u inside a tree trunk at -1350, 1486. It has not come back in the 58 rounds after that; the stand-in now names who put him there.
-
 ### What the layout must answer (not changed here, another agent owns it)
 
 1. **Flag D**: the locomotive `D_shunter` (270 x 90 at 2010, -1520) covers the pole at 1896, -1572 by about 10 u. The same in the v3 draft of 23 Dec.
-2. **East wins at 64 players**: 10 of 11 rounds, by 130 tickets of 784. When the two sides change grounds (`swap=1`), West wins 3 of 5 by 45. So it is mostly the ground: flag E falls 1.0 to 1.4 times a round, flag A 3 to 5 times, whoever starts there.
-3. Deploy places at B and D are nearer to the pole for East: B 1,550 against 1,830 u, D 1,570 against 2,780 u to walk. Giving both sides East's places did **not** remove the advantage (4 of 4 for East), so the reason is more likely flag E's hall.
-4. The v3 draft (bridges, river parts, ruins) goes through the exporter without a fault of section 12.2. The balance must be measured again on the file that is adopted.
+2. **Willow `B_willow2`** at -1330, 1500 grows through the deck of the salt bridge, 23 u from its edge. The tanks' grid calls the deck free, so a tank pushed men into the trunk in 3 rounds. Gone in the v3 draft.
+   The exporter now notes both kinds (a tree in a deck, a flag pole in a solid).
+3. **East wins at 64 players**: 10 of 11 rounds, by 130 tickets of 784. When the two sides change grounds (`swap=1`), West wins 3 of 5 by 45. So it is mostly the ground: flag E falls 1.0 to 1.4 times a round, flag A 3 to 5 times, whoever starts there.
+4. Deploy places at B and D are nearer to the pole for East: B 1,550 against 1,830 u, D 1,570 against 2,780 u to walk. Giving both sides East's places did **not** remove the advantage (4 of 4 for East), so the reason is more likely flag E's hall.
+5. The v3 draft (bridges, river parts, ruins) goes through the exporter without a fault of section 12.2. The balance must be measured again on the file that is adopted.
 
 The rules changed for this are in DECISIONS, "Rules changed by the script fixer". From the work order of DESIGN_REVIEW everything is in the script except the event `gunkill`: contract 1.1 with the server plugin does not know it.
+
+## Checks after the last change
+
+| Check | Result |
+|---|---|
+| `api.py --strict --check`, `tscheck.sh` (synthetic and real build) | 0 problems, OK |
+| `test_review1` / tank / tank maths / gunship / weapons / HUD / `mock all` / exporter | 123 / 126 / 52 / 246 / 225 / 33 / 465 / 12 green |
+| script ms a tick, 64 humans, `--jitless`, busy PC: base / all in | median 0.58 to 0.93 / 1.71 (gates 1.4 / 2.3) |
+| engine calls, average / worst: base; all in | 210 / 418; 286 / 436 (gates 400 / 800) |
+| round change, worst tick: base / all in | 710 / 760 calls |
+| script reload in the middle of a round, worst tick | 312 calls (was 1,083) |
+
+Tests that were changed because a rule changed: ticket and HP numbers in `test_review1` 03, `test_tank` rules, `mock` fallback, `test_gunship`; the crew without a gunner may now kill nobody (it must only hit);
+the g1 model is a cross-check with wide limits (10 to 56 % by size), the HP come from whole rounds. The HUD test counted men who had just deployed as "warned too late": now it counts those who stood in the field.

@@ -44,13 +44,14 @@ One log line a sortie: how it ended, time with a gunner, kills, HP lost by sourc
 
 ## Tests
 
-`node test/test_gunship.mjs` (10 s, 243 checks) and `node --jitless test/test_gunship.mjs time`. `real` uses the other parts' files instead of stand-ins.
+`node test/test_gunship.mjs` (15 s, 246 checks) and `node --jitless test/test_gunship.mjs time`. `real` uses the other parts' files instead of stand-ins.
 
-| Balance simulation (400 sorties a line, g1's guesses about people) | Shot down |
+How often it is shot down comes from whole rounds on the real layout (`sim_balance.mjs`): 8 of 17 / 6 of 15 / 15 of 32 / 10 of 26 with 10 / 16 / 32 / 64 players, 11 of 23 with 32 + 32 bots; all together 44 %.
+
+| Cross-check, g1's guesses about people (400 sorties a line) | Shot down |
 |---|---|
-| 8 / 16 / 24 / 32 a side, each gun in reach of the enemy half the time | 38 / 46 / 43 / 41 % |
-| the same, both guns always in reach (they are neutral) | 58 / 70 / 77 / 78 % |
-| the last line with PER_ENEMY 46 | 47 / 45 / 32 / 22 % |
-| 32 a side: no missiles / no anti-air guns / no flares used | 17 / 0 / 66 % |
+| 8 / 16 / 24 / 32 a side, each gun usable three quarters of the time | 40 / 16 / 28 / 45 % |
+| 32 a side: each gun half the time / both always | 31 / 58 % |
+| 32 a side: no missiles / no anti-air guns / no flares used | 6 / 3 / 51 % |
 
 Script time, jitless, 64 humans: 0.09 ms a tick with a gunner, 0.07 with the crew alone; about 17 calls a tick more on average.

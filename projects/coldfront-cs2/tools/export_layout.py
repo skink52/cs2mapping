@@ -268,6 +268,10 @@ class Export:
             if f['id'] not in L['aid']: bad.append('no free place for the medkit of %s' % f['id'])
         for k, b in L['bases'].items():
             if len(b['spawns']) < 32 or len(b['lobby']) < 32: bad.append('base %s: %d spawns, %d lobby places, 32 of each wanted' % (k, len(b['spawns']), len(b['lobby'])))
+        for it in self.R.items:                       # the tanks' grid does not know a trunk that comes up through a deck: men are pushed into it
+            if it['kind'] == 'tree' and self.clear(*it['at']) > 14: self.notes.append('tree %s stands in a bridge deck' % (it['o'].get('id') or [round(q) for q in it['at']]))
+        for f in L['flags']:
+            if self.stands(*f['pos'][:3], -10): self.notes.append('the pole of flag %s stands in a %s' % (f['id'], self.stands(*f['pos'][:3], -10)))
         for t in ('racks', 'aa'):
             for r in L[t]:
                 if self.stands(*r['at'][:3], -10): self.notes.append('%s stands in or on a %s' % (r['id'], self.stands(*r['at'][:3], -10)))

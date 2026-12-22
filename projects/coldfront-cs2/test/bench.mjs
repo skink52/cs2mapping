@@ -13,7 +13,8 @@ if (!process.execArgv.includes("--jitless") && !argv.includes("jit")) { const r 
 const { makeSim, ledger, pct, KEY } = await import("./engine.mjs");
 const { makeCrews } = await import("./crews.mjs");
 const ALL = argv.includes("all"), secs = opt("secs", 60), N = opt("humans", 64), air = !ALL && !argv.includes("nofake"), cr = makeCrews({ off: !ALL }), GATE = ALL ? 2.3 : 1.4;
-const G = `/** @type {any} */
+const G = `const GS_GUNS = ["g25", "g40", "g105"];
+/** @type {any} */
 let gsNow = { team: 2, hp: 1e9 };
 function gsPose(t) { const O = LAYOUT.orbit, a = t * 2 * Math.PI / O.lap, ang = { pitch: 0, yaw: wrap180(a * R2D + 90), roll: 0 }; return { pos: v3(Math.cos(a) * O.r, Math.sin(a) * O.r, O.h), vel: v3(0, 0, 0), ang, B: angleBasis(ang) }; }
 function gsSortie(p) { return "NO"; }

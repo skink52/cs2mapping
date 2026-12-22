@@ -38,21 +38,21 @@ For the real map: `node tools/build_script.mjs --layout out/real/layout.json --o
 | Check | Result |
 |---|---|
 | `api.py --strict --check`, `tscheck.sh` | 0 problems, OK |
-| `mock all` (churn on 3 seeds, 4 whole rounds, 5 switches) | 463 checks green |
-| tank / tank maths / gunship / weapons / HUD tests | 126 / 51 / 243 / 224 / 33 green |
+| `mock all` (churn on 3 seeds, 4 whole rounds, 5 switches) | 465 checks green |
+| review 1 / tank / tank maths / gunship / weapons / HUD / exporter tests | 123 / 126 / 52 / 246 / 225 / 33 / 12 green |
 
-64 humans, `node --jitless`, on a shared PC:
+64 humans, `node --jitless`, on a busy shared PC:
 
 | | Base | All in | Gate base / all in |
 |---|---|---|---|
-| script ms, median | 0.57 | 0.78 to 1.02 | 1.4 / 2.3 |
-| engine calls, average / worst | 198 / 275 | 261 / 375 | 400 / 800 |
-| traces, average / worst | 0 / 2 | 3 / 15 | 40 (36 worst in a whole round) |
-| HUD writes, average / worst | 8.8 / 64 | 11 / 64 | 64 |
-| round change, worst tick | 675 calls | 743 calls | 800 |
+| script ms, median | 0.58 to 0.93 | 1.71 | 1.4 / 2.3 |
+| engine calls, average / worst | 210 / 418 | 286 / 436 | 400 / 800 |
+| traces, average / worst | 0 / 9 | 3 / 17 | 40 |
+| HUD writes, average / worst | 10 / 64 | 11 / 64 | 64 |
+| round change, worst tick | 710 calls | 760 calls | 800 |
+| script reload in a full round, worst tick | | 312 calls | 800 |
 
-All in: 2.6 crewed tanks on average, the gunship up all the time. Largest shares: tank 0.57 ms (half of it the stand-in's traces), HUD 0.25, men on foot 0.10.
-A script reload in the middle of a full round costs up to 1,083 calls once; it does not happen on a live server. The stand-in's calls are cheaper than CS2's.
+All in: 3.5 crewed tanks on average, the gunship up all the time. Largest share: tank 1.47 ms (with the stand-in's traces), HUD 0.43. The stand-in's calls are cheaper than CS2's.
 
 Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance". Rules changed for it: DECISIONS, "Rules changed by the script fixer".
 

@@ -36,7 +36,7 @@ A seat gets it at once (the seat puts it away with the rest). Death, team change
 
 | | Result |
 |---|---|
-| `test_weapons.mjs` | 224 checks green (+ 4 in `time`) |
+| `test_weapons.mjs` | 225 checks green (+ 4 in `time`) |
 | Hit table | 192 level shots from every side, 4 hull angles, both tubes: right plate, right damage. To kill: 5 front, 3 side, 2 rear |
 | Missiles | 72 of 72 hit without flares, 0 hit after a release; same against the real `40_gunship.js` |
 | Fuzz | 3 x 350 random actions: never two guns, never none, no tube out of nothing |
