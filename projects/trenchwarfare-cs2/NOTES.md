@@ -7,6 +7,7 @@ Read this first when resuming. Newest state at the top.
 > **Warfare overhaul, phase 1 done, 22 Dec 2026: read [docs/OVERHAUL_WARFARE.md](docs/OVERHAUL_WARFARE.md) first.** Fog, trench extension, Battlefield 1 soldiers, look and shop:
 > causes, measured plan, build order, open questions. Nothing is in the map or the script yet. The staged patches to build from are in `out/ov_warfare/integrate/` (not in git).
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
+> **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
 ## Resume here: attached roots, buttress roots, small props rebuilt (16 Dec 2026, step 27)
 
