@@ -1,6 +1,6 @@
 # Player model gallery by pack, page 1 of 9
 
-[index](../PACKGALLERY.md) · [next page](PACKGALLERY2.md): Ace Attorney (3) to Death Stranding (1). Click a picture to play the model running; "poses and arms" shows it in CS2's own poses (rifle idle, crouch walk, in air, look up, look down; then close-ups of the head and shoulders) and its first-person arms (rifle, pistol, knife; weapon not drawn; "CS2 arms": the model keeps those of the game); click a name for its Workshop page (the Workshop author is under it).
+[index](../PACKGALLERY.md) · [next page](PACKGALLERY2.md): Ace Attorney (3) to Dead Rising (1). Click a picture to play the model running; "poses and arms" shows it in CS2's own poses (rifle idle, crouch walk, in air, look up, look down; then close-ups of the head and shoulders) and its first-person arms (rifle, pistol, knife; weapon not drawn; "CS2 arms": the model keeps those of the game); click a name for its Workshop page (the Workshop author is under it).
 
 **On this page:**
 
@@ -28,7 +28,7 @@
 - <a href="#f-barney-friends">Barney &amp; Friends (2)</a>
 - <a href="#f-barnyard">Barnyard (1)</a>
 - <a href="#f-battle-carnival">Battle Carnival (1)</a>
-- <a href="#f-battlefield">Battlefield (7)</a>
+- <a href="#f-battlefield">Battlefield (42)</a>
 - <a href="#f-beastars">Beastars (1)</a>
 - <a href="#f-beatless">Beatless (1)</a>
 - <a href="#f-beavis-and-butt-head">Beavis and Butt-Head (4)</a>
@@ -72,9 +72,6 @@
 - <a href="#f-dead-by-daylight">Dead by Daylight (50)</a>
 - <a href="#f-dead-or-alive">Dead or Alive (2)</a>
 - <a href="#f-dead-rising">Dead Rising (1)</a>
-- <a href="#f-dead-space">Dead Space (16)</a>
-- <a href="#f-death-note">Death Note (2)</a>
-- <a href="#f-death-stranding">Death Stranding (1)</a>
 
 <h2 id="f-ace-attorney">Ace Attorney (3)</h2>
 
@@ -420,21 +417,78 @@
 
 [top of page](#player-model-gallery-by-pack-page-1-of-9)
 
-<h2 id="f-battlefield">Battlefield (7)</h2>
+<h2 id="f-battlefield">Battlefield (42)</h2>
 
 <table>
 <tr>
 <td align="center" valign="bottom"><a href="../img/bf4_us_assault.gif" title="play: the model running"><img src="../img/bf4_us_assault.jpg" height="130" alt="bf4_us_assault"></a><br><sub><a href="../img/poses/bf4_us_assault.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3552973123"><b>BF4 US Assault</b></a><br><sub>by MUNCH<br><code>bf4_us_assault</code><br>fit warning</sub></td>
 <td align="center" valign="bottom"><a href="../img/bf4_us_support.gif" title="play: the model running"><img src="../img/bf4_us_support.jpg" height="130" alt="bf4_us_support"></a><br><sub><a href="../img/poses/bf4_us_support.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3552973123"><b>BF4 US Support</b></a><br><sub>by MUNCH<br><code>bf4_us_support</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/bf4_us_assaultpm.gif" title="play: the model running"><img src="../img/bf4_us_assaultpm.jpg" height="130" alt="bf4_us_assaultpm"></a><br><sub><a href="../img/poses/bf4_us_assaultpm.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1408804905"><b>bf4_us_assaultpm</b></a><br><sub>by Styrofoam.Mendoza<br><code>bf4_us_assaultpm</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1cp_aus_assault.gif" title="play: the model running"><img src="../img/bf1cp_aus_assault.jpg" height="130" alt="bf1cp_aus_assault"></a><br><sub><a href="../img/poses/bf1cp_aus_assault.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: Austro-Hungarian Assault</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_aus_assault</code><br>fit warning</sub></td>
 </tr>
 <tr>
+<td align="center" valign="bottom"><a href="../img/bf1cp_aus_medic.gif" title="play: the model running"><img src="../img/bf1cp_aus_medic.jpg" height="130" alt="bf1cp_aus_medic"></a><br><sub><a href="../img/poses/bf1cp_aus_medic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: Austro-Hungarian Medic</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_aus_medic</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1cp_aus_scout.gif" title="play: the model running"><img src="../img/bf1cp_aus_scout.jpg" height="130" alt="bf1cp_aus_scout"></a><br><sub><a href="../img/poses/bf1cp_aus_scout.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: Austro-Hungarian Scout</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_aus_scout</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1cp_aus_support.gif" title="play: the model running"><img src="../img/bf1cp_aus_support.jpg" height="130" alt="bf1cp_aus_support"></a><br><sub><a href="../img/poses/bf1cp_aus_support.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: Austro-Hungarian Support</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_aus_support</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1cp_ger_assault.gif" title="play: the model running"><img src="../img/bf1cp_ger_assault.jpg" height="130" alt="bf1cp_ger_assault"></a><br><sub><a href="../img/poses/bf1cp_ger_assault.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: German Assault</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_ger_assault</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1cp_ger_medic.gif" title="play: the model running"><img src="../img/bf1cp_ger_medic.jpg" height="130" alt="bf1cp_ger_medic"></a><br><sub><a href="../img/poses/bf1cp_ger_medic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: German Medic</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_ger_medic</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1cp_ger_scout.gif" title="play: the model running"><img src="../img/bf1cp_ger_scout.jpg" height="130" alt="bf1cp_ger_scout"></a><br><sub><a href="../img/poses/bf1cp_ger_scout.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: German Scout</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_ger_scout</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1cp_ger_support.gif" title="play: the model running"><img src="../img/bf1cp_ger_support.jpg" height="130" alt="bf1cp_ger_support"></a><br><sub><a href="../img/poses/bf1cp_ger_support.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3449723119"><b>Battlefield 1: German Support</b></a><br><sub>by RKiRra and Scientist Walter<br><code>bf1cp_ger_support</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_assault.gif" title="play: the model running"><img src="../img/bf1_uk_assault.jpg" height="130" alt="bf1_uk_assault"></a><br><sub><a href="../img/poses/bf1_uk_assault.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Assault</b></a><br><sub>by Fordring<br><code>bf1_uk_assault</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_assault_2.gif" title="play: the model running"><img src="../img/bf1_uk_assault_2.jpg" height="130" alt="bf1_uk_assault_2"></a><br><sub><a href="../img/poses/bf1_uk_assault_2.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Assault 2</b></a><br><sub>by Fordring<br><code>bf1_uk_assault_2</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_gasmask.gif" title="play: the model running"><img src="../img/bf1_uk_gasmask.jpg" height="130" alt="bf1_uk_gasmask"></a><br><sub><a href="../img/poses/bf1_uk_gasmask.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British gas mask</b></a><br><sub>by Fordring<br><code>bf1_uk_gasmask</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_medic.gif" title="play: the model running"><img src="../img/bf1_uk_medic.jpg" height="130" alt="bf1_uk_medic"></a><br><sub><a href="../img/poses/bf1_uk_medic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Medic</b></a><br><sub>by Fordring<br><code>bf1_uk_medic</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_pilot.gif" title="play: the model running"><img src="../img/bf1_uk_pilot.jpg" height="130" alt="bf1_uk_pilot"></a><br><sub><a href="../img/poses/bf1_uk_pilot.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Pilot</b></a><br><sub>by Fordring<br><code>bf1_uk_pilot</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_scout.gif" title="play: the model running"><img src="../img/bf1_uk_scout.jpg" height="130" alt="bf1_uk_scout"></a><br><sub><a href="../img/poses/bf1_uk_scout.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Scout</b></a><br><sub>by Fordring<br><code>bf1_uk_scout</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_scout_2.gif" title="play: the model running"><img src="../img/bf1_uk_scout_2.jpg" height="130" alt="bf1_uk_scout_2"></a><br><sub><a href="../img/poses/bf1_uk_scout_2.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Scout 2</b></a><br><sub>by Fordring<br><code>bf1_uk_scout_2</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_uk_support.gif" title="play: the model running"><img src="../img/bf1_uk_support.jpg" height="130" alt="bf1_uk_support"></a><br><sub><a href="../img/poses/bf1_uk_support.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: British Support</b></a><br><sub>by Fordring<br><code>bf1_uk_support</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_assault.gif" title="play: the model running"><img src="../img/bf1_ger_assault.jpg" height="130" alt="bf1_ger_assault"></a><br><sub><a href="../img/poses/bf1_ger_assault.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Assault</b></a><br><sub>by Fordring<br><code>bf1_ger_assault</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_gasmask.gif" title="play: the model running"><img src="../img/bf1_ger_gasmask.jpg" height="130" alt="bf1_ger_gasmask"></a><br><sub><a href="../img/poses/bf1_ger_gasmask.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German gas mask</b></a><br><sub>by Fordring<br><code>bf1_ger_gasmask</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_medic.gif" title="play: the model running"><img src="../img/bf1_ger_medic.jpg" height="130" alt="bf1_ger_medic"></a><br><sub><a href="../img/poses/bf1_ger_medic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Medic</b></a><br><sub>by Fordring<br><code>bf1_ger_medic</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_scout.gif" title="play: the model running"><img src="../img/bf1_ger_scout.jpg" height="130" alt="bf1_ger_scout"></a><br><sub><a href="../img/poses/bf1_ger_scout.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Scout</b></a><br><sub>by Fordring<br><code>bf1_ger_scout</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_scout_2.gif" title="play: the model running"><img src="../img/bf1_ger_scout_2.jpg" height="130" alt="bf1_ger_scout_2"></a><br><sub><a href="../img/poses/bf1_ger_scout_2.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Scout 2</b></a><br><sub>by Fordring<br><code>bf1_ger_scout_2</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_scout_3.gif" title="play: the model running"><img src="../img/bf1_ger_scout_3.jpg" height="130" alt="bf1_ger_scout_3"></a><br><sub><a href="../img/poses/bf1_ger_scout_3.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Scout 3</b></a><br><sub>by Fordring<br><code>bf1_ger_scout_3</code></sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1_ger_support.gif" title="play: the model running"><img src="../img/bf1_ger_support.jpg" height="130" alt="bf1_ger_support"></a><br><sub><a href="../img/poses/bf1_ger_support.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1966634203"><b>Battlefield 1: German Support</b></a><br><sub>by Fordring<br><code>bf1_ger_support</code></sub></td>
+<td align="center" valign="bottom"><a href="../img/bf4_us_assaultpm.gif" title="play: the model running"><img src="../img/bf4_us_assaultpm.jpg" height="130" alt="bf4_us_assaultpm"></a><br><sub><a href="../img/poses/bf4_us_assaultpm.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1408804905"><b>bf4_us_assaultpm</b></a><br><sub>by Styrofoam.Mendoza<br><code>bf4_us_assaultpm</code><br>fit warning</sub></td>
 <td align="center" valign="bottom"><a href="../img/bfh_enforcer.gif" title="play: the model running"><img src="../img/bfh_enforcer.jpg" height="130" alt="bfh_enforcer"></a><br><sub><a href="../img/poses/bfh_enforcer.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=464609424"><b>BF Hardline SWAT Playermodels/Ragdolls [Reupload]: SWAT Enforcer</b></a><br><sub>by obantr<br><code>bfh_enforcer</code><br>fit warning</sub></td>
+</tr>
+<tr>
 <td align="center" valign="bottom"><a href="../img/bfh_mechanic.gif" title="play: the model running"><img src="../img/bfh_mechanic.jpg" height="130" alt="bfh_mechanic"></a><br><sub><a href="../img/poses/bfh_mechanic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=464609424"><b>BF Hardline SWAT Playermodels/Ragdolls [Reupload]: SWAT Mechanic</b></a><br><sub>by obantr<br><code>bfh_mechanic</code><br>fit warning</sub></td>
 <td align="center" valign="bottom"><a href="../img/bfh_operator.gif" title="play: the model running"><img src="../img/bfh_operator.jpg" height="130" alt="bfh_operator"></a><br><sub><a href="../img/poses/bfh_operator.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=464609424"><b>BF Hardline SWAT Playermodels/Ragdolls [Reupload]: SWAT Operator</b></a><br><sub>by obantr<br><code>bfh_operator</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bfh_pro.gif" title="play: the model running"><img src="../img/bfh_pro.jpg" height="130" alt="bfh_pro"></a><br><sub><a href="../img/poses/bfh_pro.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=464609424"><b>BF Hardline SWAT Playermodels/Ragdolls [Reupload]: SWAT Professional</b></a><br><sub>by obantr<br><code>bfh_pro</code><br>fit warning</sub></td>
 </tr>
 <tr>
-<td align="center" valign="bottom"><a href="../img/bfh_pro.gif" title="play: the model running"><img src="../img/bfh_pro.jpg" height="130" alt="bfh_pro"></a><br><sub><a href="../img/poses/bfh_pro.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=464609424"><b>BF Hardline SWAT Playermodels/Ragdolls [Reupload]: SWAT Professional</b></a><br><sub>by obantr<br><code>bfh_pro</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_greatcoat.gif" title="play: the model running"><img src="../img/bf1gw_greatcoat.jpg" height="130" alt="bf1gw_greatcoat"></a><br><sub><a href="../img/poses/bf1gw_greatcoat.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German greatcoat, 1915</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_greatcoat</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_1.gif" title="play: the model running"><img src="../img/bf1gw_inf_1.jpg" height="130" alt="bf1gw_inf_1"></a><br><sub><a href="../img/poses/bf1gw_inf_1.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 1</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_1</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_2.gif" title="play: the model running"><img src="../img/bf1gw_inf_2.jpg" height="130" alt="bf1gw_inf_2"></a><br><sub><a href="../img/poses/bf1gw_inf_2.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 2</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_2</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_3.gif" title="play: the model running"><img src="../img/bf1gw_inf_3.jpg" height="130" alt="bf1gw_inf_3"></a><br><sub><a href="../img/poses/bf1gw_inf_3.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 3</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_3</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_4.gif" title="play: the model running"><img src="../img/bf1gw_inf_4.jpg" height="130" alt="bf1gw_inf_4"></a><br><sub><a href="../img/poses/bf1gw_inf_4.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 4</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_4</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_5.gif" title="play: the model running"><img src="../img/bf1gw_inf_5.jpg" height="130" alt="bf1gw_inf_5"></a><br><sub><a href="../img/poses/bf1gw_inf_5.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 5</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_5</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1gw_inf_6.gif" title="play: the model running"><img src="../img/bf1gw_inf_6.jpg" height="130" alt="bf1gw_inf_6"></a><br><sub><a href="../img/poses/bf1gw_inf_6.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German infantryman 6</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_inf_6</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_officer.gif" title="play: the model running"><img src="../img/bf1gw_officer.jpg" height="130" alt="bf1gw_officer"></a><br><sub><a href="../img/poses/bf1gw_officer.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German officer, greatcoat</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_officer</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_pioneer.gif" title="play: the model running"><img src="../img/bf1gw_pioneer.jpg" height="130" alt="bf1gw_pioneer"></a><br><sub><a href="../img/poses/bf1gw_pioneer.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German pioneer</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_pioneer</code><br>fit warning</sub></td>
+</tr>
+<tr>
+<td align="center" valign="bottom"><a href="../img/bf1gw_stoss.gif" title="play: the model running"><img src="../img/bf1gw_stoss.jpg" height="130" alt="bf1gw_stoss"></a><br><sub><a href="../img/poses/bf1gw_stoss.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German stormtrooper</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_stoss</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_stoss_mask.gif" title="play: the model running"><img src="../img/bf1gw_stoss_mask.jpg" height="130" alt="bf1gw_stoss_mask"></a><br><sub><a href="../img/poses/bf1gw_stoss_mask.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German stormtrooper, gas mask</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_stoss_mask</code><br>fit warning</sub></td>
+<td align="center" valign="bottom"><a href="../img/bf1gw_nco.gif" title="play: the model running"><img src="../img/bf1gw_nco.jpg" height="130" alt="bf1gw_nco"></a><br><sub><a href="../img/poses/bf1gw_nco.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3716661506"><b>Battlefield 1: German Unteroffizier</b></a><br><sub>by Bob (assembled by ComradIvan18)<br><code>bf1gw_nco</code><br>fit warning</sub></td>
 </tr>
 </table>
 
@@ -1823,62 +1877,6 @@
 <table>
 <tr>
 <td align="center" valign="bottom"><a href="../img/frank_west_mike_haggar_c.gif" title="play: the model running"><img src="../img/frank_west_mike_haggar_c.jpg" height="130" alt="frank_west_mike_haggar_c"></a><br><sub><a href="../img/poses/frank_west_mike_haggar_c.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171613"><b>Frank West - Mike Haggar Costume</b></a><br><sub>by Caleon1<br><code>frank_west_mike_haggar_c</code></sub></td>
-</tr>
-</table>
-
-[top of page](#player-model-gallery-by-pack-page-1-of-9)
-
-<h2 id="f-dead-space">Dead Space (16)</h2>
-
-<table>
-<tr>
-<td align="center" valign="bottom"><a href="../img/earthgov_securityplayer.gif" title="play: the model running"><img src="../img/earthgov_securityplayer.jpg" height="130" alt="earthgov_securityplayer"></a><br><sub><a href="../img/poses/earthgov_securityplayer.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=193373182"><b>Dead Space 2 Titan security NPC/PLAYERMODEL</b></a><br><sub>by Professor Heavy<br><code>earthgov_securityplayer</code></sub></td>
-<td align="center" valign="bottom"><a href="../img/ds2_arctic.gif" title="play: the model running"><img src="../img/ds2_arctic.jpg" height="130" alt="ds2_arctic"></a><br><sub><a href="../img/poses/ds2_arctic.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Arctic</b></a><br><sub>by Legion<br><code>ds2_arctic</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/ds2_earthgov.gif" title="play: the model running"><img src="../img/ds2_earthgov.jpg" height="130" alt="ds2_earthgov"></a><br><sub><a href="../img/poses/ds2_earthgov.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 EarthGov</b></a><br><sub>by Legion<br><code>ds2_earthgov</code><br>fit warning</sub></td>
-</tr>
-<tr>
-<td align="center" valign="bottom"><a href="../img/security_suit_elite.gif" title="play: the model running"><img src="../img/security_suit_elite.jpg" height="130" alt="security_suit_elite"></a><br><sub><a href="../img/poses/security_suit_elite.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Elite</b></a><br><sub>by Legion<br><code>security_suit_elite</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/security_suit_patrol.gif" title="play: the model running"><img src="../img/security_suit_patrol.jpg" height="130" alt="security_suit_patrol"></a><br><sub><a href="../img/poses/security_suit_patrol.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Patrol</b></a><br><sub>by Legion<br><code>security_suit_patrol</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/security_suit_riot.gif" title="play: the model running"><img src="../img/security_suit_riot.jpg" height="130" alt="security_suit_riot"></a><br><sub><a href="../img/poses/security_suit_riot.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Riot</b></a><br><sub>by Legion<br><code>security_suit_riot</code><br>fit warning</sub></td>
-</tr>
-<tr>
-<td align="center" valign="bottom"><a href="../img/security_suit_soldier.gif" title="play: the model running"><img src="../img/security_suit_soldier.jpg" height="130" alt="security_suit_soldier"></a><br><sub><a href="../img/poses/security_suit_soldier.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Soldier</b></a><br><sub>by Legion<br><code>security_suit_soldier</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/security_suit_triage.gif" title="play: the model running"><img src="../img/security_suit_triage.jpg" height="130" alt="security_suit_triage"></a><br><sub><a href="../img/poses/security_suit_triage.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Triage</b></a><br><sub>by Legion<br><code>security_suit_triage</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/security_suit_zealot.gif" title="play: the model running"><img src="../img/security_suit_zealot.jpg" height="130" alt="security_suit_zealot"></a><br><sub><a href="../img/poses/security_suit_zealot.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Securities PM/Ragdolls: DS2 Zealot</b></a><br><sub>by Legion<br><code>security_suit_zealot</code><br>fit warning</sub></td>
-</tr>
-<tr>
-<td align="center" valign="bottom"><a href="../img/ds2_security.gif" title="play: the model running"><img src="../img/ds2_security.jpg" height="130" alt="ds2_security"></a><br><sub><a href="../img/poses/ds2_security.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1000987652"><b>DS2 Security</b></a><br><sub>by Legion<br><code>ds2_security</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/isaac_arctic.gif" title="play: the model running"><img src="../img/isaac_arctic.jpg" height="130" alt="isaac_arctic"></a><br><sub><a href="../img/poses/isaac_arctic.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_arctic</b></a><br><sub>by Darnias<br><code>isaac_arctic</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/isaac_egov.gif" title="play: the model running"><img src="../img/isaac_egov.jpg" height="130" alt="isaac_egov"></a><br><sub><a href="../img/poses/isaac_egov.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_egov</b></a><br><sub>by Darnias<br><code>isaac_egov</code><br>fit warning</sub></td>
-</tr>
-<tr>
-<td align="center" valign="bottom"><a href="../img/isaac_riot.gif" title="play: the model running"><img src="../img/isaac_riot.jpg" height="130" alt="isaac_riot"></a><br><sub><a href="../img/poses/isaac_riot.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_riot</b></a><br><sub>by Darnias<br><code>isaac_riot</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/isaac_soldier.gif" title="play: the model running"><img src="../img/isaac_soldier.jpg" height="130" alt="isaac_soldier"></a><br><sub><a href="../img/poses/isaac_soldier.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_soldier</b></a><br><sub>by Darnias<br><code>isaac_soldier</code><br>fit warning</sub></td>
-<td align="center" valign="bottom"><a href="../img/isaac_triage.gif" title="play: the model running"><img src="../img/isaac_triage.jpg" height="130" alt="isaac_triage"></a><br><sub><a href="../img/poses/isaac_triage.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_triage</b></a><br><sub>by Darnias<br><code>isaac_triage</code><br>fit warning</sub></td>
-</tr>
-<tr>
-<td align="center" valign="bottom"><a href="../img/isaac_zealot.gif" title="play: the model running"><img src="../img/isaac_zealot.jpg" height="130" alt="isaac_zealot"></a><br><sub><a href="../img/poses/isaac_zealot.jpg">poses and arms</a></sub><br><a href="https://gamebanana.com/mods/171661"><b>Isaac Clarke Security Suit: isaac_zealot</b></a><br><sub>by Darnias<br><code>isaac_zealot</code><br>fit warning</sub></td>
-</tr>
-</table>
-
-[top of page](#player-model-gallery-by-pack-page-1-of-9)
-
-<h2 id="f-death-note">Death Note (2)</h2>
-
-<table>
-<tr>
-<td align="center" valign="bottom"><a href="../img/lightyagami.gif" title="play: the model running"><img src="../img/lightyagami.jpg" height="130" alt="lightyagami"></a><br><sub><a href="../img/poses/lightyagami.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1661442093"><b>Jump Force - Light Yagami (Death Note) (PM+NPC)</b></a><br><sub>by Konnie<br><code>lightyagami</code></sub></td>
-<td align="center" valign="bottom"><a href="../img/ryuk.gif" title="play: the model running"><img src="../img/ryuk.jpg" height="130" alt="ryuk"></a><br><sub><a href="../img/poses/ryuk.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=1660557286"><b>Jump Force - Ryuk (Death Note) (PM+NPC)</b></a><br><sub>by Konnie<br><code>ryuk</code></sub></td>
-</tr>
-</table>
-
-[top of page](#player-model-gallery-by-pack-page-1-of-9)
-
-<h2 id="f-death-stranding">Death Stranding (1)</h2>
-
-<table>
-<tr>
-<td align="center" valign="bottom"><a href="../img/sam_bridges.gif" title="play: the model running"><img src="../img/sam_bridges.jpg" height="130" alt="sam_bridges"></a><br><sub><a href="../img/poses/sam_bridges.jpg">poses and arms</a></sub><br><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3818416616"><b>Sam Porter Bridges</b></a><br><sub>by sammy sam<br><code>sam_bridges</code></sub></td>
 </tr>
 </table>
 
