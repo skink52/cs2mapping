@@ -19,7 +19,7 @@ def run(*c):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--gen', required=True); ap.add_argument('--layout', default=ROOT + '/data/layout_blockout.json')
-    ap.add_argument('--stage', default='D:/work/warfare3/stage'); ap.add_argument('--apply', action='store_true'); ap.add_argument('--script-only', action='store_true'); ap.add_argument('--force-vmap', action='store_true'); a = ap.parse_args()
+    ap.add_argument('--stage', default='D:/work/warfare3/stage'); ap.add_argument('--apply', action='store_true'); ap.add_argument('--script-only', action='store_true'); ap.add_argument('--force-vmap', action='store_true'); ap.add_argument('--debug', action='store_true', help='adds lab/debug/99_debug.js: a test build'); a = ap.parse_args()
     st = a.stage.rstrip('/') + '/addon'; js = st + '/maps/scripts/%s.js' % ADDON; lay = a.stage.rstrip('/') + '/layout'
     j = json.load(open(a.gen + '/run.json', encoding='utf8')); h = sha(a.layout, hashlib.sha1)      # ctx.sha
     if not h.startswith(j['layout']): sys.exit('stopped: the map was made from layout %s, not from %s (%s)' % (j['layout'], a.layout, h[:16]))
@@ -27,6 +27,7 @@ def main():
     os.makedirs(st + '/maps/scripts')
     print(run(sys.executable, 'tools/export_layout.py', '--in', a.layout, '--dir', lay).splitlines()[-1]); run(sys.executable, 'tools/cf_hud.py')
     print(run('node', 'tools/build_script.mjs', '--no-stubs', '--layout', lay + '/layout.json', '--grids', lay + '/grids.json', '--out', js))
+    if a.debug: open(js, 'a', encoding='utf8', newline='\n').write('\n' + open(ROOT + '/lab/debug/99_debug.js', encoding='utf8').read()); print('TEST BUILD with 99_debug.js')
     api = run(sys.executable, REPO + '/create/test/api.py', '--strict', '--check', js); print('api check:', api.splitlines()[-1])
     if not a.script_only:
         for n, s in j['sha256'].items():

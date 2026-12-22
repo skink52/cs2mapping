@@ -13,7 +13,7 @@ A = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensi
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--go', action='store_true'); ap.add_argument('--preset', default='nav'); ap.add_argument('--only', default='')
     ap.add_argument('--log', default='D:/work/warfare3/compile'); a = ap.parse_args(); os.makedirs(a.log, exist_ok=True); st = time.strftime('%H%M')
-    parts = [p.replace('\\', '/') for q in ('maps/scripts/*.js', 'soundevents/*.vsndevts', 'panorama/images/**/*.png', 'panorama/styles/**/*.css', 'panorama/layout/**/*.xml', 'lighting/**/*.vpost') for p in sorted(glob.glob(A + '/' + q, recursive=True))]
+    parts = [p.replace('\\', '/') for q in ('maps/scripts/*.js', 'soundevents/*.vsndevts', 'panorama/styles/**/*.css', 'panorama/layout/**/*.xml', 'lighting/**/*.vpost') for p in sorted(glob.glob(A + '/' + q, recursive=True))]
     lst = a.log + '/parts.txt'; open(lst, 'w', encoding='utf8').write('\n'.join(parts) + '\n'); rc = [sys.executable, REPO + '/tools/rcompile.py']
     m = lambda n, p, *x: rc + ['map', '%s/maps/%s.vmap' % (A, n), '--preset', p, '--log', '%s/%s_%s.log' % (a.log, n, st), *x]
     steps = [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 900 if a.preset == 'full' else 300, m(NAME, a.preset, '--navcheck'))]

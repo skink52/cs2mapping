@@ -265,7 +265,7 @@ def make_usr(run):
     os.makedirs(cfg, exist_ok=True)
     d = user_dir()
     text = video_txt(os.path.join(d, 'local', 'cfg', 'cs2_video.txt') if d else None)
-    write(os.path.join(cfg, 'cs2_video.txt'), text)
+    write(os.path.join(cfg, 'cs2_video.txt'), text); write(os.path.join(cfg, 'cs2_video_tools.txt'), text)      # with -tools CS2 reads the second one (its default: vsync on, 4x MSAA)
     mc = os.path.join(d, 'local', 'cfg', 'cs2_machine_convars.vcfg') if d else ''
     if os.path.exists(mc):
         shutil.copy2(mc, cfg)
@@ -712,7 +712,7 @@ class Client(Game):
         if 'jpeg_screenshot' in self.missing:
             return None
         at = self.c.cursor()
-        self.c.send('jpeg_screenshot k4_%s 85' % name)
+        self.c.send('jpeg_screenshot k4_%s 85' % name.lower())
         h = self.c.wait_for(r'Screenshot written to:\s*(.+)', 10, since=at)
         if not h:
             return None

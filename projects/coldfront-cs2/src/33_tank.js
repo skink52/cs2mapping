@@ -497,5 +497,3 @@ mod({
   restore(L) { for (const o of L || []) { const v = tkAll.find((q) => q.id === o.id); if (!v) continue; v.timers.spawnAt = TNOW + (+o.wait || 0); if ((o.st === "ready" || o.st === "live") && vehRespawn(v, true)) { v.data.fresh = null; v.hp = clampN(+o.hp || v.hpMax, 1, v.hpMax); if (grClear(o.x, o.y) > tkSpec.HW) { v.pose.pos = v3(o.x, o.y, tkGround([o.x, o.y, 0])); taApply.reset(v, { x: o.x, y: o.y, z: v.pose.pos.z, yaw: +o.yaw || 0 }); tkPose(v, 1); } } } },
   counts() { return { tanks: tkAll.filter(vehAlive).length, crew: tkAll.reduce((n, v) => n + vehCrew(v), 0) }; },
 });
-// for the cost test on a server of our own (lab/tools/cf_server.py): bots drive. Only ent_fire reaches it, and that needs sv_cheats
-Instance.OnScriptInput("cf_test_tankai", () => { try { CONFIG.TANK.AI.ON = true; if (grOk) tkRoadNet(); log("test: bots drive tanks"); } catch (e) { logErr("cf_test_tankai", e); } });

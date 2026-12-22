@@ -1,28 +1,46 @@
 """play_nav.py: bot navigation: seeds, and NONAV boxes over all ground, roofs and upper floors no bot path needs (called by play.build).
 
 Men walk everywhere; bots walk on the layout's `nav` strips, discs and areas. Every box is a whole entity of its own (form: monsoon mv_entities.nav_markup). The estimate is the one of
-tools/layout_extra.py: walkable cells of 16 u inside the list x 0.15 areas a cell, stop at 53,000 cells = 8,000 areas. A compile must confirm it. AI-generated (Claude) for skink52."""
-import math
+tools/layout_extra.py: walkable cells of 16 u inside the list x 0.23 areas a cell (measured 23 Dec: 8,085 areas on 34,931 cells), stop at 53,000 cells = 12,000 areas (monsoon runs with 22,467). A compile must confirm it. AI-generated (Claude) for skink52."""
+import json, math, os
 import numpy as np
 from scipy import ndimage
 import ctx as X
 import shapes as S
 
-CELL, STOP, PER = 64.0, 53000, 0.15                              # u a cell (32 costs twice the boxes for 2 % fewer cells), walkable 16 u cells at most, areas a cell
+CELL, STOP, PER = 64.0, 53000, 0.23                              # u a cell (32 costs twice the boxes for 2 % fewer cells), walkable 16 u cells at most, areas a cell
+
+
+WIDEN = 0.0                                                      # u added to each side of the strips (tools/nav_flood.py)
 
 
 def seeds(C):
     N = C.d['nav']; return [tuple(f['at']) for f in C.d['flags']] + [tuple(b['at']) for b in C.d['bases'].values()] + [tuple(s['line'][0][:2]) for s in N['strips'][::10]]
 
 
+def opened():
+    """cells tools/nav_flood.py opened round solids that stand in a strip"""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'nav_open.json')
+    if not os.path.exists(p): return []
+    with open(p, encoding='utf8') as f: return json.load(f)['cells']
+
+
 def grid(C, cell=CELL):
     """keep (wanted by the list), play (inside the play line, with a margin); arrays [x, y]"""
     N = C.d['nav']; b = np.array(C.d['boundary'], float); x0, y0 = np.floor(b.min(0) / 64) * 64 - 64; nx, ny = np.ceil((b.max(0) + 64 - (x0, y0)) / cell).astype(int)
     GX, GY = np.meshgrid(x0 + (np.arange(nx) + 0.5) * cell, y0 + (np.arange(ny) + 0.5) * cell, indexing='ij'); keep = np.zeros((nx, ny), bool); h = 0.0
-    for s in N['strips']: keep |= C.core.line_dist(GX, GY, s['line'])[0] < s['w'] / 2 + h
+    for s in N['strips']: keep |= C.core.line_dist(GX, GY, s['line'])[0] < s['w'] / 2 + WIDEN
     for d in N['discs']: keep |= np.hypot(GX - d['at'][0], GY - d['at'][1]) < d['r'] + h
+    for f in C.d['flags']:                                                         # every deploy point with a step round it: 18 of 80 were off the first compiled nav (23 Dec)
+        for q in f['spawns']: keep |= (np.abs(GX - q['at'][0]) < 80) & (np.abs(GY - q['at'][1]) < 80)
     for a in N['areas']: p = np.array(a['poly'], float); keep |= C.core.inside(GX, GY, p) | (C.core.line_dist(GX, GY, p, True)[0] < h)
+    for x, y in opened(): keep |= (np.abs(GX - x) < 1) & (np.abs(GY - y) < 1)
     play = C.core.inside(GX, GY, b) | (C.core.line_dist(GX, GY, b, True)[0] < cell * 2); return x0, y0, GX, GY, keep, play
+
+
+def closed(keep, play):
+    """the cells that get a box, and those a box may cover. A sliver one cell wide between two strips is left to the bots: it costs a box each"""
+    may = ~keep; return play & ndimage.binary_opening(may, np.ones((2, 2))), may
 
 
 def boxes(no, may):
@@ -65,11 +83,11 @@ def estimate(C, no_rects=None):
 def build(C):
     n = 0
     for i, (x, y) in enumerate(seeds(C)): z = C.stand(x, y); X.G.nav_seed((x - 24, y - 24, z + 2, x + 24, y + 24, z + 34), X.GROUP, key='nav/seed%d' % i); n += 1
-    x0, y0, GX, GY, keep, play = grid(C); C.nav_rects = []; may = ~keep
+    x0, y0, GX, GY, keep, play = grid(C); C.nav_rects = []; no, may = closed(keep, play)
     def box(q, z0, z1, key):
         C.brush('func_nav_markup', X.P.box((q[0], q[1], z0), (q[2], q[3], z1)), 'nav', key=key, at=(0, 0, 0), navProperty_NavGen='NONAV', flags='1')
-    R = C.R; inner = ndimage.binary_opening(may, np.ones((2, 2)))                         # a sliver one cell wide between two strips is left to the bots: it costs a box each
-    for k, (i, j, i1, j1) in enumerate(boxes(play & inner, may)):
+    R = C.R
+    for k, (i, j, i1, j1) in enumerate(boxes(no, may)):
         q = (x0 + i * CELL, y0 + j * CELL, x0 + i1 * CELL, y0 + j1 * CELL); C.nav_rects.append(q)
         u, v = np.meshgrid(np.linspace(q[0], q[2], int((q[2] - q[0]) / 64) + 2), np.linspace(q[1], q[3], int((q[3] - q[1]) / 64) + 2)); z = C.ground(u, v)
         w = R.water[np.clip(((v - R.y0) / 8).astype(int), 0, R.ny - 1), np.clip(((u - R.x0) / 8).astype(int), 0, R.nx - 1)]
@@ -83,5 +101,5 @@ def build(C):
         C.nav_up.append((b['id'], q, z)); box(q, z, 1500, 'nav/up/' + b['id'])
     for r in C.d['rooms']: q = S.bounds(C.core.poly_of(r)); C.nav_up.append((r['id'], q, r['floor'] - 8)); box(q, r['floor'] - 8, 1500, 'nav/up/' + r['id'])
     C.nav_est = e = estimate(C)
-    C.note('nav: %d seeds, %d NONAV boxes on the ground, %d over roofs and first floors; about %d walkable cells of 16 u left = %d areas (stop 8,000), %.0f %% in one piece' % (
+    C.note('nav: %d seeds, %d NONAV boxes on the ground, %d over roofs and first floors; about %d walkable cells of 16 u left = %d areas (stop 12,000), %.0f %% in one piece' % (
         n, len(C.nav_rects), len(C.nav_up), e['cells'], e['areas'], 100 * e['share']))

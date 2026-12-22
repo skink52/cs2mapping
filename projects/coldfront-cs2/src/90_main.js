@@ -168,7 +168,8 @@ function enforceCvars() {
   const E = CONFIG.ROUNDCFG.ENFORCE;
   for (const k of Object.keys(E)) {
     if (k === "mp_ignore_round_win_conditions" && game.over) continue;      // endGame takes this one off so that the round can end
-    const v = Console.GetConvarNumber(k); if (v === E[k]) continue; Console.ServerCommand(k + " " + E[k]); bump("cvarsSet");
+    const b = CONFIG.ROUNDCFG.BOOL.includes(k) ? Console.GetConvarBoolean(k) : undefined, v = b === undefined ? Console.GetConvarNumber(k) : +b; if (v === E[k]) continue;      // the wrong one of the two logs an error and gives undefined (CS2, 23 Dec)
+    Console.ServerCommand(k + " " + E[k]); bump("cvarsSet");
     if (!cvarSaid.has(k + v)) { cvarSaid.add(k + v); log("server had " + k + " " + v + ", set to " + E[k]); }
   }
 }

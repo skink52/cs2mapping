@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.environ.get('CS2MAPPING', 'C:/source1/cs2mapping') + '/autoport')
 import psutil, vconsole, cs2live
+cs2live.LOAD_FAILED = r"invalid map|can't find map|couldn't find map|failed to load map|map load failed|Host_Error|no such map"      # not 'missing map': CS2 says 'missing mapgroupsSP entry' on every good load
 ADDON = MAP = 'mg_tanklab'
 GAME = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game'
 ARGS = ['-tools', '-retail', '-novid', '-noassetbrowser', '+sv_steamauth_enforce', '0', '-steam', '-dx11', '-insecure', '-addon', ADDON, '-playtest',

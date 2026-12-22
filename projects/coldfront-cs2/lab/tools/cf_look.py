@@ -30,7 +30,7 @@ def cameras():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--launch', action='store_true'); ap.add_argument('--onscreen', action='store_true'); ap.add_argument('--bots', type=int, default=20)
     ap.add_argument('--bot-secs', type=float, default=90); ap.add_argument('--stop-at', default=''); ap.add_argument('--only', default=''); ap.add_argument('--out', default='D:/work/warfare3/look'); ap.add_argument('--port', type=int, default=29311)
-    ap.add_argument('--load-wait', type=float, default=240); b = ap.parse_args(); cams = [c for c in cameras() if not b.only or c['name'].split('_')[0] in b.only.split(',')]
+    ap.add_argument('--fps', action='store_true', help='also frame times at each place'); ap.add_argument('--load-wait', type=float, default=240); b = ap.parse_args(); order = b.only.split(',') if b.only else None; cams = cameras(); cams = [c for k in order for c in cams if c['name'].split('_')[0] == k or c['name'] == k] if order else cams
     print('\n'.join('%-10s eye %6.0f %6.0f %5.0f  pitch %4.0f yaw %5.0f' % (c['name'], *c['eye'], *c['ang']) for c in cams))
     if not b.launch: return 0
     if b.onscreen: os.environ['LAB_DESK'] = 'onscreen'
@@ -51,15 +51,19 @@ def main():
                 if awake: awake.wake(True)
                 txt = '\n'.join(g.c.texts(cur))
                 if re.search(r'NO_MAP|Failed to mount world vpk', txt): print('THE MAP DID NOT LOAD'); return 4
-                if 'SIGNONSTATE_SPAWN -> SIGNONSTATE_FULL' in txt: break
+                if '[cf] mg_coldfront script' in txt and re.search(r'SIGNONSTATE_\w+ -> SIGNONSTATE_FULL|\[cf\] round \d+ start', txt): time.sleep(6); break
                 if time.time() - t0 > b.load_wait or late(): print('LOAD TIMEOUT'); return 4
             res['load'] = round(time.time() - t0, 1); print('loaded in %.0f s' % res['load'], flush=True); time.sleep(5); g.cmd('fps_max 0', 'fps_max_tools 0', wait=.2)      # tools mode holds itself at about 30 while another window has the focus
             g.spectate(); time.sleep(3); print('throttle:', g.throttle(), flush=True)
             for c in cams:
                 if late(): print('STOP: the slot ends'); break
                 try: p = g.go(c)
-                except K.Failed as x: print(c['name'], x, flush=True); continue
-                time.sleep(1.5); w = g.window(c['name'], 3.0); s = g.shot(c['name']); res['cams'][c['name']] = w; print('%-10s %s %s' % (c['name'], json.dumps(w, default=str)[:260], os.path.basename(str(s))), flush=True)
+                except K.Failed as x:
+                    print(c['name'], x, flush=True)
+                    if g.pos() is None:      # CS2 hangs: which threads work?
+                        T0 = {t.id: t.user_time for t in g.ps.threads()}; time.sleep(4); print('HANG: busy threads (s of 4):', sorted(((round(t.user_time - T0.get(t.id, 0), 2), t.id) for t in g.ps.threads()), reverse=True)[:5], 'cpu', g.ps.cpu_percent(1.0), flush=True); return 5
+                    continue
+                time.sleep(1.5); w = g.window(c['name'], 3.0) if b.fps else {}; g.cmd('cl_showfps 0', 'cl_drawhud 0', wait=.5); s = g.shot(c['name']); res['cams'][c['name']] = w; print('%-10s %s %s' % (c['name'], json.dumps(w, default=str)[:260], os.path.basename(str(s))), flush=True)
             if b.bots and not late():
                 g.cmd('bot_quota_mode normal', 'bot_join_after_player 0', 'bot_quota %d' % b.bots, wait=1); t0 = time.time()
                 while time.time() - t0 < b.bot_secs and not late(): g.alive(); time.sleep(2)
