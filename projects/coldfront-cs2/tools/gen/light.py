@@ -57,10 +57,11 @@ def probe(C, key, box, voxel, level, yaw=0.0, at=None):
     w = lambda q: (at[0] + q[0] * ca - q[1] * sa, at[1] + q[0] * sa + q[1] * ca, q[2]) if at else tuple(q)
     # over the bridge, not under it
     if level == 0: x, y = w(c0)[:2]; j, i = int((y - C.R.y0) / 8), int((x - C.R.x0) / 8); c0[2] = float(np.nanmax([C.surf(x, y), C.R.water[j, i], C.R.deck[j, i]])) + 100
-    for d in (0, .12, .24, .36):                                                    # free air, as near to the middle as there is
+    fl = [f['at'] for f in C.d['flags']]                                           # not in a flag's pole and base either: those are props and trim, C.hit does not know them
+    for d in (0, .06, .12, .24, .36):                                                    # free air, as near to the middle as there is
         for k in range(8 if d else 1):
             q = (c0[0] + d * size[0] * math.cos(k * math.pi / 4), c0[1] + d * size[1] * math.sin(k * math.pi / 4), c0[2]); e = w(q)
-            if best is None and not C.hit(*e[:2], e[2] - 12, e[2] + 12, 14, ('world', 'detail')): best = q
+            if best is None and all(math.dist(e[:2], v) > 72 for v in fl) and not C.hit(*e[:2], e[2] - 12, e[2] + 12, 14, ('world', 'detail')): best = q
     if best is None: C.note('RED no free air for the origin of light probe volume ' + key); best = c0
     C.ent('env_combined_light_probe_volume', w(best), (0, yaw, 0), key='probe/' + key, copy=True, box_mins='%g %g %g' % tuple(round(box[k] - best[k], 2) for k in range(3)),
         box_maxs='%g %g %g' % tuple(round(box[k + 3] - best[k], 2) for k in range(3)), voxel_size='%.1f' % voxel, indoor_outdoor_level=str(level), flood_fill='1',

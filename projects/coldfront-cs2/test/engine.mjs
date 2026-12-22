@@ -253,7 +253,8 @@ export async function makeSim(o = {}) {
   // where men stand at a flag of a real layout: up to 14 places in its circle that can be reached
   const stands = new Map(), standAt = (f) => { let l = stands.get(f.id); if (!l) { l = []; for (let i = 0; i < 60 && l.length < 14; i++) { const r = Math.sqrt(rnd()) * f.r * 0.9, a = rnd() * 6.283, c = cellOf(f.pos.x + Math.cos(a) * r, f.pos.y + Math.sin(a) * r); if (nearOpen(c) !== c) continue; const x = x0 + (c % NX + 0.5) * NC, y = y0 + (((c / NX) | 0) + 0.5) * NC; if (Math.abs(ground(x, y, 0) - f.pos.z) < 120) l.push({ x, y }); } if (!l.length) l.push({ x: f.pos.x, y: f.pos.y }); stands.set(f.id, l); } return l[(rnd() * l.length) | 0]; };
   function field(x, y) {
-    let s = cellOf(x, y); if (o.layout && !open[s]) s = nearOpen(s); if (fields.has(s)) return fields.get(s);
+    let s = cellOf(x, y); if (o.layout) s = nearOpen(s);      // an open cell nobody can reach (between a pole and a machine) will not do either
+    if (fields.has(s)) return fields.get(s);
     const d = new Float32Array(NX * NY).fill(1e9), q = [s]; d[s] = 0;
     for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % NX, cy = (c / NX) | 0; for (let k = 0; k < 4; k++) { if (!(step4[c] >> k & 1)) continue; const nx = cx + DIRS[k][0], ny = cy + DIRS[k][1]; if (nx < 0 || ny < 0 || nx >= NX || ny >= NY) continue; const n = ny * NX + nx; if (open[n] && d[n] > d[c] + 1) { d[n] = d[c] + 1; q.push(n); } } }
     if (fields.size > 110) fields.delete(fields.keys().next().value); fields.set(s, d); return d;

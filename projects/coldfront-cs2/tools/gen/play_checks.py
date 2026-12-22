@@ -163,7 +163,7 @@ def sound(C):
     bad = ['%s in %s' % (q[0], t) for q in C.loops + C.scapes for t in [C.hit(*q[3][:2], q[3][2] - 3, q[3][2] + 3, 3, SOLID)] if t]; yield 'sound places in free air', not bad, len(bad), short(bad)
     open_ = [h['id'] for h in C.d['buildings'] if h.get('enter')]; miss = [i for i in open_ if i not in {q[0] for q in C.scapes}]
     yield 'a soundscape for every open house', not miss, '%d of %d' % (len(open_) - len(miss), len(open_)), short(miss)
-    ask = set(getattr(C, 'events', {})); known = {'cf.' + k for k in play.sound_pools()} | {'cf.' + k for k in play.FLAT} | {'cf.tank_loop'}
+    ask = set(getattr(C, 'events', {})); known = {'cf.' + k for k, n in play.sound_pools().items() if n} | {'cf.%s.flat' % k for k in play.sound_pools()} | {'cf.' + k for k in play.FLAT} | {'cf.tank_loop'}
     odd = sorted(e for e in ask if e not in known and not e.startswith('cf.amb.'))
     yield 'sound event names: the script\'s or cf.amb.*', not odd and known <= ask, len(ask), short(odd + sorted('missing ' + e for e in known - ask))
 

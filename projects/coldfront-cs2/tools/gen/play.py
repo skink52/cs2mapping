@@ -209,7 +209,7 @@ def pools(C, store):
         for i in many(key): C.fx('cf_fx_%s_%d' % (name, i), name, store())
     for i in range(1, 9): C.dyn('cf_crate_%d' % i, 'crate', store())
     for ev, k in sound_pools().items():
-        C.snd('cf_snd_' + ev, 'cf.' + ev, store())
+        C.snd('cf_snd_' + ev, 'cf.' + ev + '.flat', store())
         for i in range(1, k + 1): C.snd('cf_snd3d_%s_%d' % (ev, i), 'cf.' + ev, store())
     for ev in FLAT: C.snd('cf_snd_' + ev, 'cf.' + ev, store())
 
