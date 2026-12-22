@@ -9,6 +9,26 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
+## Resume here: the overhaul in the chain (23 Dec 2026, step 28; computed, not seen in CS2)
+
+Plan: docs/OVERHAUL_WARFARE.md. The staged patches are real chain stages now. Order: 0a .. 5s, **5x_extend** (front goes on to the south), **5t_trail** (pieces of the
+track to the wood), **5p_period** (Mark IV wrecks for the A7V and the Renault FT; pallets, steel wheelbarrows, mortar casings, altar candles out), 6 .. 8d,
+**8m_life** (bomb boxes and small groups in the ten fire bays, not solid), **8u_uniforms** (20 hidden soldier props), 8h, **8l_look** (`patch_look.py objects`: mud banks,
+briefing room), 9_user, 9s, **9t_tint** (`patch_look.py keys`: colour, fade, LOD pins, room skins). The final map is `9t_tint.vmap`; checks and radar read that one.
+- **Before the chain:** `python tools/build_step28.py` (materials, room skins, bomb box, sign, 3D skybox; it writes out/ only). It takes the skybox from step 21, which must still be the live one.
+- **Why the look is two stages:** its new objects go in before 9_user, so skink52 can move them in Hammer and the capture finds them; its key changes come last, so
+  they do not count as Hammer edits. `user_edits.py capture` marks a capture of a map with the look (`look: true`), and what such a capture touched keeps its own keys.
+- **A mud mesh changed in Hammer makes `capture` refuse** (exit 3): meshes are not replayed. Move props, not the mud.
+- **Colour rule:** nothing skink52 placed or edited is tinted or gets another fade (`look_lib.Owner`).
+- **SMD axes:** a compiled model turns an SMD by 90 degrees ((x, y, z) to (-y, x, z)). `look_lib.unhammer` gives what the SMD must hold.
+- **Room between props** is measured collision hull to hull (`look_lib.hull_gap`): the box of a dead tree is its crown, not its trunk.
+- `deploy_tw.py --chain --resume` (dry runs only) keeps the stages whose input, command and tool file did not change; `--to <stage>` stops after one.
+- `check_look.py` is a gate check; `check_life.py` tests the bay props. `check_float` counts the not-solid bay crates as support for what stands on them.
+- **Soldiers:** CONFIG.UNIFORMS names eleven Battlefield 1 soldiers (6 German, 5 British). The script only uses models the map holds, and falls back to the four old ones.
+- **Shop hooks:** `!uniform` is gone; without a server plugin everyone wears the normal uniform. The map reports events (docs/SERVER_SHOP.md), never amounts.
+- **New in the script:** grenades and smoke a player bought come back after a role change or a weapon reissue in the same life; the crew loader is named in the shell report.
+- **Not done yet:** in-game check, HUD lettering, new WW1 guns fitted to CS2's hand animations (the Lewis gives way to a Winchester 1907). Test list: docs/TESTING.md part Z.
+
 ## Resume here: attached roots, buttress roots, small props rebuilt (16 Dec 2026, step 27)
 
 skink52: "some of the models are still a bit lacklustre, and further visual improvement of the map would be good. The tree root ball

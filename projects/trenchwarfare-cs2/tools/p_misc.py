@@ -380,7 +380,7 @@ def specs():
     signs = {'sign_dressing_gb': ['DRESSING', 'STATION'], 'sign_dressing_de': ['VERBAND-', 'PLATZ'], 'sign_mortars_gb': ['TRENCH', 'MORTARS'],
              'sign_mortars_de': ['MINEN-', 'WERFER'], 'sign_firetrench_gb': ['FIRE', 'TRENCH'], 'sign_firetrench_de': ['FEUER-', 'GRABEN'],
              'sign_piccadilly': ['PICCADILLY', 'CIRCUS'], 'sign_unter_den_linden': ['UNTER DEN', 'LINDEN'], 'sign_danger': ['DANGER', 'SNIPERS'],
-             'sign_achtung': ['ACHTUNG!', 'FEIND SIEHT'], 'sign_airfield_gb': ['R.F.C.', 'AERODROME'], 'sign_airfield_de': ['FLIEGER-', 'ABTEILUNG'],
+             'sign_achtung': ['ACHTUNG!', 'FEIND SIEHT'], 'sign_airfield_gb': ['R.F.C.', 'AERODROME'], 'sign_airfield_de': ['JAGD-', 'STAFFEL'],
              'sign_wood_gb': ['TO THE', 'WOOD'], 'sign_wood_de': ['ZUM', 'WALD'],
              'sign_sap_gb': ['SAP 7', 'NO NAKED LIGHTS'], 'sign_sap_de': ['STOLLEN 7', 'RUHE!']}
     for k, (name, lines) in enumerate(signs.items()):

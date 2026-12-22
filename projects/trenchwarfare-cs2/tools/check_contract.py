@@ -16,8 +16,10 @@ usage: python tools/check_contract.py [--digest out/digest.json | --vmap V] [--s
   --markdown print the tables for docs/CONTRACT.md instead of the plain report (same rows, same statuses)
 Defaults: --addon C:/source1/links/content_addons/mg_trenchwarfare, --game C:/source1/links/game_addons/mg_trenchwarfare,
           out/digest.json (the deployed map as restaged), no stage. Level: a read of the files ("untested" in game).
-Every SetModel call in the script is checked: its argument must be a CONFIG.UNIFORMS model (each one compiled in the game addon and
-precached by a map prop) or the pawn's own model read back from it (p.stockModel); any other argument fails (UNCHECKED SetModel).
+Every SetModel call in the script is checked: there is one (50_roles setModelSafe), and it only gets a model that a tw_uniform_N prop of the
+map shows. So a uniform of CONFIG (UNIFORMS, UNIFORMS_OLD) that no map prop shows is NOT YET: the script never sets it, and the old four are
+worn instead. A uniform that a prop shows but that is not compiled in the game addon is MISSING. The script holds no list of shop uniforms:
+a prop whose model CONFIG does not name is one the server plugin may announce, and gets a row of its own.
 """
 import argparse, json, os, re, subprocess, sys
 
@@ -166,21 +168,29 @@ def main():
         ent_row(u, ['"%s"' % u], 'prop_dynamic', [u], 'the user (blockers), made prop_dynamic by patch_unlocks.py',
                 'Entities.FindByName (both); Remove + effects when the area opens (CONFIG.UNLOCKS); positions: the bot leash and the bots\' sap-head / ladder posts')
     ent_row('tw_script', [], 'point_script', ['tw_script'], 'make_map.py', 'runs the script (not looked up by it)')
-    nu = len(set(re.findall(r'"(models/tw/players/[^"]+\.vmdl)"', js)))
+    # the player models of CONFIG: soldierModel(slug) = models/tw/players/<slug>/<slug>.vmdl
+    def slugs(key):
+        m = re.search(r'\b%s:\s*\{(.*?)\n?\s*\},?\n' % key, js, re.S)
+        return re.findall(r'"([a-z][a-z0-9]*(?:_[a-z0-9]+)+)"', m.group(1)) if m else []
+    soldiers = {'CONFIG.UNIFORMS': slugs('UNIFORMS'), 'CONFIG.UNIFORMS_OLD': slugs('UNIFORMS_OLD')}
+    look_props = sorted((n for n in by_name if re.match(r'tw_uniform_\d+$', n)), key=lambda n: int(n[11:]))
+    nu = len(look_props)
     # gas shells (10 Dec 2026, tools/patch_gas.py, chain stage 8g_gas)
     ent_row('tw_gas_1..4', ['"tw_gas_"'], 'info_particle_system', ['tw_gas_%d' % k for k in range(1, 5)], 'patch_gas.py',
             '79_gas: Teleport with the cloud, Start / Stop (particles/tw/tw_gas.vpcf); none = the clouds still hurt, unseen')
     ent_row('tw_gas_snd_1..4', ['"tw_gas_snd_"'], 'point_soundevent', ['tw_gas_snd_%d' % k for k in range(1, 5)], 'patch_gas.py',
             '79_gas gasStart: Teleport to the burst, StartSound (tw.gas_alarm); optional')
-    ent_row('tw_mist', ['"tw_mist"'], 'env_gradient_fog', ['tw_mist'], 'patch_fog_2.py',
+    ent_row('tw_mist', ['"tw_mist"', '"tw_mist_low"'], 'env_gradient_fog', ['tw_mist_low' if 'tw_mist_low' in by_name else 'tw_mist'], 'patch_fog_2.py',
             '74_weather tickWeather: SetFogColor / MaxOpacity / Start / EndDistance (dawn mist, dusk); none = every round keeps the night fog')
     # distant gun flashes (11 Dec 2026, tools/patch_dress.py, chain stage 8d_dress)
     ent_row('tw_gunflash_<ct|t>_1..6', ['"tw_gunflash_"'], 'info_particle_system', ['tw_gunflash_%s_%d' % (tg, k) for tg in ('ct', 't') for k in range(1, 7)],
             'patch_dress.py', '74_weather tickGuns: Start / delayed Stop in the dark (particles/tw/tw_gunflash.vpcf); none = no flashes')
     ent_row('tw_gunflash_snd_<ct|t>', ['"tw_gunflash_snd_"'], 'point_soundevent', ['tw_gunflash_snd_ct', 'tw_gunflash_snd_t'], 'patch_dress.py',
             '74_weather tickGuns: StartSound (tw.gunflash_boom) a second after a ripple; optional')
-    ent_row('tw_uniform_1..%d' % nu, [], 'prop_dynamic', ['tw_uniform_%d' % i for i in range(1, nu + 1)], 'patch_uniforms.py',
-            'hidden precache props for the uniform models (not looked up by the script)')
+    nmax = int((re.search(r'UNIFORM_PROPS = (\d+)', js) or [0, 0])[1])
+    ent_row('tw_uniform_1..%d' % max(nu, 1), ['"tw_uniform_"'], 'prop_dynamic', ['tw_uniform_%d' % i for i in range(1, max(nu, 1) + 1)], 'patch_uniforms.py',
+            '20_points readUniforms: the model each hidden prop shows = the player models this map has loaded; no other is ever set on a pawn')
+    if nu > nmax: problems.append('%d tw_uniform_N props, but the script reads only %d (UNIFORM_PROPS)' % (nu, nmax))
     lob = {c: d['summary']['by_class'].get(c, 0) for c in ('info_player_terrorist', 'info_player_counterterrorist')}
     row('entity', 'info_player_terrorist / _counterterrorist', 'OK' if all(lob.values()) else 'MISSING', 'spawns',
         '%d / %d' % tuple(lob.values()), 'make_map.py', 'lobby spawns (the script teleports from there; not looked up)')
@@ -190,7 +200,7 @@ def main():
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
         ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
-         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_" "tw_gunflash_" "tw_gunflash_snd_" "tw_mist"'])))
+         '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_" "tw_gunflash_" "tw_gunflash_snd_" "tw_mist" "tw_mist_low" "tw_uniform_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
         tokens.add(m.group(1))
     for t in sorted(tokens - known_tok):
@@ -205,19 +215,35 @@ def main():
         c = os.path.exists(os.path.join(a.addon, m)); g = os.path.exists(os.path.join(a.game, m + '_c'))
         return c, g
     def staged(m): return bool(a.stage) and os.path.exists(os.path.join(a.stage, m))
-    # SetModel on a pawn: every call's argument must be a CONFIG.UNIFORMS model or the pawn's own model read back (p.stockModel)
-    uni = re.search(r'UNIFORMS:\s*\{(.*?)\n\s*\},', js, re.S)
-    uni_models = set(re.findall(r'"(models/[^"]+\.vmdl)"', uni.group(1) if uni else ''))
-    if not uni_models: problems.append('STALE: CONFIG.UNIFORMS not found / no models in it')
-    for arg in re.findall(r'\.SetModel\(([^)]*)\)', js):
-        if arg.strip() not in ('m', 'p.stockModel'): problems.append('UNCHECKED SetModel(%s): only CONFIG.UNIFORMS models (via m) or p.stockModel are verified' % arg.strip())
-    if 'const m = list[p.slot % list.length]' not in js: problems.append('STALE: uniform() no longer picks m from CONFIG.UNIFORMS')
+    # SetModel on a pawn: one call, in setModelSafe, and what reaches it went through modelLoaded (a map prop shows it) or is a pack model
+    # the server plugin loads itself (36_shop shopWhy)
+    calls = re.findall(r'\.SetModel\(([^)]*)\)', js)
+    if calls != ['m'] or 'function setModelSafe(pawn, m)' not in js: problems.append('UNCHECKED SetModel(%s): only setModelSafe may set a model' % ', '.join(calls))
+    if '.filter(modelLoaded)' not in js: problems.append('STALE: normalUniforms() no longer filters by modelLoaded')
+    if '!modelLoaded(it.model)' not in js: problems.append('STALE: shopWhy() no longer asks modelLoaded for an announced uniform of this map')
+    if re.search(r'\bITEMS\s*[:=]', js): problems.append('a list of shop items in the script: the server plugin has the only one')
+    for key in soldiers:
+        if not soldiers[key]: problems.append('STALE: %s not found / no models in it' % key)
+    for m, key in sorted(('models/tw/players/%s/%s.vmdl' % (g, g), k) for k in soldiers for g in set(soldiers[k])):
+        c, g = mdl_status(m)
+        pre = [n for n in look_props if any((e.get('keys') or {}).get('model') == m for e in by_name[n])]
+        stale = c and g and os.path.getmtime(os.path.join(a.addon, m)) > os.path.getmtime(os.path.join(a.game, m + '_c'))
+        old = key == 'CONFIG.UNIFORMS_OLD' and not any('/%s.vmdl' % x in str((e.get('keys') or {}).get('model')) for x in soldiers['CONFIG.UNIFORMS'] for n in look_props for e in by_name[n])
+        row('model', m, ('OK' if c and g else 'MISSING') if pre else 'MISSING' if old else 'NOT YET', 'SetModel (%s)' % key, '',
+            'tools/soldiers.py (+ arms tools)' if key == 'CONFIG.UNIFORMS_OLD' else 'separate work', 'content %s, game vmdl_c %s%s, precache %s' % (
+                'yes' if c else 'NO', 'yes' if g else 'NO', ' (older than the .vmdl: recompile)' if stale else '', ', '.join(pre) or 'none: never set'))
+    known = {'models/tw/players/%s/%s.vmdl' % (g, g) for k in soldiers for g in soldiers[k]}
+    for n in look_props:                                     # models only the server plugin names
+        for m in sorted({str((e.get('keys') or {}).get('model')) for e in by_name[n]} - known):
+            c, g = mdl_status(m); path = m.startswith('models/tw/players/')
+            row('model', m, 'OK' if c and g and path else 'MISSING', 'SetModel when the server plugin announces it', '', 'separate work', 'content %s, game vmdl_c %s, precache %s%s' % (
+                'yes' if c else 'NO', 'yes' if g else 'NO', n, '' if path else ': not under models/tw/players/, so it is never taken'))
     for m in sorted(set(re.findall(r'"(models/[^"]+\.vmdl)"', js))):
         c, g = mdl_status(m)
         pre = [e.get('name', '#%d' % e['i']) for e in ents if (e.get('keys') or {}).get('model') == m]
         stale = c and g and os.path.getmtime(os.path.join(a.addon, m)) > os.path.getmtime(os.path.join(a.game, m + '_c'))
         ok = c and g and pre
-        row('model', m, 'OK' if ok else 'MISSING', 'SetModel (CONFIG.UNIFORMS)' if m in uni_models else 'script literal', '', 'tools/soldiers.py (+ arms tools)',
+        row('model', m, 'OK' if ok else 'MISSING', 'script literal', '', '',
             'content %s, game vmdl_c %s%s, precache %s' % ('yes' if c else 'NO', 'yes' if g else 'NO', ' (older than the .vmdl: recompile)' if stale else '',
                                                          ', '.join(pre) or 'NONE'))
     driven = {}
@@ -344,6 +370,7 @@ def main():
     else: problems.append('STALE: the bot quota commands (bot_quota_mode fill / bot_quota) changed in the script')
     for c in ('bot_quota 0', 'bot_kick'):
         if '"%s"' % c in js: row('console', c, 'OK', '', '', 'script OnActivate', 'only when CONFIG.BOTS_ON is false')
+    if '"echo "' in js: row('console', 'echo tw_evt <slot> <op> [args]', 'OK', '', '', 'script srvSend()', '35_server: lines for the server plugin WarfareMode (docs/SERVER_SHOP.md); without it 3 hellos per map start and round')
     if '"say "' in js: row('console', 'say <text>', 'OK', '', '', 'script say()', 'chat announcements (unlocks, roles)')
 
     # ---------------------------------------------------------------- the build must be current (only for the default script)
@@ -366,7 +393,7 @@ def main():
         if r['status'] == 'MISSING' and r['key'] in known: r['status'] = 'MISSING (known)'
     for kk in sorted(known - {r['key'] for _, r in allrows if r['status'].startswith('MISSING')}):
         print('note: %s is listed under Known missing but is not missing (or no longer a row): drop it from CONTRACT.md' % kk)
-    n_ok = sum(1 for _, r in allrows if r['status'] == 'OK'); n_miss = len(allrows) - n_ok
+    n_ok = sum(1 for _, r in allrows if r['status'] == 'OK'); n_yet = sum(1 for _, r in allrows if r['status'] == 'NOT YET'); n_miss = len(allrows) - n_ok - n_yet
 
     if a.markdown:
         heads = {'entity': ('Name', 'Class', 'Count in the vmap', 'Made by', 'Status', 'Notes'),
@@ -386,7 +413,8 @@ def main():
         for k in rows:
             for r in rows[k]:
                 print('%-16s %-8s %-46s %s %s' % (r['status'], k, r['key'], r['count'], r['note'][:150]))
-    print('contract: %d rows, %d OK, %d MISSING (%d known)' % (len(allrows), n_ok, n_miss, sum(1 for _, r in allrows if r['status'] == 'MISSING (known)')))
+    print('contract: %d rows, %d OK, %d MISSING (%d known), %d NOT YET (uniforms this map does not hold: never set)' % (
+        len(allrows), n_ok, n_miss, sum(1 for _, r in allrows if r['status'] == 'MISSING (known)'), n_yet))
     for p in problems: print('FAIL ' + p)
     return 1 if problems else 0
 

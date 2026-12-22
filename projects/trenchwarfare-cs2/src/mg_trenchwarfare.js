@@ -100,13 +100,17 @@ const CONFIG = {
     // GAP s have passed. No free emitter (or a map without them): that dive is silent
     DIVE: { PITCH: 25, REARM: 10, SPEED: 900, GAP: 6, LEN: 3, EMITTERS: 4 },
   },
-  // soldier player models (tools/soldiers.py; each precached by a hidden prop_dynamic tw_uniform_N under the lobby). Applied a moment
-  // after every spawn, picked by player slot. UNIFORMS_ON false = stock agents; players can opt out with !uniform.
+  // The normal uniforms: put on in the briefing room after every spawn, picked by player slot (50_roles uniform). A uniform from the server's
+  // shop (SHOP below) goes before them; there is no other way to change a look. UNIFORMS_ON false = stock agents instead of these.
+  // Only models the map itself has loaded are ever used: each needs a hidden prop_dynamic tw_uniform_N (tools/patch_uniforms.py adds one per
+  // model in models/tw/players), and the script reads what those props show. So a list may name models before the map has them: while none
+  // of a side's UNIFORMS is there it wears UNIFORMS_OLD, and when the build that has them is up nothing here needs an edit.
   UNIFORMS_ON: true, UNIFORM_DELAY: 0.25,
   UNIFORMS: {
-    2: ["models/tw/players/tw_de_a/tw_de_a.vmdl", "models/tw/players/tw_de_b/tw_de_b.vmdl"],   // German
-    3: ["models/tw/players/tw_gb_a/tw_gb_a.vmdl", "models/tw/players/tw_gb_b/tw_gb_b.vmdl"],   // British
+    2: ["bf1gw_inf_1", "bf1gw_inf_2", "bf1gw_inf_3", "bf1gw_inf_4", "bf1gw_inf_5", "bf1gw_inf_6"].map(soldierModel),                          // German
+    3: ["bf1_uk_assault", "bf1_uk_scout", "bf1_uk_support", "bf1_uk_scout_2", "bf1_uk_assault_2"].map(soldierModel),                       // British
   },
+  UNIFORMS_OLD: { 2: ["tw_de_a", "tw_de_b"].map(soldierModel), 3: ["tw_gb_a", "tw_gb_b"].map(soldierModel) },
   // blocked areas opened during the round: every map entity with this targetname is blown open (removed + explosion) at whichever
   // comes first, enemy kills by anyone since the round started or seconds since the round started. Map entities return every round.
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
@@ -151,10 +155,16 @@ const CONFIG = {
   // that holds HOLD s and burns off over BURN s to a thin cool haze; no star shells. Dusk: a clear warm start that closes in to the
   // night mist over DARK s; star shells only after that. STEP s between fog updates (inputs sent only when a value moved).
   WEATHER: { P_NIGHT: 0.5, P_DAWN: 0.25, STEP: 2,
-             BASE: { C: [84, 90, 102], MAX: 0.62, START: 120, END: 5200 },
-             DAWN: { FROM: { C: [148, 150, 152], MAX: 0.95, START: 10, END: 1400 }, TO: { C: [112, 116, 124], MAX: 0.42, START: 220, END: 6500 },
+             BASE: { C: [48, 54, 64], MAX: 0.22, START: 900, END: 7000 },
+             DAWN: { FROM: { C: [88, 92, 98], MAX: 0.45, START: 150, END: 4200 }, TO: { C: [60, 65, 74], MAX: 0.20, START: 900, END: 7000 },
                      HOLD: [40, 80], BURN: [150, 210] },
-             DUSK: { FROM: { C: [126, 114, 108], MAX: 0.40, START: 260, END: 7000 }, DARK: [150, 210] },
+             DUSK: { FROM: { C: [68, 60, 55], MAX: 0.20, START: 900, END: 7000 }, DARK: [150, 210] },
+             // the map build with the ground band (entity tw_mist_low, heightfog on; tools/patch_fog_2.py GRADIENT = BAND.BASE): full at and below
+             // world height Z0, gone at Z1, shaped by VE (sandbag crest 22, eyes on the fire step 36): crests, heads and skyline stay clear
+             BAND: { BASE: { C: [66, 73, 88], MAX: 0.52, START: 200, END: 950, Z0: -24, Z1: 34, VE: 1.5 },
+                     DAWN: { FROM: { C: [98, 101, 106], MAX: 0.80, START: 100, END: 1100, Z0: -20, Z1: 60, VE: 2 },
+                             TO: { C: [74, 80, 92], MAX: 0.48, START: 200, END: 1000, Z0: -24, Z1: 34, VE: 1.5 } },
+                     DUSK: { FROM: { C: [84, 79, 78], MAX: 0.50, START: 200, END: 1000, Z0: -24, Z1: 34, VE: 1.5 } } },
              // distant gun flashes in the dark (rigs tw_gunflash_<ct|t>_1..RIGS far behind each side, tools/patch_dress.py): a battery's
              // ripple of SHOTS flashes on neighbouring rigs GAP s apart, every EVERY s; each flash ON s; the side's rumble SND_DELAY s later
              GUNS: { RIGS: 6, EVERY: [7, 18], SHOTS: [2, 5], GAP: [0.25, 0.8], ON: 0.22, SND_DELAY: [0.8, 1.6] } },
@@ -207,7 +217,37 @@ const CONFIG = {
   AFK: { PILOT: 60, CREW: 120 },   // seconds with no key, look or step: a pilot is brought down to the trench (infantry), a crew seat is freed
   ASSIST_MIN: 41,                  // the mortar loader's share of a hit is at least this much health damage when the victim can take it (assist)
   PERF_EVERY: 60,                  // seconds between "[tw] perf:" console lines (script time per tick, players, flights, shells, errors)
+  // ---- the server plugin WarfareMode (35_server.js, 36_shop.js; docs/SERVER_SHOP.md). It sells uniforms for the server's credits and pays
+  // credits for what happens here. The map reports and asks, never more: no price, no amount and no SteamID is in this script. No plugin on
+  // the server: at most three console lines after the map start and after each round start, and the map plays as it always did.
+  SERVER: {
+    ON: true,                  // false = never send a line
+    PROTOCOL: 1, VERSION: "1.1",
+    CMD: "tw_evt",             // map -> plugin: "echo tw_evt <slot> <op> [args]"
+    MAIL: "tw_mail.",          // plugin -> map: the name of the entity that comes with the input (tw_mail.<seq>.<payload>)
+    HELLO_EVERY: 20, HELLO_MAX: 3,   // seconds between hellos until it answers; at most this many per map start and round
+    PING_EVERY: 10, ANSWER_WAIT: 3,  // a ping that often; no answer in ANSWER_WAIT s = asked once more, then the plugin is gone
+    LOST_MAX: 3,               // gone that often on one map: it is not called any more
+    LINES_PER_TICK: 12,        // console lines a tick at most, the rest wait
+    MAIL_SCAN: true,           // an input without its entity: look the newest mailbox up among the info_targets
+    // what this map reports (srvEvent; the places are in docs/SERVER_SHOP.md). What each is worth is the server's credits.json, trench part
+    EVENTS: ["kill", "killbot", "assist", "mortar", "aircraft", "defend", "spotter", "raid", "gun", "roundwon"],
+    RAID_TICKS: 5,             // "raid": every 5th FRONT.RAID_EVERY tick that scores for him in the enemy's works = 20 s held
+    RAID_LOOK: 1,              // looked at that often between two ticks: a man seen outside gets no part of a "raid" for the second one
+    GUN_USED: 60,              // "gun": only a mortar that a crew serves, or that fired in the last GUN_USED s (an empty pit is no deed)
+    AWAKE: 60,                 // "raid" and "roundwon", and the crew of a "gun": a key or a turn of the view in the last AWAKE s
+    WIN_SECS: 120,             // "roundwon": only for a man who first deployed for the winners at least this many seconds ago
+  },
+  SHOP: {
+    ON: true,                  // false: nobody wears anything from the shop. The credits go on
+    PACK: true,                // also uniforms of the server's own model pack (models/player/..., loaded by the plugin), not only models of this map
+    MAX: 24,                   // uniforms at most: each one of the server's pack costs every player memory (those of this map are loaded anyway)
+    SETTLE: 5,                 // the list has settled when nothing was announced for so many seconds: only then is an id the map does not know refused
+    ASK: 5, ASK_TRIES: 3, ASK_SLOW: 60, PUMP: 0.5,   // no answer to "what does he wear": again after ASK s, ASK_TRIES times, then every ASK_SLOW s
+  },
 };
+// (a function declaration: CONFIG above already uses it)
+function soldierModel(slug) { return "models/tw/players/" + slug + "/" + slug + ".vmdl"; }
 const T = 2, CT = 3;
 const tagOf = (team) => (team === T ? "t" : "ct");
 const enemyOf = (team) => (team === T ? CT : T);
@@ -332,7 +372,23 @@ function findList(prefix, max) {
   for (let i = 1; i <= max; i++) { const e = byName(prefix + i); if (e) out.push(e); }
   return out;
 }
+// the player models this map has loaded: what its hidden props tw_uniform_1..UNIFORM_PROPS show (tools/patch_uniforms.py). A pawn never gets a
+// model that is not in here: one the game has not loaded gives giant first-person weapons (docs/ASSETS.md). A loaded model stays loaded
+const UNIFORM_PROPS = 64;
+const loadedModels = new Set();
+let uniformsBlind = false;   // the props are there but not one of them names a player model of this map: today's four are used unasked, as before
+const modelKey = (m) => String(m || "").toLowerCase().replace(/\\/g, "/").replace(/\.vmdl_c$/, ".vmdl");
+function modelLoaded(m) { return loadedModels.has(modelKey(m)); }
+function readUniforms() {
+  const had = loadedModels.size, blind = uniformsBlind, props = findList("tw_uniform_", UNIFORM_PROPS);
+  for (const e of props) { try { const m = modelKey(e.GetModelName()); if (m) loadedModels.add(m); } catch (err) {} }
+  uniformsBlind = props.length > 0 && ![...loadedModels].some((m) => m.startsWith("models/tw/players/"));
+  if (loadedModels.size === had && had && uniformsBlind === blind) return;
+  Console.Log("[tw] uniforms: " + loadedModels.size + " models in the map; normal T " + normalUniforms(T).length + ", CT " + normalUniforms(CT).length +
+              (uniformsBlind ? ". The " + props.length + " props name no player model of this map: the old ones are put on unasked" : ""));
+}
 function loadPoints() {
+  readUniforms();
   points = { trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
   for (const u of CONFIG.UNLOCKS) {
     points.locks[u.name] = [];
@@ -402,17 +458,20 @@ function placeProp(ac) {
 
 // ------------------------------------------------------------------ state
 const players = new Map();   // slot -> P
+const SPAWN_WAIT = Math.max(0.2, CONFIG.UNIFORM_DELAY);   // no model change this soon after a spawn (at least 0.2 s: docs/creation/map-server-hooks.md)
 let genNext = 1;             // a new number for every new player record: credit checks that a slot still holds the same player
 function P(slot) {
   let p = players.get(slot);
   if (!p) {
     p = { slot, gen: genNext++, role: null, team: 0, crew: -1, seat: "", deployAt: 0, deployed: false, first: true, streak: 0, kills: 0, upgraded: false,
           pref: "", carrying: false, inSight: false, u: 0.5, v: 0.3, prevKeys: 0, lives: 0, merit: 0, flown: 0, toastUntil: 0, bannerUntil: 0, infoUntil: 0,
-          healing: false, mortarKills: 0, hud: new Map(), uniformAt: 0, uniformDone: false, noUniform: false, stockModel: "",
-          bot: false, sane: false, lastActive: 0, lastEye: undefined, sortie: false, firedAt: -99,
+          healing: false, mortarKills: 0, hud: new Map(), uniformAt: now() + SPAWN_WAIT, uniformDone: false, lookRole: "", lookTeam: 0, lookKeep: false, lookFresh: false,   // 50_roles uniform()
+          bot: false, sane: false, lastActive: 0, inputAt: now(), lastEye: undefined, sortie: false, firedAt: -99,
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
-          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0 };   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
+          hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
+          raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
+          wear: null, wearOk: false, wearAsks: 0, wearAt: -99, wearNo: new Set() };   // 36_shop: role -> item id (null = no answer yet); asked how often, when; told back   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
     hudReset(p);             // a slot that changed hands must not keep the last player's HUD classes
   }
@@ -422,14 +481,14 @@ const crews = { [T]: [], [CT]: [] };
 function resetCrews() {
   for (const team of [T, CT]) {
     crews[team] = [];
-    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0, gasAt: 0, gasLoaded: false });
+    for (let k = 0; k < CONFIG.CREWS; k++) crews[team].push({ a: -1, b: -1, loaded: false, loader: -1, loaderGen: 0, target: null, cooldown: 0, impacts: [], ai: undefined, spikedUntil: 0, gasAt: 0, gasLoaded: false, firedAt: -999 });
   }
 }
 resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, uniforms: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
@@ -437,11 +496,305 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 yields: { air: 0, seat: 0 },
                 whistles: 0, rains: 0, weather: { night: 0, dawn: 0, dusk: 0 }, weatherSets: 0, flaresHeld: 0, gunFlashes: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
                 frontPoints: {}, raids: 0, roundEnds: { limit: 0, clock: 0 }, spikes: 0,   // 80_score: points by kind, raids begun, round ends, mortars spiked
+                srvEvents: {}, shopWear: 0, shopStale: 0, shopRefused: 0, shopNo: 0,   // 35_server: reports by name; 36_shop: answers, late ones, refused, announced items not taken
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
                 spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
+
+// ---- 35_server.js
+// 35_server: the line to the server plugin WarfareMode (docs/SERVER_SHOP.md; the protocol in general: docs/creation/map-server-hooks.md).
+// The plugin keeps what players own, sells it and pays credits; this script keeps the world. It says which of the plugin's uniforms
+// this build can show, asks what each human wears (36_shop.js) and reports what happened (srvEvent). It never sees a SteamID, a price or an
+// amount. Without the plugin (no answer to `hello`) nothing in here does anything: a few console lines, then silence.
+//   map -> plugin: Console.ServerCommand("echo tw_evt <slot> <op> [args]"). Never put player text in one of these lines
+//   plugin -> map: the inputs tw_srv_on / tw_srv on this point_script. The payload is the NAME of the entity that comes as the input's
+//                  activator and caller ("tw_mail.<seq>.<payload>"). An input that brings neither: the newest unread mailbox among the
+//                  info_targets, by its number. A payload read before is dropped, never used twice
+// These names are in the plugin's profile "trench": add, never rename.
+
+// round: this map's rounds, for the plugin's limits per round (carried over a script reload); asked: when the open ping went out, -1 = none open;
+// again: it is the second one in a row
+const srv = { on: false, cred: false, ver: "", proto: 0, helloAt: -99, hellos: 0, lost: 0, tick: -1, lines: 0, queue: [], round: 0, pingAt: -99, asked: -1, again: false,
+              mailEnt: undefined, seq: 0, sent: 0, got: 0, bad: 0, stale: 0, scans: 0, unknown: 0, noMail: 0, noMailAt: -99 };
+
+function srvWord(x) { return String(x).replace(/[^A-Za-z0-9_./-]/g, "").slice(0, 160) || "0"; }
+function srvSend(slot, op, args) {
+  if (!CONFIG.SERVER.ON) return;
+  srv.queue.push("echo " + CONFIG.SERVER.CMD + " " + slot + " " + op + (args && args.length ? " " + args.map(srvWord).join(" ") : ""));
+  if (srv.queue.length > 600) srv.queue.splice(0, srv.queue.length - 600);
+  srvFlush();
+}
+function srvFlush() {
+  if (srv.tick !== tickN) { srv.tick = tickN; srv.lines = 0; }
+  while (srv.queue.length && srv.lines < CONFIG.SERVER.LINES_PER_TICK) {
+    srv.lines++; srv.sent++;
+    try { Console.ServerCommand(srv.queue.shift()); } catch (e) { logErr("server line", e); }
+  }
+}
+// hello <protocol> <version> <cap> <carry> <keep> <life> <grants> <shop>: this map has no round economy, so 3 to 7 are 0. The last one is always
+// 1: "this script speaks the new lines". Without it the plugin never answers a map like this one, and the credits would go too
+function srvHello(why) {
+  srv.helloAt = now(); srv.hellos++;
+  shop.items.clear(); shop.mail.clear(); shop.no = 0;                // whoever answers a hello announces everything again
+  srvSend(-1, "hello", [CONFIG.SERVER.PROTOCOL, CONFIG.SERVER.VERSION, 0, 0, 0, 0, 0, 1]);
+  if (srv.hellos === 1) Console.Log("[tw] server: hello (" + why + ")");
+}
+// map start and script reload: nothing is known yet (a reloaded script has forgotten every answer; the plugin sends everything again)
+function srvInit(why) {
+  if (!CONFIG.SERVER.ON) return;
+  shopOff();
+  srv.on = false; srv.cred = false; srv.hellos = 0; srv.lost = 0; srv.asked = -1; srv.queue.length = 0;
+  srvHello(why);
+}
+// a new round: the plugin's limits per round start again. One that starts while nobody listens is told by srvOn. No plugin yet: it is asked
+// for again (it may have been loaded since), but not twice in the same moment (the map start is also a round start)
+function srvRound() {
+  srv.round++;
+  if (!CONFIG.SERVER.ON) return;
+  if (srv.on) { if (srv.cred) srvSend(-1, "round", [srv.round]); }
+  else if (srv.lost < CONFIG.SERVER.LOST_MAX) { srv.hellos = now() - srv.helloAt < 1 ? 1 : 0; if (!srv.hellos) srvHello("round"); }
+}
+// every tick (90_main think)
+function srvTick(t) {
+  const S = CONFIG.SERVER;
+  if (!S.ON) return;
+  if (srv.queue.length) srvFlush();
+  if (!srv.on) { if (srv.hellos < S.HELLO_MAX && t - srv.helloAt >= S.HELLO_EVERY) srvHello("retry"); return; }
+  if (srv.asked >= 0) {
+    if (t - srv.asked > S.ANSWER_WAIT) {                             // one lost ping is no lost plugin: it may be in the middle of a reload
+      if (srv.again) { srvLost("no answer to two pings"); return; }
+      srv.again = true; srv.asked = t; srvSend(-1, "ping");
+    }
+  } else if (t - srv.pingAt >= S.PING_EVERY) { srv.pingAt = t; srv.asked = t; srv.again = false; srvSend(-1, "ping"); }
+  shopTick(t);
+}
+// the plugin stopped answering (unloaded, crashed): nobody wears a shop uniform any more, nothing more is reported. A plugin that keeps
+// coming and going is not called again after LOST_MAX times (an "on" it sends by itself still counts)
+function srvLost(why) {
+  shopOff(); srvCredOff();
+  srv.on = false; srv.asked = -1; srv.lost++; srv.helloAt = now();
+  srv.hellos = srv.lost >= CONFIG.SERVER.LOST_MAX ? CONFIG.SERVER.HELLO_MAX : 0;
+  Console.Log("[tw] server: plugin lost (" + why + "): the map's own uniforms, no reports");
+}
+
+// ------------------------------------------------------------------ what happened, for the server's credits
+// a list of names: 9 joined by "-" an argument, 2 arguments a line, more lines as needed; "0" = none
+function srvList(op, names, kind) {
+  const args = [];
+  for (let i = 0; i < names.length; i += 9) args.push(names.slice(i, i + 9).join("-"));
+  for (let i = 0; i < Math.max(1, args.length); i += 2) srvSend(-1, op, (kind ? [kind] : []).concat(args.length ? args.slice(i, i + 2) : ["0"]));
+}
+// no credits any more: reports still in the queue go too
+function srvCredOff() { if (srv.cred) { srv.cred = false; srv.queue = srv.queue.filter((l) => l.split(" ")[3] !== "ev"); } }
+// p did `name`. Called beside each place that already decides it for the front score, so the same rules hold for both. Humans on a side
+// only, not in warmup, while the round runs ("roundwon" is the one that comes after its end). What it is worth is the server's own table
+// (its credits.json): no amount is ever sent, shown or known here, and no answer comes. Without the feature the event is gone
+function srvEvent(p, name) {
+  if (!srv.cred || !p || p.bot || (p.team !== T && p.team !== CT) || !CONFIG.SERVER.EVENTS.includes(name)) return;
+  if (front.over !== (name === "roundwon") || warmup()) return;
+  srvSend(p.slot, "ev", [name]);
+  stats.srvEvents[name] = (stats.srvEvents[name] || 0) + 1;
+}
+// he deploys for a side: since when, for "roundwon". Leaving that side starts it again (50_roles leaveTeam)
+function foughtFor(p, team) { if (p.fought !== team) { p.fought = team; p.foughtAt = now(); } }
+// awake: his own hand moved something lately (90_main tickAfk). p.lastActive is no good for this: every deployment sets it, so a sleeper who
+// is shot now and then would count as awake
+function srvAwake(p, t) { return t - p.inputAt <= CONFIG.SERVER.AWAKE; }
+// a spiked mortar was worth it: someone awake (or a script bot) serves it, or it fired a moment ago
+function crewServes(c, t) {
+  return t - c.firedAt <= CONFIG.SERVER.GUN_USED || [c.a, c.b].some((s) => { const q = s >= 0 ? players.get(s) : undefined; return !!q && (q.bot || srvAwake(q, t)); });
+}
+// the winners (80_score endRound): on side w, fighting for it since WIN_SECS, and awake
+function srvRoundWon(w, t) {
+  if (!w || !srv.cred) return;
+  for (const p of players.values())
+    if (p.team === w && p.fought === w && t - p.foughtAt >= CONFIG.SERVER.WIN_SECS && srvAwake(p, t)) srvEvent(p, "roundwon");
+}
+
+// ------------------------------------------------------------------ plugin -> map
+const SEQ_WRAP = 1000000;    // the plugin's Protocol.SeqWrap
+// a mailbox's name -> { seq, pl } (seq 0: a name without the number), or null when it is no mailbox
+function srvName(ent) {
+  let name = ""; try { name = String(ent.GetEntityName() || ""); } catch (e) { return null; }
+  if (name.indexOf(CONFIG.SERVER.MAIL) !== 0) return null;
+  const rest = name.slice(CONFIG.SERVER.MAIL.length), m = /^(\d+)\.(.+)$/.exec(rest);
+  return m ? { seq: +m[1], pl: m[2] } : { seq: 0, pl: rest };
+}
+// how far seq is past the last one read (1 = the next; 0 or more than half the wrap = old)
+function srvAhead(seq) { return srv.seq ? (seq - srv.seq + SEQ_WRAP) % SEQ_WRAP : Math.max(1, Math.min(seq, SEQ_WRAP / 2 - 1)); }
+function srvTake(ent, n) { srv.mailEnt = ent; if (n.seq) srv.seq = n.seq; return n.pl; }
+// e = the input's caller / activator: that payload, always (a fresh entity). Without one: see the header
+function srvRead(e, on) {
+  const ent = live(e);
+  if (ent) { const n = srvName(ent); return n ? srvTake(ent, n) : ""; }
+  let best = null, bestEnt, bestD = SEQ_WRAP;
+  const consider = (x) => {
+    const n = x && srvName(x); if (!n) return;
+    // tw_srv_on with no entity: the newest "on" (a reloaded plugin starts its numbers again)
+    const d = on ? (n.pl.indexOf("on.") === 0 ? SEQ_WRAP - n.seq : SEQ_WRAP) : n.seq ? srvAhead(n.seq) : SEQ_WRAP;
+    if (d > 0 && d < (on ? SEQ_WRAP : SEQ_WRAP / 2) && d < bestD) { best = n; bestEnt = x; bestD = d; }
+  };
+  if (CONFIG.SERVER.MAIL_SCAN) {
+    srv.scans++;
+    let list = []; try { list = Entities.FindByClass("info_target") || []; } catch (err) {}
+    for (const x of list) consider(live(x));
+  } else consider(live(srv.mailEnt));
+  if (best) return srvTake(bestEnt, best);
+  if (live(srv.mailEnt)) srv.stale++;
+  return "";
+}
+function srvInput(data, on) {
+  const stale = srv.stale, pl = srvRead((data && (data.caller || data.activator)) || undefined, on);
+  if (pl) { srvMail(pl); return; }
+  if (srv.stale !== stale) return;                                   // an old payload again: dropped, not an unreadable one
+  srv.bad++;
+  // an "on" that cannot be read: the plugin is there but nothing it sends would reach us. Stay local and tell it: it tries another way
+  if (!on || now() - srv.noMailAt <= 2) return;
+  srv.noMail++; srv.noMailAt = now();
+  if (srv.noMail <= 3) Console.Log("[tw] server: the plugin answered but its payload could not be read (no mailbox entity): staying local, asking it for another way");
+  srvSend(-1, "nomail");
+}
+// one payload: kind.fields. Kinds this map has no use for (the round economy's s1 b1 l1 c1 k1, the plugin-set model's m1) and those of a
+// newer plugin are ignored
+function srvMail(pl) {
+  const f = String(pl).split("."), kind = f[0];
+  srv.got++;
+  if (kind === "on") { srvOn(f); return; }
+  if (!srv.on) return;
+  if (kind === "p1") srv.asked = -1;
+  else if (kind === "i1") { if (shop.on) shop.mail.set(f[1], f); }
+  else if (kind === "w1") shopWear(players.get(+f[1]), f);
+  else srv.unknown++;
+}
+// on.<protocol>.<version>.<flags>.<features joined by ->: each one is the whole truth: a feature it no longer names stops. No such field = an
+// old plugin that knows only the round economy: nothing for this map. The flag and the word "skins" (the plugin sets the models) are not used
+// here: this map changes a model only in the briefing room, before the weapons are handed out (50_roles uniform), and the plugin can't know when
+function srvOn(f) {
+  if (!CONFIG.SERVER.ON) return;
+  const was = srv.on, feat = f[4] ? f[4].split("-") : [];
+  srv.on = true; srv.proto = +f[1] || 0; srv.ver = f[2] || "";
+  srv.pingAt = now(); srv.asked = -1;                                // as good as an answer to a ping
+  if (!was) {
+    Console.Log("[tw] server: plugin " + srv.ver + " is here (" + (feat.join(", ") || "no features") + "; protocol " + srv.proto + (srv.proto !== CONFIG.SERVER.PROTOCOL ? ", the script speaks " + CONFIG.SERVER.PROTOCOL : "") + ")");
+  }
+  if (now() - srv.helloAt > 5) srvHello("plugin came up");           // an "on" nobody asked for (loaded late, or reloaded): it needs our hello
+  // the round too: it may have started while nobody listened, and the limits of the last one would go on (the same number again changes nothing)
+  if (feat.includes("credits")) { srv.cred = true; srvList("events", CONFIG.SERVER.EVENTS); if (srv.round > 0) srvSend(-1, "round", [srv.round]); } else srvCredOff();
+  shopFeature(feat.includes("shop"));
+}
+
+Instance.OnScriptInput("tw_srv_on", (data) => { try { srvInput(data, true); } catch (e) { logErr("tw_srv_on", e); } });
+Instance.OnScriptInput("tw_srv", (data) => { try { srvInput(data, false); } catch (e) { logErr("tw_srv", e); } });
+try { globalThis.__twDebug.srv = srv; } catch (e) {}
+
+// ---- 36_shop.js
+// 36_shop: uniforms from the server's shop (the plugin WarfareMode; docs/SERVER_SHOP.md). The shop is on the server: no item, name or price is in
+// this script. Once the plugin's "on" names the feature "shop", the script says that it knows the kind (`items skin 0`), the plugin announces
+// this map's uniforms (`i1`, then or later), and the script answers with the ids it can show (`items`). It asks what each human wears on his
+// side (`wear`) and keeps the answer (`w1`) in p.wear until he changes side, leaves, or the plugin is lost. What does not fit: the normal uniform.
+// 50_roles uniform() is the only place that puts one on.
+// items: id -> { side, keys = the roles, model }; mail: announced since the last tick; settled: from then on the list counts as complete;
+// no: how many were not taken since the last hello
+const shop = { on: false, items: new Map(), mail: new Map(), settled: 0, pumpAt: 0, no: 0 };
+
+function shopHuman(p) { return !!p && !p.bot && (p.team === T || p.team === CT); }
+
+// every "on", also a second one: a plugin that was reloaded has forgotten what this build can show. What each man wears is asked after the list
+// (shopTake), or in 1 s when no list comes: before it the answer is "nothing", and an owner in the briefing room would change his clothes twice
+function shopFeature(yes) {
+  if (!yes || !CONFIG.SHOP.ON) { shopOff(); return; }
+  shop.on = true; shop.settled = now() + CONFIG.SHOP.SETTLE;
+  srvList("items", [], "skin");
+  for (const p of players.values()) { p.wearOk = false; p.wearAsks = 0; p.wearNo.clear(); p.wearAt = now() - CONFIG.SHOP.ASK + 1; }
+}
+// no shop any more: everything worn is forgotten. In the field a look stays until his next life, like every change
+function shopOff() { if (shop.on) { shop.on = false; for (const p of players.values()) shopForget(p); } }
+function shopForget(p) { if (p.wear) p.uniformDone = false; p.wear = null; p.wearOk = false; p.wearAsks = 0; p.wearAt = -99; }
+
+// ---- the list. i1.<id>.<kind>.<side>.<roles joined by -, or all>.<model path without models/ and .vmdl>, looked at in the next tick
+// why it can't be shown, or "". tw/players/ = a model of this map: a hidden prop must have it loaded (20_points readUniforms); player/ = the
+// server's own pack, loaded by the plugin
+function shopWhy(id, kind, it, path) {
+  if (!/^[a-z][a-z0-9]{2,15}$/.test(id) || kind !== "skin" || (it.side !== "t" && it.side !== "ct") || !it.keys.length) return "not a uniform for this map";
+  if (!/^(tw\/players|player)\/[A-Za-z0-9_\/-]+$/.test(path) || (path[0] === "p" && !CONFIG.SHOP.PACK)) return "path not allowed";
+  if (path[0] === "t" && !modelLoaded(it.model)) return "its model is not in this map";
+  return shop.items.size < CONFIG.SHOP.MAX ? "" : "more than " + CONFIG.SHOP.MAX;
+}
+// one answer for all that came together. An id that comes again replaces the old item; whoever wears it is dressed anew by uniform()
+function shopTake() {
+  const roles = Object.keys(ROLE_NAME), ids = [];
+  for (const [id, f] of shop.mail) {
+    const path = f.slice(5).join("."), keys = f[4] === "all" ? roles : roles.filter((r) => String(f[4]).split("-").includes(r));
+    const it = { side: f[3], keys, model: "models/" + path + ".vmdl" };
+    if (path[0] === "t") it.model = modelKey(it.model);          // as the map's prop spells it
+    shop.items.delete(id);
+    const why = shopWhy(id, f[2], it, path);
+    if (!why) { shop.items.set(id, it); ids.push(id); }
+    else if (stats.shopNo++, ++shop.no <= 5) Console.Log("[tw] shop: " + f.slice(1).join(".").slice(0, 120) + " not taken: " + why);
+    for (const p of players.values()) if (p.wear && [...p.wear.values()].includes(id)) p.uniformDone = false;
+  }
+  shop.mail.clear(); shop.settled = now() + CONFIG.SHOP.SETTLE;
+  if (ids.length) srvList("items", ids, "skin");                 // the plugin then sends the w1 of whoever wears one
+  for (const p of players.values()) if (!p.wearOk && !p.wearAsks) shopAsk(p);
+  if (!ids.length) return;
+  Console.Log("[tw] shop: " + ids.length + " uniforms taken, " + shop.items.size + " in all");
+}
+
+// ---- who wears what
+function shopAsk(p) {
+  if (!shopHuman(p)) return;
+  p.wearAsks++; p.wearAt = now(); srvSend(p.slot, "wear", [tagOf(p.team)]);
+}
+// his side is another one now (90_main): what he wore on the old one is gone
+function shopSide(p) { shopForget(p); if (shop.on) shopAsk(p); }
+// w1.<slot>.<side>.<kind>.<role>-<id>... (or .0): everything he wears of that kind on that side
+function shopWear(p, f) {
+  if (!shop.on || f[3] !== "skin") return;
+  if (!shopHuman(p) || f[2] !== tagOf(p.team)) { stats.shopStale++; return; }              // gone, a bot, or he changed side meanwhile
+  const worn = new Map(), old = p.wear;
+  for (const w of f.slice(4)) { const m = /^([a-z0-9]{1,9})-([a-z][a-z0-9]{2,15})$/.exec(w); if (m) worn.set(m[1], m[2]); }
+  p.wear = worn; p.wearOk = true; stats.shopWear++;
+  if ((old ? old.size : 0) === worn.size && [...worn].every(([k, id]) => !!old && old.get(k) === id)) return;
+  p.uniformDone = false;                                         // uniform() decides again: at once in the briefing room, else next life
+  if (old && now() - p.wearAt > 2) shopNote(p, old);             // nobody asked: he bought or picked something just now (quiet at the join)
+}
+// every tick from srvTick, the map's models are read by then. No answer to `wear` is no sign of a lost plugin (his account may still be
+// loading): asked again ASK_TRIES times ASK s apart, then every ASK_SLOW s
+function shopTick(t) {
+  const S = CONFIG.SHOP;
+  if (!shop.on) return;
+  if (shop.mail.size) shopTake();
+  if (t < shop.pumpAt) return;
+  shop.pumpAt = t + S.PUMP;
+  for (const p of players.values()) if (!p.wearOk && t - p.wearAt >= (p.wearAsks <= S.ASK_TRIES ? S.ASK : S.ASK_SLOW)) shopAsk(p);
+}
+
+// ---- wearing it
+// why p may not wear `id` as `key` (his role): 0 fine, 1 unknown id, 2 wrong side, 3 wrong class; -1 unknown, but it may still be announced
+function shopCode(p, key, id) {
+  const it = shop.items.get(id);
+  return !it ? (now() < shop.settled ? -1 : 1) : it.side !== tagOf(p.team) ? 2 : it.keys.includes(key) ? 0 : 3;
+}
+// the model of the shop uniform p wears as `key`, or "". A refusal is told once
+function shopSkin(p, key) {
+  const id = shop.on && !p.bot && p.wear ? p.wear.get(key) : "", code = id ? shopCode(p, key, id) : -1;
+  if (!code) return shop.items.get(id).model;
+  if (code > 0 && !p.wearNo.has(key + ":" + id)) {
+    p.wearNo.add(key + ":" + id); stats.shopRefused++;
+    srvSend(p.slot, "refused", ["skin", key, id, code]);
+    toast(p, "That shop uniform can't be worn here", 3);
+  }
+  return "";
+}
+// after a purchase or a pick: what he will see, and when (only the briefing room changes a uniform)
+function shopNote(p, old) {
+  const id = p.role ? p.wear.get(p.role) : "", was = p.role ? old.get(p.role) : "", when = p.deployed || (p.lookKeep && !p.lookFresh) ? " from your next deployment" : "";
+  if (id && shopCode(p, p.role, id)) return;                     // shopSkin says so when it would go on
+  toast(p, id === was ? "Shop uniform changed for another role" : (id ? "New uniform" : "Issued uniform") + when, 3);
+}
+try { globalThis.__twDebug.shop = shop; } catch (e) {}
 
 // ---- 40_hud.js
 // 40_hud: HUD: per-player cache (only changes are sent), toast, info card, role cards, banner, front headlines (docs/HUD.md)
@@ -774,11 +1127,22 @@ function leaveTeam(p, pawn) {
   if (p.aiRole) aiDrop(p, pawn);
   leaveSeat(p);
   p.role = null; p.deployed = false; p.sortie = false;
+  p.fought = 0;                                                  // 35_server foughtFor: his time for this side is over
   stats.teamLeft++;
 }
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
+// grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
+// again after it, one of each. Not to a pilot: he has no hands free, and his are gone with the flight
+const EARNED = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_flashbang", "weapon_decoy"];
+function heldGrenades(pawn) { try { return EARNED.filter((n) => pawn.FindWeapon(n)); } catch (e) { return []; } }
 function equip(p, pawn, swap) {
+  const nades = p.role === "air" ? [] : heldGrenades(pawn);
+  issueKit(p, pawn, swap);
+  for (const n of nades) { try { pawn.GiveNamedItem(n, false); stats.nadesKept++; } catch (e) {} }
+}
+function issueKit(p, pawn, swap) {
+  p.lookKeep = true;                                             // weapons out: his model stays until the next spawn, even if this deploy fails
   try { pawn.DestroyWeapons(); } catch (e) {}
   pawn.GiveNamedItem("weapon_knife", false);
   const team = pawn.GetTeamNumber();
@@ -852,6 +1216,7 @@ function deploy(p, pawn, swap) {
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
   p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
+  foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
   const sub = p.role === "infantry" ? "Hold the fire trench." :
@@ -861,20 +1226,43 @@ function deploy(p, pawn, swap) {
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
 // mode made the local player's own third-person body and weapon draw in first person)
-// soldier model: once per life, a moment after the spawn (the engine sets its own agent on reset), and only in the briefing room:
-// never on a shrunk pilot, and never after deploying, when the pawn holds its real weapons (SetModel under drawn weapons is the
-// script's only route to the "giant first-person weapon" report; the weapons are issued fresh by deploy, after the model is on)
+// ---- the uniform: the server shop's if he wears one for his role (36_shop, humans only), else one of his side's normal ones by slot. It
+// goes on a moment after the spawn (the engine sets its own agent on reset) and only in the briefing room: never on a shrunk pilot, and
+// never after deploying, when the pawn holds its real weapons (SetModel under drawn weapons is the script's only route to the "giant
+// first-person weapon" report; the weapons are issued fresh by deploy, after the model is on). So whatever changes in the field shows
+// in the next life. Decided once per life, and again when his role, his side or what he wears from the shop changes in there.
+// p.lookKeep: he holds a kit (equip), so not now. A spawn ends that, but OnPlayerReset also comes for a man who only changed side: he must be
+// back in the briefing room as well
+function normalUniforms(team) {
+  const old = CONFIG.UNIFORMS_OLD[team] || [], list = (CONFIG.UNIFORMS[team] || []).filter(modelLoaded);
+  return list.length ? list : uniformsBlind ? old : old.filter(modelLoaded);
+}
+function inBriefing(pawn) { try { return pawn.GetAbsOrigin().z < CONFIG.BOTS.LOBBY_Z; } catch (e) { return true; } }
 function uniform(p, pawn, team, t) {
-  const list = CONFIG.UNIFORMS[team] || [];
-  if (!CONFIG.UNIFORMS_ON || p.noUniform || !list.length || p.uniformDone || t < p.uniformAt) return;
-  if (p.air || p.hidden || p.deployed) return;
-  p.uniformDone = true;
+  if (p.uniformDone && p.lookRole === p.role) return;
+  if (p.deployed || p.air || p.hidden || t < p.uniformAt) return;
+  if (p.lookFresh) { p.lookFresh = false; if (inBriefing(pawn)) p.lookKeep = false; }
+  if (p.lookKeep) {
+    // moved to the other side alive (another plugin can do that) and waiting in the trench for his new kit: the old one goes just before, so
+    // that he does not fight a whole life in the enemy's uniform
+    if (p.lookTeam === team || !p.lookTeam || t < p.deployAt - 2 * SPAWN_WAIT) return;
+    try { pawn.DestroyWeapons(); } catch (e) { return; }
+    p.lookKeep = false; p.uniformAt = t + SPAWN_WAIT;
+    return;
+  }
+  if (!p.role && p.wear && p.wear.size) return;                  // which one depends on his role: chosen later in this same tick
+  const list = CONFIG.UNIFORMS_ON ? normalUniforms(team) : [];
+  const m = (p.role ? shopSkin(p, p.role) : "") || (list.length ? list[p.slot % list.length] : "");
+  if (m && !setModelSafe(pawn, m)) return;                       // dead: the next tick tries again
+  p.uniformDone = true; p.lookRole = p.role; p.lookTeam = team;
+}
+// the one place that changes a pawn's model, never a dead one's (the first moments after a spawn: p.uniformAt). false = he is dead
+function setModelSafe(pawn, m) {
   try {
-    const cur = pawn.GetModelName();
-    if (!list.includes(cur)) p.stockModel = cur;
-    const m = list[p.slot % list.length];
-    if (cur !== m) { pawn.SetModel(m); stats.uniforms++; }
+    if (!pawn.IsAlive()) return false;
+    if (modelKey(pawn.GetModelName()) !== modelKey(m)) { pawn.SetModel(m); stats.uniforms++; }
   } catch (e) { Console.Log("[tw] uniform: " + e); }
+  return true;
 }
 // a pawn the script may have left shrunk, frozen or on a camera (a script reload, a round restart in flight, a record lost with its
 // seat): back on its feet. The camera is only touched on a shrunk pawn (GetCustomCamera creates one on demand)
@@ -1406,7 +1794,7 @@ function fireMortar(team, k, firerSlot) {
   const c = crews[team][k];
   if (!c.loaded || !c.target || now() < c.cooldown || now() < (c.spikedUntil || 0)) return false;
   const pit = pitPos(team, k); if (!pit) return false;
-  c.loaded = false; c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
+  c.loaded = false; c.firedAt = now(); c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
   const tg = tagOf(team) + "_" + (k + 1);
   fire("tw_launch_snd_" + tg, "StartSound");
   const tube = live(points.mortar[team][k]);                             // the mortar prop_dynamic, when the map has one (fire animation)
@@ -1473,6 +1861,8 @@ function impact(sh) {
       }
     }
     if (!pawn.IsAlive()) continue;
+    const vp = players.get(s);
+    if (vp) vp.loadedBy = loader ? { by: sh.loaderSlot, gen: sh.loaderGen, firer: sh.firerSlot, t: now() } : null;   // 80_score scoreKill: his "assist"
     hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, attacker: firer, inflictor: firer }, src);
   }
 }
@@ -1611,8 +2001,9 @@ function drawSight(p) {
 // ---- 74_weather.js
 // 74_weather: the round's light (skink52, 11 Dec 2026). Each round is night (as before), dawn (a thick pale mist on the wire that burns
 // off; no star shells) or dusk (a clear, warm start; the night mist closes in and the star shells start once it is dark). The map's
-// light is baked night: only tw_mist (env_gradient_fog, CS2's one distance fog) moves, through its Set* inputs (CONFIG.WEATHER).
-const weather = { kind: "night", a: 0, b: 0, next: 0, sent: "" };
+// light is baked night: only the map's env_gradient_fog moves, through its Set* inputs (CONFIG.WEATHER).
+// tw_mist_low = a map with the low ground band (WEATHER.BAND). tw_mist = the older map: distance only, and its bright sky haze (env_cubemap_fog) is switched off.
+const weather = { kind: "night", a: 0, b: 0, next: 0, sent: "", band: false };
 function weatherPick() {
   const W = CONFIG.WEATHER, r = Math.random();
   return r < W.P_NIGHT ? "night" : r < W.P_NIGHT + W.P_DAWN ? "dawn" : "dusk";
@@ -1632,28 +2023,38 @@ function weatherReset(t, kind, a, b) {
 }
 // star shells go up only in the dark (77_flares)
 function weatherDark(t) { return weather.kind === "night" || (weather.kind === "dusk" && t >= weather.b); }
-// the fog now: { C: [r, g, b], MAX, START, END }
+// the fog now: { C: [r, g, b], MAX, START, END }, with the band also { Z0, Z1, VE }
 function weatherFog(t) {
-  const W = CONFIG.WEATHER;
+  const W = weather.band ? CONFIG.WEATHER.BAND : CONFIG.WEATHER;
   if (weather.kind === "night") return W.BASE;
   const S = weather.kind === "dawn" ? W.DAWN.FROM : W.DUSK.FROM, E = weather.kind === "dawn" ? W.DAWN.TO : W.BASE;
   let f = weather.b > weather.a ? (t - weather.a) / (weather.b - weather.a) : 1;
   f = Math.max(0, Math.min(1, f)); f = f * f * (3 - 2 * f);
   const l = (x, y) => x + (y - x) * f;
-  return { C: [0, 1, 2].map((i) => Math.round(l(S.C[i], E.C[i]))), MAX: l(S.MAX, E.MAX), START: l(S.START, E.START), END: l(S.END, E.END) };
+  const g = { C: [0, 1, 2].map((i) => Math.round(l(S.C[i], E.C[i]))), MAX: l(S.MAX, E.MAX), START: l(S.START, E.START), END: l(S.END, E.END) };
+  if (weather.band) { g.Z0 = l(S.Z0, E.Z0); g.Z1 = l(S.Z1, E.Z1); g.VE = l(S.VE, E.VE); }
+  return g;
 }
 // every STEP s; inputs only when a rounded value moved (a night round sends the base fog once, after a script reload or a dawn round)
 function tickWeather(t) {
   if (t < weather.next) return;
   weather.next = t + CONFIG.WEATHER.STEP;
-  if (!byName("tw_mist")) return;
-  const g = weatherFog(t), key = g.C.join(" ") + "|" + g.MAX.toFixed(2) + "|" + Math.round(g.START) + "|" + Math.round(g.END);
+  weather.band = !!byName("tw_mist_low");
+  const nm = weather.band ? "tw_mist_low" : "tw_mist";
+  if (!byName(nm)) return;
+  const g = weatherFog(t), key = g.C.join(" ") + "|" + g.MAX.toFixed(2) + "|" + Math.round(g.START) + "|" + Math.round(g.END)
+    + (weather.band ? "|" + Math.round(g.Z0) + "|" + Math.round(g.Z1) + "|" + g.VE.toFixed(2) : "");
   if (key === weather.sent) return;
+  if (!weather.sent && !weather.band) for (const e of Entities.FindByClass("env_cubemap_fog")) e.FireInput({ input: "Disable" });   // once a round: the round restart brings it back
   weather.sent = key; stats.weatherSets++;
-  fire("tw_mist", "SetFogColor", g.C.join(" "));
-  fire("tw_mist", "SetFogMaxOpacity", Number(g.MAX.toFixed(2)));
-  fire("tw_mist", "SetFogStartDistance", Math.round(g.START));
-  fire("tw_mist", "SetFogEndDistance", Math.round(g.END));
+  fire(nm, "SetFogColor", g.C.join(" "));
+  fire(nm, "SetFogMaxOpacity", Number(g.MAX.toFixed(2)));
+  fire(nm, "SetFogStartDistance", Math.round(g.START));
+  fire(nm, "SetFogEndDistance", Math.round(g.END));
+  if (!weather.band) return;
+  fire(nm, "SetFogStartHeight", Math.round(g.Z0));
+  fire(nm, "SetFogEndHeight", Math.round(g.Z1));
+  fire(nm, "SetFogVerticalExponent", Number(g.VE.toFixed(2)));
 }
 // distant gun flashes on the horizon, in the dark only (skink52, 11 Dec 2026): a battery's ripple on neighbouring far rigs, then the
 // side's rumble. The script fires Start and a delayed Stop; nothing else holds state, so a reload or a missing rig costs nothing
@@ -1797,7 +2198,7 @@ function spotKill(a, vp, team, t) {
   if (!s || a.role !== "mortar" || t >= s.until) return;
   const sp = players.get(s.by);
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
-  addScore(team, CONFIG.SPOT.POINTS, sp, "spot");
+  addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");
   stats.spotKills++;
   toast(sp, "Your spotting: the mortars got him  +" + CONFIG.SPOT.POINTS, 3);
 }
@@ -2069,13 +2470,13 @@ const SIDE_ADJ = { [T]: "German", [CT]: "British" };
 // the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
 const BRIEF_TIPS = ["Wounded? Dressing stations are in the support trench.", "Get into their trench and stay alive: that scores.",
                     "Hold E at an enemy mortar for 3s to spike it.", "Fall behind and our guns will cover a push."];
-const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, checkAt: 0,
+const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, lookAt: 0, checkAt: 0,
                 results: [] };
 function scoreReset(t) {
   front.score[T] = 0; front.score[CT] = 0; front.raiders[T] = 0; front.raiders[CT] = 0;
   front.over = false; front.overAt = 0; front.winner = 0; front.raidAt = t + CONFIG.FRONT.RAID_EVERY; front.checkAt = 0;
   front.limit = scoreLimit();
-  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; p.spot = undefined; }
+  for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; p.spot = undefined; p.raidN = 0; p.raidHeld = false; }
 }
 // players on a side right now (bots count: they fight)
 function onSides() { let n = 0; for (const p of players.values()) if (p.team === T || p.team === CT) n++; return n; }
@@ -2097,8 +2498,12 @@ function scoreKill(a, vp, team, downed) {
   if (a.role === "mortar") a.rmortar = (a.rmortar || 0) + 1;
   if (a.air) a.rair = (a.rair || 0) + 1;
   addScore(team, F.KILL, a, "kill");
-  if (downed) { addScore(team, F.PLANE, a, "plane"); toast(a, "Aircraft down  +" + (F.KILL + F.PLANE), 3); }
-  else if (vp && vp.raiding) { addScore(team, F.STOP_RAID, a, "stop"); toast(a, "Raider stopped  +" + (F.KILL + F.STOP_RAID), 3); }
+  if (vp) { srvEvent(a, vp.bot ? "killbot" : "kill"); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
+  const L = vp && vp.loadedBy;                                           // 70_mortar impact: the man who loaded the shell that killed him
+  if (L && L.firer === a.slot && now() - L.t < 0.25) { const q = players.get(L.by); if (q && q.gen === L.gen && q.team === team) srvEvent(q, "assist"); }
+  if (vp) vp.loadedBy = null;
+  if (downed) { addScore(team, F.PLANE, a, "plane"); srvEvent(a, "aircraft"); toast(a, "Aircraft down  +" + (F.KILL + F.PLANE), 3); }
+  else if (vp && vp.raiding) { addScore(team, F.STOP_RAID, a, "stop"); srvEvent(a, "defend"); toast(a, "Raider stopped  +" + (F.KILL + F.STOP_RAID), 3); }
   spotKill(a, vp, team, now());                                          // 76_spot: the pilot who spotted him
 }
 // inside the enemy's works: past his wire, between his fire trench and the back of his support trench (CT works at x > 0, T mirrors)
@@ -2106,20 +2511,33 @@ function inEnemyWorks(team, o) {
   const R = CONFIG.FRONT.ZONE, ex = team === T ? o.x : -o.x;
   return ex > R.X0 && ex < R.X1 && Math.abs(o.y) < R.Y && o.z > R.Z0 && o.z < R.Z1;
 }
+// a man on his feet in there right now
+function raidsNow(p) {
+  if ((p.team !== T && p.team !== CT) || p.air || !p.deployed) return false;
+  const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive()) return false;
+  try { return inEnemyWorks(p.team, pawn.GetAbsOrigin()); } catch (e) { return false; }
+}
+// between two ticks, only for the server's credits: he who steps out and comes back for the tick has not held anything
+function lookRaids(t) {
+  if (t < front.lookAt) return;
+  front.lookAt = t + CONFIG.SERVER.RAID_LOOK;
+  for (const p of players.values()) if (p.raiding && p.raidHeld && !raidsNow(p)) p.raidHeld = false;
+}
 function tickRaids(t) {
   const F = CONFIG.FRONT;
-  if (t < front.raidAt) return;
-  front.raidAt = t + F.RAID_EVERY;
+  if (t < front.raidAt) { if (srv.cred) lookRaids(t); return; }
+  front.raidAt = t + F.RAID_EVERY; front.lookAt = t + CONFIG.SERVER.RAID_LOOK;
   front.raiders[T] = 0; front.raiders[CT] = 0;
   for (const p of players.values()) {
     const was = p.raiding; p.raiding = false;
-    if ((p.team !== T && p.team !== CT) || p.air || !p.deployed) continue;
-    const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive()) continue;
-    let o; try { o = pawn.GetAbsOrigin(); } catch (e) { continue; }
-    if (!inEnemyWorks(p.team, o)) continue;
+    if (!raidsNow(p)) continue;
     p.raiding = true; front.raiders[p.team]++;
-    if (was) addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");             // the first tick inside only marks him: a run through scores nothing
+    if (was) {                                                               // the first tick inside only marks him: a run through scores nothing
+      addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");
+      if (p.raidHeld && srvAwake(p, t) && ++p.raidN % CONFIG.SERVER.RAID_TICKS === 0) srvEvent(p, "raid");   // held since the last tick, and awake
+    }
     else { toast(p, "Behind the " + SIDE_ADJ[enemyOf(p.team)] + " wire. Hold on to score.", 3); stats.raids++; }
+    p.raidHeld = true;
   }
   // the defenders hear of it, once per WARN seconds each (a toast, not a banner: the fight goes on)
   for (const team of [T, CT]) {
@@ -2145,9 +2563,10 @@ function tickSpike(p, o, t, dt, held) {
   if (p.spikeK !== k) { p.spikeK = k; p.spikeT = 0; }
   p.spikeT += dt;
   if (p.spikeT < S.TIME) return "Spiking the mortar  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
+  const served = crewServes(c, t);                               // before it is out of action: the server pays for a mortar in use only
   c.spikedUntil = t + S.OUT; c.loaded = false; c.loader = -1; c.loaderGen = 0;
   p.spikeK = -1; p.spikeT = 0; stats.spikes++;
-  addScore(p.team, S.POINTS, p, "spike");
+  addScore(p.team, S.POINTS, p, "spike"); if (served) srvEvent(p, "gun");
   toast(p, "Mortar spiked  +" + S.POINTS, 3);
   for (const s of [c.a, c.b]) if (s >= 0) { const q = players.get(s); if (q) toast(q, "Our mortar is spiked! Out of action for " + S.OUT + "s", 4); }
   say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " spiked by " + nameOf(p.slot));
@@ -2172,6 +2591,7 @@ function endRound(t, w, byLimit) {
   front.over = true; front.overAt = t; front.winner = w; stats.roundEnds[byLimit ? "limit" : "clock"]++;
   const title = !w ? "STALEMATE" : byLimit ? "THE " + SIDE_NAME[w].toUpperCase() + " TAKE THE FRONT" : "THE " + SIDE_NAME[w].toUpperCase() + " HOLD THE FRONT";
   const sub = SIDE_NAME[T] + " " + s[T] + "  -  " + s[CT] + " " + SIDE_NAME[CT];
+  srvRoundWon(w, t);
   for (const p of players.values()) banner(p, title, sub, F.END_DELAY + 2);
   report(w, sub);
   front.results.push({ w, t: s[T], ct: s[CT], secs: Math.round(t - roundStart), byLimit });
@@ -2549,6 +2969,7 @@ function think() {
   Instance.SetNextThink(t);                 // scheduled first: an exception below can't stop the script for the rest of the round
   try {
     if (!points) loadPoints();
+    try { srvTick(t); } catch (e) { logErr("server", e); }
     tickShells();
     tickBombs(dt);
     tickTracers(dt);
@@ -2606,20 +3027,23 @@ function hudIdle(p, t) {
 // AFK: no key, no turn of the view and no step for CONFIG.AFK seconds. A pilot is brought down to the trench as infantry (his
 // aircraft goes home), a mortar crewman gives up his seat. Humans only: script-run bots never idle, and an
 // AFK human does not count toward a side's humans for the AI roles (85_ai humansOn).
+// p.inputAt: his own keys and view only, not a step (a blast or a teleport moves a sleeper) and not a deployment (35_server srvAwake)
 function tickAfk(p, pawn, t, held) {
-  if (held) { p.lastActive = t; return; }
+  if (held) { p.lastActive = p.inputAt = t; return; }
   if (((tickN + p.slot) & 31) !== 0) return;
   let eye, o;
   try { eye = pawn.GetEyeAngles(); o = pawn.GetAbsOrigin(); } catch (e) { return; }
   const le = p.lastEye;
-  const moved = !le || Math.abs(wrap180(eye.yaw - le.yaw)) + Math.abs(eye.pitch - le.pitch) > 0.5 || (!p.air && dist3(o, le.o) > 8);
+  const turned = !!le && Math.abs(wrap180(eye.yaw - le.yaw)) + Math.abs(eye.pitch - le.pitch) > 0.5;
+  const moved = !le || turned || (!p.air && dist3(o, le.o) > 8);
+  if (turned) p.inputAt = t;
   p.lastEye = { yaw: eye.yaw, pitch: eye.pitch, o };
   if (moved) { p.lastActive = t; return; }
   const idle = t - (p.lastActive || t);
   if (p.air && idle >= CONFIG.AFK.PILOT) {
     endFlight(p, pawn, false); setRole(p, "infantry", p.team); deploy(p, pawn);
     toast(p, "Inactive. Your aircraft has returned to base.", 6);
-    stats.afk++; p.lastActive = t;
+    stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
     setRole(p, "infantry", p.team);
@@ -2637,7 +3061,7 @@ function thinkPlayer(s, t, dt) {
     // the side, read from the controller as well, so a dead or spectating player who switched also leaves his seat and aircraft
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
-    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
+    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
@@ -2645,7 +3069,7 @@ function thinkPlayer(s, t, dt) {
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
     if (team !== T && team !== CT) { hudIdle(p, t); return; }
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
     uniform(p, pawn, team, t);
     const held = p.bot ? 0 : keys(pawn); const pressed = held & ~p.prevKeys; p.prevKeys = held;
     if (p.deployed && !p.bot) tickAfk(p, pawn, t, held);
@@ -2742,6 +3166,7 @@ Instance.OnActivate(() => {
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
+  srvInit("map start");
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
@@ -2756,11 +3181,12 @@ Instance.OnRoundStart(() => {
     p.air = undefined; p.sortie = false;
     if (pw) sanitise(p, pw);
   }
-  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; }
+  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; c.firedAt = -999; }
   for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
                                       p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
   for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
+  srvRound();
   Instance.SetThink(think); Instance.SetNextThink(now());
 });
 Instance.OnPlayerReset(({ player }) => {
@@ -2769,13 +3195,13 @@ Instance.OnPlayerReset(({ player }) => {
   const p = claim(s, ctlOfPawn(pawn));         // (a newcomer in a slot that changed hands may spawn before the next think sees him)
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
   sanitise(p, pawn); p.sane = true;
-  p.uniformDone = false; p.uniformAt = now() + CONFIG.UNIFORM_DELAY;
+  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
   p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; shopSide(p); }
     chooseRole(p, pawn, team);
   }
 });
@@ -2897,17 +3323,6 @@ Instance.OnPlayerChat(({ player, text }) => {
       say("[tw] " + nameOf(s) + " at x " + Math.round(o.x) + " y " + Math.round(o.y) + " z " + Math.round(o.z) + "  radar square " + radarSquare(o.x, o.y));
     }
   }
-  else if (t === "!uniform") {
-    // the model changes only in the briefing room (see uniform()): out in the field it waits for the next deploy
-    p.noUniform = !p.noUniform;
-    const pw = toPawn(player);
-    const lobby = !!(pw && pw.IsAlive() && !p.deployed && !p.air && !p.hidden);
-    if (p.noUniform) {
-      if (lobby && p.stockModel) { try { pw.SetModel(p.stockModel); } catch (e) {} }
-      toast(p, "Standard uniform" + (lobby ? "" : " from your next deployment") + ".   !uniform to switch back", 4);
-    }
-    else { p.uniformDone = false; p.uniformAt = now(); toast(p, "Period uniform" + (lobby ? "" : " from your next deployment"), 3); }
-  }
   else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
                                   "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
@@ -2931,9 +3346,11 @@ if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
     before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
-                     prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, noUniform: p.noUniform,
+                     prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, bot: p.bot, dressed: p.uniformDone || p.lookKeep || p.deployed,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
-                                                              rraid: p.rraid, rmortar: p.rmortar, rair: p.rair })) }),
+                                                              rraid: p.rraid, rmortar: p.rmortar, rair: p.rair,
+                                                              raidN: p.raidN, fought: p.fought, foughtFor: now() - p.foughtAt, idle: now() - p.inputAt })),
+                     round: srv.round }),
     after: (m) => {
       if (m && typeof m === "object") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
@@ -2943,12 +3360,17 @@ if (typeof Instance.OnScriptReload === "function") {
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {
           const p = P(q.slot);
-          p.pref = q.pref || ""; p.merit = q.merit || 0; p.flown = q.flown || 0; p.noUniform = !!q.noUniform; p.kills = q.kills || 0;
+          p.pref = q.pref || ""; p.merit = q.merit || 0; p.flown = q.flown || 0; p.bot = !!q.bot; p.kills = q.kills || 0;
           p.mortarKills = q.mortarKills || 0; p.first = false; p.team = q.team || 0;
           p.rs = q.rs || 0; p.rk = q.rk || 0; p.rraid = q.rraid || 0; p.rmortar = q.rmortar || 0; p.rair = q.rair || 0;
+          p.raidN = q.raidN || 0; p.fought = q.fought || 0; p.foughtAt = now() - (q.foughtFor || 0); p.inputAt = now() - (q.idle || 0);
+          // he may hold his weapons, and what he wears from the shop is not known again yet: he keeps the uniform he has for this life
+          if (q.dressed) { p.lookKeep = true; p.lookTeam = p.team; } else p.deployAt = now() + CONFIG.LOBBY_RESPAWN;
         }
+        srv.round = m.round || 0;
       } else stats.reloads++;
       points = null; lastTick = now();
+      srvInit("script reload");
       Instance.SetThink(think); Instance.SetNextThink(now());
     },
   });

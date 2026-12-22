@@ -6,7 +6,7 @@ Names the script shares with the map and the HUD: [CONTRACT.md](CONTRACT.md). Re
 AI-generated (Claude) for skink52.
 
 Status: **simulated** (mock engine, `tscheck`, `api.py --strict`, 12 Nov 2026; bots added in remaster step 4 the same day). Nothing in
-this version has run in CS2. See
+this version has run in CS2. The server plugin half (22 Dec 2026: `35_server`, `36_shop`) is simulated too. See
 "Simulated vs not yet tested in CS2".
 
 ## Structure
@@ -21,15 +21,17 @@ shipped file older than its modules (exit 1); `test/mock.mjs` and `tools/check_c
 |---|---|
 | `00_config.js` | the map-entity summary, the one `CONFIG` object, `T` / `CT`, `tagOf`, `enemyOf`, role names |
 | `10_util.js` | small helpers (`live`, `byName`, `fire`, `say`, `pawnOf`, `creditOf`, `hurt`, `clock`), vectors and angles (`angleBasis`, `anglesNear`, `rotateToward`), `planeEnts`, `groundZ` |
-| `20_points.js` | `points` (named map points, read on the first tick of a round), `parkMemo` / `parkCarry` (aircraft parks over a script reload), `placeProp` |
+| `20_points.js` | `points` (named map points, read on the first tick of a round), `readUniforms` / `modelLoaded` (which player models this map holds: the ones its `tw_uniform_N` props show), `parkMemo` / `parkCarry` (aircraft parks over a script reload), `placeProp` |
 | `30_state.js` | player records `P(slot)` (with `gen`, a new number per record, for credit checks), mortar `crews`, `shells`, the `stats` counters, `globalThis.__twDebug` |
+| `35_server.js` | the bridge to the server plugin WarfareMode ([SERVER_SHOP.md](SERVER_SHOP.md)): the send queue (`srvSend`), hello / ping / lost (`srvHello`, `srvTick`, `srvLost`), the mailbox (`srvTake`, `srvRead`), events for server credits (`srvEvent`, `foughtFor`, `srvRoundWon`); `CONFIG.SERVER` |
+| `36_shop.js` | the uniforms the server shop announces and what each human wears of them: taking them (`shopTake`, `shopWhy`), asking (`shopSide`, `shopTick`), the answer (`shopWear`), which one fits now (`shopSkin`, `shopCode`). No item is named here; `CONFIG.SHOP` |
 | `40_hud.js` | the HUD cache (`hText` / `hClass` / `hSwap`, only changes sent, nothing for bots); 12 layout copies (`tw_hud`, `tw_hud2..12`, each human on the emptiest, `hudOf`) under a byte budget per copy (`HUD_PACK_BUDGET`, sends over it held); texts of hidden panel groups cleared (`HUD_KIDS`); `hudReset` (round start, OnPlayerActivate, team change, leave); toast, info card, role cards, banner |
-| `50_roles.js` | crew seats, `chooseRole`, `airFree`, `requestRole` (deferred in the field), `leaveTeam`, `equip`, `pickTrench`, `deploy`, `uniform`, `sanitise`, `hidePawn`, `swapRifle` |
+| `50_roles.js` | crew seats, `chooseRole`, `airFree`, `requestRole` (deferred in the field), `leaveTeam`, `equip`, `pickTrench`, `deploy`, `normalUniforms`, `uniform`, `setModelSafe` (the only `SetModel`), `sanitise`, `hidePawn`, `swapRifle` |
 | `60_air.js` | aircraft: arcade flight (`tickAir`, `capHeading`, `boundsWeight`), guns, bombs, tracers, sights, cameras, crash, `hitPilot`, cockpit instruments |
 | `70_mortar.js` | the sight map (`sightToWorld` / `worldToSight`), `fireMortar`, effect pool, `impact` (damage, loader share, credit), shells, the crew stations, the targeting HUD |
 | `75_front.js` | areas blown open during the round (`CONFIG.UNLOCKS`), cosmetic no man's land bursts |
 | `76_spot.js` | air spotting (10 Dec 2026): an aircraft spots deployed enemies within `R` (2D) below it and at most `ALT` under it for `LASTS` s (`tickSpot`); the pilot is told, his side's human mortar crews get a grid reference and red markers on the sight (`drawSpots`, tw_spot0..5); a mortar kill on a spotted man is +`POINTS` to the spotter (`spotKill`); AI crews aim at spotted men first, with `AI_SIGMA` x their spread; `CONFIG.SPOT` |
-| `74_weather.js` | the round's light (11 Dec 2026): night, dawn (a thick pale mist that burns off; no star shells) or dusk (clear and warm, the night mist closes in, star shells once dark); only `tw_mist` (env_gradient_fog) moves, through its Set* inputs (`weatherReset`, `weatherFog`, `tickWeather`, `weatherDark`); distant gun flashes in the dark: ripples on `tw_gunflash_<ct\|t>_N` and the rumble `tw_gunflash_snd_<ct\|t>` (`tickGuns`); `CONFIG.WEATHER` |
+| `74_weather.js` | the round's light (11 Dec 2026): night, dawn (a thick pale mist that burns off; no star shells) or dusk (clear and warm, the night mist closes in, star shells once dark); only the map's env_gradient_fog moves, through its Set* inputs: `tw_mist_low` = the low ground band (22 Dec 2026, `WEATHER.BAND`, heights sent too), `tw_mist` = a map from before it (distance only; its bright `env_cubemap_fog` is switched off) (`weatherReset`, `weatherFog`, `tickWeather`, `weatherDark`); distant gun flashes in the dark: ripples on `tw_gunflash_<ct\|t>_N` and the rumble `tw_gunflash_snd_<ct\|t>` (`tickGuns`); `CONFIG.WEATHER` |
 | `77_flares.js` | star shells (10 Dec 2026): the rigs `tw_flare_N` / `tw_flare_light_N` (`tools/patch_flares.py`), a flight (climb, light, flicker, sink on the wind, fade), the timer and the flare over a raid (`tickFlares`, `flareLaunch`, `flareFly`, `flareEnd`); `CONFIG.FLARES` |
 | `79_gas.js` | gas shells (10 Dec 2026): a gas bomb per tube every `EVERY` s ([R] at the ammo box; AI crews when `AI_CLUSTER` men stand at their target); the burst leaves a cloud that grows `R0` -> `R1`, drifts with the wind, lasts `LASTS` s and hurts the other side `DPS` a second (POISON, credited to the firer as "gas"); `tw_gas` tint inside; rigs `tw_gas_N` / `tw_gas_snd_N` (`gasStart`, `tickGas`, `gasReset`); `CONFIG.GAS` |
 | `78_barrage.js` | barrage and push (10 Dec 2026): a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (simulated shells through `impact`, nobody credited), then a push: its raids score RAID_MULT x and 85_ai's no man's land leash lets its bots cross (`tickBarrage`, `barrageStart`, `barragePush`, `pushOn`); `CONFIG.BARRAGE` |
@@ -78,9 +80,11 @@ Things worth knowing:
   come from an enemy player, and prints `[tw] blocked <n> damage to <pilot|mortar pit> (slot, types, flags, attacker, inflictor, distance)`.
   Every crewman's death prints `[tw] crew death: ... attacker ..., inflictor ..., weapon ..., own tube fired <s> ago`.
 - Role commands in the briefing room change the role now (if open); in the field they become the preference for the next deploy.
-- `uniform()` sets the soldier model only in the briefing room, before `deploy` issues the kit, and never on a shrunk pilot (a safety
-  measure: the giant first-person weapons came from a pawn set to a model the game could not load, REVIEW_SCRIPT_1 #14). Every model the
-  script sets on a pawn is a `CONFIG.UNIFORMS` model that `tools/check_contract.py` finds compiled in the game addon, or the pawn's own.
+- `uniform()` sets the soldier model once per life, only in the briefing room, before `deploy` issues the kit, and never on a shrunk pilot (a
+  safety rule while the "giant weapon" report is open): the shop's uniform for his role if he wears one, else the normal one by slot. It is
+  decided again in the briefing room when his role, his side or his shop uniform changes; what changes in the field shows in his next life
+  (`lookKeep`: from the kit until he is back in the briefing room). Every
+  model goes through `setModelSafe`, and none is set that the map (or the server plugin) has not loaded.
 - `sanitise(p, pawn)` puts a pawn back to scale 1, `WALK`, camera off: on every `OnPlayerReset`, at round start for pilots and plotters,
   and on the first look at each pawn after the script (re)loads.
 - AFK (humans): `CONFIG.AFK.PILOT` 60 s with no key, turn of the view or step -> the aircraft goes home and the pilot deploys as
@@ -88,7 +92,7 @@ Things worth knowing:
   humans for the script roles.
 - `!pos` prints the radar square from `CONFIG.RADAR` (= `out/radar_region.json` = the overview's pos_x / pos_y / scale x 1024), in
   `tools/make_radar.py`'s 16 x 16 grid (A-P across, 1-16 down). The mortar sight's GRID is a different, per-team square.
-- Chat: `!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!uniform`, `!random`, `!crewlog` (the last 5 mortar-crew deaths and blocked hits, newest first: attacker / inflictor, for the crew-death bug). A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.
+- Chat: `!infantry` / `!rifle`, `!mortar` / `!artillery`, `!air` / `!pilot`, `!roles`, `!swap` (also SHIFT+E), `!pos`, `!random`, `!crewlog` (the last 5 mortar-crew deaths and blocked hits, newest first: attacker / inflictor, for the crew-death bug). A leading `/` works like `!`. Rifleman <-> mortar crew swap at once in the same life (`50_roles.js` swapGround, `CONFIG.ROLE_SWAP`); to or from the air waits for a death.
 - HUD: every id and class the script sends is in CONTRACT.md "HUD" and is checked against the restaged xml / css by both
   `tools/check_contract.py` and the mock. There are no optional "HUD additions" (monsoon's `hudnew=1` does not apply here).
 
@@ -102,7 +106,8 @@ Things worth knowing:
 | `TARGET_EXT`, `TARGET_STEPS`, `SIGHT_*` | the sight map square and its marker steps (must match `render_top.py` and `tw_hud.py`: CONTRACT "Files") |
 | `SHELL_*`, `TRENCH_COVER`, `SPREAD_*`, `FLIGHT_*`, `RELOAD_COOLDOWN`, `FRIENDLY_SPLASH`, `ASSIST_MIN` | mortar shells and the loader's assist share |
 | `AIR`, `AIR_*` | flight feel, bounds, guns, bombs, camera, lives and slots |
-| `UNIFORMS*` | soldier models per team (each needs its `tw_uniform_N` precache prop) |
+| `UNIFORMS*` | the normal soldier models per team, by slot (each needs its `tw_uniform_N` precache prop; one that has none is skipped); `UNIFORMS_OLD`: worn while none of `UNIFORMS` is in the map |
+| `SERVER`, `SHOP` | the server plugin: protocol times, the event names, `RAID_TICKS`, `RAID_LOOK`, `GUN_USED`, `AWAKE`, `WIN_SECS`; the shop's switches and times. No item, price or amount is here |
 | `UNLOCKS` | which blockers open, after how many kills or seconds |
 | `BOTS_ON`, `BOTS` | bots off (default) or on, and the quota (`FILL_PER_SIDE`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
 | `AI` | script roles: `MIN_HUMANS`, `PILOTS`, `CREWS`, `MAX_SHARE`, `DIRECTOR_EVERY`; pilot (`CRUISE_ALT`, `MIN_ALT`, `STRAFE_RANGE`, `GUN_MAX`, `AIM_CONE`, `REACT`, `AIM_ERR`, `ATTACK_*`, `BOMB_ERR`); crew (`CREW_THINK`, `CREW_LOAD`, `CREW_SIGMA`, `CLUSTER_R`) |
@@ -120,8 +125,10 @@ node ../../create/build_script.mjs src/build.json          # build (and --check:
 node test/mock.mjs 32 120                                  # quick run (about 2 s)
 node test/mock.mjs 32 300                                  # coverage table: any feature at 0 fails (16+ players, 300+ s)
 node test/mock.mjs 16 300 fill=1 humans=4                 # bot coverage: 4 humans, bots through the quota; the bot and AI rows fail on 0
-node test/mock.mjs 32 150 scenario=all                     # the 20 scenarios, each in its own process: pass / total
-node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot | gas | weather | hudstuck
+node test/mock.mjs 32 150 scenario=all                     # the 25 scenarios, each in its own process: pass / total
+node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot | gas | weather | hudstuck | shop | server | events | farm | looks
+node test/mock.mjs 32 300 plugin=1                         # with the stand-in server plugin; every human owns and wears shop uniforms
+node test/mock.mjs 32 300 uniforms=new                     # a map build that holds the new models (none = no uniform prop at all)
 node test/mock.mjs 64 300 humans=32 perf=1,8               # 64 players (32 bots): fails over 1 ms/tick average or 8 ms max
 node test/mock.mjs 64 300 humans=6 perf=1,8                # 64 players, 58 bots, script roles on both sides
 node ../../create/sim_balance.mjs test/balance.json 50 32  # 50 seeded 10-minute windows (about 1.5 min: run under the watchdog)
@@ -132,9 +139,9 @@ Scenarios (each set piece fails without its fix; REVIEW_SCRIPT_1 lists which): `
 with pilots in the air and crews in the sight), `churn` (disconnects of pilots in the air, plotters, carriers, firers with a shell in
 flight; slot reuse with a stale HUD; team switches alive and dead; spectating), `crew` (world damage at the tube, own shell on own
 pit, an enemy shell killing a crewman, the loader's assist through armour, a firer who changed sides before impact, damage before the
-first think of a round), `air` (AFK pilot, `!uniform` and `!infantry` while flying, crash credit with the hitter present and gone,
+first think of a round), `air` (AFK pilot, `!infantry` while flying, crash credit with the hitter present and gone,
 two players asking for the last aircraft), `reload` (two script reloads mid-round with aircraft up: clock, kills, unlocks, parks, pawns),
-`edge` (field role change deferred and applied, `!uniform` in the field, `!pos` against `out/radar_region.json`, chat from a spectator,
+`edge` (field role change deferred and applied, `!pos` against `out/radar_region.json`, chat from a spectator,
 the leash post picker, a 1 s hitch). Bot scenarios (run with the quota, `fill=1`): `bots` (2 + 2 humans: 12 bots, script pilot and
 crews up on both sides and seated, infantry bots at posts and never in no man's land / the briefing room, the no man's land / briefing
 room / far leash, the woods opened: deploys into it within AREA_MAX, AI crews and pilots fire), `lopsided` (4 humans all T + 12 bots:
@@ -160,6 +167,16 @@ ammo box -> tube -> table loop and aim at enemies through the sight; pilots fly 
 infantry swap rifles and walk to dressing stations); bots get no driver (their legs are CS2's; the script's AI roles run themselves);
 the infantry fight is a rate model.
 
+Server plugin scenarios (`test/mock_plugin.mjs` answers as WarfareMode would): `shop` (bought in the briefing room, in the field, taken off; 26 announced
+uniforms and seven that are not allowed; an answer before its uniform is announced, one announced again, changed and withdrawn; a role, a side and a slot that changes hands; each refused code;
+late, stale and missing answers; round restarts in both orders; a script reload; the
+plugin reloaded while a ping is on its way and an owner stands in the briefing room, without its shop, lost and back), `server` (today's four uniforms with no plugin, an old one, five ways the payload can
+arrive, one that keeps dying), `events` (each of the nine reports at its real place, and none in warmup, by bots, after the end or without
+the feature), `farm` (what must earn nothing: an empty or sleeping mortar, a raider asleep or only stepping in, a sleeper who was shot and sent up
+again; a round that began while credits were off), `looks` (props that do not say their model, a map with shop models only, a deployment that fails with the kit in hand, a side
+change alive with and without a reset, the shop switched off in the script, a round that began without the plugin). In **every** run each kill is compared with what was reported for it, and each `SetModel` must be of a loaded model, on a
+living, unshrunk pawn, 0.2 s or more after its spawn and before its weapons are handed out.
+
 ## The gate, in order
 
 From the project folder unless marked; anything over ~2 min under `python C:\source1\cs2port\autoport\watchdog.py`.
@@ -169,7 +186,7 @@ From the project folder unless marked; anything over ~2 min under `python C:\sou
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 20 / 20 pass" (`hudstuck`: a lost hide of the orders sheet, a deploy that throws, a countdown that never ends and a lost toast hide all clear, docs/HUD.md "Failsafe"; `handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 25 / 25 pass" (`hudstuck`: a lost hide of the orders sheet, a deploy that throws, a countdown that never ends and a lost toast hide all clear, docs/HUD.md "Failsafe"; `handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
    are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
    score for him, the next round starts from 0; `barrage`: none in the first minute, the guns of the side behind open on the enemy fire
    trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s; `spot`: an enemy under an aircraft is spotted, a mortar kill on him credits the pilot, a dead man is no longer spotted,

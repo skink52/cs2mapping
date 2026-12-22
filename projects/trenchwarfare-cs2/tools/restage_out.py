@@ -117,7 +117,7 @@ def main():
         if nm or cls.startswith('info_player'):
             ang = m.g(e, b'angles') or [0, 0, 0]
             ents.append(dict(name=nm, cls=cls, origin=[float(v) for v in m.origin(e)], angles=[float(v) for v in ang], model=m.P(e, 'model') or ''))
-    write_json(os.path.join(out, 'entities.json'), [{k: v for k, v in x.items() if k != 'model'} for x in ents], indent=0)
+    write_json(os.path.join(out, 'entities.json'), [{k: v for k, v in x.items() if k != 'model' or str(x.get('name', '')).startswith('tw_uniform_')} for x in ents], indent=0)
     written.append('entities.json')
     print('  entities.json: %d entities (named + spawns)' % len(ents))
 

@@ -6,7 +6,8 @@
 A Counter-Strike 2 addon set on the Western Front in WW1. Two trench lines face each other across no man's land: German infantry (T)
 on one side, British (CT) on the other. Behind each line are mortar pits, and each side has an aerodrome on its flank. The wood to the
 north and the mine galleries under the south end are blown open during the round. Up to 64 players. Script bots fill a quiet server.
-Everything runs in the map's own `point_script`; the server needs no plugins.
+Everything runs in the map's own `point_script`; the server needs no plugins. If the server runs skink52's plugin WarfareMode, the map also connects to
+the server's shop and credits ([docs/SERVER_SHOP.md](docs/SERVER_SHOP.md)); without it nothing changes.
 
 **Status (12 Nov 2026): remaster, simulated, not yet tested in CS2.** The remaster brings the addon up to the mg_monsoon standard
 ([docs/REMASTER_PLAN.md](docs/REMASTER_PLAN.md), steps 1-10). Each part has reached this level:
@@ -64,7 +65,6 @@ Everything runs in the map's own `point_script`; the server needs no plugins.
 | `!swap` (or SHIFT+E) | streak weapon / rifle |
 | `!pos` | your position and radar square (quote it in reports) |
 | `!crewlog` | the last mortar-crew deaths and blocked hits (screenshot it for a crew-death report) |
-| `!uniform` | period uniform on / off (applied in the briefing room) |
 
 Server operators: rain is off by default. `ent_fire tw_rain FireUser1` starts it and `FireUser2` stops it. The console prints
 `[tw] perf: ...` once a minute with the script's time per tick.
@@ -121,6 +121,7 @@ Do not rerun it on the user's map. Layout constants live in `tools/layout.py`.
 | [docs/TESTING.md](docs/TESTING.md) | the in-game checklist: everything only CS2 can confirm |
 | [docs/WORKSHOP.md](docs/WORKSHOP.md) | Workshop page text, tags, credits, pre-upload checklist |
 | [docs/OVERHAUL_WARFARE.md](docs/OVERHAUL_WARFARE.md) | the 22 Dec 2026 overhaul plan: fog, trench extension, soldiers, look, shop (planned, not built) |
+| [docs/SERVER_SHOP.md](docs/SERVER_SHOP.md) | the server shop and server credits: how the map talks to the plugin WarfareMode, the shop uniforms, the events (simulated; not seen in CS2) |
 | [docs/weapons_handover.md](docs/weapons_handover.md), [docs/tripo_prompts.md](docs/tripo_prompts.md), [docs/research/](docs/research/) | weapon builder notes, soldier model prompts, remaster research |
 
 ## Licence

@@ -57,7 +57,7 @@ CONTENT = os.environ.get('TW_CONTENT', r'C:\source1\links\content_addons\mg_tren
 STAGE = os.path.join(OUT, 'addon')
 CACHE = os.path.join(OUT, 'seams', 'cache')
 GEN = ('tw_gen', 'tw_nav')
-DECALS = ('tw_craters',)                                      # 11 Dec 2026: crater scorch overlays (tools/patch_dress.py)
+DECALS = ('tw_craters', 'tw_mud')                                      # 11 Dec 2026: crater scorch overlays (tools/patch_dress.py)
 RES = 1.0                        # raster cell (u)
 HOLE_DZ = 8.0                    # a bank cell whose top surface is this far under the bank base is a hole (banks stand >= base - 4.5)
 D_IN, D_OUT = 0.5, 112.0         # the bank band behind a wall (true distance) where holes are looked for: the parapet sheets reach 108 u
@@ -399,10 +399,27 @@ def build_raster(sc, sg, log=print):
 _FP = {}
 
 
-def footprint(R, sg):
+def _south(live, X, Y, sg, w):
+    """the dug trench of the south extension (ext2.trench_rects), grown by w, added to the raster `live`"""
+    import ext2
+    m = live.copy()
+    for a, b, c, e in ext2.trench_rects(sg, ext2.EDGE - 700)[0]: m |= (np.abs(X) > a - w) & (np.abs(X) < c + w) & (Y > b - w) & (Y < min(e + w, ext2.CUT))
+    return m
+
+
+def has_south(sc):
+    """is the extension in this map: its fire steps stand south of the live end wall (y -992)"""
+    return any('/firestep/' in p['model'] and p['o'][1] < -1100 for p in sc['props'])
+
+
+SOUTH = False          # set per map in main (has_south)
+
+
+def footprint(R, sg, south=None):
     """true signed distance (u) to the dug trench (< 0 inside; the layout's 16-u trench raster, whose cell edges are the wall lines)
     and the bank base (layout.ground_low) on the raster cells"""
-    key = (R.x0, R.y0, R.nx, R.ny)
+    south = SOUTH if south is None else south
+    key = (R.x0, R.y0, R.nx, R.ny, sg, south)
     if key in _FP: return _FP[key]
     X, Y = R.xy()
     L = LY.raster()
@@ -410,6 +427,8 @@ def footprint(R, sg):
     ok = (i16 >= 0) & (i16 < L.nx) & (j16 >= 0) & (j16 < L.ny)
     inside = np.zeros(X.shape, bool)
     inside[ok] = L.mask[i16[ok], j16[ok]]
+    live = inside
+    if south: inside = _south(live, X, Y, sg, 0.0)                      # stage 5x_extend's trench is trench too
     d = (ndimage.distance_transform_edt(~inside) - ndimage.distance_transform_edt(inside)) * R.res
     d = np.where(inside, d + 0.5 * R.res, d - 0.5 * R.res).astype(np.float32)       # cell centres: distance to the wall line
     g = np.empty(X.shape, np.float32)
@@ -558,6 +577,10 @@ def hole_instances(sc, R, sg, slit_cells, near_siding=4):
     """bank cells (0.5-112 u behind a wall, outside the dug trench) whose top surface is HOLE_DZ under the bank base, not already a
     siding-top slit: grouped 8-connected"""
     d, g, inside = footprint(R, sg)
+    if SOUTH:                                                         # the extension's banks start 4 u behind its walls: no bank cell there
+        X4, Y4 = R.xy(); g4 = _south(inside, X4, Y4, sg, 4.0)
+        q = (ndimage.distance_transform_edt(~g4) - ndimage.distance_transform_edt(g4)) * R.res; q = np.where(g4, q + 0.5 * R.res, q - 0.5 * R.res).astype(np.float32)
+        d = np.where(g4, q, d); inside = g4
     band = (d > D_IN) & (d < D_OUT)
     top_g, top_a = R.top(False), R.top(True)
     hole = band & (top_g < g - HOLE_DZ)
@@ -1002,7 +1025,8 @@ def hazard(it):
 # ================================================================ the whole check
 def run(path, log=print, sight=True, max_sight=400):
     t0 = time.time()
-    sc = load_scene(path, log)
+    global SOUTH
+    sc = load_scene(path, log); SOUTH = has_south(sc)
     rasters, inst, open_len = {}, [], {}
     for sg in (1, -1):
         R = build_raster(sc, sg, log); rasters[sg] = R

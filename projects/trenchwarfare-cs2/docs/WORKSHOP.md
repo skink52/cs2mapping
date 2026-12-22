@@ -113,8 +113,7 @@ You start in the briefing room with your orders, then move up to your post. Afte
 !random                  let the map choose your role
 !roles                   the role card: your side's crews and aircraft
 !swap  (or SHIFT+E)      streak weapon <-> rifle
-!pos                     your position and radar square
-!uniform                 period uniform on / off (applied in the briefing room)[/code]
+!pos                     your position and radar square[/code]
 Infantry and mortar crews can change places at once, out of combat, without dying. The aerodrome waits for your next death.
 
 [h2]Server requirements[/h2]

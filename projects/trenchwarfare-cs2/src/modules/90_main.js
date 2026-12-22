@@ -21,6 +21,7 @@ function think() {
   Instance.SetNextThink(t);                 // scheduled first: an exception below can't stop the script for the rest of the round
   try {
     if (!points) loadPoints();
+    try { srvTick(t); } catch (e) { logErr("server", e); }
     tickShells();
     tickBombs(dt);
     tickTracers(dt);
@@ -78,20 +79,23 @@ function hudIdle(p, t) {
 // AFK: no key, no turn of the view and no step for CONFIG.AFK seconds. A pilot is brought down to the trench as infantry (his
 // aircraft goes home), a mortar crewman gives up his seat. Humans only: script-run bots never idle, and an
 // AFK human does not count toward a side's humans for the AI roles (85_ai humansOn).
+// p.inputAt: his own keys and view only, not a step (a blast or a teleport moves a sleeper) and not a deployment (35_server srvAwake)
 function tickAfk(p, pawn, t, held) {
-  if (held) { p.lastActive = t; return; }
+  if (held) { p.lastActive = p.inputAt = t; return; }
   if (((tickN + p.slot) & 31) !== 0) return;
   let eye, o;
   try { eye = pawn.GetEyeAngles(); o = pawn.GetAbsOrigin(); } catch (e) { return; }
   const le = p.lastEye;
-  const moved = !le || Math.abs(wrap180(eye.yaw - le.yaw)) + Math.abs(eye.pitch - le.pitch) > 0.5 || (!p.air && dist3(o, le.o) > 8);
+  const turned = !!le && Math.abs(wrap180(eye.yaw - le.yaw)) + Math.abs(eye.pitch - le.pitch) > 0.5;
+  const moved = !le || turned || (!p.air && dist3(o, le.o) > 8);
+  if (turned) p.inputAt = t;
   p.lastEye = { yaw: eye.yaw, pitch: eye.pitch, o };
   if (moved) { p.lastActive = t; return; }
   const idle = t - (p.lastActive || t);
   if (p.air && idle >= CONFIG.AFK.PILOT) {
     endFlight(p, pawn, false); setRole(p, "infantry", p.team); deploy(p, pawn);
     toast(p, "Inactive. Your aircraft has returned to base.", 6);
-    stats.afk++; p.lastActive = t;
+    stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
     setRole(p, "infantry", p.team);
@@ -109,7 +113,7 @@ function thinkPlayer(s, t, dt) {
     // the side, read from the controller as well, so a dead or spectating player who switched also leaves his seat and aircraft
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
-    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
+    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
@@ -117,7 +121,7 @@ function thinkPlayer(s, t, dt) {
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
     if (team !== T && team !== CT) { hudIdle(p, t); return; }
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
     uniform(p, pawn, team, t);
     const held = p.bot ? 0 : keys(pawn); const pressed = held & ~p.prevKeys; p.prevKeys = held;
     if (p.deployed && !p.bot) tickAfk(p, pawn, t, held);
@@ -214,6 +218,7 @@ Instance.OnActivate(() => {
   if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
   else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
+  srvInit("map start");
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
@@ -228,11 +233,12 @@ Instance.OnRoundStart(() => {
     p.air = undefined; p.sortie = false;
     if (pw) sanitise(p, pw);
   }
-  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; }
+  for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; c.firedAt = -999; }
   for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
                                       p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
   for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
+  srvRound();
   Instance.SetThink(think); Instance.SetNextThink(now());
 });
 Instance.OnPlayerReset(({ player }) => {
@@ -241,13 +247,13 @@ Instance.OnPlayerReset(({ player }) => {
   const p = claim(s, ctlOfPawn(pawn));         // (a newcomer in a slot that changed hands may spawn before the next think sees him)
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
   sanitise(p, pawn); p.sane = true;
-  p.uniformDone = false; p.uniformAt = now() + CONFIG.UNIFORM_DELAY;
+  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
   p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; shopSide(p); }
     chooseRole(p, pawn, team);
   }
 });
@@ -369,17 +375,6 @@ Instance.OnPlayerChat(({ player, text }) => {
       say("[tw] " + nameOf(s) + " at x " + Math.round(o.x) + " y " + Math.round(o.y) + " z " + Math.round(o.z) + "  radar square " + radarSquare(o.x, o.y));
     }
   }
-  else if (t === "!uniform") {
-    // the model changes only in the briefing room (see uniform()): out in the field it waits for the next deploy
-    p.noUniform = !p.noUniform;
-    const pw = toPawn(player);
-    const lobby = !!(pw && pw.IsAlive() && !p.deployed && !p.air && !p.hidden);
-    if (p.noUniform) {
-      if (lobby && p.stockModel) { try { pw.SetModel(p.stockModel); } catch (e) {} }
-      toast(p, "Standard uniform" + (lobby ? "" : " from your next deployment") + ".   !uniform to switch back", 4);
-    }
-    else { p.uniformDone = false; p.uniformAt = now(); toast(p, "Period uniform" + (lobby ? "" : " from your next deployment"), 3); }
-  }
   else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
                                   "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
   else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
@@ -403,9 +398,11 @@ if (typeof Instance.OnScriptReload === "function") {
   Instance.OnScriptReload({
     before: () => ({ since: now() - roundStart, roundKills, weather: { kind: weather.kind, a: weather.a - now(), b: weather.b - now() }, unlocked: [...unlocked], parks: parkMemo(), reloads: stats.reloads,
                      front: { t: front.score[T], ct: front.score[CT], limit: front.limit, over: front.over },
-                     prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, noUniform: p.noUniform,
+                     prefs: [...players.values()].map((p) => ({ slot: p.slot, pref: p.pref, merit: p.merit, flown: p.flown, bot: p.bot, dressed: p.uniformDone || p.lookKeep || p.deployed,
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
-                                                              rraid: p.rraid, rmortar: p.rmortar, rair: p.rair })) }),
+                                                              rraid: p.rraid, rmortar: p.rmortar, rair: p.rair,
+                                                              raidN: p.raidN, fought: p.fought, foughtFor: now() - p.foughtAt, idle: now() - p.inputAt })),
+                     round: srv.round }),
     after: (m) => {
       if (m && typeof m === "object") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
@@ -415,12 +412,17 @@ if (typeof Instance.OnScriptReload === "function") {
         if (m.front) { front.score[T] = m.front.t || 0; front.score[CT] = m.front.ct || 0; front.limit = Math.max(front.limit, m.front.limit || 0); front.over = !!m.front.over; front.overAt = now(); }
         for (const q of m.prefs || []) {
           const p = P(q.slot);
-          p.pref = q.pref || ""; p.merit = q.merit || 0; p.flown = q.flown || 0; p.noUniform = !!q.noUniform; p.kills = q.kills || 0;
+          p.pref = q.pref || ""; p.merit = q.merit || 0; p.flown = q.flown || 0; p.bot = !!q.bot; p.kills = q.kills || 0;
           p.mortarKills = q.mortarKills || 0; p.first = false; p.team = q.team || 0;
           p.rs = q.rs || 0; p.rk = q.rk || 0; p.rraid = q.rraid || 0; p.rmortar = q.rmortar || 0; p.rair = q.rair || 0;
+          p.raidN = q.raidN || 0; p.fought = q.fought || 0; p.foughtAt = now() - (q.foughtFor || 0); p.inputAt = now() - (q.idle || 0);
+          // he may hold his weapons, and what he wears from the shop is not known again yet: he keeps the uniform he has for this life
+          if (q.dressed) { p.lookKeep = true; p.lookTeam = p.team; } else p.deployAt = now() + CONFIG.LOBBY_RESPAWN;
         }
+        srv.round = m.round || 0;
       } else stats.reloads++;
       points = null; lastTick = now();
+      srvInit("script reload");
       Instance.SetThink(think); Instance.SetNextThink(now());
     },
   });

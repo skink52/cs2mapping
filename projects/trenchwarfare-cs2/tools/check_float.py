@@ -19,11 +19,12 @@ PROJ = os.path.dirname(HERE)
 spec = importlib.util.spec_from_file_location('tw_check_play', os.path.join(HERE, 'check_play.py'))
 TP = importlib.util.module_from_spec(spec); sys.modules['tw_check_play'] = TP; spec.loader.exec_module(TP)
 import numpy as np      # noqa: E402
+import look_lib as LL      # noqa: E402
 CP = TP.CP
 SKIP = ('/fx/', '/players/', 'plane_', '/ladder/', 'tl_lantern', 'tl_gong', 'sign_', 'tunnel_set', 'hangar', 'shelter', 'revet_', 'firestep',
-        '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_')
+        '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_', 'ammo_niche')
 COL = 5.0
-GENERATED = ('tw_gen', 'tw_screens')     # vis groups of what our tools place (tools/patch_float.py seats these; the rest is skink52's)
+GENERATED = ('tw_gen', 'tw_screens', 'tw_life')     # vis groups of what our tools place (tools/patch_float.py seats these; the rest is skink52's)
 
 
 def verts_of(model, cache={}):
@@ -52,6 +53,11 @@ def load(map_path, stage):
     T, K, S = sc['tris'], sc['kinds'], sc['srcs']
     use = (K != CP.K_WATER) & (K != CP.K_CLIP)
     T, K, S = T[use], K[use], S[use]
+    # trench life (patch_life.py, not solid so that nobody catches on it) can still carry a helmet or tins: its hulls count as support, for this check only
+    L_ = [(i, h) for i, p in enumerate(sc['props']) if p.get('vg') == 'tw_life' for h in [LL.placed(p, hull=True)] if h is not None]
+    if L_:
+        T = np.concatenate([T] + [h.astype(T.dtype) for _, h in L_]); K = np.concatenate([K, np.full(sum(len(h) for _, h in L_), CP.K_HULL, K.dtype)])
+        S = np.concatenate([S] + [np.full(len(h), i, S.dtype) for i, h in L_])
     lo, hi = T.min(1), T.max(1)
     G = 128.0
     cell = {}
