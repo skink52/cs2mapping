@@ -10,7 +10,8 @@ wins), and how the plugin can tell the map what a player owns (a skin bought in 
 
 | Want | Hook needed? |
 |---|---|
-| Points, upgrades or classes that reset each round | no: keep them in the script |
+| Rewards for play (killstreaks, a seat earned by a flag), class kits | no: keep them in the script |
+| Any kind of shop, also one with points that reset each round | yes, and only there: see "One shop, on the server" |
 | Anything that lasts over a map change (credits, owned skins, stats) | yes: a script has no storage and never sees a SteamID |
 | The server owner wants to set prices or rewards | yes: the map says what happened, the server decides what it is worth |
 | Moving the game itself into a plugin "for speed" | no: cs_script already runs on the server. Measure first |
@@ -44,11 +45,26 @@ Instance.OnScriptInput("my_srv", (d) => {
 3. **The map never sees a SteamID, a price or a balance.** It knows slots. The plugin turns a slot into an account.
 4. **The plugin trusts only the server.** Act on a line only when its caller is the server itself, the map is one of yours, and the map's script entity
    exists. A player who types `echo my_evt 3 ev kill` must get nothing.
-5. **Both sides check.** The map puts on a skin only if the id is in its own table, fits the side and class, and the model is loaded. Else it says so once and
+5. **Both sides check.** The map puts on a skin only if the server announced it, its path is allowed, it fits the side and class, and the model is loaded. Else it says so once and
    uses the normal uniform.
 6. **Limits live on the server**: per minute, round and hour, kept per SteamID, and the hour goes on over map changes. Otherwise two friends can vote
    new maps and start the round limit again each time.
 7. **Add, never rename.** Old builds of the map and the plugin will meet. New words are used only after the other side has said that it knows them.
+
+## One shop, on the server
+
+A shop runs on the server or it does not exist. Do not write a second one into the map script as a fallback: two ledgers have to agree on every price, purchase, death and
+reconnect, and the copy is code that every player's game loads for nothing.
+
+| In the map script | On the server |
+|---|---|
+| reports deeds and events | keeps points, credits, prices, limits, ownership |
+| draws the shop from what the server sent, sends "buy this" | decides, charges, answers |
+| hands out the weapon or puts on the skin the server confirmed | holds the only list of what is for sale |
+| killstreaks and other rewards earned by play | |
+
+Without a plugin there is no shop: everyone has the class kit and uniform, and prompts for the shop do not appear. If the plugin goes away in mid-round, the shop closes, players keep
+what they hold, and nothing is taken over locally. (mg_monsoon first had a full local fallback; it was removed on 22 Dec 2026.)
 
 ## The protocol, step by step
 
@@ -58,7 +74,7 @@ Words use `[A-Za-z0-9_./-]`. Keep a line under 400 characters and send only a fe
 |---|---|---|---|
 | 1 | map | `-1 hello 1 <map version> ...` | I speak protocol 1. Repeat every few seconds, a limited number of times |
 | 2 | plugin | `on.1.<version>.<flags>.shop-credits` | I am here, with these features. The map takes every `on` as the whole truth |
-| 3 | map | `-1 items skin usboonie-pavnpith ...` | the skin ids this build has. The plugin sells nothing else on this map |
+| 3 | plugin, map | `i1.usboonie.skin.ct.rifleman-sniper.<model path>`, then `-1 items skin usboonie` | the server announces each skin with its model; the map answers with the ids whose model it has loaded. Only those are sold here |
 | 4 | map | `-1 events kill-assist-capture-roundwon` | the events this build reports |
 | 5 | map | `3 wear ct` | slot 3 is on CT: what does he wear? |
 | 6 | plugin | `w1.3.ct.skin.rifleman-usboonie` or `w1.3.ct.skin.0` | everything he wears of that kind, or nothing. It replaces what the map knew |
@@ -130,5 +146,5 @@ Monsoon's side to copy from: `projects/monsoon-cs2/src/27_server.js` (bridge) an
 - [ ] Runs unchanged without the plugin.
 - [ ] `hello`, `on`, `items`, `events`, `wear` / `w1`, `ev`, `ping` in place, each new word only after `on` names its feature.
 - [ ] One `srvEvent` call beside each existing decision. No amounts anywhere in the script.
-- [ ] Skin table with side and classes, cache props, the normal uniform as the answer to every doubt.
+- [ ] No shop code, prices or skin list in the script. Cache props for the models, the normal uniform as the answer to every doubt.
 - [ ] Mock runs with and without the stand-in plugin; the results say "simulated" until seen in CS2.
