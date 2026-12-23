@@ -531,6 +531,14 @@ def dent(c, r, depth, d=(0, -1, 0)):
     return fn
 
 
+class finer:
+    """`with finer(k, 0): ...`: these pieces are drawn at another level than the rest (a wreck's shell at full detail, its small parts coarse). Only for
+    tanks with OWN_LODS (build.py)"""
+    def __init__(s, k, lod): s.k, s.lod = k, lod
+    def __enter__(s): k = s.k; s.old = k.lod, k.tol; k.lod = s.lod; k.tol = H.TOL[s.lod]; return k
+    def __exit__(s, *a): s.k.lod, s.k.tol = s.old
+
+
 def lods(fn, n=4, drop=None):
     """the LOD meshes of f(k) on one chart list; m.tris = triangles per tag"""
     ms = []

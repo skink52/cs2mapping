@@ -1,7 +1,7 @@
 """Checks of the built tanks (reads <out>/<side>.pkl from build.py). Prints one line per check, FAIL lines last, exit code 1 when anything failed.
 
     python check.py                 both tanks, all checks, about a minute
-    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, belt
+    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, jump, ghost, belt, shade, seat
 
 box     shared box, ground, nothing solid under z 20 but the tracks, muzzle and bores on their pivots, hull collision pieces small and closed
 mesh    degenerate, doubled and inside-out triangles, normals against the winding, broken numbers
@@ -9,8 +9,12 @@ uv      every chart is used, nothing outside its chart, two different surfaces o
 move    turret all round, gun -8..+18, roof gun all round and -12..+60: does metal go through metal deeper than at rest (points inside a voxel solid)
 faces   coplanar faces that flicker: same direction, overlapping, less than 0.12 u apart (fail) or less than 0.5 u (warning)
 budget  triangles per part and LOD against build.BUDGET and MODEL_SPEC's totals
-open    back faces the viewer can see from 60 directions (holes, flipped plates), on the GPU
+open    back faces the viewer can see from 60 directions (holes, flipped plates), on the GPU; tanks with CLOSED: at every LOD, damaged and burnt out too (fail)
+jump    tanks with LOD_BLOCKS and textures: colour of the whole tank and of 24 px patches just before and after each LOD switch, on the GPU (WRECK_JUMP: the wreck too, and parts that hang in the air)
+ghost   tanks with DMG_EDGE: nothing of the damaged state may show in the clean tank's colours (baked twice, on the GPU)
 belt    links, pitch, wheels touching the belt, 8 phases that differ
+shade   tanks with DMG_AO: no face of the damaged state that stands open to the outside may be black in its occlusion map
+seat    tanks with LIMITS: how near the roof gun comes to the gunner's body (a column round points.mg_seat) within limits.mg_yaw; his hands on the grips do not count
 Geometry only: nothing here was seen by CS2. AI-generated (Claude) for skink52.
 """
 import argparse, importlib, os, sys
@@ -20,9 +24,9 @@ from scipy.spatial import cKDTree
 import tankkit as K
 from tankkit import R
 from shots import Tank
-from build import OUT, BUDGET, TOTAL_MAX, counts
+from build import OUT, BUDGET, TOTAL_MAX, counts, budget as share
 
-LIM = dict(under=20.0, deep=0.8, open=0.0004, flick=4.0)          # u, u of penetration, share of all pixels, u2 of flickering area per spot
+LIM = dict(under=20.0, deep=0.8, open=0.0004, shut=0.0035, flick=4.0)          # u, u of penetration, share of all pixels, u2 of flickering area per spot
 
 
 class Log:
@@ -78,7 +82,8 @@ def mesh(t, L, T):
 def uv(t, L, T):
     for n, ms in t.P.items():
         if not getattr(ms[0], 'charts', None) or n not in t.UV: continue
-        m = ms[0]; used = np.zeros(len(m.charts), bool); used[np.unique(m.FC)] = True; tiny = np.array([c['w'] * c['h'] < 4 for c in m.charts])
+        m = ms[0]; used = np.zeros(len(m.charts), bool); used[np.unique(m.FC)] = True; used[np.unique(t.P[n + '_dmg'][0].FC) if n + '_dmg' in t.P else []] = True; tiny = np.array([c['w'] * c['h'] < 4 for c in m.charts])
+        if getattr(T, 'PRUNE', False): tiny |= ~used          # build.py packs only drawn charts
         L.test((used | tiny).all(), '%s: %d charts, %d take texels without a face' % (n, len(used), (~used & ~tiny).sum()), warn=True)
         L.test(m.T.min() > -1e-6 and m.T.max() < 1 + 1e-6, '%s: uv inside the charts' % n)
         # two surfaces on the same texels: raster each piece (id) of a chart on a 48 grid and compare pieces of one instance
@@ -129,11 +134,68 @@ def move(t, L, T):
     pm = t.piv['roof_mg'] - rg
     run('roof gun over the turret', [(0, 0.0)] + [(a, e) for a in range(0, 360, 15) for e in (-12.0, 0.0, 30.0, 60.0)], tur, mp, lambda p, a,
         e: p @ (R('z', a) @ R('y', -e)).T + pm, warn=True)
+    crossing(t, L, T)
+    if hasattr(T, 'ROOF'):          # the voxels miss what sinks into a thin roof: the gun against the roof's plane (T.ROOF above the ring), all round
+        h = min((p.min(), a, e) for a in range(0, 360, 15) for e in range(-12, 61, 6) for p in [(mp @ (R('z', a) @ R('y', -e)).T)[:, 2] + pm[2] - T.ROOF]); foot = (mp[:, 2] + pm[2] - T.ROOF).min()
+        L.test(h[0] >= min(0.3, foot), 'roof gun above the roof, all round and -12 .. +60: lowest point %+.1f u at yaw %d, %+d' % h)
+
+
+def crossing(t, L, T):
+    """the bore of the roof gun must stay out of lids, masts and sights for every yaw and pitch it can have"""
+    pm = t.piv['roof_mg'] - np.array(K.RING); m = t.P['turret'][0]; tg = np.array([m.idtag.get(i, '') for i in m.ID]); f = m.V[m.F]; A, e1, e2 = f[:, 0], f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]; g = t.P['roof_mg'][0].V; mu = g[g[:, 0] > g[:, 0].max() - 0.5].mean(0); bad = []
+    for y in range(0, 360, 5):
+        for e in (-12, -6, 0, 10, 25, 40, 60):
+            Q = R('z', y) @ R('y', -e); o = Q @ np.array([14.0, mu[1], mu[2]]) + pm; d = Q @ mu + pm - o; p = np.cross(d, e2); de = (e1 * p).sum(1); de = np.where(np.abs(de) < 1e-9, 1e-9, de); w = o - A; u = (w * p).sum(1) / de; q = np.cross(w, e1); v = (q @ d) / de; k = (q * e2).sum(1) / de
+            h = (u >= 0) & (v >= 0) & (u + v <= 1) & (k >= 0) & (k <= 1)
+            if h.any(): bad.append((y, e, tg[np.argmax(h)]))
+    L.test(not bad, 'roof gun barrel clear of the turret at every yaw and pitch%s' % ('; %d poses cross it, first %s' % (len(bad), bad[:3]) if bad else ''), warn=not getattr(T, 'LOD_BLOCKS', False))
+
+
+def jump(t, L, T):
+    """does the tank change colour or lose big pieces when a LOD switches: same view, LOD n - 1 and n, blurred to 24 px patches of a 1080p screen"""
+    if not t.maps or not getattr(T, 'LOD_BLOCKS', False): return L.ok('no jump test for this tank')
+    import tankgl as G
+    from shots import LOD_AT
+    more = getattr(T, 'WRECK_JUMP', False)          # tank_x.WRECK_JUMP: the wreck's switches too, and per view what hangs in the air or leaves the outline in one piece
+    for who, get, l in [('', t.items, l) for l in (1, 2, 3)] + [('wreck ', t.wreck, l) for l in (1, 2) if more and 'wreck' in t.P]:
+        def low(x): m = {'track_l': 'gear', 'track_r': 'gear', 'track_l_belt': 'belt', 'track_r_belt': 'belt'}.get(x['name'], x['name']); q = [q_ for n_ in (m, 'wreck_' + m) if n_ in t.P for q_ in t.P[n_] if len(q_.F) == len(x['F']) and len(q_.V) == len(x['V'])][0]; z_ = np.full(int(q.ID.max()) + 1, 1e9); np.minimum.at(z_, q.ID, ((x['V'] @ x['R'].T + x['t'])[:, 2])[x['F']].min(1)); return z_[q.ID] < 4          # faces of the pieces that stand on the ground
+        w = []; big = []; gone = []; loose = (0, 0, 0); spot = (0, 0, 0)          # colour is compared where both LODs have pixels, lost outline is counted apart
+        for a, up in [(a, u) for u in ((0.12, 0.84) if getattr(T, 'LOOK_DOWN', False) else (0.12,)) for a in (35, 120, 215, 300)]:          # LOOK_DOWN: also from 40 degrees above, where the decks show
+            q = np.radians(a); d = LOD_AT[l]; h_ = d if up < 0.5 else d * 0.77; e = (np.cos(q) * h_, np.sin(q) * h_, 64 + h_ * up); fov = 2 * np.degrees(np.arctan(np.tan(np.radians(37.5)) * 432 / 1920 * (1 if l < 2 else 0.5))); z = 432 * (1 if l < 2 else 1); v = lambda i: G.render(i, e, (10, 0, 52), z, z * 9 // 16, fov, ground=True).astype(float) / 255
+            i = get(l - 1); j = get(l); c_ = lambda q: np.abs(v([dict(x, tex=None, tint=(1, 0, 1)) for x in q]) - v([dict(x, tex=None, tint=(0, 1, 0)) for x in q])).sum(2) > 0.2; m, m2 = c_(i), c_(j); gone.append((m ^ m2).sum() / max(m.sum(), 1)); pu = z / 2 / np.tan(np.radians(fov / 2)) / np.linalg.norm(np.array(e) - (10, 0, 52))
+            if more:          # u2 of the outline: pieces cut off from the tank that were not before (within 1 u of it still counts as joined; what lies on the ground is no loose part), and the biggest patch that comes or goes, thin edges left out
+                def cut(q, it): n = ndimage.label(ndimage.binary_dilation(q), np.ones((3, 3)))[0]; s = np.bincount(n.ravel()); s[0] = 0; s[s.argmax()] = 0; g = c_([dict(x, F=x['F'][low(x)]) for x in it if low(x).any()]); s[np.unique(n[g])] = 0; return s.sum() / pu ** 2
+                loose = max(loose, (cut(m2, j) - cut(m, i), a, up)); b_ = ndimage.binary_opening(m ^ m2, np.ones((3, 3))); spot = max(spot, (np.bincount(ndimage.label(b_)[0].ravel())[1:].max() / pu ** 2 if b_.any() else 0, a, up))
+            m &= m2; A, B = v(i), v(j); w.append(abs(A[m].mean() / B[m].mean() - 1))
+            s_ = 12.0 if l < 2 else 24.0; f = lambda x: ndimage.gaussian_filter(np.where(m, x.mean(2), 0.0), s_) / np.maximum(ndimage.gaussian_filter(m.astype(float), s_), 0.2); big.append(np.percentile((np.abs(f(A) - f(B)) / np.maximum(f(A), 0.08))[m], (90, 98)))
+        L.test(max(w) < 0.06, who + 'LOD%d to LOD%d at %d u: the whole tank changes by %.1f %% at most' % (l - 1, l, LOD_AT[l], 100 * max(w))); big = np.max(big, 0); L.test(big[0] < 0.12, who + 'LOD%d to LOD%d: patches of 24 px change by %.0f %% (90 of 100)' % (l - 1, l, 100 * big[0])); L.test(big[1] < 0.20, who + 'LOD%d to LOD%d: the worst patches change by %.0f %% (98 of 100)' % (l - 1, l, 100 * big[1]), warn=True)
+        L.test(max(gone) < 0.04, who + 'LOD%d to LOD%d: %.1f %% of the outline appears or goes' % (l - 1, l, 100 * max(gone)))
+        if more: L.test(loose[0] < 8 * l, who + 'LOD%d to LOD%d: %.0f u2 of the outline newly hang in the air (from %d degrees, height %.2f)' % (l - 1, l, max(loose[0], 0), *loose[1:]), warn=not who); L.test(spot[0] < 60 * l, who + 'LOD%d to LOD%d: biggest single patch of outline that comes or goes %.0f u2 (from %d degrees, height %.2f)' % (l - 1, l, *spot), warn=True)
+    G.free()
+
+
+def ghost(t, L, T):
+    """tanks with DMG_EDGE: the clean tank's colours baked twice at 1024, with the damaged state's pieces in the mesh and without them. They must be the same"""
+    if not getattr(T, 'DMG_EDGE', False) or not t.maps: return L.ok('no ghost test for this tank')
+    import build as BD, tankmat as M, bake as BK
+    P = {n: v[:1] for n, v in t.P.items()}; piv = {**t.piv, 'gear': np.zeros(3)}; real = M.bake_atlas; res = []
+    def twice(m, side, size, skins, occ, states=None, alone=(), rects=None, **kw):
+        a = real(m, side, size, skins, occ, states=states, alone=alone, rects=rects, **kw); on = ~states[0]; q = m.copy(); q.F, q.FC, q.FP, q.ID, q.RW = m.F[on], m.FC[on], m.FP[on], m.ID[on], m.RW[on]
+        b = real(q, side, size, skins, occ, alone=[(fm[on], tr, g) for fm, tr, g in alone if fm[on].any()], rects=rects, **kw); mk = BK.rasterise(q, M.atlas_uv(q, rects[1], size), size)[0] >= 0
+        for s in skins: res.append(np.abs(a[s]['color'].astype(int) - b[s]['color']).max(2)[mk])
+        return a
+    ao = M.GL.ao; M.GL.ao = lambda P, *q: np.full(len(P), 0.8, np.float32)          # its rays are turned by the texel's number: noise between the two bakes
+    M.bake_atlas = twice
+    try:
+        for n, names, occ in (('a', ('hull', 'gear'), lambda l, Q=P: BD.tri3(Q['hull'][0])), ('b', ('turret', 'barrel', 'roof_mg'), lambda l, Q=P: BD.tri3(Q['turret'][0], piv['turret']))): BD.bake_own(T, t.side, P, piv, names, 1024, ('green', 'winter'), occ, (), T.BLOCK)
+    finally: M.bake_atlas = real; M.GL.ao = ao
+    for r, n in zip(res, ('a green', 'a winter', 'b green', 'b winter')): L.test((r > 3).mean() < 2e-4, 'atlas %s: %.3f %% of the clean texels change when the damaged pieces are left out, by %d of 255 at most' % (n, 100 * (r > 3).mean(), r.max()))
 
 
 def faces(t, L, T):
     """flicker: a point of one triangle that lies inside another of the same direction at nearly the same height"""
-    for n in ('hull', 'turret', 'barrel', 'roof_mg', 'gear'):
+    for n in ('hull', 'turret', 'barrel', 'roof_mg', 'gear', 'hull_dmg', 'turret_dmg', 'wreck'):
+        if n not in t.P: continue
         m = t.P[n][0]; Q = m.V[m.F]; c = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]); ar = np.linalg.norm(c, axis=1) / 2
         Q, ids, nn = Q[ar > 0.02], m.ID[ar > 0.02], (c / (2 * ar[:, None] + 1e-12))[ar > 0.02]; p, i = sample(Q, 1.2); k = cKDTree(p); hit = {}
         pr = k.query_pairs(0.8, output_type='ndarray'); pr = np.vstack([pr, pr[:, ::-1]])
@@ -146,13 +208,15 @@ def faces(t, L, T):
         hit = {k: np.unique(np.round(v, 1), axis=0) for k, v in hit.items()}; hit = {k: v for k, v in hit.items() if len(v) * 0.9 > LIM['flick']}
         for near, t0, t1 in ((True, 0.0, 0.12), (False, 0.12, 0.5)):          # below 0.12 u it flickers up close, up to 0.5 u from afar
             w = {k: v for k, v in hit.items() if t0 <= v[:, 3].min() < t1}; s = ''.join('; %s with %s near %s' % (m.idtag.get(a), m.idtag.get(b), v[:, :3].mean(0).round(0))
-                for (a, b), v in list(w.items())[:4]); L.test(not w, '%s: %d pairs of pieces lie %.2f to %.2f u over each other%s' % (n, len(w), t0, t1, s), warn=not near)
+                for (a, b), v in list(w.items())[:4]); L.test(not w, '%s: %d pairs of pieces lie %.2f to %.2f u over each other%s' % (n, len(w), t0, t1, s), warn=not near or n.endswith('_dmg') or n == 'wreck')
 
 
 def budget(t, L, T):
     c, tot = counts(t.P)
-    for n, v in c.items(): b = BUDGET['track' if n.startswith('track') else n]; over = [l for l in range(len(v)) if v[l] > b[l] * 1.0]; L.test(not over, '%s %s of %s' % (n, v, list(b)), warn=True)
+    for n, v in c.items(): b = share(T, n); over = [l for l in range(len(v)) if v[l] > b[l] * 1.0]; L.test(not over, '%s %s of %s' % (n, v, list(b)), warn=True)
     for l in range(4): L.test(tot[l] <= TOTAL_MAX[l], 'whole tank LOD%d: %d of %d' % (l, tot[l], TOTAL_MAX[l]))
+    dm = [n for n in c if n.endswith('_dmg')]          # the damaged body group in place of the clean one
+    if dm: w = [tot[l] + sum(c[n][l] - c[n[:-4]][l] for n in dm) for l in range(4)]; L.test(all(a <= b for a, b in zip(w, TOTAL_MAX)), 'damaged tank %s of %s' % (w, list(TOTAL_MAX)))
 
 
 def open_(t, L, T):
@@ -164,6 +228,10 @@ def open_(t, L, T):
         top = sorted(tg.items(), key=lambda q: -q[1])[:4]
         L.test(k.sum() < LIM['open'] * seen, '%s: back faces %.3f %% of the picture; %s' % (it['name'], 100 * k.sum() / seen, ', '.join('%s %d' % q for q in top)),
             warn=True)
+    for nm, get, n in (('clean', lambda l: t.items(l, clay=True), 4), ('damaged', lambda l: t.items(l, clay=True, dmg=True), 4), ('wreck', lambda l: t.wreck(l, clay=True), 3)) if getattr(T, 'CLOSED', False) else ():
+        if nm == 'damaged' and 'hull_dmg' not in t.P or nm == 'wreck' and 'wreck' not in t.P: continue
+        q = [G.backfaces([x for x in get(l) if not x['name'].endswith('belt')], 60, 1400, 0.0) for l in range(n)]; w = [sum(int(k.sum()) for k in c) / seen for c, seen in q]
+        L.test(max(w) < LIM['shut'], '%s: back faces LOD by LOD %s %% of the picture' % (nm, ' / '.join('%.2f' % (100 * x) for x in w)))
     G.free()
 
 
@@ -178,7 +246,32 @@ def belt(t, L, T):
     L.test(abs(b.P[:, 1].min() - 2.6) < 0.4, 'lowest pin line %.2f' % b.P[:, 1].min())
 
 
-CHECKS = dict(box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, belt=belt)
+def shade(t, L, T):
+    """baked occlusion of the damaged tank on every face that at least half of the views from outside show unhidden (a belly glimpsed between two wheels and undersides may be black)"""
+    if not getattr(T, 'DMG_AO', False) or not t.maps: return L.ok('no shade test for this tank')
+    import tankgl as G
+    for n in ('hull', 'turret'):
+        for l in range(len(t.P[n + '_dmg'])):
+            it = [dict(q, F=q['F'][:, ::-1]) for q in t.items(l, clay=True, dmg=True)]; seen = dict(zip([q['name'] for q in it], G.backfaces(it, 60, 1400, 0.0)[0]))[n]          # turned round, so that the faces counted are those one sees
+            m = t.P[n + '_dmg'][l]; at = 'a' if n == 'hull' else 'b'
+            if 'green_dmg' not in t.maps[at]: return L.ok('damaged skins were not baked')
+            tx = t.maps[at]['green_dmg']['ao']; z = tx.shape[0]; V = m.V[m.F]; b = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float); b /= b.sum(1, keepdims=True); ar = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2
+            u = np.clip((np.einsum('kj,fjc->fkc', b, t.UV[n + '_dmg'][l][m.F]) * z).astype(int), 0, z - 1); a = tx[u[..., 1], u[..., 0]].mean(1) / 255; n_ = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]) / 2; i = np.arange(60) + 0.5; z_ = 1 - i / 30; h_ = np.sqrt(1 - z_ * z_); w_ = np.pi * (1 + 5 ** 0.5) * i; D = np.stack([h_ * np.cos(w_), h_ * np.sin(w_), z_], 1)[z_ > -0.05]
+            free = np.maximum(n_ @ D.T, 0).sum(1); r_ = seen / np.maximum(free, 1e-6); big = ar > 1.0; r_ /= np.percentile(r_[big], 98); bad = (a < 0.10) & (r_ > 0.5) & (n_[:, 2] > -0.55 * ar); tg = [m.idtag.get(i, '') for i in m.ID[bad]]          # r_: how much of what a lone face would show is really in sight
+            L.test(not bad.any(), '%s_dmg LOD%d: %d open faces are black in the occlusion map (%.1f u2)%s' % (n, l, bad.sum(), ar[bad].sum(), '; ' + ', '.join('%s %d' % (q, tg.count(q)) for q in sorted(set(tg))) if tg else ''))
+    G.free()
+
+
+def seat(t, L, T):
+    if not hasattr(T, 'LIMITS') or 'mg_yaw' not in T.LIMITS: return L.ok('no limits for this tank')
+    m = t.P['roof_mg'][0]; p = sample(m.V[m.F], 0.8)[0]; pm = t.piv['roof_mg']; s = np.array(T.POINTS['mg_seat'], float)[:2] - pm[:2]; a0, a1 = T.LIMITS['mg_yaw']; e0, e1 = T.LIMITS['mg_pitch']; w = (99.0, 0, 0)
+    for y in range(int(a0), int(a1) + 1, 5):
+        if abs(y) < 35: continue          # in front of him he holds it
+        for e in np.linspace(e0, e1, 5): d = float(np.hypot(*((p @ (R('z', y) @ R('y', -e)).T)[:, :2] - s).T).min()); w = min(w, (d, y, float(e)))
+    L.test(w[0] >= 7.0, "roof gun and gunner: %.1f u from the middle of his body at the nearest (yaw %d, %+d), limits %s" % (*w, T.LIMITS['mg_yaw']), warn=True)
+
+
+CHECKS = dict(box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, jump=jump, ghost=ghost, belt=belt, shade=shade, seat=seat)
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('side', nargs='?', choices=('w', 'e'))
     ap.add_argument('--only'); ap.add_argument('--out', default=OUT); a = ap.parse_args(); bad = 0

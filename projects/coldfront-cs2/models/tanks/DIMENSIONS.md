@@ -12,7 +12,7 @@ were read as text on public pages; no drawing or photograph was saved or traced.
 | Turret ring centre | (5, 0, 62) | MODEL_SPEC |
 | Trunnion | 48 ahead of the ring, 18 above it: (53, 0, 80) | MODEL_SPEC |
 | Muzzle | 232 ahead of the trunnion: x 285 | MODEL_SPEC |
-| Roof gun | W (11, 18, 116), E (11, -18, 117) | MODEL_SPEC default (10, 18, 118), moved to the loader's side of each tank |
+| Roof gun | W (11, 18, 118), E (11, -18, 121) | MODEL_SPEC default (10, 18, 118), moved to the loader's side of each tank |
 | Lowest metal between the tracks | z 20 | MODEL_SPEC (stairs) |
 
 ## cf_tank_w: Leopard 1A5 class

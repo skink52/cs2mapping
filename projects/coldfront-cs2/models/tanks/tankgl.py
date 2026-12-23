@@ -137,7 +137,7 @@ VS = """#version 330
 in vec3 p; in vec3 n; in vec2 t; uniform mat4 M,X; out vec3 wp,wn; out vec2 uv; void main(){vec4 q=X*vec4(p,1); wp=q.xyz; wn=mat3(X)*n; uv=t; gl_Position=M*q;}"""
 FS = """#version 330
 in vec3 wp,wn; in vec2 uv; out vec4 o; uniform sampler2D tc,tn,tr; uniform sampler2DShadow sm; uniform mat4 L; uniform vec3 eye,sun,tint; uniform int mode,tex; uniform float ov,expo;
-uniform vec4 box; uniform bool ortho_; uniform vec3 vd;
+uniform vec4 box; uniform bool ortho_; uniform vec3 vd; uniform sampler2D td,tm; uniform float ds;
 vec3 sky(vec3 d,float r){float t=d.z; vec3 z=vec3(0.33,0.43,0.60),h=vec3(0.66,0.70,0.74),g=vec3(0.17,0.155,0.13); float s=mix(0.04,0.55,r); vec3 u=mix(h,z,smoothstep(0,0.9,t));
  vec3 c=mix(g,u,smoothstep(-s,s,t)); return mix(c,vec3(dot(c,vec3(0.33)))*1.05,ov*0.7);}
 float hsh(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
@@ -145,7 +145,7 @@ float vn(vec2 q){vec2 i=floor(q),f=fract(q); f=f*f*(3-2*f); return mix(mix(hsh(i
 void main(){
  vec3 n=normalize(wn),V=ortho_?vd:normalize(eye-wp); vec3 alb=tint; float ro=0.62,me=0,ao=1;
  if(mode==2){o=vec4(tint,1);return;}
- if(tex==1){vec4 c=texture(tc,uv); if(c.a<0.5) discard; if(mode==0||mode==4) alb=c.rgb; vec4 q=texture(tr,uv); ro=q.r; me=q.g; ao=q.b;
+ if(tex==1){vec4 c=texture(tc,uv); if(c.a<0.5) discard; if(mode==0||mode==4) alb=c.rgb; if(ds>0&&mode==0){float g=mix(1.0,texture(td,uv*ds).r*2.0,texture(tm,uv).r); alb=clamp(alb*g,0,1);} vec4 q=texture(tr,uv); ro=q.r; me=q.g; ao=q.b;
   vec3 a=dFdx(wp),b=dFdy(wp); vec2 e=dFdx(uv),f=dFdy(uv); vec3 b1=cross(b,n),a1=cross(n,a); vec3 T=b1*e.x+a1*f.x,B=b1*e.y+a1*f.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
   vec3 m=texture(tn,uv).xyz*2-1; n=normalize(T*k*m.x-B*k*m.y+n*m.z); }
  if(tex==2){float g=vn(wp.xy*0.11)*0.5+vn(wp.xy*0.021)*0.5; vec2 s=wp.xy/vec2(11,7.4); s.x+=0.5*mod(floor(s.y),2); vec2 j=abs(fract(s)-0.5); float l=smoothstep(0.5,0.42,max(j.x,j.y));
@@ -167,11 +167,12 @@ void main(){if(flat_){o=vec4(0.80,0.82,0.84,1);return;} vec4 a=I*vec4(q,-1,1),b=
  vec3 c=mix(vec3(0.80,0.83,0.86),vec3(0.50,0.62,0.78),pow(t,0.6)); c=mix(c,vec3(0.78,0.79,0.80)-0.12*t,ov); o=vec4(mix(vec3(0.745,0.755,0.76),c,smoothstep(0.0,0.06,d.z)),1);}"""
 
 
-def _tex(img, srgb=False):
+def _tex(img, srgb=False, rep=False):
     c = ctx(); m = _C['m']; key = id(img)
     if key in _C.setdefault('tex', {}): return _C['tex'][key][0]
     a = np.ascontiguousarray(img); a = a if a.dtype == np.uint8 else (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
     t = c.texture((a.shape[1], a.shape[0]), a.shape[2], a.tobytes(), alignment=1); t.build_mipmaps(); t.filter = (m.LINEAR_MIPMAP_LINEAR, m.LINEAR); t.anisotropy = 8.0
+    t.repeat_x = t.repeat_y = True          # belts and detail textures tile; atlases never leave 0..1
     _C['tex'][key] = (t, img); return t
 
 
@@ -184,7 +185,9 @@ def pack_tex(b):
     f = lambda a: a if a.dtype == np.uint8 else (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
     C = f(b['color']); h, w = C.shape[:2]; A = f(b['alpha']) if b.get('alpha') is not None else np.full((h, w), 255, np.uint8)
     nr = b['normal'] if b['normal'].dtype == np.uint8 else f(b['normal'] * 0.5 + 0.5)
-    return dict(c=np.dstack([C, A]), n=nr[..., :3].copy(), r=np.dstack([f(b['rough']), f(b['metal']), f(b['ao'])]))
+    q = dict(c=np.dstack([C, A]), n=nr[..., :3].copy(), r=np.dstack([f(b['rough']), f(b['metal']), f(b['ao'])]))
+    if b.get('detail') is not None: q.update(d=np.repeat(f(b['detail'])[..., None], 3, 2).copy(), m=np.repeat(f(b['dmask'])[..., None], 3, 2).copy(), ds=float(b['dscale']))          # tiling grain over the paint (vmat: F_DETAIL_TEXTURE, mod2x)
+    return q
 
 
 def _items(items, attrs=True):
@@ -222,7 +225,7 @@ def render(items, eye=None, at=(0, 0, 40), W=960, H=600, fov=50, mode='lit', sun
     v = c.vertex_array(pk, [(qb, '2f', 'p')]); v.render(m.TRIANGLES); v.release(); c.enable_only(m.DEPTH_TEST | m.CULL_FACE)
     st = lambda k, x: p[k].__setattr__('value', x) if k in p else None
     dt.use(3); st('tc', 0); st('tn', 1); st('tr', 2); st('sm', 3); p['M'].write(mbytes(M)); p['L'].write(mbytes(L)); st('sun', tuple(sun)); st('ov', overcast)
-    st('expo', expo); st('ortho_', view is not None)
+    st('expo', expo); st('ortho_', view is not None); st('td', 4); st('tm', 5)
     st('eye', tuple(np.asarray(eye if eye is not None else (0, 0, 0), float))); st('vd', tuple(np.asarray(view['d'], float) / np.linalg.norm(view['d'])) if view is not None else (0, 0, 1))
     md = {'lit': 0, 'clay': 1, 'flat': 2}[mode]
     if ground and mode != 'flat':
@@ -235,6 +238,8 @@ def render(items, eye=None, at=(0, 0, 40), W=960, H=600, fov=50, mode='lit', sun
         for it, b, X in zip(items, bufs, Xs):
             t = it.get('tex'); p['X'].write(mbytes(X)); st('tint', (0.05, 0.12, 0.30) if ps_ else tuple(np.asarray(it.get('tint', (0.45, 0.45, 0.43)), float))); st('mode', 2 if ps_ else md)
             if t is not None and not ps_: _tex(t['c']).use(0); _tex(t['n']).use(1); _tex(t['r']).use(2)
+            dt_ = t is not None and not ps_ and 'd' in t; st('ds', t['ds'] if dt_ else 0.0)
+            if dt_: _tex(t['d']).use(4); _tex(t['m']).use(5)
             st('tex', 1 if t is not None and not ps_ else 0); v = c.vertex_array(p, [(b, '3f 3f 2f', 'p', 'n', 't')], skip_errors=True); v.render(m.TRIANGLES); v.release()
     c.wireframe = False; c.polygon_offset = 0, 0
     f2 = c.framebuffer([c.texture((W2, H2), 4)]); c.copy_framebuffer(f2, fb); im = np.frombuffer(f2.read(components=3, alignment=1), np.uint8).reshape(H2, W2, 3)[::-1]

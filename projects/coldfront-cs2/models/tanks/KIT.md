@@ -96,6 +96,37 @@ belt 1/8 link further with the tank driving forward, on both sides. The wreck ha
 Atlases (2048 each): **a** hull + running gear, **b** turret + barrel + roof gun, **w** wreck; **belt** 1024 x 256, one link. Aim: 5 px/u on a, 6 or more on b;
 a 1080p screen shows about 7 px/u at 100 u. build.py prints what you got. What eats density: hidden faces at full share. Give them `td`.
 
+## LODs with shapes and charts of their own
+
+`LOD_BLOCKS = True` in a tank's file (both tanks have it) lifts the rule "never write `if k.lod`". Every LOD is built alone, gets its own square in the 2048 sheets
+(`BLOCK`) and is baked among the parts that LOD really has, so nothing leaves its shadow behind when it is dropped. The file then also gives:
+
+| | |
+|---|---|
+| `DAMAGED = dict(hull=f, turret=f)` | the second state (body group `damage`). It must list the same charts as the clean one: draw what a state lacks with `upto=-1` (tank_e: `with hide(k, yes): ...`) |
+| `wreck(k)`, `wreck_belt(lod)`, `burnt_belt(maps)` | the wreck on the kit's LOD 1..3, both its tracks in one mesh, their burnt texture |
+| `ALONE = {'gear': ('wheels',)}` | tags that shade only themselves: they turn and share texels |
+| `BUDGET`, `BELT_KW`, `PRUNE`, `DETAIL(maps)` | own split of the triangles, belt layers, no texels for undrawn charts, tiling grain (F_DETAIL_TEXTURE in the vmat) |
+| `MATCH = True` | build.py draws each LOD beside the one before it at the switch distance and tones its texels until both are equally bright |
+| `MATCH_WRECK = True` | the same for the wreck's levels and its burnt belt |
+| `DMG_OCC = True`, `BLOCK_W` | pieces only the damaged state has are shaded by the damaged tank; size of the wreck's LOD squares |
+| `DMG_AO = True` | the damaged skins are a bake of their own with an occlusion map of their own (`*_dmg_ao.png`): clean and damaged pieces each among the parts of their own state. `check.py --only shade` looks for open faces that stay black. Doubles the baking time of a and b |
+| `SHARE_AO = True` | texels that copies of a piece share (`k.inst`, `k.mirror`) get the occlusion of the most open copy |
+| `DMG_EDGE = True` | wear and grime measured to the edges of the state that draws them; nothing of the damaged state leaves a mark on the clean tank (`check.py --only ghost`) |
+| `TIGHT = True` | charts packed into free rectangles instead of shelves: 8 % more texels a unit, 6 s |
+| `SPIN = ('wheels', ...)` | tags of the running gear that turn: a half-size copy of atlas a with those wheels blurred round their hubs, used by the tracks' blur skins (8, 17) |
+| `LOOK_DOWN = True` | `check.py --only jump` also looks from 40 degrees above (deck grilles; tank_w) |
+| `WRECK_JUMP = True` | `check.py --only jump` takes the wreck's LOD pairs too and measures what a colour average misses: pieces that hang in the air after the switch (the wreck fails, the living tank warns) and the biggest single patch of outline that comes or goes |
+| `CLOSED = True` | `check.py --only open` looks for back faces at every LOD, also of the damaged tank and the wreck, and fails over 0.35 % of the picture |
+| `s.many` (in a material or skin, no switch) | true where several pieces share the chart (bolts, wheels): leave local soot out there, or one burnt bolt blackens all of them |
+| `LIMITS = dict(mg_yaw=[-110, 110], ...)` | written into `parts.json` for the script; `check.py --only seat` measures how near the roof gun comes to the gunner inside them |
+| `HULLS['wreck']` | collision pieces of the wreck as it lies |
+
+`tankmat.HOOKS[('damaged' or 'burnt' or 'weather', side)]` replaces the shared look of those skins (or of the dirt over all of them) for one tank. Part parameters for torn sheet: `k.use(thin=0.8)` lets it
+see three quarters of the sky behind it, `k.use(aof=0.3)` is the least sky a piece gets (open boxes). A stencil with `winter=(r, g, b)` is painted anew over the whitewash. `check.py --only jump` compares each LOD with the one before at its switch
+distance: colour where both have pixels (whole tank within 6 %, nine of ten 24 px patches within 12 %, the worst are a warning over 20 %) and, apart from it, the outline (within 4 %).
+It does not see a small part that sinks into its neighbour: look at the pairs too. tank_e's `SHADE` (`k.use(shade=...)`) darkens a LOD by the average of the fittings it lost; `shots.py --sheet far` shows the same pairs and the view from 3,200 u above.
+
 ## Rules the checks hold you to
 
 - Hull and tracks fill 300 x 146 and stay inside; turret shell up to z 105; nothing but the tracks under z 20.

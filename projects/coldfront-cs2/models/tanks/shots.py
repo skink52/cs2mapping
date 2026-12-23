@@ -1,7 +1,7 @@
 """Pictures of the built tanks (reads <out>/<side>.pkl from build.py), drawn with our own renderer on the GPU; nothing here says how CS2 shows them.
 
     python shots.py                 all sheets of both tanks -> renders/*.png (each under 1.5 MB)
-    python shots.py w --sheet eye   one sheet: silhouette, ortho, eye, close, lods, wire, skins, belt, wreck, move
+    python shots.py w --sheet eye   one sheet: silhouette, ortho, eye, close, lods, far, skins, belt, wreck, move
     python shots.py w --clay        plain grey instead of textures (also automatic when build.py ran with --mesh)
 
 Eye views: 64 u above the ground, 80 to 150 u from the hull's side, 75 degrees wide, as a player sees the tank. AI-generated (Claude) for skink52.
@@ -26,21 +26,27 @@ class Tank:
 
     def belt_tex(s, i): q = s.bx.get(('belt', i)); s.bx[('belt', i)] = q = q or G.pack_tex(s.belt[i]); return q
 
-    def items(s, lod=0, skin='green', yaw=0.0, elev=0.0, mg=(0.0, 0.0), phase=0, at=(0, 0, 0), rot=None, clay=False, only=None, tint=None):
-        """draw list of the assembled tank: turret yaw, gun elevation up, roof gun (yaw, pitch up), track phase 0..8, placed at `at`"""
+    def items(s, lod=0, skin='green', yaw=0.0, elev=0.0, mg=(0.0, 0.0), phase=0, at=(0, 0, 0), rot=None, clay=False, only=None, tint=None, dmg=None):
+        """draw list of the assembled tank: turret yaw, gun elevation up, roof gun (yaw, pitch up), track phase 0..8, placed at `at`; dmg: the damaged body group where the tank has one (default: with the *_dmg skins)"""
+        dmg = 'dmg' in skin if dmg is None else dmg; pn = lambda n: n + '_dmg' if dmg and n + '_dmg' in s.P else n
         r0, at = (np.eye(3) if rot is None else rot), np.asarray(at, float); T = R('z', yaw); rg, tr, pm = np.array(K.RING), np.array(K.TRUNNION), s.piv['roof_mg']
         pose = dict(hull=(np.eye(3), np.zeros(3)), turret=(T, rg), barrel=(T @ R('y', -elev), rg + T @ tr), roof_mg=(T @ R('z', mg[0]) @ R('y', -mg[1]),
             rg + T @ (pm - rg)))
         out = []; tn = {'tint': tint} if tint else {}
         def add(n, m, uv, tex, q=(np.eye(3), np.zeros(3))): out.append(dict(name=n, V=m.V, N=m.N, UV=uv, F=m.F, tex=tex, R=r0 @ q[0], t=r0 @ q[1] + at, **tn))
         for n in ('hull', 'turret', 'barrel', 'roof_mg'):
-            if not only or n in only: add(n, s.P[n][lod], s.UV[n][lod], None if clay else s.tex('a' if n == 'hull' else 'b', skin), pose[n])
+            if not only or n in only: add(n, s.P[pn(n)][lod], s.UV[pn(n)][lod], None if clay else s.tex('a' if n == 'hull' else 'b', skin), pose[n])
         for n, f in (('track_l', lambda m: m), ('track_r', K.mirrored)):
-            if not only or n in only: add(n, f(s.P['gear'][lod]), s.UV['gear'][lod], None if clay else s.tex('a', 'green')); b = f(s.P['belt'][lod]); add(n + '_belt', b, b.UV, s.belt_tex(phase))
+            if not only or n in only:
+                w_ = 'winter' if skin.startswith('winter') else 'green'; sp = getattr(s, 'spin', None) or {}; sp = sp.get(w_) if phase == 8 else None
+                if sp and not clay: s.bx[('spin', w_)] = s.bx.get(('spin', w_)) or G.pack_tex(sp)          # the blur skin of the tracks
+                add(n, f(s.P['gear'][lod]), s.UV['gear'][lod], None if clay else s.bx[('spin', w_)] if sp else s.tex('a', w_)); b = f(s.P['belt'][lod]); add(n + '_belt', b, b.UV, s.belt_tex(phase))
         return out
 
     def wreck(s, lod=0, at=(0, 0, 0), clay=False):
         m = s.P['wreck'][lod]; o = [dict(name='wreck', V=m.V, N=m.N, UV=s.UV['wreck'][lod], F=m.F, tex=None if clay else s.tex('w', 'burnt'), R=np.eye(3), t=np.asarray(at, float))]
+        if getattr(s.P['wreck_belt'][lod], 'pair', False):          # both tracks in one mesh with a burnt belt of its own
+            b = s.P['wreck_belt'][lod]; s.bx['wb'] = q = s.bx.get('wb') or G.pack_tex(s.wbelt); o.append(dict(name='belt', V=b.V, N=b.N, UV=b.UV, F=b.F, tex=None if clay else q, R=np.eye(3), t=np.asarray(at, float))); return o
         for f in (lambda q: q, K.mirrored): b = f(s.P['wreck_belt'][lod]); o.append(dict(name='belt', V=b.V, N=b.N, UV=b.UV, F=b.F, tex=s.belt_tex(0), R=np.eye(3), t=np.asarray(at, float)))
         return o
 
@@ -132,6 +138,19 @@ def lods(t, clay):
     sheet(rows, t.name + '_lods', t.name + ': levels of detail')
 
 
+def far(t, clay):
+    """each LOD switch as a pair, 1:1 of a 1080p screen (small ones doubled or more), and what a gunner 3,200 u above sees through a narrow view"""
+    rows = []; wr = 'wreck' in t.P
+    for l in (1, 2, 3):
+        d = LOD_AT[l]; r = []; w = (448, 224, 112)[l - 1]; fov = 2 * np.degrees(np.arctan(np.tan(np.radians(FOV) / 2) * w / 1920)); fov = 2 * np.degrees(np.arctan(np.tan(np.radians(fov / 2)) * 9 / 16))
+        for a in (40, 215):
+            q = np.radians(a); e = (np.cos(q) * d, np.sin(q) * d, 64 + 0.12 * d)
+            for k in (l - 1, l): r.append(label(np.asarray(Image.fromarray(G.render(t.items(k, clay=clay), e, (10, 0, 52), w, w * 9 // 16, fov, ground=True)).resize((448, 252), Image.NEAREST)), 'LOD%d at %d u%s' % (k, d, ', x%d' % (448 // w) if w < 448 else '')))
+        rows.append(r)
+    up = [('green', t.items(1, clay=clay, yaw=25)), ('winter', t.items(1, clay=clay, yaw=25, skin='winter') if 'winter' in t.maps.get('a', {}) else None), ('damaged', t.items(1, clay=clay, yaw=25, skin='green_dmg') if 'green_dmg' in t.maps.get('a', {}) else None), ('wreck', t.wreck(1, clay=clay) if wr else None)]
+    rows.append([label(G.render(i, (900, 500, 3200), (10, 0, 50), 448, 336, 7.5, ground=True), 'from 3,200 u above: ' + n) for n, i in up if i]); sheet(rows, t.name + '_far', t.name + ': before and after each LOD switch, and from the gunship')
+
+
 def skins(t, clay):
     rows = []
     for s in [k for k in t.maps.get('a', {'green': 0})]:
@@ -154,7 +173,8 @@ def wreck(t, clay):
     i = t.wreck(clay=clay)
     v = [label(G.render(i, e, a, 800, 450, FOV, ground=True), tx) for tx, e, a in (('front left', (190, 160, 64), (30, 0, 55)), ('left', (0, 190, 64), (0, 0, 55)),
         ('rear right', (-210, -150, 64), (-20, 0, 55)))] + [label(G.render(t.wreck(2, clay=clay), (190, 160, 64), (30, 0, 55), 800, 450, FOV, ground=True), 'LOD2')]
-    sheet([v[:2], v[2:]], t.name + '_wreck', t.name + ': wreck')
+    v += [label(G.render(i, e, a, 800, 450, FOV * 0.8, ground=True), tx) for tx, e, a in (('from a window, left', (70, 190, 170), (0, 0, 45)), ('from a window, right rear', (-190, -140, 170), (-10, 0, 45)))]
+    sheet([v[:2], v[2:4], v[4:]], t.name + '_wreck', t.name + ': wreck')
 
 
 def move(t, clay):
@@ -164,7 +184,7 @@ def move(t, clay):
     sheet([v[k:k + 3] for k in (0, 3)], t.name + '_move', t.name + ': full movement')
 
 
-SHEETS = dict(ortho=ortho_sheet, eye=eye, close=close, lods=lods, skins=skins, belt=belt, wreck=wreck, move=move)
+SHEETS = dict(ortho=ortho_sheet, eye=eye, close=close, lods=lods, far=far, skins=skins, belt=belt, wreck=wreck, move=move)
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('side', nargs='?', choices=('w', 'e'))
     ap.add_argument('--sheet', default='all'); ap.add_argument('--clay', action='store_true'); ap.add_argument('--out', default=OUT); a = ap.parse_args()

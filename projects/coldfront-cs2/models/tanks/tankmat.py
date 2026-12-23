@@ -274,12 +274,12 @@ def number(text, o, u, v, color=(0.85, 0.84, 0.78), bridge=True, **kw):
 
 
 # ---------------------------------------------------------------- atlas
-def pack(charts, size, gut=3):
-    """skyline packing with charts laid on their long side: (density px/u, rects [x, y, w, h, turned])"""
-    area = sum(c['w'] * c['h'] for c in charts); d = np.sqrt(0.93 * size * size / max(area, 1e-6))
+def pack(charts, size, gut=3, sky0=None):
+    """skyline packing with charts laid on their long side: (density px/u, rects [x, y, w, h, turned]). sky0: [[x, y, width]], corners kept free at the top"""
+    area = sum(c['w'] * c['h'] for c in charts); d = np.sqrt(0.93 * (size * size - sum(y * w for _, y, w in sky0 or ())) / max(area, 1e-6))
     while d > 0.05:
         dims = [(max(3, int(np.ceil(c['w'] * d))), max(3, int(np.ceil(c['h'] * d)))) for c in charts]; turn = [h > w for w, h in dims]
-        q = [(max(a) + 2 * gut, min(a) + 2 * gut) for a in dims]; sky = [[0, 0, size]]; out = [None] * len(charts); ok = True
+        q = [(max(a) + 2 * gut, min(a) + 2 * gut) for a in dims]; sky = [list(q) for q in sky0 or [[0, 0, size]]]; out = [None] * len(charts); ok = True
         for i in sorted(range(len(q)), key=lambda i: (-q[i][1], -q[i][0])):
             w, h = q[i]; best = None
             for j in range(len(sky)):
@@ -300,6 +300,79 @@ def pack(charts, size, gut=3):
     raise RuntimeError('pack failed')
 
 
+def pack_tight(charts, size, gut=3, sky0=None):
+    """as pack(), but fills holes too (free rectangles, best short side): about a fifth more texels a unit where the charts are of very different sizes. Tanks with TIGHT = True"""
+    area = sum(c['w'] * c['h'] for c in charts); room = size * size - sum(y * w for _, y, w in sky0 or ()); d = np.sqrt(0.97 * room / max(area, 1e-6))
+    keys = (lambda q: (-max(q), -min(q)), lambda q: (-q[0] * q[1], -max(q)), lambda q: (-min(q), -max(q)), lambda q: (-q[0] - q[1], -max(q)))
+    while d > 0.05:
+        dims = [(max(3, int(np.ceil(c['w'] * d))), max(3, int(np.ceil(c['h'] * d)))) for c in charts]; q = np.array(dims) + 2 * gut
+        for key in keys if q.prod(1).sum() <= room else ():
+            out = _rects(q, key, gut, sky0, size)
+            if out: return float(d), out
+        d *= 0.99
+    raise RuntimeError('pack failed')
+
+
+def _rects(q, key, gut, sky0, size):
+    out = [None] * len(q); fr = np.array([(x, y, x + w, size) for x, y, w in _spans(sky0, size)] + [(0, max([y for _, y, _ in sky0 or ()], default=0), size, size)] * bool(sky0), int)          # x0, y0, x1, y1 of the largest free rectangles
+    for i in sorted(range(len(q)), key=lambda i: key(q[i])):
+        best = None
+        for t in (False, True):
+            w, h = q[i][::-1] if t else q[i]; a, b = fr[:, 2] - fr[:, 0] - w, fr[:, 3] - fr[:, 1] - h; ok = (a >= 0) & (b >= 0)
+            if ok.any(): k = np.where(ok, np.minimum(a, b) * 10000 + np.maximum(a, b), 1 << 40); j = int(np.argmin(k)); best = (int(k[j]), j, t, w, h) if best is None or k[j] < best[0] else best
+        if best is None: return None
+        _, j, t, w, h = best; x, y = fr[j, :2]; out[i] = (int(x) + gut, int(y) + gut, int(w) - 2 * gut, int(h) - 2 * gut, bool(t)); hit = (fr[:, 0] < x + w) & (fr[:, 2] > x) & (fr[:, 1] < y + h) & (fr[:, 3] > y); H_ = fr[hit]; new = []
+        for v, k in ((np.column_stack([H_[:, 0], H_[:, 1], np.full(len(H_), x), H_[:, 3]]), H_[:, 0] < x), (np.column_stack([np.full(len(H_), x + w), H_[:, 1:]]), H_[:, 2] > x + w),
+            (np.column_stack([H_[:, 0], H_[:, 1], H_[:, 2], np.full(len(H_), y)]), H_[:, 1] < y), (np.column_stack([H_[:, 0], np.full(len(H_), y + h), H_[:, 2:]]), H_[:, 3] > y + h)): new.append(v[k])
+        new = np.unique(np.vstack(new), axis=0); new = new[(new[:, 2] - new[:, 0] > 2 * gut) & (new[:, 3] - new[:, 1] > 2 * gut)]; al = np.vstack([fr[~hit], new]); keep = np.ones(len(al), bool)
+        for e in range(len(al) - len(new), len(al)): c = (al[:, 0] <= al[e, 0]) & (al[:, 1] <= al[e, 1]) & (al[:, 2] >= al[e, 2]) & (al[:, 3] >= al[e, 3]) & keep; c[e] = False; keep[e] = not c.any()
+        fr = al[keep]
+    return out
+
+
+def _spans(sky0, size):
+    """x, first free y and width of every group of neighbouring columns: [[x, y, w]] and, over each lower one, the wider spans"""
+    if not sky0: return [(0, 0, size)]
+    o = []
+    for i in range(len(sky0)):
+        for j in range(i, len(sky0)): o.append((sky0[i][0], max(s[1] for s in sky0[i:j + 1]), sum(s[2] for s in sky0[i:j + 1])))
+    return o
+
+
+def flatten(sets, m, uv, mats, size, gain=1.0):
+    """the relief of the wheels' faces goes from the mesh's normals into the normal map: every vertex of a chart that looks along the axle (y) gets the axle as its normal, and the maps carry
+    the arms and pockets instead. Standing it looks the same; but the blur skin can then really iron the arms out, in any engine's tangent frame. sets: [maps of a skin], m: the mesh of one
+    LOD (its normals change), mats: materials it is done for, gain: how much steeper the maps show the relief than the mesh has it (a shallow mesh throws no arm-shaped shadows). Changes maps"""
+    N0 = m.N.copy()
+    for c in np.unique(m.FC):
+        f = np.flatnonzero(m.FC == c); v_ = np.unique(m.F[f]); y = N0[v_, 1]
+        if m.charts[c]['mat'] not in mats or np.abs(y).mean() < 0.5 or (np.sign(y) != np.sign(y[0])).any() or (np.abs(y) > 0.999).all(): continue
+        sg = np.sign(y[0]); q = m.copy(); q.F = m.F[f[m.ID[f] == m.ID[f[0]]]]; fc, br = B.rasterise(q, uv, size); my, mx = np.nonzero(fc >= 0); Fv = q.F[fc[my, mx]]; N = (N0[Fv] * br[my, mx][..., None]).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True)
+        tri = m.V[q.F]; t2 = uv[q.F] * size; e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]; u1, u2 = t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]; de = u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]; de = np.where(np.abs(de) < 1e-9, 1e-9, de); A = np.array([0, sg, 0.0]); N = A * (N @ A)[:, None] + gain * (N - A * (N @ A)[:, None]); N /= np.linalg.norm(N, axis=1, keepdims=True)
+        dT, dB = ((e1 * u2[:, 1:] - e2 * u1[:, 1:]) / de[:, None])[fc[my, mx]], ((e2 * u1[:, :1] - e1 * u2[:, :1]) / de[:, None])[fc[my, mx]]; fr = lambda n: [w / np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-9) for w in (d - n * (d * n).sum(1, keepdims=True) for d in (dT, dB))]
+        T, Bt = fr(N); T0, B0 = fr(np.tile(A, (len(N), 1))); m.N[v_] = A
+        for maps in sets:
+            nm = maps['normal'][my, mx].astype(float) / 127.5 - 1; W = T * nm[:, :1] - Bt * nm[:, 1:2] + N * nm[:, 2:]; z = np.stack([(W * T0).sum(1), -(W * B0).sum(1), np.maximum(W @ A, 0.1)], 1); z /= np.linalg.norm(z, axis=1, keepdims=True); maps['normal'][my, mx] = B_(z * 0.5 + 0.5)
+
+
+def spun(maps, m, uv, faces, hubs, size, soft=0.0):
+    """the look of wheels that turn fast (blur skin of the tracks): colour, roughness, occlusion of the given faces averaged in rings round their hub, and a normal map that also irons
+    out the arms of the mesh. soft: how far the rings of a wheel's face go together (0 every ring its own tone, 1 one tone): a strong ring on a face with pockets would bend with them
+    and show the arms again. m, uv: the mesh of one LOD, faces: mask, hubs: [(x, z)] of the axles (round y). Changes maps"""
+    for c in np.unique(m.FC[faces]):
+        f = np.flatnonzero(faces & (m.FC == c)); f = f[m.ID[f] == m.ID[f[0]]]; q = m.copy(); q.F = m.F[f]; fc, br = B.rasterise(q, uv, size); my, mx = np.nonzero(fc >= 0)
+        if not len(my): continue
+        Fv = q.F[fc[my, mx]]; b = br[my, mx][..., None]; P = (m.V[Fv] * b).sum(1); N = (m.N[Fv] * b).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True); h = min(hubs, key=lambda h: np.hypot(*(m.V[q.F].reshape(-1, 3)[:, [0, 2]].mean(0) - h)))
+        d = P[:, [0, 2]] - h; r = np.hypot(*d.T); disc = np.abs(N[:, 1]).mean() > 0.5; k = np.round((r if disc else P[:, 1] - P[:, 1].min()) / 0.22).astype(int); n = np.bincount(k); er = np.zeros((len(P), 3)); er[:, [0, 2]] = d / np.maximum(r, 1e-6)[:, None]
+        avg = lambda v: (np.bincount(k, v) / np.maximum(n, 1))[k]; tone = (lambda v: avg(v)) if not (soft and disc) else (lambda v: (lambda p: (p * (1 - soft) + v.mean() * soft)[k])(ndimage.gaussian_filter1d(np.bincount(k, v), 6, mode='nearest') / np.maximum(ndimage.gaussian_filter1d(n.astype(float), 6, mode='nearest'), 1e-6))); tri = m.V[q.F]; t2 = uv[q.F] * size; e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]; u1, u2 = t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]; de = u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]; de = np.where(np.abs(de) < 1e-9, 1e-9, de)
+        T = ((e1 * u2[:, 1:] - e2 * u1[:, 1:]) / de[:, None])[fc[my, mx]]; Bt = ((e2 * u1[:, :1] - e1 * u2[:, :1]) / de[:, None])[fc[my, mx]]
+        for v in (T, Bt): v -= N * (v * N).sum(1, keepdims=True); v /= np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+        nm = maps['normal'][my, mx].astype(float) / 127.5 - 1; W = T * nm[:, :1] - Bt * nm[:, 1:2] + N * nm[:, 2:]; D = er * avg((W * er).sum(1))[:, None] * (1 - soft * disc); D[:, 1] += avg(W[:, 1]); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6)
+        z = np.stack([(D * T).sum(1), -(D * Bt).sum(1), np.maximum((D * N).sum(1), 0.15)], 1); z /= np.linalg.norm(z, axis=1, keepdims=True); maps['normal'][my, mx] = B_(z * 0.5 + 0.5)
+        for x in ('rough', 'metal', 'ao'): maps[x][my, mx] = (tone(maps[x][my, mx].astype(float)) + 0.5).astype(np.uint8)
+        for i in range(3): maps['color'][my, mx, i] = (tone(maps['color'][my, mx, i].astype(float)) + 0.5).astype(np.uint8)
+
+
 def atlas_uv(m, rects, size):
     """per-vertex uv (v from the top of the image)"""
     vc = np.zeros(len(m.V), int); vc[m.F.ravel()] = np.repeat(m.FC, 3); r = np.array([q[:4] for q in rects], float)[vc]; t = np.array([q[4] for q in rects])[vc]
@@ -313,26 +386,66 @@ def join(meshes):
     m.ID = np.concatenate(ids); m.RW = np.concatenate(rw); return m
 
 
-def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, stencils=(), hits=(), verbose=True, normal_strength=1.0, rects=None, mud_z=0.0):
-    """textures of a joined LOD0 mesh. ao_tris: (n, 3, 3) triangles that throw shade (default the mesh itself). Returns {skin: maps}, and maps['density'], maps['rects']"""
+def copies(m):
+    """for charts that several copies of a piece use: [(face -> the same face of another copy or -1, whether its corners run the other way)], one entry a step round the copies"""
+    n = len(m.F); o = np.lexsort((np.arange(n), m.ID, m.FC)); key = m.FC[o].astype(np.int64) * 10 ** 7 + m.ID[o]; cut = np.r_[0, np.flatnonzero(np.diff(key)) + 1, n]; G = {}; out = []
+    for a, b in zip(cut[:-1], cut[1:]): G.setdefault(int(m.FC[o[a]]), []).append(o[a:b])
+    for c, g in G.items():
+        for k in range(1, len(g)):
+            while len(out) < k: out.append((np.full(n, -1), np.zeros(n, bool)))
+            for i in range(len(g)):
+                x, y = g[i], g[(i + k) % len(g)]
+                if len(x) != len(y): continue
+                p, q = m.T[m.F[x]], m.T[m.F[y]]; s_ = np.abs(p - q).max((1, 2)) < 1e-4; r = np.abs(p - q[:, ::-1]).max((1, 2)) < 1e-4; ok = s_ | r; out[k - 1][0][x[ok]] = y[ok]; out[k - 1][1][x[ok]] = ~s_[ok]
+    return out
+
+
+def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, stencils=(), hits=(), verbose=True, normal_strength=1.0, rects=None, mud_z=0.0, alone=(), states=None, share=False):
+    """textures of a joined LOD0 mesh. ao_tris: (n, 3, 3) triangles that throw shade (default the mesh itself). Returns {skin: maps}, and maps['density'], maps['rects'].
+    alone: [(face mask, triangles, ground)]: these faces see only those triangles (wheels: they turn and share texels, so nothing from one side of them may be baked in)
+    share: a chart several copies of a piece use takes, texel by texel, the sky of the copy that has most of it (else the one buried in its neighbour can blacken all of them)
+    states: (faces only the damaged state has, faces it has lost): wear and grime of a face then measure only to the edges its own state draws"""
     t0 = time.time(); d, rects = rects or pack(m.charts, size); uv = atlas_uv(m, rects, size); face, bary = B.rasterise(m, uv, size); mask = face >= 0; fi = face[mask]
-    b = bary[mask][..., None]; Fv = m.F[fi]; del face, bary
+    b = bary[mask][..., None]; Fv = m.F[fi]; bary_ = bary[mask] if share else None; del face, bary
     P = (m.V[Fv] * b).sum(1).astype(np.float32); N = (m.N[Fv] * b).sum(1); N = (N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
     W = np.array([[c['w'], c['h']] for c in m.charts]); ch, pt = m.FC[fi], m.FP[fi]; Sx = ((m.T[Fv] * b).sum(1) * W[ch]).astype(np.float32); del b, Fv
-    t1 = time.time(); ao = GL.ao(P, N, m.V[m.F] if ao_tris is None else ao_tris, ground) ** 0.75; pts = H.edge_points(m, 0.25)
-    tr = [cKDTree(p) if len(p) else None for p in pts]; mats = np.array([c['mat'] for c in m.charts]); n = len(P)
+    t1 = time.time(); occl = m.V[m.F] if ao_tris is None else ao_tris; thin, fl = [np.array([p.get(x, 0.0) for p in m.parts], np.float32) for x in ('thin', 'aof')]          # k.use(thin=0.5): torn sheet so thick, three quarters of the sky behind it count too; k.use(aof=0.25): least sky (open boxes)
+    def sky(P, N, fi):
+        ao = GL.ao(P, N, occl, ground) ** 0.75; th = thin[m.FP[fi]]
+        for fm, tr_, gr_ in alone:
+            q = fm[fi]
+            if q.any() or not share: ao[q] = GL.ao(P[q], N[q], tr_, gr_) ** 0.75
+        if th.any(): q = th > 0; ao[q] = np.maximum(ao[q], 0.75 * GL.ao(P[q] - N[q] * th[q, None], -N[q], occl, ground) ** 0.75)
+        return np.maximum(ao, fl[m.FP[fi]])
+    ao = sky(P, N, fi)
+    for fo, turn in copies(m) if share else ():
+        q = np.flatnonzero(fo[fi] >= 0)
+        if not len(q): continue
+        g = fo[fi[q]]; w = bary_[q]; r = turn[fi[q]]; w[r] = w[r][:, ::-1]; X = m.F[g]; P_ = (m.V[X] * w[..., None]).sum(1).astype(np.float32); N_ = (m.N[X] * w[..., None]).sum(1); N_ = (N_ / (np.linalg.norm(N_, axis=1, keepdims=True) + 1e-9)).astype(np.float32); ao[q] = np.maximum(ao[q], sky(P_, N_, g))
+    def trees(on=None):
+        q = m if on is None else m.copy()
+        if on is not None: q.F, q.ID, q.RW = m.F[on], m.ID[on], m.RW[on]
+        return [cKDTree(p) if len(p) else None for p in H.edge_points(q, 0.25)]
+    tr = trees(None if states is None else ~states[0]); tr2 = trees(~states[1]) if states is not None and states[0].any() else None
+    many = np.bincount(np.unique(m.FC.astype(np.int64) * 10 ** 7 + m.ID) // 10 ** 7, minlength=len(m.charts)) > 1          # charts several pieces share: a mark of one place would show on all
+    mats = np.array([c['mat'] for c in m.charts]); n = len(P)
     buf = {k: dict(color=np.zeros((n, 3), np.float32), rough=np.zeros(n, np.float32), metal=np.zeros(n, np.float32), height=np.zeros(n, np.float32)) for k in skins}; mt = mats[ch]
     for name in np.unique(mats):
         I = np.flatnonzero(mt == name); fn = MATS[name]
         for a in range(0, len(I), 700000):
-            q = I[a:a + 700000]; s = TS(B.Ctx(P=P[q], N=N[q], S=Sx[q], part=pt[q], chart=ch[q], ao=ao[q], parts=m.parts, n=len(q), d=d, chart_info=m.charts), tr, side)
+            q = I[a:a + 700000]; s = TS(B.Ctx(P=P[q], N=N[q], S=Sx[q], part=pt[q], chart=ch[q], ao=ao[q], parts=m.parts, n=len(q), d=d, chart_info=m.charts, many=many[ch[q]]), tr, side)
+            if tr2 is not None:
+                x = states[0][fi[q]]
+                if x.any(): s.ed[x], s.cv[x] = [np.minimum(t.query(P[q][x], distance_upper_bound=4.0, workers=2)[0], 9).astype(np.float32) if t is not None else 9.0 for t in tr2]
             base = lay_stencils(dots(fn(s), s), s, stencils) if name in ('paint', 'skirt', 'sleeve') else fn(s)
             for k in skins:
                 o = {x: v.copy() if hasattr(v, 'copy') else v for x, v in base.items()}
-                if 'winter' in k: o = winter(o, s)
-                if 'dmg' in k or k == 'burnt': o = damaged(o, s, hits)
-                if k == 'burnt': o = burnt(o, s)
-                o = weather(o, s, mud_z)
+                if 'winter' in k:
+                    o = winter(o, s); wn = [{**q, 'color': q['winter'], 'alpha': 1.0} for q in stencils if q.get('winter')] if name in ('paint', 'skirt', 'sleeve') else ()          # numbers painted anew over the wash (stencil key winter = colour)
+                    if wn: o = lay_stencils(o, s, wn)
+                if 'dmg' in k or k == 'burnt': o = HOOKS.get(('damaged', side), damaged)(o, s, hits)
+                if k == 'burnt': o = HOOKS.get(('burnt', side), burnt)(o, s)
+                o = HOOKS.get(('weather', side), weather)(o, s, mud_z)
                 for x in buf[k]: buf[k][x][q] = o[x]
     _, (iy, ix) = ndimage.distance_transform_edt(~mask, return_indices=True); out = {}
     def img(v): im = np.zeros((size, size) + v.shape[1:], np.float32); im[mask] = v; return im[iy, ix]
@@ -344,6 +457,20 @@ def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, s
         print('  atlas %d: %d charts, %.2f px/u, %.0f %% used, %d k texels; %.0f s (raster %.0f)' % (size, len(m.charts), d, 100 * mask.mean(), n // 1000, time.time() - t0,
             t1 - t0), flush=True)
     return out
+
+
+HOOKS = {}          # {('damaged' or 'burnt' or 'weather', side): function}: a tank's own version of a skin or of the weather
+
+
+def shrink(q, k):
+    """maps k times smaller: every texel the mean of k x k (normals made unit length again)"""
+    out = {}
+    for n, v in q.items():
+        if not hasattr(v, 'shape'): out[n] = v; continue
+        h, w = v.shape[0] // k, v.shape[1] // k; a = v.reshape(h, k, w, k, -1).astype(np.float32).mean((1, 3))
+        if n == 'normal': a = a / 127.5 - 1; a = (a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-6) + 1) * 127.5
+        out[n] = (a + 0.5).astype(np.uint8).reshape((h, w) + v.shape[2:])
+    out['density'] = q['density'] / k; return out
 
 
 def B_(a): return (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -393,8 +520,8 @@ def belt_maps(style='w', w=24.0, pitch=6.8, W=1024, Hh=256, thick=4.1):
             else:
                 d = np.maximum(np.maximum(wrap(-1, L * 0.16, hw * 0.98, L * 0.31, 0.2), wrap(-1, L * 0.66, hw * 0.98, L * 0.81, 0.2)),
                     np.maximum(wrap(hw * 0.44, L * 0.16, hw * 0.52, L * 0.81, 0.2), wrap(hw * 0.90, L * 0.16, hw * 0.98, L * 0.81, 0.2)))
-                e = smoothstep(-0.4, 0.2, n1 + 0.4 * n2); C[:] = ST * (1 + 0.2 * n1)[..., None]; C[:] = C + (STEEL * 0.72 - C) * (e * 0.7)[..., None]; M[:] = 0.4 + 0.5 * e
-                Ro[:] = 0.62 - 0.25 * e; Hx[:] = 0.2 * s(d, 0.4); dirt = 0.25 * smoothstep(-0.1, 0.5, n1)
+                e = smoothstep(-0.4, 0.2, n1 + 0.4 * n2); C[:] = ST * (1 + 0.2 * n1)[..., None]; C[:] = C + (STEEL * 0.60 - C) * (e * 0.45)[..., None]; M[:] = 0.20 + 0.20 * e          # kept near the plate's value: a cut-out layer only pixels high turns into bright hairlines
+                Ro[:] = 0.86 - 0.05 * e; Hx[:] = 0.2 * s(d, 0.4); dirt = 0.25 * smoothstep(-0.1, 0.5, n1)
             Al[:] = smoothstep(-0.22, 0.22, d)
         elif name == 'horn':
             q = a / 3.6; c0 = L * 0.5 if style == 'e' else 0.0; dz = np.abs((z - c0 + L / 2) % L - L / 2); wd = (0.9 + 0.9 * q) if style == 'w' else (0.7 + 1.1 * q)
