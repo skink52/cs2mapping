@@ -56,7 +56,7 @@ export class MockPlugin {
     if (op === 'events') { if (!F.includes('credits')) { this.stats.bad++; return; } for (const x of a) for (const w2 of x.split('-')) if (!this.events.includes(w2)) this.events.push(w2); return; }
     const c = this.env.ctl(slot);
     if (!c) return;
-    if (op === 'ev') { if (!F.includes('credits') || c.bot || !this.events.includes(a[0]) || (a[1] !== undefined && !(+a[1] >= 1 && +a[1] <= 20))) { this.stats.bad++; return; } this.evs.push({ slot, name: a[0], n: +(a[1] || 1), at: this.env.now() }); return; }
+    if (op === 'ev') { if (!F.includes('credits') || c.bot || !this.events.includes(a[0]) || (a[1] !== undefined && !(+a[1] >= 1 && +a[1] <= 20)) || (/^(kill|killbot|gunkill)$/.test(a[0]) ? a.length !== 4 || a.slice(2).some((x) => !/^[a-z][a-z0-9]{0,15}$/.test(x)) || !['rifleman', 'sniper', 'support', 'crew'].includes(a[3]) : a.length > 2)) { this.stats.bad++; return; } this.evs.push({ slot, name: a[0], how: a[2], cls: a[3], n: +(a[1] || 1), at: this.env.now() }); return; }
     if (op === 'wear') { if (!F.includes('shop') || c.bot || a[0] !== (c.team === 2 ? 't' : 'ct')) { this.stats.bad++; return; } (this.asked = this.asked || new Set()).add(slot); if (!this.noWear) this.sendWear(slot); return; }
     if (op === 'refused') { this.refused.push([slot, ...a]); return; }
     if (op === 'skin') { if (this.skins) this.askSkin(c, a[0] || ''); else this.stats.bad++; return; }

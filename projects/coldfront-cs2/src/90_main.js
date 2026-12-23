@@ -230,7 +230,7 @@ on("OnBotControl", ({ controller }) => {
 });
 const isMg = (cls) => cls === "weapon_negev" || cls === "weapon_m249";
 function classNameOf(w) { try { return w ? w.GetClassName() : ""; } catch (e) { return ""; } }
-on("OnPlayerKill", ({ player, attacker, weapon }) => {
+on("OnPlayerKill", ({ player, attacker, inflictor, weapon }) => {
   const victim = live(player), vs = victim ? slotOfPawn(victim) : -1, vp = vs >= 0 ? players.get(vs) : undefined; if (!victim || !vp) return;
   const counted = vp.deployed, src = dmgSrc, vr = rosterAt[vs]; let vpos = vr ? vr.pos : v3(0, 0, 0); try { const o = victim.GetAbsOrigin(); if (finiteV(o)) vpos = o; } catch (e) {}
   const s0 = slotOfEnt(attacker), as = s0 === vs ? -1 : s0, a = as >= 0 ? players.get(as) : undefined, foe = !!a && a.team !== vp.team ? a : undefined;
@@ -240,7 +240,7 @@ on("OnPlayerKill", ({ player, attacker, weapon }) => {
     stats.deaths++; vp.rdeaths++; loseTicket(vp.team, CONFIG.TICKETS.DEATH);
     const k = src || (foe ? (isMg(classNameOf(weapon)) ? "mg" : "rifle") : "other"); stats.kills[k] = (stats.kills[k] || 0) + 1;
     const pays = !foe || killPays(foe, vpos); if (!pays) bump("noPay");
-    stkKill(vp, foe, pays, src);
+    stkKill(vp, foe, pays, src, weapon, inflictor);
     if (foe) { foe.rk++; if (pays) { const ar = rosterAt[as]; flagDefence(foe, ar && ar.pos, vpos); } }
   } else vp.dmgBy.clear();
   runHook("onKill", { victim: vp, attacker: foe, src: src || "gun", weapon, pos: vpos });

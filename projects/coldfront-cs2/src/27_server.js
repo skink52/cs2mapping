@@ -4,7 +4,7 @@
 // uniforms, everything else is the same. It knows no amount, price, balance or SteamID. Based on monsoon's 27_server.js (39209ce5).
 /** @type {any} */
 const srv = { on: false, wear: false, skins: false, credits: false, ver: "", helloAt: -99, hellos: 0, sent: 0, got: 0, bad: 0, lost: 0,
-  queue: [], mailEnt: undefined, pingAt: -99, asked: 0, seq: 0, stale: 0, noMailAt: -99, evs: 0 };
+  queue: [], mailEnt: undefined, pingAt: -99, asked: 0, seq: 0, stale: 0, noMailAt: -99, evs: 0, as: "" };
 const SRV_OFF = { on: false, wear: false, skins: false, credits: false, asked: 0 };
 const srvWord = (x) => String(x).replace(/[^A-Za-z0-9_./-]/g, "").slice(0, 160) || "0";
 function srvSend(slot, op, args) {
@@ -34,11 +34,25 @@ function srvLost() {
   Object.assign(srv, SRV_OFF, { helloAt: TNOW }); srv.lost++; srv.hellos = srv.lost >= CONFIG.SERVER.LOST_MAX ? CONFIG.SERVER.HELLO_MAX : 0; srv.queue.length = 0;
   log("server plugin lost (no answer to a ping): class uniforms, no events"); skinsForget();
 }
-// something happened that a server may pay credits for; n = how often (1 to 20). Dropped when nobody asked for it
-function srvEvent(p, name, n) {
+// something happened that a server may pay credits for; n = how often (1 to 20). Dropped when nobody asked for it. how, cls: only a kill has them (srvKill)
+function srvEvent(p, name, n, how, cls) {
   if (!srv.on || !srv.credits || !p || p.bot || !onSide(p) || !CONFIG.SERVER.EVENTS.includes(name)) return;
   if (game.phase !== "battle" && name !== "roundwon") return;
-  srv.evs++; srvSend(p.slot, "ev", n > 1 ? [name, clampN(Math.round(n), 1, 20)] : [name]);
+  srv.evs++; srvSend(p.slot, "ev", how ? [name, 1, how, cls] : n > 1 ? [name, clampN(Math.round(n), 1, 20)] : [name]);
+}
+// a kill: what he killed with, and as what, two more words on its line for the server's statistics. The words are the same on every map (WarfareMode
+// docs/CONTRACT.md section 19); a new one needs no change there, and an older plugin does not read them. src = the script's own source, "" for CS2's weapons
+const STAT_HOW = { rifle: "small", gun: "small", mg: "small", g25: "gunship", g40: "gunship", g105: "gunship", tankshell: "tankgun", roofmg: "tankmg", coax: "tankmg", run: "runover", aa: "aagun", rocket: "launcher", missile: "launcher", he: "grenade", script: "other" };
+const STAT_CREW = ["gunship", "tankgun", "tankmg", "runover"], STAT_SNIPER = ["weapon_ssg08", "weapon_awp", "weapon_scar20", "weapon_g3sg1"];
+function statGun(weapon, inflictor) {      // "other": the game named nothing that says it
+  const w = classNameOf(weapon); if (/grenade|molotov|inferno|flashbang|decoy/.test(w + " " + classNameOf(inflictor))) return "grenade";
+  return !w ? "other" : /knife|bayonet/.test(w) ? "knife" : STAT_SNIPER.includes(w) ? "sniper" : "small";
+}
+// the class: what the weapon says (its round may land when he is something else by now), else what he is
+function srvKill(p, name, src, weapon, inflictor) {
+  if (srv.as) src = srv.as;                      // 30_vehicle: the crew of a vehicle that somebody else's round finished
+  const how = src ? STAT_HOW[src] || src : statGun(weapon, inflictor);
+  srvEvent(p, name, 1, how, STAT_CREW.includes(how) ? "crew" : how === "mine" ? "support" : p.cls);
 }
 function srvRoundWon(winner) {
   if (winner !== T && winner !== CT) return;

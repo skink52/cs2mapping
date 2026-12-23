@@ -208,7 +208,7 @@ function vehDamage(v, amount, by, src, at) {
 }
 function vehKill(v, by, src) {
   if (!vehAlive(v)) return;
-  if (!(by >= 0) && TNOW - v.last.at <= 10) by = v.last.slot;
+  let as = ""; if (!(by >= 0) && TNOW - v.last.at <= 10) { by = v.last.slot; as = v.last.src; }      // as: his own weapon, for the server's statistics; src is another man's
   const K = vehDef(v), a = by >= 0 ? players.get(by) : undefined, crewed = vehCrew(v) > 0 || TNOW - v.crewedAt < 20;
   v.hp = 0; v.state = "wreck"; v.timers.wreckAt = TNOW; bump(v.kind + "Kills");
   if (K.pay && crewed) {
@@ -218,7 +218,7 @@ function vehKill(v, by, src) {
   for (const s of v.seats) {
     if (s.slot < 0) continue;
     const p = players.get(s.slot), pawn = pawnOf(s.slot);
-    if (pawn && isAlive(pawn)) scriptKill(pawn, a ? creditOf(by, a.team) : undefined, src);
+    if (pawn && isAlive(pawn)) { srv.as = as; scriptKill(pawn, a ? creditOf(by, a.team) : undefined, src); srv.as = ""; }
     if (p && p.seat && p.seat.v === v) seatClear(p, pawn, "vehicle");
     s.slot = -1;
   }

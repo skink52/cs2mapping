@@ -196,6 +196,21 @@ const S = {
     for (const f of ["c", "d"]) flag(s, f).owner = CT; for (const i of [3, 5, 7, 9]) s.put(i, flag(s, "b").pos.x + i * 20, flag(s, "b").pos.y); s.run(13); ok(pl.evs.filter((e) => e.name === "capture").length === 4, "capture events", pl.evs.length); D.game.tickets[T] = 0; for (const p of D.players.values()) p.teamAt = -500; s.run(1); ok(pl.evs.filter((e) => e.name === "roundwon").length === 6, "roundwon for the winners only", pl.evs.filter((e) => e.name === "roundwon").length); ok(pl.stats.bad === 0, "no line of an economy, none the contract does not know", pl.stats);
     s.run(10); const say = pl.line.bind(pl); pl.line = (t) => /^echo cf_evt/.test(t); s.run(16); ok(!D.srv.on && !D.srv.wear, "no answer to a ping: the bridge is off"); ok(s.logs.some((l) => /plugin lost/.test(l)), "and the log says so"); s.run(8); ok(m(0) === "models/x/u.vmdl", "class uniforms", m(0)); pl.line = say; pl.sendOn(); s.run(3); ok(D.srv.on && m(0) === "models/player/x/a.vmdl", "it comes back, the skins too", m(0)); end(s);
   },
+  // every kill says with what and as what, in the words of WarfareMode's contract (section 19). The dead men get their health back at once
+  async stats() {
+    const s = await stand(12, { humans: 10, plugin: {}, fake: { "33_tank.js": TANK }, wait: 14 }), D = s.D, evs = s.plugin.evs, a = s.ctls[1], want = []; street(s); uncover(s); const n = evs.length;
+    const one = (what, f, v = 0) => { const p = s.ctls[v].pawn; p.hp = 100; D.P(v).deployed = true; D.P(v).safe.until = -1; f(p); if (p.hp > 0) ok(false, "not killed: " + what); want.push(what); };
+    const gun = (w, more) => (p) => p.TakeDamage({ damage: 500, damageTypes: 2, attacker: a.pawn, inflictor: a.pawn, weapon: w ? { GetClassName: () => w } : undefined, ...more }), by = (src) => (p) => D.scriptKill(p, a.pawn, src), ent = (c) => ({ inflictor: { GetClassName: () => c } });
+    for (const [w, how] of [["weapon_ak47", "small"], ["weapon_m249", "small"], ["weapon_ssg08", "sniper"], ["weapon_awp", "sniper"], ["weapon_knife", "knife"], ["weapon_hegrenade", "grenade"], ["", "other"]]) one("kill " + how + " rifleman", gun(w));
+    one("kill grenade rifleman", gun("", ent("inferno"))); one("kill grenade rifleman", gun("weapon_ak47", ent("hegrenade_projectile")));
+    const c = D.P(1); c.cls = "support"; one("kill launcher support", by("rocket")); one("kill aagun support", by("aa")); c.cls = "sniper"; one("kill mine support", by("mine"));      // (he laid it as SUPPORT)
+    for (const [src, how] of [["tankshell", "tankgun"], ["roofmg", "tankmg"], ["run", "runover"]]) one("kill " + how + " crew", by(src));
+    for (const src of ["g25", "g40", "g105"]) one("gunkill gunship crew", by(src));
+    one("kill newgun sniper", by("newgun")); const bot = s.men().find((x) => x.bot && x.team === T).slot; one("killbot gunship crew", by("g40"), bot); one("killbot sniper sniper", gun("weapon_awp"), bot);
+    // a tank he hit with a shell is finished by the round of a man who has left: his kill, with his own weapon
+    { const v = D.vehs.find((q) => q.kind === "tank" && q.team === T && q.state === "ready"), dr = s.men().find((x) => x.team === T && !x.bot && x.slot !== 0).slot; if (v) { s.ctls[dr].pawn.hp = 100; D.P(dr).deployed = true; ok(D.vehEnter(D.P(dr), s.ctls[dr].pawn, v, 0), "in the tank"); D.vehDamage(v, 1, 1, "tankshell", null); D.vehDamage(v, 99999, -1, "rocket", null); want.push("kill tankgun crew"); } else ok(false, "no tank"); }
+    s.run(1); const got = evs.slice(n).filter((e) => e.slot === 1 && /kill/.test(e.name)).map((e) => [e.name, e.how, e.cls].join(" ")); ok(got.join() === want.join(), "every kill line", got.filter((x, i) => x !== want[i]).slice(0, 3).join(", ") + " for " + want.filter((x, i) => x !== got[i]).slice(0, 3).join(", ")); ok(evs.slice(n).filter((e) => e.name !== "defend").every((e) => e.n === 1), "one death, one kill"); ok(s.plugin.stats.bad === 0, "no bad line", s.plugin.stats); end(s);
+  },
   // old and partial plugins; a model the map has not loaded; no plugin at all
   async features() {
     for (const [f, want] of [[null, "00"], ["economy", "00"], ["shop-skins", "10"], ["skins", "00"], ["credits", "01"], ["economy-skins-shop-credits", "11"]]) {
