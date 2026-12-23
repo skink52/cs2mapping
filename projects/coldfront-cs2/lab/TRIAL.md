@@ -2,6 +2,8 @@
 
 **Moved (skink52, 14:10):** the trial comes after Monsoon's map compile, about 17:30 to 18:30. It starts when the management session writes "PC is quiet for the tank": then `drain` and `freeze.py on`, one timed start (`try_tank.py --go --check 28`, a window for about 3 min), then its go-ahead to skink52. If that start takes over 2 minutes, open the game before they come. The times in the table below count back from the trial.
 
+**17:50:** the starter now also runs beside a compile that is down to one core (it still refuses when the compilers use more than 2.5 cores or the light is being made). Mode is `drain`, agents frozen; the governor runs until about 22:55.
+
 skink52 double-clicks `lab/TRY_THE_TANK.cmd`, sits in the tank, tries six things, changes numbers by chat words. The real map's own tank code runs in the test
 yard, so every word is a number of `src/05_cfg_tank.js`. **All of this is simulated or checked offline. None of it has run in CS2 yet.**
 

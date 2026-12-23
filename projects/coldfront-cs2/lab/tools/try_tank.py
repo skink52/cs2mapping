@@ -81,11 +81,31 @@ def running():
     return out
 
 
+COMPILERS = ('resourcecompiler.exe', 'vrad3.exe')
+
+
+def building(secs=3):
+    """processor cores the map compilers use now, 0 without one. The last step of a compile runs alone on one core for hours: CS2 fits beside that"""
+    use = lambda p: sum(p.cpu_times()[:2])
+    ps = []
+    for p in psutil.process_iter(['name']):
+        try:
+            if (p.info['name'] or '').lower() in COMPILERS: ps.append((p, use(p)))
+        except psutil.Error: pass
+    if not ps: return 0
+    if any(p.info['name'].lower() == 'vrad3.exe' for p, _ in ps): return 99      # light on the graphics card: never beside it
+    t = time.time(); time.sleep(secs); n = 0
+    for p, was in ps:
+        try: n += use(p) - was
+        except psutil.Error: pass
+    return n / (time.time() - t)
+
+
 def blocked(a, addon, m, new):
     r = running()
     if r == 'game': return 'CS2 is already running. Close it, then start this again.'
     if r: return 'A test server is running in the background. Tell Claude: it has to stop first.'
-    if [p for p in psutil.process_iter(['name']) if (p.info['name'] or '').lower() == 'resourcecompiler.exe']: return 'A map is being built right now. Try again when that is done.'
+    if building() > 2.5: return 'A map is being built right now. Try again when that is done.'
     if room() < NEED: return 'Other jobs on this PC still use its memory: %.0f GB left, CS2 needs %d. Tell Claude, or wait a few minutes, then start this again.' % (room(), NEED)
     if psutil.virtual_memory().available < 5 * 2 ** 30: return 'Less than 5 GB of memory is free. Close something large, then start this again.'
     if not os.path.isfile('%s/csgo_addons/%s/maps/%s.vpk' % (GAME, addon, m)): return 'The map is not built on this PC.'
