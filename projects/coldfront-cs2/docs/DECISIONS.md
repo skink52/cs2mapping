@@ -140,3 +140,5 @@ Whole rounds of the script on `data/layout_blockout.json` through `tools/export_
 - 23 Dec 01:28, coordinator: 0.5 / 1.0 ms stays the aim; 0.6 / 1.2 ms on a quiet PC is accepted for a first build; a worst tick over 4 ms is not.
 
 **Landmarks (23 Dec, management session):** church, town hall, gate rooms, gate towers, Vault: `cloud/coldfront-market`. Roundhouse: `cloud/coldfront-rail`. The house kit leaves them out.
+
+**Bots (skink52, 23 Dec, all maps):** none by default, no "fill until n players" logic, no chat command (players who are not moderators could use it). The nav mesh stays; the server adds bots with `bot_add` or `bot_quota`, the map never adds or kicks one. The script looks once at each round start whether bots are in the game (`game.bots`) and runs their roles in that round or not. The gunship's own cover fire and the AA need no bot and stay.

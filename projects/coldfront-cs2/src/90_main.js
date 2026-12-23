@@ -186,7 +186,6 @@ function tickRoundCfg() {
 function wake() { Instance.SetThink(think); Instance.SetNextThink(now()); }
 on("OnActivate", () => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
-  if (CONFIG.BOTS.ON) { Console.ServerCommand("bot_quota_mode " + CONFIG.BOTS.MODE); Console.ServerCommand("bot_quota " + CONFIG.BOTS.QUOTA); } else Console.ServerCommand("bot_quota 0");
   log(CONFIG.NAME + " script " + VERSION + ", " + LAYOUT.flags.length + " flags, parts: " + mods.map((m) => m.name).join(" "));
   entCache.clear(); points = null; lastTick = now(); game.phase = "none"; srvInit(); cvarWatch(CONFIG.ROUNDCFG.CHECK_FOR, 1); wake();
 });

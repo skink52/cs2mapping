@@ -97,7 +97,7 @@ function aiGunner(state, origin, yaw, cone, up, down, team) {
 }
 mod({
   name: "ai", order: 60,
-  tick() { tickDirector(); const step = SHED >= 3 ? 16 : 8; for (const r of roster) if (r.p.bot && r.alive && r.p.deployed && r.pawn && ((TICK + r.slot) % step) === 0) tickBot(r); },
+  tick() { if (!game.bots) return; tickDirector(); const step = SHED >= 3 ? 16 : 8; for (const r of roster) if (r.p.bot && r.alive && r.p.deployed && r.pawn && ((TICK + r.slot) % step) === 0) tickBot(r); },
   reset() { directorAt = 0; aiPlan[T] = null; aiPlan[CT] = null; for (const p of players.values()) { p.aiRole = ""; p.aiMod = null; p.goal = ""; } },
   leave(p) { p.aiRole = ""; p.aiMod = null; },
 });

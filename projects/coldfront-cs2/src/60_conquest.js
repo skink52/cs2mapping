@@ -56,11 +56,13 @@ function fullTickets(n) { const K = game.small ? CONFIG.SMALL : CONFIG.TICKETS; 
 const bleedFrom = () => (game.small ? CONFIG.SMALL.BLEED_FROM : CONFIG.TICKETS.BLEED_FROM);
 // people are still loading when the first battle starts: who joins while it is young, or when the outer flags open, adds his share to both sides. Never less
 function growBattle() {
-  game.players = Math.max(game.players, onSides()); const more = fullTickets(game.players) - game.full; if (!(more > 0)) return;
+  if (!game.bots) lookForBots(); game.players = Math.max(game.players, onSides()); const more = fullTickets(game.players) - game.full; if (!(more > 0)) return;
   game.full += more; for (const t of TEAMS) game.tickets[t] += more; bump("grown", more);
 }
+// bots are the server's business (bot_add, bot_quota): the script never adds or kicks one. It looks once a round whether there are any; their roles (85_ai.js) run in that round or not
+function lookForBots() { game.bots = [...players.values()].some((p) => p.bot && onSide(p)); }
 function beginBattle() {
-  game.phase = "battle"; game.phaseEnd = 0; game.start = TNOW; game.players = onSides();
+  game.phase = "battle"; game.phaseEnd = 0; game.start = TNOW; game.players = onSides(); lookForBots();
   setActive(game.players >= CONFIG.FLAGS.SMALL); game.full = fullTickets(game.players);
   for (const t of TEAMS) { game.tickets[t] = game.full; game.wave[t] = TNOW + CONFIG.WAVE.FIRST + wavePeriod(t); }
   announce(null, CONFIG.TITLE, "", "round", P_ANN()); sting("go");

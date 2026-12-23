@@ -1,6 +1,6 @@
 """try_tank_test.py: the launcher's own decisions, with made-up folders, a made-up console and a made-up CS2. Starts no CS2. AI-generated (Claude).
   --no-window   without the part that makes the small window (off the screen); use it while somebody plays or CS2 runs"""
-import argparse, contextlib, io, json, os, sys, tempfile, time
+import argparse, contextlib, io, json, os, re, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools')); import try_tank as T
 n = bad = 0; NO_WINDOW = '--no-window' in sys.argv      # read now: a case below puts its own words into sys.argv
@@ -81,7 +81,7 @@ with tempfile.TemporaryDirectory() as d:
     r, o, con, P = case([(5.1, 'DEAD')], code=1, outdir=d); ok(r in (0, 1) and 'Traceback' not in o and 'CS2 closed' in o, 'the console closes during the setup: ' + o)
     r, o, con, P = case([(4.9, 'HUNG'), (5.5, SEATED), N(20, 300), (40, 'DEAD')], outdir=d); ok(r == 0 and 'slow to answer' in o and 'You are in the tank' in o and P.steps > 100, 'a slow CS2: said, and it goes on: ' + o)
     r, o, con, P = case([(2, 'DEAD')], code=3221225477, outdir=d); ok(r == 1 and 'did not load' in o and 'crashed' in o, 'a crash while loading: ' + o)
-    r, o, con, P = case([(4, SEATED), N(4, 300)], check=40, outdir=d); ok(r == 0 and 'CHECK GOOD' in o and 'pic' in o and 'shown 2' in o, 'our own check: ' + o)
+    r, o, con, P = case([(4, SEATED), N(4, 300)], check=40, outdir=d); ok(r == 0 and 'CHECK GOOD' in o and 'pic' in o and re.search(r'shown [1-9]\d\d of', o), 'our own check: ' + o)
     r, o, con, P = case([(4, SEATED), N(4, 300)], check=40, lies=True, outdir=d); ok(r == 1 and 'CHECK BAD' in o and 'shown 0 of' in o, 'a window nobody could see fails the check: ' + o)
 with tempfile.TemporaryDirectory() as d: r, o, con, P = case([(4, SEATED), N(4, 300)], check=40, build='bbbb2222', outdir=d); ok(r == 1 and 'compile it again' in o, 'another build runs than the one that lies there: ' + o)
 # main() from the first line to the last with the made-up CS2: what is started, the check, the files, and that only our own check ends CS2

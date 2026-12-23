@@ -31,7 +31,7 @@ CONFIG.WAVE = { ON: true, BASE: 6, PER: 0.2, CAP: 10, HOLD_FLAGS: 3, HOLD_BONUS:
 CONFIG.SAFE = {
   BASE_COVER: 8, FLAG_COVER: 3, // s nobody can hurt a man who has just deployed; over at his first shot
   INTRUDER: 6, DRAIN: 0.5,      // s an enemy may stand in a base, counted down on his screen; outside the count runs back at DRAIN of the speed
-  FLAG_CLEAR: 700,              // a group of deploy points at a flag is open while no enemy is this near to its middle
+  FLAG_CLEAR: 350,              // a group of deploy points at a flag is open while no enemy is this near to its middle
   BODY: 40,                     // a deploy point is taken while a man stands this near to it (men set down on each other stick, gotcha g-500a05)
   RINGS: [48, 80],              // u round a taken point at which a free place is looked for
   FADE_FROM: 1800, FADE_TO: 3000, FADE_MIN: 0.25,      // rifle fire out of the own base loses force with distance

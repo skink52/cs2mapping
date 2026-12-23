@@ -223,6 +223,20 @@ const S = {
   async skins() {
     const s = await stand(8, { cache: ["models/x/a.vmdl", "models/x/b.vmdl"], config: (C) => { C.SKINS[2].rifleman = ["models/x/a.vmdl", "models/x/none.vmdl"]; C.SKINS[3].rifleman = ["models/x/b.vmdl"]; } }); s.run(6); ok(s.ctls[0].pawn.model === "models/x/a.vmdl" && s.ctls[1].pawn.model === "models/x/b.vmdl", "uniforms by side"); uncover(s); kill(s, 1, 0); s.run(12); ok(s.ctls[0].pawn.model === "models/x/a.vmdl", "again after a death"); end(s);
   },
+  // no class uniform in the build: a skin switched off, or one for the crew only, gives way to what the game gave him, in the same life
+  async plain() {
+    for (const plug of [true, false]) {
+      const s = await stand(24, { plugin: { features: plug ? "skins-shop-credits" : "shop", pack: ["wa.skin.ct.all.player/x/a", "cr.skin.ct.crew.player/x/c"], wear: { 1: { ct: { rifleman: "wa" } }, 3: { ct: { crew: "cr" } } } }, cache: ["models/player/x/a.vmdl", "models/player/x/c.vmdl"],
+        config: (C) => { C.PHASE.ROUND = 9999; C.SAFE.INTRUDER = 9999; C.SERVER.PACK = plug; for (const t of [2, 3]) for (const k of Object.keys(C.SKINS[t])) C.SKINS[t][k] = []; }, wait: 14 });
+      const D = s.D, pl = s.plugin, m = (i) => s.ctls[i].pawn.model, A = "models/player/x/a.vmdl", G = m(5), w = plug ? "the plugin puts it on: " : "the map puts it on: "; street(s);
+      ok(plug ? m(1) === A : true, w + "he wears it", m(1)); ok(m(3) === G && !/player\/x/.test(G), w + "on foot the crew skin is off", [m(3), G]);
+      if (plug) {
+        s.run(60); uncover(s); const v = D.vehs.find((q) => q.id === "w1"), at = v.pose.pos; s.put(3, at.x, at.y - 110); s.run(0.3); press(s, 3, KEY.USE); s.run(1.5); ok(D.P(3).seat && m(3) === "models/player/x/c.vmdl", w + "in the tank the crew skin", [!!D.P(3).seat, m(3)]);
+        s.run(1); press(s, 3, KEY.USE); s.run(2.5); ok(!D.P(3).seat && m(3) === G, w + "out of the tank: his own again", [!!D.P(3).seat, m(3)]);
+        pl.wear[1] = { ct: {} }; pl.send("w1.1.ct.skin.0"); s.run(2); ok(D.P(1).deployed && m(1) === G, w + "switched off: his own again, without dying", m(1));
+      } end(s);
+    }
+  },
   // a bought skin stays on through a death, a class change, a side change and back, a tank and the gunship; the list is capped and can change
   async wearing() {
     const pack = ["wa.skin.ct.rifleman-support.player/x/a", "wb.skin.ct.sniper.player/x/b", "wt.skin.t.all.player/x/t", "own.skin.ct.all.player/x/own.map", "gone.skin.ct.all.player/x/gone.map", "junk.skin.ct.pilot.player/x/j"];
@@ -246,6 +260,11 @@ const S = {
   },
   // people come and go in every way there is
   async churn() { for (const seed of [11, 5, 12]) await S0.churn(seed); },
+  async bots() {
+    const s = await stand(8, { humans: 8, config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D; s.run(90); ok(!D.game.bots && !s.cmds.some((c) => /^bot_(quota|add|kick)/.test(c)), "no bots: no roles, and the script asks for none", D.game.bots);
+    s.newRound(); s.run(6); ok(!D.game.bots, "still none in the next round"); for (const i of [8, 9]) s.join(i, true, i % 2 ? 3 : 2); s.newRound(); s.run(8); ok(D.game.bots === true, "bots in the game at a round start: roles on"); for (const i of [8, 9]) s.leave(i);
+    s.newRound(); s.run(6); ok(!D.game.bots, "they left: off again"); ok(!s.cmds.some((c) => /^bot_(quota|add|kick)/.test(c)), "never added or kicked by the script"); end(s);
+  },
   async edge() {
     const s = await stand(8, { config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D; s.run(9);
     s.leave(0); s.leave(0); s.join(0, false, 2); s.leave(0); s.join(0, false, 3); s.run(4); ok(D.P(0).team === CT, "a slot changes hands and side in one tick", D.P(0).team); const c = s.ctls[2]; c.pawn.TakeDamage({ damage: 500 }); s.team(2, 3); s.run(1); s.team(2, 2); s.run(14); ok(D.P(2).team === T && D.P(2).deployed, "two side changes while dead", [D.P(2).team, D.P(2).deployed]);

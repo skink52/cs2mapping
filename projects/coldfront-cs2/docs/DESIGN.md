@@ -94,7 +94,7 @@ Capture: a circle, 160 u up and down from the flag. The rule is in section 6. "C
 Neighbours are 2,453 to 2,840 u apart, 11 to 14 s on foot, with 3 to 5 separate ways each. Each flag asks a different question.
 
 **Deploy points.** Each flag has eight for each side, in two groups of four (`flags[].spawns`). They lie outside the circle, on the owner's side where the ground allows it, and the flag they serve is the nearest one. No point is seen from tank ground
-or by an AA gun; the gunship sees them for at most 20 % of its lap. Nets on poles cover five of the groups. The script takes the group with no enemy within 700 u; if both have one, that flag is closed for deploying.
+or by an AA gun; the gunship sees them for at most 20 % of its lap. Nets on poles cover five of the groups. The script takes the group with no enemy within 350 u; if both have one, that flag is closed for deploying.
 
 ### A Estate Farm: who opens the yard?
 ![Farm](img/11_A_estate_farm.jpg)
@@ -226,7 +226,7 @@ Source of truth is `src/00` to `09` (`CONFIG`); this is the readable copy. **Row
 - **No bonus for the leader ***: respawn waves are 6 to 10 s for both sides, whoever holds more. If a side has one flag or none, its waves may later be shortened, never the other way round.
 - The rule set is chosen at the start of a round and does not change in it, except that A and E open.
 - **Capture ***: progress = (attackers - defenders) in the circle, at most 4 men, 48 man-seconds: 12 s for four. It stops only when both are equal. One man can slow a squad, not freeze a flag. Tank and gun crews do not count.
-- **Deploying at a flag ***: closed while enemies in the circle equal or outnumber the owners, or while both groups have an enemy within 700 u. One man in the bushes no longer closes it.
+- **Deploying at a flag ***: closed while enemies in the circle equal or outnumber the owners, or while both groups have an enemy within 350 u (700 let one man in the circle of A or E close both). One man in the bushes no longer closes it.
 
 ### Classes
 | Class | Limit | West | East | Better gun (streak 5) | Extra |
@@ -686,7 +686,7 @@ Last run, simulated: **52 of 52 hard checks, 14 of 18 advice checks, no row unev
 | Tanks feel hunted from every gap | under 60 s of life | fewer racks first, every second gap closed next, armour last |
 | Ring siege freezes C | flag turns less than every 3 minutes | drains wider, smoke in the gate rooms, a rack at each gate |
 | Deploy groups of B and D are 400 to 680 u outside the circle | men complain about the walk | dress a nearer hiding place, run the check again |
-| At E both sides have a group in the guard house | men deploy behind each other | the 700 u rule blocks it; else move one group to the customs block |
+| At E both sides have a group in the guard house | men deploy behind each other | the 350 u rule blocks it; else move one group to the customs block |
 | Outer strips become sniper walks | kills over 2,000 u | sheds and willows first, then pull the play line in |
 | Bots stuck at drains, weir, pit | bot match | cut navigation there |
 | Lamps not noticed | nobody runs to the gun | siren and announcement remain; bigger lamp on the church |

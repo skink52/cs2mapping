@@ -131,7 +131,13 @@ def watch(proc, con, P, seconds, start=None, asks=0):
     """until CS2 closes (or our check is over): the small window, !sheet, a seat for the player, and every change of the numbers written down at once.
     start = where to look for the seat from (None: nothing to wait for). Returns what was seen"""
     s = dict(seated=start is None, shown=0, front=0, asked=0, told=False, lost=False, build='', picture=''); at = start if start is not None else con.cursor(); end = time.time() + seconds if seconds else None; side = False; t0 = time.time(); ask = t0 + 6
+    todo = list(DRIVE) if end else []; seat_at = 0
     while proc.poll() is None and (end is None or time.time() < end):
+        if todo and s['seated']:                                                # our own check drives a little and takes pictures
+            seat_at = seat_at or time.time()
+            if time.time() - seat_at >= todo[0][0]:
+                try: con.send(todo.pop(0)[1])
+                except vconsole.ConsoleError: pass
         now = con.cursor(); L = con.texts(at); at = now
         for t in L:
             m = re.search(r'trial sheet (on|off)', t)
@@ -151,10 +157,25 @@ def watch(proc, con, P, seconds, start=None, asks=0):
             try: P.step(); s['front'] += P.want; s['shown'] += P.want and P.seen()
             except Exception as e: print('(the window beside the game stopped: %s; type !help in the chat instead)' % e, flush=True); P.close(); P = None; s['lost'] = True
         if P and end and P.want and not s['picture'] and time.time() > end - 0.4 * seconds: s['picture'] = picture()      # our own check only, and only while CS2 is in front
-        time.sleep(0.2)
+        time.sleep(0.05 if todo and s['seated'] else 0.2)
     return s
 
 
+def to_front(pid):
+    """the game's window to the front, once, when the map is ready: whoever started this waits for it. Windows refuses that to a program nobody clicked, so ALT is tapped first"""
+    u = ctypes.windll.user32; got = []; F = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    u.IsWindowVisible.argtypes = [ctypes.c_void_p]; u.SetForegroundWindow.argtypes = [ctypes.c_void_p]; u.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]; u.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.c_void_p]; u.GetForegroundWindow.restype = ctypes.c_void_p
+    def each(h, _):
+        q = ctypes.c_ulong(0); u.GetWindowThreadProcessId(h, ctypes.byref(q))
+        if q.value == pid and u.IsWindowVisible(h) and u.GetWindowTextLengthW(h): got.append(h)
+        return True
+    u.EnumWindows(F(each), None)
+    if not got: return False
+    if u.GetForegroundWindow() in got: return True
+    u.keybd_event(0x12, 0, 0, 0); u.SetForegroundWindow(got[0]); u.keybd_event(0x12, 0, 2, 0); time.sleep(0.3); return u.GetForegroundWindow() in got
+
+
+DRIVE = ((8, 'jpeg_screenshot tt_1stand 88'), (10, '+forward'), (12.5, 'jpeg_screenshot tt_2drive 88'), (13.5, '+left'), (15, 'jpeg_screenshot tt_3bend 88'), (15.5, '-left'), (16, '-forward'), (18, '+attack'), (18.15, 'jpeg_screenshot tt_4shot 88'), (18.6, '-attack'), (20, 'say !cam far'), (23, 'jpeg_screenshot tt_5far 88'), (24, 'say !numbers'))
 def picture():
     """the screen as it is, to see whether the small window lies over the game"""
     try:
@@ -208,6 +229,7 @@ def play(proc, con, P, a, addon, m, new, text, t0):
         if gone: print(gone); return 1
         print('CS2 is slow to answer (%s). The game goes on; if the tank does not answer, close CS2 and start this again.' % e, flush=True)
     print('Ready after %.0f s.' % (time.time() - t0)); print('\n' + text + '\n\nClose CS2 when you are done. One line per number is plenty.\n', flush=True)
+    if not to_front(proc.pid): print('(CS2 is loaded: click its window)', flush=True)
     s = watch(proc, con, P, a.check, start if new else None, 3 if new else 0)
     if not a.check: gone = ended(proc, 5); print(gone); return int('crashed' in gone)
     print('\n'.join([x for x in con.texts(0) if '[tl' in x or '[cf]' in x][-14:])); print('read back:', quiet); print('memory: %.0f GB before the start, %.0f GB now, so CS2 took %.0f' % (SAVE['room'], room(), SAVE['room'] - room()))
@@ -243,7 +265,7 @@ def main():
     try:
         while con is None:
             if proc.poll() is not None: print('During its start: ' + ended(proc)); return 1
-            if time.time() - t0 > 240: print('No answer from CS2 after 4 minutes. Close it and start this again.'); return 1
+            if time.time() - t0 > 480: print('No answer from CS2 after 8 minutes. Close it and start this again.'); return 1
             try: con = vconsole.Console(port=vconsole.PORT).connect()
             except vconsole.ConsoleError: time.sleep(2)
         time.sleep(3); return play(proc, con, P, a, addon, m, new, text, t0)
