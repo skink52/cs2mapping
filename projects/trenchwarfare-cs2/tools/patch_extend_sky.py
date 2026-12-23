@@ -94,6 +94,9 @@ def main():
     gone = (y_ < EDGE) & (np.abs(O[:, 0]) < 2700 + .06 * np.maximum(-y_ - 1600, 0) + 260 * fbm(O[:, 0] / 900., y_ / 900., 3.3, 2, seed=78)); dead = {p[0] for p, g in zip(props, gone) if g}; c_ = dmx.geta(m.E[m.world], b'children'); c_[2] = [c for c in c_[2] if c not in dead]
     for p in dead: T_['remove'][str(m.g(p, b'nodeID'))] = dict(i=p, why='tree in the lane')
     m.prune_refs(); new = []
+    import bare_trees as BT; swapped = 0
+    for e, _, mo in props:                                    # October: no summer-green trees (tools/bare_trees.py)
+        if e not in dead and mo in BT.SWAP: m.setp(e, 'model', BT.SWAP[mo]); mod(e, ['kv:model'], 'October trees'); swapped += 1
     for s in (1, -1):
         y = -6176.0
         while y > -12000: X = s * (LY.XS + 234 + drift(y, s)); new.append(('tl_telepole', X, y, -90., 1.)); y -= 256
@@ -103,8 +106,8 @@ def main():
             if dn([X], [y])[0][0] > 130: break
         new.append(('tree_shattered_' + 'abcd'[R.randint(4)], X, y, R.uniform(0, 360), R.uniform(.9, 1.25)))
     for nm, X, y, yw, sc in new:
-        e = m.new_entity('prop_static', (X / K, y / K, float(top_z(np.array([X]), np.array([y]))[0][0] - 4) / K), dict(model=TW(nm), rendercolor='255 255 255', skin='default', solid='0', bakelighting='0', disableshadows='1', lodlevel='-1', baketoworld='0', rendertocubemaps='1'), angles=[0., float(yw), 0.])
+        e = m.new_entity('prop_static', (X / K, y / K, float(top_z(np.array([X]), np.array([y]))[0][0] - 4) / K), dict(model=TW(nm), rendercolor='255 255 255', skin='default', solid='0', bakelighting='1', disableshadows='1', lodlevel='-1', baketoworld='0', rendertocubemaps='1'), angles=[0., float(yw), 0.])      # baked: there is no probe volume in the 3D skybox, unbaked props are black (seen in CS2, 23 Dec 2026)
         dmx.set_(m.E[e], b'customVisGroup', dmx.T_STR, b'tw_sky'); dmx.geta(m.E[e], b'scales')[2] = [sc / K] * 3; T_['add'].append(dict(type='CMapEntity', **{'class': 'prop_static'}, why=nm))
     nb = m.save(os.path.abspath(a.out)); T_['output'] = os.path.abspath(a.out); b_ = os.path.splitext(os.path.abspath(a.out))[0]; json.dump(T_, open(b_ + '.targets.json', 'w'), indent=1)
-    rep.update(new_meshes=st[0], faces=st[1], tris=st[2], ring_cells_cut=int(sum(a_ - c for _, a_, c in cutn)), chunks=cutn, rounds=rd, trees_removed=len(dead), new_props=dict(collections.Counter(p[0] for p in new)), craters=len(C)); json.dump(rep, open(b_ + '.report.json', 'w'), indent=1); print(json.dumps(rep), '%.0f s' % (time.time() - t0))
+    rep.update(new_meshes=st[0], faces=st[1], tris=st[2], ring_cells_cut=int(sum(a_ - c for _, a_, c in cutn)), chunks=cutn, rounds=rd, trees_removed=len(dead), trees_swapped=swapped, new_props=dict(collections.Counter(p[0] for p in new)), craters=len(C)); json.dump(rep, open(b_ + '.report.json', 'w'), indent=1); print(json.dumps(rep), '%.0f s' % (time.time() - t0))
 if __name__ == '__main__': main()

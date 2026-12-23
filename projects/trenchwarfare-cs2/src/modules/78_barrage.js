@@ -36,8 +36,8 @@ function barrageStart(side, t) {
   stats.barrages++;
   const adj = SIDE_ADJ[foe];
   for (const p of players.values()) {
-    if (p.team === side) headline(p, "OUR GUNS OPEN ON THE " + adj.toUpperCase() + " WIRE - over the top when it lifts: raids score double", 6);
-    else if (p.team === foe) headline(p, "BARRAGE INCOMING - get down into the dugouts", 6);
+    if (p.team === side) headline(p, "OUR BARRAGE - raids x2 when it lifts", 6);
+    else if (p.team === foe) headline(p, "BARRAGE INCOMING - into the dugouts", 6);
   }
   say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
 }
@@ -47,7 +47,7 @@ function barragePush(side, t) {
   if (byName("tw_whistle_attack")) { fire("tw_whistle_attack", "StartSound"); stats.whistles++; }
   // the side being pushed gets no headline or countdown (skink52, 11 Dec 2026: "STAND TO - they are coming over" was corny, and its
   // countdown changed nothing for them): the whistle is their warning
-  for (const p of players.values()) if (p.team === side) headline(p, "OVER THE TOP - raids score double for " + B.PUSH + " seconds", 5);
+  for (const p of players.values()) if (p.team === side) headline(p, "OVER THE TOP - raids x2 for " + B.PUSH + "s", 5);
 }
 function tickBarrage(t) {
   const B = CONFIG.BARRAGE;

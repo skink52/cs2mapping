@@ -55,6 +55,11 @@ tick late, but it can't miss a release. A missed release would leave a thruster 
   interpolation. Some scripts keep `Teleport` as a fallback flag in case `Move` looks rubber-bandy.
 - Writing angles to a player also turns their body. For a vehicle camera, set only the position and let the pilot aim with the mouse (helicopter).
 - `pawn.SetEyeAngles(angles)` after a teleport, to face the destination like `trigger_teleport` does.
+- **Several players teleported in one tick:** do not look for a free spawn point by reading the others' `GetAbsOrigin()`. mg_trenchwarfare put two or three men on the
+  same point that way; with `mp_solid_teammates 1` they stayed stuck inside each other (seen in game 23 Dec 2026; `developer 1` prints "server stuck on object"). The likely
+  reason is that a teleported pawn still reports its old place in that tick. Remember each target yourself for about half a second and give the next man a spot beside it:
+  `TraceBox` (32x32x72, `ignorePlayers`) for the way there and the floor, then `TracePlayer({ start, player, isDucked: false })` without `end`, which only tests whether the place is valid
+  for that player. `TraceBox` alone is not enough: it does not see player clips (computed for that map: the fourth man at a post stood in the clip stairs of a fire step).
 - Physics props: setting velocity on a physics box loses to floor friction. For a box that has to slide (Mario Party's chain chomp),
   freeze its motion and move it with the script each tick. Script-flown projectiles (bullet bills) also stay motion-disabled and are
   moved each tick, with `Instance.TraceLine({ start, end, ignoreEntity, ignorePlayers })` to stop them at walls.

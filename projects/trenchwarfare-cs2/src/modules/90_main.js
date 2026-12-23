@@ -74,7 +74,7 @@ function claim(s, ctl) {
 function hudIdle(p, t) {
   hClass(p, "tw_target", "show", false); hClass(p, "tw_prompt", "show", false); hClass(p, "tw_brief", "show", false);
   if (!p.team) { hClass(p, "tw_status", "show", false); hClass(p, "tw_fly", "show", false); }
-  hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_banner", "show", t < p.bannerUntil);
+  hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
 }
 // AFK: no key, no turn of the view and no step for CONFIG.AFK seconds. A pilot is brought down to the trench as infantry (his
 // aircraft goes home), a mortar crewman gives up his seat. Humans only: script-run bots never idle, and an
@@ -94,12 +94,12 @@ function tickAfk(p, pawn, t, held) {
   const idle = t - (p.lastActive || t);
   if (p.air && idle >= CONFIG.AFK.PILOT) {
     endFlight(p, pawn, false); setRole(p, "infantry", p.team); deploy(p, pawn);
-    toast(p, "Inactive. Your aircraft has returned to base.", 6);
+    toast(p, "Inactive: aircraft recalled", 6);
     stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
     setRole(p, "infantry", p.team);
-    toast(p, "Inactive. Your mortar post has been reassigned.", 6);
+    toast(p, "Inactive: mortar post lost", 6);
     stats.afk++; p.lastActive = t;
   }
 }
@@ -114,7 +114,7 @@ function thinkPlayer(s, t, dt) {
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
     if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
-    hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
+    hClass(p, "tw_info", "show", t < (p.infoUntil || 0)); hClass(p, "tw_brief", "aside", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
     if (!pawn || !pawn.IsAlive()) { if (p.air) endFlight(p, pawn, true); if (p.inSight) leaveSight(p, pawn); hudIdle(p, t); return; }
@@ -130,13 +130,13 @@ function thinkPlayer(s, t, dt) {
       if (!p.role) chooseRole(p, pawn, team);
       // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
-      hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
-      const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
-        : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
-        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
+      hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
+      const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb"]
+        : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
-      hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
+      hText(p, "tw_brief_count", "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
+      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) {
         hClass(p, "tw_brief", "show", false);
@@ -157,7 +157,7 @@ function thinkPlayer(s, t, dt) {
       if (p.bot && p.aiRole !== "pilot") { endFlight(p, pawn, false); return; }        // only a script pilot flies a bot
       const pr = tickAir(p, pawn, dt, pressed, held, p.aiRole === "pilot" ? aiSteer(p, p.air, t) : undefined);
       hText(p, "tw_prompt_text", pr); hClass(p, "tw_prompt", "show", !!pr);
-      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_banner", "show", t < p.bannerUntil);
+      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
       return;
     }
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
@@ -175,7 +175,7 @@ function thinkPlayer(s, t, dt) {
         p.aacc = (p.aacc || 0) + CONFIG.HEAL_ARMOR_PER_S * dt;
         if (A < 100 && p.aacc >= 1) { const add = Math.floor(p.aacc); p.aacc -= add; pawn.SetArmor(Math.min(100, A + add)); }
         if (!pawn.HasHelmet()) pawn.SetHasHelmet(true);
-        prompt = (H < 100 || A < 100) ? "Dressing station: treating wounds" : "Dressing station: fit for duty";
+        prompt = (H < 100 || A < 100) ? "Treating wounds" : "Fit for duty";
         break;
       }
     }
@@ -191,22 +191,22 @@ function thinkPlayer(s, t, dt) {
     // HUD: prompt, status, toast, banner
     hText(p, "tw_prompt_text", prompt); hClass(p, "tw_prompt", "show", !!prompt);
     hClass(p, "tw_status", "show", !p.inSight);              // the plotting board carries the crew lines (and covers the card on 4:3)
-    hText(p, "tw_st_role", ROLE_NAME[p.role] || "");
+    hudTitle(p, "tw_st_role", ROLE_NAME[p.role]);
     if (p.role === "infantry") {
-      hText(p, "tw_st_l1", "Rifle: " + (p.upgraded ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]));
-      hText(p, "tw_st_l2", p.upgraded ? "Upgrade issued" : "Kill streak " + p.streak + " / " + CONFIG.STREAK_UPGRADE);
-      hText(p, "tw_st_l3", "Kills: " + p.kills);
+      hText(p, "tw_st_l1", (p.upgraded ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]));
+      hText(p, "tw_st_l2", p.upgraded ? "Upgrade issued" : "Streak " + p.streak + " / " + CONFIG.STREAK_UPGRADE);
+      hText(p, "tw_st_l3", "Kills " + p.kills);
     } else if (p.role === "mortar") {
       const c = crews[team][p.crew];
       const mate = c ? (p.seat === "a" ? c.b : c.a) : -1;
-      const mn = mate >= 0 ? nameOf(mate) : "none";
-      hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   Crewmate: " + mn);
-      hText(p, "tw_st_l2", "Tube " + (c && c.loaded ? "loaded" : "empty") + "   Target " + (c && c.target ? "set" : "none"));
-      hText(p, "tw_st_l3", "Mortar kills: " + p.mortarKills + (p.carrying ? "   Carrying a round" : ""));
+      const mn = mate >= 0 ? nameOf(mate) : "No crewmate";
+      hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   " + mn);
+      hText(p, "tw_st_l2", (c && c.loaded ? "Loaded" : "Empty") + "   " + (c && c.target ? "Target set" : "No target"));
+      hText(p, "tw_st_l3", "Kills " + p.mortarKills + (p.carrying ? "   Carrying round" : ""));
     } else {
-      hText(p, "tw_st_l1", "Lives: " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
+      hText(p, "tw_st_l1", "Sorties left " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
     }
-    hClass(p, "tw_toast", "show", t < p.toastUntil);
+    hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);
     hClass(p, "tw_banner", "show", t < p.bannerUntil);
   }
 }
@@ -279,7 +279,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
-    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "Shot down. Back to the line.", 4); }
+    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
   }
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
@@ -295,7 +295,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
     if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
-    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or !swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
+    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
 });
 // damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
@@ -375,14 +375,14 @@ Instance.OnPlayerChat(({ player, text }) => {
       say("[tw] " + nameOf(s) + " at x " + Math.round(o.x) + " y " + Math.round(o.y) + " z " + Math.round(o.z) + "  radar square " + radarSquare(o.x, o.y));
     }
   }
-  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
-                                  "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
-  else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
+  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["None yet"],
+                                  "Newest first", 15);
+  else if (t === "!random") { p.pref = ""; toast(p, "Role: automatic", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
-    info(p, "COMBAT ROLES", ["!infantry    Riflemen  " + cnt(p.team, "infantry"), "!mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
-      CONFIG.AIR_ENABLED ? "!air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap    Change weapon"],
-      "Air waits for your next death.");
+    info(p, "COMBAT ROLES", ["!infantry".padEnd(12) + "Riflemen".padEnd(14) + cnt(p.team, "infantry"), "!mortar".padEnd(12) + "Mortar crews".padEnd(14) + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
+      CONFIG.AIR_ENABLED ? "!air".padEnd(12) + "Pilots".padEnd(14) + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap".padEnd(12) + "Swap weapon"],
+      "Pilots: after next death");
   }
 });
 // radar square of a point on the overview (resource/overviews: pos_x/pos_y = CONFIG.RADAR x0/y0, 1024 px x scale = span), lettered A-P

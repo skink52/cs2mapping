@@ -11,7 +11,7 @@ Layout rules (create/hud_check.py, learned in CS2): one Screen panel 1080 high, 
 (left / centre / right), no margin-bottom, no vertical-align, no fit-children; moving parts are class swaps (translate / rotate)
 of fixed panels. Every plate picture is drawn at the size it is shown, so no border is ever stretched. Live text is Stratum2 /
 Noto Serif / Noto Mono (fonts CS2 ships in csgo/panorama/fonts); titles and help that never change are baked into the pictures."""
-import os, sys, re, json, math
+import os, sys, re, json, math, shutil
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,6 +86,8 @@ def script_ids():
             if m.group(1) in ('toast', 'info'): continue
             (pre if m.group(3) else lit).add(m.group(2))
         if 'function placeMarker' in s and 'id + "y"' in s: pre.add('<marker>y')
+        for m in re.finditer(r'\bhudTitle\(p, "(tw_\w+)"', s): lit.add(m.group(1))
+        for m in re.finditer(r'(tw_\w+): \["(tw_\w+)", "(tw_\w+)", new Set', s): lit |= set(m.groups())      # the title pictures: label, plate, word panel
     return lit, pre
 
 
@@ -548,7 +550,7 @@ def build_layout():
 
     def sight(sid, cls):
         return P(sid, 'SCol', P(sid + 'y', 'SRow', P(sid + 'a', 'SArt ' + cls)))
-    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='[MOUSE] Steer    [A/D] Roll    [W/S] Throttle    [MOUSE 1] Guns    [MOUSE 2] Bomb') +
+    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='MOUSE Steer    A/D Roll    W/S Throttle    MOUSE 1 Guns    MOUSE 2 Bomb') +
             P('tw_fly_info', tag='Label') + P('tw_dash', '', P('tw_dashrow', '', row)) + side +
             sight('tw_bring', 'Ring') + sight('tw_gpip', 'Pip'))          # sights last: drawn over the dash
     parts.append(fly)
@@ -597,50 +599,49 @@ def check_contract(xml, css_text):
 
 def states():
     s = {}
-    s['lobby'] = {'_chat_top': 800, 'tw_brief': {'add': ['show']}, 'tw_brief_role': {'text': 'MORTAR CREW'},
-                  'tw_brief_l1': {'text': 'Crew 2 of 5. Plot targets at the map table,'}, 'tw_brief_l2': {'text': 'fetch bombs from the ammunition box,'},
-                  'tw_brief_l3': {'text': 'load and fire the mortar. Swap jobs freely.'},
-                  'tw_brief_count': {'text': 'Moving up in 3s   (chat: !mortar  !infantry  !roles)'},
-                  'tw_info': {'add': ['show']}, 'tw_info_title': {'text': 'COMBAT ROLES'}, 'tw_info_l1': {'text': 'INFANTRY (11)  -  !infantry'},
-                  'tw_info_l2': {'text': 'MORTARS (4/10)  -  !mortar'}, 'tw_info_l3': {'text': 'AIRCRAFT (2/5)  -  !air'},
-                  'tw_info_l4': {'text': '!swap  -  switch between unlocked primaries'}, 'tw_info_foot': {'text': "Type a role's command to see its orders and ask for it."},
-                  'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Mortar crews are full - you\'re next in line'}}
-    s['infantry'] = {'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'RIFLEMAN'}, 'tw_st_l1': {'text': 'Rifle: Lee-Enfield'},
-                     'tw_st_l2': {'text': 'Streak 2 / 3 for an upgrade'}, 'tw_st_l3': {'text': 'Kills: 7'},
-                     'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'Dressing station - patching you up'},
-                     'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Austro-Hungarian medic from your next deployment'},
-                     'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'MARKSMAN'}, 'tw_banner_sub': {'text': 'Mondragon self-loader issued.  SHIFT+E or !swap: back to the Gewehr 98'}}
+    T = lambda **k: {n: {'text': t} for n, t in k.items()}
+    on = lambda *k: {n: {'add': ['show']} for n in k}
+    s['lobby'] = {'_chat_top': 800, 'tw_brief': {'add': ['show', 'aside']}, **on('tw_info', 'tw_toast'),
+                  **T(tw_brief_role='MORTAR CREW', tw_brief_l1='Tube 2 of 5', tw_brief_l2='Two to a tube', tw_brief_l3='Set target, fetch round, load, fire',
+                      tw_brief_count='Up in 3s      !infantry   !mortar   !air   !roles', tw_info_title='COMBAT ROLES', tw_info_l1='!infantry   Riflemen      11',
+                      tw_info_l2='!mortar     Mortar crews  4 / 10', tw_info_l3='!air        Pilots        2 / 5', tw_info_l4='!swap       Swap weapon',
+                      tw_info_foot='Pilots: after next death', tw_toast_text="Mortars full. You're next")}
+    s['infantry'] = {**on('tw_status', 'tw_prompt', 'tw_toast', 'tw_banner'),
+                     **T(tw_st_role='RIFLEMAN', tw_st_l1='Lee-Enfield', tw_st_l2='Streak 2 / 3', tw_st_l3='Kills 7', tw_banner_title='MARKSMAN',
+                         tw_banner_sub='Lewis gun   SHIFT+E  Swap', tw_prompt_text='E (HOLD)  Sabotage', tw_toast_text='Raider in our trench')}
     s['gas'] = {'tw_gas': {'add': ['show']}}
-    s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_text': {'text': 'GERMANS  87   -   104  BRITISH'},
-                  'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'},
-                  'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'RIFLEMAN'}, 'tw_st_l1': {'text': 'Rifle: Gewehr 98'},
-                  'tw_st_l2': {'text': 'Kill streak 1 / 3'}, 'tw_st_l3': {'text': 'Kills: 4'},
-                  'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Raider stopped  +2'}}
-    s['unlock'] = {'tw_status': {'add': ['show']}, 'tw_st_role': {'text': 'TRENCH MORTAR CREW'}, 'tw_st_l1': {'text': 'Crew 3  -  mate: Pte. Atkins'},
-                   'tw_st_l2': {'text': 'Tube: LOADED   Target: set'}, 'tw_st_l3': {'text': 'Mortar kills: 4   (bomb in hand)'},
-                   'tw_banner': {'add': ['show']}, 'tw_banner_title': {'text': 'THE WAY TO THE WOOD IS OPEN'},
-                   'tw_banner_sub': {'text': 'Ladder at the north end of the fire trench'},
-                   'tw_info': {'add': ['show']}, 'tw_info_title': {'text': 'AIRCRAFT'}, 'tw_info_l1': {'text': '!air to nominate to be a pilot.'},
-                   'tw_info_l2': {'text': 'Mouse steers, W/S throttle, A/D roll.'}, 'tw_info_l3': {'text': 'MOUSE1 guns, MOUSE2 bombs.'},
-                   'tw_info_l4': {'text': '2 lives, back to ground.'}, 'tw_info_foot': {'text': "Nominated - you're more likely to be posted to the aerodrome."}}
+    s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'}, **on('tw_status', 'tw_toast'),
+                  **T(tw_sc_text='GERMANS  87   -   104  BRITISH', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 1 / 3', tw_st_l3='Kills 4', tw_toast_text='Mortar sabotaged  +5')}
+    s['unlock'] = {**on('tw_status', 'tw_banner', 'tw_info', 'tw_prompt'),
+                   **T(tw_st_role='MORTAR CREW', tw_st_l1='Tube 3   Pte. Atkins', tw_st_l2='Loaded   Target set', tw_st_l3='Kills 4   Carrying round',
+                       tw_banner_title='THE WOOD IS OPEN', tw_banner_sub='North end of the fire trench', tw_info_title='PILOT', tw_info_l1='MOUSE Steer   W/S Throttle   A/D Roll',
+                       tw_info_l2='MOUSE 1 Guns   MOUSE 2 Bomb', tw_info_l3='Two sorties', tw_info_foot='Next aircraft is yours', tw_prompt_text='E  Take round     R  Take gas')}
+    s['barrage'] = {**on('tw_banner', 'tw_status'), **T(tw_banner_title='BARRAGE INCOMING', tw_banner_sub='Into the dugouts', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 0 / 3', tw_st_l3='Kills 2')}
+    s['over'] = {**on('tw_banner'), **T(tw_banner_title='THE BRITISH HOLD THE FRONT', tw_banner_sub='Germans 87  -  104  British')}
+    s['no_picture'] = {**on('tw_banner'), **T(tw_banner_title='A TITLE WITHOUT A PICTURE', tw_banner_sub='The live label takes over')}
     def mark(st, mid, x, y):
         st[mid] = {'add': ['on', 'x%d' % x]}; st[mid + 'y'] = {'add': ['y%d' % y]}
     for team, pic in (('sight_ct', 'mct'), ('sight_t', 'mt')):
         st = {'tw_target': {'add': ['show']}, 'tw_tmap': {'add': [pic]},
-              'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   LOCKED'}, 'tw_t_tube': {'text': 'TUBE  LOADED'},
-              'tw_t_state': {'text': 'READY - JUMP TO FIRE'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Target locked: H6'}}
+              'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   SET'}, 'tw_t_tube': {'text': 'TUBE  LOADED'},
+              'tw_t_state': {'text': 'SPACE  FIRE'}, 'tw_toast': {'add': ['show', 'low']}, 'tw_toast_text': {'text': 'Target H6'}}
         mark(st, 'tw_pit', 140, 176); mark(st, 'tw_spot0', 84, 74); mark(st, 'tw_spot1', 101, 69); mark(st, 'tw_spot2', 110, 90); mark(st, 'tw_imp0', 88, 70); mark(st, 'tw_imp1', 97, 64); mark(st, 'tw_lock', 92, 66); mark(st, 'tw_ret', 100, 58)
         s[team] = st
     s['fly'] = {'tw_fly': {'add': ['show']}, 'tw_n_asi': {'add': ['a14']}, 'tw_n_alt': {'add': ['a20']}, 'tw_n_rpm': {'add': ['a8']},
                 'tw_card': {'add': ['a62']}, 'tw_n_bank': {'add': ['a69']}, 'tw_alt_drum': {'text': '0 4'}, 'tw_hdg_txt': {'text': '050'},
                 'tw_ammo_txt': {'text': '0437'}, 'tw_bomb1': {'add': ['on']},
-                'tw_fly_info': {'text': 'LIVES 2   KILLS 3   BOMB 6s'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Bomb away!'},
+                'tw_fly_info': {'text': 'SORTIES LEFT 2   KILLS 12   RE-ARMING 12   BOMB 18s'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Bomb away'},
                 'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 3)]}, 'tw_gpipy': {'add': ['gy%d' % (SIGHT_GRID['NY'] - 2)]},
                 'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 6)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 14)]},
                 'tw_bringa': {'add': ['s3']}}
     s['fly_edge'] = dict(s['fly'], **{'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 73)]}, 'tw_gpipa': {'add': ['edge', 'd0']},
                                       'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 20)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 32)]},
                                       'tw_bringa': {'add': ['edge', 'd2']}})
+    have = open(os.path.join(HERE, 'tw_hud_words.css'), encoding='utf-8').read()
+    for st in s.values():                                 # what the script does in game: a title with a picture lights the picture
+        for lab, pan, par in WORDS:
+            w = 'w_' + re.sub(r'[^a-z0-9]+', '_', st.get(lab, {}).get('text', '').lower()).strip('_')
+            if '#%s.%s {' % (pan, w) in have: st[pan] = {'add': [w]}; st[par] = {'add': st.get(par, {}).get('add', []) + ['pic']}
     return s
 
 
@@ -656,14 +657,39 @@ def background(path):
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(path)
 
 
+WORDS = (('tw_banner_title', 'tw_banner_word', 'tw_banner'), ('tw_brief_role', 'tw_brief_word', 'tw_brief'), ('tw_st_role', 'tw_st_word', 'tw_status'), ('tw_info_title', 'tw_info_word', 'tw_info'))
+JP = '"Noto Sans JP", "Noto Sans", Stratum2, Arial'
+
+
+def dress(css, xml):
+    """23 Dec 2026, one lettering for the battle maps: CS2's own Noto Sans JP in place of Stratum2 and Noto Serif, titles as pictures
+    (`pic` on the plate and `w_<name>` on the word panel, set by the script; without them the live label shows), typed orders. The font sits
+    .23 em lower in a line 1.45 em tall, so each label moves up and its box grows. Rules that must win: tw_hud_words.css; pictures: out/hud_art."""
+    def fix(r):
+        b = r.group(0); f = re.search(r'font-size: *(\d+)px', b); t = re.search(r'margin-top: *(-?\d+)px', b); h = re.search(r'(?<![-\w])height: *(\d+)px', b)
+        if not (f and t and h) or 'Noto Mono' in b: return b
+        n = int(f.group(1)); b = b.replace(t.group(0), 'margin-top: %dpx' % max(0, int(t.group(1)) - round(n * .23)))
+        return re.sub(r'(?<![-\w])height: *\d+px', 'height: %dpx' % max(int(h.group(1)), math.ceil(n * 1.45)), b, count=1)
+    css = css.replace(SERIF, LIVE).replace(LIVE, JP); css = re.sub(r'[^{}]+\{[^{}]*\}', fix, css)
+    css += '\n' + open(os.path.join(HERE, 'tw_hud_words.css'), encoding='utf-8').read()
+    for a, b, _ in WORDS:
+        xml, n = re.subn(r'(<Label id="%s"[^>]*/>)' % a, r'\1<Panel id="%s" class="TwWord" hittest="false" />' % b, xml)
+        if n != 1: sys.exit('tw_hud: %s is in the layout %d times' % (a, n))
+    r = re.search(r'\s*<Panel id="tw_toast".*?</Panel>', xml, re.S); xml = xml.replace(r.group(0), '', 1); i = xml.index('<Panel id="tw_fly"')      # messages over the plotting board
+    return css, xml[:i] + r.group(0).strip() + '\n\t\t\t' + xml[i:]
+
+
 def main():
     global css
     if '--no-art' not in sys.argv: make_art()
+    art = os.path.join(ROOT, 'out', 'hud_art')           # the finished lettered plates and titles (drawn outside this repo), over the plain ones
+    if not os.path.isdir(art): sys.exit('tw_hud: no out/hud_art')
+    for f in sorted(os.listdir(art)): shutil.copyfile(os.path.join(art, f), os.path.join(OUT, 'panorama/images/custom_game/tw', f))
     css = []
     xml = build_layout()
     lay = os.path.join(OUT, 'panorama/layout/custom_game'); sty = os.path.join(OUT, 'panorama/styles/custom_game')
     os.makedirs(lay, exist_ok=True); os.makedirs(sty, exist_ok=True)
-    css_text = '\n'.join(css)
+    css_text, xml = dress('\n'.join(css), xml)
     open(os.path.join(lay, NAME + '.xml'), 'w', newline='\n', encoding='utf-8').write(xml)
     open(os.path.join(sty, NAME + '.css'), 'w', newline='\n', encoding='utf-8').write(css_text)
     prob, con, xids = check_contract(xml, css_text)
@@ -689,7 +715,7 @@ def main():
         bgp = os.path.join(s8, 'hud_bg.png')
         if not os.path.exists(bgp): background(bgp)
         lf = []
-        for fam, f in (('Noto Serif', 'notoserif-bold.ttf'), ('"Noto Serif"', 'notoserif-bold.ttf'), ('Stratum2', None), ('"Noto Mono"', 'notomono-regular.ttf'), ('Noto Mono', 'notomono-regular.ttf')):
+        for fam, f in (('Noto Sans JP', 'notosansjp-bold.ttf'), ('Stratum2', None), ('"Noto Mono"', 'notomono-regular.ttf'), ('Noto Mono', 'notomono-regular.ttf')):
             path = os.path.join(CS2FONTS, f) if f else 'C:/Windows/Fonts/bahnschrift.ttf'
             if os.path.exists(path): lf += ['--label-font', '%s=%s' % (fam.strip('"'), path)]
         rc |= hud_check.main(['--addon', OUT, '--name', NAME, '--states', os.path.join(s8, 'hud_states.json'), '--out', os.path.join(s8, 'hud', 'hud'),

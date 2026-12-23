@@ -86,11 +86,11 @@ function requestRole(p, role, pawn) {
   if (p.role === role) return;
   if (p.deployed) {
     if (role !== "air" && p.role !== "air" && !p.bot) swapGround(p, pawn, role);
-    else { stats.deferred++; toast(p, role === "air" ? "You join the aerodrome after your next death." : "You return to the line after your next death.", 4); }
+    else { stats.deferred++; toast(p, role === "air" ? "Pilot after next death" : "Back to the line after next death", 4); }
     return;
   }
   const open = role === "air" ? airFree(team, true) : role === "mortar" ? seatFree(team, true) : true;
-  if (!open) { toast(p, role === "air" ? "All aircraft are up. You're next." : "All mortar posts are manned. You're next.", 4); return; }
+  if (!open) { toast(p, role === "air" ? "No aircraft free. You're next" : "Mortars full. You're next", 4); return; }
   setRole(p, role, team);
 }
 // rifleman <-> mortar crew without dying. The move between the lines is a teleport, so it must not be a way out of a fight or a resupply:
@@ -99,9 +99,9 @@ function requestRole(p, role, pawn) {
 function swapGround(p, pawn, role) {
   if (!pawn || p.air) { stats.deferred++; return; }
   const t = now(), S = CONFIG.ROLE_SWAP;
-  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "Not under fire. Try again in " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
-  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "You can change post in " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
-  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "All mortar posts are manned. You're next.", 4); return; }
+  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "In the fight. Wait " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
+  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "Role swap: wait " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
+  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "Mortars full. You're next", 4); return; }
   if (p.inSight) leaveSight(p, pawn);
   if (p.role === "infantry") keepAmmo(p, pawn);
   setRole(p, role, p.team);
@@ -164,6 +164,56 @@ function equipSwap(p, pawn, team) {
   if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
   try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
 }
+// ---- a free place at a post. CS2 moves a teleported player at the end of the tick, so of several men sent out in one tick each still seems to
+// be in the briefing room: they went to the same post and were stuck inside each other for good (solid team-mates; seen in game 23 Dec 2026).
+// Whoever is placed is remembered (p.placed) for PLACED seconds, and the next man gets the nearest free spot beside the post: reached by a side step of a
+// man-sized box without touching a wall, with floor under it, and vetted by TracePlayer: only that one sees player clips (the stairs of the fire steps)
+// and the men who stand there. A full post hands him to the next one; nothing free anywhere (or no trace): the post itself, as before.
+const PLACED = 0.5, MAN = 34, SIDE_STEPS = [];
+for (let y = -5; y <= 5; y++) for (let x = -1; x <= 1; x++) SIDE_STEPS.push({ x: x * MAN, y: y * MAN });
+SIDE_STEPS.sort((a, b) => Math.hypot(a.x * 1.5, a.y) - Math.hypot(b.x * 1.5, b.y));      // along the trench rather than across it
+function standsAt(q, qp) { return q.placed && now() - q.placed.t < PLACED ? q.placed.pos : qp.GetAbsOrigin(); }
+function fits(pawn, s) {
+  try { return !Instance.TracePlayer({ start: v3(s.x, s.y, s.z + 4), player: pawn, isDucked: false }).startedInSolid; } catch (e) { return true; }
+}
+function freeSpot(p, pawn, pos) {
+  const near = [];
+  for (const q of players.values()) {
+    if (q === p) continue;
+    const qp = pawnOf(q.slot); if (!qp || !qp.IsAlive() || q.air) continue;
+    const at = [qp.GetAbsOrigin()];                              // where he is, and where he was just put
+    if (q.placed && now() - q.placed.t < PLACED) at.push(q.placed.pos);
+    for (const o of at) if (dist2(o, pos) < 300 && Math.abs(o.z - pos.z) < 160) near.push(o);
+  }
+  const free = (s) => !near.some((o) => Math.abs(o.x - s.x) < MAN - 1 && Math.abs(o.y - s.y) < MAN - 1 && Math.abs(o.z - s.z) < 76);
+  const mins = v3(-16, -16, 0), maxs = v3(16, 16, 72), from = v3(pos.x, pos.y, pos.z + 6);
+  for (const d of SIDE_STEPS) {
+    const s = v3(pos.x + d.x, pos.y + d.y, pos.z);
+    if (!free(s)) continue;
+    if (!d.x && !d.y) { if (fits(pawn, s)) return s; continue; }  // the post itself
+    try {
+      const to = v3(s.x, s.y, from.z), side = Instance.TraceBox({ start: from, end: to, mins, maxs, ignorePlayers: true });
+      if (side.startedInSolid || side.didHit) continue;
+      const down = Instance.TraceBox({ start: to, end: v3(to.x, to.y, to.z - 60), mins, maxs, ignorePlayers: true });
+      if (down.startedInSolid || !down.didHit) continue;
+      const spot = v3(s.x, s.y, down.end.z);
+      if (fits(pawn, spot)) return spot;
+    } catch (e) { break; }
+  }
+  return undefined;
+}
+// every way a man on foot is put at a post goes through here
+function placeAt(p, pawn, dest) {
+  let s = freeSpot(p, pawn, dest.pos);
+  if (!s) {                                                      // full: the nearest post of his side with room
+    const l = (points.trench[pawn.GetTeamNumber()] || []).filter((o) => o.pos !== dest.pos).sort((a, b) => dist2(a.pos, dest.pos) - dist2(b.pos, dest.pos));
+    for (const o of l) if ((s = freeSpot(p, pawn, o.pos))) { if (p.anchor) p.anchor = { area: "", pos: o.pos }; break; }
+  }
+  if (!s) { stats.crowded = (stats.crowded || 0) + 1; s = dest.pos; }
+  const pos = v3(s.x, s.y, s.z + 4);
+  p.placed = { t: now(), pos };
+  pawn.Teleport({ position: pos, angles: dest.ang, velocity: v3(0, 0, 0) });
+}
 function pickTrench(team, pawn, awayFromLocks, only) {
   const list = points.trench[team];
   if (!list || !list.length) return undefined;
@@ -176,7 +226,7 @@ function pickTrench(team, pawn, awayFromLocks, only) {
       if (q.team !== team || q.role !== "infantry" || !q.deployed) continue;
       const qp = pawnOf(q.slot);
       if (!qp || !qp.IsAlive() || qp === pawn) continue;
-      const d = dist2(qp.GetAbsOrigin(), s.pos); if (d < 300) crowd += (300 - d);
+      const d = dist2(standsAt(q, qp), s.pos); if (d < 300) crowd += (300 - d);
     }
     const score = -crowd - s.used * 40 + Math.random() * 60;
     if (score > bestScore) { bestScore = score; best = s; }
@@ -209,7 +259,8 @@ function deploy(p, pawn, swap) {
   if (!dest && p.bot && p.role === "infantry") dest = aiPost(p, team, pawn);
   if (!dest) dest = pickTrench(team, pawn);
   if (dest) {
-    pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
+    if (p.role === "infantry") placeAt(p, pawn, dest);
+    else pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
     try { pawn.SetEyeAngles(dest.ang); } catch (e) {}
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
@@ -217,9 +268,9 @@ function deploy(p, pawn, swap) {
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
-  const sub = p.role === "infantry" ? "Hold the fire trench." :
-              p.role === "mortar" ? "Tube " + (p.crew + 1) + ". Set a target, load, fire." :
-              "[E] cockpit view.   Sorties left: " + p.lives;
+  const sub = p.role === "infantry" ? CONFIG.RIFLE_NAME[team] :
+              p.role === "mortar" ? "Tube " + (p.crew + 1) :
+              "Sorties left " + p.lives + "   E  Cockpit";
   banner(p, ROLE_NAME[p.role], sub, 5);
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
@@ -297,5 +348,5 @@ function swapRifle(p, pawn) {
   const nw = pawn.FindWeapon(other), saved = p.ammo[other];
   if (nw && saved) { try { nw.SetClipAmmo(saved[0]); nw.SetReserveAmmo(saved[1]); } catch (e) {} }
   p.swapAt = now() + 1.5; stats.swaps++;
-  toast(p, (other === up ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]) + " in hand", 2);
+  toast(p, (other === up ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]), 2);
 }

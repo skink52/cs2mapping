@@ -177,7 +177,7 @@ Readers for CS2's compiled resources (`*_c`), straight from the game's VPKs (`--
 | `lod_decimate.py <addon> <out> <model dir under models/> ... [--keep-lod1 a,b] [--lightmapped-from vmap]` | Faithful LOD1-4 for SMD static props decimated from LOD0 (quadric vertex clustering per material, UVs re-projected then shared per cluster and LOD0 chart, so tiled textures hold and the lightmap baker sees connected surfaces); largest cell within ~1 px at each switch (thresholds 20/60/120/240); rewrites the vmdl's RenderMeshList + LODGroupList. Lightmapped props (from the vmap) keep the two LODs that draw fewest triangles. Thin wire: keep its own LOD1. |
 | `weld_cracks.py <body dmx> <out> [tol]` | Closes seam cracks in a skinned DMX body (split vertices that drifted apart): merges boundary vertices only, closest first, groups capped at tol, weights averaged. Needs dmx9.py (mg_trenchwarfare tools). |
 | `s2/fp_gloves.mjs <agent.vmdl_c> <out.json> [--vpk <game/csgo>]` | An agent's first-person default gloves (glove draw call of `firstperson_default_gloves_arms`) with weights by bone name, UVs in DMX orientation, for putting stock gloves under custom sleeves. |
-| `s2/prop_mesh.mjs <model.vmdl_c>... [--json out]` | Real bounds (and meshes) of stock props, for placing and stacking them by their true size. |
+| `s2/prop_mesh.mjs <model.vmdl_c>... [--json out] [--mesh dir]` | Real bounds (and meshes, `--mesh` with UVs) of stock props, for placing and stacking them by their true size or making an own variant. |
 
 `s2/vendor/meshoptimizer/` is meshoptimizer's decoder (MIT, Arseny Kapoulkine; licence alongside).
 
