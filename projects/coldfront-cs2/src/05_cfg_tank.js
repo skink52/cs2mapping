@@ -11,7 +11,7 @@ CONFIG.TANK = {
   TURRET: { YAW: 50, UP: 18, DOWN: 8, PITCH: 37.5, ON: 0.7, REST: 120 },      // YAW and PITCH: skink52's drive of 23 Dec. REST = deg/s the roof gun without a gunner turns back to the front of the turret
   GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500, LIFE: 3, AMMO: "", KICK: 3 },
   COAX: { ON: false, DMG: 20, RPS: 10, CONE: 0.014, HEAT: 4, COOL: 3 },
-  MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12 },      // DMG on a man; GUNSHIP on the gunship, a hit
+  MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12, YAW: 110 },      // YAW = deg to either side of the turret's front: further round the gun would go through the man (parts.json limits.mg_yaw). DMG on a man; GUNSHIP on the gunship, a hit
   HP: 1000,
   DMG: { rack: { front: 200, side: 340, rear: 500, top: 340 }, class: { front: 250, side: 340, rear: 500, top: 340 }, shell: { front: 340, side: 500, rear: 1000, top: 500 },
          mine: 400, g105: 500, g105near: 200, g40: 60, he: { front: 40, side: 40, rear: 60, top: 60 }, fire: 15 },
