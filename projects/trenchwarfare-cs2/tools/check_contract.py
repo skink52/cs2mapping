@@ -110,6 +110,8 @@ def main():
     ent_row('plane_<tg>_N', ['"plane_"'], 'info_teleport_destination', fam(r'plane_<tg>_'), 'make_map.py', 'air-spawn points', expect=(1, 16))
     ent_row('tw_plane_<tg>_N', ['"tw_plane_"'], 'prop_dynamic', planes, 'make_map.py', 'the aircraft (CT SPAD VII, T Dr.I)', expect=(1, 16))
     ent_row('tw_prop_<tg>_N', ['"tw_prop_"'], 'prop_dynamic', per_plane('tw_prop_%s'), 'patch_vmap.py (make_map.py since)', 'propeller, one per aircraft')
+    if any(n.startswith('tw_prop_spin_') for n in by_name):      # 23 Dec 2026, tools/patch_planes.py (chain stage 9v_planes); a map without them keeps the solid airscrew
+        ent_row('tw_prop_spin_<tg>', ['"tw_prop_spin_"'], 'prop_dynamic', ['tw_prop_spin_%s' % tg for tg in TEAMS], 'patch_planes.py', '20_points propModels: the blurred airscrew each hidden prop shows = loaded; set on tw_prop_<tg>_N in flight')
     ent_row('tw_bomb_<tg>_N_1..2', ['"tw_bomb_"'], 'prop_dynamic', flat([per_plane('tw_bomb_%%s_%d' % k) for k in (1, 2)]), 'make_map.py', '2 per aircraft')
     ent_row('tw_tracer_<tg>_N_1..6', ['"tw_tracer_"'], 'prop_dynamic', flat([per_plane('tw_tracer_%%s_%d' % k) for k in range(1, 7)]), 'make_map.py', '6 per aircraft')
     ent_row('tw_bombsight_<tg>_N', ['"tw_bombsight_"'], 'prop_dynamic', per_plane('tw_bombsight_%s'), 'make_map.py', '')
@@ -198,7 +200,7 @@ def main():
     # every literal a lookup starts with must be some row's token
     tokens = set()
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
-        ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
+        ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_prop_spin_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
          '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_" "tw_gunflash_" "tw_gunflash_snd_" "tw_mist" "tw_mist_low" "tw_uniform_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):
@@ -218,7 +220,8 @@ def main():
     # SetModel on a pawn: one call, in setModelSafe, and what reaches it went through modelLoaded (a map prop shows it) or is a pack model
     # the server plugin loads itself (36_shop shopWhy)
     calls = re.findall(r'\.SetModel\(([^)]*)\)', js)
-    if calls != ['m'] or 'function setModelSafe(pawn, m)' not in js: problems.append('UNCHECKED SetModel(%s): only setModelSafe may set a model' % ', '.join(calls))
+    blur = 'on ? ac.blurModel : ac.restModel'      # an airscrew's own two models, both shown by a prop of the map (20_points propModels), never a pawn's
+    if [c for c in calls if c != blur] != ['m'] or calls.count(blur) > 1 or 'function setModelSafe(pawn, m)' not in js: problems.append('UNCHECKED SetModel(%s): only setModelSafe may set a model' % ', '.join(calls))
     if '.filter(modelLoaded)' not in js: problems.append('STALE: normalUniforms() no longer filters by modelLoaded')
     if '!modelLoaded(it.model)' not in js: problems.append('STALE: shopWhy() no longer asks modelLoaded for an announced uniform of this map')
     if re.search(r'\bITEMS\s*[:=]', js): problems.append('a list of shop items in the script: the server plugin has the only one')
@@ -364,12 +367,13 @@ def main():
     cv = re.search(r'CVARS:\s*\[(.*?)\]', js, re.S)
     for c in re.findall(r'"([^"]+)"', cv.group(1) if cv else ''):
         row('console', c, 'OK', '', '', 'script OnActivate', 'CONFIG.CVARS')
-    if '"bot_quota_mode fill"' in js and '"bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE' in js:
-        row('console', 'bot_quota_mode fill', 'OK', '', '', 'script OnActivate', 'when CONFIG.BOTS_ON (default false): bots fill the server, leave as humans join')
-        row('console', 'bot_quota <2 x FILL_PER_SIDE>', 'OK', '', '', 'script OnActivate', 'when CONFIG.BOTS_ON: %d (FILL_PER_SIDE %d)' % (2 * cfg_num(js, 'FILL_PER_SIDE'), cfg_num(js, 'FILL_PER_SIDE')))
-    else: problems.append('STALE: the bot quota commands (bot_quota_mode fill / bot_quota) changed in the script')
-    for c in ('bot_quota 0', 'bot_kick'):
-        if '"%s"' % c in js: row('console', c, 'OK', '', '', 'script OnActivate', 'only when CONFIG.BOTS_ON is false')
+    # no bots by default and none kicked or filled by the map (skink52, 23 Dec 2026)
+    i = js.find('function botsAtStart('); act = js[i:js.find('\n}', i)] if i >= 0 else ''; bc = re.search(r'\n  BOTS:.*?CVARS:\s*\[(.*?)\]', js, re.S)
+    if '"bot_quota_mode normal"' in act and '"bot_quota 0"' in act and js.count('botsAtStart(') == 2 and 'bot_kick' not in re.sub(r'//.*', '', js):
+        for c in ('bot_quota_mode normal', 'bot_quota 0'): row('console', c, 'OK', '', '', 'script OnActivate', "takes back the bots of CS2's game modes; a number the server set with bot_quota_mode normal stays (not 10)")
+    else: problems.append('STALE: the map start no longer takes back CS2\'s own bots (botsAtStart), or the script kicks bots')
+    for c in re.findall(r'"([^"]+)"', bc.group(1) if bc else ''):
+        row('console', c, 'OK', '', '', 'script, once the first bot is there', "works in the unpacked addon; not on Valve's workshop_cvar_whitelist.txt: refused in an uploaded map, a server plugin must set it there")
     if '"echo "' in js: row('console', 'echo tw_evt <slot> <op> [args]', 'OK', '', '', 'script srvSend()', '35_server: lines for the server plugin WarfareMode (docs/SERVER_SHOP.md); without it 3 hellos per map start and round')
     if '"say "' in js: row('console', 'say <text>', 'OK', '', '', 'script say()', 'chat announcements (unlocks, roles)')
 

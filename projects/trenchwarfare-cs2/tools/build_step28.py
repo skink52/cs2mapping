@@ -7,13 +7,15 @@ usage: python tools/build_step28.py            about a minute; reads the staged 
   tw/ammo_niche                     bomb box let into the parapet (stage 8m_life), one LOD, no hull
   sign_airfield_de                  JAGD-STAFFEL: a triplane field was a fighter unit's (Flieger-Abteilung = two-seaters)
   tw/bare                           the living trees in October: bare poplars, brown beech and maple, bare bushes (tools/bare_trees.py)
+  tw/hangar                     the outside canvas in weathered tan, no stripes (p_misc.hangar_canvas); same shape, same hulls
+  tw/bare/foliage                   the tufts and weeds in straw and brown: the game's own models and shaders with recoloured textures (tools/bare_grass.py)
   maps/..._3dskybox.vmap            the 3D skybox with the front going on to the south (tools/patch_extend_sky.py on step 21's file, guarded)
 Level: files only, nothing compiled. AI-generated (Claude) for skink52."""
 import json, math, os, re, shutil, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import bare_trees, look_lib as L, look_room as RM            # noqa: E402
+import bare_grass, bare_trees, look_lib as L, look_room as RM            # noqa: E402
 S28 = os.path.join(PROJ, 'out', 'step28'); OUT = os.path.join(S28, 'addon'); STOCK = 'materials/models/tw/stock/'
 MTA = {'boards_dark': '0.500', 'boards_warm': '0.500', 'bark_maple': '0.600', 'mud_brown': '0.000'}
 # two stock (Valve) materials have no source here: the room uses our own nearest material instead
@@ -54,10 +56,18 @@ def boards():
     for d, _, fs in os.walk(os.path.join(L.CONTENT, 'models', 'tw')):
         for x in fs:
             m = os.path.relpath(os.path.join(d, x), L.CONTENT).replace(os.sep, '/')
-            if not x.endswith('.vmdl') or '/tunnel_set/' in m: continue
+            if not x.endswith('.vmdl') or '/tunnel_set/' in m or os.path.isfile(os.path.join(PROJ, 'out', 'step31', 'addon', *m.split('/'))): continue      # step31: rebuilt guns (deploy list 31); the addon still holds their first version, which must not go back into out/addon
             t = text(m)
             if WET in t or BOARDS in t: put(m, t.replace('to = "%s"' % WET, 'to = "%s"' % BOARDS)); k += 1
     assert k > 60, k; return k
+
+
+def hangar():
+    """the hangar's outside canvas: tan and weathered, without the stripe pattern (p_misc.hangar_canvas). After boards(), which stages the same hangar.vmdl; shape and collision stay"""
+    import p_misc
+    M = 'models/tw/hangar/hangar'; o, n = p_misc.hangar_canvas(text(M + '_lod0.smd'), text(M + '.vmdl')); assert n == dict(hangar_wall=1168, hangar_roof=2364), n
+    for k, v in o.items(): put(k, v)
+    return sum(n.values())
 
 
 def spad():
@@ -168,13 +178,13 @@ def sky():
 
 def main():
     if os.path.isdir(OUT): shutil.rmtree(OUT)
-    looks(); nb = boards(); spad(); r = rooms(); n = box(); s = sign(); tr = bare_trees.build(); g = sky(); Ls = ['# 22 Dec 2026: the overhaul\'s materials and models; tools/build_step28.py']
+    looks(); nb = boards(); hg = hangar(); spad(); r = rooms(); n = box(); s = sign(); tr = bare_trees.build(); gr = bare_grass.build()[1]; g = sky(); Ls = ['# 22 Dec 2026: the overhaul\'s materials and models; tools/build_step28.py']
     for d, _, fs in sorted(os.walk(OUT)):
         for x in sorted(fs):
             p = os.path.relpath(os.path.join(d, x), OUT).replace(os.sep, '/'); Ls.append('%s <- out/step28/addon/%s' % (p, p)); q = os.path.join(PROJ, 'out', 'addon', *p.split('/'))
             if not p.startswith('maps/'): os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(os.path.join(d, x), q)
     open(os.path.join(S28, 'deploy_files.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(Ls) + '\n')
-    print('%d models with matte boards; ' % nb + '%d models with a "room" skin, %d fog-free materials, ammo_niche %d triangles, %d October trees, sign %s; skybox %s; %d files -> out/step28/deploy_files.txt' % (*r, n, len(tr) + 4, s, g, len(Ls) - 1))
+    print('%d models with matte boards; hangar canvas on %d triangles; ' % (nb, hg) + '%d models with a "room" skin, %d fog-free materials, ammo_niche %d triangles, %d October trees, %d October grass models, sign %s; skybox %s; %d files -> out/step28/deploy_files.txt' % (*r, n, len(tr) + 4, len(gr), s, g, len(Ls) - 1))
 
 
 if __name__ == '__main__': main()

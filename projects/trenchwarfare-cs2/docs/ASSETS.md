@@ -59,8 +59,9 @@ changes no uniform name; `tw_de_a_body.dmx` is staged and `tw_de_a.vmdl` must be
 | `ext/tank_a7v` | 1 | ours | `wreck_tank` | static | keep; LODs added (every Workshop A7V is BF1) | |
 | `wreck_tank` | 2 | ours | ours | static | keep (WW1 Source Mark I stands on its end, mod asset) | `wreck_tank.png` |
 | `ext/howitzer_bl8` | 1 | ours | `wreck_fieldgun` | static | keep; LODs added | |
-| `ext/mortar_58mm` | 5 (mortar_ct_K) | ours | ours | dynamic (step 5 twin) | keep | `mortar_58mm.png` |
-| `minenwerfer` | 5 (mortar_t_K) | ours | ours | dynamic (step 5 twin) | keep | `minenwerfer.png` |
+| `ext/mortar_58mm` | 5 (mortar_ct_K) | ours | ours | dynamic (step 5 twin) | out of the map since 23 Dec 2026: `mortar_british` (6-inch Newton, `tools/p_mortars.py`) stands there | `mortar_58mm.png` |
+| `minenwerfer` | 5 (mortar_t_K) | ours | ours | dynamic (step 5 twin) | rebuilt 23 Dec 2026, same path (`tools/p_mortars.py`) | `minenwerfer.png` |
+| `ammo_newton`, `ammo_minenwerfer`, `bomb_newton`, `bomb_minenwerfer` | 2 + 2 + 6 + 6 | ours | ours | static | new 23 Dec 2026 (`tools/p_ammo.py`), instead of `ammo_box_mortar` in the pits | |
 | `ammo_box_mortar`, `sandbag_wall_a`, `sandbag_wall_128`, `duckboard`, `wire_fence_a`, `crate_german`, `shelter` | many | ours | ours | static | keep: every candidate lower poly / older texture | `<slot>.png` |
 
 User-owned instances of a swapped slot (tw_user / ungrouped): none (`out/step6/user_owned.txt`). CONTRACT: no script-set model changed
@@ -230,7 +231,28 @@ player model in first and third person (it must load: an unloaded player model g
 - `shelter.png` vs Performance_Anna's trench section (`gm_pa_okop1`): modern dug-in position, no slot (our trenches are terrain).
 - `wreck_tank.png`: WW1 Source Mark I is lying on its end (needs a pitch the converter has no option for) and is a mod asset; ours kept.
 
-## Weapons (vdata classes; builder `tools/weapons/`, nothing rebuilt)
+## Weapons since 23 Dec 2026
+
+All six are modelled in code for this map and fitted to the stock hand animations; the Lewis gun is gone. Not compiled, not seen in CS2 yet.
+
+| Class | Side | Gun | Model | Magazine + spare | Zoom |
+|---|---|---|---|---|---|
+| `weapon_awp` | T | Gewehr 98 | `gewehr98` | 5 + 6 | 2 steps |
+| `weapon_ssg08` | CT | Lee-Enfield | `lee_enfield` | 10 + 5 | 2 steps |
+| `weapon_glock` | T | Luger P08 | `luger_p08` | 8 + 4 | none |
+| `weapon_hkp2000` | CT | Colt M1911 | `colt_m1911` | 7 + 4 | none |
+| `weapon_scar20` | T, streak | Mondragon M1908 | `mondragon_m1908` | 20 + 4 | 2 steps |
+| `weapon_g3sg1` | CT, streak | Winchester 1907 | `winchester_1907` | 20 + 4 | 2 steps |
+
+- The two streak classes changed sides: the SCAR-20's hands take a magazine from below just ahead of the trigger and its bolt slides at every shot, as on a Mondragon. The
+  G3SG1's left hand pulls a handle at the front left. The Winchester's cocking sleeve is near there; its small side handle is invented for that hand.
+- **A model fits only the class it was built on.** `python tools/check_guns.py` checks script, vdata, models and credits against each other (in the deploy gate with `--list`; `--game` after the build, on the compiled files).
+- The old guns are told from the new by their materials: all but the Lewis use `materials/models/weapons/ww1/scope/`. No new gun may use that folder.
+- Staging: `python tools/build_step33.py --guns <folder>`, deploy list 33.
+- `python tools/check_guns.py --balance`: damage, rate, range, armour and how much a hit slows a man are the same on both streak rifles (80, 0.25 s; two chest shots at any range on the map; the SCAR-20 has the G3SG1's flinch values). The stock reload is not:
+  3.07 s Mondragon, 4.67 s Winchester, so the Mondragon puts out about a fifth more in a long fight. The bolt rifles lean the other way (10 rounds against 5).
+
+## Weapons before that (vdata classes; builder `tools/weapons/`, nothing rebuilt)
 
 Render: `weapon_<key>.png` (ours, the stock CS2 weapon it replaces, the side-view overlay ours blue / stock red, Workshop candidates).
 First-person scale is the stock weapon's (the model hangs off the same `weapon_offset` bone), so the overlay is the scale check.

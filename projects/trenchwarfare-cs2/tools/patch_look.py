@@ -10,7 +10,7 @@ import collections, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import patch_seams as PS                      # noqa: E402  the chain's mesh writer; puts the repo's vmapedit / dmx first
 import numpy as np                            # noqa: E402
-import bare_trees as BT, look_lib as L, look_mud as M, look_room as RM      # noqa: E402
+import bare_grass as BG, bare_trees as BT, look_lib as L, look_mud as M, look_room as RM      # noqa: E402
 V, dmx, safepath = PS.V, PS.dmx, PS.safepath
 SMOKE = ('particles/burning_fx/barrel_burning_engine_smoke_cheap.vpcf', 'particles/barrel_burning_engine_smoke_cheap.vpcf')
 def setn(m, e, k, t, v):
@@ -101,14 +101,37 @@ def objects(K):
     K.rep.update(counts=C, mud=cnt); K.save('mud: %d strips, %d collars, %d quads in %d meshes; briefing room: %d props' % (cnt['wall strips'], cnt['collars'], C['mud quads'], C['mud meshes'], C['room props']))
 
 
+def probe_roof(K, C, top=880):
+    """the far light probes' boxes ended at z 900; the poplars behind the lines are up to 1209 high (22 % of the cards reach over 900). Above the box the light drops to 0.62 of it: a sharp
+    line through the crowns in CS2 (measured in the pictures, 23 Dec 2026). The boxes now go up to z 380 + 880 = 1260"""
+    for e in K.m.entities():
+        if K.m.cls(e) != 'env_combined_light_probe_volume' or not K.m.P(e, 'targetname', '').startswith('far_probe_'): continue
+        b = K.m.P(e, 'box_maxs', '').split()
+        if len(b) == 3 and float(b[2]) in (520, top): C['far probe boxes over the tree tops'] += 1; K.key(e, 'box_maxs', '%s %s %d' % (b[0], b[1], top), 'light probes over the tree tops')
+    if C['far probe boxes over the tree tops'] < 8: sys.exit('patch_look: TARGET MISMATCH, nothing written: %d far probe boxes with their roof at 520 (want 8 or more)' % C['far probe boxes over the tree tops'])
+
+
+HAZE = '0.20'      # None = leave it at .45
+def haze(K, C):
+    """the sky haze (env_cubemap_fog, from 6,000 u outwards, on the main map's trees too). With the cards brown it is all that is left of the grey: at .45 the trees beyond 12,000 u stay at red / blue .66-.78,
+    at .20 they reach .88-.99 (computed, look_out/far_pics.py, 23 Dec 2026). skink52: no grey at distance. The ground mist (env_gradient_fog) is not touched"""
+    f = [e for e in K.m.entities() if K.m.cls(e) == 'env_cubemap_fog']
+    if len(f) != 1 or float(K.m.P(f[0], 'cubemapfogmaxopacity', '-1')) not in (.45, float(HAZE)): sys.exit('patch_look: TARGET MISMATCH, nothing written: want one env_cubemap_fog with a maximum of .45')
+    K.key(f[0], 'cubemapfogmaxopacity', HAZE, 'less sky haze on the far trees'); C['sky haze'] += 1
+
+
 def keys(K):
-    m, C, own = K.m, collections.Counter(), L.Owner()
+    m, C, own = K.m, collections.Counter(), L.Owner(); theirs = []
     for p in L.prop_rows(m):
         e, b = p['e'], p['model']
         if p['cls'] != 'prop_static': continue
-        if own.users(b, p['vg'], p['o']): C['left: skink52\'s'] += 1; continue
+        if own.users(b, p['vg'], p['o']):
+            if b in BT.SWAP and ('maple_tree' in b or 'small_beech' in b): theirs.append(b); K.key(e, 'model', BT.SWAP[b], 'October trees: skink52, 23 Dec 2026: "turn them brown"'); K.assets.add(BT.SWAP[b])     # place, angles and shape stay
+            else: C['left: skink52\'s'] += 1
+            continue
         o, mine = own.seed(b, p['o']); f = float(m.P(e, 'fademaxdist', '0') or 0); lod = int(m.P(e, 'lodlevel', '-1') or -1); ch = lambda k, v, why: 0 if k in mine else C.update([k]) if K.key(e, k, v, why) else 0
         if b in BT.SWAP: ch('model', BT.SWAP[b], 'October trees'); K.assets.add(BT.SWAP[b]); C['October models'] += 1
+        elif b in BG.SWAP: ch('model', BG.SWAP[b], 'October grass'); K.assets.add(BG.SWAP[b]); C['October grass'] += 1
         elif b in BT.WINTER: ch('skin', 'Winter', 'October trees'); C['poplars, winter skin'] += 1
         t = L.tint(b, o) if o[2] >= -150 else None
         if t: ch('rendercolor', t, 'look: colour')
@@ -117,9 +140,11 @@ def keys(K):
         if lod >= 0 and b in L.ONE_LOD:
             ch('lodlevel', '-1', 'one LOD: the pin does nothing'); C['one-LOD pins off'] += 1
             if f > 0: ch('fademindist', '0', 'no fade'); ch('fademaxdist', '0', 'no fade'); C['viburnum, fade off'] += 1
+    if sorted('maple' in b for b in theirs) != [False, True]: sys.exit('patch_look: skink52 said yes for one maple and one beech, found %s: nothing written' % theirs)
+    C['skink52\'s two trees'] = len(theirs)
     for e in m.entities():
         if m.cls(e) == 'info_particle_system' and m.P(e, 'effect_name', '') == SMOKE[0]: C['smoke path'] += bool(K.key(e, 'effect_name', SMOKE[1], 'the effect lies in particles/, not in burning_fx/'))
-    K.assets.add(SMOKE[1]); K.rep['counts'] = C; K.save('look keys: %s' % dict(C))
+    probe_roof(K, C); HAZE and haze(K, C); K.assets.add(SMOKE[1]); K.rep['counts'] = C; K.save('look keys: %s' % dict(C))
 
 
 if __name__ == '__main__':

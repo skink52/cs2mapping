@@ -15,7 +15,7 @@ behind the mock. **Nothing here has been seen in CS2 or on a server.** The shop 
 - **The shop is on the server, and only there** (skink52, 22 Dec). The script holds no list of items, no id and no name. The plugin announces every uniform, also
   one whose model is in this map; the script says which of them it can show.
 - **The shop is the only place where a look is chosen.** The chat command for the uniform is gone. Nothing worn = the map's normal uniform.
-- What is earned by play inside a round (the Mondragon and the Lewis gun after three kills) stays in the map. It costs nothing and is no shop.
+- What is earned by play inside a round (the Mondragon and the Winchester 1907 after three kills) stays in the map. It costs nothing and is no shop.
 - **Without the plugin the map plays as it always did.** It says hello at most three times after a map start and after each round start, and that is all.
 
 ## The parts

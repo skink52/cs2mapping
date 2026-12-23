@@ -47,6 +47,8 @@ def atlas_size(charts, g, spec):
 
 
 def build(name, spec, preview=True, cam=None):
+    if spec.get('atlas'):          # small kit that shares one atlas per side (tw_kit.py)
+        import tw_kit; return tw_kit.build_shared(name, spec, OUT, ROOT, TAG)
     t0 = time.time()
     lods = spec['lods']
     m0 = lods[0]

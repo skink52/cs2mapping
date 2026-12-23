@@ -161,6 +161,7 @@ function thinkPlayer(s, t, dt) {
       return;
     }
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
+    if (p.gunAt && t >= p.gunAt) gunCheck(p, pawn, team);
     if (p.bot) tickBot(p, pawn, team, dt);
     p.healing = false;
     const hp = points.heal[team] || [];
@@ -211,18 +212,33 @@ function thinkPlayer(s, t, dt) {
   }
 }
 
+// ------------------------------------------------------------------ bots: only the server adds them
+let botCvars = false;                          // CONFIG.BOTS.CVARS were sent on this map
+function botCvarsOnce() {
+  if (botCvars) return;
+  for (const p of players.values()) if (p.bot) { botCvars = true; for (const c of CONFIG.BOTS.CVARS) Console.ServerCommand(c); return; }
+}
+// CS2's game modes set a bot number of their own before the script runs (gamemode_casual.cfg: 10, "fill"); the map takes that back. None of them uses
+// bot_quota_mode normal, so with it the number is the server's own choice and stays. (10 with normal is what CS2 has when no file sets anything.)
+function botsAtStart() {
+  if (botRound && now() > 30) return;           // bots in the game long after the map start: a script reload in the tools, not a new map
+  let mode = "", n = 0;
+  try { mode = String(Console.GetConvarString("bot_quota_mode") || "").trim().toLowerCase(); n = Console.GetConvarNumber("bot_quota") || 0; } catch (e) {}
+  if (mode === "normal" && n > 0 && n !== 10) { Console.Log("[tw] bots: the server's bot_quota " + n + " stays"); return; }
+  Console.ServerCommand("bot_quota_mode normal"); Console.ServerCommand("bot_quota 0");
+}
+
 // ------------------------------------------------------------------ events
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
-  // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
-  if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
-  else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
+  lookForBots(); botsAtStart(); botCvars = false;
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
+  lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
@@ -248,7 +264,7 @@ Instance.OnPlayerReset(({ player }) => {
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
   sanitise(p, pawn); p.sane = true;
   p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
-  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
+  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined; p.stowNades = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
@@ -292,8 +308,9 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
     const team = ap.GetTeamNumber();
     const w = CONFIG.UPGRADE[team];
-    const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
-    if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
+    // his rifle, or whatever he picked up instead of it (the enemy's streak rifle too): the new one needs the place
+    const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]) || ap.FindWeaponBySlot(CSGearSlot.RIFLE); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
+    if (w) giveGun(a, ap, w);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
     banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
@@ -402,7 +419,7 @@ if (typeof Instance.OnScriptReload === "function") {
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
                                                               rraid: p.rraid, rmortar: p.rmortar, rair: p.rair,
                                                               raidN: p.raidN, fought: p.fought, foughtFor: now() - p.foughtAt, idle: now() - p.inputAt })),
-                     round: srv.round }),
+                     round: srv.round, bots: botRound }),
     after: (m) => {
       if (m && typeof m === "object") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
@@ -419,7 +436,7 @@ if (typeof Instance.OnScriptReload === "function") {
           // he may hold his weapons, and what he wears from the shop is not known again yet: he keeps the uniform he has for this life
           if (q.dressed) { p.lookKeep = true; p.lookTeam = p.team; } else p.deployAt = now() + CONFIG.LOBBY_RESPAWN;
         }
-        srv.round = m.round || 0;
+        srv.round = m.round || 0; botRound = !!m.bots;      // (what the last look at a round start found)
       } else stats.reloads++;
       points = null; lastTick = now();
       srvInit("script reload");

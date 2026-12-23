@@ -38,7 +38,7 @@ function loadPoints() {
     points.aircraft[team] = findList("tw_plane_" + tg + "_", 16).map(e => {
       const n = e.GetEntityName().slice("tw_plane_".length), park = e.GetAbsOrigin();
       const ent = (nm) => byName(nm);
-      return { ent: e, park, parkAng: e.GetAbsAngles(), pilot: -1, void: v3(park.x, park.y, -3600), ti: 0, si: 0,
+      return { ent: e, team, park, parkAng: e.GetAbsAngles(), pilot: -1, void: v3(park.x, park.y, -3600), ti: 0, si: 0,
                bombEnts: [1, 2].map(k => ent("tw_bomb_" + n + "_" + k)).filter(x => x),
                tracerEnts: [1, 2, 3, 4, 5, 6].map(k => ent("tw_tracer_" + n + "_" + k)).filter(x => x),
                bsight: ent("tw_bombsight_" + n), gsight: ent("tw_gunsight_" + n), spin: 0,
@@ -65,9 +65,11 @@ function loadPoints() {
       for (const e of [...a.bombEnts, ...a.tracerEnts, a.bsight, a.gsight]) park(a, e);
     }
     if (!a.prop) continue;
+    propModels(a);
     if (c && c.hub) { a.hub = c.hub; a.propParkAng = c.propParkAng; placeProp(a); continue; }
-    const w = a.prop.GetAbsOrigin(), y = a.parkAng.yaw * Math.PI / 180, dx = w.x - a.park.x, dy = w.y - a.park.y;
-    a.hub = v3(dx * Math.cos(y) + dy * Math.sin(y), -dx * Math.sin(y) + dy * Math.cos(y), w.z - a.park.z);
+    // from all three angles: the aircraft stand on wheels and tail skid, nose up
+    const d = vadd(a.prop.GetAbsOrigin(), a.park, -1), B = angleBasis(a.parkAng);
+    a.hub = v3(vdot(d, B.f), vdot(d, B.l), vdot(d, B.u));
     a.propParkAng = a.prop.GetAbsAngles();
   }
   parkCarry = null;
@@ -84,7 +86,24 @@ function parkMemo() {
 // the propeller on its parked aircraft
 function placeProp(ac) {
   if (!ac.prop || !ac.hub) return;
-  const y = ac.parkAng.yaw * Math.PI / 180, h = ac.hub;
-  try { ac.prop.Teleport({ position: v3(ac.park.x + h.x * Math.cos(y) - h.y * Math.sin(y), ac.park.y + h.x * Math.sin(y) + h.y * Math.cos(y), ac.park.z + h.z),
-                           angles: ac.propParkAng, velocity: v3(0, 0, 0) }); } catch (e) {}
+  const B = angleBasis(ac.parkAng), h = ac.hub;
+  try { ac.prop.Teleport({ position: vadd(vadd(vadd(ac.park, B.f, h.x), B.l, h.y), B.u, h.z), angles: ac.propParkAng, velocity: v3(0, 0, 0) }); } catch (e) {}
+}
+// the airscrew at rest and at speed. The blurred one is set only when a hidden prop of this map shows it, so the game has loaded it, and only when
+// it belongs to the airscrew this aircraft has; ac.blurModel stays undefined otherwise and the solid one keeps turning, as before 23 Dec 2026
+function propModels(ac) {
+  ac.blur = false; ac.restModel = ac.blurModel = undefined;
+  if (!CONFIG.AIR.PROP_BLUR.ON) return;
+  try {
+    const s = byName("tw_prop_spin_" + (ac.team === CT ? "ct" : "t")), blur = s ? modelKey(s.GetModelName()) : "", has = modelKey(ac.prop.GetModelName());
+    if (!blur.endsWith("_prop_spin.vmdl")) return;
+    const rest = blur.replace("_prop_spin.vmdl", "_prop.vmdl");
+    if (has !== rest && has !== blur) return;
+    ac.restModel = rest; ac.blurModel = blur;
+    if (has === blur) { ac.blur = true; propBlur(ac, false); }        // a script reload caught it in the air
+  } catch (e) {}
+}
+function propBlur(ac, on) {
+  if (!ac.prop || !ac.blurModel || ac.blur === on || !live(ac.prop)) return;
+  try { ac.prop.SetModel(on ? ac.blurModel : ac.restModel); ac.blur = on; } catch (e) {}
 }

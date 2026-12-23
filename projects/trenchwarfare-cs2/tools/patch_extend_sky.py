@@ -94,9 +94,9 @@ def main():
     gone = (y_ < EDGE) & (np.abs(O[:, 0]) < 2700 + .06 * np.maximum(-y_ - 1600, 0) + 260 * fbm(O[:, 0] / 900., y_ / 900., 3.3, 2, seed=78)); dead = {p[0] for p, g in zip(props, gone) if g}; c_ = dmx.geta(m.E[m.world], b'children'); c_[2] = [c for c in c_[2] if c not in dead]
     for p in dead: T_['remove'][str(m.g(p, b'nodeID'))] = dict(i=p, why='tree in the lane')
     m.prune_refs(); new = []
-    import bare_trees as BT; swapped = 0
+    import bare_grass as BG, bare_trees as BT; swapped = 0; oct_ = {**BT.SWAP, **BG.SWAP}      # the skybox has no grass today; what comes later is swapped too
     for e, _, mo in props:                                    # October: no summer-green trees (tools/bare_trees.py)
-        if e not in dead and mo in BT.SWAP: m.setp(e, 'model', BT.SWAP[mo]); mod(e, ['kv:model'], 'October trees'); swapped += 1
+        if e not in dead and mo in oct_: m.setp(e, 'model', oct_[mo]); mod(e, ['kv:model'], 'October trees'); swapped += 1
     for s in (1, -1):
         y = -6176.0
         while y > -12000: X = s * (LY.XS + 234 + drift(y, s)); new.append(('tl_telepole', X, y, -90., 1.)); y -= 256

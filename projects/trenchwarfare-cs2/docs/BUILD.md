@@ -29,6 +29,7 @@ tw34 build's, not yet run for this delivery; times are from tw34 (29 Oct) and mo
 | 2 | Deploy | `python -u tools/deploy_tw.py --apply` (runs the gate again) | gate 3-5 min, copy under a minute | `deployed: ...`; record `out/step9/deploy/mg_trenchwarfare_deploy_<stamp>.json` |
 | 3 | Compile assets | `build_maps.ps1 assets mg_trenchwarfare` (watchdog, from `C:\source1\cs2port`) | monsoon's first: 9 min; trench has fewer new files: a few minutes (estimate) | the log, not the wrapper: see "What to read" |
 | 4 | Force HUD / script / icon | `resourcecompiler -f -i` on the xml, css, js | under a minute | each `compiled`, `0 failed` |
+| 4b | Weapons (23 Dec 2026) | `resourcecompiler -f -i` on `scripts/weapons.vdata`: step 3 has no `scripts` folder in its list. Not tried yet for this file | seconds (estimate) | `1 compiled, 0 failed`; after step 5 `python tools/check_guns.py --game` |
 | 5 | Compile the map | `build_maps.ps1 final mg_trenchwarfare` (watchdog) | tw34: 19 min (29 Oct); the terrain patch added 80k triangles: 20-35 min (estimate) | "What to read"; nav area count; lightmap 2048 |
 | 6 | Record | [BUILD_LOG_1.md](BUILD_LOG_1.md) | | errors before / after, times, nav count |
 | 7 | Launch | skink52 starts the game (an agent never does: focus) | | TESTING checklist (step 10) |

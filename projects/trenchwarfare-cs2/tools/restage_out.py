@@ -129,8 +129,9 @@ def main():
         pr = by.get('tw_prop_' + x['name'][len('tw_plane_'):])
         if not pr: bad('no tw_prop_ for ' + x['name']); continue
         pl = x['model'].replace('\\', '/').split('/')[-2]
-        yaw = math.radians(x['angles'][1]); dx, dy = pr['origin'][0] - x['origin'][0], pr['origin'][1] - x['origin'][1]
-        hubs.setdefault(pl, []).append((dx * math.cos(yaw) + dy * math.sin(yaw), -dx * math.sin(yaw) + dy * math.cos(yaw), pr['origin'][2] - x['origin'][2]))
+        p, y, r = (math.radians(v) for v in x['angles']); cp, sp, cy, sy, cr, sr = math.cos(p), math.sin(p), math.cos(y), math.sin(y), math.cos(r), math.sin(r); d = [pr['origin'][k] - x['origin'][k] for k in range(3)]
+        ax = ((cp * cy, cp * sy, -sp), (sp * sr * cy - cr * sy, sp * sr * sy + cr * cy, cp * sr), (sp * cr * cy + sr * sy, sp * cr * sy - sr * cy, cp * cr))      # forward, left, up: a parked aircraft is pitched (stage 9v_planes)
+        hubs.setdefault(pl, []).append(tuple(sum(u * v for u, v in zip(d, q)) for q in ax))
     hub_out = {}
     for pl, hs in sorted(hubs.items()):
         mean = [sum(h[k] for h in hs) / len(hs) for k in range(3)]

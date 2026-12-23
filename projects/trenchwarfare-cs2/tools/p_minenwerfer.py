@@ -1,5 +1,7 @@
-"""German leichter Minenwerfer 7.58 cm n.A. (1916) in firing position: round baseplate, cradle cheeks, rifled tube with
+"""The mortars of the pits. Since 22 Dec 2026 minenwerfer and mortar_british come from p_mortars.py; below is the first minenwerfer, built only with TW_GUNS_V1=1.
+German leichter Minenwerfer 7.58 cm n.A. (1916) in firing position: round baseplate, cradle cheeks, rifled tube with
 recoil cylinders, elevation arc, hand wheels and carrying handles. Tube points +x, pivot over the origin."""
+import os
 import numpy as np
 import geo
 import shaders as S
@@ -96,6 +98,9 @@ def _rib(a, part):
 
 
 def specs():
+    if not os.environ.get('TW_GUNS_V1'):
+        import p_mortars
+        return p_mortars.specs()
     sh = dict(gun=lambda c: S.painted_steel(c, FIELDGREY, chip=0.14, rivets=True, mud_top=5),
               gunsteel=lambda c: S.painted_steel(c, FIELDGREY * 0.7, chip=0.22, mud_top=4, edge_k=0.6),
               brass=S.brass, wood=lambda c: S.wood(c, mud_top=0, wet=0.2),

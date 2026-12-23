@@ -2,6 +2,9 @@
 
 Status 25 Oct 2026. A separate Claude session (the weapons session) keeps building weapons with the tools below; this doc is for the session building the map/game logic. Weapons marked in progress are being made there. Working in the `testing` addon; everything below is verified in game unless marked.
 
+**23 Dec 2026: this table is the state of Oct and Nov 2026 and stays as history.** The six guns are modelled anew in code; the Mondragon is on `weapon_scar20` now, a Winchester 1907 on
+`weapon_g3sg1`, the Lewis gun is gone: [ASSETS.md "Weapons since 23 Dec 2026"](ASSETS.md#weapons-since-23-dec-2026). The builder and the conventions below still hold.
+
 ## What exists
 
 | Weapon | Side | Replaces vdata entry | Model | Notes |
@@ -10,8 +13,8 @@ Status 25 Oct 2026. A separate Claude session (the weapons session) keeps buildi
 | Gewehr 98 | T | `weapon_awp` (stat-for-stat SSG08 clone, 5 rd, 6 spare) | `models/weapons/ww1/gewehr98/gewehr98.vmdl` | Axis (Goerz/Oigee style) scope. Deployed mesh is a BF1 rip; **12 Nov 2026 rebuilt at the same path from "Free Mauser Gewehr 98" by lawlordp (CC BY 4.0, Objaverse)**, staged in `projects/trenchwarfare-cs2/out/step11/` (not in game yet) |
 | Luger P08 | T | `weapon_glock` (8 rd, burst off) | `models/weapons/ww1/luger_p08/luger_p08.vmdl` | deployed mesh from FSkala's CC BY-ND `luger_p08.glb`; **12 Nov 2026 rebuilt at the same path from "Luger - Game ready asset" by Burdock (CC BY 4.0, Objaverse)**, staged in step 11 (not in game yet) |
 | Colt M1911 | CT | `weapon_hkp2000` (7 rd) | `models/weapons/ww1/colt_m1911/colt_m1911.vmdl` | from `colt_m1911.glb` (display model reassembled) |
-| Lewis Mk I | CT | `weapon_scar20` | `lewis_mk1.glb` | **in progress in the weapons session — do not duplicate** |
-| Mondragón M1908 | T | `weapon_g3sg1` | `mondragon-m1908/` | from "Mondragón M1908" by DilanMendozaHer (Sketchfab, CC BY 4.0; source confirmed 12 Nov 2026, step 12), procedural wood/steel |
+| Lewis Mk I | CT | `weapon_scar20` | `lewis_mk1.glb` | dropped 23 Dec 2026: the hand takes a magazine from below, its pan sits on top |
+| Mondragón M1908 | T | `weapon_g3sg1` (until 23 Dec 2026; now `weapon_scar20`, new model) | `mondragon-m1908/` | from "Mondragón M1908" by DilanMendozaHer (Sketchfab, CC BY 4.0; source confirmed 12 Nov 2026, step 12), procedural wood/steel |
 
 Shared materials: `materials/models/weapons/ww1/scope/{scope,brass,glass}.vmat` (procedural weathered steel/brass, dark glass).
 

@@ -44,8 +44,10 @@ the director once a second) -> every slot 0..63 (team change, AFK, briefing room
 `aiSteer`) / mortar stations / healing / leash, HUD) -> the per-minute perf line.
 
 Bots (85_ai, details and evidence in REVIEW_SCRIPT_1.md "Step 4: bots"). CS2 bots are players: a script cannot path them, so
-- **Population.** `CONFIG.BOTS_ON` is false (off since 1 Dec 2026, skink52): `bot_quota 0` + `bot_kick`. True: `bot_quota_mode fill` + `bot_quota 2 x BOTS.FILL_PER_SIDE` (16): bots fill the server
-  to 16 players and leave as humans join (none at 16+ humans). The rest of this section applies only when it is true.
+- **Population.** No bots by default, and the script never fills up or kicks (skink52, 23 Dec 2026). `botsAtStart` (90_main) takes back the number CS2's game
+  modes set (`fill`, `competitive`); a number set with `bot_quota_mode normal` is the server's own and stays (not 10: that is CS2 with no file at all).
+  Bots come from the server's `bot_add` / `bot_quota` only, there is no chat command. `lookForBots` looks once per round start: with bots there, they get
+  everything below for that round; bots added later in a round fight on foot until the next. `BOTS.CVARS` is sent once the first bot is there.
 - **Infantry bots are placed** at each deploy (`aiPost`): a fire-trench post (`FIRE_SHARE` 0.8) or a support-trench post, never one
   within `LEASH_AVOID` of a still-closed blocker; once an area is blown open, `AREA_SHARE` 0.35 of deploys go to it (the post nearest
   its blocker on their side, i.e. the sap head / the woods ladder post, or a point inside it from `BOTS.AREAS`), at most `AREA_MAX` 4
@@ -101,7 +103,7 @@ Things worth knowing:
 | Section | What to tune |
 |---|---|
 | `LOBBY_*`, `MORTAR_CHANCE`, `ROTATE_CHANCE`, `AIR_CHANCE` | briefing time; how players are drawn into the crews and the air |
-| `INF_*`, `STREAK_UPGRADE`, `UPGRADE`, `*_NAME` | infantry kit per team (classes come from the addon's weapons.vdata), the streak weapon |
+| `INF_*`, `STREAK_UPGRADE`, `UPGRADE`, `*_NAME` | infantry kit per team, the streak weapon (T `weapon_scar20`, CT `weapon_g3sg1`). Model, magazine and zoom are the class's in the addon's `scripts/weapons.vdata`: script, vdata and models go into one build (`tools/check_guns.py`) |
 | `HEAL_*`, `STATION_RADIUS` | dressing stations; how close a crewman must be to the table / ammo box |
 | `TARGET_EXT`, `TARGET_STEPS`, `SIGHT_*` | the sight map square and its marker steps (must match `render_top.py` and `tw_hud.py`: CONTRACT "Files") |
 | `SHELL_*`, `TRENCH_COVER`, `SPREAD_*`, `FLIGHT_*`, `RELOAD_COOLDOWN`, `FRIENDLY_SPLASH`, `ASSIST_MIN` | mortar shells and the loader's assist share |
@@ -109,7 +111,7 @@ Things worth knowing:
 | `UNIFORMS*` | the normal soldier models per team, by slot (each needs its `tw_uniform_N` precache prop; one that has none is skipped); `UNIFORMS_OLD`: worn while none of `UNIFORMS` is in the map |
 | `SERVER`, `SHOP` | the server plugin: protocol times, the event names, `RAID_TICKS`, `RAID_LOOK`, `GUN_USED`, `AWAKE`, `WIN_SECS`; the shop's switches and times. No item, price or amount is here |
 | `UNLOCKS` | which blockers open, after how many kills or seconds |
-| `BOTS_ON`, `BOTS` | bots off (default) or on, and the quota (`FILL_PER_SIDE`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
+| `BOTS` | the settings sent once bots are there (`CVARS`); deploy targets (`FIRE_SHARE`, `AREA_SHARE`, `AREA_MAX`, `AREAS`); the leash (`LEASH*`, `CHECK`, `NML_*`, `LOBBY_Z`, `FAR`, `OUT_TIME`, `COMBAT_GRACE`) |
 | `AI` | script roles: `MIN_HUMANS`, `PILOTS`, `CREWS`, `MAX_SHARE`, `DIRECTOR_EVERY`; pilot (`CRUISE_ALT`, `MIN_ALT`, `STRAFE_RANGE`, `GUN_MAX`, `AIM_CONE`, `REACT`, `AIM_ERR`, `ATTACK_*`, `BOMB_ERR`); crew (`CREW_THINK`, `CREW_LOAD`, `CREW_SIGMA`, `CLUSTER_R`) |
 | `AFK`, `PERF_EVERY` | AFK times for pilots and crews; the console perf line's period |
 | `CVARS`, `POOL`, `RADAR`, `HUD` | server settings; effect pool size (must match the map); radar region (must match the overview); HUD entity |
@@ -125,8 +127,8 @@ node ../../create/build_script.mjs src/build.json          # build (and --check:
 node test/mock.mjs 32 120                                  # quick run (about 2 s)
 node test/mock.mjs 32 300                                  # coverage table: any feature at 0 fails (16+ players, 300+ s)
 node test/mock.mjs 16 300 fill=1 humans=4                 # bot coverage: 4 humans, bots through the quota; the bot and AI rows fail on 0
-node test/mock.mjs 32 150 scenario=all                     # the 25 scenarios, each in its own process: pass / total
-node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | front | barrage | spot | gas | weather | hudstuck | shop | server | events | farm | looks
+node test/mock.mjs 32 150 scenario=all                     # the 29 scenarios, each in its own process: pass / total
+node test/mock.mjs 32 150 scenario=churn                   # one: round | churn | crew | air | reload | edge | bots | lopsided | full | yield | threshold | botround | handover | nobots | addbots | front | barrage | spot | gas | weather | hudstuck | shop | server | events | farm | looks | nades | library | rifles
 node test/mock.mjs 32 300 plugin=1                         # with the stand-in server plugin; every human owns and wears shop uniforms
 node test/mock.mjs 32 300 uniforms=new                     # a map build that holds the new models (none = no uniform prop at all)
 node test/mock.mjs 64 300 humans=32 perf=1,8               # 64 players (32 bots): fails over 1 ms/tick average or 8 ms max
@@ -150,12 +152,14 @@ script-flown: a human takes one mid-flight in the same tick; a human takes a sho
 infantry; all 5 T pits script-run: a human takes a seat in the same tick, the bot is unfrozen and redeployed), `threshold` (T goes
 from 2 to 4 humans: its script roles are released, the pilot's aircraft home, the crews freed, CT keeps its own; back to 2: they
 return), `botround` (two restarts, both event orders, with script pilots up and crews seated: roles resume, crews fire again).
-Invariants every 16 ticks in every run: crew seats and aircraft point only at connected players of that side who hold them; no player
+`rifles` (a man and a bot of each side earn the side's streak rifle with the third kill; SHIFT+E and `!swap`, rounds kept per class, kept through a mortar crew and back; the enemy's rifle in his
+hands; a change of side alive; a give the game refuses or throws: his bolt rifle comes back, `50_roles.js` giveGun / gunCheck).
+Invariants every 16 ticks in every run: a rifleman in the field holds one long gun, of his own side; crew seats and aircraft point only at connected players of that side who hold them; no player
 record for a disconnected slot; no live pawn out of an aircraft left shrunk or on a camera, none frozen outside the sight (a deployed
 script crewman at his table excepted); no non-finite position; script roles on bots only, an AI crewman in seat a of his crew with
 seat b empty, an AI pilot with the air role, no bot flying without the AI pilot role, no aircraft flown by two. The mock also fails on: a call outside the current API, an input at a missing entity or one its class lacks, an
 unknown HUD id / class, a HUD call for a bot, `SetModel` on a shrunk pawn or after the kit was issued, a team kill credited.
-Switches: `flares=0` (no star shell rigs: the script must send none up), `seed=`, `humans=`, `fill=1` (bots through the script's `bot_quota`: CS2's fill mode played by the mock, humans and bots in
+Switches: `flares=0` (no star shell rigs: the script must send none up), `seed=`, `humans=`, `fill=1` (bots through an admin's `bot_quota`: CS2's fill mode played by the mock, humans and bots in
 interleaved slots), `split=<T>,<CT>` (humans per side with fill), `script=<file>` (another build, no stale check), `mode=balance json=1`,
 `engage=`, `ttk=`, `planep=` (the rate model), `MOCK_LOG=1`. The rate model shoots in a random order each step (in slot order the
 low slots won more duels).
@@ -166,6 +170,9 @@ pawn keeps its model scale and camera across a respawn (the worst case). Humans 
 ammo box -> tube -> table loop and aim at enemies through the sight; pilots fly an attack profile and put the crosshair on a man;
 infantry swap rifles and walk to dressing stations); bots get no driver (their legs are CS2's; the script's AI roles run themselves);
 the infantry fight is a rate model.
+
+Who is there: `nobots` (the shipped default: none, no roles, no path setting), `addbots` (an admin adds bots in a round: roles from the next round start, none in a round that began without bots; chat lines do
+nothing, people join and the bots stay, a script reload keeps both, the server's own number stays at the map start).
 
 Server plugin scenarios (`test/mock_plugin.mjs` answers as WarfareMode would): `shop` (bought in the briefing room, in the field, taken off; 26 announced
 uniforms and seven that are not allowed; an answer before its uniform is announced, one announced again, changed and withdrawn; a role, a side and a slot that changes hands; each refused code;
@@ -186,7 +193,7 @@ From the project folder unless marked; anything over ~2 min under `python C:\sou
    0 deprecated, 0 allowed)"; `sh create/test/tscheck.sh projects/trenchwarfare-cs2/src/mg_trenchwarfare.js` -> "tscheck: OK" (Git Bash).
 4. `node test/mock.mjs 32 300` -> coverage with no 0 row, "RESULT: ok"; `node test/mock.mjs 16 300 fill=1 humans=4` -> bot and AI rows
    with no 0, "RESULT: ok".
-5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 25 / 25 pass" (`hudstuck`: a lost hide of the orders sheet, a deploy that throws, a countdown that never ends and a lost toast hide all clear, docs/HUD.md "Failsafe"; `handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
+5. `node test/mock.mjs 32 150 scenario=all` (and again with `seed=23`; the gate runs both) -> "scenarios: 29 / 29 pass" (`hudstuck`: a lost hide of the orders sheet, a deploy that throws, a countdown that never ends and a lost toast hide all clear, docs/HUD.md "Failsafe"; `handover`: a slot changing hands with no disconnect event, REVIEW_SCRIPT_2; `front`: a raider scores after the first check, the defenders
    are warned and send a star shell up, stopping him scores, the clock and the limit each end a round with the leader's reason and a team
    score for him, the next round starts from 0; `barrage`: none in the first minute, the guns of the side behind open on the enemy fire
    trench and hurt only the enemy, the push doubles raid points and lets its bots cross, then the leash is back, one barrage in 150 s; `spot`: an enemy under an aircraft is spotted, a mortar kill on him credits the pilot, a dead man is no longer spotted,
@@ -217,7 +224,7 @@ Not yet tested in CS2 (every item is an assumption):
   giant first-person weapons were a pawn set to a model the game could not load (the user, 12 Nov): `check_contract.py` now fails on any
   SetModel target not compiled in the addon.
 - Bots (step 4): whether CS2's bot brain fights from where it is placed and stays in the trench; how bots behave with a frozen move type
-  at the mortar table and as a shrunk, frozen pawn moved with an aircraft; whether `bot_quota_mode fill` keeps the sides even; the nav
+  at the mortar table and as a shrunk, frozen pawn moved with an aircraft; the nav
   area count after the next compile (estimate in REVIEW_SCRIPT_1 "Step 4"), the woods ladders' nav links, and whether the frame
   hitch of tw35 is gone (the `[tw] perf:` line now prints the longest gap between thinks). How good the AI pilots and crews feel.
 - `SwitchToWeapon` to the knife while plotting (MOUSE1 then swings the knife, harmless) and back.
