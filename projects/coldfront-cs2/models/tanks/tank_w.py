@@ -7,6 +7,7 @@ LOD_BLOCKS (build.py): every LOD has its own shapes, charts and texels, so a fun
 group "damage"); both list the same pieces, `with only(k, state)` hides those the other state has. The wreck has functions of its own (hull_w, turret_w).
 """
 import numpy as np
+from scipy import ndimage
 import tankkit as K
 import tankmat as M
 from tankkit import rect, ring, rounded, R, S, finer
@@ -671,16 +672,15 @@ def turret(k, st=''):
     with k.tag('hatches'), k.use(scuff=0.6):
         c = (-14, -18, ROOF - 0.6); r = 15.5                   # commander's cupola, right
         if far:
-            with finer(k, 0): k.turn([(0.0, r + 0.8), (3.0, r * 0.88), (4.6, r * 0.7), (4.6, 0)], 'paint', 8, axis='z', c=c, upto=3); k.turn([(ROOF - 0.5, 17.4), (ROOF + 2.0, 14.6)], 'paint', 8, axis='z', c=(*HATCH, 0), upto=3); k.turn([(ROOF + 0.6, 15.4), (ROOF + 0.6, 0)], 'pit', 8, axis='z', c=(*HATCH, 0), upto=3)
-            k.hatch((*HATCH, ROOF + 1.8), 15.2, 1.8, open_=157, yaw=0)
+            with finer(k, 0): k.turn([(0.0, r + 0.8), (3.0, r * 0.88), (4.6, r * 0.7), (4.6, 0)], 'paint', 8, axis='z', c=c, upto=3); k.turn([(ROOF - 0.5, 17.4), (ROOF + 2.0, 14.6)], 'paint', 8, axis='z', c=(*HATCH, 0), upto=3); k.turn([(ROOF + 0.6, 15.4), (ROOF + 0.6, 0)], 'plate', 8, axis='z', c=(*HATCH, 0), upto=3)
+            k.hatch((*HATCH, ROOF + 1.8), 15.2, 1.8, open_=179, yaw=7)
         else:
             k.turn([(0.0, r + 1.0), (1.0, r + 0.6), (3.0, r * 0.88), (3.4, r * 0.82), (3.4, r * 0.66)], 'paint', 22, axis='z', c=c, upto=2)
             for i in range(8): q = np.radians(45 * i + 22.5); peri(k, (c[0] + r * 0.90 * np.cos(q), c[1] + r * 0.90 * np.sin(q), c[2] + 1.0), 45 * i + 22.5, 6.0, 2.9, 2.6)
             k.hatch((c[0], c[1], c[2] + 3.2), 11.4, 1.6, yaw=0)
-            # loader's hatch, open: ring, throat into the dark, lid laid back on its stop
-            k.turn([(ROOF - 0.5, 17.6), (ROOF + 1.6, 17.3), (ROOF + 2.2, 16.6), (ROOF + 2.2, 14.6)], 'paint', 26, axis='z', c=(*HATCH, 0), upto=2)
-            k.turn([(ROOF + 2.2, 14.6), (ROOF - 12, 14.6)], 'inner', 24, axis='z', c=(*HATCH, 0), upto=2); k.turn([(ROOF - 12, 14.6), (ROOF - 12, 0)], 'void', 12, axis='z', c=(*HATCH, 0), upto=2)
-            k.hatch((*HATCH, ROOF + 1.8), 14.6, 1.6, open_=157, yaw=0); peri(k, (12.5, 24, ROOF - 0.9), 20, 6.0, 3.4, 3.2)
+            # loader's hatch, open: ring, padded rim, his station below it, lid laid flat on the roof with its cushion up
+            k.turn([(ROOF - 0.5, 17.6), (ROOF + 1.6, 17.3), (ROOF + 2.2, 16.6), (ROOF + 2.2, 14.6)], 'paint', 34 if k.lod == 0 else 22, axis='z', c=(*HATCH, 0), upto=2)
+            station(k); lid_open(k); peri(k, (12.5, 24, ROOF - 0.9), 20, 6.0, 3.4, 3.2)
         px, py, pz = np.array(MG) - K.RING                     # pintle of the roof gun
         if far: bx(k, px - 1.8, py - 1.8, ROOF, px + 1.8, py + 1.8, pz + 0.5, 'dark', 0, 'z', upto=3)
         else:
@@ -699,9 +699,86 @@ def turret(k, st=''):
             for x, r in ((22, 3.45), (-46, 3.55)):
                 p, n = on_cast(x, r); t = np.cross([0, 0, 1.0], n)
                 with side(k, s, 'lift%d' % x): eye(k, p + n * 0.35, t, 2.9, n, n=11, m=5); pad(k, p, n)
-        for x in (-46, -34): grip(k, (x, -2, ROOF), (0, 1, 0), 7, 1.8)
+        for x in (-46, -34): grip(k, (x, -5.6, ROOF), (0, 1, 0), 6, 1.8)
         k.turn([(ROOF - 0.4, 4.6), (ROOF + 0.8, 4.4), (ROOF + 2.4, 3.6), (ROOF + 3.0, 2.2), (ROOF + 3.0, 0)], 'paint', 11, axis='z', c=(-42, -14, 0), upto=1)          # ventilator
         k.seam((-28, 0.5, ROOF), (-54, 0.5, ROOF), (0, 0, 1), 0.45)
+    with k.tag('crew'), k.warp(K.dent((-89, 24, 27), 20, 9, (0.55, -0.15, -0.8)) if d else lambda V: V): crewkit(k, not d)
+    with k.tag('crew'): helmets(k, K.dent((-89, 24, 27), 20, 9, (0.55, -0.15, -0.8)) if d else lambda V: V)
+
+
+def station(k):
+    """what one sees through the open hatch: a padded rim, off-white walls down to the lit floor of the basket, the loader's seat, four rounds in the ready rack,
+    belt boxes for the roof gun, the guard beside the breech"""
+    z0 = 2.0; f = ROOF - 3.4; r = 19.6
+    with k.at((*HATCH, 0)):
+        if k.lod == 2: k.turn([(ROOF + 2.2, 14.6), (ROOF - 9, 14.6)], 'cabin', 14, axis='z', upto=2); k.turn([(ROOF - 9, 14.6), (ROOF - 9, 0)], 'plate', 10, axis='z', upto=2); return
+        k.turn([(ROOF + 2.2, 14.6), (ROOF + 3.0, 14.3), (ROOF + 3.0, 13.2), (ROOF + 2.1, 12.5), (ROOF + 0.4, 12.6)], 'pad', 32 if k.lod == 0 else 22, axis='z', upto=1)
+        with k.use(aof=0.75, dust=0.4, wear=0.5):
+            k.turn([(ROOF + 0.4, 13.2), (f, 13.2)], 'cabin', 16, axis='z', upto=1); k.turn([(f, r), (z0, r)], 'cabin', 14, axis='z', upto=1)
+            k.turn([(z0, r), (z0, 0)], 'plate', 14, axis='z', upto=1)
+            bx(k, -13, -19.0, z0, 17, -11.0, 23.5, 'cabin', 0.4, 'x', upto=1); bx(k, -13.6, -11.4, 14, 17.4, -10.4, 17.5, 'dark', 0, 'x', caps=(1, 1), upto=0)          # guard of the recoiling gun, a rail along it
+            k.turn([(15.0, 0), (15.0, 5.2), (17.0, 5.4), (17.6, 4.6), (17.6, 0)], 'pad', 12, axis='z', c=(-8.5, 10.5, 0), upto=1); k.rod((-8.5, 10.5, 2.0), (-8.5, 10.5, 15.2), 0.9, 'dark', n=6, caps=False, upto=0)
+            for i, a in enumerate((58, 78, 98, 118)):          # ready rack
+                q = np.radians(a)
+                with k.at((15.2 * np.cos(q), 15.2 * np.sin(q), 0)), k.inst('shell'): k.turn([(2.4, 2.3), (23.0, 2.3), (24.6, 1.75)], 'brass', 8, axis='z', upto=0); k.turn([(24.6, 1.75), (33.0, 1.4), (37.0, 0.3)], 'round', 8, axis='z', upto=0)
+            k.ext([(17.6 * np.cos(q), 17.6 * np.sin(q)) for q in np.radians((44, 62, 88, 114, 132))] + [(13.4 * np.cos(q), 13.4 * np.sin(q)) for q in np.radians((132, 114, 88, 62, 44))], 14.0, 15.6, 'dark', 'z', 0, 0, upto=1)          # its clamp
+            for y in (-5.5, 1.2): bx(k, 11.8, y, 12.6, 17.4, y + 5.8, 19.6, 'helmet', 0.25, 'z', upto=1)
+            bx(k, 11.4, -6.2, 11.6, 18.0, 8.0, 12.6, 'dark', 0, 'y', upto=0)
+            # what the driver's camera meets on the front wall: the loader's box of the intercom, two knobs, a red lamp, its cable looped up to the roof
+            bx(k, 9.9, -4.6, ROOF - 10.4, 13.9, 3.4, ROOF - 2.9, 'dark', 0.4, 'y', upto=1)
+            for y, z, q, m_ in ((-2.7, -5.2, 0.95, 'bar'), (0.0, -5.2, 0.95, 'bar'), (2.3, -4.7, 0.5, 'red')):
+                with k.at((9.9, y, ROOF + z), R('z', 180)): k.turn([(-0.1, q), (0.7, q * 0.88), (0.7, 0)], m_, 8, upto=0)
+            k.pipe([(11.9, 3.2, ROOF - 8.2), (11.6, 5.4, ROOF - 9.4), (10.6, 8.0, ROOF - 9.0), (9.4, 9.5, ROOF - 5.6), (9.2, 9.9, ROOF - 2.6)], 0.42, 'dark', 5, steps=3, caps=False, upto=0)
+
+
+def lid_open(k):
+    """the loader's lid laid back flat on the roof: its dished outside below, seal, head cushion, two dogs and a grip on top, hinge arms, two rubber stops under it"""
+    y = np.radians(7); c = np.array([HATCH[0] - 30.0 * np.cos(y), HATCH[1] - 30.0 * np.sin(y), ROOF + 3.3]); n = 30 if k.lod == 0 else 20 if k.lod == 1 else 16
+    with k.at(c, R('z', 7) @ R('y', 0.8)):
+        k.turn([(-1.9, 0), (-1.7, 9.5), (-1.1, 13.9), (-0.3, 14.6), (0.0, 14.2), (0.0, 0)] if k.lod == 2 else [(-1.9, 0), (-1.7, 9.5), (-1.1, 13.9), (-0.3, 14.6), (0.0, 14.2), (0.0, 10.4)], 'paint', n, axis='z', upto=2)
+        if k.lod == 2: return
+        k.turn([(-0.1, 13.4), (0.5, 13.2), (0.5, 12.5), (-0.1, 12.3)], 'rubber', n, axis='z', upto=1); k.turn([(-0.2, 10.8), (0.8, 10.5), (1.25, 9.5), (1.35, 0)], 'cushion', n - 4, axis='z', upto=1)
+        for a in (125, 235): q = np.radians(a); bx(k, 11.7 * np.cos(q) - 1.4, 11.7 * np.sin(q) - 0.7, -0.1, 11.7 * np.cos(q) + 1.4, 11.7 * np.sin(q) + 0.7, 1.2, 'dark', 0.2, 'x', upto=0)
+        grip(k, (-11.6, 0, -0.1), (0, 1, 0), 5.0, 1.6)
+        for e in (-5.2, 5.2): bx(k, 12.6, e - 1.0, -0.5, 16.6, e + 1.0, 0.7, 'paint', 0.2, 'x', upto=1); k.rod((15.9, e - 1.7, -0.6), (15.9, e + 1.7, -0.6), 0.8, 'dark', n=8, upto=0)
+    for s in S: k.turn([(ROOF - 0.3, 1.5), (ROOF + 1.6, 1.3), (ROOF + 1.6, 0)], 'rubber', 7, axis='z', c=(-43, HATCH[1] - 3.6 + s * 7, 0), upto=0)
+
+
+def crewkit(k, clean=True):
+    """what the crew hangs on the turret: sheet with the number on the basket's rails, helmets, a rucksack, the wire to the aerials, a blue march pennant (every
+    vehicle of a column carries one on its left side)"""
+    if k.lod > 2: return
+    with k.at((-90.4, -15.2, 21.2), R('x', 1.2)):
+        with k.printed([(-0.1, y, z) for y in (-10.6, 10.6) for z in (-4.9, 4.9)], 0.5), k.use(wear=1.5): bx(k, 0, -11.8, -6.0, 0.5, 11.8, 6.0, 'paint', 0.15 if k.lod < 2 else 0, 'x', upto=2)
+        for y in (-8.0, 8.0): k.pipe([(-0.25, y, 4.6), (-0.1, y, 6.9), (1.7, y, 7.0), (1.9, y, 4.6)], 0.2, 'dark', 4, steps=1, caps=False, upto=0)
+    if k.lod == 2:          # the net as a plain six-sided roll
+        with k.use(dust=0.7): k.rod((-66.6, -25, 33.6), (-66.0, 23, 34.2), 4.5, 'net', n=6, upto=2)
+        with only(k, clean), k.at((-50, 33.0, 38.4), R('z', 142)): sheet(k, grid((0.8, 0, 33), (11.8, 0.6, 30.4), (1.0, 0, 23.8), (11.6, 0.6, 21.6), 2, 2), 0.16, 'pennant', (0, 1, 0), upto=2, rim=False)          # four triangles, or a blue dot goes out at the switch
+        return
+    with k.use(dust=0.7): roll(k, (-66.6, -25, 33.6), (-66.0, 23, 34.2), 4.7, 14, 4, m=10 if k.lod == 0 else 7, mat='net', upto=1)          # camouflage net, tied down behind the turret
+    k.pipe([(-89.6, 8.3, 21.6), (-90.0, 10.9, 25.6), (-89.6, 12.4, 28.1), (-88.6, 13.4, 28.0), (-89.8, 15.0, 26.4), (-90.4, 18.0, 22.0)], 0, 'strap', steps=1, sec=rect(-0.4, -0.12, 0.4, 0.12), up=(1, 0, 0), upto=0)
+    k.pipe([(-82.4, 30.8, 20.4), (-84.6, 31.6, 19.4), (-86.9, 31.0, 19.2), (-87.3, 30.2, 15.4)], 0, 'strap', steps=1, sec=rect(-0.4, -0.12, 0.4, 0.12), up=(0, 1, 0), upto=0)
+    with k.at((-90.0, 25.6, 9.6), R('x', -2)):          # rucksack
+        k.ext(rounded([(-5.8, 0.4), (-0.3, 0), (-0.3, 12.6), (-3.8, 13.0), (-5.4, 10.4)], 1.0, 1), -5.0, 5.0, 'canvas', 'y', 0.8, 0, upto=1); k.ext([(-6.5, 5.6), (-6.0, 11.0), (-3.8, 13.7), (-0.4, 13.5), (-0.4, 12.9), (-3.8, 12.9), (-5.3, 10.2), (-5.7, 5.6)], -5.3, 5.3, 'canvas', 'y', 0.2, 0, upto=0)
+        for y in (-2.6, 2.6): k.pipe([(-6.55, y, 8.6), (-6.4, y, 5.4), (-6.0, y, 1.2)], 0, 'strap', steps=1, sec=rect(-0.45, -0.12, 0.45, 0.12), up=(1, 0, 0), upto=0)
+        for y in (-2.6, 2.6): k.pipe([(-3.0, y, 13.3), (0.7, y, 18.5), (1.5, y, 17.6)], 0, 'strap', steps=1, sec=rect(-0.45, -0.12, 0.45, 0.12), up=(1, 0, 0), upto=0)          # over the top rail
+    Q = CAST[4]; q = [p for p in Q if p[0] < -49.0 and abs(p[1]) < 34]; q = sorted(q, key=lambda p: p[1]); c = np.array([-20.0, 0, 0])
+    q = [np.array(p) + (np.array(p) - c) * [1, 1, 0] / np.linalg.norm((np.array(p) - c)[:2]) * 0.25 + [0, 0, 0.55] for p in q[::2]]; k.pipe([(-50.5, -31.5, 39.6)] + q + [(-50.5, 31.5, 39.6)], 0.36, 'dark', 4, steps=1, caps=False, upto=0)
+    if k.lod == 0:
+        for i in (1, len(q) // 2, len(q) - 2): bx(k, q[i][0] - 0.8, q[i][1] - 0.6, q[i][2] - 0.7, q[i][0] + 0.8, q[i][1] + 0.6, q[i][2] + 0.6, 'paint', 0, 'x', upto=0)
+    with only(k, clean), k.at((-50, 33.0, 38.4), R('z', 142)):
+        def f(u, v, P): P[..., 1] += 1.7 * np.sin(5.5 * u + 0.8 * v) * (0.25 + u); P[..., 2] -= 2.6 * u ** 1.6 * (1 - 0.35 * v); P[..., 0] += 0.4 * np.sin(3 * v) * u; return P
+        sheet(k, grid((0.8, 0, 33), (12.0, 0, 32.4), (1.0, 0, 23.8), (11.8, 0, 23.3), 4, 7, f), 0.16, 'pennant', (0, 1, 0), upto=1)
+
+
+def helmets(k, bend):
+    """steel helmets: one tipped over on the crate, one hung on the basket's rail by its chin strap. bend moves them with the dented basket; they keep their shape"""
+    if k.lod > 1: return
+    for i, (p, d) in enumerate((((-77.0, 30.4, 21.3), (-0.30, 0.16, 1)), ((-89.9, 13.2, 21.2), (-1, 0.22, 0.34)))):
+        p = bend(np.array([p], float))[0]
+        F = K.geo.look_frame(np.array(d, float) / np.linalg.norm(d)); oval = lambda V, F=F, p=p: (lambda q: q * [1, 1.06, 0.92] @ F.T + p)((V - p) @ F)
+        with k.at(p, F), k.inst('helmet'), k.warp(oval):
+            k.turn([(-1.0, 5.1), (-1.0, 5.75), (-0.6, 5.85), (0.1, 5.25), (2.4, 4.95), (4.2, 3.5), (5.1, 0)], 'helmet', 13, upto=1); k.turn([(-0.9, 0), (-0.9, 5.2)], 'pad', 9, upto=0); k.turn([(0.75, 5.05), (0.8, 5.36), (1.75, 5.24), (1.8, 4.9)], 'strap', 13, upto=0)          # brim, lining, cover band
 
 
 def pad(k, p, n, r=2.7):
@@ -1070,7 +1147,7 @@ def burnt_belt(bm):
 
 LOD_BLOCKS = True                                              # build.py: every LOD has charts of its own, baked among the parts that LOD really has
 BLOCK, BLOCK_W = (768, 352, 176), (640, 288)                    # squares for LOD1.. in the 2048 sheets
-BUDGET = dict(turret=(9030, 3150, 1240, 320), track=(5450, 2450, 1150, 310), hull=(10400, 3400, 1180, 400), barrel=(2000, 850, 390, 120), roof_mg=(2000, 400, 100, 40))          # shares inside MODEL_SPEC's totals
+BUDGET = dict(turret=(10900, 3800, 1240, 320), track=(5100, 2450, 1150, 310), hull=(9500, 3400, 1180, 400), barrel=(2000, 850, 390, 120), roof_mg=(2000, 400, 100, 40))          # shares inside MODEL_SPEC's totals
 _GRAIN = {}
 
 
@@ -1087,6 +1164,7 @@ DMG_EDGE = True                                                # wear and grime 
 DMG_OCC = True                                                 # pieces only the damaged state has are shaded by the damaged tank (build.bake_own)
 MATCH = True                                                   # LOD1..3 get the brightness of the level before them
 MATCH_WRECK = True                                             # the wreck's coarse levels too
+TRIM, TRIM_KEEP = ('hull', 'turret', 'gear'), ('armour', 'shell', 'ring', 'applique', 'sights')          # build.trim: LOD0 and 1 without the triangles nobody can ever see
 PRUNE = True                                                   # and pieces a LOD leaves out get no texels
 DROPS = {'hull': (0, 7.0, 9.0, 34.0, 1.6), 'turret': (0, 7.0, 9.0, 37.0, 2.4), 'barrel': (0, 5.0, 8.0, 30.0, 2.0), 'roof_mg': (0, 5.0, 8.0, 30.0, 2.0), 'wreck': (0, 6.0, 9.0, 34.0, 1.8)}          # coarser from LOD1 on than the kit's DROP
 PARTS = dict(hull=hull, turret=turret, barrel=barrel, roof_mg=roof_mg)
@@ -1097,6 +1175,36 @@ ALONE = dict(gear=['wheels'])                                  # wheels turn and
 
 # ---------------------------------------------------------------- materials only this tank uses
 def brass(s): return M.raw(M.c_(0.62, 0.47, 0.22) * (1 + 0.15 * s.mid + 0.1 * s.hi)[:, None], 0.34 + 0.1 * s.mid, 0.9, None, 0)
+def leather(s, base): e = smoothstep(0.55, 0.15, s.ed + 0.3 * s.hi); c = np.asarray(base) * (1 + 0.22 * s.mid + 0.12 * s.hi)[:, None]; return M.raw(M.mix(c, c * 1.7 + 0.05, 0.35 * e), 0.56 + 0.1 * s.mid, 0, 0.05 * s.hi + 0.02 * s.fine, 0, keep=1)
+def pad_(s): return leather(s, M.c_(0.150, 0.122, 0.095))          # brown leathercloth, rubbed at the seams
+def cushion(s): return leather(s, M.c_(0.315, 0.300, 0.235))          # field grey
+
+
+def cabin(s):
+    """inside of the turret: cream paint, scuffed and greasy where men lean. Bright at the rim and quickly darker below it, or the front wall looks like a second closed lid"""
+    dp = np.maximum(62 + ROOF + 0.4 - s.z, 0); g = (0.30 + 0.78 * np.exp(-dp / 7.0))[:, None]; c = M.c_(0.52, 0.51, 0.425) * g * (1 + 0.05 * s.lo + 0.05 * s.mid + 0.03 * s.hi)[:, None]; d = smoothstep(0.10, 0.45, s.f(0.16, 3, 700) + 0.35 * s.hi) * 0.45 + 0.35 * smoothstep(14.0, 2.0, s.z - 62 + 4 * s.mid); k = smoothstep(0.46, 0.52, s.f(0.9, 3, 701) + 0.15 * s.fine) * 0.55
+    return M.raw(M.mix(M.mix(c, M.c_(0.30, 0.275, 0.225), np.clip(d, 0, 0.7)), M.c_(0.16, 0.15, 0.135), k), 0.55 + 0.15 * d, 0, -0.02 * k, 0, keep=1)
+
+
+def net(s):
+    """camouflage net rolled up: knotted cord full of cloth strips in green, brown and straw"""
+    a, b, c = s.f(0.55, 3, 710), s.f(0.75, 3, 711), s.f(2.0, 2, 712); q = M.mix(M.mix(np.tile(M.c_(0.150, 0.180, 0.095), (s.n, 1)), M.c_(0.255, 0.190, 0.120), smoothstep(0.02, 0.14, a)), M.c_(0.400, 0.365, 0.225), smoothstep(0.14, 0.24, b))
+    h = 0.5 + 0.5 * np.clip(2.2 * c + 0.8 * a, -1, 1); return M.raw(q * (0.45 + 0.75 * h)[:, None], 0.96, 0, 0.55 * h, 0)
+
+
+def treadplate(s):
+    """floor of the basket: grey paint walked through to the steel on the ridges of the tread plate"""
+    a, b = (s.x + s.y) * 0.62, (s.x - s.y) * 0.62; q = np.where((np.floor(a) + np.floor(b)) % 2 > 0, np.abs(a % 1 - 0.5) * 2 + 3.0 * np.maximum(np.abs(b % 1 - 0.5) - 0.32, 0), np.abs(b % 1 - 0.5) * 2 + 3.0 * np.maximum(np.abs(a % 1 - 0.5) - 0.32, 0)); r = smoothstep(0.42, 0.24, q)
+    c = M.c_(0.30, 0.285, 0.24) * (1 + 0.10 * s.mid + 0.08 * s.hi)[:, None]; w = r * smoothstep(-0.25, 0.25, s.mid + 0.4 * s.hi); return M.raw(M.mix(c, M.STEEL * 1.05, 0.7 * w), 0.62 - 0.2 * w, 0.5 * w, 0.10 * r, 0, keep=1)
+
+
+def pennant(s):
+    """blue march flag: thin cotton, washed out, a hem"""
+    f = np.clip(s.S / np.maximum(s.wh(), 1e-6), 0, 1); h = smoothstep(0.055, 0.035, np.minimum(f.min(1), 1 - f.max(1))); return M.raw(M.c_(0.225, 0.350, 0.545) * (1 + 0.12 * s.mid + 0.06 * s.hi - 0.22 * h)[:, None], 0.92, 0, 0.03 * np.sin(s.S[:, 0] * 9), 0, keep=1)
+
+
+def helmet(s): o = paint(s, OLIVE * M.c_(0.86, 0.92, 0.95)); o['paint'] *= 0.0; return o
+def projectile(s): f = s.z; c = np.where(((f > 90.5) & (f < 92.0))[:, None], M.c_(0.62, 0.50, 0.12), M.c_(0.085, 0.088, 0.085)); return M.raw(c * (1 + 0.1 * s.mid)[:, None], 0.5, 0, None, 0, keep=1)          # black, a yellow band
 def polymer(s): return M.raw(M.c_(0.060, 0.060, 0.062) * (1 + 0.15 * s.mid + 0.1 * s.fine)[:, None], 0.62 + 0.06 * s.mid, 0, 0.012 * s.fine, 0)
 def cap(s): return M.raw(M.c_(0.165, 0.172, 0.135) * (1 + 0.18 * s.mid + 0.1 * s.fine)[:, None], 0.80 + 0.05 * s.mid, 0, 0.01 * s.fine, 0.4)          # rubber caps of the smoke dischargers, grey-green
 
@@ -1247,7 +1355,7 @@ def winter(o, s):
     use = 0.50 * s.p('scuff') + 0.32 * smoothstep(43, 31, s.z + 4 * mid) * (np.abs(s.y) > 60) + 0.40 * smoothstep(3.0, 0.0, np.abs(np.abs(s.y) - 69.5)) * (s.up > 0.7) * (s.z < 53) + 0.55 * smoothstep(262, 275, s.x)
     cov = 0.62 + 0.62 * big + 0.42 * mid + 0.34 * br + 0.10 * s.hi - use - 0.16 * smoothstep(0.75, 0.15, s.ed + 0.3 * s.hi + 0.25 * mid) - 0.12 * smoothstep(0.2, 0.45, s.run) * (1 - s.up)
     cov = np.where(s.p('spin') > 0, cov - 0.62, cov); cov = smoothstep(0.30, 0.44, cov + 0.05 * s.fine) * (0.80 + 0.14 * smoothstep(-0.3, 0.3, br + 0.3 * s.hi)) * o['paint']
-    for st in STENCILS['b']:          # the crew washed round the number: an olive field with a brushed, ragged edge; a few strokes ran into it
+    for st in STENCILS['b'] + WASHED:          # the crew washed round the number: an olive field with a brushed, ragged edge; a few strokes ran into it
         o_, u, v = (np.asarray(st[q], np.float32) for q in 'ouv'); d = s.P - o_; lu, lv = np.linalg.norm(u), np.linalg.norm(v); n = np.cross(u, v) / (lu * lv); a, b = d @ u / lu, d @ v / lv; I = (np.abs(d @ n) < 2.5) & (s.N @ n > 0.5)
         e = np.maximum(np.abs(a - lu / 2) - lu / 2, np.abs(b - lv / 2) - lv / 2); fld = smoothstep(1.5, 0.9, e + 1.5 * br + 0.5 * mid) * I; run_ = 0.75 * smoothstep(0.30, 0.42, M.fbm(s.x * 0.16, s.y * 0.16, s.z * 0.9, 3, seed=643) + 0.12 * s.hi); cov = cov * (1 - fld * (1 - run_))
     low = smoothstep(75, 28, s.z + 10 * big); w = M.mix(np.tile(M.c_(0.745, 0.745, 0.715), (s.n, 1)), M.c_(0.560, 0.545, 0.500), np.clip(0.15 + 0.60 * low + 0.35 * mid, 0, 0.9)) * (1 + 0.05 * br + 0.03 * s.fine)[:, None]
@@ -1348,6 +1456,10 @@ def burnt_w(o, s):
     ashc = flat * smoothstep(0.55, 0.95, N[:, 2]) * smoothstep(0.02, 0.26, n1 + 0.55 * n2 + 0.55 * (heat - 0.55)) * (0.35 + 0.55 * smoothstep(-0.1, 0.3, n3)) * (not keep); col = M.mix(col, M.c_(0.345, 0.330, 0.310) * (1 + 0.20 * n3)[:, None], ashc * 0.70)
     e = smoothstep(0.32, 0.06, s.ed + 0.30 * s.hi + 0.35 * n2) * smoothstep(0.16, 0.34, s.f(0.10, 3, 664) + 0.15 * n2) * (not keep); col = M.mix(col, M.c_(0.33, 0.27, 0.225), e * 0.35)          # broken edges show only here and there, 6 to 15 u long
     run = smoothstep(0.16, 0.42, s.run + 0.1 * s.mid) * (1 - flat) * (1 - soot) * (1 - left) * (not keep); col = M.mix(col, M.c_(0.30, 0.165, 0.095), run * 0.45)          # first rain on bare steel
+    if not keep:          # white paint burns pale: the number is still there, thin and eaten away in places, a shade lighter than the scale round it
+        o_, u, v = GHOST; d = P - o_; a, b = d @ u / (u @ u), d @ v / (v @ v); m = np.cross(u, v); m /= np.linalg.norm(m); I = np.flatnonzero((np.abs(d @ m) < 2.5) & (N @ m > 0.5) & (a > 0) & (a < 1) & (b > 0) & (b < 1))
+        if len(I):
+            im = _ghost(); q = ndimage.map_coordinates(im, [(1 - b[I]) * im.shape[0] - 0.5, a[I] * im.shape[1] - 0.5], order=1, mode='constant'); q = q * (0.25 + 0.75 * smoothstep(-0.34, -0.06, n2[I] + 0.5 * n1[I] + 0.35 * (b[I] - 0.45) + 0.12 * n3[I])); col[I] = M.mix(col[I], M.c_(0.350, 0.318, 0.282) * (1 + 0.18 * n3[I] + 0.12 * n2[I])[:, None], 0.80 * q)
     o['color'] = col; o['rough'] = np.clip(0.90 + 0.05 * n2 - 0.12 * left, 0, 1); o['metal'] = np.clip(0.18 * e, 0, 1); o['height'] = o['height'] * 0.7 + 0.05 * n2 + 0.05 * n3 * (1 - left) + 0.05 * left + 0.05 * ashc; o['paint'] = left; return o
 
 
@@ -1360,14 +1472,25 @@ def _west(name, fn):
 
 for _n, _f in dict(paint=paint, rubber=rubber, skirt=skirt, sleeve=sleeve, weld=lambda s: paint(s, ripple=True)).items(): M.MATS[_n] = _west(_n, _f)
 M.weather, M.winter = weather, winter
-M.MATS.update(bar=bar, brass=brass, grip=polymer, cap=cap, slats=slats, slats2=slats2, wheelface=wheelface, wheelback=wheelback, stow=stow, torn=torn, gouged=gouged, bay=bay, burn=burn, burnrim=rimless, race=race, char=char, ash=ash)
+M.MATS.update(bar=bar, brass=brass, grip=polymer, pad=pad_, cushion=cushion, cabin=cabin, net=net, plate=treadplate, pennant=pennant, helmet=helmet, round=projectile, cap=cap, slats=slats, slats2=slats2, wheelface=wheelface, wheelback=wheelback, stow=stow, torn=torn, gouged=gouged, bay=bay, burn=burn, burnrim=rimless, race=race, char=char, ash=ash)
 
 # ---------------------------------------------------------------- number, hulls, points
 _u = np.append(PLATE[3][0] - PLATE[2][0], 0); _u /= np.linalg.norm(_u); _v = np.append(PLATE[2][1] - PLATE[2][0], PZ[1] - PZ[0]); _v /= np.linalg.norm(_v)
-_c, _w, _hh, _m = on_plate(2, 0.5, 12.6)[0] + K.RING, 21.0, 10.6, np.array([1, -1, 1.0])
+_c, _w, _hh, _m = on_plate(2, 0.5, 12.65)[0] + K.RING, 26.0, 11.6, np.array([1, -1, 1.0])
 # invented number on panel 2 of the spaced armour, both sides; assembled frame. The left one reads from front to rear
 STENCILS = {'a': [], 'b': [dict(text='214', o=tuple(_c - _u * _w / 2 - _v * _hh / 2), u=tuple(_u * _w), v=tuple(_v * _hh), t=2.5, bridge=False),
     dict(text='214', o=tuple((_c + _u * _w / 2 - _v * _hh / 2) * _m), u=tuple(-_u * _w * _m), v=tuple(_v * _hh * _m), t=2.5, bridge=False)]}
+_c2, _u2, _v2 = np.array([-90.4, -15.2, 21.2]) + K.RING, np.array([0, -0.99978, -0.02094]), np.array([0, -0.02094, 0.99978])
+WASHED = [dict(o=_c2 - _u2 * 10.6 - _v2 * 5.0, u=_u2 * 21.2, v=_v2 * 10.0)]          # the number on the sheet at the basket: no lime wash there either, seen from LOD2 on
+_o3, _u3, _v3 = (np.array(STENCILS['b'][1][q]) for q in 'ouv'); _o3 = _o3 - K.RING; GHOST = tuple(np.asarray(q, np.float32) for q in (in_turret(_o3), in_turret(_o3 + _u3) - in_turret(_o3), in_turret(_o3 + _v3) - in_turret(_o3)))          # the right side's number as it lies on the wreck
+_GH = []
+
+
+def _ghost():
+    if not _GH: _GH.append(np.asarray(M.number('214', np.zeros(3), np.array([26.0, 0, 0]), np.array([0, 11.6, 0]))['img'], np.float32))
+    return _GH[0]
+
+
 _box = lambda xs, ys, zs: [(x, y, z) for x in xs for y in ys for z in zs]
 _all = lambda f, h: [tuple(f(p)) for p in h]
 _SHELL = [(x, s * y, z) for s in S for n in PLATE for (x, y), z in zip(n, PZ)] + [(x, y, ROOF) for x, y in CAP[:12]]; _MANTLET = [(x, y, z) for x, a, b in ((1, 20, 15), (17, 20, 13.5), (36, 10.5, 7.5)) for y in (-a, a) for z in (-b, b)]

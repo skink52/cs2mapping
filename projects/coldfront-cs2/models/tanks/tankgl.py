@@ -4,7 +4,7 @@ AI-generated (Claude) for skink52.
 
     fbm(x, y, z, octaves, seed=)  ridged(...)     drop-in for create/noise.py, same numbers, about 100 x faster; CPU when there is no GPU
     ao(P, N, tris, ground=0.0)                    0..1 sky visibility of points P with normals N among triangles (n, 3, 3)
-    render(items, eye, at, W, H, ...) -> uint8    items: dict(V, N, UV, F, tex=dict of maps or None, R, t, tint)
+    render(items, eye, at, W, H, ...) -> uint8    items: dict(V, N, UV, F, tex=dict of maps or None, R, t, tint); blend=True: laid over the others by its alpha, last, without a shadow (marks)
     backfaces(items, n) -> per item face ids seen from behind
 """
 import os, sys
@@ -137,15 +137,15 @@ VS = """#version 330
 in vec3 p; in vec3 n; in vec2 t; uniform mat4 M,X; out vec3 wp,wn; out vec2 uv; void main(){vec4 q=X*vec4(p,1); wp=q.xyz; wn=mat3(X)*n; uv=t; gl_Position=M*q;}"""
 FS = """#version 330
 in vec3 wp,wn; in vec2 uv; out vec4 o; uniform sampler2D tc,tn,tr; uniform sampler2DShadow sm; uniform mat4 L; uniform vec3 eye,sun,tint; uniform int mode,tex; uniform float ov,expo;
-uniform vec4 box; uniform bool ortho_; uniform vec3 vd; uniform sampler2D td,tm; uniform float ds;
+uniform vec4 box; uniform bool ortho_,blend; uniform vec3 vd; uniform sampler2D td,tm; uniform float ds;
 vec3 sky(vec3 d,float r){float t=d.z; vec3 z=vec3(0.33,0.43,0.60),h=vec3(0.66,0.70,0.74),g=vec3(0.17,0.155,0.13); float s=mix(0.04,0.55,r); vec3 u=mix(h,z,smoothstep(0,0.9,t));
  vec3 c=mix(g,u,smoothstep(-s,s,t)); return mix(c,vec3(dot(c,vec3(0.33)))*1.05,ov*0.7);}
 float hsh(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 q){vec2 i=floor(q),f=fract(q); f=f*f*(3-2*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+1),f.x),f.y);}
 void main(){
  vec3 n=normalize(wn),V=ortho_?vd:normalize(eye-wp); vec3 alb=tint; float ro=0.62,me=0,ao=1;
- if(mode==2){o=vec4(tint,1);return;}
- if(tex==1){vec4 c=texture(tc,uv); if(c.a<0.5) discard; if(mode==0||mode==4) alb=c.rgb; if(ds>0&&mode==0){float g=mix(1.0,texture(td,uv*ds).r*2.0,texture(tm,uv).r); alb=clamp(alb*g,0,1);} vec4 q=texture(tr,uv); ro=q.r; me=q.g; ao=q.b;
+ float op=1; if(mode==2){o=vec4(tint,1);return;}
+ if(tex==1){vec4 c=texture(tc,uv); if(blend) op=c.a; else if(c.a<0.5) discard; if(mode==0||mode==4) alb=c.rgb; if(ds>0&&mode==0){float g=mix(1.0,texture(td,uv*ds).r*2.0,texture(tm,uv).r); alb=clamp(alb*g,0,1);} vec4 q=texture(tr,uv); ro=q.r; me=q.g; ao=q.b;
   vec3 a=dFdx(wp),b=dFdy(wp); vec2 e=dFdx(uv),f=dFdy(uv); vec3 b1=cross(b,n),a1=cross(n,a); vec3 T=b1*e.x+a1*f.x,B=b1*e.y+a1*f.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
   vec3 m=texture(tn,uv).xyz*2-1; n=normalize(T*k*m.x-B*k*m.y+n*m.z); }
  if(tex==2){float g=vn(wp.xy*0.11)*0.5+vn(wp.xy*0.021)*0.5; vec2 s=wp.xy/vec2(11,7.4); s.x+=0.5*mod(floor(s.y),2); vec2 j=abs(fract(s)-0.5); float l=smoothstep(0.5,0.42,max(j.x,j.y));
@@ -160,7 +160,7 @@ void main(){
  vec2 ab=vec2(-1.04,1.04)*(min(pow(1-ro,2),exp2(-9.28*nv))*(1-ro)+0.0425)+vec2(0.0425,0.0)*0+vec2(1-ro*0.55,0)*0.55; ab=clamp(ab,0,1);
  vec3 col=dif*S/3.1416*1.35+D*G*F*S*0.9+dif*sky(n,1)*mix(1.0,1.35,ov)*ao+Fa*clamp(ab.x+ab.y,0,1)*sky(r,ro)*ao*mix(ao,1,0.4);
  if(tex==2&&!ortho_){float f=smoothstep(900,5000,length(wp-eye)); col=mix(col,vec3(0.36,0.37,0.375),f);}
- col*=expo; col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14); o=vec4(pow(clamp(col,0,1),vec3(1/2.2)),1);}"""
+ col*=expo; col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14); o=vec4(pow(clamp(col,0,1),vec3(1/2.2)),op);}"""
 SKYF = """#version 330
 in vec2 q; out vec4 o; uniform mat4 I; uniform float ov; uniform bool flat_;
 void main(){if(flat_){o=vec4(0.80,0.82,0.84,1);return;} vec4 a=I*vec4(q,-1,1),b=I*vec4(q,1,1); vec3 d=normalize(b.xyz/b.w-a.xyz/a.w); float t=clamp(d.z,0,1);
@@ -211,12 +211,12 @@ def render(items, eye=None, at=(0, 0, 40), W=960, H=600, fov=50, mode='lit', sun
         _C['ps'] = c.program(vertex_shader='#version 330\nin vec3 p; uniform mat4 M,X; void main(){gl_Position=M*X*vec4(p,1);}',
             fragment_shader='#version 330\nvoid main(){}')
         _C['pk'] = c.program(vertex_shader='#version 330\nin vec2 p; out vec2 q; void main(){q=p; gl_Position=vec4(p,1,1);}', fragment_shader=SKYF)
-    p, ps, pk = _C['p'], _C['ps'], _C['pk']; bufs = [c.buffer(b.tobytes()) for b in _items(items)]; Xs = [_X(it) for it in items]
+    items = sorted(items, key=lambda i: bool(i.get('blend'))); p, ps, pk = _C['p'], _C['ps'], _C['pk']; bufs = [c.buffer(b.tobytes()) for b in _items(items)]; Xs = [_X(it) for it in items]
     pts = np.vstack([it['V'][::7] @ X[:3, :3].T + X[:3, 3] for it, X in zip(items, Xs)]); lo, hi = pts.min(0) - 4, pts.max(0) + 4; lo[2] = min(lo[2], 0)
     sun = np.asarray(sun, float); sun /= np.linalg.norm(sun); reach = (hi[2] - lo[2]) * np.abs(sun[:2]) / max(sun[2], 0.2); L = ortho(sun, lo - np.r_[reach, 0], hi + np.r_[reach, 0])
     dt = c.depth_texture((4096, 4096)); dt.compare_func = '<='; dt.filter = (m.LINEAR, m.LINEAR); dt.repeat_x = dt.repeat_y = False; fd = c.framebuffer(depth_attachment=dt)
     fd.use(); fd.clear(depth=1.0); c.enable_only(m.DEPTH_TEST | m.CULL_FACE); c.front_face = 'ccw'; c.cull_face = 'back'; c.polygon_offset = 1.5, 3.0
-    for b, X in zip(bufs, Xs):
+    for b, X in [q[1:] for q in zip(items, bufs, Xs) if not q[0].get('blend')]:
         ps['M'].write(mbytes(L)); ps['X'].write(mbytes(X)); v = c.vertex_array(ps, [(b, '3f 20x', 'p')]); v.render(m.TRIANGLES); v.release()
     c.polygon_offset = 0, 0
     M = view['M'] if view is not None else persp(eye, at, fov, W / H); fb = c.framebuffer([c.renderbuffer((W2, H2), 4, samples=4)], c.depth_renderbuffer((W2, H2), samples=4))
@@ -240,7 +240,10 @@ def render(items, eye=None, at=(0, 0, 40), W=960, H=600, fov=50, mode='lit', sun
             if t is not None and not ps_: _tex(t['c']).use(0); _tex(t['n']).use(1); _tex(t['r']).use(2)
             dt_ = t is not None and not ps_ and 'd' in t; st('ds', t['ds'] if dt_ else 0.0)
             if dt_: _tex(t['d']).use(4); _tex(t['m']).use(5)
+            bl = bool(it.get('blend')) and not ps_ and t is not None and md != 2; st('blend', bl)
+            if bl: c.enable(m.BLEND); c.blend_func = m.SRC_ALPHA, m.ONE_MINUS_SRC_ALPHA, m.ZERO, m.ONE; fb.depth_mask = False; c.polygon_offset = -2.0, -4.0          # as the vmat's F_TRANSLUCENT and F_DEPTH_BIAS
             st('tex', 1 if t is not None and not ps_ else 0); v = c.vertex_array(p, [(b, '3f 3f 2f', 'p', 'n', 't')], skip_errors=True); v.render(m.TRIANGLES); v.release()
+            if bl: c.disable(m.BLEND); fb.depth_mask = True; c.polygon_offset = 0, 0
     c.wireframe = False; c.polygon_offset = 0, 0
     f2 = c.framebuffer([c.texture((W2, H2), 4)]); c.copy_framebuffer(f2, fb); im = np.frombuffer(f2.read(components=3, alignment=1), np.uint8).reshape(H2, W2, 3)[::-1]
     for x in (fb.color_attachments[0], fb.depth_attachment, fb, f2.color_attachments[0], f2, fd, dt, qb, *bufs): x.release()

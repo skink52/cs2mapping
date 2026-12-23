@@ -1,7 +1,7 @@
 """Checks of the built tanks (reads <out>/<side>.pkl from build.py). Prints one line per check, FAIL lines last, exit code 1 when anything failed.
 
     python check.py                 both tanks, all checks, about a minute
-    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, jump, ghost, belt, shade, seat
+    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, jump, ghost, belt, shade, seat, marks
 
 box     shared box, ground, nothing solid under z 20 but the tracks, muzzle and bores on their pivots, hull collision pieces small and closed
 mesh    degenerate, doubled and inside-out triangles, normals against the winding, broken numbers
@@ -15,6 +15,7 @@ ghost   tanks with DMG_EDGE: nothing of the damaged state may show in the clean 
 belt    links, pitch, wheels touching the belt, 8 phases that differ
 shade   tanks with DMG_AO: no face of the damaged state that stands open to the outside may be black in its occlusion map
 seat    tanks with LIMITS: how near the roof gun comes to the gunner's body (a column round points.mg_seat) within limits.mg_yaw; his hands on the grips do not count
+marks   painted marks (decalkit.py): paint without metal under it, stretch, floating or sunk, one on another, numbers mirrored in the far LODs, triangles
 Geometry only: nothing here was seen by CS2. AI-generated (Claude) for skink52.
 """
 import argparse, importlib, os, sys
@@ -162,9 +163,9 @@ def jump(t, L, T):
         w = []; big = []; gone = []; loose = (0, 0, 0); spot = (0, 0, 0)          # colour is compared where both LODs have pixels, lost outline is counted apart
         for a, up in [(a, u) for u in ((0.12, 0.84) if getattr(T, 'LOOK_DOWN', False) else (0.12,)) for a in (35, 120, 215, 300)]:          # LOOK_DOWN: also from 40 degrees above, where the decks show
             q = np.radians(a); d = LOD_AT[l]; h_ = d if up < 0.5 else d * 0.77; e = (np.cos(q) * h_, np.sin(q) * h_, 64 + h_ * up); fov = 2 * np.degrees(np.arctan(np.tan(np.radians(37.5)) * 432 / 1920 * (1 if l < 2 else 0.5))); z = 432 * (1 if l < 2 else 1); v = lambda i: G.render(i, e, (10, 0, 52), z, z * 9 // 16, fov, ground=True).astype(float) / 255
-            i = get(l - 1); j = get(l); c_ = lambda q: np.abs(v([dict(x, tex=None, tint=(1, 0, 1)) for x in q]) - v([dict(x, tex=None, tint=(0, 1, 0)) for x in q])).sum(2) > 0.2; m, m2 = c_(i), c_(j); gone.append((m ^ m2).sum() / max(m.sum(), 1)); pu = z / 2 / np.tan(np.radians(fov / 2)) / np.linalg.norm(np.array(e) - (10, 0, 52))
+            i = get(l - 1); j = get(l); c_ = lambda q: np.abs(v([dict(x, tex=None, tint=(1, 0, 1)) for x in q if not x.get('blend')]) - v([dict(x, tex=None, tint=(0, 1, 0)) for x in q if not x.get('blend')])).sum(2) > 0.2; m, m2 = c_(i), c_(j); gone.append((m ^ m2).sum() / max(m.sum(), 1)); pu = z / 2 / np.tan(np.radians(fov / 2)) / np.linalg.norm(np.array(e) - (10, 0, 52))
             if more:          # u2 of the outline: pieces cut off from the tank that were not before (within 1 u of it still counts as joined; what lies on the ground is no loose part), and the biggest patch that comes or goes, thin edges left out
-                def cut(q, it): n = ndimage.label(ndimage.binary_dilation(q), np.ones((3, 3)))[0]; s = np.bincount(n.ravel()); s[0] = 0; s[s.argmax()] = 0; g = c_([dict(x, F=x['F'][low(x)]) for x in it if low(x).any()]); s[np.unique(n[g])] = 0; return s.sum() / pu ** 2
+                def cut(q, it): n = ndimage.label(ndimage.binary_dilation(q), np.ones((3, 3)))[0]; s = np.bincount(n.ravel()); s[0] = 0; s[s.argmax()] = 0; g = c_([dict(x, F=x['F'][low(x)]) for x in it if not x.get('blend') and low(x).any()]); s[np.unique(n[g])] = 0; return s.sum() / pu ** 2
                 loose = max(loose, (cut(m2, j) - cut(m, i), a, up)); b_ = ndimage.binary_opening(m ^ m2, np.ones((3, 3))); spot = max(spot, (np.bincount(ndimage.label(b_)[0].ravel())[1:].max() / pu ** 2 if b_.any() else 0, a, up))
             m &= m2; A, B = v(i), v(j); w.append(abs(A[m].mean() / B[m].mean() - 1))
             s_ = 12.0 if l < 2 else 24.0; f = lambda x: ndimage.gaussian_filter(np.where(m, x.mean(2), 0.0), s_) / np.maximum(ndimage.gaussian_filter(m.astype(float), s_), 0.2); big.append(np.percentile((np.abs(f(A) - f(B)) / np.maximum(f(A), 0.08))[m], (90, 98)))
@@ -271,7 +272,17 @@ def seat(t, L, T):
     L.test(w[0] >= 7.0, "roof gun and gunner: %.1f u from the middle of his body at the nearest (yaw %d, %+d), limits %s" % (*w, T.LIMITS['mg_yaw']), warn=True)
 
 
-CHECKS = dict(box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, jump=jump, ghost=ghost, belt=belt, shade=shade, seat=seat)
+def marks(t, L, T):
+    if not getattr(t, 'marks', None): return L.ok('no marks on this tank')
+    import build as BD, decalkit as DK
+    bad = 0
+    for k, x in DK.report(BD.load(t.side).MARKS, t.marks, t.P, t.piv):
+        if k != 'ok': L.test(False, x, warn=k == 'warn'); bad += 1
+        elif x.startswith(('overlays', 'worst')): L.ok(x)
+    L.ok('%d marks looked at, %d remarks' % (len(BD.load(t.side).MARKS), bad))
+
+
+CHECKS = dict(marks=marks, box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, jump=jump, ghost=ghost, belt=belt, shade=shade, seat=seat)
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('side', nargs='?', choices=('w', 'e'))
     ap.add_argument('--only'); ap.add_argument('--out', default=OUT); a = ap.parse_args(); bad = 0

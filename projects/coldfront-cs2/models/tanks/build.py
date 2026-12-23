@@ -15,6 +15,7 @@ from PIL import Image
 import tankkit as K
 import tankmat as M
 import modelio
+import decalkit as DK
 
 OUT = os.environ.get('CF_TANK_OUT', 'D:/work/warfare3/models/tanks/out'); PREFIX = 'coldfront'
 SKINS = ('green', 'winter', 'green_dmg', 'winter_dmg')          # skin 0..3 of hull, turret, barrel, roof_mg; tracks: 0..7 phases, 8 blur, then 9..17 the same with the winter gear
@@ -26,7 +27,13 @@ BLOCK = (576, 288, 160)                                   # tanks with LOD_BLOCK
 LOD_AT = (90, 700, 1700, 3600)                            # u: where shots.py shows each LOD (estimate from monsoon's measured switches at 1080p)
 
 
-def load(side): return importlib.import_module('tank_' + side)
+def load(side):
+    """the tank's module; marks_<side>.py beside it, if there is one, brings its painted marks (MARKS, see decalkit.py)"""
+    T = importlib.import_module('tank_' + side)
+    if not hasattr(T, 'MARKS'): T.MARKS = importlib.import_module('marks_' + side).MARKS if os.path.exists(os.path.join(K.HERE, 'marks_%s.py' % side)) else []
+    if hasattr(T, 'in_hull'): T.WRECK_POSE = dict(hull=T.in_hull, turret=T.in_turret, barrel=T.in_gun)
+    elif hasattr(T, 'W_HULL'): tur = lambda p: T.W_TUR[1] @ np.asarray(p, float) + T.W_TUR[0]; T.WRECK_POSE = dict(hull=lambda p: T.W_HULL[1] @ np.asarray(p, float) + T.W_HULL[0], turret=tur, barrel=lambda p: tur(T.W_GUN @ np.asarray(p, float) + K.TRUNNION))
+    return T
 
 
 # ---------------------------------------------------------------- a tank with LOD_BLOCKS = True: every LOD has its own charts, baked from its own shapes among the parts that LOD has
@@ -76,7 +83,7 @@ def bake_own(T, side, P, piv, names, size, skins, occ, stencils, where, swap=Non
             if getattr(T, 'DMG_OCC', False) and a + '_dmg' in P: fm = np.zeros(len(m.F), bool); fm[f0 + len(P[a][l].F):f0 + len(q.F)] = True; al.append((fm, occ(l, {**P, **{x[:-4]: v for x, v in P.items() if x.endswith('_dmg')}}), None)) if fm.any() else None
             if a + '_dmg' in P: b = P[a + '_dmg'][l]; n0 = len(P[a][l].F); key = lambda e: np.round(e.V[e.F].mean(1) * 50).astype(np.int64) @ [1, 100003, 10000600009]; own[0, f0 + n0:f0 + len(q.F)] = True; own[1, f0:f0 + n0] = ~np.isin(key(P[a][l]), key(b))
             f0 += len(q.F)
-        t = M.bake_atlas(m, side, z * k, skins, occ(l), stencils=stencils, hits=T.HITS, rects=(dens[l] * size / 2048 * k, [(x * k, y * k, w * k, h * k, tn) for x, y, w, h, tn in r]), alone=al, states=own if getattr(T, 'DMG_EDGE', False) else None, share=getattr(T, 'SHARE_AO', False))
+        t = M.bake_atlas(m, side, z * k, skins, occ(l), stencils=[q for q in stencils if q.get('first', 0) <= l <= q.get('last', 3)], hits=T.HITS, rects=(dens[l] * size / 2048 * k, [(x * k, y * k, w * k, h * k, tn) for x, y, w, h, tn in r]), alone=al, states=own if getattr(T, 'DMG_EDGE', False) else None, share=getattr(T, 'SHARE_AO', False))
         if not l: out = t; continue
         for sk in skins:
             q = M.shrink(t[sk], k)
@@ -140,6 +147,27 @@ def tri3(m, t=(0, 0, 0)): return (m.V + np.asarray(t))[m.F]
 
 
 # ---------------------------------------------------------------- geometry
+def trim(T, P, piv):
+    """tank_x.TRIM = parts whose LOD0 and LOD1 lose the triangles nobody can ever see (between two plates, under a lid, behind the tyres): they cost and show nothing. Asks the
+    occlusion shader for the sky over seven points of every triangle, with the turret, the guns and both states of the body in several poses. Tags in TRIM_KEEP stay whole
+    (check.py fills them to solids). Changes P"""
+    import shots, tankgl as G
+    t = object.__new__(shots.Tank); t.__dict__.update(maps={}, P=P, UV={n: [None] * 4 for n in P}, piv=piv, bx={('belt', 0): {'c': None}}, marks=None); B = np.array([(1, 1, 1), (8, 1, 1), (1, 8, 1), (1, 1, 8), (1, 6, 6), (6, 1, 6), (6, 6, 1)], float); B /= B.sum(1, keepdims=True); told = []
+    for l in (0, 1):
+        best = {}
+        for d in (False, True) if getattr(T, 'DAMAGED', None) else (False,):
+            for y, e, g in ((0, 0, (0, 0)), (0, 18, (60, 45)), (60, -8, (-90, 0)), (135, 6, (110, -10)), (200, -8, (0, 60)), (290, 10, (-45, 20))):
+                it = [q for q in t.items(l, yaw=y, elev=e, mg=g, clay=True, dmg=d) if not q['name'].endswith('_belt')]; W = [(q['V'] @ q['R'].T + q['t'])[q['F']] for q in it]; n = [np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0]) for w in W]; i = 0
+                n = np.vstack([np.repeat(x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9), len(B), 0) for x in n]); a = G.ao(np.vstack([np.einsum('kj,fjc->fkc', B, w).reshape(-1, 3) for w in W]), n, np.vstack(W), ground=0.0, dirs=240, size=2400, bounce=0.0, bias=0.12).reshape(-1, len(B)).max(1)
+                for q, w in zip(it, W):
+                    k = {'track_l': 'gear', 'track_r': 'gear'}.get(q['name'], q['name']); k = k + '_dmg' if d and k + '_dmg' in P else k; best[k] = np.maximum(best.get(k, 0), a[i:i + len(w)]); i += len(w)
+        for k in [k for k in P if k.replace('_dmg', '') in T.TRIM]:
+            m = P[k][l]; tag = np.array([m.idtag.get(i, '') for i in m.ID]); on = (best[k] > 1e-4) | np.isin(tag, getattr(T, 'TRIM_KEEP', ())); told.append('%s LOD%d %d' % (k, l, (~on).sum()))
+            for x in ('F', 'FC', 'FP', 'ID', 'RW'): setattr(m, x, getattr(m, x)[on])
+            m.tris = {g: int((tag[on] == g).sum()) for g in m.tris}
+    G.free(); print('triangles nobody can see, left out: ' + ', '.join(told), flush=True)
+
+
 def meshes(T, wreck=True):
     """{part: [mesh per LOD]}: hull turret barrel roof_mg gear (left running gear) belt (left belt) wreck"""
     if getattr(T, 'LOD_BLOCKS', False):
@@ -223,7 +251,7 @@ def detail(d, rel, name, m):
 
 
 def build(side, args):
-    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); c, tot = counts(P); piv = pivots(T)
+    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); piv = pivots(T); trim(T, P, piv) if getattr(T, 'TRIM', ()) else None; c, tot = counts(P)
     print('\n%s: meshes in %.1f s, belt %.1f u, %d links, pitch %.3f u' % (T.NAME, time.time() - t0, T.BELT.L, T.BELT.n, T.BELT.pitch)); table(P, c, tot, T=T)
     if getattr(T, 'LOD_BLOCKS', False): return build_own(T, side, args, P, c, tot, piv, t0)
     out = os.path.join(args.out, T.NAME); mr, rr = 'models/%s/%s' % (PREFIX, T.NAME), 'materials/models/%s/%s' % (PREFIX, T.NAME); os.makedirs(os.path.join(out, mr), exist_ok=True)
@@ -267,6 +295,9 @@ def build_own(T, side, args, P, c, tot, piv, t0):
     occ = {'a': lambda l, Q=P: np.vstack([tri3(Q['hull'][l]), tri3(Q['turret'][max(l, 1)], piv['turret'])] + g(l)),
            'b': lambda l, Q=P: np.vstack([tri3(Q[n][l], piv[n]) for n in ('turret', 'barrel')] + [tri3(Q['hull'][max(l, 1)])])}
     if 'wreck' in P: occ['w'] = lambda l: np.vstack([tri3(P['wreck'][l]), tri3(P['wreck_belt'][2])])
+    for q in st['a'] + st['b']: q['first'] = DK.first_lod(q, T.MARKS, piv)          # no number twice: the overlay carries it at LOD0 and 1
+    for q in DK.stencils(T.MARKS, piv): st['a' if q['part'] == 'hull' else 'b'].append(q)          # big marks go into the atlas from LOD2 on, where the overlay has ended
+    if 'wreck' in P: st['w'] = DK.on_wreck(T, T.MARKS)
     for a, names in (('a', ('hull', 'gear')), ('b', ('turret', 'barrel', 'roof_mg')), ('w', ('wreck',))):
         if a == 'w' and 'wreck' not in P: continue
         t, u, d = bake_own(T, side, P, {**piv, 'gear': np.zeros(3)}, names, size, (('burnt',) if a == 'w' else skins) if go else None, occ[a], st.get(a, ()), getattr(T, 'BLOCK', BLOCK) if a != 'w' else getattr(T, 'BLOCK_W', (448, 224)))
@@ -276,6 +307,7 @@ def build_own(T, side, args, P, c, tot, piv, t0):
     bm = M.belt_maps(T.SIDE, T.TW, T.BELT.pitch); belt = M.phases(bm); wb = T.burnt_belt(bm); vm = {}
     if go and getattr(T, 'MATCH', False): match_lods(T, P, UV, tx, piv, belt, size)
     if go and getattr(T, 'MATCH_WRECK', False) and 'wreck' in P: match_lods(T, P, UV, tx, piv, belt, size, wb)
+    mk = DK.build(T.MARKS, P, UV, tx if go else None, piv, skins) if T.MARKS else None; print('marks: %s' % mk['info']) if mk else None
     spin = spin_sets(T, P, UV, tx['a'], size) if go and getattr(T, 'SPIN', ()) else {}
     if go:
         for a in tx:
@@ -284,11 +316,13 @@ def build_own(T, side, args, P, c, tot, piv, t0):
                 sh = {k: first[k] for k in (('normal', 'ao') if 'dmg' not in sk else ('ao',))} if first else None
                 if 'dmg' in sk and getattr(T, 'DMG_AO', False): sh = dict(ao=dm_['ao']) if dm_ else None
                 vm[(a, sk)], t = write_set(out, rr, '%s_%s_%s' % (T.NAME, a, sk), m, sh); first = first or t; dm_ = dm_ or (t if 'dmg' in sk else None)
+        first = None
+        for sk, m in (mk['tex'] if mk else {}).items(): vm[('marks', sk)], t = DK.write_vmat(out, rr, '%s_marks_%s' % (T.NAME, sk), m, first); first = first or t
         for sk, m in spin.items(): vm[('spin', sk)], _ = write_set(out, rr, '%s_a_%s_spin' % (T.NAME, sk), m)
         for i, m in enumerate(belt + [wb]): vm[('belt', i)], _ = write_set(out, rr, '%s_belt_%s' % (T.NAME, 'blur' if i == 8 else 'burnt' if i == 9 else 'phase%d' % i), m, alpha=True)
-        write_models(T, P, UV, vm, out, mr, skins)
+        write_models(T, P, UV, vm, out, mr, skins, mk)
     info = parts_json(T, P, c, tot, piv, dens, skins); print('%s done in %.0f s -> %s' % (T.NAME, time.time() - t0, out))
-    pickle.dump(dict(side=side, name=T.NAME, P=P, UV=UV, tex=tx, belt=belt, wbelt=wb, spin=spin, piv=piv, info=info, size=size), open(os.path.join(args.out, side + '.pkl'), 'wb'), protocol=4); return info
+    pickle.dump(dict(side=side, name=T.NAME, P=P, UV=UV, tex=tx, belt=belt, wbelt=wb, spin=spin, marks=mk, piv=piv, info=info, size=size), open(os.path.join(args.out, side + '.pkl'), 'wb'), protocol=4); return info
 
 
 def spin_sets(T, P, UV, tx, size):
@@ -314,7 +348,7 @@ def body_group(txt, nm, clean, dmg, rel):
     k = '\t\t]\n\t\tmodel_archetype'; assert txt.count(k) == 1; return txt.replace(k, g + k)
 
 
-def write_models(T, P, UV, vm, out, mr, skins):
+def write_models(T, P, UV, vm, out, mr, skins, mk=None):
     n0 = T.NAME; bn = '%s_belt' % n0; S = lambda m, uv, mat: (m.V, m.N, m.F, uv, mat); Bv = lambda m: S(m, m.UV, bn)
     def model(part, sets, remaps, gr, hulls, surf='metal', th=LOD_T, dmg=()):
         nm = '%s_%s' % (n0, part); ms = []; hn = []
@@ -328,8 +362,10 @@ def write_models(T, P, UV, vm, out, mr, skins):
         open(os.path.join(out, mr, nm + '.vmdl'), 'w', newline='\n').write(groups(txt, remaps, gr))
     k0 = skins[0]
     for part, a in (('hull', 'a'), ('turret', 'b'), ('barrel', 'b'), ('roof_mg', 'b')):
-        mt = '%s_%s' % (n0, a); model(part, [[S(m, uv, mt)] for m, uv in zip(P[part], UV[part])], {mt: vm[(a, k0)]}, [(s_, {vm[(a, k0)]: vm[(a, s_)]}) for s_ in skins[1:]], T.HULLS.get(part, []),
-            dmg=[[S(m, uv, mt)] for m, uv in zip(P[part + '_dmg'], UV[part + '_dmg'])] if part + '_dmg' in P else ())
+        mt = '%s_%s' % (n0, a); mn = '%s_marks' % n0; on = mk and part in mk['mesh']          # marks: a second material in the same mesh, LOD0 and 1, with the same skins
+        ov = lambda p, l: [S(q, q.UV, mn) for q in (mk['mesh'].get(p, []) if on else [])[l:l + 1] if len(q.F)]; v = lambda s_: {vm[(a, k0)]: vm[(a, s_)], **({vm[('marks', k0)]: vm[('marks', s_)]} if on else {})}
+        model(part, [[S(m, uv, mt)] + ov(part, l) for l, (m, uv) in enumerate(zip(P[part], UV[part]))], {mt: vm[(a, k0)], **({mn: vm[('marks', k0)]} if on else {})}, [(s_, v(s_)) for s_ in skins[1:]], T.HULLS.get(part, []),
+            dmg=[[S(m, uv, mt)] + ov(part + '_dmg', l) for l, (m, uv) in enumerate(zip(P[part + '_dmg'], UV[part + '_dmg']))] if part + '_dmg' in P else ())
     gm = '%s_a' % n0; mir = K.mirrored; ph = [('phase%d' % i if i < 8 else 'blur', {vm[('belt', 0)]: vm[('belt', i)]}) for i in range(1, 9)]
     if 'winter' in skins: ph += [(('phase%d_w' % i if i < 8 else 'blur_w'), {vm[('belt', 0)]: vm[('belt', i)], vm[('a', k0)]: vm[('a', 'winter')]}) for i in range(9)]
     for n_, mp in ph:          # a fast belt runs over blurred wheels

@@ -18,7 +18,7 @@ DIR = os.path.join(K.HERE, 'renders'); FOV = 75.0
 
 
 class Tank:
-    def __init__(s, side, out=OUT): q = pickle.load(open(os.path.join(out, side + '.pkl'), 'rb')); s.maps = q.pop('tex'); s.__dict__.update(q); s.bx = {}
+    def __init__(s, side, out=OUT): q = pickle.load(open(os.path.join(out, side + '.pkl'), 'rb')); s.maps = q.pop('tex'); s.marks = None; s.__dict__.update(q); s.bx = {}
 
     def tex(s, a, skin):
         if not s.maps: return None
@@ -36,6 +36,11 @@ class Tank:
         def add(n, m, uv, tex, q=(np.eye(3), np.zeros(3))): out.append(dict(name=n, V=m.V, N=m.N, UV=uv, F=m.F, tex=tex, R=r0 @ q[0], t=r0 @ q[1] + at, **tn))
         for n in ('hull', 'turret', 'barrel', 'roof_mg'):
             if not only or n in only: add(n, s.P[pn(n)][lod], s.UV[pn(n)][lod], None if clay else s.tex('a' if n == 'hull' else 'b', skin), pose[n])
+        mk = getattr(s, 'marks', None)
+        for n in ('hull', 'turret', 'barrel', 'roof_mg') if mk and mk['tex'] and lod < 2 and not clay else ():          # painted marks (decalkit.py): LOD0 and 1 only
+            if (not only or n in only) and pn(n) in mk['mesh']:
+                k = skin if skin in mk['tex'] else next(iter(mk['tex'])); x = mk['tex'][k]; m = mk['mesh'][pn(n)][lod]; s.bx[('marks', k)] = q = s.bx.get(('marks', k)) or G.pack_tex(dict(x, metal=x['rough'] * 0, normal=np.full(x['color'].shape, (128, 128, 255), np.uint8)))
+                if len(m.F): add(n + '_marks', m, m.UV, q, pose[n]); out[-1]['blend'] = True
         for n, f in (('track_l', lambda m: m), ('track_r', K.mirrored)):
             if not only or n in only:
                 w_ = 'winter' if skin.startswith('winter') else 'green'; sp = getattr(s, 'spin', None) or {}; sp = sp.get(w_) if phase == 8 else None

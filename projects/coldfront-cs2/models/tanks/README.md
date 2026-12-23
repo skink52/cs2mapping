@@ -12,23 +12,25 @@ AI-generated code (Claude) for skink52. Everything here is computed: no download
 | `tankmat.py` | materials, weather, skins, atlas bake, belt textures and phases (uses `hardmat.py`, `hardfont.py`) |
 | `tankgl.py` | GPU: noise, occlusion, renderer, back-face probe |
 | `build.py`, `check.py`, `shots.py` | build, test, look |
+| [MARKS.md](MARKS.md), `decalkit.py` | painted marks: thin overlays with texels of their own; how to add one, what CS2 may do with them |
+| `marks_w.py`, `marks_e.py` | the marks of each tank (numbers, stencils, chalk, plates, boot prints) |
 | `parts.json` | written by build.py: pivots, bounds, triangles, wheels, belt, points, skins, collision pieces |
 | `renders/` | contact sheets |
 
 ## cf_tank_e: build, test, look
 
 ```
-python build.py e --out D:/work/warfare3/models/tanks/e3/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 15 to 30 when others compile (under watchdog.py)
-python check.py e --out D:/work/warfare3/models/tanks/e3/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
-python shots.py e --out D:/work/warfare3/models/tanks/e3/out        the cf_tank_e_* sheets in renders/
+python build.py e --out D:/work/warfare3/models/tanks/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 15 to 30 when others compile (under watchdog.py)
+python check.py e --out D:/work/warfare3/models/tanks/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
+python shots.py e --out D:/work/warfare3/models/tanks/out        the cf_tank_e_* sheets in renders/
 ```
 
 ## cf_tank_w: build, test, look
 
 ```
-python build.py w --out D:/work/warfare3/models/tanks/w3/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 20 when others compile (under watchdog.py)
-python check.py w --out D:/work/warfare3/models/tanks/w3/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
-python shots.py w --out D:/work/warfare3/models/tanks/w3/out        the cf_tank_w_* sheets in renders/
+python build.py w --out D:/work/warfare3/models/tanks/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 20 when others compile (under watchdog.py)
+python check.py w --out D:/work/warfare3/models/tanks/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
+python shots.py w --out D:/work/warfare3/models/tanks/out        the cf_tank_w_* sheets in renders/
 ```
 
 ## For the map script
@@ -37,10 +39,10 @@ python shots.py w --out D:/work/warfare3/models/tanks/w3/out        the cf_tank_
   `src/33_tank.js` holds it there since 23 Dec 2026 (`tkMgArc`, `CONFIG.TANK.MG.YAW` 110).
 
 - `parts.json` -> `cf_tank_e.limits`: `mg_yaw` is +-110 degrees from the turret's front for the same reason; past about 150 degrees the gun goes through the gunner.
-  The same clamp holds it. Still open: a bot at the roof gun looks for targets all round (`aiGunner(..., 180, ...)`) and then waits at the stop for one he cannot reach; the patch named below gives him the same arc.
+  The same clamp holds it. A bot at the roof gun aims inside the same arc.
   All points are in the hull's frame. `points.mg_seat` of the East tank is (-14, -18, 63): 5 u behind the hatch's middle (x -9) on purpose, which leaves 9 u and more between gun and gunner inside the limits;
   do not "correct" it to the middle. `points.mg_hatch` is the middle of the hatch at roof height: a script that wants the gun to go all the way round can carry its pivot on a circle of 20 u about it instead.
-- Blur skins: `TA_BLUR` in `src/32_tank_apply.js` is 160 u/s, but the belt's phases can only follow the ground up to about 38 u/s and the reverse gear ends at 150. A small patch, not applied yet, sets it to 55 (back below 45): `D:/work/warfare3/models/tanks/e3/script/script_patch.diff`.
+- Blur skins: on from 55 u/s, back below 45 (`TA_BLUR` in `src/32_tank_apply.js`, since 23 Dec 2026); the belt's phases can only follow the ground up to about 38 u/s.
 - `parts.json` has the numbers `LAYOUT.models.tank_w` / `tank_e` want: `points.mg_seat` -> `seats.mg`, `points.muzzle`, `points.mg`, `points.exhaust`, `points.exits`.
 - Link pitch: W 6.84 u, E 6.34 u; the script's `CONFIG.TANK.FX.LINK` is 6 for both. With 6 the belt runs 14 % (W) or 6 % (E) ahead of the ground.
 - Track skins: 0..7 phases, 8 blur, 9..17 the same with winter wheels. On both tanks skins 8 and 17 have blurred wheels too (`cf_tank_e_a_<skin>_spin`, `cf_tank_w_a_<skin>_spin`). Hull, turret, barrel, roof gun: 0 green, 1 winter, 2 green damaged, 3 winter damaged.

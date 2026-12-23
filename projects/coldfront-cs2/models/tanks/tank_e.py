@@ -5,6 +5,7 @@ Real sizes and how they were fitted: DIMENSIONS.md. Kit: tankkit.py, KIT.md. +x 
 """
 import sys
 import numpy as np
+from scipy import ndimage
 import geo
 import tankkit as K
 import tankmat as M
@@ -147,8 +148,12 @@ def seam(k, *a, **kw):
 
 
 def tow(k, pts, eyes=(1, 1), clamps=(), r=0.8):
-    """tow cable with eyes and clamps; LOD1: four-sided, eyes as small rings"""
-    k.cable(pts, r, eyes=eyes, clamps=clamps, steps=2) if k.lod == 0 else k.pipe(pts, r, 'cable', 4, steps=1, caps=False, upto=1)
+    """tow cable with eyes and clamps, five-sided; LOD1: four-sided, without the eyes"""
+    if k.lod: k.pipe(pts, r, 'cable', 4, steps=1, caps=False, upto=1); return
+    k.cable(pts, r, eyes=(0, 0), clamps=clamps, steps=2)
+    for a, b in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+        d = np.subtract(a, b); d = d / np.linalg.norm(d)
+        with k.at(np.asarray(a) + d * r * 2.6, geo.look_frame(d, (0, 0, 1))), k.inst('thimble'): k.torus(r * 2.7, r * 0.95, 'dark', 'z', n=10, m=3, upto=0); k.turn([(-r * 6.5, r * 1.05), (-r * 3.2, r * 1.5), (-r * 2.4, r * 0.9)], 'dark', 6, upto=0)
 
 
 def grille(k, x0, y0, x1, y1, z, n, h=2.2, frame=1.3):
@@ -243,8 +248,8 @@ def lamp(k, c, r, kind='head', burnt=False):
 
 def drum(k, y0, y1, r):
     """200 litre drum lying across the tank (round y, centred on the frame): rolled hoops, crimped rims, sunk outer end, bung. The end at y0 stands against the other drum: a plain disc"""
-    w = y1 - y0; k.turn([(y0, 0), (y0, r + 0.25), (y0 + 0.7, r), (y1 - 0.7, r), (y1, r + 0.25), (y1, r - 0.6), (y1 - 0.9, r - 0.7), (y1 - 0.9, 0)], 'paint', 20, axis='y')
-    for t in (0.36, 0.64): c = y0 + w * t; k.turn([(c - 0.8, r - 0.05), (c, r + 0.6), (c + 0.8, r - 0.05)], 'paint', 20, axis='y', upto=0)
+    w = y1 - y0; k.turn([(y0, 0), (y0, r + 0.25), (y0 + 0.7, r), (y1 - 0.7, r), (y1, r + 0.25), (y1, r - 0.6), (y1 - 0.9, r - 0.7), (y1 - 0.9, 0)], 'paint', 18, axis='y')
+    for t in (0.36, 0.64): c = y0 + w * t; k.turn([(c - 0.8, r - 0.05), (c, r + 0.6), (c + 0.8, r - 0.05)], 'paint', 18, axis='y', upto=0)
     k.turn([(y1 - 1.0, 1.7), (y1 - 0.2, 1.6), (y1 - 0.1, 0)], 'dark', 8, axis='y', c=(0, 0, r * 0.62), upto=0)
 
 
@@ -269,7 +274,7 @@ def guard(k, x0, z0, xm, x1, z1, y0, y1, ribs=3):
     t = np.linspace(0, 1, 6)[:, None]; q = (1 - t) ** 2 * [x0, z0] + 2 * t * (1 - t) * np.array([xm, z0]) + t ** 2 * [x1, z1]; d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]
     n = np.column_stack([-d[:, 1], d[:, 0]]); n = n * np.where(n[:, 1:] < 0, -1, 1); band = lambda a, b, c=slice(None): np.vstack([(q + n * a)[c], (q + n * b)[c][::-1]]); f = np.sign(x1 - x0)
     k.ext(band(0, 0.9), y0, y1, 'paint', 'y', 0.2, 0, upto=2)
-    for i in range(ribs): y = y0 + (y1 - y0) * (i + 1) / (ribs + 1); k.ext(band(0.85, 1.5, slice(1, -1)), y - 0.9, y + 0.9, 'paint', 'y', 0, 0, upto=0)
+    for f_ in ribs if isinstance(ribs, tuple) else [(i + 1) / (ribs + 1) for i in range(ribs)]: y = y0 + (y1 - y0) * f_; k.ext(band(0.85, 1.5, slice(1, -1)), y - 0.9, y + 0.9, 'paint', 'y', 0, 0, upto=0)
     k.ext(np.vstack([q, [(x1 - f * 2.0, z1 - 1.5), (x0, z0 - 5.0)]]), y1 - 0.9, y1, 'paint', 'y', 0.15, 0, upto=0); e = q[-1] + n[-1] * 0.4; k.rod((e[0], y0 + 0.2, e[1]), (e[0], y1 - 0.2, e[1]), 0.65, 'paint', n=6, upto=0)
 
 
@@ -435,8 +440,9 @@ def hull_(k, st):
     with k.tag('armour'), k.use(mud=18, wear=0.9):
         # one slab-sided box between the tracks: 60 degree glacis, deck at 58, engine deck falling a little to the rear
         P = [(137, 37), (101.5, 58), (-60, 58), (-123, 56), (REAR, 51), (-124, 29), (-116, 20), (110, 20)]; n = len(P)
-        k.armour([(x, -42.6, z) for x, z in P] + [(x, 42.6, z) for x, z in P], [list(range(n)), [n + i for i in range(n)][::-1]] + [[(i + 1) % n, i, n + i,
-            n + (i + 1) % n] for i in range(n)], 'paint', 0.8, td={0: 0.3, 1: 0.3, 2: 0.15, 3: 0.7, 4: 0.8, 5: 0.7, 6: 0.5, 7: 0.6, 8: 0.12})
+        dk = [(x, y, 58 - max(0, -60 - x) * 0.03175) for x in np.arange(-119, -36, 8.2) for y in (-41.0, 41.0)] + [(-37.0, y, 58) for y in np.arange(-36, 37, 9.0)]
+        with k.printed(dk, 0.7): k.armour([(x, -42.6, z) for x, z in P] + [(x, 42.6, z) for x, z in P], [list(range(n)), [n + i for i in range(n)][::-1]] + [[(i + 1) % n, i, n + i,
+            n + (i + 1) % n] for i in range(n)], 'paint', 0.8, td={0: 0.3, 1: 0.3, 2: 0.15, 3: 0.7, 4: 0.8, 5: 0.7, 6: 0.5, 7: 0.6, 8: 0.12})          # with the rows of screws that hold the engine deck
         # BDD block on the glacis: a flat box of plates, 6 u thick, chamfered all round
         with k.use(td=1.15): k.prism([(142.5, -38), (142.5, 38), (139, 40), (107.5, 40), (107.5, -40), (139, -40)], [(141.5, -36.6), (141.5, 36.6), (138, 38.6), (109, 38.6), (109, -38.6),
             (138, -38.6)], [36.4, 36.4, 38.4, 55.8, 55.8, 38.4], [44.0, 44.0, gz(138), 61.2, 61.2, gz(138)], 'paint', 1.0, td={7: 0.02})
@@ -507,6 +513,7 @@ def hull_(k, st):
         if not W:
             box(k, -104, -68, 48.2, -96, -48, 54.0, 'wood', 0.5, axis='y', upto=1); [box(k, -104.4, y - 0.8, 48, -95.6, y + 0.8, 54.5, 'dark', 0.2 * (k.lod == 0), axis='x', upto=1) for y in (-63, -53)]
             k.shovel((-94.5, -64.5, 48.4), (1, 0, 0), (0, 0, 1), 33); k.axe((-92, -51, 49.0), (1, 0, 0), (0, 0, 1), 30); k.crowbar((-93, -57.6, 48.4), (1, 0, 0), (0, 0, 1), 34)
+        if not W: left_load(k)
         for x in (110, 62.5, 22.5, -18, -64, -110):          # stiffening beads across the sheet
             for s in S: box(k, x - 0.6, s * 43, 47.9, x + 0.6, s * 72.0, 48.75, 'paint', 0, 0, axis='y', upto=0, caps=(0, 0))
         for s in S:
@@ -515,7 +522,7 @@ def hull_(k, st):
     with k.tag('rear'), k.use(mud=26):
         for a, b in both('rear'):
             with a, b:
-                guard(k, -121.6, 47.4, -132, -136.5, 43.5, 44.4, 72.6, 2); hook(k, (-124.2, 30, 27.5), 180); k.marker((-134, 64, 50.0), size=(1.6, 3.6, 2.4))
+                guard(k, -121.6, 47.4, -132, -136.5, 43.5, 44.4, 72.6, (0.22, 0.70)); hook(k, (-124.2, 30, 27.5), 180); k.marker((-134, 64, 50.0), size=(1.6, 3.6, 2.4))
                 k.rod((-134.5, 64, 45), (-134.5, 64, 49.5), 0.7, 'dark', n=6, upto=0)
         for s in S:          # fuel drums on brackets; the right one mirrored, so that outer end meets outer end
             with (k.mirror() if s < 0 else k.at()), k.at((-138.9, 21.5, 49.7)), k.inst('drum'):
@@ -536,6 +543,18 @@ def hull_(k, st):
             with (k.mirror() if s < 0 else k.at()), k.inst('skirt'): burnt_skirts(k, s) if W else skirts(k, s, st)
     with k.tag('hits'), hide(k, not st):
         for i, (c, n, r) in enumerate(HOLES['hull']): crater(k, c, n, r, seed=i, fine=W)
+
+
+def left_load(k):
+    """what the crew has strapped to the free sheet on the left, before the exhaust: a tube of the wading snorkel on two clamps, its folded cover beside it. On the right, behind the wooden block, the pail"""
+    with k.at((-65.5, 60.3, 51.5)), k.use(shade=0.86, wear=1.2, dust=1.3):
+        k.turn([(0, 1.8), (0, 3.2), (1.7, 3.2), (1.7, 2.5), (37, 2.5), (37, 0)], 'paint', 11, upto=1); k.turn([(0.8, 0), (0.8, 1.9)], 'pit', 11, upto=0)
+        for x in (8.5, 29): box(k, x - 0.9, -3.0, -3.4, x + 0.9, 3.0, 2.9, 'dark', 0, axis='x', upto=0)
+    k.ext(rounded(rect(-63, 48.2, -30, 56.8), 3.2, 2), 48.2, 53.4, 'canvas', 'z', 1.7, 0, caps=(0, 1), upto=1)
+    for x in (-55.5, -38): box(k, x - 0.8, 47.9, 48.2, x + 0.8, 57.1, 53.7, 'strap', 0, axis='y', upto=0)
+    dn = [K.dent((-118.0, -55.5, 53.4), 4.0, 1.5, (1, -0.25, 0)), K.dent((-116.0, -60.5, 57.6), 3.0, 1.2, (0.7, 0.4, -0.6))]          # the pail, upside down under a strap: rolled rim, two dents, its wire bail let down behind it
+    with k.at((-113.0, -57.5, 48.2), R('z', 14)), k.use(mud=0), k.warp(lambda V: dn[1](dn[0](V))): k.turn([(0, 5.5), (0, 6.3), (0.8, 6.3), (1.0, 5.5), (5.3, 4.85), (9.8, 4.1), (9.8, 0)] if k.lod == 0 else [(0, 5.9), (9.8, 4.1), (9.8, 0)], 'zinc', 11 if k.lod == 0 else 8, axis='z', upto=1)
+    with k.at((-113.0, -57.5, 48.2), R('z', 14)): k.pipe([(0.4, -6.3, 0.9), (-5.2, -5.2, 0.5), (-8.2, 0, 0.5), (-5.2, 5.2, 0.5), (0.4, 6.3, 0.9)], 0.32, 'dark', 4, steps=1, upto=0); k.pipe([(0.6, -7.4, 0.1), (0.6, -4.3, 9.7), (0.6, 0, 10.2), (0.6, 4.3, 9.7), (0.6, 7.4, 0.1)], 0, 'strap', steps=1, sec=rect(-0.75, -0.18, 0.75, 0.18), up=(1, 0, 0), caps=False, upto=0)
 
 
 def fender(k, s, st=0):
@@ -776,7 +795,10 @@ def turret_(k, st):
                 for a in (37.5, 80.0): t = np.radians(a); seam(k, brow_at(a, 10.8), brow_at(a, top_z(a) - 3.8), (np.cos(t), np.sin(t), 0.4), 0.6)          # joints of the segments, own texels a side: one of them runs through a hit
     with k.tag('hatches'):
         # commander's cupola, left: blocks and the day/night sight in front
-        k.cupola((-12, 19, ROOF - 7.5), 15.2, 9.0, 8, skip=(0, 3, 4, 5))
+        if W: k.cupola((-12, 19, ROOF - 7.5), 15.2, 9.0, 8, skip=(0, 3, 4, 5))
+        else:          # the kit's cupola without the throat, which the closed lid covers
+            k.turn([(0.0, 16.0), (0.5, 16.0), (0.9, 15.4), (6.75, 14.29), (9.0, 13.07), (9.0, 11.0)], 'paint', 24, axis='z', c=(-12, 19, ROOF - 7.5))
+            for a in (45, 90, 270, 315): q = np.radians(a); k.periscope((-12 + 13.98 * np.cos(q), 19 + 13.98 * np.sin(q), ROOF - 4.35), a, 4.4, 5.58, 2.2)
         if not W:
             with k.use(scuff=0.6): k.hatch((-12, 19, ROOF + 1.3), 12.2, 1.8, yaw=180, dome=1.2)
         else: wreck_lid(k, (-12, 19, ROOF + 1.3), 12.2, 104, 152)
@@ -785,11 +807,12 @@ def turret_(k, st):
         box(k, 7.1, 15.2, ROOF - 1.2, 7.5, 22.8, ROOF + 3.4, 'glass', 0, 0, axis='x', upto=1); box(k, 6.8, 14.2, ROOF + 3.7, 9.0, 23.8, ROOF + 4.5, 'paint', 0.2, axis='y', upto=0)
         with hide(k, st): lamp(k, (5.0, 30.5, ROOF + 2.0), 2.6)
         # loader's hatch, right: open, one can look in; the ring of the heavy machine gun round it. Its lid lies back on the roof behind it: the gun must pass over it all round
-        k.turn([(ROOF - 6, 18.4), (ROOF + 0.4, 17.8), (ROOF + 1.0, 18.6), (ROOF + 2.4, 18.6), (ROOF + 2.9, 18.0), (ROOF + 2.9, 14.6), (ROOF - 12, 14.6)] if not W else [(ROOF - 6, 18.4), (ROOF + 1.0, 18.4), (ROOF + 2.9, 18.2), (ROOF + 2.9, 14.6), (ROOF - 12, 14.6)], 'paint', 24 if k.lod == 0 else 18 if not W else 32, axis='z', c=(*HATCH, 0))
-        with k.use(td=0.3): k.turn([(ROOF - 11.9, 14.7), (ROOF - 26, 14.7), (ROOF - 26, 0)], 'inner' if not W else 'pit', 14, axis='z', c=(*HATCH, 0), upto=2)
-        box(k, HATCH[0] - 11, HATCH[1] - 5, ROOF - 25, HATCH[0] - 3, HATCH[1] + 5, ROOF - 17, 'canvas', 1.0, axis='z', upto=0)
+        k.turn([(ROOF - 6, 18.4), (ROOF + 0.4, 17.8), (ROOF + 1.0, 18.6), (ROOF + 2.4, 18.6), (ROOF + 2.9, 18.0), (ROOF + 2.9, 14.6), (ROOF + 1.6, 14.6)] if not W else [(ROOF - 6, 18.4), (ROOF + 1.0, 18.4), (ROOF + 2.9, 18.2), (ROOF + 2.9, 14.6), (ROOF - 12, 14.6)], 'paint', 24 if k.lod == 0 else 18 if not W else 32, axis='z', c=(*HATCH, 0))
+        if W:
+            with k.use(td=0.3): k.turn([(ROOF - 11.9, 14.7), (ROOF - 26, 14.7), (ROOF - 26, 0)], 'pit', 14, axis='z', c=(*HATCH, 0), upto=2)
+        else: loader_place(k)
         if not W:
-            with k.use(scuff=0.4): k.hatch((*HATCH, ROOF + 2.4), 14.8, 1.8, open_=LID, dome=1.3, shape=ring(14.8, 26) if k.lod == 0 else None)
+            with k.use(scuff=0.4): k.hatch((*HATCH, ROOF + 2.4), 14.8, 1.8, open_=LID, dome=0, handle=False, shape=ring(14.8, 26) if k.lod == 0 else None)          # on its back: dome and outer handle would lie unseen under it
         else: wreck_lid(k, (*HATCH, ROOF + 2.4), 14.8, 64, -24)
         # gun arm: a cast bracket from the ring to the pivot, clamp screw
         if not W:
@@ -847,6 +870,22 @@ def turret_(k, st):
         for i, (c, n, r) in enumerate(HOLES['turret']): crater(k, c, n, r, seed=20 + i, fine=W)
 
 
+def loader_place(k):
+    """inside of the open hatch: padded rim, cream paint, the loader's box of the intercom, lamp and grip on the front wall, his seat with its back rest, floor. The driver's camera sees the front wall 12 u down"""
+    f = k.lod == 0; c = (*HATCH, 0)
+    k.turn([(ROOF + 1.7, 14.7), (ROOF + 1.1, 13.5), (ROOF - 0.7, 13.3), (ROOF - 1.6, 14.7)] if f else [(ROOF + 1.7, 14.7), (ROOF + 0.4, 13.4), (ROOF - 1.6, 14.7)], 'pad', 24 if f else 18, axis='z', c=c, upto=1)
+    with k.use(aof=0.62, dust=0.35, wear=0.7, scuff=0.3): k.turn([(ROOF - 1.5, 14.6), (ROOF - 20, 14.6)], 'inner', 24 if f else 18, axis='z', c=c, upto=1)
+    with k.use(aof=0.80, dust=0.8, mud=0): k.turn([(ROOF - 20, 14.6), (ROOF - 20, 0)], 'canvas', 24 if f else 18, axis='z', c=c, upto=1)          # the mat of the basket floor
+    with k.at((HATCH[0], HATCH[1], ROOF)), k.use(aof=0.6, dust=0.3):
+        with k.use(wear=0.6): box(k, 9.6, -1.2, -8.6, 13.9, 6.2, -3.2, 'dark', 0.4, axis='y', upto=1)          # intercom box with its two knobs and the plug's cable
+        for y in (0.6, 4.4): k.turn([(9.7, 0.9), (8.9, 0.8), (8.9, 0)][::-1], 'steel', 7, c=(0, y, -4.9), upto=0)
+        k.pipe([(10.6, 2.5, -8.4), (10.2, 2.0, -11), (11.6, -2.5, -13.5), (13.4, -6, -12)], 0.42, 'dark', 5, steps=1, upto=0)
+        k.turn([(12.9, 1.9), (11.2, 1.7), (10.6, 0)][::-1], 'lens', 9, c=(0, -4.6, -5.0), upto=0)          # dome lamp
+        k.pipe([(7.0, 12.6, -3.4), (5.6, 11.2, -4.2), (5.6, 11.2, -9.8), (7.0, 12.6, -10.6)], 0.5, 'steel', 5, steps=1, upto=0)          # grip
+        k.turn([(-14.6, 0), (-14.6, 6.4), (-12.4, 6.8), (-11.6, 6.0), (-11.6, 0)][1:], 'pad', 12, axis='z', c=(-1.5, 0, 0), upto=0)          # seat; it folds up when he stands
+        k.ext(rounded(rect(-6.0, -11.4, 6.0, -5.2), 1.6, 1), -13.9, -11.9, 'pad', 'x', 0.7, 0, upto=0)          # back rest on the rear wall
+
+
 RBINS = ((1, 152, 26), (1, -152, 26), (0, 180, 24))
 AERIAL = (-36, 34)                                             # further from the roof gun than its muzzle reaches
 LID = 186.0                                                    # loader's lid: right over on its back
@@ -894,7 +933,9 @@ def turret_far(k, st=0):
         k.turn([(ROOF - 7.5, 15.6), (ROOF + 1.2, 13.4), (ROOF + 3.2, 12.0), (ROOF + 3.4, 0)] if f else [(ROOF - 7, 15.4), (ROOF + 3, 13), (ROOF + 3, 0)], 'paint', n, axis='z', c=(-12, 19, 0), upto=3) if not W else (k.turn([(ROOF - 7.5, 15.6), (ROOF + 1.4, 13.4), (ROOF + 1.4, 10.6)], 'paint', n, axis='z', c=(-12, 19, 0), upto=3), k.par.update(burn=2.0), k.turn([(ROOF + 1.4, 10.6), (ROOF + 0.9, 10.6), (ROOF + 0.9, 0)], 'pit', n, axis='z', c=(-12, 19, 0), upto=3), k.par.update(burn=1.0))
         bx(1.5, 13.8, ROOF - 5, 7.6, 24.2, ROOF + 4.6, 'paint', axis='z')
         if f: k.box(7.5, 15.2, ROOF - 1.2, 7.9, 22.8, ROOF + 3.4, 'glass', 0, 0, axis='x', upto=2)
-        k.turn([(ROOF - 6, 18.4), (ROOF + 2.9, 18.2), (ROOF + 2.9, 14.6)], 'paint', n, axis='z', c=(*HATCH, 0), upto=3); k.par = dict(k.par, burn=2.0 if W else 0); k.turn([(ROOF + 2.9, 14.6), (ROOF + 1.1, 14.6), (ROOF + 1.1, 0)] if f else [(ROOF + 2.9, 14.6), (ROOF + 1.4, 0)], 'pit', n, axis='z', c=(*HATCH, 0), upto=3); k.par = dict(k.par, burn=1.0 if W else 0)
+        k.turn([(ROOF - 6, 18.4), (ROOF + 2.9, 18.2), (ROOF + 2.9, 14.6)], 'paint', n, axis='z', c=(*HATCH, 0), upto=3)
+        with k.use(burn=2.0 if W else 0, shade=0.62, aof=0.5): k.turn([(ROOF + 2.9, 14.6), (ROOF + 1.1, 14.6), (ROOF + 1.1, 0)] if f else [(ROOF + 2.9, 14.6), (ROOF + 1.4, 0)], 'pit' if W else 'inner', n, axis='z', c=(*HATCH, 0), upto=3)          # not a black disc: cream paint in the shade
+        k.par = dict(k.par, burn=1.0 if W else 0)
         lids = [((*HATCH, ROOF + 2.4), 14.8, LID if not W else 64, 0 if not W else -24)] + ([((-12, 19, ROOF + 1.3), 12.2, 104, 152)] if W else [])
         for c, r_, op, yw in lids:
             if W: wreck_lid(k, c, r_, op, yw); continue
@@ -959,11 +1000,11 @@ def barrel_(k, st):
             for x, w in ((33, 1.0), (59.5, 0.9), (89.2, 3.0), (118.2, 0.9), (147.2, 3.0), (173.2, 0.9), (196, 1.0)): q = 4.62 - 0.0026 * (x - 31); k.turn([(x - w, q + 0.22), (x + w, q + 0.22)], 'dark', 14, upto=1)
         for x0, x1, r in ((31, 88, 4.5), (90.5, 146, 4.3), (148.5, 198, 4.1)) if k.lod == 0 or W else ():
             if W and x0 == 90.5: torn_sleeve(k, x0, x1, r); continue          # split and peeled by the heat
-            k.turn([(x0, r - 0.9), (x0 + 0.3, r), (x1 - 0.3, r), (x1, r - 0.9)], 'sleeve', 18); box(k, x0 + 1.5, -0.8, r - 0.6, x1 - 1.5, 0.8, r + 0.2, 'sleeve', 0.12, axis='x', upto=0)
+            k.turn([(x0, r - 0.9), (x0 + 0.3, r), (x1 - 0.3, r), (x1, r - 0.9)], 'sleeve', 16); box(k, x0 + 1.5, -0.8, r - 0.6, x1 - 1.5, 0.8, r + 0.2, 'sleeve', 0.12, axis='x', upto=0)
             for x in (x0 + 2.0, (x0 + x1) / 2, x1 - 2.0):
-                k.turn([(x - 0.9, r + 0.1), (x, r + 0.55), (x + 0.9, r + 0.1)], 'dark', 14, upto=0); box(k, x - 0.7, -1.3, r - 1.3, x + 0.7, 1.3, r + 1.2, 'dark', 0, axis='y', upto=0)
+                k.turn([(x - 0.9, r + 0.1), (x, r + 0.55), (x + 0.9, r + 0.1)], 'dark', 12, upto=0); box(k, x - 0.7, -1.3, r - 1.3, x + 0.7, 1.3, r + 1.2, 'dark', 0, axis='y', upto=0)
         k.turn([(199, 3.6), (200, 5.0), (201.6, 5.9), (203, 6.1), (223.5, 6.1), (225.2, 5.8), (226.6, 4.9), (227.2, 3.7)], 'paint', 20)          # fume extractor
-        k.turn([(204, 6.05), (204.3, 6.45), (205.5, 6.45), (205.8, 6.05)], 'paint', 20, upto=0)
+        k.turn([(204, 6.05), (204.3, 6.45), (205.5, 6.45), (205.8, 6.05)], 'paint', 16, upto=0)
         if k.lod and not W: k.turn([(226, 4.0), (232, 4.0), (232, 2.4)], 'paint', 14); k.turn([(231.9, 2.5), (231.9, 0)], 'dark', 14, upto=1)
         else: k.turn([(223, 0), (223, 2.18), (231.7, 2.18), (232, 2.5), (232, 3.7), (231.6, 4.0), (226, 4.0)][::-1], 'paint', 20)
 
@@ -1029,7 +1070,7 @@ def roof_mg_(k):
         with k.use(rust=0.1, dust=0.3): k.pipe([(-2.3, y, z - 0.05) for y, z in P], 0, 'dark', steps=1, sec=rect(-1.1, -0.62, 1.1, -0.30), up=(1, 0, 0), upto=0)
         with k.use(rust=0.1, dust=0.25, wear=0.5):
             for i, (y, z) in enumerate(P[1:]):
-                with k.inst('round'): k.turn([(-4.6, 0), (-4.6, 0.58), (-4.2, 0.50), (-1.0, 0.46), (-0.2, 0.30)], 'brass', 10, c=(0, y, z), upto=0); k.turn([(-0.2, 0.30), (1.9, 0.05)], 'dark', 10, c=(0, y, z), upto=0)
+                with k.inst('round'): k.turn([(-4.6, 0), (-4.6, 0.58), (-4.2, 0.50), (-1.0, 0.46), (-0.2, 0.30)], 'brass', 8, c=(0, y, z), upto=0); k.turn([(-0.2, 0.30), (1.9, 0.05)], 'dark', 8, c=(0, y, z), upto=0)
 
 
 def mg_far(k):
@@ -1123,10 +1164,36 @@ M.MATS.setdefault('brass', lambda s: M.raw(np.tile(M.c_(0.60, 0.47, 0.24), (s.n,
 M.MATS.setdefault('copper', lambda s: M.raw(np.tile(M.c_(0.50, 0.30, 0.20), (s.n, 1)), 0.38, 0.9, None, 0))
 
 
+M.GREEN['e'] = c_(0.302, 0.320, 0.238)          # eight summers old: greyer than the paint in the tin
+
+
+def piece_tones(s):
+    """what was painted, bleached or replaced at another time has another green: (tone, saturation) of every texel by the place it sits on the tank, so all LODs agree. Hull's frame, turret at rest"""
+    x, y, z = s.x, s.y, s.z; ay = np.abs(y); t = np.ones(s.n, np.float32); q = np.ones(s.n, np.float32)
+    def on(m, a, b): t[m] = a; q[m] = b
+    hull = z < 61.7; up = z > 61.7; fen = hull & (z > 48.35)
+    on(hull & (x > 107) & (ay < 40.5) & (z > 43), 1.05, 0.88); on(hull & (x < -57) & (x > -127) & (ay < 43) & (z > 49), 0.92, 0.80); on(hull & (x < -119) & (ay > 44), 0.95, 0.82)          # glacis block, engine deck, rear mudguards
+    on(fen & (x > 59) & (x < 103) & (y > 46), 1.08, 0.80); on(fen & (x > 13) & (x < 58) & (y > 46), 0.93, 1.02); on(fen & (x > -59) & (x < -19) & (y < -46), 0.88, 1.10)          # bins: a faded one, two younger ones
+    on(fen & (x > -26.5) & (x < 101.5) & (y < -46), 1.03, 0.76); on(fen & (x > -26.5) & (x < 11.5) & (y > 46), 1.03, 0.76); on(fen & (x > -105) & (x < -71) & (y > 46), 0.90, 0.62)          # fuel cells; exhaust box, browned by its heat
+    on(hull & (x < -127.6) & (ay < 41.6) & (z > 38), 0.89, 0.66)          # drums: from the depot, not from the works
+    k = np.clip(np.searchsorted(-np.array(SX), -x) - 1, 0, 5); m = hull & (ay > 70.4) & (z < 48.1); t[m] = np.array([0.98, 1.06, 0.84, 1.03, 0.93, 1.00])[k][m]; q[m] = np.array([0.90, 0.78, 1.22, 0.84, 0.90, 0.80])[k][m]          # skirts: the third sheet is new
+    a = np.hypot((x - 2) / 66.5, y / 59.0); r = np.hypot(x - 2, y / 0.95); on(up & (x > 0) & (z < 96) & (a > 0.88), 1.04, 0.86); on(up & (x < 0) & (z > 70) & (z < 85.5) & (r > 51.2) & (y > -46) & (y < 46), 1.06, 0.78); on(up & (x < -56) & (np.abs(y) < 12.8) & (z > 70) & (z < 85.5), 0.93, 0.98)          # brow armour, bins at the rear
+    on(up & (x > -40) & (x < 0) & (y < -46) & (z < 85), 0.84, 0.72); on(up & (x < 5) & (y > 50), 0.90, 0.90); on(up & (x > 55) & (z > 88) & (ay < 9.5), 1.06, 1.06)          # ammunition boxes, smoke tubes, rangefinder
+    return t, q
+
+
+def aged(s, col):
+    """tone of the piece, sun and dust on what looks up, dirt that stays in the corners"""
+    t, q = piece_tones(s); g = (col @ c_(0.30, 0.59, 0.11))[:, None]; col = (g + (col - g) * q[:, None]) * t[:, None]; n = s.f(0.045, 3, 630)
+    col = mix(col, c_(0.415, 0.395, 0.310) * (1 + 0.08 * s.hi)[:, None], (0.13 + 0.30 * smoothstep(-0.25, 0.45, n + 0.45 * s.mid)) * smoothstep(0.35, 0.95, s.up))
+    return mix(col, c_(0.150, 0.130, 0.095), np.clip(0.42 * smoothstep(2.6, 0.2, s.cv + 1.3 * s.mid + 0.5 * s.hi) + 0.16 * smoothstep(0.15, 0.55, -n + 0.5 * s.mid) * (1 - s.up), 0, 0.5))
+
+
 def paint_e(s, base=None, ripple=False, gloss=0.0):
     """Soviet protective green, brushed on and sun-bleached. Chips are small and hard-edged: they sit on edges and where boots and hands go, not in clouds over closed lids"""
     base = M.GREEN['e'] if base is None else base; w = np.clip(s.p('wear', 1.0), 0, 3); ru = s.p('rust', 0.5); cast = s.p('cast'); sf = s.p('scuff')
     col = base * (1 + 0.030 * s.tone() + 0.09 * s.lo + 0.06 * s.mid + 0.03 * s.hi + 0.02 * s.fine)[:, None]; fade = np.clip(0.55 * s.up + 0.8 * smoothstep(-0.15, 0.45, s.lo), 0, 1); col = mix(col, col * 1.06 + c_(0.024, 0.022, 0.020), fade * 0.5)
+    if base is not None and base is not CREAM: col = aged(s, col)
     rough = 0.60 - gloss + 0.08 * s.lo + 0.06 * s.mid + 0.03 * s.fine; h = 0.010 * s.f(1.6, 2, 410) + 0.10 * cast * (s.f(1.05, 3, 411) + 0.5 * s.f(0.30, 2, 412))
     if ripple:
         v = s.S[:, 1] / 0.62; u = np.abs(s.S[:, 0] / s.wh()[:, 0] - 0.5) * 2; q = np.abs(np.sin(np.pi * (v + 0.35 * u * u + 0.25 * s.mid))); h = h + 0.10 * q * (1 - 0.6 * u); col = col * (0.88 + 0.13 * q)[:, None]
@@ -1143,7 +1210,7 @@ def paint_e(s, base=None, ripple=False, gloss=0.0):
 
 def skirt_e(s):
     """rubber sheet with fabric in it, painted once: the coat has gone along folds and the lower edge, grey scuffs, frayed threads; no rust, no bare metal"""
-    z = s.z; low = smoothstep(37, 29.5, z + 2.5 * s.mid + 1.2 * s.hi); f = s.f(0.10, 3, 432); n1 = s.f(1.1, 2, 605); col = M.GREEN['e'] * c_(0.93, 0.93, 0.92) * (1 + 0.10 * s.lo + 0.08 * s.mid + 0.03 * s.fine)[:, None]; rb = c_(0.135, 0.132, 0.124) * (1 + 0.22 * s.mid + 0.1 * s.fine)[:, None]
+    z = s.z; low = smoothstep(37, 29.5, z + 2.5 * s.mid + 1.2 * s.hi); f = s.f(0.10, 3, 432); n1 = s.f(1.1, 2, 605); col = aged(s, M.GREEN['e'] * c_(0.93, 0.93, 0.92) * (1 + 0.10 * s.lo + 0.08 * s.mid + 0.03 * s.fine)[:, None]); rb = c_(0.135, 0.132, 0.124) * (1 + 0.22 * s.mid + 0.1 * s.fine)[:, None]
     ver = M.fbm(s.x * 0.9, s.y, s.z * 0.05, 3, seed=606); c = 0.62 * low + 0.75 * f + 0.35 * ver + 0.28 * n1 + 0.25 * smoothstep(1.6, 0.2, s.ed); off = smoothstep(0.40, 0.52, c); thin = smoothstep(0.12, 0.40, c)
     col = mix(mix(col, mix(col, rb, 0.5), thin * 0.6), rb, off); sc = smoothstep(0.30, 0.55, M.fbm(s.x * 0.05 + s.z * 0.02, s.y, s.z * 1.1, 3, seed=607)) * smoothstep(-0.2, 0.3, s.lo); col = mix(col, col * 0.7 + 0.13, sc * 0.45)
     weave = 0.5 + 0.5 * np.sin(s.S[:, 0] * 7) * np.sin(s.S[:, 1] * 7); return raw(col, 0.78 + 0.10 * off, 0, 0.16 * s.f(0.13, 2, 433) + 0.02 * weave * off + 0.015 * s.fine, 1 - off)
@@ -1158,7 +1225,7 @@ def wheel_e(s):
     """road wheel and idler, drawn in rings round the hub: painted pressing, oval openings in the pockets with a turned lip, bolts of the hub, grease, dust in the pockets, mud film towards the rim.
     The wheels turn and share texels, so nothing here knows up from down. wf: a far LOD, whose flat face shows arms, pockets (and tyre) as paint; 2: burnt, no tyre"""
     wr, wh, wf = s.p('wr', 1.0), s.p('wh'), s.p('wf'); W = s.wh(); u = (2 * s.S / W - 1) * wh[:, None]; rho = np.where(wh > 0, np.hypot(u[:, 0], u[:, 1]), 0.86 * wr); a = np.degrees(np.arctan2(u[:, 1], u[:, 0])) + s.p('wp'); aa = np.abs((a + 36) % 72 - 36); q = rho / wr; outer = (s.N[:, 1] * np.sign(s.y) > 0.05) & (wh > 0)
-    s.z = np.full(s.n, 48.0, np.float32); o = paint_e(s); arm = smoothstep(19, 11, aa) * smoothstep(0.80, 0.74, q) + smoothstep(0.36, 0.33, q); arm = np.clip(arm + smoothstep(0.76, 0.80, q), 0, 1); d = (np.abs((q - 0.556) / 0.150) ** 3 + np.abs((36 - aa) / (17.0 - 6 * np.clip((0.50 - q) / 0.1, 0, 1))) ** 3) ** (1 / 3)          # openings: triangles with round corners that fill the pockets
+    s.z = np.full(s.n, 48.0, np.float32); o = paint_e(s); o['color'] = o['color'] * c_(0.90, 0.88, 0.90); arm = smoothstep(19, 11, aa) * smoothstep(0.80, 0.74, q) + smoothstep(0.36, 0.33, q); arm = np.clip(arm + smoothstep(0.76, 0.80, q), 0, 1); d = (np.abs((q - 0.556) / 0.150) ** 3 + np.abs((36 - aa) / (17.0 - 6 * np.clip((0.50 - q) / 0.1, 0, 1))) ** 3) ** (1 / 3)          # openings: triangles with round corners that fill the pockets
     hole = smoothstep(1.06, 0.94, d) * outer; lip = np.exp(-((d - 1.2) / 0.13) ** 2) * outer * (wf < 1); far = np.clip(wf, 0, 1)
     o['color'] = o['color'] * (0.80 - (0.36 * far + 0.12) * (1 - arm) * outer)[:, None]; o['color'] = mix(o['color'], o['color'] * 1.18 + 0.03, lip * 0.7)
     gn = s.f(2.0, 2, 621); dirt = np.clip(smoothstep(0.60, 0.95, q + 0.10 * s.mid + 0.05 * gn) * (0.14 + 0.34 * smoothstep(-0.1, 0.4, s.mid + 0.4 * s.hi + 0.5 * gn)) + (1 - arm) * 0.24 * smoothstep(-0.2, 0.3, s.mid + 0.4 * gn), 0, 0.6); o['color'] = mix(o['color'], M.MUD * (0.68 + 0.15 * s.hi)[:, None], dirt); o['rough'] += (0.93 - o['rough']) * dirt; o['metal'] *= 1 - dirt
@@ -1190,9 +1257,15 @@ def ash_m(s): v = smoothstep(-0.25, 0.30, s.f(0.10, 4, 610) + 0.3 * s.hi); retur
 OLD = {n: M.MATS[n] for n in ('paint', 'weld', 'skirt', 'rubber', 'sleeve', 'inner')}
 def own(name, f): old = OLD[name]; M.MATS[name] = lambda s: f(s) if s.side == 'e' else old(s)
 def sleeve_e(s): o = paint_e(s, M.GREEN['e'] * c_(0.90, 0.92, 0.93)); o['height'] += 0.10 * s.f(0.16, 2, 460); return o
-def inner_e(s): o = paint_e(s, c_(0.60, 0.60, 0.54)); o['paint'][:] = 0; o['color'] *= (0.35 + 0.65 * s.ao)[:, None]; return o
+def pad_e(s): return M.canvas(s, c_(0.235, 0.185, 0.145))          # leathercloth round the hatch and on the seat
+def zinc_e(s):
+    """galvanised sheet that has carried oil, sand and mortar: dull grey, white bloom, brown runs, rust at rim and dents"""
+    n, m = s.f(0.45, 3, 640), s.f(0.9, 3, 641); col = c_(0.42, 0.425, 0.405) * (1 + 0.16 * n + 0.05 * s.fine)[:, None]; col = mix(col, c_(0.46, 0.46, 0.44), smoothstep(0.18, 0.5, m) * 0.45); col = mix(col, c_(0.215, 0.180, 0.135), 0.55 * smoothstep(0.0, 0.45, s.run + 0.35 * m) * (1 - s.up) + 0.45 * s.up * smoothstep(-0.2, 0.4, n))
+    e = smoothstep(0.9, 0.1, s.ed + 0.8 * m) * 0.55; return raw(mix(col, c_(0.235, 0.130, 0.080), e), 0.58 + 0.25 * e, 0.30 * (1 - e), 0.03 * s.fine + 0.05 * n, 0)
+CREAM = c_(0.60, 0.60, 0.54)
+def inner_e(s): o = paint_e(s, CREAM); o['paint'][:] = 0; o['color'] *= (0.35 + 0.65 * s.ao)[:, None]; return o
 for n_, f_ in (('paint', paint_e), ('weld', lambda s: paint_e(s, ripple=True)), ('skirt', skirt_e), ('rubber', rubber_e), ('sleeve', sleeve_e), ('inner', inner_e)): own(n_, f_)
-M.MATS.update(wheel=wheel_e, grate=grate, gouge=gouge, ash=ash_m)
+M.MATS.update(pad=pad_e, zinc=zinc_e, wheel=wheel_e, grate=grate, gouge=gouge, ash=ash_m)
 
 
 def shaded(f):
@@ -1236,6 +1309,9 @@ def w_fires():
             (t(-12, 19, ROOF), 12, 16, 1.2), (t(*HATCH, ROOF), 15, 18, 1.2), (t(48, 0, 18), 10, 16, 1.0)]
 
 
+_GHOST = {}
+
+
 def burnt_e(o, s):
     """burnt out. The look follows the fire: pale ash and scaled bare steel where it was hottest (engine deck, turret ring, open hatches, burst fuel cells), oxide red round that, a black fringe where soot
     settled, and only far from it, low at the bow and at the muzzle, the old paint, sooty and blistered. Whole plates change tone, exposed upper edges rust first, hollows stay black"""
@@ -1264,6 +1340,10 @@ def burnt_e(o, s):
     o['height'] = 0.6 * o['height'] + 0.10 * b + 0.06 * c - 0.05 * fl; o['rough'] = 0.88 + 0.05 * b; o['metal'] = np.clip(0.10 * ox * (1 - so) * (1 - left) * (1 - pale), 0, 1); o['paint'] = left; o['burnt'] = 1
     if gg:          # a hit from before the fire: its outer slope is the plate itself, a rusted lip, the hollow black
         w = smoothstep(0.80, 0.60, gq + 0.12 * b + 0.06 * c); lp = np.exp(-((gq + 0.10 * b - 0.60) / 0.07) ** 2); o['color'] = mix(o['color'], gg['color'] * c_(0.55, 0.48, 0.42), w); ang = np.arctan2(v[:, 1], v[:, 0]); ry = M.fbm(np.cos(ang) * 1.6, np.sin(ang) * 1.6, 0 * gq, 3, seed=481 + int(s.x.mean()) % 7); o['color'] = mix(o['color'], q_(0.300, 0.200, 0.140) * (1 + 0.3 * c)[:, None], 0.75 * lp * smoothstep(-0.02, 0.28, ry + 0.25 * b)); o['height'] = o['height'] + gg['height'] * smoothstep(0.98, 0.75, gq)
+    if 'hole' not in o and (s.z > 60).any():          # the white lead of the number on the right brow outlived the green round it: a pale ghost, half eaten by the fire
+        if 'g' not in _GHOST: g = M.number('537', **number_box(-60, 27, 13, 18.5)); f = lambda d: W_TUR[1] @ np.asarray(d, float); _GHOST['g'] = (f(g['o'] - np.array(K.RING)) + W_TUR[0], f(g['u']), f(g['v']), g['img'])
+        o_, u_, v_, im = _GHOST['g']; d = s.P - o_; n_ = np.cross(u_, v_); n_ /= np.linalg.norm(n_); x_, y_ = d @ u_ / (u_ @ u_), d @ v_ / (v_ @ v_); k = np.flatnonzero((np.abs(d @ n_) < 4) & (s.N @ n_ > 0.4) & (x_ > 0) & (x_ < 1) & (y_ > 0) & (y_ < 1))
+        if len(k): t = ndimage.map_coordinates(im.astype(np.float32), [(1 - y_[k]) * im.shape[0] - 0.5, x_[k] * im.shape[1] - 0.5], order=1) * smoothstep(-0.42, 0.10, 0.9 * b[k] + 0.5 * c[k] + 0.7 * m[k] + 0.55 * (y_[k] - 0.42)); o['color'][k] = mix(o['color'][k], c_(0.400, 0.370, 0.330), t * 0.50)
     if 'hole' in o: q = o['rim'] * smoothstep(-0.45, 0.10, s.mid + 0.5 * c); o['color'] = mix(mix(o['color'], c_(0.52, 0.505, 0.48) * (1 + 0.14 * c)[:, None], q * 0.85), c_(0.014, 0.013, 0.012), o['hole']); o['metal'] *= 1 - o['hole']
     return o
 
@@ -1307,7 +1387,7 @@ DROPS = {'hull': (0, 6.0, 9.0, 41.0, 1.6), 'turret': (0, 6.0, 9.0, 50.0, 2.4)}  
 PARTS = dict(hull=hull, turret=turret, barrel=barrel, roof_mg=roof_mg)
 DAMAGED = dict(hull=lambda k: hull(k, 1), turret=lambda k: turret(k, 1))          # body group "damage"
 ALONE = {'gear': ('wheels', 'idler')}                          # bake.occlusion of the wheels: only themselves
-BUDGET = dict(hull=(12184, 3570, 1150, 350), turret=(7940, 2920, 1000, 400), barrel=(2820, 715, 400, 105), roof_mg=(2386, 245, 125, 45), track=(4330, 2390, 780, 300))          # the split of this tank; hull LOD1 is the damaged one, whose turret is lighter: clean and damaged tank both stay inside TOTAL_MAX
+BUDGET = dict(hull=(12215, 3595, 1150, 350), turret=(8120, 2920, 1000, 400), barrel=(2690, 715, 400, 105), roof_mg=(2314, 245, 125, 45), track=(4330, 2390, 780, 300))          # the split of this tank; hull LOD1 is the damaged one, whose turret is lighter: clean and damaged tank both stay inside TOTAL_MAX
 
 
 def brow_hit(a, z, r):
