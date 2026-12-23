@@ -138,3 +138,5 @@ Whole rounds of the script on `data/layout_blockout.json` through `tools/export_
 - If it is over, this goes first, in this order: (1) `grid` ground instead of traces; (2) far men tested every 4th tick, only men within 400 u every tick; (3) hull solved at 32 Hz when no man is
   within 400 u; (4) a parked or empty tank costs nothing; (5) three tanks at once instead of four. The push-out itself is not touched.
 - 23 Dec 01:28, coordinator: 0.5 / 1.0 ms stays the aim; 0.6 / 1.2 ms on a quiet PC is accepted for a first build; a worst tick over 4 ms is not.
+
+**Landmarks (23 Dec, management session):** church, town hall, gate rooms, gate towers, Vault: `cloud/coldfront-market`. Roundhouse: `cloud/coldfront-rail`. The house kit leaves them out.
