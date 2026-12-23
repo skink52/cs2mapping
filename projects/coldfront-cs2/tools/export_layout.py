@@ -1,6 +1,6 @@
 """data/layout_blockout.json -> what the script and its tests read (docs/SCRIPT_PLAN.md section 12).
 
-  python tools/export_layout.py [--in data/layout_blockout.json] [--dir out/real] [--quiet]
+  python tools/export_layout.py [--in data/layout_blockout.json] [--dir out/real] [--own gunships,aa,launchers,tanks] [--quiet]
 
 Writes layout.json (the script's LAYOUT), grids.json (the tanks' ground) and world.json (boxes for the mock engine). Reads the layout only.
 Then it checks what section 12.2 asks for; exit code 1 when a check fails. Rasters come from tools/layout_core.py (8 u cells), so clear
@@ -9,7 +9,10 @@ widths are good to about 4 u.
 Derived here, because the layout file does not say it:
 - roads.nodes / edges / loops: from the tank roads and tank routes, joined where they cross or end beside each other;
 - aid: the free place nearest to 130 u from each flag;
-- aa[].kind and yaw, orbit (when the file has none), lobby_z, park_z, sky_z, pools, models (the script's own stand-ins).
+- aa[].kind (west of the middle rh202, east zu23, as tools/gen/play.py places them) and yaw, orbit (when the file has none), lobby_z, park_z, sky_z, pools;
+- models: where guns, muzzles, seats, fire, smoke and flares are, out of models/*/parts.json; the gunships' hit boxes out of the built collision hulls. --own names the
+  machines whose real models the map uses: only then the script gets their skins, body groups and model paths (make_addon.py finds out from the map);
+- wrecks: for every crash place and eight ways of falling, where the three pieces lie clear of houses, walls and each other.
 Houses with state "ruin" (layout change 1) are their standing wall pieces; the tanks' grid keeps the whole footprint closed.
 Left out of world.json: everything below ground (drains, vault), stairs, upper floors, windows (they are closed). Fences are solid there.
 
@@ -22,16 +25,87 @@ from scipy import ndimage as ndi
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import layout_core as C
+import own_addon
 
 MARGIN, NEED, HULL = 400, 77, 16
 SIDE = {'west': 'w', 'east': 'e', 'w': 'w', 'e': 'e', '': '', None: ''}
 POOLS = dict(boom=16, tracer=24, muzzle=8, shell=24, rocket=12, missile=4, pickup=6, mine=20, smoke=6)      # must equal CONFIG.POOL and the map
 q4 = lambda v: round(float(v) * 4) / 4
+WRECK = (('tail', -330, 60, 40), ('wing', 120, 290, 100), ('engine', 260, -200, -30))      # piece, forward, left, yaw as wished: CONFIG.GUNSHIP.CRASH.WRECK
+OWN = ('gunships', 'aa', 'launchers', 'tanks')
+
+
+# ---------------------------------------------------------------- the machines, from models/*/parts.json
+def rot(ang, p):
+    """a point turned by a QAngle [pitch, yaw, roll]"""
+    a, b, c = [math.radians(v) for v in ang]; x, y, z = p; y, z = y * math.cos(c) - z * math.sin(c), y * math.sin(c) + z * math.cos(c)
+    x, z = x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a); return [x * math.cos(b) - y * math.sin(b), x * math.sin(b) + y * math.cos(b), z]
+
+
+def hull_points(s, i, root):
+    p = '%s/models/cf/gunship/cf_gunship_%s/body_hull%d.smd' % (root, s, i)
+    if not os.path.exists(p): return None
+    q = np.array([[float(v) for v in l.split()[1:4]] for l in open(p, encoding='utf8').read().split('triangles\n')[1].splitlines() if len(l.split()) >= 8]); return np.column_stack([-q[:, 1], q[:, 0], q[:, 2]])
+
+
+def hit_boxes(root):
+    """{w: boxes, e: boxes} for CONFIG.GUNSHIP.HIT.BOX, or None without the built hulls. A box has the length and the side area of the shape it stands for. The two aircraft
+    are not equally large; so that both sides are as easy to hit, both get the mean of the two sizes, each about its own middle"""
+    from scipy.spatial import ConvexHull
+    out = {}
+    for s in 'we':
+        H = [hull_points(s, i, root) for i in range(12)]              # order of models/gunships: four pieces of the fuselage, two wings, tailplane, fin, four engines
+        if any(h is None for h in H): return None
+        V = [ConvexHull(h) for h in H]; area = lambda i, *ax: ConvexHull(np.unique(H[i][:, ax].round(3), axis=0)).volume; box = {}
+        w = np.array([v.volume for v in V[:4]]); F = np.vstack(H[:4]); x0, x1 = F[:, 0].min(), F[:, 0].max(); mid = lambda k: float(sum(w[i] * (H[i][:, k].min() + H[i][:, k].max()) / 2 for i in range(4)) / w.sum())
+        # the fuselage tapers: as high and as wide on average as its outline over its whole length
+        box['body'] = ([(x1 - x0) / 2, sum(area(i, 0, 1) for i in range(4)) / (x1 - x0) / 2, sum(area(i, 0, 2) for i in range(4)) / (x1 - x0) / 2], [(x0 + x1) / 2, 0.0, mid(2)])
+        def flat(I, a, b, c):                                         # a = along the span, b = across it, c = its thickness
+            P = np.vstack([H[i] for i in I]); L = P[:, a].max() - P[:, a].min(); A = sum(area(i, a, b) for i in I); h = [0, 0, 0]; m = [0, 0, 0]
+            h[a] = L / 2; h[b] = A / L / 2; h[c] = max(6.0, sum(V[i].volume for i in I) / A / 2); m[a] = (P[:, a].max() + P[:, a].min()) / 2; m[b] = float(np.mean([P[V_, b].mean() for V_ in [slice(None)]])); m[c] = (P[:, c].max() + P[:, c].min()) / 2
+            return h, m
+        box['wing'] = flat((4, 5), 1, 0, 2); box['tail'] = flat((6,), 1, 0, 2); box['fin'] = flat((7,), 2, 0, 1); out[s] = box
+    for k in out['w']:
+        h = [(a + b) / 2 for a, b in zip(out['w'][k][0], out['e'][k][0])]
+        for s in 'we': out[s][k] = dict(key=k, h=[round(float(v), 1) for v in h], c=[round(float(v), 1) for v in out[s][k][1]])
+    return {s: [out[s][k] for k in ('body', 'wing', 'tail', 'fin')] for s in 'we'}
+
+
+def tube(kind, s): return ('cf_at_' if kind == 'at' else 'cf_aa_msl_') + s
+
+
+def models(own=(), root=own_addon.OUT):
+    """LAYOUT.models: places always, looks (skins, body groups, model paths) only for the machines in own"""
+    T, G, A = [own_addon.parts(k) for k in ('tanks', 'gunships', 'aa')]; r1 = lambda p: [round(float(v), 1) for v in p]; M = {}; box = hit_boxes(root)
+    for s in 'we':
+        t, g, a = T['cf_tank_' + s], G['cf_gunship_' + s], A['cf_aa_' + s]; q = t['points']; p = g['parts']; e = g['points']; f = a['points']
+        M['tank_' + s] = dict(seats=dict(mg=r1(q['mg_seat'])), mg=r1(q['mg']), muzzle=r1(q['muzzle']), exits=len(q['exits']), exhaust=r1(q['exhaust'][0]), **(dict(skins=t['parts']['hull']['skins']) if 'tanks' in own else {}))
+        gun = [[u + v for u, v in zip(p[k]['pivot'], rot(p[k]['rest_angles'], p[k]['muzzle']))] for k in ('gun_25', 'gun_40', 'gun_105')]
+        M['gunship_' + s] = dict(eye=r1(e['gunner_eye']), guns=[r1(v) for v in gun], fire=r1(e['engine_fire']), fire2=r1(e['engine_fire_2']), smoke=r1(e['smoke']), flares=[r1(v) for v in e['flares']],
+                                 **(dict(hit=box[s]) if box else {}), **(dict(skins=len(p['body']['skins']), wing='wing_l', prop='state', station=True) if 'gunships' in own else {}))
+        M['aa_' + s] = dict(trunnion=r1(f['trunnion']), muzzle=[f['muzzle'][0]], muzzles=[r1(v) for v in f['muzzles']], seat=r1(f['seat']), sight=r1(f['sight_eye']))
+    if 'launchers' in own:                                            # what a tube looks like on its rack (with its places there), on the ground and in the air, by kind and make
+        M['tubes'] = {k + s: dict(rack=A[tube(k, s)]['parts']['racked']['model'], ground=A[tube(k, s)]['parts']['tube']['model'], round=A[tube(k, s)]['parts']['rocket' if k == 'at' else 'missile']['model'],
+                                  slots=[r1(q['origin']) + r1(q['angles']) for q in A['cf_rack']['points']['slots'][tube(k, s)][:3]]) for k in ('at', 'aa') for s in 'we'}
+    return M
+
+
+def corners(at, yaw, b, k=1.0):
+    a = math.radians(yaw); c, s = math.cos(a), math.sin(a); return np.array([[at[0] + k * (x * c - y * s), at[1] + k * (x * s + y * c)] for x, y in ((b[0][0], b[0][1]), (b[1][0], b[0][1]), (b[1][0], b[1][1]), (b[0][0], b[1][1]))])
+
+
+def apart(p, q):
+    """do two rectangles (four corners each) keep clear of each other?"""
+    for r in (p, q):
+        for i in (0, 1):
+            n = r[i + 1] - r[i]; n = np.array([-n[1], n[0]]); a, b = p @ n, q @ n
+            if a.max() < b.min() or b.max() < a.min(): return True
+    return False
 
 
 class Export:
-    def __init__(self, src):
-        self.L = C.Layout(src); self.R = C.Raster(self.L); self.d = self.L.d; b = self.L.boundary
+    def __init__(self, src, own=(), far=None):
+        self.far = json.load(open(far, encoding='utf8')) if far else []; self.own = tuple(own); self.L = C.Layout(src); self.R = C.Raster(self.L); self.d = self.L.d; b = self.L.boundary
         self.bounds = [float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 0].max()), float(b[:, 1].max())]
         tb = self.R.tank_block; c = self.R.cell
         self.dist = np.where(tb, -(ndi.distance_transform_edt(tb) - 0.5), ndi.distance_transform_edt(~tb) - 0.5) * c
@@ -212,6 +286,54 @@ class Export:
             if abs(dx * c + dy * s) < b['size'][0] / 2 + e and abs(-dx * s + dy * c) < b['size'][1] / 2 + e: return b['tag']
         return ''
 
+    # ---- where the pieces of a gunship come to lie
+    def wrecks(self, at):
+        """[8 ways of falling (yaw 0, 45 ..)] of [tail, wing, engine] = [x, y, z, pitch, yaw, roll, scale], or 0 where a piece finds no place.
+        The crash places lie beyond the play line and the pieces are not solid, so they stay out there. Ground: as the generator built it (--far), else the design's"""
+        G = own_addon.parts('gunships'); B = {}
+        for k, *_ in WRECK: b = np.array([G['cf_gunship_' + s]['parts']['wreck_' + k]['bounds'] for s in 'we']); B[k] = [b[:, 0].min(0), b[:, 1].max(0)]      # one place for both sides' piece
+        x0, y0 = at[:2]; near = []; edge = self.L.boundary; memo = {}; far = next((g for g in self.far if math.dist(g['at'], (x0, y0)) < 1), None)
+        if far:
+            n = far['n']; Z, U = np.array(far['z'], float).reshape(n, n), np.array(far['busy'], bool).reshape(n, n); at_ = lambda X, Y: [(Y - far['y0']) / far['step'], (X - far['x0']) / far['step']]
+            ground = lambda X, Y: ndi.map_coordinates(Z, at_(X, Y), order=1, mode='nearest')
+            def taken(X, Y, q, z, top): j, i = [np.round(v).astype(int) for v in at_(X, Y)]; return min(i.min(), j.min()) < 0 or max(i.max(), j.max()) >= n or U[j, i].any()
+        else:
+            for b in self.boxes:
+                q = corners(b['at'], b['yaw'], [[-b['size'][0] / 2, -b['size'][1] / 2], [b['size'][0] / 2, b['size'][1] / 2]])
+                if np.hypot(q[:, 0] - x0, q[:, 1] - y0).min() < 900 or C.inside(np.array([x0]), np.array([y0]), q)[0]: near.append((q, b['z0'], b['z1']))
+            ground = lambda X, Y: self.smp(self.hgt, X, Y)
+            def taken(X, Y, q, z, top): return any(hi > z.min() + 12 and lo < z.max() + top and not apart(p, q) for p, lo, hi in near)
+        def fits(k, x, y, yaw, sc):
+            key = (k, round(x), round(y), round(yaw) % 360, sc)
+            if key in memo: return memo[key]
+            b = B[k]; q = corners((x, y), yaw, b, sc); memo[key] = None; a = math.radians(yaw); c, s = math.cos(a), math.sin(a)
+            m = [max(3, int((b[1][i] - b[0][i]) * sc / 40) + 2) for i in (0, 1)]; u = np.array([[f, l, 1.0] for f in np.linspace(b[0][0], b[1][0], m[0]) * sc for l in np.linspace(b[0][1], b[1][1], m[1]) * sc]); X, Y = x + u[:, 0] * c - u[:, 1] * s, y + u[:, 0] * s + u[:, 1] * c
+            if C.inside(X, Y, edge).any() or self.R.at(self.wet, X, Y).any(): return None
+            z = ground(X, Y); (sf, sl, z0), *_ = np.linalg.lstsq(u, z, rcond=None); gap = float((u @ (sf, sl, z0) - z).max())      # gap = how high its lowest side hangs over a dip
+            if max(abs(sf), abs(sl)) > 0.35 or gap > 30 or taken(X, Y, q, z, b[1][2] * sc): return None
+            memo[key] = (q, [round(x), round(y), q4(z0 - gap * 0.6), round(-math.degrees(math.atan(sf)), 1), round((yaw + 180) % 360 - 180), round(math.degrees(math.atan(sl)), 1), sc], gap); return memo[key]
+        out = []
+        for h in range(8):
+            a = math.radians(45 * h); row, done = [], []
+            for k, f, l, yaw in WRECK:
+                px, py = x0 + f * math.cos(a) - l * math.sin(a), y0 + f * math.sin(a) + l * math.cos(a); T = []
+                for i in range(-8, 9):
+                    for j in range(-8, 9):
+                        x, y = x0 + 50 * i, y0 + 50 * j
+                        if i * i + j * j <= 64:
+                            for t in (0, 30, -30, 60, -60, 90): T += [(math.dist((x, y), (px, py)) + abs(t) + 500 * (1 - sc), x, y, 45 * h + yaw + t, sc) for sc in (1.0, 0.85, 0.67)]
+                best = None
+                for c, x, y, w, sc in sorted(T):
+                    if best and c >= best[0]: break
+                    g = fits(k, x, y, w, sc)
+                    if not g or any(not apart(g[0], q) for q in done): continue
+                    c += g[2] * 4                                     # rather flat ground than a dip
+                    if not best or c < best[0]: best = (c, g)
+                if best: done.append(best[1][0])
+                row.append(best[1][1] if best else 0)
+            out.append(row)
+        return out
+
     def layout(self):
         d = self.d; P = self.P; F = d['flags']; ids = {f['id']: f['id'].lower() for f in F}; shell = d.get('shell') or {}; box = shell.get('box'); mid = [(self.bounds[0] + self.bounds[2]) / 2, (self.bounds[1] + self.bounds[3]) / 2]
         lob = d['bases']['west'].get('lobby') or []; lobby_z = float(lob[0][2]) if lob else -900.0; low = float(shell.get('bottom', lobby_z - 200)); o = d.get('orbit') or {}
@@ -237,13 +359,13 @@ class Export:
         roofs = []
         for it in self.R.items:
             if it['kind'] in ('building', 'canopy') and it['o'].get('roof') != 'none': p = it['poly']; c, hl, hw, ax = C.obb(p); e = min(hl, hw) if hl < 1.6 * hw else None; roofs.append([round(float(v)) for v in ([c[0] - e, c[1] - e, c[0] + e, c[1] + e] if e else [*p.min(0), *p.max(0)])] + [round(float(it['top']))])
-        aa = [dict(id=a['id'], at=P(*a['at']), yaw=a.get('yaw', round(math.degrees(math.atan2(mid[1] - a['at'][1], mid[0] - a['at'][0])))), kind=a.get('kind', ('zu23', 'rh202')[i % 2]), arc=a.get('arc', [-180, 180])) for i, a in enumerate(d['aa'])]
+        aa = [dict(id=a['id'], at=P(*a['at']), yaw=a.get('yaw', round(math.degrees(math.atan2(mid[1] - a['at'][1], mid[0] - a['at'][0])))), kind=a.get('kind', 'rh202' if a['at'][0] < 0 else 'zu23'), arc=a.get('arc', [-180, 180])) for a in d['aa']]
         return dict(version=1, map=dict(bounds=self.bounds, poly=[list(map(float, p)) for p in self.L.boundary], lobby_z=lobby_z, park_z=low + 20, sky_z=float(shell.get('top', 6000)), **({'shell': box} if box else {})), datum=self.L.datum,
                     flags=flags, mirror={a.lower(): b.lower() for a, b in d.get('mirror', {}).items()}, links=[[a.lower(), b.lower()] for a, b in self.L.links], bases=bases, tanks=tanks,
                     bays=[dict(id=b['id'], at=P(*b['at']), r=float(b.get('bay_r', 140)), side=SIDE[b['side']] if 'side' in b else side(b['id'])) for b in d['repair']],
-                    racks=[dict(id=r['id'], at=P(*r['at']), yaw=r.get('yaw', 0), kind=r.get('kind', 'AT').lower(), side=SIDE[r.get('side', '')], flag=ids.get(r['id'].split('_')[-1], '')) for r in d['racks']],
-                    aa=aa, orbit=dict(c=o.get('c', [0, 0]), r=o.get('r', 3200), h=o.get('h', 3200), lap=o.get('lap', 60), dir=o.get('dir', 1)), crash=[P(*c['at']) for c in d.get('crash', [])],
-                    lamps=[dict(id=l['id'].replace('lamp_', ''), at=l['at'], z=l['z']) for l in d.get('lamps', [])], aid=aid, roads=roads, roofs=roofs, models={}, pools=POOLS, skins={}, precache=[])
+                    racks=[dict(id=r['id'], at=P(*(own_addon.rack_at(r, d) if 'launchers' in self.own else r['at'])), yaw=r.get('yaw', 0), kind=r.get('kind', 'AT').lower(), side=SIDE[r.get('side', '')], flag=ids.get(r['id'].split('_')[-1], '')) for r in d['racks']],
+                    aa=aa, orbit=dict(c=o.get('c', [0, 0]), r=o.get('r', 3200), h=o.get('h', 3200), lap=o.get('lap', 60), dir=o.get('dir', 1)), crash=[P(*c['at']) for c in d.get('crash', [])], wrecks=[self.wrecks(c['at']) for c in d.get('crash', [])],
+                    lamps=[dict(id=l['id'].replace('lamp_', ''), at=l['at'], z=l['z']) for l in d.get('lamps', [])], aid=aid, roads=roads, roofs=roofs, models=models(self.own), pools=POOLS, skins={}, precache=[])
 
     # ---- section 12.2
     def check(self, L):
@@ -272,14 +394,19 @@ class Export:
             if it['kind'] == 'tree' and self.clear(*it['at']) > 14: self.notes.append('tree %s stands in a bridge deck' % (it['o'].get('id') or [round(q) for q in it['at']]))
         for f in L['flags']:
             if self.stands(*f['pos'][:3], -10): self.notes.append('the pole of flag %s stands in a %s' % (f['id'], self.stands(*f['pos'][:3], -10)))
+        for c, W in zip(L['crash'], L['wrecks']):
+            gone = sum(not p for w in W for p in w); small = sum(bool(p) and p[6] < 1 for w in W for p in w)
+            if gone or small: self.notes.append('crash place %d %d: of 24 wreck pieces %d find no room, %d are drawn smaller' % (c[0], c[1], gone, small))
+        if L['orbit']['dir'] != 1 and 'gunships' in self.own: bad.append('the gunships have their guns on the left: the orbit must turn left (dir 1)')
+        if 'hit' not in L['models']['gunship_w']: self.notes.append('no built hulls in %s: the script takes the hit boxes of its config' % own_addon.OUT)
         for t in ('racks', 'aa'):
             for r in L[t]:
                 if self.stands(*r['at'][:3], -10): self.notes.append('%s stands in or on a %s' % (r['id'], self.stands(*r['at'][:3], -10)))
         return bad
 
 
-def export(src, out=None):
-    X = Export(src); L = X.layout(); G = X.grids(); X.check(L)
+def export(src, out=None, own=(), far=None):
+    X = Export(src, own, far); L = X.layout(); G = X.grids(); X.check(L)
     if out:
         os.makedirs(out, exist_ok=True)
         for n, o in (('layout.json', L), ('grids.json', G), ('world.json', dict(boxes=X.boxes))):
@@ -288,8 +415,11 @@ def export(src, out=None):
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--in', dest='src', default=os.path.join(ROOT, 'data', 'layout_blockout.json')); ap.add_argument('--dir', default=os.path.join(ROOT, 'out', 'real')); ap.add_argument('--quiet', action='store_true')
-    a = ap.parse_args(); X, L, G = export(a.src, a.dir)
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--in', dest='src', default=os.path.join(ROOT, 'data', 'layout_blockout.json')); ap.add_argument('--dir', default=os.path.join(ROOT, 'out', 'real')); ap.add_argument('--quiet', action='store_true'); ap.add_argument('--own', default='', help='machines the map shows with our models: ' + ','.join(OWN))
+    ap.add_argument('--far', help='crash_ground.json of the generated map: the wreck pieces lie on that ground')
+    a = ap.parse_args(); own = [k for k in a.own.split(',') if k]
+    if set(own) - set(OWN): ap.error('--own takes ' + ', '.join(OWN))
+    X, L, G = export(a.src, a.dir, own, a.far)
     if not a.quiet: print('wrote %s: %d flags, %d boxes, %d road nodes, %d edges, grids %d KB' % (a.dir, len(L['flags']), len(X.boxes), len(L['roads']['nodes']), len(L['roads']['edges']), sum(len(g['data']) for g in G.values()) // 1024))
     for n in X.notes: print('note: ' + n)
     for b in X.bad: print('BAD  ' + b)

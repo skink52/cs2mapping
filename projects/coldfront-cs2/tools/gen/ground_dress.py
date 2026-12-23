@@ -1,0 +1,141 @@
+"""ground_dress.py: what lies and grows on the ground of mg_coldfront in the full look: tank tracks, tyre marks, oil, fallen leaves, weeds at hedge feet, walls, field edges and ditches.
+
+  build(C)    after the terrain (it cuts its marks out of the finished sheet, so they lie exactly on it) and after town, play and light (it keeps clear of what they placed; the ground pass runs first, so town pieces are known from the plan's rasters)
+Marks are csgo_static_overlay meshes LIFT over the ground with the pictures of ground_own.py; without --own there are none (the stock ones show as squares or tile badly).
+Plants are stock props whose material has no vertex animation (dry grass of cbble, weeds of nuke), so nothing sways beside a path. None is taller than PLANT_H, none stands on a foot route,
+a tank way, a road, a flag place or a spawn, none is solid, none throws a shadow: they hide nobody and cost no light. No distance fade by default (DESIGN 13, fixed rules: a prop with a fade becomes an object
+of its own and leaves the merged batch); FADE = (start, end) writes the keys if the test map says otherwise. Not seen in CS2. AI-generated (Claude) for skink52."""
+import math
+import numpy as np
+import ctx as X
+import shapes as S
+import ground_mesh as M, ground_look as LK, ground_own as GO
+
+LIFT, PLANT_H, PLANTS, FADE = .4, 30.0, 1400, None
+NK = 'models/props/de_nuke/hr_nuke/foliage/'
+# model: (path, height, length along its long side, which is the y axis, triangles, colour against the green of the picture)
+DRY, TALL, STRIP, SHORT = (('models/de_cbble/cbble_foliage/cbble_dry_grass.vmdl', 20, 20, 114, '226 210 178'),), ((NK + 'tall_weeds_01.vmdl', 43, 47, 180, '206 176 128'),), \
+    ((NK + 'weed_cluster_01.vmdl', 8, 138, 318, '205 185 140'), (NK + 'weed_cluster_04.vmdl', 8, 94, 118, '205 185 140')), ((NK + 'short_grass_01.vmdl', 12, 31, 44, '214 196 150'),)
+
+
+def mid(a, b): return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+
+
+class Marks:
+    """pieces of the ground's own faces under a quad, a little higher, with texture places of their own"""
+    def __init__(self, C):
+        self.C = C; T = C.sheet; self.B = M.Bins(); self.out = {}; self.n = {}
+        for q, k in T.kept: v = [(T.V[i][0], T.V[i][1], T.Z[i] - T.deep.get(i, 0.0)) for i in k]; self.B.put(S.bounds([c[:2] for c in v]), (v, q.z))
+
+    def quad(self, kind, p, uv, skip=()):
+        """p = four corners in the order of uv = their texture places. Texture places are mixed from the two sides, so a bent strip stays whole"""
+        a = np.array([[x, y, x * y, 1.0] for x, y in p]); c = S.centre(p); p0 = [(x - c[0], y - c[1]) for x, y in p]; a = np.array([[x / 64, y / 64, x * y / 4096, 1.0] for x, y in p0])
+        W = np.linalg.lstsq(a, np.array(uv, float), rcond=None)[0]; q = S.ccw(list(p)); b = S.bounds(q); key = (kind, int(c[0] // 1024), int(c[1] // 1024)); o = self.out.setdefault(key, ([], [], []))
+        for v, cls in self.B.near(b):
+            if cls in skip: continue
+            w = S.bounds([c_[:2] for c_ in v])
+            if not (w[0] < b[2] and w[2] > b[0] and w[1] < b[3] and w[3] > b[1]): continue
+            for i in range(1, len(v) - 1):                                                          # triangles: a face of five corners need not be flat
+                t = [v[0], v[i], v[i + 1]]
+                if abs(S.area([k[:2] for k in t])) < .5: continue
+                f = np.linalg.solve(np.array([[k[0] - c[0], k[1] - c[1], 1.0] for k in t]), np.array([k[2] for k in t])); r = S.ccw([k[:2] for k in t])
+                for g, h in zip(q, q[1:] + q[:1]): r = S.clip(r, g, h)
+                if not S.alive(r, 1.0): continue
+                j = len(o[0]); o[0].extend((x, y, float(f @ (x - c[0], y - c[1], 1)) + LIFT) for x, y in r); o[1].append(list(range(j, j + len(r))))
+                o[2].append([tuple(np.array([(x - c[0]) / 64, (y - c[1]) / 64, (x - c[0]) * (y - c[1]) / 4096, 1]) @ W) for x, y in r])
+
+    def strip(self, kind, line, half, along, across, skip=(), step=48.0, keep=None):
+        """a band along a line; across = (v at its right edge, v at its left edge)"""
+        ln = [tuple(map(float, q[:2])) for q in line]; L = S.cum(ln)[-1]; st = S.stations(ln, 0, L, step); pts = [S.at_s(ln, s) for s in st]
+        if len(pts) < 2: return
+        A, B = S.offsets(pts, half)
+        for i in range(len(pts) - 1):
+            if keep and not keep(*mid(pts[i], pts[i + 1])): continue
+            self.quad(kind, [B[i], B[i + 1], A[i + 1], A[i]], [(st[i] / along, across[0]), (st[i + 1] / along, across[0]), (st[i + 1] / along, across[1]), (st[i] / along, across[1])], skip); self.n[kind] = self.n.get(kind, 0) + 1
+
+    def patch(self, kind, at, size, yaw, skip=()):
+        p = S.rect(at, (size, size), yaw); self.quad(kind, p, [(0, 1), (1, 1), (1, 0), (0, 0)], skip); self.n[kind] = self.n.get(kind, 0) + 1
+
+    def write(self):
+        f = 0
+        for (kind, i, j), (v, q, uv) in sorted(self.out.items()):
+            if q: M.write(self.C, v, q, [kind] * len(q), uv, None, 'mark/%s_%d,%d' % (kind, i, j), layer='deco'); f += sum(len(k) - 2 for k in q)
+        self.C.note('ground marks: ' + ', '.join('%s %d' % k for k in sorted(self.n.items())) + '; %d meshes, %d triangles' % (len(self.out), f))
+
+
+def marks(C):
+    K = Marks(C); L = C.gl; d = C.d; r = C.rng('marks'); hard = ('sett', 'market', 'asphalt', 'slab', 'base', 'line'); bd = d['boundary']; free = lambda x, y: C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] < C.surf(x, y) - 4
+    for t in d['tank_routes']:                                                                # two treads 112 u apart over open ground; on stone only what they carry along
+        ln = [q[:2] for q in t['line']]
+        for e in (-56, 56): K.strip('d_tracks', S.offsets(ln, e)[0], 26, 128, (.29, .71), hard, keep=free)
+    roads = {q['id']: q for q in d['roads']}
+    for q in d['roads']:                                                                      # tyres carry earth onto the hard roads near every lane and yard
+        if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
+        ln = [k[:2] for k in q['line']]; soft = [o for o in d['roads'] if o['surface'] in ('dirt', 'gravel')]
+        def near(x, y): return free(x, y) and any(S.arc([k[:2] for k in o['line']], (x, y))[1] < 620 for o in soft) or any(math.dist((x, y), b['at']) < 1500 for b in d['bases'].values())
+        for e in (-78, 78): K.strip('d_tyres', S.offsets(ln, e)[0], 48, 128, (.0, 1.0), ('field', 'dirt', 'mud', 'lane', 'ditch', 'plough', 'stubble', 'crop'), step=64, keep=near)
+    for q in d['tank_parks'] + d['repair']:
+        for _ in range(3): K.patch('d_oil', (q['at'][0] + r.uniform(-90, 90), q['at'][1] + r.uniform(-60, 60)), r.uniform(44, 96), r.uniform(0, 360))
+    if 'd_edge' in X.MATS:                                                                    # where a yard, a street or a road ends, earth lies over the line
+        for g in d['grounds']:
+            if len(g['poly']) > 2 and g['id'] in ('farm_yard', 'mill_quay', 'market', 'alleys', 'rail_yard', 'crossing', 'gate_street_w', 'gate_street_e', 'base_w', 'base_e'):
+                p = [tuple(map(float, k)) for k in g['poly']]; K.strip('d_edge', p + p[:1], 40, 192, (0, 1), ('line',), step=64, keep=free)
+        for q in d['roads']:
+            if q['surface'] not in ('asphalt', 'slab', 'cobble'): continue
+            ln = [k[:2] for k in q['line']]
+            for e in (-1, 1): K.strip('d_edge', S.offsets(ln, e * (q['w'] / 2 + 5))[0], 34, 192, (0, 1), ('line', 'market'), step=64, keep=lambda x, y: free(x, y) and float(L.at(L.rim, x, y)) > 40)
+    ruins = [S.centre(C.core.poly_of(b)) for b in d['buildings'] if b.get('state') == 'ruin']; done = []
+    def leaves(x, y, s):
+        if not S.inside(x, y, bd) or not free(x, y) or any(math.dist((x, y), q) < 330 for q in ruins) or any(math.dist((x, y), q) < 150 for q in done): return
+        done.append((x, y)); K.patch('d_leaves', (x, y), s, r.uniform(0, 360), ('ballast',))
+    import town_marks as TM
+    for t in (q for q in C.R.items if q['kind'] == 'tree' and not TM.burnt(C, q['at'])):                                   # under each tree and downwind of it (the wind comes from the west)
+        x, y = t['at']; leaves(x + r.uniform(-30, 40), y + r.uniform(-30, 30), 256); leaves(x + r.uniform(150, 230), y + r.uniform(-60, 60), 230)
+    for w in d['walls']:                                                                      # drifts at the foot of hedges and field walls
+        if w['h'] < 110 and S.cum([q[:2] for q in w['line']])[-1] > 160 and r.random() < .45: x, y = S.at_s([q[:2] for q in w['line']], S.cum([q[:2] for q in w['line']])[-1] * r.uniform(.25, .75)); leaves(x, y, 210)
+    K.write()
+
+
+def plants(C):
+    L = C.gl; d = C.d; r = C.rng('plants'); n, tris, full = {}, 0, 0; seen = {}; flags = [(f['at'], f['r']) for f in d['flags']]; spawns = [s['at'] for f in d['flags'] for s in f['spawns']]; bases = [b['poly'] for b in d['bases'].values()]
+    at = lambda A, x, y: float(L.at(A, x, y))
+    def put(what, x, y, yaw, h, wall=False):
+        """h = wanted height. A strip at a wall's foot lies along it; everything else is turned by chance"""
+        nonlocal tris, full
+        if sum(n.values()) >= PLANTS: full += 1; return
+        if not S.inside(x, y, d['boundary']) or at(L.road, x, y) < 16 or at(L.foot, x, y) < 40 or at(L.track, x, y) < 105 or (not wall and at(L.solid, x, y) < 10) or any(math.dist((x, y), a) < q * .8 for a, q in flags): return
+        if any(math.dist((x, y), a) < 70 for a in spawns) or any(S.inside(x, y, p) for p in bases) or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 3: return
+        c = (int(x // 40), int(y // 40))
+        if any((c[0] + i, c[1] + j) in seen for i in (-1, 0, 1) for j in (-1, 0, 1)) and not wall: return
+        m = what[r.randrange(len(what))]; s = min(PLANT_H, h) / m[1]; foot = S.rect((x, y), (12, max(12, .7 * m[2] * s)), yaw); t = C.may_dress(foot, 24)
+        if t: return
+        z = min(C.surf(*q) for q in foot); seen[c] = 1; dz = (C.surf(*mid(foot[2], foot[3])) - C.surf(*mid(foot[0], foot[1]))); g = r.uniform(.86, 1.0); kv = {}
+        e = C.prop(m[0], (x, y, max(z, C.surf(x, y) - 5) - 1.2 * s), yaw, s, 'plant/%d' % sum(n.values()), '0', disableshadows='1', rendercolor=' '.join('%d' % (int(v) * g) for v in m[4].split()), **kv)
+        if FADE: X.G.props_of(e).set('fademindist', '%g' % FADE[0]); X.G.props_of(e).set('fademaxdist', '%g' % FADE[1])
+        k = m[0].split('/')[-1][:-5]; n[k] = n.get(k, 0) + 1; tris += m[3]
+    for w in d['walls']:                                                                       # feet of hedges, field walls, fences: strips on both sides, taller stuff here and there
+        ln = [tuple(q[:2]) for q in w['line']]; T = S.cum(ln)[-1]; s = r.uniform(20, 90)
+        while s < T - 10:
+            (x, y), (x2, y2) = S.at_s(ln, s), S.at_s(ln, min(T, s + 8)); a = math.degrees(math.atan2(y2 - y, x2 - x)); e = r.choice((-1, 1)) * (w['t'] / 2 + r.uniform(4, 9)); q = (x - math.sin(math.radians(a)) * e, y + math.cos(math.radians(a)) * e)
+            soft = at(L.rim, *q) > 0 and not any(g['poly'] and S.inside(*q, g['poly']) for g in d['grounds'] if g['id'] in ('market', 'alleys', 'mill_quay', 'crossing', 'gate_street_w', 'gate_street_e')); u = r.random()
+            if soft: put(STRIP if u < .62 else DRY if u < .84 else TALL, *q, a - 90 + (0 if u < .62 else r.uniform(0, 360)), 8 if u < .62 else r.uniform(14, 24) if u < .84 else r.uniform(20, PLANT_H), u < .62)
+            s += r.uniform(80, 210)
+    for p, cls, yaw in C.gl_plots:                                                             # the unploughed strip between two fields
+        if not S.inside(*S.centre(p), d['boundary']): continue
+        for a, b in zip(p, p[1:] + p[:1]):
+            T = math.dist(a, b); s = r.uniform(10, 60)
+            while s < T: k = s / T; put(DRY if r.random() < .6 else TALL if r.random() < .4 else SHORT, a[0] + (b[0] - a[0]) * k + r.uniform(-9, 9), a[1] + (b[1] - a[1]) * k + r.uniform(-9, 9), r.uniform(0, 360), r.uniform(12, 28)); s += r.uniform(46, 130)
+    for q in d['roads'] + [dict(line=ln, w=130, surface='ditch') for ln, k in __import__('ground_far').ways(C) if k == 'ditch']:                    # verges
+        ln = [tuple(k[:2]) for k in q['line']]; T = S.cum(ln)[-1]; s = 0
+        while s < T: (x, y), (x2, y2) = S.at_s(ln, s), S.at_s(ln, min(T, s + 8)); u = math.atan2(y2 - y, x2 - x); e = r.choice((-1, 1)) * (q['w'] / 2 + 22 + abs(r.gauss(0, 34))); put(DRY if r.random() < .7 else SHORT, x - math.sin(u) * e, y + math.cos(u) * e, r.uniform(0, 360), r.uniform(10, 22)); s += r.uniform(60, 170)
+    for _ in range(2200):                                                                      # loose tufts on open grass, thicker where the ground is worn
+        b = S.bounds(d['boundary']); x, y = r.uniform(b[0], b[2]), r.uniform(b[1], b[3])
+        if at(L.earth, x, y) < .85 and at(L.solid, x, y) > 30 and at(L.rim, x, y) > 60 and at(L.n2, x, y) > .08: put(SHORT if r.random() < .55 else DRY, x, y, r.uniform(0, 360), r.uniform(9, 18))
+    C.note('plants: %d props, %d triangles (%s)%s' % (sum(n.values()), tris, ', '.join('%s %d' % q for q in sorted(n.items())), '; limit reached, %d left out' % full if full else ''))
+
+
+def build(C):
+    if C.look != 'full' or not hasattr(C.sheet, 'kept'): return
+    if 'd_tracks' in X.MATS: marks(C)
+    else: C.note('ground marks: none without ground_own.py')
+    plants(C)

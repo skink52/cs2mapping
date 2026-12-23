@@ -384,7 +384,7 @@ def parapet(p, z, h, t, mat, cope='gutter'):
 class Kit:
     """collects the shapes of one thing; write() makes one mesh of every layer"""
 
-    def __init__(self, C, key, along=(1.0, 0.0)): self.C, self.key, self.along, self.L = C, key, along, {}
+    def __init__(self, C, key, along=(1.0, 0.0), smooth=None): self.C, self.key, self.along, self.L, self.smooth = C, key, along, {}, smooth      # smooth = degrees: edges blunter than this are shaded round
 
     def add(self, layer, *shapes):
         for s in shapes:
@@ -395,7 +395,7 @@ class Kit:
     def count(self): return {k: sum(len(f) - 2 for s in v for f in s[1]) for k, v in self.L.items()}
 
     def write(self, names=None):
-        for layer, sh in self.L.items(): put(self.C, sh, layer, self.key + '/' + (names or {}).get(layer, layer), self.along)
+        for layer, sh in self.L.items(): put(self.C, sh, layer, self.key + '/' + (names or {}).get(layer, layer), self.along, self.smooth)
 
 
 def fine(shape, most=512.0):
@@ -429,7 +429,7 @@ def mesh(C, shape, *a, **k):
     return C.mesh(shape if not shape or not shape[1] or all(q in X.TOOL for q in shape[2]) else fine(shape), *a, **k)
 
 
-def put(C, shapes, layer, key, along=(1.0, 0.0)):
+def put(C, shapes, layer, key, along=(1.0, 0.0), smooth=None):
     """as C.mesh, for many shapes at once that may be open at the back, with texture axes that follow the thing. Bad shapes are left out one by one and listed in C.bad"""
     v, f, m, ax = [], [], [], []
     for k, (sv, sf, sm, g) in enumerate(map(fine, shapes)):
@@ -443,6 +443,6 @@ def put(C, shapes, layer, key, along=(1.0, 0.0)):
         use = {i: k for k, i in enumerate(sorted({i for q in sf for i in q}))}; o = len(v)      # a corner no face uses hangs the compiler's map load
         v += [sv[i] for i in use]; f += [[use[i] + o for i in q] for q in sf]; m += sm; ax += [axes(sv, q, mm, along, g) for q, mm in zip(sf, sm)]
     if not f: return None
-    w = {k: C.mat(k) for k in sorted(set(m))}; kw = dict(X.LAYERS[layer]); mesh = vmesh.polymesh_open(v, f, [w[k][0] for k in m], scale=[w[k][1] for k in m], tex_axes=ax)
+    w = {k: C.mat(k) for k in sorted(set(m))}; kw = dict(X.LAYERS[layer]); mesh = vmesh.polymesh_open(v, f, [w[k][0] for k in m], scale=[w[k][1] for k in m], tex_axes=ax, smooth=smooth)
     node = vmesh.mesh_node(mesh, X.GROUP, key=C.key(key), **kw); C._count('mesh/' + layer); C._count('faces/' + layer, len(f))
     C._count('triangles/town', sum(len(q) - 2 for q in f)); return node

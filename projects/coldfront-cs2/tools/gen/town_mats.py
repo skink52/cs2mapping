@@ -44,6 +44,7 @@ M = {
     # things on the ground
     'straw': ('materials/de_inferno/ground/inferno_straw_filling_01.vmat', 96, 'part'), 'sack': ('materials/cs_italy/hpe_plaster_tan_wall.vmat', 96,
         'part'), 'heap': (OV + 'nature/dirt_ground_1.vmat', 192, 'low'),
+    'rock': ('materials/de_inferno/stone/inferno_stone_wall_07.vmat', 128, 'low'), 'steel': (HC + 'painted_002_green.vmat', 128, 'low'), 'sack2': ('materials/cs_italy/hpe_plaster_tan_wall.vmat', 96, 'part'),
     'debris': (HR + 'asphalt/hrts2_asphalt_01_rubble.vmat', 128, 'low'), 'earth': ('materials/de_ancient/hr_ancient_ground_mud_03_wet.vmat', 256,
         'road'), 'hedge': (OV + 'nature/wild_grass_2.vmat', 128, 'low'),
     'log': ('materials/foliage/trees/bark/foliage_bark_pine_01.vmat', 64, 'part'), 'saltw': (HC + 'painted_001.vmat', 256,
@@ -55,11 +56,24 @@ TINT.update({HC + 'painted_002_yellow_light.vmat': (1, .94, .76), HC + 'painted_
         .62), HC + 'painted_002_blue.vmat': (.22, .46, .63),
         HC + 'painted_002_red.vmat': (.65, .33, .22), HC + 'painted_002_yellow.vmat': (.96, .78, .19), HR + 'wood/hrts2_wood_floor_boards_01_paint_green.vmat': (.85, 1.1, .97),
     'materials/metal/hr_metal/hr_metal_corrugated_001_grey.vmat': (.62, .64, .66)})
+# rows of ctx.MATS that showed the wrong thing or the wrong size when looked at (test/gen/mat_audit.py): what is written here wins. Still stock; with --own ground_own.use puts ours over it
+FIX = {'plaster_b': ('materials/cbble/plaster/cbble_plaster_04.vmat', 256, 'wall'),                      # was wallpaper with hedgehogs
+    'brick': (HR + 'brick/hrts2_brick_01.vmat', 192, 'wall'),                                             # was pale blocks 24 u high
+    'tile': ('materials/de_cbble/rooftile02.vmat', 150, 'part'),                                          # was grey slate; a tile shows 13 u of itself
+    'cobble': (OV + 'ground/cobblestone_ground_1.vmat', 96, 'road'), 'sett': (OV + 'ground/cobblestone_ground_2.vmat', 96, 'road'),              # stones were 17 and 22 u wide
+    'boards': (None, 64, None), 'cover': (None, 64, None), 'floor_in': (None, 80, None),   # planks were 13 to 18 u wide
+    'bark': ('materials/foliage/trees/bark/foliage_bark_pine_01.vmat', 64, 'part'),                       # was planks
+    'dirt': (OV + 'nature/dirt_ground_2.vmat', 256, None)}                                                # was wet all over
+M.update(brick_r=(HR + 'brick/hrts2_brick_01.vmat', 192, 'wall'), r_red=('materials/de_cbble/rooftile02.vmat', 150, 'part'), r_slate=('materials/cbble/roof_tile_1/roof_tile_1a.vmat', 88, 'part'),
+    r_scale=('materials/de_cbble/rooftile_a_01.vmat', 100, 'part'), mesh=(M['mesh'][0], 20, 'low'), earth=(OV + 'nature/dirt_ground_2.vmat', 256, 'road'))
 X.MATS.update({k: v for k, v in M.items() if k not in X.MATS or k in ('iron',)})
+for k, v in FIX.items(): X.MATS[k] = tuple(a if a is not None else b for a, b in zip(v, X.MATS[k]))
 T.UPRIGHT |= {'timber', 'timber_r', 'fascia', 'barge', 'planks', 'planks_d', 'frame_d', 'sh_green', 'sh_red', 'sh_brown', 'boards', 'log'}
 
 
 def check(C):
     """stops at the start of a run when a path is not in the install"""
-    miss = sorted({v[0] for v in M.values() if v[0] not in C.pak})
+    miss = sorted({v[0] for v in list(M.values()) + [X.MATS[k] for k in FIX] if v[0] not in C.pak and not v[0].startswith('materials/coldfront/')})
     if miss: raise SystemExit('town_mats, not in the install: ' + ', '.join(miss))
+    import ground_own
+    if ground_own.use(C): C.note('own materials of ground_own.py are in')

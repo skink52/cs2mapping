@@ -4,11 +4,12 @@
   build(C)  everything here; sets C.T (vmapgen.Terrain) first, so that C.surf works for all later passes
 Parts: ground_mesh.py (one tight sheet: grid cells, roads with their own strips), ground_look.py (stock materials and blend paint), ground_rail.py (track, crossings, turntable),
 ground_bridge.py (stone bridge, weir), ground_far.py (field plots, ditches, land beyond the play line),
+ground_break.py (shell holes in streets, fords), ground_own.py (our own materials), ground_dress.py (marks, leaves and weeds on the ground),
 ground_vault.py (dressing of the drains and the Vault, whose rooms are town.py's). All places come from the layout. AI-generated (Claude) for skink52."""
 import math
 import numpy as np
 import shapes as S
-import ground_mesh as M, ground_look as LK, ground_rail as RL, ground_bridge as BR, ground_far as FA, ground_vault as VA
+import ground_mesh as M, ground_look as LK, ground_rail as RL, ground_bridge as BR, ground_far as FA, ground_vault as VA, ground_dress as DR, ground_break as BK
 
 GROUNDS = {'farm_yard': 'yard', 'mill_quay': 'sett', 'market': 'market', 'alleys': 'sett', 'rail_yard': 'ballast', 'crossing': 'slab', 'gate_street_w': 'sett', 'gate_street_e': 'sett',
     'base_w': 'base', 'base_e': 'slab'}
@@ -39,7 +40,8 @@ def terrain(C, roads, height):
     bars = [q for b in C.d['bridges'] if b.get('tank') for q in S.convex_parts(BR.outline([tuple(q[:2]) for q in b['line']], b['w']))]; sh = C.sheet; core = C.core
     lines = [(r['line'], r['half']) for r in roads] + [(ln, 60.0) for ln, k in FA.ways(C) if k != 'ditch'] + [([tuple(q) for q in w['line']], w['w'] / 2) for w in C.d['water']]
     L = LK.Look(C, roads, FA.ways(C)); C.gl = L
-    for p, cls, yaw in FA.plots(C, L): sh.area(p, cls, yaw)
+    C.gl_plots = FA.plots(C, L)
+    for p, cls, yaw in C.gl_plots: sh.area(p, cls, yaw)
     for g in C.d['grounds']:
         if len(g['poly']) > 2 and g['id'] in GROUNDS: sh.area([tuple(map(float, q)) for q in g['poly']], GROUNDS[g['id']])
     ends = [q for ln, k in FA.ways(C) if k == 'ditch' for q in (ln[0], ln[-1])]
@@ -51,9 +53,9 @@ def terrain(C, roads, height):
         else: sh.road(ln, strips(150.0, 'slab'), 'slab', step=128, tag='main')
     for r in roads:
         if r['kind'] == 'ballast': sh.road(r['line'], RL.COLS, 'ballast', step=96, tag=r['id']); continue
-        def cls(s, t, k=r['kind'], main=r.get('main')): return 'line' if main and abs(t) < DASH and s % 384 < 128 else k
+        def cls(s, t, k=r['kind'], main=r.get('main'), ln=r['line']): return 'line' if main and abs(t) < DASH and s % 384 < 128 and not BK.bad(C, *S.at_s(ln, s), 40, 200) else k
         sh.road(r['line'], strips(r['half'], r['kind'], r.get('main')), cls, step=64 if r.get('main') else 84, bars=bars, tag=r['id'], closed=r.get('loop', False))
-    n = sh.build(L); C.note('terrain: %(faces)d faces, %(triangles)d triangles in %(tiles)d tiles, %(corners)d corners, %(mended)d joints mended, %(dropped)d slivers left out' % n)
+    BK.patches(C, roads); n = sh.build(L); C.note('terrain: %(faces)d faces, %(triangles)d triangles in %(tiles)d tiles, %(corners)d corners, %(mended)d joints mended, %(dropped)d slivers left out' % n)
     if n['overlaps']: C.note('RED terrain: %d pieces left out because they lie over another, first at %s' % (n['overlaps'],
             [[round(c) for c in S.centre(o[1])] + [round(S.area(o[1]), 1)] for o in sh.over[:6]]))
     C.note('terrain faces by kind: ' + ', '.join('%s %d' % q for q in sorted(L.count.items(), key=lambda q: -q[1])))
@@ -67,7 +69,7 @@ def kerbs(C, roads):
         if not any(b[0] - 260 < x < b[2] + 260 and b[1] - 260 < y < b[3] + 260 and S.dist(x, y, p) < 240 for p, b in zip(H, hb)): return False
         if any(S.dist(x, y, p) < 4 for p, b in zip(H, hb) if b[0] - 9 < x < b[2] + 9 and b[1] - 9 < y < b[3] + 9): return False
         if any(math.dist((x, y), q) < 62 for q in doors) or any(S.inside(x, y, p) for p in ends + C.holes): return False
-        if C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 4: return False
+        if C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 4 or BK.bad(C, x, y, 14, 90): return False
         return all(o is r or S.arc(o['line'], (x, y))[1] > o['half'] + 14 for o in roads)
     for r in roads:
         if r['kind'] not in ('sett', 'asphalt'): continue
@@ -78,7 +80,8 @@ def kerbs(C, roads):
                 if p is not None and S.inside(*p, d['boundary']) and free(r, *p): run.append(p); continue
                 if len(run) > 2 and S.cum(run)[-1] > 120:
                     z = [C.surf(*c) for c in run]; key = 'kerb/%s_%s%d' % (r['id'], side, k)
-                    C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], [c + KERB_H for c in z], 'g_kerb'), 'detail', key); k += 1; n += 1
+                    top = [c + KERB_H for c in z]; top[0], top[-1] = z[0] - .6, z[-1] - .6                        # the last stone at each end runs into the ground
+                    C.mesh(S.ribbon(run, KERB_W, [c - 10 for c in z], top, 'g_kerb'), 'detail', key); k += 1; n += 1
                 run = []
     C.note('kerbs: %d runs' % n)
 
@@ -102,3 +105,4 @@ def build(C):
     for b in C.d['bridges']: BR.bridge(C, b)
     for p in C.R.sharp: RL.pit(C, p)
     RL.build(C, RL.rails(C)); kerbs(C, roads); FA.vista(C); VA.build(C)
+    if not C.quick: BK.dress(C, roads); DR.build(C)

@@ -255,8 +255,12 @@ def pillars(C, K, o, p, z, w, mat):
                 c = sd.at(min(max(sd.L * j / m + off + (w if j == 0 else 0), w), sd.L - w), -w); q = S.rect(c, (w, w), math.degrees(math.atan2(sd.u[1], sd.u[0]))); g = C.surf(*c)
                 if any(math.dist(c, d) < 60 for d in done): break
                 if not S.inside(*c, p) or not may_stand(C, c, S.grow(q, 3), g, z - g - 4): continue
-                f = Fr(c, math.degrees(math.atan2(sd.u[1], sd.u[0])), g); K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat))
-                K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'sill')); C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
+                f = Fr(c, math.degrees(math.atan2(sd.u[1], sd.u[0])), g)
+                if mat == 'iron':                                                              # rolled steel in grey-green paint on a grey footing, rust where the wet stands
+                    e = min(w, 10.0); q = S.rect(c, (e, e), f.yaw); K.add('detail', *[f.bx(0, k * (e / 2 - .9), 5, e, 1.8, z - g - 5, 'steel', 'u') for k in (-1, 1)], f.bx(0, 0, 5, 2, e - 3.6, z - g - 5, 'steel', 'tu'))
+                    K.add('trim', f.bx(0, 0, -12, e + 9, e + 9, 15, 'concrete', 'u'), f.bx(0, 0, 3, e + 3.4, e + 3.4, 2.4, 'iron', 'u'), *[f.bx(0, k * (e / 2 - .9), 5.4, e + .5, 2.3, 15 + 5 * (n % 3), 'iron', 'u') for k in (-1, 1)], f.bx(0, 0, z - g - 6, e + 3, e + 3, 5, 'steel', 't'))
+                else: K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
+                C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
     if n < 2: C.note('%s: %d posts only, no free ground under its edge' % (o['id'], n))
 
 
@@ -286,8 +290,8 @@ def landmarks(C):
         K = Kit(C, 'landmarks/' + o['id']); f = Fr(c, o.get('yaw', 0.0), z); r = C.rng('town/mark/' + o['id']); w = max(b[2] - b[0], b[3] - b[1]); base = min(lo, z) - 8
         host = next((H.house(C, i) for i in range(len(C.d['buildings'])) if S.inside(*c, H.house(C, i)[1])), None)
         fn = next(v for k, v in (('E_tower', watchtower), ('watertower', watertower), ('vane', turret), ('chimney', chimney), ('mast', mast), ('shaft', headframe),
-            ('radome', radome), ('', works)) if k in o['id'])
-        if fn in (turret, mast) and host: base = host[2] + host[0]['h'] - 6                              # stands on the roof: nothing of it in the rooms
+            ('radome', radome), ('crane', crane), ('', works)) if k in o['id'])
+        if fn in (turret, mast, chimney) and host and host[0].get('state') != 'ruin': base = host[2] + host[0]['h'] - 6                              # stands on the roof: nothing of it in the rooms
         fn(K, f, w, h, base - z, r, p); K.write()
         for q in S.convex_parts(p): C.solid(q, base, z + h, o['id'])
 
@@ -319,10 +323,10 @@ def turret(K, f, w, h, lo, r, p):
 
 
 def chimney(K, f, w, h, lo, r, p):
-    """factory stack: square foot, tapered shaft, collar"""
-    K.add('world', f.bx(0, 0, lo, w, w, h * .22 - lo, 'brick_r'), f.can(0, 0, h * .22, w * .47, h * .74, 'brick_r', None, 12, w * .33), f.can(0, 0, h * .96, w * .38, h * .04, 'brick_r', 'soot', 12))
-    K.add('trim', f.bx(0, 0, h * .22 - 8, w + 7, w + 7, 9, 'sill'),
-        *[f.can(0, 0, h * k, w * (.47 - .14 * (k - .22) / .74) + 1.4, 5, 'iron', None, 12) for k in (.38, .54, .7, .84)])
+    """factory stack: square foot, tapered shaft, collar. On a house it starts at the eaves (lo > 0), so that no part of it stands in a room"""
+    t = max(h * .22, lo + 62 if lo > 0 else 0); e = h * .96; K.add('world', f.bx(0, 0, lo, w, w, t - lo, 'brick_r'), f.can(0, 0, t, w * .47, e - t, 'brick_r', None, 12, w * .33),
+        f.can(0, 0, e, w * .38, h - e, 'brick_r', 'soot', 12))
+    K.add('trim', f.bx(0, 0, t - 8, w + 7, w + 7, 9, 'sill'), *[f.can(0, 0, t + (e - t) * k, w * (.47 - .14 * k) + 1.4, 5, 'iron', None, 12) for k in (.22, .43, .65, .84)])
 
 
 def mast(K, f, w, h, lo, r, p):
@@ -352,6 +356,26 @@ def headframe(K, f, w, h, lo, r, p):
     K.add('detail', f.bx(0, 0, h - 14, w * .6, w * .6, 12, 'r_tin'))
 
 
+def crane(K, f, w, h, lo, r, p):
+    """tower crane on its concrete foot: lattice mast, slewing ring, cab, jib and counter jib held by ties from the head"""
+    m = 'yellow'; a = w * .30; top = h * .84; X_ = lambda q0, q1, t, k=m: post(f, q0, q1, t, k); C_ = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; n = max(6, round(top / 46)); g = Fr(f.a, f.yaw + 24.0, f.z)
+    K.add('world', f.bx(0, 0, lo, w, w, 22 - lo, 'concrete')); K.add('detail', *[f.bx(x * a, y * a, 20, 5, 5, top - 20, m) for x, y in C_], f.bx(0, 0, top, w * .8, w * .8, 9, 'iron'), g.bx(0, 0, top + 9, 34, 34, 22, m))
+    for i in range(n):
+        z, e = 20 + (top - 20) * i / n, 20 + (top - 20) * (i + 1) / n
+        for k in range(4): (x, y), (u, v) = C_[k], C_[(k + 1) % 4]; x, y, u, v = (x, y, u, v) if i % 2 else (u, v, x, y); K.add('trim', X_((x * a, y * a, z), (u * a, v * a, e), 1.5), X_((x * a, y * a, e), (u * a, v * a, e), 1.3))
+    b = top + 24; J, B = 330.0, 118.0; G = lambda q0, q1, t, k=m: post(g, q0, q1, t, k); n = 13; hi = h - 6
+    K.add('detail', g.bx(24, -24, top - 6, 30, 22, 34, 'pane'), g.bx(24, -24, top + 27, 33, 25, 4, m), g.bx(-B + 14, 0, b - 26, 30, 34, 44, 'concrete'), g.bx(-B / 2, 0, b, B, 22, 4, 'gutter'), G((0, 0, top + 24), (0, 0, hi), 5))
+    K.add('detail', G((8, -11, b), (J, -9, b + 3), 2.4), G((8, 11, b), (J, 9, b + 3), 2.4), G((8, 0, b + 24), (J, 0, b + 16), 2.6))
+    for i in range(n): s, e = 8 + (J - 12) * i / n, 8 + (J - 12) * (i + 1) / n; y = 11 if i % 2 else -11; K.add('trim', G((s, y * .9, b), ((s + e) / 2, 0, b + 20), 1.2), G(((s + e) / 2, 0, b + 20), (e, -y * .9, b), 1.2), G((s, -10, b), (s, 10, b), 1.1))
+    K.add('trim', G((0, 0, hi), (J * .62, 0, b + 20), 1.2, 'iron'), G((0, 0, hi), (-B + 12, 0, b + 6), 1.2, 'iron'), g.bx(J * .7, 0, b - 6, 18, 16, 6, 'iron'), g.bx(J * .7, 0, b - 190, 1.6, 1.6, 184, 'iron'), g.bx(J * .7, 0, b - 204, 9, 9, 14, m))
+
+
+def post(f, p, q, t, mat):
+    """square bar between two points of a frame, 2 t thick"""
+    d = T.unit(tuple(q[i] - p[i] for i in range(3))); u = T.unit(T.cross(d, (0, 0, 1) if abs(d[2]) < .9 else (1, 0, 0))); w = T.cross(d, u)
+    return T.hull([f.P(*[e[k] + t * (i * u[k] + j * w[k]) for k in range(3)]) for e in (p, q) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [mat] * 6)
+
+
 def radome(K, f, w, h, lo, r, p):
     R = w * .36; K.add('world', f.can(0, 0, lo, w * .5, h - 2 * R - 20 - lo, 'concrete', 'r_felt', 16, w * .42))
     K.add('trim', f.can(0, 0, h - 2 * R - 24, w * .47, 8, 'sill', None, 16)); c = h - R; q = [(-1.0, .22), (-.72, .69), (-.3, .95), (.2, .98), (.62, .78), (.9, .43), (1.0, .06)]
@@ -375,22 +399,51 @@ def works(K, f, w, h, lo, r, p):
 
 
 # ---------------------------------------------------------------- trees
+# stock trees: name -> (model, height, crown radius, skin, colour on the model). Poplars bring three distance steps and the skins Fall and Winter (bare); beech and cedar are light models
+FO = 'models/props/de_nuke/hr_nuke/foliage/'; PO = 'models/foliage/trees/poplar/tree_poplar_'
+TREE = {'gold': ((PO + 'adult_01.vmdl', 358, 55, 'Fall', '255 236 205'), (PO + 'adult_02.vmdl', 587, 72, 'Fall', '255 240 214')),
+    'russet': ((FO + 'tree_small_beech_05.vmdl', 516, 152, 'default', '255 172 112'), (FO + 'tree_small_beech_01.vmdl', 352, 118, 'default', '255 190 105')),
+    'small': ((FO + 'tree_small_beech_02.vmdl', 236, 66, 'default', '255 200 118'), (FO + 'tree_small_beech_03.vmdl', 189, 52, 'default', '255 182 110')),
+    'dark': ((FO + 'cedar_tree_small_03.vmdl', 343, 70, 'default', '168 196 178'),),
+    'burnt': ((PO + 'adult_01.vmdl', 358, 55, 'Winter', '74 68 64'), (PO + 'adult_02.vmdl', 587, 72, 'Winter', '84 78 72'))}
+KINDS = (('spruce', 'dark'), ('orchard', 'small'), ('birch|willow|ash|plane', 'gold'), ('', 'russet'))
+BURNT = 330.0                                                                                   # a tree this near to a burnt-out house burned with it
+
+
+def burnt(C, at):
+    """does a tree here stand by a burnt-out house? (the fallen leaves of ground_dress.py ask too)"""
+    return any(b.get('state') == 'ruin' and S.dist(*at, p) < BURNT for b, p, _ in (H.house(C, i) for i in range(len(C.d['buildings']))))
+
+
 def trees(C):
-    """stand-ins until the tree props are chosen: trunk that stops men and bullets, two limbs, a ragged crown nobody touches"""
-    near = [H.house(C, i)[1] for i in range(len(C.d['buildings']))]
+    """every tree of the layout: a trunk that stops men (clip) and tanks (solid), and a stock tree scaled to the design's height; bare and black in the burnt quarter,
+    autumn elsewhere. A crown which would reach into a house gives way to a slim poplar. Grey look: stand-in bodies"""
+    H_ = [H.house(C, i) for i in range(len(C.d['buildings']))]; n = {}
     for k, t in enumerate(q for q in C.R.items if q['kind'] == 'tree'):
-        (x, y), h, R = t['at'], t['h'], t['r']; z = C.surf(x, y); key = 'tree/%d' % k; r = C.rng(key); f = Fr((x, y), r.uniform(0, 360), z)
-        C.solid(S.ngon((x, y), 12, 8), z - 16, z + .45 * h, 'tree', 'detail'); K = Kit(C, key + '/crown'); n = 9
-        T.mesh(C, T.loft([[(x + e * math.cos(2 * math.pi * i / 8), y + e * math.sin(2 * math.pi * i / 8), z + q) for i in range(8)] for q, e in ((-16, 15), (14, 11), (h * .62, 6))],
-            ['log'] * 8, ('log', 'log')), 'detail', key)
-        T.mesh(C, S.prism(S.ngon((x, y), 12, 8), z - 16, z + 140, 'clip'), 'clip', key + '/clip')
-        for a, b, c, e in ((0, 0, 1.0, 1.0), (.42, .3, .66, .62), (-.38, .1, .7, .66)):
-            s, d, q0, R1 = a * R, b * R, h * (.36 + .1 * (a != 0)), R * .74 * e; H_ = (h - q0) * c
-            c = f.at(s, d); R1 = min([R1] + [S.dist(*c, p) / 1.13 - 8 for p in near])                   # no leaves in a room
-            if R1 < 20: continue
-            tri(K, 'trim', [[f.P(s + R1 * w * math.cos(2 * math.pi * i / n) * r.uniform(.82, 1.12), d + R1 * w * math.sin(2 * math.pi * i / n) * r.uniform(.82, 1.12),
-                q0 + H_ * y * r.uniform(.95, 1.05)) for i in range(n)] for w, y in ((.45, .0001), (.95, .22), (1.0, .5), (.7, .8), (.3, .97))], q0 - 4, f.z, 'crown')
-        K.write()
+        (x, y), h, R = t['at'], t['h'], t['r']; z = C.surf(x, y); key = 'tree/%d' % k; r = C.rng(key); far = min([1e6] + [S.dist(x, y, p) for _, p, _ in H_])
+        burnt = min([1e6] + [S.dist(x, y, p) for b, p, _ in H_ if b.get('state') == 'ruin']) < BURNT; what = 'burnt' if burnt else next(v for q, v in KINDS if re.search(q, t['o'].get('id', '')))
+        C.solid(S.ngon((x, y), 12, 8), z - 16, z + .45 * h, 'tree', 'detail'); T.mesh(C, S.prism(S.ngon((x, y), 12, 8), z - 16, z + 140, 'clip'), 'clip', key)
+        if C.look == 'grey': stand_in(C, key, (x, y), z, h, R, r, burnt, far); continue
+        q = min(TREE[what], key=lambda q: abs(math.log(h / q[1]))) if r.random() < .7 else r.choice(TREE[what])
+        if q[2] * h / q[1] > far + 12 and not burnt: what = 'gold'; q = TREE[what][0]
+        s = min(1.45, h * r.uniform(.94, 1.06) / q[1]); n[what] = n.get(what, 0) + 1; assert q[0] in C.pak, q[0]
+        C.ent('prop_static', (x, y, z - 3 * s), (0, r.uniform(0, 360), 0), None, key + '/prop', model=q[0], solid='6', bakelighting='0', skin=q[3], rendercolor=q[4]).attr('scales')[2] = (s,) * 3
+    if n: C.note('trees: ' + ', '.join('%s %d' % q for q in sorted(n.items())))
+
+
+def stand_in(C, key, at, z, h, R, r, burnt, far):
+    (x, y), n = at, 9; f = Fr(at, r.uniform(0, 360), z); m = 'soot' if burnt else 'log'; K = Kit(C, key + '/crown')
+    T.mesh(C, T.loft([[(x + e * math.cos(2 * math.pi * i / 8), y + e * math.sin(2 * math.pi * i / 8), z + q) for i in range(8)] for q, e in ((-16, 15), (14, 11), (h * .62, 6))],
+        [m] * 8, (m, m)), 'detail', key + '/trunk')
+    for a, b, c, e in ((0, 0, 1.0, 1.0), (.42, .3, .66, .62), (-.38, .1, .7, .66)):
+        s, d, q0, R1 = a * R, b * R, h * (.36 + .1 * (a != 0)), min(R * .74 * e, (far + 8) / 1.13 - 8); H_ = (h - q0) * c
+        if burnt:                                                                               # a bare limb instead of leaves
+            v = [f.P(i * 3, j * 3, h * .3) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [f.P(s * .8 + i, d * .8 + j, q0 + H_ * .8) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            K.add('trim', T.hull(v, [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], ['soot'] * 6)); continue
+        if R1 < 20: continue
+        tri(K, 'trim', [[f.P(s + R1 * w * math.cos(2 * math.pi * i / n) * r.uniform(.82, 1.12), d + R1 * w * math.sin(2 * math.pi * i / n) * r.uniform(.82, 1.12),
+            q0 + H_ * y_ * r.uniform(.95, 1.05)) for i in range(n)] for w, y_ in ((.45, .0001), (.95, .22), (1.0, .5), (.7, .8), (.3, .97))], q0 - 4, f.z, 'crown')
+    K.write()
 
 
 SPECIAL = {'church': church, 'church_tower': tower, 'D_roundhouse': roundhouse}

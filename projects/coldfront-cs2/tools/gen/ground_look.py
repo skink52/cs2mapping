@@ -13,15 +13,16 @@ import noise as N
 import ctx as X
 import shapes as S
 import ground_mesh as M
+import ground_own as GO
 
 O, IT, TR2, CH = 'materials/de_overpass/', 'materials/cs_italy/', 'materials/de_train/hr_train_s2/', 'materials/de_cache/'
 MATS_G = {
     'g_field': (O + 'nature/wild_grass_1_blend_2.vmat', 512, 'floor'),                          # grass / grass 2
     'g_dirt': (O + 'nature/dirt_ground_2_blend_1.vmat', 512, 'floor'),                          # grass / earth
     'g_mud': (O + 'nature/mud_ground_wet_blend_1.vmat', 512, 'road'),                           # earth / wet mud
-    'g_yard': (O + 'ground/cobblestone_ground_1_blend_1.vmat', 256, 'road'),                    # grass / worn cobble
-    'g_fan': (IT + 'cobblestone/cobblestone_wet_blend_2.vmat', 288, 'road'),                    # large sett in fans, dry / dark
-    'g_sett': (IT + 'cobblestone/cobblestone_wet_blend_1.vmat', 256, 'road'),                   # street sett in rows, dry / dark
+    'g_yard': (O + 'ground/cobblestone_ground_1_blend_1.vmat', 128, 'road'),                    # grass / worn cobble
+    'g_fan': (IT + 'cobblestone/cobblestone_wet_blend_2.vmat', 144, 'road'),                    # large sett in fans, dry / dark
+    'g_sett': (IT + 'cobblestone/cobblestone_wet_blend_1.vmat', 176, 'road'),                   # street sett in rows, dry / dark
     'g_asph': (O + 'asphalt/asphalt_road_worn_blend_01.vmat', 384, 'road'),                     # dark asphalt / old cracked asphalt
     'g_slab': (CH + 'concrete/ch2_blend_concrete_panel_gravel_grass_001.vmat', 600, 'road'),    # slabs (2 x 3 a picture) / gravel / grass
     'g_base': (O + 'ground/concrete_slabs_mud_1.vmat', 512, 'road'),                            # muddy slabs
@@ -41,8 +42,12 @@ CLS = {'field': ('g_field', (.74, .76, .84)), 'dirt': ('g_dirt', (.86, .84, .86)
     'salt': ('g_salt', (.90, .89, .86)), 'line': ('g_line', (.80, .80, .77)), 'ditch': ('g_mud', (.80, .82, .80))}
 
 
+# lighter or darker than the material's own colour, with our own materials (ground_own.use), whose colour is already right
+TONE = {'plough': .94, 'ditch': .94}
+
+
 def register(C):
-    X.MATS.update(MATS_G); miss = [m[0] for m in MATS_G.values() if m[0] not in C.pak]
+    X.MATS.update(MATS_G); GO.use(C); miss = [m[0] for m in MATS_G.values() if m[0] not in C.pak]
     if miss: raise SystemExit('not in the install: ' + ', '.join(miss))
 
 
@@ -82,6 +87,8 @@ class Look:
         for e in d['embankments']: D = near([e['line']]); W = np.maximum(W, (1 - ss(e['crest'] / 2 + 10, e['crest'] / 2 + 60, D + 30 * wear)))
         rims = [edt(q) + edt(~q) for g in d['grounds'] if len(g['poly']) > 2 for q in [core.inside(Xs, Y, np.array(g['poly'], float))]]; rim = np.minimum.reduce(rims); self.rim = rim
         W = np.maximum(W, 1 - ss(8, 76, rim + 44 * wear))
+        for h in d['terrain']['hills']:                                                     # earth thrown out of the shell holes
+            if h.get('note') == 'shell hole': W = np.maximum(W, 1 - ss(h['r'] * .95, h['r'] * 1.5, np.hypot(Xs - h['at'][0], Y - h['at'][1]) + 40 * wear))
         for ln, kind in ways: D = near([ln]); W = np.maximum(W, 1 - ss(20, 60, np.maximum(0, D - (70 if kind == 'ditch' else 40)) + 40 * wear))
         for v in d['vista']:
             for p in v.get('poly', []) if v['id'] == 'woods' else []: W = np.maximum(W, .9 * core.inside(Xs, Y, np.array(p, float)))
@@ -93,7 +100,8 @@ class Look:
             if o.get('shape') == 'cone': self.salt = np.maximum(self.salt, 1 - ss(o['r'] - 100, o['r'] + 850, np.hypot(Xs - o['at'][0], Y - o['at'][1]) + 420 * self.n2 + 160 * self.n3))
         self.earth = np.maximum(self.earth, ss(0, .02, self.salt)); self.salt = np.where(road < 70, 0, self.salt)
         self.tone = 1 + .17 * self.n1 + .15 * self.n2 + .05 * self.n3; self.warm = .05 * fbm(1500, 7, 3); self.solid = solid; self.damp = np.clip(1 - rel / 120, 0, 1)
-        self.puddle = ss(.18, .5, self.n2 - .4 * self.n3); self.rel = rel
+        self.rel = rel; low = sheet.astype(np.float32) - ndi.gaussian_filter(sheet.astype(np.float32), 9)                      # under the mean of the ground round it: water stands here
+        self.puddle = ss(.02, .30, self.n2 - .45 * self.n3 - .10 * low) * (1 - ss(.05, .12, steep)); self.quay = (1 - ss(60, 190, rel)) * (rel > 4)
 
     def at(self, A, x, y):
         x, y = np.asarray(x, float), np.asarray(y, float); u = np.clip((x - self.x0) / self.c - .5, 0, A.shape[1] - 1.001); v = np.clip((y - self.y0) / self.c - .5, 0, A.shape[0] - 1.001)
@@ -127,12 +135,12 @@ class Look:
         cls = np.array([q.z for q, c in pieces for _ in c]); st = np.array([q.fr.st(p) if isinstance(q.fr, M.Strip) else (0, 0) for q, c in pieces for p in c], float)
         s, t = st[:, 0], np.abs(st[:, 1])
         half = np.array([q.fr.road['half'] if isinstance(q.fr, M.Strip) else 0.0 for q, c in pieces for _ in c]); f = {k: self.at(getattr(self, k), x, y) for k in
-            ('earth', 'mud', 'grass2', 'tone', 'warm', 'wear', 'n1', 'n2', 'n3', 'puddle', 'solid', 'salt', 'damp', 'road', 'rim')}
+            ('earth', 'mud', 'grass2', 'tone', 'warm', 'wear', 'n1', 'n2', 'n3', 'puddle', 'solid', 'salt', 'damp', 'road', 'rim', 'quay', 'foot')}
         for c in sorted(set(cls)):
-            m = cls == c; g = {k: v[m] for k, v in f.items()}; tt, hh = t[m], half[m]; edge = hh - tt; e = np.zeros(m.sum()); col = np.array(CLS[c][1]); tone = g['tone'].copy(); w, w3, wet = e, e, e
+            m = cls == c; g = {k: v[m] for k, v in f.items()}; tt, hh = t[m], half[m]; edge = hh - tt; e = np.zeros(m.sum()); col = np.array(CLS[c][1]); tone = g['tone'].copy(); w, w3, wet = e, e, e; pud = g['puddle']; gut = np.exp(-((edge - 20) / 13) ** 2) if hh.any() else e; own = GO.IN; silt = 1 - ss(4, 46, g['solid'] + 26 * g['wear'])
             if c == 'field': w = g['grass2']
             elif c == 'dirt': w = g['earth']; tone = tone * (1 - .10 * w)
-            elif c == 'mud': w = g['mud']; wet = .45 * w
+            elif c == 'mud': w = g['mud']; wet = .45 * w; w3 = own * .35 * ss(.1, .5, g['n3']) * (1 - w)
             elif c == 'ditch': w = ss(16, 50, edge); wet = .8 * ss(48, 70, edge)
             elif c == 'crop': w = .35 + .5 * g['wear']
             elif c == 'plough': w = 1 - .25 * ss(.2, .6, g['wear'])
@@ -146,7 +154,16 @@ class Look:
             elif c == 'lane': w = np.clip(1 - .7 * (1 - ss(12, 38, tt)) * ss(-.35, .1, g['wear'] + .1) - .45 * (1 - ss(0, 40, edge)) * ss(0, .3, g['wear'] + .15), 0, 1)
             elif c == 'ballast': w = np.where(hh > 0, .55 * (1 - ss(0, 26, edge)) + .25 * ss(.1, .5, g['wear']), np.clip(np.maximum(.45 + .9 * g['n2'], 1.1 - g['rim'] / 60), .05,
                     1)); tone = tone * np.where(hh > 0, 1.12, .95 + .2 * w)
-            elif c == 'salt': w = g['salt']; w3 = np.clip(g['salt'] * 1.6 - .8, 0, 1); tone = tone * (.62 + .38 * ss(0, .5, w))
-            w = np.clip(w, 0, 1); B[m, 0] = w; B[m, 1] = np.clip(w3, 0, 1); B[m, 2] = wet
+            if c in ('market', 'sett'): wet = np.maximum(.55 * pud, .30 * g['quay']); w3 = .30 * silt + .22 * ss(.2, .6, -g['n2'])
+            if c in ('sett', 'asphalt') and hh.any(): wet = np.maximum(wet, np.where(hh > 0, .75 * gut * ss(-.15, .25, g['n2'] + .3 * g['wear']) + .35 * pud * np.exp(-((tt - 74) / 30) ** 2), 0)); w3 = np.maximum(w3, np.where(hh > 0, .55 * gut + .25 * np.exp(-((tt - 74) / 22) ** 2) * ss(-.2, .3, g['wear']), 0))
+            if c == 'base': wet = .60 * pud; w3 = .25 + .45 * ss(-.1, .5, g['wear']); w = np.maximum(w, .5 * ss(.35, .6, g['n2']))
+            if c == 'slab' and own: wet = np.where(hh > 0, .25, .45) * pud
+            if c == 'yard': wet = .70 * pud * (1 - .6 * w)
+            if c in ('lane', 'mud', 'yard') and own: tone = tone * .90                     # as earth beside it, or the edge of the lane shows
+            if c == 'lane': wet = np.maximum(wet, .85 * pud * np.exp(-((tt - 56) / 20) ** 2)); w3 = own * .45 * np.exp(-((tt - 20) / 26) ** 2) * ss(-.1, .3, g['wear'])
+            if c == 'dirt': w3 = own * .5 * np.maximum(1 - ss(4, 30, g['road']), 1 - ss(6, 40, g['foot'])) * ss(-.1, .35, g['wear']) * w; wet = own * .35 * pud * ss(.8, 1, w)
+            if c == 'ballast' and own: w3 = np.where(hh > 0, .0, .5 * ss(.1, .5, g['wear']) * (1 - ss(20, 120, g['rim'])))
+            if c == 'salt': w = g['salt']; w3 = np.clip(g['salt'] * 1.6 - .8, 0, 1); tone = tone * (.62 + .38 * ss(0, .5, w))
+            w = np.clip(w, 0, 1); B[m, 0] = w; B[m, 1] = np.clip(w3, 0, 1); B[m, 2] = np.clip(wet, 0, 1)
             T[m, :3] = np.clip(col[None] * tone[:, None] * (1 + g['warm'][:, None] * np.array([1, 0, -1])), .2, 1)
         return B.round(3), T.round(3)

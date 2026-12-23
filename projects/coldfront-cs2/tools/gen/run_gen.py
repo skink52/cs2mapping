@@ -6,7 +6,7 @@
   python tools/gen/run_gen.py --no-tools           skip mapdigest, check_mesh and mapsanity; --no-checks skips all; --own uses our compiled models
   --strict: exit 1 when a check is red.  Run it below normal priority with OMP_NUM_THREADS=2; it does that for itself where it can.
 Same layout and same code give the same bytes. No CS2 and no compiler is started. AI-generated (Claude) for skink52."""
-import argparse, hashlib, importlib, json, os, sys, time
+import argparse, hashlib, importlib, json, os, re, sys, time
 os.environ.setdefault('OMP_NUM_THREADS', '2'); sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctx as X
 
@@ -15,6 +15,18 @@ PLANS = ('town', 'play', 'light', 'ground')
 
 
 def digest(p): h = hashlib.sha256(); h.update(open(p, 'rb').read()); return h.hexdigest()
+
+
+def own_names(C, vmaps):
+    """models and materials the written files name that the install does not have: ours. Read from the files themselves, so nothing a pass writes past C.mesh is missed"""
+    n = {x.decode() for p in vmaps for x in re.findall(rb'(?:materials|models)/[\w/.\- ]+?\.(?:vmat|vmdl)', open(p, 'rb').read())}; return sorted(n - C.pak)
+
+
+def own_check(C, own):
+    """the line 'materials and models in the install' of checks.py always passes with --own; this one looks where our files are made (the sky lies in <out>/addon)"""
+    d = C.out + '/addon'; sky = {n for n in own if os.path.exists(d + '/' + n)}; own = [n for n in own if n not in sky]
+    here = X.own_addon.built() if own else (); miss = [n for n in own if n.lower() not in here] if C.own else own
+    return 'our own models and materials are built', not miss, '%d of %d, and %d in the map\'s own folder' % (len(own) - len(miss), len(own), len(sky)), '; '.join(miss[:12])
 
 
 def main():
@@ -31,12 +43,12 @@ def main():
     vmaps = [C.finish()]; C.main = dict(names=dict(C.names), keys=set(C._n), stats=dict(C.stats)); C.world_json(); say('written ' + vmaps[0])
     if not a.no_sky and not only: C.names, C._n = {}, {}; vmaps.append(M['light'].build_sky(C)); say('written ' + vmaps[-1])
     for n in C.notes: say('note: ' + n)
-    red = 0
+    red = 0; own = own_names(C, vmaps)
     if not a.no_checks:
         import checks
-        for n, ok, v, t in checks.run(C, vmaps, not a.no_tools) if not only else partial(checks, C):
+        for n, ok, v, t in checks.run(C, vmaps, not a.no_tools) + [own_check(C, own)] if not only else partial(checks, C):
             red += ok is False; print('  %-6s %-52s %s%s' % ({True: 'ok', False: 'RED', None: 'yellow'}[ok], n, v, '  | ' + t if t and ok is not True else ''))
-    rep = dict(seconds=round(time.time() - t0, 1), look=a.look, passes=go, layout=X.sha(a.layout), stats=C.main['stats'], notes=C.notes, refused=C.bad, red=red,
+    rep = dict(seconds=round(time.time() - t0, 1), look=a.look, own=own, passes=go, layout=X.sha(a.layout), stats=C.main['stats'], notes=C.notes, refused=C.bad, red=red,
         sha256={os.path.basename(p): digest(p) for p in vmaps}, peak_mb=peak())
     with open(C.out + '/run.json', 'w', encoding='utf8') as f: json.dump(rep, f, indent=1)
     say('done: %d red, peak %s MB, %s' % (red, rep['peak_mb'], ' '.join('%s %s' % (k, v[:12]) for k, v in rep['sha256'].items()))); return 1 if red and a.strict else 0

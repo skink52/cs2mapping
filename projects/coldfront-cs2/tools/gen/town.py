@@ -6,7 +6,7 @@ and everything under the ground of mg_coldfront (two storm drains, the Vault, tw
 Simple first body in plain boxes. What the builder adds is listed in PLAN.md section 9. AI-generated (Claude) for skink52."""
 import math, re
 import shapes as S
-import town_parts as T, town_mats, town_house as H, town_marks as M, town_walls as W, town_cover as O
+import town_parts as T, town_mats, town_own, town_house as H, town_marks as M, town_walls as W, town_cover as O
 
 WALL, STOREY, SLAB = 12.0, 144.0, 12.0                   # wall of an open house, floor to floor, floor thickness
 SILL, HEAD, UP_SILL, UP_HEAD = 44.0, 92.0, 36.0, 96.0    # windows: ground floor as tools/layout_core sees them, upper floor over its own floor
@@ -119,3 +119,4 @@ def build(C):
     for i, b in enumerate(C.d['buildings']):
         if 'sluice' in b.get('note', ''): M.wheel_at_mill(C, i)
     W.walls(C); O.cover(C); O.railcars(C); O.booths(C); M.landmarks(C); M.canopies(C); W.posts(C); M.trees(C); W.edge(C)
+    if C.own and not C.quick: town_own.finish(C)

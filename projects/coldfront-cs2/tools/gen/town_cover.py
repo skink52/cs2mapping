@@ -7,25 +7,25 @@ Fr = a frame: s along the piece, d across it, z up from the ground. A kit replac
 import math, re
 import shapes as S
 import town_parts as T
+import town_yard as Y
 from town_parts import Side, Kit, Roof
 
-VEH, TRN = 'models/vehicles/', 'models/props/de_train/'
+VEH, TRN, HATCH = 'models/vehicles/', 'models/props/de_train/', 'models/props/de_dust/hr_dust/dust_vehicles/dust_hatchback_'
+# render colours: the stock bodies are white and take the tint. Private cars and buses go round the four; the army's lorries by side: West left of the middle line
+CIVIL, ARMY, BURNT = ('214 200 160', '108 128 150', '184 144 80', '88 108 88'), ('112 118 78', '118 128 110'), '66 50 42'
 # vehicle: [(stock model, place in the vehicle's own axes, yaw)], yaw that lays it along the slot, its own middle, height of the origin over the ground. The body, the glass and the
 # flat bed share one origin; axles read off the wheel arches of the decoded meshes (side views), so wheels are placed by measurement, not by any Valve prefab
 def _axles(path, xs, y, z, turn, along_y): return [(path, (q * y, x, z) if along_y else (x, q * y, z), (180 if q > 0 else 0) + turn) for x in xs for q in (-1, 1)]
 MODEL = {
     'bus': ([(VEH + 'bus_01/bus_01_exterior.vmdl', (0, 0, 0), 0), (VEH + 'bus_01/bus_01_glass_opaque.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'bus_01/bus_01_tire_01_lp.vmdl',
         (-70, 106), 42, 21, 0, True), 90, (0, 0), 0),
-    'van': ([(VEH + 'cargovan_01/cargovan_01_exterior.vmdl', (0, 0, 0), 0),
-        (VEH + 'cargovan_01/cargovan_01_glass_opaque.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'cargovan_01/cargovan_01_wheel.vmdl', (-49, 86), 32, 14, 0, True), 90, (0, 15), 0),
+    'van': ([('models/props_vehicles/van.vmdl', (0, 0, 0), 0)], 90, (0, 0), 0, .87),          # a panel van of the seventies, 232 u long: the slot has 211. No glass: van_glass names car_glass.vmat, which is not in the install
     'lorry': ([(VEH + 'truck_large_01/truck_large_01.vmdl', (0, 0, 0), 0),
         (VEH + 'truck_large_01/truck_large_trailer_01.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'truck_large_01/truck_large_01_wheel_01.vmdl', (-87,), 34, 22, 0, False)
         + _axles(VEH + 'truck_large_01/truck_large_01_wheel_02.vmdl', (65,), 34, 22, 0, False), 0, (0, 0), 0),
-    'car1': ([(VEH + 'compactcar_01/compactcar_exterior_01.vmdl', (0, 0, 0), 0),
-        (VEH + 'compactcar_01/compactcar_glass_opaque.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'compactcar_01/compactcar_wheel_01.vmdl', (-46, 45), 30, 9.5, 0, True), 90, (0, 3), 0),
-    'car2': ([(VEH + 'compactcar_02/compactcar_02_exterior_01.vmdl', (0, 0, 0), 0),
-        (VEH + 'compactcar_02/compactcar_02_glass_01_opaque.vmdl', (0, 0, 0), 0)] + _axles(VEH + 'compactcar_02/compactcar_02_wheel_back_01_lp.vmdl', (-51,), 33, 13, 180, False)
-        + _axles(VEH + 'compactcar_02/compactcar_02_wheel_front_01_lp.vmdl', (63,), 31, 13, 180, False), 0, (9, 0), 0),
+    # small cars of the early eighties, wheels in the model or in one part of their own; the second one is 182 u long and the layout's slot 168
+    'car1': ([('models/props_vehicles/cara_82hatchback.vmdl', (0, 0, 0), 0), ('models/props_vehicles/cara_82hatchback_glass.vmdl', (0, 0, 0), 0)], 0, (1, 0), 0),
+    'car2': ([(HATCH + q + '.vmdl', (0, 0, 0), 0) for q in ('body', 'glass', 'interior', 'wheels')], 0, (5, 0), 0, .93),
     'coach': ([(TRN + 'hr_train_s2/train_railcars/train_railcar_passenger_wagon_01_color_01.vmdl', (0, 0, 0), 0)], 0, (0, 0),
         0), 'hopper': ([(TRN + 'hr_train_s2/train_railcars/train_railcar_hopper_car_01.vmdl', (0, 0, 0), 0)], 0, (0, 0), 0),
     'freight_a': ([(TRN + 'hr_t/train_car_a/train_car_a.vmdl', (0, 0, 0), 0)], 90, (0, 0),
@@ -66,20 +66,11 @@ def column(K, f, L, W, h, r, note, C):
         ['ashlar'] * 8, ('ashlar', 'ashlar')), f.bx(0, 0, h - 14, L, W, 14, 'sill'))
 
 
-def bags(K, f, L, W, h, r, note, C, mat='sack'):
-    """courses of sacks, each half a sack further"""
-    n = max(2, round(h / 11.0)); e = h / n; rows = 2 if W > 40 else 1
-    for i in range(n):
-        wide = W - (W * .3) * i / n; long_ = L - 6 * i * (i > n - 3); m = max(1, round(long_ / 30)); p = long_ / m
-        for k in range(m):
-            for q in range(rows):
-                K.add('detail', f.bag(-long_ / 2 + p * (k + .5) + (p * .22 if i % 2 else 0) * (0 < k < m - 1), (q - (rows - 1) / 2) * wide / rows, i * e - (1 if i else 6),
-                    p * 1.06, wide / rows * 1.08, e * 1.16 + (0 if i else 6), mat, r))
-
-
 def rolls(K, f, L, W, h, r, note, C):
     """logs, pipes, posts, sleepers' round cousins: lying in rows"""
     pipe = 'pipe' in note; post = 'post' in note; a = 9.0 if post else 13.0 if pipe else 12.0; mat, cap = ('concrete', 'soot') if pipe else ('log', 'planks')
+    if 'log stack' in note and f.var % 3 == 1: Y.sawn(K, f, L, W, h, r); return
+    if 'log stack' in note and f.var % 3 == 2: Y.sheet(K, f, L * .7, W * .96, h * .62, h, r, False); h -= 7
     rows = max(1, round((h - 2 * a) / (1.74 * a)) + 1); dz = (h - 2 * a) / max(1, rows - 1); n = max(1, int(W / (2 * a)))
     for i in range(rows):
         m = n - (i % 2 if n > 1 else 0)
@@ -91,7 +82,8 @@ def rolls(K, f, L, W, h, r, note, C):
 
 
 def stack(K, f, L, W, h, r, note, C):
-    """sleepers, planks, panels, slabs, kerbs, rails: layers on bearers"""
+    """sleepers, planks, panels, slabs, kerbs, rails: layers on bearers; every second and third panel stack is stored another way"""
+    if 'panel' in note and f.var % 3: (Y.racked if f.var % 3 == 1 else Y.covered)(K, f, L, W, h, r); return
     pw, ph, mat = next(v for k, v in (('sleeper', (20, 12, 'timber')), ('rail stack', (11, 12, 'iron')), ('panel', (W, 14, 'slabs')), ('paving', (W / 2, 7, 'sill')),
         ('kerb', (14, 12, 'sill')), ('border posts', (12, 12, 'white')), ('pallet', (W, 16, 'planks')),
         ('', (24, 9, 'planks'))) if k in note)
@@ -132,18 +124,6 @@ def tri(K, layer, rings, foot, z, mat):
         for i in range(n): j = (i + 1) % n; a, b, c, d = k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i; f += [[a, b, c, d]] if k == 0 else [[a, b, c], [a, c, d]]
     v.append(tuple(sum(q[i] for q in rings[-1]) / n for i in range(3))); f += [[e + i, e + (i + 1) % n, len(v) - 1] for i in range(n)]; sh = (v, f, [mat] * len(f))
     K.add(layer, sh if T.P.volume(sh) > 0 else (v, [q[::-1] for q in f], sh[2]))
-
-
-def rocks(K, f, L, W, h, r, note, C):
-    """two or three boulders in a slot"""
-    n = 2 if L < 130 else 3
-    for k in range(n):
-        s = (k - (n - 1) / 2) * L / n; a, b, c = L / n * .62, W * .5, h * (1.0 if k == n // 2 else r.uniform(.6, .85)); m = 8
-        def ring(e, z):
-            t = r.uniform(0, .5)
-            return [f.P(s + a * e * math.cos(2 * math.pi * i / m + t) * r.uniform(.82, 1.08), b * e * math.sin(2 * math.pi * i / m + t) * r.uniform(.82, 1.05),
-                z * r.uniform(.9, 1.06)) for i in range(m)]
-        tri(K, 'detail', [ring(.92, .0001), ring(1.0, c * .4), ring(.78, c * .78), ring(.4, c * .98)], -12, f.z, 'stone')
 
 
 def crate(K, f, s, d, z, l, w, h, mat='planks', edge='timber'):
@@ -320,15 +300,15 @@ def shelter(K, f, L, W, h, r, note, C):
 
 
 def hogs(K, f, L, W, h, r, note, C):
-    for s, a in ((-L * .24, 20), (L * .24, 65)): hedgehog(K, Fr(f.at(s, 0), f.yaw + a, f.z), h, L * .62)
+    for s, a in ((-L * .24, 20), (L * .24, 65)): hedgehog(K, Fr(f.at(s, 0), f.yaw + a, f.z), h, L * .62, r=r)
     K.add('detail', f.bx(0, 0, -6, 20, 20, 30, 'iron'))
 
 
-def hedgehog(K, f, h, size, layer='detail'):
-    """three crossed rails"""
-    b = size / 2 * .86; w = 4.5; z = h / 2
+def hedgehog(K, f, h, size, layer='detail', r=None):
+    """three crossed rails; r: thrown down by hand, each with a lean of its own"""
+    b = size / 2 * .86; w = 4.5; z = h / 2; lean = [r.uniform(0, 11) for _ in range(3)] if r else (0, 0, 0)
     for k in range(3):
-        a = 2 * math.pi * k / 3; e = (math.cos(a) * b, math.sin(a) * b); A, B = (e[0], e[1], h - 2), (-e[0], -e[1], 1.0); n = (-math.sin(a) * w, math.cos(a) * w)
+        a = 2 * math.pi * k / 3; e = (math.cos(a) * b, math.sin(a) * b); A, B = (e[0], e[1], h - 2 - lean[k]), (-e[0], -e[1], 1.0 - lean[k - 1] * .6); n = (-math.sin(a) * w, math.cos(a) * w)
         K.add(layer, T.loft([[f.P(q[0] + i * n[0], q[1] + i * n[1], q[2] + j * w) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for q in (B, A)],
             ['iron'] * 4, ('iron', 'iron')))
 
@@ -402,7 +382,7 @@ def splinter(K, f, L, W, h, r, note, C):
         K.add('detail', *[f.bx((k - (n - 1) / 2) * L / n, d * W * .3, -8, L / n - 1, 13, h + 8 - r.uniform(0, 9), 'timber', '', (0, 0, 1)) for k in range(n) for d in (-1, 1)])
         return
     K.add('detail', f.bx(0, 0, -8, L, W * .72, h - 8, 'planks', '', None, 'earth'), *[f.bx(s, d * W * .4, -8, 8, 8, h + 2, 'timber') for s in (-L * .42, -L * .14, L * .14, L * .42) for d in (-1, 1)])
-    n = int(L / 30); K.add('detail', *[f.bag((k - (n - 1) / 2) * L / n, 0, h - 18, L / n * 1.05, W * .8, 18, 'sack', r) for k in range(n)])
+    n = int(L / 30); K.add('detail', *[Y.sack(f, (k - (n - 1) / 2) * L / n, d * W * .21, z, L / n * 1.07, W * .42, 10.5, ('sack', 'sack', 'sack2')[(k * 7 + int(z)) % 3], r.uniform(-4, 4)) for k in range(n) for d in (-1, 1) for z in (h - 18, h - 9)])
 
 
 def bales(K, f, L, W, h, r, note, C):
@@ -435,38 +415,84 @@ def luggage(K, f, L, W, h, r, note, C):
         x += l
 
 
-KIND = (('^column', column), ('bee', crates), ('churns, yard', table), ('churn', drums), ('drums$|oil|fuel', drums), ('road sign and sandbags|sandbag|sacks|ballast bags', bags),
+KIND = (('^column', column), ('beet clamp', Y.clamp), ('bee ?hive', crates), ('garden hut', Y.hut), ('road closed', Y.roadblock), ('crossing hut', Y.box_hut), ('excavator', Y.excavator), ('barge', Y.barge),
+    ('kennel', Y.kennels), ('tin roof', Y.open_store), ('spoil', Y.spoil), ('churns, yard', table), ('churn', drums), ('drums$|\\boil|fuel', drums), ('road sign and sandbags|sandbag|sacks|ballast bags', Y.bags),
     ('fallen', trunk), ('signal wire|cable|coils', reels), ('stall|counter', table), ('memorial', memorial),
     ('tractor|combine', machine), ('cart|trailer|float', cart), ('woodpile|firewood|log stack|post stack|pipe', rolls), ('clamp|heap|rubble', heap), ('suitcase',
         luggage), ('barrier|sleepers and|track parts|tank tracks|timber|sleeper stack|rail stack|panel stack|paving|kerb|border posts|pallet', stack),
     ('well', well), ('mill stones|wheel sets', wheels), ('buffer', buffer_stop), ('grave chapel', chapel), ('gravestones', graves), ('observation bunker', bunker), ('boulder',
-        rocks), ('splinter|sleeper wall', splinter), ('hay bales', bales), ('boat|punt|reeds|willow', boats),
+        Y.rocks), ('splinter|sleeper wall', splinter), ('hay bales', bales), ('boat|punt|reeds|willow', boats),
     ('pollard', trunk), ('wayside', cross), ('hedgehog', hogs), ('board', board), ('telephone', phone), ('shelter', shelter), ('kiosk|relay|grit',
         cabinet), ('coal bunker|cold|trough|ramp|hay rack|nets', frames), ('crate', crates), ('', crates))
-FREE = (heap, rocks, shelter, frames)                    # no clip box: men walk on it, or into it
+FREE = (heap, Y.rocks, shelter, frames)                    # no clip box: men walk on it, or into it
 
 
 def slot(C, o): p = S.ccw(C.core.poly_of(o)); z = float(o['z']) if 'z' in o else C.surf(*S.centre(p)); return p, C.low(p)[0], z
 
 
-def vehicle(C, key, which, at, yaw, z):
-    """stock vehicle or wagon in parts; light from the probes. The body keeps its own collision, wheels and glass have none"""
-    parts, turn, mid, up = MODEL[which]; a = math.radians(yaw + turn); c, s = math.cos(a), math.sin(a); C._count('town/vehicles')
-    for k, (path, (x, y, h), t) in enumerate(parts):
-        x, y = x - mid[0], y - mid[1]
-        C.prop(path, (at[0] + c * x - s * y, at[1] + s * x + c * y, z + up + h), (yaw + turn + t) % 360, key='%s/prop%d' % (key, k),
-            solid='6' if k == 0 or 'trailer' in path else '0')
+def room(C, at, yaw, L, W, gap, ways='sd'):
+    """what a slot has left when a wall of the layout runs through it: (s low, s high, d low, d high) of the largest rectangle that stays `gap` clear. The slot, its clip and its cover stay as they are"""
+    f = Fr(at, yaw, 0.0); q = [-L / 2, L / 2, -W / 2, W / 2]
+    for w in C.d['walls']:
+        ln = [p[:2] for p in w['line']]; t = float(w['t']) / 2; hit = []
+        for a, b in zip(ln, ln[1:]):
+            l = math.dist(a, b); n = int(l / 3) + 1
+            if S.edge_dist(*at, (a, b)) > L + W: continue
+            for k in range(n + 1):
+                x, y = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+                if any(math.dist((x, y), g[:2]) < g[2] / 2 for g in w.get('gaps', ())): continue
+                for e in (-t, 0, t):
+                    u, v = x - (b[1] - a[1]) / l * e - at[0], y + (b[0] - a[0]) / l * e - at[1]; s, d = u * f.u[0] + v * f.u[1], u * f.n[0] + v * f.n[1]
+                    if q[0] - gap < s < q[1] + gap and q[2] - gap < d < q[3] + gap: hit.append((s, d))
+        if not hit: continue
+        s0, s1, d0, d1 = min(h[0] for h in hit), max(h[0] for h in hit), min(h[1] for h in hit), max(h[1] for h in hit)
+        o = [[q[0], s0 - gap, q[2], q[3]], [s1 + gap, q[1], q[2], q[3]]] + ([[q[0], q[1], q[2], d0 - gap], [q[0], q[1], d1 + gap, q[3]]] if 'd' in ways else []); o = [r for r in o if r[1] > r[0] and r[3] > r[2]]
+        if o: q = max(o, key=lambda r: (r[1] - r[0]) * (r[3] - r[2]))
+    return q
+
+
+def paint(C, note, x):
+    """render colour of a vehicle by what it is"""
+    if 'burnt' in note: return BURNT
+    if re.search('army|field', note): return ARMY[x > 0]
+    C.civil = getattr(C, 'civil', -1) + 1; return CIVIL[C.civil % len(CIVIL)]
+
+
+def tank_wreck(C, key, note, at, yaw, z):
+    """burnt-out tank of the column: our own wreck, the stock hull without --own. The two lie differently and differ in soot and rust"""
+    off = 'turret off' in note; C._count('town/vehicles'); C.prop('tank_e_wreck', (*at, z), (yaw + (180 if off else 0)) % 360, key=key + '/prop0', rendercolor='150 118 96' if off else '104 98 94')
+
+
+def vehicle(C, key, which, at, yaw, z, k=1.0, tint=None):
+    """stock vehicle or wagon in parts; light from the probes. The body keeps its own collision, wheels and glass have none. k = scale, tint = colour of the body"""
+    parts, turn, mid, up, *own = MODEL[which]; k *= own[0] if own else 1.0; burnt = tint == BURNT; mix = lambda e: ' '.join(str(int(255 - (255 - int(v)) * e)) for v in tint.split())
+    parts = [(p, tuple(v * k for v in q), t) for p, q, t in parts]; mid = [v * k for v in mid]; up *= k; a = math.radians(yaw + turn); c, s = math.cos(a), math.sin(a); C._count('town/vehicles')
+    for i, (path, (x, y, h), t) in enumerate(parts):
+        x, y = x - mid[0], y - mid[1]; col = {}
+        if tint and (burnt or i == 0 or 'trailer' in path): col = dict(rendercolor=mix(1.0 if burnt or i == 0 else .55))          # the wooden bed keeps more of its own colour
+        C.prop(path, (at[0] + c * x - s * y, at[1] + s * x + c * y, z + up + h), (yaw + turn + t) % 360, k, key='%s/prop%d' % (key, i),
+            solid='6' if i == 0 or 'trailer' in path else '0', **col)
 
 
 def cover(C):
+    seen, nth = {}, {}; C.vehicles, C.civil = [], -1
     for o in C.d['cover']:
-        p, lo, z = slot(C, o); note = o.get('kind') or o.get('note') or ''; key = 'cover/' + o['id']; L, W = o.get('size') or (2 * o.get('r', 30),) * 2; h = float(o['h'])
-        yaw = o.get('yaw', 0.0); r = C.rng('town/cover/' + o['id']); at = S.centre(p); lo = min(lo, z)
+        n = seen[o['id']] = seen.get(o['id'], 0) + 1; oid = o['id'] + ('_%d' % n if n > 1 else '')                # the layout has cf22 twice: each piece gets a key and a chance of its own
+        p, lo, z = slot(C, o); note = o.get('kind') or o.get('note') or ''; key = 'cover/' + oid; L, W = o.get('size') or (2 * o.get('r', 30),) * 2; h = float(o['h'])
+        yaw = o.get('yaw', 0.0); r = C.rng('town/cover/' + oid); at = S.centre(p); lo = min(lo, z)
         if W > L: L, W, yaw = W, L, yaw + 90
+        if 'tank of the column' in note:
+            tank_wreck(C, key, note, at, yaw, lo + .5 * (z - lo)); C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0'); C.solid(p, lo - 8, z + h, o['id'], 'detail'); continue
         v = 'bus' if re.search('bus,|coach', note) else 'lorry' if 'lorry' in note else 'van' if ' van' in note else 'car' + r.choice('12') if re.search(' car\\b', note) else None
-        if v: vehicle(C, key, v, at, yaw + (180 if r.random() < .5 else 0), lo + .3 * (z - lo)); fn = None        # parts stand upright: on a slope the high wheels sink a little
+        if v:                                                           # parts stand upright: on a slope the high wheels sink a little
+            q = room(C, at, yaw, L, W, 13.0); k = min(1.0, (q[1] - q[0]) / L, (q[3] - q[2]) / (W * .9)); q = Fr(at, yaw, z).at((q[0] + q[1]) / 2, (q[2] + q[3]) / 2); fn = None        # it moves aside before it gets shorter
+            vehicle(C, key, v, q, yaw + (180 if r.random() < .5 else 0), lo + .3 * (z - lo), k, paint(C, note, at[0])); C.vehicles.append((o['id'], S.rect(q, (L * k, W * k * .9), yaw), z + 12, z + h * .8))
+            if k < .995: C.note('cover %s: a wall runs through its slot, the vehicle there is %d u long instead of %d' % (oid, L * k, L))
         else:
-            fn = next(f for k, f in KIND if re.search(k, note)); f = Fr(at, yaw, z); K = Kit(C, key, f.u); fn(K, f, float(L), float(W), h, r, note, C)
+            fn = next(f for k, f in KIND if re.search(k, note)); q = room(C, at, yaw, L, W, .6); f = Fr(Fr(at, yaw, z).at((q[0] + q[1]) / 2, (q[2] + q[3]) / 2), yaw, z)
+            word = re.sub(r'[,\d].*', '', note); f.var = nth.get(word, 0); nth[word] = f.var + 1; l, w = q[1] - q[0], q[3] - q[2]
+            if l * w < L * W * .9: C.note('cover %s (%s): a wall runs through its slot, %d x %d u left of %d x %d' % (oid, word, l, w, L, W))
+            K = Kit(C, key, f.u, 50.0); fn(K, f, float(l), float(w), h, r, note, C)
             K.write({'detail': '0'} if fn in FREE else None)
             if fn is column: C.solid(p, lo - 8, z + h, o['id'], 'world')
         if fn not in FREE: C.mesh(S.prism(p, lo - 8, z + h, 'clip'), 'clip', key + '/0')

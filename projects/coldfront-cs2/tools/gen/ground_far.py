@@ -25,7 +25,7 @@ def far_houses(C):
     lines = [(q['line'], q.get('w', 460) / 2 + 330) for k in ('water', 'embankments') for q in C.d[k]] + [([q, q], 330) for v in C.d['vista'] if v['id'] == 'line' for q in v['at']]
     woods = [p for v in C.d['vista'] if v['id'] == 'woods' for p in v['poly']]; out = []
     lim = C.shell[3] - 260, C.shell[4] - 260; bd = C.d['boundary']
-    def ok(x, y): return abs(x) < lim[0] and abs(y) < lim[1] and not S.inside(x, y, bd) and S.edge_dist(x, y, bd) > 230 and all(S.arc([tuple(map(float, c[:2])) for c in ln], (x,
+    def ok(x, y): return abs(x) < lim[0] and abs(y) < lim[1] and not S.inside(x, y, bd) and S.edge_dist(x, y, bd) > 400 and all(S.arc([tuple(map(float, c[:2])) for c in ln], (x,
             y))[1] > r if ln[0] != ln[1] else math.dist((x, y), ln[0]) > r for ln, r in lines) \
         and all(math.dist((x, y), c['at']) > 520 for c in C.d['crash']) and not any(S.inside(x, y, p) or S.edge_dist(x, y, p) < 220 for p in woods) and all(math.dist((x, y), c) > 420 for c in out)
     for q in [q for v in C.d['vista'] if v['id'] == 'houses' for q in v['at']]:
@@ -66,9 +66,9 @@ def ways(C):
     H = sorted(far_houses(C), key=lambda q: math.atan2(q[1], q[0])); bd = [(float(x), float(y)) for x, y in b]; rail = [e['line'] for e in C.d['embankments']] + [w['line'] for w in C.d['water']]
     for p, q in zip(H, H[1:] + H[:1]):                                     # a track from each far house to the next, where nothing lies between
         L = math.dist(p, q); u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); n = (-u[1], u[0]); pts = [(p[0] + u[0] * s, p[1] + u[1] * s) for s in np.linspace(150, L - 150, 9)]
-        side = 1 if (p[0] * n[0] + p[1] * n[1]) > 0 else -1
-        pts = [(x + n[0] * side * 60 * math.sin(k * math.pi / 8), y + n[1] * side * 60 * math.sin(k * math.pi / 8)) for k, (x, y) in enumerate(pts)]
-        if L > 2600 or any(S.inside(*c, bd) or S.edge_dist(*c, bd) < 260 for c in pts): continue
+        bow = min(60.0, (L - 300) * .12) * (1 if (p[0] * n[0] + p[1] * n[1]) > 0 else -1)      # neighbours close together: a nearly straight track, or its edge folds over itself
+        pts = [(x + n[0] * bow * math.sin(k * math.pi / 8), y + n[1] * bow * math.sin(k * math.pi / 8)) for k, (x, y) in enumerate(pts)]
+        if L < 420 or L > 2600 or any(S.inside(*c, bd) or S.edge_dist(*c, bd) < 260 for c in pts): continue
         if any(float(core.line_dist(np.array([c[0]]), np.array([c[1]]), np.array(ln, float)[:, :2])[0][0]) < 330 for c in pts for ln in rail): continue
         out.append((pts, 'track'))
     # the old main road goes on east
@@ -138,16 +138,30 @@ def vista(C):
 
 def farm(C, key, at, r):
     """house and barn round a yard: plain bodies under real roofs, a chimney"""
-    yaw = r.choice((0, 15, 30, 75, 90)); a = math.radians(yaw); c, s = math.cos(a), math.sin(a)
-    for k, (u, v, L, w, h, ridge, wall) in enumerate(((0, 0, r.choice((260, 300, 330)), r.choice((150, 170)), 176, 92, 'plaster'), (r.choice((-190, 190)), r.choice((-30, 40)),
+    import town_parts as T; roof = r.choice((('r_brown', 'r_eternit'), ('r_slate', 'r_tin'), ('r_brown', 'r_brown'))); yaw = r.choice((0, 15, 30, 75, 90)); a = math.radians(yaw); c, s = math.cos(a), math.sin(a)
+    for k, (u, v, L, w, h, ridge, wall) in enumerate(((0, 0, r.choice((260, 300, 330)), r.choice((150, 170)), 176, 92, r.choice(('w_cream', 'e_grey', 'w_ochre', 'plaster_b'))), (r.choice((-190, 190)), r.choice((-30, 40)),
             r.choice((230, 280)), 130, 140, 80, r.choice(('brick', 'boards'))))):
         q = S.rect((at[0] + u * c - v * s, at[1] + u * s + v * c), (L, w), yaw + (90 if k else 0)); lo, hi = C.low(q); kk = '%s/%d' % (key, k); C.block(q, lo - 16, hi + h, wall, 'detail', kk)
-        C.mesh(S.roof(S.grow(q, 10), hi + h, 'gable', ridge, 'tile', wall), 'detail', kk + '/roof')
+        C.mesh(S.roof(S.grow(q, 10), hi + h, 'gable', ridge, roof[k], wall), 'detail', kk + '/roof'); K = T.Kit(C, kk + '/openings')
+        for i in range(4):                                                                    # windows in two rows on the house, a gate and slits on the barn: flat, they are seen from 400 u and more
+            sd = T.Side(q[i - 1], q[i], hi); n = max(1, int(sd.L / (74 if not k else 110)))
+            for j in range(n):
+                x = sd.L * (j + .5) / n
+                if k: K.add('deco', sd.box(x - 26, x + 26, -1, .8, -14, 92, 'planks_d', 'btulr') if i == 0 and j == n // 2 else sd.box(x - 7, x + 7, -1, .8, 96, 116, 'soot', 'btulr')); continue
+                door = i % 2 == 0 and j == n // 2 and sd.L > 200
+                for z0, z1 in ((-4, 82) if door else (34, 80), (112, 154)): K.add('deco', sd.box(x - 19, x + 19, -1, .7, z0 - 3, z1 + 3, 'frame', 'btulr'), sd.box(x - 15, x + 15, -1, 1.3, z0, z1, 'planks_d' if door and z0 < 0 else 'pane', 'btulr'))
+        K.write()
         if not k: p = S.rect((at[0] + c * L * .28, at[1] + s * L * .28), (26, 26), yaw); C.mesh(S.prism(p, hi + h + 30, hi + h + ridge + 34, 'brick'), 'detail', kk + '/chimney')
 
 
+CARD = ('models/props/de_nuke/hr_nuke/foliage/cedar_tree_card_01.vmdl', 580)                # the same conifer as crossed cards, 8 triangles: third row and behind
+NEAR_WOOD = 1500.0                                       # u from the play line: nearer than this a wood shows real trees
+
+
 def wood(C, key, p, r):
-    """spruces: whole trees along the edge, inside one cone each, close enough to hide the ground from the side; dark by vertex paint"""
+    """spruces: the stock conifer of the map's own trees in the front rows that face the play area, whole cones along the other edges, inside one cone each, close enough to hide the ground"""
+    from town_marks import TREE
+    bd = C.d['boundary']; stock = TREE['dark'][0] if C.look != 'grey' else None; props = 0
     sh = C.shell; p = S.grow(p, -60); b = S.bounds(p); T = []; n = 118.0; row = 0; y = b[1]
     while y < b[3]:
         for i in range(int((b[2] - b[0]) / n) + 1):
@@ -156,9 +170,14 @@ def wood(C, key, p, r):
         y += n * .87; row += 1
     s = []
     for q, e in T:
-        z = C.surf(*q); h = r.uniform(330, 500); c = r.uniform(.8, 1.15) * (1.0 if e > 90 else 1.12); lay = ((.06, .50, .21), (.34, .78, .15), (.60, 1.0, .10)) if e < 130 else ((.12, 1.0, .25),)
+        z = C.surf(*q); h = r.uniform(330, 500)
+        if stock and e < 330 and S.edge_dist(*q, bd) < NEAR_WOOD:
+            m = stock if e < 150 else CARD; k = h * r.uniform(.8, 1.04) / m[1]; g = r.uniform(.78, 1.0); C.prop(m[0], (*q, z - 6), r.uniform(0, 360), k, '%s/tree%d' % (key, props), '0', rendercolor=' '.join('%d' % (int(v) * g) for v in stock[4].split())); props += 1
+            continue
+        c = r.uniform(.8, 1.15) * (1.0 if e > 90 else 1.12); lay = ((.06, .50, .21), (.34, .78, .15), (.60, 1.0, .10)) if e < 130 else ((.12, 1.0, .25),)
         s += [(cone8(q, z + h * a, z + h * b_, w * h, 7 if e < 130 else 6), c * (.72 + .4 * a)) for a, b_, w in lay]
     for k in range(0, len(s), 60): dark(C, s[k:k + 60], '%s/trees%d' % (key, k // 60))
+    if props: C.note('%s: %d stock conifers in the front rows, %d cones behind' % (key, props, len(T) - props))
 
 
 def dark(C, shapes, key, layer='deco'):

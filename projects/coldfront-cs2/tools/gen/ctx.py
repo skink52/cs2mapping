@@ -14,6 +14,7 @@ TEMPLATE = CS2 + '/content/csgo_addons/addon_template/maps/xxx_mapname_xxx.vmap'
 LAYOUT = PROJECT + '/data/layout_blockout.json'
 import numpy as np
 import dmx, vmaplib, vmesh, vmapgen as G, primitives as P, vpkdir
+import own_addon
 import shapes as S
 
 # ---------------------------------------------------------------- what a key stands for
@@ -48,7 +49,8 @@ MATS = {
     'water': ('materials/de_aztec/hr_aztec/hr_aztec_water_shallow.vmat', 512, None),
 }      # 'water' carries the water tags a func_water needs (monsoon mv_terrain.WATER_STILL), so it has no grey stand-in
 SKYNAME = 'materials/skybox/sky_overcast_01.vmat'; VPOST = 'lighting/postprocessing/basepostprocess_filmic.vpost'
-# role: (our model once it is compiled into the addon, stock stand-in). C.model(role) picks; --own turns ours on.
+# role: (our model, stock stand-in). C.model(role) picks: with --own ours, when tools/own_addon.py has staged every part of that machine, else the stand-in.
+# what belongs together is all ours or all stock: one tank, one gunship, one gun, or rack + tubes + rounds (KIT)
 OWN, OWN2 = 'models/coldfront/', 'models/cf/'               # tanks and map models | gunships, guns, launchers: the paths in models/*/parts.json
 BOX, DRUM = 'models/generic/crate_wooden_01/crate_wooden_01_a.vmdl', 'models/generic/barrel_kit_01/barrel_01_a.vmdl'
 SHELL_ = 'models/generic/ammo_artillery_01/ammo_artillery_small_01.vmdl'
@@ -56,15 +58,19 @@ APC, MISSILE = 'models/props/de_inferno/hr_i/inferno_apc/inferno_apc.vmdl', 'mod
 PLANE = 'models/vehicles/airplane_medium_01/airplane_medium_01_landed.vmdl'
 TURRET = 'models/vehicles/tank_monument_01/tank_monument_01_turret.vmdl'              # hull and turret as in the lab map
 MODELS = {'pole': (OWN + 'cf_pole.vmdl', 'models/props_fairgrounds/fairgrounds_flagpole01.vmdl'), 'tree': ('models/foliage/trees/maple/maple_01/maple_tree_01.vmdl',) * 2}
-for _q, _m in dict(rack=BOX, tube_at=SHELL_, tube_aa=SHELL_, shell=SHELL_, rocket=MISSILE, missile=MISSILE, pickup=SHELL_, mine=DRUM, tracer=SHELL_,
-        crate=BOX).items():
-    MODELS[_q] = (OWN + 'cf_%s.vmdl' % _q, _m)
+for _q, _m in dict(shell=SHELL_, mine=DRUM, tracer=SHELL_, crate=BOX).items(): MODELS[_q] = (OWN + 'cf_%s.vmdl' % _q, _m)
+MODELS['rack'] = (OWN2 + 'cf_rack/cf_rack_rack.vmdl', BOX)
+for _s in 'we':
+    for _k, _n, _r in (('at', 'cf_at_', 'rocket'), ('aa', 'cf_aa_msl_', 'missile')):                    # tube on the rack, round in the air, unfired tube on the ground
+        for _q, _p, _m in (('tube_%s_' % _k, 'racked', SHELL_), (_r + '_', _r, MISSILE), ('pickup_%s_' % _k, 'tube', SHELL_)):
+            MODELS[_q + _s] = (OWN2 + '%s%s/%s%s_%s.vmdl' % (_n, _s, _n, _s, _p), _m)
 for _s, _hull in (('w', APC), ('e', APC)):
     for _q, _m in (('hull', _hull), ('turret', TURRET), ('barrel', MISSILE), ('roof_mg', SHELL_), ('track_l', SHELL_), ('track_r', SHELL_), ('wreck', _hull)):
         MODELS['tank_%s_%s' % (_s, _q)] = (OWN + 'cf_tank_%s/cf_tank_%s_%s.vmdl' % (_s, _s, _q), _m)
-    for _q, _m in (('body', PLANE), ('prop', DRUM), ('guns', SHELL_), ('wreck_tail', BOX), ('wreck_wing', BOX), ('wreck_engine', DRUM)):
+    for _q, _m in (('body', PLANE), ('prop', DRUM), ('gun_25', SHELL_), ('gun_40', SHELL_), ('gun_105', SHELL_), ('gunner_station', DRUM), ('wreck_tail', BOX), ('wreck_wing', BOX), ('wreck_engine', DRUM)):
         MODELS['gunship_%s_%s' % (_s, _q)] = (OWN2 + 'gunship/cf_gunship_%s/cf_gunship_%s_%s.vmdl' % (_s, _s, _q), _m)
     for _q, _m in (('base', BOX), ('mount', DRUM), ('guns', SHELL_), ('belt', SHELL_)): MODELS['aa_%s_%s' % (_s, _q)] = (OWN2 + 'cf_aa_%s/cf_aa_%s_%s.vmdl' % (_s, _s, _q), _m)
+KIT = re.compile(r'(?:tank|gunship|aa)_[we](?=_)|rack|(?:tube|pickup)_a[ta](?=_)|rocket(?=_)|missile(?=_)')
 FX = {'boom': 'particles/explosions_fx/explosion_basic.vpcf', 'smoke': 'particles/burning_fx/barrel_burning_engine_smoke_dark.vpcf',
     'fire': 'particles/burning_fx/env_fire_large_smoke.vpcf', 'muzzle': 'particles/weapons/cs_weapon_fx/weapon_muzzle_flash_huntingrifle.vpcf',
       'trail': 'particles/burning_fx/gas_canister_trail.vpcf', 'dust': 'particles/ambient_fx/copter_land_loop_1_dust_low.vpcf', 'flare': 'particles/explosions_fx/explosion_hegrenade_brief.vpcf'}
@@ -135,7 +141,18 @@ class Ctx:
         for p, px, _ in GREY.values(): vmesh.TEX_SIZE[p] = (px, px)
         for k in TOOL.values(): vmesh.TEX_SIZE[k] = (64, 64)
         vmesh.TEX_SIZE[TOOL['sky']] = (128, 128); self.T = None; self.holes, self.solids, self.floors, self.keep, self.notes, self.bad = [], [], [], [], [], []
-        self.stats, self.names, self._hash, self._khash, self._tiles, self._n = {}, {}, {}, {}, {}, {}
+        self.stats, self.names, self._hash, self._khash, self._tiles, self._n = {}, {}, {}, {}, {}, {}; self.ours = self._ours() if own else set()
+
+    def _ours(self):
+        """roles whose own model is staged (tools/own_addon.py), whole machines only; the rest keep their stand-in and are noted"""
+        have = own_addon.staged(); sets = {}; out = set()
+        for r in MODELS:
+            m = KIT.match(r); k = m[0] if m else r; sets.setdefault(k if k[:4] in ('tank', 'guns', 'aa_w', 'aa_e') else 'launchers' if m else r, []).append(r)
+        for k, R in sorted(sets.items()):
+            miss = [r for r in R if MODELS[r][0] not in have and MODELS[r][0] not in self.pak]
+            if miss: self.notes.append('stock model for %s: %s not in %s' % (k, MODELS[miss[0]][0].split('/')[-1], own_addon.OUT))
+            else: out.update(R)
+        return out
 
     # ------------------------------------------------ chance and height
     def rng(self, name):
@@ -230,7 +247,7 @@ class Ctx:
         return path, units / float(vmesh.tex_size(path)[0])
 
     def model(self, role):
-        ours, stock = MODELS[role]; return ours if self.own else stock
+        ours, stock = MODELS[role]; return ours if role in self.ours else stock
 
     def _count(self, k, n=1): self.stats[k] = self.stats.get(k, 0) + n
 
@@ -280,10 +297,10 @@ class Ctx:
             e.attr('children')[2].append(n)
         return e
 
-    def prop(self, model, at, yaw=0.0, scale=1.0, key=None, solid='6', bake=False, **kv):
+    def prop(self, model, at, yaw=0.0, scale=1.0, key=None, solid='6', bake=False, tilt=(0.0, 0.0), **kv):
         """prop_static (keys as in monsoon's make_map.py); lightmapped only when asked: props take the light of the probes. model = a role or a path"""
         model = self.model(model) if model in MODELS else model; assert model in self.pak or self.own, 'no such model: ' + model
-        e = self.ent('prop_static', at, (0, yaw, 0), None, key or 'prop/' + model.split('/')[-1][:-5], model=model, solid=solid, bakelighting='1' if bake else '0', skin='default',
+        e = self.ent('prop_static', at, (tilt[0], yaw, tilt[1]), None, key or 'prop/' + model.split('/')[-1][:-5], model=model, solid=solid, bakelighting='1' if bake else '0', skin='default',
             **kv)
         if scale != 1.0: e.attr('scales')[2] = (scale,) * 3 if np.isscalar(scale) else tuple(scale)
         return e
@@ -303,8 +320,11 @@ class Ctx:
     # ------------------------------------------------ the end
     def finish(self, path=None):
         """write the .vmap and entities.json. Of the template only its settings and nav data block stay (as in lab/map/make_map.py, whose map ran in CS2)"""
-        path = path or '%s/%s.vmap' % (self.out, NAME); old = self._old
-        def settle(d):                                                  # sub-elements get their id from their place: same layout, same file, byte for byte
+        path = path or '%s/%s.vmap' % (self.out, NAME); old = self._old; main = path.endswith('/%s.vmap' % NAME)
+        def settle(d):
+            import planes                                               # faces of two materials in one plane flicker: the smaller piece moves half a unit out
+            n, left = planes.part(d, self.surf if main else None); self._count('planes/pieces moved', n); self.note('%s: %d pieces moved half a unit out of the plane of another material, %d stay' % (os.path.basename(path), n, len(left)))
+                                                            # sub-elements get their id from their place: same layout, same file, byte for byte
             fixed = {id(e) for e in vmaplib.keys_used.values()} | old
             for i, e in enumerate(vmaplib.walk(d.root, set())):
                 if id(e) not in fixed: e.guid = uuid.uuid5(vmaplib.NODE_NS, '%s/#%d' % (GROUP, i)).bytes

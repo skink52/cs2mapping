@@ -199,7 +199,7 @@ class Sheet:
             if f: deep.update({i: f(V[i], q.fr.st(V[i])[1]) for i in k if i not in deep})
             else: level.update(k)
         for i in level & set(deep): deep[i] = 0.0
-        look.choose(V, Z, keep); tiles = {}
+        look.choose(V, Z, keep); tiles = {}; self.deep = deep; self.kept = keep
         for q, k in keep: c = S.centre([V[i] for i in k]); tiles.setdefault((int(c[0] // TILE) * TILE, int(c[1] // TILE) * TILE), []).append((q, k))
         faces = tris = 0
         for t in sorted(tiles):

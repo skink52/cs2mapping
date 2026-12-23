@@ -5,6 +5,6 @@ import { extractProp } from "../../../../create/s2/prop_mesh.mjs";
 import { readInput } from "../../../../create/s2/vpk.mjs";
 const [inFile, outFile, vpk] = process.argv.slice(2); const out = {};
 for (const p of JSON.parse(fs.readFileSync(inFile, "utf8"))) {
-  try { out[p] = (await extractProp(readInput(p, vpk))).meshes.map((m) => ({ material: m.material, P: [...m.P].map((v) => +v.toFixed(2)), I: [...m.I] })); } catch (e) { out[p] = []; console.log(p, String(e.message).slice(0, 80)); }
+  try { out[p] = (await extractProp(readInput(p, vpk))).meshes.map((m) => ({ material: m.material, P: [...m.P].map((v) => +v.toFixed(2)), I: [...m.I], T: [...(m.T ?? m.UV ?? m.uv ?? [])].map((v) => +v.toFixed(4)) })); } catch (e) { out[p] = []; console.log(p, String(e.message).slice(0, 80)); }
 }
 fs.writeFileSync(outFile, JSON.stringify(out));

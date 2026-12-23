@@ -3,11 +3,12 @@ player clips, the fall zone, script and HUD entities, bot navigation.
 
   plan(C)   keeps spawns, racks, guns, tank parks and tank lanes free (C.reserve) before anybody builds
   build(C)  writes it all. Names: docs/SCRIPT_PLAN.md section 13; class and key forms from lab/map/make_map.py (ran in CS2) and monsoon mv_entities.py / make_map.py
-Limits are in play_clips.py, bot navigation in play_nav.py, standing sound in play_sound.py. Models are stock stand-ins until ours are compiled (ctx.MODELS, --own); where the
+Limits are in play_clips.py, bot navigation in play_nav.py, standing sound in play_sound.py. Models are stock stand-ins, with --own ours (ctx.MODELS); where the
 parts of a tank, a gunship or a gun hang comes from models/*/parts.json. AI-generated (Claude) for skink52."""
 import json, math, re
 import numpy as np
 import ctx as X
+import own_addon
 import play_clips, play_nav, play_sound
 import shapes as S
 
@@ -46,7 +47,7 @@ class Store:
     """next free place in the store room"""
     def __init__(self, C): self.i = 0; self.big = 0; C.mesh(room_shape(STORE, 'black'), 'unlit', 'store/room', closed=False)
     def __call__(self): k = self.i; self.i += 1; return (STORE[0] + 60 + 48 * (k % 120), STORE[1] + 60 + 48 * (k // 120), STORE[2] + 60)
-    def large(self): k = self.big; self.big += 1; return (-2400 + 1600 * (k % 4), 200 + 700 * (k // 4), STORE[2] + 40)
+    def large(self): k = self.big; self.big += 1; return (-2400 + 1600 * (k % 4), 200 + 700 * (k // 4), STORE[2] + 130)
 
 
 def room_shape(b, mat): v, f, m = X.P.box(b[:3], b[3:], mat); return v, [q[::-1] for q in f], m
@@ -69,8 +70,9 @@ def lobby(C):
             C.ent('light_omni2', (c[0] + dx, c[1] + dy, z + LOBBY_H - 24), (90, 0, 0), key='lobby/%s/light%d' % (s, i), brightness_units='1', brightness_lumens='3000', brightness='2',
                 color='255 226 190', range='1000', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
         C.lobbies = getattr(C, 'lobbies', []) + [(s, box)]
-        # no nav in here (NONAV, no seed): nobody can walk to this room, so a bot that hunts the area not seen for longest came to stand above it for ever (server test, 23 Dec)
-        C.brush('func_nav_markup', X.P.box((x0 - 32, y0 - 32, z - 32), (x1 + 32, y1 + 32, z + LOBBY_H + 32)), 'nav', key='nav/no_lobby_' + s, at=(0, 0, 0), navProperty_NavGen='NONAV', flags='1')
+        # a nav seed: the engine's player starts are in here, and without nav under them "Early Occupy Times" took 1,502 s of the compile (1.7 s with it, 23 Dec). Nobody can walk out,
+        # so the script sets bot_path_require_reachable_goal 0 (src/00_cfg_core.js), or bots refuse every goal on the battlefield
+        X.G.nav_seed((c[0] - 24, c[1] - 24, z + 2, c[0] + 24, c[1] + 24, z + 34), X.GROUP, key='nav/lobby_' + s)
         # picture places of the game, turned 0; the room each one needs round it is SCENE_ROOM (docs/reference/cs2-gotchas.md l. 538)
         for cls, at in ((('counterterrorist_team_intro', (x0 + 90, back + 110, z)), ('team_select', (x1 - 130, back + 300, z + 7))) if s == 'w' else
             (('terrorist_team_intro', (x0 + 90, back + 110, z)), ('end_of_match', (x1 - 190, back + 370, z)))): C.ent(cls, at, (0, 0, 0), copy=True); C.scenes.append((cls, at, box))
@@ -93,15 +95,30 @@ def marks(C):
     for n, c in enumerate(C.d['crash']): C.ent('info_target', (*c['at'], C.surf(*c['at'])), name='cf_crash_%d' % (n + 1))
 
 
+def crash_ground(C, step=32, n=20):
+    """<out>/crash_ground.json: the ground as built round each crash place (they lie beyond the play line, where the land is not the design's) and where something stands.
+    tools/export_layout.py lays the wreck pieces on it"""
+    out = []
+    for c in C.d['crash']:
+        x0, y0 = c['at'][0] - n * step, c['at'][1] - n * step; k = 2 * n + 1; P = [(x0 + i * step, y0 + j * step) for j in range(k) for i in range(k)]; Z = [C.surf(*q) for q in P]
+        out.append(dict(at=c['at'], x0=x0, y0=y0, step=step, n=k, z=[round(z, 1) for z in Z], busy=[int(bool(C.hits(S.rect(q, (step, step), 0), z + 12, z + 250, kinds=('world', 'detail')))) for q, z in zip(P, Z)]))
+    with open(C.out + '/crash_ground.json', 'w', encoding='utf8', newline='\n') as f: json.dump(out, f, separators=(',', ':'))
+    C.note('crash places: ' + ', '.join('%d %% taken' % round(100 * sum(o['busy']) / len(o['busy'])) for o in out))
+
+
 # lab form D2: bullets stop, men pass
 HULL = dict(cls='prop_dynamic_override', solid='6', model_archetype='', spawnflags='2560', LagCompensate='0', NoInterpolate='0', CreateNavObstacle='0', fademindist='-1',
     fademaxdist='0', health='100000', interactExclude='player')
 
 
-# part: place in the frame of the hull / the body / the gun, from models/tanks, gunships and aa parts.json (checks: 'parts hang where the models say')
-TANK = {s: dict(turret=(5, 0, 62), barrel=(53, 0, 80), roof_mg=(11, 18 * k, 116 + (s == 'e')), track_l=(0, 0, 0), track_r=(0, 0, 0)) for s, k in (('w', 1), ('e', -1))}
-PROPS = {'w': ((141.5, 240, 45.6), (146, 117, 42), (146, -117, 42), (141.5, -240, 45.6)), 'e': ((159, 255, 43.5), (175, 127, 41.5), (175, -127, 41.5), (159, -255, 43.5))}
-GUN = (('base', 0, None), ('mount', 0, None), ('guns', 60, None), ('belt', 60, 'guns'))                      # the script turns mount and guns itself
+# part: place in the frame of the hull / the body / the gun: read from models/tanks, gunships and aa parts.json (checks: 'parts hang where the models say')
+_T, _G, _A = [own_addon.parts(k) for k in ('tanks', 'gunships', 'aa')]
+TANK = {s: {q: tuple(_T['cf_tank_' + s]['parts'][q]['pivot_hull']) for q in ('turret', 'barrel', 'roof_mg', 'track_l', 'track_r')} for s in 'we'}
+PROPS = {s: tuple(tuple(q) for q in sorted(_G['cf_gunship_' + s]['parts']['prop']['pivots'], key=lambda q: -q[1])) for s in 'we'}      # 1 to 4 = left outer, left inner, right inner, right outer
+GUNS = (('gun_25', 'guns'), ('gun_40', 'gun_40'), ('gun_105', 'gun_105'))            # model part, entity cf_gunship_<s>_<..>
+STATION = (500, 600)                                                                  # the gunner's place fades out between these distances: only he is that near
+GUN = (('base', None), ('mount', None), ('guns', None), ('belt', 'guns'))             # the script turns mount and guns itself
+AA_SIDE = lambda a: 'w' if a['at'][0] < 0 else 'e'                                    # the west has the Rh 202, the east the ZU-23 (tools/export_layout.py says the same to the script)
 
 
 def machines(C, store):
@@ -117,13 +134,16 @@ def machines(C, store):
     for s in 'we':
         o = store.large(); C.dyn('cf_gunship_%s_body' % s, 'gunship_%s_body' % s, o)
         for q, d in enumerate(PROPS[s], 1): C.dyn('cf_gunship_%s_prop%d' % (s, q), 'gunship_%s_prop' % s, [o[k] + d[k] for k in range(3)], parentname='cf_gunship_%s_body' % s)
-        C.dyn('cf_gunship_%s_guns' % s, 'gunship_%s_guns' % s, o, parentname='cf_gunship_%s_body' % s)
+        G = _G['cf_gunship_' + s]['parts']; put = lambda q: [o[k] + G[q]['pivot'][k] for k in range(3)]
+        for q, n in GUNS: C.dyn('cf_gunship_%s_%s' % (s, n), 'gunship_%s_%s' % (s, q), put(q), G[q]['rest_angles'], parentname='cf_gunship_%s_body' % s)
+        # his own place round the camera: there is no call that shows a thing to one player, so distance does it. Off until somebody sits there
+        C.dyn('cf_gunship_%s_station' % s, 'gunship_%s_gunner_station' % s, put('gunner_station'), parentname='cf_gunship_%s_body' % s, fademindist=STATION[0], fademaxdist=STATION[1], disableshadows='1', StartDisabled='1')
         for q in ('tail', 'wing', 'engine'): C.dyn('cf_gunship_%s_wreck_%s' % (s, q), 'gunship_%s_wreck_%s' % (s, q), store())
     C.ent('info_target', store(), name='cf_gunship_cam'); C.fx('cf_gunship_smoke', 'smoke', store()); C.fx('cf_gunship_fire', 'fire', store())
     for q in range(1, 7): C.fx('cf_gunship_flare_%d' % q, 'flare', store())
     for n, a in enumerate(C.d['aa'], 1):
-        x, y = a['at']; z = C.surf(x, y); s = 'w' if x < 0 else 'e'; yaw = math.degrees(math.atan2(-y, -x)); m = 'cf_aa_%d_' % n
-        for q, u, up in GUN: C.dyn(m + q, 'aa_%s_%s' % (s, q), (x, y, z + u), (0, yaw, 0), solid='6' if q == 'base' else '0', **({'parentname': m + up} if up else {}))
+        x, y = a['at']; z = C.surf(x, y); s = AA_SIDE(a); yaw = math.degrees(math.atan2(-y, -x)); m = 'cf_aa_%d_' % n
+        for q, up in GUN: C.dyn(m + q, 'aa_%s_%s' % (s, q), (x, y, z + _A['cf_aa_' + s]['parts'][q]['pivot'][2]), (0, yaw, 0), solid='6' if q == 'base' else '0', **({'parentname': m + up} if up else {}))
         lamp(C, m + 'lamp', (x, y, z + 120), '255 60 40'); C.solid(S.ngon((x, y), 32, 8), z, z + 60, a['id'], 'detail')
 
 
@@ -178,12 +198,23 @@ def halls(C):
     for i, p in tanks(C): q = S.rect(p['at'], (330, 180), p['yaw']); paint(C, q + q[:1], 6, 'park/' + i)
 
 
+def tube_name(kind, s): return ('cf_at_' if kind == 'at' else 'cf_aa_msl_') + s
+
+
 def racks(C):
+    """the rack and its first three slots. Ours: tubes stand nearly upright where parts.json has the slots; which side's tube is shown changes with the flag (45_launcher.js)"""
+    own = 'rack' in C.ours; B = _A['cf_rack']['parts']['rack']['bounds']; S_ = _A['cf_rack']['points']['slots']
     for r in C.d['racks']:
-        x, y = r['at']; z = C.stand(x, y); a = math.radians(r['yaw'] + 90); C.dyn('cf_rack_' + r['id'], 'rack', (x, y, z), (0, r['yaw'], 0), solid='6')
-        C.solid(S.rect((x, y), (32, 32), r['yaw']), z, z + 32, r['id'], 'detail')
+        x, y = own_addon.rack_at(r, C.d) if own else r['at']; z = C.stand(x, y); a = math.radians(r['yaw']); c, n = math.cos(a), math.sin(a); kind = r['kind'].lower(); s = play_side(r); at = lambda f, l, u: (x + f * c - l * n, y + f * n + l * c, z + u)
+        C.dyn('cf_rack_' + r['id'], 'rack', (x, y, z), (0, r['yaw'], 0), solid='6')
+        if own: C.solid(S.rect(at((B[0][0] + B[1][0]) / 2, 0, 0)[:2], (B[1][0] - B[0][0], B[1][1] - B[0][1]), r['yaw']), z, z + B[1][2], r['id'], 'detail')
+        else: C.solid(S.rect((x, y), (32, 32), r['yaw']), z, z + 32, r['id'], 'detail')
         for k in range(TUBES):
-            d = 14 * (k - 1); C.dyn('cf_rack_%s_t%d' % (r['id'], k + 1), 'tube_' + r['kind'].lower(), (x + math.cos(a) * d, y + math.sin(a) * d, z + 36), (0, r['yaw'], 0))
+            q = S_[tube_name(kind, s)][k] if own else dict(origin=(0, 14 * (k - 1), 36), angles=(0, 0, 0)); g = q['angles']
+            C.dyn('cf_rack_%s_t%d' % (r['id'], k + 1), 'tube_%s_%s' % (kind, s), at(*q['origin']), (g[0], (g[1] + r['yaw'] + 180) % 360 - 180, g[2]))
+
+
+def play_side(r): return SIDES.get(r.get('side'), '') or ('w' if r['at'][0] < 0 else 'e')
 
 
 # ---------------------------------------------------------------- pools and sounds: the counts are read from the script, never typed again
@@ -197,19 +228,29 @@ def sound_pools():
     return {k: int(v) for k, v in re.findall(r'(\w+)\s*:\s*\{\s*pool:\s*(\d+)', t)}
 
 
+def uniforms():
+    """the soldiers' models that are staged, no arms and no preview pieces"""
+    return sorted(p for p in own_addon.staged() if re.fullmatch(r'models/player/gmod/(cf_(?:west|east)_\w+)/\1\.vmdl', p))
+
+
 FLAT = ('prep', 'go', 'last', 'cap_e', 'cap_w', 'win_e', 'win_w', 'draw')
 
 
 def pools(C, store):
     n = pool_counts(); many = lambda k: range(1, n[k] + 1)
-    for key, name, role in (('SHELL', 'shell', 'shell'), ('ROCKET', 'rocket', 'rocket'), ('MISSILE', 'missile', 'missile'), ('PICKUP', 'pickup', 'pickup'),
-        ('MINE', 'mine', 'mine'), ('TRACER', 'fx_tracer', 'tracer')):
+    # a pool of several looks starts mixed: the script gives a prop the look it needs, and CS2 only takes a model the map has loaded
+    for key, name, role in (('SHELL', 'shell', ('shell',)), ('ROCKET', 'rocket', ('rocket_w', 'rocket_e')), ('MISSILE', 'missile', ('missile_w', 'missile_e')),
+        ('PICKUP', 'pickup', ('pickup_at_w', 'pickup_at_e', 'pickup_aa_w', 'pickup_aa_e')), ('MINE', 'mine', ('mine',)), ('TRACER', 'fx_tracer', ('tracer',))):
         for i in many(key):
-            q = store(); C.dyn('cf_%s_%d' % (name, i), role, q)
+            q = store(); C.dyn('cf_%s_%d' % (name, i), role[(i - 1) % len(role)], q)
             if name in ('rocket', 'missile'): C.fx('cf_%s_%d_trail' % (name, i), 'trail', q, parentname='cf_%s_%d' % (name, i))
     for key, name in (('BOOM', 'boom'), ('SMOKE', 'smoke'), ('MUZZLE', 'muzzle')):
         for i in many(key): C.fx('cf_fx_%s_%d' % (name, i), name, store())
     for i in range(1, 9): C.dyn('cf_crate_%d' % i, 'crate', store())
+    # cf_cache_<n>: one hidden prop for each model the script puts on later (uniforms, the other side's tubes). It believes only in what hangs here (20_players.js loadModels)
+    keep = uniforms() if C.own else []
+    if 'rack' in C.ours: keep += [X.MODELS['tube_%s_%s' % (k, s)][0] for k in ('at', 'aa') for s in 'we']
+    for i, m in enumerate(keep, 1): C.dyn('cf_cache_%d' % i, m, store())
     for ev, k in sound_pools().items():
         C.snd('cf_snd_' + ev, 'cf.' + ev + '.flat', store())
         for i in range(1, k + 1): C.snd('cf_snd3d_%s_%d' % (ev, i), 'cf.' + ev, store())
@@ -224,4 +265,4 @@ def fall(C):
 
 
 def build(C):
-    store = Store(C); lobby(C); marks(C); machines(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C)
+    store = Store(C); lobby(C); marks(C); machines(C, store); racks(C); lamps(C); halls(C); pools(C, store); fall(C); play_clips.build(C); play_nav.build(C); play_sound.build(C); crash_ground(C)

@@ -7,15 +7,18 @@ This page fixes what they share. Everything said to work here is checked offline
 python tools/gen/run_gen.py                       # grey map + 3D sky + checks -> D:/work/warfare3/gen
 python tools/gen/run_gen.py --only town --out D:/work/warfare3/gen/town      # your pass alone, about 20 s, in a folder of your own
 python test/gen/view.py D:/work/warfare3/gen/mg_coldfront.vmap               # pictures from the graphics card
-python test/gen/test_shapes.py
+python test/gen/test_shapes.py; python test/gen/test_planes.py
 ```
 
-State on 23 Dec 2026, 01:06: grey map complete from base to base, two runs gave the same bytes, `mapdigest` opens it, `check_mesh` finds 0 bad meshes, `mapsanity` 0 errors.
-46 s for both files, 55 to 95 s with all checks (busy PC), 480 MB, one core. One pass alone: about 20 s, because the terrain sheet is left out.
-**Red, all three from the layout file** (to be mended there, not in the generator):
-1. seven deploy points stand in a stair: A (-2316 -828, -2380 -812, -2252 -828, -2204 -780) in `A_house`, C (-804 500) in `N1`, E (2084 1620, 2020 1604) in `E_hall`;
-2. the pole of flag B stands in the mill's door at -1900 1570;
-3. `beet_cut` touches the hull on lane `l_w3r_0` at -2330 -2690.
+**State on 24 Dec 2026 (v9): the full map with our own models and materials, after the first review of its pictures.** The order of a full build with every command is `docs/BUILD.md`.
+
+```
+python tools/own_addon.py                                                                                   # first: the generator takes a machine of ours only from the stage
+python -u tools/gen/run_gen.py --layout data/layout_blockout.json --look full --own --out D:/work/warfare3/gen/v9/out     # 2.4 GB, about 6 min on a free PC, 17 at idle priority
+python tools/own_addon.py --gen D:/work/warfare3/gen/v9/out                                                  # again: the generator has written the house models
+```
+
+0 red with `--look full --own` (v9); `--look full` alone and the test for equal bytes were last run with v8. `--own` changes the picture, not the play: `C.solid`, clips and paths are the same functions.
 
 ## 1. Rules
 
@@ -36,7 +39,22 @@ State on 23 Dec 2026, 01:06: grey map complete from base to base, two runs gave 
 | 2 | `town.py` | cellar rooms, stair wells -> `C.holes`, doors | 84 houses (62 closed, 22 open), gate rooms, roofs, walls, cover, rail cars, landmarks, trees, posts, edge of the map, cellar |
 | 3 | `play.py` | spawns, racks, guns, parks, tank lanes, bot paths -> `C.reserve` | lobby, script names, models, pools, sounds, lamps, clips, fall zone, bot navigation |
 | 4 | `light.py` | - | sky shell, sun, sky, fog, exposure, probes, lightmap space, vis hints; `build_sky(C)` = second file, after the first is written |
-| 5 | `checks.py` | | `run(C, vmaps)` -> list of (name, ok, value, detail) |
+| 5 | `checks.py` | | `run(C, vmaps)` -> list of (name, ok, value, detail). New in v9: `parked` (a vehicle's box stays 8 u clear of walls and houses), `flicker` (two materials in one plane) |
+| 6 | `run_gen.own_check` | | with `--own`: every model and material the finished vmaps name from `coldfront/` must lie in one of `own_addon.py`'s sources or in the map's own folder; the names go to `run.json` as `own` |
+
+**With `--own` / `--look full`, added on 23 Dec**
+
+| File | What it does |
+|---|---|
+| `town_own.py` | the house kit's shells instead of the plain bodies: one world mesh a house, dormer roofs as detail, all that stands proud as one trim model a house (72 models, 113 materials in `own/houses/out`). `town_house.py` still decides walls, floors, stairs, solids |
+| `ground_own.py` | our ground and town materials (`own/ground/out`, `own.json`), put into `ctx.MATS` by `use(C)`; no `own.json` = stock table |
+| `ground_dress.py` | tracks, tyre marks, oil, leaves as overlays cut out of the finished terrain; weeds as props. Runs after town, play and light |
+| `ground_break.py` | shell holes (the road breaks off in slabs, the kerb and the line stop, earth inside) and the fords of the river |
+| `town_yard.py` | shapes of cover: sandbag walls, heaps, clamps, timber stacks, field stones, huts, road blocks, excavator, barge, kennels. `town_cover.KIND` picks one by the words of the layout's note, **first match wins, whole words only**: 'bee' once caught 'beet' and thirteen things became crates |
+| `planes.py` | no two materials in one plane: `part(d)` moves the smaller piece half a unit out before a file is written (`ctx.finish`), `fights(d)` is the check `flicker` |
+| `light.py` blockers | closed boxes of `tools/visblocker` in the big closed houses, so the shells still hide what is behind them |
+| `tools/make_radar.py` | radar picture, overview text and map icon from the finished map -> `own/ui` |
+| `tools/own_addon.py` | collects our content from all sources, checks every name and picture, writes the compile list |
 
 - All `plan` run first, in the order town, play, light, ground. In `plan` only `C.ground` is right; `C.surf`, `C.low`, `C.stand` follow the finished mesh once `ground.build` has set `C.T`.
 - `shapes.py` = plain geometry (polygons, ribbons, walls with openings, roofs, stairs, sheets with exact holes). `ctx.py` = C and the tables.
@@ -123,26 +141,40 @@ r = C.rng('town/chimneys'); C.note('text for the end of the run')
 
 ## 8. Budgets
 
-| | Aim | Stop | Grey run |
-|---|---|---|---|
-| static props | 5,000 | 6,500 | 0 |
-| world meshes (tool meshes not counted) | 2,500 | 4,000 | 1,372 |
-| networked entities (estimate) | 1,200 | 2,000 | 372 |
-| all entities | - | 4,000 | 965 |
-| materials | 300 | 400 | 13 grey, 27 full |
-| fragments / scene objects | 8,000 / 800 | 12,000 / 1,200 | read from the compile |
-| terrain cells | 40,000 | 70,000 | 31,400 |
-| nav areas | 5,000 | 8,000 | not known before a compile |
+| | Aim | Stop | Grey run | v9, full + own |
+|---|---|---|---|---|
+| static props | 5,000 | 6,500 | 0 | 986 |
+| world meshes (tool meshes not counted) | 2,500 | 4,000 | 1,372 | 2,030 |
+| networked entities (estimate) | 1,200 | 2,000 | 372 | 454 |
+| all entities | - | 4,000 | 965 | 2,349 |
+| materials | 300 | 400 | 13 grey, 27 full | 210 |
+| fragments / scene objects | 8,000 / 800 | 12,000 / 1,200 | read from the compile | read from the compile |
+| terrain cells | 40,000 | 70,000 | 31,400 | 41,498 faces |
+| nav | 5,000 areas | 8,000 areas | not known before a compile | 65,234 cells of 16 u, about 11,742 areas by the check's rule of thumb (its stop: 75,000 cells = 13,500 areas) |
+| triangles in the file, `perfcheck.py` | - | - | - | 1 681 091 with stock props, without our 210 house model pieces (about 610 000, measured in v8) |
+
+The nav row contradicts itself: the check's stop (13,500 areas) is higher than the stop of this table (8,000). The real number is in the compile's log; if it is over 8,000, thin the paths out with NONAV boxes first.
 
 ## 9. What is thin, by builder
 
 - **ground**: road edges follow the 32 / 64 u cells: lay kerbs, ribbons or blend paint; rails and sleepers; ditches; river bed and reeds; quay wall; steps into the pit; border strip; power line; works road and river beyond the play line; `grounds` only change the material.
 - **town**: outer stairs of both gate rooms; inner walls; chimneys, dormers, cornices, window sets; posts under roofs; church roof over the choir (a block now); forge and depot bays; floors of the gate towers; rail 44 u round stair holes; trees are a trunk and a block; cover is boxes; edge fences are plain.
-- **play + light**: models are stand-ins (`--own` takes ours); sound events `cf.*` do not exist yet, the list a run asks for is `<out>/sound_events.json`; `cf_cache_n` for uniforms; radar; post process file of our own; our sky picture (only with `--look full`) must be turned the right way round on the first compile.
+- **play + light**: models are stand-ins (`--own` takes ours); sound events `cf.*` come from `make_addon.py`, the list a run asks for is `<out>/sound_events.json`; `cf_cache_n` for uniforms; crate, mine, pole, shell and tracer have no model of ours yet; post process file of our own; our sky picture (only with `--look full`) must be turned the right way round on the first compile.
 - Files of play + light: `play.py` (names, lobby, machines, lamps, repair places, pools), `play_clips.py` (edge, tops, stair ramps), `play_nav.py`, `play_sound.py`, `light.py`, `play_sky.py` (3D sky), `play_checks.py`. Tests: `test/gen/test_play.py`; pictures: `test/gen/play_view.py <out folder>`.
 - **Clip rule for builders**: `play_clips.tops` puts a player clip over every solid whose top is 96 u or more over the ground. A top men may stand on needs a tag with one of `play_clips.FREE` in it (stair, bridge, gate_room, floor ...).
 
+- **with `--own`**: five canopies stand on one post (`E_porch`, `A_porch`, `B_loading`, `D_coal`, `net_A_w2`: no free ground under the edge); the stand-in for ammunition (`ammo_artillery_small_01`, 6,876 triangles, 48 of them) should be a model of ours.
+
 ## 10. Traps
+
+- `run_gen.py --own` before `own_addon.py` gives stand-ins without an error (only notes). A new house or a changed kit needs `own_addon.py` once more after the run.
+- The check "materials and models in the install" passes with `--own` whatever it counts. The line that means something is "our own models and materials are built".
+- Two sources may hold a picture of the same name (launchers and AA tubes). `own_addon.py` stops on different bytes; `SOURCES` says whose build wins.
+- `test_ground.py` knows only the stock ground materials: give it a map made without `--own`.
+- A door of the house kit has no sill face (`house.py`, `door()`: `sides='lrt'` when it starts at the floor): where the ground falls away in front of it you look through a strip under the door, for example at (1640, -1330).
+- The shell hole at (820, 2040) reaches into the tank route `coop_cut` with faces of 23 to 33 degrees (the plan says 22.8 at most). Its shape is the layout's; only the look of its edge is ours.
+- A vehicle takes the largest rectangle of its slot that no wall cuts (`town_cover.room`): it moves aside first and gets shorter last. Solid and clip stay the whole slot.
+- An `ok` here is a check of the files. Our `.vmdl` and `.vmat` have not been through the compiler, the West tank excepted.
 
 - A vertex shared by two faces that only touch there hangs the compile: `vmesh` splits them, so write meshes only through `C.mesh`.
 - A lightmap shell of 8,000 faces or more hangs it too: keep the cells at 256 u.

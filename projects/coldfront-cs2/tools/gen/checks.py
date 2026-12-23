@@ -185,6 +185,23 @@ def files(C, vmaps):
     yield 'all inside the sky box', not out, len(out), short(out)
 
 
+def flicker(C, vmaps):
+    """two materials in one plane, looking the same way: they flicker in the game. planes.part has moved what it could before the file was written"""
+    import planes
+    for v in vmaps:
+        F = planes.fights(X.dmx.DMX.load(v), C.surf if v.endswith('/%s.vmap' % X.NAME) else None)
+        yield 'two materials in one plane, ' + os.path.basename(v), not F, len(F), short(['%s/%s %d u2 at %s' % q for q in F], 10)
+
+
+def parked(C):
+    """no vehicle inside a wall or closer to one than 8 u"""
+    bad = []; W = {w['id'] for k in ('walls', 'buildings') for w in C.d[k]}                     # what else stands close by is the layout's own order: queues, trees
+    for tag, p, z0, z1 in getattr(C, 'vehicles', ()):
+        t = [q for q in C.hits(S.grow(p, 7.5), z0, z1, skip=(tag,)) if q in W]
+        if t: bad.append('%s by %s' % (tag, ', '.join(sorted(set(t))[:3])))
+    yield 'vehicles 8 u clear of walls', not bad, '%d of %d' % (len(getattr(C, 'vehicles', ())) - len(bad), len(getattr(C, 'vehicles', ()))), short(bad)
+
+
 def refused(C):
     red = [n for n in C.notes if n.startswith('RED')] + C.bad; yield 'shapes the writer refused, places a pass could not fill', not red, len(red), short(red)
 
@@ -209,7 +226,7 @@ def outside_tools(C, vmaps):
 
 
 def run(C, vmaps, tools=True):
-    out = []; groups = [names(C), counts(C), places(C), doors(C), lanes(C), fire_line(C), closed(C), play_checks.run(C), refused(C), files(C, vmaps)] + ([outside_tools(C, vmaps)] if tools else [])
+    out = []; groups = [names(C), counts(C), places(C), doors(C), lanes(C), fire_line(C), closed(C), play_checks.run(C), refused(C), parked(C), flicker(C, vmaps), files(C, vmaps)] + ([outside_tools(C, vmaps)] if tools else [])
     for g in groups:
         try: out += [(n, ok if ok is None else bool(ok), str(v), str(t)) for n, ok, v, t in g]
         except Exception as e: out.append(('check stopped: ' + getattr(g, '__name__', '?'), False, type(e).__name__, str(e)[:300]))

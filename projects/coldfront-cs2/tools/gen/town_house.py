@@ -4,10 +4,11 @@
   closed(C, i)     a house nobody enters: one solid body (hides, blocks) behind an 8 u skin with recesses, one smooth clip for men
   opened(C, i)     walls 12 u thick, ground floor, stair, upper floor, cross wall, some furniture; over the last room a solid body as above
   ruin(C, i)       walls of uneven height and rubble, from the layout's `ruin` entry
-Heights in here count from the house's own floor (C.R.bz). A later kit replaces skin(), roof_of() and the look table. AI-generated (Claude) for skink52."""
-import math, re
+Heights in here count from the house's own floor (C.R.bz). With --own the house kit replaces skin(), roof_of() and the look table (town_own.py). AI-generated (Claude) for skink52."""
+import math, re, sys
 import shapes as S
 import town_parts as T
+import town_own as O
 from town_parts import Side, Kit, Roof
 
 SKIN, WALL, STOREY, SLAB = 8.0, 12.0, 144.0, 12.0
@@ -298,6 +299,7 @@ def flat_top(C, K, p, z, h, lk):
 
 # ---------------------------------------------------------------- closed houses
 def closed(C, i):
+    if O.use(C, C.d['buildings'][i]): return O.closed(C, i, sys.modules[__name__])
     lk = look(C, i); b, p, z = house(C, i); key = 'town/' + b['id']; h = float(b['h']); r = lk['rng']; lo, hi = C.low(p); K = Kit(C, key, Side(p[0], p[1]).u)
     sds = sides(C, i, p, z)
     n = max(1, round(h / 122.0)); fl = storeys(h) if lk['typ'] != 'block' else [h * k / n for k in range(n + 1)]; K.add('world', *body(S.grow(p, -SKIN), lo - 16, z + h))
@@ -387,6 +389,7 @@ def lid_of(b):
 
 def opened(C, i, extra=None):
     """extra(C, K, b, p, z, h, lk, sds, by) adds what only this house has"""
+    if O.use(C, C.d['buildings'][i]) and not extra: return O.opened(C, i, sys.modules[__name__])
     lk = look(C, i); b, p, z = house(C, i); key = 'town/' + b['id']; h = float(b['h']); K = Kit(C, key, Side(p[0], p[1]).u); sds = sides(C, i, p, z); q = S.grow(p, -WALL)
     lid = lid_of(b); by = given(C, i, b, p)
     fl = [0.0] + ([STOREY] if b.get('upper') else []) + ([UP_LID + 12] if b.get('upper') and h > UP_LID + 60 else []) + [h]
@@ -438,7 +441,7 @@ def floors(C, K, b, p, q, z, by, key, lk):
     """ground floor (with the cellar stair cut out), upper floor, stair, rails, cross wall, furniture"""
     st = (b.get('inside') or {}).get('stair'); wells = [w['poly'] for w in C.cellar['wells'] if w['id'] == 'cellar_' + b['id']]; up = b.get('upper') and st
     f0 = 'slab' if lk['typ'] in ('barn', 'block', 'stone') else 'floor_w'
-    T.mesh(C, S.prisms([r for t in S.convex_parts(p) for r in S.minus_all(t, wells)], z - 14, z + 1, f0), 'world', key + '/floor'); C.floor(p, z + 1, b['id'])
+    T.mesh(C, S.prisms([r for t in S.convex_parts(S.grow(p, -.6) if O.use(C, b) else p) for r in S.minus_all(t, wells)], z - 14, z + 1, f0), 'world', key + '/floor'); C.floor(p, z + 1, b['id'])
     if not up: furnish(C, K, b, q, z, by, None, wells); return
     hole = S.ccw(S.rect(st['at'], st['size'], st['yaw']))
     K.add('world', *[S.prism(r, z + STOREY - SLAB, z + STOREY, 'floor_w', None, 'boards') for t in S.convex_parts(q) for r in S.minus_all(t, [hole])])
@@ -516,6 +519,7 @@ def furnish(C, K, b, q, z, by, hole, wells):
 # ---------------------------------------------------------------- ruins
 def ruin(C, i):
     """what a burnt house leaves: walls of uneven height (ruin.walls [{line, h}]), rubble (ruin.rubble [{poly, h}]), a floor. Without a `ruin` entry the outline stands at a third to a half"""
+    if O.use(C, C.d['buildings'][i]) and isinstance(C.d['buildings'][i].get('ruin'), dict): return O.ruin(C, i, sys.modules[__name__])
     lk = look(C, i); b, p, z = house(C, i); key = 'town/' + b['id']; K = Kit(C, key, Side(p[0], p[1]).u); r = lk['rng']; R = b.get('ruin') or {}; walls = R.get('walls')
     if walls is None: walls = [dict(line=[p[k - 1], p[k]], h=b['h'] * (0.28 if k % 2 else 0.5)) for k in range(len(p))]
     for w in walls:

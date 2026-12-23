@@ -7,19 +7,29 @@ A wall is one mesh a layer ('wall/<id>/0' = its core). Copings, piers, hedges an
 import math, re
 import shapes as S
 import town_parts as T
+import town_yard as Y
 from town_parts import Kit
 from town_cover import Fr, hedgehog, tri
 
 # word in the note: (look, core material, extra)
 STYLE = (('border wall|breached', 'border', 'slabs'), ('town wall', 'stone', 'rubble'), ('fountain', 'basin', 'ashlar'), ('curb', 'plain', 'sill'),
     ('slalom', 'slalom', 'concrete'), ('sandbag', 'bags', 'sack'), ('quay|parapet|bridge', 'stone', 'ashlar'), ('grid', 'grid', 'iron'), ('pit rim', 'plain', 'concrete'),
-    ('earth bank', 'bank', 'rubble'), ('concrete panel|panel|mesh and concrete', 'panel', 'slabs'), ('estate', 'brick', 'brick_r'), ('garden|orchard|brick|yard wall', 'brick',
+    ('earth bank', 'bank', 'rubble'), ('concrete panel|panel|mesh and concrete|silage wall', 'panel', 'slabs'), ('estate', 'brick', 'brick_r'), ('garden|orchard|brick|yard wall', 'brick',
         None), ('silage|turnip|ballast|berm', 'mound', None), ('cemetery|terrace', 'stone', 'rubble'), ('fence posts|log wall', 'logs', 'log'),
     ('dock', 'plain', 'concrete'), ('', 'auto', None))
 
 
-def sweep(pts, z, sec, mats):
-    """section [(d to the left, height)] moved along a line; z = height it counts from at each point. Counter-clockwise seen from the end of the line"""
+def past(pts, e):
+    """the line with both ends moved out by e"""
+    out = [tuple(q[:2]) for q in pts]
+    for i, j in ((0, 1), (-1, -2)): L = math.dist(out[i], out[j]) or 1.0; out[i] = tuple(out[i][k] + (out[i][k] - out[j][k]) * e / L for k in (0, 1))
+    return out
+
+
+def sweep(pts, z, sec, mats, end=0.0):
+    """section [(d to the left, height)] moved along a line; z = height it counts from at each point. Counter-clockwise seen from the end of the line.
+    end = how far it reaches past both ends: a trim must not end in the plane of its wall's end, or the two faces flicker"""
+    pts = past(pts, end) if end else pts
     n = len(pts); off = {d: S.offsets(pts, abs(d) or 1e-6)[0 if d >= 0 else 1] for d, _ in sec}; m = mats if isinstance(mats, list) else [mats] * len(sec)
     return T.loft([[(*off[d][i], z[i] + h) for d, h in sec] for i in range(n)], m, (m[0], m[0]))
 
@@ -40,7 +50,9 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
     """a wall that follows the ground, in stretches between its gaps [(x, y, width)]"""
     line = [q[:2] for q in line]; L = S.cum(line)[-1]; layer = layer or ('world' if h >= 110 else 'detail'); r = C.rng('town/' + key)
     ns = S.spans(L, [(S.arc(line, g)[0], g[2]) for g in gaps]); d0 = Fr(line[0], math.degrees(math.atan2(line[1][1] - line[0][1], line[1][0] - line[0][0])), 0).u
-    K = Kit(C, key, d0)
+    K = Kit(C, key, d0, 50.0 if look in ('bags', 'logs', 'mound', 'bank') else None)
+    if not ns and L > t:                                                # an opening as wide as the wall: the stones at the foot of it stay, 3 u over the ground, nothing to trip over
+        pts, g, lo, _ = run(line, 0, L, C, t); layer = 'detail'; K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + 3 for q in g], mat, None))
     for a, b in ns:
         pts, g, lo, _ = run(line, a, b, C, t); w = t / 2
         for i, p in enumerate(S.ribbon_parts(pts, t)): C.solid(p, min(lo[i], lo[i + 1]) - 24, min(g[i], g[i + 1]) + h, tag or key, 'world' if layer == 'world' else 'detail')
@@ -48,7 +60,7 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
         if look == 'mound':
             K.add(layer, sweep(pts, g, [(w, -20), (w * .98, h * .35), (w * .7, h * .8), (w * .25, h), (-w * .25, h), (-w * .7, h * .8), (-w * .98, h * .35), (-w, -20)], mat))
             C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
-        if look == 'logs': logs(K, C, line, a, b, h, t, r, layer); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
+        if look == 'logs': logs(K, C, line, a, b, h, t, r, layer, tag); C.mesh(S.ribbon(pts, t, [q - 20 for q in lo], [q + h for q in g], 'clip'), 'clip', key + '/clip'); continue
         if look == 'grid':
             K.add(layer, *[sweep(pts, g, [(w, z), (w, z + 7), (-w, z + 7), (-w, z)], 'iron') for z in (8, h - 7)])
             K.add(layer, *[Fr(q, y, C.surf(*q)).bx(0, 0, -20, 4, 4, h + 18, 'iron') for q, y, s in along(line, a, b, 11)])
@@ -56,22 +68,22 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
         K.add(layer, S.ribbon(pts, t, [q - 24 for q in lo], [q + h for q in g], mat, None))
         if look == 'plain': continue
         if look == 'border':                                            # segments with a pipe on top, joints every 60
-            q = w + 7; K.add('trim', sweep(pts, g, [(q * math.cos(x), h - 5 + 11 * math.sin(x)) for x in [math.pi * k / 4 for k in range(8)]], 'concrete'))
+            q = w + 7; K.add('trim', sweep(pts, g, [(q * math.cos(x), h - 5 + 11 * math.sin(x)) for x in [math.pi * k / 4 for k in range(8)]], 'concrete', .8))
             [K.add('trim', *[Fr(c, y, C.surf(*c)).bx(0, e * (w + .15), -16, 1.3, .5, h + 10, 'soot', 'tu') for e in (-1, 1)]) for c, y, s in along(line, a, b, 60)]
         elif look == 'slalom':
-            K.add('trim', sweep(pts, g, [(w + 14, -8), (w + 14, 7), (-w - 14, 7), (-w - 14, -8)], 'concrete'),
-                sweep(pts, g, [(w + .6, h - 34), (w + .6, h - 22), (-w - .6, h - 22), (-w - .6, h - 34)], 'red'),
-                sweep(pts, g, [(w + .6, h - 22), (w + .6, h - 10), (-w - .6, h - 10), (-w - .6, h - 22)], 'white'))
+            K.add('trim', sweep(pts, g, [(w + 14, -8), (w + 14, 7), (-w - 14, 7), (-w - 14, -8)], 'concrete', 1.6),
+                sweep(pts, g, [(w + .6, h - 34), (w + .6, h - 22), (-w - .6, h - 22), (-w - .6, h - 34)], 'red', .6),
+                sweep(pts, g, [(w + .6, h - 22), (w + .6, h - 10), (-w - .6, h - 10), (-w - .6, h - 22)], 'white', .6))
         elif look == 'panel':
-            K.add('trim', sweep(pts, g, [(w + 1.5, h - 4), (w + 1.5, h + 3), (-w - 1.5, h + 3), (-w - 1.5, h - 4)], 'concrete'))
+            K.add('trim', sweep(pts, g, [(w + 1.5, h - 4), (w + 1.5, h + 3), (-w - 1.5, h + 3), (-w - 1.5, h - 4)], 'concrete', 1.5))
             [K.add('trim', Fr(c, y, C.surf(*c)).bx(0, 0, -20, 12, t + 7, h + 26, 'concrete', 'u')) for c, y, s in along(line, a, b, 100)]
         elif look == 'bank':
             hedge(K, C, line, a, b, h, t, r)
-            K.add('trim', sweep(pts, g, [(w + 2.5, h - 7), (w + 2.5, h + 2), (-w - 2.5, h + 2), (-w - 2.5, h - 7)], ['rubble', 'earth', 'rubble', 'rubble']))
+            K.add('trim', sweep(pts, g, [(w + 2.5, h - 7), (w + 2.5, h + 2), (-w - 2.5, h + 2), (-w - 2.5, h - 7)], ['rubble', 'earth', 'rubble', 'rubble'], 1.5))
         else:
             cope = 'sill' if look != 'brick' or r.random() < .5 else 'r_brown'
-            K.add('trim', sweep(pts, g, [(w + 3, h - 1), (w + 3, h + 3), (0, h + 7), (-w - 3, h + 3), (-w - 3, h - 1)], cope),
-                sweep(pts, g, [(w + 2.5, -20), (w + 2.5, 12), (-w - 2.5, 12), (-w - 2.5, -20)], 'plinth' if look != 'basin' else 'sill'))
+            K.add('trim', sweep(pts, g, [(w + 3, h - 1), (w + 3, h + 3), (0, h + 7), (-w - 3, h + 3), (-w - 3, h - 1)], cope, 2.4),
+                sweep(pts, g, [(w + 2.5, -20), (w + 2.5, 12), (-w - 2.5, 12), (-w - 2.5, -20)], 'plinth' if look != 'basin' else 'sill', 1.2))
             if look == 'brick' or h > 150:
                 for c, y, s in along(line, a + 9, b - 9, 124) if b - a > 60 else ():
                     f = Fr(c, y, C.surf(*c)); K.add('trim', f.bx(0, 0, -20, 20, t + 8, h + 27, mat, 'ut'), f.bx(0, 0, h + 7, 25, t + 13, 4, cope))
@@ -81,17 +93,22 @@ def wall_run(C, key, line, h, t, look, mat, gaps=(), layer=None, tag=None, wire=
 
 
 def sacks(K, C, line, a, b, h, t, r):
-    n = max(3, round(h / 11.0)); e = h / n
-    for i in range(n):
-        w = t * (1 - .3 * i / n); m = max(1, round((b - a) / 30)); p = (b - a) / m
-        for k in range(m):
-            s = a + p * (k + .5) + (p * .4 if i % 2 else 0)
-            if s > b - p * .3: continue
-            c, u, v = S.at_s(line, s), S.at_s(line, max(a, s - 6)), S.at_s(line, min(b, s + 6)); f = Fr(c, math.degrees(math.atan2(v[1] - u[1], v[0] - u[0])), C.surf(*c))
-            K.add('detail', f.bag(0, 0, i * e - (0 if i else 6), p * 1.12, w, e * 1.18 + (0 if i else 6), 'sack', r))
+    """sandbags along a line; the filling behind the two faces follows it"""
+    def place(s):
+        s = min(max((a + b) / 2 + s, a), b); c, u, v = S.at_s(line, s), S.at_s(line, max(a, s - 6)), S.at_s(line, min(b, s + 6)); return Fr(c, math.degrees(math.atan2(v[1] - u[1], v[0] - u[0])), C.surf(*c))
+    Y.sandwall(K, place, b - a, t, h, r, False)
+    if t > 27: pts, g, lo, _ = run(line, a + 9, b - 9, C, t); K.add('detail', S.ribbon(pts, max(t * .76 - 17, 6), [q - 8 for q in lo], [q + h - 5 for q in g], 'sack', None))
 
 
-def logs(K, C, line, a, b, h, t, r, layer):
+def buried(C, me, p, d):
+    """does the end p of a line, 12 u further on in direction d, lie in another wall or house?"""
+    q = (p[0] + d[0] * 12, p[1] + d[1] * 12)
+    return any(w['id'] != me and any(S.edge_dist(*q, (u[:2], v[:2])) < w['t'] / 2 + 2 for u, v in zip(w['line'], w['line'][1:])) for w in C.d['walls']) or any(S.inside(*q, C.core.poly_of(o)) for o in C.d['buildings'])
+
+
+def logs(K, C, line, a, b, h, t, r, layer, me=''):
+    p, q, u, v = S.at_s(line, a), S.at_s(line, b), S.at_s(line, a + 5), S.at_s(line, b - 5); d = lambda x, y: ((x[0] - y[0]) / 5, (x[1] - y[1]) / 5)       # logs stop in front of what they meet
+    a, b = a + 16 * buried(C, me, p, d(p, u)), b - 16 * buried(C, me, q, d(q, v))
     n = max(1, int((b - a) / 170)); q = 10.5; m = int(t / (2 * q)); rows = max(1, int((h - 2 * q) / (1.75 * q)) + 1); dz = (h - 2 * q) / max(1, rows - 1)
     for k in range(n):
         s0, s1 = a + (b - a) * k / n, a + (b - a) * (k + 1) / n; A, B = S.at_s(line, s0), S.at_s(line, s1)
@@ -103,15 +120,20 @@ def logs(K, C, line, a, b, h, t, r, layer):
 
 
 def hedge(K, C, line, a, b, h, t, r):
-    """thorn hedge on a bank: uneven and thin, seen only"""
-    s = S.stations(line, a, b, 52.0); pts = [S.at_s(line, q) for q in s]; A, B = S.offsets(pts, 1.0); v = []; n = len(pts)
+    """turf on a field bank: a low uneven strip between the stones, thinning out before the end of the wall. The blades are cards of ground_dress.plants"""
+    a, b = a + 4, b - 4
+    if b - a < 30: return
+    s = S.stations(line, a, b, 26.0); pts = [S.at_s(line, q) for q in s]; A, _ = S.offsets(pts, 1.0); v = []; n = len(pts)
     for i, (p, u) in enumerate(zip(pts, A)):
-        d = (u[0] - p[0], u[1] - p[1]); z = C.surf(*p) + h; w = t * r.uniform(.3, .46); e = r.uniform(26, 40) * (.6 if i in (0, n - 1) else 1)
-        v.append([(p[0] + d[0] * x, p[1] + d[1] * x, z + y) for x, y in ((w * .7, -1), (w, e * .4), (w * .5, e), (-w * .5, e * .95), (-w, e * .4), (-w * .7, -1))])
+        d = (u[0] - p[0], u[1] - p[1]); z = C.surf(*p) + h + 2; end = i in (0, n - 1); w = t / 2 * (.5 if end else r.uniform(.82, .97)); e = r.uniform(3.5, 7.5) * (.4 if end else 1); m = r.uniform(-.15, .15)
+        v.append([(p[0] + d[0] * w * x, p[1] + d[1] * w * x, z + y) for x, y in ((1, -1), (.93, e * .45), (.45 + m, e), (-.45 + m, e * r.uniform(.8, 1.05)), (-.93, e * .45), (-1, -1))])
     f, V = [], [q for g in v for q in g]
     for k in range(n - 1):
         for i in range(6): j = (i + 1) % 6; p, q, x, y = k * 6 + i, k * 6 + j, (k + 1) * 6 + j, (k + 1) * 6 + i; f += [[p, q, x], [p, x, y]]
-    f += [[5, 4, 3, 2, 1, 0], [(n - 1) * 6 + i for i in range(6)]]; s = (V, f, ['hedge'] * len(f)); K.add('trim', s if T.P.volume(s) > 0 else (V, [q[::-1] for q in f], s[2]))
+    f += [[5, 4, 3, 2, 1, 0], [(n - 1) * 6 + i for i in range(6)]]; K.add('trim', Y.out(V, f, ['meadow'] * len(f)))
+    if C.look == 'full':                                                             # blades: the short grass of the verges, no taller than 9 u over the strip
+        for i in range(1, n - 1, 3):
+            (x, y), k = pts[i], r.uniform(.5, .72); C.prop('models/props/de_nuke/hr_nuke/foliage/short_grass_01.vmdl', (x, y, C.surf(x, y) + h + 1.5), r.uniform(0, 360), k, '%s/turf%d_%d' % (K.key, int(a), i), '0', disableshadows='1', rendercolor='%d %d %d' % tuple(int(v * r.uniform(.86, 1)) for v in (206, 190, 146)))
 
 
 def wire_top(K, C, line, a, b, h):
@@ -177,8 +199,8 @@ def posts(C):
         hog = 'hog' in o['id']; rail = 'rail' in o.get('note', ''); w = 48.0 if hog else 24.0; K = Kit(C, 'post/' + o['id'])
         for k, q in enumerate(C.core.resample(o['line'], o['gap'])[0]):
             q = (float(q[0]), float(q[1])); z = C.surf(*q); p = S.rect(q, (w, w), 45 if hog else 0); C.solid(p, z - 12, z + 48, o['id'], 'detail')
-            C.mesh(S.prism(p, z - 12, z + 48, 'clip'), 'clip', 'post/%s/%d' % (o['id'], k)); f = Fr(q, 45.0 * (k % 2) if hog else 0.0, z)
-            if hog: hedgehog(K, f, 56, 62)
+            C.mesh(S.prism(p, z - 12, z + 48, 'clip'), 'clip', 'post/%s/%d' % (o['id'], k)); r = C.rng('town/%s/%d' % (o['id'], k)); f = Fr(q, r.uniform(0, 120) if hog else 0.0, z)
+            if hog: hedgehog(K, f, 56, 62, r=r)
             elif rail: K.add('detail', f.bx(0, 0, -20, 20, 20, 28, 'concrete'), f.bx(0, 0, 8, 13, 5, 44, 'iron'), f.bx(0, 0, 8, 4, 13, 44, 'iron'))
             else: K.add('detail', T.loft([[(*c, z + y) for c in S.ngon(q, x, 8)] for y, x in ((-16, 12), (40, 10), (48, 6))], ['ashlar'] * 8, ('ashlar', 'ashlar')))
         K.write()
