@@ -222,7 +222,7 @@ def play(proc, con, P, a, addon, m, new, text, t0):
     try:
         r = g.load_map(m, timeout=600)
         if not r['ok']: print('The map did not load: %s %s' % (r['reason'], ended(proc, 5) if r.get('crashed') else '')); return 1
-        g.command(['sv_cheats 1', 'bot_quota 0', 'bot_kick'] if new else ['sv_cheats 1', 'bot_stop 1', 'tl tune street', 'tl reset'], wait=0.6)
+        g.command(['sv_cheats 1', 'bot_quota 0', 'bot_kick', 'cl_drawhud_force_radar -1'] if new else ['sv_cheats 1', 'bot_stop 1', 'tl tune street', 'tl reset'], wait=0.6)
         if a.check: quiet = g.cvars(['sv_cheats', 'bot_quota', 'mp_roundtime'])
     except (vconsole.ConsoleError, cs2live.GameError) as e:
         gone = ended(proc, 5)
