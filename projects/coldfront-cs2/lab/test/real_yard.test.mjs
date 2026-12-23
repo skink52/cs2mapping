@@ -1,0 +1,78 @@
+// real_yard.test.mjs: the script of tools/build_real.mjs in the mock engine of the real map: seat, keys, words, both looks. Simulated: says nothing about CS2.
+//   node lab/test/real_yard.test.mjs [--own] [--root <project folder>]        --own: the map has our own tank's entities. AI-generated (Claude)
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { ROOT, LAB, yardLayout, replaced, top, built, named } from "../tools/build_real.mjs";
+const own = process.argv.includes("--own"), url = (f) => pathToFileURL(f).href;
+// the mock engine does not know Console.RegisterCheatCommand and the tools' drawing: a copy that does
+const src = fs.readFileSync(path.join(ROOT, "test", "engine.mjs"), "utf8").replace(/from "(\.[^"]+)"/g, (_, f) => 'from "' + url(path.join(ROOT, "test", f)) + '"').replace("fileURLToPath(import.meta.url)", "fileURLToPath(" + JSON.stringify(url(path.join(ROOT, "test", "engine.mjs"))) + ")")
+  .replace("Console: strict({", "Console: strict({ RegisterCheatCommand: (n, f) => { sim.words = sim.words || {}; sim.words[n] = f; }, ").replace("Instance: strict({", "Instance: strict({ DebugSphere: (c) => { if (!fin(c.center) || !(c.radius > 0)) bad('bad sphere'); sim.balls = (sim.balls || 0) + 1; const q = c.color, k = q.b > 200 ? 'white' : q.r > 200 ? 'red' : 'green'; sim.colors = sim.colors || {}; sim.colors[k] = (sim.colors[k] || 0) + 1; }, DebugScreenText: (c) => { sim.screen = sim.screen || new Set(); sim.screen.add(c.text); }, ");
+if (!/RegisterCheatCommand/.test(src) || !/DebugSphere/.test(src)) throw new Error("the mock engine changed: the test's additions found no place");
+const dir = path.join(LAB, "out", "trial"), eng = path.join(dir, "_engine_" + process.pid + ".mjs"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(eng, src);
+const E = await import(url(eng)); fs.unlinkSync(eng); const K = E.KEY;
+let n = 0, bad = 0; const ok = (c, t) => { n++; if (!c) { bad++; console.log("FAIL " + t); } else if (process.argv.includes("-v")) console.log("ok   " + t); };
+
+const L = yardLayout(), Y = JSON.parse(fs.readFileSync(path.join(LAB, "yard.json"), "utf8")), ents = JSON.parse(fs.readFileSync(path.join(LAB, "entities.json"), "utf8"));
+const boxes = Y.solids.filter((s) => s.kind === "box" && !s.tag && s.maxs[2] > 24).map((s) => ({ at: [(s.mins[0] + s.maxs[0]) / 2, (s.mins[1] + s.maxs[1]) / 2], yaw: s.yaw || 0, size: [s.maxs[0] - s.mins[0], s.maxs[1] - s.mins[1]], z0: s.mins[2], z1: s.maxs[2] }));
+const pits = (x, y) => { const h = top(Math.max(-4095, Math.min(4095, x)), Math.max(-4095, Math.min(4095, y)), false); return h > 140 ? 0 : h; };
+const fake = replaced(); fake["90_main.js"] += "\nglobalThis.__yd = { tkAll, trNumbers, trS, trD, trC, TR_ROCK, TR_PLACES, yd, CONFIG };";
+const s = await E.makeSim({ still: true, seed: 3, layout: L, boxes, ground: pits, fake });
+const Ent = s.world.values().next().value.constructor, mk = s.makeWorld;
+s.makeWorld = () => {                             // the map as it is: the entities of lab/entities.json and nothing with the script's names but, with --own, our tank
+  mk(); const was = [...s.world.entries()]; s.world.clear(); s.solids.length = 0;
+  for (const e of ents) { if (!e.name) continue; const c = e.cls.replace(/^prop_(dynamic|physics)_override$/, "prop_$1_override"), q = new Ent(e.name, c, { x: e.origin[0], y: e.origin[1], z: e.origin[2] }, { yaw: e.angles[1] }); q.model = e.keys.model || ""; q.FireInput = function (o) { s.fires[this.name + "." + o.input] = (s.fires[this.name + "." + o.input] || 0) + 1; this.last = o; }; s.world.set(e.name, q); }
+  if (own) for (const [k, e] of was) if (k.startsWith("cf_tank_w1_")) { s.world.set(k, e); if (e.solid) s.solids.push(e); } if (own) s.world.set("cf_fx_muzzle_1", new Ent("cf_fx_muzzle_1", "info_particle_system", { x: 3700, y: 2700, z: 32 })); if (own) s.world.set("cf_tank_w1_snd2", new Ent("cf_tank_w1_snd2", "point_soundevent", { x: 0, y: 0, z: 0 }));
+};
+s.makeWorld(); s.start(); s.join(0, false, 3, "tester"); s.run(6);
+const trR2 = (x) => +x.toFixed(2), staged = path.join(LAB, "out", "trial", "addon", "maps", "scripts", "mg_tanklab.js"); ok(fs.existsSync(staged) && fs.readFileSync(staged, "utf8") === named(built().text), "the staged script is the one these sources give (else: node lab/tools/build_real.mjs, then all checks again)");
+const G = globalThis.__yd, v = G.tkAll[0], S = () => v.data.S, me = () => s.D.P(0), eye = (p, y) => { s.ctls[0].pawn.eye = { pitch: p, yaw: y, roll: 0 }; }, said = (t) => s.logs.some((l) => l.includes(t));
+ok(v && v.state === "live" && me().seat && me().seat.i === 0, "seated by itself"); ok(G.yd.own === own, "the right look"); ok(said("TRIAL {"), "the numbers are in the log at the start");
+ok(Math.hypot(S().x + 1536, S().y + 32) < 5, "at home: " + S().x + " " + S().y);
+const ent = (k) => s.world.get(k), P1 = own ? "cf_tank_w1_hull" : "tk_D1_hull", tur = ent(own ? "cf_tank_w1_turret" : "tk_D1_turret");
+ok(ent("tk_P1_hull").pos.z < -150 && ent("tk_D2_turret").pos.z < -150 && (ent("tk_D1_hull").pos.z < -150) === own, "old tanks are under the floor");
+const run = (keys, t) => { s.key(0, keys, t); s.run(t); };
+eye(4, 0); run(K.FORWARD, 3); ok(Math.abs(S().v - 300) < 5, "street speed " + S().v.toFixed(0)); ok(Math.hypot(ent(P1).pos.x - S().x, ent(P1).pos.y - S().y) < 8, "the hull entity follows"); if (!own) ok(Math.hypot(ent("tk_D1_vis").pos.x - S().x, ent("tk_D1_vis").pos.y - S().y) < 8, "the shown hull follows");
+ok(Math.abs(tur.pos.z - (own ? 62 : 88)) < 3, "turret height " + tur.pos.z.toFixed(1)); ok(s.fires[own ? "cf_tank_w1_snd2.StartSound" : "snd_drive_D1.StartSound"] > 0, "driving sound"); ok(own || s.fires["snd_idle_D1.StartSound"] > 0, "idling sound");
+s.run(2); ok(Math.abs(S().v) < 1, "rolls to a stop"); const y0 = S().yaw; run(K.LEFT, 2); ok(S().yaw - y0 > 60 && S().yaw - y0 < 95, "turns on the spot " + (S().yaw - y0).toFixed(0)); s.run(1);
+eye(0, S().yaw + 90); s.run(5); ok(S().onAim && S().tyaw > 60, "the turret follows the view " + S().tyaw.toFixed(1)); eye(-8, S().yaw + 90); s.run(2); const up = tur.ang.pitch; ok(own || up < -3, "the stand-in's gun rises " + up.toFixed(1));
+run(K.ATTACK, 0.1); s.run(0.2); ok(s.D.stats.tankShots === 1, "one shot"); ok(s.balls > 50, "aim marks drawn");
+// the words
+const say = (t) => { s.chat(0, t); s.run(0.2); }, spoke = (t) => { say(t); return [...s.logs].reverse().find((l) => l.includes("trial: ")) || ""; }, T0 = G.CONFIG.TANK;
+ok(spoke("!speed").includes("on the street  300 -> 345") && G.trD.STREET === 345 && G.trD.ROAD === 460 && G.trD.REV === 172.5, "!speed says old and new: " + G.trD.STREET); say("!speed less"); ok(Math.abs(G.trD.STREET - 300) < 0.1, "!speed less"); ok(spoke("!speed 9999").includes("(the limit)") && G.trD.STREET === 480, "!speed is held at its limit: " + G.trD.STREET);
+say("!speed 350"); ok(G.trD.STREET === 350, "!speed 350"); say("!turn"); ok(G.trD.PIVOT === 51.75, "!turn"); ok(spoke("!turret more").includes("TURRET  40 -> 50") && T0.TURRET.YAW === 50, "!turret more"); say("!turret 70"); ok(T0.TURRET.YAW === 70 && T0.TURRET.PITCH === 52.5, "!turret 70");
+say("!start"); ok(G.trD.ACC === 212.5, "!start"); say("!brake less"); ok(G.trD.BRAKE === 336, "!brake less"); ok(/1\.5 s -> 1\.9 s/.test(spoke("!roll more")) && G.trD.COAST === 160, "!roll more rolls farther: " + G.trD.COAST); say("!roll 1"); ok(G.trD.COAST === 300, "!roll 1 = one second");
+ok(spoke("!bend").includes("40 % -> 55 %") && G.trD.TURN_DROP === 0.45, "!bend keeps more speed: " + G.trD.TURN_DROP); say("!bend less"); say("!bend less"); ok(G.trD.TURN_DROP === 0.75, "!bend less"); say("!bend 65%"); ok(G.trD.TURN_DROP === 0.35, "!bend 65%: " + G.trD.TURN_DROP);
+say("!reload less"); ok(T0.GUN.RELOAD === 4, "!reload less"); say("!reload 3s"); ok(T0.GUN.RELOAD === 3, "!reload 3s"); for (const w of ["!speed -5", "!turret wide", "!constructor", "!__proto__", "!speed constructor", "!turn NaN", "!turn Infinity"]) say(w); ok(T0.TURRET.YAW === 70 && G.trD.STREET === 350 && G.trD.PIVOT === 51.75, "nonsense changes nothing");
+say("!cam near"); ok(G.trC.TOWN[0] === 380 && G.trC.OPEN[0] === 480 && v.seats[0].cam.back === (v.data.open ? 480 : 380), "!cam near"); ok(s.ctls[0].pawn.cam.follow.cameraOffset.x === -v.seats[0].cam.back, "the camera has it"); say("!cam high"); ok(G.trC.TOWN[1] === 120, "!cam high"); for (let i = 0; i < 12; i++) say("!cam near low"); ok(G.trC.TOWN[0] === 240 && G.trC.TOWN[1] === 40, "!cam stops at its limits " + G.trC.TOWN);
+ok(spoke("!cam near far high low").includes("ONE AT A TIME") && G.trC.TOWN[0] === 240, "both ways at once: asked for one"); say("!cam constructor"); ok(G.trC.TOWN.every(Number.isFinite) && G.trC.TOWN[0] === 240, "!cam constructor");
+say("!numbers"); ok(s.screen.has("NUMBERS"), "!numbers on the screen"); say("!reverse"); ok(T0.REV_STEER === true, "!reverse"); say("!reset"); const N = G.trNumbers(), real0 = JSON.stringify(N); ok(N.STREET === 300 && N.PIVOT === 45 && N.YAW === 40 && N.TURN_DROP === 0.6 && N.COAST === 200 && N.RELOAD === 5 && !N.REV_STEER && N.TOWN.join() === "420,100" && N.OPEN.join() === "520,110", "!reset " + real0);
+ok(real0 === s.logs.find((l) => l.includes("TRIAL {")).split("TRIAL ")[1], "!reset = the first line in the log"); say("!turret"); say("!fast"); ok(G.trD.STREET === 375 && T0.TURRET.YAW === 65 && G.trD.TURN_DROP === 0.35 && G.trNumbers().FAST, "!fast"); say("!speed"); say("!fast"); ok(G.trD.STREET === 300 && T0.TURRET.YAW === 50 && !G.trNumbers().FAST, "!fast again: back to his own"); say("!fast"); ok(G.trD.STREET === trR2(375 * 1.15), "and the fast set kept its change " + G.trD.STREET); say("!reset"); ok(JSON.stringify(G.trNumbers()) === real0, "!reset after !fast");
+ok(JSON.parse(s.logs.filter((l) => l.includes("TRIAL {")).pop().split("TRIAL ")[1]).STREET === 300, "the last line in the log has the last numbers");
+say("!bench"); say("!nonsense"); say("!cam"); ok(said("NO SUCH WORD"), "an unknown word is answered"); say("!class"); say("!help"); ok(!s.says.some((t) => /^!/.test(t)), "nothing the script says starts with !");
+// how much speed a held turn costs, and that !bend changes it
+const bend = () => { say("!home"); eye(4, 0); run(K.FORWARD | K.LEFT, 4); const x = S().v; s.run(3); return x; }, b0 = bend(); say("!bend 65"); const b1 = bend(); ok(b0 > 105 && b0 < 135 && b1 > 180 && b1 < 210, "speed in a held turn " + b0.toFixed(0) + ", with !bend 65: " + b1.toFixed(0)); say("!reset");
+// the gun says that it loads
+say("!range"); s.run(6); s.screen.clear(); s.colors = {}; const shots = s.D.stats.tankShots; run(K.ATTACK, 0.1); s.run(2); ok(s.D.stats.tankShots === shots + 1 && [...s.screen].some((t) => /GUN LOADS {2}[345]$/.test(t)) && s.colors.red > 10 && !s.colors.green, "a shot, then: loads, the gun's ball is red " + JSON.stringify(s.colors)); run(K.ATTACK, 0.1); ok(s.D.stats.tankShots === shots + 1, "no second shot while it loads");
+s.colors = {}; s.screen.clear(); s.run(4); ok([...s.screen].some((t) => /GUN READY$/.test(t)) && s.colors.green > 10, "ready again, green"); ok((s.fires[own ? "cf_fx_muzzle_1.Start" : "fx_boom_8.Start"] || 0) >= 1 && !said("missing entity cf_fx_muzzle"), "a flash at the muzzle");
+// places
+for (const [w, q] of Object.entries(G.TR_PLACES)) { say("!" + w); ok(Math.hypot(S().x - q[0], S().y - q[1]) < 3 && me().seat, "!" + w); }
+say("!kerbs"); eye(4, 0); s.key(0, K.FORWARD, 14); let zm = 0; for (let i = 0; i < 28; i++) { s.run(0.5); zm = Math.max(zm, S().z); } ok(S().x > 700 && S().x < 1024 - 100 && zm > 10, "over three kerbs, stopped by the high one: x " + S().x.toFixed(0) + " z " + zm.toFixed(1)); ok(v.data.open === true && v.seats[0].cam.back > 515, "the far view on the road");
+ok([...s.screen].some((t) => /4TH KERB IS A WALL/.test(t)), "told at the fourth kerb"); ok(spoke("!speed 500").includes("on the road  400 -> 500   (street 375)") && G.trD.STREET === 375, "a number means the ground under the tank: " + G.trD.STREET); say("!reset");
+say("!ramps"); s.key(0, K.FORWARD, 20); zm = 0; for (let i = 0; i < 40; i++) { s.run(0.5); zm = Math.max(zm, S().z); } ok(zm > 100, "up a ramp: z " + zm.toFixed(0) + ", now x " + S().x.toFixed(0));
+// the narrow street by a simple driver along its middle, from the far end
+say("!street"); const way = [[-700, 2500], [-768, 2380], [-768, 1960], [-880, 1856], [-1500, 1856], [-1800, 1856]]; let t = 0, i = 0, turned = 0; ok(Math.abs(Math.abs(S().yaw) - 180) < 1, "!street faces the way out");
+for (; t < 60 && i < way.length; t += 1 / 8) { const [x, y] = way[i], e = ((Math.atan2(y - S().y, x - S().x) * 57.2958 - S().yaw + 540) % 360 + 360) % 360 - 180; if (Math.hypot(x - S().x, y - S().y) < 60) { i++; continue; } s.key(0, (Math.abs(e) > 5 ? (e > 0 ? K.LEFT : K.RIGHT) : 0) | (Math.abs(e) < 35 ? K.FORWARD : 0), 0.13); s.run(1 / 8); turned++; }
+ok(i === way.length, "out of the narrow street in " + t.toFixed(0) + " s (point " + i + ", at " + S().x.toFixed(0) + " " + S().y.toFixed(0) + ")");
+// body rock
+say("!home"); say("!rock"); ok(G.TR_ROCK.on, "!rock"); const hp = () => ent(own ? P1 : "tk_D1_vis").ang.pitch; eye(4, 0); let lo = 0, hi = 0; s.key(0, K.FORWARD, 2); for (let k = 0; k < 40; k++) { s.run(1 / 16); lo = Math.min(lo, hp()); } s.key(0, K.BACK, 1); for (let k = 0; k < 16; k++) { s.run(1 / 16); hi = Math.max(hi, hp()); } ok(lo < -1 && lo > -4.1 && hi > 1 && hi < 4.1, "the nose goes up and down: " + lo.toFixed(1) + " " + hi.toFixed(1)); ok(S().pitch === 0, "the tank of the rules stays level");
+s.run(4); const m0 = s.moves.length; ok(Math.abs(hp()) < 0.1, "and comes to rest " + hp().toFixed(2)); say("!rock"); ok(!G.TR_ROCK.on, "!rock again");
+// out, in, console, a new round, the other side
+say("!home"); for (const t of [0.3, 0.5, 1, 3]) { run(K.USE, t); s.run(0.6); ok(!me().seat, "E held for " + t + " s gets out, never to the roof gun: " + JSON.stringify(me().seat && me().seat.i)); say("!home"); ok(!!me().seat && me().seat.i === 0, "and !home puts him back"); s.run(0.6); }
+s.run(0.5); run(K.USE, 0.06); s.run(0.5); ok(!me().seat, "E gets out"); s.run(1); const q = s.ctls[0].pawn, d = { x: S().x - q.pos.x, y: S().y - q.pos.y }; eye(10, Math.atan2(d.y, d.x) * 57.3); s.run(0.3); run(K.USE, 0.06); s.run(0.5); ok(!!me().seat, "E gets in again");
+run(K.USE, 0.06); s.run(0.5); say("!home"); ok(!!me().seat, "!home puts him in"); s.words.tt("tt speed 320"); s.run(0.1); ok(G.trD.STREET === 320, "tt from the console"); s.words.tt("numbers"); s.run(0.1);
+s.run(0.5); run(K.USE, 0.06); s.screen.clear(); s.run(5); ok(!me().seat && [...s.screen].some((t) => /^YOU ARE ON FOOT/.test(t)), "on foot for a while: told how to get back"); say("!home");
+const me1 = s.ctls[0]; me1.pawn.hp = 0; s.hooks.OnPlayerKill({ player: me1.pawn }); s.at(3, () => s.spawn(me1)); s.run(12); ok(!!me().seat && me().seat.i === 0, "dead (kill in the console): back in the tank by itself");
+s.newRound(); s.run(6); ok(me().seat && G.trD.STREET === 320, "seated again after a new round, numbers kept"); s.team(0, 2); s.run(8); ok(me().team === 2 && !!me().seat, "the other side gets the tank too");
+s.run(30); ok(G.tkAll[0].hp === G.tkAll[0].hpMax, "nothing hurts it"); ok(!(s.D.stats.errors > 0), "script errors " + (s.D.stats.errors || 0)); const f = s.done(); for (const l of f.slice(0, 12)) console.log("  engine: " + l); ok(!f.length, "engine failures " + f.length); const miss = s.logs.filter((l) => /error|missing/.test(l)); for (const l of [...new Set(miss.map((x) => x.replace(/^\S+ /, "")))].slice(0, 12)) console.log("  log: " + l.slice(0, 300));
+console.log((bad ? "FAILED " + bad + " of " : "passed ") + n + " checks, " + (own ? "our own tank" : "the grey stand-in") + ", script of " + ROOT + " (simulated)"); process.exit(bad ? 1 : 0);

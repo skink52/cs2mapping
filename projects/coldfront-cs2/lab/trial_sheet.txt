@@ -1,0 +1,18 @@
+W A S D  drive, S brakes     SHIFT  slow
+MOUSE  turret     MOUSE1  fire (loads 5 s)
+E  out and in     !home  if stuck
+
+1  Drive around.  Too fast? Too slow?
+2  !street  Drive out.  Too slow in bends?
+3  !kerbs  Straight on.  Too bumpy?
+   Three kerbs. The 4th is a wall.
+4  !range  Aim, shoot.  Turret too slow?
+   White = you aim. Green = gun, red = loads.
+5  !cam near   or   !cam far   Better?
+6  !rock  Brake, fire.  Better?
+
+Change it, in the chat:
+!speed  !start  !brake  !roll
+!turn   !bend   !turret
+!speed less   !turret 70   !fast
+!numbers      !reset       !help

@@ -1,5 +1,7 @@
 # mg_tanklab: status, 22 Dec 2026
 
+**The tank trial of 23 Dec (the real map's tank in this yard, for skink52 to drive): everything is in `TRIAL.md`.** Tools: `tools/build_real.mjs`, `trial_map.py`, `try_tank.py`; `deploy_lab.py` below is the old lab.
+
 AI-generated (Claude) for skink52. **Compiled, deployed and partly run in CS2 on 22 Dec 2026 (one session, listen server, bots). Everything not in the
 table below is still simulated only**: the offline tests run the real script against a mock engine.
 
