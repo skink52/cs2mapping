@@ -1,0 +1,5 @@
+out/
+__pycache__/
+t[0-9].py
+# our own review pictures (docs/MODEL_SPEC.md); the root rule keeps game pictures out
+!renders/*.jpg

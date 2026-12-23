@@ -1,0 +1,5875 @@
+{
+ "layout": "layout_v3_draft.json",
+ "totals": {
+  "houses": 77,
+  "shell": 60103,
+  "trim_lod0": 163758,
+  "trim_lod1": 41628,
+  "trim_lod2": 19808,
+  "materials": 107,
+  "kit_pieces": 109
+ },
+ "switch_threshold": [
+  0.0,
+  62.0,
+  180.0
+ ],
+ "houses": [
+  {
+   "id": "N1",
+   "file": "models/coldfront/houses/cf_house_N1.json",
+   "hero": false,
+   "at": [
+    -700,
+    462
+   ],
+   "yaw": 26.0,
+   "z": 0.0,
+   "size": [
+    330.0,
+    250.0
+   ],
+   "eave": 420.0,
+   "ridge": 138,
+   "facade": "timber",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 1580,
+   "trim": [
+    4312,
+    2094,
+    1252
+   ],
+   "glass": 42,
+   "inside": 646,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -188.6,
+     -160.1,
+     -2.0
+    ],
+    [
+     188.2,
+     155.2,
+     612.1
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 6,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      133.33610410607753,
+      197.33610410607753
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      133.33610410607753,
+      197.33610410607753
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "NW1",
+   "file": "models/coldfront/houses/cf_house_NW1.json",
+   "hero": false,
+   "at": [
+    -825,
+    725
+   ],
+   "yaw": 39.1,
+   "z": 0.0,
+   "size": [
+    250.0,
+    138.0
+   ],
+   "eave": 300.0,
+   "ridge": 76,
+   "facade": "slate",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 442,
+   "trim": [
+    1628,
+    474,
+    284
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -135.9,
+     -89.3,
+     -2.0
+    ],
+    [
+     127.6,
+     89.7,
+     415.4
+    ]
+   ],
+   "rendercolor": [
+    84,
+    87,
+    87
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "NW2",
+   "file": "models/coldfront/houses/cf_house_NW2.json",
+   "hero": false,
+   "at": [
+    -610,
+    873
+   ],
+   "yaw": 39.1,
+   "z": 0.0,
+   "size": [
+    270.0,
+    180.0
+   ],
+   "eave": 360.0,
+   "ridge": 99,
+   "facade": "timber",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 612,
+   "trim": [
+    4733,
+    1137,
+    563
+   ],
+   "glass": 2,
+   "inside": 72,
+   "shell_materials": 8,
+   "hulls": [
+    "lit_fill"
+   ],
+   "bounds": [
+    [
+     -137.4,
+     -121.9,
+     -2.0
+    ],
+    [
+     160.9,
+     127.1,
+     514.1
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [
+    {
+     "kind": "cat_seat",
+     "wall": 2,
+     "at": [
+      33.5,
+      72.0,
+      45.5
+     ],
+     "note": "cushion top; 36 x 12 u of room for the cat behind the pane"
+    },
+    {
+     "kind": "light",
+     "at": [
+      29.5,
+      60.0,
+      93.0
+     ],
+     "colour": [
+      255,
+      196,
+      120
+     ],
+     "radius": 150,
+     "note": "warm lamp of the lit window"
+    }
+   ],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      202.0,
+      248.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "gate_w",
+   "file": "models/coldfront/houses/cf_house_gate_w.json",
+   "hero": true,
+   "at": [
+    -1150,
+    25
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    200.0,
+    170.0
+   ],
+   "eave": 460.0,
+   "ridge": 110,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 614,
+   "trim": [
+    2006,
+    484,
+    254
+   ],
+   "glass": 8,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -111.3,
+     -104.9,
+     -2.0
+    ],
+    [
+     111.6,
+     87.4,
+     602.1
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      68.0,
+      132.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      53.0,
+      117.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "W1",
+   "file": "models/coldfront/houses/cf_house_W1.json",
+   "hero": false,
+   "at": [
+    -1114,
+    249
+   ],
+   "yaw": 84.0,
+   "z": 0.0,
+   "size": [
+    262.0,
+    250.0
+   ],
+   "eave": 340.0,
+   "ridge": 138,
+   "facade": "timber",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 724,
+   "trim": [
+    4829,
+    1193,
+    645
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -135.7,
+     -158.6,
+     -2.0
+    ],
+    [
+     155.5,
+     160.4,
+     533.3
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      108.0,
+      154.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "church_tower",
+   "file": "models/coldfront/houses/cf_house_church_tower.json",
+   "hero": true,
+   "at": [
+    -300.0,
+    650.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    180.0,
+    180.0
+   ],
+   "eave": 760.0,
+   "ridge": 290,
+   "facade": "render",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 622,
+   "trim": [
+    3650,
+    922,
+    328
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -97.8,
+     -100.8,
+     -2.0
+    ],
+    [
+     96.0,
+     98.1,
+     1111.0
+    ]
+   ],
+   "rendercolor": [
+    84,
+    87,
+    87
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      50.0,
+      130.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      50.0,
+      130.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "church",
+   "file": "models/coldfront/houses/cf_house_church.json",
+   "hero": true,
+   "at": [
+    130.0,
+    650.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    680.0,
+    460.0
+   ],
+   "eave": 420.0,
+   "ridge": 380,
+   "facade": "render",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 706,
+   "trim": [
+    4993,
+    1141,
+    595
+   ],
+   "glass": 8,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -346.4,
+     -250.9,
+     -2.0
+    ],
+    [
+     351.9,
+     250.1,
+     859.1
+    ]
+   ],
+   "rendercolor": [
+    66,
+    79,
+    69
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      230.0,
+      310.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      558.0,
+      622.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      190.0,
+      270.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "N3",
+   "file": "models/coldfront/houses/cf_house_N3.json",
+   "hero": false,
+   "at": [
+    -233,
+    996
+   ],
+   "yaw": 2.7,
+   "z": 0.0,
+   "size": [
+    210.0,
+    150.0
+   ],
+   "eave": 280.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 8,
+   "shell": 495,
+   "trim": [
+    386,
+    32,
+    24
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -81.3,
+     -81.9,
+     -4.9
+    ],
+    [
+     97.6,
+     75.0,
+     25.4
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "N4",
+   "file": "models/coldfront/houses/cf_house_N4.json",
+   "hero": false,
+   "at": [
+    22,
+    1003
+   ],
+   "yaw": 2.7,
+   "z": 0.0,
+   "size": [
+    300.0,
+    160.0
+   ],
+   "eave": 330.0,
+   "ridge": 0.0,
+   "facade": "east",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 10,
+   "shell": 941,
+   "trim": [
+    500,
+    74,
+    44
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -127.6,
+     -83.8,
+     -4.3
+    ],
+    [
+     118.1,
+     83.8,
+     105.4
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "N5",
+   "file": "models/coldfront/houses/cf_house_N5.json",
+   "hero": false,
+   "at": [
+    277,
+    1025
+   ],
+   "yaw": 2.7,
+   "z": 0.0,
+   "size": [
+    190.0,
+    140.0
+   ],
+   "eave": 260.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 7,
+   "shell": 493,
+   "trim": [
+    416,
+    54,
+    36
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -83.2,
+     -72.3,
+     -4.4
+    ],
+    [
+     98.8,
+     73.4,
+     105.4
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "NE1",
+   "file": "models/coldfront/houses/cf_house_NE1.json",
+   "hero": false,
+   "at": [
+    725,
+    665
+   ],
+   "yaw": -42.1,
+   "z": 0.0,
+   "size": [
+    380.0,
+    180.0
+   ],
+   "eave": 270.0,
+   "ridge": 0.0,
+   "facade": "east",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 11,
+   "shell": 1239,
+   "trim": [
+    628,
+    84,
+    32
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -194.0,
+     -93.8,
+     -4.7
+    ],
+    [
+     169.2,
+     93.8,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "NE2",
+   "file": "models/coldfront/houses/cf_house_NE2.json",
+   "hero": false,
+   "at": [
+    933,
+    471
+   ],
+   "yaw": -42.1,
+   "z": 0.0,
+   "size": [
+    165.0,
+    190.0
+   ],
+   "eave": 380.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 10,
+   "shell": 697,
+   "trim": [
+    328,
+    32,
+    16
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -66.7,
+     -87.3,
+     -3.3
+    ],
+    [
+     58.1,
+     68.5,
+     12.7
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "NEb",
+   "file": "models/coldfront/houses/cf_house_NEb.json",
+   "hero": false,
+   "at": [
+    640,
+    451
+   ],
+   "yaw": -42.1,
+   "z": 0.0,
+   "size": [
+    220.0,
+    220.0
+   ],
+   "eave": 400.0,
+   "ridge": 0.0,
+   "facade": "slate",
+   "side": "east",
+   "state": "ruin",
+   "front": 0,
+   "solids": 12,
+   "shell": 1009,
+   "trim": [
+    772,
+    80,
+    16
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 10,
+   "hulls": [],
+   "bounds": [
+    [
+     -113.8,
+     -113.8,
+     -5.5
+    ],
+    [
+     113.8,
+     82.7,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "E2",
+   "file": "models/coldfront/houses/cf_house_E2.json",
+   "hero": false,
+   "at": [
+    1130,
+    318
+   ],
+   "yaw": 84.0,
+   "z": 0.0,
+   "size": [
+    200.0,
+    200.0
+   ],
+   "eave": 330.0,
+   "ridge": 110,
+   "facade": "timber",
+   "side": "east",
+   "state": "damaged",
+   "front": 1,
+   "solids": 1,
+   "shell": 824,
+   "trim": [
+    4980,
+    1338,
+    638
+   ],
+   "glass": 2,
+   "inside": 58,
+   "shell_materials": 10,
+   "hulls": [
+    "shop_fill"
+   ],
+   "bounds": [
+    [
+     -122.0,
+     -131.4,
+     -2.0
+    ],
+    [
+     120.9,
+     120.8,
+     496.1
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 1,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      33.0,
+      79.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      132.0,
+      178.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "gate_e",
+   "file": "models/coldfront/houses/cf_house_gate_e.json",
+   "hero": true,
+   "at": [
+    1150,
+    -25
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    200.0,
+    170.0
+   ],
+   "eave": 420.0,
+   "ridge": 150,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 516,
+   "trim": [
+    1692,
+    394,
+    154
+   ],
+   "glass": 8,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -109.8,
+     -89.3,
+     -2.0
+    ],
+    [
+     108.2,
+     94.8,
+     603.0
+    ]
+   ],
+   "rendercolor": [
+    66,
+    79,
+    69
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      68.0,
+      132.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      53.0,
+      117.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "E1",
+   "file": "models/coldfront/houses/cf_house_E1.json",
+   "hero": false,
+   "at": [
+    1095,
+    -236
+   ],
+   "yaw": -96.0,
+   "z": 0.0,
+   "size": [
+    240.0,
+    290.0
+   ],
+   "eave": 300.0,
+   "ridge": 132,
+   "facade": "slate",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 1052,
+   "trim": [
+    2776,
+    910,
+    500
+   ],
+   "glass": 24,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -131.6,
+     -156.6,
+     -2.0
+    ],
+    [
+     141.0,
+     155.0,
+     491.2
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      39.87457698600262,
+      103.87457698600262
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      88.23879874328567,
+      152.23879874328566
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "S1",
+   "file": "models/coldfront/houses/cf_house_S1.json",
+   "hero": false,
+   "at": [
+    690,
+    -462
+   ],
+   "yaw": 12.0,
+   "z": 0.0,
+   "size": [
+    300.0,
+    330.0
+   ],
+   "eave": 440.0,
+   "ridge": 165,
+   "facade": "timber",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 1790,
+   "trim": [
+    4412,
+    2122,
+    1250
+   ],
+   "glass": 44,
+   "inside": 680,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -182.5,
+     -174.1,
+     -2.0
+    ],
+    [
+     182.5,
+     190.8,
+     659.3
+    ]
+   ],
+   "rendercolor": [
+    51,
+    82,
+    64
+   ],
+   "detail_step": 6,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      117.78323620329013,
+      181.78323620329013
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      165.51566213174345,
+      229.51566213174345
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "SE1",
+   "file": "models/coldfront/houses/cf_house_SE1.json",
+   "hero": false,
+   "at": [
+    717,
+    -806
+   ],
+   "yaw": -140.9,
+   "z": 0.0,
+   "size": [
+    480.0,
+    150.0
+   ],
+   "eave": 280.0,
+   "ridge": 0.0,
+   "facade": "slate",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 8,
+   "shell": 1257,
+   "trim": [
+    844,
+    162,
+    60
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 10,
+   "hulls": [],
+   "bounds": [
+    [
+     -243.8,
+     -78.8,
+     -4.8
+    ],
+    [
+     243.8,
+     78.8,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "S2a",
+   "file": "models/coldfront/houses/cf_house_S2a.json",
+   "hero": false,
+   "at": [
+    -220,
+    -565
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    230.0,
+    330.0
+   ],
+   "eave": 390.0,
+   "ridge": 127,
+   "facade": "timber",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 852,
+   "trim": [
+    4964,
+    1284,
+    640
+   ],
+   "glass": 4,
+   "inside": 130,
+   "shell_materials": 9,
+   "hulls": [
+    "shop_fill",
+    "steps_ramp",
+    "lit_fill"
+   ],
+   "bounds": [
+    [
+     -147.4,
+     -186.5,
+     -2.0
+    ],
+    [
+     117.8,
+     194.9,
+     571.0
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 2,
+   "points": [
+    {
+     "kind": "cat_seat",
+     "wall": 2,
+     "at": [
+      -74.5,
+      147.0,
+      45.5
+     ],
+     "note": "cushion top; 36 x 12 u of room for the cat behind the pane"
+    },
+    {
+     "kind": "light",
+     "at": [
+      -67.25,
+      135.0,
+      93.0
+     ],
+     "colour": [
+      255,
+      196,
+      120
+     ],
+     "radius": 150,
+     "note": "warm lamp of the lit window"
+    }
+   ],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      115.5,
+      161.5
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "S2b",
+   "file": "models/coldfront/houses/cf_house_S2b.json",
+   "hero": false,
+   "at": [
+    8,
+    -575
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    216.0,
+    350.0
+   ],
+   "eave": 450.0,
+   "ridge": 119,
+   "facade": "slate",
+   "side": "west",
+   "state": "damaged",
+   "front": 2,
+   "solids": 1,
+   "shell": 740,
+   "trim": [
+    1776,
+    450,
+    172
+   ],
+   "glass": 2,
+   "inside": 58,
+   "shell_materials": 10,
+   "hulls": [
+    "steps_ramp",
+    "shop_fill"
+   ],
+   "bounds": [
+    [
+     -110.4,
+     -186.5,
+     -2.0
+    ],
+    [
+     110.4,
+     187.0,
+     627.9
+    ]
+   ],
+   "rendercolor": [
+    107,
+    41,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "S2c",
+   "file": "models/coldfront/houses/cf_house_S2c.json",
+   "hero": false,
+   "at": [
+    240,
+    -555
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    240.0,
+    310.0
+   ],
+   "eave": 360.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 11,
+   "shell": 1037,
+   "trim": [
+    734,
+    130,
+    52
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -132.7,
+     -151.1,
+     -4.6
+    ],
+    [
+     123.8,
+     158.8,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "S3a",
+   "file": "models/coldfront/houses/cf_house_S3a.json",
+   "hero": false,
+   "at": [
+    261,
+    -970
+   ],
+   "yaw": -177.3,
+   "z": 0.0,
+   "size": [
+    170.0,
+    200.0
+   ],
+   "eave": 300.0,
+   "ridge": 0.0,
+   "facade": "render",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 8,
+   "shell": 635,
+   "trim": [
+    354,
+    40,
+    40
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -84.1,
+     -91.8,
+     -2.9
+    ],
+    [
+     64.0,
+     72.8,
+     20.4
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "S3b",
+   "file": "models/coldfront/houses/cf_house_S3b.json",
+   "hero": false,
+   "at": [
+    71,
+    -969
+   ],
+   "yaw": -177.3,
+   "z": 0.0,
+   "size": [
+    210.0,
+    220.0
+   ],
+   "eave": 350.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 6,
+   "shell": 552,
+   "trim": [
+    384,
+    46,
+    20
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -88.5,
+     -113.8,
+     -5.1
+    ],
+    [
+     90.3,
+     85.3,
+     97.0
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "S3c",
+   "file": "models/coldfront/houses/cf_house_S3c.json",
+   "hero": false,
+   "at": [
+    -133,
+    -994
+   ],
+   "yaw": -177.3,
+   "z": 0.0,
+   "size": [
+    200.0,
+    190.0
+   ],
+   "eave": 280.0,
+   "ridge": 0.0,
+   "facade": "sixties",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 6,
+   "shell": 653,
+   "trim": [
+    346,
+    40,
+    40
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -82.6,
+     -98.3,
+     -6.5
+    ],
+    [
+     90.6,
+     91.3,
+     43.2
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "B1",
+   "file": "models/coldfront/houses/cf_house_B1.json",
+   "hero": false,
+   "at": [
+    -704,
+    -604
+   ],
+   "yaw": 137.9,
+   "z": 0.0,
+   "size": [
+    430.0,
+    300.0
+   ],
+   "eave": 460.0,
+   "ridge": 230,
+   "facade": "render",
+   "side": "west",
+   "state": "damaged",
+   "front": 0,
+   "solids": 1,
+   "shell": 2018,
+   "trim": [
+    4040,
+    1452,
+    724
+   ],
+   "glass": 50,
+   "inside": 782,
+   "shell_materials": 8,
+   "hulls": [],
+   "bounds": [
+    [
+     -226.4,
+     -170.4,
+     -2.0
+    ],
+    [
+     226.4,
+     170.6,
+     734.9
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 6,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      182.47779476588948,
+      246.47779476588948
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      117.75331131396032,
+      181.75331131396032
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      97.51899950377407,
+      161.51899950377407
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "W2",
+   "file": "models/coldfront/houses/cf_house_W2.json",
+   "hero": false,
+   "at": [
+    -1100,
+    -326
+   ],
+   "yaw": 84.0,
+   "z": 0.0,
+   "size": [
+    226.0,
+    210.0
+   ],
+   "eave": 350.0,
+   "ridge": 116,
+   "facade": "timber",
+   "side": "west",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 918,
+   "trim": [
+    4610,
+    1322,
+    676
+   ],
+   "glass": 2,
+   "inside": 72,
+   "shell_materials": 9,
+   "hulls": [
+    "lit_fill"
+   ],
+   "bounds": [
+    [
+     -143.0,
+     -136.8,
+     -2.0
+    ],
+    [
+     134.5,
+     138.2,
+     494.3
+    ]
+   ],
+   "rendercolor": [
+    51,
+    82,
+    64
+   ],
+   "detail_step": 3,
+   "points": [
+    {
+     "kind": "cat_seat",
+     "wall": 3,
+     "at": [
+      -95.0,
+      -3.0,
+      50.4
+     ],
+     "note": "cushion top; 36 x 12 u of room for the cat behind the pane"
+    },
+    {
+     "kind": "light",
+     "at": [
+      -83.0,
+      -7.0,
+      97.9
+     ],
+     "colour": [
+      255,
+      196,
+      120
+     ],
+     "radius": 150,
+     "note": "warm lamp of the lit window"
+    }
+   ],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      158.0,
+      204.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O1",
+   "file": "models/coldfront/houses/cf_house_O1.json",
+   "hero": false,
+   "at": [
+    -1811.0,
+    -45.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    298.0,
+    290.0
+   ],
+   "eave": 300.0,
+   "ridge": 160,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 948,
+   "trim": [
+    3180,
+    876,
+    454
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [
+    "steps_ramp",
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -160.4,
+     -171.0,
+     -2.0
+    ],
+    [
+     175.0,
+     165.0,
+     519.2
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      230.0,
+      276.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      222.0,
+      268.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O1e",
+   "file": "models/coldfront/houses/cf_house_O1e.json",
+   "hero": false,
+   "at": [
+    1815,
+    25
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    280.0,
+    330.0
+   ],
+   "eave": 340.0,
+   "ridge": 154,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 814,
+   "trim": [
+    3952,
+    646,
+    276
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -161.1,
+     -185.1,
+     -2.0
+    ],
+    [
+     159.9,
+     185.9,
+     516.4
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      148.66666666666666,
+      194.66666666666666
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "file": "models/coldfront/houses/cf_house_O2.json",
+   "hero": false,
+   "at": [
+    -1760.0,
+    370.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    240.0,
+    260.0
+   ],
+   "eave": 290.0,
+   "ridge": 132,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 660,
+   "trim": [
+    2779,
+    777,
+    347
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -140.1,
+     -141.6,
+     -2.0
+    ],
+    [
+     140.9,
+     141.3,
+     481.4
+    ]
+   ],
+   "rendercolor": [
+    107,
+    41,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      107.0,
+      153.0
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O2e",
+   "file": "models/coldfront/houses/cf_house_O2e.json",
+   "hero": false,
+   "at": [
+    1735.0,
+    -395.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    190.0,
+    330.0
+   ],
+   "eave": 250.0,
+   "ridge": 85.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 468,
+   "trim": [
+    966,
+    296,
+    146
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -121.0,
+     -168.7,
+     -2.0
+    ],
+    [
+     98.6,
+     168.4,
+     271.6
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      102.0,
+      148.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "file": "models/coldfront/houses/cf_house_O3.json",
+   "hero": false,
+   "at": [
+    -1318,
+    -940
+   ],
+   "yaw": 137.9,
+   "z": 0.0,
+   "size": [
+    330.0,
+    230.0
+   ],
+   "eave": 270.0,
+   "ridge": 127,
+   "facade": "sixties",
+   "side": "west",
+   "state": "damaged",
+   "front": 0,
+   "solids": 1,
+   "shell": 830,
+   "trim": [
+    2922,
+    666,
+    256
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 8,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -177.2,
+     -155.0,
+     -2.0
+    ],
+    [
+     175.9,
+     135.8,
+     435.8
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      102.0,
+      148.0
+     ],
+     "z": [
+      24.0,
+      124.0
+     ],
+     "steps": 3,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "O3b",
+   "file": "models/coldfront/houses/cf_house_O3b.json",
+   "hero": false,
+   "at": [
+    -995,
+    -1247
+   ],
+   "yaw": 137.9,
+   "z": 0.0,
+   "size": [
+    220.0,
+    260.0
+   ],
+   "eave": 350.0,
+   "ridge": 0.0,
+   "facade": "sixties",
+   "side": "west",
+   "state": "ruin",
+   "front": 0,
+   "solids": 6,
+   "shell": 908,
+   "trim": [
+    540,
+    82,
+    52
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 8,
+   "hulls": [],
+   "bounds": [
+    [
+     -113.8,
+     -128.0,
+     -4.3
+    ],
+    [
+     113.8,
+     133.1,
+     100.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O3e",
+   "file": "models/coldfront/houses/cf_house_O3e.json",
+   "hero": false,
+   "at": [
+    1235.0,
+    1455.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    370.0,
+    170.0
+   ],
+   "eave": 300.0,
+   "ridge": 0.0,
+   "facade": "east",
+   "side": "east",
+   "state": "ruin",
+   "front": 0,
+   "solids": 7,
+   "shell": 1304,
+   "trim": [
+    512,
+    96,
+    48
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -188.8,
+     -88.8,
+     -5.4
+    ],
+    [
+     188.8,
+     74.5,
+     100.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O3f",
+   "file": "models/coldfront/houses/cf_house_O3f.json",
+   "hero": false,
+   "at": [
+    1481,
+    792
+   ],
+   "yaw": -42.1,
+   "z": 0.0,
+   "size": [
+    130.0,
+    170.0
+   ],
+   "eave": 260.0,
+   "ridge": 0.0,
+   "facade": "sixties",
+   "side": "east",
+   "state": "ruin",
+   "front": 0,
+   "solids": 6,
+   "shell": 502,
+   "trim": [
+    462,
+    52,
+    24
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -56.5,
+     -92.4,
+     -5.0
+    ],
+    [
+     64.7,
+     88.8,
+     97.0
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O4e",
+   "file": "models/coldfront/houses/cf_house_O4e.json",
+   "hero": false,
+   "at": [
+    -55,
+    1576
+   ],
+   "yaw": 2.7,
+   "z": 0.0,
+   "size": [
+    460.0,
+    200.0
+   ],
+   "eave": 400.0,
+   "ridge": 0.0,
+   "facade": "sixties",
+   "side": "east",
+   "state": "ruin",
+   "front": 0,
+   "solids": 12,
+   "shell": 1774,
+   "trim": [
+    730,
+    120,
+    56
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 9,
+   "hulls": [],
+   "bounds": [
+    [
+     -195.0,
+     -103.8,
+     -3.7
+    ],
+    [
+     233.8,
+     103.8,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O5",
+   "file": "models/coldfront/houses/cf_house_O5.json",
+   "hero": false,
+   "at": [
+    -915.0,
+    -1675.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    250.0,
+    350.0
+   ],
+   "eave": 290.0,
+   "ridge": 0.0,
+   "facade": "slate",
+   "side": "west",
+   "state": "ruin",
+   "front": 1,
+   "solids": 11,
+   "shell": 1247,
+   "trim": [
+    688,
+    106,
+    52
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -121.9,
+     -179.9,
+     -5.2
+    ],
+    [
+     128.8,
+     175.3,
+     142.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O5e",
+   "file": "models/coldfront/houses/cf_house_O5e.json",
+   "hero": false,
+   "at": [
+    940.0,
+    1790.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    280.0,
+    200.0
+   ],
+   "eave": 240.0,
+   "ridge": 0.0,
+   "facade": "slate",
+   "side": "east",
+   "state": "ruin",
+   "front": 3,
+   "solids": 6,
+   "shell": 814,
+   "trim": [
+    582,
+    104,
+    64
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 9,
+   "hulls": [],
+   "bounds": [
+    [
+     -143.8,
+     -88.0,
+     -4.1
+    ],
+    [
+     143.8,
+     103.8,
+     105.4
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O6",
+   "file": "models/coldfront/houses/cf_house_O6.json",
+   "hero": false,
+   "at": [
+    315.0,
+    -1820.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    210.0,
+    260.0
+   ],
+   "eave": 260.0,
+   "ridge": 0.0,
+   "facade": "slate",
+   "side": "west",
+   "state": "ruin",
+   "front": 2,
+   "solids": 6,
+   "shell": 889,
+   "trim": [
+    522,
+    90,
+    60
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -94.3,
+     -133.8,
+     -4.5
+    ],
+    [
+     111.7,
+     136.2,
+     97.0
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O7",
+   "file": "models/coldfront/houses/cf_house_O7.json",
+   "hero": false,
+   "at": [
+    -1485.0,
+    -2197.5
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    270.0,
+    205.0
+   ],
+   "eave": 280.0,
+   "ridge": 0.0,
+   "facade": "render",
+   "side": "west",
+   "state": "ruin",
+   "front": 0,
+   "solids": 6,
+   "shell": 808,
+   "trim": [
+    598,
+    118,
+    68
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -138.8,
+     -106.3,
+     -5.5
+    ],
+    [
+     141.8,
+     99.6,
+     100.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "O7e",
+   "file": "models/coldfront/houses/cf_house_O7e.json",
+   "hero": false,
+   "at": [
+    1500,
+    2215
+   ],
+   "yaw": 8.0,
+   "z": 0.0,
+   "size": [
+    330.0,
+    170.0
+   ],
+   "eave": 230.0,
+   "ridge": 0.0,
+   "facade": "east",
+   "side": "east",
+   "state": "ruin",
+   "front": 2,
+   "solids": 6,
+   "shell": 864,
+   "trim": [
+    606,
+    102,
+    52
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -168.8,
+     -88.8,
+     -4.4
+    ],
+    [
+     168.8,
+     88.8,
+     100.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "forge",
+   "file": "models/coldfront/houses/cf_house_forge.json",
+   "hero": false,
+   "at": [
+    -3430.0,
+    -1080.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    280.0,
+    440.0
+   ],
+   "eave": 330.0,
+   "ridge": 154,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 1456,
+   "trim": [
+    3468,
+    1078,
+    446
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -160.5,
+     -232.5,
+     -2.0
+    ],
+    [
+     160.5,
+     230.7,
+     542.8
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 5,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      232.0,
+      278.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "depot",
+   "file": "models/coldfront/houses/cf_house_depot.json",
+   "hero": false,
+   "at": [
+    3425.0,
+    1005.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    270.0,
+    350.0
+   ],
+   "eave": 260.0,
+   "ridge": 121.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 462,
+   "trim": [
+    1044,
+    288,
+    144
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -138.6,
+     -178.5,
+     -2.0
+    ],
+    [
+     161.0,
+     177.4,
+     281.3
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      282.0,
+      328.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "depot2",
+   "file": "models/coldfront/houses/cf_house_depot2.json",
+   "hero": false,
+   "at": [
+    3435.0,
+    1295.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    210.0,
+    210.0
+   ],
+   "eave": 380.0,
+   "ridge": 94.5,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 456,
+   "trim": [
+    944,
+    260,
+    136
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -108.6,
+     -107.4,
+     -2.0
+    ],
+    [
+     110.7,
+     108.7,
+     401.2
+    ]
+   ],
+   "rendercolor": [
+    84,
+    87,
+    87
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      126.0,
+      172.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "M1",
+   "file": "models/coldfront/houses/cf_house_M1.json",
+   "hero": false,
+   "at": [
+    -2420.0,
+    130.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    280.0,
+    260.0
+   ],
+   "eave": 260.0,
+   "ridge": 143,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 760,
+   "trim": [
+    3715,
+    827,
+    393
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -152.2,
+     -150.4,
+     -2.0
+    ],
+    [
+     150.9,
+     150.6,
+     462.3
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      107.0,
+      153.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "M1e",
+   "file": "models/coldfront/houses/cf_house_M1e.json",
+   "hero": false,
+   "at": [
+    2440,
+    -170
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    200.0,
+    330.0
+   ],
+   "eave": 300.0,
+   "ridge": 110,
+   "facade": "brick",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 484,
+   "trim": [
+    3200,
+    658,
+    238
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -126.0,
+     -180.0,
+     -2.0
+    ],
+    [
+     116.0,
+     180.6,
+     470.8
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "E_hall",
+   "file": "models/coldfront/houses/cf_house_E_hall.json",
+   "hero": false,
+   "at": [
+    2260.0,
+    1570.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    600.0,
+    180.0
+   ],
+   "eave": 390.0,
+   "ridge": 81.0,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 1332,
+   "trim": [
+    2884,
+    802,
+    392
+   ],
+   "glass": 38,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -303.5,
+     -95.9,
+     -2.0
+    ],
+    [
+     303.3,
+     95.7,
+     411.0
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      88.0,
+      152.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      418.0,
+      482.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      268.0,
+      332.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "E_garage",
+   "file": "models/coldfront/houses/cf_house_E_garage.json",
+   "hero": false,
+   "at": [
+    2130.0,
+    915.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    340.0,
+    170.0
+   ],
+   "eave": 260.0,
+   "ridge": 76.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 380,
+   "trim": [
+    724,
+    240,
+    94
+   ],
+   "glass": 2,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -173.8,
+     -88.1,
+     -2.0
+    ],
+    [
+     175.6,
+     91.1,
+     281.5
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      30.0,
+      140.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      183.0,
+      293.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "E_guard",
+   "file": "models/coldfront/houses/cf_house_E_guard.json",
+   "hero": false,
+   "at": [
+    2530.0,
+    860.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    260.0,
+    200.0
+   ],
+   "eave": 260.0,
+   "ridge": 110,
+   "facade": "brick",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 642,
+   "trim": [
+    2833,
+    793,
+    289
+   ],
+   "glass": 8,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -141.4,
+     -120.1,
+     -2.0
+    ],
+    [
+     141.4,
+     120.9,
+     429.5
+    ]
+   ],
+   "rendercolor": [
+    76,
+    56,
+    38
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      98.0,
+      162.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      68.0,
+      132.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "A_house",
+   "file": "models/coldfront/houses/cf_house_A_house.json",
+   "hero": false,
+   "at": [
+    -2355.0,
+    -835.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    410.0,
+    190.0
+   ],
+   "eave": 330.0,
+   "ridge": 130,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 890,
+   "trim": [
+    3373,
+    783,
+    333
+   ],
+   "glass": 26,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -216.3,
+     -115.6,
+     -2.0
+    ],
+    [
+     216.5,
+     115.4,
+     495.0
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      173.0,
+      237.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      296.0,
+      360.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "A_barn",
+   "file": "models/coldfront/houses/cf_house_A_barn.json",
+   "hero": false,
+   "at": [
+    -1830.0,
+    -1240.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    260.0,
+    480.0
+   ],
+   "eave": 300.0,
+   "ridge": 143,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 870,
+   "trim": [
+    3804,
+    746,
+    336
+   ],
+   "glass": 2,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -150.8,
+     -251.5,
+     -2.0
+    ],
+    [
+     150.2,
+     251.3,
+     501.8
+    ]
+   ],
+   "rendercolor": [
+    51,
+    82,
+    64
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      340.0,
+      470.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      247.0,
+      377.0
+     ],
+     "z": [
+      0,
+      130.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "A_stable",
+   "file": "models/coldfront/houses/cf_house_A_stable.json",
+   "hero": false,
+   "at": [
+    -2710.0,
+    -1300.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    180.0,
+    440.0
+   ],
+   "eave": 240.0,
+   "ridge": 99,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 764,
+   "trim": [
+    3560,
+    768,
+    334
+   ],
+   "glass": 4,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -110.4,
+     -231.1,
+     -2.0
+    ],
+    [
+     110.6,
+     231.9,
+     397.8
+    ]
+   ],
+   "rendercolor": [
+    107,
+    41,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      58.0,
+      122.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      188.0,
+      252.0
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "A_shed",
+   "file": "models/coldfront/houses/cf_house_A_shed.json",
+   "hero": false,
+   "at": [
+    -2260.0,
+    -1660.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    360.0,
+    180.0
+   ],
+   "eave": 220.0,
+   "ridge": 99,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 692,
+   "trim": [
+    3270,
+    660,
+    302
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [],
+   "bounds": [
+    [
+     -191.7,
+     -110.7,
+     -2.0
+    ],
+    [
+     191.2,
+     110.3,
+     377.9
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      111.0,
+      157.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "B_mill",
+   "file": "models/coldfront/houses/cf_house_B_mill.json",
+   "hero": true,
+   "at": [
+    -2045.0,
+    1570.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    290.0,
+    400.0
+   ],
+   "eave": 360.0,
+   "ridge": 120,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 1416,
+   "trim": [
+    4322,
+    996,
+    422
+   ],
+   "glass": 28,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -166.2,
+     -212.5,
+     -2.0
+    ],
+    [
+     164.8,
+     210.6,
+     523.1
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      100.0,
+      190.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      155.0,
+      245.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      100.0,
+      190.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "B_tannery",
+   "file": "models/coldfront/houses/cf_house_B_tannery.json",
+   "hero": false,
+   "at": [
+    -1290,
+    1754
+   ],
+   "yaw": 38.9,
+   "z": 0.0,
+   "size": [
+    260.0,
+    200.0
+   ],
+   "eave": 280.0,
+   "ridge": 100,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 638,
+   "trim": [
+    2660,
+    688,
+    238
+   ],
+   "glass": 12,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -141.8,
+     -121.1,
+     -2.0
+    ],
+    [
+     141.1,
+     119.9,
+     439.4
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      20.567055311010513,
+      100.5670553110105
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      141.90070670395997,
+      221.90070670395997
+     ],
+     "z": [
+      0,
+      104.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "B_sluice",
+   "file": "models/coldfront/houses/cf_house_B_sluice.json",
+   "hero": false,
+   "at": [
+    -1810.0,
+    1210.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    180.0,
+    160.0
+   ],
+   "eave": 220.0,
+   "ridge": 88,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 348,
+   "trim": [
+    2132,
+    558,
+    248
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -101.2,
+     -100.5,
+     -2.0
+    ],
+    [
+     101.8,
+     100.5,
+     367.8
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "D_roundhouse",
+   "file": "models/coldfront/houses/cf_house_D_roundhouse.json",
+   "hero": true,
+   "at": [
+    2347.053958664547,
+    -1249.433895071542
+   ],
+   "yaw": 103.37133196989193,
+   "z": 0.0,
+   "size": [
+    607.219995073066,
+    398.1678948584697
+   ],
+   "eave": 250.0,
+   "ridge": 179.17555268631136,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 872,
+   "trim": [
+    1654,
+    464,
+    174
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -309.6,
+     -204.9,
+     -2.0
+    ],
+    [
+     309.3,
+     204.8,
+     271.7
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      74.00376977561959,
+      154.0037697756196
+     ],
+     "z": [
+      0,
+      108.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      123.03113243514025,
+      203.03113243514025
+     ],
+     "z": [
+      0,
+      108.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      317.2203791697808,
+      421.2203791697808
+     ],
+     "z": [
+      0,
+      150.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      212.9694500793587,
+      316.9694500793587
+     ],
+     "z": [
+      0,
+      150.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      80.91136197889284,
+      184.91136197889284
+     ],
+     "z": [
+      0,
+      150.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "D_goods",
+   "file": "models/coldfront/houses/cf_house_D_goods.json",
+   "hero": false,
+   "at": [
+    1330.0,
+    -1845.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    230.0,
+    280.0
+   ],
+   "eave": 230.0,
+   "ridge": 90,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 650,
+   "trim": [
+    2454,
+    612,
+    190
+   ],
+   "glass": 4,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [],
+   "bounds": [
+    [
+     -135.5,
+     -151.2,
+     -2.0
+    ],
+    [
+     135.5,
+     151.7,
+     379.2
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      65.0,
+      165.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      90.0,
+      190.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    },
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      90.0,
+      190.0
+     ],
+     "z": [
+      0,
+      120.0
+     ],
+     "steps": 0,
+     "open": true,
+     "note": "empty doorway: hang a leaf or leave it open"
+    }
+   ]
+  },
+  {
+   "id": "D_box",
+   "file": "models/coldfront/houses/cf_house_D_box.json",
+   "hero": false,
+   "at": [
+    1790.0,
+    -1312.5
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    150.0,
+    145.0
+   ],
+   "eave": 250.0,
+   "ridge": 70,
+   "facade": "brick",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 288,
+   "trim": [
+    1460,
+    440,
+    146
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -115.0,
+     -92.9,
+     -2.0
+    ],
+    [
+     86.4,
+     93.1,
+     380.0
+    ]
+   ],
+   "rendercolor": [
+    66,
+    79,
+    69
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      49.5,
+      95.5
+     ],
+     "z": [
+      24.0,
+      124.0
+     ],
+     "steps": 3,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_w1",
+   "file": "models/coldfront/houses/cf_house_base_w1.json",
+   "hero": false,
+   "at": [
+    -4380.0,
+    -2810.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    760.0,
+    180.0
+   ],
+   "eave": 280.0,
+   "ridge": 99,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 1170,
+   "trim": [
+    4170,
+    922,
+    454
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 7,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -391.2,
+     -110.5,
+     -2.0
+    ],
+    [
+     406.0,
+     110.5,
+     437.8
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 5,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      23.0,
+      69.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_w2",
+   "file": "models/coldfront/houses/cf_house_base_w2.json",
+   "hero": false,
+   "at": [
+    -3990.0,
+    -3318.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    180.0,
+    644.0
+   ],
+   "eave": 280.0,
+   "ridge": 99,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 1,
+   "solids": 1,
+   "shell": 1066,
+   "trim": [
+    4118,
+    828,
+    486
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -109.9,
+     -334.0,
+     -2.0
+    ],
+    [
+     116.0,
+     333.0,
+     401.3
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 5,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 1,
+     "s": [
+      22.0,
+      68.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_w3",
+   "file": "models/coldfront/houses/cf_house_base_w3.json",
+   "hero": false,
+   "at": [
+    -4490.0,
+    -3865.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    780.0,
+    170.0
+   ],
+   "eave": 260.0,
+   "ridge": 94,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 1308,
+   "trim": [
+    4318,
+    1020,
+    462
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -401.2,
+     -105.4,
+     -2.0
+    ],
+    [
+     401.6,
+     125.0,
+     412.8
+    ]
+   ],
+   "rendercolor": [
+    51,
+    82,
+    64
+   ],
+   "detail_step": 5,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      91.0,
+      137.0
+     ],
+     "z": [
+      24.0,
+      124.0
+     ],
+     "steps": 3,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_w4",
+   "file": "models/coldfront/houses/cf_house_base_w4.json",
+   "hero": false,
+   "at": [
+    -3710.0,
+    -3800.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    300.0,
+    200.0
+   ],
+   "eave": 240.0,
+   "ridge": 110,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 672,
+   "trim": [
+    2803,
+    583,
+    263
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -161.3,
+     -120.4,
+     -2.0
+    ],
+    [
+     161.5,
+     120.6,
+     382.4
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      232.0,
+      278.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e1",
+   "file": "models/coldfront/houses/cf_house_base_e1.json",
+   "hero": false,
+   "at": [
+    4200.0,
+    2790.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    400.0,
+    180.0
+   ],
+   "eave": 330.0,
+   "ridge": 81.0,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 654,
+   "trim": [
+    1434,
+    354,
+    192
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -205.7,
+     -93.4,
+     -2.0
+    ],
+    [
+     203.8,
+     93.5,
+     351.6
+    ]
+   ],
+   "rendercolor": [
+    84,
+    38,
+    31
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      23.0,
+      69.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e1b",
+   "file": "models/coldfront/houses/cf_house_base_e1b.json",
+   "hero": false,
+   "at": [
+    4635.0,
+    2805.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    330.0,
+    270.0
+   ],
+   "eave": 250.0,
+   "ridge": 121.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 532,
+   "trim": [
+    1194,
+    326,
+    164
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -168.4,
+     -161.0,
+     -2.0
+    ],
+    [
+     168.7,
+     138.7,
+     271.4
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      102.0,
+      148.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e2",
+   "file": "models/coldfront/houses/cf_house_base_e2.json",
+   "hero": false,
+   "at": [
+    3990.0,
+    3250.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    180.0,
+    500.0
+   ],
+   "eave": 320.0,
+   "ridge": 81.0,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 648,
+   "trim": [
+    1286,
+    338,
+    182
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -102.0,
+     -253.8,
+     -2.0
+    ],
+    [
+     93.4,
+     252.4,
+     341.4
+    ]
+   ],
+   "rendercolor": [
+    84,
+    87,
+    87
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      158.66666666666666,
+      204.66666666666666
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e2_1",
+   "file": "models/coldfront/houses/cf_house_base_e2_1.json",
+   "hero": false,
+   "at": [
+    3870.0,
+    3570.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    420.0,
+    140.0
+   ],
+   "eave": 320.0,
+   "ridge": 63.0,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 418,
+   "trim": [
+    856,
+    260,
+    134
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -236.0,
+     -73.4,
+     -2.0
+    ],
+    [
+     213.6,
+     73.5,
+     341.3
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      47.0,
+      93.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e3",
+   "file": "models/coldfront/houses/cf_house_base_e3.json",
+   "hero": false,
+   "at": [
+    4380.0,
+    3845.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    360.0,
+    210.0
+   ],
+   "eave": 220.0,
+   "ridge": 94.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 3,
+   "solids": 1,
+   "shell": 520,
+   "trim": [
+    968,
+    262,
+    140
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -185.7,
+     -108.4,
+     -2.0
+    ],
+    [
+     183.6,
+     108.6,
+     241.2
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 3,
+     "s": [
+      126.0,
+      172.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "base_e3b",
+   "file": "models/coldfront/houses/cf_house_base_e3b.json",
+   "hero": false,
+   "at": [
+    4770.0,
+    3825.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "size": [
+    260.0,
+    250.0
+   ],
+   "eave": 340.0,
+   "ridge": 112.5,
+   "facade": "sixties",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 650,
+   "trim": [
+    1456,
+    354,
+    192
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [],
+   "bounds": [
+    [
+     -133.5,
+     -131.0,
+     -2.0
+    ],
+    [
+     133.4,
+     128.3,
+     361.3
+    ]
+   ],
+   "rendercolor": [
+    66,
+    79,
+    69
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      107.0,
+      153.0
+     ],
+     "z": [
+      0.0,
+      100.0
+     ],
+     "steps": 0,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_f_farm_s_e_69",
+   "file": "models/coldfront/houses/cf_house_sh_f_farm_s_e_69.json",
+   "hero": false,
+   "at": [
+    2043,
+    1879
+   ],
+   "yaw": 104.7,
+   "z": 0.0,
+   "size": [
+    235.0,
+    130.0
+   ],
+   "eave": 170.0,
+   "ridge": 72,
+   "facade": "brick",
+   "side": "east",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 260,
+   "trim": [
+    1672,
+    524,
+    204
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -128.8,
+     -85.4,
+     -2.0
+    ],
+    [
+     129.0,
+     85.6,
+     301.5
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      167.0,
+      213.0
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_f_m2_e_71",
+   "file": "models/coldfront/houses/cf_house_sh_f_m2_e_71.json",
+   "hero": false,
+   "at": [
+    2675,
+    -130
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "size": [
+    222.0,
+    90.0
+   ],
+   "eave": 160.0,
+   "ridge": 40.5,
+   "facade": "east",
+   "side": "east",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 148,
+   "trim": [
+    306,
+    150,
+    68
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -113.5,
+     -71.0,
+     -2.0
+    ],
+    [
+     113.7,
+     48.4,
+     181.7
+    ]
+   ],
+   "rendercolor": [
+    143,
+    133,
+    107
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      154.0,
+      200.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_w1l_1_72",
+   "file": "models/coldfront/houses/cf_house_sh_l_w1l_1_72.json",
+   "hero": false,
+   "at": [
+    -2475,
+    -241
+   ],
+   "yaw": 14.3,
+   "z": 0.0,
+   "size": [
+    442.0,
+    120.0
+   ],
+   "eave": 190.0,
+   "ridge": 66,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 442,
+   "trim": [
+    2236,
+    468,
+    172
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -232.5,
+     -86.0,
+     -2.0
+    ],
+    [
+     232.3,
+     80.2,
+     314.8
+    ]
+   ],
+   "rendercolor": [
+    51,
+    82,
+    64
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      374.0,
+      420.0
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_w2l_0_73",
+   "file": "models/coldfront/houses/cf_house_sh_l_w2l_0_73.json",
+   "hero": false,
+   "at": [
+    -3976,
+    -1470
+   ],
+   "yaw": 107.5,
+   "z": 0.0,
+   "size": [
+    377.0,
+    150.0
+   ],
+   "eave": 170.0,
+   "ridge": 82,
+   "facade": "render",
+   "side": "west",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 386,
+   "trim": [
+    2656,
+    634,
+    396
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 6,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -199.9,
+     -95.8,
+     -2.0
+    ],
+    [
+     195.1,
+     95.2,
+     301.5
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      93.75,
+      139.75
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_w2l_0_74",
+   "file": "models/coldfront/houses/cf_house_sh_l_w2l_0_74.json",
+   "hero": false,
+   "at": [
+    -4026,
+    -1068
+   ],
+   "yaw": 91.5,
+   "z": 0.0,
+   "size": [
+    380.0,
+    150.0
+   ],
+   "eave": 170.0,
+   "ridge": 82,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 378,
+   "trim": [
+    2038,
+    410,
+    132
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -198.0,
+     -95.6,
+     -2.0
+    ],
+    [
+     201.7,
+     95.4,
+     310.8
+    ]
+   ],
+   "rendercolor": [
+    133,
+    122,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      312.0,
+      358.0
+     ],
+     "z": [
+      8.0,
+      108.0
+     ],
+     "steps": 1,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_w3l_0_75",
+   "file": "models/coldfront/houses/cf_house_sh_l_w3l_0_75.json",
+   "hero": false,
+   "at": [
+    -2591,
+    -2470
+   ],
+   "yaw": -3.0,
+   "z": 0.0,
+   "size": [
+    301.0,
+    120.0
+   ],
+   "eave": 160.0,
+   "ridge": 66,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 0,
+   "solids": 1,
+   "shell": 314,
+   "trim": [
+    1748,
+    370,
+    96
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -162.2,
+     -86.0,
+     -2.0
+    ],
+    [
+     161.7,
+     80.8,
+     285.2
+    ]
+   ],
+   "rendercolor": [
+    92,
+    66,
+    43
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 0,
+     "s": [
+      162.66666666666666,
+      208.66666666666666
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_w3l_3_76",
+   "file": "models/coldfront/houses/cf_house_sh_l_w3l_3_76.json",
+   "hero": false,
+   "at": [
+    -293,
+    -2206
+   ],
+   "yaw": 2.4,
+   "z": 0.0,
+   "size": [
+    279.0,
+    110.0
+   ],
+   "eave": 150.0,
+   "ridge": 0.0,
+   "facade": "brick",
+   "side": "west",
+   "state": "ruin",
+   "front": 3,
+   "solids": 5,
+   "shell": 497,
+   "trim": [
+    430,
+    60,
+    24
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 4,
+   "hulls": [],
+   "bounds": [
+    [
+     -130.4,
+     -58.8,
+     -5.1
+    ],
+    [
+     132.0,
+     49.3,
+     100.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  },
+  {
+   "id": "sh_l_w3r_3_77",
+   "file": "models/coldfront/houses/cf_house_sh_l_w3r_3_77.json",
+   "hero": false,
+   "at": [
+    -114,
+    -2661
+   ],
+   "yaw": 4.9,
+   "z": 0.0,
+   "size": [
+    412.0,
+    130.0
+   ],
+   "eave": 190.0,
+   "ridge": 72,
+   "facade": "brick",
+   "side": "west",
+   "state": "whole",
+   "front": 2,
+   "solids": 1,
+   "shell": 398,
+   "trim": [
+    2204,
+    474,
+    182
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 5,
+   "hulls": [
+    "steps_ramp"
+   ],
+   "bounds": [
+    [
+     -217.2,
+     -85.4,
+     -2.0
+    ],
+    [
+     217.7,
+     91.0,
+     320.8
+    ]
+   ],
+   "rendercolor": [
+    61,
+    76,
+    97
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": [
+    {
+     "kind": "door",
+     "wall": 2,
+     "s": [
+      86.4,
+      132.4
+     ],
+     "z": [
+      16.0,
+      116.0
+     ],
+     "steps": 2,
+     "open": false
+    }
+   ]
+  },
+  {
+   "id": "sh_l_s_1_78",
+   "file": "models/coldfront/houses/cf_house_sh_l_s_1_78.json",
+   "hero": false,
+   "at": [
+    -400,
+    -2018
+   ],
+   "yaw": -96.3,
+   "z": 0.0,
+   "size": [
+    218.0,
+    100.0
+   ],
+   "eave": 170.0,
+   "ridge": 0.0,
+   "facade": "render",
+   "side": "west",
+   "state": "ruin",
+   "front": 0,
+   "solids": 5,
+   "shell": 394,
+   "trim": [
+    232,
+    8,
+    0
+   ],
+   "glass": 0,
+   "inside": 0,
+   "shell_materials": 4,
+   "hulls": [],
+   "bounds": [
+    [
+     -113.1,
+     -39.6,
+     -4.7
+    ],
+    [
+     78.4,
+     46.1,
+     11.5
+    ]
+   ],
+   "rendercolor": [
+    255,
+    255,
+    255
+   ],
+   "detail_step": 0,
+   "points": [],
+   "doors": []
+  }
+ ],
+ "river": [
+  {
+   "id": "salt_bridge",
+   "kind": "road",
+   "file": "models/coldfront/houses/river/salt_bridge.json",
+   "at": [
+    -1400.0,
+    1285.0
+   ],
+   "yaw": 128.97731310209855,
+   "z": 0.0,
+   "shell": 2078,
+   "trim": [
+    412,
+    280,
+    108
+   ]
+  },
+  {
+   "id": "farm_bridge",
+   "kind": "road",
+   "file": "models/coldfront/houses/river/farm_bridge.json",
+   "at": [
+    -3092.5,
+    533.5
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 644,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "weir",
+   "kind": "foot",
+   "file": "models/coldfront/houses/river/weir.json",
+   "at": [
+    -1850.0,
+    922.0
+   ],
+   "yaw": 128.94976417710123,
+   "z": 0.0,
+   "shell": 180,
+   "trim": [
+    526,
+    430,
+    216
+   ]
+  },
+  {
+   "id": "tanner_bridge",
+   "kind": "foot",
+   "file": "models/coldfront/houses/river/tanner_bridge.json",
+   "at": [
+    -902.5,
+    1687.5
+   ],
+   "yaw": 128.8298249049704,
+   "z": 0.0,
+   "shell": 144,
+   "trim": [
+    498,
+    426,
+    216
+   ]
+  },
+  {
+   "id": "ferry_bridge",
+   "kind": "foot",
+   "file": "models/coldfront/houses/river/ferry_bridge.json",
+   "at": [
+    -2250.0,
+    680.0
+   ],
+   "yaw": 104.92023751398419,
+   "z": 0.0,
+   "shell": 208,
+   "trim": [
+    608,
+    512,
+    256
+   ]
+  },
+  {
+   "id": "blown_w",
+   "kind": "blown",
+   "file": "models/coldfront/houses/river/blown_w.json",
+   "at": [
+    -665.5,
+    2670.5
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 140,
+   "trim": [
+    600,
+    150,
+    0
+   ]
+  },
+  {
+   "id": "blown_e",
+   "kind": "blown",
+   "file": "models/coldfront/houses/river/blown_e.json",
+   "at": [
+    -182.5,
+    2709.5
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 176,
+   "trim": [
+    552,
+    138,
+    0
+   ]
+  },
+  {
+   "id": "blown_way",
+   "kind": "blown",
+   "file": "models/coldfront/houses/river/blown_way.json",
+   "at": [
+    -424.0,
+    2690.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 180,
+   "trim": [
+    576,
+    138,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_0a",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_0a.json",
+   "at": [
+    -1410.3706682484235,
+    1058.3209942796052
+   ],
+   "yaw": -141.10803831818262,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_0b",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_0b.json",
+   "at": [
+    -1661.8339304430497,
+    855.47396277594
+   ],
+   "yaw": -141.10803831818262,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_1a",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_1a.json",
+   "at": [
+    -702.7322094024042,
+    1629.1493510820605
+   ],
+   "yaw": -141.10803831818262,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_1b",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_1b.json",
+   "at": [
+    -885.5856869766566,
+    1481.6475458388304
+   ],
+   "yaw": -141.10803831818262,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_1c",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_1c.json",
+   "at": [
+    -1175.8534775742523,
+    1247.4981947567699
+   ],
+   "yaw": -141.10803831818262,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_town_post1",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_town_post1.json",
+   "at": [
+    -1293.0,
+    1153.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 76,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "quay_mill_0a",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_mill_0a.json",
+   "at": [
+    -1732.0,
+    1235.5
+   ],
+   "yaw": 38.89196168181738,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_mill_1a",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_mill_1a.json",
+   "at": [
+    -1305.3760498692282,
+    1579.9793596890406
+   ],
+   "yaw": 38.949764177101216,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_mill_1b",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_mill_1b.json",
+   "at": [
+    -978.9343369592822,
+    1843.8530776245802
+   ],
+   "yaw": 38.949764177101216,
+   "z": 0.0,
+   "shell": 62,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "quay_mill_post1",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/quay_mill_post1.json",
+   "at": [
+    -1507.0,
+    1417.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 76,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "culvert_0a",
+   "kind": "quay",
+   "file": "models/coldfront/houses/river/culvert_0a.json",
+   "at": [
+    -915.5,
+    1456.5
+   ],
+   "yaw": -141.7889745744388,
+   "z": 0.0,
+   "shell": 54,
+   "trim": [
+    10,
+    10,
+    0
+   ]
+  },
+  {
+   "id": "steps_salt",
+   "kind": "steps",
+   "file": "models/coldfront/houses/river/steps_salt.json",
+   "at": [
+    -1558.0,
+    947.0
+   ],
+   "yaw": -51.137255949261984,
+   "z": 0.0,
+   "shell": 458,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "steps_ring",
+   "kind": "steps",
+   "file": "models/coldfront/houses/river/steps_ring.json",
+   "at": [
+    -1036.0,
+    1368.0
+   ],
+   "yaw": -51.137255949261984,
+   "z": 0.0,
+   "shell": 458,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "steps_tannery",
+   "kind": "steps",
+   "file": "models/coldfront/houses/river/steps_tannery.json",
+   "at": [
+    -1073.0,
+    1759.0
+   ],
+   "yaw": 128.86274405073803,
+   "z": 0.0,
+   "shell": 458,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "steps_bend",
+   "kind": "steps",
+   "file": "models/coldfront/houses/river/steps_bend.json",
+   "at": [
+    -743.0,
+    1605.0
+   ],
+   "yaw": -51.137255949261984,
+   "z": 0.0,
+   "shell": 458,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "weir_crest",
+   "kind": "weir",
+   "file": "models/coldfront/houses/river/weir_crest.json",
+   "at": [
+    -1715.0,
+    809.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 256,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "landing",
+   "kind": "pier",
+   "file": "models/coldfront/houses/river/landing.json",
+   "at": [
+    -2545.0,
+    446.0
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "shell": 40,
+   "trim": [
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}
