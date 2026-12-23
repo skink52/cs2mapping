@@ -11,7 +11,7 @@ function P(slot) {
           pref: "", carrying: false, inSight: false, u: 0.5, v: 0.3, prevKeys: 0, lives: 0, merit: 0, flown: 0, toastUntil: 0, bannerUntil: 0, infoUntil: 0,
           healing: false, mortarKills: 0, hud: new Map(), uniformAt: now() + SPAWN_WAIT, uniformDone: false, lookRole: "", lookTeam: 0, lookKeep: false, lookFresh: false,   // 50_roles uniform()
           bot: false, sane: false, lastActive: 0, inputAt: now(), lastEye: undefined, sortie: false, firedAt: -99,
-          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
+          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
           hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
@@ -32,7 +32,7 @@ resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, gunRefused: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },

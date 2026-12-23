@@ -118,31 +118,35 @@ function farOutside(pos) {
   const A = CONFIG.AIR, F = A.BOUNDS.FAR;
   return Math.abs(pos.x) > A.BOX_X + F || Math.abs(pos.y) > A.BOX_Y + F || pos.z > A.ALT_MAX + F;
 }
+// one round: from the muzzle whose turn it is (CONFIG.AIR.MUZZLES, by the belt's count) to the point the guns converge on. That point is found from
+// the middle of the muzzles, within GUN_GIMBAL of the nose, so two guns share it and the pip does not jump between them. No pt: straight ahead
+function gunLine(a, pt) {
+  const A = CONFIG.AIR, M = A.MUZZLES[a.ac.team], B = planeBasis(a), g = A.GUN_GIMBAL * D2R;
+  const at = (m) => vadd(vadd(vadd(a.pos, B.f, m[0]), B.r, -m[1]), B.u, m[2]);
+  const mid = at([0, 1, 2].map((k) => M.reduce((n, m) => n + m[k], 0) / M.length));
+  const want = pt ? vnorm(vadd(pt, mid, -1)) : a.f, dir = angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g);
+  const q = vadd(mid, dir, pt ? clampN(dist3(pt, mid), 200, A.SIGHT_DIST * 3) : A.SIGHT_DIST), s = at(M[Math.max(0, a.ammo) % M.length]);
+  return { s, dir: vnorm(vadd(q, s, -1)), dist: dist3(q, s) };
+}
 // the chase camera's position and view (the crosshair), rebuilt the way FOLLOW_POSITION places it: followed point + offset turned
 // by the eye angles; guns converge on what the crosshair covers, within GUN_GIMBAL of the nose. A script pilot (85_ai) has no
 // crosshair: steer.gunAt is the point it aims at (with its error already in it), held to the same gimbal
 function gunAim(a, pawn, steer) {
   const A = CONFIG.AIR, F = A.CAM_FOLLOW;
-  if (steer) {
-    const s = v3(a.pos.x + a.f.x * A.GUN_FROM, a.pos.y + a.f.y * A.GUN_FROM, a.pos.z + 40 + a.f.z * A.GUN_FROM);
-    const pt = steer.gunAt || vadd(s, a.f, A.SIGHT_DIST), want = vnorm(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z)), g = A.GUN_GIMBAL * D2R;
-    return { s, dir: angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g), dist: Math.max(200, Math.min(A.SIGHT_DIST * 3, dist3(pt, s))) };
-  }
+  if (steer) return gunLine(a, steer.gunAt);
   let e; try { e = pawn.GetEyeAngles(); } catch (err) {}
   const B = angleBasis({ pitch: e ? e.pitch : 0, yaw: e ? e.yaw : 0, roll: 0 });
   const back = a.camBack || -A.CAM_OFFSET.x;
   const cam = a.view === "cockpit" ? cockpitPos(a) : vadd(vadd(v3(a.pos.x + F.x, a.pos.y + F.y, a.pos.z + F.z), B.f, -back), B.u, A.CAM_OFFSET.z);
   a.camPos = cam; a.camB = B;                                            // drawSights projects the HUD sights from this camera
   const L = A.GUN_RANGE + back;
-  const tr = Instance.TraceLine({ start: cam, end: vadd(cam, B.f, L), ignoreEntity: [a.ac.ent, pawn], traceHitboxes: true });
+  const tr = Instance.TraceLine({ start: cam, end: vadd(cam, B.f, L), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
   const hitD = tr && tr.didHit ? Math.max(back + 150, tr.fraction * L) : L;
-  const pt = vadd(cam, B.f, hitD);
-  const s = v3(a.pos.x + a.f.x * A.GUN_FROM, a.pos.y + a.f.y * A.GUN_FROM, a.pos.z + 40 + a.f.z * A.GUN_FROM);
-  const want = vnorm(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z));
-  const g = A.GUN_GIMBAL * D2R;
-  const dir = angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g);
-  return { s, dir, dist: Math.max(200, Math.min(A.SIGHT_DIST * 3, vlen(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z)))), hit: !!(tr && tr.didHit) };
+  const r = gunLine(a, vadd(cam, B.f, hitD));
+  return { s: r.s, dir: r.dir, dist: r.dist, hit: !!(tr && tr.didHit) };
 }
+// what a pilot's own sight and guns pass through: his aircraft, its airscrew (the muzzles stand behind it), himself
+function gunSkip(a, pawn) { return a.ac.prop ? [a.ac.ent, pawn, a.ac.prop] : [a.ac.ent, pawn]; }
 // the dive sound: a pool of map emitters tw_plane_dive_1..DIVE.EMITTERS lent to an aircraft for the length of the sound (SetSourceEntity
 // to it, then StartSound, as the engine's own emitter). Fewer map entities than one per aircraft; a busy emitter is never taken over
 const diveBusy = [];                                   // emitter number -> { until, ac }
@@ -199,6 +203,7 @@ function startFlight(p, pawn, dest) {
             view: A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
   try { pawn.DestroyWeapons(); pawn.GiveNamedItem("weapon_knife", false); } catch (e) {}
   try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {}
+  propBlur(ac, true);
   hidePawn(pawn, true);                                 // the aircraft carries its own pilot figure; hits on the plane go to the pawn
   try { pawn.SetEyeAngles({ pitch: 0, yaw: team === CT ? 180 : 0, roll: 0 }); } catch (e) {}
   placePlane(p, pawn, true);
@@ -224,6 +229,7 @@ function endFlight(p, pawn, crashed) {
     fire("tw_plane_eng_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StopSound");
     fire("tw_plane_smoke_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "Stop");
     a.ac.ent.Teleport({ position: a.ac.park, angles: a.ac.parkAng, velocity: v3(0, 0, 0) });
+    propBlur(a.ac, false);
     placeProp(a.ac);
   }
   a.ac.pilot = -1;
@@ -245,7 +251,7 @@ function placePlane(p, pawn, snap) {
   else a.ac.ent.Move({ position: a.pos, angles: ang, velocity: vel });
   const ac = a.ac;
   if (ac.prop && ac.hub) {
-    ac.spin = (ac.spin + (snap ? 0 : (900 + 1500 * a.throttle) * Math.max(0.005, now() - (a.lastSpin || now())))) % 360;
+    ac.spin = (ac.spin + (snap ? 0 : (ac.blur ? A.PROP_BLUR.RATE : 900 + 1500 * a.throttle) * Math.max(0.005, now() - (a.lastSpin || now())))) % 360;
     a.lastSpin = now();
     const Bq = angleBasis(ang), h = ac.hub;
     const hp = v3(a.pos.x + Bq.f.x * h.x + Bq.l.x * h.y + Bq.u.x * h.z, a.pos.y + Bq.f.y * h.x + Bq.l.y * h.y + Bq.u.y * h.z, a.pos.z + Bq.f.z * h.x + Bq.l.z * h.y + Bq.u.z * h.z);
@@ -356,7 +362,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     }
     const s = a.aim.s, d0 = a.aim.dir;
     const dir = vnorm(v3(d0.x + gauss() * A.GUN_SPREAD, d0.y + gauss() * A.GUN_SPREAD, d0.z + gauss() * A.GUN_SPREAD));
-    const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: [a.ac.ent, pawn], traceHitboxes: true });
+    const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
     if ((a.ammo % A.TRACER_EVERY) === 0 && a.ac.tracerEnts.length) {
       const te = a.ac.tracerEnts[a.ac.ti++ % a.ac.tracerEnts.length];
       for (let i = tracers.length - 1; i >= 0; i--) if (tracers[i].ent === te) tracers.splice(i, 1);
@@ -400,7 +406,7 @@ function planeBasis(a) {
 }
 function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
-  return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up);
+  return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
 }
 function setView(p, pawn) {
   const a = p.air, A = CONFIG.AIR;

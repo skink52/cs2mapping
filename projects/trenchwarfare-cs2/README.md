@@ -5,7 +5,7 @@
 
 A Counter-Strike 2 addon set on the Western Front in WW1. Two trench lines face each other across no man's land: German infantry (T)
 on one side, British (CT) on the other. Behind each line are mortar pits, and each side has an aerodrome on its flank. The wood to the
-north and the mine galleries under the south end are blown open during the round. Up to 64 players. Script bots fill a quiet server.
+north and the mine galleries under the south end are blown open during the round. Up to 64 players. No bots by default; the server can add some.
 Everything runs in the map's own `point_script`; the server needs no plugins. If the server runs skink52's plugin WarfareMode, the map also connects to
 the server's shop and credits ([docs/SERVER_SHOP.md](docs/SERVER_SHOP.md)); without it nothing changes.
 
@@ -71,14 +71,17 @@ Server operators: rain is off by default. `ent_fire tw_rain FireUser1` starts it
 
 ## Bots
 
-**Off** since 1 Dec 2026 (`CONFIG.BOTS_ON` false: `bot_quota 0` + `bot_kick`). Set it true for `bot_quota_mode fill`, `bot_quota 16`:
-bots fill the server to 16 players and leave as people join. With bots on:
+**None by default** (skink52, 23 Dec 2026), and the map never adds or removes any. Only the server adds bots, with `bot_add` or `bot_quota`; there is no chat
+command for it. To have bots from the start, put `bot_quota_mode normal` and `bot_quota <n>` (any number but 10) in the server's config: with that mode the map
+leaves the number alone, while the bots of CS2's own game modes ("fill") are taken back. The script looks once at each round start whether bots are there.
+In a map from the Workshop the server must
+also set `bot_path_require_reachable_goal 0`, or the bots stand still: CS2 refuses that command from an uploaded map.
+With bots in the game:
 - Infantry bots are placed at fire-trench and support-trench posts, and later in the opened areas. A leash brings back bots that
   wander into no man's land, the briefing room, or far from any post.
 - A side with fewer than 4 active humans also gets 1 AI pilot and 2 AI mortar crews. A human who asks for that role takes the
   aircraft or seat at his next deploy.
 - Bots on depend on the patched map's nav. NONAV markup and the woods seed fix cut the estimate from 44,160 to about 1,470 areas.
-  On the old compile, set `BOTS_ON: false`.
 - Details: [docs/SCRIPT.md](docs/SCRIPT.md), [docs/REVIEW_SCRIPT_1.md](docs/REVIEW_SCRIPT_1.md#step-4-bots-12-nov-2026-remaster-step-4).
 
 ## Build and test

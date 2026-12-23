@@ -287,6 +287,7 @@ def capture(a):
     return 0
 
 
+PLANE_MOVES = os.path.join(STEP9, 'chain', '9v_planes.moves.json')  # chain stage 9v_planes (the last one): parked aircraft old -> new
 SIGN_MOVES = os.path.join(STEP9, 'chain', '9s_signs.moves.json')   # chain stage 9s_signs (after this one): sign old -> new
 
 
@@ -306,6 +307,12 @@ def find(m, cand, d, _moves=[]):
         if not _moves and os.path.isfile(SIGN_MOVES): _moves.extend(json.load(open(SIGN_MOVES, encoding='utf-8')).get('moves', []))
         for mv in _moves:
             if mv['model'] == d.get('model') and math.dist(mv['new'], d['at']) <= TOL:
+                i = at(mv['old'])
+                if i is not None: break
+    if i is None and ('/plane_' in d.get('model', '') or d.get('name', '').startswith('tw_plane_smoke_')) and os.path.isfile(PLANE_MOVES):
+        # 23 Dec 2026: the same for an aircraft, its propeller and its smoke, which 9v_planes (the last stage) parks on wheels and skid
+        for mv in json.load(open(PLANE_MOVES, encoding='utf-8')).get('moves', []):
+            if mv['model'] == d.get('model', '') and mv['name'] == d.get('name', '') and math.dist(mv['new'], d['at']) <= TOL:
                 i = at(mv['old'])
                 if i is not None: break
     return i

@@ -1044,7 +1044,9 @@ rng.set_state((_st[0], np.array(_st[1], np.uint32), _st[2], _st[3], _st[4]))
 # ---------------------------------------------------------------- airfields (biplanes later): hangar, signs, spawn markers
 
 # propellers are separate models (tools/split_props.py) so the script can spin them; hub offsets from out/prop_hubs.json
-PROP_HUB = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out', 'prop_hubs.json')))
+# the hubs of the aircraft before 23 Dec 2026, fixed on purpose: skink52's recorded edits of the hangar propellers (user_edits.json) are found by the places these give. The rebuilt
+# aircraft's own hubs are in out/planes.json (and prop_hubs.json); stage 9v_planes (patch_planes.py) seats every propeller on them at the end of the chain
+PROP_HUB = {'plane_dr1': [123.918, .026, 69.367], 'plane_spad7': [120.409, -.671, 57.977]}
 SK_ = np.random.RandomState(77)
 def hub_at(pl, x, y, z, yaw):
     hx, hy, hz = PROP_HUB[pl]; c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -1087,7 +1089,7 @@ for s in (-1, 1):
     # flyable aircraft (prop_dynamic, script-flown): parked on the strip, noses (model +x) toward the front
     dyn = '%s_dyn' % pl
     src = os.path.join(OUT, 'models/tw/ext/%s/%s.vmdl' % (pl, pl))
-    if os.path.exists(src):
+    if os.path.exists(src) and not os.path.exists(os.path.join(OUT, 'models/tw/ext/%s/%s.vmdl' % (pl, dyn))):      # the rebuilt aircraft bring their own (with the pilot)
         open(os.path.join(OUT, 'models/tw/ext/%s/%s.vmdl' % (pl, dyn)), 'w', newline='\n').write(
             open(src).read().replace('model_archetype = "static_prop_model"', 'model_archetype = ""'))
     for i, (px, py) in enumerate(LY.plane_spawns(s)):

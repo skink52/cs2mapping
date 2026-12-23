@@ -7,9 +7,10 @@
 //   seed=<n>         random seed (the script's Math.random too); default 7
 //   humans=<n>       how many players are human (default 2 x round(players / 3), split evenly between the sides; the rest bots)
 //   scenario=<name>  one bug class: round | churn | crew | air | reload | edge, or a bot case: bots | lopsided | full | yield |
-//                    threshold | botround | handover | nobots (BOTS_ON false), or the server plugin: shop | server | events | farm | looks
+//                    threshold | botround | handover | nobots (none added) | addbots (an admin adds and removes some), or the server plugin: shop | server | events | farm | looks,
+//                    or nades | library | rifles (both sides' streak rifles: earned, swapped, kept, side changed, not handed over)
 //                    (all = every one, each in its own process)
-//   fill=1           bots come and go through the script's bot_quota / bot_quota_mode (CS2's "fill"): only humans are created, split
+//   fill=1           bots come and go through an admin's bot_quota / bot_quota_mode (CS2's "fill"): only humans are created, split
 //                    by split=<T>,<CT> (default humans / 2 each); the bot scenarios always run this way
 //   mode=balance     one round window with the real CONFIG, a JSON result line (test/sim_balance via create/sim_balance.mjs); json=1 only that
 //   perf=<avg>,<max> fail when the script's think time (ms per tick) is over these
@@ -20,6 +21,7 @@
 //                    holds every model of CONFIG.UNIFORMS and of the plugin's list; without it nobody answers, as on a server with no plugin
 //   uniforms=<n>     what the map holds: new = those models, none = no uniform props at all; default the four of today's map (scenario looks: props that
 //                    do not say their model)
+//   planes=old       the aircraft as before 23 Dec 2026: level, no blurred airscrew in the map; default: as chain stage 9v_planes leaves them
 //   MOCK_LOG=1       print the script's console lines as they come
 // Fails (exit 1) on: a script error, a stale build, a call outside the current API, an input fired at a missing entity or one its
 // class lacks, a HUD id / class the xml / css lacks, a HUD call for a bot, SetModel on a shrunk pawn or after the kit was issued,
@@ -38,9 +40,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library'];
-// the bot scenarios: humans per side (T, CT); bots join through the script's bot_quota (fill)
-const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2] };
+const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles'];
+// the bot scenarios: humans per side (T, CT); bots join through an admin's bot_quota (fill)
+const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2], addbots: [2, 2] };
+const ADMINFILL = 16;     // the map adds no bots by itself: in the fill runs an admin sets bot_quota_mode fill, bot_quota 16 before the first round
 const FILL = opt.fill === '1' || !!FILLSCEN[SCEN];
 
 if (SCEN === 'all') {                      // every scenario in its own process (fresh module state), pass / total
@@ -66,6 +69,9 @@ const stats = { hud: 0, vars: 0, hudBots: 0, hudLost: 0, screenChecks: 0, screen
                 planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {}, echo: [] };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
 
+// CS2's own game mode file has set these before the script starts (gamemode_casual.cfg)
+let quota = 10, quotaMode = 'fill', kickAll = false, fillTie = 2;
+
 // ------------------------------------------------------------------ the shipped script must be the build of the modules
 // script=<file> runs another build instead (no stale check): how docs/REVIEW_SCRIPT_1.md proved each scenario fails without its fix
 const built = build(path.join(root, 'src/build.json'), { check: true });
@@ -73,8 +79,7 @@ if (built.stale && !opt.script) { console.log('FAIL src/mg_trenchwarfare.js is s
 const SRC = fs.readFileSync(opt.script ? path.resolve(opt.script) : path.join(root, 'src/mg_trenchwarfare.js'), 'utf8');
 const m = /^import \{([^}]*)\} from "cs_script\/point_script";$/m.exec(SRC);
 if (!m) { console.log('FAIL no import line in the shipped script'); process.exit(1); }
-// bots ship off (CONFIG.BOTS_ON false); the fill runs exercise the bot code with them on, nobots always with them off
-const RUNSRC = SRC.replace(m[0], 'const {' + m[1] + '} = globalThis.__cs;').replace(/^(\s*BOTS_ON:) (?:true|false),/m, (s, k) => (FILL ? k + ' ' + (SCEN !== 'nobots') + ',' : s));
+const RUNSRC = SRC.replace(m[0], 'const {' + m[1] + '} = globalThis.__cs;');
 
 // ------------------------------------------------------------------ enums from Valve's d.ts (the same file api.py reads)
 const dts = fs.readFileSync(path.join(root, 'test/point_script.d.ts'), 'utf8');
@@ -118,6 +123,26 @@ if (opt.guns !== '0' && fs.existsSync(GFF)) {
   const have = new Set(ENTS.map((e) => e.name));
   for (const e of JSON.parse(fs.readFileSync(GFF, 'utf8')).entities) if (!have.has(e.name)) ENTS.push({ name: e.name, cls: e.cls, origin: e.origin, angles: e.angles });
 }
+// the aircraft as tools/patch_planes.py (chain stage 9v_planes) leaves them: on wheels and tail skid, the airscrew on the nose, a hidden prop per side
+// that shows the blurred one. out/entities.json of a map from before that stage has them level: posed here with the same numbers
+const PLANES = { t: { dir: 'plane_dr1', hub: [120.6, 0, 63], pitch: -16.44, lift: -24.93, eye: [40, 0, 91.5] }, ct: { dir: 'plane_spad7', hub: [116.6, 0, 60], pitch: -16.54, lift: -23.71, eye: [40, 0, 87.5] } };
+const planeOf = (tg) => 'models/tw/ext/' + PLANES[tg].dir + '/' + PLANES[tg].dir;
+// Source's AngleVectors on its own, not the script's: a point of the aircraft's own axes [ahead, port, up] in the world
+function bodyPoint(o, ang, v) {
+  const r = Math.PI / 180, sp = Math.sin(ang[0] * r), cp = Math.cos(ang[0] * r), sy = Math.sin(ang[1] * r), cy = Math.cos(ang[1] * r), sr = Math.sin(ang[2] * r), cr = Math.cos(ang[2] * r);
+  return [o[0] + v[0] * cp * cy + v[1] * (sr * sp * cy - cr * sy) + v[2] * (cr * sp * cy + sr * sy), o[1] + v[0] * cp * sy + v[1] * (sr * sp * sy + cr * cy) + v[2] * (cr * sp * sy - sr * cy), o[2] - v[0] * sp + v[1] * sr * cp + v[2] * cr * cp];
+}
+for (const e of ENTS) {
+  const k = /^tw_plane_(t|ct)_(\d+)$/.exec(e.name || ''); if (!k) continue;
+  const P = PLANES[k[1]], q = ENTS.find((x) => x.name === 'tw_prop_' + k[1] + '_' + k[2]);
+  e.model = planeOf(k[1]) + '_dyn.vmdl'; if (q) q.model = planeOf(k[1]) + '_prop.vmdl';
+  if (opt.planes === 'old' || Math.abs(e.angles[0]) > 5) continue;
+  e.angles = [P.pitch, e.angles[1], e.angles[2]]; e.origin = [e.origin[0], e.origin[1], e.origin[2] + P.lift];
+  if (q) { q.origin = bodyPoint(e.origin, e.angles, P.hub); q.angles = [P.pitch, e.angles[1], q.angles[2]]; }
+}
+for (let i = ENTS.length - 1; i >= 0; i--) if (/^tw_prop_spin_/.test(ENTS[i].name || '')) ENTS.splice(i, 1);
+if (opt.planes !== 'old') for (const tg of ['t', 'ct']) ENTS.push({ name: 'tw_prop_spin_' + tg, cls: 'prop_dynamic', origin: [0, 0, -3600], angles: [0, 0, 0], model: planeOf(tg) + '_prop_spin.vmdl' });
+const propModels = new Set(ENTS.filter((e) => /^tw_prop_/.test(e.name || '')).map((e) => e.model));
 // what the hidden props tw_uniform_N show (tools/patch_uniforms.py): out/entities.json names each one's model (tools/restage_out.py); a file
 // from before 22 Dec 2026 does not: then the four old ones, in the order that tool numbers them. A scenario starts from those four; addUniforms (plugin=1, uniforms=new, scenarios) = a later map build, one more prop per model
 const mapModels = new Set();                // every model the map has loaded so far
@@ -151,6 +176,7 @@ class Ent {
   IsValid() { return this.valid; } GetAbsOrigin() { return { ...this.pos }; } GetAbsAngles() { return { ...this.ang }; }
   GetClassName() { return this.cls; } GetEntityName() { return this.name; } GetTeamNumber() { return 0; }
   GetModelName() { return this.model || ''; }
+  SetModel(m) { if (!/^tw_prop_(t|ct)_/.test(this.name)) fail('SetModel on ' + this.name); if (!propModels.has(m)) fail('SetModel to a model this map does not show: ' + m); this.model = m; stats.propModels = (stats.propModels || 0) + 1; }
   Remove() { this.valid = false; this.removed = true; stats.removed = (stats.removed || 0) + 1; }
   SetModelScale(v) { if (!Number.isFinite(v) || v <= 0) throw new Error('bad scale ' + v); this.scale = v; } GetModelScale() { return this.scale; }
   Teleport(o) { place(this, o); stats.teleports++; }
@@ -291,12 +317,13 @@ let hudTick = 0;
 const lobbyT = ENTS.filter((e) => e.cls === 'info_player_terrorist'), lobbyCT = ENTS.filter((e) => e.cls === 'info_player_counterterrorist');
 const STOCK = 'characters/models/stock_agent.vmdl';
 const PISTOL_CLS = new Set(['weapon_glock', 'weapon_hkp2000', 'weapon_p250', 'weapon_usp_silencer']);
+const MAGS = { weapon_awp: [5, 6], weapon_ssg08: [10, 5], weapon_glock: [8, 4], weapon_hkp2000: [7, 4], weapon_scar20: [20, 4], weapon_g3sg1: [20, 4] };   // the addon's scripts/weapons.vdata: magazine, spare ones
 class Weapon {
-  constructor(n, owner) { this.n = n; this.owner = owner; this.clip = 10; this.res = 90; this.valid = true; }
+  constructor(n, owner) { this.n = n; this.owner = owner; [this.clip, this.res] = MAGS[n] || [10, 90]; this.valid = true; }
   GetClassName() { return this.n; } GetClipAmmo() { return this.clip; } SetClipAmmo(v) { if (!Number.isInteger(v)) fail('SetClipAmmo non-integer'); this.clip = v; }
   GetReserveAmmo() { return this.res; } SetReserveAmmo(v) { this.res = v; } IsValid() { return this.valid; } GetOwner() { return this.owner; }
   GetData() { return { GetDamage: () => 88 }; }
-  get slot() { return this.n.startsWith('weapon_knife') ? GS.KNIFE : PISTOL_CLS.has(this.n) ? GS.PISTOL : GS.RIFLE; }
+  get slot() { return this.n.startsWith('weapon_knife') ? GS.KNIFE : PISTOL_CLS.has(this.n) ? GS.PISTOL : /grenade|molotov|flashbang|decoy/.test(this.n) ? GS.GRENADES : GS.RIFLE; }
 }
 class Cam extends Ent {
   constructor(p) { super('', 'camera', { x: 0, y: 0, z: 0 }); this.p = p; this.mode = CAM.DISABLED; }
@@ -306,7 +333,7 @@ class Cam extends Ent {
 class Pawn extends Ent {
   // CS2 moves a teleported player at the end of the tick: whoever asks for his place before that gets the old one (bots deployed in one tick
   // stood inside each other, seen in game 23 Dec 2026)
-  Teleport(o) { if (o && o.position && this.oldT !== tick) { this.oldT = tick; this.oldPos = { ...this.pos }; } if (o && o.position) this.landed = time; super.Teleport(o); }
+  Teleport(o) { if (o && o.position && this.oldT !== tick) { this.oldT = tick; this.oldPos = { ...this.pos }; } if (o && o.position) { this.landed = time; this.landedAt = { ...o.position }; } super.Teleport(o); }
   GetAbsOrigin() { return { ...(this.oldT === tick ? this.oldPos : this.pos) }; }
   constructor(ctl) { super('', 'player', { x: 0, y: -3000, z: -2892 }); this.ctl = ctl; this.hp = 0; this.armor = 0; this.helmet = false; this.weapons = []; this.keys = 0; this.prev = 0; this.mt = MT.WALK; this.model = STOCK; this.eye = { pitch: 0, yaw: 0, roll: 0 }; }
   IsValid() { return this.valid && this.ctl.connected; }
@@ -475,6 +502,10 @@ function traceLine(o) {
   for (const v of [o.start, o.end]) if (!fin(v)) throw new Error('bad trace ' + JSON.stringify(o));
   const d = { x: o.end.x - o.start.x, y: o.end.y - o.start.y, z: o.end.z - o.start.z }, L = Math.hypot(d.x, d.y, d.z) || 1e-6;
   const ign = Array.isArray(o.ignoreEntity) ? o.ignoreEntity : o.ignoreEntity ? [o.ignoreEntity] : [];
+  if (o.traceHitboxes) for (const e of ign) {          // a pilot's sight and guns: past his aircraft means past its airscrew too, the muzzles stand behind it (23 Dec 2026)
+    const k = /^tw_plane_((?:t|ct)_\d+)$/.exec((e && e.name) || ''), q = k && one('tw_prop_' + k[1]);
+    if (q && !ign.includes(q)) fail('the guns of ' + e.name + ' can hit its own airscrew'); else if (q) piece('gun or sight trace past the own airscrew');
+  }
   let f = 1, hitEntity;
   if (o.start.z > groundAt(o.start.x, o.start.y) - 40) {          // underground rooms (the lobby) see no ground
     if (Math.abs(d.x) + Math.abs(d.y) < 1e-3) { const gz = groundAt(o.start.x, o.start.y); if (d.z < 0 && o.end.z < gz && o.start.z >= gz) f = (o.start.z - gz) / (o.start.z - o.end.z); }
@@ -522,9 +553,12 @@ const Entities = strict('Entities', {
 });
 const Console = strict('Console', {
   Log: (msg) => { const s = String(msg); stats.msgs.push(s); if (stats.msgs.length > 4000) stats.msgs.splice(0, 1000); if (process.env.MOCK_LOG) console.log(time.toFixed(2), s); },
+  GetConvarString: (n) => (n === 'bot_quota_mode' ? quotaMode : n === 'bot_quota' ? (quota === undefined ? undefined : String(quota)) : fail('GetConvarString ' + n)),
+  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : fail('GetConvarNumber ' + n)),
   ServerCommand: (c) => {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
     if (w === 'echo') { echoLine(String(c)); return; }
+    if (w === 'bot_path_require_reachable_goal' && c !== 'bot_path_require_reachable_goal 0') fail('the wrong value makes bots stand still: ' + c);
     if (w === 'bot_quota') quota = +String(c).split(' ')[1]; if (w === 'bot_quota_mode') quotaMode = String(c).split(' ')[1];
     if (w === 'bot_kick') kickAll = true;
     if (w === 'mp_roundtime') ROUNDTIME = 60 * +String(c).split(' ')[1];
@@ -552,7 +586,6 @@ const GameRules = strict('GameRules', {
 globalThis.__cs = { Instance, Entities, Console, GameRules, ...ENUMS };
 // CS2's bot quota as the mock plays it (fill=1 / the bot scenarios): bots = quota - humans in "fill" mode, quota in "normal"; a new bot
 // joins the smaller side, a kicked one leaves the larger side; bot_kick removes them all
-let quota = 0, quotaMode = 'normal', kickAll = false, fillTie = 2;
 function fillBots() {
   if (!FILL) return;
   const size = (t) => everyone().filter((c) => c.team === t).length;
@@ -600,6 +633,9 @@ else {
 // the plugin is there before the map starts (scenario server brings its own kinds later)
 if (opt.plugin === '1' || ['shop', 'events', 'farm', 'looks', 'library'].includes(SCEN)) plugin = new MockPlugin(pluginEnv(), { ownAll: opt.plugin === '1' });
 hooks.activate();
+if (quota !== 0 || quotaMode !== 'normal') fail('the map did not take back CS2\'s own bots: ' + quotaMode + ' ' + quota);
+if (stats.cmds.bot_kick) fail('the map kicked bots');
+if (FILL && SCEN !== 'nobots' && SCEN !== 'addbots') { quota = ADMINFILL; quotaMode = 'fill'; fillBots(); }     // the admin's bots are there before the first round
 hooks.round && hooks.round(); stats.rounds++;
 fillBots();
 const CFG = dbg().CONFIG;
@@ -724,8 +760,15 @@ function fightModel() {
 }
 
 // ------------------------------------------------------------------ invariants
+const longGuns = (c) => c.pawn.weapons.filter((w) => w.slot === GS.RIFLE);
 function invariants() {
   const D = dbg(), pts = D.points;
+  // a rifleman in the field has one long gun, of his own side, and the streak rifle only if he earned it (oddGun: a test changed his kit by hand)
+  for (const c of everyone()) {
+    const pr = D.players.get(c.slot); if (!pr || c.oddGun || !alive(c) || !pr.deployed || pr.air || pr.role !== 'infantry' || pr.team !== c.team) continue;
+    const g = longGuns(c).map((w) => w.n), up = CFG.UPGRADE[c.team];
+    if (g.length !== 1 || (g[0] !== CFG.INF_RIFLE[c.team] && !(g[0] === up && pr.upgraded))) fail('a ' + tagOf(c.team) + ' rifleman (slot ' + c.slot + ', upgraded ' + pr.upgraded + ') holds ' + (g.join(' + ') || 'no rifle'));
+  }
   for (const team of [2, 3]) D.crews[team].forEach((cr, k) => {
     for (const seat of ['a', 'b']) {
       const s = cr[seat]; if (s < 0) continue;
@@ -737,6 +780,7 @@ function invariants() {
   });
   if (pts) for (const team of [2, 3]) for (const ac of pts.aircraft[team] || []) {
     if (!fin(ac.ent.pos)) fail('aircraft at a non-finite position');
+    planeCheck(ac, team, D);
     if (ac.pilot < 0) continue;
     const pr = D.players.get(ac.pilot), c = ctls[ac.pilot];
     if (!c || !c.connected) fail('aircraft ' + ac.ent.name + ' held by a slot with nobody connected');
@@ -768,6 +812,32 @@ function invariants() {
     let n = 0; for (const pr of D.players.values()) if (pr.air && pr.air.ac === ac) n++;
     if (n > 1) fail('two players fly aircraft ' + ac.ent.name);
   }
+}
+
+// the airscrew sits on the nose, parked or flying, and is the blurred one exactly while somebody flies; the rounds start at a muzzle
+function planeCheck(ac, team, D) {
+  const tg = team === 2 ? 't' : 'ct', P = PLANES[tg], A = (o) => [o.ang.pitch, o.ang.yaw, o.ang.roll], X = (o) => [o.pos.x, o.pos.y, o.pos.z], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  if (ac.prop && ac.hub && opt.planes !== 'old') {
+    const h = [ac.hub.x, ac.hub.y, ac.hub.z];
+    if (far(h, P.hub) > 0.1) fail('hub of ' + ac.ent.name + ' read as ' + h.map((v) => v.toFixed(2)) + ', want ' + P.hub);
+    if (far(X(ac.prop), bodyPoint(X(ac.ent), A(ac.ent), P.hub)) > 0.15) fail('the airscrew of ' + ac.ent.name + ' is off its nose' + (ac.pilot < 0 ? ' (parked)' : ' (flying)'));
+    const want = planeOf(tg) + (ac.pilot >= 0 ? '_prop_spin.vmdl' : '_prop.vmdl');
+    if (ac.prop.model !== want) fail('airscrew of ' + ac.ent.name + (ac.pilot >= 0 ? ' (flying)' : ' (parked)') + ' shows ' + path.basename(ac.prop.model)); else if (ac.pilot >= 0) piece('blurred airscrew in flight');
+  }
+  if (ac.pilot < 0 && far(X(ac.ent), [ac.park.x, ac.park.y, ac.park.z]) < 1 && Math.abs(ac.ent.ang.pitch - ac.parkAng.pitch) > 0.01) fail(ac.ent.name + ' parks at pitch ' + ac.ent.ang.pitch.toFixed(2) + ', the map has ' + ac.parkAng.pitch.toFixed(2));
+  const a = ac.pilot >= 0 && D.players.get(ac.pilot) && D.players.get(ac.pilot).air; if (!a) { ac.mockSpin = undefined; return; }
+  if (ac.blur && ac.prop) {                              // the blurred airscrew's turn since the last look (16 ticks: 50 degrees at 200 a second)
+    const q = ac.mockSpin, dt = q ? time - q.t : 0; ac.mockSpin = { a, t: time, spin: ac.spin };
+    if (q && q.a === a && dt > 0.05 && dt < 1) {
+      const n = (((ac.spin - q.spin) % 360) + 360) % 360, off = Math.abs(((n - CFG.AIR.PROP_BLUR.RATE * dt) % 360 + 540) % 360 - 180);
+      if (off > 8) fail('the blurred airscrew of ' + ac.ent.name + ' turned ' + n.toFixed(0) + ' degrees in ' + dt.toFixed(2) + ' s, want ' + (CFG.AIR.PROP_BLUR.RATE * dt).toFixed(0)); else piece('blurred airscrew at its own rate');
+    }
+  }
+  if (!a.aim) return;
+  const M = (CFG.AIR.MUZZLES || {})[team] || [], i = M.findIndex((m) => far([a.aim.s.x, a.aim.s.y, a.aim.s.z], bodyPoint(X(ac.ent), A(ac.ent), m)) < 0.05);
+  if (i < 0) fail('the rounds of ' + ac.ent.name + ' do not start at a muzzle'); else piece('rounds from gun ' + (i + 1) + ' of ' + (team === 2 ? 'the Dr.I' : 'the SPAD'));
+  const d = a.aim.dir, off = Math.acos(Math.min(1, d.x * a.f.x + d.y * a.f.y + d.z * a.f.z)) * 180 / Math.PI;
+  if (off > CFG.AIR.GUN_GIMBAL + 2.2) fail('guns ' + off.toFixed(1) + ' degrees off the nose');      // the gimbal is held from the middle of the muzzles: at 200 u one of two 6 u aside is 1.8 more
 }
 
 // ------------------------------------------------------------------ scenario set pieces (time -> function); checks fail() themselves
@@ -1173,6 +1243,20 @@ if (SCEN === 'crew') {
 }
 if (SCEN === 'air') {
   when(1, () => forceAir(10));
+  when(0.5, () => {                       // every aircraft's hub, read from the pitched pose (planeCheck holds them to 0.1 u all along)
+    const l = [2, 3].flatMap((t) => dbg().points.aircraft[t]); if (l.length !== 10 || l.some((a) => !a.hub)) fail('air: an aircraft without an airscrew');
+    if (opt.planes !== 'old' && l.some((a) => Math.abs(a.parkAng.pitch + 16.5) > 4)) fail('air: an aircraft parked level');
+  });
+  when(20, () => {                        // the first-person view stands at the pilot's eye of each side (planes.json "eye"); nobody gets this view today, so one pilot of each side is put into it for a tick
+    for (const team of [2, 3]) {
+      const c = flying().find((q) => !q.bot && q.team === team), a = c && PR(c.slot).air; if (!a) { fail('air: nobody of side ' + team + ' flies for the first-person view'); continue; }
+      const was = a.view; a.view = 'cockpit'; tickOnce(); const b = PR(c.slot) && PR(c.slot).air; if (b !== a) { fail('air: the pilot of the first-person check came down'); continue; }
+      const P = PLANES[team === 2 ? 't' : 'ct'], e = a.ac.ent, w = bodyPoint([e.pos.x, e.pos.y, e.pos.z], [e.ang.pitch, e.ang.yaw, e.ang.roll], P.eye), d = Math.hypot(a.camPos.x - w[0], a.camPos.y - w[1], a.camPos.z - w[2]); a.view = was;
+      if (d > 0.1) fail('the first-person eye of side ' + team + ' is ' + d.toFixed(1) + ' u from the pilot\'s'); else piece('first-person eye of ' + (team === 2 ? 'the Dr.I' : 'the SPAD'));
+    }
+  });
+  when(SECONDS - 2, () => { if (opt.planes === 'old') { if (stats.propModels) fail('an airscrew changed its model in a map without the blurred one'); return; }
+    for (const k of ['blurred airscrew in flight', 'rounds from gun 1 of the Dr.I', 'rounds from gun 2 of the Dr.I', 'rounds from gun 1 of the SPAD', 'blurred airscrew at its own rate', 'gun or sight trace past the own airscrew', 'first-person eye of the Dr.I', 'first-person eye of the SPAD']) if (!stats.pieces[k]) fail('air: never seen: ' + k); });
   when(25, () => {
     const pl = flying(); if (pl.length < 3) { fail('air scenario: fewer than 3 flying'); return; }
     // (a) AFK pilot: no keys, no look for AFK.PILOT seconds: home, infantry, in the trench
@@ -1412,17 +1496,53 @@ function aiAtSeats(team) {
   for (const q of aiSeated(team)) { const c = ctls[q.slot], sa = one('mortarcrew_' + tagOf(team) + '_' + (q.crew + 1) + '_a'); if (!sa || Math.hypot(c.pawn.pos.x - sa.pos.x, c.pawn.pos.y - sa.pos.y) > 40 || c.pawn.mt !== MT.NONE) return false; }
   return true;
 }
-if (SCEN === 'nobots') {                  // BOTS_ON false: bots already on the server are kicked, none join, no script roles
-  if (quota !== 0 || !stats.cmds.bot_kick) fail('bots off: the script did not set bot_quota 0 and bot_kick');
+const PATHCMD = 'bot_path_require_reachable_goal';
+if (SCEN === 'nobots') {                  // the shipped default: nobody adds bots, so none are there, no script roles, no path setting
   for (const t of [5, 60, 140]) when(t, () => {
-    if (botsOf().length) fail('bots off: ' + botsOf().length + ' bots on the server');
-    if ([...dbg().players.values()].some((q) => q.aiRole)) fail('bots off: a script role was handed out');
-    piece('no bots, no script roles');
+    if (botsOf().length || quota) fail('no bots wanted: ' + botsOf().length + ' on the server, quota ' + quota);
+    if ([...dbg().players.values()].some((q) => q.aiRole)) fail('no bots: a script role was handed out');
+    if (stats.cmds[PATHCMD]) fail('no bots: the path setting was sent');
+    piece('no bots, no script roles, no path setting');
+  });
+}
+if (SCEN === 'addbots') {                 // only the server adds bots; the script looks at each round start whether some are there
+  const roles = () => [...dbg().players.values()].filter((q) => q.aiRole).length, up = () => aiUp(2) && aiUp(3) && aiAtSeats(2) && aiAtSeats(3), there = (n, why) => { if (botsOf().length !== n) fail('addbots, ' + why + ': ' + botsOf().length + ' bots (want ' + n + ')'); };
+  const botCmds = () => Object.entries(stats.cmds).filter(([w]) => w.startsWith('bot_')).map(([w, n]) => w + n).join();
+  when(3, () => { const b0 = botCmds(); for (const c of everyone()) for (const l of ['!bots 0', '!bots 5', '!bots', '!bot 5', '!addbots 5', '!bot_add', '!bots on', '/bots 5']) say(c, l); if (botCmds() !== b0) fail('a chat line sent a bot command: ' + b0 + ' -> ' + botCmds()); });
+  when(4, () => { if (CFG.AI.MIN_HUMANS !== 4 || CFG.AI.PILOTS !== 1 || CFG.AI.CREWS !== 2) fail('who gets script roles changed: MIN_HUMANS ' + CFG.AI.MIN_HUMANS + ', PILOTS ' + CFG.AI.PILOTS + ', CREWS ' + CFG.AI.CREWS + ' (4, 1, 2: skink52 wants it unchanged)'); });
+  let reloads = 0;
+  const reload = async (order) => {      // CS2's order of OnActivate and after() on a reload is unknown: both, and none
+    const mem = hooks.reloadCfg.before(); hooks.reloadCfg = null; Instance._next = undefined; await loadScript(); reloads++;
+    if (order === 1) hooks.activate(); hooks.reloadCfg.after(mem); if (order === 2) hooks.activate();
+    tickOnce(); if (quota !== 10 || quotaMode !== 'normal') fail('a script reload (order ' + order + ') took the bots away: ' + quotaMode + ' ' + quota);
+  };
+  when(5, () => { if (quota !== 0) fail('a chat line changed the bots: ' + quota); if (stats.cmds[PATHCMD]) fail('the path setting was sent before a bot was there'); quota = 12; });      // bot_add x 12: CS2 raises bot_quota
+  when(20, () => { there(12, 'added in the round'); if (roles()) fail('roles were handed out before a round start with bots'); if (stats.cmds[PATHCMD] !== 1) fail('the path setting did not go out with the first bot'); else piece('bots added in the round walk, no roles yet'); roundRestart(0); });
+  poll(() => time > 21 && up(), 40, () => {
+    piece('from the next round start they fly and run the tubes, both sides'); there(12, 'with roles'); quota = 0;
+    when(time + 2, () => { there(0, 'removed by the admin'); roundRestart(1); });
+    when(time + 6, () => { quota = 12; });
+    when(time + 25, () => { there(12, 'added again'); if (roles()) fail('roles in a round that began without bots'); else piece('a round that began without bots hands out no roles'); roundRestart(0); });
+    when(time + 27, () => poll(up, 40, () => {
+      piece('roles again in the next round'); there(12, 'kept');
+      const again = (o) => when(time + 0.1, async () => { await reload(o); when(time + 1, () => poll(() => roles() > 0, 15, () => { there(10, 'after a reload'); piece('a script reload keeps bots and roles'); if (o < 2) again(o + 1); else join(); }, 'addbots: roles gone after a script reload (order ' + o + ')')); });
+      const join = () => { connect(ctls.findIndex((c) => !c), 2, false); connect(ctls.findIndex((c) => !c), 3, false); when(time + 6, () => { there(10, 'two people joined'); if (quota !== 10) fail('people joined and the bot number changed: ' + quota); piece('people join, the bots stay'); done = true; }); };
+      quota = 10;       // the number a map start would take back: a reload must not
+      when(time + 1, () => again(0));
+    }, 'addbots: no roles after the second look'));
+  }, 'addbots: the added bots got no aircraft and tubes after the round start');
+  let done = false; when(138, () => { if (!done) fail('addbots: the last step was never reached'); quota = 0; });
+  when(142, () => {
+    if (stats.cmds[PATHCMD] !== 1 + reloads) fail('the path setting was sent ' + stats.cmds[PATHCMD] + ' times (want once per map start or script reload, ' + (1 + reloads) + ')'); if (stats.cmds.bot_kick) fail('the map kicked bots');
+    for (const [md, n, want] of [['normal', 14, 14], ['normal', 1, 1], ['normal', 10, 0], ['fill', 10, 0], ['competitive', 1, 0], ['fill_with_minimum', 10, 0], ['normal', 0, 0], [undefined, undefined, 0]]) {
+      quotaMode = md; quota = n; hooks.activate(); if (quota !== want || quotaMode !== 'normal') fail('map start with bot_quota_mode ' + md + ', bot_quota ' + n + ': ' + quotaMode + ' ' + quota + ' (want ' + want + ')');
+    }
+    piece('map start: the server\'s own number stays, CS2\'s game mode numbers go');
   });
 }
 if (SCEN === 'bots') {
   when(2, () => {
-    const b = botsOf(), want = Math.max(0, 2 * CFG.BOTS.FILL_PER_SIDE - HUMANS);
+    const b = botsOf(), want = Math.max(0, ADMINFILL - HUMANS);
     if (b.length !== want) fail('quota fill: ' + b.length + ' bots for ' + HUMANS + ' humans (want ' + want + ')');
     else if (botsOf(2).length !== botsOf(3).length) fail('quota fill: uneven bots ' + botsOf(2).length + ' / ' + botsOf(3).length);
     else piece('quota fill: ' + b.length + ' bots for ' + HUMANS + ' humans');
@@ -1483,7 +1603,6 @@ if (SCEN === 'full') {
     if (D.stats.aiPilots || D.stats.aiCrews) fail('full server: AI roles counted');
     piece('32v32 humans: no bots, no script roles');
   });
-  when(1, () => { if (!(stats.cmds.bot_quota > 0) || quotaMode !== 'fill') fail('the script set no bot_quota / fill'); else piece('bot_quota ' + quota + ' (' + quotaMode + ')'); });
 }
 if (SCEN === 'yield') {
   const T_ = 2;
@@ -1698,8 +1817,8 @@ const stayPut = (c) => { c.used = true; c.god = true; };
 const letGo = (c) => { c.used = false; c.god = false; };           // the next pieces may use him again
 
 if (SCEN === 'nades') {
-  // grenades a server plugin gives (50_roles heldGrenades): the kit of a deploy and of a swap in the same life keeps them, a flight and a
-  // new life do not, and a man who has none gets none
+  // grenades a server plugin gives (50_roles heldGrenades): the kit of a deploy and of a swap in the same life keeps them, a pilot gets his
+  // back when he is on foot again in the same life (here: recalled for doing nothing), a new life has none, and a man who has none gets none
   const G = ['weapon_hegrenade', 'weapon_smokegrenade', 'weapon_incgrenade'], has = (c) => G.filter((n) => c.pawn.FindWeapon(n)).length;
   const want = (c, n, what) => { if (has(c) !== n) fail('nades: ' + what + ': slot ' + c.slot + ' has ' + has(c) + ' grenades, want ' + n); else piece(what); };
   poll(() => rifleman(2) && rifleman(3), 30, () => {
@@ -1719,13 +1838,94 @@ if (SCEN === 'nades') {
             when(time + 2, () => (PR(c.slot).lastFight = PR(c.slot).roleSwapAt = -99, nextLife)(c, () => {   // (back to the rifle first: in his pit nothing but an enemy hurts him)
               for (const n of G) c.pawn.GiveNamedItem(n, false);
               say(c, '!air');
-              poll(() => PR(c.slot).air, 25, () => want(c, 0, 'a pilot has none'), 'nades: slot ' + c.slot + ' never flew');
+              poll(() => PR(c.slot).air, 25, () => { want(c, 0, 'a pilot has none'); c.god = true;
+                poll(() => { const r = PR(c.slot); if (r.air) { r.lastActive = -999; const e = c.pawn.GetEyeAngles(); if (r.lastEye) r.lastEye = { ...r.lastEye, yaw: e.yaw, pitch: e.pitch }; } return !r.air && r.role === 'infantry'; }, 20,
+                  () => { c.god = false; want(c, 3, 'back on foot in the same life: a pilot has his again'); }, 'nades: slot ' + c.slot + ' was never recalled');
+              }, 'nades: slot ' + c.slot + ' never flew');
             }));
           }, 'nades: slot ' + c.slot + ' never got to a mortar');
         }, 'nades: never deployed');
       });
     }
   }, 'nades: no rifleman on each side');
+}
+if (SCEN === 'rifles') {
+  // the streak rifle of each side (T Mondragon = weapon_scar20, CT Winchester = weapon_g3sg1; until 23 Dec 2026 T had the g3sg1, CT a Lewis gun on the scar20):
+  // earned with the third kill, SHIFT+E and !swap, rounds kept per class, kept through a mortar crew and back, the other side's rifle in his
+  // hands, a change of side alive, a give that CS2 refuses or throws, and a rifle that a server plugin takes away a tick after the give
+  const WANT = { 2: ['weapon_awp', 'weapon_scar20', 'Mondragon self-loader'], 3: ['weapon_ssg08', 'weapon_g3sg1', 'Winchester 1907'] };
+  for (const t of [2, 3]) if (CFG.INF_RIFLE[t] !== WANT[t][0] || CFG.UPGRADE[t] !== WANT[t][1] || CFG.UPGRADE_NAME[t] !== WANT[t][2]) fail('rifles: CONFIG names other guns for team ' + t);
+  const base = (c) => CFG.INF_RIFLE[c.team], up = (c) => CFG.UPGRADE[c.team], done = new Set();
+  const holds = (c, n, clip, res, what) => {
+    const g = longGuns(c), w = g[0], ok = g.length === 1 && w.n === n && c.pawn.active === w && (clip === undefined || (w.clip === clip && w.res === res));
+    if (!ok) fail('rifles: ' + tagOf(c.team) + ' ' + what + ': holds ' + (g.map((x) => x.n + ' ' + x.clip + '/' + x.res).join(' + ') || 'no rifle') + ', want ' + n + (clip === undefined ? '' : ' ' + clip + '/' + res));
+    else piece(tagOf(c.team) + ': ' + what);
+  };
+  const full = (c, n, what) => holds(c, n, ...MAGS[n], what);
+  const hud = (c, id) => { const r = PR(c.slot).hud.get(id); return r ? r.t : ''; };
+  // his next n kills, one a tick, each on another enemy out in the field
+  const kills = (c, n, fn) => {
+    const next = () => {
+      if (n-- <= 0) return fn();
+      let v; poll(() => (v = everyone().find((q) => q.team !== c.team && q.team >= 2 && onGround(q) && !q.god && !q.used && PR(q.slot).deployed)), 20, () => {
+        curSrc = 'rifle'; v.pawn.TakeDamage({ damage: 900, damageTypes: DT.BULLET, attacker: c.pawn, inflictor: c.pawn, weapon: c.pawn.active }); curSrc = ''; next();
+      }, 'rifles: no enemy to shoot', 1 / 64);
+    }; next();
+  };
+  const fresh = (c, fn) => nextLife(c, () => poll(() => PR(c.slot).deployed, 20, () => { full(c, base(c), 'a new life starts with the bolt rifle'); fn(); }, 'rifles: never deployed'));
+  const seat = (c, role, fn) => { let asked = 0;                       // neither under fire, nor on the cooldown, nor every seat taken
+    poll(() => { const r = PR(c.slot); if (r.role === role && r.deployed) return true;
+      if (time - asked > 1.5) { asked = time; for (const q of humansOf(c.team)) if (q !== c && !q.used && PR(q.slot) && PR(q.slot).role === role && PR(q.slot).deployed) { PR(q.slot).lastFight = PR(q.slot).roleSwapAt = -99; say(q, '!infantry'); break; }
+        r.lastFight = r.roleSwapAt = -99; say(c, '!' + role); }
+      return false; }, 40, fn, 'rifles: slot ' + c.slot + ' never got to ' + role, 0.1); };
+  const keys = (c, fn) => { c.press = IN.WALK | IN.USE; when(time + 0.1, fn); };
+  const chain = (list) => { const go = () => { const s = list.shift(); if (s) s(go); }; go(); };
+  const pause = (s) => (go) => when(time + s, go);
+  const test = (c, throws) => { const r = () => PR(c.slot), give = c.pawn.GiveNamedItem, set = (clip, res) => { const w = longGuns(c)[0]; w.clip = clip; w.res = res; };
+    stayPut(c); chain([
+      (go) => fresh(c, go),
+      (go) => { set(2, 1); kills(c, CFG.STREAK_UPGRADE - 1, go); },
+      (go) => { holds(c, base(c), 2, 1, 'two kills change nothing'); say(c, '!swap'); keys(c, go); },
+      (go) => { holds(c, base(c), 2, 1, 'no swap before it is earned'); kills(c, 1, go); },
+      (go) => { full(c, up(c), 'the third kill brings the streak rifle'); r().sub = hud(c, 'tw_banner_sub'); when(time + 0.1, go); },   // (another headline may follow at once)
+      (go) => { const n = CFG.UPGRADE_NAME[c.team]; if (hud(c, 'tw_st_l1') !== n || r().sub !== n + '   SHIFT+E  Swap') fail('rifles: the HUD says "' + hud(c, 'tw_st_l1') + '" / "' + r().sub + '", want ' + n); else piece('named on the HUD: ' + n);
+        set(13, 3); keys(c, go); },
+      (go) => { full(c, base(c), 'SHIFT+E: the bolt rifle, full'); set(1, 2); say(c, '!swap'); holds(c, base(c), 1, 2, 'no second swap at once'); go(); },
+      pause(1.6), (go) => { say(c, '!swap'); holds(c, up(c), 13, 3, '!swap: the streak rifle with its rounds'); go(); },
+      pause(1.6), (go) => keys(c, go), (go) => { holds(c, base(c), 1, 2, 'and the bolt rifle with its own'); go(); },
+      pause(1.6), (go) => keys(c, go), (go) => { holds(c, up(c), 13, 3, 'back again'); seat(c, 'mortar', go); },
+      (go) => { if (longGuns(c).length) fail('rifles: a mortar man holds a rifle'); say(c, '!swap'); if (longGuns(c).length) fail('rifles: !swap armed a mortar man'); seat(c, 'infantry', go); },
+      (go) => { holds(c, up(c), 13, 3, 'kept through a mortar crew');
+        // dropped, and the enemy's streak rifle picked up: a swap leaves it alone
+        c.oddGun = true; const foe = CFG.UPGRADE[5 - c.team]; c.pawn.DestroyWeapon(longGuns(c)[0]); c.pawn.GiveNamedItem(foe, true); set(7, 1); r().swapAt = 0; say(c, '!swap'); holds(c, foe, 7, 1, 'a swap leaves the enemy\'s rifle alone'); c.oddGun = false;
+        fresh(c, go); },
+      // the bolt rifle dropped for the enemy's streak rifle, then his own earned
+      (go) => { c.oddGun = true; const foe = CFG.UPGRADE[5 - c.team]; c.pawn.DestroyWeapon(longGuns(c)[0]); c.pawn.GiveNamedItem(foe, true); kills(c, CFG.STREAK_UPGRADE, go); },
+      (go) => { c.oddGun = false; full(c, up(c), 'earned with the enemy\'s rifle in his hands'); go(); },
+      // moved to the other side alive (another plugin can do that)
+      (go) => { c.team = 5 - c.team; if (hooks.team) hooks.team({ player: c.pawn, oldTeam: 5 - c.team }); say(c, '!swap'); poll(() => r().team === c.team && r().deployed && r().role === 'infantry', 25, go, 'rifles: never deployed for the other side'); },
+      (go) => { full(c, base(c), 'side changed alive: that side\'s bolt rifle'); if (r().upgraded || Object.keys(r().ammo || {}).length) fail('rifles: something of the old side is left'); kills(c, CFG.STREAK_UPGRADE, go); },
+      (go) => { full(c, up(c), 'and that side\'s streak rifle'); go(); },
+      // CS2 does not hand it over: nobody is left with a pistol
+      (go) => fresh(c, go),
+      (go) => { c.oddGun = true; c.pawn.GiveNamedItem = function (n, d) { if (n !== up(c)) return give.call(this, n, d); if (throws) throw new Error('mock: not for this side'); }; kills(c, CFG.STREAK_UPGRADE, go); },
+      pause(0.7), (go) => { full(c, base(c), 'not handed over: the bolt rifle again'); if (r().upgraded || !(dbg().stats.gunRefused > 0)) fail('rifles: a refused streak rifle counts as held'); c.oddGun = false; delete c.pawn.GiveNamedItem; kills(c, CFG.STREAK_UPGRADE, go); },
+      (go) => { full(c, up(c), 'and earned later'); fresh(c, go); },
+      // handed over, then removed a tick later (a plugin that keeps weapons to their sides): the same answer; then removed at a swap
+      (go) => { c.oddGun = true; r().refused = dbg().stats.gunRefused; c.pawn.GiveNamedItem = function (n, d) { give.call(this, n, d); if (n === r().takes) when(time + 1 / 64, () => { const w = this.FindWeapon(n); if (w) this.DestroyWeapon(w); }); }; r().takes = up(c); kills(c, CFG.STREAK_UPGRADE, go); },
+      pause(0.2), (go) => { if (longGuns(c).length) fail('rifles: the plugin of the test took nothing away'); go(); },
+      pause(0.5), (go) => { full(c, base(c), 'taken away after the give: the bolt rifle again'); if (r().upgraded || dbg().stats.gunRefused <= r().refused) fail('rifles: a rifle taken away counts as held'); r().takes = ''; kills(c, CFG.STREAK_UPGRADE, go); },
+      (go) => { full(c, up(c), 'earned again'); keys(c, go); }, (go) => { full(c, base(c), 'and swapped'); r().takes = up(c); go(); },
+      pause(1.6), (go) => { say(c, '!swap'); go(); },
+      pause(0.7), (go) => { full(c, base(c), 'taken away at a swap: the bolt rifle again'); if (r().upgraded) fail('rifles: taken away at a swap, but counts as held'); c.oddGun = false; delete c.pawn.GiveNamedItem; go(); },
+      (go) => { done.add(c); letGo(c); },
+    ]); };
+  poll(() => rifleman(2) && rifleman(3), 30, () => { test(rifleman(2), false); test(rifleman(3), true); }, 'rifles: no rifleman on each side');
+  for (const t of [2, 3]) poll(() => everyone().find((c) => c.bot && c.team === t && onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).upgraded), 30, () => {
+    const b = everyone().find((c) => c.bot && c.team === t && onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).upgraded); stayPut(b);
+    kills(b, CFG.STREAK_UPGRADE, () => { full(b, up(b), 'a bot earns it too'); done.add(b); letGo(b); });
+  }, 'rifles: no bot of team ' + t);
+  when(SECONDS - 2, () => { if (done.size !== 4) fail('rifles: only ' + done.size + ' of 4 test men got to the end'); });
 }
 if (SCEN === 'library') {
   // skins of the model library (models/player/..., loaded by the plugin) sold as uniforms: worn for every role on both sides. From the first
@@ -2221,7 +2421,8 @@ function tickOnce() {
     if (pr.air) { if (pr.air.since === undefined) pr.air.since = time; drivePilot(c, pr); continue; }
     if (c.afk) continue;
     if (pr.role === 'mortar' && pr.crew >= 0 && pr.deployed) { driveCrew(c, pr); continue; }
-    if (pr.upgraded && tick % 300 === c.slot) p.keys = IN.WALK | IN.USE;
+    if (SCEN === 'rifles') { p.keys = c.press || 0; c.press = 0; }
+    else if (pr.upgraded && tick % 300 === c.slot) p.keys = IN.WALK | IN.USE;
     if (pr.deployed && p.hp < 70 && !c.god && tick % 64 === c.slot % 64) {   // not a set piece's test subject (god): he must stay put            // walk to a dressing station when hurt
       const hs = ENTS.filter((e) => e.name && e.name.startsWith('heal_' + tagOf(c.team) + '_')); const h = hs[c.slot % hs.length];
       if (h) p.pos = { x: h.origin[0] + 20, y: h.origin[1], z: h.origin[2] };
@@ -2278,7 +2479,7 @@ function tickOnce() {
   if (tick % 16 === 0) invariants();
   if (tick % 8 === 0) {                                      // nobody is put into another man: with solid team-mates both are stuck for good
     const f = everyone().filter((c) => alive(c) && D.players.get(c.slot) && D.players.get(c.slot).deployed && !D.players.get(c.slot).air && D.players.get(c.slot).role === 'infantry');
-    for (const a of f) { if (!(time - a.pawn.landed < 0.13)) continue;
+    for (const a of f) { if (!(time - a.pawn.landed < 0.13) || Math.hypot(a.pawn.pos.x - a.pawn.landedAt.x, a.pawn.pos.y - a.pawn.landedAt.y, a.pawn.pos.z - a.pawn.landedAt.z) > 48) continue;      // (a tester this file has set somewhere else since is not the script's doing)
       const w = stuckIn(a.pawn.pos); if (w) fail('slot ' + a.slot + ' was put into a clip or prop at ' + [a.pawn.pos.x, a.pawn.pos.y, a.pawn.pos.z].map((v) => v.toFixed(0)).join(' '));
       const b = f.find((q) => q !== a && Math.abs(q.pawn.pos.x - a.pawn.pos.x) < 32 && Math.abs(q.pawn.pos.y - a.pawn.pos.y) < 32 && Math.abs(q.pawn.pos.z - a.pawn.pos.z) < 72);
       if (b) { stats.stacked = (stats.stacked || 0) + 1; fail('slot ' + a.slot + ' was put into slot ' + b.slot + ' at ' + [a.pawn.pos.x, a.pawn.pos.y, a.pawn.pos.z].map((v) => v.toFixed(0)).join(' ')); } }
@@ -2295,7 +2496,7 @@ for (let step = 0; step < SECONDS * 64; step++) {
 
 // ------------------------------------------------------------------ report
 const D = dbg(), S = D.stats;
-const errs = stats.msgs.filter((x) => x.includes('[tw] error') && !x.includes('mock: teleport failed'));   // hudstuck's deploy failure is meant
+const errs = stats.msgs.filter((x) => x.includes('[tw] error') && !x.includes('mock: teleport failed') && !x.includes('mock: not for this side'));   // hudstuck's deploy failure and rifles' refused weapon are meant
 for (const e of errs.slice(0, 3)) fail('script error: ' + e.slice(0, 300));
 if (stats.hudBots) fail(stats.hudBots + ' HUD calls for bots');
 if (stats.clockEnds && !SCEN) fail('CS2 ended ' + stats.clockEnds + ' round(s) on its own clock: the script should end every round first');

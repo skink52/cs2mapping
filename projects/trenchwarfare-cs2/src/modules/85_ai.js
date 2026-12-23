@@ -36,7 +36,13 @@ function humansOn(team, t) {
   }
   return n;
 }
-function aiWanted(team, t) { return CONFIG.BOTS_ON && humansOn(team, t) < CONFIG.AI.MIN_HUMANS; }
+// looked at once per round start (90_main): are bots in the game? Bots that come later in a round fight on foot until the next one
+let botRound = false;
+function lookForBots() {
+  botRound = false;
+  for (let s = 0; s < 64 && !botRound; s++) { const c = Instance.GetPlayerController(s); try { botRound = isOn(c) && c.IsBot(); } catch (e) {} }
+}
+function aiWanted(team, t) { return botRound && humansOn(team, t) < CONFIG.AI.MIN_HUMANS; }
 // a bot's role at (re)spawn: an AI pilot keeps flying while his lives last, an AI crewman keeps his seat; every other bot is infantry
 function aiChooseRole(p, team) {
   if (p.aiRole === "pilot" && p.role === "air" && p.lives > 0) return;
@@ -92,6 +98,7 @@ function aiYieldSeat(team, k) {
 // ------------------------------------------------------------------ the director (once a second) and the crews (every tick, cheap)
 let directorAt = 0;
 function aiThink(t, dt) {
+  botCvarsOnce();
   if (!points) return;
   for (const team of [T, CT]) for (let k = 0; k < crews[team].length; k++) if (aiCrew(crews[team][k])) tickAICrew(team, k, t);
   if (t < directorAt) return;

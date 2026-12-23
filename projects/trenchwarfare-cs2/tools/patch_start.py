@@ -45,7 +45,7 @@ def put(m, x, y, z, yaw=0.0, roll=0.0): P.append((m, (float(x), float(y), float(
 for i_, x_ in enumerate((-112.0, 14.0, 138.0)):                                     # plank lining on the north wall, behind everyone
     put('revet_planks_a_128', x_, WALL - 5.0, CF + 1.0, (0.0, 0.4, -0.6)[i_])
 # west corner: German stores; east: British
-put('crate_german', -142, WALL - 22, CF, 4); put('crate_german', -139, WALL - 22, CF + 14.6, -7); put('helmet_stahl', -146, WALL - 20, CF + 32.0, 35)
+put('crate_german', -142, WALL - 22, CF, 4); put('crate_german', -139, WALL - 22, CF + 14.6, -7); put('helmet_stahl', -146, WALL - 20, CF + 29.3, 35)
 put('crate_german', -98, WALL - 21, CF, -3); put('tl_lantern', -96, WALL - 21, CF + 14.6, 20)
 put('crate_long', 146, WALL - 22, CF, -3); put('crate_long', 144, WALL - 22, CF + 14.6, 6); put('helmet_brodie', 142, WALL - 22, CF + 29.3, 70)
 put('crate_shells', 104, WALL - 21, CF, 8); put('tl_lantern', 103, WALL - 21, CF + 12.6, -30)
@@ -61,7 +61,7 @@ for s_ in (1, -1):
         put('crate_german' if (s_ < 0 and m_ == 'crate_long') else m_, s_ * x_, y_, z0_ - 1.0, yaw_ if s_ > 0 else 180 - yaw_)
     put('tl_lantern', s_ * 6026, -44, z0_ - 1.0 + 34.5, 40)
     put('tl_lantern', s_ * 5990, -222, z0_ - 1.0 + 12.6, 10)
-    put('helmet_brodie' if s_ > 0 else 'helmet_stahl', s_ * 6036, -62, z0_ + 34.0 + (0.0 if s_ > 0 else 3.0), 120)
+    put('helmet_brodie' if s_ > 0 else 'helmet_stahl', s_ * 6036, -62, z0_ + 34.0, 120)
 MODELS = sorted({q[0] for q in P})
 # lights: (origin, colour, lumens, range)
 WARM = '255 190 120'

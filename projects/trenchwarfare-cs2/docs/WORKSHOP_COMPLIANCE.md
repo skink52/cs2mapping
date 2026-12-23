@@ -4,7 +4,21 @@ Not legal advice; a practical checklist for a Steam Workshop upload
 ([docs/creation/workshop.md](../../../docs/creation/workshop.md#keeping-it-safe-to-publish-ip)). Written 12 Nov 2026 (remaster step 6).
 Asset detail and turntable notes: [ASSETS.md](ASSETS.md).
 
-## Verdict
+## Weapons since 23 Dec 2026: own work
+
+The next build replaces **all six** weapon models with guns modelled in code for this map (Gewehr 98, Lee-Enfield, Luger P08, Colt M1911, Mondragon M1908 and, new,
+the Winchester 1907; the Lewis gun goes). No downloaded model, texture or photograph is in them and no maker's mark. The hand animations and bones they are
+fitted to are Counter-Strike 2's. Licence: as the map's other art, CC BY-NC 4.0.
+
+- **What that settles:** all three weapon findings under Verdict and the weapon table below. They describe the models before this build and stay as history.
+- **Credits that go:** MaX3Dd (Lewis), Ole Gunnar Isager (Colt), lawlordp (Gewehr 98), Burdock (Luger), Moony_State (Lee-Enfield), DilanMendozaHer (Mondragon).
+  Only together with their models: while one of the old models is in the addon, its CC BY credit stays ([WORKSHOP.md](WORKSHOP.md#credits-that-go-with-the-old-weapon-models)).
+- **What stays:** the credits of the props (Sketchfab, the Canon de 75) and of the soldiers. The soldiers are from Battlefield 1: with them the map stays a private build.
+- **Names:** Winchester and Colt are names of firms that still exist. They are used here only to say which historical gun is shown: no logo or maker's mark on the gun, not in the title or the tags.
+
+State: modelled and rendered in software; not compiled, not seen in CS2.
+
+## Verdict (before the build of 23 Dec 2026)
 
 **Not publishable as the deployed files stand**, for three weapon models, not the map:
 1. The Gewehr 98 (`models/weapons/ww1/gewehr98`, on `weapon_awp`) is a Battlefield 1 rip (its source FBX names "BF1 All weapons").
@@ -43,7 +57,7 @@ The map's props are original (generated), CC BY Sketchfab models with credit, or
   the Sketchfab record's 24,552 faces equal our converted LOD0's 24,552 triangles, one material, and the thumbnail shows the same shield,
   wheels and paint. A copy uploaded the next day by Ara_my45yt (c6d755bb...) is a re-upload, not the source. Credited in `CREDITS.txt`
   and the description; no swap needed. Residual note: the title says "Custom modified" and the page names no earlier source.
-- **Weapons** (`models/weapons/ww1/*`, vdata overrides):
+- **Weapons** (`models/weapons/ww1/*`, vdata overrides), before the guns made in code:
 
 | Weapon | Class | Source | Licence | Rip | Workshop action |
 |---|---|---|---|---|---|
@@ -54,8 +68,8 @@ The map's props are original (generated), CC BY Sketchfab models with credit, or
 | Luger P08 (deployed) | weapon_glock | Sketchfab, FSkala | **CC BY-ND 4.0** | no | replaced by the row below: deploy step 11, delete the old `luger_p08_bullet*` / `luger_p08_material*` materials |
 | **Luger P08 (step 11)** | weapon_glock | "Luger - Game ready asset" by Burdock, sketchfab.com/3d-models/luger-game-ready-asset-365c3bfd19494dfea145fb4e5d15d0bc, via Objaverse 1.0 (glbs/000-083) | **CC BY 4.0** (all three records agree) | no ("modelled in Blender, textured in Substance Painter"; no game names) | credited in `CREDITS.txt`; deploy, compile, ship |
 | Colt M1911 | weapon_hkp2000 | Sketchfab, Ole Gunnar Isager | CC BY 4.0 | no | credited in `CREDITS.txt` |
-| Lewis Mk I | weapon_scar20 | Sketchfab, MaX3Dd | CC BY 4.0 | no | credited in `CREDITS.txt` |
-| Mondragón M1908 | weapon_g3sg1 | "Mondragón M1908" by DilanMendozaHer, sketchfab.com/3d-models/mondragon-m1908-2cfae8885fe747feaeb6068133f5fb38 (published 20 Aug 2026, so not in Objaverse); our file is a Blockbench re-export of it (24,674 faces, 16 materials / 16 textures, same parts layout) | **CC BY 4.0** | no (the author's three low-poly originals; historical description) | **confirmed (step 12)**, credited in `CREDITS.txt`; no change |
+| Lewis Mk I (gone 23 Dec 2026) | weapon_scar20 until then | Sketchfab, MaX3Dd | CC BY 4.0 | no | credited in `CREDITS.txt` |
+| Mondragón M1908 (old model) | weapon_g3sg1 until 23 Dec 2026 | "Mondragón M1908" by DilanMendozaHer, sketchfab.com/3d-models/mondragon-m1908-2cfae8885fe747feaeb6068133f5fb38 (published 20 Aug 2026, so not in Objaverse); our file is a Blockbench re-export of it (24,674 faces, 16 materials / 16 textures, same parts layout) | **CC BY 4.0** | no (the author's three low-poly originals; historical description) | **confirmed (step 12)**, credited in `CREDITS.txt`; no change |
 
 - **Player models:** four Tripo-generated soldiers (`models/tw/players/*`, ours), template rig from mg_mario_party (ours). Every
   uniform the script sets ships compiled in this addon (a missing player model gave the giant first-person weapons).
@@ -76,6 +90,8 @@ Day of Infamy, Men of War, World of Tanks, War Thunder, Call of Duty, NecroVisio
 other `gm_*` folders into the addon.
 
 ## Steps for a Workshop build
+
+**Since 23 Dec 2026** list 33 (`tools/build_step33.py`: six guns made in code, `weapons.vdata`, credits, description) takes the place of the weapon parts of 1 and of 2 below; the wavs of step 12 and point 3 stay.
 
 1. Deploy the weapon replacements. Gewehr 98 and Luger: step 11 (deploy `out/step11/deploy_files.txt`, force-compile the four vmdls,
    delete the stray old Luger materials it lists). Lee-Enfield and the template wavs: step 12 (deploy `out/step12/deploy_files.txt`,

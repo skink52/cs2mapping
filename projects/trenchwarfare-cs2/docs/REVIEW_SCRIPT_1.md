@@ -152,6 +152,8 @@ console line once a minute gives the real number on a server.
 
 ## Step 4: bots (12 Nov 2026, remaster step 4)
 
+*The population rule in this section (on by default, bots fill the server and leave as people join) was replaced on 23 Dec 2026: see "Population" in [SCRIPT.md](SCRIPT.md).*
+
 Bot AI for low population: `src/modules/85_ai.js` (new code), hooks in `50_roles.js` / `60_air.js` / `90_main.js`, `CONFIG.BOTS` / `CONFIG.AI`
 in `00_config.js`; the map side in `tools/patch_nav.py`. Everything here is **simulated** (mock engine, `create/check_play.py`'s walk
 graph); nothing has run in CS2 or been compiled. Design taken from monsoon's `85_ai.js` (read only) and fitted to the trenches.

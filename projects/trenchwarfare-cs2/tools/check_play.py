@@ -91,7 +91,7 @@ class Trench(CP.Adapter):
     def clip_tag(self, p):
         m = p['model']
         if (p.get('vg') or '') == 'tw_room' and p['o'][2] < -2400 and not p['solid'] or '/ammo_niche' in m: return 'float'      # briefing room dressing, boxes let into the parapet
-        if (p.get('vg') or '') == 'tw_life' and not p['solid']: return 'float'      # stands on a crate that is not solid either; check_float.py and check_life.py measure it
+        if (p.get('vg') or '') in ('tw_life', 'tw_kit') and not p['solid']: return 'float'      # stands on a crate that is not solid either; check_float.py and check_life.py measure it
         if any(k in m for k in ('revet_', 'firestep', 'tunnel_set', 'shelter', 'hangar')): return 'bury'      # set into the trench walls / the bank by design
         if any(k in m for k in ('stump_', 'helmet_', 'debris_metal', 'aztec_river_rock')): return 'bury'   # sunk into the churned mud as dressing
         # the generator's scatter dressing sunk in the shell-torn ground (make_map scatter(): zoff -2..-4, tilt 3-8 on the origin's ground,
@@ -693,12 +693,12 @@ def t6_pits(ctx):
             w = 'pit_%s_%d' % (tg, k)
             if pit is None: fails.append('mortarpit_%s_%d missing' % (tg, k)); continue
             near = lambda frag, r=140.0: [p for p in ctx.props if frag in p['model'] and math.hypot(p['o'][0] - pit['o'][0], p['o'][1] - pit['o'][1]) < r]
-            tube = near('mortar_58mm', 40) + near('minenwerfer', 40)
+            tube = near('mortar_58mm', 40) + near('mortar_british', 40) + near('minenwerfer/', 40)      # 23 Dec 2026: the 6-inch Newton; '/': not the ammunition
             Wp = ctx.world_mask(w, 'closed'); Wt = ctx.world_mask(tg, 'closed')
             joined = bool((Wp & Wt).any())
             cells = int(Wp.sum())
             rec = dict(pit=w, seats_split=ctx.res.get('1', {}).get('worlds', {}).get(w, {}).get('split'), cells=cells, joined_to_trench=joined,
-                       tube=[(CP.short(p['model']), p['cls'], p['name']) for p in tube], table=len(near('plotting_table')), ammo=len(near('ammo_box_mortar')))
+                       tube=[(CP.short(p['model']), p['cls'], p['name']) for p in tube], table=len(near('plotting_table')), ammo=len(near('ammo_box_mortar') + near('ammo_newton') + near('ammo_minenwerfer')))
             out.append(rec)
             lines.append('%s: %d walkable cells, joined to the %s trench: %s; tube %s, table %d, ammo box %d' % (w, cells, tg, joined, rec['tube'], rec['table'], rec['ammo']))
             if not tube or not rec['table'] or not rec['ammo']: fails.append('%s station missing' % w)

@@ -47,6 +47,7 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `plane_<tg>_N` | info_teleport_destination | 5 / 5 (t / ct; script reads 1..16) | make_map.py | OK | air-spawn points |
 | `tw_plane_<tg>_N` | prop_dynamic | 5 / 5 (t / ct; script reads 1..16) | make_map.py | OK | the aircraft (CT SPAD VII, T Dr.I) |
 | `tw_prop_<tg>_N` | prop_dynamic | 10 of 10 | patch_vmap.py (make_map.py since) | OK | propeller, one per aircraft |
+| `tw_prop_spin_<tg>` | prop_dynamic | 0 or 2 | patch_planes.py | optional | hidden, loads the blurred airscrew the script sets on `tw_prop_<tg>_N` in flight; without it the solid one turns |
 | `tw_bomb_<tg>_N_1..2` | prop_dynamic | 20 of 20 | make_map.py | OK | 2 per aircraft |
 | `tw_tracer_<tg>_N_1..6` | prop_dynamic | 60 of 60 | make_map.py | OK | 6 per aircraft |
 | `tw_bombsight_<tg>_N` | prop_dynamic | 10 of 10 | make_map.py | OK |  |
@@ -59,9 +60,9 @@ plus the few entities it depends on without looking them up. "Count" is how many
 | `mortarpit_<tg>_K` | info_target | 10 of 10 | make_map.py | OK | tube position, K = 1..CREWS (5) |
 | `mortarcrew_<tg>_K_a` | info_teleport_destination | 10 of 10 | make_map.py | OK | seat a: plotting table |
 | `mortarcrew_<tg>_K_b` | info_teleport_destination | 10 of 10 | make_map.py | OK | seat b: ammunition box |
-| `tw_launch_snd_<tg>_K` | point_soundevent | 10 of 10 | make_map.py | OK | StartSound on firing |
-| `tw_launch_fx_<tg>_K` | info_particle_system | 10 of 10 | make_map.py | OK | Stop/Start on firing |
-| `mortar_<tg>_K` | prop_dynamic | 0 of 10 deployed; 10 of 10 in step 5's patched map | patch_world_1.py (step 5; prop_static in the deployed map) | MISSING (known) in the deployed map; OK patched | looked up per round; SetAnimation fire by ent.FireInput when present (fireMortar), and the fallback for a missing mortarpit_. Patched: on `minenwerfer_dyn.vmdl` / `mortar_58mm_dyn.vmdl` (anims idle + fire = CONFIG.MORTAR_FIRE_ANIM) |
+| `tw_launch_snd_<tg>_K` | point_soundevent | 10 of 10 | make_map.py, patch_guns.py (at the muzzle) | OK | StartSound on firing |
+| `tw_launch_fx_<tg>_K` | info_particle_system | 10 of 10 | make_map.py, patch_guns.py (at the muzzle) | OK | Stop/Start on firing |
+| `mortar_<tg>_K` | prop_dynamic | 0 of 10 deployed; 10 of 10 in step 5's patched map | patch_world_1.py (step 5; prop_static in the deployed map) | MISSING (known) in the deployed map; OK patched | looked up per round; SetAnimation fire by ent.FireInput when present (fireMortar), and the fallback for a missing mortarpit_. Patched: on `minenwerfer_dyn.vmdl` / `mortar_british_dyn.vmdl` (stage 5g_guns; the 58 mm before 23 Dec 2026; anims idle + fire = CONFIG.MORTAR_FIRE_ANIM) |
 | `tw_boom_fx_1..12` | info_particle_system | 12 of 12 | make_map.py | OK | effect pool (POOL 12), Teleport + Stop/Start |
 | `tw_dirt_fx_1..12` | info_particle_system | 12 of 12 | make_map.py | OK | effect pool (POOL 12), Teleport + Stop/Start |
 | `tw_boom_snd_1..12` | point_soundevent | 12 of 12 | make_map.py | OK | effect pool (POOL 12), Teleport + StartSound |
@@ -120,7 +121,7 @@ In step 5's patched map (`--vmap out/mg_trenchwarfare_patched.vmap --stage out/a
 | Model | Use | Made by | Status | Notes |
 |---|---|---|---|---|
 | `models/tw/minenwerfer/minenwerfer_dyn.vmdl` | on mortar_t_K | tools/dyn_models.py, patch_world_1.py | OK (staged) | anims idle + fire |
-| `models/tw/ext/mortar_58mm/mortar_58mm_dyn.vmdl` | on mortar_ct_K | tools/dyn_models.py, patch_world_1.py | OK (staged) | anims idle + fire |
+| `models/tw/mortar_british/mortar_british_dyn.vmdl` | on mortar_ct_K | tools/dyn_models.py, patch_guns.py | OK (staged) | anims idle + fire |
 | `models/tw/revet_planks_broken/revet_planks_broken_dyn.vmdl` | on undergroundopen | tools/dyn_models.py, patch_world_1.py | OK (staged) | dynamic archetype twin (REVIEW_WORLD_1 H2) |
 | `models/tw/revet_planks_broken_128/revet_planks_broken_128_dyn.vmdl` | on woodsopen | tools/dyn_models.py, patch_world_1.py | OK (staged) | dynamic archetype twin (H2) |
 
@@ -195,10 +196,9 @@ are not validated offline.
 | `mp_free_armor 0` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_solid_teammates 1` | script OnActivate | OK | CONFIG.CVARS |
 | `mp_give_player_c4 0` | script OnActivate | OK | CONFIG.CVARS |
-| `bot_quota_mode fill` | script OnActivate | OK | when CONFIG.BOTS_ON (step 4; default false since 1 Dec 2026): bots fill the server and leave as humans join (was `bot_quota_mode normal` in CONFIG.CVARS) |
-| `bot_quota <2 x FILL_PER_SIDE>` | script OnActivate | OK | when CONFIG.BOTS_ON: 16 (CONFIG.BOTS.FILL_PER_SIDE 8) |
-| `bot_quota 0` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
-| `bot_kick` | script OnActivate | OK | only when CONFIG.BOTS_ON is false |
+| `bot_quota_mode normal` | script OnActivate | OK | takes back the bots of CS2's game modes; a number the server set with bot_quota_mode normal stays (not 10) |
+| `bot_quota 0` | script OnActivate | OK | the same |
+| `bot_path_require_reachable_goal 0` | script, once the first bot is there | OK in the unpacked addon | not on Valve's `workshop_cvar_whitelist.txt`: refused in an uploaded map, a server plugin must set it there |
 | `say <text>` | script say() | OK | chat announcements (unlocks, roles) |
 | `echo tw_evt <slot> <op> [args]` | script srvSend() | OK | lines for the server plugin WarfareMode ([SERVER_SHOP.md](SERVER_SHOP.md)). Without it: at most 3 hellos per map start and round |
 

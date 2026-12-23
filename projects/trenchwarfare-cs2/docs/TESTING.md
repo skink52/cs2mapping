@@ -52,7 +52,7 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 
 - [ ] D1. Kit: T gets Gewehr 98 + Luger, CT Lee-Enfield + Colt; magazines from vdata. Record: R.
 - [ ] D1b. New models (13 Nov): Gewehr 98 (lawlordp), Luger P08 (Burdock), Lee-Enfield Mk III (Moony_State). In first person each sits in the hands like the old one (no giant weapon); the Gewehr and Lee bolts and the Luger toggle move on fire and reload; magazines drop. Record: R.
-- [ ] D2. Get 3 kills without dying (bots). Expect a MARKSMAN headline and the Mondragón (T) or Lewis (CT). SHIFT+E and `!swap` toggle back, ammo kept. Record: R.
+- [ ] D2. Get 3 kills without dying (bots). Expect a MARKSMAN headline and the Mondragon (T) or the Winchester 1907 (CT), 20 rounds and 4 spare magazines, two zoom steps. SHIFT+E and `!swap` toggle back, ammo kept. More: Z14 to Z17. Record: R.
 - [ ] D3. Stand at a dressing station (support trench by a shelter) while hurt. Expect health and armour to refill. Record: R.
 - [ ] D4. Walk the fire steps. Expect you can see over the parapet everywhere, CT x 1575, y -576..-320 included (M6: report if you can't). Record: R.
 - [ ] D5. `!mortar` in the field, out of combat (1 Dec 2026). Expect to be at a free tube at once, health and armour unchanged; `!infantry` after 15 s brings you back with the rifle rounds you left with (streak weapon kept). Within 5 s of a fight: a toast, no move. `!air` in the field: a toast, only after your next death. Record: R.
@@ -94,13 +94,13 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 
 ## I. Bots and low population
 
-Bots are off since 1 Dec 2026 (`CONFIG.BOTS_ON` false).
+No bots by default (since 1 Dec 2026). Only the server adds them: `bot_add` or `bot_quota` (23 Dec 2026).
 
 - [ ] I0. Open the map alone: no bots on either team, and none join. Record: R.
 
-I1-I6 apply only with `BOTS_ON: true`.
+I1-I6: add bots first.
 
-- [ ] I1. Alone on the server: bots fill to 16 (8 a side) and leave as players join. Record: R.
+- [ ] I1. Alone on the server: `bot_quota 16`: they stay when players join, fly and man the tubes from the next round start on. `!bots 0` in chat does nothing. Then a server config with `bot_quota_mode normal` + `bot_quota 14`: 14 at the map start. `help bot_quota` / `help bot_quota_mode`: note CS2's defaults. Record: R.
 - [ ] I2. With under 4 humans per side, 1 bot pilot flies and 2 bot crews fire for each side within about 30 s. Record: RS4 ("how good the AI pilots and crews feel").
 - [ ] I3. Infantry bots fight from the fire steps, stay out of no man's land and the briefing room, and come back if they wander. Record: RS4.
 - [ ] I4. **Yielding:** `!air`, die, deploy. Expect a bot's aircraft handed to you (toast "A bot pilot handed his aircraft over to you"). The same with `!mortar` and a bot's seat. Record: R.
@@ -338,6 +338,21 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] Z11. October: trees and bushes brown and thin, near and in the skybox; no green wood behind the trenches (two trees skink52 placed stay green). Record: R.
 - [ ] Z12. Night: dark enough that a star shell matters, a man at 600 u still seen when one is up. Record: R.
 - [ ] Z13. HUD lettering: every sheet, banner, tally and prompt readable at 1080p, nothing cut off, nothing stays. Record: R.
+- [ ] Z14. Streak rifles, once per side (23 Dec 2026: each is a class the other side buys in normal CS2, so the first question is whether the game hands it over). Third kill: the T holds the Mondragon, the CT the
+  Winchester, not a stock SCAR-20 / G3SG1, no skin on it. Nobody is left with only a pistol. A console line `got no rifle, his side's one instead` = the game or a plugin refused it or took it away within half a second: send it. Record: R.
+- [ ] Z15. The hands on both: first shot, first reload with rounds left, reload from empty, inspect. Mondragon: the bolt slides at each shot, the magazine is taken from below. Winchester: the left hand holds the small side handle at
+  the front left when it pulls and when it slaps it down. Record: R, a screenshot at 0.6 s of the reload.
+- [ ] Z16. Zoom: two steps on both, the gun hidden while zoomed. SHIFT+E while zoomed in: the other rifle comes up unzoomed, the view is normal, the scope is not left on the screen. Record: R.
+- [ ] Z17. Bots with a streak rifle on each side fire and reload it. Drop the rifle (G), take the enemy's streak rifle, get three kills: you hold your own side's, one rifle only. Record: R.
+- [ ] Z18. Mortars, both tubes of each side: the British stands as a 6-inch Newton, the German as the new Minenwerfer, no ERROR, no old 58 mm. Fire each: the barrel moves back and returns, the smoke puff and the sound come from the mouth
+  of the barrel, not from the middle of the pit. Record: R, a screenshot at the shot.
+- [ ] Z19. Walking in the pits: stand up, crouch and jump against the Newton's bed, its two guys and its hand wheels, and against both ammunition piles: no man stands inside a part, nobody gets stuck. Both crew seats, the table and the
+  tube are reached. The single rounds beside the piles are not solid: walk through them. Record: R, `!pos`.
+- [ ] Z20. The three single rounds beside each pile (wanted, skink52, 23 Dec 2026): on the ground, none in the way of a seat.
+- [ ] Z21. Duckboards in the pits: none runs into the gun's bed or the ammunition; no gap that looks wrong beside the moved ones. Record: R, `!pos`.
+- [ ] Z22. The two wrecked field guns, west (-904, -279) and east (1080, 811): both wheels and the trail touch the ground, nothing hovers, and their places are right; you can walk round each. Record: R, `!pos`.
+- [ ] Z23. Levels of detail: walk away from a mortar, a pile and a field gun to about 650, 1,600 and 3,500 u: no visible jump, no missing part, no colour change. Record: R, model and distance.
+- [ ] Z24. The Minenwerfer's size beside a soldier: 1.8 times life size now, 1.3 is the alternative. Record: keep / smaller.
 
 ## Results
 
@@ -345,4 +360,7 @@ One row per failed or noted item. Answered rows stay, so a problem that comes ba
 
 | Item | Date | Map CRC32 | Result | Console lines / `!pos` / note |
 |---|---|---|---|---|
-| | | | | |
+| X7-X14, Y1-Y11, Y15-Y19, O5 | 20 Dec 2026 | | Passed (skink52) | Y18: looks better. Y17 passed except `!crewlog`, not tried yet. |
+| Y12 | 20 Dec 2026 | | Open | Not checked in a live game yet. |
+| Y13 | 20 Dec 2026 | | Open, partly seen | The spotter popup shows; the rest not checked in a live game yet. |
+| Y14 | 20 Dec 2026 | | Open | Gas not seen in game yet; waiting on server tests. |

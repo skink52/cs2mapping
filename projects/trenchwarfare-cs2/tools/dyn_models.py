@@ -21,7 +21,8 @@ What it makes (paths relative to the addon; all new files, the originals are unt
               over 0.6 s; the carriage thumps 0.8 u down and settles.
               mortar_58mm (tube fixed in trunnions on a wooden bed): the bed thumps 1.4 u down with a 0.7 degree rock, the tube flips
               1.5 degrees about the trunnion axle and settles.
-      Barrel selection: minenwerfer from its generator (tools/p_minenwerfer.py: tube + bore within 6.8 u of the tube axis through the
+      Barrel selection: the rebuilt minenwerfer and mortar_british by the generator's own tags (kit_classify, tools/p_mortars.py), every LOD. The
+      first minenwerfer (TW_GUNS_V1=1) by position (tube + bore within 6.8 u of the tube axis through the
       pivot (0, 0, 29.4) at 50 degrees; the cradle band (7.1 u) and recoil cylinders (8.3 u) stay on the body). mortar_58mm: the
       largest elongated connected piece (tube + trunnion axle, one mesh in the Sketchfab source); the axle centre is the pivot.
 Writes the list of staged files (addon-relative) to --list. Level: "untested" until compiled (docs/reference/compatibility.md).
@@ -174,6 +175,35 @@ def mw_classify(P):
     return np.where(on, 2, 1), MW_PIV
 
 
+def kit_classify(name):
+    """barrel of a model built with tw_gunkit (p_mortars.py): the generator tags its barrel faces (is_barrel); every SMD triangle takes the tag of the
+    generator's face with the same corners. Exact for each LOD, so sleeve, buffers and cradle stay on the body however close to the bore they are"""
+    import p_mortars as PM
+    from scipy.spatial import cKDTree
+    ms = PM.lod_meshes(name); used = []
+    def f(P):
+        m = min((q for q in range(len(ms)) if q not in used), key=lambda q: abs(len(ms[q].F) - len(P))); used.append(m); m = ms[m]
+        V = m.V[m.F]; V = np.stack([V[..., 1], -V[..., 0], V[..., 2]], -1); key = lambda Q: np.concatenate([Q.mean(1), Q.min(1), Q.max(1)], 1)
+        d, i = cKDTree(key(V)).query(key(P))
+        if d.max() > 0.01: raise ValueError('%s: %d triangles are not in the generator (%.3f u off): rebuild the prop' % (name, int((d > 0.01).sum()), d.max()))
+        pv = PM.PIVOT[name]; return np.where(PM.is_barrel(m)[i], 2, 1), np.array([pv[1], -pv[0], pv[2]])
+    return f
+
+
+def newton_frames(pivot):
+    """no recoil gear: the bed thumps into the ground, the tube kicks 0.5 degree on its ball and settles (the guys' lugs move under 0.3 u)"""
+    fr = []
+    for f in range(NF):
+        k = thump(f); fr.append(((0, 0.5 * recoil(f), 1.3 * k, math.radians(0.6) * k, 0, 0), tuple(pivot) + (math.radians(0.5) * recoil(f), 0, 0)))
+    return fr
+
+
+def lod_names(addon, d, base):
+    n = 0
+    while os.path.isfile(os.path.join(addon, d, '%s_lod%d.smd' % (base, n))): n += 1
+    return ['%s_lod%d' % (base, k) for k in range(n)]
+
+
 def mw_frames(pivot):
     fr = []
     for f in range(NF):
@@ -234,7 +264,10 @@ def main(argv=None):
     made = {}
     for rel in TWINS: made[rel] = twin(a.addon, out, rel)
     made['models/tw/minenwerfer/minenwerfer.vmdl'] = animated_twin(a.addon, out, 'models/tw/minenwerfer/minenwerfer.vmdl',
-                                                                   ['minenwerfer_lod0', 'minenwerfer_lod1'], mw_classify, mw_frames)
+                                                                   *(lambda n: (n, kit_classify('minenwerfer') if len(n) > 2 else mw_classify))(lod_names(a.addon, 'models/tw/minenwerfer', 'minenwerfer')), mw_frames)
+    if os.path.isfile(os.path.join(a.addon, 'models/tw/mortar_british/mortar_british.vmdl')):
+        made['models/tw/mortar_british/mortar_british.vmdl'] = animated_twin(a.addon, out, 'models/tw/mortar_british/mortar_british.vmdl',
+                                                                             lod_names(a.addon, 'models/tw/mortar_british', 'mortar_british'), kit_classify('mortar_british'), newton_frames)
     made['models/tw/ext/mortar_58mm/mortar_58mm.vmdl'] = animated_twin(a.addon, out, 'models/tw/ext/mortar_58mm/mortar_58mm.vmdl',
                                                                        ['mortar_58mm'], m58_classify, m58_frames)
     lst = a.list or os.path.join(os.path.dirname(out), 'step5_models.txt')

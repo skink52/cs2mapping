@@ -131,11 +131,12 @@ function leaveTeam(p, pawn) {
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
 // grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
-// again after it, one of each. Not to a pilot: he has no hands free, and his are gone with the flight
+// again after it, one of each. A pilot has no hands free: his wait (p.stowNades) until he is on foot again in the same life
 const EARNED = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_flashbang", "weapon_decoy"];
 function heldGrenades(pawn) { try { return EARNED.filter((n) => pawn.FindWeapon(n)); } catch (e) { return []; } }
 function equip(p, pawn, swap) {
-  const nades = p.role === "air" ? [] : heldGrenades(pawn);
+  const held = heldGrenades(pawn), nades = p.role === "air" ? [] : [...new Set([...held, ...(p.stowNades || [])])];
+  if (p.role !== "air") p.stowNades = undefined; else if (held.length) p.stowNades = held;
   issueKit(p, pawn, swap);
   for (const n of nades) { try { pawn.GiveNamedItem(n, false); stats.nadesKept++; } catch (e) {} }
 }
@@ -159,10 +160,24 @@ function equipSwap(p, pawn, team) {
   pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", p.role !== "infantry");
   if (p.role !== "infantry") return;
   const n = p.upgraded ? (p.rifle || CONFIG.UPGRADE[team]) : CONFIG.INF_RIFLE[team] || "weapon_ssg08";
-  pawn.GiveNamedItem(n, true);
+  giveGun(p, pawn, n);
   const w = pawn.FindWeapon(n), saved = (p.ammo || {})[n];
   if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
   try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
+}
+// a rifle into his hands that takes the place of another one. Each streak rifle is a class of the other side's buy menu (scar20 for T, g3sg1 for
+// CT; 23 Dec 2026), and that CS2 hands those over is not seen in game yet. Refused, or taken away again by a server plugin just after the
+// give: gunCheck, half a second later, gives his side's rifle back, so that nobody is left with a pistol; he may earn the streak rifle again
+function giveGun(p, pawn, n) {
+  try { if (!pawn.FindWeapon(n)) pawn.GiveNamedItem(n, true); } catch (e) { logErr("give " + n, e); }
+  p.gunAt = now() + 0.5;                                         // always: a plugin may remove it only after it was handed over
+}
+function gunCheck(p, pawn, team) {
+  p.gunAt = 0;
+  if (p.role !== "infantry" || pawn.FindWeaponBySlot(CSGearSlot.RIFLE)) return;
+  stats.gunRefused++; Console.Log("[tw] slot " + p.slot + " got no rifle, his side's one instead");
+  p.upgraded = false; p.streak = 0;
+  pawn.GiveNamedItem(CONFIG.INF_RIFLE[team], true);
 }
 // ---- a free place at a post. CS2 moves a teleported player at the end of the tick, so of several men sent out in one tick each still seems to
 // be in the briefing room: they went to the same post and were stuck inside each other for good (solid team-mates; seen in game 23 Dec 2026).
@@ -344,7 +359,7 @@ function swapRifle(p, pawn) {
   p.ammo = p.ammo || {};
   try { p.ammo[have] = [w.GetClipAmmo(), w.GetReserveAmmo()]; } catch (e) {}
   try { pawn.DestroyWeapon(w); } catch (e) {}
-  if (!pawn.FindWeapon(other)) pawn.GiveNamedItem(other, true);
+  giveGun(p, pawn, other);
   const nw = pawn.FindWeapon(other), saved = p.ammo[other];
   if (nw && saved) { try { nw.SetClipAmmo(saved[0]); nw.SetReserveAmmo(saved[1]); } catch (e) {} }
   p.swapAt = now() + 1.5; stats.swaps++;

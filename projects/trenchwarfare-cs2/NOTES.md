@@ -9,6 +9,33 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
+## The six new guns and the class change (23 Dec 2026; simulated, not compiled, not seen in CS2)
+
+- **Streak rifles:** T Mondragon M1908 = `weapon_scar20`, CT Winchester 1907 = `weapon_g3sg1` (was: Mondragon on the g3sg1, Lewis gun with 47 rounds and no zoom on the scar20). Both 20 + 4, two zoom steps, gun hidden when zoomed.
+  Why: which stock hand animation fits which gun (docs/ASSETS.md "Weapons since 23 Dec 2026"). skink52 chose the Winchester's 20 rounds, its short scope and the invented side handle.
+- **All or nothing.** Script, `scripts/weapons.vdata`, the six models and the credits belong to one build. `tools/check_guns.py` (in the gate, reading the merged list) names what is missing. The trap: the Mondragon keeps its path, so the old
+  model (built on the g3sg1 skeleton) would load on the scar20 and come apart; the check reads the skeleton. A dedicated server takes the guns from its own plugin: its list changes at the same time.
+- **Deploy list 33** (`python tools/build_step33.py --guns <folder>`): six guns, `weapons.vdata`, CREDITS, description. It must stay the last list: 11, 12 and 19 hold the old guns, 10 the old credits, and each deploy would put
+  them back. `deploy_tw.py` leaves the old weapon files out when list 33 is there, and stops while it is missing.
+- **Compile `scripts/weapons.vdata` by itself** (`resourcecompiler -f -i`): `build_maps.ps1` has no `scripts` folder in its asset list, and none of its logs names the file. After the build `python tools/check_guns.py --game` decodes the
+  compiled file and compares it. Searching the `_c` for a gun's name proves nothing, its strings are compressed.
+- **Script:** `giveGun` / `gunCheck` in `50_roles.js`: half a second after every give, a man whose rifle was refused or taken away again (server plugins) gets his side's bolt rifle back. Taken away later: not noticed. The third kill clears the rifle slot whatever is in it. Mock scenario `rifles`.
+- **Balance:** the SCAR-20 takes the G3SG1's two flinch values (0.5 / 0.65), so both streak rifles slow a man the same. The Mondragon's shorter stock reload (3.07 s against 4.67 s) is left; the lever is three spare magazines.
+- **Open:** in-game items Z14 to Z17 in docs/TESTING.md.
+
+## New mortars, field gun and mortar ammunition (23 Dec 2026; computed, not compiled, not seen in CS2)
+
+- **Seven props:** `tools/p_mortars.py` (British 6-inch Newton, 7.58 cm Minenwerfer), `p_ammo.py` (two piles, two single rounds), `p_fieldgun.py` (`wreck_fieldgun`). Four LODs, own hulls. `dyn_models.py` makes the firing twins; the animations are still called `idle` and `fire`, so the script did not change.
+- **Chain stage 5g_guns** (`tools/patch_guns.py`), after 5p_period, before 6_sounds and 7_nav: Newton on `mortar_ct_K`, ammunition per side, three single rounds a pit (not solid), launch smoke and sound at the muzzles, both field guns set down on their wheels.
+  It leaves alone what skink52 placed or edited, and stops when a prop is not where it expects it.
+- **Deploy list 31**, sources in `out/step31/addon`, the same files in `out/addon` for the chain and the gate. **Order:** put `out/step31` in place, run `build_step28.py`, copy `out/step31/addon` over `out/addon`, then the chain and the gate.
+  Why: `build_step28.py` takes models from the addon, where `minenwerfer.vmdl`, `minenwerfer_dyn.vmdl` and `wreck_fieldgun.vmdl` are still the first version (two LODs, other hulls) until this is deployed. It now skips every model that lies in
+  `out/step31/addon`, and `patch_guns.py` stops with a message when one of the nine models it needs is not the rebuilt one.
+- **Duckboards:** in each pit the board that ran into the Newton's bed or the German pile is pushed out of it (2 to 3 u, same turn).
+- **Single rounds:** three beside each pile (skink52, 23 Dec 2026: "loose rounds are ok"). The Minenwerfer stays at 1.8 times life size ("a larger mortar makes it feel more lifelike"), and the pits get no higher bags ("the sight lines are part of the risk of playing mortar").
+- **`prop_bounds.json`:** six new entries. The old bounds of `minenwerfer` and `wreck_fieldgun` stay on purpose: 0b_gen places by them, new ones could move other props.
+- **Open:** the Minenwerfer is 1.8 times life size (footprint and pivot of the old one); 1.3 is the alternative. In-game items Z18 to Z24 in docs/TESTING.md.
+
 ## Resume here: the fix build (23 Dec 2026, after the first look in CS2)
 
 What the first look in game showed, and what changed. In-game results: docs/TESTING.md part Z.
@@ -17,7 +44,7 @@ What the first look in game showed, and what changed. In-game results: docs/TEST
 - **Skybox props were black:** `bakelighting 1` on them (a skybox map has no light probe volume).
 - **October trees:** `tools/bare_trees.py` (called by `build_step28.py`) makes brown, thinned copies of the stock trees and bushes in `models/tw/bare/`, with the
   stock file names, so `look_lib.Owner` and `user_edits.py` still match them. `patch_look.py keys` swaps them in, `patch_extend_sky.py` does the skybox. Poplars near the
-  trenches use the stock "Winter" skin. Trees skink52 placed (one maple, one beech) stay green. `check_float` leaves `/bare/` out: it samples crowns, not trunks.
+  trenches use the stock "Winter" skin. The two trees skink52 placed (one maple, one beech) are brown since 23 Dec 2026 (their words: "turn them brown"); place and shape are theirs. `check_float` leaves `/bare/` out: it samples crowns, not trunks.
 - **Night too bright:** the exposure limits sat in a `post_processing_volume` without a mesh, which the compiler drops. They are in one that compiles now.
 - **Bots that stood still, men inside each other:** several men deployed in one tick got the same post and were stuck for good (solid team-mates). `freeSpot` /
   `placeAt` in `50_roles.js` give each man a free spot beside the post. `TracePlayer` vets it (`TraceBox` does not see the clip stairs of the fire steps); a full
@@ -25,11 +52,16 @@ What the first look in game showed, and what changed. In-game results: docs/TEST
 - **Bots that would not walk (found in game 23 Dec, 24 bots):** `bot_path_require_reachable_goal` is 1 by default; the nav build starts at the player
   starts, which are in the closed briefing room, so bots refused paths in the trenches. Walking: 11 of 24, with 0: 20 and 20, back to 1: 0, 0 again: 9 and
   rising. `CONFIG.CVARS` sets it to 0. (Asked before and answered "no": that test had men stuck inside each other.)
+- **Bots (skink52, 23 Dec): "we don't want to ship it with bots on by default", "players can add bots if they want".** `BOTS_ON` and `FILL_PER_SIDE` are gone:
+  the map starts with none and never adds or kicks one. Only the server adds bots (`bot_add`, `bot_quota`), no chat command ("players who arent mod etc can use
+  them"); the script looks once per round start whether some are there and hands out the aircraft and tubes. `bot_quota_mode normal` + a number (not 10) in
+  the server's config stays. To check in CS2: `help bot_quota` (is 10 / normal really its default?), and that the config runs before the map script. The path
+  setting goes out with the first bot. In CS2 with 38 bots: 36 walked, none hung on a ladder (23 Dec, 12:37). Scenarios `nobots`, `addbots`.
 - **Bots on the ladders to the wood:** they walk on to them and hang there, three on one line. `CONFIG.BOTS.LADDERS` / `tickBot`: after 4 s such a man is put
   into the wood. Scenario `bots` tests it. In-game check open.
 - **Assist test:** a victim with 1 health left has no room for the loader's own share; the loader is reported all the same. The stand-in engine expects that now.
 - **HUD lettering:** real type cut for the map (docs/HUD.md). One British SPAD (`tools/spad_british.py`).
-- **Sight from fire step to fire step:** no man can be made out (62 of 576 lines clear). `tools/patch_lanes.py` (220 of 576) is ready and OFF; it needs skink52's yes.
+- **Sight from fire step to fire step:** few men could be made out in the first builds. skink52 chose to open the firing lanes (23 Dec 2026): stage `8k_lanes` (`tools/patch_lanes.py`), computed clear lines of 576: British 65 -> 213, German 67 -> 206. Not seen in CS2 yet; the four pictures from both fire steps, by day fog and at night, are to be taken after that build.
   To switch it on, add stage `8k_lanes` before `8l_look` in `tools/deploy_tw.py`.
 
 ## Resume here: the overhaul in the chain (23 Dec 2026, step 28; computed, not seen in CS2)
@@ -37,7 +69,7 @@ What the first look in game showed, and what changed. In-game results: docs/TEST
 Plan: docs/OVERHAUL_WARFARE.md. The staged patches are real chain stages now. Order: 0a .. 5s, **5x_extend** (front goes on to the south), **5t_trail** (pieces of the
 track to the wood), **5p_period** (Mark IV wrecks for the A7V and the Renault FT; pallets, steel wheelbarrows, mortar casings, altar candles out), 6 .. 8d,
 **8m_life** (bomb boxes and small groups in the ten fire bays, not solid), **8u_uniforms** (20 hidden soldier props), 8h, **8l_look** (`patch_look.py objects`: mud banks,
-briefing room), 9_user, 9s, **9t_tint** (`patch_look.py keys`: colour, fade, LOD pins, room skins). The final map is `9t_tint.vmap`; checks and radar read that one.
+briefing room), 9_user, 9s, **9t_tint** (`patch_look.py keys`: colour, fade, LOD pins, room skins). 23 Dec 2026: **9v_planes** (`patch_planes.py`: the rebuilt aircraft stand on wheels and tail skid; pitch and height only, skink52's hangar aircraft too; hidden `tw_prop_spin_t/ct`) is the last stage. The final map is `9v_planes.vmap`; checks and radar read that one.
 - **Before the chain:** `python tools/build_step28.py` (materials, room skins, bomb box, sign, 3D skybox; it writes out/ only). It takes the skybox from step 21, which must still be the live one.
 - **Why the look is two stages:** its new objects go in before 9_user, so skink52 can move them in Hammer and the capture finds them; its key changes come last, so
   they do not count as Hammer edits. `user_edits.py capture` marks a capture of a map with the look (`look: true`), and what such a capture touched keeps its own keys.
@@ -50,7 +82,7 @@ briefing room), 9_user, 9s, **9t_tint** (`patch_look.py keys`: colour, fade, LOD
 - **Soldiers:** CONFIG.UNIFORMS names eleven Battlefield 1 soldiers (6 German, 5 British). The script only uses models the map holds, and falls back to the four old ones.
 - **Shop hooks:** `!uniform` is gone; without a server plugin everyone wears the normal uniform. The map reports events (docs/SERVER_SHOP.md), never amounts.
 - **New in the script:** grenades and smoke a player bought come back after a role change or a weapon reissue in the same life; the crew loader is named in the shell report.
-- **Not done yet:** in-game check, HUD lettering, new WW1 guns fitted to CS2's hand animations (the Lewis gives way to a Winchester 1907). Test list: docs/TESTING.md part Z.
+- **Not done yet:** in-game check, HUD lettering, the new WW1 guns (section above). Test list: docs/TESTING.md part Z.
 
 ## Resume here: attached roots, buttress roots, small props rebuilt (16 Dec 2026, step 27)
 
@@ -691,7 +723,7 @@ Done this session (since the first delivery):
 
 ## Decisions / constraints
 - Weapons are built by a separate session (see `docs/weapons_handover.md`): T = weapon_awp (Gewehr 98) + weapon_glock (Luger),
-  CT = weapon_ssg08 (Lee-Enfield) + weapon_hkp2000 (Colt). Streak upgrade: T weapon_g3sg1 (Mondragon), CT weapon_scar20 (Lewis).
+  CT = weapon_ssg08 (Lee-Enfield) + weapon_hkp2000 (Colt). Streak upgrade since 23 Dec 2026: T weapon_scar20 (Mondragon), CT weapon_g3sg1 (Winchester 1907).
   Magazines come from vdata, so the script's RIFLE_MAG emulation is to be removed.
 - Biplanes later replace jets; helicopters dropped. Flight volume must stay inside the main map (3D skybox content is drawn behind
   everything, so nothing a plane can fly near may live in the skybox). Planned air box x +-6400, y +-5400, z <= 5000; sky shell is at
@@ -717,8 +749,8 @@ Done this session (since the first delivery):
   500-round belt, 2 bombs (rearm 18 s), engine loop (`sounds/tw/plane_engine.wav`, smpl+cue loop markers) and gun sounds on
   point_soundevents `tw_plane_eng|gun_<tag>_N` (SetSourceEntity -> plane). Chase view only (user: cockpit overlay looked silly);
   instruments are dark-faced brass dials bottom-centre (`tools/tw_cockpit.py`): bank, airspeed, compass, altimeter, rpm, ammo counter, bomb lamps.
-- Upgraded infantry: SHIFT+E or `!swap` toggles streak weapon <-> scoped rifle (ammo kept). Iron-sight zoom for the Lewis/Mondragon is a
-  vdata job for the weapons session: keep 1 zoom level (FOV ~55), `m_bHideViewModelWhenZoomed false` (no scope overlay).
+- Upgraded infantry: SHIFT+E or `!swap` toggles streak weapon <-> scoped rifle (ammo kept). (The iron-sight zoom once planned
+  for the Lewis and the Mondragon is dropped: both streak rifles have a telescope, two zoom steps and the scope overlay, 23 Dec 2026.)
 - Ambience: cosmetic NML shell bursts every 4-13 s >= 550 u from players (script), soundscape children rifles/MG/distant shells/bullet whiz.
 - Planes: `tw_plane_<tag>_1..5` prop_dynamic (`plane_spad7_dyn` / `plane_dr1_dyn`, archetype ""), parked on the strip (spacing 360).
 

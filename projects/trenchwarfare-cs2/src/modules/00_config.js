@@ -1,7 +1,7 @@
 // mg_trenchwarfare.js - Western Front role manager (cs_script, no plugins)
 // AI-generated (Claude) for skink52's mg_trenchwarfare addon.
 //
-// Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Lewis gun, dressing stations heal),
+// Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Winchester 1907, dressing stations heal),
 //        MORTAR (5 crews x 2 per side: plot at the map table, fetch a bomb, load, fire; simulated shells with spread),
 //        AIR (5 biplanes per side, arcade flight in third person; pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
 // Bots are infantry; with few humans on a side the script runs some of them as pilots and mortar crews (85_ai). Everyone spawns in the briefing room and is sent to their post after a short delay.
@@ -37,12 +37,14 @@ const CONFIG = {
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
   CREWS: 2,                           // mortar pits a side (short front, 18 Nov 2026: was 5)
   // WW1 weapons come from the addon's weapons.vdata (models, magazines): T Gewehr 98 = weapon_awp, Luger = weapon_glock;
-  // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_g3sg1, CT Lewis gun = weapon_scar20.
+  // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_scar20, CT Winchester 1907 = weapon_g3sg1
+  // (since 23 Dec 2026: which stock hand animation fits which gun decides; until then the Mondragon was the g3sg1 and a Lewis gun the scar20).
+  // Magazines, zoom and models are the vdata's: this file, scripts/weapons.vdata and the gun models go into one build (tools/check_guns.py).
   INF_RIFLE: { 2: "weapon_awp", 3: "weapon_ssg08" },
   INF_PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" },
   STREAK_UPGRADE: 3,                   // kills without dying -> upgrade
-  UPGRADE: { 2: "weapon_g3sg1", 3: "weapon_scar20" },
-  RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Lewis gun" },
+  UPGRADE: { 2: "weapon_scar20", 3: "weapon_g3sg1" },
+  RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Winchester 1907" },
   INF_ARMOR: 50,
   HEAL_RADIUS: 120, HEAL_HP_PER_S: 12, HEAL_ARMOR_PER_S: 25,
   STATION_RADIUS: 72,
@@ -74,9 +76,14 @@ const CONFIG = {
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: 84 }, VIEW_DEFAULT: "chase",                     // "cockpit" also supported (camera at the pilot's head)
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // "cockpit" also supported: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
     BOX_X: 6500, BOX_Y: 5500, ALT_MAX: 5000, ALT_MIN: 120,
-    GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014, GUN_FROM: 150,
+    GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
+    // where the rounds and tracers start, in the aircraft's own axes [ahead, to port, up] (planes.json "muzzles"): the Dr.I's two guns fire turn about
+    MUZZLES: { 2: [[109.4, 6.2, 86.3], [109.4, -6.2, 86.3]], 3: [[99.8, -3, 83]] },
+    // the blurred airscrew in flight (its model is what the map's hidden prop tw_prop_spin_<tg> shows, tools/patch_planes.py; without that prop
+    // the solid one turns on): it turns RATE deg/s, the solid one 900 + 1500 x throttle. ON: false = never
+    PROP_BLUR: { ON: true, RATE: 200 },
     BOMBS: 2, BOMB_REARM: 18, BOMB_RADIUS: 420, BOMB_DAMAGE: 240, GRAVITY: 800,
     // pilot sights on the pilot's own HUD (17 Nov 2026: the world sight props were seen by everyone on the ground). Points are projected
     // from the chase / cockpit camera: FOCAL px per unit of view tangent at 1080 high (CS2's 90 degrees across 4:3, as IRONFRAME; the
@@ -170,17 +177,16 @@ const CONFIG = {
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
-          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
-          // the nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's bots refuse every path in the
-          // trenches and stand still (in game 23 Dec 2026, 24 bots: 0 walked with 1, 20 with 0)
-          "bot_path_require_reachable_goal 0"],
-  // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
+          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
+  // ---- bots (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
-  // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
-  // (needs the patched map's nav: woods seeds inside the fence, tools/patch_nav.py NONAV).
-  BOTS_ON: false,
+  // the seat. No bots by default (skink52, 1 and 23 Dec 2026), and the map never adds or removes one. They come from the server alone (bot_add,
+  // bot_quota; no chat command: every player could use it). At each round start the script looks once whether bots are there: if so they get
+  // everything for that round (posts, tubes, aircraft). Where the number comes from at the map start: botsAtStart (90_main).
   BOTS: {
-    FILL_PER_SIDE: 8,          // bot_quota_mode fill, bot_quota 2 x this: bots fill the server to 16 players and leave as humans join (0 at 16+ humans)
+    // sent once the first bot is in the game. The nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's
+    // bots refuse every path in the trenches and stand still (in game 23 Dec 2026, 38 bots: 1 of 24 walked with 1, 12 of 24 with 0, then 36 of 38)
+    CVARS: ["bot_path_require_reachable_goal 0"],
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks

@@ -503,8 +503,11 @@ def specs():
                                  stock={'bark': 'bark', 'rust': 'rust', 'gunsteel': 'paint_dark'})
         for c in m0.charts:
             if c['mat'] in ('track', 'mud'): c['atlas'] = 'track'
+    if not os.environ.get('TW_GUNS_V1'):     # since 22 Dec 2026: a 7.7 cm FK 96 n.A. from p_fieldgun.py
+        import p_fieldgun
+        out.update(p_fieldgun.specs())
     m0, h = field_gun(0, 2); m1, _ = field_gun(1, 2)
-    out['wreck_fieldgun'] = dict(lods=[m0, m1], lod_thresholds=[0.0, 30.0], size=2048, ground=0.0, metal=True, shaders=gsh, surface='metal', hulls=h, res=1.0)
+    if os.environ.get('TW_GUNS_V1'): out['wreck_fieldgun'] = dict(lods=[m0, m1], lod_thresholds=[0.0, 30.0], size=2048, ground=0.0, metal=True, shaders=gsh, surface='metal', hulls=h, res=1.0)
     w0 = wheel(26, 7, 0, broken=5); w0.transform(geo.rot('x', 90), (0, 0, 3.2))
     w1 = wheel(26, 7, 1, broken=5); w1.transform(geo.rot('x', 90), (0, 0, 3.2))
     out['wreck_wheel'] = dict(lods=[w0, w1], size=1024, ground=0.0, metal=True, shaders=gsh, surface='wood',

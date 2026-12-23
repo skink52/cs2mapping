@@ -2,7 +2,7 @@
 usage: python tools/check_look.py <map> <the same chain's map before stage 9t_tint>        (deploy_tw.py's gate: 9t_tint.vmap 9s_signs.vmap)
  1 every mesh in the mud material: vis group tw_mud, world child, physicsType none, no shadow, no cubemap; every tw_mud mesh: that material only (check_play and check_seams skip these)
  2 the briefing room: tw_room meshes and props not solid, none inside a spawn hull (a prop skink52 has moved himself is his to place: listed only)
- 3 skink52's objects (look_lib.Owner: tw_user, ungrouped, user_edits.json): the same keys, place and group before and after the colour stage
+ 3 skink52's objects (look_lib.Owner: tw_user, ungrouped, user_edits.json): the same keys, place and group before and after the colour stage (their maple and their beech: the brown copy as model, they asked for it; their aircraft: pitch and height, stage 9v_planes)
 22 Dec 2026. AI-generated (Claude) for skink52."""
 import collections, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
@@ -30,6 +30,28 @@ def meshes(m):
     return r
 
 
+def october(old, new):
+    """skink52's two trees, 23 Dec 2026: "turn them brown". The same tree at the same place with the brown copy as its model and nothing else changed: 'maple' / 'beech', else None"""
+    if not new: return None
+    mo = old['k'].get('model', ''); kind = 'maple' if 'maple_tree' in mo else 'beech' if 'small_beech' in mo else None
+    return kind if kind and new == dict(old, k=dict(old['k'], model='models/tw/bare/' + mo.split('/')[-1])) else None
+
+
+def pond(old, new):
+    """stage 9g_ground, 23 Dec 2026, skink52: "make the water consistent". Their own pond with the crater water's name in place of the Aztec one and nothing else changed"""
+    w = 'materials/de_aztec/hr_aztec/hr_aztec_water_shallow.vmat'
+    return bool(new) and w in old['mats'] and new == dict(old, mats=['materials/tw/ground/tw_crater_water.vmat' if x == w else x for x in old['mats']])
+
+
+def parked(old, new):
+    """stage 9v_planes, 23 Dec 2026: skink52's own aircraft and propellers on wheels and skid: every key, the group, the scale, heading and roll as before; an aircraft at the same place seen from above,
+    pitched nose up and lower; a propeller moved less than 40 u with its hub"""
+    f = old['k'].get('model', '').replace('\\', '/').split('/')[-1]
+    if not new or not f.startswith(('plane_spad7', 'plane_dr1')) or any(new[k] != old[k] for k in ('k', 'vg', 's')) or max(abs(new['a'][k] - old['a'][k]) for k in (1, 2)) > .01 or not -20.5 < new['a'][0] < -12.5: return False
+    d = [new['o'][k] - old['o'][k] for k in range(3)]
+    return sum(v * v for v in d) < 1600 if f.endswith('_prop.vmdl') else abs(d[0]) < .01 and abs(d[1]) < .01 and -32 < d[2] < 1
+
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     A = V.Map(sys.argv[1]); a, am = ents(A), meshes(A); del A; P = V.Map(sys.argv[2]); p, pm = ents(P), meshes(P); del P; F, note, n, own = [], [], collections.Counter(), L.Owner()
@@ -40,6 +62,7 @@ def main():
                              (q['pt'] == b'CMapEntity', 'tied to an entity')):
                 if bad: F.append('mud mesh %s: %s' % (i, why))
         if q['vg'] == 'tw_room' and q['phys'] != 'none': F.append('room mesh %s: physicsType %s' % (i, q['phys']))
+    trees = []
     S = [e['o'] for e in a.values() if e['k'].get('classname', '').startswith('info_player')]; n['spawns'] = len(S)
     for i, e in a.items():
         if e['vg'] != 'tw_room': continue
@@ -52,11 +75,16 @@ def main():
     for i, e in p.items():
         if own.users(e['k'].get('model', ''), e['vg'], e['o']):
             n['objects of skink52'] += 1
-            if a.get(i) != e: F.append('SKINK52: %s %s at %s changed or gone' % (i, e['k'].get('model') or e['k'].get('classname'), e['o']))
+            t = october(e, a.get(i))
+            if t: trees.append(t)
+            elif parked(e, a.get(i)): n['aircraft of skink52 parked on their skids'] += 1
+            elif a.get(i) != e: F.append('SKINK52: %s %s at %s changed or gone' % (i, e['k'].get('model') or e['k'].get('classname'), e['o']))
+    if sorted(trees) != ['beech', 'maple']: F.append('SKINK52: one maple and one beech go brown, found %s' % trees)
     for i, q in pm.items():
         if q['vg'] in ('', 'tw_user'):
             n['meshes of skink52'] += 1
-            if am.get(i) != q: F.append('SKINK52: mesh %s changed or gone' % i)
+            if pond(q, am.get(i)): n['ponds of skink52, new water'] += 1
+            elif am.get(i) != q: F.append('SKINK52: mesh %s changed or gone' % i)
     print(dict(n)); print(*['skink52\'s, listed only: ' + x for x in note] + F[:30], sep='\n'); print('RESULT:', 'FAILED %d' % len(F) if F else 'clean'); return bool(F)
 
 

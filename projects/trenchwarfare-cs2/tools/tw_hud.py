@@ -608,7 +608,7 @@ def states():
                       tw_info_foot='Pilots: after next death', tw_toast_text="Mortars full. You're next")}
     s['infantry'] = {**on('tw_status', 'tw_prompt', 'tw_toast', 'tw_banner'),
                      **T(tw_st_role='RIFLEMAN', tw_st_l1='Lee-Enfield', tw_st_l2='Streak 2 / 3', tw_st_l3='Kills 7', tw_banner_title='MARKSMAN',
-                         tw_banner_sub='Lewis gun   SHIFT+E  Swap', tw_prompt_text='E (HOLD)  Sabotage', tw_toast_text='Raider in our trench')}
+                         tw_banner_sub='Winchester 1907   SHIFT+E  Swap', tw_prompt_text='E (HOLD)  Sabotage', tw_toast_text='Raider in our trench')}
     s['gas'] = {'tw_gas': {'add': ['show']}}
     s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'}, **on('tw_status', 'tw_toast'),
                   **T(tw_sc_text='GERMANS  87   -   104  BRITISH', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 1 / 3', tw_st_l3='Kills 4', tw_toast_text='Mortar sabotaged  +5')}

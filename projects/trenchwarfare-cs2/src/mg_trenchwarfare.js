@@ -6,7 +6,7 @@ import { CSDamageFlags, CSDamageTypes, CSGearSlot, CSInputs, CSMoveType, CSRound
 // mg_trenchwarfare.js - Western Front role manager (cs_script, no plugins)
 // AI-generated (Claude) for skink52's mg_trenchwarfare addon.
 //
-// Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Lewis gun, dressing stations heal),
+// Roles: INFANTRY (fire trench, respawn, bolt rifle + pistol + knife, 3-kill streak -> Mondragon / Winchester 1907, dressing stations heal),
 //        MORTAR (5 crews x 2 per side: plot at the map table, fetch a bomb, load, fire; simulated shells with spread),
 //        AIR (5 biplanes per side, arcade flight in third person; pilots posted on respawn or by !air, AIR_LIVES lives, then back to the ground).
 // Bots are infantry; with few humans on a side the script runs some of them as pilots and mortar crews (85_ai). Everyone spawns in the briefing room and is sent to their post after a short delay.
@@ -42,12 +42,14 @@ const CONFIG = {
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
   CREWS: 2,                           // mortar pits a side (short front, 18 Nov 2026: was 5)
   // WW1 weapons come from the addon's weapons.vdata (models, magazines): T Gewehr 98 = weapon_awp, Luger = weapon_glock;
-  // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_g3sg1, CT Lewis gun = weapon_scar20.
+  // CT Lee-Enfield = weapon_ssg08, Colt M1911 = weapon_hkp2000. Streak upgrade: T Mondragon = weapon_scar20, CT Winchester 1907 = weapon_g3sg1
+  // (since 23 Dec 2026: which stock hand animation fits which gun decides; until then the Mondragon was the g3sg1 and a Lewis gun the scar20).
+  // Magazines, zoom and models are the vdata's: this file, scripts/weapons.vdata and the gun models go into one build (tools/check_guns.py).
   INF_RIFLE: { 2: "weapon_awp", 3: "weapon_ssg08" },
   INF_PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" },
   STREAK_UPGRADE: 3,                   // kills without dying -> upgrade
-  UPGRADE: { 2: "weapon_g3sg1", 3: "weapon_scar20" },
-  RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Lewis gun" },
+  UPGRADE: { 2: "weapon_scar20", 3: "weapon_g3sg1" },
+  RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Winchester 1907" },
   INF_ARMOR: 50,
   HEAL_RADIUS: 120, HEAL_HP_PER_S: 12, HEAL_ARMOR_PER_S: 25,
   STATION_RADIUS: 72,
@@ -79,9 +81,14 @@ const CONFIG = {
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: 84 }, VIEW_DEFAULT: "chase",                     // "cockpit" also supported (camera at the pilot's head)
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // "cockpit" also supported: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
     BOX_X: 6500, BOX_Y: 5500, ALT_MAX: 5000, ALT_MIN: 120,
-    GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014, GUN_FROM: 150,
+    GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
+    // where the rounds and tracers start, in the aircraft's own axes [ahead, to port, up] (planes.json "muzzles"): the Dr.I's two guns fire turn about
+    MUZZLES: { 2: [[109.4, 6.2, 86.3], [109.4, -6.2, 86.3]], 3: [[99.8, -3, 83]] },
+    // the blurred airscrew in flight (its model is what the map's hidden prop tw_prop_spin_<tg> shows, tools/patch_planes.py; without that prop
+    // the solid one turns on): it turns RATE deg/s, the solid one 900 + 1500 x throttle. ON: false = never
+    PROP_BLUR: { ON: true, RATE: 200 },
     BOMBS: 2, BOMB_REARM: 18, BOMB_RADIUS: 420, BOMB_DAMAGE: 240, GRAVITY: 800,
     // pilot sights on the pilot's own HUD (17 Nov 2026: the world sight props were seen by everyone on the ground). Points are projected
     // from the chase / cockpit camera: FOCAL px per unit of view tangent at 1080 high (CS2's 90 degrees across 4:3, as IRONFRAME; the
@@ -175,17 +182,16 @@ const CONFIG = {
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
-          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
-          // the nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's bots refuse every path in the
-          // trenches and stand still (in game 23 Dec 2026, 24 bots: 0 walked with 1, 20 with 0)
-          "bot_path_require_reachable_goal 0"],
-  // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
+          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
+  // ---- bots (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
-  // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
-  // (needs the patched map's nav: woods seeds inside the fence, tools/patch_nav.py NONAV).
-  BOTS_ON: false,
+  // the seat. No bots by default (skink52, 1 and 23 Dec 2026), and the map never adds or removes one. They come from the server alone (bot_add,
+  // bot_quota; no chat command: every player could use it). At each round start the script looks once whether bots are there: if so they get
+  // everything for that round (posts, tubes, aircraft). Where the number comes from at the map start: botsAtStart (90_main).
   BOTS: {
-    FILL_PER_SIDE: 8,          // bot_quota_mode fill, bot_quota 2 x this: bots fill the server to 16 players and leave as humans join (0 at 16+ humans)
+    // sent once the first bot is in the game. The nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's
+    // bots refuse every path in the trenches and stand still (in game 23 Dec 2026, 38 bots: 1 of 24 walked with 1, 12 of 24 with 0, then 36 of 38)
+    CVARS: ["bot_path_require_reachable_goal 0"],
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks
@@ -408,7 +414,7 @@ function loadPoints() {
     points.aircraft[team] = findList("tw_plane_" + tg + "_", 16).map(e => {
       const n = e.GetEntityName().slice("tw_plane_".length), park = e.GetAbsOrigin();
       const ent = (nm) => byName(nm);
-      return { ent: e, park, parkAng: e.GetAbsAngles(), pilot: -1, void: v3(park.x, park.y, -3600), ti: 0, si: 0,
+      return { ent: e, team, park, parkAng: e.GetAbsAngles(), pilot: -1, void: v3(park.x, park.y, -3600), ti: 0, si: 0,
                bombEnts: [1, 2].map(k => ent("tw_bomb_" + n + "_" + k)).filter(x => x),
                tracerEnts: [1, 2, 3, 4, 5, 6].map(k => ent("tw_tracer_" + n + "_" + k)).filter(x => x),
                bsight: ent("tw_bombsight_" + n), gsight: ent("tw_gunsight_" + n), spin: 0,
@@ -435,9 +441,11 @@ function loadPoints() {
       for (const e of [...a.bombEnts, ...a.tracerEnts, a.bsight, a.gsight]) park(a, e);
     }
     if (!a.prop) continue;
+    propModels(a);
     if (c && c.hub) { a.hub = c.hub; a.propParkAng = c.propParkAng; placeProp(a); continue; }
-    const w = a.prop.GetAbsOrigin(), y = a.parkAng.yaw * Math.PI / 180, dx = w.x - a.park.x, dy = w.y - a.park.y;
-    a.hub = v3(dx * Math.cos(y) + dy * Math.sin(y), -dx * Math.sin(y) + dy * Math.cos(y), w.z - a.park.z);
+    // from all three angles: the aircraft stand on wheels and tail skid, nose up
+    const d = vadd(a.prop.GetAbsOrigin(), a.park, -1), B = angleBasis(a.parkAng);
+    a.hub = v3(vdot(d, B.f), vdot(d, B.l), vdot(d, B.u));
     a.propParkAng = a.prop.GetAbsAngles();
   }
   parkCarry = null;
@@ -454,9 +462,26 @@ function parkMemo() {
 // the propeller on its parked aircraft
 function placeProp(ac) {
   if (!ac.prop || !ac.hub) return;
-  const y = ac.parkAng.yaw * Math.PI / 180, h = ac.hub;
-  try { ac.prop.Teleport({ position: v3(ac.park.x + h.x * Math.cos(y) - h.y * Math.sin(y), ac.park.y + h.x * Math.sin(y) + h.y * Math.cos(y), ac.park.z + h.z),
-                           angles: ac.propParkAng, velocity: v3(0, 0, 0) }); } catch (e) {}
+  const B = angleBasis(ac.parkAng), h = ac.hub;
+  try { ac.prop.Teleport({ position: vadd(vadd(vadd(ac.park, B.f, h.x), B.l, h.y), B.u, h.z), angles: ac.propParkAng, velocity: v3(0, 0, 0) }); } catch (e) {}
+}
+// the airscrew at rest and at speed. The blurred one is set only when a hidden prop of this map shows it, so the game has loaded it, and only when
+// it belongs to the airscrew this aircraft has; ac.blurModel stays undefined otherwise and the solid one keeps turning, as before 23 Dec 2026
+function propModels(ac) {
+  ac.blur = false; ac.restModel = ac.blurModel = undefined;
+  if (!CONFIG.AIR.PROP_BLUR.ON) return;
+  try {
+    const s = byName("tw_prop_spin_" + (ac.team === CT ? "ct" : "t")), blur = s ? modelKey(s.GetModelName()) : "", has = modelKey(ac.prop.GetModelName());
+    if (!blur.endsWith("_prop_spin.vmdl")) return;
+    const rest = blur.replace("_prop_spin.vmdl", "_prop.vmdl");
+    if (has !== rest && has !== blur) return;
+    ac.restModel = rest; ac.blurModel = blur;
+    if (has === blur) { ac.blur = true; propBlur(ac, false); }        // a script reload caught it in the air
+  } catch (e) {}
+}
+function propBlur(ac, on) {
+  if (!ac.prop || !ac.blurModel || ac.blur === on || !live(ac.prop)) return;
+  try { ac.prop.SetModel(on ? ac.blurModel : ac.restModel); ac.blur = on; } catch (e) {}
 }
 
 // ---- 30_state.js
@@ -473,7 +498,7 @@ function P(slot) {
           pref: "", carrying: false, inSight: false, u: 0.5, v: 0.3, prevKeys: 0, lives: 0, merit: 0, flown: 0, toastUntil: 0, bannerUntil: 0, infoUntil: 0,
           healing: false, mortarKills: 0, hud: new Map(), uniformAt: now() + SPAWN_WAIT, uniformDone: false, lookRole: "", lookTeam: 0, lookKeep: false, lookFresh: false,   // 50_roles uniform()
           bot: false, sane: false, lastActive: 0, inputAt: now(), lastEye: undefined, sortie: false, firedAt: -99,
-          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "",
+          aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
           hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
@@ -494,7 +519,7 @@ resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, gunRefused: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
@@ -1163,11 +1188,12 @@ function leaveTeam(p, pawn) {
 
 // ------------------------------------------------------------------ deploy: loadout + teleport
 // grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
-// again after it, one of each. Not to a pilot: he has no hands free, and his are gone with the flight
+// again after it, one of each. A pilot has no hands free: his wait (p.stowNades) until he is on foot again in the same life
 const EARNED = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", "weapon_flashbang", "weapon_decoy"];
 function heldGrenades(pawn) { try { return EARNED.filter((n) => pawn.FindWeapon(n)); } catch (e) { return []; } }
 function equip(p, pawn, swap) {
-  const nades = p.role === "air" ? [] : heldGrenades(pawn);
+  const held = heldGrenades(pawn), nades = p.role === "air" ? [] : [...new Set([...held, ...(p.stowNades || [])])];
+  if (p.role !== "air") p.stowNades = undefined; else if (held.length) p.stowNades = held;
   issueKit(p, pawn, swap);
   for (const n of nades) { try { pawn.GiveNamedItem(n, false); stats.nadesKept++; } catch (e) {} }
 }
@@ -1191,10 +1217,24 @@ function equipSwap(p, pawn, team) {
   pawn.GiveNamedItem(CONFIG.INF_PISTOL[team] || "weapon_p250", p.role !== "infantry");
   if (p.role !== "infantry") return;
   const n = p.upgraded ? (p.rifle || CONFIG.UPGRADE[team]) : CONFIG.INF_RIFLE[team] || "weapon_ssg08";
-  pawn.GiveNamedItem(n, true);
+  giveGun(p, pawn, n);
   const w = pawn.FindWeapon(n), saved = (p.ammo || {})[n];
   if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
   try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
+}
+// a rifle into his hands that takes the place of another one. Each streak rifle is a class of the other side's buy menu (scar20 for T, g3sg1 for
+// CT; 23 Dec 2026), and that CS2 hands those over is not seen in game yet. Refused, or taken away again by a server plugin just after the
+// give: gunCheck, half a second later, gives his side's rifle back, so that nobody is left with a pistol; he may earn the streak rifle again
+function giveGun(p, pawn, n) {
+  try { if (!pawn.FindWeapon(n)) pawn.GiveNamedItem(n, true); } catch (e) { logErr("give " + n, e); }
+  p.gunAt = now() + 0.5;                                         // always: a plugin may remove it only after it was handed over
+}
+function gunCheck(p, pawn, team) {
+  p.gunAt = 0;
+  if (p.role !== "infantry" || pawn.FindWeaponBySlot(CSGearSlot.RIFLE)) return;
+  stats.gunRefused++; Console.Log("[tw] slot " + p.slot + " got no rifle, his side's one instead");
+  p.upgraded = false; p.streak = 0;
+  pawn.GiveNamedItem(CONFIG.INF_RIFLE[team], true);
 }
 // ---- a free place at a post. CS2 moves a teleported player at the end of the tick, so of several men sent out in one tick each still seems to
 // be in the briefing room: they went to the same post and were stuck inside each other for good (solid team-mates; seen in game 23 Dec 2026).
@@ -1376,7 +1416,7 @@ function swapRifle(p, pawn) {
   p.ammo = p.ammo || {};
   try { p.ammo[have] = [w.GetClipAmmo(), w.GetReserveAmmo()]; } catch (e) {}
   try { pawn.DestroyWeapon(w); } catch (e) {}
-  if (!pawn.FindWeapon(other)) pawn.GiveNamedItem(other, true);
+  giveGun(p, pawn, other);
   const nw = pawn.FindWeapon(other), saved = p.ammo[other];
   if (nw && saved) { try { nw.SetClipAmmo(saved[0]); nw.SetReserveAmmo(saved[1]); } catch (e) {} }
   p.swapAt = now() + 1.5; stats.swaps++;
@@ -1504,31 +1544,35 @@ function farOutside(pos) {
   const A = CONFIG.AIR, F = A.BOUNDS.FAR;
   return Math.abs(pos.x) > A.BOX_X + F || Math.abs(pos.y) > A.BOX_Y + F || pos.z > A.ALT_MAX + F;
 }
+// one round: from the muzzle whose turn it is (CONFIG.AIR.MUZZLES, by the belt's count) to the point the guns converge on. That point is found from
+// the middle of the muzzles, within GUN_GIMBAL of the nose, so two guns share it and the pip does not jump between them. No pt: straight ahead
+function gunLine(a, pt) {
+  const A = CONFIG.AIR, M = A.MUZZLES[a.ac.team], B = planeBasis(a), g = A.GUN_GIMBAL * D2R;
+  const at = (m) => vadd(vadd(vadd(a.pos, B.f, m[0]), B.r, -m[1]), B.u, m[2]);
+  const mid = at([0, 1, 2].map((k) => M.reduce((n, m) => n + m[k], 0) / M.length));
+  const want = pt ? vnorm(vadd(pt, mid, -1)) : a.f, dir = angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g);
+  const q = vadd(mid, dir, pt ? clampN(dist3(pt, mid), 200, A.SIGHT_DIST * 3) : A.SIGHT_DIST), s = at(M[Math.max(0, a.ammo) % M.length]);
+  return { s, dir: vnorm(vadd(q, s, -1)), dist: dist3(q, s) };
+}
 // the chase camera's position and view (the crosshair), rebuilt the way FOLLOW_POSITION places it: followed point + offset turned
 // by the eye angles; guns converge on what the crosshair covers, within GUN_GIMBAL of the nose. A script pilot (85_ai) has no
 // crosshair: steer.gunAt is the point it aims at (with its error already in it), held to the same gimbal
 function gunAim(a, pawn, steer) {
   const A = CONFIG.AIR, F = A.CAM_FOLLOW;
-  if (steer) {
-    const s = v3(a.pos.x + a.f.x * A.GUN_FROM, a.pos.y + a.f.y * A.GUN_FROM, a.pos.z + 40 + a.f.z * A.GUN_FROM);
-    const pt = steer.gunAt || vadd(s, a.f, A.SIGHT_DIST), want = vnorm(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z)), g = A.GUN_GIMBAL * D2R;
-    return { s, dir: angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g), dist: Math.max(200, Math.min(A.SIGHT_DIST * 3, dist3(pt, s))) };
-  }
+  if (steer) return gunLine(a, steer.gunAt);
   let e; try { e = pawn.GetEyeAngles(); } catch (err) {}
   const B = angleBasis({ pitch: e ? e.pitch : 0, yaw: e ? e.yaw : 0, roll: 0 });
   const back = a.camBack || -A.CAM_OFFSET.x;
   const cam = a.view === "cockpit" ? cockpitPos(a) : vadd(vadd(v3(a.pos.x + F.x, a.pos.y + F.y, a.pos.z + F.z), B.f, -back), B.u, A.CAM_OFFSET.z);
   a.camPos = cam; a.camB = B;                                            // drawSights projects the HUD sights from this camera
   const L = A.GUN_RANGE + back;
-  const tr = Instance.TraceLine({ start: cam, end: vadd(cam, B.f, L), ignoreEntity: [a.ac.ent, pawn], traceHitboxes: true });
+  const tr = Instance.TraceLine({ start: cam, end: vadd(cam, B.f, L), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
   const hitD = tr && tr.didHit ? Math.max(back + 150, tr.fraction * L) : L;
-  const pt = vadd(cam, B.f, hitD);
-  const s = v3(a.pos.x + a.f.x * A.GUN_FROM, a.pos.y + a.f.y * A.GUN_FROM, a.pos.z + 40 + a.f.z * A.GUN_FROM);
-  const want = vnorm(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z));
-  const g = A.GUN_GIMBAL * D2R;
-  const dir = angleBetween(a.f, want) <= g ? want : rotateToward(a.f, want, g);
-  return { s, dir, dist: Math.max(200, Math.min(A.SIGHT_DIST * 3, vlen(v3(pt.x - s.x, pt.y - s.y, pt.z - s.z)))), hit: !!(tr && tr.didHit) };
+  const r = gunLine(a, vadd(cam, B.f, hitD));
+  return { s: r.s, dir: r.dir, dist: r.dist, hit: !!(tr && tr.didHit) };
 }
+// what a pilot's own sight and guns pass through: his aircraft, its airscrew (the muzzles stand behind it), himself
+function gunSkip(a, pawn) { return a.ac.prop ? [a.ac.ent, pawn, a.ac.prop] : [a.ac.ent, pawn]; }
 // the dive sound: a pool of map emitters tw_plane_dive_1..DIVE.EMITTERS lent to an aircraft for the length of the sound (SetSourceEntity
 // to it, then StartSound, as the engine's own emitter). Fewer map entities than one per aircraft; a busy emitter is never taken over
 const diveBusy = [];                                   // emitter number -> { until, ac }
@@ -1585,6 +1629,7 @@ function startFlight(p, pawn, dest) {
             view: A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
   try { pawn.DestroyWeapons(); pawn.GiveNamedItem("weapon_knife", false); } catch (e) {}
   try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {}
+  propBlur(ac, true);
   hidePawn(pawn, true);                                 // the aircraft carries its own pilot figure; hits on the plane go to the pawn
   try { pawn.SetEyeAngles({ pitch: 0, yaw: team === CT ? 180 : 0, roll: 0 }); } catch (e) {}
   placePlane(p, pawn, true);
@@ -1610,6 +1655,7 @@ function endFlight(p, pawn, crashed) {
     fire("tw_plane_eng_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StopSound");
     fire("tw_plane_smoke_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "Stop");
     a.ac.ent.Teleport({ position: a.ac.park, angles: a.ac.parkAng, velocity: v3(0, 0, 0) });
+    propBlur(a.ac, false);
     placeProp(a.ac);
   }
   a.ac.pilot = -1;
@@ -1631,7 +1677,7 @@ function placePlane(p, pawn, snap) {
   else a.ac.ent.Move({ position: a.pos, angles: ang, velocity: vel });
   const ac = a.ac;
   if (ac.prop && ac.hub) {
-    ac.spin = (ac.spin + (snap ? 0 : (900 + 1500 * a.throttle) * Math.max(0.005, now() - (a.lastSpin || now())))) % 360;
+    ac.spin = (ac.spin + (snap ? 0 : (ac.blur ? A.PROP_BLUR.RATE : 900 + 1500 * a.throttle) * Math.max(0.005, now() - (a.lastSpin || now())))) % 360;
     a.lastSpin = now();
     const Bq = angleBasis(ang), h = ac.hub;
     const hp = v3(a.pos.x + Bq.f.x * h.x + Bq.l.x * h.y + Bq.u.x * h.z, a.pos.y + Bq.f.y * h.x + Bq.l.y * h.y + Bq.u.y * h.z, a.pos.z + Bq.f.z * h.x + Bq.l.z * h.y + Bq.u.z * h.z);
@@ -1742,7 +1788,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     }
     const s = a.aim.s, d0 = a.aim.dir;
     const dir = vnorm(v3(d0.x + gauss() * A.GUN_SPREAD, d0.y + gauss() * A.GUN_SPREAD, d0.z + gauss() * A.GUN_SPREAD));
-    const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: [a.ac.ent, pawn], traceHitboxes: true });
+    const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
     if ((a.ammo % A.TRACER_EVERY) === 0 && a.ac.tracerEnts.length) {
       const te = a.ac.tracerEnts[a.ac.ti++ % a.ac.tracerEnts.length];
       for (let i = tracers.length - 1; i >= 0; i--) if (tracers[i].ent === te) tracers.splice(i, 1);
@@ -1786,7 +1832,7 @@ function planeBasis(a) {
 }
 function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
-  return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up);
+  return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
 }
 function setView(p, pawn) {
   const a = p.air, A = CONFIG.AIR;
@@ -2754,7 +2800,13 @@ function humansOn(team, t) {
   }
   return n;
 }
-function aiWanted(team, t) { return CONFIG.BOTS_ON && humansOn(team, t) < CONFIG.AI.MIN_HUMANS; }
+// looked at once per round start (90_main): are bots in the game? Bots that come later in a round fight on foot until the next one
+let botRound = false;
+function lookForBots() {
+  botRound = false;
+  for (let s = 0; s < 64 && !botRound; s++) { const c = Instance.GetPlayerController(s); try { botRound = isOn(c) && c.IsBot(); } catch (e) {} }
+}
+function aiWanted(team, t) { return botRound && humansOn(team, t) < CONFIG.AI.MIN_HUMANS; }
 // a bot's role at (re)spawn: an AI pilot keeps flying while his lives last, an AI crewman keeps his seat; every other bot is infantry
 function aiChooseRole(p, team) {
   if (p.aiRole === "pilot" && p.role === "air" && p.lives > 0) return;
@@ -2810,6 +2862,7 @@ function aiYieldSeat(team, k) {
 // ------------------------------------------------------------------ the director (once a second) and the crews (every tick, cheap)
 let directorAt = 0;
 function aiThink(t, dt) {
+  botCvarsOnce();
   if (!points) return;
   for (const team of [T, CT]) for (let k = 0; k < crews[team].length; k++) if (aiCrew(crews[team][k])) tickAICrew(team, k, t);
   if (t < directorAt) return;
@@ -3197,6 +3250,7 @@ function thinkPlayer(s, t, dt) {
       return;
     }
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
+    if (p.gunAt && t >= p.gunAt) gunCheck(p, pawn, team);
     if (p.bot) tickBot(p, pawn, team, dt);
     p.healing = false;
     const hp = points.heal[team] || [];
@@ -3247,18 +3301,33 @@ function thinkPlayer(s, t, dt) {
   }
 }
 
+// ------------------------------------------------------------------ bots: only the server adds them
+let botCvars = false;                          // CONFIG.BOTS.CVARS were sent on this map
+function botCvarsOnce() {
+  if (botCvars) return;
+  for (const p of players.values()) if (p.bot) { botCvars = true; for (const c of CONFIG.BOTS.CVARS) Console.ServerCommand(c); return; }
+}
+// CS2's game modes set a bot number of their own before the script runs (gamemode_casual.cfg: 10, "fill"); the map takes that back. None of them uses
+// bot_quota_mode normal, so with it the number is the server's own choice and stays. (10 with normal is what CS2 has when no file sets anything.)
+function botsAtStart() {
+  if (botRound && now() > 30) return;           // bots in the game long after the map start: a script reload in the tools, not a new map
+  let mode = "", n = 0;
+  try { mode = String(Console.GetConvarString("bot_quota_mode") || "").trim().toLowerCase(); n = Console.GetConvarNumber("bot_quota") || 0; } catch (e) {}
+  if (mode === "normal" && n > 0 && n !== 10) { Console.Log("[tw] bots: the server's bot_quota " + n + " stays"); return; }
+  Console.ServerCommand("bot_quota_mode normal"); Console.ServerCommand("bot_quota 0");
+}
+
 // ------------------------------------------------------------------ events
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
-  // bots fill the server to 2 x FILL_PER_SIDE players and leave as humans join (bot_quota_mode fill); off: none (the tw35 setting)
-  if (CONFIG.BOTS_ON) { Console.ServerCommand("bot_quota_mode fill"); Console.ServerCommand("bot_quota " + 2 * CONFIG.BOTS.FILL_PER_SIDE); }
-  else { Console.ServerCommand("bot_quota 0"); Console.ServerCommand("bot_kick"); }
+  lookForBots(); botsAtStart(); botCvars = false;
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
   Instance.SetThink(think);
   Instance.SetNextThink(now());
 });
 Instance.OnRoundStart(() => {
+  lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
@@ -3284,7 +3353,7 @@ Instance.OnPlayerReset(({ player }) => {
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
   sanitise(p, pawn); p.sane = true;
   p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
-  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined;
+  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined; p.stowNades = undefined;
   p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
   const team = pawn.GetTeamNumber();
@@ -3328,8 +3397,9 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
     const team = ap.GetTeamNumber();
     const w = CONFIG.UPGRADE[team];
-    const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
-    if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
+    // his rifle, or whatever he picked up instead of it (the enemy's streak rifle too): the new one needs the place
+    const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]) || ap.FindWeaponBySlot(CSGearSlot.RIFLE); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
+    if (w) giveGun(a, ap, w);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
     banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
@@ -3438,7 +3508,7 @@ if (typeof Instance.OnScriptReload === "function") {
                                                               kills: p.kills, mortarKills: p.mortarKills, team: p.team, rs: p.rs, rk: p.rk,
                                                               rraid: p.rraid, rmortar: p.rmortar, rair: p.rair,
                                                               raidN: p.raidN, fought: p.fought, foughtFor: now() - p.foughtAt, idle: now() - p.inputAt })),
-                     round: srv.round }),
+                     round: srv.round, bots: botRound }),
     after: (m) => {
       if (m && typeof m === "object") {
         roundStart = now() - (m.since || 0); roundKills = m.roundKills || 0;
@@ -3455,7 +3525,7 @@ if (typeof Instance.OnScriptReload === "function") {
           // he may hold his weapons, and what he wears from the shop is not known again yet: he keeps the uniform he has for this life
           if (q.dressed) { p.lookKeep = true; p.lookTeam = p.team; } else p.deployAt = now() + CONFIG.LOBBY_RESPAWN;
         }
-        srv.round = m.round || 0;
+        srv.round = m.round || 0; botRound = !!m.bots;      // (what the last look at a round start found)
       } else stats.reloads++;
       points = null; lastTick = now();
       srvInit("script reload");

@@ -8,6 +8,7 @@ usage: make_radar.py [--vmap V] [--addon OUT] [--game GAME]     (old form: make_
   --game   game out (default ../out/game): resource/overviews/mg_trenchwarfare.txt
 also writes ../out/radar_clean.png (4096 px, unlabelled: render_top.py, render_slides.py), ../out/radar_region.json, and
 ../out/radar_labelled_4k.png (the labelled radar before the 1024 px shrink, for the slides). Check: tools/check_radar.py."""
+if __name__ != '__main__': raise ImportError('make_radar.py is a script that writes the radar files when it runs: start it, do not import it')      # 23 Dec 2026: an import overwrote six files
 import os, sys, math, re, argparse
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont

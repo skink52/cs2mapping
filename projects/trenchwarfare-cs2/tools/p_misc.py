@@ -337,6 +337,60 @@ def hangar(lod=0, seed=0):
     return m, hulls
 
 
+# ---------------------------------------------------------------- the hangar's outside canvas (23 Dec 2026)
+# In CS2 the outside was pale grey-green with a stripe pattern: the stock cloth at 64 u a tile has threads 0.4 u wide (ten times real canvas) with a very strong normal map, tinted nearly
+# white, in blue moonlight. Now the outside has its own cloth: tan like the inside but weathered, laid out by position (256 u a tile, wall feet at the lower edge), no repeating thread.
+# Only texture coordinates and material names in hangar_lod0.smd change: places, normals, triangles and the five hull files stay (tools/build_step28.py calls hangar_canvas()).
+HC = 'materials/models/tw/hangar/hangar_canvas_'; HC_OLD = ('stock_canvas', 'hangar_wall', 'hangar_roof'); HC_TILE = 256.0
+
+
+def hangar_canvas_smd(text):
+    """hangar_lod0.smd with the outside sheets on hangar_wall / hangar_roof; running it twice gives the same file"""
+    L = text.replace('\r\n', '\n').split('\n'); i = L.index('triangles') + 1; n = {'hangar_wall': 0, 'hangar_roof': 0}
+    while L[i].strip() != 'end':
+        if L[i].strip() in HC_OLD:
+            w = [L[i + k].split() for k in (1, 2, 3)]; P = np.array([[float(v) for v in q[1:4]] for q in w]); P = np.stack([-P[:, 1], P[:, 0], P[:, 2]], 1); f = np.cross(P[1] - P[0], P[2] - P[0]); f = np.abs(f) / (np.linalg.norm(f) + 1e-9)
+            tube = P[:, 0].max() < -382.9 and np.abs(P[:, 0] + 390).max() < 7.2 and P[:, 2].min() > 140 and f[2] < .995 and np.ptp(P[:, 1]) > 100; roof = tube or f[2] > .3; mat = 'hangar_roof' if roof else 'hangar_wall'; n[mat] += 1; L[i] = mat
+            for q, p, k in zip(w, P, (1, 2, 3)):
+                if roof: uv = (p[0] / HC_TILE, np.hypot(332 - abs(p[1]), (332 - abs(p[1])) * 150 / 320) / HC_TILE)          # u along the ridge, v up the slope from the eave
+                else: uv = ((p[0] if f[1] > f[0] else p[1]) / HC_TILE + .37 * (f[0] >= f[1]), p[2] / HC_TILE)               # u along the wall, v from the ground
+                L[i + k] = ' '.join(q[:7] + ['%.5f' % uv[0], '%.5f' % uv[1]] + q[9:])
+        i += 4
+    return '\n'.join(L), n
+
+
+def hangar_canvas_tex(roof, N=2048):
+    """(colour, normal) of weathered canvas, N px = 256 u, seamless; the wall has its mud splashes in the lowest rows"""
+    from scipy import ndimage as ND
+    R = np.random.RandomState(1917 + roof); y, x = np.mgrid[0:N, 0:N].astype('f4'); u = N / 256.0
+    def noise(*s): a = ND.gaussian_filter(R.rand(N, N).astype('f4'), s, mode='wrap'); return (a - a.mean()) / a.std()
+    pw = N // 4; pan = (x // pw).astype(int); dx = np.minimum(x % pw, pw - x % pw); k = 1 + .10 * noise(130, 110) + .055 * noise(34, 30) + .06 * noise(190, 7) + .035 * noise(.7, .7) + np.array([-.05, .03, .06, -.03])[pan]
+    lap = np.clip(1 - np.abs(x % pw - 5 * u / 8 - 3) / (5 * u / 8), 0, 1); k *= 1 - .22 * np.exp(-(dx / 1.6) ** 2) - .06 * (lap > 0)
+    h = 5.0 * noise(70, 60) + 1.6 * noise(110, 16) + 2.2 * np.clip(lap * 3, 0, 1) + .10 * noise(1.3, 1.3)
+    for _ in range(2):                                                     # sewn patches
+        w_, h_ = R.uniform(14, 24) * u, R.uniform(12, 20) * u; cx, cy = R.uniform(40, 216) * u, R.uniform(100, 190) * u; e = np.minimum(w_ / 2 - np.abs(x - cx), h_ / 2 - np.abs(y - cy)); on = np.clip(e, 0, 2) / 2
+        k = k * (1 + .10 * on) * (1 - .25 * np.exp(-((e - 5) / 1.5) ** 2) * ((x + y) % 14 < 8)); h += 1.8 * on
+    c = np.array([.152, .102, .046] if not roof else [.138, .094, .045], 'f4')[None, None] * np.clip(k, .45, 1.6)[..., None]      # linear light; mean about sRGB 106 88 58
+    z = (N - y) / u; mix = lambda c, col, a: c * (1 - a[..., None]) + np.array(col, 'f4') * a[..., None]
+    if not roof:
+        up = np.clip(1 - (z - 5 - 4 * noise(26, 20) - 3 * noise(7, 6) - 2 * noise(2.5, 2.5)) / 20, 0, 1); drops = (noise(2.2, 2.2) > 2.1 - 1.4 * np.clip(1 - z / 60, 0, 1)) * np.clip(1 - z / 62, 0, 1); c = mix(c, (.040, .027, .016), np.clip(up ** 1.4 * .85 + .5 * ND.gaussian_filter(drops.astype('f4'), .8), 0, .9))
+        c = c * (1 - .16 * np.clip((z - 128) / 26, 0, 1) * np.clip((186 - z) / 30, 0, 1))[..., None]                 # damp under the eave
+    else: c = mix(c, (.052, .041, .020), np.clip(.18 + .13 * noise(120, 9) + .10 * noise(30, 26), 0, .5))                # soot and algae in the run of the water
+    gy, gx = (np.roll(h, -1, a) - np.roll(h, 1, a) for a in (0, 1)); nr = np.dstack([-gx, gy, np.full_like(h, 4.0)]); nr /= np.linalg.norm(nr, axis=2, keepdims=True); c = np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, 1) ** (1 / 2.4) - .055)
+    b = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('u1')); return b(c), b(nr * .5 + .5)
+
+
+def hangar_canvas(smd, vmdl):
+    """{file: text or picture} of the hangar's new outside: smd and vmdl are the texts of the live hangar_lod0.smd and hangar.vmdl"""
+    s, n = hangar_canvas_smd(smd); E = '\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\tfrom = "%s.vmat"\n\t\t\t\t\t\t\t\tto = "%s"\n\t\t\t\t\t\t\t},\n'; old = E % ('stock_canvas', 'materials/models/tw/stock/canvas.vmat'); new = ''.join(E % ('hangar_' + k, HC + k + '.vmat') for k in ('roof', 'wall'))
+    if new not in vmdl: assert vmdl.count(old) == 1, 'hangar.vmdl: the canvas remap was not found'; vmdl = vmdl.replace(old, new)
+    out = {'models/tw/hangar/hangar_lod0.smd': s, 'models/tw/hangar/hangar.vmdl': vmdl}
+    for k in ('wall', 'roof'):
+        c, nm = hangar_canvas_tex(k == 'roof'); out[HC + k + '_color.png'] = c; out[HC + k + '_normal.png'] = nm
+        out[HC + k + '.vmat'] = '// weathered canvas, outside of the hangar (%s): tools/p_misc.py hangar_canvas\n\nLayer0\n{\n\tshader "csgo_complex.vfx"\n\tF_SPECULAR 1\n\tTextureColor "%s_color.png"\n\tg_vColorTint "[1.000000 1.000000 1.000000 0.000000]"\n\tg_flMetalness "0.000"\n\tTextureRoughness "[0.950000 0.950000 0.950000 0.000000]"\n\tTextureNormal "%s_normal.png"\n}\n' % (k, HC + k, HC + k)
+    return out, n
+
+
 def specs():
     W = lambda c: S.wood(c, mud_top=3, wet=0.3)
     rope = lambda c: S.canvas(c, base=S._c(0.55, 0.47, 0.33), mud_top=0)

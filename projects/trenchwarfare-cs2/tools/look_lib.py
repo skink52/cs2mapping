@@ -60,15 +60,16 @@ def user_rows(props, path=EDITS):
 
 
 # ---------------------------------------------------------------- colour
-FAM = [('crate_', (.79, .71, .59), .10, .05), ('tl_tins', (.62, .57, .50), .15, .04), ('duckboard', (.72, .64, .53), .12, .04), ('firestep', (.77, .70, .60), .09, .04),
+FAM = [('crate_', (.79, .71, .59), .10, .05), ('duckboard', (.72, .64, .53), .12, .04), ('firestep', (.77, .70, .60), .09, .04),
        ('tl_bench', (.76, .68, .57), .10, .04), ('tl_planks', (.75, .67, .56), .12, .04), ('ladder', (.78, .70, .59), .10, .04), ('revet_iron', (.88, .82, .76), .12, .05),
        ('revet_', (.79, .71, .61), .12, .05), ('sandbag', (.92, .88, .81), .13, .05), ('tl_bagpile', (.92, .88, .81), .13, .05), ('tree_shattered', (.86, .82, .78), .12, .03),
        ('stump_', (.80, .75, .70), .12, .03), ('log_fallen', (.80, .75, .70), .10, .03), ('mid_grass', (.82, .74, .58), .10, .05), ('tall_grass', (.82, .74, .58), .10, .05),
-       ('weed', (.84, .78, .64), .10, .05), ('tl_barrel', (.77, .69, .57), .12, .04), ('tl_bucket', (.74, .68, .60), .10, .04), ('screen_', (.84, .79, .70), .10, .04), ('debris_metal', (.56, .40, .30), .12, .06),
+       ('weed', (.84, .78, .64), .10, .05), ('tl_barrel', (.77, .69, .57), .12, .04), ('screen_', (.84, .79, .70), .10, .04), ('debris_metal', (.56, .40, .30), .12, .06),
        ('cheval', (.78, .72, .66), .1, .04), ('tl_wirereel', (.76, .68, .57), .12, .04), ('tl_telepole', (.82, .76, .68), .1, .03), ('petrol_can', (.40, .42, .36), .08, .03)]
 GRASS = ('weed', 'mid_grass', 'tall_grass')
 def h01(*k): return int(hashlib.md5(repr(k).encode()).hexdigest()[:8], 16) / 0xffffffff
 def key(o): return tuple(int(round(v / 4)) for v in o)
+# tl_tins and tl_bucket are out of FAM since 23 Dec 2026: their rebuilt textures (tools/p_trenchkit.py) are brown and dark by themselves, tinted they were half as bright as the wood beside them; the tk_* props are painted the same way
 def tint(model, o):
     """'r g b' of a generated prop (a hash of its place, so no two boards are the same brown), or None"""
     b = model.split('/')[-1]
@@ -128,8 +129,26 @@ VS = """#version 330
 uniform mat4 mvp; in vec3 p; in vec3 c; out vec3 vc; out float vz; void main(){ vc = c; vz = p.z; gl_Position = mvp * vec4(p, 1.0); }"""
 FS = """#version 330
 in vec3 vc; in float vz; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; void main(){ o0 = vec4(vc, 1.0); o1 = vec4(vz, 0.0, 0.0, 1.0); }"""
+def top_raster_cpu(T, C, box, W, H):
+    """top_raster without the graphics card (environment TW_CPU=1, for when another program needs the card): same cells, same rule (highest wins, the first of two in one plane)"""
+    n = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-9; T, C = T[n].astype('f4').astype(float), C[n]; x0, y0, x1, y1 = box
+    X = np.round((T[..., 0] - x0) * W / (x1 - x0) * 256) / 256 - .5; Y = np.round((T[..., 1] - y0) * H / (y1 - y0) * 256) / 256 - .5; Z = T[..., 2]
+    ax, ay = X[:, 1] - X[:, 0], Y[:, 1] - Y[:, 0]; bx, by = X[:, 2] - X[:, 0], Y[:, 2] - Y[:, 0]; det = ax * by - bx * ay
+    i0, i1 = np.clip(np.ceil(X.min(1)), 0, W).astype(int), np.clip(np.floor(X.max(1)), -1, W - 1).astype(int); j0, j1 = np.clip(np.ceil(Y.min(1)), 0, H).astype(int), np.clip(np.floor(Y.max(1)), -1, H - 1).astype(int)
+    w, h = np.maximum(i1 - i0 + 1, 0), np.maximum(j1 - j0 + 1, 0); ids = np.where((det != 0) & (w * h > 0))[0]; best = np.full(W * H, -1e9); who = np.full(W * H, -1, int); cs = np.cumsum((w * h)[ids]); k0 = 0
+    while k0 < len(ids):
+        k1 = max(k0 + 1, int(np.searchsorted(cs, (cs[k0 - 1] if k0 else 0) + 4000000, 'right'))); t = ids[k0:k1]; k0 = k1; num = (w * h)[t]; r = np.repeat(t, num); q = np.arange(len(r)) - np.repeat(np.cumsum(num) - num, num)
+        i, j = i0[r] + q % w[r], j0[r] + q // w[r]; dx, dy = i - X[r, 0], j - Y[r, 0]; u = (dx * by[r] - bx[r] * dy) / det[r]; v = (ax[r] * dy - dx * ay[r]) / det[r]; s = (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9)
+        r, i, j, u, v = r[s], i[s], j[s], u[s], v[s]; z = Z[r, 0] + u * (Z[r, 1] - Z[r, 0]) + v * (Z[r, 2] - Z[r, 0]); cell = j * W + i
+        d = np.round(z * 420).astype(np.int64); o = np.lexsort((-r, d, cell)); last = o[np.r_[cell[o][1:] != cell[o][:-1], True]] if len(o) else o        # 420 steps a unit = the card's 24-bit depth
+        g = last[np.round(z[last] * 420) > np.round(best[cell[last]] * 420)]; best[cell[g]] = z[g]; who[cell[g]] = r[g]
+    cov = who >= 0; col = np.zeros((W * H, 3), np.float32); col[cov] = C[who[cov]]; f = lambda a: a.reshape(H, W, *a.shape[1:])[::-1].copy()
+    return f(col), f(np.where(cov, best, 0).astype(np.float32)), f(cov)
+
+
 def top_raster(T, C, box, W, H):
     """the highest surface under every cell of a top-down grid, drawn on the GPU: colours (H,W,3), height (H,W), covered. Row 0 = north"""
+    if os.environ.get('TW_CPU'): return top_raster_cpu(T, C, box, W, H)
     import moderngl
     c = moderngl.create_standalone_context(); n = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-9; T, C = T[n], C[n]
     p = c.program(vertex_shader=VS, fragment_shader=FS); vb = c.buffer(np.concatenate([T.reshape(-1, 3), np.repeat(C, 3, 0)], 1).astype('f4').tobytes()); va = c.vertex_array(p, [(vb, '3f 3f', 'p', 'c')])

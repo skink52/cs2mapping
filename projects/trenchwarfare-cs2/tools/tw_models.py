@@ -5,7 +5,7 @@ archetype, and the turntable comparisons the choice was made from. Reads models 
 usage: python tools/tw_models.py table                     the swap table as text + out/step6/tw_models.json
        python tools/tw_models.py compare [slot,slot]       out/step6/turntables/<slot>.png: current (left) vs candidate(s), 3 views each
        python tools/tw_models.py view <model.vmdl> [...]   out/step6/turntables/<name>.png: one model from 4 sides (rebuilt props)
-       python tools/tw_models.py weapons [gewehr98,mondragon,lewis]   out/step6/turntables/weapon_<key>.png: ours, stock, scale overlay, candidates
+       python tools/tw_models.py weapons [gewehr98,mondragon,winchester]   out/step6/turntables/weapon_<key>.png: ours, stock, scale overlay, candidates
        python tools/tw_models.py check                      every chosen / fallback model exists (staged or in the content addon)
        python tools/tw_models.py pair <model.vmdl> [...] [--new-root out/step14/addon] [--out out/step14/turntables]
                                                             before (content addon) / after (new root) at the same camera (step 14)
@@ -260,10 +260,10 @@ STOCK_DIR = os.environ.get('TW_STOCK_WEAPONS', 'C:/source2/projects/trenchwarfar
 WEAPONS = {
     'gewehr98':  dict(cls='weapon_awp (T rifle)', ours='models/weapons/ww1/gewehr98/gewehr98_body.dmx', stock='weapon_snip_awp_body_hd1.dmx',
                       candidates=['gm_w1s_gewehr98', 'gm_ie_gewehr98']),
-    'mondragon': dict(cls='weapon_g3sg1 (T streak)', ours='models/weapons/ww1/mondragon_m1908/mondragon_m1908_body.dmx', stock='weapon_snip_g3sg1_body_hd1.dmx',
+    'mondragon': dict(cls='weapon_scar20 (T streak)', ours='models/weapons/ww1/mondragon_m1908/mondragon_m1908_body.dmx', stock='weapon_snip_scar20_body_hd1.dmx',
                       candidates=[]),
-    'lewis':     dict(cls='weapon_scar20 (CT streak)', ours='models/weapons/ww1/lewis_mk1/lewis_mk1_body.dmx', stock='weapon_snip_scar20_body_hd1.dmx',
-                      candidates=['gm_w1s_lewis']),
+    'winchester': dict(cls='weapon_g3sg1 (CT streak)', ours='models/weapons/ww1/winchester_1907/winchester_1907_body.dmx', stock='weapon_snip_g3sg1_body_hd1.dmx',
+                      candidates=[]),
 }
 
 
@@ -293,6 +293,7 @@ def cmd_weapons(only):
     roots = [STAGE, CONTENT]
     for key, w in WEAPONS.items():
         if only and key not in only: continue
+        if not os.path.isfile(os.path.join(CONTENT, *w['ours'].split('/'))): print('  %s: not in the addon yet (%s)' % (key, w['ours'])); continue
         sets = [('OURS %s  %s' % (key, w['cls']), dmx_tris(os.path.join(CONTENT, *w['ours'].split('/')))),
                 ('STOCK %s' % w['stock'][:-12], dmx_tris(os.path.join(STOCK_DIR, w['stock'])))]
         for c in w['candidates']:
