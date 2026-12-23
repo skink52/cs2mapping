@@ -40,7 +40,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles'];
+const SCENARIOS = ['round', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles'];
 // the bot scenarios: humans per side (T, CT); bots join through an admin's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2], addbots: [2, 2] };
 const ADMINFILL = 16;     // the map adds no bots by itself: in the fill runs an admin sets bot_quota_mode fill, bot_quota 16 before the first round
@@ -554,7 +554,7 @@ const Entities = strict('Entities', {
 const Console = strict('Console', {
   Log: (msg) => { const s = String(msg); stats.msgs.push(s); if (stats.msgs.length > 4000) stats.msgs.splice(0, 1000); if (process.env.MOCK_LOG) console.log(time.toFixed(2), s); },
   GetConvarString: (n) => (n === 'bot_quota_mode' ? quotaMode : n === 'bot_quota' ? (quota === undefined ? undefined : String(quota)) : fail('GetConvarString ' + n)),
-  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : fail('GetConvarNumber ' + n)),
+  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : n === 'mp_roundtime' ? ROUNDTIME / 60 : fail('GetConvarNumber ' + n)),
   ServerCommand: (c) => {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
     if (w === 'echo') { echoLine(String(c)); return; }
@@ -569,11 +569,11 @@ const Console = strict('Console', {
 });
 // round clock and team score (80_score): TerminateRound starts the next round after its delay; CS2's own clock ends a round the script
 // did not (counted: the script should always end it first, END_AT s before)
-let ROUNDTIME = 480, roundT0 = 0, endPending = null;
+let ROUNDTIME = 480, roundT0 = 0, endPending = null, clockFault = null;   // clockFault: what the script reads instead (scenario clock)
 const teamScore = { 2: 0, 3: 0 };
 const GameRules = strict('GameRules', {
   IsWarmupPeriod: () => warm,
-  GetRoundRemainingTime: () => Math.max(0, ROUNDTIME - (time - roundT0)),
+  GetRoundRemainingTime: () => { const r = Math.max(0, ROUNDTIME - (time - roundT0)); return clockFault ? clockFault(r) : r; },
   SetRoundRemainingTime: (s) => { roundT0 = time - (ROUNDTIME - s); },
   GetTeamScore: (t) => teamScore[t] || 0,
   AddTeamScore: (t, n) => { if (t !== 2 && t !== 3) fail('AddTeamScore for team ' + t); if (endPending !== null) fail('AddTeamScore after the round had ended'); teamScore[t] += n; },
@@ -1115,6 +1115,22 @@ if (SCEN === 'front') {
     piece('round ended at the limit');
   });
   when(SECONDS - 1, () => { if (stats.clockEnds) fail('front: CS2 ended a round on its own clock'); });
+}
+if (SCEN === 'clock') {
+  // CS2's round clock lies (seen in the tools, 24 Dec 2026): it says 0 from the start of a round, or falls to 0 in the middle; the round goes on. Then it runs
+  // down honestly from 6 s and the round ends; so does one whose clock lies all the time, on the map's own count.
+  const F = () => dbg().front, none = () => { if (F().over || stats.terminations.length) fail('clock: a round ended at ' + Math.round(time) + ' s although time was left'); };
+  clockFault = () => 0;
+  when(40, () => { none(); if (!(dbg().stats.clockDoubts === 1)) fail('clock: the doubt was not logged once'); piece('0 from the start: the round goes on'); clockFault = null; });
+  when(45, () => { none(); clockFault = () => 0; });
+  when(50, () => { none(); piece('a fall to 0 in the middle: the round goes on'); clockFault = () => NaN; });
+  when(55, () => { none(); piece('no number: the round goes on'); clockFault = null; });
+  when(60, () => { F().score[3] = F().score[2] + 60; if (F().score[3] >= F().limit) F().limit = F().score[3] + 50; GameRules.SetRoundRemainingTime(6); });
+  when(66, () => { if (stats.terminations.length !== 1) fail('clock: an honest clock did not end the round'); else piece('an honest clock ends the round'); });
+  let t0 = 0;
+  when(85, () => { ROUNDTIME = 60; GameRules.SetRoundRemainingTime(58); clockFault = () => 0; t0 = time; });
+  when(100, () => { if (stats.terminations.length !== 1) fail('clock: the second round ended early'); });
+  when(SECONDS - 1, () => { const F2 = F(); const e = F2.results.at(-1); if (stats.terminations.length < 2 || !e || e.byLimit || Math.abs(e.secs - 58) > 2) fail('clock: the map\'s own count did not end the round: ' + JSON.stringify(e)); else piece('the map\'s own count ends the round'); });
 }
 if (SCEN === 'churn') {
   when(1, () => forceAir(4));

@@ -13,7 +13,8 @@ usage: python tools/patch_dress.py [--in V] [--out V] [--targets T] [--report R]
    each pole is stretched along its wires (scale x) and pitched to meet the next pole's insulators.
 3. Crater scorch: csgo_static_overlay meshes (tools/p_craters.py materials) lying 0.75 u over the final ground in the larger shell holes
    (layout.CRATERS that are real holes in the built ground, dry ones only), in vis group tw_craters: no physics, no shadows, lightmapped.
-   Grouped into one mesh per 2048-u cell.
+   Grouped into one mesh per 2048-u cell. 24 Dec 2026: cut from the ground's own faces (crater_patch), not an 18-u grid of its own: the
+   grid's flat pieces cut through the ground between its corners (14 % of its area lay under it), which showed as jagged mud.
 4. Distant gun flashes: rigs far behind each side's lines (tw_gunflash_<ct|t>_N, info_particle_system tools/p_gunflash.py, start_active
    0) and one far rumble emitter per side (tw_gunflash_snd_<ct|t>, point_soundevent tw.gunflash_boom). src/modules/74_weather.js
    ripples them in the dark only.
@@ -56,6 +57,10 @@ POLE_SPAN = 256.0
 POLE_OFF = 150.0                     # behind the support trench's rear wall
 CRATER_R = 62.0                      # smaller holes get no scorch
 CRATER_MAX = 90
+CRATER_GAP = 0.75                    # the scorch over the ground, at right angles to it
+CRATER_STEP = 0.1                    # two scorches that overlap: the later one this much higher (cut from the same ground they would lie in one plane)
+CRATER_NZ = 0.25                     # steeper ground (trench and pit walls, over 75 degrees) gets none
+CRATER_RIM = 0.4655                  # the scorch textures are clear outside this radius (uv; measured 0.4615 on tools/p_craters.py's masks)
 CRATER_MATS = ['materials/tw/craters/tw_crater_%s.vmat' % k for k in 'abc']
 FLASH_X = 7400.0                     # far behind each side (the hangars stand at 6150); inside the map's bounds
 FLASH_Y = (-3600.0, -2200.0, -800.0, 800.0, 2200.0, 3600.0)
@@ -157,36 +162,150 @@ def plan_craters(ctx, water):
     return picks, skipped
 
 
-def crater_patch(ctx, cx, cy, r, k):
-    """vertices, quads and per-vertex uv of one crater's overlay: the texture's rim ring (0.6 of its half size) on the hole's rim"""
+def split02(q):
+    """CS2's own cut of a quad (measured on the compiled map, 24 Dec 2026, all 140,291 ground quads): corner 0 to 2, unless the other
+    diagonal is shorter by more than 0.5 % (1.01 in squares)"""
+    return 1.01 * ((q[1] - q[3]) ** 2).sum() >= ((q[0] - q[2]) ** 2).sum()
+
+
+def ground_faces(m, picks):
+    """the drawn ground (terrain and sheets) round the picked holes: [(corners, corner normals)], and their boxes in x and y (least, most)"""
+    out = []; R = np.array([(cx, cy, r / 0.6) for cx, cy, r in picks])
+    for n in m.children(m.world):
+        if m.type(n) != b'CMapMesh' or (m.g(n, b'customVisGroup') or b'') != b'tw_gen': continue
+        ms = m.g(m.g(n, b'meshData'), b'materials') or []
+        if len(ms) != 1 or not any(t in ms[0].decode() for t in CF.TP.A.terrain_mats): continue
+        if any(m.g(n, b'origin')) or any(m.g(n, b'angles')): sys.exit('patch_dress: a ground mesh is not at the origin; nothing written')
+        mi = PS.mesh_info(m, n); P = mi['P']; lo, hi = P.min(0), P.max(0)
+        if not ((R[:, 0] + R[:, 2] > lo[0]) & (R[:, 0] - R[:, 2] < hi[0]) & (R[:, 1] + R[:, 2] > lo[1]) & (R[:, 1] - R[:, 2] < hi[1])).any(): continue
+        N = np.array(PS.sdata(m, mi['fst']['normal:0'])[2], float)
+        for h0 in mi['fei']:
+            v, d, h = [], [], h0
+            while True:
+                v.append(mi['vdi'][mi['evi'][h]]); d.append(mi['evd'][h]); h = mi['nxt'][h]
+                if h == h0: break
+            out.append((P[v], N[d]))
+    return out, np.array([f[0][:, :2].min(0) for f in out]), np.array([f[0][:, :2].max(0) for f in out])
+
+
+def halves(poly, a, b):
+    """a convex polygon (rows x, y ...) cut by the line a -> b: (its part on the left, its part on the right)"""
+    s = (b[0] - a[0]) * (poly[:, 1] - a[1]) - (b[1] - a[1]) * (poly[:, 0] - a[0]); return part(poly, s), part(poly, -s)
+
+
+def part(poly, s):
+    """the part of a convex polygon where s (one value per corner) is not negative; None when nothing is left"""
+    s = np.where(np.abs(s) < 1e-9, 0.0, s)
+    if (s >= 0).all(): return poly
+    if (s <= 0).all(): return None
+    out = []; n = len(poly)
+    for i in range(n):
+        j = (i + 1) % n
+        if s[i] >= 0: out.append(poly[i])
+        if s[i] * s[j] < 0:                                      # from the same end for both faces of an edge: the same point
+            p, q, u, v = (poly[i], poly[j], s[i], s[j]) if tuple(poly[i][:2]) < tuple(poly[j][:2]) else (poly[j], poly[i], s[j], s[i])
+            out.append(p + (q - p) * (u / (u - v)))
+    return np.array(out) if len(out) > 2 else None
+
+
+def area(poly):
+    x, y = poly[:, 0], poly[:, 1]; return 0.5 * float(x @ np.roll(y, -1) - y @ np.roll(x, -1))
+
+
+def over_each_other(t, U):
+    """which triangles U (n, 3, 2) overlap the triangle t (3, 2) by more than a touch of 0.001 u (all counter-clockwise)"""
+    def apart(a, b, p):                                          # p outside the edge a -> b, all three corners
+        e = b - a; s = (e[..., 0:1] * (p[..., 1] - a[..., 1:2]) - e[..., 1:2] * (p[..., 0] - a[..., 0:1])) / np.linalg.norm(e, axis=-1)[..., None]
+        return (s < 1e-3).all(-1)
+    off = np.zeros(len(U), bool)
+    for k in range(3):
+        off |= apart(np.broadcast_to(t[k], (len(U), 2)), np.broadcast_to(t[(k + 1) % 3], (len(U), 2)), U)
+        off |= apart(U[:, k], U[:, (k + 1) % 3], np.broadcast_to(t, U.shape))
+    return ~off
+
+
+def crater_patch(ground_, cx, cy, r, k, gap=CRATER_GAP):
+    """vertices, faces, per-vertex uv and per-corner normals of one crater's overlay: the texture's rim ring (0.6 of its half size) on the
+    hole's rim. It is the ground's own faces, cut round where the texture ends; where two sheets of ground lie over each other only the
+    upper one counts. Every corner goes straight up, so far that no face there is nearer than gap at right angles."""
     half = r / 0.6
-    n = max(8, min(36, int(round(2 * half / 18.0))))
-    step = 2 * half / n
     rot = hsh('crater', k) * 2 * math.pi
     ca, sa = math.cos(rot), math.sin(rot)
-    idx = {}; P = []; UV = []
-    for i in range(n + 1):
-        for j in range(n + 1):
-            u, v = i / n, j / n
-            lx, ly = (u - 0.5) * 2 * half, (v - 0.5) * 2 * half
-            x, y = cx + ca * lx - sa * ly, cy + sa * lx + ca * ly
-            z = ground(ctx, x, y)
-            if z is None: continue
-            idx[i, j] = len(P); P.append((x, y, z + 0.75)); UV.append((u, v))
-    faces = []
-    for i in range(n):
-        for j in range(n):
-            q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            if not all(c in idx for c in q): continue
-            cu, cv = (i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5
-            if math.hypot(cu, cv) > 0.5: continue                   # the texture is clear outside its circle
-            faces.append([idx[c] for c in q])
-    used = sorted({v for f in faces for v in f}); remap = {v: t for t, v in enumerate(used)}
-    return np.array([P[v] for v in used]), [[remap[v] for v in f] for f in faces], np.array([UV[v] for v in used])
+    faces, lo, hi = ground_; near = [faces[i] for i in np.nonzero(((hi > (cx - half, cy - half)) & (lo < (cx + half, cy + half))).all(1))[0]]
+    tri = []                                                     # corners (x y z, normal), slope, the quad it is half of, its corners there
+    for i, (P, N) in enumerate(near):
+        C = np.hstack([P, N]); cut = [(j, j + 1) for j in range(1, len(P) - 1)]
+        loops = [(0, a, b) for a, b in cut] if len(P) != 4 or split02(P) else [(1, 2, 3), (1, 3, 0)]
+        for l in loops:
+            n = PS.newell(P[list(l)]); q = C[list(l)]
+            if area(q) > 1e-6: tri.append((q, float(n[2]), i))
+    key = lambda p: (round(p[0], 2), round(p[1], 2), round(p[2], 2))
+    lift = {}
+    for q, nz, _ in tri:
+        if nz < CRATER_NZ: continue
+        for p in q: lift[key(p)] = max(lift.get(key(p), 0.0), gap / nz)
+    ring = [(cx + half * 2 * CRATER_RIM / math.cos(math.pi / 20) * math.cos(a), cy + half * 2 * CRATER_RIM / math.cos(math.pi / 20) * math.sin(a))
+            for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
+    lo = np.array([q[:, :2].min(0) for q, _, _ in tri]); hi = np.array([q[:, :2].max(0) for q, _, _ in tri])
+    flat = np.array([q[:, :2] for q, _, _ in tri])
+    pl = np.array([np.linalg.solve(np.column_stack([q[:, :2], np.ones(3)]), q[:, 2]) for q, _, _ in tri])      # z = a x + b y + c
+    P, F, NF, idx, whole = [], [], [], {}, {}
+
+    def put(rows, up):
+        """one face: rows x, y, z, normal; up = the lift of each corner; corners closer than 0.02 u to the line between their neighbours go"""
+        keep = list(range(len(rows))); i = 0
+        while i < len(keep) and len(keep) > 2:
+            a, b, c = (rows[keep[t % len(keep)]][:2] for t in (i - 1, i, i + 1)); e = c - a
+            if abs(e[0] * (b[1] - a[1]) - e[1] * (b[0] - a[0])) < 0.02 * max(math.hypot(*e), 1e-9): del keep[i]; i = 0
+            else: i += 1
+        if len(keep) < 3: return
+        l = []; c = []
+        for p, u in ((rows[t], up[t]) for t in keep):
+            v = idx.setdefault(key((p[0], p[1], p[2] + u)), len(P))
+            if v == len(P): P.append((p[0], p[1], p[2] + u))
+            if v not in l: l.append(v); c.append(p[3:6] / np.linalg.norm(p[3:6]))
+        if len(l) > 2: F.append(l); NF.append(c)
+
+    for i, (q, nz, src) in enumerate(tri):
+        if nz < CRATER_NZ: continue
+        q = np.hstack([q, [[lift[key(p)]] for p in q]]); left = [q]
+        if np.hypot(q[:, 0] - cx, q[:, 1] - cy).max() > half * 2 * CRATER_RIM:
+            for a, b in zip(ring, ring[1:] + ring[:1]):
+                left = [x for x in (halves(p, a, b)[0] for p in left) if x is not None]
+            left = [p for p in left if area(p) > 1.0]            # crumbs on the rim, where the texture is clear
+        js = np.nonzero((lo < hi[i] - 1e-3).all(1) & (hi > lo[i] + 1e-3).all(1))[0]
+        for j in js[over_each_other(q[:, :2], flat[js])]:
+            if j == i or not left: continue
+            t = tri[j][0]; new = []
+            for p in left:
+                rest, off = p, []
+                for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                    rest, o = halves(rest, a, b)
+                    if o is not None: off.append(o)
+                    if rest is None: break
+                if rest is None or area(rest) < 1e-3: new.append(p); continue      # not one over the other
+                over = part(rest, rest[:, 2] - np.column_stack([rest[:, :2], np.ones(len(rest))]) @ pl[j] - (0.0 if i < j else 1e-6))
+                new += off + ([over] if over is not None else [])
+            left = new
+        left = [p for p in left if area(p) > 0.05]
+        if len(left) == 1 and len(left[0]) == 3 and abs(area(left[0]) - area(q)) < 1e-6 and len(near[src][0]) == 4:      # nothing cut off: the quad again?
+            whole.setdefault(src, []).append(left[0])
+        else:
+            for p in left: put(p, p[:, 6])
+    for src, t in whole.items():
+        C = near[src][0]; up = [lift.get(key(p), 0.0) for p in C]; T = C + np.array([[0, 0, u] for u in up])
+        a, b = ((T[0] - T[2]) ** 2).sum(), ((T[1] - T[3]) ** 2).sum()
+        if len(t) == 2 and split02(T) == split02(C) and not 0.98 < b / a < 1.02: put(np.hstack(near[src]), up)      # CS2 cuts it as it cuts the ground, whichever corner is its first
+        else:
+            for p in t: put(p, p[:, 6])
+    if not F: return np.zeros((0, 3)), [], np.zeros((0, 2)), []
+    P = np.array(P); d = P[:, :2] - (cx, cy)
+    UV = np.stack([(ca * d[:, 0] + sa * d[:, 1]) / (2 * half) + 0.5, (-sa * d[:, 0] + ca * d[:, 1]) / (2 * half) + 0.5], 1)
+    return P, F, UV, NF
 
 
-def write_overlay(m, md, P, faces, UV, mat):
-    """PS.write_mesh with a per-vertex uv instead of the planar fit, one material, no paint"""
+def write_overlay(m, md, P, faces, UV, mat, normals=None):
+    """PS.write_mesh with a per-vertex uv instead of the planar fit, one material, no paint; normals: per face, one for each corner (else flat)"""
     P = np.asarray(P, float)
     P, faces, at = PS.split_pinches(P, faces, dict(UV=np.asarray(UV, float)))
     UV = at['UV']
@@ -198,6 +317,10 @@ def write_overlay(m, md, P, faces, UV, mat):
     tex = np.zeros((nhe, 2)); nrm = np.zeros((nhe, 3)); tan = np.zeros((nhe, 4))
     tex[fh] = np.stack([UV[dv, 0], 1.0 - UV[dv, 1]], 1)
     nrm[fh] = fn[ff]; tan[fh] = [1.0, 0.0, 0.0, -1.0]
+    if normals is not None:                                      # split_pinches kept the order of every face's corners
+        at_ = {(f, v): n for f, (l, c) in enumerate(zip(faces, normals)) for v, n in zip(l, c)}
+        nrm[fh] = [at_[f, v] for f, v in zip(ff.tolist(), dv.tolist())]
+        t_ = np.array([1.0, 0.0, 0.0]) - nrm[fh] * nrm[fh][:, :1]; tan[fh, :3] = t_ / np.linalg.norm(t_, axis=1)[:, None]
     L = lambda a: [list(map(float, v)) for v in a]
     S = PS.set_arr
     S(m, md, b'vertexEdgeIndices', G['v_edge'].tolist()); S(m, md, b'vertexDataIndices', list(range(nvx)))
@@ -274,21 +397,22 @@ def main(argv=None):
     # 3. crater scorch
     picks, cskip = plan_craters(ctx, water)
     src = next(e for e in range(len(m.E)) if m.E[e]['type'] == b'CMapMesh' and (m.g(e, b'customVisGroup') or b'') == b'tw_gen')
-    cells = {}
+    cells = {}; ground_ = ground_faces(m, picks); level = []
     for k, (cx, cy, r) in enumerate(picks):
-        P, F, UV = crater_patch(ctx, cx, cy, r, k)
+        under = {l for p, l in zip(picks, level) if math.hypot(cx - p[0], cy - p[1]) < (r + p[2]) / 0.6}; level.append(next(l for l in range(len(picks)) if l not in under))
+        P, F, UV, NF = crater_patch(ground_, cx, cy, r, k, CRATER_GAP + CRATER_STEP * level[k])
         if not F: cskip.append(dict(at=[round(cx), round(cy)], why='no faces')); continue
         mat = CRATER_MATS[int(hsh('cmat', k) * 3) % 3]
-        cells.setdefault((int(cx // 2048), int(cy // 2048), mat), []).append((P, F, UV, (cx, cy, r)))
+        cells.setdefault((int(cx // 2048), int(cy // 2048), mat), []).append((P, F, UV, NF, (cx, cy, r)))
     node_id = [max(m.g(e, b'nodeID') or 0 for e in range(len(m.E)) if m.g(e, b'nodeID') is not None) + 1]
     rep['craters'] = []
     for (gx, gy, mat), items in sorted(cells.items()):
-        P, F, UV, off = [], [], [], 0
-        for p_, f_, uv_, c in items:
-            P.append(p_); UV.append(uv_); F += [[v + off for v in f] for f in f_]; off += len(p_)
-            rep['craters'].append(dict(at=[round(c[0]), round(c[1])], r=round(c[2]), mat=mat.rsplit('/', 1)[-1]))
+        P, F, UV, NF, off = [], [], [], [], 0
+        for p_, f_, uv_, n_, c in items:
+            P.append(p_); UV.append(uv_); NF += n_; F += [[v + off for v in f] for f in f_]; off += len(p_)
+            rep['craters'].append(dict(at=[round(c[0]), round(c[1])], r=round(c[2]), mat=mat.rsplit('/', 1)[-1], gap=round(CRATER_GAP + CRATER_STEP * level[picks.index(c)], 2)))
         e, md = PS.clone_mesh_node(m, src, node_id)
-        nf = write_overlay(m, md, np.concatenate(P), F, np.concatenate(UV), mat)
+        nf = write_overlay(m, md, np.concatenate(P), F, np.concatenate(UV), mat, NF)
         for k_, t_, v_ in ((b'customVisGroup', dmx.T_STR, GROUP_CRATER.encode()), (b'disableShadows', dmx.T_INT, 1), (b'physicsType', dmx.T_STR, b'none'),
                            (b'bakelighting', dmx.T_BOOL, True), (b'smoothingAngle', dmx.T_FLOAT, 60.0), (b'renderToCubemaps', dmx.T_BOOL, False)):
             setn(m, e, k_, t_, v_)

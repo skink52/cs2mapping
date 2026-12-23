@@ -245,6 +245,7 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
 - Round fallback: if CS2 hasn't ended the round ~20 s after the game finished (warmup, or a plugin blocked `FireWinCondition`), start the next
   game round from the script (Space Racer `ROUND_END_WAIT`). `OnRoundEnd(({ winningTeam, reason }))` logs what CS2 decided.
 - `Instance.SetRoundRemainingTime(s)` / `GetRoundRemainingTime()` set and read the round clock directly (no need for a huge `mp_roundtime`).
+  Do not end a round on one low reading: in one tools session (trench warfare, 24 Dec 2026, map reloaded by `buildcubemaps`) rounds ended as if no time was left while the HUD showed 59:35 (the reading itself was not logged; cause unknown, not reproduced). Require that the clock was seen running down, else count yourself.
   `IsWarmupPeriod()`, `IsFreezePeriod()`, `IsTeamIntroPeriod()` tell you the phase.
 - Money off: `mp_playercashawards 0`, `mp_teamcashawards 0`, `mp_startmoney 0`, `mp_maxmoney 0`, `mp_afterroundmoney 0`, plus
   `mp_buy_anywhere 0`, `mp_buytime 0`, `mp_death_drop_gun 0` (Hellmatch, Space Racer). `sv_disable_radar 1` if the radar would show parked pawns.

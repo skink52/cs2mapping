@@ -126,7 +126,7 @@ const CONFIG = {
   // a round) or the side ahead END_AT s before the round clock ends wins; TerminateRound with END_DELAY s to the next round.
   FRONT: { KILL: 1, PLANE: 2, STOP_RAID: 1, RAID: 1, RAID_EVERY: 4, WARN: 12,
            ZONE: { X0: 1560, X1: 2320, Y: 1010, Z0: -150, Z1: 140 },
-           LIMIT_BASE: 40, LIMIT_PER: 5, LIMIT_MIN: 60, LIMIT_MAX: 300, END_AT: 2, END_DELAY: 7, STUCK: 20, ROUND_SECONDS: 480,
+           LIMIT_BASE: 40, LIMIT_PER: 5, LIMIT_MIN: 60, LIMIT_MAX: 300, END_AT: 2, CLOCK_JUMP: 1.5, END_DELAY: 7, STUCK: 20, ROUND_SECONDS: 480,
            // a rifleman at an enemy mortar (within R u of its tube, |dz| < DZ) holding E for TIME s spikes it: it cannot fire for OUT s,
            // its loaded round is lost, POINTS to his side
            SPIKE: { R: 80, DZ: 90, TIME: 3, OUT: 45, POINTS: 5 } },

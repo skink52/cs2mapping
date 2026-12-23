@@ -14,10 +14,18 @@ Read this first when resuming. Newest state at the top.
 - **In-game verified:** loads in 14 s, no script errors in 27 minutes, normal rounds last their 8 minutes (also after a warm-up and a restart), all six guns sit in the hand and reload with moving parts,
   hangars, trenches, wood, briefing room, crater water. Not looked at: other players or bots, sounds, frame rate, flying.
 - **Cubemaps** are in the map (`buildcubemaps`; cs2-gotchas). A new map build drops them: bake again as the last step.
-- **Rain** fell in the briefing room: `tools/p_rain.py` now stops it for a viewer below z -1000 (compiled, in-game verified). It still falls inside the canvas hangars: their roof does not stop the drops' trace.
+- **Rain** fell in the briefing room: `tools/p_rain.py` now stops it for a viewer below z -1000 (compiled, in-game verified). It still falls inside the canvas hangars
+  in the live map. Source fixed 24 Dec (simulated): the roof trace never ran for want of one key, `m_nFirstMultipleOverride_BackwardCompat = 5` (cs2-gotchas); the hangars' roof hulls were right. **The rain in the open will look about
+  3 times denser**, with drops above eye level and splashes, and costs about 3,440 short client traces a second: judge density and frame rate, and turn the rates in `p_rain.py` down if needed. Staged in `out/step18/addon` and `out/addon`.
 - **Next build, ground:** hard-edged patches of mud in no man's land (842, 999 and 840, 660 beside a wreck). `patch_dress.crater_patch` lays the scorch layer on an 18-u grid, whose straight pieces cut through
-  the ground between the grid points: 22 of 31 layers dip under it, the eight worst by 20 to 26 % of their area. It has been so since 11 Dec. Fix: cut the layer from the ground's own triangles, 0.75 u over them.
-- **Unexplained:** in one session, after round settings were changed by hand, rounds ended after 30 s ("Stalemate"). Not seen again in six rounds, with or without those settings.
+  the ground between the grid points: 22 of 31 layers dip under it, the eight worst by 20 to 26 % of their area. It has been so since 11 Dec. Source fixed 24 Dec (computed): the layer is cut from the ground's own faces, 0 % under the ground, +19,528 triangles (4 % of the world's).
+  The chain reruns from 8d_dress (`--resume` does it by itself, 25 to 30 min); a full trial of those 14 stages and the 8 map checks gave the same results as the live map. Nine loose helmets move by up to 2.7 u with it.
+- **To look at after that build:** (842, 999) and a few craters from low down and far off (flicker, a visible step); (504, -823) and (547, 1065), where a mud heap comes up through a layer (as before); both hangars, their mouths
+  and a dressing station in rain; the open field in rain; draw pieces and lightmap size in the compile log; bake the cubemaps last.
+- **30-second rounds** (source fixed 24 Dec, simulated, not in the map yet): in one session five rounds in a row ended at 30 s ("Stalemate") with 59:35 on the HUD. The script ends a round when CS2's
+  `GetRoundRemainingTime` is at 2 s or less, and 30 s is the first moment it looks, so CS2 must have handed it a wrong "no time left". Why CS2 did is not known: that session's map had been loaded again by `buildcubemaps`;
+  the same steps on a normally loaded map gave whole rounds (8 watched to the end). `remaining()` in `80_score.js` now believes that clock only when it has seen it run down; otherwise the map counts `mp_roundtime` itself and logs
+  `[tw] round clock: CS2 says ...` once a round. Mock scenario `clock`; the 23 December script fails it.
 
 ## The six new guns and the class change (23 Dec 2026; simulated, not compiled, not seen in CS2)
 

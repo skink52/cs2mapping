@@ -8,10 +8,11 @@ const SIDE_ADJ = { [T]: "German", [CT]: "British" };
 // the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
 const BRIEF_TIPS = ["Aid: support trench", "Raid their trench to score"];
 const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, lookAt: 0, checkAt: 0,
-                results: [] };
+                clock: { r: NaN, t: 0, ok: false, len: 0, said: false }, results: [] };
 function scoreReset(t) {
   front.score[T] = 0; front.score[CT] = 0; front.raiders[T] = 0; front.raiders[CT] = 0;
   front.over = false; front.overAt = 0; front.winner = 0; front.raidAt = t + CONFIG.FRONT.RAID_EVERY; front.checkAt = 0;
+  front.clock = { r: NaN, t: 0, ok: false, len: 0, said: false };
   front.limit = scoreLimit();
   for (const p of players.values()) { p.rs = 0; p.rk = 0; p.rraid = 0; p.rmortar = 0; p.rair = 0; p.raiding = false; p.raidWarnAt = -99; p.spot = undefined; p.raidN = 0; p.raidHeld = false; }
 }
@@ -109,19 +110,31 @@ function tickSpike(p, o, t, dt, held) {
   say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " sabotaged by " + nameOf(p.slot));
   return "";
 }
+// Seconds to the end of the round. CS2's clock counts only when it runs down to the end: in one tools session (24 Dec 2026, a map the cubemap bake had loaded
+// again) it said "no time left" at the first look, 30 s in, with 59:35 on the players' HUD, and every round after the first ended there. A clock that starts
+// at the end or jumps to it is not believed: the map then counts mp_roundtime itself. A plugin that shortens the round (to 3 s or more) still works.
 function remaining(t) {
-  try { const r = GameRules.GetRoundRemainingTime(); if (Number.isFinite(r)) return r; } catch (e) {}
-  return CONFIG.FRONT.ROUND_SECONDS - (t - roundStart);
+  const F = CONFIG.FRONT, C = front.clock; let r = NaN;
+  try { r = GameRules.GetRoundRemainingTime(); } catch (e) {}
+  if (r > F.END_AT) C.ok = false;
+  else if (C.r > F.END_AT && C.r - r <= t - C.t + F.CLOCK_JUMP) C.ok = true;
+  C.r = r; C.t = t;
+  if (r > F.END_AT || C.ok) return r;
+  if (!C.len) { try { C.len = 60 * Console.GetConvarNumber("mp_roundtime"); } catch (e) {} if (!(C.len >= 60)) C.len = F.ROUND_SECONDS; }
+  const own = C.len - (t - roundStart);
+  if (!C.said && t - roundStart > 5) { C.said = true; stats.clockDoubts = (stats.clockDoubts || 0) + 1; Console.Log("[tw] round clock: CS2 says " + r + " s left, the map counts " + Math.round(own) + ": the map's count is used"); }
+  return own;
 }
 function tickScore(t) {
   const F = CONFIG.FRONT;
   if (front.over) { if (t - front.overAt > F.STUCK) { front.overAt = t; Console.Log("[tw] score: no new round " + F.STUCK + " s after the round end (CS2's own clock ends it)"); } return; }
   if (warmup()) return;
+  const left = remaining(t);                      // every tick: it has to see the clock run down
   if (t >= front.checkAt) { front.checkAt = t + 10; front.limit = Math.max(front.limit, scoreLimit()); }   // grows as players join, never shrinks
   tickRaids(t);
   const s = front.score, lim = front.limit;
   if (s[T] >= lim || s[CT] >= lim) return endRound(t, s[T] > s[CT] ? T : s[CT] > s[T] ? CT : 0, true);
-  if (t - roundStart > 30 && remaining(t) <= F.END_AT) endRound(t, s[T] > s[CT] ? T : s[CT] > s[T] ? CT : 0, false);
+  if (t - roundStart > 30 && left <= F.END_AT) endRound(t, s[T] > s[CT] ? T : s[CT] > s[T] ? CT : 0, false);
 }
 function endRound(t, w, byLimit) {
   const F = CONFIG.FRONT, s = front.score;
@@ -133,7 +146,7 @@ function endRound(t, w, byLimit) {
   report(w, sub);
   front.results.push({ w, t: s[T], ct: s[CT], secs: Math.round(t - roundStart), byLimit });
   if (front.results.length > 20) front.results.shift();
-  Console.Log("[tw] round over: " + title + " (" + sub + ", " + Math.round(t - roundStart) + " s, limit " + front.limit + ")");
+  Console.Log("[tw] round over: " + title + " (" + sub + ", " + Math.round(t - roundStart) + " s, limit " + front.limit + (byLimit ? "" : ", CS2's clock " + Math.round(front.clock.r)) + ")");
   try { if (w) GameRules.AddTeamScore(w, 1); } catch (e) { Console.Log("[tw] AddTeamScore failed: " + e); }
   const why = w === T ? CSRoundEndReason.TERRORISTS_WIN : w === CT ? CSRoundEndReason.CTS_WIN : CSRoundEndReason.DRAW;
   try { GameRules.TerminateRound(why, F.END_DELAY); } catch (e) { Console.Log("[tw] TerminateRound failed: " + e); }

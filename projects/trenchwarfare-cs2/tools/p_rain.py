@@ -4,11 +4,15 @@ The stock particles/rain_fx/rain.vpcf spawns round control point 1, which only f
 out): on an info_particle_system it rains in a 120-u ball at the map's origin, so the old tiles never showed anything. These two do the
 same streaks round the viewer instead: C_OP_SetControlPointToPlayer (as Valve's env_sun_screenspace_flare uses) puts control point 1 on
 the local player, so one info_particle_system serves the whole map and a client only ever pays for its own rain. Each drop is traced from
-400 u above (C_INIT_LifespanFromVelocity, as stock): under a roof, in a dugout or in the mines it is never seen.
+400 u above (C_INIT_LifespanFromVelocity, as stock): solid physics over the place where it starts and it is never seen, else it ends where it lands.
+24 Dec 2026: rain fell in the hangars and the briefing room because that trace never ran. particles.dll skips an initializer whose attributes are all
+written already, up to number m_nFirstMultipleOverride_BackwardCompat (left out = all of them; behaviour version 5), so noise, height and trace were dead:
+drops started at the eye, lived 0.6 s and fell through everything. MULTI is stock rain.vpcf's own value; the hangar's roof hulls were right all along.
+Trace tolerance 24, not stock's 48: a drop may borrow a trace that far away, and 48 let some in under the edges of the dressing stations (96 x 68).
 Additive streaks, no smoke or mist sprites (the fog sprites were the FPS cost: NOTES, tw32).
 
 usage: python tools/p_rain.py [out root]      (default out/step18/addon) writes particles/tw/tw_rain.vpcf, tw_rain_far.vpcf
-Level: compiled; not seen in game (docs/TESTING.md X13). AI-generated (Claude) for skink52.
+Level: the first version was seen in CS2; with MULTI read from the engine's code and simulated, not compiled or seen in game yet. AI-generated (Claude) for skink52.
 """
 import os, sys
 
@@ -20,8 +24,9 @@ HDR = '<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} form
 STREAK = 'materials/particle/rain_streak.vtex'
 SPLASH = 'particles/rain_fx/rain_impact_04.vpcf'
 lit = lambda v: dict(m_nType='PF_TYPE_LITERAL', m_flLiteralValue=float(v))
-# drops a second only while the viewer (control point 1) is above DEEP: the briefing room's ceiling does not stop the drop's own trace (seen in CS2, 24 Dec 2026)
+# drops a second only while the viewer (control point 1) is above DEEP: a closed room needs no rain at all (dry in CS2, 24 Dec 2026)
 DEEP = -1000.0
+MULTI = 5       # the first of rain()'s initializers that may write again what an earlier one wrote: 5 noise, 6 height, 7 the trace (see above)
 above = lambda v: dict(m_nType='PF_TYPE_CONTROL_POINT_COMPONENT', m_nControlPoint=1, m_nVectorComponent=2, m_nMapType='PF_MAP_TYPE_REMAP', m_nInputMode='PF_INPUT_MODE_CLAMPED',
                        m_flInput0=DEEP - 50, m_flInput1=DEEP, m_flOutput0=0.0, m_flOutput1=float(v))
 rnd = lambda a, b: dict(m_nType='PF_TYPE_RANDOM_UNIFORM', m_flRandomMin=float(a), m_flRandomMax=float(b), m_nRandomMode='PF_RANDOM_MODE_CONSTANT')
@@ -36,7 +41,7 @@ def init(field, v):
 def rain(rmin, rmax, rate, most, speed, life, zoff, width, alpha, length, children, planes):
     cp = dict(m_nControlPoint=1)
     return {
-        '_class': 'CParticleSystemDefinition', 'm_nBehaviorVersion': 5, 'm_nMaxParticles': most, 'm_bShouldSort': False,
+        '_class': 'CParticleSystemDefinition', 'm_nBehaviorVersion': 5, 'm_nFirstMultipleOverride_BackwardCompat': MULTI, 'm_nMaxParticles': most, 'm_bShouldSort': False,
         'm_BoundingBoxMin': [-64.0, -64.0, -64.0], 'm_BoundingBoxMax': [64.0, 64.0, 64.0],
         'm_ConstantColor': [200, 210, 214, 255],
         'm_PreEmissionOperators': [{'_class': 'C_OP_SetControlPointToPlayer', 'm_nCP1': 1}],
@@ -50,7 +55,7 @@ def rain(rmin, rmax, rate, most, speed, life, zoff, width, alpha, length, childr
              'm_TransformInput': dict(m_nType='PT_TYPE_INVALID')},
             {'_class': 'C_INIT_PositionOffset', 'm_OffsetMin': [0.0, 0.0, float(zoff[0])], 'm_OffsetMax': [0.0, 0.0, float(zoff[1])]},
             {'_class': 'C_INIT_LifespanFromVelocity', 'm_CollisionGroupName': 'DEBRIS', 'm_flMaxTraceLength': 900.0, 'm_flTraceOffset': -400.0,
-             'm_flTraceTolerance': 48.0, 'm_nMaxPlanes': planes, 'm_vecComponentScale': [0.98, 0.98, 0.98]}],
+             'm_flTraceTolerance': 24.0, 'm_nMaxPlanes': planes, 'm_vecComponentScale': [0.98, 0.98, 0.98]}],
         'm_Operators': [{'_class': 'C_OP_Decay'}, {'_class': 'C_OP_BasicMovement'},
                         {'_class': 'C_OP_FadeOut', 'm_flFadeOutTimeMin': 0.1, 'm_flFadeOutTimeMax': 0.1}],
         'm_Renderers': [{'_class': 'C_OP_RenderTrails', 'm_flMinLength': 3.0, 'm_flMaxLength': 60.0, 'm_flRadiusScale': lit(0.5),
