@@ -26,7 +26,7 @@ vehKind({
     v.data = { n: tkAll.length, S: TC.make(tkSpec, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), V: null, ang: {}, still: 9, gunStill: 9, offT: 0, camZ: 0, sent: [0, 0, 0, 0], track: [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }],
       env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, rest: false, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
       open: false, openAt: 0, press: 0, emptyAt: 0, tried: { f: 0, b: 0, t: 0, hit: 0, x: 0, y: 0, yaw: 0 }, use0: 0, use1: 0, freedAt: -99, fresh: null, padAt: 0, hogT: 0, idleT: 0, dust: false, hum: false, ai: null };
-    v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.near = []; v.home0 = park; v.box0 = null;
+    v.data.kick = null; v.data.fxAt = -9; v.data.fxTill = 0; v.data.offAt = -9; v.data.blown = null; v.data.hung = false; v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.near = []; v.home0 = park; v.box0 = null;
     if (!taApply.bind(v)) return null;
     taApply.park(v, false); tkAll.push(v);
     return v;
@@ -52,7 +52,7 @@ vehKind({
     prAdd({ id: "tank" + v.id, kind: "tank", pos: v.pose.pos, r: CONFIG.TANK.USE.R, prio: 80, z: 120, solid: CONFIG.TANK.USE.SOLID, can: (p) => tkSeatFor(v, p, true), use: (p, pawn) => { const i = tkSeatFor(v, p, false); if (i !== "") vehEnter(p, pawn, v, +i); } });
   },
   onDeath(v) {
-    const D = v.data; prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); D.clack = 0; D.press = 0; v.vel = v3(0, 0, 0); D.S.v = 0; D.S.w = 0;
+    const D = v.data; prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); tkBlastOff(v); D.kick = null; D.clack = 0; D.press = 0; v.vel = v3(0, 0, 0); D.S.v = 0; D.S.w = 0;
     v.timers.spawnAt = TNOW + tkRules().RESPAWN; taApply.park(v, true); tkWreckBox(v); v.boxAt = -1;
     fxBoom(vadd(v.pose.pos, v.pose.B.u, 60)); sndAt("tankboom", v.pose.pos);
     for (const q of tkAll) q.data.envAt = -1;
@@ -349,7 +349,7 @@ function tkAim(v, dt) {
 
 // ------------------------------------------------------------------ the guns
 PJ.kind.shell = {
-  move: "ballistic", v0: CONFIG.TANK.GUN.V, g: CONFIG.TANK.GUN.G, ents: "cf_shell_", life: CONFIG.TANK.GUN.LIFE, r: 0, air: false,
+  move: "ballistic", v0: CONFIG.TANK.GUN.V, g: CONFIG.TANK.GUN.G, ents: "cf_shell_", life: CONFIG.TANK.GUN.LIFE, r: 0, air: false, trail: CONFIG.TANK.FX.TRAIL > 0, late: CONFIG.TANK.FX.TRAIL,
   onHit(pj, h) {
     const G = tkGun(), q = pj.tag || { from: h.pos, base: false }, d = dist3(q.from, h.pos), n = h.normal || v3(0, 0, 1); fxBoom(h.pos); sndAt("boomat", h.pos); bump("tankShells_" + h.kind);
     if (q.base && d > G.BASE_MAX) return;                            // out of its own base it reaches no farther
@@ -363,7 +363,34 @@ function tkFire(v, p) {
   const tr = trace("gun", { start: B[0], end: B[1], ignoreEntity: ignoreFor(B[0], B[1], v.ent.hull), ignorePlayers: true }); if ((tr && tr.didHit) || vehHit(B[0], B[1], { team: 0, skip: v, r: 0 })) from = m.trunnion;
   const inB = inBase(p, v.pose.pos), pj = pjFire({ kind: "shell", pos: from, dir: m.dir, by: p.slot, team: v.team, owner: v, show: m.pos, tag: { from: v.pose.pos, base: inB } }); if (!pj) return false;
   D.reload = TNOW + G.RELOAD; D.clack = D.reload - 1; p.safe.until = -1; p.fightAt = TNOW; bump("tankShots");
-  fxMuzzle(m.pos, angOf(m.dir)); sndAt("tankfire", m.pos); return true;
+  if (CONFIG.TANK.FX.KICK > 0 && SHED < 4) D.kick = { at: TNOW, dir: m.dir, lean: !tkMenBy(v) };
+  if (from === m.pos) tkBlast(v, m); sndAt("tankfire", m.pos); return true;      // a muzzle in a wall: the burst is all that is seen, no fire on the wall's other side
+}
+// ------------------------------------------------------------------ what a shot looks like: CONFIG.TANK.FX
+// cf_fx_shot_<side>_<n> hangs on the barrel (taHang) and plays the whole shot, cf_fx_shotdust_<k> (field) or cf_fx_shotpave_<k> (street, road, yard, ford) the dust it blows off the ground. An effect that was started stays
+// started until it is stopped, and a second Start does nothing: so each is stopped STOP s later, or right before the next shot. A Stop and a Start in one tick cancel out: then the Start waits a tick (offAt). On a map without them: the stock flash
+function tkBlast(v, m) {
+  const D = v.data, F = CONFIG.TANK.FX, e = F.SHOT ? live(v.ent.shot) : undefined; if (!e) { fxMuzzle(m.pos, angOf(m.dir)); return; }
+  const a = angOf(m.dir); if (D.fxTill) tkBlastOff(v); if (!D.hung) { try { e.Teleport({ position: m.pos, angles: a }); } catch (err) {} }
+  fireEnt(e, "Start", undefined, D.offAt === TNOW || !D.hung ? 0.02 : 0); D.fxAt = TNOW; D.fxTill = TNOW + F.STOP; bump("tankBlasts");
+  const g = SHED < 4 ? tkBlown(m, a) : null, d = g ? (grSurf(g.x, g.y) ? live(v.ent.shotpave) : undefined) || live(v.ent.shotdust) : undefined; if (!d) return;
+  try { d.Teleport({ position: g, angles: { pitch: 0, yaw: a.yaw, roll: 0 } }); } catch (err) { return; }
+  D.blown = d; fireEnt(d, "Start", undefined, 0.02); bump("tankDust");
+}
+function tkBlastOff(v) {
+  const D = v.data; if (!D.fxTill) return; const L = [v.ent.shot, D.blown], late = TNOW - D.fxAt < 0.04; D.fxTill = 0; D.offAt = TNOW; D.blown = null;
+  for (const e of L) { fireEnt(e, "Stop"); if (late) fireEnt(e, "Stop", undefined, 0.04); }      // lost in the tick of its shot: a Start is still on its way
+}
+// where the blast meets the ground: a little ahead of the muzzle, else right under it, by the tanks' own ground; null = too high, too steep, or ground it does not know
+function tkBlown(m, a) {
+  const F = CONFIG.TANK.FX; if (!F.GROUND || -a.pitch > F.UP) return null; const c = Math.cos(a.yaw * D2R), s = Math.sin(a.yaw * D2R);
+  for (const d of [F.AHEAD, 0]) { const x = m.pos.x + c * d, y = m.pos.y + s * d, z = grHeight(x, y), h = m.pos.z - z; if (!(h > 8) || grSurf(x, y) === 5) continue; return h > F.TOP ? null : v3(x, y, z); }
+  return null;
+}
+// a man close enough to touch the hull before the kick is over: then it does not lean, for he may stand on it
+function tkMenBy(v) {
+  const S = v.data.V, M = CONFIG.TANK.FX.MEN, L = tkNearMen; for (let i = 0; i < L.length; i++) { const r = L[i], dx = r.pos.x - S.x, dy = r.pos.y - S.y; if (r.alive && !r.p.seat && Math.abs(dx * S.c + dy * S.s) < tkSpec.HL + M && Math.abs(dy * S.c - dx * S.s) < tkSpec.HW + M) return true; }
+  return false;
 }
 // nobody at the roof gun: it swings to the turret's front and then turns, tips and leans with it (it kept its direction in the world: skink52, 23 Dec)
 function tkMgRest(v, dt) {
@@ -389,7 +416,7 @@ function tkMg(v, dt) {
 }
 function tkShoot(dt) {
   for (let k = 0; k < tkAll.length; k++) {
-    const v = tkAll[k]; if (!vehAlive(v)) continue; const D = v.data; if (D.nap && !D.clack && !(D.mg.st.heat > 0)) continue; const p = tkMan(v, 0);
+    const v = tkAll[k]; if (!vehAlive(v)) continue; const D = v.data; if (D.fxTill && TNOW >= D.fxTill) tkBlastOff(v); if (D.nap && !D.clack && !(D.mg.st.heat > 0)) continue; const p = tkMan(v, 0);
     if (D.clack && TNOW >= D.clack) { D.clack = 0; sndWarn("tankreload", { pos: v.pose.pos, r: CONFIG.TANK.NEARBY.RELOAD, team: otherTeam(v.team), id: v.id }); }
     if (p && tkBusy()) {
       const want = p.bot ? !!D.ai && D.ai.fire : inHeld(p, IN.ATTACK); if (want && TNOW >= D.reload) tkFire(v, p);
@@ -494,7 +521,7 @@ mod({
     const S = p.seat, v = S && S.v; if (!v || v.kind !== "tank") return; const D = v.data, mate = tkMan(v, 1 - S.i);
     drawVehicle(p, { hp: v.hp / v.hpMax, reload: S.i ? undefined : tkReloadFrac(v), heat: S.i ? D.mg.st.heat : undefined, limp: tkLimp(v), turret: wrap180(D.S.tyaw), ammo: CONFIG.TANK.GUN.AMMO, seats: [S.i, mate ? mate.name || 1 : 0] });
   },
-  reset() { for (const v of tkAll) { prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); v.state = "none"; v.box0 = null; v.timers.spawnAt = 0; } tkAll.length = 0; tkMemo.length = 0; tkActs.acts.length = 0; tkHeard.clear(); },
+  reset() { for (const v of tkAll) { prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); tkBlastOff(v); v.state = "none"; v.box0 = null; v.timers.spawnAt = 0; } tkAll.length = 0; tkMemo.length = 0; tkActs.acts.length = 0; tkHeard.clear(); },
   leave(p) { tkMemo[p.slot] = undefined; tkHeard.delete(p.slot); },
   aiRoles(team) {
     if (!CONFIG.TANK.AI.ON) return []; /** @type {any[]} */ const L = [];

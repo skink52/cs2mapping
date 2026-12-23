@@ -9,7 +9,7 @@ CONFIG.TANK = {
   REV_STEER: false,             // true: A and D are swapped while it rolls backwards
   FIT: { TAU: 0.06, VZ: 260, VP: 90, SINK: 4 },      // hull to ground: time constant, u/s and deg/s at most, u a high point may sink into the tracks
   TURRET: { YAW: 50, UP: 18, DOWN: 8, PITCH: 37.5, ON: 0.7, REST: 120 },      // YAW and PITCH: skink52's drive of 23 Dec. REST = deg/s the roof gun without a gunner turns back to the front of the turret
-  GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500, LIFE: 3, AMMO: "", KICK: 3 },
+  GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500, LIFE: 3, AMMO: "" },
   COAX: { ON: false, DMG: 20, RPS: 10, CONE: 0.014, HEAT: 4, COOL: 3 },
   MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12, YAW: 110 },      // YAW = deg to either side of the turret's front: further round the gun would go through the man (parts.json limits.mg_yaw). DMG on a man; GUNSHIP on the gunship, a hit
   HP: 1000,
@@ -29,6 +29,14 @@ CONFIG.TANK = {
   HOG: { BASE: 40, IDLE: 60, PAUSE: 90, LOST: 2 },         // s in the own base at full health, s without a key: the driver's seat is freed. PAUSE: s until he may drive again, also after LOST lost tanks in a row
   NEARBY: { R: [600, 1200, 1800], EVERY: 1.2, KEEP: 100, RELOAD: 900 },      // the two warnings of plan section 9
   USE: { R: 170, SOLID: 200 },
-  FX: { DUST: 80, TRACK_EVERY: 4, LINK: 6 },         // dust from this speed on; ticks between two track phases; u of track a link pitch
+  FX: { DUST: 80, TRACK_EVERY: 4, LINK: 6,           // dust from this speed on; ticks between two track phases; u of track a link pitch
+    // the shot. SHOT 0 = the stock flash for all shots. STOP = s until its effects are switched off: after the last wisp from the bore, before the next round is in.
+    // GROUND: dust off the ground (brown on the field, thin and grey on paving) AHEAD u in front of the muzzle, none when the muzzle is higher over it than TOP u or the gun points up more than UP deg. 0 = never
+    SHOT: 1, STOP: 4.2, GROUND: 1, AHEAD: 60, TOP: 140, UP: 15,
+    // the round: TRAIL = s after the shot at which glow and trail begin (400 u ahead, out of the fire); 0 = none. BARE 1 = the prop that carries them stays in sight
+    TRAIL: 0.09, BARE: 0,
+    // the kick, for the eye only. KICK 0 = off. SECS until all is back; ROCK deg the hull leans, BACK u the barrel runs back, CAM u the driver's camera is pushed back along his line of sight.
+    // none while the server sheds load (level 4 and up). The hull does not lean with a man (his crew aside) within MEN u of its sides
+    KICK: 1, SECS: 0.4, ROCK: 1.2, BACK: 8, CAM: 10, MEN: 130 },
   AI: { ON: false, RANGE: 2600, REACH: 170, SLOW_R: 420, REACT: 1.0, STAY: 12, STUCK: 3 },
 };

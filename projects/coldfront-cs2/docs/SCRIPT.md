@@ -27,7 +27,7 @@ node test/mock.mjs map=out/real/layout.json                  # the match on anot
 node test/test_review1.mjs [<number>...]                     # one scenario for each fault of the first review
 node test/bench.mjs [all] [secs=40]                          # all = tanks, gunship, tubes and AA guns in use; starts itself with --jitless
 node test/sim_balance.mjs map=out/real/layout.json fight=2 seeds=6 [players=10] [bots=32] [swap=1] [out=<file>] [in=<file>] [cfg.TICKETS.BLEED=0.5]
-node test/test_tank.mjs; node test/test_tank_core.mjs quick; node test/test_gunship.mjs; node test/test_weapons.mjs; node --jitless test/test_hud.mjs
+node test/test_tank.mjs; node test/test_shot.mjs; node test/test_tank_core.mjs quick; node test/test_gunship.mjs; node test/test_weapons.mjs; node --jitless test/test_hud.mjs
 python tools/cf_hud.py                                       # layout, css, pictures, docs/SCRIPT_HUD.md; brand files from WARFARE_BRAND
 ```
 
@@ -112,7 +112,8 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 | Racks | `kind` in small letters, `at` or `aa` (the design file writes capitals); `cf_rack_<id>_t1..3` as separate props |
 | Gunship | `crash`: 3-8 open places about 3,000 u from the circle's side; the sky at least 300 u wider than the play area at 3,200 u height; `gunship_*.eye` at the left wing side, 84 u or more from the middle; `guns` in the order 25, 40, 105; `skins` clean, smoke, burnt |
 | HUD | eight `custom_hud_layout`, `cf_hud`, `cf_hud_2` to `cf_hud_8`, all with the layout `mg_coldfront` |
-| Trails | `cf_rocket_1..12_trail`, `cf_missile_1..4_trail`: particle systems, parented to the prop, start off |
+| Trails | `cf_rocket_1..12_trail`, `cf_missile_1..4_trail`, `cf_shell_1..24_trail` (`cf_shell_trail.vpcf`): particle systems, parented to the prop, start off. A shell with a trail is not drawn itself |
+| Tank's shot | `cf_fx_shot_w_1..2`, `cf_fx_shot_e_1..2` (`cf_tank_shot_<side>.vpcf`): one a tank, no parent (the script hangs it on the barrel), fires along +X; `cf_fx_shotdust_1..4` (`cf_tank_shot_dust.vpcf`, field) and `cf_fx_shotpave_1..4` (`cf_tank_shot_dust_pave.vpcf`, street, road, yard and ford; missing: the field dust): 1-2 West, 3-4 East. Start off. Without them: the stock flash, and the shell in sight. Only together with the compiled effects |
 | Pick-ups, mines | `cf_pickup_n` with 4 material groups (AT west, AT east, AA west, AA east), `cf_mine_n` with 2; neither solid |
 | Sound | for each name in `CONFIG.SOUND.EVENTS`: one `cf_snd_<name>` and `pool` times `cf_snd3d_<name>_<n>`; also `cf_snd_` prep go last cap_e cap_w win_e win_w draw; `cf_tank_<id>_snd` is the engine loop |
 | `weapons.vdata` | ump45 (AT west), mp9 (AT east), xm1014 (AA west), sg556 (AA east): our models, 1 round, damage 0, speed 200, no reload, no zoom |

@@ -49,13 +49,13 @@ def ready(addon, js):
 
 
 def own_ready():
-    """our own tank: its map and all seven models compiled, and newer than their sources"""
+    """our own tank: its map, all seven models and its muzzle blast compiled, and newer than their sources"""
     try: J = json.loads(read(ROOT + '/out/trial/own_tank.json') or b'{}'); names = J.get('models') or []
     except ValueError: J, names = {}, []
     c, g = CS2 + '/content/csgo_addons/mg_tanklab/', GAME + '/csgo_addons/mg_tanklab/'
     if len(names) != 7 or not age(g + 'maps/%s.vpk' % OWN) or age(g + 'maps/%s.vpk' % OWN) < age(c + 'maps/%s.vmap' % OWN): return False
     if J.get('errors'): return False
-    return all(age(g + n + '_c') and age(c + n) and age(g + n + '_c') >= age(c + n) for n in names)
+    return all(age(g + n + '_c') and age(c + n) and age(g + n + '_c') >= age(c + n) for n in names + (J.get('effects') or []))
 
 
 def plan(a):
