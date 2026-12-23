@@ -74,7 +74,7 @@ function aiYieldAircraft(team, h) {
     aiRelease(q, "yield");
     if (ac.pilot >= 0) continue;
     stats.yields.air++;
-    toast(h, "You have the aircraft", 4);
+    toast(h, "Your aircraft", 4);
     return ac;
   }
   return undefined;
@@ -284,7 +284,7 @@ function outOfPlay(p, o, t) {
 function leashBack(p, pawn, team, why) {
   const dest = pickTrench(team, pawn, true);
   if (!dest) return;
-  pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
+  placeAt(p, pawn, dest);
   p.anchor = { area: "", pos: dest.pos };
   stats.leash++; stats.botLeash[why]++;
 }
@@ -299,6 +299,14 @@ function tickBot(p, pawn, team, dt) {
   const t = now();
   if (t < p.checkAt) return;
   p.checkAt = t + B.CHECK;
+  const lad = B.LADDERS.find((l) => Math.hypot(Math.abs(o.x) - l.x, o.y - l.y) < B.LADDER_R && unlocked.has(l.area));
+  p.ladT = lad ? (p.ladT || 0) + B.CHECK : 0;
+  if (p.ladT >= B.LADDER_TIME) {
+    const l = B.AREAS[lad.area], a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
+    p.ladT = 0; stats.ladder++; p.anchor = { area: lad.area, pos };
+    placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
+    return;
+  }
   const why = outOfPlay(p, o, t);
   if (!why) { p.outT = 0; return; }
   p.outT += B.CHECK;

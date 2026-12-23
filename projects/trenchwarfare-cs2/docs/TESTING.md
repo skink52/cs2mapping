@@ -334,6 +334,10 @@ I1-I6 apply only with `BOTS_ON: true`.
 - [ ] Z7. The track from the last ladder toward the wood: bags, planks, a log beside the run, never on it; bots still run it. Record: R.
 - [ ] Z8. New soldiers (once the script uses them): each stands, runs, crouches, dies right; nobody invisible or ERROR. Record: R per model.
 - [ ] Z9. A Hammer edit on something new (move a bench of the briefing room, a crate in a bay), save, and the next chain keeps it. Not tried with Hammer itself yet. Record: R.
+- [ ] Z10. Deploying together: eight or more a side die and come back at once; nobody stands inside another man, nobody is stuck, nobody lands in a wall or on the parapet. Bots walk off within seconds. No "server stuck on object" with `developer 1`. Record: R.
+- [ ] Z11. October: trees and bushes brown and thin, near and in the skybox; no green wood behind the trenches (two trees skink52 placed stay green). Record: R.
+- [ ] Z12. Night: dark enough that a star shell matters, a man at 600 u still seen when one is up. Record: R.
+- [ ] Z13. HUD lettering: every sheet, banner, tally and prompt readable at 1080p, nothing cut off, nothing stays. Record: R.
 
 ## Results
 

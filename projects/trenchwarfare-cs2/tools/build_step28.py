@@ -6,17 +6,19 @@ usage: python tools/build_step28.py            about a minute; reads the staged 
   *_room.vmat                       fog-free copies for the briefing room (z -2900 lies inside the ground mist's height band); a "room" skin on the 24 furniture models that points at them
   tw/ammo_niche                     bomb box let into the parapet (stage 8m_life), one LOD, no hull
   sign_airfield_de                  JAGD-STAFFEL: a triplane field was a fighter unit's (Flieger-Abteilung = two-seaters)
+  tw/bare                           the living trees in October: bare poplars, brown beech and maple, bare bushes (tools/bare_trees.py)
   maps/..._3dskybox.vmap            the 3D skybox with the front going on to the south (tools/patch_extend_sky.py on step 21's file, guarded)
 Level: files only, nothing compiled. AI-generated (Claude) for skink52."""
 import json, math, os, re, shutil, sys
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); sys.path.insert(0, HERE)
-import look_lib as L, look_room as RM            # noqa: E402
+import bare_trees, look_lib as L, look_room as RM            # noqa: E402
 S28 = os.path.join(PROJ, 'out', 'step28'); OUT = os.path.join(S28, 'addon'); STOCK = 'materials/models/tw/stock/'
 MTA = {'boards_dark': '0.500', 'boards_warm': '0.500', 'bark_maple': '0.600', 'mud_brown': '0.000'}
 # two stock (Valve) materials have no source here: the room uses our own nearest material instead
-SWAP = {'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat': STOCK + 'boards_warm.vmat', 'materials/de_overpass/metal/rusty_metal_1.vmat': STOCK + 'steel.vmat'}
+WET = 'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat'; BOARDS = STOCK + 'boards_trench.vmat'
+SWAP = {BOARDS: STOCK + 'boards_warm.vmat', 'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat': STOCK + 'boards_warm.vmat', 'materials/de_overpass/metal/rusty_metal_1.vmat': STOCK + 'steel.vmat'}
 room = lambda v: v[:-5] + '_room.vmat'
 def src(rel):
     p = L.find(rel, [OUT] + L.ROOTS[::-1])      # the addon before out/addon: skink52's material editor saves are only there
@@ -43,6 +45,24 @@ def looks():
     for n, v in MTA.items():
         t = tint_amount(text(STOCK + n + '.vmat'), v); put(STOCK + n + '.vmat', t.replace('stock/bark_maple_color.png', 'stock/bark_trench_color.png'))
     put(STOCK + 'bark_trench_color.png', bark()); put(L.MUD, text(L.GMAT))
+
+
+def boards():
+    """the stock 'wet' boards mirror a bright sky and ignore the props' colour: grey-white wood in CS2 (23 Dec 2026). The same Valve texture in our own matte material, on every model that uses them"""
+    t = text(STOCK + 'boards_warm.vmat'); t, n = re.subn(r'g_vColorTint "[^"]+"', 'g_vColorTint "[0.800 0.710 0.590 0.000000]"', t); assert n == 1
+    put(BOARDS, t.replace('// boards_warm:', '// boards_trench (weathered trench timber, tools/build_step28.py):')); k = 0
+    for d, _, fs in os.walk(os.path.join(L.CONTENT, 'models', 'tw')):
+        for x in fs:
+            m = os.path.relpath(os.path.join(d, x), L.CONTENT).replace(os.sep, '/')
+            if not x.endswith('.vmdl') or '/tunnel_set/' in m: continue
+            t = text(m)
+            if WET in t or BOARDS in t: put(m, t.replace('to = "%s"' % WET, 'to = "%s"' % BOARDS)); k += 1
+    assert k > 60, k; return k
+
+
+def spad():
+    """British markings (tools/spad_british.py writes them to out/step29)"""
+    r = 'materials/models/tw/ext/plane_spad7/plane_spad7_skin_color.png'; q = os.path.join(OUT, *r.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(os.path.join(PROJ, 'out', 'step29', 'addon', *r.split('/')), q)
 
 
 def rooms():
@@ -116,7 +136,7 @@ def box():
 def sign():
     """the painted words sit in the decal texture, upside down (mirrored top to bottom) and turned a degree or two: fit the old words to it, lay the new ones the same way"""
     import p_misc
-    d = 'materials/models/tw/sign_airfield_de/sign_airfield_de_decal_'; old = Image.open(L.find(d + 'trans.png', [L.CONTENT])).convert('L')
+    d = 'materials/models/tw/sign_airfield_de/sign_airfield_de_decal_'; old = Image.open(os.path.join(S28, 'src', 'sign_airfield_de_decal_trans.png')).convert('L')      # the sign before the change (the live one already reads JAGD-STAFFEL)
     def mask(lines): return Image.fromarray((p_misc.text_img(lines, 512, 160, color=(0.10, 0.09, 0.08))[::-1, :, 3] * 255).astype('u1'))
     def lay(im, c, k, ang):                                                             # the 512 x 160 picture scaled by k, turned by ang, its middle at c
         a = math.radians(ang); ca, sa = math.cos(a) / k, math.sin(a) / k; return im.transform((512, 512), Image.AFFINE, (ca, sa, 256 - ca * c[0] - sa * c[1], -sa, ca, 80 + sa * c[0] - ca * c[1]), Image.BILINEAR)
@@ -148,13 +168,13 @@ def sky():
 
 def main():
     if os.path.isdir(OUT): shutil.rmtree(OUT)
-    looks(); r = rooms(); n = box(); s = sign(); g = sky(); Ls = ['# 22 Dec 2026: the overhaul\'s materials and models; tools/build_step28.py']
+    looks(); nb = boards(); spad(); r = rooms(); n = box(); s = sign(); tr = bare_trees.build(); g = sky(); Ls = ['# 22 Dec 2026: the overhaul\'s materials and models; tools/build_step28.py']
     for d, _, fs in sorted(os.walk(OUT)):
         for x in sorted(fs):
             p = os.path.relpath(os.path.join(d, x), OUT).replace(os.sep, '/'); Ls.append('%s <- out/step28/addon/%s' % (p, p)); q = os.path.join(PROJ, 'out', 'addon', *p.split('/'))
             if not p.startswith('maps/'): os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(os.path.join(d, x), q)
     open(os.path.join(S28, 'deploy_files.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(Ls) + '\n')
-    print('%d models with a "room" skin, %d fog-free materials, ammo_niche %d triangles, sign %s; skybox %s; %d files -> out/step28/deploy_files.txt' % (*r, n, s, g, len(Ls) - 1))
+    print('%d models with matte boards; ' % nb + '%d models with a "room" skin, %d fog-free materials, ammo_niche %d triangles, %d October trees, sign %s; skybox %s; %d files -> out/step28/deploy_files.txt' % (*r, n, len(tr) + 4, s, g, len(Ls) - 1))
 
 
 if __name__ == '__main__': main()

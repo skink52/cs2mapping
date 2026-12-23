@@ -6,8 +6,7 @@
 const SIDE_NAME = { [T]: "Germans", [CT]: "British" };
 const SIDE_ADJ = { [T]: "German", [CT]: "British" };
 // the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
-const BRIEF_TIPS = ["Wounded? Dressing stations are in the support trench.", "Get into their trench and stay alive: that scores.",
-                    "Hold E at an enemy mortar for 3s to spike it.", "Fall behind and our guns will cover a push."];
+const BRIEF_TIPS = ["Aid: support trench", "Raid their trench to score"];
 const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, lookAt: 0, checkAt: 0,
                 results: [] };
 function scoreReset(t) {
@@ -74,7 +73,7 @@ function tickRaids(t) {
       addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");
       if (p.raidHeld && srvAwake(p, t) && ++p.raidN % CONFIG.SERVER.RAID_TICKS === 0) srvEvent(p, "raid");   // held since the last tick, and awake
     }
-    else { toast(p, "Behind the " + SIDE_ADJ[enemyOf(p.team)] + " wire. Hold on to score.", 3); stats.raids++; }
+    else { toast(p, "In their trench. Stay to score", 3); stats.raids++; }
     p.raidHeld = true;
   }
   // the defenders hear of it, once per WARN seconds each (a toast, not a banner: the fight goes on)
@@ -82,7 +81,7 @@ function tickRaids(t) {
     const n = front.raiders[enemyOf(team)]; if (!n) continue;
     for (const p of players.values()) {
       if (p.team !== team || p.air || t - (p.raidWarnAt || -99) < F.WARN) continue;
-      p.raidWarnAt = t; toast(p, n === 1 ? "Enemy raider in our trench" : n + " enemy raiders in our trench", 3);
+      p.raidWarnAt = t; toast(p, n === 1 ? "Raider in our trench" : n + " raiders in our trench", 3);
     }
   }
 }
@@ -96,18 +95,18 @@ function tickSpike(p, o, t, dt, held) {
   }
   if (k < 0) { p.spikeK = -1; p.spikeT = 0; return ""; }
   const c = crews[foe][k];
-  if (t < (c.spikedUntil || 0)) { p.spikeK = -1; return "Spiked. Out of action for " + Math.ceil(c.spikedUntil - t) + "s"; }
-  if (!(held & CSInputs.USE)) { p.spikeK = -1; p.spikeT = 0; return "[E] hold: spike the enemy mortar"; }
+  if (t < (c.spikedUntil || 0)) { p.spikeK = -1; return "Sabotaged  " + Math.ceil(c.spikedUntil - t) + "s"; }
+  if (!(held & CSInputs.USE)) { p.spikeK = -1; p.spikeT = 0; return "E (HOLD)  Sabotage"; }
   if (p.spikeK !== k) { p.spikeK = k; p.spikeT = 0; }
   p.spikeT += dt;
-  if (p.spikeT < S.TIME) return "Spiking the mortar  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
+  if (p.spikeT < S.TIME) return "Sabotaging  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
   const served = crewServes(c, t);                               // before it is out of action: the server pays for a mortar in use only
   c.spikedUntil = t + S.OUT; c.loaded = false; c.loader = -1; c.loaderGen = 0;
   p.spikeK = -1; p.spikeT = 0; stats.spikes++;
   addScore(p.team, S.POINTS, p, "spike"); if (served) srvEvent(p, "gun");
-  toast(p, "Mortar spiked  +" + S.POINTS, 3);
-  for (const s of [c.a, c.b]) if (s >= 0) { const q = players.get(s); if (q) toast(q, "Our mortar is spiked! Out of action for " + S.OUT + "s", 4); }
-  say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " spiked by " + nameOf(p.slot));
+  toast(p, "Mortar sabotaged  +" + S.POINTS, 3);
+  for (const s of [c.a, c.b]) if (s >= 0) { const q = players.get(s); if (q) toast(q, "Our mortar sabotaged  " + S.OUT + "s", 4); }
+  say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " sabotaged by " + nameOf(p.slot));
   return "";
 }
 function remaining(t) {
@@ -166,9 +165,9 @@ function drawScore(p, t, team) {
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
   hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
-    : pushUs ? "OVER THE TOP: raids score double  " + left(us)
-    : barrage.side === us ? "Our guns are firing. Ready to go over"
-    : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
+    : pushUs ? "OVER THE TOP: raids x2  " + left(us)
+    : barrage.side === us ? "Our barrage"
+    : ours ? ours + " in their trench" : "First to " + front.limit);
   hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}

@@ -4,14 +4,15 @@ usage: python tools/patch_look.py objects --in V --out V [--targets T] [--report
 objects  mud banked against wall feet, fire steps, stumps, trees, crates and barrels (vis group tw_mud: opaque ground in the ground's own texture, uv and vertex paint, no physics,
          no shadow), the timbered briefing room (vis group tw_room: 136 props with skin "room", one frame mesh, all non-solid), the room's own boards and banner in fog-free materials,
          its two rear lamps under the low ceiling. The mud is planned on the props as they will stand AFTER skink52's edits (look_lib.user_rows).
-keys     rendercolor per family (look_lib.FAM), the fade distances of small things off, near dogwoods fade at 5000-5600 and keep their LOD pin, the pin off models with one LOD.
+keys     the living trees in October (bare_trees.SWAP / WINTER: model or skin), rendercolor per family (look_lib.FAM), the fade distances of small things off, near dogwoods fade at 5000-5600 and keep their LOD pin, the pin off models with one LOD.
 Never touches what is skink52's (look_lib.Owner). Materials: tools/build_step28.py. Rules: docs/OVERHAUL_WARFARE.md section 4. AI-generated (Claude) for skink52."""
 import collections, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import patch_seams as PS                      # noqa: E402  the chain's mesh writer; puts the repo's vmapedit / dmx first
 import numpy as np                            # noqa: E402
-import look_lib as L, look_mud as M, look_room as RM      # noqa: E402
+import bare_trees as BT, look_lib as L, look_mud as M, look_room as RM      # noqa: E402
 V, dmx, safepath = PS.V, PS.dmx, PS.safepath
+SMOKE = ('particles/burning_fx/barrel_burning_engine_smoke_cheap.vpcf', 'particles/barrel_burning_engine_smoke_cheap.vpcf')
 def setn(m, e, k, t, v):
     for at in m.E[e]['attrs']:
         if at[0] == k: at[1] = t; at[2] = v; return
@@ -60,7 +61,7 @@ def objects(K):
     def node(P, F, UV, TI, WT, BL, mat, vg, why, flat=False):
         e, md = PS.clone_mesh_node(m, src, K.nid); write(m, md, P, F, UV, TI, WT, BL, mat, flat)
         for k, t, v in ((b'customVisGroup', dmx.T_STR, vg.encode()), (b'disableShadows', dmx.T_INT, 1), (b'physicsType', dmx.T_STR, b'none'), (b'bakelighting', dmx.T_BOOL, True), (b'smoothingAngle', dmx.T_FLOAT, 60.0), (b'renderToCubemaps', dmx.T_BOOL, False)): setn(m, e, k, t, v)
-        T['add'].append(dict(type='CMapMesh', why=why)); K.assets.add(mat)
+        T['add'].append(dict(type='CMapMesh', why=why)); K.assets.add(mat); return e
     # ---- mud
     pc, cnt = M.build(G, props, own.users); cells = {}
     for q in pc: cells.setdefault((int(q[0][0][0] // 2048), int(q[0][0][1] // 2048)), []).append(q)
@@ -91,6 +92,12 @@ def objects(K):
         o = [float(v) for v in m.origin(e)]; k = (round(o[0]), round(o[1]))
         if k in RM.LIGHTS and o[2] < -2400: K.place(e, o=[o[0], o[1], RM.LIGHTS[k]], why='briefing room lamp under the low ceiling'); hit['lamps'] += 1
     if dict(hit) != dict(room=1, banner=1, lamps=2): sys.exit('patch_look: TARGET MISMATCH, nothing written: %s (want 1 room mesh, 1 banner, 2 lamps)' % dict(hit))
+    # ---- the colour grade: a post_processing_volume is a solid class, without a mesh the compiler drops it (cs2-gotchas), so no compiled map ever had the grade or the exposure limits
+    pp = [e for e in m.entities() if m.cls(e) == 'post_processing_volume']
+    if len(pp) != 1 or m.g(pp[0], b'children'): sys.exit('patch_look: TARGET MISMATCH, nothing written: want one post_processing_volume without a mesh')
+    o = [float(v) for v in m.origin(pp[0])]; c = [[o[i] + s[i] * 64 for i in range(3)] for s in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1))]
+    e = node(c, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [(0., 0.)] * 8, [1.0] * 8, [0.0] * 8, [0.0] * 8, 'materials/tools/toolsnodraw.vmat', 'tw_gen', 'box of the colour grade', flat=True)
+    setn(m, e, b'physicsType', dmx.T_STR, b'default'); setn(m, e, b'bakelighting', dmx.T_BOOL, False); w = dmx.geta(m.E[m.world], b'children')[2]; w.remove(e); dmx.geta(m.E[pp[0]], b'children')[2].append(e); C['grade box'] += 1
     K.rep.update(counts=C, mud=cnt); K.save('mud: %d strips, %d collars, %d quads in %d meshes; briefing room: %d props' % (cnt['wall strips'], cnt['collars'], C['mud quads'], C['mud meshes'], C['room props']))
 
 
@@ -101,6 +108,8 @@ def keys(K):
         if p['cls'] != 'prop_static': continue
         if own.users(b, p['vg'], p['o']): C['left: skink52\'s'] += 1; continue
         o, mine = own.seed(b, p['o']); f = float(m.P(e, 'fademaxdist', '0') or 0); lod = int(m.P(e, 'lodlevel', '-1') or -1); ch = lambda k, v, why: 0 if k in mine else C.update([k]) if K.key(e, k, v, why) else 0
+        if b in BT.SWAP: ch('model', BT.SWAP[b], 'October trees'); K.assets.add(BT.SWAP[b]); C['October models'] += 1
+        elif b in BT.WINTER: ch('skin', 'Winter', 'October trees'); C['poplars, winter skin'] += 1
         t = L.tint(b, o) if o[2] >= -150 else None
         if t: ch('rendercolor', t, 'look: colour')
         if f > 0 and lod < 0: ch('fademindist', '0', 'no fade'); ch('fademaxdist', '0', 'no fade'); C['small things, fade off'] += 1
@@ -108,7 +117,9 @@ def keys(K):
         if lod >= 0 and b in L.ONE_LOD:
             ch('lodlevel', '-1', 'one LOD: the pin does nothing'); C['one-LOD pins off'] += 1
             if f > 0: ch('fademindist', '0', 'no fade'); ch('fademaxdist', '0', 'no fade'); C['viburnum, fade off'] += 1
-    K.rep['counts'] = C; K.save('look keys: %s' % dict(C))
+    for e in m.entities():
+        if m.cls(e) == 'info_particle_system' and m.P(e, 'effect_name', '') == SMOKE[0]: C['smoke path'] += bool(K.key(e, 'effect_name', SMOKE[1], 'the effect lies in particles/, not in burning_fx/'))
+    K.assets.add(SMOKE[1]); K.rep['counts'] = C; K.save('look keys: %s' % dict(C))
 
 
 if __name__ == '__main__':

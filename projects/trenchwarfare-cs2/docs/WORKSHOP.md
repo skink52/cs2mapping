@@ -83,7 +83,10 @@ The same text as the staged `mg_trenchwarfare STEAM DESCRIPTION.txt`; paste it i
 ```
 [h1]mg_trenchwarfare - trench warfare on the Western Front[/h1]
 
-Two trench lines across a shell-torn valley: German infantry on one side, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players. Everything runs inside the map's own script: [b]no plugins needed[/b].
+[b]Private server build. Not for public release.[/b]
+[i]A free, non-commercial fan project. The soldier models come from Battlefield 1 (DICE / Electronic Arts) through Garry's Mod Workshop packs; small parts of those packs may come from other games. They belong to their owners, no licence has been granted for them, and this map claims no rights in them. If you own something used here and want it removed, leave a comment and it will be taken out. Not affiliated with, sponsored by or endorsed by Electronic Arts, DICE or Valve.[/i]
+
+Two trench lines across a shell-torn valley: German infantry on one side, British on the other, no man's land between them. Fight from the fire step, crew the mortars behind the lines, or fly from the aerodrome. Up to 64 players. The map runs on its own script: [b]no plugins needed[/b].
 
 [i]Status: the remaster. Its rules were checked on a test harness and the map with automated checks; this version has not been through a public playtest yet. Please report anything odd (type !pos in chat and quote the line).[/i]
 
@@ -97,17 +100,18 @@ Two trench lines across a shell-torn valley: German infantry on one side, Britis
 [/list]
 
 [h2]How a round goes[/h2]
-You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. Fall well behind and your guns lay a creeping barrage on the enemy's fire trench; when it lifts the whistle blows and for half a minute your raids score double. Pilots spot men below them for their side's mortars, and a mortar kill on a spotted man is a point to the pilot. Every two minutes each mortar has a [b]gas shell[/b]: its cloud creeps with the wind and hurts anyone of the other side caught in it, so when the rattle sounds, get out. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. Rounds last 8 minutes.
+You start in the briefing room with your orders, then move up to your post. After a death you are back in the briefing room for a moment, then deploy again. Every enemy kill scores a point for your side (an aircraft brought down, three); get into the enemy's trench and stay alive there to score for a [b]raid[/b] every few seconds. The first side to the limit takes the front, or the side ahead when the clock runs out, and the next round starts at once. At night [b]star shells[/b] go up over no man's land and light it for a few seconds; a raid brings one up over the trench it is in. Fall well behind and your guns lay a creeping barrage on the enemy's fire trench; when it lifts the whistle blows and for half a minute your raids score double. Pilots spot men below them for their side's mortars, and a mortar kill on a spotted man is a point to the pilot. The way to the wood opens after 15 kills or 2 minutes, the mine galleries after 30 kills or 4 minutes, each with a blast and a headline. 
 
 [h2]Roles[/h2]
-[b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills without dying earn the Mondragon self-loader or the Lewis gun; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
+[b]Infantry[/b] ([b]!infantry[/b]) - Bolt-action rifle and pistol: Gewehr 98 and Luger for the Germans, Lee-Enfield and Colt M1911 for the British. Three kills in one life earn the Mondragon self-loader or the Lewis gun; [b]SHIFT+E[/b] or [b]!swap[/b] switches back to the rifle. Stand at a dressing station to heal.
 
 [b]Mortar crews[/b] ([b]!mortar[/b]) - Crews of two. One plots at the map table: E to use the sight, WASD to move the marker over the printed trench map, MOUSE1 to lock, SPACE to fire. The other fetches a bomb from the ammunition box (E) and loads the tube. Shells take time to fall and spread with range; the loader shares the credit.
 
-[b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires the twin guns, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use). Two lives per posting, then back to the trench. Rifles can bring you down.
+[b]Pilots[/b] ([b]!air[/b]) - Five aircraft per side. The mouse steers, W/S throttle, A/D roll, MOUSE1 fires the twin guns, MOUSE2 drops a bomb (two at a time, re-armed 18 s after use). Two sorties per posting, then back to the trench. Rifles can bring you down.
 
 [h2]Chat commands[/h2]
-[code]!infantry  !rifle        infantry, at once (from a mortar pit)
+[code]/ or ! before any command
+!infantry  !rifle        infantry, at once (from a mortar pit)
 !mortar  !artillery      a mortar crew, at once (if a seat is free)
 !air  !pilot             the aerodrome, after your next death
 !random                  let the map choose your role
@@ -119,45 +123,38 @@ Infantry and mortar crews can change places at once, out of combat, without dyin
 [h2]Server requirements[/h2]
 [list]
 [*]Map name [b]mg_trenchwarfare[/b], game type Custom. [code]host_workshop_map <id>[/code]
-[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 8-minute rounds, a 42-minute time limit (the round in play is finished: 50 minutes at most), no buying, solid team-mates, no C4, no bots ([b]bot_quota 0[/b]). They are one list (CVARS) at the top of the script.
+[*]The map sets its own cvars when it loads: respawn on death for both teams, no freeze time, 8-minute rounds, a 42-minute time limit (the round in play is finished: 50 minutes at most), no buying, solid team-mates, no C4, no bots ([b]bot_quota 0[/b]).
 [*]The script holds pilots (shrunk, frozen, on a chase camera) while they fly and plotters frozen at the table. Plugins likely to conflict: AFK managers that judge by position, anti-stuck / noblock, third-person or FOV changers, loadout givers, no-respawn modes, spawn protection, team-kill punishment, and anything that blocks scripted damage.
+[*]Uniforms can be sold for server credits with the server's own plugin. Without it everybody wears the normal uniform.
 [*]Rain is off by default; [b]ent_fire tw_rain FireUser1[/b] starts it, [b]FireUser2[/b] stops it.
-[*]Server load: the console prints [b][tw] perf: ... ms/tick avg[/b] once a minute.
 [/list]
 
-[h2]What's new in the remaster[/h2]
+[h2]What's new[/h2]
 [list]
-[*]The front score: rounds are won by kills and trench raids, with a tally on screen and the round's best soldiers named at the end
-[*]Star shells drifting over no man's land, lighting the night with moving shadows
-[*]Dawn and dusk rounds: some start in a thick mist that burns off, some at dusk with the dark closing in; star shells and distant gun flashes on the horizon only once it is dark
-[*]Trench dressing: wattle and hurdle revetments, a field telegraph line with sagging wires, scorched shell holes
-[*]Barrage and push: the side behind gets a creeping barrage on the enemy trench, then goes over the top for double raid points
-[*]Air spotting: pilots mark the men below them on their mortar crews' sights
-[*]Gas shells: a drifting yellow-green cloud, a gas rattle, and a haze on your screen while you are in it
-[*]Mortars recoil when they fire; the wood and mine-gallery barricades stand until they are blown
-[*]The ground: hundreds of fresh shell holes, tank tracks and lorry ruts, puddles and washed-out mud; smouldering craters in no man's land; optional rain
-[*]A new HUD: canvas-and-brass cards, a wooden plotting board with a printed trench map, a walnut cockpit dash
-[*]31 new sounds: mortar cough and falling whistle, heavy impacts, the rotary engine and the dive howl, the officer's whistle as you go over, rain on the shelter roofs, drumfire and distant guns along the front
-[*]A French 75 field gun in the battery position, and smoother detail switching on the tanks, howitzer and aircraft
-[*]Redrawn radar with a lettered grid, new loading screens and map icon
-[*]Fixed: an aircraft left hanging in the sky when its pilot left; deaths under a shot-down plane counted as team kills; role commands teleporting you out of a fight; AFK pilots and crews holding seats; the loader's assist lost to armour; the pistol firing at the map table; seats lost on a team switch
+[*]New soldiers on both sides, in period uniforms
+[*]No more grey haze over no man's land: the mist lies in the shell holes now
+[*]Both trench lines run on to the horizon; brown mud on walls and boards; a timbered briefing room
+[*]The front score: kills and trench raids win the round, and its best soldiers are named at the end
+[*]Night, dawn and dusk rounds, star shells, distant gun flashes, optional rain
+[*]Creeping barrages, air spotting for the mortars, gas shells
+[*]A new HUD, radar, loading screens and 31 new sounds
 [/list]
 
 [h2]How it was made[/h2]
-The terrain, trenches, props, textures, HUD, radar, sounds (all synthesised) and the game script are generated by code. That code was written by an AI coding agent (Claude, by Anthropic) under skink52's direction. The soldier models were generated with Tripo and rigged by the project's tools.
+The terrain, trenches, props, textures, HUD, radar, sounds (all synthesised) and the game script are generated by code. That code was written by an AI coding agent (Claude, by Anthropic) under skink52's direction.
 
 Source: https://github.com/skink52/cs2mapping (projects/trenchwarfare-cs2)
 
 [h2]Credits[/h2]
 Map, script and original assets: skink52.
 
+Soldier models: Battlefield 1, (c) Electronic Arts / DICE. Garry's Mod versions: British by Fordring (Steam Workshop 1966634203); German by Bob, assembled by ComradIvan18 (Steam Workshop 3716661506). Private use, credited, no licence granted.
+
 Models from Sketchfab under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/), converted for CS2: "Mortier de 58 mm type 2" by mrpolarbear; "A7V 'Wotan' tank" by IvanKoliada; "Renault FT 1917 game-ready model" by kraytay; "75mm Field Gun" by kisotsu; "Bl 8 Artillery Howitzer MkV" by Zanderart; "Army Stretcher" by 4mecharmi; "British WW1 Military Helmet (Broken and New)" by noodlepirate; "German Stahlhelm m16 (ww1)" by janovich3D; "German Field Telephone" by rayferric; "Burnt Stump" by dunathan; "Vintage petrol can" by jkillgore; "Spad S VII" and "Dr1" by manilov.ap; "Lewis Mk1" by MaX3Dd; Colt M1911 by Ole Gunnar Isager; "Free Mauser Gewehr 98" by lawlordp; "Luger - Game ready asset" by Burdock; "Lee Enfield MKIII" by Moony_State; "Mondragon M1908" by DilanMendozaHer; "France M1897 75mm Cannon(Custom modified)" by DopamineWarlock (the Canon de 75, reached through soap's Garry's Mod conversion, Steam Workshop item 3576805717).
 
-Foliage, ground materials, particles and weapon animations are Counter-Strike 2 stock assets (Valve). All other art, sound and code is original.
+Foliage, ground materials, particles and weapon animations are Counter-Strike 2 stock assets (Valve). Everything not named here is original.
 
-Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map itself is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Art, sounds and map: CC BY-NC 4.0, "mg_trenchwarfare by skink52". Full credits: CREDITS.txt in the addon.
-
-Not affiliated with or endorsed by Valve.
+Licence: free for non-commercial use, including community servers (donation and VIP servers are fine) as long as the map itself is not sold or paywalled. Code: PolyForm Noncommercial 1.0.0. Art, sounds and map: CC BY-NC 4.0, "mg_trenchwarfare by skink52". This does not cover the third-party models named above: do not re-use them from this map. Full credits: CREDITS.txt in the addon.
 ```
 
 ## CREDITS.txt

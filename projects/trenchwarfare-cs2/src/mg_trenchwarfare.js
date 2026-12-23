@@ -115,8 +115,8 @@ const CONFIG = {
   // comes first, enemy kills by anyone since the round started or seconds since the round started. Map entities return every round.
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
-    { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
-    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
+    { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - North end of the fire trench" },
+    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE OPEN - South end of the support trench" },
   ],
   // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
   // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
@@ -175,7 +175,10 @@ const CONFIG = {
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
-          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
+          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
+          // the nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's bots refuse every path in the
+          // trenches and stand still (in game 23 Dec 2026, 24 bots: 0 walked with 1, 20 with 0)
+          "bot_path_require_reachable_goal 0"],
   // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
   // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
@@ -186,6 +189,8 @@ const CONFIG = {
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks
+    // the ladders up to the wood (CT; T mirrors x): CS2's bots walk on to them and hang there, several on one line. After LADDER_TIME: put into that area
+    LADDERS: [{ x: 1716, y: 1001, area: "woodsopen" }], LADDER_R: 24, LADDER_TIME: 4,
     NML_X: 1450, NML_Y: 830, NML_ZMIN: -150,     // no man's land (tools/check_play.py T5): |x| < NML_X, |y| < NML_Y, above the galleries
     LOBBY_Z: -1500,            // a deployed bot below this is back in the briefing room
     FAR: 1500,                 // farther than this from every post (both sides), dressing station and opened area point: out of play
@@ -198,9 +203,10 @@ const CONFIG = {
     AREAS: {
       woodsopen: [{ x: 605, y: 2010, z: 10 }, { x: 1110, y: 1780, z: 10 }, { x: 1110, y: 2230, z: 6 }],         // short front: woods y - 1920
       // the mine galleries, on ground that keeps its nav after tools/patch_nav.py (it cuts the southern gallery): the landing at the foot
-      // of the sap, the northern gallery (duckboard top + 8) and the chamber edge where that gallery comes in (x 130 mirrors to -130,
+      // of the sap, the northern gallery (duckboard top + 8) and the chamber edge where that gallery comes in (x 150 mirrors to -150: at 130 the
+      // British post stood in a wire reel,
       // so the two sides meet in the chamber). The user's sap benches are steps: players get in crouched (check_play T9, simulated)
-      undergroundopen: [{ x: 2120, y: -1376, z: -252 }, { x: 1100, y: -1352, z: -247 }, { x: 130, y: -1352, z: -258 }],   // galleries y + 1920
+      undergroundopen: [{ x: 2120, y: -1376, z: -252 }, { x: 1100, y: -1352, z: -247 }, { x: 150, y: -1352, z: -258 }],   // galleries y + 1920
     },
   },
   AI: {
@@ -488,7 +494,7 @@ resetCrews();
 const shells = [];           // in flight
 // counters: the per-minute perf line, the mock's coverage table and the balance report read them (globalThis.__twDebug)
 const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0, air: 0 }, shots: 0, impacts: 0, assistShares: 0, bombs: 0, crashes: 0, unlocks: 0,
-                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
+                heals: 0, upgrades: 0, swaps: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
                 botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
@@ -918,8 +924,13 @@ function hudReset(p, leave) {
     const c = hudCopies[p.hc]; c.bytes -= p.hudOn * 4 + p.hudTxt;
     if (leave) { c.n = Math.max(0, c.n - 1); p.hc = -1; }
   }
+  // a headline, card or message is sent once: what was wanted is sent again, or its plate stays up empty (the first banner of every player,
+  // 2 s after joining: 90_main's resync)
+  const again = leave ? [] : HUD_ONCE.map((id) => [id, (p.hud.get(id) || {}).w]).filter((a) => a[1]);
   p.hudOn = 0; p.hudTxt = 0; p.hud.clear(); stats.hudResets++;
+  for (const [id, w] of again) { if (HUD_WORDS[id]) hudTitle(p, id, w); else hText(p, id, w); }
 }
+const HUD_ONCE = ["tw_banner_title", "tw_banner_sub", "tw_info_title", "tw_info_l1", "tw_info_l2", "tw_info_l3", "tw_info_l4", "tw_info_l5", "tw_info_foot", "tw_toast_text"];
 // ------------------------------------------------------------------ failsafe (13 Dec 2026)
 // skink52: the orders sheet ("MORTAR CREW ... Moving up in 0s") stayed on screen after joining. The cache sends only changes, and
 // nothing re-hid the sheet once the player was deployed, so one hide that never took effect (a client still loading, the player moved
@@ -974,22 +985,41 @@ function hudGuard(p, t, alive) {
   }
 }
 function toast(p, text, secs) { hText(p, "tw_toast_text", text); p.toastUntil = now() + (secs || 3); }
+// Which titles have a picture.  Call hudTitle() where the script now calls hText() for a title: it still sends the text, and the live label
+// shows by itself whenever a string has no picture.  Generated by design/warfare/src/handover.py; not run in CS2.
+// Goes into mg_trenchwarfare: src/modules/40_hud.js
+const HUD_WORDS = {   // label: [plate, word panel, names]
+  tw_banner_title: ["tw_banner", "tw_banner_word", new Set(["rifleman", "mortar_crew", "pilot", "marksman", "the_wood_is_open", "the_mines_are_open", "stalemate", "our_barrage", "the_germans_take_the_front", "the_germans_hold_the_front", "the_british_take_the_front", "the_british_hold_the_front", "over_the_top", "barrage_incoming"])],
+  tw_brief_role: ["tw_brief", "tw_brief_word", new Set(["rifleman", "mortar_crew", "pilot"])],
+  tw_st_role: ["tw_status", "tw_st_word", new Set(["rifleman", "mortar_crew", "pilot"])],
+  tw_info_title: ["tw_info", "tw_info_word", new Set(["rifleman", "mortar_crew", "pilot", "mortar_crew_log", "combat_roles"])],
+};
+function hudTitle(p, label, text, plain) {   // plain = true: keep the live label although a picture exists
+  if (p.bot) return;
+  hudOf(p);                                                             // settle his layout copy first: it may clear his cache
+  const [plate, panel, names] = HUD_WORDS[label], n = String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""), pic = !plain && names.has(n);
+  hText(p, label, text || "");
+  hSwap(p, panel, "word", pic ? "w_" + n : "");
+  hClass(p, plate, "pic", pic && hrec(p, panel).s.word === "w_" + n);      // only when the word class really went out (a full class table refuses it)
+}
+// banner():    hudTitle(p, "tw_banner_title", title);          info():  hudTitle(p, "tw_info_title", title);
+// 90_main.js:  hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);   hudTitle(p, "tw_st_role", ROLE_NAME[p.role]);
+// 90_main.js, beside hClass(p, "tw_info", "show", ...):   hClass(p, "tw_brief", "aside", t < (p.infoUntil || 0));
+// 90_main.js, beside every hClass(p, "tw_toast", "show", ...):   hClass(p, "tw_toast", "low", !!p.inSight);
 function info(p, title, lines, foot, secs) {
-  hText(p, "tw_info_title", title);
+  hudTitle(p, "tw_info_title", title);
   for (let k = 0; k < 5; k++) hText(p, "tw_info_l" + (k + 1), lines[k] || "");
   hText(p, "tw_info_foot", foot || "");
   p.infoUntil = now() + (secs || 9);
 }
 function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
-  if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], "Hold the fire trench.", "Kill streaks earn better weapons.",
-    "[SHIFT+E] or !swap: change weapon."], "!infantry: swap over at once when out of the fight.");
-  if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube.", "[E] at the plotting table, [WASD] to aim.", "[MOUSE 1] set target, [SPACE] fire.", "[E] at the ammo box for a round."],
-    "!mortar: swap over at once when out of the fight.");
-  if (role === "air") return info(p, "PILOT", ["!air to volunteer.", "[MOUSE] steer, [W/S] throttle, [A/D] roll.", "[MOUSE 1] guns, [MOUSE 2] bomb.", "Two sorties, then back to the line."],
-    CONFIG.AIR_ENABLED ? "Volunteered. You're first in line for the next aircraft." : "No aircraft on this front yet.");
+  if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], "SHIFT+E  Swap weapon"], "");
+  if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube", "TABLE  WASD Aim   MOUSE 1 Set   SPACE Fire", "AMMO BOX  E Take round", "TUBE  E Load"], "");
+  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb", "Two sorties"],
+    CONFIG.AIR_ENABLED ? "Next aircraft is yours" : "No aircraft yet");
 }
-function banner(p, title, sub, secs) { hText(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }
+function banner(p, title, sub, secs) { hudTitle(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }
 // a front-wide headline ("THE WAY TO THE WOOD IS OPEN - ladder at the north end..."): the part before " - " is the title, the rest
 // (first letter raised) the line under it; bots are skipped by hText
 function headline(p, msg, secs) {
@@ -1088,11 +1118,11 @@ function requestRole(p, role, pawn) {
   if (p.role === role) return;
   if (p.deployed) {
     if (role !== "air" && p.role !== "air" && !p.bot) swapGround(p, pawn, role);
-    else { stats.deferred++; toast(p, role === "air" ? "You join the aerodrome after your next death." : "You return to the line after your next death.", 4); }
+    else { stats.deferred++; toast(p, role === "air" ? "Pilot after next death" : "Back to the line after next death", 4); }
     return;
   }
   const open = role === "air" ? airFree(team, true) : role === "mortar" ? seatFree(team, true) : true;
-  if (!open) { toast(p, role === "air" ? "All aircraft are up. You're next." : "All mortar posts are manned. You're next.", 4); return; }
+  if (!open) { toast(p, role === "air" ? "No aircraft free. You're next" : "Mortars full. You're next", 4); return; }
   setRole(p, role, team);
 }
 // rifleman <-> mortar crew without dying. The move between the lines is a teleport, so it must not be a way out of a fight or a resupply:
@@ -1101,9 +1131,9 @@ function requestRole(p, role, pawn) {
 function swapGround(p, pawn, role) {
   if (!pawn || p.air) { stats.deferred++; return; }
   const t = now(), S = CONFIG.ROLE_SWAP;
-  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "Not under fire. Try again in " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
-  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "You can change post in " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
-  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "All mortar posts are manned. You're next.", 4); return; }
+  if (t - p.lastFight < S.COMBAT) { stats.swapRefused++; toast(p, "In the fight. Wait " + Math.ceil(S.COMBAT - (t - p.lastFight)) + "s", 3); return; }
+  if (t - p.roleSwapAt < S.COOLDOWN) { stats.swapRefused++; toast(p, "Role swap: wait " + Math.ceil(S.COOLDOWN - (t - p.roleSwapAt)) + "s", 3); return; }
+  if (role === "mortar" && !seatFree(p.team, true)) { stats.swapRefused++; toast(p, "Mortars full. You're next", 4); return; }
   if (p.inSight) leaveSight(p, pawn);
   if (p.role === "infantry") keepAmmo(p, pawn);
   setRole(p, role, p.team);
@@ -1166,6 +1196,56 @@ function equipSwap(p, pawn, team) {
   if (w && saved) { try { w.SetClipAmmo(saved[0]); w.SetReserveAmmo(saved[1]); } catch (e) {} }
   try { pawn.SetArmor(Math.min(pawn.GetArmor(), CONFIG.INF_ARMOR)); pawn.SetHasHelmet(false); } catch (e) {}
 }
+// ---- a free place at a post. CS2 moves a teleported player at the end of the tick, so of several men sent out in one tick each still seems to
+// be in the briefing room: they went to the same post and were stuck inside each other for good (solid team-mates; seen in game 23 Dec 2026).
+// Whoever is placed is remembered (p.placed) for PLACED seconds, and the next man gets the nearest free spot beside the post: reached by a side step of a
+// man-sized box without touching a wall, with floor under it, and vetted by TracePlayer: only that one sees player clips (the stairs of the fire steps)
+// and the men who stand there. A full post hands him to the next one; nothing free anywhere (or no trace): the post itself, as before.
+const PLACED = 0.5, MAN = 34, SIDE_STEPS = [];
+for (let y = -5; y <= 5; y++) for (let x = -1; x <= 1; x++) SIDE_STEPS.push({ x: x * MAN, y: y * MAN });
+SIDE_STEPS.sort((a, b) => Math.hypot(a.x * 1.5, a.y) - Math.hypot(b.x * 1.5, b.y));      // along the trench rather than across it
+function standsAt(q, qp) { return q.placed && now() - q.placed.t < PLACED ? q.placed.pos : qp.GetAbsOrigin(); }
+function fits(pawn, s) {
+  try { return !Instance.TracePlayer({ start: v3(s.x, s.y, s.z + 4), player: pawn, isDucked: false }).startedInSolid; } catch (e) { return true; }
+}
+function freeSpot(p, pawn, pos) {
+  const near = [];
+  for (const q of players.values()) {
+    if (q === p) continue;
+    const qp = pawnOf(q.slot); if (!qp || !qp.IsAlive() || q.air) continue;
+    const at = [qp.GetAbsOrigin()];                              // where he is, and where he was just put
+    if (q.placed && now() - q.placed.t < PLACED) at.push(q.placed.pos);
+    for (const o of at) if (dist2(o, pos) < 300 && Math.abs(o.z - pos.z) < 160) near.push(o);
+  }
+  const free = (s) => !near.some((o) => Math.abs(o.x - s.x) < MAN - 1 && Math.abs(o.y - s.y) < MAN - 1 && Math.abs(o.z - s.z) < 76);
+  const mins = v3(-16, -16, 0), maxs = v3(16, 16, 72), from = v3(pos.x, pos.y, pos.z + 6);
+  for (const d of SIDE_STEPS) {
+    const s = v3(pos.x + d.x, pos.y + d.y, pos.z);
+    if (!free(s)) continue;
+    if (!d.x && !d.y) { if (fits(pawn, s)) return s; continue; }  // the post itself
+    try {
+      const to = v3(s.x, s.y, from.z), side = Instance.TraceBox({ start: from, end: to, mins, maxs, ignorePlayers: true });
+      if (side.startedInSolid || side.didHit) continue;
+      const down = Instance.TraceBox({ start: to, end: v3(to.x, to.y, to.z - 60), mins, maxs, ignorePlayers: true });
+      if (down.startedInSolid || !down.didHit) continue;
+      const spot = v3(s.x, s.y, down.end.z);
+      if (fits(pawn, spot)) return spot;
+    } catch (e) { break; }
+  }
+  return undefined;
+}
+// every way a man on foot is put at a post goes through here
+function placeAt(p, pawn, dest) {
+  let s = freeSpot(p, pawn, dest.pos);
+  if (!s) {                                                      // full: the nearest post of his side with room
+    const l = (points.trench[pawn.GetTeamNumber()] || []).filter((o) => o.pos !== dest.pos).sort((a, b) => dist2(a.pos, dest.pos) - dist2(b.pos, dest.pos));
+    for (const o of l) if ((s = freeSpot(p, pawn, o.pos))) { if (p.anchor) p.anchor = { area: "", pos: o.pos }; break; }
+  }
+  if (!s) { stats.crowded = (stats.crowded || 0) + 1; s = dest.pos; }
+  const pos = v3(s.x, s.y, s.z + 4);
+  p.placed = { t: now(), pos };
+  pawn.Teleport({ position: pos, angles: dest.ang, velocity: v3(0, 0, 0) });
+}
 function pickTrench(team, pawn, awayFromLocks, only) {
   const list = points.trench[team];
   if (!list || !list.length) return undefined;
@@ -1178,7 +1258,7 @@ function pickTrench(team, pawn, awayFromLocks, only) {
       if (q.team !== team || q.role !== "infantry" || !q.deployed) continue;
       const qp = pawnOf(q.slot);
       if (!qp || !qp.IsAlive() || qp === pawn) continue;
-      const d = dist2(qp.GetAbsOrigin(), s.pos); if (d < 300) crowd += (300 - d);
+      const d = dist2(standsAt(q, qp), s.pos); if (d < 300) crowd += (300 - d);
     }
     const score = -crowd - s.used * 40 + Math.random() * 60;
     if (score > bestScore) { bestScore = score; best = s; }
@@ -1211,7 +1291,8 @@ function deploy(p, pawn, swap) {
   if (!dest && p.bot && p.role === "infantry") dest = aiPost(p, team, pawn);
   if (!dest) dest = pickTrench(team, pawn);
   if (dest) {
-    pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
+    if (p.role === "infantry") placeAt(p, pawn, dest);
+    else pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
     try { pawn.SetEyeAngles(dest.ang); } catch (e) {}
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
@@ -1219,9 +1300,9 @@ function deploy(p, pawn, swap) {
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
   stats.deploys[p.role] = (stats.deploys[p.role] || 0) + 1;
-  const sub = p.role === "infantry" ? "Hold the fire trench." :
-              p.role === "mortar" ? "Tube " + (p.crew + 1) + ". Set a target, load, fire." :
-              "[E] cockpit view.   Sorties left: " + p.lives;
+  const sub = p.role === "infantry" ? CONFIG.RIFLE_NAME[team] :
+              p.role === "mortar" ? "Tube " + (p.crew + 1) :
+              "Sorties left " + p.lives + "   E  Cockpit";
   banner(p, ROLE_NAME[p.role], sub, 5);
 }
 // the pilot rides inside the aircraft model: shrink the pawn rather than touching its render colour/alpha (changing the render
@@ -1299,7 +1380,7 @@ function swapRifle(p, pawn) {
   const nw = pawn.FindWeapon(other), saved = p.ammo[other];
   if (nw && saved) { try { nw.SetClipAmmo(saved[0]); nw.SetReserveAmmo(saved[1]); } catch (e) {} }
   p.swapAt = now() + 1.5; stats.swaps++;
-  toast(p, (other === up ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]) + " in hand", 2);
+  toast(p, (other === up ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]), 2);
 }
 
 // ---- 60_air.js
@@ -1492,7 +1573,7 @@ function startFlight(p, pawn, dest) {
   const list = (points.aircraft[team] || []).filter(a => live(a.ent));
   // a human takes one a script bot flies when none is free: the bot gives it up in this same call (aiYieldAircraft)
   const ac = list.find(a => a.pilot === p.slot) || list.find(a => a.pilot < 0) || (p.bot ? undefined : aiYieldAircraft(team, p));
-  if (!ac) { toast(p, "No aircraft available. Return to the line.", 4); return false; }
+  if (!ac) { toast(p, "No aircraft free", 4); return false; }
   ac.pilot = p.slot;
   const A = CONFIG.AIR;
   const base = dest ? dest.pos : ac.park;
@@ -1603,7 +1684,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     const y = ya + bw.w * dh;
     const pz = clampN(aim.z + (clampN(home.z, -0.3, 0.3) - aim.z) * bw.w, -1, 1), hz = Math.sqrt(1 - pz * pz);
     aim = v3(Math.cos(y) * hz, Math.sin(y) * hz, pz);
-    prompt = bw.kind === "z" ? "ALTITUDE TOO HIGH" : "LEAVING THE FRONT";
+    prompt = bw.kind === "z" ? "TOO HIGH" : "TURN BACK";
   } else a.wallSide = 0;
   if (a.speed < A.V_STALL) { aim = vnorm(v3(aim.x, aim.y, Math.min(aim.z, -0.5))); prompt = "STALL: NOSE DOWN"; }
   const gz = groundZ(a.pos.x, a.pos.y);
@@ -1654,7 +1735,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   if (a.ammo <= 0 && t >= a.reloadAt) { a.ammo = A.GUN_AMMO; }
   if ((held & CSInputs.ATTACK) && t >= a.nextGun && a.ammo > 0) {
     a.nextGun = t + A.GUN_INTERVAL; stats.gunRounds++; if (steer) stats.aiGunRounds++;
-    if (--a.ammo <= 0) { a.reloadAt = t + A.GUN_RELOAD; toast(p, "Guns empty. Reloading", 2); }
+    if (--a.ammo <= 0) { a.reloadAt = t + A.GUN_RELOAD; toast(p, "Reloading", 2); }
     if ((a.ammo % A.GUN_SOUND_EVERY) === 0) {
       const gk = ["gun", "gun2", "gun3"][a.ac.si++ % 3];
       fire("tw_plane_" + gk + "_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StartSound");
@@ -1756,7 +1837,7 @@ function drawFlight(p, a, gz) {
   hText(p, "tw_hdg_txt", ("00" + Math.round(hdg) % 360).slice(-3));
   hText(p, "tw_ammo_txt", ("000" + Math.max(0, a.ammo)).slice(-4));
   hClass(p, "tw_bomb1", "on", a.bombs >= 1); hClass(p, "tw_bomb2", "on", a.bombs >= 2);
-  hText(p, "tw_fly_info", "LIVES " + p.lives + "   KILLS " + p.kills + (a.ammo <= 0 ? "   RE-ARMING " + Math.max(0, a.reloadAt - t).toFixed(0) : "") +
+  hText(p, "tw_fly_info", "SORTIES LEFT " + p.lives + "   KILLS " + p.kills + (a.ammo <= 0 ? "   RE-ARMING " + Math.max(0, a.reloadAt - t).toFixed(0) : "") +
         (a.bombs < A.BOMBS ? "   BOMB " + Math.max(0, a.rearmAt - t).toFixed(0) + "s" : ""));
 }
 function tickBombs(dt) {
@@ -1813,7 +1894,7 @@ function fireMortar(team, k, firerSlot) {
   c.loader = -1; c.loaderGen = 0;
   for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q) q.firedAt = now(); }
   stats.shots++;
-  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), (gas ? "Gas shell away" : "Round away") + ". Impact in " + (t - now()).toFixed(1) + "s", 2.5);
+  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), (gas ? "Gas impact in " : "Impact in ") + (t - now()).toFixed(1) + "s", 2.5);
   return true;
 }
 function effects(pos, quiet) {
@@ -1922,11 +2003,11 @@ function tickMortar(p, pawn, dt, pressed, held) {
     p.u = Math.max(0, Math.min(0.9999, p.u)); p.v = Math.max(0, Math.min(0.9999, p.v));
     if (pressed & CSInputs.ATTACK) {
       c.target = sightToWorld(team, p.u, p.v); stats.sightLocks++;
-      for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Target set: " + gridRef(p.u, p.v), 2);
+      for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Target " + gridRef(p.u, p.v), 2);
     }
     if (pressed & CSInputs.JUMP) {
-      if (now() < (c.spikedUntil || 0)) toast(p, "Tube spiked. Clear in " + Math.ceil(c.spikedUntil - now()) + "s", 2);
-      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "Set a target first  [MOUSE 1]") : "Tube empty. Fetch a round", 2);
+      if (now() < (c.spikedUntil || 0)) toast(p, "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s", 2);
+      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "No target") : "Tube empty", 2);
     }
     if (pressed & (CSInputs.USE | CSInputs.ATTACK2)) leaveSight(p, pawn);
     return "";
@@ -1940,30 +2021,30 @@ function tickMortar(p, pawn, dt, pressed, held) {
   for (const c2 of cand) if (c2.d < c2.r && c2.d < best) { best = c2.d; at = c2.n; }
   if (at === "table") {
     if (pressed & CSInputs.USE) { enterSight(p, pawn); return ""; }
-    return "[E] Use the mortar sight";
+    return "E  Aim";
   }
   if (at === "ammo") {
-    if (c.loaded) return "Tube already loaded";
-    if (p.carrying) return "Load the round at the mortar";
+    if (c.loaded) return "Tube loaded";
+    if (p.carrying) return "Load tube";
     if (pressed & CSInputs.USE) { p.carrying = true; toast(p, "Round taken", 1.5); return ""; }
     const gasOk = gasReady(c, now()) && !c.gasLoaded && !crewCarriesGas(c);
-    if (gasOk && (pressed & CSInputs.RELOAD)) { p.carrying = "gas"; toast(p, "Gas bomb taken", 1.5); return ""; }
-    return gasOk ? "[E] Take a mortar bomb    [R] Take a GAS bomb" : "[E] Take a mortar bomb";
+    if (gasOk && (pressed & CSInputs.RELOAD)) { p.carrying = "gas"; toast(p, "Gas taken", 1.5); return ""; }
+    return gasOk ? "E  Take round     R  Take gas" : "E  Take round";
   }
-  if (at === "tube" && now() < (c.spikedUntil || 0)) return "Tube spiked by a raider. Clear in " + Math.ceil(c.spikedUntil - now()) + "s";
+  if (at === "tube" && now() < (c.spikedUntil || 0)) return "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
     if (p.carrying && !c.loaded) {
       if (pressed & CSInputs.USE) { c.gasLoaded = p.carrying === "gas"; p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
-      return p.carrying === "gas" ? "[E] Load the GAS bomb" : "[E] Load the bomb";
+      return p.carrying === "gas" ? "E  Load gas" : "E  Load";
     }
     if (c.loaded && c.target) {
       if (pressed & CSInputs.USE) { fireMortar(team, p.crew, p.slot); return ""; }
-      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "[E] FIRE GAS" : "[E] FIRE";
+      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "E  Fire gas" : "E  Fire";
     }
-    if (c.loaded) return "Loaded. Set a target at the plotting table";
-    return "Tube empty. Fetch a round from the ammo box";
+    if (c.loaded) return "Set target";
+    return "Fetch round";
   }
-  return p.carrying === "gas" ? "Carrying a GAS bomb" : p.carrying ? "Carrying a round" : "";
+  return p.carrying === "gas" ? "Carrying gas" : p.carrying ? "Carrying round" : "";
 }
 // a gas bomb is in a crewman's hands (only one a tube at a time)
 function crewCarriesGas(c) { for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q && q.carrying === "gas") return true; } return false; }
@@ -1991,11 +2072,11 @@ function drawSight(p) {
   const w = sightToWorld(p.team, p.u, p.v);
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
-  hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   LOCKED" : ""));
+  hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   SET" : ""));
   const gt = now() < (c.gasAt || 0) ? "GAS " + Math.ceil(c.gasAt - now()) + "s" : c.gasLoaded ? "" : "GAS READY";
   hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : "EMPTY") + (now() < c.cooldown ? " (clearing)" : "") + (gt ? "   " + gt : ""));
   const spiked = now() < (c.spikedUntil || 0);
-  hText(p, "tw_t_state", spiked ? "TUBE SPIKED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
+  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : "LOAD TUBE"));
 }
 
 // ---- 74_weather.js
@@ -2163,13 +2244,13 @@ function tickSpot(t) {
     }
     if (!fresh) continue;
     stats.spots += fresh;
-    if (t - (p.spotToldAt || -99) >= S.TELL) { p.spotToldAt = t; toast(p, "Spotted " + fresh + " for the mortars", 2.5); }
+    if (t - (p.spotToldAt || -99) >= S.TELL) { p.spotToldAt = t; toast(p, "Spotted " + fresh, 2.5); }
     // the side's mortar crews hear where (once per TELL each): the grid of the aircraft, as their own sight reads it
     for (const c of players.values()) {
       if (c.team !== p.team || c.role !== "mortar" || c.bot || c.air || t - (c.spotToldAt || -99) < S.TELL) continue;
       c.spotToldAt = t;
       const g = worldToSight(c.team, a.x, a.y);
-      toast(c, "Aircraft reports men near grid " + gridRef(clampN(g.u, 0, 0.999), clampN(g.v, 0, 0.999)), 3);
+      toast(c, "Enemy at " + gridRef(clampN(g.u, 0, 0.999), clampN(g.v, 0, 0.999)), 3);
     }
   }
 }
@@ -2200,7 +2281,7 @@ function spotKill(a, vp, team, t) {
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
   addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");
   stats.spotKills++;
-  toast(sp, "Your spotting: the mortars got him  +" + CONFIG.SPOT.POINTS, 3);
+  toast(sp, "Spotted kill  +" + CONFIG.SPOT.POINTS, 3);
 }
 try { globalThis.__twDebug.spotted = spotted; } catch (e) {}
 
@@ -2337,8 +2418,8 @@ function barrageStart(side, t) {
   stats.barrages++;
   const adj = SIDE_ADJ[foe];
   for (const p of players.values()) {
-    if (p.team === side) headline(p, "OUR GUNS OPEN ON THE " + adj.toUpperCase() + " WIRE - over the top when it lifts: raids score double", 6);
-    else if (p.team === foe) headline(p, "BARRAGE INCOMING - get down into the dugouts", 6);
+    if (p.team === side) headline(p, "OUR BARRAGE - raids x2 when it lifts", 6);
+    else if (p.team === foe) headline(p, "BARRAGE INCOMING - into the dugouts", 6);
   }
   say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
 }
@@ -2348,7 +2429,7 @@ function barragePush(side, t) {
   if (byName("tw_whistle_attack")) { fire("tw_whistle_attack", "StartSound"); stats.whistles++; }
   // the side being pushed gets no headline or countdown (skink52, 11 Dec 2026: "STAND TO - they are coming over" was corny, and its
   // countdown changed nothing for them): the whistle is their warning
-  for (const p of players.values()) if (p.team === side) headline(p, "OVER THE TOP - raids score double for " + B.PUSH + " seconds", 5);
+  for (const p of players.values()) if (p.team === side) headline(p, "OVER THE TOP - raids x2 for " + B.PUSH + "s", 5);
 }
 function tickBarrage(t) {
   const B = CONFIG.BARRAGE;
@@ -2468,8 +2549,7 @@ try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }
 const SIDE_NAME = { [T]: "Germans", [CT]: "British" };
 const SIDE_ADJ = { [T]: "German", [CT]: "British" };
 // the rifleman's orders in the briefing room: the third line, a different one each deploy (90_main; the HUD line holds about 55 characters)
-const BRIEF_TIPS = ["Wounded? Dressing stations are in the support trench.", "Get into their trench and stay alive: that scores.",
-                    "Hold E at an enemy mortar for 3s to spike it.", "Fall behind and our guns will cover a push."];
+const BRIEF_TIPS = ["Aid: support trench", "Raid their trench to score"];
 const front = { score: { [T]: 0, [CT]: 0 }, raiders: { [T]: 0, [CT]: 0 }, limit: 0, over: false, overAt: 0, winner: 0, raidAt: 0, lookAt: 0, checkAt: 0,
                 results: [] };
 function scoreReset(t) {
@@ -2536,7 +2616,7 @@ function tickRaids(t) {
       addScore(p.team, F.RAID * (pushOn(p.team, t) ? CONFIG.BARRAGE.RAID_MULT : 1), p, "raid");
       if (p.raidHeld && srvAwake(p, t) && ++p.raidN % CONFIG.SERVER.RAID_TICKS === 0) srvEvent(p, "raid");   // held since the last tick, and awake
     }
-    else { toast(p, "Behind the " + SIDE_ADJ[enemyOf(p.team)] + " wire. Hold on to score.", 3); stats.raids++; }
+    else { toast(p, "In their trench. Stay to score", 3); stats.raids++; }
     p.raidHeld = true;
   }
   // the defenders hear of it, once per WARN seconds each (a toast, not a banner: the fight goes on)
@@ -2544,7 +2624,7 @@ function tickRaids(t) {
     const n = front.raiders[enemyOf(team)]; if (!n) continue;
     for (const p of players.values()) {
       if (p.team !== team || p.air || t - (p.raidWarnAt || -99) < F.WARN) continue;
-      p.raidWarnAt = t; toast(p, n === 1 ? "Enemy raider in our trench" : n + " enemy raiders in our trench", 3);
+      p.raidWarnAt = t; toast(p, n === 1 ? "Raider in our trench" : n + " raiders in our trench", 3);
     }
   }
 }
@@ -2558,18 +2638,18 @@ function tickSpike(p, o, t, dt, held) {
   }
   if (k < 0) { p.spikeK = -1; p.spikeT = 0; return ""; }
   const c = crews[foe][k];
-  if (t < (c.spikedUntil || 0)) { p.spikeK = -1; return "Spiked. Out of action for " + Math.ceil(c.spikedUntil - t) + "s"; }
-  if (!(held & CSInputs.USE)) { p.spikeK = -1; p.spikeT = 0; return "[E] hold: spike the enemy mortar"; }
+  if (t < (c.spikedUntil || 0)) { p.spikeK = -1; return "Sabotaged  " + Math.ceil(c.spikedUntil - t) + "s"; }
+  if (!(held & CSInputs.USE)) { p.spikeK = -1; p.spikeT = 0; return "E (HOLD)  Sabotage"; }
   if (p.spikeK !== k) { p.spikeK = k; p.spikeT = 0; }
   p.spikeT += dt;
-  if (p.spikeT < S.TIME) return "Spiking the mortar  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
+  if (p.spikeT < S.TIME) return "Sabotaging  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
   const served = crewServes(c, t);                               // before it is out of action: the server pays for a mortar in use only
   c.spikedUntil = t + S.OUT; c.loaded = false; c.loader = -1; c.loaderGen = 0;
   p.spikeK = -1; p.spikeT = 0; stats.spikes++;
   addScore(p.team, S.POINTS, p, "spike"); if (served) srvEvent(p, "gun");
-  toast(p, "Mortar spiked  +" + S.POINTS, 3);
-  for (const s of [c.a, c.b]) if (s >= 0) { const q = players.get(s); if (q) toast(q, "Our mortar is spiked! Out of action for " + S.OUT + "s", 4); }
-  say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " spiked by " + nameOf(p.slot));
+  toast(p, "Mortar sabotaged  +" + S.POINTS, 3);
+  for (const s of [c.a, c.b]) if (s >= 0) { const q = players.get(s); if (q) toast(q, "Our mortar sabotaged  " + S.OUT + "s", 4); }
+  say("[tw] " + SIDE_ADJ[foe] + " mortar " + (k + 1) + " sabotaged by " + nameOf(p.slot));
   return "";
 }
 function remaining(t) {
@@ -2628,9 +2708,9 @@ function drawScore(p, t, team) {
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
   hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
-    : pushUs ? "OVER THE TOP: raids score double  " + left(us)
-    : barrage.side === us ? "Our guns are firing. Ready to go over"
-    : ours ? ours + " of ours in the " + SIDE_ADJ[enemyOf(us)] + " trench" : "First to " + front.limit);
+    : pushUs ? "OVER THE TOP: raids x2  " + left(us)
+    : barrage.side === us ? "Our barrage"
+    : ours ? ours + " in their trench" : "First to " + front.limit);
   hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}
@@ -2712,7 +2792,7 @@ function aiYieldAircraft(team, h) {
     aiRelease(q, "yield");
     if (ac.pilot >= 0) continue;
     stats.yields.air++;
-    toast(h, "You have the aircraft", 4);
+    toast(h, "Your aircraft", 4);
     return ac;
   }
   return undefined;
@@ -2922,7 +3002,7 @@ function outOfPlay(p, o, t) {
 function leashBack(p, pawn, team, why) {
   const dest = pickTrench(team, pawn, true);
   if (!dest) return;
-  pawn.Teleport({ position: v3(dest.pos.x, dest.pos.y, dest.pos.z + 4), angles: dest.ang, velocity: v3(0, 0, 0) });
+  placeAt(p, pawn, dest);
   p.anchor = { area: "", pos: dest.pos };
   stats.leash++; stats.botLeash[why]++;
 }
@@ -2937,6 +3017,14 @@ function tickBot(p, pawn, team, dt) {
   const t = now();
   if (t < p.checkAt) return;
   p.checkAt = t + B.CHECK;
+  const lad = B.LADDERS.find((l) => Math.hypot(Math.abs(o.x) - l.x, o.y - l.y) < B.LADDER_R && unlocked.has(l.area));
+  p.ladT = lad ? (p.ladT || 0) + B.CHECK : 0;
+  if (p.ladT >= B.LADDER_TIME) {
+    const l = B.AREAS[lad.area], a = l[Math.floor(Math.random() * l.length)], pos = v3(Math.sign(o.x) * a.x, a.y, a.z);
+    p.ladT = 0; stats.ladder++; p.anchor = { area: lad.area, pos };
+    placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
+    return;
+  }
   const why = outOfPlay(p, o, t);
   if (!why) { p.outT = 0; return; }
   p.outT += B.CHECK;
@@ -3022,7 +3110,7 @@ function claim(s, ctl) {
 function hudIdle(p, t) {
   hClass(p, "tw_target", "show", false); hClass(p, "tw_prompt", "show", false); hClass(p, "tw_brief", "show", false);
   if (!p.team) { hClass(p, "tw_status", "show", false); hClass(p, "tw_fly", "show", false); }
-  hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_banner", "show", t < p.bannerUntil);
+  hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
 }
 // AFK: no key, no turn of the view and no step for CONFIG.AFK seconds. A pilot is brought down to the trench as infantry (his
 // aircraft goes home), a mortar crewman gives up his seat. Humans only: script-run bots never idle, and an
@@ -3042,12 +3130,12 @@ function tickAfk(p, pawn, t, held) {
   const idle = t - (p.lastActive || t);
   if (p.air && idle >= CONFIG.AFK.PILOT) {
     endFlight(p, pawn, false); setRole(p, "infantry", p.team); deploy(p, pawn);
-    toast(p, "Inactive. Your aircraft has returned to base.", 6);
+    toast(p, "Inactive: aircraft recalled", 6);
     stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
     setRole(p, "infantry", p.team);
-    toast(p, "Inactive. Your mortar post has been reassigned.", 6);
+    toast(p, "Inactive: mortar post lost", 6);
     stats.afk++; p.lastActive = t;
   }
 }
@@ -3062,7 +3150,7 @@ function thinkPlayer(s, t, dt) {
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
     if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
-    hClass(p, "tw_info", "show", t < (p.infoUntil || 0));
+    hClass(p, "tw_info", "show", t < (p.infoUntil || 0)); hClass(p, "tw_brief", "aside", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
     if (!pawn || !pawn.IsAlive()) { if (p.air) endFlight(p, pawn, true); if (p.inSight) leaveSight(p, pawn); hudIdle(p, t); return; }
@@ -3078,13 +3166,13 @@ function thinkPlayer(s, t, dt) {
       if (!p.role) chooseRole(p, pawn, team);
       // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
-      hText(p, "tw_brief_role", ROLE_NAME[p.role] || "");
-      const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS + ". Two men to a tube.", "Set targets at the plotting table, carry rounds", "from the ammo box, load and fire. Share the work."]
-        : p.role === "air" ? ["Report to the aerodrome.", "You have two sorties. Lose them both", "and you're back in the trench."]
-        : ["Hold the fire trench. " + CONFIG.RIFLE_NAME[team] + ", pistol, knife.", CONFIG.STREAK_UPGRADE + " kills in one life earn the " + CONFIG.UPGRADE_NAME[team] + ".", BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
+      hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
+      const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb"]
+        : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Moving up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
-      hClass(p, "tw_toast", "show", t < p.toastUntil);          // answers to role commands in the briefing room (were never shown)
+      hText(p, "tw_brief_count", "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
+      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) {
         hClass(p, "tw_brief", "show", false);
@@ -3105,7 +3193,7 @@ function thinkPlayer(s, t, dt) {
       if (p.bot && p.aiRole !== "pilot") { endFlight(p, pawn, false); return; }        // only a script pilot flies a bot
       const pr = tickAir(p, pawn, dt, pressed, held, p.aiRole === "pilot" ? aiSteer(p, p.air, t) : undefined);
       hText(p, "tw_prompt_text", pr); hClass(p, "tw_prompt", "show", !!pr);
-      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_banner", "show", t < p.bannerUntil);
+      hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
       return;
     }
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
@@ -3123,7 +3211,7 @@ function thinkPlayer(s, t, dt) {
         p.aacc = (p.aacc || 0) + CONFIG.HEAL_ARMOR_PER_S * dt;
         if (A < 100 && p.aacc >= 1) { const add = Math.floor(p.aacc); p.aacc -= add; pawn.SetArmor(Math.min(100, A + add)); }
         if (!pawn.HasHelmet()) pawn.SetHasHelmet(true);
-        prompt = (H < 100 || A < 100) ? "Dressing station: treating wounds" : "Dressing station: fit for duty";
+        prompt = (H < 100 || A < 100) ? "Treating wounds" : "Fit for duty";
         break;
       }
     }
@@ -3139,22 +3227,22 @@ function thinkPlayer(s, t, dt) {
     // HUD: prompt, status, toast, banner
     hText(p, "tw_prompt_text", prompt); hClass(p, "tw_prompt", "show", !!prompt);
     hClass(p, "tw_status", "show", !p.inSight);              // the plotting board carries the crew lines (and covers the card on 4:3)
-    hText(p, "tw_st_role", ROLE_NAME[p.role] || "");
+    hudTitle(p, "tw_st_role", ROLE_NAME[p.role]);
     if (p.role === "infantry") {
-      hText(p, "tw_st_l1", "Rifle: " + (p.upgraded ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]));
-      hText(p, "tw_st_l2", p.upgraded ? "Upgrade issued" : "Kill streak " + p.streak + " / " + CONFIG.STREAK_UPGRADE);
-      hText(p, "tw_st_l3", "Kills: " + p.kills);
+      hText(p, "tw_st_l1", (p.upgraded ? CONFIG.UPGRADE_NAME[team] : CONFIG.RIFLE_NAME[team]));
+      hText(p, "tw_st_l2", p.upgraded ? "Upgrade issued" : "Streak " + p.streak + " / " + CONFIG.STREAK_UPGRADE);
+      hText(p, "tw_st_l3", "Kills " + p.kills);
     } else if (p.role === "mortar") {
       const c = crews[team][p.crew];
       const mate = c ? (p.seat === "a" ? c.b : c.a) : -1;
-      const mn = mate >= 0 ? nameOf(mate) : "none";
-      hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   Crewmate: " + mn);
-      hText(p, "tw_st_l2", "Tube " + (c && c.loaded ? "loaded" : "empty") + "   Target " + (c && c.target ? "set" : "none"));
-      hText(p, "tw_st_l3", "Mortar kills: " + p.mortarKills + (p.carrying ? "   Carrying a round" : ""));
+      const mn = mate >= 0 ? nameOf(mate) : "No crewmate";
+      hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   " + mn);
+      hText(p, "tw_st_l2", (c && c.loaded ? "Loaded" : "Empty") + "   " + (c && c.target ? "Target set" : "No target"));
+      hText(p, "tw_st_l3", "Kills " + p.mortarKills + (p.carrying ? "   Carrying round" : ""));
     } else {
-      hText(p, "tw_st_l1", "Lives: " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
+      hText(p, "tw_st_l1", "Sorties left " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
     }
-    hClass(p, "tw_toast", "show", t < p.toastUntil);
+    hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);
     hClass(p, "tw_banner", "show", t < p.bannerUntil);
   }
 }
@@ -3227,7 +3315,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
-    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "Shot down. Back to the line.", 4); }
+    if (vp.role === "air" && vp.sortie) { vp.sortie = false; vp.lives--; if (vp.lives <= 0) toast(vp, "No sorties left", 4); }
   }
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
@@ -3243,7 +3331,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     const old = ap.FindWeapon(CONFIG.INF_RIFLE[team]); if (old) { try { ap.DestroyWeapon(old); } catch (e) {} }
     if (w && !ap.FindWeapon(w)) ap.GiveNamedItem(w, true);
     a.upgraded = true; a.ammo = {}; stats.upgrades++;
-    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + " issued.  SHIFT+E or !swap: back to the " + CONFIG.RIFLE_NAME[team], 5);   // the streak reward is a headline
+    banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
 });
 // damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
@@ -3323,14 +3411,14 @@ Instance.OnPlayerChat(({ player, text }) => {
       say("[tw] " + nameOf(s) + " at x " + Math.round(o.x) + " y " + Math.round(o.y) + " z " + Math.round(o.z) + "  radar square " + radarSquare(o.x, o.y));
     }
   }
-  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["No crew deaths or blocked hits yet"],
-                                  "Newest first. Attacker / inflictor. Screenshot it for skink52's crew-death bug.", 15);
-  else if (t === "!random") { p.pref = ""; toast(p, "Role assigned automatically", 3); }
+  else if (t === "!crewlog") info(p, "MORTAR CREW LOG", crewLog.length ? [...crewLog].reverse() : ["None yet"],
+                                  "Newest first", 15);
+  else if (t === "!random") { p.pref = ""; toast(p, "Role: automatic", 3); }
   else if (t === "!roles") {
     const cnt = (team, r) => { let n = 0; for (const q of players.values()) if (q.team === team && q.role === r) n++; return n; };
-    info(p, "COMBAT ROLES", ["!infantry    Riflemen  " + cnt(p.team, "infantry"), "!mortar    Mortar crews  " + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
-      CONFIG.AIR_ENABLED ? "!air    Pilots  " + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap    Change weapon"],
-      "Air waits for your next death.");
+    info(p, "COMBAT ROLES", ["!infantry".padEnd(12) + "Riflemen".padEnd(14) + cnt(p.team, "infantry"), "!mortar".padEnd(12) + "Mortar crews".padEnd(14) + cnt(p.team, "mortar") + " / " + (CONFIG.CREWS * 2),
+      CONFIG.AIR_ENABLED ? "!air".padEnd(12) + "Pilots".padEnd(14) + cnt(p.team, "air") + " / " + CONFIG.AIR_SLOTS : "", "!swap".padEnd(12) + "Swap weapon"],
+      "Pilots: after next death");
   }
 });
 // radar square of a point on the overview (resource/overviews: pos_x/pos_y = CONFIG.RADAR x0/y0, 1024 px x scale = span), lettered A-P

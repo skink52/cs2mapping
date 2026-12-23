@@ -74,7 +74,7 @@ def tint(model, o):
     b = model.split('/')[-1]
     for f, c, dv, dw in FAM:
         if b.startswith(f) or (f in b and f in GRASS):
-            if f in GRASS and abs(o[0]) > 4200: return None
+            if f in GRASS: return None          # stock foliage reads the colour as something else: tinted tufts are black, red and yellow in CS2 (seen 23 Dec 2026)
             k = key(o); v = 1 + dv * (2 * h01('v', k) - 1); w = dw * (2 * h01('w', k) - 1)
             return '%d %d %d' % tuple(int(round(255 * min(1, max(.3, x)))) for x in (c[0] * v * (1 + w), c[1] * v, c[2] * v * (1 - w)))
 # stock models with ONE level of detail (read from the compiled models, 22 Dec 2026): a pin or a fade on them never hides a switch, so taking it off cannot pop

@@ -110,8 +110,8 @@ const CONFIG = {
   // comes first, enemy kills by anyone since the round started or seconds since the round started. Map entities return every round.
   // times fit 8-minute rounds (skink52, 1 Dec 2026; before: 240 / 480 s in a 60-minute round).
   UNLOCKS: [
-    { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - Climb out at the north end of the fire trench" },
-    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE BREACHED - Enter by the saps at the south end of the support trench" },
+    { name: "woodsopen", kills: 15, time: 120, msg: "THE WOOD IS OPEN - North end of the fire trench" },
+    { name: "undergroundopen", kills: 30, time: 240, msg: "THE MINES ARE OPEN - South end of the support trench" },
   ],
   // front score (10 Dec 2026, 80_score.js): every enemy kill KILL, an aircraft brought down PLANE more, a raider stopped STOP_RAID more;
   // each man inside the enemy's works (ZONE: |x| X0..X1 from his own side's sign, |y| < Y, z Z0..Z1) RAID every RAID_EVERY s after the
@@ -170,7 +170,10 @@ const CONFIG = {
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
-          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
+          "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
+          // the nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's bots refuse every path in the
+          // trenches and stand still (in game 23 Dec 2026, 24 bots: 0 walked with 1, 20 with 0)
+          "bot_path_require_reachable_goal 0"],
   // ---- bots for low population (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
   // so infantry bots are PLACED (deploy targets, a leash) and the pilot / mortar roles are run by the script while the bot's pawn sits in
   // the seat. OFF (skink52, 1 Dec 2026): false = bot_quota 0 + bot_kick, no script pilots or crews. true = bots fill the server to 2 x FILL_PER_SIDE
@@ -181,6 +184,8 @@ const CONFIG = {
     LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks
+    // the ladders up to the wood (CT; T mirrors x): CS2's bots walk on to them and hang there, several on one line. After LADDER_TIME: put into that area
+    LADDERS: [{ x: 1716, y: 1001, area: "woodsopen" }], LADDER_R: 24, LADDER_TIME: 4,
     NML_X: 1450, NML_Y: 830, NML_ZMIN: -150,     // no man's land (tools/check_play.py T5): |x| < NML_X, |y| < NML_Y, above the galleries
     LOBBY_Z: -1500,            // a deployed bot below this is back in the briefing room
     FAR: 1500,                 // farther than this from every post (both sides), dressing station and opened area point: out of play
@@ -193,9 +198,10 @@ const CONFIG = {
     AREAS: {
       woodsopen: [{ x: 605, y: 2010, z: 10 }, { x: 1110, y: 1780, z: 10 }, { x: 1110, y: 2230, z: 6 }],         // short front: woods y - 1920
       // the mine galleries, on ground that keeps its nav after tools/patch_nav.py (it cuts the southern gallery): the landing at the foot
-      // of the sap, the northern gallery (duckboard top + 8) and the chamber edge where that gallery comes in (x 130 mirrors to -130,
+      // of the sap, the northern gallery (duckboard top + 8) and the chamber edge where that gallery comes in (x 150 mirrors to -150: at 130 the
+      // British post stood in a wire reel,
       // so the two sides meet in the chamber). The user's sap benches are steps: players get in crouched (check_play T9, simulated)
-      undergroundopen: [{ x: 2120, y: -1376, z: -252 }, { x: 1100, y: -1352, z: -247 }, { x: 130, y: -1352, z: -258 }],   // galleries y + 1920
+      undergroundopen: [{ x: 2120, y: -1376, z: -252 }, { x: 1100, y: -1352, z: -247 }, { x: 150, y: -1352, z: -258 }],   // galleries y + 1920
     },
   },
   AI: {

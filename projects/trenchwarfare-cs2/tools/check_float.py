@@ -22,7 +22,8 @@ import numpy as np      # noqa: E402
 import look_lib as LL      # noqa: E402
 CP = TP.CP
 SKIP = ('/fx/', '/players/', 'plane_', '/ladder/', 'tl_lantern', 'tl_gong', 'sign_', 'tunnel_set', 'hangar', 'shelter', 'revet_', 'firestep',
-        '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_', 'ammo_niche')
+        '_dyn', 'tl_periscope', 'stretcher', 'tree_shattered', 'stump', 'wreck_', 'tank_', 'ammo_niche',
+        '/bare/')       # living trees and bushes (tools/bare_trees.py): the 90 samples fall on the crown, not the trunk, and a bush overhangs the slope it grows on; the stock ones they replace, at the same places, were never sampled either
 COL = 5.0
 GENERATED = ('tw_gen', 'tw_screens', 'tw_life')     # vis groups of what our tools place (tools/patch_float.py seats these; the rest is skink52's)
 

@@ -57,19 +57,22 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 <!-- HUD-CONTRACT-BEGIN -->
 | Panel id(s) | Kind | Classes / steps | Written by (module: function) | What it is |
 |---|---|---|---|---|
-| `tw_banner` | class | `show` | 90_main: thinkPlayer (5 s after `banner()`) | headline plate, top centre: the role after a deploy, a front headline when an area opens |
+| `tw_banner` | class | `show`, `pic` | 90_main: thinkPlayer (5 s after `banner()`) | headline plate, top centre: the role after a deploy, a front headline when an area opens |
+| `tw_banner_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot`, `w_marksman`, `w_the_wood_is_open`, `w_the_mines_are_open`, `w_stalemate`, `w_our_barrage`, `w_the_germans_take_the_front`, `w_the_germans_hold_the_front`, `w_the_british_take_the_front`, `w_the_british_hold_the_front`, `w_over_the_top`, `w_barrage_incoming` | 40_hud: hudTitle | the headline as a picture |
+| `tw_brief_word`, `tw_st_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot` | 40_hud: hudTitle | the role as a picture |
+| `tw_info_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot`, `w_mortar_crew_log`, `w_combat_roles` | 40_hud: hudTitle | the card title as a picture |
 | `tw_banner_title`, `tw_banner_sub` | text | | 40_hud: banner, headline | headline and its second line |
 | `tw_score` | class | `show` | 80_score: drawScore | front tally under CS2's team counter (hidden while the banner is up) |
 | `tw_sc_text` | text | | 80_score: drawScore | the two sides' points |
 | `tw_sc_sub` | text + class | `alarm` | 80_score: drawScore | raid news or the limit; red (`alarm`) while enemy raiders are in our trench |
-| `tw_brief` | class | `show` | 90_main: thinkPlayer (briefing room) | the orders sheet while waiting to move up |
+| `tw_brief` | class | `show`, `pic`, `aside` | 90_main: thinkPlayer (briefing room) | the orders sheet while waiting to move up |
 | `tw_brief_role`, `tw_brief_l1`, `tw_brief_l2`, `tw_brief_l3`, `tw_brief_count` | text | | 90_main: thinkPlayer | role, three lines of orders, the countdown |
-| `tw_status` | class | `show` | 90_main: thinkPlayer; 60_air: drawFlight (hides it) | role card under the radar |
+| `tw_status` | class | `show`, `pic` | 90_main: thinkPlayer; 60_air: drawFlight (hides it) | role card under the radar |
 | `tw_st_role`, `tw_st_l1`, `tw_st_l2`, `tw_st_l3` | text | | 90_main: thinkPlayer | role and three status lines (rifle / streak / kills, crew / tube / mortar kills, lives) |
-| `tw_toast` | class | `show` | 90_main: thinkPlayer | one-line message under the crosshair |
+| `tw_toast` | class | `show`, `low` | 90_main: thinkPlayer | one-line message under the crosshair |
 | `tw_gas` | class | `show` | 79_gas: tickGas | yellow-green haze over the whole screen while the player is in a gas cloud (gas.png, drawn under every other panel) |
 | `tw_toast_text` | text | | 40_hud: toast | the message (up to two lines) |
-| `tw_info` | class | `show` | 90_main: thinkPlayer | orders card, right (role commands, `!roles`) |
+| `tw_info` | class | `show`, `pic` | 90_main: thinkPlayer | orders card, right (role commands, `!roles`) |
 | `tw_info_title`, `tw_info_l1`, `tw_info_l2`, `tw_info_l3`, `tw_info_l4`, `tw_info_l5`, `tw_info_foot` | text | | 40_hud: info, roleCard; 90_main: `!roles` | card title, five lines, footnote |
 | `tw_prompt` | class | `show` | 90_main: thinkPlayer | the context prompt (dressing station, ammunition box, table) |
 | `tw_prompt_text` | text | | 90_main: thinkPlayer (from tickMortar / tickAir) | the prompt |

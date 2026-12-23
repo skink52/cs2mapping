@@ -297,7 +297,7 @@ def main():
     xml = open(xmlp, encoding='utf-8').read() if os.path.exists(xmlp) else ''
     css = open(cssp, encoding='utf-8').read() if os.path.exists(cssp) else ''
     xids = set(re.findall(r'\bid="([^"]+)"', xml))
-    ids = set()
+    ids = {i for m in re.finditer(r'(tw_\w+): \["(tw_\w+)", "(tw_\w+)", new Set', js) for i in m.groups()}      # the title pictures (hudTitle)
     for m in re.finditer(r'\b(hText|hClass|hSwap|placeMarker)\(p, ("[^"]+")(\s*\+\s*[^,]+)?,', js):
         base = m.group(2).strip('"')
         if not m.group(3): names = [base]

@@ -36,7 +36,7 @@ function fireMortar(team, k, firerSlot) {
   c.loader = -1; c.loaderGen = 0;
   for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q) q.firedAt = now(); }
   stats.shots++;
-  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), (gas ? "Gas shell away" : "Round away") + ". Impact in " + (t - now()).toFixed(1) + "s", 2.5);
+  for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), (gas ? "Gas impact in " : "Impact in ") + (t - now()).toFixed(1) + "s", 2.5);
   return true;
 }
 function effects(pos, quiet) {
@@ -145,11 +145,11 @@ function tickMortar(p, pawn, dt, pressed, held) {
     p.u = Math.max(0, Math.min(0.9999, p.u)); p.v = Math.max(0, Math.min(0.9999, p.v));
     if (pressed & CSInputs.ATTACK) {
       c.target = sightToWorld(team, p.u, p.v); stats.sightLocks++;
-      for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Target set: " + gridRef(p.u, p.v), 2);
+      for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Target " + gridRef(p.u, p.v), 2);
     }
     if (pressed & CSInputs.JUMP) {
-      if (now() < (c.spikedUntil || 0)) toast(p, "Tube spiked. Clear in " + Math.ceil(c.spikedUntil - now()) + "s", 2);
-      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "Set a target first  [MOUSE 1]") : "Tube empty. Fetch a round", 2);
+      if (now() < (c.spikedUntil || 0)) toast(p, "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s", 2);
+      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "No target") : "Tube empty", 2);
     }
     if (pressed & (CSInputs.USE | CSInputs.ATTACK2)) leaveSight(p, pawn);
     return "";
@@ -163,30 +163,30 @@ function tickMortar(p, pawn, dt, pressed, held) {
   for (const c2 of cand) if (c2.d < c2.r && c2.d < best) { best = c2.d; at = c2.n; }
   if (at === "table") {
     if (pressed & CSInputs.USE) { enterSight(p, pawn); return ""; }
-    return "[E] Use the mortar sight";
+    return "E  Aim";
   }
   if (at === "ammo") {
-    if (c.loaded) return "Tube already loaded";
-    if (p.carrying) return "Load the round at the mortar";
+    if (c.loaded) return "Tube loaded";
+    if (p.carrying) return "Load tube";
     if (pressed & CSInputs.USE) { p.carrying = true; toast(p, "Round taken", 1.5); return ""; }
     const gasOk = gasReady(c, now()) && !c.gasLoaded && !crewCarriesGas(c);
-    if (gasOk && (pressed & CSInputs.RELOAD)) { p.carrying = "gas"; toast(p, "Gas bomb taken", 1.5); return ""; }
-    return gasOk ? "[E] Take a mortar bomb    [R] Take a GAS bomb" : "[E] Take a mortar bomb";
+    if (gasOk && (pressed & CSInputs.RELOAD)) { p.carrying = "gas"; toast(p, "Gas taken", 1.5); return ""; }
+    return gasOk ? "E  Take round     R  Take gas" : "E  Take round";
   }
-  if (at === "tube" && now() < (c.spikedUntil || 0)) return "Tube spiked by a raider. Clear in " + Math.ceil(c.spikedUntil - now()) + "s";
+  if (at === "tube" && now() < (c.spikedUntil || 0)) return "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
     if (p.carrying && !c.loaded) {
       if (pressed & CSInputs.USE) { c.gasLoaded = p.carrying === "gas"; p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
-      return p.carrying === "gas" ? "[E] Load the GAS bomb" : "[E] Load the bomb";
+      return p.carrying === "gas" ? "E  Load gas" : "E  Load";
     }
     if (c.loaded && c.target) {
       if (pressed & CSInputs.USE) { fireMortar(team, p.crew, p.slot); return ""; }
-      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "[E] FIRE GAS" : "[E] FIRE";
+      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "E  Fire gas" : "E  Fire";
     }
-    if (c.loaded) return "Loaded. Set a target at the plotting table";
-    return "Tube empty. Fetch a round from the ammo box";
+    if (c.loaded) return "Set target";
+    return "Fetch round";
   }
-  return p.carrying === "gas" ? "Carrying a GAS bomb" : p.carrying ? "Carrying a round" : "";
+  return p.carrying === "gas" ? "Carrying gas" : p.carrying ? "Carrying round" : "";
 }
 // a gas bomb is in a crewman's hands (only one a tube at a time)
 function crewCarriesGas(c) { for (const s of [c.a, c.b]) { const q = s >= 0 ? players.get(s) : undefined; if (q && q.carrying === "gas") return true; } return false; }
@@ -214,9 +214,9 @@ function drawSight(p) {
   const w = sightToWorld(p.team, p.u, p.v);
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
-  hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   LOCKED" : ""));
+  hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   SET" : ""));
   const gt = now() < (c.gasAt || 0) ? "GAS " + Math.ceil(c.gasAt - now()) + "s" : c.gasLoaded ? "" : "GAS READY";
   hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : "EMPTY") + (now() < c.cooldown ? " (clearing)" : "") + (gt ? "   " + gt : ""));
   const spiked = now() < (c.spikedUntil || 0);
-  hText(p, "tw_t_state", spiked ? "TUBE SPIKED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "READY   [SPACE] FIRE" : (!c.target ? "SET A TARGET" : "LOAD THE TUBE"));
+  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : "LOAD TUBE"));
 }

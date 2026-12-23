@@ -1,9 +1,10 @@
 // Extracts static prop meshes (.vmdl_c, LOD 0) for layout previews: positions, normals and
 // triangle indices per draw call, plus the real bounds (model units, before any map scale), so
 // stock props can be placed and stacked by their true size when dressing a set.
-//   node prop_mesh.mjs <model.vmdl_c | path in VPK>... [--vpk <folder with pak01_dir.vpk>] [--json out.json]
+//   node prop_mesh.mjs <model.vmdl_c | path in VPK>... [--vpk <folder with pak01_dir.vpk>] [--json out.json] [--mesh dir]
 //   e.g. node prop_mesh.mjs models/props/de_inferno/crate_fruit_break.vmdl_c --vpk "<CS2>/game/csgo"
 // Prints draw calls, triangles, bounds (min .. max) and size; --json writes {model: {lo, hi, size, materials}}.
+// --mesh writes <dir>/<model>.json: one {mat, P, I, UV} per draw call (UV with v down, as compiled), to rebuild a stock model with other materials.
 // From cs2-fighter/tools/s2/prop_mesh.mjs (MIT), made project-neutral.
 import fs from "node:fs";
 import path from "node:path";
@@ -81,13 +82,13 @@ export async function extractProp(buf) {
     for (const so of md.m_sceneObjects || []) {
       for (const dc of so.m_drawCalls || []) {
         const vb = vbs[dc.m_vertexBuffers[0].m_hBuffer], ib = ibs[dc.m_indexBuffer.m_hBuffer];
-        const pf = vb.fields.POSITION0, nf = vb.fields.NORMAL0;
+        const pf = vb.fields.POSITION0, nf = vb.fields.NORMAL0, tf = vb.fields.TEXCOORD0;
         if (!pf) continue;
         const dv = new DataView(vb.data.buffer, vb.data.byteOffset, vb.data.byteLength);
         const first = dc.m_nStartIndex || 0, n = dc.m_nIndexCount;
         const baseV = dc.m_nBaseVertex || 0;
         // compact the vertices this draw call uses
-        const map = new Map(), P = [], N = [], I = [];
+        const map = new Map(), P = [], N = [], I = [], UV = [];
         for (let k = 0; k < n; k++) {
           const vi = ib[first + k] + baseV;
           let j = map.get(vi);
@@ -100,10 +101,17 @@ export async function extractProp(buf) {
             let nx = 0, ny = 0, nz = 1;
             if (nf && nf.fmt === 2) { nx = dv.getFloat32(o + nf.off, true); ny = dv.getFloat32(o + nf.off + 4, true); nz = dv.getFloat32(o + nf.off + 8, true); }
             N.push(nx, ny, nz);
+            if (tf) {                                  // DXGI: 16 R32G32_FLOAT, 34 R16G16_FLOAT, 35 _UNORM, 37 _SNORM
+              const u = o + tf.off;
+              if (tf.fmt === 16) UV.push(dv.getFloat32(u, true), dv.getFloat32(u + 4, true));
+              else if (tf.fmt === 37) UV.push(dv.getInt16(u, true) / 32767, dv.getInt16(u + 2, true) / 32767);
+              else if (tf.fmt === 35) UV.push(dv.getUint16(u, true) / 65535, dv.getUint16(u + 2, true) / 65535);
+              else UV.push(half(dv.getUint16(u, true)), half(dv.getUint16(u + 2, true)));
+            }
           }
           I.push(j);
         }
-        out.meshes.push({ material: dc.m_material || "", P: Float32Array.from(P), N: Float32Array.from(N), I: Uint32Array.from(I), flatNormals: !(nf && nf.fmt === 2) });
+        out.meshes.push({ material: dc.m_material || "", P: Float32Array.from(P), N: Float32Array.from(N), I: Uint32Array.from(I), UV: Float32Array.from(UV), flatNormals: !(nf && nf.fmt === 2) });
       }
     }
   }
@@ -119,8 +127,8 @@ export async function propBounds(buf) {
 if (process.argv[1] && path.basename(process.argv[1]) === "prop_mesh.mjs") {
   const args = process.argv.slice(2);
   const opt = (k) => { const i = args.indexOf("--" + k); return i < 0 ? null : args[i + 1]; };
-  const files = args.filter((a, i) => !a.startsWith("--") && !["--vpk", "--json"].includes(args[i - 1]));
-  if (!files.length) { console.log("usage: node prop_mesh.mjs <model.vmdl_c | path in VPK>... [--vpk dir] [--json out.json]"); process.exit(2); }
+  const files = args.filter((a, i) => !a.startsWith("--") && !["--vpk", "--json", "--mesh"].includes(args[i - 1]));
+  if (!files.length) { console.log("usage: node prop_mesh.mjs <model.vmdl_c | path in VPK>... [--vpk dir] [--json out.json] [--mesh dir]"); process.exit(2); }
   const vpk = opt("vpk") || process.env.CS2_VPK_DIR;
   const all = {};
   const f1 = (v) => v.map((x) => x.toFixed(1)).join(",");
@@ -128,6 +136,7 @@ if (process.argv[1] && path.basename(process.argv[1]) === "prop_mesh.mjs") {
     const p = await extractProp(readInput(f, vpk));
     const tris = p.meshes.reduce((a, m) => a + m.I.length / 3, 0);
     const size = p.hi.map((h, k) => h - p.lo[k]);
+    if (opt("mesh")) fs.writeFileSync(path.join(opt("mesh"), path.basename(f).replace(/\.vmdl_c$/, "") + ".json"), JSON.stringify(p.meshes.map((m) => ({ mat: String(m.material), P: [...m.P], I: [...m.I], UV: [...m.UV] }))));
     all[f] = { lo: p.lo, hi: p.hi, size, materials: [...new Set(p.meshes.map((m) => String(m.material)))] };
     console.log(f.split("/").pop(), "draws", p.meshes.length, "tris", tris, "bounds", f1(p.lo), "..", f1(p.hi), "size", f1(size), p.meshes.map((m) => String(m.material).split("/").pop()).join(" "));
   }

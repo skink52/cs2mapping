@@ -9,6 +9,29 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
+## Resume here: the fix build (23 Dec 2026, after the first look in CS2)
+
+What the first look in game showed, and what changed. In-game results: docs/TESTING.md part Z.
+- **Grass went black, red and yellow:** stock foliage must not be tinted (`look_lib.py`, families in GRASS keep their own colour).
+- **Wood looked grey-white in the open:** the sky mirrored in the wet surface. Own matte material, remapped per model.
+- **Skybox props were black:** `bakelighting 1` on them (a skybox map has no light probe volume).
+- **October trees:** `tools/bare_trees.py` (called by `build_step28.py`) makes brown, thinned copies of the stock trees and bushes in `models/tw/bare/`, with the
+  stock file names, so `look_lib.Owner` and `user_edits.py` still match them. `patch_look.py keys` swaps them in, `patch_extend_sky.py` does the skybox. Poplars near the
+  trenches use the stock "Winter" skin. Trees skink52 placed (one maple, one beech) stay green. `check_float` leaves `/bare/` out: it samples crowns, not trunks.
+- **Night too bright:** the exposure limits sat in a `post_processing_volume` without a mesh, which the compiler drops. They are in one that compiles now.
+- **Bots that stood still, men inside each other:** several men deployed in one tick got the same post and were stuck for good (solid team-mates). `freeSpot` /
+  `placeAt` in `50_roles.js` give each man a free spot beside the post. `TracePlayer` vets it (`TraceBox` does not see the clip stairs of the fire steps); a full
+  post hands him to the next one. `test/mock.mjs` delays a teleport to the end of the tick now, and fails when a man is put into another.
+- **Bots that would not walk (found in game 23 Dec, 24 bots):** `bot_path_require_reachable_goal` is 1 by default; the nav build starts at the player
+  starts, which are in the closed briefing room, so bots refused paths in the trenches. Walking: 11 of 24, with 0: 20 and 20, back to 1: 0, 0 again: 9 and
+  rising. `CONFIG.CVARS` sets it to 0. (Asked before and answered "no": that test had men stuck inside each other.)
+- **Bots on the ladders to the wood:** they walk on to them and hang there, three on one line. `CONFIG.BOTS.LADDERS` / `tickBot`: after 4 s such a man is put
+  into the wood. Scenario `bots` tests it. In-game check open.
+- **Assist test:** a victim with 1 health left has no room for the loader's own share; the loader is reported all the same. The stand-in engine expects that now.
+- **HUD lettering:** real type cut for the map (docs/HUD.md). One British SPAD (`tools/spad_british.py`).
+- **Sight from fire step to fire step:** no man can be made out (62 of 576 lines clear). `tools/patch_lanes.py` (220 of 576) is ready and OFF; it needs skink52's yes.
+  To switch it on, add stage `8k_lanes` before `8l_look` in `tools/deploy_tw.py`.
+
 ## Resume here: the overhaul in the chain (23 Dec 2026, step 28; computed, not seen in CS2)
 
 Plan: docs/OVERHAUL_WARFARE.md. The staged patches are real chain stages now. Order: 0a .. 5s, **5x_extend** (front goes on to the south), **5t_trail** (pieces of the

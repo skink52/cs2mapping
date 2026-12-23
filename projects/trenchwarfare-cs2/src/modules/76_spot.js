@@ -24,13 +24,13 @@ function tickSpot(t) {
     }
     if (!fresh) continue;
     stats.spots += fresh;
-    if (t - (p.spotToldAt || -99) >= S.TELL) { p.spotToldAt = t; toast(p, "Spotted " + fresh + " for the mortars", 2.5); }
+    if (t - (p.spotToldAt || -99) >= S.TELL) { p.spotToldAt = t; toast(p, "Spotted " + fresh, 2.5); }
     // the side's mortar crews hear where (once per TELL each): the grid of the aircraft, as their own sight reads it
     for (const c of players.values()) {
       if (c.team !== p.team || c.role !== "mortar" || c.bot || c.air || t - (c.spotToldAt || -99) < S.TELL) continue;
       c.spotToldAt = t;
       const g = worldToSight(c.team, a.x, a.y);
-      toast(c, "Aircraft reports men near grid " + gridRef(clampN(g.u, 0, 0.999), clampN(g.v, 0, 0.999)), 3);
+      toast(c, "Enemy at " + gridRef(clampN(g.u, 0, 0.999), clampN(g.v, 0, 0.999)), 3);
     }
   }
 }
@@ -61,6 +61,6 @@ function spotKill(a, vp, team, t) {
   if (!sp || sp.gen !== s.gen || sp.team !== team) return;
   addScore(team, CONFIG.SPOT.POINTS, sp, "spot"); srvEvent(sp, "spotter");
   stats.spotKills++;
-  toast(sp, "Your spotting: the mortars got him  +" + CONFIG.SPOT.POINTS, 3);
+  toast(sp, "Spotted kill  +" + CONFIG.SPOT.POINTS, 3);
 }
 try { globalThis.__twDebug.spotted = spotted; } catch (e) {}
