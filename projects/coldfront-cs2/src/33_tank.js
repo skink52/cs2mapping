@@ -376,7 +376,7 @@ function tkMgArc(D, yaw) { const t = D.S.yaw + D.S.tyaw, Y = CONFIG.TANK.MG.YAW;
 function tkMg(v, dt) {
   const D = v.data, G = CONFIG.TANK.MG, g = D.mg, p = tkMan(v, 1), r = p ? rosterAt[p.slot] : undefined; if (!p || !r || !r.alive || !r.pawn) { if (g.st.heat > 0) gunTick(g.st, G, false, dt); return; }
   let firing = false, out = false;
-  if (p.bot) { const o = aiGunner(g.ai, vadd(TC.mgPos(D.V), v3(0, 0, 1), 12), D.S.yaw + D.S.tyaw, 180, G.UP, G.DOWN, p.team), a = angOf(o.dir), st = 160 * dt; g.yaw = tkMgArc(D, g.yaw + clampN(wrap180(a.yaw - g.yaw), -st, st)); g.pitch += clampN(clampN(a.pitch, -G.UP, G.DOWN) - g.pitch, -st, st); firing = o.fire && Math.abs(wrap180(a.yaw - g.yaw)) < 4; }
+  if (p.bot) { const o = aiGunner(g.ai, vadd(TC.mgPos(D.V), v3(0, 0, 1), 12), D.S.yaw + D.S.tyaw, G.YAW, G.UP, G.DOWN, p.team), a = angOf(o.dir), st = 160 * dt; g.yaw = tkMgArc(D, g.yaw + clampN(wrap180(a.yaw - g.yaw), -st, st)); g.pitch += clampN(clampN(a.pitch, -G.UP, G.DOWN) - g.pitch, -st, st); firing = o.fire && Math.abs(wrap180(a.yaw - g.yaw)) < 4; }
   else {
     if (tkSeatKey(v, p, r.pawn, 1)) return;
     const e = eyeOf(r.pawn), pi = wrap180(e.pitch); g.yaw = tkMgArc(D, e.yaw); g.pitch = clampN(pi, -G.UP, G.DOWN); out = pi !== g.pitch || Math.abs(wrap180(e.yaw - g.yaw)) > 0.1; afkLook(p, e); firing = tkBusy() && inHeld(p, IN.ATTACK) && !out;

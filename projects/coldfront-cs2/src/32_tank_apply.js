@@ -3,7 +3,7 @@
 // "E" = the hull is a physics body that gets speeds; the parts and the men hang on the pose it really has.
 // v.data: S = the solved state, V = the shown one (the same object in A), ang[part] = angles sent last, still / stillT = s without change, camZ, track.
 const TA_PARTS = ["hull", "turret", "barrel", "roof_mg", "track_l", "track_r", "wreck", "cam", "dust", "snd"];
-const TA_QUIET = 0.5, TA_OFF = 24, TA_OFF_SECS = 0.3, TA_K = 6, TA_PULL = 150, TA_BLUR = 160;
+const TA_QUIET = 0.5, TA_OFF = 24, TA_OFF_SECS = 0.3, TA_K = 6, TA_PULL = 150, TA_BLUR = 55, TA_SHARP = 45;
 const taTag = (v) => "cf_tank_" + v.id;
 // angles continuous from tick to tick: a jump from 180 to -180 would spin the part round
 function taMove(v, part, pos, ang) {
@@ -26,7 +26,7 @@ function taTracks(v) {
 function taBelt(v, part, dist, T0, F) {
   const run = dist - T0.at; if (Math.abs(run) < 0.2) return; T0.at = dist;
   const speed = Math.abs(run) / (F.TRACK_EVERY / 64); T0.p = (((T0.p + clampN(Math.round(run / F.LINK * 8), -3, 3)) % 8) + 8) % 8;
-  const skin = speed > TA_BLUR ? 8 : T0.p; if (skin !== T0.skin) { T0.skin = skin; fireEnt(v.ent[part], "Skin", skin); }
+  const skin = speed > (T0.skin === 8 ? TA_SHARP : TA_BLUR) ? 8 : T0.p; if (skin !== T0.skin) { T0.skin = skin; fireEnt(v.ent[part], "Skin", skin); }
 }
 // the camera's anchor follows at once in the plane, softly in height, so a kerb does not shake the picture
 let taCamDt = -1, taCamK = 0; const TA_LEVEL = { pitch: 0, yaw: 0, roll: 0 };

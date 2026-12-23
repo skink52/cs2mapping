@@ -271,4 +271,4 @@ const S = {
 };
 const list = want.length ? want : Object.keys(S).filter((k) => k !== "time");
 for (const k of list) { if (!S[k]) { console.log("no scenario " + k); process.exit(2); } cur = k; const t = performance.now(), n = checks; try { await S[k](); } catch (e) { ok(false, "threw " + (e && e.stack)); } console.log(k + ": " + (checks - n) + " checks, " + ((performance.now() - t) / 1000).toFixed(1) + " s"); }
-console.log(failed.length ? failed.length + " of " + checks + " FAILED" : "all " + checks + " green"); process.exit(failed.length ? 1 : 0);
+console.log(failed.length ? failed.length + " of " + checks + " FAILED" : "all " + checks + " green"); process.exit(failed.length || !checks ? 1 : 0);

@@ -152,4 +152,4 @@ const S = {
   },
 };
 for (const n of want.length ? Object.keys(S).filter((k) => want.some((w) => k.startsWith(w))) : Object.keys(S)) { cur = n; const t = performance.now(), f0 = failed.length; try { await S[n](); } catch (e) { ok(false, "threw", String(e && e.stack || e).slice(0, 600)); } console.log((failed.length > f0 ? "FAILED " : "ok     ") + n + "  " + ((performance.now() - t) / 1000).toFixed(1) + " s"); }
-console.log((failed.length ? failed.length + " FAILED of " : "all ") + checks + " checks" + (failed.length ? "" : " green (simulated)")); process.exit(failed.length ? 1 : 0);
+console.log((failed.length ? failed.length + " FAILED of " : "all ") + checks + " checks" + (failed.length ? "" : " green (simulated)")); process.exit(failed.length || !checks ? 1 : 0);

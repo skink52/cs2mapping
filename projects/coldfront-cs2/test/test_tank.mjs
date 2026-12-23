@@ -48,7 +48,7 @@ const S = {
     s.look(1, { yaw: 170, pitch: 0 }); s.key(1, KEY.LEFT, 6); s.run(6); ok(jump < 6, "no jump of the angles through 180 degrees", r1(jump)); const t = 6 * 64; ok([...n.values()].every((q) => q > t * 0.9 && q <= t + 2), "one Move a part and tick while it moves", [...n.values()]);
     s.look(1, { yaw: v.data.S.yaw + v.data.S.tyaw, pitch: 2 }); s.run(4); for (const e of names) n.set(e, 0); s.run(3); ok([...n.values()].every((q) => q === 0), "nothing at all once it stands", [...n.values()]);
     s.look(1, { yaw: v.data.S.yaw + v.data.S.tyaw + 60, pitch: 2 }); s.run(1); ok(n.get(hull) === 0 && n.get(names[1]) > 40, "the turret alone turns", [...n.values()]);
-    { const m = s.world.get("cf_tank_" + names[1].replace(/^cf_tank_/, "").replace(/_turret$/, "") + "_roof_mg"), tu = s.world.get(names[1]), off = () => Math.abs(((m.ang.yaw - tu.ang.yaw + 540) % 360 + 360) % 360 - 180); s.run(2);
+    { const m = names[3], tu = names[1], off = () => Math.abs(((m.ang.yaw - tu.ang.yaw + 540) % 360 + 360) % 360 - 180); s.run(2);
       ok(m && off() < 0.5 && v.data.mg.rest, "nobody at the roof gun: it points where the turret points", [m && m.ang.yaw, tu.ang.yaw]); }
     const f = Object.entries(s.fires).filter(([q]) => /track.*Skin/.test(q)).reduce((a, [, c]) => a + c, 0); ok(f > 40 && f < 6 * 32 + 10, "track phases by skin", f); end(s);
   },
@@ -155,4 +155,4 @@ if (want[0] === "time") {
   console.log("modules: " + Object.entries(D.modMs).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + " " + (v / L.ticks).toFixed(3)).join("  ")); const f = s.done(); if (f.length) console.log("FAILURES", f.slice(0, 5)); process.exit(0);
 }
 const t0 = Date.now(); for (const [k, f] of Object.entries(S)) { if (want.length && !want.includes(k)) continue; cur = k; const t = Date.now(), c = checks, b = failed.length; try { await f(); } catch (e) { ok(false, "threw", String(e && e.stack || e).slice(0, 600)); } console.log((failed.length > b ? "FAIL " : "ok   ") + k + ": " + (checks - c) + " checks, " + r1((Date.now() - t) / 1000) + " s"); }
-console.log("\n" + (checks - failed.length) + " of " + checks + " checks, " + r1((Date.now() - t0) / 1000) + " s"); void STREET; process.exit(failed.length ? 1 : 0);
+console.log("\n" + (checks - failed.length) + " of " + checks + " checks, " + r1((Date.now() - t0) / 1000) + " s"); void STREET; if (!checks) console.log("NOTHING RAN: no check is called " + want.join(" ")); process.exit(failed.length || !checks ? 1 : 0);
