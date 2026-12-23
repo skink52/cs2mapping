@@ -24,7 +24,7 @@ vehKind({
       { key: "driver", exposed: false, cam: { mode: "chase", pivot: v3(0, 0, C.CAM.PIVOT), back: C.CAM.TOWN[0], lift: C.CAM.TOWN[1], ret: C.CAM.RET }, body: (q) => ({ pos: q.pose.pos, ang: { pitch: 0, yaw: q.pose.ang.yaw + (q.data.S.tyaw || 0), roll: 0 } }) },
       { key: "mg", exposed: true, cam: { mode: "eye", at: (q) => tkGunEye(q) }, body: (q) => { const t = TC.turretPose(q.data.V); return { pos: local(t.pos, t.B, stand), ang: { pitch: 0, yaw: t.ang.yaw, roll: 0 } }; } }]);
     v.data = { n: tkAll.length, S: TC.make(tkSpec, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), V: null, ang: {}, still: 9, gunStill: 9, offT: 0, camZ: 0, sent: [0, 0, 0, 0], track: [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }],
-      env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
+      env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, rest: false, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
       open: false, openAt: 0, press: 0, emptyAt: 0, tried: { f: 0, b: 0, t: 0, hit: 0, x: 0, y: 0, yaw: 0 }, use0: 0, use1: 0, freedAt: -99, fresh: null, padAt: 0, hogT: 0, idleT: 0, dust: false, hum: false, ai: null };
     v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.near = []; v.home0 = park; v.box0 = null;
     if (!taApply.bind(v)) return null;
@@ -313,7 +313,7 @@ function tkDrive(dt) {
     const k = CONFIG.TANK.PAIR.PARKED, rel = TC.pair(A.data.S, B.data.S, A.data.env, vehCrew(A) ? 1 : k, vehCrew(B) ? 1 : k); if (rel > 80) sndAt("tankbump", A.pose.pos);
   }
   tkPush();
-  for (let k = 0; k < tkAll.length; k++) { const v = tkAll[k]; if (!vehAlive(v) || (v.data.nap && tkNap(v))) continue; tkPose(v, dt); tkAim(v, dt); v.boxAt = -1; }
+  for (let k = 0; k < tkAll.length; k++) { const v = tkAll[k]; if (!vehAlive(v) || (v.data.nap && tkNap(v))) continue; tkPose(v, dt); tkAim(v, dt); tkMgRest(v, dt); v.boxAt = -1; }
 }
 function tkApply(dt) {
   for (let k = 0; k < tkAll.length; k++) {
@@ -364,6 +364,12 @@ function tkFire(v, p) {
   const inB = inBase(p, v.pose.pos), pj = pjFire({ kind: "shell", pos: from, dir: m.dir, by: p.slot, team: v.team, owner: v, show: m.pos, tag: { from: v.pose.pos, base: inB } }); if (!pj) return false;
   D.reload = TNOW + G.RELOAD; D.clack = D.reload - 1; p.safe.until = -1; p.fightAt = TNOW; bump("tankShots");
   fxMuzzle(m.pos, angOf(m.dir)); sndAt("tankfire", m.pos); return true;
+}
+// nobody at the roof gun: it swings to the turret's front and then turns, tips and leans with it (it kept its direction in the world: skink52, 23 Dec)
+function tkMgRest(v, dt) {
+  const D = v.data, g = D.mg; if (v.seats[1].slot >= 0) { g.rest = false; return; }
+  const to = wrap180(D.S.yaw + D.S.tyaw), st = CONFIG.TANK.TURRET.REST * dt; if (g.rest) { g.yaw = to; g.pitch = 0; return; }
+  const d = wrap180(to - g.yaw); g.yaw = wrap180(g.yaw + clampN(d, -st, st)); g.pitch -= clampN(g.pitch, -st, st); g.rest = Math.abs(d) <= st && !g.pitch;
 }
 function tkMg(v, dt) {
   const D = v.data, G = CONFIG.TANK.MG, g = D.mg, p = tkMan(v, 1), r = p ? rosterAt[p.slot] : undefined; if (!p || !r || !r.alive || !r.pawn) { if (g.st.heat > 0) gunTick(g.st, G, false, dt); return; }

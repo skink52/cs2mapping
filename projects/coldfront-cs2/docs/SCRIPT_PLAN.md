@@ -264,7 +264,7 @@ TC.make(spec, { x, y, z, yaw }) -> S                  // S = { x,y,z, yaw,pitch,
 TC.solve(S, inp, dt, env) -> S                        // same object, no allocation. inp = { fwd: -1..1, turn: -1..1, slow: bool }
                                                       // env = { clear, surf, boxes: OBox2[] }   boxes = other hulls and wrecks within 500 u
 TC.fit(S, dt, height)                                 // two rows of six samples: z, pitch, roll with rate limits
-TC.turret(S, dt, aim: V)                              // tyaw and gpitch towards the world point, 40 deg/s, +18 / -8; S.onAim when within 0.7 deg
+TC.turret(S, dt, aim: V)                              // tyaw and gpitch towards the world point, 50 deg/s, +18 / -8; S.onAim when within 0.7 deg
 TC.muzzle(S) -> { pos, dir }, TC.turretPose(S), TC.barrelPose(S), TC.mgPose(S, yaw, pitch)
 TC.boxes(S) -> OBox[]                                 // hull (300 x 146 x 62) and turret (about 150 x 120 x 43), keys "hull", "turret"
 TC.face(hit, dir) -> "front" | "side" | "rear" | "top"      // the plate the player sees; top only when it comes down at 45 deg or more
@@ -556,7 +556,7 @@ CONFIG.TANK = {
   BOX: { L: 300, W: 146, H: 105, DECK: 62 }, RING: [5, 0, 62], TRUNNION: [48, 18], BARREL: 232,
   DRIVE: { STREET: 300, ROAD: 400, FIELD: 240, REV: 150, SLOW: 110, ACC: 170, BRAKE: 420, COAST: 200, PIVOT: 45, WFAST: 36, WACC: 110, WSTOP: 260, TURN_DROP: 0.6, ASSIST: 25, SKIN: 4 },
   FIT: { TAU: 0.06, VZ: 260, VP: 90, SINK: 4 },
-  TURRET: { YAW: 40, UP: 18, DOWN: 8, PITCH: 30, ON: 0.7 },
+  TURRET: { YAW: 50, UP: 18, DOWN: 8, PITCH: 37.5, ON: 0.7, REST: 120 },
   GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500 },
   COAX: { ON: false, DMG: 20, RPS: 10, CONE: 0.014, HEAT: 4, COOL: 3 },     // not in DECISIONS: off until asked
   MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5 },

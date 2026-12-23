@@ -16,7 +16,7 @@ const taPos = (S) => v3(S.x, S.y, S.z);
 // the turret with the barrel and the roof gun
 function taTurret(v, send) {
   const D = v.data, q = TC.parts(D.V), fixed = CONFIG.LAB.TURRET_MOUNT === "parent" && send === taMove;
-  send(v, "turret", fixed ? null : q.t, q.ta); send(v, "barrel", fixed ? null : q.b, q.ba); send(v, "roof_mg", fixed ? null : q.m, { pitch: D.mg.pitch, yaw: D.mg.yaw, roll: 0 });
+  send(v, "turret", fixed ? null : q.t, q.ta); send(v, "barrel", fixed ? null : q.b, q.ba); send(v, "roof_mg", fixed ? null : q.m, D.mg.rest ? q.ta : { pitch: D.mg.pitch, yaw: D.mg.yaw, roll: 0 });
 }
 // eight texture phases of one link. A step of more than three of them would look like the belt running backwards; faster than that the blurred belt shows
 function taTracks(v) {

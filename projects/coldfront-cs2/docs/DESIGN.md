@@ -259,7 +259,7 @@ A toast names it, `F` takes it. It never swaps a gun by itself. Death, team chan
 |---|---|
 | Hull | 300 x 146 x 105 u for both; Leopard 1A5 class west, T-55AM class east |
 | Speed | street 300, open road 400, field 240, reverse 150 u/s; turn 45 deg/s standing, 36 moving |
-| Gun | reload 5 s, turret 40 deg/s, +18 / -8 degrees, blast 110 to 260 u. Under 20 players *: reload 7 s, blast to 200 u |
+| Gun | reload 5 s, turret 50 deg/s, +18 / -8 degrees, blast 110 to 260 u. Under 20 players *: reload 7 s, blast to 200 u |
 | Seats | driver and gunner in one; a second man on the open roof gun |
 | Health 1000 | rack rocket: front 200, side and top 340, rear 500 (five, three, two hits). Tank shell: front 340, side 500, rear 1000. Mine 400. 105 mm from the air: 500 direct |
 | Men | pushed aside under 140 u/s, hurt from 140, killed from 200. Friends never |

@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ 97_yard: the real tank code on the test map mg_tanklab (tools/build_real.mjs)
 // The map has other names than the script looks for. With our own tank on the map (cf_tank_w1_*: tools/trial_map.py makes the map mg_tanklab_own) that one is used, else the grey stand-in.
 // Simulated only: never seen in CS2. AI-generated (Claude) for skink52
-/** @type {{ [k: string]: number[] }} */ const TR_PLACES = { street: [20, 2496, 180], kerbs: [-2000, -1216, 0], ramps: [-3790, 640, 0], range: [-3712, -1632, 0] };      // x, y, yaw of the words !street, !kerbs, !ramps, !range (seven posts, 500 to 6,000 u ahead)
+/** @type {{ [k: string]: number[] }} */ const TR_PLACES = { street: [20, 2496, 180], kerbs: [-2000, -1216, 0], trench: [-3700, 1216, 0], ramps: [-3790, 640, 0], range: [-3712, -1632, 0] };      // x, y, yaw of the words !street, !kerbs, !trench, !ramps, !range (seven posts, 500 to 6,000 u ahead)
 const YD_NAMES = { cf_tank_w1_hull: "tk_D1_hull", cf_tank_w1_track_l: "tk_D1_vis", cf_tank_w1_cam: "tk_D1_cam", cf_tank_w1_dust: "fx_dust_1", cf_tank_w1_snd: "snd_idle_D1", cf_tank_w1_snd2: "snd_drive_D1", cf_snd3d_tankfire_1: "snd_fire_1", cf_snd3d_boom_1: "snd_boom_1", cf_snd3d_boom_2: "snd_boom_2", cf_fx_muzzle_1: "fx_boom_8" };      // the yard has no muzzle flash: a small explosion stands in. mg_tanklab_own has the real one
 CONFIG.POOL.BOOM = 7; CONFIG.POOL.MUZZLE = 1; CONFIG.POOL.SHELL = 24; CONFIG.SOUND.EVENTS.tankfire.pool = 1; CONFIG.SOUND.EVENTS.boom.pool = 2; CONFIG.PARK_XY = { x: 3700, y: 2700 }; CONFIG.PHASE.STINGS = false;
 /** the map's name for a name of the script: 10_util.js asks when the script's own is not there @param {string} n */
@@ -39,7 +39,7 @@ mod({ name: "yard", order: 1, load() { ydLook(); ydTidy(); },
     // no HUD on this map: one line of text (speed, ground, gun), white ball = where the player aims, green ball = where the gun points, red = it still loads
     if ((TICK & 7) === 1) {
       trText("SPEED " + Math.round(Math.abs(D.S.v)) + "  " + trGround(v)[1] + "        GUN " + (left > 0 ? "LOADS  " + Math.ceil(left) : "READY"), 40, 212, left > 0 ? YD_RED : YD_GREEN);
-      if (Math.abs(D.S.y + 1216) < 150 && D.S.x > 560 && D.S.x < 1020) trText("THE 4TH KERB IS A WALL, ON PURPOSE", 40, 236, { r: 255, g: 170, b: 90 });
+      if (Math.abs(D.S.y - 1216) < 180 && D.S.x > -3000 && D.S.x < -2560) trText("THIS PIT IS TOO WIDE, ON PURPOSE", 40, 236, { r: 255, g: 170, b: 90 });
     }
     if (TICK & 1) return;
     const m = TC.muzzle(D.V), g = vadd(m.pos, m.dir, Math.max(400, dist3(m.pos, D.aim))), size = (q) => clampN(dist3(q, D.cam) * 0.005, 2, 40);

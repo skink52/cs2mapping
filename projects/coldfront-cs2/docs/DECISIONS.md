@@ -38,8 +38,9 @@ Sides look different, stats and travel times are equal.
 
 ## Tank
 - One box 300 x 146 x 105 u for both tanks (Leopard 1A5 and T-55AM class). Scripted hull moved with `Move`; velocity-driven body is the fallback.
-- Street 300, open road 400, field 240, reverse 150 u/s; turn 45 deg/s standing, 36 at speed. Turret 40 deg/s, gun +18 / -8 deg, reload 5 s.
+- Street 300, open road 400, field 240, reverse 150 u/s; turn 45 deg/s standing, 36 at speed. Turret 50 deg/s (was 40; skink52 drove it on 23 Dec), gun +18 / -8 deg, reload 5 s.
 - One man drives and fires the main gun; seat 2 is an exposed roof MG. Any infantryman may crew.
+- skink52's first drive (23 Dec): speed, bends and kerbs good; the far view (420 back, 100 up; 520 on open ground) stays. It climbs 34 u and spans a hole up to 110 u wide. The empty roof gun turns with the turret.
 - Fixed damage per face: about 5 rockets front, 3 side, 2 rear. Rifles do nothing. One repairer counts.
 - One a side from 0:45, respawn 100 s; the second when the side's own tickets fall under 40 % (skink52's second-helicopter rule).
 - Lanes (clear): straight 260+, 90 deg corner 440 (520 house to house), sharper than 90 deg 520, gate 260, wagon gap 300, bridge 440, corner to gate 400.

@@ -8,7 +8,7 @@ CONFIG.TANK = {
   DRIVE: { STREET: 300, ROAD: 400, FIELD: 240, REV: 150, SLOW: 110, ACC: 170, BRAKE: 420, COAST: 200, PIVOT: 45, WFAST: 36, WACC: 110, WSTOP: 260, TURN_DROP: 0.6, ASSIST: 25, SKIN: 4, SCRAPE: 0.25, GRAV: 200, CLIMB: 32 },
   REV_STEER: false,             // true: A and D are swapped while it rolls backwards
   FIT: { TAU: 0.06, VZ: 260, VP: 90, SINK: 4 },      // hull to ground: time constant, u/s and deg/s at most, u a high point may sink into the tracks
-  TURRET: { YAW: 40, UP: 18, DOWN: 8, PITCH: 30, ON: 0.7 },
+  TURRET: { YAW: 50, UP: 18, DOWN: 8, PITCH: 37.5, ON: 0.7, REST: 120 },      // YAW and PITCH: skink52's drive of 23 Dec. REST = deg/s the roof gun without a gunner turns back to the front of the turret
   GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500, LIFE: 3, AMMO: "", KICK: 3 },
   COAX: { ON: false, DMG: 20, RPS: 10, CONE: 0.014, HEAT: 4, COOL: 3 },
   MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12 },      // DMG on a man; GUNSHIP on the gunship, a hit
