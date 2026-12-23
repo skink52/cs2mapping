@@ -280,7 +280,7 @@ on("OnBulletImpact", ({ weapon, position, hitEntity }) => {
   if (p) runHook("onBulletImpact", { p, weapon, pos: position, hitEntity });
 });
 
-// ------------------------------------------------------------------ chat. Everything needed is on screen; these are shortcuts
+// ------------------------------------------------------------------ chat. Everything needed is on screen; these are shortcuts. Any other word with a "!" belongs to the server's plugins: no answer
 function admin(p) { if (CONFIG.ADMINS.length) return CONFIG.ADMINS.includes(p.name); let ded = true; try { ded = Instance.IsDedicatedServer(); } catch (e) {} return !ded && p === [...players.values()].find((q) => !q.bot); }
 on("OnPlayerChat", ({ player, text }) => {
   const s = player ? player.GetPlayerSlot() : -1, w = String(text || "").trim().toLowerCase().split(/\s+/); if (s < 0 || w[0][0] !== "!") return;
@@ -290,10 +290,9 @@ on("OnPlayerChat", ({ player, text }) => {
   const cls = CONFIG.CLASS_WORDS[c === "class" ? arg : c];
   if (cls) changeClass(p, cls);
   else if (c === "class") toast(p, Object.keys(CONFIG.CLASSES).join("  ").toUpperCase(), 4);
-  else if (c === "spawn") { const f = flagById(arg); if (arg === "base" || (f && f.owner === p.team)) { p.spawnSel = f ? f.id : "base"; toast(p, "DEPLOY " + (f ? letterOf(f) : "BASE"), 2); } else toast(p, "NOT OURS", 2); }
+  else if (c === "spawn") { const f = flagById(arg); if (arg === "base" || (f && f.owner === p.team)) { p.spawnSel = f ? f.id : "base"; toast(p, "DEPLOY " + (f ? letterOf(f) : "BASE"), 2); } else if (f) toast(p, "NOT OURS", 2); }
   else if (c === "crate" || c === "ammo") { const r = rosterAt[s]; if (r && r.alive && r.pawn) crateKey(p, r.pawn, r); }
   else if (c === "gunship") callGunship(p);
-  else if (c === "help") toast(p, "!class  !spawn  !crate  !gunship", 5);
 });
 
 // ------------------------------------------------------------------ the script was reloaded in the tools: the match goes on, everybody deploys again

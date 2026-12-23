@@ -117,6 +117,7 @@ const S = {
     press(s, 1, KEY.ATTACK2); ok(D.P(1).cls === "support", "MOUSE2 goes back", D.P(1).cls);
     s.run(0.3); ok(s.text(1, "cf_brief_class") === "SUPPORT", "class on the briefing panel", s.text(1, "cf_brief_class"));
     s.chat(3, "!sniper"); ok(D.P(3).cls === "sniper", "!sniper"); s.chat(3, "!spawn a"); ok(D.P(3).spawnSel === "base", "a flag that is not ours is refused");
+    { const h = D.P(3).hudp, was = h.toastUntil = -1; for (const x of ["!help", "!shop", "!rtv", "!ws", "!spawn", "!spawn xyz", "!"]) s.chat(3, x); ok(h.toastUntil === was, "a chat word of the server's plugins gets no answer"); s.chat(3, "!class"); ok(h.toastUntil > 0, "our own word still does"); }
     s.run(34); ok(D.game.phase === "battle" && [...D.players.values()].every((p) => p.deployed), "everybody deploys", D.game.phase);
     for (let i = 0; i < 24; i++) { const p = D.P(i), K = C.KITS[p.kit].weapon[p.team].slice(7), w = wpn(s, i); if (!w.includes(K) || !w.includes(C.PISTOL[p.team].slice(7)) || !w.includes("knife") || !w.includes("healthshot") || w.length !== 4) { ok(false, "weapons of slot " + i, w); break; } }
     s.chat(5, "!sniper"); ok(D.P(5).clsNext === "sniper" && D.P(5).cls === "rifleman", "a class change waits for the next deploy");

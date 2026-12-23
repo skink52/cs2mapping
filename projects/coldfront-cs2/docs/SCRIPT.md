@@ -100,7 +100,7 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 - `hello` every 20 s (3 times), a ping every 10 s; no answer in 3 s = no skins and no events, nothing else changes. Lines about money are ignored.
 - Lines out: `echo cf_evt <slot> <op> ...`. Inputs in: `cf_srv_on`, `cf_srv`. The map sends facts, never amounts.
 - `CONFIG.SERVER.PACK` true: a model the plugin announces counts as loaded. False: only what the map itself loads.
-- One `[cf] perf:` line a minute; `!bench` (names in `CONFIG.ADMINS`) prints one at once. Chat: `!class`, `!spawn`, `!crate`, `!gunship`, `!help`.
+- One `[cf] perf:` line a minute; `!bench` (names in `CONFIG.ADMINS`) prints one at once. Chat shortcuts: `!class`, `!spawn`, `!crate`, `!gunship`; every other `!` word is left to the server's plugins, without an answer. No `!help`.
 
 ## What the map must have
 
