@@ -28,7 +28,7 @@ def main():
         if a.only and n not in a.only.split(','): continue
         print('== %s, about %d s (guess): %s' % (n, t, ' '.join(c[1:4]) + ' …'), flush=True)
         if not a.go: continue
-        lost = [p for p in mine + parts if p.endswith(('.vmat', '.vmdl')) and not os.path.exists(p.replace('/content/', '/game/', 1) + '_c')] if n in ('sky', 'map') else []
+        lost = [p for p in mine + parts if p.endswith(('.vmat', '.vmdl', '.vpcf')) and not os.path.exists(p.replace('/content/', '/game/', 1) + '_c')] if n in ('sky', 'map') else []
         if lost: print('stopped before the %s: %d of our files are not compiled, first %s' % (n, len(lost), lost[0])); return 1      # a map baked without its sky picture was black (23 Dec)
         t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', str(max(900, 3 * t)), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
         print('== %s: exit %d after %.0f s' % (n, r, time.time() - t0), flush=True)

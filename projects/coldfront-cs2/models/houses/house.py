@@ -359,7 +359,7 @@ def sill(c, fr, a, b, z, dep, H, masonry):
 
 def door(c, fr, o, H, steps=0):
     a, b, lo, hi = o['s0'], o['s1'], o['z0'], o['z1']; r = key_rng(H['seed'], 'door', H['wall'], round(a)); dep = 9.0
-    reveal(c, fr, o, dep, *H['rev'](True), 20.0, sides='lrt' + ('b' if lo > .1 else ''))
+    reveal(c, fr, dict(o, z0=max(lo, .6)), dep, *H['rev'](True), 20.0, sides='lrtb')      # the sill too, a hair over the ground: where that falls away one looks under the leaf
     k = H.get('door_cell') or 'door%d' % r.randint(2); tr = 20.0 if hi - lo > 118 else 0.0
     c.cell(k, [fr(a, lo, -dep), fr(b, lo, -dep), fr(b, hi, -dep), fr(a, hi, -dep)], 'body', tint=H['paint'], tag='pane')
     if True:

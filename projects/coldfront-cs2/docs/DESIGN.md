@@ -467,7 +467,7 @@ Smallest Lab distance of a coat to what is behind him, at 1,000 and 2,000 u in t
 | Coat | Grass | Earth | Ballast | Sett | Slab | Bank stone | Panel | East render |
 |---|---|---|---|---|---|---|---|---|
 | West **#6A6B4C** | 16 | 18 | 28 | 15 | 19 | 23 | 29 | 31 |
-| East **#86765A** | 23 | 22 | 33 | 19 | 15 | 18 | 24 | 25 |
+| East **#B59F78** (straw, the built soldiers; was #86765A) | 39 | 39 | 49 | 35 | 21 | 15 | 18 | 16 |
 
 The first idea for the coats failed: tan #7A6F5C on the old sett was 7, dark brown #3F3A33 on earth 6, light webbing on bank stone 4. So: these two coats, darker sett and grass, and no light band wider than 6 u on a soldier.
 These are flat colours, not models. **Question 6 (stock agents or 1980s soldiers) must be answered, and both models tested on the light map, before any wall material is final.** Stock agents that miss the limit get a tint or are left out.

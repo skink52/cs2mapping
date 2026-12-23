@@ -5,7 +5,7 @@ Never run these from `C:\source1`. Times: "measured" is from this PC, "(guess)" 
 
 ```
 cd C:/source1/cs2mapping/projects/coldfront-cs2
-WD=C:/source1/cs2port/autoport/watchdog.py ; MG=C:/source1/cs2mapping/autoport/memgate.py ; R=C:/source1/cs2mapping ; G=D:/work/warfare3/gen/v9/out
+WD=C:/source1/cs2port/autoport/watchdog.py ; MG=C:/source1/cs2mapping/autoport/memgate.py ; R=C:/source1/cs2mapping ; G=D:/work/warfare3/gen/v12/out
 A="C:/source1/links/content_addons/mg_coldfront"
 ```
 
@@ -19,7 +19,7 @@ A="C:/source1/links/content_addons/mg_coldfront"
    - Radar, after every change of the layout or of walls, houses, cover: `python tools/make_radar.py --fresh` -> `own/ui`.
 1. **Stage our models**: `python tools/own_addon.py` -> `D:/work/warfare3/stage/own_addon`. **Before** the generator: it takes a tank, gunship, gun or rack of ours only when all its parts are staged (else the stand-in, with a note), and soldiers only from there.
 2. **Map** (5.5 to 6 min measured, 13 on a busy PC; 2.1 GB):
-   `python $WD --label gen --expect 600 --heartbeat 60 --stall 1800 --max 7200 --log D:/work/warfare3/gen/v9/gen.log -- python $MG --need 3 --label gen -- python -u tools/gen/run_gen.py --layout data/layout_blockout.json --look full --own --out $G`
+   `python $WD --label gen --expect 600 --heartbeat 60 --stall 1800 --max 7200 --log D:/work/warfare3/gen/v12/gen.log -- python $MG --need 3 --label gen -- python -u tools/gen/run_gen.py --layout data/layout_blockout.json --look full --own --out $G`
    Wanted: `0 red`. Leave `--own` out for stock stand-ins, `--look full` too for the grey map. The same command twice gives the same bytes.
 3. **Bots' paths**: `python tools/nav_flood.py $G/mg_coldfront.vmap`, wanted: `cut off: none`. (`--fix` rewrites `data/nav_open.json`: only on purpose, then step 2 again.)
 4. **Stage again and check every name**: `python tools/own_addon.py --gen $G`. The generator writes house models and materials, so the stage of step 1 is out of date now. Wanted: `Every name is there once`. Writes `stage/own_compile_list.txt` (pictures, materials, then models).

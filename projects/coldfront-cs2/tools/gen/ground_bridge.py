@@ -107,18 +107,73 @@ def stone_wedge(ln, off, t, p):
     return v, f, ['g_kerb'] * 6
 
 
+def railing(C, b, ln, L, zt, key):
+    """both sides of a foot bridge or a blown stub, `parapet` high: iron one sees and shoots through (men are held by a clip), or boards where the layout says rail: false"""
+    h, o = float(b.get('parapet', 0)), b['w'] / 2 - 6
+    if h < 24: return
+    n = max(1, round((L - 12) / 72)); at = [6 + (L - 12) * i / n for i in range(n + 1)]; wood = b.get('rail') is False; m = 'g_plank' if wood else 'iron'; r = C.rng(key + '/rail')
+    for sd in (-1, 1):
+        t = 4.0 if wood else 2.6; out = [S.prism(S.ccw(quad(ln, q - t / 2, q + t / 2, sd * o, t)), zt(q) - 6, zt(q) + h - (0 if wood else 2), m) for q in at]
+        bars = [(k * h / 5 + 1, (k + 1) * h / 5 - .8) for k in range(5)] if wood else [(h - 3, h), (h * .5 - 1, h * .5 + 1)]
+        for a, e in bars:
+            if wood:                                                          # boards nailed on from outside, each its own length and a little out of true
+                for i in range(n): d = r.uniform(-.7, .7); s = [at[i] - 1, at[i + 1] + 1]; out.append(band(ln, s, sd * (o + 2.7), 1.4, [zt(q) + a + d for q in s], [zt(q) + e + d for q in s], m)[:3])
+            else: out.append(band(ln, at, sd * o, 2.2, [zt(q) + a for q in at], [zt(q) + e for q in at], m)[:3])
+        C.mesh(C.P.merge(*out), 'detail', '%s/rail%d' % (key, sd))
+        for i in range(n):
+            p = S.ccw(quad(ln, at[i], at[i + 1], sd * o, 6)); lo, hi = min(zt(at[i]), zt(at[i + 1])), max(zt(at[i]), zt(at[i + 1]))
+            if wood: C.solid(p, lo - 4, hi + h, b['id'] + ' parapet', 'detail')
+            C.block(p, lo - 4, hi + h, 'clip', 'clip', '%s/railclip%d_%d' % (key, sd, i), tag=b['id'] + ' rail')
+
+
+def slabs(C, b, ln, L, zt, key, w, t, r):
+    """the road bridge blown up: a concrete deck with asphalt on it, a cross beam on piers, and where it broke off a ragged edge with bent reinforcing bars. The pieces that fell lie as they fell"""
+    knots = [L * k / max(1, len(b['z']) - 1) for k in range(len(b['z']))] if isinstance(b['z'], list) else []; st = sorted({round(q, 2) for q in S.stations(ln, 0, L, 64) + knots})
+    v, f, m, uv = band(ln, st, 0, w, [zt(q) - t for q in st], [zt(q) for q in st], 'concrete', top='asphalt'); put(C, (v, f, m[:-2] + ['concrete'] * 2, uv), 'detail', key + '/deck'); out, bars = [], []
+    stub = b['id'].endswith(('_w', '_e')); ends = [(L, 1) if b['id'].endswith('_w') else (0.0, -1)] if stub else [(0.0, -1), (L, 1)]
+    for e, sd in ends:
+        a, o = (S.at_s(ln, L - 1), S.at_s(ln, L)) if sd > 0 else (S.at_s(ln, 1), S.at_s(ln, 0)); d = math.dist(a, o); u = ((o[0] - a[0]) / d, (o[1] - a[1]) / d); n = (-u[1], u[0]); z = zt(e); x = -w / 2
+        while x < w / 2 - 2:                                                                         # broken lumps of the deck, no two alike, asphalt gone at the edge
+            q = min(r.uniform(12, 30), w / 2 - x); P = lambda f, l, u=u, n=n: (o[0] + u[0] * f + n[0] * l, o[1] + u[1] * f + n[1] * l); f1, f2 = r.uniform(3, 15), r.uniform(3, 15)
+            out.append(S.prism(S.ccw([P(-1, x), P(-1, x + q), P(f2, x + q - .4), P(f1, x + .4)]), z - t + r.uniform(0, 5), z - r.uniform(1.5, 7), 'concrete')); x += q
+        for x in np.arange(-w / 2 + 9, w / 2 - 6, 19.0):
+            for h in (z - 5, z - t + 5):
+                if r.random() < .3: continue
+                c = P(2, x + r.uniform(-3, 3)); g = P(r.uniform(18, 34), x + r.uniform(-9, 9)); bars.append(rod((*c, h), (*g, h - r.uniform(2, 14)), 1.1))
+    if stub:
+        for q in (24.0, L / 2, L - 30.0):
+            put(C, band(ln, [q - 13, q + 13], 0, w - 20, [zt(q) - t - 16] * 2, [zt(q) - t + 1] * 2, 'concrete'), 'detail', '%s/beam%d' % (key, q))
+            for o in (-w / 2 + 42, 0, w / 2 - 42):
+                c = quad(ln, q - 11, q + 11, o, 30); g = min(C.surf(*k) for k in c)
+                if g < zt(q) - t - 18: out.append(S.prism(S.ccw(c), g - 16, zt(q) - t - 15, 'concrete')); C.solid(S.ccw(c), g - 16, zt(q) - t, b['id'] + ' pier')
+    C.mesh(C.P.merge(*out), 'detail', key + '/broken')
+    if bars: C.mesh(C.P.merge(*bars), 'deco', key + '/bars')
+
+
+def rod(a, b, t):
+    """a thin square bar between two points in space"""
+    d = np.subtract(b, a); d = d / np.linalg.norm(d); k = np.cross(d, (0, 0, 1.0)); k = k / np.linalg.norm(k) * t; m = np.cross(k, d); m = m / np.linalg.norm(m) * t
+    v = [tuple(np.add(p, i * k + j * m)) for p in (a, b) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; c = np.mean(v, 0); f = []
+    for q in ([0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]):
+        n = np.cross(np.subtract(v[q[1]], v[q[0]]), np.subtract(v[q[2]], v[q[0]])); f.append(q if np.dot(n, np.mean([v[i] for i in q], 0) - c) > 0 else q[::-1])
+    return v, f, ['iron'] * 6
+
+
 def planks(C, b):
     """foot bridge: loose boards across two beams, on posts; a sheet pile weir under it where it crosses water"""
     ln, L, zt = frame(b); w, t = b['w'], float(b.get('thick', 14)); key = 'bridge/' + b['id']; r = C.rng(key); s, out, i = 2.0, [], 0; st = S.stations(ln, 0, L, 64)
-    while s < L - 6:
+    if b.get('kind') == 'blown': slabs(C, b, ln, L, zt, key, w, t, r)
+    while s < L - 6 and b.get('kind') != 'blown':
         d = r.choice((9.0, 10.0, 11.0)); a = r.uniform(-3, 3); z = zt(s + d / 2) - r.uniform(0, 1.0); out.append(S.prism(S.ccw(quad(ln, s, min(L, s + d), a, w)), z - 4, z, 'g_plank')); s += d + 1.2
     for k in range(0, len(out), 24): C.mesh(C.P.merge(*out[k:k + 24]), 'detail', '%s/deck%s' % (key, '' if not k else k // 24))
-    C.mesh(C.P.merge(*[band(ln, st, o, 9.0, [zt(q) - t for q in st], [zt(q) - 4.6 for q in st], 'g_plank')[:3] for o in (-w / 2 + 14, w / 2 - 14)]), 'detail', key + '/beams'); posts = []
-    for q in np.arange(24, L - 10, 96.0):
+    if out: C.mesh(C.P.merge(*[band(ln, st, o, 9.0, [zt(q) - t for q in st], [zt(q) - 4.6 for q in st], 'g_plank')[:3] for o in (-w / 2 + 14, w / 2 - 14)]), 'detail', key + '/beams')
+    posts = []
+    for q in np.arange(24, L - 10, 96.0) if out else ():
         for o in (-w / 2 + 14, w / 2 - 14):
             c = S.centre(quad(ln, q - 5, q + 5, o, 10)); g = C.surf(*c)
             if g < zt(q) - t - 6: posts.append(S.prism(S.ngon(c, 6, 8), g - 16, zt(q) - t + 2, 'g_plank'))
     if posts: C.mesh(C.P.merge(*posts), 'detail', key + '/posts')
+    railing(C, b, ln, L, zt, key)
     parts = S.ribbon_parts([S.at_s(ln, q) for q in st], w)
     for i, p in enumerate(parts): C.solid(p, min(zt(st[i]), zt(st[i + 1])) - t, min(zt(st[i]), zt(st[i + 1])) - 2, b['id'] + ' deck')
     C.floor(outline(ln, w), lambda x, y: zt(S.arc(ln, (x, y))[0]), b['id'])

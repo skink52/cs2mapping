@@ -29,6 +29,7 @@ def plan(C):
     def disc(at, r, tag): C.reserve(S.ngon(at, r, 8), tag)
     for f in C.d['flags']:
         disc(f['at'], 40, 'flag ' + f['id'])
+        if len(f.get('pole', ())) == 2: disc(f['pole'], 24, 'flag pole ' + f['id'])
         for s in f['spawns']: disc(s['at'], 28, 'deploy ' + f['id'])
     for b in C.d['bases'].values():
         for s in b['spawns']: disc(s, 28, 'base spawn')
@@ -85,12 +86,16 @@ def lobby(C):
 
 
 # ---------------------------------------------------------------- places on the map
+POLE = 525.0                                              # height of the stock flagpole
+
+
 def marks(C):
     for side, b in C.d['bases'].items():
         for i, (q, yaw) in enumerate(zip(b['spawns'], b['spawn_yaws'])): C.ent('info_target', (*q, C.stand(*q) + 4), (0, yaw, 0), 'cf_spawn_%s_%d' % (SIDES[side], i + 1))
     for f in C.d['flags']:
-        i = f['id'].lower(); z = C.surf(*f['at']); C.ent('info_target', (*f['at'], z + 4), name='cf_flag_' + i); C.dyn('cf_pole_' + i, 'pole', (*f['at'], z))
-        C.block(S.ngon(f['at'], 12, 8), z - 8, z + 160, 'clip', 'clip', 'flag/%s/clip' % i, tag='flag pole ' + i)
+        i = f['id'].lower(); C.ent('info_target', (*f['at'], C.surf(*f['at']) + 4), name='cf_flag_' + i); q = f.get('pole', f['at']); up = len(q) > 2; q, z = q[:2], q[2] if up else C.surf(*q[:2])      # a pole with a height of its own stands on a roof
+        e = C.dyn('cf_pole_' + i, 'pole', (*q, z)); k = max(.55, min(1.0, f.get('pole_h', POLE) / POLE)); e.attr('scales')[2] = (k,) * 3      # on a roof smaller, but not so small that the cloth cannot be read
+        if not up: C.block(S.ngon(q, 12, 8), z - 8, z + 160, 'clip', 'clip', 'flag/%s/clip' % i, tag='flag pole ' + i)
         for n, s in enumerate(f['spawns']): C.ent('info_target', (*s['at'], C.stand(*s['at']) + 4), (0, s['yaw'], 0), 'cf_flagspawn_%s_%d' % (i, n + 1))
     for n, c in enumerate(C.d['crash']): C.ent('info_target', (*c['at'], C.surf(*c['at'])), name='cf_crash_%d' % (n + 1))
 
@@ -129,7 +134,7 @@ def machines(C, store):
         # no FGD lists it; Hammer writes it
         arch = kw.pop('model_archetype'); e = C.dyn(n + 'hull', 'tank_%s_hull' % s, at(0, 0, 0), a, **kw); X.G.props_of(e).set('model_archetype', X.dmx.T_STRING, arch)
         for q, o in TANK[s].items(): C.dyn(n + q, 'tank_%s_%s' % (s, q), at(*o), a)
-        C.dyn(n + 'wreck', 'tank_%s_wreck' % s, store.large()); C.ent('info_target', at(-60, 0, 170), a, n + 'cam'); C.fx(n + 'dust', 'dust', at(-140, 0, 4), parentname=n + 'hull')
+        C.dyn(n + 'wreck', 'tank_%s_wreck' % s, store.large()); C.ent('info_target', at(-60, 0, 170), a, n + 'cam', spawnflags='2'); C.fx(n + 'dust', 'dust', at(-140, 0, 4), parentname=n + 'hull')
         C.snd(n + 'snd', 'cf.tank_loop', at(0, 0, 60))
     for s in 'we':
         o = store.large(); C.dyn('cf_gunship_%s_body' % s, 'gunship_%s_body' % s, o)
@@ -139,7 +144,7 @@ def machines(C, store):
         # his own place round the camera: there is no call that shows a thing to one player, so distance does it. Off until somebody sits there
         C.dyn('cf_gunship_%s_station' % s, 'gunship_%s_gunner_station' % s, put('gunner_station'), parentname='cf_gunship_%s_body' % s, fademindist=STATION[0], fademaxdist=STATION[1], disableshadows='1', StartDisabled='1')
         for q in ('tail', 'wing', 'engine'): C.dyn('cf_gunship_%s_wreck_%s' % (s, q), 'gunship_%s_wreck_%s' % (s, q), store())
-    C.ent('info_target', store(), name='cf_gunship_cam'); C.fx('cf_gunship_smoke', 'smoke', store()); C.fx('cf_gunship_fire', 'fire', store())
+    C.ent('info_target', store(), name='cf_gunship_cam', spawnflags='2'); C.fx('cf_gunship_smoke', 'smoke', store()); C.fx('cf_gunship_fire', 'fire', store())
     for q in range(1, 7): C.fx('cf_gunship_flare_%d' % q, 'flare', store())
     for n, a in enumerate(C.d['aa'], 1):
         x, y = a['at']; z = C.surf(x, y); s = AA_SIDE(a); yaw = math.degrees(math.atan2(-y, -x)); m = 'cf_aa_%d_' % n
@@ -244,8 +249,12 @@ def pools(C, store):
         for i in many(key):
             q = store(); C.dyn('cf_%s_%d' % (name, i), role[(i - 1) % len(role)], q)
             if name in ('rocket', 'missile'): C.fx('cf_%s_%d_trail' % (name, i), 'trail', q, parentname='cf_%s_%d' % (name, i))
+            if name == 'shell' and C.own_fx: C.fx('cf_shell_%d_trail' % i, 'shelltrail', q, parentname='cf_shell_%d' % i)
     for key, name in (('BOOM', 'boom'), ('SMOKE', 'smoke'), ('MUZZLE', 'muzzle')):
         for i in many(key): C.fx('cf_fx_%s_%d' % (name, i), name, store())
+    if C.own_fx:                                                                     # the tank gun's shot: one place a tank, West 1 and 2 before East 1 and 2. The script moves them
+        for k, s in enumerate('we'):
+            for i in (1, 2): C.fx('cf_fx_shot_%s_%d' % (s, i), 'shot_' + s, store()); C.fx('cf_fx_shotdust_%d' % (2 * k + i), 'shotdust', store()); C.fx('cf_fx_shotpave_%d' % (2 * k + i), 'shotpave', store())
     for i in range(1, 9): C.dyn('cf_crate_%d' % i, 'crate', store())
     # cf_cache_<n>: one hidden prop for each model the script puts on later (uniforms, the other side's tubes). It believes only in what hangs here (20_players.js loadModels)
     keep = uniforms() if C.own else []

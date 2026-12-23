@@ -29,7 +29,7 @@ FOOT_R = 12.0                    # clearance asked of a cell centre: a 32 u gap 
 EYE, CHEST = 64.0, 40.0
 HULL = (300.0, 146.0, 105.0)
 CIRCLES = [(o, 0.0, 73.0) for o in (-77, -38.5, 0, 38.5, 77)] + [(a, b, 24.0) for a in (-126, 126) for b in (-49, 49)]   # g3 section 1
-TANK_STEP, TANK_SLOPE, TANK_HEAD, TANK_FORD = 24.0, 30.0, 135.0, 44.0
+TANK_STEP, TANK_SLOPE, TANK_HEAD, TANK_FORD = 34.0, 30.0, 135.0, 44.0
 TANK_TURN, TANK_REV = 45.0, 150.0
 SURF = {'asphalt': 400.0, 'slab': 400.0, 'cobble': 300.0, 'dirt': 300.0, 'rail': 240.0, 'gravel': 300.0, 'path': 240.0}
 FIELD = 240.0
@@ -368,7 +368,8 @@ class Raster:
                     if n < 96: continue
                     out = np.array([c[1] - a[1], a[0] - c[0]]) / n * ccw
                     for t in (np.arange(m) + 0.5) / m: q = a + (c - a) * t + out * 14; self.windows.append((q[0], q[1], ez, i))
-        self.windows = [w for w in self.windows if self.at(self.lo, w[0], w[1]) < w[2]]      # a wall of the next house in front of it: no window
+        shut = [(i, q) for i, b in enumerate(self.L['buildings']) for q in b.get('upper_shut', [])]      # closed shutters: nobody looks out there, the generator makes no hole
+        self.windows = [w for w in self.windows if self.at(self.lo, w[0], w[1]) < w[2] and not any(w[3] == i and np.hypot(w[0] - q[0], w[1] - q[1]) < 40 for i, q in shut)]      # a wall of the next house in front of it: no window
 
     def _canopies(self, world):
         for c in self.L['canopies']:

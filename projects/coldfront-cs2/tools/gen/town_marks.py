@@ -10,6 +10,8 @@ import town_house as H, town_parts as T
 from town_parts import Side, Kit, Roof
 from town_cover import Fr, tri
 
+TANK_WAY = 120.0                                         # no roof post nearer than this to the middle of a street tanks use
+
 
 # ---------------------------------------------------------------- gate rooms
 def turn(p, back): return [(-q[0], -q[1]) for q in p] if back else list(p)
@@ -239,6 +241,7 @@ def canopies(C):
 def may_stand(C, c, q, g, h):
     """a thin post may stand among a deploy group, as long as it is 34 u from every man's place; tank lanes, walks, doors and stairs stay free"""
     if C.hits(q, g + 1, g + max(40.0, h)) or any(S.touch(q, w) for w in C.holes): return False
+    if any(r.get('tank') and C.core.line_dist(C.core.np.array([c[0]]), C.core.np.array([c[1]]), C.core.np.array(r['line'], float)[:, :2])[0][0] < min(TANK_WAY, r.get('w', 340) / 2) for r in C.d['roads']): return False
     for k in C._near(C._khash, S.bounds(q)):
         w, tag = C.keep[k]
         if S.touch(q, w) and (re.match('tank|walk|door|stair', tag) or math.dist(c, S.centre(w)) < 34): return False
@@ -247,20 +250,23 @@ def may_stand(C, c, q, g, h):
 
 def pillars(C, K, o, p, z, w, mat):
     """posts under the corners and along the sides, where the ground is free of men's and tanks' ways and of houses"""
-    n = 0; done = []
-    for k in range(len(p)):
-        sd = Side(p[k - 1], p[k]); m = max(1, round(sd.L / 190))
-        for j in range(m):
-            for off in (0, 26, -26, 52):
-                c = sd.at(min(max(sd.L * j / m + off + (w if j == 0 else 0), w), sd.L - w), -w); q = S.rect(c, (w, w), math.degrees(math.atan2(sd.u[1], sd.u[0]))); g = C.surf(*c)
-                if any(math.dist(c, d) < 60 for d in done): break
-                if not S.inside(*c, p) or not may_stand(C, c, S.grow(q, 3), g, z - g - 4): continue
-                f = Fr(c, math.degrees(math.atan2(sd.u[1], sd.u[0])), g)
-                if mat == 'iron':                                                              # rolled steel in grey-green paint on a grey footing, rust where the wet stands
-                    e = min(w, 10.0); q = S.rect(c, (e, e), f.yaw); K.add('detail', *[f.bx(0, k * (e / 2 - .9), 5, e, 1.8, z - g - 5, 'steel', 'u') for k in (-1, 1)], f.bx(0, 0, 5, 2, e - 3.6, z - g - 5, 'steel', 'tu'))
-                    K.add('trim', f.bx(0, 0, -12, e + 9, e + 9, 15, 'concrete', 'u'), f.bx(0, 0, 3, e + 3.4, e + 3.4, 2.4, 'iron', 'u'), *[f.bx(0, k * (e / 2 - .9), 5.4, e + .5, 2.3, 15 + 5 * (n % 3), 'iron', 'u') for k in (-1, 1)], f.bx(0, 0, z - g - 6, e + 3, e + 3, 5, 'steel', 't'))
-                else: K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
-                C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
+    n = 0; done = []; sds = [Side(p[k - 1], p[k]) for k in range(len(p))]
+    at = [(sd, [min(max(sd.L * j / m + off + (w if j == 0 else 0), w), sd.L - w) for off in (0, 26, -26, 52)]) for sd in sds for m in [max(1, round(sd.L / 190))] for j in range(m)]
+    at += [(sd, [min(max(s, w), sd.L - w)]) for sd in sds for s in range(0, int(sd.L) + 12, 12)]        # when that leaves fewer than three: anywhere on the edge, well apart
+    first = sum(max(1, round(s.L / 190)) for s in sds)
+    for i, (sd, S_) in enumerate(at):
+        late = i >= first
+        if late and n >= 3: break
+        for s_ in S_:
+            c = sd.at(s_, -w); q = S.rect(c, (w, w), math.degrees(math.atan2(sd.u[1], sd.u[0]))); g = C.surf(*c)
+            if any(math.dist(c, d) < (90 if late else 60) for d in done): break
+            if not S.inside(*c, p) or not may_stand(C, c, S.grow(q, 3), g, z - g - 4): continue
+            f = Fr(c, math.degrees(math.atan2(sd.u[1], sd.u[0])), g)
+            if mat == 'iron':                                                              # rolled steel in grey-green paint on a grey footing, rust where the wet stands
+                e = min(w, 10.0); q = S.rect(c, (e, e), f.yaw); K.add('detail', *[f.bx(0, k * (e / 2 - .9), 5, e, 1.8, z - g - 5, 'steel', 'u') for k in (-1, 1)], f.bx(0, 0, 5, 2, e - 3.6, z - g - 5, 'steel', 'tu'))
+                K.add('trim', f.bx(0, 0, -12, e + 9, e + 9, 15, 'concrete', 'u'), f.bx(0, 0, 3, e + 3.4, e + 3.4, 2.4, 'iron', 'u'), *[f.bx(0, k * (e / 2 - .9), 5.4, e + .5, 2.3, 15 + 5 * (n % 3), 'iron', 'u') for k in (-1, 1)], f.bx(0, 0, z - g - 6, e + 3, e + 3, 5, 'steel', 't'))
+            else: K.add('detail', f.bx(0, 0, -16, w, w, z - g + 16, mat)); K.add('trim', f.bx(0, 0, -4, w + 8, w + 8, 9, 'concrete'))
+            C.solid(q, g - 16, z, o['id'] + ' post', 'detail'); done.append(c); n += 1; break
     if n < 2: C.note('%s: %d posts only, no free ground under its edge' % (o['id'], n))
 
 

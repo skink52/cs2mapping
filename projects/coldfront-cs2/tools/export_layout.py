@@ -337,7 +337,7 @@ class Export:
     def layout(self):
         d = self.d; P = self.P; F = d['flags']; ids = {f['id']: f['id'].lower() for f in F}; shell = d.get('shell') or {}; box = shell.get('box'); mid = [(self.bounds[0] + self.bounds[2]) / 2, (self.bounds[1] + self.bounds[3]) / 2]
         lob = d['bases']['west'].get('lobby') or []; lobby_z = float(lob[0][2]) if lob else -900.0; low = float(shell.get('bottom', lobby_z - 200)); o = d.get('orbit') or {}
-        flags = [dict(id=ids[f['id']], letter=f['id'], name=f.get('name', f['id']), pos=P(*f['at']), r=float(f.get('r', 350)), pole=P(*f['at']), **({'poly': f['poly']} if 'poly' in f else {}),
+        flags = [dict(id=ids[f['id']], letter=f['id'], name=f.get('name', f['id']), pos=P(*f['at']), r=float(f.get('r', 350)), pole=P(*f.get('pole', f['at'])[:2]) if len(f.get('pole', ())) < 3 else [float(v) for v in f['pole']], **({'poly': f['poly']} if 'poly' in f else {}),
                       spawns=[P(*s['at']) + [s.get('yaw', 0), SIDE[s.get('side', '')], int(s.get('group', 0))] for s in f.get('spawns', [])]) for f in F]
         bases = {}
         for k, b in d['bases'].items():

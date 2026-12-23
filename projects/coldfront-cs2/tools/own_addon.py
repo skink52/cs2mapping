@@ -16,8 +16,9 @@ WORK = os.environ.get('COLDFRONT_WORK', 'D:/work/warfare3'); STAGE = WORK + '/st
 CS2 = os.environ.get('CS2_ROOT', 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive')
 # name: (folder, form[, folder whose builds win: a model that is also there is taken from there]). addon = the folder is an addon; addons = each folder in it is one; gunship = flat folders whose files name themselves models/cf/gunship/<folder>/
 SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/own/gunships/src/out', 'gunship'), 'aa': (WORK + '/own/aa/src/out', 'addons', ROOT + '/models/aa/out'), 'tubes': (ROOT + '/models/aa/out', 'addons'),      # tubes and rounds: the build whose picture layout the hand-held launchers use
-           'tank_w': (WORK + '/models/tanks/w3/out', 'addons'), 'tank_e': (WORK + '/models/tanks/e3/out', 'addons'),      # the builds models/tanks/README.md names
+           'tank_w': (WORK + '/models/tanks/out/cf_tank_w', 'addon'), 'tank_e': (WORK + '/models/tanks/out/cf_tank_e', 'addon'),      # the builds models/tanks/README.md names
            'soldiers': (WORK + '/soldiers/addon', 'addon'), 'launchers': (WORK + '/models/aa_hand/addon', 'addon'),
+           'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
 BUILT = {'gunships': WORK + '/own/gunships/src/parts.json', 'aa': WORK + '/own/aa/src/parts.json', 'tanks': WORK + '/models/tanks/out/parts.json'}
 KEEP = ('.vmdl', '.vmat', '.smd', '.dmx', '.fbx', '.obj', '.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex', '.vdata', '.vpcf', '.vsndevts', '.wav', '.mp3', '.vsurf', '.svg')
@@ -179,6 +180,8 @@ class Check:
             elif q.endswith('.vtex'):
                 for v in re.findall(r'"([^"\n]+)"', open(f, encoding='utf8', errors='replace').read()):
                     if v.lower().endswith(IMAGE): self.ask(v, q, True)
+            elif q.endswith('.vpcf'):
+                for v in re.findall(r'"([^"\n]+\.(?:vpcf|vtex|vmat|vmdl))"', open(f, encoding='utf8', errors='replace').read()): self.ask(v, q, True)
             elif q.endswith('.vmdl'):
                 try: m = self.models[q] = model(f)
                 except Exception as e: self.bad.append('%s cannot be read: %s' % (q, e)); continue
@@ -202,7 +205,7 @@ class Check:
         """what the map's entities and the script ask for"""
         E = json.load(open(gen + '/mg_coldfront_entities.json', encoding='utf8')) if gen else []; n = set()
         for e in E:
-            for v in [e] + [x for x in e.values() if isinstance(x, dict)]: n |= {(x, 'entity ' + (e.get('name') or e.get('cls', '?'))) for x in v.values() if isinstance(x, str) and re.search(r'\.(vmdl|vmat)$', x)}
+            for v in [e] + [x for x in e.values() if isinstance(x, dict)]: n |= {(x, 'entity ' + (e.get('name') or e.get('cls', '?'))) for x in v.values() if isinstance(x, str) and re.search(r'\.(vmdl|vmat|vpcf)$', x)}
         if js: n |= {(x, 'the script') for x in re.findall(r'"((?:models|materials)/[^"\n]+\.(?:vmdl|vmat))"', open(js, encoding='utf8').read())}
         r = gen + '/run.json'
         if gen and os.path.exists(r): have = {x for x, _ in n}; n |= {(x, 'the map') for x in json.load(open(r, encoding='utf8')).get('own', []) if x not in have and not os.path.exists(gen + '/addon/' + x)}      # the sky lies in the map's own folder

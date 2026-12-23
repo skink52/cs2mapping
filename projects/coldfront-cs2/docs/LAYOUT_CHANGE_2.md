@@ -17,7 +17,7 @@ No building, road or flag centre moves. Units are Hammer units (u).
 | `bridges.ferry_bridge` | rail 40, open | sides boarded, 60 high (`rail: false`) | 910 u without any cover |
 | `canopies.B_drying.clear` | 118 | 132 | too low for a man on the stairs of the border kit |
 | `canopies.net_E_e2` new | | (1940, 1664) to (2210, 1775), 132 clear, net on poles | East's deploy group at E was open to the gunship |
-| `flags.E` spawns | (1924, 724), (1968, 1684) | (2148, 876) in the garage, (2052, 1572) in the customs hall | seen by tanks |
+| `flags.E` spawns | (1924, 724), (1968, 1684) | (2148, 876) in the garage, (2010, 1532) in the customs hall | seen by tanks |
 | `flags.B` spawn, East | (-1948, 2796) | (-1972, 2852) | same |
 | `flags[].pole`, `pole_h` new | the flag's centre | A (-2560, -1120) 460; B (-1870, 1850) 460; C (0, 0, 480) 140 on the town hall ridge; E (2300, 1240, 230) 200 on the canopy; D unchanged | A and C could be seen from nowhere |
 | `buildings.A_house.upper_shut` new | | (-2457, -930), (-2252, -930) | two upper windows saw 88 and 93 % of flag A: closed shutters |
@@ -28,7 +28,7 @@ No building, road or flag centre moves. Units are Hammer units (u).
 ## For the model branches
 
 - **Rail:** legs of `D_signals` only at x 1389 / 1781, y -1566 / -1474; of `D_gantry` only at x 1399 / 1821, y -1791 / -1629. The corner of the goods shed at (1395, -1794) and the gap at (2130, -2500) stay free. `stop_3` as above.
-- **Border:** legs of `B_hall` only at x -1794 / -1436, y 1561 / 1699. A pole foot on the E canopy at (2300, 1240). Net `net_E_e2` at the customs hall. The deploy points (2148, 876) in the garage and (2052, 1572) in the hall stay free. The weir and `tanner_bridge` get a real iron handrail, 40 high.
+- **Border:** legs of `B_hall` only at x -1794 / -1436, y 1561 / 1699. A pole foot on the E canopy at (2300, 1240). Net `net_E_e2` at the customs hall. The deploy points (2148, 876) in the garage and (2010, 1532) in the hall stay free. The weir and `tanner_bridge` get a real iron handrail, 40 high.
 - **Market:** a pole foot on the town hall ridge at (0, 0, 480), 140 high.
 - **Farm:** the two shutters, the pole at (-2560, -1120).
 - **Do not:** a west door in `E_garage`, a shorter `E_sl6`, pad 1 at (3980, 2580). Each opens deploy points to tanks or puts a tank into a wall.

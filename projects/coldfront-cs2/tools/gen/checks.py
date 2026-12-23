@@ -44,7 +44,8 @@ def wanted(C):
         ('BOOM', 'fx_boom', FX), ('SMOKE', 'fx_smoke', FX), ('MUZZLE', 'fx_muzzle', FX), ('TRACER', 'fx_tracer', DYN)):
         for k in range(1, n[key] + 1):
             w['cf_%s_%d' % (name, k)] = cls
-            if name in ('rocket', 'missile'): w['cf_%s_%d_trail' % (name, k)] = FX
+            if name in ('rocket', 'missile') or name == 'shell' and getattr(C, 'own_fx', False): w['cf_%s_%d_trail' % (name, k)] = FX
+    if getattr(C, 'own_fx', False): w.update({'cf_fx_shot_%s_%d' % (s, i): FX for s in 'we' for i in (1, 2)}); w.update({'cf_fx_%s_%d' % (n, i): FX for n in ('shotdust', 'shotpave') for i in range(1, 5)})
     for ev, k in play.sound_pools().items(): w['cf_snd_' + ev] = SND; w.update({'cf_snd3d_%s_%d' % (ev, i): SND for i in range(1, k + 1)})
     w.update({'cf_snd_' + e: SND for e in ('prep', 'go', 'last', 'cap_e', 'cap_w', 'win_e', 'win_w', 'draw')}); return w
 
@@ -110,6 +111,15 @@ def lanes(C):
             for t in h: bad.setdefault(t, []).append((r['id'], round(m[0]), round(m[1])))
     v = ['%s (%s at %d %d, %d places)' % (t, *w[0], len(w)) for t, w in sorted(bad.items(), key=lambda k: -len(k[1]))]
     yield 'tank lanes free for a hull of 300 x 146 x 105', not bad, '%d places tried' % n, short(v, 10)
+    bad = {}                                                                         # streets for tanks beside the routes: things may stand there on purpose, roof posts may not
+    for r in C.d['roads']:
+        if not r.get('tank'): continue
+        ln = [q[:2] for q in r['line']]; q = S.cum(ln)
+        for s in np.arange(0, q[-1], 48.0):
+            m = S.at_s(ln, s, q); z = deck(C, *m)
+            for t in C.hits(S.ngon(m, 100, 8), z + STEP, z + HEAD, kinds=('world', 'detail')):
+                if t.endswith(' post'): bad.setdefault(t, '%s (%s at %d %d)' % (t, r['id'], *m))
+    yield 'no roof post in a street for tanks', not bad, len(bad), short(list(bad.values()), 10)
     bad = [i for i, p in play.tanks(C) if C.hits(S.rect(p['at'], HULL, p['yaw']), C.surf(*p['at']) + STEP, C.surf(*p['at']) + HEAD, kinds=('world', 'detail'))]
     yield 'tank parks free', not bad, 4 - len(bad), short(bad)
     low = [o['id'] for k in ('walls', 'cover', 'props', 'railcars') for o in C.d[k] if STEP < o['h'] < 44]; yield 'no solid 24 to 44 u high', not low, len(low), short(low)

@@ -89,7 +89,6 @@ The lists in `src/03_cfg_class.js` are filled (loop over `cf_<west|east>_<role>`
 
 - **In game, everything:** compile, the step to the distance models, coat colours and tint under the map's light, eyes, first-person arms, real weapons in the hands, ragdoll.
 - **Cost with 64 men.** Every man has 141 animation constraints, a stock agent 16. Never measured: 64 bots with these against 64 with stock agents.
-- **DESIGN.md section 12 and `uniforms` in `data/layout_blockout.json` still name the old East coat `#86765A`.** The straw coat is lighter; both and the wall and ground check need the new value.
 - West on the slab road and both sides in shade stay under 10 Lab. A lighter West coat would cost the distance between the sides.
 - Both support men: the chest boxes grew over the pack, so a shot in the pack counts as a chest hit.
 - All 13 Germans share one head shape. They differ by face texture, headgear, sleeves and gear.

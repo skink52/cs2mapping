@@ -1213,19 +1213,6 @@
      {
       "line": [
        [
-        1036,
-        493
-       ],
-       [
-        1044,
-        485
-       ]
-      ],
-      "h": 190
-     },
-     {
-      "line": [
-       [
         822,
         457
        ],
@@ -1269,8 +1256,8 @@
         359
        ],
        [
-        1044,
-        485
+        970,
+        403
        ]
       ],
       "h": 230
@@ -1300,20 +1287,6 @@
        ]
       ],
       "h": 170
-     },
-     {
-      "line": [
-       [
-        1036,
-        493
-       ],
-       [
-        1044,
-        485
-       ]
-      ],
-      "h": 112,
-      "note": "fallen stone"
      },
      {
       "line": [
@@ -5399,7 +5372,17 @@
     "walls": "one cross wall beside the stair, opening 80 u, 12 u thick",
     "rooms": 2,
     "floor": "floor joists over the whole plan; dressed only where a window looks out"
-   }
+   },
+   "upper_shut": [
+    [
+     -2457,
+     -930
+    ],
+    [
+     -2252,
+     -930
+    ]
+   ]
   },
   {
    "id": "A_barn",
@@ -6357,7 +6340,7 @@
     150
    ],
    "yaw": 39,
-   "clear": 118,
+   "clear": 132,
    "note": "drying loft"
   },
   {
@@ -6414,7 +6397,7 @@
   {
    "id": "D_signals",
    "box": [
-    1500,
+    1380,
     -1575,
     1790,
     -1465
@@ -6600,6 +6583,19 @@
    "clear": 132,
    "t": 10,
    "note": "net and tarpaulin on poles over a deploy group"
+  },
+  {
+   "id": "net_E_e2",
+   "box": [
+    1940,
+    1664,
+    2210,
+    1775
+   ],
+   "clear": 132,
+   "t": 10,
+   "world": false,
+   "note": "camouflage net on poles"
   }
  ],
  "walls": [
@@ -8339,7 +8335,7 @@
     [
      2130,
      -2500,
-     130
+     260
     ]
    ],
    "h": 100,
@@ -10644,7 +10640,7 @@
    "kind": "fallen trunk"
   },
   {
-   "id": "cf22",
+   "id": "cf22_2",
    "at": [
     975,
     -1149
@@ -14085,7 +14081,7 @@
    "line": [
     [
      2807,
-     -456
+     -612
     ],
     [
      2807,
@@ -14103,8 +14099,8 @@
      -2088
     ],
     [
-     665,
-     -2195
+     632,
+     -2175
     ]
    ],
    "gap": 52,
@@ -14139,6 +14135,63 @@
    ],
    "gap": 27,
    "note": "rail posts at the pit steps"
+  },
+  {
+   "id": "gun_w",
+   "line": [
+    [
+     -1790,
+     2250
+    ],
+    [
+     -1410,
+     2310
+    ]
+   ],
+   "gap": 65
+  },
+  {
+   "id": "gun_e",
+   "line": [
+    [
+     1790,
+     -2250
+    ],
+    [
+     1410,
+     -2310
+    ]
+   ],
+   "gap": 65
+  },
+  {
+   "id": "strip_e",
+   "line": [
+    [
+     3262,
+     2890
+    ],
+    [
+     3464,
+     2890
+    ]
+   ],
+   "gap": 65
+  },
+  {
+   "id": "stop_3n",
+   "line": [
+    [
+     2807,
+     -404
+    ],
+    [
+     2807,
+     -456
+    ]
+   ],
+   "gap": 52,
+   "note": "rail posts across the crest, north of the coach (the coach stands in the middle of the line)"
   }
  ],
  "landmarks": [
@@ -15971,7 +16024,7 @@
    ],
    "clear": 80,
    "tank": false,
-   "parapet": 40,
+   "parapet": 60,
    "headroom": 96,
    "w": 104,
    "z": [
@@ -15982,8 +16035,8 @@
     0
    ],
    "thick": 10,
-   "rail": true,
-   "note": "plank bridge on trestles where the ferry was: farm to mill without wet feet"
+   "rail": false,
+   "note": "plank bridge on trestles where the ferry was, sides boarded 60 u high: farm to mill without wet feet"
   },
   {
    "id": "blown_w",
@@ -17128,8 +17181,8 @@
   {
    "id": "rack_D",
    "at": [
-    1475,
-    -1650
+    1395,
+    -1794
    ],
    "kind": "AT",
    "yaw": 10
@@ -17317,7 +17370,12 @@
      ],
      "yaw": -158
     }
-   ]
+   ],
+   "pole": [
+    -2560,
+    -1120
+   ],
+   "pole_h": 460
   },
   {
    "id": "B",
@@ -17468,12 +17526,17 @@
      "side": "e",
      "group": 2,
      "at": [
-      -1948,
-      2796
+      -1972,
+      2852
      ],
      "yaw": -87
     }
-   ]
+   ],
+   "pole": [
+    -1870,
+    1850
+   ],
+   "pole_h": 460
   },
   {
    "id": "C",
@@ -17629,7 +17692,13 @@
      ],
      "yaw": 149
     }
-   ]
+   ],
+   "pole": [
+    0,
+    0,
+    480
+   ],
+   "pole_h": 140
   },
   {
    "id": "D",
@@ -17663,8 +17732,8 @@
      "side": "w",
      "group": 1,
      "at": [
-      2204,
-      -2668
+      2188,
+      -2940
      ],
      "yaw": 106
     },
@@ -17810,8 +17879,8 @@
      "side": "w",
      "group": 1,
      "at": [
-      1924,
-      724
+      2148,
+      876
      ],
      "yaw": 54
     },
@@ -17909,10 +17978,10 @@
      "side": "e",
      "group": 2,
      "at": [
-      1968,
-      1684
+      2010,
+      1532
      ],
-     "yaw": -53
+     "yaw": -45
     },
     {
      "side": "e",
@@ -17941,7 +18010,13 @@
      ],
      "yaw": -73
     }
-   ]
+   ],
+   "pole": [
+    2300,
+    1240,
+    230
+   ],
+   "pole_h": 200
   }
  ],
  "links": [
@@ -20612,8 +20687,8 @@
   {
    "id": "lamp_B",
    "at": [
-    -1716,
-    1868
+    -1846,
+    1850
    ],
    "z": 118,
    "shows": "gunship",
@@ -20830,7 +20905,7 @@
  },
  "uniforms": {
   "west": "#6A6B4C",
-  "east": "#86765A",
+  "east": "#B59F78",
   "distances": [
    1000,
    2000
@@ -21495,7 +21570,7 @@
     -2960,
     2420
    ],
-   "looks": "spruce wood rising up the radar hill, trunks 90 u apart, undergrowth 60 u",
+   "looks": "double mesh fence 150 u with mine signs, spruce wood rising up the radar hill behind",
    "clip": "player clip 24 u thick up to z 1,400",
    "vehicle_clip": "32 u inside the play line, 160 u high",
    "warn": "none: the thing itself stops you"
@@ -21509,7 +21584,7 @@
     -3260,
     1750
    ],
-   "looks": "spruce wood rising up the radar hill, trunks 90 u apart, undergrowth 60 u",
+   "looks": "double mesh fence 150 u with mine signs, spruce wood rising up the radar hill behind",
    "clip": "player clip 24 u thick up to z 1,400",
    "vehicle_clip": "32 u inside the play line, 160 u high",
    "warn": "none: the thing itself stops you"
@@ -21523,7 +21598,7 @@
     -3400,
     780
    ],
-   "looks": "spruce wood rising up the radar hill, trunks 90 u apart, undergrowth 60 u",
+   "looks": "double mesh fence 150 u with mine signs, spruce wood rising up the radar hill behind",
    "clip": "player clip 24 u thick up to z 1,400",
    "vehicle_clip": "32 u inside the play line, 160 u high",
    "warn": "none: the thing itself stops you"
@@ -21537,7 +21612,7 @@
     -3985,
     80
    ],
-   "looks": "spruce wood rising up the radar hill, trunks 90 u apart, undergrowth 60 u",
+   "looks": "double mesh fence 150 u with mine signs, spruce wood rising up the radar hill behind",
    "clip": "player clip 24 u thick up to z 1,400",
    "vehicle_clip": "32 u inside the play line, 160 u high",
    "warn": "none: the thing itself stops you"
@@ -21627,8 +21702,8 @@
      4050
     ],
     [
-     2900,
-     3700
+     2480,
+     4250
     ],
     [
      -700,
@@ -21762,7 +21837,7 @@
  "light": {
   "sun": {
    "pitch": -38,
-   "yaw": 205,
+   "yaw": 130,
    "colour": "#fff1dc",
    "lux_like": 1.6,
    "soft": 8
