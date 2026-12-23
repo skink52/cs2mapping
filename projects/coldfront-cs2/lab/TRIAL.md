@@ -1,4 +1,6 @@
-# The tank trial, 23 Dec 2026, 17:00
+# The tank trial, 23 Dec 2026, in the evening
+
+**Moved (skink52, 14:10):** the trial comes after Monsoon's map compile, about 17:30 to 18:30. It starts when the management session writes "PC is quiet for the tank": then `drain` and `freeze.py on`, one timed start (`try_tank.py --go --check 28`, a window for about 3 min), then its go-ahead to skink52. If that start takes over 2 minutes, open the game before they come. The times in the table below count back from the trial.
 
 skink52 double-clicks `lab/TRY_THE_TANK.cmd`, sits in the tank, tries six things, changes numbers by chat words. The real map's own tank code runs in the test
 yard, so every word is a number of `src/05_cfg_tank.js`. **All of this is simulated or checked offline. None of it has run in CS2 yet.**
@@ -65,10 +67,10 @@ A newer tank later: `trial_map.py --tank w`, then steps 1, 2, 6, 7, 8. Until 6 a
 
 | When | What |
 |---|---|
-| 16:25 | The session that owns the governor starts it anew, long enough to last past the trial: `python D:\work\warfare3\governor.py --root <pid of its claude.exe> --mins 240`. The present one ends by itself (90 min by default) and **lets every held program go at once at its end**. Stop the old one first |
-| 16:30 | `drain` into `governor.mode`; check that `governor.log` has a new `drain` line; let the running jobs end. The same for other projects' jobs. No compile, no render, no bake, **no test server** (a dedicated server is a cs2.exe too: the launcher then says "Tell Claude") |
-| 16:50 | `python %L%\tools\try_tank.py` must say `Everything is there`. It refuses under 16 GB of memory left to promise (commit); one start took about 15 (22 Dec), 20 or more is comfortable |
-| 17:00 | They play. The governor leaves the launcher alone. **Do not start `lab/tools/hush.py`**: it would freeze the launcher and its window |
+| 35 min before | The session that owns the governor starts it anew, long enough to last past the trial: `python D:\work\warfare3\governor.py --root <pid of its claude.exe> --mins 240`. The present one ends by itself (90 min by default) and **lets every held program go at once at its end**. Stop the old one first |
+| 30 min before | `drain` into `governor.mode`; check that `governor.log` has a new `drain` line; let the running jobs end. The same for other projects' jobs. No compile, no render, no bake, **no test server** (a dedicated server is a cs2.exe too: the launcher then says "Tell Claude") |
+| 10 min before | `python %L%\tools\try_tank.py` must say `Everything is there`. It refuses under 16 GB of memory left to promise (commit); one start took about 15 (22 Dec), 20 or more is comfortable |
+| Trial | They play. The governor leaves the launcher alone. **Do not start `lab/tools/hush.py`**: it would freeze the launcher and its window |
 | after | `low` again. The numbers are in `lab\out\try_<time>.json`, written at every change |
 
 ## If something is wrong
