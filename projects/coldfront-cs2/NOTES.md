@@ -30,6 +30,12 @@ Border: at B take the border branch's bridges, quays, weir and stairs, not the h
 The house kit (`cloud/coldfront-houses`) gives houses, ruins, garden, yard and factory walls and river pieces only; its own versions of the landmarks stay off. The generator keeps the plain stand-ins at those places until the branches are done.
 **Cloud:** eight briefs in `docs/CLOUD_JOBS.md` ("Second round"), pushed to `warfare-cloud`; the management session starts them.
 
+**Soldiers and launchers (23 Dec, rendered and simulated, not compiled):** 16 soldiers in `D:/work/warfare3/soldiers/addon` (steps: HANDOVER.md there, one man first; if the distance models fail, `addon_nolod/`), four hand-held launchers in `D:/work/warfare3/models/aa_hand/addon` (`docs/LAUNCHER_HANDS.md`, Panzerfaust alone first). Neither goes into git. To do:
+- East's coat is lighter now: new value for `#86765A` in DESIGN section 12 and in the layout's `uniforms` (`data/` and `D:/work/warfare3/design/v5/layout.json`), then the wall and ground check again.
+- In third person the drawn hands of 15 of the 16 men sit 1.4 to 1.8 u low: on Stinger and Strela the left hand is under the tube, not on it. The East helmet's rim comes through RPG-7 and Strela. Look at it in CS2 with an AK-47 first.
+- Test early whether our `weapons.vdata` reaches a dedicated server (Trench Warfare's did not). Measure 64 bots with our men against stock agents (141 against 16 animation constraints a man).
+- Racks: build from the new `models/aa/parts.json` with the props from `models/aa/out`.
+
 **Tank (23 Dec 14:00, seen in CS2):** our West tank runs in `mg_tanklab_own` with the real script, no script errors, 0.3 to 0.5 ms a tick. Start took 585 and 263 s on a full PC. Later: the dark oval on the turret roof (open hatch) reads as a black hole: close it or show something inside.
 
 **Pez (bakery E1, reserved 23 Dec):** corner (967.7, -309.1), yaw -6, 40 x 40 u of floor free; cushion `models/pez/nest_farm.vmdl` on the floor. Six entities by entity compile, names `pez*` and folders `models|materials/models|sounds/pez`, `maps/scripts/pez.js` are his. To do: send him the floor height z from the next generated map; model an oven on the same outer wall 40 to 60 u from him, move `cf.amb.oven` there.

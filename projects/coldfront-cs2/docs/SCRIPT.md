@@ -115,7 +115,7 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 | Trails | `cf_rocket_1..12_trail`, `cf_missile_1..4_trail`: particle systems, parented to the prop, start off |
 | Pick-ups, mines | `cf_pickup_n` with 4 material groups (AT west, AT east, AA west, AA east), `cf_mine_n` with 2; neither solid |
 | Sound | for each name in `CONFIG.SOUND.EVENTS`: one `cf_snd_<name>` and `pool` times `cf_snd3d_<name>_<n>`; also `cf_snd_` prep go last cap_e cap_w win_e win_w draw; `cf_tank_<id>_snd` is the engine loop |
-| `weapons.vdata` | nova (AT west), mag7 (AT east), xm1014 (AA west), sawedoff (AA east): our models, 1 round, damage 0, speed 200, no reload |
+| `weapons.vdata` | ump45 (AT west), mp9 (AT east), xm1014 (AA west), sg556 (AA east): our models, 1 round, damage 0, speed 200, no reload, no zoom |
 | `world.json` | the boxes of the houses, from the generator, or the mock's men walk through them |
 
 ## For the first tests in CS2

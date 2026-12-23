@@ -18,6 +18,7 @@ python review.py eye|first|close|aa|tube|rack|wreck|lods ...      # the pictures
 | `models.py` | the list of models: parts, pivots, atlases, LODs |
 | `aa_w.py`, `aa_e.py`, `aalib.py` | the two guns and what they share |
 | `tubes.py` | launchers, rounds, rack, lettering |
+| `handheld.py` | the four launchers as CS2 weapons in the hands, with `weapons.vdata`; run it again after every CS2 update (`docs/LAUNCHER_HANDS.md`) |
 | `core.py`, `build.py`, `check.py`, `review.py` | shared atlases, writing, checks, pictures |
 | `gunkit.py`, `gunmat.py`, `geo.py`, `noise.py`, `bake.py`, `modelio.py`, `mv_geo.py` | extended copies of mg_monsoon's gun kit and the toolkit |
 
