@@ -7,14 +7,23 @@ State: the first grey build compiled at the first try (446 s, no baked light), l
 CS2 may be on screen until 15:00 on 23 Dec; then off screen if the PC has room, or ask. Every compile, deploy and CS2 start needs a slot from the management session (asked for at 08:50).
 Plan with times: DESIGN section 15. Cut 24 Dec 12:00 UTC, last compile starts 25 Dec 15:00 UTC, end 26 Dec 03:00 UTC. The weekly allowance was reset on 23 Dec: agents at full strength.
 
-**Why bots stood still (likely, not confirmed in CS2):** the briefing rooms had navigation. A bot without a goal goes to the ground longest not visited, which was the briefing room below, walks to the point above it and stops. Measured: 500 to 800 u in the first 10 s, then nothing.
-The rooms have no navigation now. Also mended: the missing way from the East base to D and E (`tools/nav_flood.py --fix`, `data/nav_open.json`), warm-up that did not end (the script repeats `EndWarmup`).
+**Light build of 23 Dec, seen in CS2 at 12:00** (`D:/work/warfare3/look/20261223_115732`): 57 min, 138 to 390 fps without bots (gunship 138, market 151, border 281, B street 142). Not measured: with bots and fighting.
+- **Sky black, shadows far too dark:** the generator wrote our sky (`materials/coldfront/sky/cf_overcast`) to `<out>/content`, which `make_addon.py` does not copy. Now it goes to `<out>/addon`, and `compile_addon.py` compiles it. Not tried yet; needs a new light build. Check the `.vmat_c` exists before the bake.
+- **Bots:** they refuse nav areas the build did not reach from a player start (`bot_path_require_reachable_goal` 1): 0 of 47 walked; at 0 45 of 45, but 30 to 45 ms a bot command, so the script leaves it at 1. Bots stand still until the map is mended.
+- **To do in `tools/gen/play.py` `lobbies` (untested), after `wf_e5a0f75e-60b` ends:** take out NONAV `nav/no_lobby_<side>`, put a small nav seed back (Early Occupy Times was 1,502 s without, 1.7 s with), and add one start per side on the battlefield: West `enabled='0'`, East `enabled='1'` with `priority='9'` (used last). One nav build then shows which kind the build counts.
+- The addon still holds the **test script** (`--debug`): put the normal one in before anybody plays.
 **Idle cost** on a dedicated server with 47 bots: 0.49 ms a tick on average, p99 1.3. With fighting: not measured.
 
 **Next slot** (sources frozen in `D:/work/warfare3/snap/b2`, commit 081f9b40, because agents edit `src/`): from that folder `python tools/make_addon.py --gen D:/work/warfare3/gen/v7/out --stage D:/work/warfare3/snap/stage_b2 --debug --apply`,
 `compile_addon.py --go --preset full` (stop at 15 minutes), `cf_server.py --go --bots 64` (the `[cf] dbg` lines show whether bots walk; cost with fighting), the same without `--debug` for the normal script, then `cf_look.py --launch --onscreen --fps`.
 
 **Agents running since 08:47:** `wf_6701ee25-68f` tanks, `wf_4c5a34bb-754` soldiers and hand-held launchers, `wf_e5a0f75e-60b` house kit, gunships, AA guns and loose ends into the generator (output `gen/v8`, `gen/v9`).
+**Low use since 23 Dec 11:00 (skink52: Monsoon and Trench Warfare first):** no new workflows, no PC slot after today's light build and the tank trial until the other two maps have had their big builds.
+**Ready to fold in, by hand:** `cloud/coldfront-rail` at `3e50d63` or later (58 models, 41 materials, 134 placed pieces; accepted by the management session). Its README says how the generator calls it; the ballast and the crossing decks must follow the track function in its `place.py`.
+Also ready: `cloud/coldfront-ground` at `8d9e81d` (26 layers, 20 blend materials, 19 overlays, kerbs, 286 single overlays and 602 strips placed from the layout; ten steps in the README, part "On the PC").
+Also ready: `cloud/coldfront-houses` at `5c12d90` (70 buildings, 22 of them ruins; `from place import place`; its README says what to leave out of `tools/gen`). Check that its own church, town hall and roundhouse are switched off. The agent job `wf_e5a0f75e-60b` started from an older state of this branch: compare before use.
+Also ready: `cloud/coldfront-market` at `5da3cfb` (56 parts, 161,300 triangles; README: what `tools/gen` and the house kit leave out, also the kit's `grenzmauer_*` and `fountain`; it names what lacks polish).
+Border: at B take the border branch's bridges, quays, weir and stairs, not the house kit's. Under the canopy at E only three lanes fit, not four as the layout note says.
 **Who builds which landmark (management session, 23 Dec):** church, town hall, gate rooms, gate towers and Vault come from `cloud/coldfront-market`; roundhouse, rail yard and trains from `cloud/coldfront-rail`; border crossing, Line House and salt bridge from `cloud/coldfront-border`; ground materials from `cloud/coldfront-ground`.
 The house kit (`cloud/coldfront-houses`) gives houses, ruins, garden, yard and factory walls and river pieces only; its own versions of the landmarks stay off. The generator keeps the plain stand-ins at those places until the branches are done.
 **Cloud:** eight briefs in `docs/CLOUD_JOBS.md` ("Second round"), pushed to `warfare-cloud`; the management session starts them.

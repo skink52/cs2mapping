@@ -21,8 +21,8 @@ const CONFIG = /** @type {any} */ ({
   CHAT: { SAY_GAP: 0.8, SAY_MAX: 6 },
   BOTS: { ON: true, QUOTA: 10, MODE: "fill" },
   ADMINS: [],                   // player names that may type !bench; empty = the first human on a listen server only
-  // bot_path_require_reachable_goal 0: our player starts are in closed briefing rooms, and with 1 (default) bots refuse every nav area the build did not reach from a start (measured in mg_trenchwarfare, 23 Dec)
-  CVARS: ["bot_path_require_reachable_goal 0", "mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0",
+  // bot_path_require_reachable_goal stays at 1 (default). At 0 all bots walk, but the server nearly stood still: 30 to 45 ms a bot command, 47 bots, 10,480 nav areas (23 Dec). At 1 they stand, because the starts are in closed briefing rooms: to be mended in the map (NOTES.md)
+  CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0",
           "mp_freezetime 0", "mp_roundtime 31", "mp_ignore_round_win_conditions 1", "mp_buy_anywhere 0", "mp_buytime 0",
           "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1", "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
           "mp_halftime 0", "mp_match_can_clinch 0", "mp_team_intro_time 0", "mp_playercashawards 0", "mp_teamcashawards 0", "mp_startmoney 0", "mp_maxmoney 0", "mp_afterroundmoney 0", "mp_autoteambalance 1"],
