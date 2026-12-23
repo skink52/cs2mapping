@@ -104,7 +104,8 @@ def match_lods(T, P, UV, tx, piv, belt, size, wreck=None):
         keys = {}; fk = {}
         for n in [x for x in P if x.replace('_dmg', '') in own]:
             m = P[n][l]; c = m.V[m.F].mean(1); w = np.bincount(m.FC, minlength=len(m.charts)); cx = np.bincount(m.FC, c[:, 0], len(m.charts)) / np.maximum(w, 1); b = n.replace('_dmg', '')
-            fk[n] = np.array([keys.setdefault((b, m.idtag.get(i, ''), int(np.floor(cx[k] / 50))), len(keys)) for i, k in zip(m.ID, m.FC)], int)
+            cy = np.bincount(m.FC, c[:, 1], len(m.charts)) / np.maximum(w, 1) if wreck else cx * 0          # the wreck's sides are not alike: each is toned by itself
+            fk[n] = np.array([keys.setdefault((b, m.idtag.get(i, ''), int(np.floor(cx[k] / 50)), int(np.floor(cy[k] / 40 + 0.5))), len(keys)) for i, k in zip(m.ID, m.FC)], int)
         N = len(keys); assert N < 6 ** 3 - 1, N; code = lambda g: tuple(0.2 * ((g + 1) // 6 ** e % 6) for e in range(3)); bt = np.array([k[:2] for k in keys]); _, tag = np.unique(bt, axis=0, return_inverse=True); tag = tag.ravel(); V = []
         for a in range(0, 360, 45):
             for el in (0.12, 0.7):
@@ -166,6 +167,22 @@ def trim(T, P, piv):
             for x in ('F', 'FC', 'FP', 'ID', 'RW'): setattr(m, x, getattr(m, x)[on])
             m.tris = {g: int((tag[on] == g).sum()) for g in m.tris}
     G.free(); print('triangles nobody can see, left out: ' + ', '.join(told), flush=True)
+
+
+def trim_wreck(T, P, dirs=400, size=2400, least=100, bare=2000):
+    """tank_x.TRIM_WRECK = True: every level of the burnt-out wreck loses the triangles nobody can ever see. It never moves, so one pose will do: a triangle goes when
+    the views from outside (`dirs` of them all round, down to the ground, 6 pixels a unit) together show less than `least` pixels of it. What only the track hides stays when it would show `bare` pixels without the track (the
+    sprocket's drum, say: check.py open looks at the wreck without its tracks). tank_x.TRIM_LOW = 15: what reaches higher than that counts from below as well: a player looks up under
+    lids and bins; without those faces the sky shows through the slot. tank_x.TRIM_WHOLE = tags that lose nothing. tank_x.TRIM_LEAST = another `least`. Changes P"""
+    import tankgl as G
+    told = []; low = getattr(T, 'TRIM_LOW', None); least = getattr(T, 'TRIM_LEAST', least)
+    for l, m in enumerate(P['wreck']):
+        b = P['wreck_belt'][l]; it = [dict(V=x.V, F=x.F[:, ::-1], R=np.eye(3), t=np.zeros(3)) for x in (m, b)]; seen, open_ = [G.backfaces(q, dirs, size, 0.0)[0][0] for q in (it, it[:1])]          # turned round, so that the faces counted are those one sees
+        if low is not None: up = m.V[m.F][..., 2].max(1) > low; seen = seen + np.where(up, G.backfaces(it, dirs, size, None)[0][0] - seen, 0)
+        tag = np.array([m.idtag.get(i, '') for i in m.ID]); on = (seen >= least) | (open_ >= bare) | np.isin(tag, getattr(T, 'TRIM_WHOLE', ())); told.append('LOD%d %d' % (l, (~on).sum()))
+        for x in ('F', 'FC', 'FP', 'ID', 'RW'): setattr(m, x, getattr(m, x)[on])
+        m.tris = {g: int((tag[on] == g).sum()) for g in m.tris}
+    G.free(); print('wreck: triangles nobody can see, left out: ' + ', '.join(told), flush=True)
 
 
 def meshes(T, wreck=True):
@@ -251,7 +268,7 @@ def detail(d, rel, name, m):
 
 
 def build(side, args):
-    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); piv = pivots(T); trim(T, P, piv) if getattr(T, 'TRIM', ()) else None; c, tot = counts(P)
+    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); piv = pivots(T); trim(T, P, piv) if getattr(T, 'TRIM', ()) else None; trim_wreck(T, P) if getattr(T, 'TRIM_WRECK', False) and 'wreck' in P else None; c, tot = counts(P)
     print('\n%s: meshes in %.1f s, belt %.1f u, %d links, pitch %.3f u' % (T.NAME, time.time() - t0, T.BELT.L, T.BELT.n, T.BELT.pitch)); table(P, c, tot, T=T)
     if getattr(T, 'LOD_BLOCKS', False): return build_own(T, side, args, P, c, tot, piv, t0)
     out = os.path.join(args.out, T.NAME); mr, rr = 'models/%s/%s' % (PREFIX, T.NAME), 'materials/models/%s/%s' % (PREFIX, T.NAME); os.makedirs(os.path.join(out, mr), exist_ok=True)

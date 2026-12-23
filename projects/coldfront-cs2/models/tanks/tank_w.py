@@ -587,14 +587,14 @@ LOST = {'dmg': ((-1, 3),), 'wreck': ((-1, 3), (1, 2), (-1, 0))}          # panel
 
 def shell(k, st=''):
     L = k.lod; W = st == 'wreck'
-    with k.tag('shell'), k.use(cast=0.6, wear=0.9):
+    with k.tag('shell'), k.use(cast=0.6, wear=0.9, cover=1):
         if L == 3 and not W:          # one skin through the outer faces of the spaced armour: the number and the paint are where they are on the near levels
             o = lambda q: np.array(q + [(x, -y) for x, y in q[::-1]]); r = [PLATE[:, 0] * 0.87] + [PLATE[:, j] for j in range(3)] + [np.array([(31, 22.2), (21, 32), (1, 37.4), (-36, 36.6), (-56, 29)])]
             Q = [np.column_stack([o([tuple(p) for p in q]), np.full(10, z)]) for q, z in zip(r, (0.4, *PZ, ROOF))]
             with finer(k, 0): k.loft(Q, 'paint', caps=(0, 1), split=2, sa=30.0, upto=3)
             return
         with k.use(td=0.45): k.loft(CAST[:3], 'paint', caps=(0, 0), split=6, upto=3)          # behind the spaced armour
-        k.loft(CAST[2:], 'paint', caps=(0, 1), split=6, hole=(*HATCH, 14.6), upto=3)
+        k.loft(CAST[2:], 'paint', caps=(0, 1), split=6, hole=(*HATCH, 14.6), upto=3, row_lod=not (W and L == 1))          # the wreck keeps the edge of its roof at 700 u, or it turns bright there
         # roof plate over the port, falling to the front
         k.prism([(22, -22.6), (46.5, -22.6), (46.5, 22.6), (22, 22.6)], [(22, -22.0), (45.8, -22.0), (45.8, 22.0), (22, 22.0)], [36.5, 35.5, 35.5, 36.5], [ROOF - 0.1, 37.2, 37.2, ROOF - 0.1], 'paint', 0.6, upto=3)
 
@@ -624,8 +624,8 @@ def applique(k, st=''):
                     for z in (10.2, 25.6):
                         p, n = on_plate(i, t, z)
                         with k.inst('mount'): k.rod(p - n * 7, p - n * (1.4 if z < 20 else 3.0), 1.25, 'dark', n=7, upto=0 if not W else 1)
-        with only(k, st == 'dmg'), k.mirror():                 # and the armour behind it, paint of its own: what the panel kept clean, in the light now
-            sheet(k, np.array([[p + n * 0.55 for x in np.linspace(-37.0, -57.0, 5) for p, n in [on_cast(x, r)]] for r in (0.35, 1.0, 2.0)]), 0.8, 'paint', (0, 1, 0), upto=2)
+        with only(k, st == 'dmg'), k.mirror():                 # and the armour behind it: no brush ever got there, so primer and bare steel, no paint and no lime wash
+            sheet(k, np.array([[p + n * 0.55 for x in np.linspace(-37.0, -57.0, 5) for p, n in [on_cast(x, r)]] for r in (0.35, 1.0, 2.0)]), 0.8, 'primer', (0, 1, 0), upto=2)
         # hinged lid of the ammunition port, left
         p, n = on_plate(3, 0.5, 13.0); u = np.append(PLATE[4][0] - PLATE[3][0], 0); u /= np.linalg.norm(u)
         with k.at(p, np.stack([u, np.cross(n, u), n], 1)):
@@ -807,11 +807,24 @@ def smoke(k, s, hit=False):
 BASKET = [(-58, 37), (-84, 36.5), (-89, 32), (-89, -32), (-84, -36.5), (-58, -37)]
 
 
+class sides3:
+    """`with sides3(k):` round bars inside may have three sides"""
+    def __init__(q, k): q.k = k
+    def __enter__(q): q.old = q.k.__dict__.get('min_sides'); q.k.min_sides = 3
+    def __exit__(q, *e): q.k.__dict__.pop('min_sides') if q.old is None else setattr(q.k, 'min_sides', q.old)
+
+
 def basket(k, load=True):
     """stowage basket behind the turret and what the crew keeps in it"""
     if k.lod == 3 and load:
         k.prism([(-89.5, -34), (-60, -37), (-60, 37), (-89.5, 34)], [(-88, -31), (-62, -35), (-62, 35), (-88, 31)], 8.2, [23, 27, 27, 23], 'stow', 0, upto=3); k.rail([(-58, 37, 27.5), (-88, 34.5, 27.5), (-88, -34.5, 27.5), (-58, -37, 27.5)], 0.8, n=5, upto=3); return
     with k.use(td=0.4): k.ext([(-89, -32), (-84, -36.5), (-62, -36.5), (-62, 36.5), (-84, 36.5), (-89, 32)], 8.2, 9.2, 'paint', 'z', 0.2, 0, upto=3)
+    if not load and k.lod == 2:          # the wreck's empty basket from 700 u on: the same rails and posts, three-sided
+        with sides3(k), k.use(wear=1.3):
+            for z in (15.5, 21.5, 27.5): k.rail([(x, y, z) for x, y in BASKET], 0.6 if z > 27 else 0.5, n=5, upto=2)
+            for x, y in ((-73, 38.0), (-84, 36.5), (-89, 11), (-89, -11), (-84, -36.5), (-73, -38.0)): k.rod((x, y, 8.4), (x, y, 27.5), 0.55, 'paint', n=5, caps=False, upto=2)
+            for y0, y1 in ((-31, -11.8), (-10.2, 10.2), (11.8, 31)): k.ext(rect(y0, 8.6, y1, 14.6), -90.4, -89.55, 'paint', 'x', 0.2, 0, upto=2)
+        return
     with k.use(wear=1.3):
         for z in (15.5, 21.5, 27.5): k.rail([(x, y, z) for x, y in BASKET], 0.62 if z > 27 else 0.5, n=5, upto=(2 if load else 3) if z > 27 else 1 if z > 20 or not load else 2)
         for x, y in ((-73, 38.0), (-84, 36.5), (-89, 32), (-89, 11), (-89, -11), (-89, -32), (-84, -36.5), (-73, -38.0)): k.rod((x, y, 8.4), (x, y, 27.5), 0.5, 'paint', n=5, caps=False, upto=2 if load and abs(y) > 30 else 1)
@@ -838,7 +851,7 @@ def barrel(k, st=''):
         # wedge-shaped cover of the add-on armour: shoulders, then a blunt nose round the tube
         V = [(x, y, z) for x, w, lo, hi in ((1, 20.3, -14.6, 15.4), (17, 20.3, -13.4, 13.6), (36, 10.5, -7.4, 7.8)) for y, z in ((-w, lo), (w, lo), (w, hi), (-w, hi))]
         with k.printed([(x, s * 20.3, z) for x in (5, 13) for z in (-10, 0, 10) for s in S] + [(6, y, 14.9) for y in (-15, 15)], 0.9): k.armour(V, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 9, 8), (5, 6, 10, 9), (6, 7, 11, 10), (7, 4, 8, 11), (8, 9, 10, 11)], 'paint', 0.7, td={0: 0.3}, upto=3, sa=48.0 if L == 0 else 20.0)
-        k.turn([(35.5, 7.0), (38.5, 6.6), (39.2, 5.8), (40.5, 5.6), (41, 4.6)], 'paint', 20, upto=1)
+        k.turn([(35.5, 7.0), (38.5, 6.6), (39.2, 5.8), (40.5, 5.6), (41, 4.6)], 'paint', 38 if W and L == 1 else 20, upto=1)
         for s, r_ in ((1, 1.75), (-1, 2.2)):                   # coaxial gun's port on the left, auxiliary telescope on the right: openings flush with the slope, a thin painted collar round each
             a = np.array([19.0, s * -9.8, 0]) / np.hypot(19.0, 9.8); n = np.array([9.8, s * 19.0, 0]) / np.hypot(19.0, 9.8); Q = np.stack([a, np.cross(n, a), n], 1) @ np.diag([1.75, 1, 1])
             with k.at((COAX[0], s * COAX[1], COAX[2]), Q): k.turn([(-0.1, r_ + 1.0), (0.38, r_ + 0.85), (0.5, r_ + 0.6), (0.5, r_ + 0.1), (0.2, r_)], 'paint', 14, axis='z', upto=0); k.turn([(0.2, r_ + 0.05), (0.2, 0)], 'pit' if s > 0 or W else 'glass', 14, axis='z', upto=1)
@@ -847,8 +860,9 @@ def barrel(k, st=''):
         if L == 3:          # sleeve, fume extractor and tube in one skin that starts inside the mantlet
             with finer(k, 0): k.turn([(34, 4.9), (99, 4.9), (101, 7.0), (130, 7.0), (134, 4.3), (205, 4.2), (207, 3.6), (K.MUZZLE, 3.6)], 'sleeve', 5, upto=3); k.turn([(K.MUZZLE, 3.6), (K.MUZZLE, 0)], 'pit', 5, upto=3)
             return
-        with k.at((0, 0, 0), np.diag([1, 1.055, 1.055] if L == 2 else [1.0, 1, 1])): jacket(k, 39 if L < 2 else 34.5, 100.5, 4.7, 70); jacket(k, 134, 206, 4.2, 170); k.turn([(99.4, 3.6), (100.6, 5.4), (103, 6.4), (129.5, 6.4), (133, 5.2), (134.6, 3.2)], 'paint', 24, c=(0, 0, 0.9), upto=2); k.tube(97, K.MUZZLE, 3.55, 2.28, n=22)
-        k.turn([(205.5, 3.9), (207, 3.9), (207.4, 3.55)], 'dark', 20, upto=0); k.turn([(223, 3.55), (223.3, 4.4), (228.6, 4.4), (229, 3.55)], 'paint', 22, upto=2)
+        q = 1.5 if W and L == 1 else 1          # the wreck's near level is the kit's LOD1, but its gun lies at eye height: round
+        with k.at((0, 0, 0), np.diag([1, 1.055, 1.055] if L == 2 else [1.0, 1, 1])): jacket(k, 39 if L < 2 else 34.5, 100.5, 4.7, 70, 20 * q); jacket(k, 134, 206, 4.2, 170, 20 * q); k.turn([(99.4, 3.6), (100.6, 5.4), (103, 6.4), (129.5, 6.4), (133, 5.2), (134.6, 3.2)], 'paint', 24 * q, c=(0, 0, 0.9), upto=2); k.tube(97, K.MUZZLE, 3.55, 2.28, n=22 * (1 + q) / 2)
+        k.turn([(205.5, 3.9), (207, 3.9), (207.4, 3.55)], 'dark', 20, upto=0); k.turn([(223, 3.55), (223.3, 4.4), (228.6, 4.4), (229, 3.55)], 'paint', 22 * q, upto=2)
         bx(k, 221.5, -1.5, 3.8, 228.5, 1.5, 6.3, 'dark', 0.3, 'x', upto=2)          # collimator of the muzzle reference
 
 
@@ -894,8 +908,9 @@ def roof_mg(k, burnt=False):
 # ---------------------------------------------------------------- wreck
 # one pose for the model (wreck), its collision (HULLS) and its soot (burnt_w)
 HPOSE = (np.array([0, 0, -9.0]), R('y', -2.2) @ R('x', 1.5))          # hull: down on its belly, torsion bars gone soft
-TPOSE = (np.array([5.0 - 16, 8.0, 62.0 + 4.6]), R('z', -26) @ R('y', 5) @ R('x', 2))          # turret in the hull's frame: jumped off its ring
-DROOP = 7.0                                                    # the gun lies on the right fender
+TPOSE = (np.array([5.0 - 16, 8.0, 62.0 + 4.6]), R('z', -26) @ R('y', 4) @ R('x', 2))          # turret in the hull's frame: jumped off its ring; its front edge hangs in the hole, the lower half of the race came out with it and holds it up behind (looserace)
+DROOP = 7.5                                                    # the gun lies on the hull's shoulder and the right fender
+FALLEN = np.array([26, 101, 8.45]), R('z', 25) @ R('x', 83.4)          # the wheel torn off on the left
 WZW, WRW = 14.2, WR - 2.5                                      # bare rims on the belt, whose pads are burnt too
 
 
@@ -905,25 +920,53 @@ def in_gun(p): return in_turret(np.asarray(p, float) @ R('y', DROOP).T + K.TRUNN
 
 
 def mound(k, c, rx, ry, h, seed=1, mat='ash', upto=2, n=10):
-    """flat heap of ash: what is left of tyres, canvas and skirts"""
-    g = np.random.RandomState(seed); m = (18, n, 7, 6)[k.lod]; t = np.arange(m) * 2 * np.pi / m; w = 1 + 0.16 * np.sin(2 * t + g.uniform(0, 6)) + 0.13 * np.sin(5 * t + g.uniform(0, 6)); pc = K.Piece(); V = []; T = []
-    for q, z in ((1.0, -0.15), (0.72, 0.55), (0.36, 0.92)): V.append(np.column_stack([rx * q * w * np.cos(t), ry * q * w * np.sin(t), h * z * (1 + 0.25 * g.uniform(-1, 1, m) * (q < 1))])); T.append(np.column_stack([0.5 + 0.36 * q * w * np.cos(t), 0.5 + 0.36 * q * w * np.sin(t)]))
+    """flat heap of ash: what is left of tyres, canvas and skirts; it runs out flat on the ground"""
+    g = np.random.RandomState(seed); m = (18, n, 8, 6)[k.lod]; t = np.arange(m) * 2 * np.pi / m; w = 1 + 0.16 * np.sin(2 * t + g.uniform(0, 6)) + (0.05 if m > 12 else 0.13) * np.sin((3 if m > 12 else 5) * t + g.uniform(0, 6)); pc = K.Piece(); V = []; T = []
+    for q, z in ((1.0, 0.0), (0.66, 0.40), (0.36, 0.90)): V.append(np.column_stack([rx * q * w * np.cos(t), ry * q * w * np.sin(t), h * z * (1 + 0.25 * g.uniform(-1, 1, m)) + 0.04 * (q == 1)])); T.append(np.column_stack([0.5 + 0.36 * q * w * np.cos(t), 0.5 + 0.36 * q * w * np.sin(t)]))
     V.append([[0, 0, h]]); T.append([[0.5, 0.5]]); i = np.arange(m); j = (i + 1) % m; F = [np.column_stack([a * m + i, a * m + j, a * m + m + j]) for a in (0, 1)] + [np.column_stack([a * m + i, a * m + m + j, a * m + m + i]) for a in (0, 1)] + [np.column_stack([2 * m + i, 2 * m + j, np.full(m, 3 * m)])]
     pc.put(np.vstack(V), np.clip(np.vstack(T), 0, 1), np.vstack(F), pc.chart(2.6 * rx, 2.6 * ry, mat), 70.0)
     with k.at(c): k.emit(pc, upto)
 
 
 def rim(k, r=WRW, w=5.2, gap=4.4, near=False, n=12):
-    """road wheel after the fire: two bare rims, no tyres; the far one closed at the back. near: one that players pass at arm's length: round, both rims closed
-    towards each other and joined by the hub's drum"""
-    yo, yi = (gap + w) / 2, -(gap + w) / 2; o = yo + w / 2; h = w / 2; L = k.lod; m = (16, 18 if near else n, 11 if near else 9, 9 if n > 10 else 8)[L]
+    """road wheel after the fire: two bare rims, no tyres; the far one closed at the back. near: one that players pass at arm's length: both rims closed
+    towards each other and joined by the hub's drum. Round at LOD0; the faces between the discs that nobody can see go in build.trim_wreck"""
+    yo, yi = (gap + w) / 2, -(gap + w) / 2; o = yo + w / 2; h = w / 2; L = k.lod; m = (30, 24 if near else 20, 12 if near else 11, 9 if n > 10 else 8)[L]
     with finer(k, 0):
         if L == 3: k.turn([(yi - h, r), (o, r)], 'burnrim', m, axis='y'); k.turn([(o, r), (o - 2.4, 0)], 'burnrim', m, axis='y'); k.turn([(yi - h, 0), (yi - h, r)], 'burnrim', m, axis='y'); return
-        k.turn([(yo - h, r), (o, r), (o, r - 0.7)] if L == 1 else [(yo - h, r), (o, r)], 'burnrim', m, axis='y')
-        k.turn([(o - 0.02, r - 0.7), (o - 0.8, r - 1.9), (o - 3.4, r * 0.5), (o - 3.2, r * 0.30)] if L == 1 else [(o - 0.1, r), (o - 3.2, r * 0.30)], 'burnrim', m, axis='y'); k.turn([(o - 3.3, r * 0.38), (o - 0.9, r * 0.32), (o - 0.6, 0)] if L == 1 else [(o - 3.3, r * 0.38), (o - 0.7, 0)], 'burnrim', 10 if near and L == 1 else 6, axis='y')
-        if near and L in (1, 2): k.turn([(yi + h, r - 0.05), ((yi + yo) / 2, r * 0.5), (yo - h, r - 0.05)], 'burnrim', m, axis='y')
-        k.turn([(yi - h, 0), (yi - h, r), (yi + h, r)], 'burnrim', m if near else 7, axis='y')
-        if not near and L in (1, 2): k.turn([(yi + h, r), (yi + h, 0)], 'burnrim', 7, axis='y')          # closed towards the gap too: else one looks through the inner rim
+        k.turn([(yo - h, r), (o, r)], 'burnrim', m, axis='y')
+        with k.use(bolt=10): k.turn([(o, r), (o - 0.8, r - 1.7), (o - 3.4, r * 0.32)] if L == 1 else [(o - 0.1, r), (o - 3.2, r * 0.30)], 'burnrim', m, axis='y')
+        with k.use(bolt=-6): k.turn([(o - 3.3, r * 0.38), (o - 0.9, r * 0.32), (o - 0.6, 0)] if L == 1 else [(o - 3.3, r * 0.38), (o - 0.7, 0)], 'burnrim', (14 if near else 10) if L == 1 else 7, axis='y')
+        if near: k.turn([(yi + h, r - 0.05), ((yi + yo) / 2, r * 0.5), (yo - h, r - 0.05)], 'burnrim', m, axis='y')
+        if n <= 10 and not near: m = (0, 12, 7)[L]          # the right side's inner rims: a glimpse between wheels, belt and rags
+        k.turn([(yi - h, 0), (yi - h, r), (yi + h, r)], 'burnrim', m, axis='y')
+        if not near: k.turn([(yi + h, r), (yi + h, 0)], 'burnrim', m, axis='y')          # closed towards the gap too: else one looks through the inner rim
+
+
+def disc(k, r, m, h=1.5, pan=False):
+    """round lid lying in the plane z = 0: raised pan below (where one sees it), chamfer above; m sides"""
+    with finer(k, 0): k.turn([(0.55, 0), (0.55, r * 0.78), (0.1, r * 0.92), (h - 0.1, r), (h, r - 0.4), (h, 0)] if m > 20 and pan else [(0.1, 0), (0.1, r), (h - 0.35, r), (h, r - 0.4), (h, 0)] if m > 20 else [(0.25, 0), (0.25, r), (h, r), (h, 0)], 'paint', m, axis='z', upto=3)
+
+
+def underside(k):
+    """dark floor of the turret between its race and the lower edge of the casting, seen from below"""
+    q = CAST[0][::3 if k.lod == 1 else 6]; n = len(q); a = np.arctan2(q[:, 1], q[:, 0]); c = np.column_stack([37.8 * np.cos(a), 37.8 * np.sin(a), 0 * a + 0.35]); o = np.column_stack([q[:, :2] * 0.995, 0 * a + 2.0]); i = np.arange(n); j = (i + 1) % n
+    V = np.vstack([c, o]); F = np.vstack([np.column_stack([i, j, n + j]), np.column_stack([i, n + j, n + i])]); d = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, 2].sum(); pc = K.Piece()
+    pc.put(V, np.clip(V[:, :2] / 130.0 + 0.5, 0, 1), F if d < 0 else F[:, ::-1], pc.chart(18, 18, 'pit'), 60.0); k.emit(pc, 2)
+
+
+def looserace(k):
+    """lower half of the ball race, torn off the hull with the turret and still under it: a wedge of steel that fills the air between the tilted turret and the deck, so
+    that the weight stands on something. In the turret's frame; its foot follows the deck"""
+    R_, t = TPOSE; n = {1: 13, 2: 8}.get(k.lod, 7); A = np.radians(np.linspace(62, 262, n + 1)); Q = []
+    for a in A:
+        c = np.array([np.cos(a), np.sin(a), 0]); p = R_ + t @ (41.0 * c); z = (61.45 - 0.01033 * (100 - p[0]) - p[2]) / t[2, 2]; f = min(z + 1.5, -4.45); g = min(z - 0.2, -4.6)
+        Q.append([c * 37.0 + [0, 0, -4.45], c * 40.0 + [0, 0, -4.45], c * 40.3 + [0, 0, f], c * 42.4 + [0, 0, f - 0.05], c * 42.4 + [0, 0, g]])
+    Q = np.array(Q); m = Q.shape[1]; pc = K.Piece(); u = np.linspace(0, 1, n + 1); L_ = 40.5 * (A[-1] - A[0])
+    for j, (h, sa) in enumerate(((3.0, 30.0), (4.0, 30.0), (2.1, 30.0), (1.8, 30.0))):
+        V = np.vstack([Q[:, j + 1], Q[:, j]]); T = np.vstack([np.column_stack([u, np.zeros(n + 1)]), np.column_stack([u, np.ones(n + 1)])]); i = np.arange(n)
+        pc.put(V, T, np.vstack([np.column_stack([i, i + 1, i + n + 2]), np.column_stack([i, i + n + 2, i + n + 1])]), pc.chart(L_, h, 'race'), sa)
+    k.emit(pc, 3)
 
 
 def burntskirts(k, s):
@@ -951,10 +994,10 @@ def hull_w(k):
     L = k.lod; g = np.random.RandomState(6)
     with k.tag('armour'), k.use(mud=10, wear=1.0), finer(k, L - 1): tub(k, True)
     with k.tag('ring'):                                        # the turret stands off it: a black hole and the bright edge of its race
-        k.turn([(58.8, 48.6), (61.9, 48.2), (61.9, 41.5), (61.2, 40.5)], 'race', 30, axis='z', c=(*K.RING[:2], 0), upto=3); k.turn([(61.25, 40.8), (61.25, 0)], 'pit', 28, axis='z', c=(*K.RING[:2], 0), upto=3)
+        k.turn([(58.8, 48.6), (61.9, 48.2), (61.9, 41.5), (61.2, 40.5)], 'race', 42 if L == 1 else 30, axis='z', c=(*K.RING[:2], 0), upto=3); k.turn([(61.25, 40.8), (61.25, 0)], 'pit', 28, axis='z', c=(*K.RING[:2], 0), upto=3)
     with k.tag('front'):
         bentguard(k, 7, 'paint', 1.5, upto=3)
-        with k.mirror(), k.warp(crumple((142, 60, 46), 22, 1.4, 21)): sheet(k, np.array([[(x, y, z) for y in np.linspace(43.8, 72, 5)] for x, z in ((118, 49.75), (127, 49.75), (135, 49.75), (142.5, 47.2), (147.6, 42.4))]), 0.6, 'paint', (0, 0, 1), upto=3)
+        with k.mirror(), k.warp(lambda V: crumple((142, 60, 46), 22, 1.4, 21)(V) + np.column_stack([0 * V[:, 0], 0 * V[:, 0], 2.2 * smoothstep(119, 128, V[:, 0]) * smoothstep(-46, -56, V[:, 1])])): sheet(k, np.array([[(x, y, z) for y in np.linspace(43.8, 72, 5)] for x, z in ((118, 49.75), (127, 49.75), (135, 49.75), (142.5, 47.2), (147.6, 42.4))]), 0.6, 'paint', (0, 0, 1), upto=3)
         for s in S:
             with side(k, s):
                 k.ext([(123, 49.6), (146.6, 38.8), (147.9, 41.6), (142.2, 47.2), (135, 49.3)], 43.7, 44.6, 'paint', 'y', 0, 0, upto=3)
@@ -964,8 +1007,9 @@ def hull_w(k):
             with side(k, 1):
                 for i in (0, 1, 3):
                     for a in (35, -35):
-                        with k.at((-15.5 + 8.4 * i, 26.0, 0.1 if a > 0 else 0.75), R('z', a)): k.ext(rect(-0.75, -6.4, 0.75, 6.4), 0, 0.9, 'dark', 'z', 0.12, 0, caps=(0, 1), upto=1)
-            for s in S: [bx(k, -20.5, s * y - 0.5, 0, 14.5, s * y + 0.5, 1.95, 'paint', 0.15, 'x', upto=1) for y in (20.4, 31.6)]
+                        with k.at((-15.5 + 8.4 * i, 26.0, 0.1 if a > 0 else 0.75), R('z', a)): k.ext(rect(-0.75, -6.4, 0.75, 6.4), 0, 0.9, 'dark', 'z', 0.12, 0, caps=(0, 1), upto=2)
+            if L == 3: flatslats(k, (-3, 26, 0), 35, 12, 6, 'slats2', 3)          # from 1700 u on the rack is one barred panel, or the bow turns bright
+            for s in S: [bx(k, -20.5, s * y - 0.5, 0, 14.5, s * y + 0.5, 1.95, 'paint', 0.15, 'x', upto=2) for y in (20.4, 31.6)]
         with k.at((84.5, -26, 61.6)):                          # driver's hatch, thrown open
             o = rounded(rect(-11.6, -12.2, 11.6, 12.2), 4.5, 2); k.ext(rounded(rect(-14.5, -13.5, 14.0, 13.5), 5.5, 2), 0, 1.3, 'paint', 'z', 0.3, 0, caps=(0, 1), upto=2); k.ext(o, 1.2, 1.42, 'pit', 'z', 0, 0, caps=(0, 1), upto=3)
             with k.at((22, 44, -0.6), R('y', 4) @ R('x', 7) @ R('z', 28)): k.ext(o, 0, 1.4, 'paint', 'z', 0.3, 0, upto=3); k.ext(K.geo.offset_poly(np.asarray(o), -2.6), 1.3, 1.9, 'paint', 'z', 0.35, 0, caps=(0, 1), upto=1)          # its lid, torn off, on the deck beside the gun
@@ -1028,7 +1072,7 @@ def lid(k, xs, ys, th, hinge, Q, seed, upto=2):
 def turret_w(k):
     L = k.lod
     with finer(k, L - 1): shell(k, 'wreck'); applique(k, 'wreck')
-    with k.tag('shell'): k.turn([(-4.5, 0), (-4.5, 37.0), (1.0, 38.5)], 'race', 28, axis='z', upto=3); k.turn([(0.35, 38), (0.35, 46)], 'pit', 24, axis='z', upto=2)          # underside: the race's inner ring closed below
+    with k.tag('shell'): k.turn([(-4.5, 0), (-4.5, 37.0), (1.0, 38.5)], 'race', 38 if L == 1 else 28, axis='z', upto=3); looserace(k); underside(k)          # closed below out to the casting's edge: else one looks through the turret and out of the gun's port
     with k.tag('sights'):
         x0, x1, x2, y0, y1, zb, zt = 8, 32, 37.5, -31, -10, 33.0, ROOF + 8.4
         with k.warp(crumple((36, -20, 48), 13, 0.7, 25)):
@@ -1041,12 +1085,12 @@ def turret_w(k):
     with k.tag('hatches'):
         c = (-14, -18, ROOF - 0.6); r = 15.5
         for (x, y), q, z0 in (((c[0], c[1]), 10.4, 2.9), (HATCH, 14.6, 2.7)):          # both openings black, the commander's lid thrown back, the loader's gone
-            k.turn([(ROOF - 0.6, q + 5.6), (ROOF + 0.4, q + 5.2), (ROOF + z0, q + 2.2), (ROOF + z0, q)], 'paint', 24, axis='z', c=(x, y, 0), upto=3)
-            if q > 12: k.turn([(ROOF + z0, q), (ROOF - 12, q)], 'pit', 20, axis='z', c=(x, y, 0), upto=2); k.turn([(ROOF - 12, q), (ROOF - 12, 0)], 'pit', 10, axis='z', c=(x, y, 0), upto=2)
-            if q < 12 or L == 3: k.turn([(ROOF + z0 - 0.3, q + 0.05), (ROOF + z0 - 0.3, 0)], 'pit', 20, axis='z', c=(x, y, 0), upto=3)
-        if L < 3: k.hatch((c[0], c[1], ROOF + 2.9), 11.4, 1.6, yaw=25, open_=118, dome=False, handle=False)
-        else:          # far off: the same lid as a plain disc
-            with k.at((c[0], c[1], ROOF + 2.9), R('z', 25)), k.at((-11.9, 0, 0.9), R('y', -118)), k.at((11.9, 0, -0.9)), finer(k, 0): k.ext(ring(11.4, 9), 0.25, 1.6, 'paint', 'z', 0, 0, upto=3)
+            k.turn([(ROOF - 0.6, q + 5.5), (ROOF + z0, q + 2.4), (ROOF + z0, q)], 'paint', 40 if L == 1 else 24, axis='z', c=(x, y, 0), upto=3)
+            if q > 12: k.turn([(ROOF + z0, q), (ROOF - 12, q)], 'pit', 40 if L == 1 else 24, axis='z', c=(x, y, 0), upto=2); k.turn([(ROOF - 12, q), (ROOF - 12, 0)], 'pit', 10, axis='z', c=(x, y, 0), upto=2)
+            if q < 12 or L == 3: k.turn([(ROOF + z0 - 0.3, q + 0.05), (ROOF + z0 - 0.3, 0)], 'pit', 40 if L == 1 else 24, axis='z', c=(x, y, 0), upto=3)
+        with k.at((c[0], c[1], ROOF + 2.9), R('z', 25)):          # the commander's lid stands open on its hinge
+            for y in (-4, 4): k.rod((-11.9, y - 1.5, 0.9), (-11.9, y + 1.5, 0.9), 0.75, 'paint', n=8, upto=1)
+            with k.at((-11.9, 0, 0.9), R('y', -118)), k.at((11.9, 0, -0.9)): disc(k, 11.4, (28, 24, 14, 9)[L], pan=True)
         for i in (0, 2, 3, 6): q = np.radians(45 * i + 22.5); bx(k, c[0] + r * 0.9 * np.cos(q) - 1.7, c[1] + r * 0.9 * np.sin(q) - 1.7, ROOF - 0.2, c[0] + r * 0.9 * np.cos(q) + 1.7, c[1] + r * 0.9 * np.sin(q) + 1.7, ROOF + 2.6, 'pit', 0.3, 'z', upto=1)
         px, py, pz = np.array(MG) - K.RING; GP = np.array([px, py, pz - 3.2]), R('z', 118) @ R('x', 38) @ R('y', 15)
         if L < 3: k.turn([(ROOF - 0.6, 4.4), (ROOF + 0.8, 4.2), (ROOF + 1.0, 2.6), (ROOF + 5.0, 1.9), (pz - 4, 1.7), (pz - 4, 0)], 'dark', 10, axis='z', c=(px, py, 0), upto=3)
@@ -1086,10 +1130,10 @@ def wreck(k):
                     with side(k, s):
                         with k.at((IDLER[0], TY, IDLER[1])), k.inst('irimn' if s > 0 else 'irim'): rim(k, IR - 2.5, 5.0, 4.8, near=s > 0, n=10)
                         with k.at((SPROCKET[0], TY, SPROCKET[1])), k.inst('spr'):
-                            if L < 3: k.sprocket(TEETH, PR, 4.0, 18.6)
+                            if L < 3: k.sprocket(TEETH, PR, 4.0, 18.6, n=21 if L == 1 else 18)
                             else: rim(k, PR)
                         for x, z in ROLL:
-                            with k.at((x, TY, z)), k.inst('roller'): k.turn([(-7.0, 0), (-7.0, RR), (7.0, RR), (7.0, 0)], 'burnrim', 6, axis='y', upto=1)
+                            with k.at((x, TY, z)), k.inst('roller'), finer(k, L - 1): k.turn([(-7.0, 0), (-7.0, RR), (7.0, RR), (6.7, 0)], 'burnrim', 11, axis='y', upto=0)
             with k.at(*TPOSE):
                 with k.tag('turret'): turret_w(k)
                 with k.tag('barrel'), k.at(K.TRUNNION, R('y', DROOP)), finer(k, L): barrel(k, 'wreck')
@@ -1099,13 +1143,16 @@ def wreck(k):
                     for i, x in enumerate(WX):
                         if s > 0 and i == 2: continue          # torn off: lies beside the tank
                         with k.at((x + (0, 2, 0, -1, 1, 0, 0)[i], TY, WZW + (0, 0, 0, 0.4, 0, 0, 0)[i]), R('x', (0, 2, 0, -3, 0, 1, 0)[i])), k.inst('rimn' if s > 0 and i < 4 else 'rim' if s > 0 else 'rimr'): rim(k, near=s > 0 and i < 4, n=12 if s > 0 else 10)          # right: seen between the skirt's rags and the slack belt only
-            with k.at((26, 101, 8.1), R('z', 25) @ R('x', 76)), k.inst('rimn'): rim(k, near=True)          # the fallen one leans in its ash
+            with k.at(*FALLEN), k.inst('rimn'): rim(k, near=True)          # the fallen one lies half on a broken link
         with k.tag('ground'):
-            for x, y, a, b, h, n in ((62, 59, 19, 10, 2.4, 11), (2, 63, 24, 11, 3.0, 12), (-58, 60, 21, 10, 2.2, 13), (58, -61, 22, 10, 2.6, 14), (-14, -60, 25, 11, 2.8, 15), (25, 100, 18, 15, 3.0, 17)): mound(k, (x, y, 0), a, b, h, n, upto=3 if y > 90 else 2, n=8 if y < 0 else 12 if y > 90 else 10)
-            with k.at((-52, 104, 1.7), R('x', 9) @ R('z', 40)): k.ext(ring(14.6, 17), 0, 1.6, 'paint', 'z', 0.35, 0, upto=3); k.torus(12.5, 0.6, 'dark', 'z', (0, 0, 1.7), n=14, m=3, upto=1)          # the loader's lid
-            for x, y, a in ((151, 96, 25), (-30, 92, -38)):
+            for x, y, a, b, h, n in ((62, 59, 19, 10, 2.4, 11), (2, 63, 24, 11, 3.0, 12), (-58, 60, 21, 10, 2.2, 13), (58, -61, 22, 10, 2.6, 14), (-14, -60, 25, 11, 2.8, 15)): mound(k, (x, y, 0), a, b, h, n, upto=2, n=10 if y < 0 else 14)
+            with k.at((-52, 104, 1.7), R('x', 9) @ R('z', 40)): 
+                disc(k, 14.6, (30, 26, 14, 10)[L], 1.8)          # the loader's lid
+                with finer(k, L - 1): k.torus(11.9, 0.55, 'dark', 'z', (0, 0, 1.8), n=26, m=3, upto=0)
+            for x, y, z, a in ((151, 96, 1.5, 25), (-30, 92, 1.5, -38), (28.6, 93.5, 1.05, 8)):
                 for e in S:
-                    with k.at((x, y, 1.5), R('z', a)), k.inst('link'): k.ext(rect(-3.0, e * 5.5 - 5, 3.0, e * 5.5 + 5), -1.5, 0.9, 'track', 'z', 0.25, 0, caps=(0, 1), upto=1)
+                    if z < 1.5 and e > 0: continue
+                    with k.at((x, y, z), R('z', a)), k.inst('link' if z > 1.4 else 'linkw'): k.ext(rect(-3.0, e * 5.5 - 5, 3.0, e * 5.5 + 5), -1.5, 0.9, 'track', 'z', 0.25, 0, caps=(0, 1), upto=1)
 
 
 def ribbon(P, S_, lod, w=TW, base=0.9, inn=1.5, horn=3.6, hw=1.3):
@@ -1165,6 +1212,8 @@ DMG_OCC = True                                                 # pieces only the
 MATCH = True                                                   # LOD1..3 get the brightness of the level before them
 MATCH_WRECK = True                                             # the wreck's coarse levels too
 TRIM, TRIM_KEEP = ('hull', 'turret', 'gear'), ('armour', 'shell', 'ring', 'applique', 'sights')          # build.trim: LOD0 and 1 without the triangles nobody can ever see
+TRIM_WRECK = True                                              # build.trim_wreck: the wreck without the triangles nobody can ever see: they pay for its round wheels
+TRIM_LOW, TRIM_LEAST = 65, 115                                  # undersides higher than 65 u stay (a crouching man looks up at them); paid for by dropping what shows under 115 pixels, not 100
 PRUNE = True                                                   # and pieces a LOD leaves out get no texels
 DROPS = {'hull': (0, 7.0, 9.0, 34.0, 1.6), 'turret': (0, 7.0, 9.0, 37.0, 2.4), 'barrel': (0, 5.0, 8.0, 30.0, 2.0), 'roof_mg': (0, 5.0, 8.0, 30.0, 2.0), 'wreck': (0, 6.0, 9.0, 34.0, 1.8)}          # coarser from LOD1 on than the kit's DROP
 PARTS = dict(hull=hull, turret=turret, barrel=barrel, roof_mg=roof_mg)
@@ -1293,6 +1342,28 @@ def torn(s):
     o['metal'] = np.maximum(o['metal'], st * (0.25 + 0.65 * br)) * (1 - ins); o['rough'] = o['rough'] * (1 - st) + (0.66 - 0.26 * br) * st; o['rough'] += (0.95 - o['rough']) * ins; o['paint'] *= 0; o['height'] += 0.08 * s.hi * st; o['keep'] = 1; return o
 
 
+def primer(s):
+    """armour that a lost plate had covered: dull red oxide primer put on at the works, scraped to dark steel where the plate rubbed, years of dirt washed in from above,
+    soot of the hit that took the plate off, thickest at the rim. No paint in it, so the winter skin finds nothing to wash"""
+    n1, n2, n3 = s.f(0.09, 4, 670), s.f(0.34, 4, 671), s.f(1.2, 2, 672); c = M.mix(M.c_(0.225, 0.128, 0.094) * (1 + 0.22 * n2 + 0.10 * n3)[:, None], M.c_(0.165, 0.126, 0.106) * (1 + 0.2 * n2)[:, None], smoothstep(-0.15, 0.25, n1))
+    st = smoothstep(0.16, 0.30, n2 + 0.45 * n1 + 0.12 * n3); c = M.mix(c, M.c_(0.195, 0.186, 0.178) * (1 + 0.25 * n3)[:, None], 0.85 * st)
+    run = smoothstep(-0.05, 0.35, M.fbm(s.x * 0.42, s.y * 0.42, s.z * 0.045, 3, seed=673) + 0.2 * n2); c = M.mix(c, M.c_(0.275, 0.240, 0.190) * (1 + 0.15 * n3)[:, None], 0.42 * run * (1 - 0.5 * st))          # dirt in runs
+    e = smoothstep(3.4, 0.3, s.ed + 2.2 * n2 + 0.8 * n3); so = np.clip(0.80 * e + 0.38 * smoothstep(0.0, 0.40, n1 - 0.3 * n2), 0, 0.86); c = M.mix(c, M.SOOT * 1.15, so)
+    return M.raw(c, 0.84 - 0.14 * st + 0.06 * n3, 0.35 * st * (1 - so), 0.03 * n2 + 0.02 * n3 - 0.02 * st, 0)
+
+
+def under_plate(s):
+    """share of a texel of the casting that lay behind a panel the damaged tank has lost (LOST['dmg']): the crew's brush never got there. It ends well inside the panel's rear
+    edge and top, so that nobody sees it past the panel on the clean tank, and not in a line: strokes of the brush run in from behind, wash dripped down from above"""
+    if not s.p('cover').any(): return np.zeros(s.n, np.float32)
+    P = s.P - np.asarray(K.RING, np.float32); w = np.zeros(s.n, np.float32); x, z = P[:, 0], P[:, 2]
+    st = M.fbm(x * 0.05, s.y * 0.05, z * 0.36, 3, seed=675) + 0.45 * M.fbm(x * 0.12, s.y * 0.12, z * 1.1, 2, seed=676); dr = M.fbm(x * 0.34, s.y * 0.34, z * 0.05, 3, seed=677) + 0.3 * s.hi
+    for q, i in LOST['dmg']:
+        a = smoothstep(-0.5, 0.7, x - (PLATE[i + 1][1][0] + 9.0) + np.clip(11.0 * st, -4.5, 4.0) + 0.6 * s.hi); b = smoothstep(-0.4, 0.8, PZ[2] - 3.0 - z - 6.5 * smoothstep(0.02, 0.34, dr) + np.clip(3.0 * st, -1.2, 1.6))
+        w = np.maximum(w, (P[:, 1] * q > 20) * smoothstep(PLATE[i][1][0] + 2.0, PLATE[i][1][0], x) * a * b * (1 - 0.75 * smoothstep(0.30, 0.36, st + 0.25 * s.fine)))          # the last factor: a few stray strokes
+    return w * (s.p('cover') > 0)
+
+
 def gouged(s):
     """furrow of a shot that glanced off: smeared, streaked steel along its way, brightest on the crest at the far end, soot in the lee of the crest"""
     f = (_frac(s) - 0.5) * M.c_(8.4, 3.4); u, v = f[:, 0], f[:, 1]; q = np.hypot((u - 0.35) / 3.3, v / (1.25 * (0.72 + 0.34 * np.clip((u - 0.35) / 3.3, -1, 1)))); o = paint(s); k = M.fbm(u * 0.35, v * 5.0, s.tone(7) * 5, 3, seed=655)
@@ -1314,18 +1385,31 @@ def burn(s):
 
 
 def rimless(s):
-    """a rim whose tyre has burnt off it: pale scale, rust, white ash in the dish"""
-    rc, _ = M.rusty(s, np.ones(s.n, np.float32)); return M.raw(M.mix(rc * 0.62, M.c_(0.33, 0.295, 0.265) * (1 + 0.15 * s.hi)[:, None], smoothstep(-0.18, 0.22, s.f(0.16, 3, 620) + 0.3 * s.hi)), 0.9, 0.05, 0.05 * s.hi + 0.03 * s.fine, 0, bare=1)
+    """a rim whose tyre has burnt off it: red-brown scale over dark steel, bolts round hub and dish (part parameter bolt: how many; below zero on the hub's cap), a grey
+    breath of ash on what lies flat and in the corners, no more"""
+    rc, _ = M.rusty(s, np.ones(s.n, np.float32)); n1, n2 = s.f(0.22, 4, 620), s.f(0.8, 3, 625); c = M.mix(rc * 0.58, M.c_(0.150, 0.128, 0.115) * (1 + 0.2 * s.hi)[:, None], smoothstep(-0.15, 0.25, n1 + 0.2 * n2))
+    a = smoothstep(-0.10, 0.45, n1 + 0.5 * n2 + 0.55 * np.clip(s.N[:, 2], 0, 1) + 0.30 * smoothstep(1.4, 0.1, s.cv) - 0.12); c = M.mix(c, M.c_(0.315, 0.290, 0.265) * (1 + 0.12 * s.hi)[:, None], 0.55 * a); h = 0.05 * s.hi + 0.03 * s.fine + 0.05 * n2; b = s.p('bolt'); W = s.wh(); f = _frac(s)
+    e = smoothstep(0.7, 0.1, s.ed + 0.2 * s.hi) * smoothstep(-0.1, 0.25, n2); c = M.mix(c, M.c_(0.30, 0.225, 0.180), 0.45 * e)          # rubbed rims
+    if (b != 0).any():
+        hub = (b < 0) & (np.abs(W[:, 0] / W[:, 1] - 1) < 0.02); d = np.full(s.n, 9.0, np.float32); m = np.maximum(np.abs(b), 1)
+        x, y = (f[:, 0] - 0.5) * W[:, 0], (f[:, 1] - 0.5) * W[:, 1]; t = np.arctan2(y, x) * m / (2 * np.pi); q = np.hypot(x, y); R_ = 0.33 * W[:, 0]; d[hub] = np.hypot(q - R_, np.abs(t - np.round(t)) / m * 2 * np.pi * R_)[hub]
+        dish = (b > 0) & (W[:, 0] > 2 * W[:, 1]); u = f[:, 0] * m; w_ = W[:, 0] / m * 0.62; d[dish] = np.hypot(np.abs(u - np.floor(u) - 0.5) * w_, (f[:, 1] - 0.68) * W[:, 1])[dish]
+        k_ = smoothstep(0.62, 0.42, d); g = smoothstep(1.05, 0.62, d) * (1 - k_); c = M.mix(c, M.c_(0.235, 0.165, 0.125), 0.7 * k_); c = c * (1 - 0.55 * g)[:, None]; h = h + 0.35 * k_
+    return M.raw(c, 0.9, 0.05, h, 0, bare=1)
 
 
 def race(s): o = M.MATS['steel'](s); o['color'] = M.STEEL * (0.62 + 0.1 * s.mid)[:, None]; return o          # machined ring under the turret
 def char(s): return M.raw(M.c_(0.042, 0.040, 0.038) * (1 + 0.5 * smoothstep(0.1, 0.4, s.hi))[:, None], 0.95, 0, 0.14 * s.f(0.5, 3, 621) + 0.05 * s.hi, 0, ash=1)
 
 
+STREET = M.c_(0.265, 0.246, 0.222)                             # dust between the stones
+
+
 def ash(s):
-    """black crumbs and white powder, here and there red with rust from the tyres' wires"""
-    f, g = s.f(0.22, 4, 622), s.f(1.1, 3, 623); col = M.mix(M.c_(0.115, 0.108, 0.102) * (1 + 0.3 * g)[:, None], M.c_(0.385, 0.370, 0.350) * (1 + 0.2 * g)[:, None], smoothstep(-0.10, 0.28, f + 0.35 * g))
-    return M.raw(M.mix(col, M.c_(0.36, 0.23, 0.15), 0.4 * smoothstep(0.2, 0.4, s.f(0.5, 2, 624))), 0.97, 0, 0.25 * g + 0.12 * s.hi, 0, ash=1)
+    """grey powder over black crumbs, thinning out to a sooty stain at the heap's edge; here and there red with rust"""
+    f, g = s.f(0.22, 4, 622), s.f(1.1, 3, 623); q = np.linalg.norm(_frac(s) - 0.5, axis=1) / 0.36; col = M.mix(M.c_(0.175, 0.165, 0.155) * (1 + 0.2 * g)[:, None], M.c_(0.325, 0.312, 0.295) * (1 + 0.12 * g)[:, None], smoothstep(-0.30, 0.40, f + 0.3 * g + 0.25 * (1 - q)))
+    col = M.mix(col, STREET * (1 + 0.16 * g + 0.10 * s.fine)[:, None], smoothstep(0.58, 0.72, q + 0.75 * f + 0.22 * g)); col = M.mix(col, STREET * (1 + 0.10 * g)[:, None], smoothstep(0.80, 0.92, q))          # the outer third is street already, in blotches
+    return M.raw(M.mix(col, M.c_(0.30, 0.20, 0.14), 0.3 * smoothstep(0.2, 0.4, s.f(0.5, 2, 624))), 0.97, 0, 0.14 * g + 0.08 * s.hi, 0, ash=1)
 
 
 def weather(o, s, lo_z=0.0):
@@ -1354,7 +1438,7 @@ def winter(o, s):
     big, mid = s.f(0.055, 3, 640), s.f(0.11, 3, 641); br = M.fbm(s.x * 0.10 + s.z * 0.05, s.y * 0.10 + s.z * 0.05, s.z * 0.55 - s.x * 0.06, 3, seed=642)          # broad strokes, a little aslant
     use = 0.50 * s.p('scuff') + 0.32 * smoothstep(43, 31, s.z + 4 * mid) * (np.abs(s.y) > 60) + 0.40 * smoothstep(3.0, 0.0, np.abs(np.abs(s.y) - 69.5)) * (s.up > 0.7) * (s.z < 53) + 0.55 * smoothstep(262, 275, s.x)
     cov = 0.62 + 0.62 * big + 0.42 * mid + 0.34 * br + 0.10 * s.hi - use - 0.16 * smoothstep(0.75, 0.15, s.ed + 0.3 * s.hi + 0.25 * mid) - 0.12 * smoothstep(0.2, 0.45, s.run) * (1 - s.up)
-    cov = np.where(s.p('spin') > 0, cov - 0.62, cov); cov = smoothstep(0.30, 0.44, cov + 0.05 * s.fine) * (0.80 + 0.14 * smoothstep(-0.3, 0.3, br + 0.3 * s.hi)) * o['paint']
+    cov = np.where(s.p('spin') > 0, cov - 0.62, cov); cov = smoothstep(0.30, 0.44, cov + 0.05 * s.fine) * (0.80 + 0.14 * smoothstep(-0.3, 0.3, br + 0.3 * s.hi)) * o['paint'] * (1 - under_plate(s))
     for st in STENCILS['b'] + WASHED:          # the crew washed round the number: an olive field with a brushed, ragged edge; a few strokes ran into it
         o_, u, v = (np.asarray(st[q], np.float32) for q in 'ouv'); d = s.P - o_; lu, lv = np.linalg.norm(u), np.linalg.norm(v); n = np.cross(u, v) / (lu * lv); a, b = d @ u / lu, d @ v / lv; I = (np.abs(d @ n) < 2.5) & (s.N @ n > 0.5)
         e = np.maximum(np.abs(a - lu / 2) - lu / 2, np.abs(b - lv / 2) - lv / 2); fld = smoothstep(1.5, 0.9, e + 1.5 * br + 0.5 * mid) * I; run_ = 0.75 * smoothstep(0.30, 0.42, M.fbm(s.x * 0.16, s.y * 0.16, s.z * 0.9, 3, seed=643) + 0.12 * s.hi); cov = cov * (1 - fld * (1 - run_))
@@ -1435,13 +1519,28 @@ MOUTH = [(in_hull((-112, 62.7, 54.9)), 24.0, 1.0), (in_hull((-112, -62.7, 54.9))
     (in_gun((28, 14.6, 1.5)), 3.0, 0.7), (in_turret((37, -20.5, 45)), 9.0, 0.7)]          # openings flames came out of: centre, radius, strength
 
 
+_frame = lambda f: (np.asarray(f((0, 0, 0)), np.float32), np.stack([f(e) - f((0, 0, 0)) for e in np.eye(3)], 1).astype(np.float32))
+IN_HULL, IN_TURRET, IN_GUN = _frame(in_hull), _frame(in_turret), _frame(in_gun)          # (origin, axes) of the parts as they lie: (P - origin) @ axes = place on the part
+
+
+def licked(s):
+    """heat of what burnt away from the big fires: the thrown gun lay in burning fuel up to the muzzle, the front fenders over the idlers' burning tyres, the ammunition
+    flamed out along the turret's left side, the loader's lid fell with one half in the fire. And nothing of the tank stayed cool enough to keep whole paint"""
+    h, t, g = [(s.P - o_) @ a for o_, a in (IN_HULL, IN_TURRET, IN_GUN)]; q = np.full(s.n, 0.27, np.float32)
+    q = np.maximum(q, (0.62 - 0.30 * smoothstep(125, 205, g[:, 0] + 16 * s.mid)) * smoothstep(11, 8, np.hypot(g[:, 1], g[:, 2])) * (g[:, 0] > 5))
+    q = np.maximum(q, 0.40 * smoothstep(90, 112, h[:, 0]))
+    q = np.maximum(q, 0.52 * smoothstep(88, 106, h[:, 0]) * smoothstep(36, 46, np.abs(h[:, 1])) * (h[:, 2] > 30))
+    q = np.maximum(q, 0.50 * smoothstep(14, 26, t[:, 1]) * smoothstep(-0.5, 0.5, t[:, 2]) * (t[:, 0] < 40))
+    d = s.P - np.array([-52, 104, 0], np.float32); r = np.hypot(d[:, 0], d[:, 1]); return np.where((r < 18) & (s.P[:, 2] < 10), 0.40 + 0.46 * smoothstep(8, -9, d[:, 1] - 0.3 * d[:, 0] + 6 * s.mid) + 0.22 * smoothstep(12.0, 14.0, r + 1.2 * s.hi), q)
+
+
 def burnt_w(o, s):
     """what each place went through. Hottest over the engine and at the ring: paint gone, steel scaled pale; further off brown fire rust; the bow only scorched.
     Soot stands above every opening and above the burning tyres; ash lies on what is flat; edges broken by the blast stay bright"""
     P, N = s.P, s.N; heat = np.zeros(s.n, np.float32); o['burnt'] = 1
     if 'ash' in o: o['paint'][:] = 0; return o
     for p, k, r in FIRE: heat = np.maximum(heat, k * np.exp(-((np.linalg.norm(P - p.astype(np.float32), axis=1) / r) ** 1.5) * 0.7))
-    lane = np.exp(-(np.maximum(np.abs(np.abs(s.y) - 60) - 9, 0) / 9) ** 2) * smoothstep(125, 95, np.abs(s.x)) * smoothstep(52, 26, s.z + 5 * s.mid); heat = np.clip(np.maximum(heat, 0.72 * lane) + 0.16 * s.lo + 0.10 * s.mid, 0, 1.2)          # tyres and skirts burn along both sides
+    lane = np.exp(-(np.maximum(np.abs(np.abs(s.y) - 60) - 9, 0) / 9) ** 2) * smoothstep(125, 95, np.abs(s.x)) * smoothstep(52, 26, s.z + 5 * s.mid); heat = np.clip(np.maximum(np.maximum(heat, 0.72 * lane), licked(s)) + 0.16 * s.lo + 0.10 * s.mid, 0, 1.2)          # tyres and skirts burn along both sides
     n1, n2, n3 = s.f(0.07, 4, 660), s.f(0.30, 4, 661), s.f(1.3, 2, 662); rust = M.mix(M.c_(0.165, 0.110, 0.082), M.c_(0.272, 0.170, 0.112), np.clip(0.45 + 0.9 * n2 + 0.4 * n3, 0, 1)); scale = M.c_(0.345, 0.300, 0.265) * (1 + 0.16 * n2 + 0.10 * n3)[:, None]; dull = M.c_(0.205, 0.180, 0.165) * (1 + 0.2 * n2 + 0.08 * n3)[:, None]
     flat = np.clip(s.up, 0, 1); col = M.mix(dull, rust, smoothstep(-0.12, 0.10, n1 + 0.35 * n2 - 0.10 + 0.22 * flat)); col = M.mix(col, scale, smoothstep(0.60, 0.86, heat + 0.40 * n1 + 0.22 * n2))
     if 'bare' in o: col = M.mix(o['color'], col, 0.35)
@@ -1451,6 +1550,7 @@ def burnt_w(o, s):
     for p, r, k in MOUTH:
         d = P - p.astype(np.float32); dz = d[:, 2]; up = np.maximum(dz, 0); a = np.hypot(d[:, 0] + 0.10 * up, d[:, 1]); soot = np.maximum(soot, k * smoothstep(1.55, 0.75, a / (r + 0.35 * up) + 0.45 * n1 + 0.25 * n2) * smoothstep(-0.25 * r - 2, 1.5, dz + 3 * n2) * np.exp(-up / 38))
     soot = np.maximum(soot, 0.95 * lane * smoothstep(-0.05, 0.3, n1 + 0.4 * M.fbm(s.x * 0.11, s.y * 0.1, s.z * 0.02, 3, seed=663) + 0.25 * smoothstep(20, 42, s.z)) * (np.abs(N[:, 2]) < 0.8)); soot = np.maximum(soot, smoothstep(0.42, 0.16, s.ao + 0.12 * n2) * 0.9)
+    g = (P - IN_GUN[0]) @ IN_GUN[1]; soot = np.maximum(soot, 0.88 * smoothstep(-0.10, 0.20, n1 + 0.5 * n2 - 0.35 * N[:, 2] - 0.02) * smoothstep(11, 8, np.hypot(g[:, 1], g[:, 2])) * smoothstep(20, 60, g[:, 0]))          # the gun: black below and at the sides, scale on top
     burnoff = smoothstep(0.92, 1.12, heat + 0.3 * n1) * flat; soot = np.clip(soot * (1 - 0.75 * burnoff) * (1 - 0.12 * smoothstep(0.35, 0.05, s.ed + 0.2 * s.hi)), 0, 0.95); keep = 'keep' in o
     col = M.mix(col, M.SOOT * (0.75 + 0.35 * n2 + 0.2 * n3)[:, None], soot) if not keep else o['color']
     ashc = flat * smoothstep(0.55, 0.95, N[:, 2]) * smoothstep(0.02, 0.26, n1 + 0.55 * n2 + 0.55 * (heat - 0.55)) * (0.35 + 0.55 * smoothstep(-0.1, 0.3, n3)) * (not keep); col = M.mix(col, M.c_(0.345, 0.330, 0.310) * (1 + 0.20 * n3)[:, None], ashc * 0.70)
@@ -1459,7 +1559,7 @@ def burnt_w(o, s):
     if not keep:          # white paint burns pale: the number is still there, thin and eaten away in places, a shade lighter than the scale round it
         o_, u, v = GHOST; d = P - o_; a, b = d @ u / (u @ u), d @ v / (v @ v); m = np.cross(u, v); m /= np.linalg.norm(m); I = np.flatnonzero((np.abs(d @ m) < 2.5) & (N @ m > 0.5) & (a > 0) & (a < 1) & (b > 0) & (b < 1))
         if len(I):
-            im = _ghost(); q = ndimage.map_coordinates(im, [(1 - b[I]) * im.shape[0] - 0.5, a[I] * im.shape[1] - 0.5], order=1, mode='constant'); q = q * (0.25 + 0.75 * smoothstep(-0.34, -0.06, n2[I] + 0.5 * n1[I] + 0.35 * (b[I] - 0.45) + 0.12 * n3[I])); col[I] = M.mix(col[I], M.c_(0.350, 0.318, 0.282) * (1 + 0.18 * n3[I] + 0.12 * n2[I])[:, None], 0.80 * q)
+            im = _ghost(); q = ndimage.map_coordinates(im, [(1 - b[I]) * im.shape[0] - 0.5, a[I] * im.shape[1] - 0.5], order=1, mode='constant'); q = q * (0.36 + 0.64 * smoothstep(-0.36, -0.08, n2[I] + 0.5 * n1[I] + 0.35 * (b[I] - 0.45) + 0.12 * n3[I])); col[I] = M.mix(col[I], M.c_(0.455, 0.418, 0.372) * (1 + 0.16 * n3[I] + 0.12 * n2[I])[:, None], 0.86 * q)
     o['color'] = col; o['rough'] = np.clip(0.90 + 0.05 * n2 - 0.12 * left, 0, 1); o['metal'] = np.clip(0.18 * e, 0, 1); o['height'] = o['height'] * 0.7 + 0.05 * n2 + 0.05 * n3 * (1 - left) + 0.05 * left + 0.05 * ashc; o['paint'] = left; return o
 
 
@@ -1472,7 +1572,7 @@ def _west(name, fn):
 
 for _n, _f in dict(paint=paint, rubber=rubber, skirt=skirt, sleeve=sleeve, weld=lambda s: paint(s, ripple=True)).items(): M.MATS[_n] = _west(_n, _f)
 M.weather, M.winter = weather, winter
-M.MATS.update(bar=bar, brass=brass, grip=polymer, pad=pad_, cushion=cushion, cabin=cabin, net=net, plate=treadplate, pennant=pennant, helmet=helmet, round=projectile, cap=cap, slats=slats, slats2=slats2, wheelface=wheelface, wheelback=wheelback, stow=stow, torn=torn, gouged=gouged, bay=bay, burn=burn, burnrim=rimless, race=race, char=char, ash=ash)
+M.MATS.update(bar=bar, brass=brass, grip=polymer, pad=pad_, cushion=cushion, cabin=cabin, net=net, plate=treadplate, pennant=pennant, helmet=helmet, round=projectile, cap=cap, slats=slats, slats2=slats2, wheelface=wheelface, wheelback=wheelback, stow=stow, torn=torn, gouged=gouged, bay=bay, burn=burn, burnrim=rimless, race=race, char=char, ash=ash, primer=primer)
 
 # ---------------------------------------------------------------- number, hulls, points
 _u = np.append(PLATE[3][0] - PLATE[2][0], 0); _u /= np.linalg.norm(_u); _v = np.append(PLATE[2][1] - PLATE[2][0], PZ[1] - PZ[0]); _v /= np.linalg.norm(_v)
@@ -1496,8 +1596,18 @@ _all = lambda f, h: [tuple(f(p)) for p in h]
 _SHELL = [(x, s * y, z) for s in S for n in PLATE for (x, y), z in zip(n, PZ)] + [(x, y, ROOF) for x, y in CAP[:12]]; _MANTLET = [(x, y, z) for x, a, b in ((1, 20, 15), (17, 20, 13.5), (36, 10.5, 7.5)) for y in (-a, a) for z in (-b, b)]
 _HULL = [_box((-146, 146), (-44, 44), (20, 50)), [(x, s * y, z) for s in S for x, y, z in ((124, 68, 49), (-146, 68, 49), (100, 57, 62), (-142, 57, 60))]]
 _SIGHT, _BASKET = _box((8, 38), (-31, -10), (33, 50)), _box((-90, -62), (-36, 36), (8, 28))
+_FOOT = [tuple(p) for p in CAST[0][::6]]          # lower edge of the casting: the wreck shows it
+
+
+def _under():
+    """what stands between the wreck's tilted turret and the deck (looserace): no bullet goes through under it"""
+    a = np.radians(np.arange(22.5, 360, 45)); top = np.column_stack([41.5 * np.cos(a), 41.5 * np.sin(a), 0 * a + 0.4]) @ TPOSE[1].T + TPOSE[0]; low = top.copy(); low[:, 2] = 60.0; return [tuple(in_hull(p)) for p in np.vstack([top, low])]
+
+
+_FALLEN = [tuple(FALLEN[1] @ np.array([1.04 * WRW * np.cos(b), y, 1.04 * WRW * np.sin(b)]) + FALLEN[0]) for y in (-7.4, 7.4) for b in np.radians(np.arange(22.5, 360, 45))]          # the wheel beside the tank
+_LIDS = [_all(in_hull, [(x, y, z) for x in xs for y, z in yz]) for xs, yz in (((-84.5, -45.8), ((55, 57), (57, 57), (66.2, 70), (65.8, 72.2), (62.2, 71.5))), ((11.8, 50.2), ((-55, 59), (-57.6, 59), (-61.6, 73.5), (-58.4, 73.5))))]          # the bins' lids, torn up at eye height
 HULLS = dict(hull=_HULL, track_l=[_box((-136, 136), (46, 72), (1, 48))], track_r=[_box((-136, 136), (-46, -72), (1, 48))], turret=[_SHELL, _SIGHT, _BASKET], barrel=[_box((0, 232), (-5, 5), (-5, 5)), _MANTLET], roof_mg=[_box((-12, 37), (-2, 2), (0, 7))],
-    wreck=[_all(in_hull, h) for h in _HULL] + [_box((-128, 128), (s * 46, s * 71), (0, 38)) for s in S] + [_all(in_turret, h) for h in (_SHELL, _SIGHT, _box((-88, -62), (-34, 34), (8, 20)))] + [_all(in_gun, _box((30, 232), (-5, 5), (-5, 5))), _all(in_gun, _MANTLET)])
+    wreck=[_all(in_hull, h) for h in _HULL] + [_box((-128, 128), (s * 46, s * 71), (0, 38)) for s in S] + [_all(in_turret, h) for h in (_SHELL + _FOOT, _SIGHT, _box((-88, -62), (-34, 34), (8, 20)))] + [_all(in_gun, _box((30, 232), (-5, 5), (-5, 5))), _all(in_gun, _MANTLET), _under(), _FALLEN] + _LIDS)
 POINTS = dict(mg_seat=(HATCH[0] + 5, HATCH[1], 60.0), driver_hatch=(84.5, -26, 62), exhaust=[(-112, 66, 58), (-112, -66, 58)], lamps=[(130, 52, 55), (130, -52, 55)],
     coax=(5 + 48 + COAX[0], COAX[1], 80 + COAX[2]), engine=(-110, 0, 62), exits=[(20, 92, 0), (20, -92, 0), (-170, 0, 0)])
 # what the script must hold to: the roof gun's pivot stands 20 u before the man in the hatch, so further round than this the gun goes through him (yaw from the turret's front)

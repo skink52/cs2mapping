@@ -53,18 +53,18 @@ python shots.py w --out D:/work/warfare3/models/tanks/out        the cf_tank_w_*
   opening moved with the new mantlet: `points.coax`.
 - cf_tank_w_wreck: turret thrown back and turned -26 degrees, gun lying over the right front fender, left track off to the front, one wheel, a lid and links on the ground beside it.
   Its collision pieces follow that pose (`HULLS["wreck"]`); it is wider than the living tank (loose parts to y 116).
-- cf_tank_e_wreck is a state of its own: the turret lies turned and tilted off its ring, belly down, left track off, one wheel beside the hull. It has its own collision pieces;
-  `points.wreck_fire` are two places for fire and smoke. Its tilted turret and gun point forward left and down.
+- cf_tank_e_wreck is a state of its own: the turret has come down turned by 26 degrees and 31 u from its seat, flat on the ring and on a bent engine deck plate, the ring's torn collar squashed out from under it, the gun on the splash board, left track off, one wheel beside the hull. It has its own collision pieces, the loose wheel included;
+  `points.wreck_fire` are two places for fire and smoke. Its turret and gun point forward left, the gun droops.
 
 ## Open points
 
 - cf_tank_e: texels are 5.1 a unit on hull and running gear (skirts and glacis more, undersides less), 6.3 on the turret, 4.2 on the wreck; the tiling grain (`cf_tank_e_grain.png`, F_DETAIL_TEXTURE) hides that up close in our
-  renderer and was never tried in CS2. At 60 u the wreck's lids (20 sides), wheels, sleeve and lamp still show corners, and the smoke tubes' caps (12 sides) on the living tank. The wreck's LOD2 wheels have few sides; it switches far away.
+  renderer and was never tried in CS2. At 60 u the smoke tubes (12 sides) show corners, on the wreck also the lamp and the wheels' inner discs. `TRIM_WRECK` leaves out the wreck's triangles nobody can see (build.py `trim_wreck`: `TRIM_LOW` counts views from below too, `TRIM_WHOLE` names tags that stay whole, `TRIM_LEAST` the pixels).
   Known warnings of `check.py` (17): small plates 0.12 to 0.5 u over each other (under 0.12 u: 4 + 4 pairs on the damaged tank, 17 on the wreck), 2 to 10 pieces folded in uv on the damaged tank and the wreck, back faces in about
   0.1 % of the picture at most for one part, the roof gun 2.4 u into the sight's edge at yaw 15, +60 degrees.
 - cf_tank_e: the road wheels' pockets are half as deep in the mesh as they look; the normal map does the rest (`FLAT`, `FLAT_GAIN`), so that a blurred wheel shows no standing star. Straight along the hull's side they look flatter than the real ones.
-- cf_tank_w: up close the wreck's outer wheels (18 sides on the left front, 10 on the right), the lids and the gun's sleeve show corners at 60 u; the wreck's texels are 3.5 a unit. Known warnings of `check.py`: small
-  plates 0.12 to 0.5 u over each other, on the damaged tank and the wreck two to sixteen pairs under 0.12 u; the wreck's worst patches change by 21 % at its first LOD switch (700 u).
+- cf_tank_w: the wreck's texels are 3.5 a unit. Crouched at 60 u small see-through spots remain under its edges (344 pixels the largest, 1280 x 720): the triangle limit pays for no more. Known warnings of `check.py` (12): small
+  plates 0.12 to 0.5 u over each other, on the damaged tank and the wreck two to sixteen pairs under 0.12 u. First LOD switch of the wreck (700 u): worst patches 11 %.
 - cf_tank_w: a tiling grain texture (`cf_tank_w_grain.png`, F_DETAIL_TEXTURE in the vmat) and the `damage` body group were never tried in CS2 either.
 - Nothing was compiled. Untested in CS2: the belt's cut-out (alpha test) layers on a moving model, 9 belt texture sets a tank, 17 material groups, LOD
   distances (carried over from mg_monsoon's guns and moved out a little).
