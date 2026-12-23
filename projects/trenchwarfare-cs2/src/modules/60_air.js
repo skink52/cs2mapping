@@ -316,7 +316,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     a.pullUp = !!(tr && tr.didHit);
   }
   if (!prompt && (a.pullUp || (a.pos.z - gz < 320 && a.f.z < 0.05))) prompt = "PULL UP";
-  // steer (Dogfight steerAim): the nose slerps toward the aim, proportional (GAIN) and capped by the turn rate
+  // steer (steerAim, from an earlier flight project of ours): the nose slerps toward the aim, proportional (GAIN) and capped by the turn rate
   // a reversal is flown as a level turn: the aim is held within 90 degrees of the heading (two nearly opposite vectors make
   // the slerp's great circle tip over the top, which a jet can loop but a biplane shouldn't)
   aim = capHeading(a.f, aim, Math.PI / 2, a);
@@ -425,7 +425,7 @@ function setView(p, pawn) {
     }
   } catch (e) {}
 }
-// chase camera eases back as the speed rises (Dogfight flightBoostCam): sent only when it moved CAM_MIN_STEP, at most every CAM_EVERY
+// chase camera eases back as the speed rises (flightBoostCam, from an earlier flight project of ours): sent only when it moved CAM_MIN_STEP, at most every CAM_EVERY
 function easeCamera(a, dt, t) {
   const A = CONFIG.AIR;
   if (a.view === "cockpit" || !a.cam || !live(a.cam)) return;

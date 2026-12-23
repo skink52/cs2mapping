@@ -70,7 +70,7 @@ const CONFIG = {
   AIR: {
     SPAWN_ALT: 1100, V_STALL: 420, V_MIN: 520, V_CRUISE: 1150, V_MAX: 1650, ACCEL: 0.6, DIVE_GAIN: 520,
     TURN_SLOW: 0.45, ROLL_SIGN: 1, PITCH_SIGN: -1, MODEL_YAW: 0,              // models' noses point at +x (Source pitch: positive = nose down)
-    // tw33 flight feel ported from the Dogfight addon (steerAim / turnRate / flightStick / boundsWeight / anglesNear / cameraRay),
+    // tw33 flight feel ported from an earlier flight project of ours (steerAim / turnRate / flightStick / boundsWeight / anglesNear / cameraRay),
     // retuned for biplanes: the nose slerps toward the aim (proportional, capped by a speed-dependent turn rate), the bank comes
     // from the yaw rate, A/D add a free roll (no auto level) that never fights the mouse.
     STEER: { RATE: 62, REF_SPEED: 1150, MIN_SPEED: 300, MIN_RATE: 40, MAX_RATE: 75, GAIN: 4, PITCH_LIMIT: 75,
@@ -1742,7 +1742,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     a.pullUp = !!(tr && tr.didHit);
   }
   if (!prompt && (a.pullUp || (a.pos.z - gz < 320 && a.f.z < 0.05))) prompt = "PULL UP";
-  // steer (Dogfight steerAim): the nose slerps toward the aim, proportional (GAIN) and capped by the turn rate
+  // steer (steerAim, from an earlier flight project of ours): the nose slerps toward the aim, proportional (GAIN) and capped by the turn rate
   // a reversal is flown as a level turn: the aim is held within 90 degrees of the heading (two nearly opposite vectors make
   // the slerp's great circle tip over the top, which a jet can loop but a biplane shouldn't)
   aim = capHeading(a.f, aim, Math.PI / 2, a);
@@ -1851,7 +1851,7 @@ function setView(p, pawn) {
     }
   } catch (e) {}
 }
-// chase camera eases back as the speed rises (Dogfight flightBoostCam): sent only when it moved CAM_MIN_STEP, at most every CAM_EVERY
+// chase camera eases back as the speed rises (flightBoostCam, from an earlier flight project of ours): sent only when it moved CAM_MIN_STEP, at most every CAM_EVERY
 function easeCamera(a, dt, t) {
   const A = CONFIG.AIR;
   if (a.view === "cockpit" || !a.cam || !live(a.cam)) return;
