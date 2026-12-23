@@ -20,6 +20,10 @@ HDR = '<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} form
 STREAK = 'materials/particle/rain_streak.vtex'
 SPLASH = 'particles/rain_fx/rain_impact_04.vpcf'
 lit = lambda v: dict(m_nType='PF_TYPE_LITERAL', m_flLiteralValue=float(v))
+# drops a second only while the viewer (control point 1) is above DEEP: the briefing room's ceiling does not stop the drop's own trace (seen in CS2, 24 Dec 2026)
+DEEP = -1000.0
+above = lambda v: dict(m_nType='PF_TYPE_CONTROL_POINT_COMPONENT', m_nControlPoint=1, m_nVectorComponent=2, m_nMapType='PF_MAP_TYPE_REMAP', m_nInputMode='PF_INPUT_MODE_CLAMPED',
+                       m_flInput0=DEEP - 50, m_flInput1=DEEP, m_flOutput0=0.0, m_flOutput1=float(v))
 rnd = lambda a, b: dict(m_nType='PF_TYPE_RANDOM_UNIFORM', m_flRandomMin=float(a), m_flRandomMax=float(b), m_nRandomMode='PF_RANDOM_MODE_CONSTANT')
 
 
@@ -36,7 +40,7 @@ def rain(rmin, rmax, rate, most, speed, life, zoff, width, alpha, length, childr
         'm_BoundingBoxMin': [-64.0, -64.0, -64.0], 'm_BoundingBoxMax': [64.0, 64.0, 64.0],
         'm_ConstantColor': [200, 210, 214, 255],
         'm_PreEmissionOperators': [{'_class': 'C_OP_SetControlPointToPlayer', 'm_nCP1': 1}],
-        'm_Emitters': [{'_class': 'C_OP_ContinuousEmitter', 'm_flEmitRate': lit(rate)}],
+        'm_Emitters': [{'_class': 'C_OP_ContinuousEmitter', 'm_flEmitRate': above(rate)}],
         'm_Initializers': [
             init(7, rnd(*alpha)), init(3, rnd(*width)), init(1, lit(life)), init(10, rnd(*length)),
             {'_class': 'C_INIT_CreateWithinSphereTransform', 'm_fRadiusMin': float(rmin), 'm_fRadiusMax': float(rmax), 'm_vecDistanceBias': [1.0, 1.0, 0.0],

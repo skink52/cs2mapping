@@ -9,6 +9,16 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
+## Resume here: first look at the 23 December build in CS2 (24 Dec 2026, 00:53 to 01:20, hidden desktop, one player)
+
+- **In-game verified:** loads in 14 s, no script errors in 27 minutes, normal rounds last their 8 minutes (also after a warm-up and a restart), all six guns sit in the hand and reload with moving parts,
+  hangars, trenches, wood, briefing room, crater water. Not looked at: other players or bots, sounds, frame rate, flying.
+- **Cubemaps** are in the map (`buildcubemaps`; cs2-gotchas). A new map build drops them: bake again as the last step.
+- **Rain** fell in the briefing room: `tools/p_rain.py` now stops it for a viewer below z -1000 (compiled, in-game verified). It still falls inside the canvas hangars: their roof does not stop the drops' trace.
+- **Next build, ground:** hard-edged patches of mud in no man's land (842, 999 and 840, 660 beside a wreck). `patch_dress.crater_patch` lays the scorch layer on an 18-u grid, whose straight pieces cut through
+  the ground between the grid points: 22 of 31 layers dip under it, the eight worst by 20 to 26 % of their area. It has been so since 11 Dec. Fix: cut the layer from the ground's own triangles, 0.75 u over them.
+- **Unexplained:** in one session, after round settings were changed by hand, rounds ended after 30 s ("Stalemate"). Not seen again in six rounds, with or without those settings.
+
 ## The six new guns and the class change (23 Dec 2026; simulated, not compiled, not seen in CS2)
 
 - **Streak rifles:** T Mondragon M1908 = `weapon_scar20`, CT Winchester 1907 = `weapon_g3sg1` (was: Mondragon on the g3sg1, Lewis gun with 47 rounds and no zoom on the scar20). Both 20 + 4, two zoom steps, gun hidden when zoomed.

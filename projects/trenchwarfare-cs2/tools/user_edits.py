@@ -315,6 +315,12 @@ def find(m, cand, d, _moves=[]):
             if mv['model'] == d.get('model', '') and mv['name'] == d.get('name', '') and math.dist(mv['new'], d['at']) <= TOL:
                 i = at(mv['old'])
                 if i is not None: break
+    if i is None and d.get('model', '').startswith('models/tw/bare/'):
+        # 23 Dec 2026: trees, bushes and grass get this map's brown copies in 9t_tint, after this stage: an edit of one is recorded with the copy's name, here it still has the stock one
+        sys.path.append(os.path.dirname(os.path.abspath(__file__))); import bare_trees, bare_grass
+        for stock in [k for sw in (bare_trees.SWAP, bare_grass.SWAP) for k, v in sw.items() if v == d['model']]:
+            i = find(m, cand, dict(d, model=stock))
+            if i is not None: break
     return i
 
 
