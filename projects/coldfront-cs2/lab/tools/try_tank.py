@@ -15,6 +15,7 @@ import argparse, ctypes, json, os, re, subprocess, sys, time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.environ.get('CS2MAPPING', 'C:/source1/cs2mapping') + '/autoport')
+sys.path.append('D:/work/warfare3/pylib')      # psutil: pip from inside the Claude app lands in a folder only the app sees, a double click does not find it there
 import psutil, vconsole, cs2live
 cs2live.LOAD_FAILED = r"invalid map|can't find map|couldn't find map|failed to load map|map load failed|Host_Error|no such map"      # not 'missing map': CS2 says 'missing mapgroupsSP entry' on every good load
 CS2 = 'C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive'; GAME = CS2 + '/game'
