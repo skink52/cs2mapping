@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ 98_trial: only in a trial build: one person tries the tank alone (lab/TRIAL.md)
 // The same words in the yard (mg_tanklab) and in the town (mg_coldfront). Every word moves numbers of 05_cfg_tank.js; the log line "TRIAL {...}" names them.
 // Never in the script people play. Simulated only: never seen in CS2. AI-generated (Claude) for skink52
-Object.assign(CONFIG.BOTS, { ON: false }); Object.assign(CONFIG.PHASE, { PREP: 1, PREP_FIRST: 1, ROUND: 3500 }); Object.assign(CONFIG.WAVE, { FIRST: 0.5, RESPAWN: 1, BASE: 1, PER: 0, MIN: 1 }); CONFIG.ROUNDCFG.ENFORCE.mp_roundtime = 60;
+Object.assign(CONFIG.PHASE, { PREP: 1, PREP_FIRST: 1, ROUND: 3500 }); Object.assign(CONFIG.WAVE, { FIRST: 0.5, RESPAWN: 1, BASE: 1, PER: 0, MIN: 1 }); CONFIG.ROUNDCFG.ENFORCE.mp_roundtime = 60;
 Object.assign(CONFIG.TANK.RULE, { FIRST: 0, RESPAWN: 5, SECOND: 9, IDLE: 99999 }); CONFIG.SMALL.TANK = {}; CONFIG.SMALL.GUN = {}; Object.assign(CONFIG.TANK.HOG, { BASE: 99999, IDLE: 99999, LOST: 999 }); CONFIG.TANK.AI.ON = false; CONFIG.AFK.TIME = 99999; CONFIG.SAFE.INTRUDER = 99999;
 CONFIG.TICKETS.DEATH = 0; CONFIG.TICKETS.BLEED = 0; CONFIG.SMALL.BLEED = 0;
 

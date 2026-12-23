@@ -7,7 +7,8 @@ CONFIG.GUNSHIP = {
   RULES: { FIRST: 240, GAP: 240, PER_SIDE: 3, TAKE_MIN: 12, LATE: 100, IDLE: 15, BOARD_LATE: 15, SOON: 5 },      // TAKE_MIN: an empty seat is given out while this much station is left. LATE: none is called this close to the end of a round. SOON: s of "ABOARD IN n"; he is taken aboard from the briefing room, his base or an own flag
   // the way in and out: farther out and higher, and drawn small, so that it grows out of the distance (SCALE 1 = off)
   FAR: { OUT: 1200, UP: 250, SCALE: 0.15, WING: 520, TOP: 3900 },         // WING: room the wing tip needs inside the play area, TOP: highest point over the datum
-  // hit boxes in the aircraft's frame [forward, left, up]: half sizes h, centre c; PAD is added to every half size
+  // hit boxes in the aircraft's frame [forward, left, up]: half sizes h, centre c; PAD is added to every half size. BOX stands in: LAYOUT.models.gunship_<side>.hit has
+  // each model's own places and one common size, so that neither side is easier to hit (tools/export_layout.py hit_boxes)
   HIT: { PAD: 20, R: 560, BOX: [{ key: "body", h: [360, 54, 57], c: [0, 0, 0] }, { key: "wing", h: [60, 470, 15], c: [36, 0, 42] }, { key: "tail", h: [36, 180, 12], c: [-324, 0, 36] }, { key: "fin", h: [54, 9, 72], c: [-324, 0, 114] }] },
   HP: { MIN: 400, PER_ENEMY: 100, MEN: 15, SMOKE: 0.5, FIRE: 0.25 },       // PER_ENEMY x enemies when it is called, never under MIN, no more than MEN count: there are two guns and two racks however many men there are.
                                                                           // 500 against 5, 800 against 8, 1500 against 15 or more: what 4 of 10 sorties lose on the real layout (test/sim_balance.mjs)
@@ -23,10 +24,10 @@ CONFIG.GUNSHIP = {
     g40:  { FLIGHT: 1.2, CLIP: 3, GAP: 0.6, RELOAD: 10, DAMAGE: 60, R_FULL: 40, R_EDGE: 110, EDGE: 20, TANK: 60 },
     g105: { FLIGHT: 1.7, RELOAD: 20, DAMAGE: 120, R_FULL: 80, R_EDGE: 200, EDGE: 30, TANK: 40, TANK_NEAR: 150, WARN: 400 } },
   AGAIN: { SECS: 15, K: 0.5 },                                            // a man this gunship has killed takes half its damage for his first 15 s back
-  SEAT: { WEAPON: "weapon_g3sg1", EYE: [20, 95, -60], SIDE: 84, BAIL: 1, GUN_CHECK: 0.5 },      // SIDE: the eye is at least this far left of the middle: outside the hull
+  SEAT: { WEAPON: "weapon_g3sg1", EYE: [20, 95, -60], SIDE: 84, BAIL: 1, GUN_CHECK: 0.5, STATION: true },      // SIDE: the eye is at least this far left of the middle: outside the hull. STATION: his place and guns are drawn round the camera (cf_gunship_<side>_station)
   DOLLY: { BACK: 1400, CLEAR: 760, OFF_BELOW: 18, STEP: 40, EVERY: 2 },    // zoom route "dolly": the camera moves in along the view
   // flies when nobody is in the seat. BOTS: a bot's token counts only on a side with no human
   AI: { COVER: true, BOTS: true, WAIT: 3, RETARGET: 0.5, HOLD: 8, REACT: 1.2, BURST: 1.2, PAUSE: 2.2, ERR: 60, GROUP: 220, GROUP_MIN: 3, FLARE: 0.75, FLARE_R: 3500, PICK: 6 },
-  CRASH: { R_FULL: 260, R_EDGE: 600, DAMAGE: 300, EDGE: 40, WRECK: [["tail", -330, 60, 40], ["wing", 120, 290, 100], ["engine", 260, -200, -30]] },      // wreck part, forward, left, yaw
+  CRASH: { R_FULL: 260, R_EDGE: 600, DAMAGE: 300, EDGE: 40, WRECK: [["tail", -330, 60, 40], ["wing", 120, 290, 100], ["engine", 260, -200, -30]] },      // wreck part, forward, left, yaw; for a map without LAYOUT.wrecks
   DRONE: 2.4,
 };

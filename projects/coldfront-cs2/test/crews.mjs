@@ -53,7 +53,7 @@ export function makeCrews(o = {}) {
     const t = bd / 2200, v = b.vel, to = { x: b.pose.pos.x + v.x * t, y: b.pose.pos.y + v.y * t, z: b.pose.pos.z + 50 + 30 * t * t }; if (every(c, 16)) c.sees = s.see(p.pos, b.pose.pos); look(p, e, to, miss(c.slot, 1.3, 1)); if (c.sees && every(c, 40)) p.keys |= KEY.ATTACK;
   }
   // every fourth man with nobody in sight shoots his rifle at the gunship
-  function rifle(c, p) { const G = D.gsNow, w = p.active, d = c.drv; if (!G || G.team === c.team || c.slot % 4 !== 1 || d.foe || !w || !p.weapons.includes(w) || /knife|grenade|health|nova|mag7|xm1014|sawed/.test(w.n)) return; look(p, { x: p.pos.x, y: p.pos.y, z: p.pos.z + 64 }, D.gsPose(s.time + 0.25).pos, miss(c.slot, 1.6, 1)); if (s.time > (d.shotAt || 0)) { d.shotAt = s.time + 0.12; if (w.clip <= 0) { if (w.reserve > 0) { const k = Math.min(30, w.reserve); w.reserve -= k; w.clip = k; d.shotAt = s.time + 2.5; } } else { w.clip--; if (s.hooks.OnGunFire) s.hooks.OnGunFire({ weapon: w }); } } }
+  function rifle(c, p) { const G = D.gsNow, w = p.active, d = c.drv; if (!G || G.team === c.team || c.slot % 4 !== 1 || d.foe || !w || !p.weapons.includes(w) || /knife|grenade|health|ump45|mp9|xm1014|sg556/.test(w.n)) return; look(p, { x: p.pos.x, y: p.pos.y, z: p.pos.z + 64 }, D.gsPose(s.time + 0.25).pos, miss(c.slot, 1.6, 1)); if (s.time > (d.shotAt || 0)) { d.shotAt = s.time + 0.12; if (w.clip <= 0) { if (w.reserve > 0) { const k = Math.min(30, w.reserve); w.reserve -= k; w.clip = k; d.shotAt = s.time + 2.5; } } else { w.clip--; if (s.hooks.OnGunFire) s.hooks.OnGunFire({ weapon: w }); } } }
   function tick() {
     if (!D || o.off) return; if (s.tick % 64 === 9) plan();
     for (const c of s.ctls) {

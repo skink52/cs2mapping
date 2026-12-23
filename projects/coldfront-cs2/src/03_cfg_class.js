@@ -29,9 +29,12 @@ CONFIG.CRATE = { ON: true, COOLDOWN: 45, AHEAD: 56, STEP: 48, LIFE: 120, REFILLS
   MODEL: { 2: "models/cf/crate/ammo_crate_e.vmdl", 3: "models/cf/crate/ammo_crate_w.vmdl" } };
 // a medi-shot at every deploy; the crate at an own flag gives the next one
 CONFIG.AID = { ON: true, ITEM: "weapon_healthshot", R: 80, COOLDOWN: 60, BOT_HP: 60, BOT_HEAL: 50, BOT_EVERY: 1.0 };
-// uniforms by side and class key. Empty lists = CS2's own agent model. Only models a cache prop (cf_cache_n), LAYOUT.precache or LAYOUT.skins holds are used
+// uniforms by side and class key; crew = in a tank, gunner = in the gunship (he takes the crew's when there is none). Nothing loaded = CS2's own agent model. Only models a cache prop (cf_cache_n), LAYOUT.precache or LAYOUT.skins holds are used
 CONFIG.SKINS = {
   ON: true, GRACE: 0.2, DELAY: 0.3, EVERY: 8, CACHE: 64,
-  2: { rifleman: [], sniper: [], support: [], crew: [] },
-  3: { rifleman: [], sniper: [], support: [], crew: [] },
+  2: { rifleman: [], sniper: [], support: [], crew: [], gunner: [] },
+  3: { rifleman: [], sniper: [], support: [], crew: [], gunner: [] },
 };
+// our soldiers (docs/SOLDIERS.md): models/player/gmod/cf_<west|east>_<role>/
+for (const t of [2, 3]) for (const [key, L] of Object.entries({ rifleman: ["rifle_1", "rifle_2", "rifle_3", "rifle_4"], sniper: ["sniper"], support: ["support"], crew: ["crew"], gunner: ["gunner"] }))
+  CONFIG.SKINS[t][key] = L.map((r) => { const n = "cf_" + (t === 2 ? "east" : "west") + "_" + r; return "models/player/gmod/" + n + "/" + n + ".vmdl"; });

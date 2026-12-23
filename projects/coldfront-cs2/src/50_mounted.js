@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ 50_mounted: the two neutral anti-air guns (DECISIONS, plan section 5.7)
 // The first man on a gun has it; a bot gives it up to a human. The rounds fly 5,000 u/s against gsPose(t + d), worked out at the trigger;
 // every 3rd round is also traced: against men, with the damage of three, and for a roof or wall that takes this round and the next two.
-// The camera sits in the view's own frame (behind and above the breech), so the sight's marks and the picture agree at 85 deg too.
+// The camera sits in the view's own frame at the model's sight (behind and above the breech), so the sight's marks and the picture agree at 85 deg too.
 /** @type {any[]} */
 const mounts = [];
 const AA_KINDS = ["zu23", "rh202"];
@@ -10,10 +10,10 @@ function loadMounts() {
   (LAYOUT.aa || []).forEach((a, i) => {
     const M = LAYOUT.models && LAYOUT.models[a.kind === "zu23" ? "aa_e" : "aa_w"] || {}, A = CONFIG.AA, pos = arr3(a.at), n = i + 1;
     const m = { id: a.id || "aa" + n, n, kind: AA_KINDS.includes(a.kind) ? a.kind : "zu23", pos, yaw0: a.yaw || 0, slot: -1, since: 0, yaw: a.yaw || 0, pitch: -10, sentYaw: 999, sentPitch: 999, standYaw: a.yaw || 0,
-      st: gunFresh(), pivot: v3(pos.x, pos.y, pos.z + (M.trunnion ? M.trunnion[2] : A.PIVOT)), muzzle: M.muzzle ? M.muzzle[0] : A.MUZZLE, stand: M.seat ? Math.max(30, Math.hypot(M.seat[0], M.seat[1])) : A.STAND,
+      st: gunFresh(), pivot: v3(pos.x, pos.y, pos.z + (M.trunnion ? M.trunnion[2] : A.PIVOT)), muzzle: M.muzzle ? M.muzzle[0] : A.MUZZLE, twin: M.muzzles ? M.muzzles.map((q) => q[1]) : [0], sight: M.sight || [-A.CAM_BACK, 0, A.CAM_UP], stand: M.seat ? Math.max(30, Math.hypot(M.seat[0], M.seat[1])) : A.STAND,
       base: ent("cf_aa_" + n + "_base"), mount: ent("cf_aa_" + n + "_mount"), guns: ent("cf_aa_" + n + "_guns"), blocked: false, ai: { off: null } };
     mounts.push(m); mountTurn(m, true);
-    prAdd({ id: "aa" + n, kind: "aa", pos: mountStand(m), r: A.USE_R, prio: 70, solid: 90, can: (p) => (!p.held && mountFree(m, p) ? "AA GUN" : ""), use: (p, pawn) => mountTake(p, pawn, m) });
+    prAdd({ id: "aa" + n, kind: "aa", pos, r: m.stand + A.USE_R, prio: 70, solid: 90, can: (p) => (!p.held && mountFree(m, p) ? "AA GUN" : ""), use: (p, pawn) => mountTake(p, pawn, m) });
   });
 }
 function mountStand(m) { const a = m.standYaw * D2R; return v3(m.pos.x - Math.cos(a) * m.stand, m.pos.y - Math.sin(a) * m.stand, m.pos.z); }
@@ -27,7 +27,7 @@ function mountTake(p, pawn, m) {
   try {
     pawn.SetMoveType(CSMoveType.NONE); pawn.Teleport({ position: mountStand(m), angles: { pitch: 0, yaw: m.yaw, roll: 0 }, velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: m.pitch, yaw: m.yaw, roll: 0 });
     const cam = p.bot ? undefined : pawn.GetCustomCamera(), e = m.base || m.mount;
-    if (cam && e) { const A = CONFIG.AA; cam.SetFollowConfig({ followEntity: e, followOffset: v3(0, 0, m.pivot.z - m.pos.z), cameraOffset: v3(-A.CAM_BACK, 0, A.CAM_UP), clipCameraOffset: false }); cam.SetMode(CustomCameraMode.FOLLOW_POSITION); p.cam = cam; }
+    if (cam && e) { cam.SetFollowConfig({ followEntity: e, followOffset: v3(0, 0, m.pivot.z - m.pos.z), cameraOffset: arr3(m.sight), clipCameraOffset: false }); cam.SetMode(CustomCameraMode.FOLLOW_POSITION); p.cam = cam; }
   } catch (e) { logErr("gun seat", e); }
   bump("mountUses");
   return true;
@@ -74,7 +74,8 @@ function mountFire(m, p, pawn) {
     m.blocked = !!L && d < far - 300; if (d < range) len = Math.min(len, d); if (m.blocked) bump("aaBlocked");
   }
   if (enemy && !m.blocked) pjFire({ kind: "aa", pos, dir, by: p.slot, team: p.team });
-  if (m.st.shots % 2 === 0) { fxMuzzle(pos, { pitch: m.pitch, yaw: m.yaw, roll: 0 }); tracer(pos, dir, len); }
+  // the round itself flies from between the two barrels, flash and tracer come out of one and the other in turn
+  if (m.st.shots % 2 === 0) { const a = { pitch: m.pitch, yaw: m.yaw, roll: 0 }, at = vadd(pos, angleBasis(a).l, m.twin[(m.st.shots >> 1) % m.twin.length]); fxMuzzle(at, a); tracer(at, dir, len); }
   if (m.st.shots % 3 === 1) sndAt("aafire", pos);
 }
 function mountAim(m, yaw, pitch, dt) {
@@ -103,7 +104,7 @@ function tickMounts(dt) {
       mountAim(m, e.yaw, e.pitch, dt); afkLook(p, e); firing = inHeld(p, IN.ATTACK);
       if (((TICK + p.slot) % CONFIG.AA.SIGHT_EVERY) === 0) {
         const L = aaLead(m.pivot), A = CONFIG.AA, B = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }), out = wrap180(e.pitch) > A.DOWN + 1 || wrap180(e.pitch) < -A.UP - 1;
-        drawSight(p, { cam: { pos: local(m.pivot, B, [-A.CAM_BACK, 0, A.CAM_UP]), ang: e, focal: CONFIG.HUD.SIGHT.FOCAL }, xhair: m.st.locked ? "hot" : out ? "limit" : "show", heat: m.st.heat, pips: { gun: vadd(m.pivot, dirOf({ pitch: m.pitch, yaw: m.yaw, roll: 0 }), 3000), lead: L && gsNow && gsNow.team !== p.team ? L.at : null } });
+        drawSight(p, { cam: { pos: local(m.pivot, B, m.sight), ang: e, focal: CONFIG.HUD.SIGHT.FOCAL }, xhair: m.st.locked ? "hot" : out ? "limit" : "show", heat: m.st.heat, pips: { gun: vadd(m.pivot, dirOf({ pitch: m.pitch, yaw: m.yaw, roll: 0 }), 3000), lead: L && gsNow && gsNow.team !== p.team ? L.at : null } });
       }
     }
     mountTurn(m, false);

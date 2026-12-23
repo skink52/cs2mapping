@@ -20,6 +20,7 @@ const gsLog = [];                                // the last sorties: how they e
 const gsSmooth = (u) => { const x = clampN(u, 0, 1); return x * x * (3 - 2 * x); };
 const gsModel = (team) => (LAYOUT.models && LAYOUT.models["gunship_" + sideOf(team)]) || {};
 const gsName = (team, part) => "cf_gunship_" + sideOf(team) + "_" + part;
+const GS_CHILD = ["prop1", "prop2", "prop3", "prop4", "guns", "gun_40", "gun_105", "station"];      // what hangs on the body
 
 // ------------------------------------------------------------------ the way it flies: no engine calls
 // how far outside the circle it may start or end, so that the wing tip stays inside the play area all the way
@@ -66,7 +67,7 @@ function gsScale(S, t) {
 function gsCanHurt(S, t) { const T0 = CONFIG.GUNSHIP.TIME; return !S.crash && t >= S.t0 + T0.HURT_FROM && t <= S.t1 + T0.HURT_TILL; }
 
 // ------------------------------------------------------------------ being hit
-// the segment p0 (at t0) -> p1 (at t1) against the four boxes, taken in the aircraft's own frame at both times
+// the segment p0 (at t0) -> p1 (at t1) against the model's four boxes, taken in the aircraft's own frame at both times
 function gsHit(p0, p1, t0, t1) {
   const S = GS; if (!S || !gsNow || !gsCanHurt(S, t1)) return null;
   const H = CONFIG.GUNSHIP.HIT, low = DATUM + gsPlane.h - H.R; if (p0.z < low && p1.z < low) return null;
@@ -74,7 +75,7 @@ function gsHit(p0, p1, t0, t1) {
   const k = n2 > 0 ? clampN(-(a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) / n2, 0, 1) : 0, x = a[0] + d[0] * k, y = a[1] + d[1] * k, z = a[2] + d[2] * k;
   if (x * x + y * y + z * z > H.R * H.R) return null;
   let best = "", bt = 2;
-  for (const q of H.BOX) {
+  for (const q of gsModel(S.team).hit || H.BOX) {
     let u0 = 0, u1 = 1, ok = true;
     for (let i = 0; i < 3 && ok; i++) {
       const h = q.h[i] + H.PAD, e = a[i] - q.c[i];
@@ -126,7 +127,8 @@ function gsDropFlares(S) {
   const P = S.v.pose; S.flares--; S.flAt = TNOW; S.flUntil = TNOW + F.BEAT; S.flPos = vadd(P.pos, P.B.f, -340); S.flVel = vscale(P.vel, 0.35); bump("gsFlares");
   for (let i = 0; i < 3; i++) {
     const nm = "cf_gunship_flare_" + ((S.flFx++ % 6) + 1), e = ent(nm); if (!e) continue;
-    try { e.Teleport({ position: local(P.pos, P.B, [-300 - i * 60, (i - 1) * 70, 0]) }); } catch (err) {} fire(nm, "Stop"); fire(nm, "Start", undefined, 0.02);
+    const M = gsModel(S.team).flares, at = M && M.length ? M[(S.flFx - 1) % M.length] : [-300 - i * 60, (i - 1) * 70, 0];      // out of the model's dispensers, or behind the wing
+    try { e.Teleport({ position: local(P.pos, P.B, at) }); } catch (err) {} fire(nm, "Stop"); fire(nm, "Start", undefined, 0.02);
   }
   sndAt("flare", P.pos);
   return true;
@@ -216,13 +218,16 @@ function gsGiveScope(pawn) {
 function gsAboard(v, seat, p, pawn) {
   Object.assign(GS, { want: -1, bot: -1, actAt: TNOW, actYaw: 999, bail: 0, useUp: false, zoom: false, L: 0, checkAt: TNOW + 1 }); GS.crew++; seat.cam.mode = "eye"; seat.at = null;
   if (CONFIG.LAB.ZOOM === "scope") gsGiveScope(pawn);
+  gsStation(v.team, true);
   hintOnce(p, "gs", "A S D  GUNS"); bump("gsBoarded");
 }
 function gsAshore(v, seat, p, why) {
-  const w = pawnOf(p.slot); drawGunner(p, null); seat.cam.mode = "eye"; if (p.hold.kind === "bail") holdStop(p);
+  const w = pawnOf(p.slot); drawGunner(p, null); gsStation(v.team, false); seat.cam.mode = "eye"; if (p.hold.kind === "bail") holdStop(p);
   if (isAlive(w)) { try { w.DestroyWeapons(); } catch (e) {} }      // the scope is not his to keep
   if (GS && GS.v === v && v.hp > 0 && why !== "round") gsVacant(GS);
 }
+// his place with the breeches of the three guns, drawn round the camera while he sits there. It fades out at 600 u, so nobody on the ground sees it
+function gsStation(team, on) { if (gsModel(team).station && CONFIG.GUNSHIP.SEAT.STATION) fire(gsName(team, "station"), on ? "TurnOn" : "TurnOff"); }
 // nobody has the seat: whoever holds a token may take it; until then the crew shoots by itself, worse than a man
 function gsVacant(S) {
   S.want = -1; S.vac = TNOW; if (!gsSeatFree(S)) return;
@@ -351,14 +356,20 @@ function gsCrew(S, dt) {
 }
 
 // ------------------------------------------------------------------ hit, burning, falling
-function gsStick(nm, v, on) {                    // smoke and fire hang on the body
+// body groups of our models (no call for them: the input SetBodyGroup, "<name>,<choice>"): the propellers as discs or as blades, the left wing whole or broken off
+function gsParts(team, disc, wing) {
+  const M = gsModel(team); if (M.prop) for (let i = 1; i <= 4; i++) fire(gsName(team, "prop" + i), "SetBodyGroup", M.prop + "," + (disc(i) ? 1 : 0));
+  if (M.wing) fire(gsName(team, "body"), "SetBodyGroup", M.wing + "," + (wing ? 0 : 1));
+}
+function gsWhole(team) { gsParts(team, () => true, true); if (gsModel(team).skins > 1) fire(gsName(team, "body"), "Skin", 0); gsStation(team, false); }      // new for the next flight
+function gsStick(nm, v, on, at) {                // smoke and fire hang on the body, at a burning engine
   const e = ent(nm); if (!e) return;
-  try { if (on) { e.Teleport({ position: local(v.pose.pos, v.pose.B, [20, 190, 30]), angles: v.pose.ang }); e.SetParent(v.ent.body); fire(nm, "Start"); } else { fire(nm, "Stop"); e.SetParent(undefined); parkEnt(e, 60); } } catch (err) { logErr("gunship smoke", err); }
+  try { if (on) { e.Teleport({ position: local(v.pose.pos, v.pose.B, at || [20, 190, 30]), angles: v.pose.ang }); e.SetParent(v.ent.body); fire(nm, "Start"); } else { fire(nm, "Stop"); e.SetParent(undefined); parkEnt(e, 60); } } catch (err) { logErr("gunship smoke", err); }
 }
 function gsLook(S) {                             // smoke at half, fire at a quarter: looks only, no gun is lost
-  const v = S.v, H = CONFIG.GUNSHIP.HP, f = v.hp / v.hpMax, skins = gsModel(S.team).skins | 0;
-  if (!S.smoke && f <= H.SMOKE) { S.smoke = true; gsStick("cf_gunship_smoke", v, true); if (skins > 1) fireEnt(v.ent.body, "Skin", 1); }
-  if (!S.burn && f <= H.FIRE) { S.burn = true; gsStick("cf_gunship_fire", v, true); if (skins > 2) fireEnt(v.ent.body, "Skin", 2); }
+  const v = S.v, H = CONFIG.GUNSHIP.HP, f = v.hp / v.hpMax, M = gsModel(S.team), skins = M.skins | 0;
+  if (!S.smoke && f <= H.SMOKE) { S.smoke = true; gsStick("cf_gunship_smoke", v, true, M.smoke); if (skins > 1) fireEnt(v.ent.body, "Skin", 1); }
+  if (!S.burn && f <= H.FIRE) { S.burn = true; gsStick("cf_gunship_fire", v, true, M.fire); if (skins > 2) fireEnt(v.ent.body, "Skin", 2); }
 }
 // shot down (30_vehicle has reported it and killed the gunner): a curve to the crash place that asks for the least of a turn
 function gsFall(v) {
@@ -367,8 +378,8 @@ function gsFall(v) {
   for (const c of LAYOUT.crash || []) { const q = arr3(c), d = dist2(q, P.pos) || 1, s = Math.abs(d - 3000) + 1500 * (1 - ((q.x - P.pos.x) * h.x + (q.y - P.pos.y) * h.y) / d); if (s < bs) { bs = s; site = q; } }
   // a map with no crash place: down along its own way, no wreck left
   const to = site || v3(P.pos.x + h.x * 1500 - (P.pos.x - gsPlane.c[0]) * 0.3, P.pos.y + h.y * 1500 - (P.pos.y - gsPlane.c[1]) * 0.3, DATUM), secs = clampN(dist3(P.pos, to) / T0.CRASH_V, T0.CRASH_MIN, T0.CRASH_MAX), k = 1.15 / secs;
-  gsLook(S);
-  S.crash = { at: TNOW, secs, p0: P.pos, v0: P.vel, p1: to, v1: v3((to.x - P.pos.x) * k, (to.y - P.pos.y) * k, (to.z - P.pos.z) * 1.6 / secs), wreck: !!site, done: false }; S.st = "crash"; S.want = -1; gsNow = null;
+  gsLook(S); gsParts(S.team, (i) => i > 2, false);      // the left wing goes, the two left engines (prop 1 and 2) stand still
+  S.crash = { at: TNOW, secs, p0: P.pos, v0: P.vel, p1: to, v1: v3((to.x - P.pos.x) * k, (to.y - P.pos.y) * k, (to.z - P.pos.z) * 1.6 / secs), wreck: !!site, site, done: false }; S.st = "crash"; S.want = -1; gsNow = null;
   announceTeam(S.team, "GUNSHIP LOST", "", "bad", 4, 3); announceTeam(foe, "GUNSHIP DOWN", "", "good", 4, 3);
   const q = players.get(v.last.slot); if (q) feed(String(q.name).slice(0, 24) + ": GUNSHIP DOWN", sideOf(foe));
   sndWarn("gsdown", { pos: P.pos, id: "gs" }); gsLamps(""); gsReport(S, "shot down by " + v.last.src);
@@ -380,8 +391,14 @@ function gsImpact(S) {
   blast({ pos: v3(at.x, at.y, at.z + 40), r0: K.R_FULL, r1: K.R_EDGE, dmg: K.DAMAGE, edge: K.EDGE, by: -1, team: 0, src: "crash", cover: 0.4 });
   if (!C.wreck) return;
   const put = (nm, p, y) => { const e = ent(nm); if (e) { try { e.Teleport({ position: p, angles: { pitch: 0, yaw: wrap180(y), roll: 0 } }); } catch (err) {} } };
-  for (const [part, f, l, y] of K.WRECK) put(gsName(S.team, "wreck_" + part), local(at, B, [f, l, 0]), yaw + y);
-  for (const nm of ["cf_gunship_smoke", "cf_gunship_fire"]) { put(nm, vadd(at, v3(0, 0, 1), 40), yaw); fire(nm, "Start"); }
+  // the layout knows for eight ways of falling where the pieces lie clear of houses and walls ([x, y, z, pitch, yaw, roll, scale], 0 = no room for it)
+  const W = (LAYOUT.wrecks || [])[(LAYOUT.crash || []).findIndex((q) => dist2(arr3(q), C.site) < 1)], row = W && W[((Math.round(yaw / 45) % 8) + 8) % 8]; let seat = at;
+  K.WRECK.forEach(([part, f, l, y], i) => {
+    const nm = gsName(S.team, "wreck_" + part), q = row ? row[i] : null; if (!row) { put(nm, local(at, B, [f, l, 0]), yaw + y); return; } if (!q) return;
+    const e = ent(nm); if (!e) return; if (part === "engine") seat = arr3(q);
+    try { e.Teleport({ position: arr3(q), angles: { pitch: q[3], yaw: q[4], roll: q[5] } }); e.SetModelScale(q[6]); } catch (err) { logErr("wreck", err); }
+  });
+  for (const nm of ["cf_gunship_smoke", "cf_gunship_fire"]) { put(nm, vadd(seat, v3(0, 0, 1), 40), yaw); fire(nm, "Start"); }      // at the engine, where there is one
 }
 // the last wreck stays until the next gunship comes or the round ends
 function gsClear() { for (const t of TEAMS) for (const k of ["tail", "wing", "engine"]) parkEnt(ent(gsName(t, "wreck_" + k)), 50); gsStick("cf_gunship_smoke", null, false); gsStick("cf_gunship_fire", null, false); }
@@ -392,7 +409,7 @@ function gsReport(S, how) {
 }
 // home, or cut short by the end of the round
 function gsEnd(S, how) {
-  const v = S.v; gsReport(S, how); v.state = "none"; gsNow = null; GS = null; parkEnt(v.ent.body, 40); if (gsModel(S.team).skins > 1) fireEnt(v.ent.body, "Skin", 0);
+  const v = S.v; gsReport(S, how); v.state = "none"; gsNow = null; GS = null; parkEnt(v.ent.body, 40);
   gsClear(); gsLamps("");
 }
 
@@ -400,7 +417,7 @@ function gsEnd(S, how) {
 function gsDrive() {
   const S = GS; if (!S) return; const T0 = CONFIG.GUNSHIP.TIME, v = S.v, C = S.crash, k = v.seats[0].slot;
   if (C && C.done) { if (TNOW >= S.freeAt) GS = null; return; }
-  if (S.st === "called") { if (TNOW < S.t0 - T0.IN) return; gsClear(); S.st = "in"; v.state = "ready"; gsNow = v; }
+  if (S.st === "called") { if (TNOW < S.t0 - T0.IN) return; gsClear(); gsWhole(S.team); S.st = "in"; v.state = "ready"; gsNow = v; }
   if (S.st === "in" && TNOW >= S.t0) { S.st = "station"; gsLamps("red"); }
   if (S.st === "station" && TNOW >= S.t1) { S.st = "out"; gsLamps(""); }
   if (S.st === "out" && k >= 0 && TNOW >= S.t1 + T0.OFF) { const q = players.get(k); if (q) gsPutOut(q, pawnOf(k)); }
@@ -413,7 +430,7 @@ function gsApply() {
   if (b) {
     try {
       if (first) b.Teleport({ position: v.pose.pos, angles: S.sent }); else b.Move({ position: v.pose.pos, angles: S.sent });
-      if (first || (k !== S.scale && (TICK & 3) === 0)) { S.scale = k; b.SetModelScale(k); }
+      if (first || (k !== S.scale && (TICK & 3) === 0)) { S.scale = k; b.SetModelScale(k); for (const q of GS_CHILD) { const e = CONFIG.LAB.CHILD_SCALE ? ent(gsName(S.team, q)) : undefined; if (e) e.SetModelScale(k); } }
     } catch (e) { logErr("gunship body", e); }
   }
   vehBody(v);

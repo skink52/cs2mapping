@@ -175,7 +175,17 @@ function enforceCvars() {
 }
 let warmupTries = 0;
 function cvarWatch(secs, first) { cvarUntil = Math.max(cvarUntil, TNOW + secs); cvarAt = TNOW + (first || CONFIG.ROUNDCFG.CHECK_EVERY); warmupAt = TNOW + CONFIG.ROUNDCFG.END_WARMUP; }
+// CS2's own mode files bring ten bots nobody asked for: taken back once, in the first seconds of the map (they may come after this script). A number with
+// `bot_quota_mode normal` is the server's own choice and stays, but 10 (CS2's value when no file sets one). The same rule on Monsoon and Trench Warfare
+let botsAt = 0, botsTill = 0;
+function dropModeBots() {
+  if (!botsAt || TNOW < botsAt) return; botsAt = TNOW < botsTill ? TNOW + 1 : 0;
+  const n = Console.GetConvarNumber("bot_quota") || 0, m = String(Console.GetConvarString("bot_quota_mode") || "").trim().toLowerCase();
+  if (!m || !(n > 0) || (m === "normal" && n !== 10)) return;
+  botsAt = 0; Console.ServerCommand("bot_quota 0"); log("bot_quota was " + n + " (" + m + "), set to 0. For bots: bot_quota_mode normal, then bot_quota <number, not 10>");
+}
 function tickRoundCfg() {
+  step("bots", dropModeBots);
   if (cvarUntil && TNOW >= cvarAt) { cvarAt = TNOW + CONFIG.ROUNDCFG.CHECK_EVERY; if (TNOW > cvarUntil) cvarUntil = 0; step("cvars", enforceCvars); }
   // a dedicated server with bots only stayed in its warm-up after one EndWarmup (first server test, 23 Dec): asked again until it is over
   if (warmupAt && TNOW >= warmupAt) {
@@ -187,7 +197,7 @@ function wake() { Instance.SetThink(think); Instance.SetNextThink(now()); }
 on("OnActivate", () => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   log(CONFIG.NAME + " script " + VERSION + ", " + LAYOUT.flags.length + " flags, parts: " + mods.map((m) => m.name).join(" "));
-  entCache.clear(); points = null; lastTick = now(); game.phase = "none"; srvInit(); cvarWatch(CONFIG.ROUNDCFG.CHECK_FOR, 1); wake();
+  entCache.clear(); points = null; lastTick = now(); game.phase = "none"; srvInit(); cvarWatch(CONFIG.ROUNDCFG.CHECK_FOR, 1); botsAt = TNOW + 1; botsTill = TNOW + 6; wake();
 });
 on("OnRoundStart", () => { resetRound(false); cvarWatch(CONFIG.ROUNDCFG.ROUND_FOR, 0.05); log("round " + stats.rounds + " start"); wake(); });
 on("OnPlayerConnect", ({ player }) => { const s = player ? player.GetPlayerSlot() : -1; if (s >= 0) rosterRead(s); });

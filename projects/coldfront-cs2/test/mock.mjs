@@ -260,10 +260,16 @@ const S = {
   },
   // people come and go in every way there is
   async churn() { for (const seed of [11, 5, 12]) await S0.churn(seed); },
-  async bots() {
+  async serverbots() {
     const s = await stand(8, { humans: 8, config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D; s.run(90); ok(!D.game.bots && !s.cmds.some((c) => /^bot_(quota|add|kick)/.test(c)), "no bots: no roles, and the script asks for none", D.game.bots);
     s.newRound(); s.run(6); ok(!D.game.bots, "still none in the next round"); for (const i of [8, 9]) s.join(i, true, i % 2 ? 3 : 2); s.newRound(); s.run(8); ok(D.game.bots === true, "bots in the game at a round start: roles on"); for (const i of [8, 9]) s.leave(i);
     s.newRound(); s.run(6); ok(!D.game.bots, "they left: off again"); ok(!s.cmds.some((c) => /^bot_(quota|add|kick)/.test(c)), "never added or kicked by the script"); end(s);
+    // the ten bots of CS2's own mode files go, once; a number the server chose stays
+    for (const [n, m, want] of [[10, "fill", 0], [10, "normal", 0], [12, "normal", 12], [5, "competitive", 0]]) {
+      const q = await stand(8, { humans: 8, wait: 0.5, late: { at: 1.2, cvars: { bot_quota: n, bot_quota_mode: m } } }); q.run(8); ok(q.cvars.bot_quota === want, "bot_quota " + n + " " + m + " -> " + want, q.cvars.bot_quota);
+      q.cvars.bot_quota = 10; q.newRound(); q.run(8); ok(q.cvars.bot_quota === 10, "set later: left alone", q.cvars.bot_quota); end(q);
+    }
+    const f = await stand(8, { humans: 8 }), F = f.D; f.ctls[1].pawn.GiveNamedItem("weapon_molotov", false); F.stow(F.P(1), f.ctls[1].pawn); ok(!f.ctls[1].pawn.weapons.length, "seated: nothing in his hands"); F.unstow(F.P(1), f.ctls[1].pawn); ok(!!f.ctls[1].pawn.FindWeapon("weapon_molotov"), "a bought fire grenade comes back after the ride", wpn(f, 1)); end(f);
   },
   async edge() {
     const s = await stand(8, { config: (C) => { C.PHASE.ROUND = 9999; } }), D = s.D; s.run(9);

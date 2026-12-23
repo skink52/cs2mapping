@@ -8,10 +8,10 @@ CONFIG.PROJ = {
 };
 // men in a blast: full damage inside r0, EDGE at r1, one line of sight each. TRACES a tick; the outer men (beyond NEAR of r1) wait for the next tick first
 CONFIG.BLAST = { TRACES: 12, NEAR: 0.7, COVER: 0.4, QUEUE: 128, LIFT: 12 };
-// Four stock shotgun classes carry our launcher models; their own shot is made harmless in the addon's weapons.vdata and refused in the script.
+// Four stock weapon classes, chosen by how the hands hold them (docs/LAUNCHER_HANDS.md), carry our launcher models. The server's shop must not sell these four on this map; their own shot is made harmless in the addon's weapons.vdata and refused in the script.
 // w / e = the side the tube was built for. The walking speed with a tube (200 u/s) is vdata, not script.
 CONFIG.LAUNCHER = {
-  WEAPON: { at: { w: "weapon_nova", e: "weapon_mag7" }, aa: { w: "weapon_xm1014", e: "weapon_sawedoff" } },
+  WEAPON: { at: { w: "weapon_ump45", e: "weapon_mp9" }, aa: { w: "weapon_xm1014", e: "weapon_sg556" } },
   RACK: { R: 90, TUBES: 3, REFILL: 15, BACK_R: 130 },      // BACK_R: a tube dropped this near to its rack goes back on it
   DRAW: 0.5,                    // s after taking a tube before the key alone (no shot event) may fire it
   TWICE: 0.15,                  // both detectors saw one shot: the later one inside this time is dropped
@@ -44,7 +44,8 @@ CONFIG.REPAIR = { RATE: 0.05, SLOW: 5, SLOW_K: 0.5, R: 120, BACK: 110, MOVE: 30,
 CONFIG.AA = {
   RANGE: 8500, UP: 85, DOWN: -10, ARC: 180, V: 5000, RPS: 10, HEAT: 4, COOL: 3, HIT_AIR: 6, HIT_MAN: 12, SPREAD: 0.004, MAN_RANGE: 3000,
   WINDOW: 0.11,                 // s before and after the meeting point that the round is tested for: more than half the hull's length
-  USE_R: 90, STAND: 46, PIVOT: 60, MUZZLE: 90, CAM_BACK: 30, CAM_UP: 24, TRACE_EVERY: 3, SIGHT_EVERY: 2, TURN: 90,
+  USE_R: 56,                    // how far past the seat a man reaches the gun, all round it: a model with a longer seat arm is not harder to get on
+  STAND: 46, PIVOT: 60, MUZZLE: 90, CAM_BACK: 30, CAM_UP: 24, TRACE_EVERY: 3, SIGHT_EVERY: 2, TURN: 90,
   NAME: { zu23: "ZU-23", rh202: "RH 202" },
   // a bot at the gun: its miss in degrees (a new one every DRIFT ticks, slid to in between), s until its first round, s of fire and of pause
   BOT: { ERR: 5, DRIFT: 48, REACT: 1.5, BURST: 1.6, PAUSE: 0.9 },

@@ -26,7 +26,7 @@ function pjFree(pj, now0) {
   const s = { ent: pj.ent, prefix: pj.K.ents, ei: pj.ei, at: TNOW + CONFIG.PROJ.LINGER, trail: !!pj.K.trail }; pj.ei = 0; pj.ent = undefined;
   if (s.trail && !now0) { pjQuiet(s); pjSpent.push(s); } else pjPark(s, TNOW - pj.born <= PJ_ON);
 }
-// a new one in the air, or null when its limit is reached. o = { kind, pos, dir, by, team, owner?: Veh, to?, at?, tag?, ignore?: an entity it flies through, show?: where the prop starts }
+// a new one in the air, or null when its limit is reached. o = { kind, pos, dir, by, team, owner?: Veh, to?, at?, tag?, ignore?: an entity it flies through, show?: where the prop starts, look?: its model }
 function pjFire(o) {
   const K = PJ.kind[o.kind]; if (!K) return null;
   if (pjCount(o.kind) >= (PJ.cap[o.kind] || 8)) { const i = PJ.list.findIndex((q) => q.kind === o.kind && q.cosmetic); if (i < 0) { bump("pjFull"); return null; } pjFree(PJ.list[i], true); PJ.list.splice(i, 1); }
@@ -38,7 +38,7 @@ function pjFire(o) {
     if (tr && tr.didHit) pj.to = tr.end;
   } else if (K.move === "line") { const r = K.solve ? K.solve(pj) : null; pj.at = r ? r.at : TNOW + (K.life || 1); pj.hit = r && r.hit ? r : null; }
   if (K.ents) {
-    pj.ei = pjTake(K.ents); pj.ent = pj.ei ? ent(K.ents + pj.ei) : undefined;
+    pj.ei = pjTake(K.ents); pj.ent = pj.ei ? setLook(K.ents + pj.ei, o.look) : undefined;
     if (pj.ent) { pj.ang = angOf(pj.dir); try { pj.ent.Teleport({ position: o.show || pj.pos, angles: pj.ang }); } catch (e) {} if (K.trail) fire(K.ents + pj.ei + "_trail", "Start", undefined, PJ_ON); }
   }
   PJ.list.push(pj); bump("pj_" + o.kind);

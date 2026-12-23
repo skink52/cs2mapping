@@ -1,8 +1,8 @@
 // ------------------------------------------------------------------ 45_launcher: hand-held AT and AA tubes: racks, carrying, trigger, putting away, bots (plan section 5.7, g2)
-// A tube is a stock shotgun class with our model (CONFIG.LAUNCHER.WEAPON). It takes the place of the main gun, which is kept here (class, clip,
+// A tube is a stock weapon class with our model (CONFIG.LAUNCHER.WEAPON). It takes the place of the main gun, which is kept here (class, clip,
 // reserve) and given back once: 0.9 s after the last round, when the tube is put away, or on the way into a seat. The rocket is ours (43_proj).
 // p.held = { kind: "at" | "aa", cls: "rack" | "class", make: "w" | "e", rounds, weapon, stored: { c, clip, res } | null, at, loadAt, backAt, .. }
-/** @typedef {{ id: string, pos: V, kind: string, side: string, flag: string, tubes: number, nextAt: number, home: any[] }} Rack */
+/** @typedef {{ id: string, pos: V, kind: string, side: string, flag: string, tubes: number, nextAt: number, home: any[], yaw: number, look: string }} Rack */
 /** @type {Rack[]} */
 const laRacks = [];
 /** @type {any[]} */
@@ -14,7 +14,8 @@ const laClass = {};                              // weapon class -> "at" | "aa"
 for (const k of ["at", "aa"]) for (const c of Object.values(CONFIG.LAUNCHER.WEAPON[k])) laClass[c] = k;
 /** @type {string[]} */
 let laMains = [];                                // every main gun a kit of either side can hold
-const LA_SKIN = { atw: 0, ate: 1, aaw: 2, aae: 3 };       // material group of the pick-up prop
+// our models by kind and make (atw, ate, aaw, aae): { rack, ground, round, slots: places on the rack [x, y, z, pitch, yaw, roll] }. Without them every tube looks like the map's stand-in
+const laLook = (kind, make) => (LAYOUT.models && LAYOUT.models.tubes && LAYOUT.models.tubes[kind + make]) || null;
 const laT = CONFIG.LAB.LAUNCHER;
 const laFixed = () => laT.HANDS === "fixed";
 function laHeld(p) { return p.held ? p.held.kind : ""; }
@@ -104,7 +105,7 @@ function laPut(p, h, up) {
   const N = CONFIG.POOL.PICKUP; if (laPicks.length >= N) laPickEnd(laPicks[0]);
   let n = 1; while (laPicks.some((x) => x.n === n)) n++;
   const a = Math.random() * 360, pos = v3(r.pos.x, r.pos.y, groundZ(r.pos.x, r.pos.y, r.pos.z)), k = { n, id: "tube" + n, pos, kind: h.kind, cls: h.cls, make: h.make, rounds: h.rounds, until: TNOW + C.PICKUP.LIFE };
-  const e = ent("cf_pickup_" + n); if (e) { fireEnt(e, "Skin", LA_SKIN[h.kind + h.make]); try { e.Teleport({ position: v3(pos.x, pos.y, pos.z + 2), angles: { pitch: 0, yaw: a, roll: 0 } }); } catch (err) {} }
+  const K = laLook(h.kind, h.make), e = setLook("cf_pickup_" + n, K && K.ground); if (e) { try { e.Teleport({ position: v3(pos.x, pos.y, pos.z + (K ? 4 : 2)), angles: { pitch: 0, yaw: a, roll: K ? 90 : 0 } }); } catch (err) {} }      // ours lies on its side
   laPicks.push(k); bump("tubesDropped");
   prAdd({ id: k.id, kind: "tube", pos, r: C.PICKUP.R, prio: 90, eyeZ: 20, can: (q) => (q.held || q.bot ? "" : k.kind === "at" ? "ROCKET" : "MISSILE"),
     use: (q, pawn) => { if (laPicks.includes(k) && laGive(q, pawn, k.kind, k.cls, k.rounds, k.make)) laPickEnd(k); } });
@@ -113,6 +114,13 @@ function laPickEnd(k) { const i = laPicks.indexOf(k); if (i < 0) return; laPicks
 
 // ------------------------------------------------------------------ racks
 function laMayUse(q, team) { if (q.flag) { const f = flagById(q.flag); return !!f && f.owner === team; } return !q.side || q.side === sideOf(team); }
+// whose make of tube a rack shows and gives out: its side's, its flag's owner's, else that of the half of the map it stands in
+function laMake(q) { const f = q.flag ? flagById(q.flag) : null; return q.side || (f && f.owner > 1 ? sideOf(f.owner) : q.pos.x < (LAYOUT.map.bounds[0] + LAYOUT.map.bounds[2]) / 2 ? "w" : "e"); }
+function laDress(q) {
+  const s = laMake(q), K = laLook(q.kind, s); if (!K || q.look === s) return; q.look = s;
+  q.home.forEach((t, i) => { setLook("cf_rack_" + q.id + "_t" + (i + 1), K.rack); const h = laSlot(K.slots[i], q.pos, q.yaw); t.pos = h.pos; t.ang = h.ang; if (t.on) t.on = undefined; }); laShow(q);
+}
+function laSlot(h, q, yaw) { const y = yaw * D2R; return { pos: v3(q.x + h[0] * Math.cos(y) - h[1] * Math.sin(y), q.y + h[0] * Math.sin(y) + h[1] * Math.cos(y), q.z + h[2]), ang: { pitch: h[3], yaw: wrap180(yaw + h[4]), roll: h[5] } }; }
 function laShow(q) { q.home.forEach((t, i) => { const on = i < q.tubes; if (t.on === on || !t.ent) return; t.on = on; if (on) { try { t.ent.Teleport({ position: t.pos, angles: t.ang }); } catch (e) {} } else parkEnt(t.ent, 90 + i); }); }
 // where the tubes hang on their rack, in its own frame: read once a map from the places the map gives them, before any was ever moved. After a script reload
 // they may be at the parking place: then the old answer comes back with restore(), or they stand side by side
@@ -121,15 +129,16 @@ function laHome(e, name, q, yaw, i) {
   let h = laHomes[name], y = yaw * D2R;
   if (!h) { try { const o = e.GetAbsOrigin(), a = e.GetAbsAngles(), dx = o.x - q.x, dy = o.y - q.y; if (Math.hypot(dx, dy) < 200 && Math.abs(o.z - q.z) < 200) h = laHomes[name] = [dx * Math.cos(y) + dy * Math.sin(y), -dx * Math.sin(y) + dy * Math.cos(y), o.z - q.z, a.pitch, wrap180(a.yaw - yaw), a.roll]; } catch (err) {} }
   if (!h) h = [0, (i - 2) * 12, 40, 0, 0, 0];
-  return { pos: v3(q.x + h[0] * Math.cos(y) - h[1] * Math.sin(y), q.y + h[0] * Math.sin(y) + h[1] * Math.cos(y), q.z + h[2]), ang: { pitch: h[3], yaw: wrap180(yaw + h[4]), roll: h[5] } };
+  return laSlot(h, q, yaw);
 }
 function laLoad() {
   laRacks.length = 0; laMains = [...new Set(/** @type {any[]} */ (Object.values(CONFIG.KITS)).flatMap((k) => [k.weapon[T], k.weapon[CT]]))];
   const C = CONFIG.LAUNCHER;
   for (const a of LAYOUT.racks || []) {
     /** @type {Rack} */
-    const q = { id: a.id, pos: arr3(a.at), kind: a.kind === "aa" ? "aa" : "at", side: a.side || "", flag: a.flag || "", tubes: C.RACK.TUBES, nextAt: 0, home: [] };
+    const q = { id: a.id, pos: arr3(a.at), kind: a.kind === "aa" ? "aa" : "at", side: a.side || "", flag: a.flag || "", tubes: C.RACK.TUBES, nextAt: 0, home: [], yaw: a.yaw || 0, look: "" };
     for (let i = 1; i <= C.RACK.TUBES; i++) { const nm = a.id + "_t" + i, e = ent("cf_rack_" + nm), h = laHome(e, nm, q.pos, a.yaw || 0, i); q.home.push({ ent: e, pos: h.pos, ang: h.ang, on: true }); }
+    laDress(q);
     laRacks.push(q);
     prAdd({ id: "rack" + a.id, kind: "rack", pos: q.pos, r: C.RACK.R, prio: 60, can: (p) => laRackText(q, p), use: (p, pawn) => laTake(q, p, pawn) });
   }
@@ -147,14 +156,14 @@ function laTake(q, p, pawn) {
   if (q.kind === "at" && !laFixed() && laEngineer(p) && enStock(p).rockets > 0) { enTake(p, pawn); return; }
   if (q.tubes <= 0) return;
   if (laFixed()) { laStand(q, p, pawn); return; }
-  if (!laGive(p, pawn, q.kind, "rack", 1, q.side)) return;
+  if (!laGive(p, pawn, q.kind, "rack", 1, q.look || q.side)) return;
   laUsed(q);
 }
 function laUsed(q) { if (q.tubes >= CONFIG.LAUNCHER.RACK.TUBES) q.nextAt = TNOW + CONFIG.LAUNCHER.RACK.REFILL; q.tubes--; laShow(q); }
 // LAB.LAUNCHER.HANDS "fixed": no tube in the hands. He stands at the rack with his weapons away and fires its tubes; E or an empty rack ends it
 function laStand(q, p, pawn) {
   holdStop(p); stow(p, pawn); try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {}
-  p.held = { kind: q.kind, cls: "rack", make: q.side || sideOf(p.team), rounds: 1, weapon: "", stored: null, at: TNOW, loadAt: 0, backAt: 0, trigAt: -9, upAt: TNOW, seen: true, fixed: q };
+  p.held = { kind: q.kind, cls: "rack", make: q.look || q.side || sideOf(p.team), rounds: 1, weapon: "", stored: null, at: TNOW, loadAt: 0, backAt: 0, trigAt: -9, upAt: TNOW, seen: true, fixed: q };
   inEat(p); bump("tubesFixed");
 }
 
@@ -170,7 +179,7 @@ function laTrigger(p, pawn, via) {
   let eye; try { eye = pawn.GetEyePosition(); } catch (e) { return false; }
   const dir = dirOf(eyeOf(pawn)), tip = vadd(eye, dir, C.NOSE), nose = trace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true });
   if (nose && nose.didHit) return no("nose", "TOO CLOSE");
-  if (!laLaunch(p, pawn, h.kind, h.cls, eye, dir)) return no("full", "NOT NOW");
+  if (!laLaunch(p, pawn, h.kind, h.cls, eye, dir, h.make)) return no("full", "NOT NOW");
   p.safe.until = -1; p.fightAt = TNOW;
   if (h.fixed) { laUsed(h.fixed); h.loadAt = TNOW + C.FIXED.GAP; if (h.fixed.tubes <= 0) h.rounds = 0; } else h.rounds--;
   if (h.rounds <= 0) h.backAt = TNOW + C.BACK; else if (!h.fixed) h.loadAt = TNOW + C.RELOAD;
@@ -178,8 +187,8 @@ function laTrigger(p, pawn, via) {
   return true;
 }
 // a round leaves: the back-blast first, then the projectile from the eyes, so it flies where the cross is; its prop starts in front of the tube
-function laLaunch(p, pawn, kind, cls, eye, dir) {
-  const show = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), pj = pjFire({ kind: kind === "aa" ? "missile" : "rocket", pos: eye, dir, by: p.slot, team: p.team, tag: cls, ignore: pawn, show }); if (!pj) return false;
+function laLaunch(p, pawn, kind, cls, eye, dir, make) {
+  const K = laLook(kind, make), show = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), pj = pjFire({ kind: kind === "aa" ? "missile" : "rocket", pos: eye, dir, by: p.slot, team: p.team, tag: cls, ignore: pawn, show, look: K && K.round }); if (!pj) return false;
   laBackblast(p, pawn, eye, dir); bump(kind === "aa" ? "missiles" : "rockets");
   const a = angOf(dir); fxMuzzle(show, a); fxPoint("smoke", CONFIG.POOL.SMOKE, vadd(eye, dir, -50), { pitch: -a.pitch, yaw: wrap180(a.yaw + 180), roll: 0 });
   sndAt(kind === "aa" ? "missile" : "rocket", eye);
@@ -221,7 +230,7 @@ const laBot = { at: { 2: 0, 3: 0 }, aa: { 2: 0, 3: 0 }, men: new Map() };
 function laFireFor(p, pawn, dir, kind) {
   let eye; try { eye = pawn.GetEyePosition(); pawn.SetEyeAngles(angOf(dir)); } catch (e) { return false; }
   const tip = vadd(eye, dir, CONFIG.LAUNCHER.NOSE), nose = trace("gun", { start: eye, end: tip, ignoreEntity: ignoreFor(eye, tip, pawn), ignorePlayers: true }); if (nose && nose.didHit) return false;
-  if (!laLaunch(p, pawn, kind || "at", "rack", eye, dir)) return false;
+  if (!laLaunch(p, pawn, kind || "at", "rack", eye, dir, sideOf(p.team))) return false;
   p.safe.until = -1; p.fightAt = TNOW;
   return true;
 }
@@ -270,7 +279,7 @@ mod({
   tick() {
     for (let i = laDue.length - 1; i >= 0; i--) { const d = laDue[i]; if (TNOW >= d.at && (laGiveBack(d) || TNOW > d.till)) { const k = laDue.indexOf(d); if (k >= 0) laDue.splice(k, 1); } }
     for (let i = laPicks.length - 1; i >= 0; i--) if (TNOW >= laPicks[i].until) laPickEnd(laPicks[i]);
-    if ((TICK & 15) === 3) for (const q of laRacks) if (q.tubes < CONFIG.LAUNCHER.RACK.TUBES && TNOW >= q.nextAt) { q.tubes++; q.nextAt = TNOW + CONFIG.LAUNCHER.RACK.REFILL; laShow(q); }
+    if ((TICK & 15) === 3) for (const q of laRacks) { laDress(q); if (q.tubes < CONFIG.LAUNCHER.RACK.TUBES && TNOW >= q.nextAt) { q.tubes++; q.nextAt = TNOW + CONFIG.LAUNCHER.RACK.REFILL; laShow(q); } }
     const n = CONFIG.LAUNCHER.BOT.EVERY * (SHED >= 3 ? 2 : 1); if (game.phase === "battle") for (const r of roster) if (r.p.bot && r.alive && r.p.deployed && r.pawn && ((TICK + r.slot) % n) === 0) laBotTick(r);
   },
   // the stock shot of a tube starts ours; nobody else may count it as a rifle shot
@@ -284,7 +293,7 @@ mod({
   // a restart by the script alone keeps the entities: the taken tubes go back on their racks
   reset(soft) { if (soft) for (const q of laRacks) { q.tubes = CONFIG.LAUNCHER.RACK.TUBES; laShow(q); } for (const k of laPicks.slice()) laPickEnd(k); laDue.length = 0; laBot.men.clear(); for (const t of TEAMS) { laBot.at[t] = 0; laBot.aa[t] = 0; } },
   save() { return { homes: laHomes, tubes: laRacks.map((q) => [q.id, q.tubes]) }; },
-  restore(d) { if (!d) return; Object.assign(laHomes, d.homes || {}); for (const [id, n] of d.tubes || []) { const q = laRacks.find((x) => x.id === id); if (!q) continue; q.tubes = clampN(n | 0, 0, CONFIG.LAUNCHER.RACK.TUBES); q.nextAt = TNOW + CONFIG.LAUNCHER.RACK.REFILL; const a = LAYOUT.racks.find((x) => x.id === id); q.home.forEach((t, i) => { const h = laHome(t.ent, id + "_t" + (i + 1), q.pos, (a && a.yaw) || 0, i + 1); t.pos = h.pos; t.ang = h.ang; t.on = undefined; }); laShow(q); } },
+  restore(d) { if (!d) return; Object.assign(laHomes, d.homes || {}); for (const [id, n] of d.tubes || []) { const q = laRacks.find((x) => x.id === id); if (!q) continue; q.tubes = clampN(n | 0, 0, CONFIG.LAUNCHER.RACK.TUBES); q.nextAt = TNOW + CONFIG.LAUNCHER.RACK.REFILL; const a = LAYOUT.racks.find((x) => x.id === id); q.home.forEach((t, i) => { const h = laHome(t.ent, id + "_t" + (i + 1), q.pos, (a && a.yaw) || 0, i + 1); t.pos = h.pos; t.ang = h.ang; t.on = undefined; }); q.look = ""; laDress(q); laShow(q); } },
   counts() { return { tubes: roster.reduce((a, r) => a + (r.p.held ? 1 : 0), 0) }; },
 });
 // G on a tube: the stock gun must not lie about. The drop of a main gun he is owed cancels what is owed: one gun, not two

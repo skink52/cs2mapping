@@ -105,7 +105,7 @@ export function layout() {
     models: {
       tank_w: { seats: { driver: [40, 0, 40], mg: [-10, 18, 88] }, exits: 12, muzzle: [230, 0, 90], mg: [10, 18, 118], exhaust: [-150, 0, 50], skins: 8 }, tank_e: { seats: { driver: [40, 0, 40], mg: [-10, 18, 88] }, exits: 12, muzzle: [230, 0, 88], mg: [10, 18, 116], exhaust: [-150, 0, 50], skins: 8 },
       gunship_w: { eye: [60, -70, -10], guns: [[80, 60, -8], [20, 60, -8], [-90, 60, -8]], props: 4, engines: 4 }, gunship_e: { eye: [60, -70, -10], guns: [[80, 60, -8], [20, 60, -8], [-90, 60, -8]], props: 4, engines: 4 },
-      aa_w: { trunnion: [0, 0, 62], muzzle: [92, 0, 0], seat: [-46, 0, 0], sight: [0, 0, 80] }, aa_e: { trunnion: [0, 0, 58], muzzle: [88, 0, 0], seat: [-46, 0, 0], sight: [0, 0, 78] },
+      aa_w: { trunnion: [0, 0, 60], muzzle: [84], seat: [-74, 0, 0], sight: [-30, 0, 24] }, aa_e: { trunnion: [0, 0, 60], muzzle: [88], seat: [-68, 0, 0], sight: [-30, 0, 24] },
     },
     pools: { boom: 16, tracer: 24, muzzle: 8, shell: 24, rocket: 12, missile: 4, pickup: 6, mine: 20, smoke: 6 }, skins: {}, precache: [],
   };
@@ -116,6 +116,17 @@ export function grids() {
   return bake({ bounds: BOUNDS, height: ground, blocked: (x, y) => inStream(x, y) || (cells.get(key(x, y)) || []).some((b) => insideBox(b, x, y, 0)),
     surf: (x, y) => (inStream(x, y) ? 5 : Math.abs(x) > 2230 ? 3 : y > -900 && y < 1320 ? 1 : Math.abs(y + 1130) < 220 || Math.abs(x) < 220 ? 2 : 0) });
 }
+// the same layout as tools/export_layout.py --own writes it for a map with our models: places, body groups, skins, tubes; wrecks for the first two crash places. ownCache = what its cf_cache props hold
+const MSL = { at: "cf_at_", aa: "cf_aa_msl_" }, tubeOf = (k, s, p) => "models/cf/" + MSL[k] + s + "/" + MSL[k] + s + "_" + p + ".vmdl";
+export function ownModels(L) {
+  const M = L.models, box = (d) => [{ key: "body", h: [378, 58, 52], c: [d - 18, 0, -3] }, { key: "wing", h: [60, 473, 9], c: [d + 22, 0, 50] }, { key: "tail", h: [30, 172, 6], c: [d - 288, 0, 42] }, { key: "fin", h: [60, 6, 82], c: [d - 220, 0, 114] }];
+  for (const [s, d] of [["w", 0], ["e", -20]]) Object.assign(M["gunship_" + s], { eye: [20, 95, -60], guns: [[193, 79, -17], [-110, 99, -11], [-163, 93, -3]], fire: [99, 250, 49], fire2: [115, 127, 47], smoke: [-13, 250, 31], flares: [[118, 59, 23], [118, -59, 23], [60, 59, 23], [60, -59, 23], [-128, 57, 23], [-128, -57, 23]], hit: box(d), skins: 3, wing: "wing_l", prop: "state", station: true });
+  M.aa_w.muzzles = [[84, 6.6, 0], [84, -6.6, 0]]; M.aa_e.muzzles = [[88, 5.2, 0], [88, -5.2, 0]];
+  M.tubes = Object.fromEntries(["at", "aa"].flatMap((k) => ["w", "e"].map((s) => [k + s, { rack: tubeOf(k, s, "racked"), ground: tubeOf(k, s, "tube"), round: tubeOf(k, s, k === "at" ? "rocket" : "missile"), slots: [-18, -6, 6].map((y) => [s === "w" ? 5.6 : 4, y, k === "at" ? 30 : 46, -81, 180, 180]) }])));
+  L.wrecks = L.crash.slice(0, 2).map((c) => Array.from({ length: 8 }, (_, h) => [[c[0] - 300, c[1], 0, 1, 45 * h, 2, 1], [c[0] + 200, c[1] + 100, 0, 0, 90, 0, 0.67], h === 0 ? 0 : [c[0] + 100, c[1] - 200, 0, 0, 10, 0, 1]]));
+  return L;
+}
+export const ownCache = ["w", "e"].flatMap((s) => ["at", "aa"].flatMap((k) => ["racked", "tube", k === "at" ? "rocket" : "missile"].map((p) => tubeOf(k, s, p))));
 let memo = null;
 export function synth() { if (!memo) { const L = layout(); L.grid = grids(); memo = { L, boxes: boxes(), ground }; } return memo; }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

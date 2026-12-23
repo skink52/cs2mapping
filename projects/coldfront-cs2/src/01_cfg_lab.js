@@ -12,6 +12,7 @@ CONFIG.LAB = {
   SOUND_WARN: "3d",             // 3d | flat (single client) | both (tests only)
   KEY_MASK: false,              // true: one key call may ask for several keys at once
   TRACK_ANIM: "skin",           // skin (8 phases) | none
+  CHILD_SCALE: false,           // true: the gunship's propellers and guns are scaled one by one. Only if they do not grow with the body they hang on
   TANKS: 2,                     // tanks a side: 2 | 1
   GRID_WATCH: true,             // the safety sphere ahead of a moving tank
 };

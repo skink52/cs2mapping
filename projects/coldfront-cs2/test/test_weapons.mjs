@@ -112,10 +112,10 @@ const S = {
     for (const trig of ["both", "gunfire", "poll"]) {
       const s = await stand(6, { config: (C) => { C.LAB.LAUNCHER.TRIGGER = trig; } }), R = s.rk("rw1"), A = s.pw(1), g = s.main(1)[0], cls = g.n; g.clip = 17; g.reserve = 44;
       s.put(1, -2280, 330); s.look(1, { pitch: 0, yaw: 180 }); s.run(0.3); ok(s.P(1).ptText === "ROCKET", trig + ": prompt", s.P(1).ptText); s.press(1, KEY.USE);
-      ok(s.has(1).includes("nova") && !s.main(1).length && A.active.n === "weapon_nova" && R.tubes === 2 && s.has(1).includes("knife"), trig + ": the tube takes the rifle's place", [s.has(1), R.tubes]);
+      ok(s.has(1).includes("ump45") && !s.main(1).length && A.active.n === "weapon_ump45" && R.tubes === 2 && s.has(1).includes("knife"), trig + ": the tube takes the rifle's place", [s.has(1), R.tubes]);
       ok(A.active.reserve === 0 && A.active.clip === (trig === "poll" ? 0 : 1), trig + ": one round, no reserve", [A.active.clip, A.active.reserve]);
       s.press(1, KEY.USE); ok(R.tubes === 2, trig + ": no second tube"); s.run(0.5); s.look(1, { pitch: -3, yaw: 0 }); s.shot(1); s.run(0.4);
-      ok(s.st("rockets") === 1, trig + ": one shot, one rocket", s.st("rockets")); ok(s.has(1).includes("nova"), trig + ": still in his hands"); s.run(0.7);
+      ok(s.st("rockets") === 1, trig + ": one shot, one rocket", s.st("rockets")); ok(s.has(1).includes("ump45"), trig + ": still in his hands"); s.run(0.7);
       const b = s.main(1); ok(b.length === 1 && b[0].n === cls && b[0].clip === 17 && b[0].reserve === 44 && !s.tubeOf(1).length && A.active === b[0], trig + ": his rifle is back with its rounds", [s.has(1), b[0] && b[0].clip, b[0] && b[0].reserve]);
       s.shot(1); ok(s.st("rockets") === 1, trig + ": the rifle fires no rocket"); s.run(13.5); ok(R.tubes === 3, trig + ": the rack is full after 15 s", R.tubes); end(s);
     }
@@ -139,10 +139,10 @@ const S = {
   async exploits() {
     const s = await stand(12), D = s.D, W = s.w, C = D.CONFIG; for (let i = 0; i < 12; i++) s.put(i, -500 + i * 80, -150);
     const one = (i, what) => ok(s.main(i).length === 1 && s.tubeOf(i).length === 0, what, s.has(i));
-    s.main(1)[0].clip = 9; s.give(1, "at"); s.run(0.3); const d = s.drop(1, "weapon_nova"); s.run(0.4); ok(d.gone(), "G on a tube: the stock gun is removed"); one(1, "his rifle is back"); ok(s.main(1)[0].clip === 9, "with its rounds"); ok(W.laPicks.length === 1 && s.world.get("cf_pickup_1").pos.z > -100, "the tube lies there");
-    s.put(0, -410, -130); s.look(0, { pitch: 20, yaw: 180 }); s.run(0.3); ok(s.P(0).ptText === "ROCKET", "the enemy may take it", s.P(0).ptText); s.press(0, KEY.USE); ok(s.has(0).includes("nova") && W.laPicks.length === 0 && s.world.get("cf_pickup_1").pos.z < -3000, "it keeps its make and is gone from the ground", s.has(0));
-    s.drop(0, "weapon_nova"); s.run(19); ok(W.laPicks.length === 1, "it lies 19 s"); s.run(1.5); ok(W.laPicks.length === 0, "and is gone after 20"); one(0, "his rifle too");
-    s.give(3, "at"); s.run(0.2); s.pw(3).GiveNamedItem("weapon_ak47", true); s.drop(3, "weapon_nova"); s.run(0.6); ok(s.main(3).length === 1 && s.main(3)[0].n === "weapon_ak47", "a rifle from the ground while the tube is up: the stored one is not given as well", s.has(3));
+    s.main(1)[0].clip = 9; s.give(1, "at"); s.run(0.3); const d = s.drop(1, "weapon_ump45"); s.run(0.4); ok(d.gone(), "G on a tube: the stock gun is removed"); one(1, "his rifle is back"); ok(s.main(1)[0].clip === 9, "with its rounds"); ok(W.laPicks.length === 1 && s.world.get("cf_pickup_1").pos.z > -100, "the tube lies there");
+    s.put(0, -410, -130); s.look(0, { pitch: 20, yaw: 180 }); s.run(0.3); ok(s.P(0).ptText === "ROCKET", "the enemy may take it", s.P(0).ptText); s.press(0, KEY.USE); ok(s.has(0).includes("ump45") && W.laPicks.length === 0 && s.world.get("cf_pickup_1").pos.z < -3000, "it keeps its make and is gone from the ground", s.has(0));
+    s.drop(0, "weapon_ump45"); s.run(19); ok(W.laPicks.length === 1, "it lies 19 s"); s.run(1.5); ok(W.laPicks.length === 0, "and is gone after 20"); one(0, "his rifle too");
+    s.give(3, "at"); s.run(0.2); s.pw(3).GiveNamedItem("weapon_ak47", true); s.drop(3, "weapon_ump45"); s.run(0.6); ok(s.main(3).length === 1 && s.main(3)[0].n === "weapon_ak47", "a rifle from the ground while the tube is up: the stored one is not given as well", s.has(3));
     s.give(5, "at"); s.run(0.6); s.look(5, { pitch: -40, yaw: 0 }); s.shot(5); s.run(1.5, () => s.main(5).length > 0); s.run(0.05); const r5 = s.main(5)[0]; ok(!!r5, "back after the shot"); if (r5) s.drop(5, r5.n); s.run(2.5); ok(s.main(5).length === 0, "thrown away right after it came back: no second one", s.has(5));
     for (const k of W.laPicks.slice()) k.until = 0; s.give(7, "aa"); s.run(0.3); s.pw(7).DestroyWeapons(); s.run(1.5); ok(!s.P(7).held && s.main(7).length === 1, "stripped by a plugin: the rifle is back", s.has(7)); ok(W.laPicks.length === 0, "and no free tube", W.laPicks.length);
     D.P(9).cls = "support"; W.enTake(s.P(9), s.pw(9)); ok(s.P(9).held && s.P(9).held.rounds === 2 && W.enStock(s.P(9)).rockets === 0, "SUPPORT takes both rockets"); s.run(0.6); s.look(9, { pitch: -40, yaw: 0 }); s.shot(9); s.run(0.2); ok(s.P(9).held.rounds === 1, "one left"); ok(s.tubeOf(9)[0].clip === 0, "and 5 s to load"); s.shot(9); ok(s.P(9).held.rounds === 1, "no second shot while loading");

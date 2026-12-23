@@ -114,7 +114,7 @@ function stepClass(p, dir) {
 
 // ------------------------------------------------------------------ equipment
 function give(pawn, cls, deployIt) { try { if (!pawn.FindWeapon(cls)) pawn.GiveNamedItem(cls, !!deployIt); } catch (e) {} }
-const NADES = ["weapon_hegrenade", "weapon_smokegrenade", CONFIG.AID.ITEM];
+const NADES = ["weapon_hegrenade", "weapon_smokegrenade", "weapon_molotov", "weapon_incgrenade", CONFIG.AID.ITEM];      // the server's shop sells fire too
 function gunsOf(p, team) { const K = CONFIG.KITS[p.kit] || CONFIG.KITS.rifle; return [K.weapon[team], CONFIG.PISTOL[team]]; }
 // a new issue: armour, full weapons, the medi-shot, the frag pouch
 function equip(p, pawn) {
@@ -161,12 +161,16 @@ function loadModels() {                          // once a map: the cache props 
   add(LAYOUT.precache); add(LAYOUT.skins); mapModels.clear(); for (const m of cachedModels) mapModels.add(m);
 }
 const inHull = (p) => !!(p.seat && p.seat.v);
-// inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the crew uniform
-function skinKey(p) { return inHull(p) && (p.wear.crew || (CONFIG.SKINS[p.team].crew.length && !p.wear[p.cls])) ? "crew" : p.cls; }
+const skinsOf = (team, key) => (CONFIG.SKINS[team][key] || []).filter((m) => cachedModels.has(m));
+// inside a vehicle: the crew look he bought; else the look he bought for his class stays on; else the gunner's uniform in the gunship, the crew's in a tank.
+// "gunner" is the map's own word: the server's shop knows rifleman, sniper, support and crew only (29_skins.js SKIN_KEYS)
+function skinKey(p) {
+  if (!inHull(p) || (p.wear[p.cls] && !p.wear.crew)) return p.cls; if (p.wear.crew) return "crew";
+  return p.seat.v.kind === "gunship" && skinsOf(p.team, "gunner").length ? "gunner" : skinsOf(p.team, "crew").length ? "crew" : p.cls;
+}
 function skinFor(p, key) {
   const own = wearModel(p, key); if (own) return own;
-  const S = CONFIG.SKINS[p.team]; let L = (S[key] || []).filter((m) => cachedModels.has(m));
-  if (!L.length) L = (S.rifleman || []).filter((m) => cachedModels.has(m));
+  let L = skinsOf(p.team, key); if (!L.length) L = skinsOf(p.team, "rifleman");
   return L.length ? L[p.slot % L.length] : "";
 }
 function skinSafe(p, pawn) { return isAlive(pawn) && TNOW - p.spawnAt >= CONFIG.SKINS.GRACE; }
@@ -190,6 +194,14 @@ function tickSkin(p, pawn) {
   if (!m) return;
   if (cur === m) { p.skinModel = m; p.skinPend = ""; return; }
   if (setModelSafe(p, pawn, m)) p.skinModel = m; else p.skinDone = false;
+}
+
+// the same prop with another model: a pool or a rack that serves both sides. CS2 only takes a model some map entity has loaded (tools/gen/play.py hangs one of each)
+/** @type {Map<string, { e: any, m: string }>} */ const lookNow = new Map();
+function setLook(name, model) {
+  const e = ent(name), k = lookNow.get(name); if (!e || !model || (k && k.e === e && k.m === model)) return e;
+  try { e.SetModel(model); lookNow.set(name, { e, m: model }); } catch (err) { logErr("model of " + name, err); }
+  return e;
 }
 
 // ------------------------------------------------------------------ deploy points
