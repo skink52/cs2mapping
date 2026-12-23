@@ -84,12 +84,26 @@ function srvList(op, names, kind) {
 function srvCredOff() { if (srv.cred) { srv.cred = false; srv.queue = srv.queue.filter((l) => l.split(" ")[3] !== "ev"); } }
 // p did `name`. Called beside each place that already decides it for the front score, so the same rules hold for both. Humans on a side
 // only, not in warmup, while the round runs ("roundwon" is the one that comes after its end). What it is worth is the server's own table
-// (its credits.json): no amount is ever sent, shown or known here, and no answer comes. Without the feature the event is gone
-function srvEvent(p, name) {
+// (its credits.json): no amount is ever sent, shown or known here, and no answer comes. Without the feature the event is gone. how, cls: only a kill
+// has them (srvKill)
+function srvEvent(p, name, how, cls) {
   if (!srv.cred || !p || p.bot || (p.team !== T && p.team !== CT) || !CONFIG.SERVER.EVENTS.includes(name)) return;
   if (front.over !== (name === "roundwon") || warmup()) return;
-  srvSend(p.slot, "ev", [name]);
+  srvSend(p.slot, "ev", how ? [name, 1, how, cls] : [name]);
   stats.srvEvents[name] = (stats.srvEvents[name] || 0) + 1;
+}
+// a kill: what he killed with, and as what, two more words on its line for the server's statistics. The words are the same on every map (the plugin's
+// CONTRACT.md section 19); a new one needs no change there, and an older plugin does not read them. Every rifle of this war is "small": both sides'
+// riflemen carry one that is a sniper rifle to CS2
+const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb" };
+const STAT_ROLE = { artillery: "mortar", gas: "mortar", airgun: "air", airbomb: "air", crash: "air" };      // his shell may land when he is something else by now
+function statGun(weapon, inflictor) {      // "other": the game named nothing that says it
+  let w = "", i = ""; try { w = weapon ? weapon.GetClassName() : ""; } catch (e) {} try { i = inflictor ? inflictor.GetClassName() : ""; } catch (e) {}
+  return /grenade|molotov|inferno|flashbang|decoy/.test(w + " " + i) ? "grenade" : !w ? "other" : /knife|bayonet/.test(w) ? "knife" : "small";
+}
+function srvKill(a, vp, weapon, inflictor) {
+  const how = hurtSrc ? STAT_HOW[hurtSrc] || hurtSrc : statGun(weapon, inflictor);
+  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || a.role || "infantry");
 }
 // he deploys for a side: since when, for "roundwon". Leaving that side starts it again (50_roles leaveTeam)
 function foughtFor(p, team) { if (p.fought !== team) { p.fought = team; p.foughtAt = now(); } }

@@ -24,6 +24,10 @@ Read this first when resuming. Newest state at the top.
   and the log of three map loads in one session has no recompile and no failed event file. `tools/sndevents.py` now takes the template's `ambient_example.*` events out all the same (staged in `out/addon`, for the next build).
 - **To listen for:** CS2's client seems to stop all sounds but music at a round start (read from the game files by the monsoon session, not heard). Only `tw_ambience` starts with the map here and is the only source of the distant
   front in the briefing room; rain, engines and burning flares are started later by the script or a relay. If the briefing room is quiet after a round restart, send it StopSound and StartSound 1.5 s into the round (monsoon `80_ambient.js` `standAgain`).
+- **Kills for the server's statistics** (24 Dec, from the cloud session, simulated): the kill line says with what and as what (`srvKill` in `35_server.js`: small, artillery, airgun, airbomb, gas, grenade, knife ...; infantry, mortar, air).
+  No new line, no change in payments; a server plugin without it does not read the two words.
+- **A dead man's last shells** (24 Dec, simulated): `named()` in `10_util.js` names a dead gunner, gas gunner or loader by his controller, not by his dead body, for which CS2 may credit nobody (cs_script-notes; not measured in CS2 for this map).
+  The mock now fails when the script names a dead body; the script before did it in `crew`, `gas` and `air`. To test in CS2: fire a mortar, die before it lands, look whether the kill feed names you.
 - **To look at after that build:** (842, 999) and a few craters from low down and far off (flicker, a visible step); (504, -823) and (547, 1065), where a mud heap comes up through a layer (as before); both hangars, their mouths
   and a dressing station in rain; the open field in rain; draw pieces and lightmap size in the compile log; bake the cubemaps last.
 - **30-second rounds** (source fixed 24 Dec, simulated, not in the map yet): in one session five rounds in a row ended at 30 s ("Stalemate") with 59:35 on the HUD. The script ends a round when CS2's

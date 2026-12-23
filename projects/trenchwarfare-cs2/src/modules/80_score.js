@@ -30,13 +30,13 @@ function addScore(team, n, p, kind) {
   if (p) { p.rs = (p.rs || 0) + n; if (kind === "raid") p.rraid = (p.rraid || 0) + n; }
 }
 // an enemy kill (90_main OnPlayerKill, after the team check): the attacker's record, the victim's, whether he was flying a sortie
-function scoreKill(a, vp, team, downed) {
+function scoreKill(a, vp, team, downed, weapon, inflictor) {
   const F = CONFIG.FRONT;
   a.rk = (a.rk || 0) + 1;
   if (a.role === "mortar") a.rmortar = (a.rmortar || 0) + 1;
   if (a.air) a.rair = (a.rair || 0) + 1;
   addScore(team, F.KILL, a, "kill");
-  if (vp) { srvEvent(a, vp.bot ? "killbot" : "kill"); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
+  if (vp) { srvKill(a, vp, weapon, inflictor); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
   const L = vp && vp.loadedBy;                                           // 70_mortar impact: the man who loaded the shell that killed him
   if (L && L.firer === a.slot && now() - L.t < 0.25) { const q = players.get(L.by); if (q && q.gen === L.gen && q.team === team) srvEvent(q, "assist"); }
   if (vp) vp.loadedBy = null;

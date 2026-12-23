@@ -292,6 +292,9 @@ function ctlOfPawn(pawn) { try { return pawn.GetPlayerController(); } catch (e) 
 // a controller that is someone: CS2 can keep a disconnected player's controller in the slot (IsConnected false; hellmatch, cs21.6 and
 // space racer skip those the same way). It must hold no record and count as no human
 function isOn(c) { try { return !!c && c.IsConnected(); } catch (e) { return !!c; } }
+// whom to name as attacker: the man's pawn, or his controller when he is dead. CS2 may credit nobody for a dead body (cs_script-notes "Kills, rounds
+// and score"), and his last shells land after him. toPawn reads both
+function named(pawn) { try { return pawn && !pawn.IsAlive() ? pawn.GetPlayerController() : pawn; } catch (e) { return undefined; } }
 // kill / assist credit: the pawn in this slot only while it is the same player (gen, see P) on the same side; otherwise no credit
 // (a slot that changed hands or a player who changed sides since the shot must not get the kill, or a team kill)
 function creditOf(slot, team, gen) {
@@ -300,12 +303,16 @@ function creditOf(slot, team, gen) {
   if (!q || (gen && q.gen !== gen)) return undefined;
   const pawn = pawnOf(slot);
   if (!pawn) return undefined;
-  try { return pawn.GetTeamNumber() === team ? pawn : undefined; } catch (e) { return undefined; }
+  try { return pawn.GetTeamNumber() === team ? named(pawn) : undefined; } catch (e) { return undefined; }
 }
 // damage dealt by the script, with the source counted when it kills (stats.killsBy: the balance report's kills by source)
-function hurt(victim, cfg, src) {
+// how = what to tell the server when it is not src itself (hurtSrc, 35_server srvKill): the gun that brought an aircraft down
+let hurtSrc = "";            // what the script is dealing damage with right now, "" = CS2's own weapons
+function hurt(victim, cfg, src, how) {
   let was = false; try { was = victim.IsAlive(); } catch (e) { return; }
-  try { victim.TakeDamage(cfg); } catch (e) { return; }
+  const up = hurtSrc; hurtSrc = how || src;
+  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; return; }
+  hurtSrc = up;
   let dead = false; try { dead = !victim.IsAlive(); } catch (e) {}
   if (!(was && dead)) return;
   stats.killsBy[src] = (stats.killsBy[src] || 0) + 1;
@@ -621,12 +628,26 @@ function srvList(op, names, kind) {
 function srvCredOff() { if (srv.cred) { srv.cred = false; srv.queue = srv.queue.filter((l) => l.split(" ")[3] !== "ev"); } }
 // p did `name`. Called beside each place that already decides it for the front score, so the same rules hold for both. Humans on a side
 // only, not in warmup, while the round runs ("roundwon" is the one that comes after its end). What it is worth is the server's own table
-// (its credits.json): no amount is ever sent, shown or known here, and no answer comes. Without the feature the event is gone
-function srvEvent(p, name) {
+// (its credits.json): no amount is ever sent, shown or known here, and no answer comes. Without the feature the event is gone. how, cls: only a kill
+// has them (srvKill)
+function srvEvent(p, name, how, cls) {
   if (!srv.cred || !p || p.bot || (p.team !== T && p.team !== CT) || !CONFIG.SERVER.EVENTS.includes(name)) return;
   if (front.over !== (name === "roundwon") || warmup()) return;
-  srvSend(p.slot, "ev", [name]);
+  srvSend(p.slot, "ev", how ? [name, 1, how, cls] : [name]);
   stats.srvEvents[name] = (stats.srvEvents[name] || 0) + 1;
+}
+// a kill: what he killed with, and as what, two more words on its line for the server's statistics. The words are the same on every map (the plugin's
+// CONTRACT.md section 19); a new one needs no change there, and an older plugin does not read them. Every rifle of this war is "small": both sides'
+// riflemen carry one that is a sniper rifle to CS2
+const STAT_HOW = { shot_down: "small", plane_gun: "airgun", mortar: "artillery", bomb: "airbomb" };
+const STAT_ROLE = { artillery: "mortar", gas: "mortar", airgun: "air", airbomb: "air", crash: "air" };      // his shell may land when he is something else by now
+function statGun(weapon, inflictor) {      // "other": the game named nothing that says it
+  let w = "", i = ""; try { w = weapon ? weapon.GetClassName() : ""; } catch (e) {} try { i = inflictor ? inflictor.GetClassName() : ""; } catch (e) {}
+  return /grenade|molotov|inferno|flashbang|decoy/.test(w + " " + i) ? "grenade" : !w ? "other" : /knife|bayonet/.test(w) ? "knife" : "small";
+}
+function srvKill(a, vp, weapon, inflictor) {
+  const how = hurtSrc ? STAT_HOW[hurtSrc] || hurtSrc : statGun(weapon, inflictor);
+  srvEvent(a, vp.bot ? "killbot" : "kill", how, STAT_ROLE[how] || a.role || "infantry");
 }
 // he deploys for a side: since when, for "roundwon". Leaving that side starts it again (50_roles leaveTeam)
 function foughtFor(p, team) { if (p.fought !== team) { p.fought = team; p.foughtAt = now(); } }
@@ -1694,7 +1715,7 @@ function crashPilot(p, pawn) {
   const killer = a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
   endFlight(p, pawn, true);
   p.crashing = true;
-  hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self");
+  hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self", a.lastHitSrc);
   p.crashing = false;
 }
 function hitPilot(ac, damage, attackerPawn, src) {
@@ -1703,9 +1724,10 @@ function hitPilot(ac, damage, attackerPawn, src) {
   if (!vp || !vp.IsAlive() || !p || !p.air) return;
   if (attackerPawn && attackerPawn.GetTeamNumber() === vp.GetTeamNumber()) return;
   const as = attackerPawn ? slotOfPawn(attackerPawn) : -1;
-  if (as >= 0) { const q = players.get(as); p.air.lastHitBy = as; p.air.lastHitGen = q ? q.gen : 0; p.air.lastHitAt = now(); }
+  if (as >= 0) { const q = players.get(as); p.air.lastHitBy = as; p.air.lastHitGen = q ? q.gen : 0; p.air.lastHitAt = now(); p.air.lastHitSrc = src || "shot_down"; }
   stats.planeHits++;
-  hurt(vp, { damage, attacker: attackerPawn, inflictor: attackerPawn }, src || "shot_down");
+  const by = named(attackerPawn);                // (his last round may land in the tick he falls)
+  hurt(vp, { damage, attacker: by, inflictor: by }, src || "shot_down");
 }
 // steer: a script pilot's inputs (85_ai aiSteer): { aim, held, pressed, gunAt } in place of the eye angles and the keys
 function tickAir(p, pawn, dt, pressed, held, steer) {
@@ -2619,13 +2641,13 @@ function addScore(team, n, p, kind) {
   if (p) { p.rs = (p.rs || 0) + n; if (kind === "raid") p.rraid = (p.rraid || 0) + n; }
 }
 // an enemy kill (90_main OnPlayerKill, after the team check): the attacker's record, the victim's, whether he was flying a sortie
-function scoreKill(a, vp, team, downed) {
+function scoreKill(a, vp, team, downed, weapon, inflictor) {
   const F = CONFIG.FRONT;
   a.rk = (a.rk || 0) + 1;
   if (a.role === "mortar") a.rmortar = (a.rmortar || 0) + 1;
   if (a.air) a.rair = (a.rair || 0) + 1;
   addScore(team, F.KILL, a, "kill");
-  if (vp) { srvEvent(a, vp.bot ? "killbot" : "kill"); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
+  if (vp) { srvKill(a, vp, weapon, inflictor); if (a.role === "mortar") srvEvent(a, "mortar"); }   // srvEvent: reported to the server (35_server)
   const L = vp && vp.loadedBy;                                           // 70_mortar impact: the man who loaded the shell that killed him
   if (L && L.firer === a.slot && now() - L.t < 0.25) { const q = players.get(L.by); if (q && q.gen === L.gen && q.team === team) srvEvent(q, "assist"); }
   if (vp) vp.loadedBy = null;
@@ -3404,7 +3426,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const a = claim(as, ctlOfPawn(ap));
   if (ap.GetTeamNumber() === victim.GetTeamNumber()) return;
   roundKills++;
-  scoreKill(a, vp, ap.GetTeamNumber(), downed);
+  scoreKill(a, vp, ap.GetTeamNumber(), downed, weapon, inflictor);
   a.kills++; a.streak++; a.merit++;
   if (a.role === "mortar") { a.mortarKills++; toast(a, "Direct hit", 2); }
   if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {

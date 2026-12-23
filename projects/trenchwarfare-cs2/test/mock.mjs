@@ -64,7 +64,7 @@ const rnd = () => Math.random();
 const fails = [];
 const fail = (m) => { if (!fails.includes(m) && fails.length < 40) fails.push(m); };
 let time = 0, tick = 0;
-const stats = { hud: 0, vars: 0, hudBots: 0, hudLost: 0, screenChecks: 0, screenBad: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
+const stats = { hows: {}, hud: 0, vars: 0, hudBots: 0, hudLost: 0, screenChecks: 0, screenBad: 0, fires: {}, dmg: 0, kills: 0, teleports: 0, moves: 0, traces: 0, msgs: [], cmds: {}, setModel: 0,
                 killsBy: {}, killsTeam: { 2: 0, 3: 0 }, killsTeamBy: {}, deaths: { 2: 0, 3: 0 }, assists: 0, mortarAssists: 0, teamKills: 0, blockedSeen: 0, rounds: 0, restarts: 0, terminations: [], clockEnds: 0, noCreditBlast: { 2: 0, 3: 0 },
                 planeHitsRifle: 0, chats: {}, churn: {}, pieces: {}, sounds: {}, echo: [] };
 const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === undefined ? 1 : n); };
@@ -399,7 +399,7 @@ function hurt(v, d) {
   if (!(flags & DF.IGNORE_ARMOR) && v.armor > 0 && (types & (DT.BLAST | DT.BULLET))) { hpLoss = dmg * 0.5; v.armor = Math.max(0, Math.round(v.armor - dmg * 0.25)); }
   hpLoss = Math.max(1, Math.round(hpLoss));
   stats.dmg++;
-  const a = d.attacker && d.attacker.ctl ? d.attacker : undefined;
+  const a = byWhom(d.attacker);
   if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags) v.share = { by: a.ctl, gen: a.ctl.gen, t: time };   // only a mortar loader's share comes as blast with a flag
   v.lastHp = v.hp;
   if (a && a !== v) v.dmgBy.set(a.ctl, (v.dmgBy.get(a.ctl) || 0) + Math.min(hpLoss, v.hp));
@@ -407,9 +407,12 @@ function hurt(v, d) {
   if (v.hp <= 0) { v.hp = 0; die(v, d.attacker, d.inflictor, d.weapon); }
   return hpLoss;
 }
+// who a hit counts for: the pawn, or the pawn of the controller named. A dead body as attacker is a fault of the script: CS2 may credit nobody for it (rifle: the rate model's own shots)
+const byWhom = (e) => { if (!e) return undefined; if (e.ctl) { if (e.hp <= 0 && curSrc !== 'rifle') fail('a dead body is named as the attacker: slot ' + e.ctl.slot); return e; }
+  const p = typeof e.GetPlayerPawn === 'function' ? e.GetPlayerPawn() : undefined; if (p && p.hp <= 0) stats.deadCredit = (stats.deadCredit || 0) + 1; return p; };
 function die(pawn, attacker, inflictor, weapon) {
   stats.kills++;
-  const c = pawn.ctl, a = attacker && attacker.ctl ? attacker : undefined;
+  const c = pawn.ctl, a = attacker && attacker.ctl ? attacker : byWhom(attacker);
   pawn.killedBy = a ? a.ctl : undefined;
   stats.deaths[c.team] = (stats.deaths[c.team] || 0) + 1;
   if (a && a !== pawn) {
@@ -420,13 +423,13 @@ function die(pawn, attacker, inflictor, weapon) {
   }
   if (curSrc) stats.killsBy[curSrc] = (stats.killsBy[curSrc] || 0) + 1;
   if (a && a !== pawn && a.ctl.team !== c.team) { const tb = (stats.killsTeamBy[a.ctl.team] = stats.killsTeamBy[a.ctl.team] || {}); if (curSrc) tb[curSrc] = (tb[curSrc] || 0) + 1; }
-  expectKill(c, a, () => { if (hooks.kill) hooks.kill({ player: pawn, attacker, inflictor, weapon }); });
+  expectKill(c, a, () => { if (hooks.kill) hooks.kill({ player: pawn, attacker, inflictor, weapon }); }, weapon);
   c.respawnAt = time + 2;          // mp_respawn_on_death
 }
 
 // every kill of the run against what the script tells the plugin about it, line by line (docs/SERVER_SHOP.md "Events"): the rules are
 // written out here again, not read from the script
-function expectKill(v, a, tell) {
+function expectKill(v, a, tell, weapon) {
   const D = dbg(), vp = D.players.get(v.slot), A = a && a.ctl, ap = A && D.players.get(A.slot), want = [];
   const told = plugin && D.srv.cred && !D.front.over && !warm && a && a !== v.pawn && A.team !== v.team;
   if (told && !A.bot) {
@@ -443,7 +446,11 @@ function expectKill(v, a, tell) {
   const q = () => D.srv.queue.map((l) => l.split(' ').slice(2)).filter((w) => w[1] === 'ev'), n = plugin ? plugin.said.length : 0, q0 = plugin ? q().length : 0;
   tell();
   if (!plugin) return;
-  const got = [...plugin.said.slice(n).map((l) => l.w), ...q().slice(q0)].filter((w) => w[1] === 'ev').map((w) => w[0] + ' ' + w[2]).sort().join(', ');
+  const evs = [...plugin.said.slice(n).map((l) => l.w), ...q().slice(q0)].filter((w) => w[1] === 'ev');
+  // the kill line says with what: the engine's weapon, else one of the script's own words
+  if (!q0) for (const w of evs) if (w[2].startsWith('kill')) { stats.hows[w[4] + ' ' + w[5]] = (stats.hows[w[4] + ' ' + w[5]] || 0) + 1; const W = weapon ? weapon.n : '', own = /grenade|molotov/.test(W) ? 'grenade' : /knife/.test(W) ? 'knife' : W ? 'small' : '';
+    if (own ? w[4] !== own : !['small', 'artillery', 'gas', 'airgun', 'airbomb', 'crash', 'other', 'grenade'].includes(w[4])) fail('a kill with ' + (W || 'no weapon') + ' was reported as ' + w.slice(2).join(' ')); }
+  const got = evs.map((w) => w[0] + ' ' + w[2]).sort().join(', ');
   if (!q0 && got !== want.sort().join(', ')) fail('a kill was reported as "' + got + '", want "' + want.join(', ') + '"');
   stats.killsChecked = (stats.killsChecked || 0) + (told ? 1 : 0);
 }
@@ -462,7 +469,7 @@ function newPlugin(opts) { for (const e of mailEnts) e.valid = false; plugin = n
 let echoTick = -1, echoN = 0;
 function echoLine(c) {
   if (!/^echo tw_evt (-1|\d+) [a-z]+( [A-Za-z0-9_.\/-]{1,160})*$/.test(c) || c.length > 400) fail('a bad line to the plugin: ' + c);
-  const w = c.split(' '); if (w[3] === 'ev' && (w.length !== 5 || !/^[a-z]+$/.test(w[4]))) fail('an event that says more than what happened: ' + c);
+  const w = c.split(' '); if (w[3] === 'ev' && !/^[a-z]+$/.test(w.slice(4).join(' ')) && !/^kill(bot)? 1 [a-z]+ (infantry|mortar|air)$/.test(w.slice(4).join(' '))) fail('an event that says more than what happened: ' + c);
   const tk = globalThis.__twDebug && dbg().srv ? dbg().srv.tick : 0; if (tk !== echoTick) { echoTick = tk; echoN = 0; } if (++echoN > 12) fail('more than 12 lines to the plugin in one tick');
   stats.echo.push(c); if (stats.echo.length > 2000) stats.echo.splice(0, 1000);
   if (plugin) plugin.line(c);
@@ -1652,8 +1659,8 @@ if (SCEN === 'yield') {
     const bc = ctls[b.slot], ac = b.air.ac, killer = everyone().find((c) => c.team !== T_ && alive(c)), life2 = h2.pawn.spawnedAt;
     say(h2, '!air'); h2.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET, attacker: killer && killer.pawn });
     when(time + 0.5, () => {
-      const lifeB = bc.pawn.spawnedAt;
-      bc.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET, attacker: killer && killer.pawn });
+      const lifeB = bc.pawn.spawnedAt; const by = everyone().find((c) => c.team !== T_ && alive(c));   // (the first killer may have died in that half second)
+      bc.pawn.TakeDamage({ damage: 999, damageTypes: DT.BULLET, attacker: by && by.pawn });
       if (bc.pawn.hp > 0) { fail('yield (ground): the script pilot could not be shot down'); return; }
       // both back from the briefing room: the human deploys first (he died 0.5 s earlier) and takes the parked aircraft
       poll(() => h2.pawn.spawnedAt !== life2 && bc.pawn.spawnedAt !== lifeB && PR(h2.slot).deployed && PR(b.slot) && PR(b.slot).deployed, 10, () => {
@@ -2270,6 +2277,22 @@ if (SCEN === 'events') {
     const v = flying()[0], a = man(5 - v.team); if (!a) { fail('events: nobody to shoot the aircraft down'); return; }
     const n = mark(); shoot(a, v); want(a, n, 'aircraft kill', 'aircraft: a pilot shot down in the air');
   }, 'events: nobody flew in 60 s');
+  // with what and as what (the plugin's CONTRACT.md section 19): all in one tick, the dead man is given his health back at once
+  const words = (c, from) => plugin.said.slice(from).filter((l) => l.w[1] === 'ev' && +l.w[0] === c.slot && l.w[2].startsWith('kill')).map((l) => [l.w[2], l.w[4], l.w[5]].join(' '));
+  poll(() => time > 18 && men(3) && men(2) && bot(2), 60, () => {
+    const a = man(3), v = man(2), b = bot(2), pa = PR(a.slot), n = mark(), wantW = [], one = (what, fn, x = v) => { x.god = false; x.pawn.hp = 100; x.pawn.armor = 0; fn(x); if (alive(x)) fail('events: not killed: ' + what); wantW.push(what); };
+    const gun = (w, more) => (x) => x.pawn.TakeDamage({ damage: 9999, damageTypes: DT.BULLET, attacker: a.pawn, inflictor: a.pawn, weapon: w ? new Weapon(w, a.pawn) : undefined, ...more });
+    const boom = (src) => (x) => { const o = x.pawn.pos = { x: 200, y: -900, z: groundAt(200, -900) }; x.pawn.hp = 1; dbg().impact({ team: 3, k: -1, firerSlot: a.slot, firerGen: pa.gen, src, x: o.x, y: o.y, z: o.z }); };
+    one('kill small infantry', gun('weapon_ssg08')); one('killbot small infantry', gun('weapon_hkp2000'), b); one('kill knife infantry', gun('weapon_knife')); one('kill grenade infantry', gun('weapon_hegrenade'));
+    one('kill grenade infantry', gun('', { inflictor: new Ent('', 'inferno', a.pawn.pos) })); one('kill other infantry', gun(''));
+    for (const [src, how] of [['mortar', 'artillery mortar'], ['gas', 'gas mortar'], ['bomb', 'airbomb air'], ['crash', 'crash air']]) one('kill ' + how, boom(src));      // (he is an infantryman by now: the shell was the crew's)
+    v.pawn.hp = 0; when(time + 0.3, () => { const g = words(a, n); if (g.join() !== wantW.join()) fail('events: with what: "' + g.filter((x, i) => x !== wantW[i]).join(', ') + '", want "' + wantW.filter((x, i) => x !== g[i]).join(', ') + '"'); else piece('every kill says with what and as what'); });
+  }, 'events: nobody for the weapon words');
+  // an aircraft that falls after a rifle hit, and after another aircraft's gun: what brought it down is what he is told by
+  for (const [by, w] of [['', 'kill small infantry'], ['plane_gun', 'kill airgun air']]) poll(() => time > 40 && flying().some((c) => !c.fell && !c.bot && man(5 - c.team)), 125, () => {
+    const v = flying().find((c) => !c.fell && !c.bot && man(5 - c.team)), a = man(5 - v.team), air = PR(v.slot).air, n = mark(); v.fell = true; v.god = false; v.pawn.hp = 100; hooks.bullet({ weapon: new Weapon('weapon_awp', a.pawn), position: { ...air.pos }, hitEntity: air.ac.ent }); if (!alive(v)) { v.pawn.hp = 100; }
+    if (by) air.lastHitSrc = by; air.pos.z = -2500; when(time + 0.2, () => { const g = words(a, n).pop(); if (g !== w) fail('events: a crash after ' + (by || 'a rifle hit') + ': "' + g + '", want "' + w + '"'); else piece('a crash after ' + (by || 'a rifle hit') + ': ' + w); });
+  }, 'events: no aircraft for the crash after ' + (by || 'a rifle hit'));
   // a raid of 20 s: 5 ticks that score, none before; then he is stopped, which is the defender's deed
   poll(() => time > 20 && man(2), 24, () => {
     const F = dbg().front, r = man(2); stayPut(r); r.pawn.hp = 100; r.pawn.pos = { x: 1649, y: 64, z: -52 };
@@ -2311,7 +2334,7 @@ if (SCEN === 'events') {
   });
   when(140.2, () => { if (plugin.said.slice(n1).some((l) => l.w[1] === 'ev' && l.t < 139)) fail('events: reports between the end of a round and the next'); });
   when(147, () => { const F = dbg().front, n = mark(); F.score[2] = F.score[3] = F.limit + 5; when(time + 0.2, () => { if (!F.over || F.winner) fail('events: no stalemate'); if (plugin.said.slice(n).some((l) => l.w[2] === 'roundwon')) fail('events: a stalemate has winners'); else piece('a stalemate: nobody'); }); });
-  when(SECONDS - 0.1, () => { const E = {}; for (const e of plugin.events) E[e.name] = (E[e.name] || 0) + 1; for (const n of CFG.SERVER.EVENTS) if (!E[n]) fail('events: "' + n + '" was never reported'); console.log('events reported: ' + JSON.stringify(E)); });
+  when(SECONDS - 0.1, () => { const E = {}; for (const e of plugin.events) E[e.name] = (E[e.name] || 0) + 1; for (const n of CFG.SERVER.EVENTS) if (!E[n]) fail('events: "' + n + '" was never reported'); console.log('kills by weapon and class: ' + JSON.stringify(stats.hows)); console.log('events reported: ' + JSON.stringify(E)); });
 }
 
 if (SCEN === 'farm') {

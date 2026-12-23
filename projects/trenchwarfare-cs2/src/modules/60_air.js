@@ -268,7 +268,7 @@ function crashPilot(p, pawn) {
   const killer = a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
   endFlight(p, pawn, true);
   p.crashing = true;
-  hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self");
+  hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self", a.lastHitSrc);
   p.crashing = false;
 }
 function hitPilot(ac, damage, attackerPawn, src) {
@@ -277,9 +277,10 @@ function hitPilot(ac, damage, attackerPawn, src) {
   if (!vp || !vp.IsAlive() || !p || !p.air) return;
   if (attackerPawn && attackerPawn.GetTeamNumber() === vp.GetTeamNumber()) return;
   const as = attackerPawn ? slotOfPawn(attackerPawn) : -1;
-  if (as >= 0) { const q = players.get(as); p.air.lastHitBy = as; p.air.lastHitGen = q ? q.gen : 0; p.air.lastHitAt = now(); }
+  if (as >= 0) { const q = players.get(as); p.air.lastHitBy = as; p.air.lastHitGen = q ? q.gen : 0; p.air.lastHitAt = now(); p.air.lastHitSrc = src || "shot_down"; }
   stats.planeHits++;
-  hurt(vp, { damage, attacker: attackerPawn, inflictor: attackerPawn }, src || "shot_down");
+  const by = named(attackerPawn);                // (his last round may land in the tick he falls)
+  hurt(vp, { damage, attacker: by, inflictor: by }, src || "shot_down");
 }
 // steer: a script pilot's inputs (85_ai aiSteer): { aim, held, pressed, gunAt } in place of the eye angles and the keys
 function tickAir(p, pawn, dt, pressed, held, steer) {

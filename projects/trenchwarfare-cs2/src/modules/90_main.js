@@ -302,7 +302,7 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const a = claim(as, ctlOfPawn(ap));
   if (ap.GetTeamNumber() === victim.GetTeamNumber()) return;
   roundKills++;
-  scoreKill(a, vp, ap.GetTeamNumber(), downed);
+  scoreKill(a, vp, ap.GetTeamNumber(), downed, weapon, inflictor);
   a.kills++; a.streak++; a.merit++;
   if (a.role === "mortar") { a.mortarKills++; toast(a, "Direct hit", 2); }
   if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {

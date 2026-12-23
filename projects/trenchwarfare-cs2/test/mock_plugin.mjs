@@ -85,8 +85,8 @@ export class MockPlugin {
     if (c.bot) return bad();
     if (op === 'ev') {
       if (this.has('credits') && !this.names) { this.stats.unasked = (this.stats.unasked || 0) + 1; return; }      // a new copy that has not heard the list yet: not paid
-      if (!this.has('credits') || !this.names.has(a[0]) || a.length !== 1) return bad();
-      this.events.push({ t: this.env.now(), slot, id: this.idOf(c), name: a[0] }); return;
+      if (!this.has('credits') || !this.names.has(a[0]) || !(a[0].startsWith('kill') ? a.length === 4 && a[1] === '1' && a.slice(2).every((x) => /^[a-z][a-z0-9]{0,15}$/.test(x)) : a.length === 1)) return bad();
+      this.events.push({ t: this.env.now(), slot, id: this.idOf(c), name: a[0], how: a[2], cls: a[3] }); return;
     }
     if (!this.has('shop') || !this.shopHello) return bad();
     if (op === 'wear') { if (a.length !== 1 || (a[0] !== 't' && a[0] !== 'ct')) return bad(); c.wearSide = a[0]; this.sendWear(c); return; }

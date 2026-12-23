@@ -24,6 +24,9 @@ function ctlOfPawn(pawn) { try { return pawn.GetPlayerController(); } catch (e) 
 // a controller that is someone: CS2 can keep a disconnected player's controller in the slot (IsConnected false; hellmatch, cs21.6 and
 // space racer skip those the same way). It must hold no record and count as no human
 function isOn(c) { try { return !!c && c.IsConnected(); } catch (e) { return !!c; } }
+// whom to name as attacker: the man's pawn, or his controller when he is dead. CS2 may credit nobody for a dead body (cs_script-notes "Kills, rounds
+// and score"), and his last shells land after him. toPawn reads both
+function named(pawn) { try { return pawn && !pawn.IsAlive() ? pawn.GetPlayerController() : pawn; } catch (e) { return undefined; } }
 // kill / assist credit: the pawn in this slot only while it is the same player (gen, see P) on the same side; otherwise no credit
 // (a slot that changed hands or a player who changed sides since the shot must not get the kill, or a team kill)
 function creditOf(slot, team, gen) {
@@ -32,12 +35,16 @@ function creditOf(slot, team, gen) {
   if (!q || (gen && q.gen !== gen)) return undefined;
   const pawn = pawnOf(slot);
   if (!pawn) return undefined;
-  try { return pawn.GetTeamNumber() === team ? pawn : undefined; } catch (e) { return undefined; }
+  try { return pawn.GetTeamNumber() === team ? named(pawn) : undefined; } catch (e) { return undefined; }
 }
 // damage dealt by the script, with the source counted when it kills (stats.killsBy: the balance report's kills by source)
-function hurt(victim, cfg, src) {
+// how = what to tell the server when it is not src itself (hurtSrc, 35_server srvKill): the gun that brought an aircraft down
+let hurtSrc = "";            // what the script is dealing damage with right now, "" = CS2's own weapons
+function hurt(victim, cfg, src, how) {
   let was = false; try { was = victim.IsAlive(); } catch (e) { return; }
-  try { victim.TakeDamage(cfg); } catch (e) { return; }
+  const up = hurtSrc; hurtSrc = how || src;
+  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; return; }
+  hurtSrc = up;
   let dead = false; try { dead = !victim.IsAlive(); } catch (e) {}
   if (!(was && dead)) return;
   stats.killsBy[src] = (stats.killsBy[src] || 0) + 1;
