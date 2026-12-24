@@ -168,6 +168,7 @@ model Panorama's alignment rules.
   (Hammer5Tools' `<map>_png.png` + `.vtex`, or plain PNGs) and what's verified: [pipeline.md](../porting/pipeline.md#loading-screen-background-images).
 - **Original addons use plain PNGs with no `.vtex`:** referenced from the HUD css preload panel, `<map>.png` compiles to `<map>_png.vtex_c` (Space Racer saw
   `mg_space_racer_png.vtex_c` … `_3_png.vtex_c`); they show from the second load after copying.
+- **Making the pictures**: [key-art.md](key-art.md) renders them in Blender from the real map and models.
 - **Preload panel** (exact form, Space Racer/Hellmatch; `panorama.Hud.preload`): a 1 px collapsed parent with one child per picture,
   `width: 1px; height: 1px; opacity: 0; visibility: collapse; background-image: url("file://{images}/<path>")` for `map_icons/screenshots/1080p/<map>[_n].png`,
   `overheadmaps/<map>_radar_psd.vtex`, `map_icons/map_icon_<map>.svg`. Pictures are only compiled if something references them.
