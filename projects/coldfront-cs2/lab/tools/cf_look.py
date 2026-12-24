@@ -1,6 +1,6 @@
 """cf_look.py: first look at mg_coldfront in a CS2 of our own: load it, read the console, a picture and frame times at each place, then bots and the script's perf lines.
 
-  python lab/tools/cf_look.py --launch --onscreen [--bots 20] [--bot-secs 90] [--stop-at HH:MM] [--only A,B] [--near] [--bright]
+  python lab/tools/cf_look.py --launch --onscreen [--bots 20] [--goal 0,1,0] [--bot-secs 90] [--stop-at HH:MM] [--only A,B] [--near] [--bright]
 
 On screen only while skink52 allows it (off screen Windows caps the frame rate at about 30). Without --launch it prints its cameras. Runs in <--out>/<stamp>:
 console.log, shots/*.jpg, look.json. Needs a slot from the management session. AI-generated (Claude)."""
@@ -41,8 +41,17 @@ def cameras(near=False):
     return out
 
 
+def walking(g, n=12, secs=3.0):
+    """how many of n bots, seen through their own eyes, get further than 60 u in some seconds. Tried on no bot yet: 0 of n at every setting means this does not work, not that they stand"""
+    go = seen = 0; g.spectate(); g.cmd('spec_mode 2', wait=.4)
+    for _ in range(n):
+        g.cmd('spec_next', wait=.4); a = g.pos(); time.sleep(secs); b = g.pos()
+        if a and b: seen += 1; go += math.dist(a[:2], b[:2]) > 60
+    return '%d of %d bots walk' % (go, seen)
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--launch', action='store_true'); ap.add_argument('--onscreen', action='store_true'); ap.add_argument('--bots', type=int, default=20)
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--launch', action='store_true'); ap.add_argument('--onscreen', action='store_true'); ap.add_argument('--bots', type=int, default=20); ap.add_argument('--goal', default='', help='measure the bots at these settings of bot_path_require_reachable_goal, one after the other: 0,1,0')
     ap.add_argument('--bot-secs', type=float, default=90); ap.add_argument('--stop-at', default=''); ap.add_argument('--only', default=''); ap.add_argument('--out', default='D:/work/warfare3/look'); ap.add_argument('--port', type=int, default=29311)
     ap.add_argument('--fps', action='store_true', help='also frame times at each place'); ap.add_argument('--near', action='store_true', help='also one picture close to every house, model and bridge'); ap.add_argument('--bright', action='store_true', help='mat_fullbright 1: without baked light every shadow is black and hides broken materials'); ap.add_argument('--load-wait', type=float, default=240); b = ap.parse_args(); order = b.only.split(',') if b.only else None; cams = cameras(b.near); cams = [c for k in order for c in cams if c['name'].split('_')[0] == k or c['name'] == k] if order else cams
     print('\n'.join('%-10s eye %6.0f %6.0f %5.0f  pitch %4.0f yaw %5.0f' % (c['name'], *c['eye'], *c['ang']) for c in cams))
@@ -81,12 +90,16 @@ def main():
             if b.bots and not late():
                 g.cmd('bot_quota_mode normal', 'bot_join_after_player 0', 'bot_quota %d' % b.bots, wait=1); t0 = time.time()
                 while time.time() - t0 < b.bot_secs and not late(): g.alive(); time.sleep(2)
-                print('bots:', g.bot_count(), flush=True)
-                for c in [c for c in cams if c['name'] in ('A_street', 'B_high', 'C_street', 'D_street', 'E_high', 'base_west', 'base_east')] or cams[:3]:
-                    if late(): break
-                    try:        # a new round puts the camera's player into a team: back to spectator before every picture
-                        g.spectate(); g.go(c); time.sleep(1); n = 'bots_' + c['name']; res['cams'][n] = w = g.window(n, 5.0); g.shot(n); print(n, json.dumps(w, default=str)[:260], flush=True)
-                    except K.Failed as x: print('bots', c['name'], x, flush=True)
+                print('bots:', g.bot_count(), flush=True); near = [c for c in cams if c['name'] in ('A_street', 'B_high', 'C_street', 'D_street', 'E_high', 'base_west', 'base_east')] or cams[:3]
+                for goal in b.goal.split(',') if b.goal else ['']:              # bot_path_require_reachable_goal: 0 = every path is searched to its end, 1 = only areas the nav build reached from a start
+                    if goal: g.cmd('sv_cheats 1', 'bot_path_require_reachable_goal ' + goal, wait=.5); time.sleep(60)      # paths they have already are used up first
+                    pre = 'bots%s_' % goal
+                    for c in near:
+                        if late(): break
+                        try:        # a new round puts the camera's player into a team: back to spectator before every picture
+                            g.spectate(); g.go(c); time.sleep(1); n = pre + c['name']; res['cams'][n] = w = g.window(n, 5.0); g.shot(n); print(n, json.dumps(w, default=str)[:260], flush=True)
+                        except K.Failed as x: print(pre + c['name'], x, flush=True)
+                    if goal and not late(): res['walk' + goal] = w = walking(g); print('goal %s: %s, setting now %s' % (goal, w, g.cvar('bot_path_require_reachable_goal')), flush=True)
         finally:
             tx = g.c.texts(0); open(os.path.join(run, 'console.log'), 'w', encoding='utf8').write('\n'.join(tx)); json.dump(res, open(os.path.join(run, 'look.json'), 'w'), indent=1, default=str)
             bad = [l for l in tx if re.search(r'\[cf\]|error|exception|missing|failed|not found|could ?n.t', l, re.I)]; seen = {}

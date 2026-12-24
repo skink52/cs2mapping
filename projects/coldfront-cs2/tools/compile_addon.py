@@ -1,11 +1,12 @@
 """compile_addon.py: compiles what make_addon.py --apply put into content/csgo_addons/mg_coldfront: our own models, script, HUD, sounds, 3D sky, map.
 
   python tools/compile_addon.py                       what would be compiled (starts nothing)
-  python tools/compile_addon.py --go [--preset nav|full|entities] [--only own|parts|sky|map]
+  python tools/compile_addon.py --go [--preset nav|full|final|entities] [--only own|parts|sky|map]
 
 own = the list of tools/own_addon.py (materials, then models) in lots of 60, only what changed; the first time takes long. The sky and the map only start when every material and model of the lists has its compiled file.
 Measured on 23 Dec: map with --preset nav 446 s with nav in the briefing rooms, about 1,500 s more without it (Early Occupy Times); with full (baked light) about 57 minutes on a busy PC.
 The guess for nav stays at 2,400 s (stop at 7,200 s) until a build with the seeds of 23 Dec has been timed.
+full = baked light at 1024, final = at 2048 (what players get); create/bake_blocks.py runs beside both.
 Uses all cores: only in a slot given by the management session. Each step runs under watchdog.py; logs in <--log>. Stops at the first step that fails.
 AI-generated (Claude) for skink52."""
 import argparse, glob, os, subprocess, sys, time
@@ -22,15 +23,19 @@ def main():
     lots = [mine[i:i + 25] for i in range(0, len(mine), 25)]      # rcompile.py stops one call after 600 s; 2048 ground textures take 6 to 23 s each (24 Dec)
     for i, L in enumerate(lots): open('%s/own_%02d.txt' % (a.log, i), 'w', encoding='utf8').write('\n'.join(L) + '\n')
     print('own: %d of %d files are in the addon' % (len(mine), len(want)))
+    light = a.preset in ('full', 'final')
     m = lambda n, p, *x: rc + ['map', '%s/maps/%s.vmap' % (A, n), '--preset', p, '--log', '%s/%s_%s.log' % (a.log, n, st), *x]
-    steps = [('own', 10 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 3600 if a.preset == 'full' else 2400, m(NAME, a.preset))]
+    steps = [('own', 10 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', a.preset if light else 'fast')), ('map', 5400 if light else 2400, m(NAME, a.preset))]
     for n, t, c in steps:
         if a.only and n not in a.only.split(','): continue
         print('== %s, about %d s (guess): %s' % (n, t, ' '.join(c[1:4]) + ' …'), flush=True)
         if not a.go: continue
         lost = [p for p in mine + parts if p.endswith(('.vmat', '.vmdl', '.vpcf')) and not os.path.exists(p.replace('/content/', '/game/', 1) + '_c')] if n in ('sky', 'map') else []
         if lost: print('stopped before the %s: %d of our files are not compiled, first %s' % (n, len(lost), lost[0])); return 1      # a map baked without its sky picture was black (23 Dec)
+        helper = None      # the card gets the lightmap in small blocks, or the driver resets on a heavy map (Monsoon, 24 Dec)
+        if light and n in ('sky', 'map'): helper = subprocess.Popen([sys.executable, REPO + '/create/bake_blocks.py', A.replace('/content/', '/game/', 1) + '/_vrad3', '--hours', '4'], stdout=open('%s/blocks_%s_%s.log' % (a.log, n, st), 'w'), stderr=subprocess.STDOUT, creationflags=0x08000000)
         t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', str(max(900, 3 * t)), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
+        if helper: helper.terminate(); print('== blocks: ' + open('%s/blocks_%s_%s.log' % (a.log, n, st)).read().strip().replace('\n', ' | '))
         print('== %s: exit %d after %.0f s' % (n, r, time.time() - t0), flush=True)
         if r: return r
         if n == 'map':      # --lobby: the 64 starts stand in closed rooms on purpose; plain --navcheck called that an error and ended v12 with exit 1
