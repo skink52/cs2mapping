@@ -140,7 +140,7 @@ Asked for by skink52 after the second drive. Numbers: `CONFIG.TANK.BURN`, `RULE.
 The wreck burns 30 s, smokes black until 58 s, thinly until 71 s, and goes after 75 s (`RESPAWN` is 100, so its entities are free again). It is solid (map: `solid 6`): cover from CS2's bullets too, and men cannot walk through it.
 A man who stands where it comes to lie is set beside it (`tbFree`, asked at 0.05, 0.4 and 1.2 s). A tank that presses for 2 s still breaks it up.
 Map: `cf_tank_<id>_thin`, `_dark`, `_burn`, `_death` (particles of `models/tanks/burn_fx.py`; without them the stock smoke and fire) and `_fire` (sound). At most 185 sprites a tank. Sprites near a camera fade, and the smoke leaves the left rear corner outwards, so the driver can aim.
-Not known until seen in CS2: whether the smoke hides too much from the driver, whether bots walk against the wreck (it makes no nav obstacle).
+Looked at in the yard in CS2 on 24 Dec 2026: the aim stays free of smoke. Not known yet: whether bots walk against the wreck (it makes no nav obstacle).
 
 The man at the roof gun holds his own knife (`MG.KNIFE`): it is never taken or replaced, his guns are away and come back with their rounds. MOUSE1 fires the gun and therefore **also swings the knife**; cs_script has no call that stops this
 (Monsoon had the same and saw sparks when the swing met the hull). `MG.KNIFE: false` = empty hands. Look at it in CS2 first.
