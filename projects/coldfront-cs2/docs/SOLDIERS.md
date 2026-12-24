@@ -46,7 +46,7 @@ The stomach figure is from before the boxes of the men with belly pouches were w
 ## How they were made
 
 `pipeline.py`, mode shadow (docs/creation/gmod-playermodels.md), from recoloured copies. In order, all in the work folder, `python -I`:
-`extract_all.py`, `recolour.py`, `fix_palm.py`, `fix_rhand.py`, `fix_rhand_west.py`, `make_catalog.py`, `pipeline.py catalog_coldfront.json --no-download --jobs 3`, `build_addon.py` (runs `mend.py`, `make_arms.py`, `make_lods.py`, `check_addon.py`). Every check and picture: `look/all.py`.
+`extract_all.py`, `recolour.py`, `fix_palm.py`, `fix_rhand.py`, `fix_rhand_west.py`, `make_catalog.py`, `pipeline.py catalog_coldfront.json --no-download --jobs 3`, `build_addon.py` (runs `mend.py`, `make_arms.py`, `build_coldfront.py`, `make_lods.py`, `check_addon.py`). Every check and picture: `look/all.py`.
 
 - **Colour** (`recolour.py`): as shipped the two armies were 5.7 Lab apart. West coats are green, East coats light straw (jacket `B59F78`, tank overalls `A59069` / `9D8A62`).
 - **Left hand of the East Germans** is folded inside out in the item: replaced by the West German's (`fix_palm.py`).
@@ -57,7 +57,8 @@ The stomach figure is from before the boxes of the men with belly pouches were w
 - **Eyes** stared (pale, small iris): iris 1.2 times larger and darker, whites greyer.
 - **Shared once:** `materials/models/player/gmod/cf_shared`, 2048 x 1024 at most (the coats). Flat roughness pictures are a number, unused texels carry the nearest used colour.
 - **Distance models** (`make_lods.py`, Blender): 20 % and 9 % of the triangles, one material and one 512 sheet a man, so a far man is one draw instead of 7 to 9. Same form as trenchwarfare's soldiers, which compile with theirs.
-- **First-person arms:** every man has his own hands and sleeves.
+- **First-person arms:** every man has his own hands and sleeves. Since 24 Dec 2026 the hands and gloves are fitted to CS2's own finger joints (`hands/tools/build_coldfront.py` in the work folder, called by `build_addon.py` after `make_arms.py`):
+  before, fingers kept the source rig's places and sat up to 1.6 u from CS2's knuckles; now 0.68 u at most (measured on 5 of the 16 men over 77 of CS2's clips). Not compiled, not seen in CS2. The old files: `old/fp_before_hands_24dec`.
 - **Hit boxes** hang on CS2's own joints. For the seven men with belly pouches the box at belly height (`spine_0`) is 15 % thicker and 60 % longer (`hit_widen.json`, chosen by `look/boxes.py`).
 - **No jiggle bones**, so no cloth crash is expected; `clothcheck.py` must confirm it on the compiled files.
 
