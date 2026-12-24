@@ -68,6 +68,10 @@ tick late, but it can't miss a release. A missed release would leave a thruster 
   speedmod scaled the weapon's max speed. Pre-multiply by `1 / (1 - 5.2/64)`, because the player's own movement applies `sv_friction 5.2`
   to the velocity you set before it moves.
 - Gravity (trigger_gravity replacement): while airborne, add back `(1 - scale) * 800 * dt` of vertical velocity each tick.
+- **Slow falls (parachute, fast rope) and water.** The API has no water query and no gravity for a single player (searched in `point_script.d.ts`, 24 Dec 2026). A slow fall is one
+  velocity set every tick while `pawn.GetGroundEntity()` is empty; for water, let the generator export the height of the map's own water. mg_monsoon's parachute (Simulated, not seen
+  in CS2) was tested for: death under the canopy, disconnect, side change, round end, water, a roof, hung up on a ledge, leaving the play area, two at once, more jumpers than
+  canopies. Expect a slight tremble in the player's own view, as with every velocity the server sets.
 - **Clip brushes and script-moved things** (IRONFRAME, 10 Nov 2026 playtest: mechs walked through skink52's `toolsclip` boxes over props whose
   collision he had removed). `Instance.TraceLine` / `TraceSphere` / `TraceBox` take no collision mask and pass through player clips; only
   `Instance.TracePlayer({ start, end, player, isDucked })` traces "as a player would collide" (the pawn's hull, standing 32 x 32 x 72 with
@@ -302,6 +306,9 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
 - **Chat commands:** `Instance.OnPlayerChat(({ player, text }) => …)`. Use `!` commands, and name only `!` in tips, help and docs: on a server with CounterStrikeSharp `/` lines never reach the map (CSS hides them; skink52, 14 Dec 2026). The SlimeMG plugin can still pass them on as `RunScriptInput <prefix><word>[_<arg>]` (`MapChatCommands`; IRONFRAME has its own), so a script registers one `OnScriptInput` per command word and per word + argument (inputs carry no text; cs16 `CMD_INPUTS`). Scripts can't send private chat or hide the typed line
   (show private help on that player's HUD instead); script `say` speaks as the host and hits the chat flood limit, so space lines ~1 s apart.
   Strip `;` and `"` from anything sent with `ServerCommand("say …")`: player and track names go into a console command (Hellmatch, Space Racer).
+- **A `!` word that is not yours gets no answer.** A handler that replied "unknown command" talked over the server's own plugins (reported from the game, mg_monsoon, 23 Dec 2026).
+  End the handler silently, stay silent on shop words too while your shop is not running, and don't print `!help` on the screen. Look words up in a `Map` or in an object from
+  `Object.create(null)`: in a plain `{}` the word `!constructor` finds JavaScript's own property and counts as a command. Simulated: the mock fails if any HUD text or chat line answers a strange word.
 - `Instance.ClientCommand(slot, "cl_hud_playercount_showcount 1")` is sent by Hellmatch once per arriving human; whether CS2 accepts it from a server
   is **unverified** (client commands from script have been unreliable, see the gotchas).
 - `Instance.RegisterCheatCommand(name, cb)` adds console commands that work with `sv_cheats 1` (test hooks: `pb_cpu_match`).
@@ -313,6 +320,8 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   target (e.g. a `SetSourceEntity` sound source). Template keys that worked for pools: `spawnflags 2`, `asynchronous 0`,
   `spawnGroupType INSERT_INTO_POINT_TEMPLATE_SPAWN_GROUP`, `clientOnlyEntityBehavior CREATE_FOR_CURRENTLY_CONNECTED_CLIENTS_ONLY`; source `prop_dynamic`
   with the null model, `solid 0`, `fademindist -1` (Hellmatch, Space Racer).
+- **Start values overwrite what the map draws.** A script that sets every gun to pitch 0 at map start and at each round lays barrels flat that the map shows raised, and then they point into
+  the next wall (noticed in the game, mg_monsoon, 23 Dec 2026). Export the rest pose of each prop the script moves from the generator, and test the pose after the start **and** after a restart.
 - **Prop animation**: CS2's `prop_dynamic` has no `SetAnimation` input (see [cs2-gotchas](cs2-gotchas.md#entities-that-changed-or-vanished)):
   `SetAnimationLooping` + `SetIdleAnimationLooping` with the sequence name, `SetPlaybackRate` for speed. A model with one-frame pose
   sequences is a cheap way to show a state on one prop without moving it: mg_monsoon's capture flag has 21 poses `flag_00..20` of a
@@ -368,6 +377,7 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
   the error on use), cache `GetGameTime()` once per tick, skip moving things that haven't moved.
 - Declare every field an object will ever have in its constructor (V8 hidden classes).
 - Keep the think loop alive: reschedule in `finally`, and wrap each arena/instance's tick in its own try/catch.
+- What took a 64-player script from 991 to 459 engine calls a tick, and the two faults that made: [guide.md](../creation/guide.md#what-made-a-64-player-script-cheap) (Simulated).
 - A budget or cap that refuses work must remember the refusal: Hellmatch retried every refused HUD character for 64 players 35 times a second, 57 % of its
   script time (30 Nov 2026). Keep the smallest thing that was refused and skip the line until there is room for that.
 - When the simulation runs slower than the server tick, let the in-between ticks touch only what is being interpolated (Hellmatch: a revision counter on the
@@ -473,6 +483,8 @@ They apply just as well to port scripts. Methods are from Valve's `point_script.
 From [cs2-map-mcp](https://github.com/Rmgs123/cs2-map-mcp)'s `docs/tools/pitfalls.md` (Rmgs123, MIT). Calls checked against `create/test/point_script.d.ts` on 14 Dec 2026.
 - **One handler per script input name.** A second `OnScriptInput` for the same name is refused; the only sign is an `already registered`
   console line at map load. Scan the load output for it (and for stack traces) after adding inputs.
+- **Call `SetThink` once.** A second `SetThink` (for example at every round start) prints `Callback "Think" already registered`; seen in game on 23 Dec 2026,
+  harmless there. Register the function once when the script activates, and after that only move the time with `SetNextThink`.
 - **Eye angles of a parented player:** `GetEyeAngles()` is world space (the typings say so), `SetEyeAngles()` is relative to the parent. Turn
   target views into the parent's frame, unparent before restoring world angles, and test every vehicle parked at a yaw other than 0 (at yaw 0
   both agree and the bug hides). Don't clamp a rider's view by writing eye angles every tick: the view creeps at the limit.

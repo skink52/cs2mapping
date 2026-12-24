@@ -47,6 +47,7 @@ How they are made: [docs/creation/gmod-playermodels.md](creation/gmod-playermode
 | [create/test/README.md](../create/test/README.md) | The checks every script goes through: typings lookup and strict call check (`api.py`), type check, mock engine |
 | [create/README.md, Scripts](../create/README.md#scripts-cs_script) | The script build template and shared script helpers |
 | [docs/creation/guide.md, The script](creation/guide.md#4-the-script) | How the original addons' scripts are laid out |
+| [docs/creation/lessons-generated-map.md](creation/lessons-generated-map.md) | Ten lessons from overhauling a generated 64-player map, and what the first game found that no check had |
 | [docs/creation/guide.md, Spawns](creation/guide.md#spawns) | Spawn counts, priority tiers, 128 u spacing, hostages, bomb site A/B keys, DM / arms race spawn generator (`create/gen_gameplay.py`) |
 | [docs/creation/hud.md](creation/hud.md) | Panorama HUDs, overlays, loading screens; [radar](creation/hud.md#radar-minimap) (`tools/radar.py`: two-floor radars with `split_z` / `verticalsections`, bomb site markers) |
 | `ports/<map>/scripts/*.js` | Each ported map's own scripts (listed in its README) |

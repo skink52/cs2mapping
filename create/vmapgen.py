@@ -488,7 +488,12 @@ def _dval(h, v):
         for x in v: _dval(h, x)
         h.update(b']')
     elif v is None: h.update(b'~')
-    else: h.update(repr(v).encode())
+    elif hasattr(v, 'dtype') and getattr(v, 'ndim', None) == 0: _dval(h, v.item())       # a numpy number: as the file stores it
+    elif hasattr(v, '__len__') and hasattr(v, '__iter__') and not isinstance(v, (dict, set, frozenset)):      # array.array, numpy and packed arrays: the same hash as the list
+        h.update(b'[%d' % len(v))
+        for x in v: _dval(h, x)
+        h.update(b']')
+    else: raise TypeError('digest: no rule for %s; repr() may hold a memory address, and then every mesh reads as a Hammer edit' % type(v).__name__)
 
 
 def digest(node):

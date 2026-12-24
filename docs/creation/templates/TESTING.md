@@ -1,6 +1,7 @@
 # <Game> CS2 test: what to check
 
 Each line says what to look for. **Only report what fails** (what you saw, where, the console lines if any): anything you don't mention counts as passed.
+Wrong at a place: add the position (`getpos` in the console) and a screenshot.
 Version under test: **v<x.y.z>** (<date>). Rebuild fully after copying files (`disconnect`, then load the map again).
 
 ## Check these first (fixes in this version)

@@ -1,6 +1,7 @@
 """Bakes and writes one prop: LOD meshes (same chart layout), atlas textures, vmat, vmdl, physics hulls, preview.
 Spec 'hulls': a list of point sets (one convex hull each), or 'fit' / {'tol': u, 'max': n, 'ground': z} for hulls fitted to LOD0
-(needs hull_fit.py on the path: mg_monsoon's tools/hull_fit.py, not in create/ yet; ground: the plane under which nothing is fitted, default the origin or the model's lowest point).
+(hull_fit.py beside this file; ground: the plane under which nothing is fitted, default the model's lowest drawn point, so a prop with
+parts under its origin that stands on the ground at z 0 needs 'ground': 0). Of a list, pieces under 1 u3 are left out with a line in the log.
 Settings (toolkit.json next to this file, see modelio.CONF; env vars otherwise): out_env (env var naming the output dir, default
 CS2_ADDON_OUT), model_prefix ($CS2_MODEL_PREFIX, default props), preview_dir ($CS2_PREVIEW_DIR), stock_preview_dir
 ($STOCK_PREVIEW_DIR), tag (prefixed to the vmat comment), texel_density ({"px_per_unit", "min", "max"}: every opaque atlas is
@@ -44,6 +45,12 @@ def atlas_size(charts, g, spec):
     s = lo
     while s * slack < need and s < hi: s *= 2
     return s
+
+
+def _hull_volume(P):
+    from scipy.spatial import ConvexHull, QhullError
+    try: return ConvexHull(np.asarray(P, float)).volume
+    except QhullError: return 0.0
 
 
 def build(name, spec, preview=True, cam=None):
@@ -122,6 +129,9 @@ def build(name, spec, preview=True, cam=None):
     hull_names = []
     hs = spec.get('hulls', [])
     hfit = hs if isinstance(hs, dict) else ({} if hs == 'fit' else None)   # hulls='fit' / {'tol':, 'max':}: fitted to LOD0 (hull_fit.py)
+    if hfit is None and len(hs) > 1:                                      # flat or tiny pieces of a ready-made fit: qhull stops at a flat one
+        keep = [P for P in hs if _hull_volume(P) >= 1.0]
+        if len(keep) < len(hs): print('  %s: %d collision crumb(s) under 1 u3 left out' % (name, len(hs) - len(keep))); hs = keep or hs
     for k, pts in enumerate(hs if hfit is None else []):
         hn = '%s_hull%d' % (name, k)
         modelio.write_hull_smd(os.path.join(OUT, rel_dir, hn + '.smd'), [pts])

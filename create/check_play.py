@@ -28,6 +28,8 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
                  state; worlds that must stay apart (Adapter.separate) do not reach each other; every target (Adapter.targets) is
                  reachable from its world and back in its state; stuck pockets (> 200 u2 a player can get into and never out of) with
                  and without a jump (55.83 u) or a crouch-jump (66.02 u; create/movement.py)
+ 1c from above   (Adapter.from_above) ground open to the sky where a man who lands stands and can never walk or crouch-jump back to a world;
+                 fails on 3 cells of the grid or more inside Adapter.inplay
  1b routes       walking distance on the walk graph from a world to each route point (Adapter.routes); mirror pairs within 15 %
  2 sightlines    point sets that must not see each other (Adapter.no_sight); hard = solid geometry only
  3 cover         head-height (>= 62 u) cover pieces within a radius of each cover site (Adapter.cover_sites), crouch-height listed
@@ -48,6 +50,11 @@ of the graph ("open" state) and added back as extra blocked nodes ("closed" stat
                  (Adapter.nav_cal = dict(areas=, cells=)); fails when a station (Adapter.nav_stations) is off that nav or a bot route
                  (Adapter.nav_routes: world -> point) is lost or has no way back; warns over Adapter.nav_target areas or when a bot's
                  nav route is over Adapter.nav_detour x the walking route of the same label (1b)
+                 With Adapter.nav_model: the nav as the generator makes it, simulated. CS2's nav goes through player clip and makes no link
+                 over an open slot in the floor that a player strides over. Fails on slots of 4 cells or more; warns about patches bots
+                 enter and never leave (it also names patches a compile did not have); counts the ways only a player clip shuts (close
+                 those for bots with a NONAV box). Checked against two compiled navs of one map: the four slots it failed on were the four
+                 gates without a link there. Takes from seconds to a minute
     --nav-plan   check 9 with the boxes Adapter.planned_navboxes(sc) returns (the markup the generator would write now) instead of
                  the vmap's: a markup change measured before the map is regenerated
  H spawn hull     every Adapter.hull_points point: a standing player hull (Adapter.hull_size, from hull_dz over the origin) touches no
@@ -176,6 +183,8 @@ class Adapter:
     def nav_routes(self, ctx): return []        # (label, world, (x, y, z)): bots must route from the world's start nodes there and back
     def nav_starts(self, ctx): return []        # world labels whose start nodes also start the flood (bots spawn there)
     def nav_seed_ok(self, box): return True     # False: a WALKABLESEED box left out of the flood (one in a lobby far below the map)
+    nav_model = False           # True: check 9 also walks the nav as the generator makes it (nav_like: through player clip, no link over a slot)
+    from_above = False          # True: check 1c, places where a man from above stands and can't get back (only those inplay() counts can fail)
     def planned_navboxes(self, sc): return None # --nav-plan: [(prop, name, (x0, y0, z0, x1, y1, z1))] the generator would write now
     def water_edge_ok(self, x, y, z): return False
     def hole_ok(self, x, y): return False
@@ -989,6 +998,125 @@ def nav_gate(ctx, ne, walk_routes=None):
     return dict(off=off, lost=lost, routes=routes, detours=detours)
 
 
+# ================================================================ the nav as the generator makes it, and places without a way back
+NAV_SLOT = 4.0                 # an open slot at least this wide between two floors cuts the nav (checked against two compiles: 8 u cut it every time)
+NAV_TRAP_CELLS = 12            # patches bots enter and never leave: smaller ones are mostly noise of the 16-u grid
+
+
+def nav_slots(G, sc, ok, smin=NAV_SLOT, st=2.0):
+    """pairs of neighbouring walk nodes (one of them on world mesh) with an open slot between them: smin u or more of the way from centre
+    to centre (looked at every st u) without a floor within a step of theirs -> (a, b) node ids. A player strides over it, the nav does not"""
+    w = G.walk.tocoo(); m = w.row < w.col; a = w.row[m]; b = w.col[m]; kd = G.kind.ravel(); Z = G.Z.ravel(); ca, cb = a % NC, b % NC
+    q = ((np.abs(ca // NY - cb // NY) + np.abs(ca % NY - cb % NY)) == 1) & ok[a] & ok[b] & ((kd[a] == K_WORLD) | (kd[b] == K_WORLD))
+    with np.errstate(invalid='ignore'): q &= np.abs(Z[a] - Z[b]) <= STEP
+    a, b, ca, cb = a[q], b[q], ca[q], cb[q]
+    if not len(a): return a, b
+    T = sc['tris']; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T[(n[:, 2] > 0.05 * np.linalg.norm(n, axis=1)) & (sc['kinds'] != K_WATER)]
+    lo = T.min(1); hi = T.max(1); B = 64.0
+    ax, ay = X0 + (ca // NY + 0.5) * CELL, Y0 + (ca % NY + 0.5) * CELL; bx, by = X0 + (cb // NY + 0.5) * CELL, Y0 + (cb % NY + 0.5) * CELL
+    want = set(zip((ax // B).astype(int).tolist(), (ay // B).astype(int).tolist())) | set(zip((bx // B).astype(int).tolist(), (by // B).astype(int).tolist()))
+    i0, i1, j0, j1 = [(v // B).astype(int).tolist() for v in (lo[:, 0], hi[:, 0], lo[:, 1], hi[:, 1])]; bk = defaultdict(list)
+    for t in range(len(T)):
+        for i in range(i0[t], i1[t] + 1):
+            for j in range(j0[t], j1[t] + 1):
+                if (i, j) in want: bk[(i, j)].append(t)
+    ts = np.arange(st / 2, CELL, st); bad = np.zeros(len(a), bool)
+    for e in range(len(a)):
+        px = ax[e] + (bx[e] - ax[e]) * ts / CELL; py = ay[e] + (by[e] - ay[e]) * ts / CELL; zl = min(Z[a[e]], Z[b[e]]) - STEP; zh = max(Z[a[e]], Z[b[e]]) + STEP
+        t = np.array(sorted({v for k in {(int(u // B), int(v // B)) for u, v in zip(px, py)} for v in bk.get(k, ())}), np.int64)
+        if len(t): t = t[(lo[t, 0] <= px.max()) & (hi[t, 0] >= px.min()) & (lo[t, 1] <= py.max()) & (hi[t, 1] >= py.min()) & (hi[t, 2] >= zl) & (lo[t, 2] <= zh)]
+        floor = np.zeros(len(ts), bool)
+        if len(t):
+            A = T[t]; e1 = A[:, 1] - A[:, 0]; e2 = A[:, 2] - A[:, 0]; den = e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1]; den = np.where(np.abs(den) < 1e-9, np.nan, den)
+            rx = px[:, None] - A[None, :, 0, 0]; ry = py[:, None] - A[None, :, 0, 1]
+            u = (rx * e2[:, 1] - e2[:, 0] * ry) / den; v = (e1[:, 0] * ry - rx * e1[:, 1]) / den; z = A[:, 0, 2] + u * e1[:, 2] + v * e2[:, 2]
+            floor = ((u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001) & (z >= zl) & (z <= zh)).any(1)
+        run_ = best = 0
+        for h in floor: run_ = 0 if h else run_ + 1; best = max(best, run_)
+        bad[e] = best * st >= smin
+    return a[bad], b[bad]
+
+
+def nav_like(sc, boxes, points, seeds=()):
+    """the nav as CS2's generator makes it, as far as two compiles of one map showed: it goes THROUGH player clip, crouches where it is low,
+    jumps up a standing jump, makes nothing in the NONAV boxes and no link over an open slot (nav_slots).
+    points: [(name, x, y, z)] where bots start (spawns); the seeds' boxes only when there are none.
+    -> dict(G, W (links), main (one connected part, with most of the points), trap (entered from it and never left), slots (a, b))"""
+    global BODY1
+    from scipy import sparse
+    from scipy.sparse import csgraph
+    k = sc['kinds'] != K_CLIP; s = dict(sc, tris=sc['tris'][k], kinds=sc['kinds'][k], srcs=sc['srcs'][k])
+    b1 = BODY1; BODY1 = MV.PLAYER_CROUCH_HEIGHT
+    try: G = Grid(s); J = jump_graph(G, JUMP)
+    finally: BODY1 = b1
+    ok = (G.exists & ~G.blocked_jump & (G.nz >= MV.STANDABLE_NZ)).ravel() & ~nonav_nodes(G, boxes)
+    D = sparse.diags(ok.astype(np.int8), dtype=np.int8); W = (D @ (G.walk + J) @ D).tocsr(); W.eliminate_zeros()
+    near = [G.nodes_near(p[1], p[2], p[3] - 8.0, 40.0, 40.0) for p in points] or [G.nodes_near((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2] - 2.0, 40.0, 16.0) for b in seeds]
+    st = sorted({i for ids in near for i in ids if ok[i]})
+    seen = reach(W, st); a, b = nav_slots(G, s, seen)                         # only floors somebody gets to: not the tops inside solid piers
+    if len(a):
+        Z = G.Z.ravel(); at = defaultdict(list)
+        for p, q in zip(a.tolist(), b.tolist()): at[(p % NC, q % NC)].append(Z[p]); at[(q % NC, p % NC)].append(Z[p])
+        c = W.tocoo(); r, cc = c.row, c.col; keep = np.ones(len(r), bool); cells = np.array(sorted({k_[0] for k_ in at}))
+        for i in np.nonzero(np.isin(r % NC, cells) | np.isin(cc % NC, cells))[0]:      # straight, slantwise or two cells on
+            u, v = int(r[i]) % NC, int(cc[i]) % NC; sx = int(np.sign(v // NY - u // NY)); sy = int(np.sign(v % NY - u % NY))
+            if any(abs(z - Z[r[i]]) <= STEP for k_ in ((u, v), (u, u + sx * NY), (u, u + sy), (v, v - sx * NY), (v, v - sy)) for z in at.get(k_, ())): keep[i] = False
+        W = sparse.csr_matrix((np.ones(int(keep.sum()), np.int8), (r[keep], cc[keep])), shape=W.shape)
+    lab = csgraph.connected_components(W, directed=True, connection='strong')[1]
+    main_ = lab == Counter(lab[st].tolist()).most_common(1)[0][0] if st else np.zeros(len(ok), bool)
+    f = reach(W, np.nonzero(main_)[0]); bk_ = reach(W, np.nonzero(main_)[0], reverse=True)
+    return dict(G=G, W=W, main=main_, trap=f & ~bk_, slots=(a, b), starts=len(st))
+
+
+def node_patches(G, m, least=1):
+    """bool per node -> [(cells, [x0, x1, y0, y1, z0, z1] of the cell centres)] of the connected patches, the largest first"""
+    from scipy import ndimage
+    mm = m.reshape(G.K, NX, NY); lab, n = ndimage.label(mm.any(0), structure=np.ones((3, 3))); out = []
+    if not n: return out
+    ii, jj = np.nonzero(lab); ll = lab[ii, jj]; z = G.Z.reshape(G.K, NX, NY)[mm[:, ii, jj].argmax(0), ii, jj]; x = X0 + (ii + 0.5) * CELL; y = Y0 + (jj + 0.5) * CELL
+    o = np.argsort(ll, kind='stable'); cut = np.searchsorted(ll[o], np.arange(1, n + 2))
+    for q in range(n):
+        k = o[cut[q]:cut[q + 1]]
+        if len(k) >= least: out.append((len(k), [int(round(float(v))) for v in (x[k].min(), x[k].max(), y[k].min(), y[k].max(), z[k].min(), z[k].max())]))
+    return sorted(out, key=lambda o_: -o_[0])
+
+
+def clip_ways(N, G0):
+    """the ways on that nav (nav_like) which only a player clip shuts: patches of its nodes where a player cannot stand (G0: the grid with the
+    clips) whose two sides do not hang together within 96 u round them -> [(cells round it, box)], the largest first"""
+    from scipy import sparse
+    from scipy.sparse import csgraph
+    G, W, main_ = N['G'], N['W'], N['main'] | N['trap']
+    free = np.zeros((G.K, NC), bool); z0 = np.where(G0.exists & ~G0.blocked_jump, G0.Z, np.inf)
+    with np.errstate(invalid='ignore'):
+        for k in range(G.K):
+            for j in range(G0.K): free[k] |= np.isfinite(G.Z[k]) & (np.abs(z0[j] - G.Z[k]) < 2.0)
+    shut = main_ & ~free.ravel(); c = W.tocoo(); e = shut[c.row] & shut[c.col]
+    lab = csgraph.connected_components(sparse.csr_matrix((np.ones(int(e.sum()), np.int8), (c.row[e], c.col[e])), shape=W.shape), directed=False)[1]
+    i_ = ~shut[c.row] & shut[c.col] & main_[c.row]; o_ = shut[c.row] & ~shut[c.col] & main_[c.col]; I = defaultdict(set); O = defaultdict(set)
+    for a, b in zip(c.row[i_].tolist(), lab[c.col[i_]].tolist()): I[b].add(a)
+    for a, b in zip(lab[c.row[o_]].tolist(), c.col[o_].tolist()): O[a].add(b)
+    go = main_ & ~shut; out = []
+    for l in set(I) & set(O):
+        B = np.array(sorted(I[l] | O[l])); cx = (B % NC) // NY; cy = (B % NC) % NY
+        ii, jj = np.meshgrid(np.arange(max(cx.min() - 6, 0), min(cx.max() + 7, NX)), np.arange(max(cy.min() - 6, 0), min(cy.max() + 7, NY)), indexing='ij')
+        S_ = np.concatenate([k * NC + (ii * NY + jj).ravel() for k in range(G.K)]); S_ = S_[go[S_]]; pos = {int(v): q for q, v in enumerate(S_)}
+        lb = csgraph.connected_components(W[S_][:, S_], directed=False)[1]
+        gi = {lb[pos[v]] for v in I[l] if v in pos}; go_ = {lb[pos[v]] for v in O[l] if v in pos}
+        if any(p != q for p in gi for q in go_):
+            z = G.Z.ravel()[B]; out.append((len(B), [int(round(float(v))) for v in (X0 + (cx.min() + 0.5) * CELL, X0 + (cx.max() + 0.5) * CELL, Y0 + (cy.min() + 0.5) * CELL, Y0 + (cy.max() + 0.5) * CELL, z.min(), z.max())]))
+    return sorted(out, key=lambda o: -o[0])
+
+
+def no_way_back(G, R, up=CROUCH_JUMP):
+    """bool per node: open to the sky and flat enough to stand on, with no way back to the walkable world R even with jumps of `up` u: where
+    a man who comes from above (parachute, rope, explosion, a fall from a roof) stays until the round ends"""
+    back = reach(jump_graph(G, up), np.nonzero(R)[0], reverse=True).reshape(G.K, NC); m = np.zeros((G.K, NC), bool)
+    m[0] = (G.exists & ~G.blocked & (G.nz >= MV.STANDABLE_NZ))[0] & ~back[0]
+    return m.ravel()
+
+
+
 # ================================================================ line of sight (2.5D)
 class Sight:
     def __init__(self, G, sc, A):
@@ -1180,6 +1308,22 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
         if leaks: fails.append('separation')
         if unreach or hard: fails.append('walkability')
         lap('1')
+
+    # ---------------------------------------------------------------- 1c from above
+    if A.from_above and (want(1) or want('1c')):
+        R_ = getattr(ctx, 'R', None)
+        if R_ is None:
+            R_ = np.zeros(G.K * NC, bool)
+            for w in worlds: R_ |= ctx.world_mask(w, 'open')
+        nb = no_way_back(G, R_) if R_.any() else np.zeros(G.K * NC, bool); ids = np.nonzero(nb)[0]
+        out_ = np.array([i for i in ids.tolist() if not A.inplay(*node_xyz(G, i))], np.int64); nb[out_] = False
+        above = node_patches(G, nb); large = [q for q in above if q[0] >= 3]
+        res['1c'] = dict(patches=len(above), large=large[:40], cells=int(nb.sum()), cells_outside=len(out_))
+        print('1c from above: %d patches in play a man cannot leave (%d of 3 cells or more); %d cells outside the play space' % (len(above), len(large), len(out_)))
+        for q in large[:12]: print('    no way out: %d cells, x %d..%d y %d..%d z %d..%d' % (q[0], *q[1]))
+        if not R_.any(): warn.append('1c: no walkable world to go back to')
+        if large: fails.append('places from above')
+        lap('1c')
 
     # ---------------------------------------------------------------- 1b routes
     rts = A.routes(ctx)
@@ -1525,6 +1669,20 @@ def run(path, A, only=None, out_json=None, verbose=False, plot=None, box=None, n
             if gate['off'] or gate['lost']: fails.append('nav')
             if gate['detours']: warn.append('bot nav detours over %.2f x the walking route: %s' % (A.nav_detour, '; '.join(gate['detours'])))
             if ne['areas'] and A.nav_target and ne['areas'] > A.nav_target: warn.append('nav estimate ~%d areas (target under %d)' % (ne['areas'], A.nav_target))
+        if A.nav_model:
+            labels = A.nav_starts(ctx) or list(worlds)
+            N_ = nav_like(sc, [b for p, n, b in nonav], sum((list(worlds.get(w, [])) for w in labels), []), [b for p, n, b in seeds if A.nav_seed_ok(b)])
+            at_slot = np.zeros(len(N_['main']), bool)
+            for v in N_['slots']: at_slot[v] = True
+            slots = node_patches(N_['G'], at_slot); traps = node_patches(N_['G'], N_['trap'], NAV_TRAP_CELLS); ways = clip_ways(N_, G)
+            res['9'].update(slots=slots, nav_traps=traps, clip_ways=ways, nav_model_starts=N_['starts'])
+            print('    as the generator makes it (simulated: through player clip, no link over a slot): %d slots across a floor, %d patches of %d+ cells entered and not left, %d ways shut by a player clip alone'
+                  % (len(slots), len(traps), NAV_TRAP_CELLS, len(ways)))
+            for t_, L_ in (('slot in the floor', slots), ('bots get in, not out', traps), ('only a player clip shuts', ways)):
+                for q in L_[:12]: print('    %s: %d cells, x %d..%d y %d..%d z %d..%d' % (t_, q[0], *q[1]))
+            if any(q[0] >= 4 for q in slots): fails.append('nav')
+            if traps: warn.append('nav: %d patches bots can enter and not leave (model)' % len(traps))
+            if not N_['starts']: warn.append('nav model: no start point on the nav (Adapter.worlds / nav_starts, or a WALKABLESEED)')
         lap('9')
 
     # ---------------------------------------------------------------- H spawn hull

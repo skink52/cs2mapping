@@ -187,6 +187,13 @@ model Panorama's alignment rules.
 - Overview: `resource/overviews/<map>.txt` in the **game** folder: `material`, `pos_x`/`pos_y` = world position of the image's top-left corner,
   `scale` = world units per pixel, `rotate`, `zoom`; `"verticalsections"` for stacked maps. CS2 ignores the `material` value (the image is always
   `panorama/images/overheadmaps/<map>_radar_psd`; [cs2-gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).
+- **Draw it for the size on the screen, not for the file.** The HUD radar draws the whole picture 2.4 x the radar panel wide x `cl_radar_scale`, whatever its size in pixels (read from `client.dll`, 23 Dec 2026). At 1080p (panel 290 px)
+  and scale 0.7 that is 487 screen pixels for the whole map: a 12,800-u map gets 26 u a pixel. So:
+  - nothing smaller than 2 to 3 **screen** pixels, no grain, no leaves, no small print: the picture has one mip and one texture tap a pixel, so fine detail crawls when the player turns. A 12-px name in a 1024 picture arrives 6 px high;
+  - flat colours by kind (water, field, road, forest as one canopy, ruin, building, wreck) with one light direction and a dark outline; leave crumbs out; soften by half a pixel;
+  - look at the picture scaled to 487 px, at a few places and turned, before you compile it: `create/radar_view.py` draws that and measures the crawl.
+- **1024 px is enough.** 2048 crawled more at 1080p and 1440p (14.2 against 7.5 at 1080p, Simulated) and only won at 4K with scale 1. 2048 is the largest any stock map uses (de_debris, de_eldorado); Valve's own maps use 1024.
+  `scale` counts world units per pixel of the real picture, so doubling the picture halves it. None of this has been compared with a screenshot from CS2 yet (mg_monsoon).
 - **Stacked maps (two images):** `radar.run(m, c, tex=radar.textures_for(c), split_z='auto')` from Python (no CLI flag; stage C/D call it without a split).
   `'auto'` histograms the standable floor area by face height (16-unit bins) and takes the longest near-empty height gap (at least 64 units) where
   both sides hold at least 20 % of the floor area and overlap in XY; a single-floor map, a small balcony or floors side by side at different heights

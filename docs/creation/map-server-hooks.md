@@ -50,6 +50,7 @@ Instance.OnScriptInput("my_srv", (d) => {
 6. **Limits live on the server**: per minute, round and hour, kept per SteamID, and the hour goes on over map changes. Otherwise two friends can vote
    new maps and start the round limit again each time.
 7. **Add, never rename.** Old builds of the map and the plugin will meet. New words are used only after the other side has said that it knows them.
+8. **Silence for words that are not yours.** Other plugins use `!` words too. The map answers its own words and nothing else: no "unknown command", no `!help` on the screen, and no answer to shop words while no shop is there.
 
 ## One shop, on the server
 
@@ -103,6 +104,14 @@ function srvEvent(p, name, count) {
 | `aircraft`, `gun` | an enemy aircraft brought down; an enemy gun put out of action |
 | `repair`, `resupply`, `raid` | a gun repaired; ammunition to a teammate who needed it; time held in enemy ground |
 | `roundwon` | on the winning side at the end, and there for at least 120 s |
+
+**A kill may say how.** Two more words after the count let the server keep statistics: `3 ev kill 1 artillery mortar` = with what, and as what. mg_trenchwarfare sends `small`, `grenade`, `knife`, `artillery`, `gas`, `airgun`, `airbomb`, `crash` or
+`other`, then the man's job (`infantry`, `mortar`, `air`). Rules that kept it simple (Simulated, 24 Dec 2026, not seen in CS2):
+- Use the same words on every map, and `other` when the game names nothing. A plugin that doesn't know them does not read them, so old and new fit together.
+- Take the cause from the script's own damage call where there is one. The weapon CS2 names is not enough: a map's shells and bombs have none.
+- A shell may land when the man has another job by now: derive the job from the weapon, not from what he is at that moment.
+- When the gunner is dead by the time it lands, name his **controller** as the attacker, not his body ([cs_script notes](../reference/cs_script-notes.md#kills-rounds-and-score)).
+- It pays nothing extra. How it is counted is the server's business.
 
 A special deed is an extra event on top of the kill. Invent new names freely; the plugin pays 0 for a word it does not know and logs it once.
 

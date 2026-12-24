@@ -37,6 +37,11 @@ in Hammer, or with `resourcecompiler -i <file.vmdl>` (`run_build.bat "assets <ad
   into its tile), and the metalness map can sit at 0.3 to 0.5 over the whole skin (only above 0.6 is bare metal; write a
   metalness map with the painted skin at ~0 so the paint isn't shiny). One `MaterialGroup` per camo remaps the body vmat only.
   Simulated (point-splat previews); not seen in game.
+- **A picture that runs behind a mask** (mg_monsoon's rapids; Valve's de_aztec cascade is built the same way): `csgo_unlitgeneric` with `F_TWOTEXTURE 1` draws texture 1 x texture 2 x tint,
+  colour and alpha both, on the one UV set. Texture 1 moves (`DynamicParams`, `g_vTexCoordOffset` with `time()`), texture 2 stands still and says where the foam, smoke or light is. Give every ribbon its own
+  whole-number U offset, so each has its own place in the mask. To let a streak run on over an edge, both meshes need the same vertices, the same V and the same speed at the seam; stretch V toward the edge and the water
+  speeds up. Keep layers that overlap 0.6 u or more apart. Read from the compiled shader (23 Dec 2026), rendered offline; not compiled, not seen in CS2. Keys:
+  [cs2-gotchas](../reference/cs2-gotchas.md#lighting-materials-and-rendering).
 - The material-side alternative, `F_TEXTURE_ANIMATION` strips (Space Racer flames; `voxel.flame_frames`): keys in
   [cs2-gotchas](../reference/cs2-gotchas.md#lighting-materials-and-rendering); untested in CS2.
 
@@ -56,6 +61,9 @@ in Hammer, or with `resourcecompiler -i <file.vmdl>` (`run_build.bat "assets <ad
 - **Moving parts** (propellers, wheels): `python3 create/split_parts.py <model.smd> --name prop --axis x --min 120` moves every connected piece beyond the
   threshold into `<model>_prop.smd/.vmdl` with the origin on the hub, writes the hub offset to JSON, and keeps the unsplit SMD so re-runs are idempotent.
   The script places the part at body origin + hub rotated by the body's angles and spins it.
+  A gun that is part of the hull's **one** mesh can't turn, whatever the script does (reported from the game for a door gun, mg_monsoon, 23 Dec 2026). Cut it out of **every LOD**, pick the connected pieces by a box when one plane
+  is not enough, and write it with the origin on the pivot and the bore along +x. Check on each LOD that hull + part = the old triangles. Any tool that writes the hull anew (a LOD pass) undoes the cut: run it again after that.
+  (`split_parts.py` cuts past one plane in one SMD only; mg_monsoon's `heli_guns.py` does the rest. Simulated and rendered offline; whether part and hull move as one in fast turns is open.)
 - **Placing converted Poly Haven models by script** (Skylark, Dec 2026; worked out from the files, not yet seen in game): read the bounds
   from the render SMD, not the `.json` beside it (the json bounds disagreed with the mesh for some models, e.g. `wall_clock`). A converted
   vertex `(sx, sy, sz)` sits at `(-sy, sx, sz)` in the model's own frame, and Poly Haven fronts face -y there, so the yaw that turns a front
@@ -136,10 +144,59 @@ Example: `build_prop.build('sandbags', p_sandbag.spec(0))`.
 as the **p95 of the nearest-surface distance** between the two meshes: shattered trees 20–48 u, tunnel set 10, hangar 9, stumps 7–8, log 6,
 shelter/wire coil/wrecked tank ~2, revetments 1.2–1.7, sandbags 0.7, crates 0.1. Props at **≥ ~2 u** shipped LOD0 only (`CS2_SINGLE_LOD` /
 `modelio.SINGLE_LOD`, empty by default). Keep geometry rules identical across LODs (a LOD-dependent plank gap made revetments jump). Better long-term: derive LOD1 by
-decimating LOD0. Probe-light (`bakelighting 0`) small props and foliage; one convex hull per prop.
+decimating LOD0. Probe-light (`bakelighting 0`) small props and foliage. Collision: [below](#collision-hulls).
 
 **Self-lit effect models** (tracers, sight pips, ground markers): `python3 create/fx_models.py <addon> [--prefix fx]`; `fx_models.emissive(...)` writes a
 `csgo_vertexlitgeneric` vmat with `F_SELF_ILLUM 1`, a `TextureSelfIllumMask`, `g_flSelfIllumBrightness` 12–40 and `g_vSelfIllumTint`; quads are double-sided.
+
+## Collision hulls
+
+A prop is solid where its physics hulls are, not where it is drawn. Every hull is convex, so one hull round anything with a doorway, legs
+or a hollow makes the opening solid. `create/hull_fit.py` measures hulls against the drawn mesh, and fits new ones. It is Unit tested, and
+was run on a few built props; none of its output has been compiled or seen in CS2.
+
+```
+python create/hull_fit.py check <model.vmdl> [...] [--strict]        numbers and faults; --strict exits 1 on a fault
+python create/hull_fit.py fit <model.vmdl>                           dry run: before and after
+python create/hull_fit.py fit <model.vmdl> --write [--max 24]        one SMD per hull, the vmdl's PhysicsShapeList replaced
+```
+
+**Look at both directions.** A check of one passes hulls that are badly wrong in the other. Four cases from one map's props:
+
+| Case | What it means for a player | Which numbers show it |
+|---|---|---|
+| A bridge pier, solid only in its top 5.5 u | walks and shoots through the shaft | not covered, shots pass; nothing in the air |
+| A school, four of its hulls in the air | stops in open air | hull in air, floating |
+| A haystack remade 12 u slimmer than its hull | stops short of it | hull in air |
+| A wrecked engine with gaps between its hulls | about 20 % of shots go through | shots pass |
+
+So run `check` again after **every** change of a mesh, also one that only makes it slimmer or prettier.
+
+**What counts as wrong**
+- *Hull in air:* air a player can reach (a 12 u ball gets there from outside), further from the drawn surface than 4 u up to 96 u over the
+  ground, 8 u up to 140 u, 12 u above that. A fault starts 4.5 u beyond, because the grid is 2 u: a fitted hull
+  can stand up to about 4 u further out than the tolerance (measured: 3.2 u). A sealed box may be solid inside.
+- *Not covered:* over 1 % of the drawn surface lies more than 2 u outside every hull.
+- *Shots:* over 2 % of random shots go through the model, or over 10 % of those at the hulls stop in air. A window narrower than 24 u
+  shows up only here.
+- *Floating hulls and crumbs:* a crumb is flat or under 1 u³. Leave crumbs out; a fitter makes them easily.
+- *Lump:* several pieces in one `SingleHull` file. The compiler makes one hull round all of them
+  ([gotcha](../reference/cs2-gotchas.md#models-modeldoc-and-weapons)); write one file per piece.
+
+**Fitting**
+- `--tol` and `--max` trade accuracy for hulls. Examples: a table 5 hulls, a hut with a doorway 9, a wrecked field gun 26 (three hand-made
+  boxes had left 25 u of invisible wall round it). If the budget is spent, the faults that remain are printed.
+- Neighbouring hulls overlap a little on purpose: cut exactly at a plane they leave a slit that shots find.
+- Leaves, grass, nets and decals get no collision; the tool names what it left out. Change that with `--skip`.
+- Keep a doorway at least 46 u wide between the **hulls** if the building can stand at any angle: the player's box does not turn with it.
+- In a `build_prop.py` spec, `hulls='fit'` or `{'tol': 4, 'max': 24, 'ground': 0}` fits on every build, so the hulls follow the mesh.
+- The old vmdl is kept as `<model>.vmdl.bak` if it had hulls, and old hull files stay on disk.
+- A fit takes seconds to about a minute; a hut turned 30 degrees took 25 s of one core.
+
+**Not covered here:** hulls on bones (ragdolls, doors), ModelDoc's box, sphere and capsule shapes, shapes made from
+the drawn mesh, mesh files moved or turned on import (all refused, nothing is written), `.fbx`, `.dmx` and `.obj` meshes. For smooth
+stairs and rails use `create/autoclip.py`; for props as placed in a map, `create/check_play.py`. A moving prop with many hulls may cost
+frames: nobody has measured it, so give those a handful.
 
 ## Voxel and sprite models
 
@@ -169,6 +226,12 @@ with the cell size held to about a pixel at the switch distance, then keep the d
 models with no LODs at all (28k-tri petrol cans, 55k-tri tanks) are usually the worst offenders per instance. Barbed wire and other
 geometry thinner than a cell keeps a generated low LOD instead.
 
+**Flat things made of planks or plates: the same faces, fewer of them.** Clustering bends the normals and corners of a flat plate, and the shading jumps although the shape is almost right: a steel-plank landing pad changed 93 % of
+its pixels at its third step (about 3,240 u), and the player saw it pop. One far step with every plank as a single flat face, the same place on the texture and the same normal, changed 0.0 % in that map's own renderer with 172 triangles instead of 8,856; `create/lod_gate.py`
+is stricter and still sees it (4 to 5 % of the pixels at 864 and 5,760 u, a slightly other colour), so only the game can settle it. For a pad of
+loose stones: keep every stone, with fewer edges; dropping half of them showed. Compare pictures at the switch distance (`create/lod_gate.py`), not surface distances. (mg_monsoon, 23 Dec 2026: the pop was reported
+from the game, the new steps are only rendered offline; distances assume 14.4 u per threshold unit, which nobody has measured in CS2.)
+
 LODs cost lightmap space. The baker charts every LOD x material of every `bakelighting 1` instance ("Charting N unique meshes"), and
 each disconnected piece is a chart that needs atlas room and edge-seam memory. Per-face corners in a decimated LOD (every triangle its
 own vertices) make every triangle a chart: mg_trenchwarfare went to 5.6M charts and vrad3 ran out of memory welding seams. So LOD
@@ -179,6 +242,53 @@ vertices must be shared (one normal + UV per cluster and LOD0 chart), and lightm
 Seam cracks on a converted body: if the source mesh is split at every seam and the copies get different skin weights (e.g. weights
 transferred per vertex from a donor), re-posing pulls them apart and the model shows see-through specks. Weld the source first; to
 repair a finished DMX, `create/weld_cracks.py` merges the cracked boundary vertices.
+
+#### Far LODs of plants, and a picture test for any LOD
+
+Decimating a plant like a prop shreds it: every leaf is its own bent strip of triangles with an alpha texture, so clustering or edge
+collapse over the whole mesh folds leaves, drops them, or slides the texture on them. [`create/foliage_lod.py`](../../create/foliage_lod.py)
+treats leaves and stems apart and uses the same materials and textures as LOD0:
+
+- **Leaves**: each keeps its place, size and its piece of the texture, and becomes 1-4 quads or a card of 3-6 corners, or loses edges, while no
+  point of the leaf *or of the picture on it* moves by more than a tolerance: the coarsest of 0.35-2.6 pixels
+  at the switch distance that passes the gate below.
+- **Stems**: tubes of 3-8 sides round their skeleton, same width.
+- **Many tiny leaves**: where that saves more and still passes, some go and their neighbours grow so that the leaf area stays.
+
+```
+python create/foliage_lod.py <model folder>            # shows the steps it would make, writes nothing
+python create/foliage_lod.py <model folder> --write    # <name>_far1.smd .. and the LOD list in the .vmdl; then compile the model
+python create/lod_gate.py before.smd after.smd --threshold 120 --vmdl plant.vmdl     # judge a LOD made with any other tool
+```
+
+**The gate.** A step is written only when [`create/lod_gate.py`](../../create/lod_gate.py) cannot see it: both meshes are drawn as a 1080p
+screen shows them at the switch distance (12 directions, real textures, on the CPU) and compared for changed pixels, covered area and
+mean colour, against the step before and, for plants, against LOD0. Two things a surface-distance measure misses and this finds: normals blurred by
+clustering (the shading jumps though the shape is right), and leaves whose UVs moved. Hard props go through the same gate after an edge
+collapse (`--kind hard`, needs `pip install fast_simplification`). "No step passes" is a normal answer: leave the model as it is there.
+
+**Distances.** `switch_threshold` counts screen size: distance = threshold × 14.4 u at 1080p (× 19.2 at 1440p), and a pixel at the switch is
+threshold / 50 u at any resolution. The factor is read from ValveResourceFormat and not calibrated in game. Measure it on a test model whose LODs have
+different colours, not on these plants: their switches are made not to show. If you find another one, run the tool again with
+`--unit <measured>`: the steps stay at the distances they were made for and get other thresholds. Then compile the models, and after them the
+map: merged props carry their own switch distances. Never double `--distances` for it: that makes meshes for twice the distance.
+
+**Watch for**
+
+- Thresholds are per mesh, not per model size: a large tree at threshold 60 switches at the same 864 u as a fern, where it fills the screen.
+  Give trees `--distances 5760,6912,8064`. Nearer than twice the model's half diagonal nothing is judged, so no step is made there.
+- Look at the pictures (`--sheets <folder>`) too: bare trunks and roots can pass and still look bent or smeared.
+- A present LOD that a new one replaces is taken out of the `.vmdl` (its file stays, and the tool names it): keep a copy.
+- More steps mean more meshes: merged props draw one batch per LOD mesh in view. Check with `sc_visualize_batches 1`.
+- Cards need the alpha texture. If the tool says "no texture for ...", fix the vmat path or pass `--tex`; it then only collapses edges.
+- SMD only, one bone. Painted wind (vertex colours) lives in DMX meshes and would be lost.
+- For lightmapped props use `--steps 1` or `2` (see above: every LOD is charted).
+
+How far checked: both tools are **Unit tested** on synthetic plants and props. The method, in a GPU version, was used on 40 real plants
+of one map: 37 got 75 new steps, for 3 no step passed; in the map's ten worst views the props drew 27 % fewer triangles (**Simulated**: rendered
+and counted outside CS2). The CPU version here was tried on one of them
+(24 Dec 2026, dry run, 83 s): 669 triangles from threshold 60 and 458 from 260, where the GPU version had made 728 at 60 and 484 at 180. `lod_gate.py`
+also finds the landing pad's visible step above: 92.6 % of the pixels change at 3,240 u. Nobody has looked at any of these LODs in CS2 yet.
 
 ### Garry's Mod player models (batch converter)
 

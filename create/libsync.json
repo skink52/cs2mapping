@@ -188,6 +188,10 @@
   }
  },
  "forks": {
+  "create/bake_cubemaps.py": {
+   "origin": "monsoon-cs2:tools/mv_bake_cubemaps.py",
+   "seen": "da7c344cbd0a8f8e8b6845bd6e1376e845e14f93"
+  },
   "create/build_script.mjs": {
    "origin": "monsoon-cs2:tools/build_script.mjs",
    "seen": "eb52136a4c6eff25353a6b97ae30b17d396e3d69"
@@ -195,6 +199,10 @@
   "create/check_play.py": {
    "origin": "monsoon-cs2:tools/check_play.py",
    "seen": "947bd5fc6ed978ce1ac19caf46843e79fb7a728c"
+  },
+  "create/check_steps.py": {
+   "origin": "monsoon-cs2:tools/check_steps.py",
+   "seen": "0adabb2bf06cff9680d9b7902c7c282dfeeedf9b"
   },
   "create/chiptune.py": {
    "origin": "space-racer-cs2:tools/sounds.py",
@@ -208,9 +216,17 @@
    "origin": "monsoon-cs2:tools/gmod_assets.py",
    "seen": "33a6563959380123d0d5e0bb738ff1195ca4e627"
   },
+  "create/gunsight.py": {
+   "origin": "monsoon-cs2:tools/mv_gunsight.py",
+   "seen": "3e0428f4255afc8278042b173a96c829c0140a54"
+  },
   "create/hud_check.py": {
    "origin": "space-racer-cs2:preview/hud_render.py",
    "seen": "6b10654a40f64c0c2d9516283a272e8b74177501"
+  },
+  "create/hull_fit.py": {
+   "origin": "monsoon-cs2:tools/hull_fit.py",
+   "seen": "a4e227656d58990ce019cae22bf2178d96f93847"
   },
   "create/loading.py": {
    "origin": "space-racer-cs2:tools/loading.py",
@@ -243,6 +259,10 @@
   "create/split_parts.py": {
    "origin": "trenchwarfare-cs2:tools/split_props.py",
    "seen": "1a1b65ddcc2b88e00a2ec9c12ce91c544854831a"
+  },
+  "create/vmapdiff.py": {
+   "origin": "monsoon-cs2:tools/vmap_digest.py",
+   "seen": "5aae49035a5db65a7a2e6d11bd3f97d375eb08e1"
   },
   "create/vmapgen.py": {
    "origin": "space-racer-cs2:tools/vmap.py",

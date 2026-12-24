@@ -15,7 +15,8 @@ Gewehr 98 mesh (a "BF1 All weapons" rip) must be replaced ([workshop.md](worksho
 - `content\csgo_addons\<addon>\scripts\weapons.vdata` overrides stock weapon entries (model, clip, reserve, zoom, damage…). Edited keys:
   `m_szWorldModel`, `m_iMaxClip1`, `m_nPrimaryReserveAmmoMax` (spare mags when `m_bReserveAmmoAsClips`), `m_nZoomLevels/m_nZoomFOV1/2`,
   `m_bHideViewModelWhenZoomed` (scope overlay), `m_bUnzoomsAfterShot`, `m_bHasBurstMode`. Keep `m_szAnimSkeleton` stock. Keep only the
-  uncompiled `.vdata` in `scripts\` — a `vdata_c` beside it wins. The vdata compiles on map build.
+  uncompiled `.vdata` in `scripts\` — a `vdata_c` beside it wins. Hammer compiles the vdata with the map;
+  `scripts/build_maps.ps1` does not (no `scripts` folder in its asset list, read 24 Dec 2026): run `resourcecompiler -f -i` on the file itself.
 - cs_script (`ww1_weapons.js`) hands out the loadout per team (T: awp+glock, CT: ssg08+hkp2000) and strips other rifles/pistols every 0.25 s.
   cs_script cannot change viewmodels or vdata subclasses — one entity class = one model, which is why two classes are used per slot.
 - Each custom model is the stock weapon's ModelDoc vmdl (from the S2V export) with the mesh, hull, mag and anim file paths swapped, muzzle
@@ -58,6 +59,9 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
 - A stock gun without a magazine model (the shotguns) builds without one: no `_mag` files, mag pieces stay on `weapon_offset` (5 Dec 2026, the 1.6 M3 / XM1014).
 - Compile the `_mag.vmdl` on its own: the weapon vmdl names it only in an animation event (`AE_CL_EJECT_MAG`, `magazine_model`), so
   `resourcecompiler -i <weapon>.vmdl` compiles the weapon, its vmats and textures but not the magazine (mg_trenchwarfare step 11).
+- **Did the new `weapons.vdata` really get in?** Decode the compiled file and compare it with the source. Searching the `_c` for a gun's name proves nothing: its strings are compressed.
+- **A model belongs to the skeleton it was rigged on.** Put on another weapon class it still loads, and comes apart, because that class's animations move other bones. When a gun changes its class, compare the model's skeleton with the class it goes on, and
+  ship script, vdata and models as one build (mg_trenchwarfare, 23 Dec 2026; worked out from the files, not seen in game).
 - Licence-clean sources without a Sketchfab login: Objaverse 1.0 (`allenai/objaverse` on Hugging Face) holds CC-licensed Sketchfab GLBs
   with per-object licence and author (also in the GLB's `asset.extras`). Read the model's page anyway: a CC BY label does not prove
   the uploader made it ("I did not do the modelling for this item"), nor that it isn't a copy of a game's design. Fit, compare and
@@ -77,6 +81,10 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
   stock weapon's own grip (the SSG 08's vertical pistol grip reaches z -7.2 in weapon_offset space, `ag1_hand_r` at -4.5). A straight-wristed
   rifle has to sit low enough that its wrist is in that hand: compare the cross-sections (`compare.py built` prints the bounds) and move the
   mesh, not the bones. The Lee-Enfield needed 1.5 u down.
+- **CS2 draws many of its guns larger than life:** Glock 108 %, P2000 109 %, SSG 08 119 %, AWP 115 %, SCAR-20 100 %, G3SG1 99 % (lengths measured in the compiled models, 24 Dec 2026; the real lengths are from general knowledge, not looked up). A pistol at its
+  true size looks about a tenth too small beside them; one was called too small after a game.
+- **A straight wooden wrist in a pistol-grip hand:** even with the wrist at the right height, palm and thumb root sink about 0.7 u into it and the last two fingers close on air below it (four rifles in the stock glove, rendered offline). It hardly shows at idle, but it
+  does when the weapon is inspected. A slimmer wrist or a little more wood under it would help; not tried. Judge the fit with a **stock** hand first, so a fault of the hand is not taken for one of the gun.
 - **Lathe winding**: `scope2.lathe` faces outward only when the profile runs along +x; a profile written backwards (as the rear lens lip
   was until 2 Dec 2026) is inside out and invisible from outside.
 - **Iron-sight zoom** (Lewis/Mondragón, mg_trenchwarfare plan): 1 zoom level, FOV ~55, `m_bHideViewModelWhenZoomed false` (no scope overlay). Once vdata sets the

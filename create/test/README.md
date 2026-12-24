@@ -5,6 +5,11 @@
 | `point_script.d.ts` | Valve's declarations for `cs_script/point_script`: the API both tools below check against. |
 | `tscheck.sh` | Type-checks scripts against the `.d.ts`: `sh tscheck.sh <script.js> [more.js ...]` (needs `npm i -g typescript`). |
 | `mock_point_script.mjs` | Runs a real script against a stand-in engine with simulated players and rounds, and fails on errors and known CS2 pitfalls. |
+| `solid_players.mjs` | Solid players and walls for the mock: `scenario=create/test/solid_players.mjs`. Fails when a script puts a player into another, into a wall or over nothing. Simulated. *(from mg_monsoon, 23 Dec 2026)* |
+| `freespot_test.mjs` | The test of `create/freespot.js`, also an example of a scenario file: `node create/test/freespot_test.mjs [-v]`, exit 1 when a check fails. Simulated. *(from mg_monsoon, 23 Dec 2026)* |
+| `fxpool_test.mjs` | The test of `create/fxpool.js`, also an example of a scenario file: `node create/test/fxpool_test.mjs [-v]`, exit 1 when a check fails. Simulated. *(from mg_monsoon, 23 Dec 2026)* |
+| `play_nav_test.py` | The test of `create/check_play.py`'s nav model and check 1c on rooms made of boxes: `python create/test/play_nav_test.py`, exit 1 when a check fails. Unit tested. |
+| `toolfix_test.py` | The test of small rules in shared tools (two builds writing one `props.json`, cancelled normals in a LOD, digests without memory addresses, flat hull pieces): `python create/test/toolfix_test.py`. Unit tested. |
 | `dts_check.py` | Is `point_script.d.ts` still Valve's current file, and are the project copies the same file? `python dts_check.py` compares it with Valve's copy in the CS2 install (`<CS2>/content/csgo_addons/cs_script_demo/maps/scripts/point_script.d.ts`, found through `tools/cs2paths.py`, read only) and with every copy `create/libsync.json` lists; `--install`, `--copies` (what CI runs), `--remote` (the newest GameTracking-CS2 copy through `gh api`, read only, by hand), `--against FILE`, `--json`. Prints the declarations added, removed and changed (api.py's parser); exit 1 on any difference. The copy here matched Valve's install copy on build 2000955 (16 Dec 2026) and the newest GameTracking-CS2 copy on 19 Dec 2026. |
 
 ## mock_point_script.mjs

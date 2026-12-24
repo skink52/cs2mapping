@@ -13,6 +13,11 @@ This page is how the original addons make, write and play their sounds.
   already exists outside the block. [`create/sndevents.py`](../../create/sndevents.py) writes the events (`event_3d`, `event_base`, `event_base_3d`,
   `event_music_flat`, `event_csgo_music`, `wrap`, `merge`). Use the `<X>_SOUNDEVENTS` switch to merge into the live file ([guide](guide.md#1-project-shape)).
 
+- **Take the template's `ambient_example.*` events out of the addon's file.** They name wavs the tools can't find, so the event file is compiled again at the first map load and refused at the second: from then on every sound of the
+  addon is silent until CS2 is restarted (tools game only; read from console logs: [gotcha](../reference/cs2-gotchas.md#g-16d335)). `create/sndevents.py` `merge` drops them. If sounds are missing: restart CS2, don't load the map a second time.
+- **A two-minute test before you look for faults in the map.** Let one emitter play a stock event (`Weapon_AK47.Single`), then two of your own, 2 s apart. Only the stock one heard: the event file is not loaded. All heard but the
+  waterfall is silent: look at the standing sounds below. (mg_monsoon has it as a cheat command, `RegisterCheatCommand`; not used in CS2 yet.)
+
 ### Event bodies that worked
 
 **3D SFX** (`csgo_mega`, a distance curve). Points are `[distance, volume, 0, 0, 2.0, 3.0]`:
@@ -76,6 +81,8 @@ mg_trenchwarfare's front-line ambience, all stock sounds, on an `env_soundscape`
 - **Music sequencer** (Hellmatch `55_music.js`): one `point_soundevent` per track, track lengths baked into the script, a shuffled playlist per pool, the next
   track `MUSIC_GAP` 2 s after one ends, never the same track twice in a row, `StopSound` at round end, an opener track only on the first round. Players joining
   mid-track hear music from the next track. Loops restart from lengths in `_gen/music.json` (Space Racer), so the wav doesn't need loop markers for music.
+- **Standing sounds after a round start:** CS2's client stops every sound that is not music at `round_start` (read from the game files). What the map starts by itself may be gone then: start it again from the script 1.5 s into the round,
+  and stop your own script loops before the restart ([gotcha](../reference/cs2-gotchas.md#g-ddbc49); not heard in CS2 yet).
 - **Loops** that must loop in the engine need `smpl` + `cue` markers: `chiptune.write_wav(path, x, loop=True)` writes both.
 
 ## Making sounds without samples

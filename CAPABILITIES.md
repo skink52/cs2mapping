@@ -153,6 +153,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Check generated rooms, doors, stairs and slopes against the player's size: stairs players have to jump, ramps they slide down, doors they only get through crouching, ceilings too low; and add player clip over generated stairs (a smooth ramp) and low railings (so nobody stands on them), plus cover blocks at the standard full / head-glitch / low heights ([create/README.md](create/README.md#maps-vmap)). *(unit tested; not checked in game)*
 - Find where T and CT first see each other when both run out of spawn at once, and who gets where first: a timing map of the layout with the first-contact lines drawn on it, using one shared set of movement and weapon-speed numbers across the tools ([competitive analysis](docs/creation/competitive-analysis.md)). *(simulated, not playtested)*
 - Check a competitive layout's balance before anyone plays it: how much ground each team holds safely, where the line of scrimmage falls, how long each team takes to reach each bomb site and get back (one-way drop-in sites flagged), and how the layout's rooms connect (loops, choke rooms, dead ends, routes to each site, mirror symmetry) ([competitive analysis](docs/creation/competitive-analysis.md#territory-and-line-of-scrimmage)). *(simulated, not playtested; the timing targets are a community rule of thumb, not measurements)*
+- Check a generated map for what players and bots will trip over: guns that look into a wall, steps that need a jump, slots and clips that lead bots astray, places nobody can leave; and prove that a changed generator still writes the same map. *(simulated on one generated map, not confirmed in game)*
 
 **Models** ([details](docs/creation/models.md))
 - Convert downloaded 3D models (GLB/glTF, e.g. from Sketchfab) into CS2 props with materials, collision and credits.
@@ -165,6 +166,7 @@ map logic before it goes on the Workshop. Multi-game and scripted maps need the 
 - Animated characters driven by script, with hand-keyed and motion-capture animation retargeted onto the CS2 skeleton (toolkit: mocap retarget, joint checks, rig model writer; game-specific animation *(project repos)*).
 - Read and preview CS2's built-in textures and models to reuse them.
 - SmartProps (Hammer's procedural fences, pipes, railings, scatters): a checker that finds the mistakes that make one place nothing, plus authoring notes.
+- Collision fitted to the drawn mesh, with a check for invisible walls and walk-through; far detail levels for plants that are kept only when a picture test cannot see the switch. *(unit tested, not seen in game)*
 
 **Weapons** ([details](docs/creation/custom-weapons.md))
 - New weapons without plugins by replacing a stock weapon's entry: new model, magazine size, spare ammo, zoom, scope.

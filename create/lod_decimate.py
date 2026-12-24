@@ -209,6 +209,10 @@ def write_smd(path, head, mats, P, N, UV, fmat, uv_lim=None):
         fm_ = np.asarray(fmat)
         lo, hi = (np.zeros((len(mats), 2)), np.ones((len(mats), 2))) if uv_lim is None else uv_lim
         UV[atlas] = np.clip(UV[atlas], lo[fm_[atlas]][:, None, :], hi[fm_[atlas]][:, None, :])
+    N = np.array(N, float)
+    if len(N):                                                  # normals that cancelled out in a cluster (under 0.5 long): the face's own instead of nearly zero
+        weak = np.linalg.norm(N, axis=2) < 0.5; q = np.asarray(P, float); fn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+        fn /= np.maximum(np.linalg.norm(fn, axis=1), 1e-9)[:, None]; N[weak] = np.repeat(fn[:, None], 3, 1)[weak]
     for f in range(len(P)):
         out.append(mats[fmat[f]])
         for k in range(3):

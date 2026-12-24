@@ -252,11 +252,34 @@ separate hands or forearm on one or both sides (rayman, giorno, ...); pictures o
 model's compiled materials must be in the addon's game folder (a missing material is fatal, source not needed), and `resourcecompiler`
 run from `C:\source1` dies on its `pak01_dir.vpk` (run it elsewhere).
 
+<a id="first-person-hands"></a>**First-person hands are held at CS2's finger lengths** (24 Dec 2026, after two broken hands were seen in a game). The step above re-poses nothing, but the game does:
+1. `make_arms.py` writes the hand with the finger joints at the model's own places.
+2. The compiler keeps CS2's skeleton and bends the hand onto it (predicted from the DMX to 0.0006 u).
+3. CS2's first-person clips set the **place** of each finger joint as well as its turn, with the stock hand's lengths (within 0.03 u). The body has its own joints for that in shadow mode; the first-person mesh does not use them.
+
+| Fault in the source rig | What it does in the game |
+|---|---|
+| Thumb joints about one joint too far out (wrist to thumb root 3.07 u, CS2 1.91) | the whole thumb slides 1.2 u back into the palm; its tip hardly bends |
+| No joints for ring and little finger; both hang on the middle finger | three hooks instead of a fist: skin 1.3 to 1.7 u and 2.8 to 2.9 u off the bones that should bend it (stock hand: 0.02 to 0.23) |
+| Hand smaller than CS2's | pieces pulled to between 106 and 132 % of their length |
+
+Read from the compiled files, then skinned into CS2's own clips: the same frames gave the same pictures as the screenshots. Ruled out by measurement: weapon, script, skeleton, body groups, LODs, a CS2 update.
+**How many models:** of 5,119 library models with arms made this way, 2,572 have the thumb pushed 0.8 u or more and 1,814 have no joints for ring and little finger (cartoon hands that never had them included). These are joint distances, not a verdict: another map's soldiers have 0.99 u at the thumb
+root and look right in renders.
+
+**Pass marks for an own hand, on the compiled file** (proposed from the stock hand's numbers; not tried on a repaired hand yet, and strict):
+- every visible finger on its own bones, skin centre within 0.25 u of its bone;
+- each piece's own length within 0.1 u of CS2's; the thumb's skin about 1.5 u past its last joint;
+- look at **each** finger: a middle value over all fingers (`finger_fit`) hid one bad one;
+- then draw the inspect poses beside the stock glove. Idle poses hide the fault.
+
+Until a hand passes, keep the stock gloves. For fingers without joints, moving bones is not enough: they need weights of their own.
+
 **First-person previews** (`fpview.py`, 1 Dec 2026): the cut arms drawn in CS2's own viewmodel idle poses, on each gallery model's pose picture. A `.vnmclip_c`
 is plain KV3: a static track is `m_constantRotation` + `m_translationRange*.m_flRangeStart`, an animated one is uint16s in `m_compressedPoseData`
 (quaternion in 3, 15 bits each), in parent space of `viewmodel.vnmskel` (eye at the origin, +X forward). Drawing the template's own gloves and forearms this way puts them where the
 game does. Own arms replace both first-person meshes, so CS2's forearm never fills a gap: a forearm the cut misses is invisible. A model without own
-arms keeps the whole stock set (gloves and bare forearm). Compared on all 1409 models (forearm surface on the body against the cut): three had a forearm on the body and none in
+arms keeps the whole stock set (gloves and bare forearm). **This preview hid the hand fault above:** it kept each model's own finger lengths and drew the inside of the hands (front and back faces swapped), and only in idle poses. Compared on all 1409 models (forearm surface on the body against the cut): three had a forearm on the body and none in
 first person (`lol_ambessa`, `lol_milio`, `lol_sivir`: Riot's `ElbowUpper`/`ElbowLower` was not mapped, so the forearm rode on the clavicle, in third person too); fixed in `fbx_export.py`
 and reconverted. **Not seen in game.** `make_arms.py` looked up `arm_lower_l` while the joints are `arm_lower_L`, so `--upper` never cut and sleeves ran to the shoulder: fixed, all arms
 cut and compiled again (the idle poses look the same either way). Models in `stock_arms.txt` (10 without separate hands or forearm, 25 whose

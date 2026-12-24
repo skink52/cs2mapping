@@ -7,12 +7,13 @@ usage: build_all_props.py <module>[,<module>...] [prop names...] [--no-preview]
        build_all_props.py props.list.json [prop names...]      JSON: {"modules": ["p_sandbag", "p_crates"]}
 Prop names limit the build to those props; props.json keeps entries from earlier runs. Spec modules are imported from this
 folder or from the current directory. Output: $CS2_ADDON_OUT (models/<CS2_MODEL_PREFIX>/<name>/...), props.json next to it.
+Two builds may run side by side: each adds its own prop to props.json as it is on disk at that moment (lock file props.json.lock).
 toolkit.json "props" (see modelio.CONF) = {"modules": [...], "calls": {name: ["module.func", [args], {kwargs}]}} sets the project's
 props; then every argument is a prop name: build_all_props.py [prop names...] [--no-preview].
 
 From trenchwarfare-cs2/tools/build_all_props.py (MIT), made project-neutral.
 """
-import os, sys, json, importlib, traceback
+import os, sys, json, importlib, time, traceback
 sys.path.insert(0, os.getcwd())
 import build_prop
 
@@ -30,6 +31,43 @@ def all_specs(modules, calls=None):
         elif hasattr(mod, 'spec'): sp[name[2:] if name.startswith('p_') else name] = mod.spec()
         else: print('%s: no specs() or spec()' % name)
     return sp
+
+
+def _again(fn, tries=100):
+    """fn(), tried again while Windows refuses it because another program has the file open"""
+    for k in range(tries):
+        try: return fn()
+        except PermissionError:
+            if k == tries - 1: raise
+            time.sleep(0.05)
+
+
+def save(n, entry, path=None, stale=60.0):
+    """puts one prop into props.json as it is on disk now -> all entries. Two builds side by side keep each other's props: lock file, read
+    again, write beside it, rename. However long the queue is, nobody goes on without the lock; a lock file older than `stale` seconds was
+    left behind by a build that was ended, and is taken away."""
+    path = path or PROPS_JSON; lock = path + '.lock'; gone = 0; os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    while True:
+        try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL)); break
+        except OSError as e:                                     # it is there, or (Windows) just being deleted
+            try:
+                if time.time() - os.path.getmtime(lock) > stale: os.remove(lock); continue
+            except FileNotFoundError:
+                gone += 1
+                if gone > 200: raise e                           # no lock and none can be made: the folder can't be written to
+            except OSError: pass
+            time.sleep(0.05)
+    try:
+        def read():
+            with open(path) as f: return json.load(f)
+        now = _again(read) if os.path.exists(path) else {}
+        now[n] = entry; tmp = '%s.%d' % (path, os.getpid())
+        with open(tmp, 'w') as f: json.dump(now, f, indent=1)
+        _again(lambda: os.replace(tmp, path))
+    finally:
+        try: _again(lambda: os.remove(lock))
+        except OSError: pass
+    return now
 
 
 def main(argv):
@@ -50,11 +88,9 @@ def main(argv):
         if n not in sp: print('no spec', n); bad += 1; continue
         try:
             spec = sp[n]() if callable(sp[n]) else sp[n]      # a callable spec builds its meshes only when asked for
-            info[n] = build_prop.build(n, spec, preview=preview)
+            info.update(save(n, build_prop.build(n, spec, preview=preview)))
         except Exception:
             traceback.print_exc(); bad += 1
-        os.makedirs(os.path.dirname(PROPS_JSON), exist_ok=True)
-        json.dump(info, open(PROPS_JSON, 'w'), indent=1)
     print('done: %d props in %s, %d failed' % (len(info), PROPS_JSON, bad))
     return 1 if bad else 0
 

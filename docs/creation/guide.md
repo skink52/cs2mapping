@@ -136,6 +136,9 @@ Edit preservation (mg_trenchwarfare `make_map.py`, now `vmapgen.EditKeeper`):
 - An adopted edit: a user copy within 12 u / 8° of something the generator now makes itself is dropped (the rule now produces it).
 - The user's placements are registered as placer obstacles.
 
+**Test the keeper:** generate a map from its own output. The result must be identical, with 0 kept pieces. If it reports hundreds and nobody opened Hammer, the keeper is wrong, and the old
+map is now inside the new one ([lesson 3](lessons-generated-map.md#3-the-old-map-was-kept-inside-the-new-one-as-hammer-edits)). Read the "kept" count after every generation.
+
 **RNG cascade:** once user edits act as obstacles, everything placed randomly after them shifts. Give each section its own seeded generator
 (`np.random.RandomState(<seed>)` per section; mg_trenchwarfare's skirmish woods: "own rng: nothing above shifts"). Until every section has one, use delta patches.
 
@@ -172,6 +175,16 @@ Checks before handing a map over: `create/check_mesh.py <vmap>` (half-edge valid
   3×3 samples. Parapets as a separate open-mesh layer; Valve blend materials with vertex paint ([gotchas](../reference/cs2-gotchas.md#lighting-materials-and-rendering)).
 - **Water sheets:** never overlapping, depth ≤ 5 u, each sheet one cell past the shore unless a lower basin is next to it.
 - **Ladders:** a `toolsinvisibleladder_wood.vmat` climb volume plus a non-solid ladder prop; cut gaps in `toolsplayerclip` slabs.
+- **Stairs:** start a flight at the floor height where its **first step** stands, not at the highest point of the floor behind it. On a deck that rose a little, the first riser came out 40 to
+  42 u and players had to jump; nine risers of 8 u repaired it. A riser may be 18 u at most (`create/movement.py`). Where a flight starts on uneven ground, let its foot go two steps under it. After building,
+  list every edge of 18 to 56 u in the walked area (`create/check_steps.py`) and decide which ones lie across a route; the side of a stair or of a plinth may stay (mg_monsoon, 23 Dec 2026: the jump was reported
+  from the game, the new stair is Simulated. It also cut one team's walk to a flag from 7,537 to 6,964 u, so check the distances again).
+- **Floors for bots:** let floor pieces meet. A slot 8 u wide across a passage stops every bot and no player, and a player clip in a window shuts it for players but not for the bots' nav: add a NONAV box
+  ([cs2-gotchas, Sky and world](../reference/cs2-gotchas.md#sky-and-world)). Rooms with player starts need a nav seed of their own, or one nav stage can take 25 minutes instead of seconds
+  ([vis and compile](../reference/cs2-gotchas.md#vis-and-compile)).
+- **Cover belongs to a place.** A rule that puts cover by distance alone set stones up to 98 u tall and a 330-u wall into rice paddies; nobody lays out a field round a rock (reported from the game, mg_monsoon,
+  23 Dec 2026). Give the placer the areas it must keep out of (fields, roads, yards), test both ends of long pieces too, and use what fits there: sandbags on the dikes, a broken cart, straw stacks.
+  Count the cover again afterwards.
 - **Teleport targets:** the script teleports to an entity's origin (+4 z), so any point entity works; `info_teleport_destination` shows the player hull in Hammer.
 - **KZ maps:** `trigger_multiple` `timer_startzone` / `timer_endzone` and `info_teleport_destination` `timer_start` (the no-FGD convention timer plugins read).
 
@@ -181,10 +194,46 @@ Checks before handing a map over: `create/check_mesh.py <vmap>` (half-edge valid
   which keys are needed is unverified, see [gotchas](../reference/cs2-gotchas.md#sky-and-world)).
 - Moondome: `shader "csgo_moondome.vfx"`, `F_DO_NOT_CAST_SHADOWS 1`, `TextureCubeMap "<same equirect png>"`, `g_flCubeParallax "0.000"`, `g_bFogEnabled "0"`,
   a 16×16 white `TextureColor`. `vmapgen.sky_files()` writes both; [`create/skies.py`](../../create/skies.py) paints pixel-art panoramas.
+- **Painting something to match the sky** (far rocks, a ridge, haze): the sky is not drawn as bright as its picture. `sky_overcast_01` comes out at half
+  ([gotcha](../reference/cs2-gotchas.md#sky-and-world)).
 - **3D skybox** (mg_trenchwarfare): a separate `<map>_3dskybox.vmap` (`mapUsageType skybox`, own `light_environment`/`env_sky`, `sky_camera` scale 16 at its
   origin) holding a terrain ring at 1/16 scale that starts at the main map's edge ([`create/make_skybox.py`](../../create/make_skybox.py)); the main map gets the
   `skybox_reference` above (the mapper moved it from (0,0,−12000) to the origin). Skybox content draws behind everything, so **anything players or vehicles
   can reach must be in the main map**: mg_trenchwarfare's sky shell is at map half-extents + 256, z −700…6400, with the air box x ±6400, y ±5400, z ≤ 5000 inside it.
+
+### Fixed guns
+
+A gun that is right on the plan can be blind on the map. On mg_monsoon 8 of 10 mounted guns could not shoot: walls, a bridge truss, a palisade or the hill stood in front (traced on the generated map, Simulated;
+two of them had been reported from the game, 23 Dec 2026). So trace every gun against the map's solids (`create/gunsight.py`), before the compile and again after trees and dressing are in:
+- **From the muzzle and from the gunner's eye**, over the whole arc; the smaller result counts. Leaves and nets don't stop a round, trunks do.
+- **Count what it reaches:** the 64-u ground cells it can hit, not only the free angle. Its lowest pitch matters: a gun on a terrace may see a court and not be able to point down into it. An anti-air gun needs free sky instead.
+- **Artillery:** the barrel line at rest and laid on each target. Rest poses live in the generator; the script must not flatten them ([§4](#4-the-script)).
+- **Not into spawns:** no player start in any gun's line of fire.
+- **Behind a fence, build a firing port:** a gap, a low sill, heavier posts, and the player clip running on across it.
+- **Then simulate the balance again.** One gun that either side can man, moved into the open, took one side from 48 % to 19 % of the rounds; a third place gave 38 % (48 matches a row, about 7 points of noise;
+  the stand-in knows no walls and no trees, so the true effect is smaller). Change one gun, spawn or flag at a time and compare with only that one put back. Tests that lean on
+  the old places will fail too: look whether the test or the script is wrong.
+
+Limits mg_monsoon used: 50 degrees of level arc, 150 ground cells, 240 degrees of sky for anti-air guns, 1,500 u free in front of artillery. They are that project's choice, not a rule of CS2.
+
+### Plants and strips on walls
+
+353 of 354 root strips hung with their back to the player, off the wall, some past its end (reported from the game, mg_monsoon, 23 Dec 2026). Every bounds check had passed.
+- **Read which side is the wall side from the compiled mesh.** The box is the same both ways round, and a glTF export is turned by a quarter against the compiled model.
+- **Set the piece by where its leaves or roots are**, not by its rearmost point: one ivy was laid on the wall with its rearmost tenth, and its leaves stood 20 to 30 u off the stone.
+- **Ask for stone behind the whole sheet**, at every column and height. Else move it, lower it, take a narrower model, or leave it out. That also stops pieces that run past a wall's end or over a window.
+- **Fit after all walls stand**, on the real triangles, trims and copings included.
+- **Measure the finished map**, every piece: turned, gap, share with nothing behind it. Here 468 of 469 failed before and 1 after (Simulated; not seen in CS2 yet).
+
+### Things that lean, hang or lie
+
+- **Look at the whole contact, not the lowest point.** A leaning aircraft wing was set by its lowest spar. From the road it looked right; from the other side its torn end hung up to 48 u in the air. Solve the contact at both
+  ends on the real meshes, over the full width, and look at it from three sides.
+- **A block that carries another one stays whole.** Broken walls had lowered blocks with an intact one floating above them.
+- **A decorative column is no wider than its wall**, or its stones come out of the wall's side in mid-air. A turned rubble corner can hang its top out over nothing.
+- **An offline "does it rest on something" check lists many false cases** (corner stones and bands that are held from the side: 514 of 5,037 pieces on one map). Use it to find places, then look at them.
+
+(mg_monsoon, 23 and 24 Dec 2026: the faults were seen in game, the repairs are measured and rendered offline only.)
 
 ## 4. The script
 
@@ -221,7 +270,44 @@ API facts and patterns live in [cs_script-notes.md](../reference/cs_script-notes
   a spatial hash). Its stock-model bounds are a hand-entered, conservative table; real bounds of compiled stock props come from
   [`create/s2/prop_mesh.mjs`](../../create/s2/prop_mesh.mjs) (cs2-fighter's `vmdl_c` mesh reader). `Placer.audit()` lists interpenetrating pairs.
 - **Cosmetic ambience** (mg_trenchwarfare): scripted shell bursts every 4–13 s at ≥ 550 u from any player.
+- **What the script writes at the start** can undo the map: gun pitch, door state, prop skins. Export rest poses from the generator into the script's data and compare them after the start and after a restart
+  ([cs_script-notes](../reference/cs_script-notes.md#spawning-and-moving-things)).
 - **Performance:** [cs_script-notes, performance](../reference/cs_script-notes.md#performance). Measure on the mock before shipping.
+
+### What made a 64-player script cheap
+
+Simulated, in mg_monsoon's own stand-in engine, 64 players (44 human), 120 s: **991 -> 459 engine calls a tick**, script time 1.35 -> 0.82 ms, the same matches but for small things such as a
+prompt up to 0.11 s late. Roughly by size of the gain:
+
+1. **Quiet players on a slower beat.** Players who press nothing and have nothing running get their full look every 8th tick (`(tick + slot) % 8`); in between only the keys that do something
+   for them are read. Key reads were half of all calls.
+2. **Controllers and pawns kept** for 16 ticks instead of asked for every tick.
+3. **Text and classes written only when they change.** Compare a whole block of the HUD first and skip it; send the clock alone when only the second changed.
+4. **One answer for many.** What is the same for a side is worked out once a side; what is near, once a 64-u cell. Remember "nothing found" too: a look at the sky was 12 traces every tick.
+5. **Work spread over ticks.** One-second timers offset by slot, announcements a few players a tick. This lowers the worst tick, not the average.
+
+**Two faults this made,** both found only in a later review:
+- *A cursor stayed on a player.* The check that takes a lost cursor back ran on `tick + 2 * slot`; the shortcut skipped those ticks for 7 slots of 8. Every "each Nth tick" job must fall on
+  the player's own full tick. Test it with a player in **every** slot.
+- *A tap on F did nothing.* The shortcut read F only for players it knew to be at a rack, and knew it up to 7 ticks late. A key that is read less often must depend on what is true now, not on the last full look.
+
+Keep the intervals in the config: with all of them at 1 the old behaviour comes back almost exactly, so a doubt can be tested.
+
+### Pooled effects ([`create/fxpool.js`](../../create/fxpool.js))
+
+The map holds the particles, props, sounds and shakes; the script borrows one, moves it, starts it and stops it. Never spawn an effect per event. The module does this with a limit per pool and a budget of
+engine calls; its header lists the entities to place and their keys. (This part and the next are **Simulated**: from a 64-player map script, not seen in CS2.)
+- **Count the stop in the script.** A `Stop` sent ahead as a delayed input ends the *next* borrower's effect, and a delayed `Start` can come after the round was cleared and then run on.
+- **Clear** in `OnBeginRoundRestart`, `OnRoundStart` and `OnScriptReload` (`before`), inside the handlers the script already has: what CS2 does with a second handler for one event is not known.
+- **Cosmetic only:** no damage and no `Math.random` in an effect (use `fx.rnd()`). Then a match with effects and one without are equal tick by tick, and that can be tested ([§6](#6-testing-before-cs2)).
+
+### A free place for everyone ([`create/freespot.js`](../../create/freespot.js))
+
+Two players put on one point stay stuck in each other. It happens whenever more players deploy in one tick than there are points, and "take the point with nobody near" does not help: a list of positions made at
+the start of the tick does not show who was put down since. So the script has to note its own placements.
+- `spots.place(slot, pawn, point, { others })` instead of `pawn.Teleport`: the point, or the nearest place round it where he fits. Use it for whoever leaves a vehicle or a mounted gun too.
+- `spots.tickUnstick()` every tick parts two who are in each other anyway. With `mp_solid_teammates 0` tell it which players are solid to each other (`solid`, see the header), or team-mates who may overlap are moved too.
+- Leave about 36 u per player round your points, and pass `allowed` where player clips bound the play area: a box trace does not see them.
 
 ## 5. Assets
 
@@ -255,6 +341,7 @@ Layers, cheapest first. Keep the CS2 checklist for what only the game can answer
 1. **Core sims** (`node test/sim.cjs` or `sim_core.mjs`): the pure game with bots; fail on exceptions, NaNs, stuck states, unfinished rounds.
    - **Balance:** `tune=<file.json>` overrides rules/stats without rebuilding; `even` equal car counts; average over bot skill levels; know the noise floor first
      (Space Racer ±0.3 wins/100; Puppet Brawl treats ±5% as noise over every pairing × side × CPU level, 600 s × 3 seeds) and record the table in the handover.
+     Run it again after moving a single gun, spawn or flag ([Fixed guns](#fixed-guns)), and write down what the stand-in lacks (walls, trees, how people play).
    - **Soak + probes:** CPU-only matches in every mode; for each in-game bug write a targeted probe that counts it (Puppet Brawl's stuck-in-air probe went 107 → 0).
    - **Deterministic mechanics tests** with an input driver that has the same edge detection as the adapter (`mechanics.mjs`: every special by both input paths,
      throws, blocks, juggles, leaving in every phase).
@@ -274,6 +361,9 @@ Layers, cheapest first. Keep the CS2 checklist for what only the game can answer
    - **End-to-end assertions** (Puppet Brawl `sim_cs2.mjs`): join freezes the pawn, camera CONTROLLED and unparented, HUD shown per player, every requested
      clip (incl. `_m`) exists in the rig, hitstop sends rate 0, round restart releases players, script reload re-inits, particles capped.
    - **Camera check on a rotated stage** (Puppet Brawl `cam_check.mjs`: stage turned 30° so yaw maths is exercised).
+   - **Solid players:** in the plain mock players walk through each other, so it can't see anybody stuck. `scenario=create/test/solid_players.mjs` makes them solid and fails when the script puts one into another, into a
+     wall or over nothing. Show the fault first: [`freespot_test.mjs`](../../create/test/freespot_test.mjs) sends 64 players to 16 points with a plain `Teleport`, which *must* be reported, and only then with `freespot.js`.
+   - **Effects on and off:** the same seed with `trace=`, once each; without the lines of the effect entities both files must be equal ([`fxpool_test.mjs`](../../create/test/fxpool_test.mjs)).
 3. **Type check:** `sh create/test/tscheck.sh <script>` (a strict variant with `strictNullChecks` catches more).
 4. **HUD check:** `python3 -I create/hud_check.py` as a build gate ([hud.md](hud.md#checking-the-layout-before-cs2)).
 5. **Animation validator** as a gate after every clip change ([models.md](models.md#checks-without-cs2)).
@@ -282,7 +372,17 @@ Layers, cheapest first. Keep the CS2 checklist for what only the game can answer
    map views (`tools/vmap_preview.py`), first-person views of a generated scene (mg_trenchwarfare `fp.sh name eye target`), agent animation sheets
    (`create/anim/preview.mjs`). Hellmatch's WebGL viewer runs headless: Playwright Chromium with
    `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`, served by `python3 -m http.server`, the page sets `document.title = "done"` when drawn.
+   **A preview must not assume what it is there to test.** The first-person preview kept each model's own finger lengths; CS2 does not, so broken hands looked healthy in it and were found in the game
+   ([hands](gmod-playermodels.md#first-person-hands)). Draw the poses that show most (weapon inspect, not idle), beside a stock model that is known to be right. For a pilot's or gunner's seat, draw the
+   view from the eye itself with back faces culled and a near plane of about 15 u: one eye stood above the cockpit roof, one behind the instrument panel.
 8. **The mapper's in-game test:** a short checklist ([templates/TESTING.md](templates/TESTING.md)). Anything not reported as failing passed.
+   For a big first test a **numbered sheet** worked better (mg_monsoon, 23 Dec 2026: 15 steps, planned as 20 minutes, one player, some 25 notes, most with a position):
+   - One row a step: *do*, *right*, *wrong*. Follow the map, so nobody crosses it twice; put the steps that decide everything first ("if 1, 2 or 3 fails, stop and send that").
+   - Say what is missing on purpose (no server plugin, no cubemaps yet), or it comes back as a fault.
+   - The tester writes the step number and `ok` or what was wrong, with a position (`getpos`) and a screenshot. Frame rate as a number, before and after bots.
+9. **Work the notes off one by one, and have someone else check them.** Keep the tester's words unchanged in one file. For each note find the cause in the generator and repair every instance on the map, not only the
+   position given. Then a reviewer who wrote none of the repairs goes through **every** note: fixed, partly or open, with the evidence and its level, and "only the game can show it" where that is so. On that map the review found
+   one repair that had not worked at the tester's own spot, one that looked right only from one side, and one note (20 fps with 19 bots) that nobody had taken up.
 
 ## 7. Delivery
 
@@ -292,9 +392,11 @@ Layers, cheapest first. Keep the CS2 checklist for what only the game can answer
   `(echo name)>>list` (plain `echo name >> list` leaves a trailing space so `findstr /x` never matches), checked with `findstr /b`, pre-seeded with zips
   already applied, looping over the numbered zips (`tw2..tw99`). Bridge limits: [ai-workflow](../reference/ai-workflow.md#transfer-limits-and-traps).
 - **Compile:** the Hammer map build compiles models, materials, sounds, HUD and script; the command-line runner (`run_build.bat`) pre-compiles assets first,
-  but its pre-pass covers only `maps/scripts/*.js` and `panorama/*.vtex` among scripts/Panorama. So `scripts/*.js` (older layout) and
-  `panorama/layout/custom_game/*.xml`, `panorama/styles/custom_game/*.css` **always** need `resourcecompiler.exe -f -i <file>`; a model only the script uses
+  and its pre-pass has no `scripts` folder in its list (read in `scripts/build_maps.ps1`, 24 Dec 2026: materials, models, panorama `.vtex` / `.xml` / `.css`, sound events, sounds,
+  `maps/scripts`, particles). So `scripts/*.js` (older layout) and `scripts/weapons.vdata` need `resourcecompiler.exe -f -i <file>`; a model only the script uses
   is caught by the `models/*.vmdl` pass, or compile it with `resourcecompiler -i <vmdl>`.
+- **Order of the last steps:** assets, map, 3D skybox (its own line, or it stays the old one), sound events with the game closed, and **cubemaps last**: `resourcecompiler` bakes none, the tools game does it with
+  `buildcubemaps`, and every new map build drops them ([vis and compile](../reference/cs2-gotchas.md#vis-and-compile); in-game verified on mg_trenchwarfare: 15 volumes, 8 seconds). Then look at the date of every file the build should have written.
 - The version banner (§4) tells the mapper which build is running. Ship README, TESTING and CREDITS inside the addon ([§8](#8-project-docs)).
 - After in-game testing, record what was verified and what wasn't in the handover doc.
 
@@ -312,6 +414,8 @@ Per project, in its repo (templates in [templates/](templates/)):
 | [`docs/WORKSHOP_CHANGELOG.md`](templates/WORKSHOP_CHANGELOG.md) | no | change notes exactly as posted on Steam |
 | [`docs/WORKSHOP_COMPLIANCE.md`](templates/WORKSHOP_COMPLIANCE.md) | no | IP checklist ([workshop.md](workshop.md#keeping-it-safe-to-publish-ip)) |
 | `docs/WORKSHOP_DESCRIPTION.txt` | no | the BBCode description ([workshop.md](workshop.md#description)) |
+
+What went wrong while a 64-player map was generated and rebuilt, and how to notice it early: [lessons-generated-map.md](lessons-generated-map.md).
 
 Working with Claude in general: [../reference/ai-workflow.md](../reference/ai-workflow.md).
 
