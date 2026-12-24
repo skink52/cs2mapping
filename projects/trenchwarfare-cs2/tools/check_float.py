@@ -47,6 +47,20 @@ def tops(T, x, y):
     return np.where(ok, u * a[:, 2] + v * b[:, 2] + w * c[:, 2], np.nan)
 
 
+def closed_ends(map_path):
+    """24 Dec 2026: the drawn earth of the two closed trench ends (tools/patch_block.py). It has no collision, so the scene leaves it out, but the bags, wire and knife rest there lie on it"""
+    if HERE not in sys.path: sys.path.append(HERE)      # (patch_float.py loads this file and takes the folder off the path)
+    import patch_start as PS
+    m = PS.V.Map(map_path); R = []
+    for n, _ in m.walk():
+        if m.type(n) != b'CMapMesh' or (m.g(n, b'customVisGroup') or b'') != b'tw_mud': continue
+        q = LL.mesh_tris(m, n)
+        if q is None: continue
+        c = q[0].mean(1); k = (np.abs(np.abs(c[:, 0]) - 1628) < 90) & (c[:, 1] > -1180) & (c[:, 1] < -990)
+        if k.any(): R.append(q[0][k])
+    return R
+
+
 def load(map_path, stage):
     """the scene of a map (cached by check_play) and a 128-u grid over its triangles; water and clips carry nothing"""
     TP.A.model_roots = [os.path.abspath(stage)] + [r for r in TP.A.model_roots if os.path.normcase(r) != os.path.normcase(os.path.abspath(stage))]
@@ -56,6 +70,7 @@ def load(map_path, stage):
     T, K, S = T[use], K[use], S[use]
     # trench life (patch_life.py, not solid so that nobody catches on it) can still carry a helmet or tins: its hulls count as support, for this check only
     L_ = [(i, h) for i, p in enumerate(sc['props']) if p.get('vg') == 'tw_life' for h in [LL.placed(p, hull=True)] if h is not None]
+    L_ += [(10 ** 9, h) for h in closed_ends(map_path)]      # carries, but does not bury
     if L_:
         T = np.concatenate([T] + [h.astype(T.dtype) for _, h in L_]); K = np.concatenate([K, np.full(sum(len(h) for _, h in L_), CP.K_HULL, K.dtype)])
         S = np.concatenate([S] + [np.full(len(h), i, S.dtype) for i, h in L_])

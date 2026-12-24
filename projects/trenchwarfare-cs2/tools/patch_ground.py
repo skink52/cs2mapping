@@ -16,7 +16,7 @@ import ground_paint as GP                                    # noqa: E402
 G = 'materials/tw/ground/'; BATTLE = G + 'tw_blend_mud_grass.vmat'; BANK = G + 'tw_mud_bank.vmat'
 FOREST = 'materials/de_ancient/hr_ancient_blend_groundgrass01-grounddirt01-wet.vmat'; NFOREST = G + 'tw_hr_ancient_blend_groundgrass01-grounddirt01-wet.vmat'
 WATER = 'materials/de_aztec/hr_aztec/hr_aztec_water_shallow.vmat'; NWATER = G + 'tw_crater_water.vmat'
-WANT = {'battle': 304, 'forest': 396, 'ponds and pools': 124, 'gallery water, left': 1, "skink52's ponds": 2}      # exact; the mud banks (stages 8k_lanes, 8l_look) only have to be there
+WANT = {'battle': 304, 'forest': 396, 'ponds and pools': 125, 'gallery water, left': 1, "skink52's ponds": 2}      # exact (24 Dec 2026: 125, one more trench pool with the two new communication trenches); the mud banks (stages 8k_lanes, 8l_look) only have to be there
 WANT_SKY = {'battle': 8, 'forest': 64}
 BOX = (-7680, -9216, 7680, 6656)
 TINT, BLEND = 'VertexPaintTintColor:0', 'VertexPaintBlendParams:0'

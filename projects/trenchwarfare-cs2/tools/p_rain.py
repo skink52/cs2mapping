@@ -12,7 +12,7 @@ Trace tolerance 24, not stock's 48: a drop may borrow a trace that far away, and
 Additive streaks, no smoke or mist sprites (the fog sprites were the FPS cost: NOTES, tw32).
 
 usage: python tools/p_rain.py [out root]      (default out/step18/addon) writes particles/tw/tw_rain.vpcf, tw_rain_far.vpcf
-Level: the first version was seen in CS2; with MULTI read from the engine's code and simulated, not compiled or seen in game yet. AI-generated (Claude) for skink52.
+Level: the first version was seen in CS2; with MULTI read from the engine's code and simulated (24 Dec 2026 against the compiled map's physics), not compiled or seen in game yet. AI-generated (Claude) for skink52.
 """
 import os, sys
 
@@ -24,11 +24,14 @@ HDR = '<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} form
 STREAK = 'materials/particle/rain_streak.vtex'
 SPLASH = 'particles/rain_fx/rain_impact_04.vpcf'
 lit = lambda v: dict(m_nType='PF_TYPE_LITERAL', m_flLiteralValue=float(v))
-# drops a second only while the viewer (control point 1) is above DEEP: a closed room needs no rain at all (dry in CS2, 24 Dec 2026)
-DEEP = -1000.0
+# drops a second only while the viewer (control point 1) is above DEEP, none from DEEP - FADE down: a second lock on the mines and the briefing room, whatever
+# the trace does. The narrow step fits both ways CS2 may place the point: at the feet the deepest crater (floor -180) still has all its rain and the galleries
+# (floors -264 to -250) none; at the eyes (64 higher) crater and trenches are far above it and the galleries (-188 and lower) under it. Read off the compiled map
+DEEP = -181.0
+FADE = 6.0
 MULTI = 5       # the first of rain()'s initializers that may write again what an earlier one wrote: 5 noise, 6 height, 7 the trace (see above)
 above = lambda v: dict(m_nType='PF_TYPE_CONTROL_POINT_COMPONENT', m_nControlPoint=1, m_nVectorComponent=2, m_nMapType='PF_MAP_TYPE_REMAP', m_nInputMode='PF_INPUT_MODE_CLAMPED',
-                       m_flInput0=DEEP - 50, m_flInput1=DEEP, m_flOutput0=0.0, m_flOutput1=float(v))
+                       m_flInput0=DEEP - FADE, m_flInput1=DEEP, m_flOutput0=0.0, m_flOutput1=float(v))
 rnd = lambda a, b: dict(m_nType='PF_TYPE_RANDOM_UNIFORM', m_flRandomMin=float(a), m_flRandomMax=float(b), m_nRandomMode='PF_RANDOM_MODE_CONSTANT')
 
 

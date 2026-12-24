@@ -80,11 +80,11 @@ Logs: `C:\source1\cs2port\logs\mg_trenchwarfare_assets.log` and `mg_trenchwarfar
 
 - [ ] H1. You start at an air spawn in the aircraft, chase camera behind, your own model hidden, cockpit dials bottom centre. Record: R.
 - [ ] H2. Mouse steers, W/S throttle, A/D roll, MOUSE1 guns with tracers, MOUSE2 bomb (2, re-armed after 18 s); the bomb-sight ring shows where it lands. Record: R.
-- [ ] H3. **Boundary turn:** fly straight out at each map edge (x about 6500, y about 5500). Expect one smooth turn home to one side, with no flip-flopping and no destruction. Do it again with the nose high. Record: R (`!pos` where it misbehaved).
+- [ ] H3. **Boundary turn (24 Dec 2026: larger area):** fly straight out at each map edge (x about 7500, y about 6500) and up to about 5400. Expect one smooth turn home to one side, no flip-flopping, no destruction, sky all the way. Fly north low over the wood: does the forced climb come too early? Record: R (`!pos` where it misbehaved).
 - [ ] H4. **Dive sound:** dive nose down 25 deg or more at full speed. Expect a 3 s howl that follows the aircraft, again after you level out and wait 6 s. Record: R.
 - [ ] H5. Crash into the ground: kill and explosion, credit to whoever last hit you within 10 s. Two lives, then infantry. Record: R.
 - [ ] H2b. **Pilot sights on the HUD (17 Nov 2026):** the gun pip (ring and bead) sits where the bullets go (on the crosshair, or
-  dimmed when nothing is in range) and the dashed amber bomb ring sits on the landing point, the size of the bomb's blast. Turn hard:
+  dimmed when nothing is in range) and the small amber bomb ring sits on the landing point (24 Dec 2026: 36 to 72 px, no longer the size of the blast). Turn hard:
   each becomes an arrow on the screen edge pointing at it (the bomb ring is often an arrow at the bottom in level flight). Check the
   arrows point the right way (rotation) and the ring changes size with height (scale): the offline checker cannot draw either. If the
   marks sit off the point they mark by a constant factor, the camera FOV is not 90 deg: change `AIR.SIGHT_HUD.FOCAL`. Record: R.
@@ -147,7 +147,7 @@ I1-I6: add bots first.
 - [ ] O2. Plotting board: map, markers on the board, ledger card readable; the status card hidden while it is up. Record: R.
 - [ ] O3. Cockpit: five dials whose needles turn, altimeter and compass read-outs legible, rounds counter, bomb lamps. Record: R.
 - [ ] O4. Fonts: serif and mono text renders (not a fallback font); long lines wrap inside their boxes. Record: R.
-- [ ] O5. HUD failsafe (13 Dec): join, and join again mid-round; the orders sheet goes when you move up and never stays. Console: any `[tw] HUD failsafe:` or `[tw] error in deploy` line means a hide or a deploy failed and the failsafe caught it: note which. Record: R + the console lines.
+- [x] O5. HUD failsafe (13 Dec): join, and join again mid-round; the orders sheet goes when you move up and never stays. Console: any `[tw] HUD failsafe:` or `[tw] error in deploy` line means a hide or a deploy failed and the failsafe caught it: note which. Record: R + the console lines.
 
 ## P. Radar
 
@@ -212,16 +212,16 @@ I1-I6: add bots first.
 - [ ] X3. Fog: superseded by L5 (22 Dec 2026).
 - [ ] X4. No man's land: full and broken; nothing floats; lanes of fire still open. Record: R.
 - [ ] X5. Sandbags and trench props: none hanging or buried (`!pos`). Record: R.
-- [ ] X8. Start cameras: team select in the mine chamber (Germans left, British right, feet on the floor, lanterns lit, nobody standing in a prop);
+- [x] X8. Start cameras: team select in the mine chamber (Germans left, British right, feet on the floor, lanterns lit, nobody standing in a prop);
   team intros and end of match inside the hangars with the aircraft behind, feet on the grass. Record: R (too dark / bright, anything floating).
-- [ ] X9. A round lasts 8 minutes and the next one starts; the wood opens by 2 minutes, the mines by 4. Record: R.
-- [ ] X7. First-person sleeves, both sides, every uniform: no pink at either cuff, no gap between sleeve and glove. Record: R.
-- [ ] X10. Dressing stations, all four: no flicker on the walls, no gap round the mouth or at the floor, back planks closed. Record: R.
-- [ ] X11. Both Mark IV wrecks from the trenches and all round: nothing seen through. Record: R + `!pos`.
-- [ ] X12. Out of both mines: no sky or missing wall beside the timber at the mouth. Record: R.
-- [ ] X13. Rain: `ent_fire tw_rain FireUser1` (sv_cheats 1). Streaks and splashes where you stand, none in a dugout, the mines or the
+- [x] X9. A round lasts 8 minutes and the next one starts; the wood opens by 2 minutes, the mines by 4. Record: R.
+- [x] X7. First-person sleeves, both sides, every uniform: no pink at either cuff, no gap between sleeve and glove. Record: R.
+- [x] X10. Dressing stations, all four: no flicker on the walls, no gap round the mouth or at the floor, back planks closed. Record: R.
+- [x] X11. Both Mark IV wrecks from the trenches and all round: nothing seen through. Record: R + `!pos`.
+- [x] X12. Out of both mines: no sky or missing wall beside the timber at the mouth. Record: R.
+- [x] X13. Rain: `ent_fire tw_rain FireUser1` (sv_cheats 1). Streaks and splashes where you stand, none in a dugout, the mines or the
   briefing room; heard outside, hardly in the mines; `ent_fire tw_rain FireUser2` stops both. Too much / too little; frame rate on / off. Record: R.
-- [ ] X14. Rain by itself: about every other round, 2-4 minutes, gone at the next round start. Record: R.
+- [x] X14. Rain by itself: about every other round, 2-4 minutes, gone at the next round start. Record: R.
 - [ ] X15. Woods: walk toward and away from the bushes: they keep their shape (no swap to a plainer bush). Frame rate in the woods against before. Record: R.
 - [ ] X16. Scoped rifles, both sides: the eyepiece ring is solid from the player's view; the Lee-Enfield's wrist sits in the right hand and the fore-end on the left (also while reloading and working the bolt). Record: R.
 - [ ] X17. Team intros: hangar planes without pilots, noses toward the camera, propellers on the noses, nobody standing in a wing. Record: R.
@@ -233,34 +233,34 @@ I1-I6: add bots first.
 
 ## Y. Front score, star shells, barrage, spotting, screens (10 Dec 2026)
 
-- [ ] Y1. Tally under CS2's team counter: GERMANS n - n BRITISH and "First to N" under it; it hides while a headline plate is up and comes
+- [x] Y1. Tally under CS2's team counter: GERMANS n - n BRITISH and "First to N" under it; it hides while a headline plate is up and comes
   back after. Every enemy kill adds 1 to your side. Record: R + a screenshot if it overlaps anything.
-- [ ] Y2. Raid: get into the enemy fire or support trench and stay there: a toast "Behind the ... wire", then your side gains 1 every 4 s
+- [x] Y2. Raid: get into the enemy fire or support trench and stay there: a toast "Behind the ... wire", then your side gains 1 every 4 s
   while you live; the defenders see "Enemy raider in our trench" and the red line "ENEMY IN OUR TRENCH: n" on their tally. Killing a raider
   gives "Raider stopped +2". Record: R.
-- [ ] Y3. Round end: a side reaching the limit (or ahead when the clock runs out) ends the round at once: plate "THE GERMANS TAKE THE FRONT"
+- [x] Y3. Round end: a side reaching the limit (or ahead when the clock runs out) ends the round at once: plate "THE GERMANS TAKE THE FRONT"
   (limit) / "... HOLD THE FRONT" (clock) / "STALEMATE", CS2's own round-win panel for that side, the team score at the top goes up by 1,
   a chat line with the round's best rifleman / mortar / pilot / raider, and the next round starts about 7 s later.
   Console: `[tw] round over: ...`. If instead the round runs on: `[tw] TerminateRound failed` / `no new round` lines. Record: R + console lines.
   Quick test: `mp_roundtime 1` (sv_cheats 1) for a clock end.
-- [ ] Y4. Aircraft: shooting down a pilot gives "Aircraft down +3". Record: R.
-- [ ] Y5. Star shells: every 16-38 s one climbs from a fire trench, bursts into a white light over no man's land, drifts and sinks for about
+- [x] Y4. Aircraft: shooting down a pilot gives "Aircraft down +3". Record: R.
+- [x] Y5. Star shells: every 16-38 s one climbs from a fire trench, bursts into a white light over no man's land, drifts and sinks for about
   11 s and fades; ground, wire and anyone out there lit from above, with moving shadows; a smoke trail behind it. Never more than two at once.
   Record: R (too bright / dark: tell us; brightness is the rigs' 60000 lumens). FPS while one burns, against before.
-- [ ] Y11. Star shell sound (after the evening deploy): a dull pop and a fizzing whoosh from the trench it is fired from, then a hiss with
+- [x] Y11. Star shell sound (after the evening deploy): a dull pop and a fizzing whoosh from the trench it is fired from, then a hiss with
   crackles from the star overhead that moves with it and dies away as it burns out; nothing left hissing after it is gone. Record: R, too
   loud / quiet, heard from how far.
-- [ ] Y6. Star shell over a raid: a raider in a trench brings one up over that trench within a few seconds. Record: R.
-- [ ] Y8. Spike: as a rifleman at an enemy mortar tube, hold E: "Spiking the mortar n %", after 3 s "Mortar spiked +5" and a chat line;
+- [x] Y6. Star shell over a raid: a raider in a trench brings one up over that trench within a few seconds. Record: R.
+- [x] Y8. Spike: as a rifleman at an enemy mortar tube, hold E: "Spiking the mortar n %", after 3 s "Mortar spiked +5" and a chat line;
   that crew sees "Our mortar is spiked", the tube prompt and the plotting board say TUBE SPIKED with a countdown, SPACE / E do not fire
   for 45 s. Record: R.
-- [ ] Y7. Console after a few rounds: no `outside of cell bounds` about `tw_flare_N`, no `[tw] error`. Record: R.
-- [ ] Y9. Barrage (script only): let one side fall 30+ points behind (or set it with `mp_roundtime` and a lopsided bot fight) after the
+- [x] Y7. Console after a few rounds: no `outside of cell bounds` about `tw_flare_N`, no `[tw] error`. Record: R.
+- [x] Y9. Barrage (script only): let one side fall 30+ points behind (or set it with `mp_roundtime` and a lopsided bot fight) after the
   first minute. The trailing side sees "OUR GUNS OPEN ON THE ... WIRE", the other "BARRAGE INCOMING"; 7 s later 16 shells walk along the
   leading side's fire trench over 12 s (whistles, bursts, shakes), a star shell over it; nobody on the trailing side is hurt by them and
   nobody gets a kill or a point for them. Tally line: "BARRAGE ON OUR TRENCH" (red) / "Our guns are firing". Record: R, deaths in the trench
   (too many / too few), FPS during it.
-- [ ] Y10. Push: when the barrage lifts, the officer's whistle and "OVER THE TOP" for the trailing side (nothing on screen for the other:
+- [x] Y10. Push: when the barrage lifts, the officer's whistle and "OVER THE TOP" for the trailing side (nothing on screen for the other:
   skink52 had "STAND TO" and its countdown removed, 11 Dec); for 35 s a raid scores 2 every 4 s (tally "OVER THE TOP: raids score
   double n s"); that side's bots may run into no man's
   land instead of being sent back to a post. At most two barrages a side a round, 150 s apart, none in the last 45 s. Record: R.
@@ -274,21 +274,21 @@ I1-I6: add bots first.
   side gets "Aircraft reports men near grid X" and red diamonds on the plotting sight where they are (gone after about 12 s or when the
   man dies); a mortar kill on a spotted man gives the pilot "Your spotting: the mortars got him +1". AI mortar crews shell spotted men
   more tightly. Record: R, whether the diamonds sit on the men (offsets), too many toasts.
-- [ ] Y14. Gas shells (79_gas, chain stage 8g_gas): as a mortar crewman 75 s into a round, the ammo box prompt reads "[E] Take a mortar bomb
-  [R] Take a GAS bomb"; R gives "Gas bomb taken", the tube "[E] Load the GAS bomb", the sight "TUBE LOADED: GAS", firing "Gas shell away".
+- [ ] Y14. Gas shells (79_gas, chain stage 8g_gas): only after two mortar kills in this life (card: "Gas 0/2", "1/2", "Gas ready") and 75 s into a round the ammo box prompt reads "E  Take round     R  Take gas";
+  a new life starts at 0/2 again. An enemy who sabotages the tube takes the gas round with it. The sight says "LOADED: GAS".
   At the burst: a small pop of earth (no flash or shake), the gas rattle and gong (tw.gas_alarm), a low yellow-green cloud that spreads to
   about 300 u, creeps with the wind for 22 s and fills the trench under it. Inside it, the
   screen hazes yellow-green (tw_gas) and they lose 8 hp a second; out of it the haze fades and the damage stops. Own side unhurt. Next gas
   bomb 120 s later (the sight shows "GAS 87s"). AI crews fire theirs at groups. Record: R, how the cloud looks (too thin, too thick, too
   bright at night), whether it sinks into the trench or floats, FPS inside it, whether R also reloads the rifle in a bad way.
-- [ ] Y19. Roots and small props (16 Dec 2026, step 27). **Fallen trees:** from the trench and from no man's land, nothing hangs in the
+- [x] Y19. Roots and small props (16 Dec 2026, step 27). **Fallen trees:** from the trench and from no man's land, nothing hangs in the
   air round a root plate: every root runs out of the plate or out of another root; the plate has a snapped taproot in the middle and
   lumps of earth on its face. **Stumps and trees:** the foot spreads into low flat roots that sink into the ground a body-width out; none
   stands up as a horn. **Small props** in the trench bays and at the posts: the tins (labels, an open one), the hurricane lanterns, the
   box periscopes on the parapet, the loose sandbags with empty sacks, the shell piles (battens, wicker basket) and the casings look as in
   `out/step27/models_before_after.png`; nothing floats or sinks more than before (lanterns hang from the frames as before). Record:
   R + `!pos` and the model name of anything odd.
-- [ ] Y18. Mud, trees, grass (15 Dec 2026; skink52's visual list). **Mud:** the battlefield mud is brown (not grey) and matt: a soft
+- [x] Y18. Mud, trees, grass (15 Dec 2026; skink52's visual list). **Mud:** the battlefield mud is brown (not grey) and matt: a soft
   sheen at most, no mirror-like glare from star shells or the moon; puddles and the trench pools still read wet. The revetment earth
   lips, the shelter and the fallen trees' root plates are the same brown. Grass on the trodden edges is unchanged. **Trees:** the tops of
   the shattered trees and stumps are torn trunk walls (bark outside, pale wood inside, one or two long slivers, a few peeled out), not a
@@ -300,7 +300,7 @@ I1-I6: add bots first.
   triangles but LODs at 120 / 240). Your 11 Dec fences and clip brushes near (-430, 1610) and (350, 1526) are still there after the
   full compile (they are prop_dynamic on static models; a full compile might drop them). Record: R + `!pos` of any floating card or
   odd tree (model name if you can).
-- [ ] Y17. Dawn / dusk, dressing, sweeps (11 Dec evening). Console at each round start: "[tw] weather: night | dawn (a .. b s) | dusk".
+- [x] Y17. Dawn / dusk, dressing, sweeps (11 Dec evening). Console at each round start: "[tw] weather: night | dawn (a .. b s) | dusk".
   Dawn: a thick pale mist on the wire at the start that thins over ~3 min to a light haze; no star shells and no gun flashes all round.
   Dusk: a clear, warm-tinted start, the night mist closing in over ~3 min, then star shells and distant gun flashes. Night: as before.
   Distant gun flashes (dark rounds only): orange blooms low on the horizon far behind each side, in ripples of 2-5 every 7-18 s,
@@ -312,13 +312,13 @@ I1-I6: add bots first.
   (no visible pop). The parked Fokker's cowling no longer flickers (its fix had been undone by the 11:18 deploy and is redone).
   After a mortar-crew death, type !crewlog and screenshot it; type !pos at a few places and compare with the radar dot.
   Record: R, which weather each round got, how the mist / flashes look (too bright, too dim), FPS at dawn, anything floating.
-- [ ] Y16. Model fixes (11 Dec): the Fokker's cowling behind the propeller no longer flickers black / red at any distance (it is red;
+- [x] Y16. Model fixes (11 Dec): the Fokker's cowling behind the propeller no longer flickers black / red at any distance (it is red;
   its inside dark), nor any other SPAD / Dr.I panel, flying or parked, nor the tanks, guns, howitzer, mortars, stretcher,
   field telephone, petrol can or helmets. After the next compile: the A7V roof (seen from an aircraft) is one steady plate, the
   airfield sign's lettering does not flicker against its boards. Sandbag walls (128, low, low_128, a / b / c): no bag sticking
   out past the row under it at either end, nothing floating where a wall ends at a gap or a corner, and no invisible collision past the
   bags. Record: R + screenshot of anything still wrong (model name).
-- [ ] Y15. HUD layout copies (tw_hud2..12, chain stage 8h_hud): on a full server (20+ humans), nobody's HUD stops updating or goes blank,
+- [x] Y15. HUD layout copies (tw_hud2..12, chain stage 8h_hud): on a full server (20+ humans), nobody's HUD stops updating or goes blank,
   and no "PackEntity" / overflow crash. Reconnect mid-round and change team: the HUD comes back whole (score, info card, prompts) within a
   second of spawning. Console: no "[tw] HUD byte budget" line in a normal round (it means sends were held). Record: R, player count, any
   player with a stuck or empty HUD (their slot).

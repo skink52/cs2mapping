@@ -98,6 +98,7 @@ def objects(K):
     o = [float(v) for v in m.origin(pp[0])]; c = [[o[i] + s[i] * 64 for i in range(3)] for s in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1))]
     e = node(c, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], [(0., 0.)] * 8, [1.0] * 8, [0.0] * 8, [0.0] * 8, 'materials/tools/toolsnodraw.vmat', 'tw_gen', 'box of the colour grade', flat=True)
     setn(m, e, b'physicsType', dmx.T_STR, b'default'); setn(m, e, b'bakelighting', dmx.T_BOOL, False); w = dmx.geta(m.E[m.world], b'children')[2]; w.remove(e); dmx.geta(m.E[pp[0]], b'children')[2].append(e); C['grade box'] += 1
+    G.clear(); M._O.clear(); L._M.clear(); L._H.clear(); G = props = pc = None      # room for writing the map and reading it back (the whole job stays under 5 GB)
     K.rep.update(counts=C, mud=cnt); K.save('mud: %d strips, %d collars, %d quads in %d meshes; briefing room: %d props' % (cnt['wall strips'], cnt['collars'], C['mud quads'], C['mud meshes'], C['room props']))
 
 

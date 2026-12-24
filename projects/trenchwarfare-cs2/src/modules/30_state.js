@@ -14,6 +14,7 @@ function P(slot) {
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
           hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
+          stay: CONFIG.LOBBY_FIRST, roomAt: now(), roomOk: false, strays: 0, usedCam: false, stowNades: undefined,      // 50_roles: his stay in the briefing room
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
           wear: null, wearOk: false, wearAsks: 0, wearAt: -99, wearNo: new Set() };   // 36_shop: role -> item id (null = no answer yet); asked how often, when; told back   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
@@ -35,7 +36,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 heals: 0, upgrades: 0, swaps: 0, gunRefused: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
-                botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
+                botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0, jam: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
                 whistles: 0, rains: 0, weather: { night: 0, dawn: 0, dusk: 0 }, weatherSets: 0, flaresHeld: 0, gunFlashes: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
@@ -43,6 +44,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 srvEvents: {}, shopWear: 0, shopStale: 0, shopRefused: 0, shopNo: 0,   // 35_server: reports by name; 36_shop: answers, late ones, refused, announced items not taken
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
+                roomIn: 0, strays: 0, disarmed: 0, roomBlocked: 0, cvarFix: 0,       // the briefing room: stays begun, men put back in, weapons taken, hits dropped; round settings set again
                 spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;

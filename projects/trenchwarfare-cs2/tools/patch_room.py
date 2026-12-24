@@ -1,6 +1,7 @@
 """The briefing room as a crowded headquarters dugout (23 Dec 2026), as one guarded delta patch: chain stage 8r_room, after 8t_kit, before 9_user (skink52 can move or delete the props in Hammer and the capture finds them).
 usage: python tools/patch_room.py --in V --out V [--targets T] [--report R]
   The plan is room_plan.py. Added, in vis group tw_room (the lamps: tw_gen), nothing solid: one mesh per material (timber, poles, cloth; no physics, no shadow), props with the fog-free "room" skin, six small warm lamps without shadow. The board's material is unlit, so its mesh takes no light map.
+  Old props that a better model exists for (room_plan.SWAP: benches, drums, reels, sacks, stretchers, plotting tables, the two empty arms racks) keep their entity and take the new model; what skink52 moved or added is left alone.
   The big board is drawn anew, facing the room: the old one's only drawn face looks at the wall behind it, which is why no picture from CS2 shows it.
   Changed: the two rear lamps go from y -250, 184 up, to y -396, 106 up (CS2 shows a face that no lamp reaches black: the "gap" between beam and ceiling, and the undersides of the new timber), ten generated lanterns come down under the low side roofs, the boards of
   walls, ceiling and frame are drawn at half the size (boards up to 40 u wide, joints as wide as a hand).
@@ -40,8 +41,21 @@ def main():
     for mo in sorted({p['model'] for p in new}):
         f = L.find(mo)
         if not f or 'name = "room"' not in open(f, encoding='utf-8', errors='ignore').read(): stop('%s has no "room" skin (tools/build_step28.py, tools/build_step32.py)' % mo)
-    CR.own_bounds(m); old = [p for p in L.user_rows(L.prop_rows(m)) if CR.inside(p['o'])]
+    CR.own_bounds(m); old, swaps = [], []
+    for p in L.user_rows(L.prop_rows(m)):
+        if not CR.inside(p['o']): continue
+        q = CR.swap(p) if p['vg'] in (VG, 'tw_kit') and not own.users(p['model'], p['vg'], p['o']) else None
+        if q: swaps.append(q)
+        old.append(q or p)
+    for q in swaps:
+        f = L.find(q['model'])
+        if not f or 'name = "room"' not in open(f, encoding='utf-8', errors='ignore').read(): stop('%s has no "room" skin (tools/build_room.py --stage)' % q['model'])
     for p in old: k = CR.key(p['o']); p['o'] = [*R.LANTERNS[k][:2], R.LANTERNS[k][2] + R.Z] if p['model'].endswith('/tl_lantern.vmdl') and k in R.LANTERNS else p['o']
+    # what stood on the two rear plotting tables goes down with their tops: the better table is 10.7 lower (review of 24 Dec 2026: telephone and lantern hung in the air)
+    rear = [q['o'] for q in swaps if q['model'].endswith('/tk_map_table.vmdl')]; TOP = R.Z + 41.2
+    on_table = lambda o: any(abs(o[0] - t[0]) < 40 and abs(o[1] - t[1]) < 40 for t in rear) and -1.5 < o[2] - TOP < 11.5
+    for p in old:
+        if on_table(p['o']) and not own.users(p['model'], p['vg'], p['o']): p['o'] = [p['o'][0], p['o'][1], p['o'][2] - 10.7]
     bad = CR.faults(B, new, old, CR.spawns(m))
     if bad: stop('%d faults in the plan:\n  %s\n' % (len(bad), '\n  '.join(bad[:20])))
     # ---- the old board: is its picture really turned to the wall?
@@ -55,8 +69,10 @@ def main():
     for e in list(m.entities()):
         o = [float(v) for v in m.origin(e)]; k = CR.key(o)
         if not CR.inside(o): continue
+        if on_table(o) and m.cls(e) in ('light_omni2', 'prop_static') and not own.users(m.P(e, 'model', '') or '', vg(m, e), o): K.place(e, [o[0], o[1], o[2] - 10.7], None, 'down onto the lower table'); C['set down on the rear tables'] += 1; continue
         if m.cls(e) == 'light_omni2' and vg(m, e) == 'tw_gen' and k in R.LAMPS_FROM_TO: t = R.LAMPS_FROM_TO[k]; K.place(e, [*t[:2], t[2] + R.Z], None, 'rear lamp behind the first beam'); C['lamps moved'] += 1
         elif m.cls(e) == 'prop_static' and vg(m, e) == VG and (m.P(e, 'model', '') or '').endswith('/tl_lantern.vmdl') and k in R.LANTERNS and not own.users(m.P(e, 'model', ''), VG, o): t = R.LANTERNS[k]; K.place(e, [*t[:2], t[2] + R.Z], None, 'under the low side roof'); C['lanterns moved'] += 1
+    if C['set down on the rear tables'] != 6: stop('TARGET MISMATCH: %d things on the rear tables (want 2 telephones, 2 lanterns, 2 lamps)' % C['set down on the rear tables'])
     if (C['lamps moved'], C['lanterns moved']) != (2, 10): stop('TARGET MISMATCH: %s (want 2 lamps and 10 lanterns)' % dict(C))
     for n in room + shell: C['board faces'] += half_boards(m, n); K.mod(n, ['mesh'], 'boards at half the size')
     # ---- new meshes, props, lamps
@@ -66,6 +82,9 @@ def main():
         e, md = PS.clone_mesh_node(m, src, K.nid); PK.write(m, md, P, F, U, [1.0] * n, [0.0] * n, [0.0] * n, mat, False)
         for k, t, v in ((b'customVisGroup', dmx.T_STR, VG.encode()), (b'disableShadows', dmx.T_INT, 1), (b'physicsType', dmx.T_STR, b'none'), (b'bakelighting', dmx.T_BOOL, mat != R.BOARD), (b'smoothingAngle', dmx.T_FLOAT, 60.0), (b'renderToCubemaps', dmx.T_BOOL, False)): PK.setn(m, e, k, t, v)
         K.T['add'].append(dict(type='CMapMesh', why='briefing room, %s' % mat.split('/')[-1])); K.assets.add(mat); C['meshes'] += 1; C['quads'] += len(F)
+    for q in swaps:      # better models in the places of old ones
+        why = 'better model'; K.key(q['e'], 'model', q['model'], why); K.key(q['e'], 'skin', 'room', why); K.key(q['e'], 'rendercolor', L.tint(q['model'], [q['o'][0], q['o'][1], 0]) or '255 255 255', why); K.write_place(q['e'], q, why)
+        dmx.set_(m.E[q['e']], b'scales', dmx.T_V3, [float(v) for v in q['s']]); K.mod(q['e'], ['scales'], why); K.assets.add(q['model']); C['old props with a better model'] += 1
     for p in new: K.prop(p['model'], p['o'], p['a'], VG, 'briefing room', rendercolor=L.tint(p['model'], [p['o'][0], p['o'][1], 0]) or '255 255 255', skin='room'); C['props'] += 1
     for x, y, z, kv, why in [(*q, 112, R.SIDE_LAMP, 'side room lamp') for q in R.SIDE_LAMPS] + [(*q, 236, R.LOFT_LAMP, 'lamp over the loft') for q in R.LOFT_LAMPS]:
         e = m.new_entity('light_omni2', [float(x), float(y), float(R.Z + z)], dict(brightness_units='1', brightness='1', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0', **kv), angles=[90.0, 0.0, 0.0])

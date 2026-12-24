@@ -38,6 +38,7 @@ from scipy import signal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sndevents as E
+import snd_air as AIR
 
 SR = 44100
 TAG = 'mg_trenchwarfare'
@@ -208,20 +209,6 @@ def onset(x, thr=0.25):
     a = np.abs(x); return int(np.argmax(a > thr * a.max()))
 
 
-def flatten(x, win=0.35):
-    """take the slow level changes out of a recording (a pass fading in and out) so it can loop"""
-    k = int(win * SR); e = np.sqrt(np.convolve(x ** 2, np.ones(k) / k, 'same')) + 1e-6
-    return x / e * np.median(e)
-
-
-def xloop(x, L, xf=0.4):
-    """a seamless loop of L s from x (at least L + xf s): the last xf s is cross-faded (equal power) into the start"""
-    n = int(L * SR); m = int(xf * SR)
-    y = x[:n].copy(); u = np.linspace(0, 1, m)
-    y[:m] = x[:m] * np.sin(0.5 * np.pi * u) + x[n:n + m] * np.cos(0.5 * np.pi * u)
-    return y
-
-
 def pitch(x, ratio):
     """resample by ratio (> 1 higher and shorter), a plain varispeed"""
     pos = np.arange(0, len(x) - 1, ratio); return np.interp(pos, np.arange(len(x)), x)
@@ -284,28 +271,6 @@ def make_launch(rng, v):
     return fade_out(reverb(x, 1.3, rng, 0.36, 0.38, 70, 2000, pre=0.03, echoes=((0.29 + 0.03 * v, 0.14, 700),)), 0.5)
 
 
-def make_whistle(rng, v):
-    """2.0 s: a falling, swelling whistle with air rush; loudest at the very end (the bomb arrives). Variant 1 tumbles
-    (a slow wobble, like a Minenwerfer bomb turning over)."""
-    n = int(SR * 2.0); t = np.arange(n) / SR; u = t / t[-1]
-    f0, f1 = (1650, 690) if v == 0 else (1350, 560)
-    wob = 14 * np.sin(2 * np.pi * 6.5 * t) if v == 0 else 38 * np.sin(2 * np.pi * (2.6 + 1.2 * u) * t)
-    f = f0 - (f0 - f1) * u ** 1.35 + wob
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    amp = 0.10 + 0.90 * u ** 2.3
-    if v == 1: amp *= 0.85 + 0.15 * np.sin(2 * np.pi * (2.6 + 1.2 * u) * t) ** 2
-    tone = np.sin(ph) * 0.8 + np.sin(2.005 * ph) * 0.14 + np.sin(3.01 * ph) * 0.05
-    air = np.zeros(n); blk = 2048; hop = 512; w = np.hanning(blk); nz = rng.normal(0, 1, n)
-    for i in range(0, n - blk, hop):
-        fc = f[i + blk // 2]
-        seg = np.fft.rfft(nz[i:i + blk] * w); ff = np.fft.rfftfreq(blk, 1.0 / SR)
-        air[i:i + blk] += np.fft.irfft(seg * band(fc * 0.6, fc * 2.2)(ff), blk) * w
-    air /= np.std(air) + 1e-12
-    x = (tone + air * 0.30) * amp
-    x[-int(SR * 0.02):] *= np.linspace(1, 0, int(SR * 0.02))
-    return x
-
-
 def make_impact(rng, v):
     """HE burst in wet ground: crack, boom, the ground thump, clods and mud coming down, rolling tail (about 4.4 s)"""
     n = int(SR * 1.9); t = np.arange(n) / SR
@@ -325,70 +290,6 @@ def make_impact(rng, v):
     x = clip(crack * 1.3 + punch * 1.6 + blast * 1.9 + boom * 0.85 + sub * 0.4 + deb * 0.9 + splat * 0.30, 2.4)
     x = reverb(x, 2.6, rng, 0.75, 0.50, 50, 1900, pre=0.05, echoes=((0.37 + 0.06 * v, 0.20, 450), (0.9, 0.12, 280), (1.5, 0.07, 190)))
     return fade_out(x, 1.0)
-
-
-# ================================================================ aircraft
-def make_engine(rng):
-    """2.0 s loop: a 9-cylinder rotary (Clerget / Le Rhone / Oberursel) at 1200 rpm: 90 firings a second, every ninth a touch
-    different (a cylinder is never quite like the others), the two-blade prop beating at 40 Hz, valve clatter, wind in the
-    rigging. Every component is periodic over the 2 s (whole cycles; firings placed with wrap-around)."""
-    L = 2.0; n = int(SR * L); t = np.arange(n) / SR
-    fire = np.zeros(n)
-    per = SR / 90.0
-    cyl = 1.0 + 0.22 * rng.uniform(-1, 1, 9)                           # per-cylinder strength
-    tone = 150 + 50 * rng.uniform(0, 1, 9)
-    m = int(SR * 0.012); tt = np.arange(m) / SR
-    for k in range(180):                                               # 90 Hz x 2 s: whole cycles
-        c = k % 9
-        burst = (np.exp(-tt / 0.0032) * np.sin(2 * np.pi * tone[c] * tt) + 0.5 * bn(rng, m, 300, 2400) * np.exp(-tt / 0.0016))
-        place_wrap(fire, burst * cyl[c], int(round(k * per)))
-    body = circ_lp(fire, 1400) * 1.5
-    prop = (0.55 + 0.45 * np.cos(2 * np.pi * 40 * t)) * shaped_noise(n, rng, band(60, 420))
-    clat = shaped_noise(n, rng, band(2200, 6000)) * (0.5 + 0.5 * np.cos(2 * np.pi * 90 * t + 1.0)) ** 4
-    wind = shaped_noise(n, rng, band(200, 2600)) * (0.85 + 0.15 * np.cos(2 * np.pi * 1.5 * t))
-    hum = sum(np.sin(2 * np.pi * f * t + i) / (i + 1) for i, f in enumerate((20.0, 40.0, 80.0)))   # crank and prop fundamentals
-    x = body * 1.0 + prop * 0.55 + clat * 0.10 + wind * 0.20 + hum * 0.18
-    x = x - np.mean(x)                                                 # the decaying firing bursts carry DC
-    return clip(x / np.max(np.abs(x)), 1.3)
-
-
-def make_gun(rng, v):
-    """twin synchronised MGs (Vickers / Spandau): two rounds 90 ms apart, the guns 14-22 ms out of step with each other,
-    a dry mechanical clack, little reverb (it is fired in the air). About 0.7 s."""
-    n = int(SR * 0.3)
-    def shot(seed_shift):
-        crack = hn(rng, n, 1300) * env(n, 0.0003, 0.006)
-        body = bn(rng, n, 180, 1500) * env(n, 0.0008, 0.030 + 0.004 * v)
-        thump = sweep(n, 190 - 12 * v + seed_shift, 60, 0.02) * env(n, 0.001, 0.05)
-        t = np.arange(n) / SR
-        mech = sum(np.sin(2 * np.pi * f * t + i) * env(n, 0.001, d) for i, (f, d) in
-                   enumerate(((1320 + 70 * v, 0.022), (2610, 0.015), (3980 - 110 * v, 0.010))))
-        return clip(crack * 1.0 + body * 1.25 + thump * 0.9 + mech * 0.16, 1.9)
-    x = np.zeros(int(SR * 0.42))
-    off = (0.014, 0.018, 0.022)[v]
-    for k, at in enumerate((0.004, 0.094)):
-        place(x, shot(k * 6) * 1.0, at)
-        place(x, shot(k * 6 + 9) * 0.82, at + off)
-    return fade_out(reverb(x, 0.35, rng, 0.08, 0.18, 150, 3000, pre=0.015), 0.12)
-
-
-def make_plane_far(rng, eng, v):
-    """an aircraft passing a few hundred metres off: the engine loop pitched by the doppler shift, fading in and out
-    (about 9 s)"""
-    L = 9.0 + v; n = int(SR * L); t = np.arange(n) / SR
-    tc = L * (0.48 + 0.06 * v)
-    speed = 52.0; dmin = 380.0 + 140 * v                              # m/s, closest distance (m)
-    r = np.hypot(speed * (t - tc), dmin)
-    vr = speed ** 2 * (t - tc) / r                                     # range rate
-    ratio = 343.0 / (343.0 + vr)                                      # received / emitted frequency
-    ratio *= 0.94 + 0.04 * v                                          # a different engine note
-    pos = np.cumsum(ratio)
-    src = np.tile(eng, int(np.ceil(pos[-1] / len(eng))) + 2)
-    y = hp(np.interp(pos, np.arange(len(src)), src), 25)
-    amp = (dmin / r) ** 1.4
-    y = lp(y, 1600, 2) * amp
-    y = y + lp(y, 300, 2) * (1 - dmin / r) * 0.5                       # far: the low drone carries further
-    return fade_out(fade_in(reverb(y, 1.2, rng, 0.5, 0.35, 40, 1200), 0.8), 1.5)
 
 
 # ================================================================ ambience
@@ -448,8 +349,8 @@ def make_far_shell(rng, v):
     x = make_impact(rng, v % 3)
     x = lp(x, 900 + 300 * v, 3)
     if v == 2:
-        w = make_whistle(rng, 0)[int(SR * 0.6):]
-        w = lp(w, 2500) * 0.18
+        w = AIR.shell_in(int(rng.randint(1 << 30)), 1)[int(SR * 0.6):]
+        w = lp(w, 1500) * 0.30
         x = np.concatenate([w, x])
     return fade_out(reverb(x, 1.8, rng, 0.7, 0.55, 40, 900, pre=0.06), 1.0)
 
@@ -496,20 +397,6 @@ def make_whistles(rng, v):
     return distant(x, rng, sec=1.6, tau=0.55, wet=0.75, lo=500, hi=4500, cut=5200, echoes=((0.55, 0.22, 2500),))
 
 
-# ---------------------------------------------------------------- wired 12 Nov 2026 (were pending): patch_sounds.py + 60_air / 90_main
-def make_dive(rng, eng):
-    """3 s: an aircraft diving: the engine winding up, the rigging wires howling, wind rush building"""
-    L = 3.0; n = int(SR * L); t = np.arange(n) / SR; u = t / L
-    ratio = 1.0 + 0.35 * u ** 1.6
-    pos = np.cumsum(ratio); src = np.tile(eng, int(np.ceil(pos[-1] / len(eng))) + 2)
-    e = np.interp(pos, np.arange(len(src)), src)
-    howl = sum(np.sin(2 * np.pi * np.cumsum(f * (1 + 0.6 * u)) / SR + i) * a for i, (f, a) in enumerate(((520, 1.0), (780, 0.6), (1170, 0.3))))
-    howl *= (0.4 + 0.6 * u) * (1 + 0.1 * ln(rng, n, 8))
-    rush = bn(rng, n, 400, 4000) * (0.2 + 0.8 * u ** 1.5)
-    swell = 0.2 + 0.8 * u ** 2.2                                      # the dive builds to the pull-out
-    return fade_out(fade_in((e * 0.8 + howl * 0.25 + rush * 0.5) * swell, 0.15), 0.08)
-
-
 # ================================================================ recorded layers (17 Nov 2026; see stock() above)
 def rec_launch(rng, v, synth):
     """mortar launch with weight: a heavy recorded thump (thumper_dust) and a pitched-down HE transient for the tube's boom,
@@ -552,19 +439,6 @@ def rec_impact(rng, v, synth):
     return fade_out(clip(x / np.max(np.abs(x)), 1.35), 0.8)
 
 
-def rec_engine(rng, synth):
-    """4 s loop of a real piston engine (nuke airplane_02: an even harmonic comb, no Doppler bend), its level flattened, cross-
-    faded into a loop, the close-up low end raised; the synthesised rotary only as a quiet low hum underneath (2 cycles)"""
-    src = stock('ambient/nuke/airplane_02.wav', 3.0, 5.0)
-    if src is None: return synth
-    y = xloop(flatten(hp(src, 30)), 4.0, 0.5)
-    y = y + circ_lp(y, 260) * 0.8                                      # nearer: more body
-    hum = circ_lp(np.tile(synth, 2)[:len(y)], 140)
-    x = y / np.max(np.abs(y)) + hum / (np.max(np.abs(hum)) + 1e-9) * 0.22
-    x = x - np.mean(x)
-    return clip(x / np.max(np.abs(x)), 1.15)
-
-
 def rec_arty(rng, v):
     """round 2 (18 Nov 2026): far artillery from recordings, a battery firing and its shells landing a few km off: a distant HE
     detonation or close thunder, low-passed and given an outdoor tail (about 6 s); synthesised fallback without the VPK"""
@@ -598,40 +472,6 @@ def make_gallery(rng):
     x = x - np.mean(x)
     x = clip(x / np.max(np.abs(x)), 1.1)
     return np.stack([x, np.roll(x, int(0.045 * SR))], 1)             # a little width (a periodic shift keeps the loop seamless)
-
-
-def rec_gun(rng, v, synth):
-    """twin synchronised MGs: each round's report from a recorded MG shot (m249 / negev distant reports, slowed 15 %: heavier,
-    older guns), the synthesised mechanism clack kept on top"""
-    src = stock(('weapons/m249/m249-1-distant.wav', 'weapons/negev/negev-1-distant.wav', 'weapons/m249/m249-1-distant.wav')[v])
-    if src is None: return synth
-    s = src[onset(src):]; s = fade_out(fit(pitch(s, 0.85 - 0.03 * v), int(0.30 * SR)), 0.18) * _pk(s)
-    n = len(synth); x = np.zeros(n); off = (0.014, 0.018, 0.022)[v]
-    for at in (0.004, 0.094):
-        place(x, s, at); place(x, s * 0.8, at + off)
-    x = x / (np.max(np.abs(x)) + 1e-9) + synth / np.max(np.abs(synth)) * 0.5
-    return fade_out(clip(x / np.max(np.abs(x)), 1.3), 0.1)
-
-
-def rec_plane_far(rng, v, synth):
-    """an aircraft passing off to one side: the recorded passes themselves (bank_airplane_01 / dust2 airplane_02)"""
-    src = stock(('ambient/playonce/overhead/bank_airplane_01.wav', 'ambient/dust2/airplane_02.wav')[v], (2.0, 4.0)[v], 10.0)
-    if src is None: return synth
-    y = hp(src, 25)
-    return fade_out(fade_in(y / np.max(np.abs(y)), 1.0), 2.0)
-
-
-def rec_dive(rng, synth):
-    """3 s dive: the recorded close pass (plane3, 2.5-5.5 s, rising to its loudest) wound up a fifth as the dive steepens, the
-    synthesised rigging howl and wind rush kept on top"""
-    src = stock('ambient/playonce/overhead/plane3.wav', 2.5, 4.4)
-    if src is None: return synth
-    n = len(synth); u = np.arange(n) / n
-    ratio = 1.0 + 0.45 * u ** 1.4; pos = np.cumsum(ratio)
-    e = np.interp(np.minimum(pos, len(src) - 1), np.arange(len(src)), src)
-    e = e / np.max(np.abs(e)) * (0.25 + 0.75 * u ** 1.8)
-    x = e * 0.85 + synth / np.max(np.abs(synth)) * 0.45
-    return fade_out(fade_in(x, 0.15), 0.08)
 
 
 def make_rain_tin(rng):
@@ -727,21 +567,25 @@ def build():
     # 17 Nov 2026: launch, impact, engine, guns, far planes and the dive layer recorded material (rec_*; synthesised fallback).
     # Impacts: mid share >= 0.025 (was 0.06 for the pure synth): the recorded HE detonations are 74-98 % under 200 Hz themselves
     for v in range(2): add('mortar_launch_%d' % (v + 1), rec_launch(R(10 + v), v, make_launch(R(10 + v), v)), centroid=(80, 1600), low=(0.45, 20, 500), dur=(1.9, 2.6))
-    for v in range(2): add('mortar_whistle_%d' % (v + 1), make_whistle(R(14 + v), v), centroid=(600, 2200), dur=(1.98, 2.02), late=True)
+    # 24 Dec 2026: what comes down has no whistle any more (snd_air.py): a rushing shell for the barrage, a soft flutter for the mortars
+    for v in range(4): add('shell_in_%d' % (v + 1), AIR.shell_in(320 + v, v), centroid=(300, 2600), dur=(AIR.SHELL_LEAD + 0.04, AIR.SHELL_LEAD + 0.06), late=True, tone=5)
+    for v in range(4): add('bomb_in_%d' % (v + 1), AIR.bomb_in(330 + v, v), centroid=(200, 1200), dur=(AIR.BOMB_LEAD + 0.04, AIR.BOMB_LEAD + 0.06), late=True, tone=5)
     for v in range(3): add('mortar_impact_%d' % (v + 1), rec_impact(R(20 + v), v, make_impact(R(20 + v), v)), low=(0.55, 20, 200), mid=(0.025, 400, 8000), dur=(4.0, 5.0), tail=0.02)
-    eng_s = make_engine(R(30)); eng = rec_engine(R(31), eng_s)
-    add('plane_engine', eng, loop=True, centroid=(120, 1500), low=(0.35, 20, 500))
-    for v in range(3): add('plane_gun_%d' % (v + 1), rec_gun(R(40 + v), v, make_gun(R(40 + v), v)), centroid=(250, 3500), mid=(0.15, 500, 8000), dur=(0.6, 0.9))
+    # 24 Dec 2026: two engines, each heard from the cockpit and from the ground, and with the throttle shut (snd_air.py). The guns are CS2's own shots (events())
+    for tg, sd in (('t', 301), ('ct', 302)):
+        add('engine_%s' % tg, AIR.engine(tg, sd), loop=True, centroid=(250, 1600), low=(0.35, 20, 500))
+        add('engine_%s_far' % tg, AIR.engine(tg, sd, far=True), loop=True, centroid=(100, 600), low=(0.6, 20, 500))
+        add('engine_%s_idle' % tg, AIR.idle(tg, sd + 4), loop=True, centroid=(250, 1800))
+    add('plane_wind', AIR.wind(307), loop=True, centroid=(700, 3500))
     add('amb_wind', make_wind(R(50)), loop=True, centroid=(150, 1500))
     add('amb_barrage', make_barrage(R(51)), loop=True, low=(0.85, 15, 250), centroid=(20, 200))
     for v in range(4): add('amb_guns_%d' % (v + 1), make_far_guns(R(60 + v), v), low=(0.85, 15, 300), centroid=(20, 260))
     for v in range(3): add('amb_shell_%d' % (v + 1), make_far_shell(R(70 + v), v), low=(0.5, 15, 300), centroid=(30, 700))
     for v in range(3): add('amb_mg_%d' % (v + 1), make_mg_far(R(80 + v), v), centroid=(150, 1500))
     for v in range(3): add('amb_whistle_%d' % (v + 1), make_whistles(R(90 + v), v), centroid=(1500, 4500), high=(0.45, 2000, 8000))
-    for v in range(2): add('amb_plane_%d' % (v + 1), rec_plane_far(R(95 + v), v, make_plane_far(R(95 + v), eng_s, v)), centroid=(60, 1200))
     # wired 12 Nov 2026 (tools/patch_sounds.py emitters; the script's dive pool and round-start whistle); ship=False keeps a sound
     # out of the addon (written to --pending) until something plays it
-    add('plane_dive', rec_dive(R(100), make_dive(R(100), eng_s)), centroid=(150, 2500), late=True)
+    add('plane_dive', AIR.dive(308), centroid=(300, 2500), late=True)
     add('rain_tin', make_rain_tin(R(101)), loop=True, centroid=(2000, 7000), high=(0.5, 2000, 12000))
     # round 2 (18 Nov 2026): far artillery from recordings, the mine-gallery bed
     for v in range(4): add('amb_arty_%d' % (v + 1), rec_arty(R(110 + v), v), low=(0.5, 15, 300), centroid=(20, 700))
@@ -838,6 +682,26 @@ def main_template(out):
 
 
 # ================================================================ numeric listen-check (monsoon's)
+CLICK = {'amb_gallery': 60}      # loops with sharp sounds in them on purpose (water dripping), by name: the limit for clicks()
+
+
+def clicks(x):
+    """how far a loop's sharpest instant above 3 kHz stands over what is usual there (played round, so the join counts too): 1 to 3 is an even sound,
+    the engine loop of before 24 Dec 2026 stands at 30 (its two ticks)"""
+    y = np.concatenate([x[-SR // 4:], x, x[:SR // 4]])
+    h = signal.sosfiltfilt(signal.butter(4, 3000, 'highpass', fs=SR, output='sos'), y)[SR // 8:-SR // 8]
+    w = int(SR * 0.025); m = np.abs(h[:len(h) // w * w]).reshape(-1, w).max(axis=1)
+    return float(m.max() / (np.median(m) + 1e-6))
+
+
+def tonality(x):
+    """the strongest narrow line against its surroundings: a whistle or howl stands far out, rushing air does not"""
+    f, p = signal.welch(x[-int(SR * 1.0):], SR, nperseg=8192); best = 0.0
+    for k in np.nonzero((f > 150) & (f < 6000))[0]:
+        a, b = np.searchsorted(f, [f[k] / 1.3, f[k] * 1.3]); best = max(best, p[k] / (np.mean(p[a:b]) + 1e-15))
+    return float(best)
+
+
 def analyse(name, x, loop, expect):
     mono = x if x.ndim == 1 else x.mean(axis=1)
     n = len(mono); prob = []
@@ -869,6 +733,8 @@ def analyse(name, x, loop, expect):
         if worst > 1.0: prob.append('loop seam step %.2f x the 99.9th percentile sample step: it would click' % worst)
         if worst2 > 1.5: prob.append('loop seam slope kink %.2f x' % worst2)
         if min(a, b) < 0.25 * rms: prob.append('level dips at the loop seam')
+        row['click'] = round(max(clicks(ch[:, c]) for c in range(ch.shape[1])), 1)
+        if row['click'] > CLICK.get(name, 5): prob.append('a click in the loop: %.0f x the usual peak above 3 kHz' % row['click'])
     else:
         head = float(np.max(np.abs(mono[:8]))); tail = float(np.max(np.abs(mono[-64:])))
         row.update(start_abs=round(head, 4), end_abs=round(tail, 4))
@@ -882,6 +748,9 @@ def analyse(name, x, loop, expect):
             if share(lo, hi) < frac: prob.append('only %.2f of the energy in %d-%d Hz (want >= %.2f)' % (share(lo, hi), lo, hi, frac))
     if 'dur' in expect and not (expect['dur'][0] <= n / SR <= expect['dur'][1]):
         prob.append('length %.2f s outside %s' % (n / SR, expect['dur']))
+    if 'tone' in expect:
+        row['tone'] = round(tonality(mono), 1)
+        if row['tone'] > expect['tone']: prob.append('a line stands %.1f x over its surroundings: it whistles' % row['tone'])
     if expect.get('late'):
         q = np.sqrt(np.mean(mono[-n // 4:] ** 2)) / (np.sqrt(np.mean(mono[:n // 4] ** 2)) + 1e-9)
         row['late_ratio'] = round(float(q), 1)
@@ -898,11 +767,20 @@ def files(stem, n=None):
     return ['%s/%s.vsnd' % (SUB, stem)] if n is None else ['%s/%s_%d.vsnd' % (SUB, stem, i + 1) for i in range(n)]
 
 
-def ev3d(name, fl, volume, pts, pitch=None, extra=()):
-    lines = ['type = "csgo_mega"', 'volume = %.2f' % volume, 'pitch = 1.00', 'use_time_volume_mapping_curve = false']
+def spread(pitch):
+    """a random pitch as csgo_mega wants it. Its stack ADDS a random number between pitch_random_min and _max to pitch (read from CS2's
+    soundstacks_csgo_mega.vsndstck, 24 Dec 2026: pitch_random_add), so 5 % either way is -0.05 .. 0.05. We wrote factors (0.95 .. 1.05) until then:
+    everything with a random pitch, whistles, bursts and aircraft guns alike, played about an octave up and twice as fast"""
+    lo, hi = pitch
+    assert 0.5 < lo <= hi < 1.5, pitch
+    return ['pitch_random_min = %.3f' % (lo - 1), 'pitch_random_max = %.3f' % (hi - 1)]
+
+
+def ev3d(name, fl, volume, pts, pitch=None, extra=(), base=1.0):
+    lines = ['type = "csgo_mega"', 'volume = %.2f' % volume, 'pitch = %.2f' % base, 'use_time_volume_mapping_curve = false']
     if len(fl) == 1: lines.append('vsnd_files_track_01 = "%s"' % fl[0])
     else: lines += ['vsnd_files_track_01 =', '['] + ['\t"%s",' % f for f in fl] + [']']
-    if pitch: lines += ['pitch_random_min = %.2f' % pitch[0], 'pitch_random_max = %.2f' % pitch[1]]
+    if pitch: lines += spread(pitch)
     lines += list(extra) + ['distance_volume_mapping_curve ='] + E.curve(pts)
     return E._event(name, lines)
 
@@ -911,12 +789,36 @@ def ev_loop(name, fl, volume):
     return E._event(name, ['base = "amb.looping.stereo.base"', 'volume = %.2f' % volume, 'vsnd_files_track_01 = "%s"' % fl[0]])
 
 
-def ev_rand(name, fl, volume, rmin, rmax, imin, imax, pitch=(0.96, 1.04)):
-    return E._event(name, ['base = "amb.intermittent.randomAroundPlayer.base"', 'volume = %.2f' % volume,
+# the distant front and the far guns are played at twice their file's pitch on purpose: that is how skink52 heard them and called them good (24 Dec 2026)
+HEARD = 2.0
+# launch and burst were heard at twice their pitch too and called okay: a third over the recording keeps them familiar and gives them weight back (1.0 = as recorded)
+BURST = 1.35
+
+
+def ev_rand(name, fl, volume, rmin, rmax, imin, imax, pitch=(0.96, 1.04), base=1.0):
+    return E._event(name, ['base = "amb.intermittent.randomAroundPlayer.base"', 'volume = %.2f' % volume, 'pitch = %.2f' % base,
                            'randomize_position_min_radius = %.1f' % rmin, 'randomize_position_max_radius = %.1f' % rmax,
-                           'retrigger_interval_min = %.1f' % imin, 'retrigger_interval_max = %.1f' % imax,
-                           'pitch_random_min = %.2f' % pitch[0], 'pitch_random_max = %.2f' % pitch[1],
-                           'vsnd_files_track_01 =', '['] + ['\t"%s",' % f for f in fl] + [']'])
+                           'retrigger_interval_min = %.1f' % imin, 'retrigger_interval_max = %.1f' % imax] + spread(pitch) +
+                          ['vsnd_files_track_01 =', '['] + ['\t"%s",' % f for f in fl] + [']'])
+
+
+def fine_curve(pts):
+    """E.curve with three decimals: a fade's times are parts of a second"""
+    out = ['\t\t[']
+    for x, v in pts: out += ['\t\t\t[', '\t\t\t\t%.3f, %.3f, 0.0, 0.0,' % (x, v), '\t\t\t\t2.0, 3.0,', '\t\t\t],']
+    return out + ['\t\t]']
+
+
+def ev_mega(name, fl, volume, pts, curves=(), kids=(), base=None, **keys):
+    """a csgo_mega event with any of its keys. curves: {key: points}; kids: events started with it; base: take the rest from that event"""
+    val = lambda v: 'true' if v is True else 'false' if v is False else '"%s"' % v if isinstance(v, str) else '%.3f' % v
+    lines = ['base = "%s"' % base] if base else ['type = "csgo_mega"', 'preload_vsnds = true']
+    lines += ['volume = %.3f' % volume] + ['%s = %s' % (k, val(v)) for k, v in keys.items()]
+    if fl: lines += ['vsnd_files_track_01 =', '['] + ['\t"%s",' % f for f in fl] + [']']
+    if kids: lines += ['enable_child_events = true', 'soundevent_01 =', '['] + ['\t"%s",' % k for k in kids] + [']']
+    if pts: lines += ['distance_volume_mapping_curve ='] + fine_curve(pts)
+    for k, p in dict(curves).items(): lines += ['use_%s = true' % k, k + ' ='] + fine_curve(p)
+    return E._event(name, lines)
 
 
 def far(r, full=0.1, mid=0.35, midv=0.5):
@@ -928,58 +830,118 @@ AMB_KIDS = ['tw.amb.wind', 'tw.amb.barrage', 'tw.amb.guns', 'tw.amb.arty', 'tw.a
 # round 2 (18 Nov 2026): one soundscape per place (env_soundscape in make_map.py): the wood and the mine galleries
 WOODS_KIDS = ['tw.amb.leaves', 'tw.amb.crows', 'tw.amb.arty_far', 'tw.amb.planes', 'tw.amb.rifles']
 GALLERY_KIDS = ['tw.amb.gallery_bed', 'tw.amb.arty_earth']
-CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
+CONTRACT = ['tw.mortar_launch', 'tw.mortar_whistle', 'tw.shell_incoming', 'tw.plane_gun_ct', 'tw.plane_wind_0', 'tw.plane_engine_t_3', 'tw.plane_engine_ct_3', 'tw.plane_engine_far_t_3', 'tw.plane_engine_far_ct_3', 'tw.mortar_impact', 'tw.plane_engine', 'tw.plane_gun', 'tw.amb.front', 'tw.amb.woods', 'tw.amb.gallery',
             'tw.whistle_attack', 'tw.plane_dive', 'tw.amb.rain_tin', 'tw.amb.rain', 'tw.flare_pop', 'tw.flare_burn', 'tw.gas_alarm',
             'tw.gunflash_boom']
+# rain swells and dies away; and 250 s after its start (CONFIG.RAIN.LASTS is 240 at most) it dies by itself, or a round restart in the rain leaves it playing with nobody to stop it
+RAINFADE = {'time_volume_mapping_curve': [(0, 0), (2.5, 1)], 'fadetime_volume_mapping_curve': [(0, 1), (3.5, 0)]}
+RAIN_H = 15000.0        # = tools/patch_sounds.py RAIN_H (check_events compares)
 FLAT = [(0, 1), (20000, 1)]     # heard everywhere at full level (csgo_mega with a flat distance curve: cs2-gotchas "play everywhere")
+
+
+# ================================================================ in the air and coming down (24 Dec 2026)
+# Two layers per sound, told apart by distance: the cockpit layer (whoever flies it: the chase camera hangs 380 to 440 u behind) is plain stereo, no
+# panning, no Doppler, so it can't crackle as the camera and the aircraft move past each other; the ground layer is placed in the world with Doppler.
+NEAR = [(0, 1), (650, 1), (1000, 0.55), (1500, 0.15), (1900, 0)]
+STEREO = {'distance_unfiltered_stereo_mapping_curve': [(0, 1), (650, 1), (1000, 0)]}
+FARUP = [(0, 0), (500, 0), (900, 0.55), (1300, 1), (2600, 0.62), (4500, 0.26), (6200, 0.09), (7500, 0)]
+FADE_IN = [(0, 0), (0.12, 0.42), (0.28, 0.80), (0.45, 1)]          # equal power, so a change of revs is a slide and not a dip
+FADE_OUT = [(0, 1), (0.17, 0.80), (0.33, 0.42), (0.45, 0)]
+LIFE = 20.0            # s: a loop nobody renews dies by itself (60_air renews every ENGINE.RENEW): nothing drones on after a round restart or a map reload
+# the revs in steps: band 0 = throttle shut (its own loop), 1..5 = pitch and level of the engine at speed (60_air engineBand)
+BANDS = [(1.00, 0.62), (0.86, 0.74), (0.93, 0.82), (1.00, 0.89), (1.075, 0.95), (1.155, 1.0)]
+WINDS = [(0.80, 0.26), (0.94, 0.45), (1.08, 0.72), (1.24, 1.0)]    # by airspeed
+STOCK_W = 'sounds/weapons/'
+
+
+def air_events():
+    ev = []
+    loop = dict(mixgroup='Weapons', reverb_wet=0.0, occlusion_intensity=0.0, self_destruct_time=LIFE, block_matching_events=False)
+    fades = {'time_volume_mapping_curve': FADE_IN, 'fadetime_volume_mapping_curve': FADE_OUT}
+    for tg in ('t', 'ct'):
+        for b, (p, v) in enumerate(BANDS):
+            f = files('engine_%s%s' % (tg, '_idle' if b == 0 else '')); g = files('engine_%s%s' % (tg, '_idle' if b == 0 else '_far'))
+            ev.append(ev_mega('tw.plane_engine_%s_%d' % (tg, b), f, ENGINE_VOL * v, NEAR, {**fades, **STEREO}, pitch=p, **loop))
+            ev.append(ev_mega('tw.plane_engine_far_%s_%d' % (tg, b), g, ENGINE_FAR_VOL * v, FARUP, fades, pitch=p, use_doppler=True, **loop))
+    for b, (p, v) in enumerate(WINDS):
+        ev.append(ev_mega('tw.plane_wind_%d' % b, files('plane_wind'), WIND_VOL * v, NEAR, {**fades, **STEREO}, pitch=p, **loop))
+    ev.append(ev_mega('tw.plane_engine', files('engine_t'), ENGINE_VOL, NEAR, {**fades, **STEREO}, kids=(), pitch=1.0, **loop))      # the old name, for a map from before
+    # the guns: CS2's own Negev (Dr.I) and M249 (SPAD) by reference. One event a round of the script (10.7 a second), and each brings a second report a few
+    # hundredths later: two guns side by side, about 640 rounds a minute each. instance_limit 1 per aircraft: each round cuts the tail of the one before (CS2's
+    # own way with its machine guns), so nothing piles up and only the last round of a burst rings out
+    shot = dict(reverb_wet=0.0, occlusion_intensity=0.0, use_fadetime_volume_mapping_curve=False, instance_limit=1.0, block_matching_events=False,
+                block_match_entity=False, block_duration=0.0, block_distance=0.0)
+    GUNS = {'': ('t', [STOCK_W + 'negev/negev_0%d.vsnd' % i for i in (1, 2)], 0.90, 1.00, STOCK_W + 'negev/negev-1-distant.vsnd', 0.90, 1.0, 0.047),
+            '_ct': ('ct', [STOCK_W + 'm249/m249_0%d.vsnd' % i for i in (1, 2, 3)], 0.96, 1.12, STOCK_W + 'm249/m249-1-distant.vsnd', 0.97, 1.0, 0.036)}
+    for sfx, (tg, near, np_, nv, dist, dp, dv, gap) in GUNS.items():
+        n = 'tw.plane_gun' + sfx
+        near_c = [(0, 1), (650, 1), (1100, 0.62), (1800, 0.22), (2500, 0)]; jit = dict(pitch_random_min=-0.015, pitch_random_max=0.015, volume_random_min=-0.08, volume_random_max=0.0)
+        ev.append(ev_mega(n, near, GUN_VOL * nv, near_c, STEREO, kids=(n + '_b', n + '_far', n + '_far_b'), pitch=np_, mixgroup='Weapons', **jit, **shot))
+        ev.append(ev_mega(n + '_b', near, GUN_VOL * nv * 0.86, near_c, STEREO, pitch=np_ * 1.035, delay=gap, mixgroup='Weapons', **jit, **shot))
+        ev.append(ev_mega(n + '_far', [dist], GUN_FAR_VOL * dv, FARUP, pitch=dp, mixgroup='WeaponsDistant', **jit, **shot))
+        ev.append(ev_mega(n + '_far_b', [dist], GUN_FAR_VOL * dv * 0.86, FARUP, pitch=dp * 1.035, delay=gap, mixgroup='WeaponsDistant', **jit, **shot))
+    ev.append(ev_mega('tw.plane_dive', files('plane_dive'), DIVE_VOL, [(0, 1), (900, 1), (2500, 0.5), (5000, 0)], STEREO, mixgroup='Weapons', reverb_wet=0.0,
+                      use_fadetime_volume_mapping_curve=False))
+    # what comes down: started LEAD seconds before the burst, over the place it will land (70_mortar); it ends with the burst. The heavy shell is for everybody
+    # near; the mortar bomb is quiet and only its target hears it
+    one = dict(mixgroup='Explosions', reverb_wet=0.4, occlusion_intensity=0.0, use_fadetime_volume_mapping_curve=False, pitch_random_min=-0.012, pitch_random_max=0.012)
+    ev.append(ev_mega('tw.shell_incoming', files('shell_in', 4), SHELL_VOL, [(0, 1), (900, 1), (2200, 0.42), (4000, 0)], **one))
+    ev.append(ev_mega('tw.mortar_whistle', files('bomb_in', 4), BOMB_VOL, [(0, 1), (500, 1), (1100, 0.40), (1900, 0)], **one))     # the old name: the map's twelve emitters carry it
+    return ev
+
+
+# set from a mix of the staged events by listener distance (render.py in the build notes): cockpit engine -18, guns -11, burst -9, heavy shell -15, bomb -22 dB
+ENGINE_VOL, ENGINE_FAR_VOL, WIND_VOL, GUN_VOL, GUN_FAR_VOL, DIVE_VOL, SHELL_VOL, BOMB_VOL = 0.75, 0.60, 0.55, 1.0, 1.0, 0.7, 1.0, 0.65
 
 
 def events():
     ev = []
-    ev.append(ev3d('tw.mortar_launch', files('mortar_launch', 2), 1.0, [(0, 1), (700, 1), (2200, 0.45), (4500, 0)], pitch=(0.95, 1.05)))
-    ev.append(ev3d('tw.mortar_whistle', files('mortar_whistle', 2), 0.9, [(0, 1), (700, 1), (2000, 0.45), (3500, 0)], pitch=(0.96, 1.05)))
-    ev.append(ev3d('tw.mortar_impact', files('mortar_impact', 3), 1.0, [(0, 1), (1200, 1), (3800, 0.55), (7000, 0.22), (9000, 0)], pitch=(0.94, 1.05)))
-    ev.append(ev3d('tw.plane_engine', files('plane_engine'), 1.0, [(0, 1), (800, 1), (3000, 0.45), (5000, 0.18), (7000, 0)]))
-    ev.append(ev3d('tw.plane_gun', files('plane_gun', 3), 0.95, far(7000), pitch=(0.96, 1.04)))
+    ev.append(ev3d('tw.mortar_launch', files('mortar_launch', 2), 1.0, [(0, 1), (700, 1), (2200, 0.45), (4500, 0)], pitch=(0.95, 1.05), base=BURST))
+    ev += air_events()
+    ev.append(ev3d('tw.mortar_impact', files('mortar_impact', 3), 1.0, [(0, 1), (1200, 1), (3800, 0.55), (7000, 0.22), (9000, 0)], pitch=(0.94, 1.05), base=BURST))
     # wired 12 Nov 2026: the round-start whistle (flat, one emitter), the dive (3D, the script's pool of 4 emitters on the aircraft),
     # rain on the shelters' tin (3D loop inside each of the 6 dressing-station shelters, started / stopped with the rain relay)
     ev.append(ev3d('tw.whistle_attack', files('whistle_attack'), 0.60, FLAT,
                    extra=('use_distance_unfiltered_stereo_mapping_curve = true', 'distance_unfiltered_stereo_mapping_curve =') + tuple(E.curve(FLAT))))
-    ev.append(ev3d('tw.plane_dive', files('plane_dive'), 0.90, [(0, 1), (800, 1), (2500, 0.45), (5000, 0)]))
     # star shells (10 Dec 2026): the pop at the trench it is fired from; the burn follows the star (sourceEntityName tw_flare_N), 560-780 u
     # up, so its curve must still carry to the ground under it
     ev.append(ev3d('tw.flare_pop', files('flare_pop'), 0.80, [(0, 1), (500, 1), (1800, 0.4), (3500, 0)], pitch=(0.93, 1.06)))
     ev.append(ev3d('tw.flare_burn', files('flare_burn'), 0.65, [(0, 1), (600, 1), (1200, 0.45), (2000, 0)], pitch=(0.95, 1.05)))
     # gas shells (10 Dec 2026): the alarm at the cloud (tw_gas_snd_N, started at the burst); the men near it must hear it
     ev.append(ev3d('tw.gas_alarm', files('gas_alarm'), 0.85, [(0, 1), (600, 1), (1400, 0.5), (2500, 0)], pitch=(0.96, 1.04)))
-    ev.append(ev3d('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 1), (150, 1), (400, 0.35), (600, 0)], extra=('mixgroup = "Amb_Common"',)))
-    ev.append(ev3d('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.40, [(0, 1), (1000, 0.9), (1150, 0.35), (1300, 0)], extra=('mixgroup = "Amb_Common"',)))   # stock loop
+    # rain is not to be heard in the mines (24 Dec 2026: at 900 u the beds came through at half level down there). An emitter far overhead turns its distance
+    # curve into a curve of height: RAIN_H up, the 63 u between -115 and -178 take it from full to nothing over some 1800 u of ground (the deepest crater's floor
+    # is at -180, eyes at -116; eyes in the galleries -188 and lower). Pilots over 600 to 900 u hear their engine instead. The tin likewise, 600 u over its roof
+    ev.append(ev_mega('tw.amb.rain_tin', files('rain_tin'), 0.55, [(0, 0), (470, 0), (540, 1), (625, 1), (660, 0.35), (700, 0)], RAINFADE, mixgroup='Amb_Common', self_destruct_time=250.0))
+    ev.append(ev_mega('tw.amb.rain', ['sounds/ambient/common/water/rain_exterior.vsnd'], 0.18,
+                      [(0, 0), (RAIN_H - 900, 0), (RAIN_H - 500, 1), (RAIN_H + 115, 1), (RAIN_H + 150, 0.45), (RAIN_H + 178, 0)],
+                      {'distance_unfiltered_stereo_mapping_curve': FLAT, **RAINFADE}, mixgroup='Amb_Common', self_destruct_time=250.0))                                     # stock loop
     # distant gun flashes (11 Dec 2026): the side's rumble (tw_gunflash_snd_<ct|t>, 6800 u behind its lines), started by the script a
     # second after a ripple of flashes; carried over the whole battlefield, quiet
-    ev.append(ev3d('tw.gunflash_boom', files('amb_guns', 4), 0.55, [(0, 1), (6000, 1), (11000, 0.6), (16000, 0.3), (20000, 0)], pitch=(0.88, 1.0)))
-    ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04)))
+    ev.append(ev3d('tw.gunflash_boom', files('amb_guns', 4), 0.55, [(0, 1), (6000, 1), (11000, 0.6), (16000, 0.3), (20000, 0)], pitch=(0.88, 1.0), base=HEARD))
+    ev.append(ev3d('tw.ambient_blast', files('mortar_impact', 3), 0.85, [(0, 1), (1200, 1), (3800, 0.5), (7000, 0.2), (9000, 0)], pitch=(0.92, 1.04), base=BURST))
     ev.append(E._event('tw.amb.front', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['\t"%s",' % k for k in AMB_KIDS] + [']']))
     ev.append(ev_loop('tw.amb.wind', files('amb_wind'), 0.40))
     ev.append(ev_loop('tw.amb.barrage', files('amb_barrage'), 0.50))
-    ev.append(ev_rand('tw.amb.guns', files('amb_guns', 4), 0.80, 3500, 7000, 5.0, 16.0, (0.92, 1.05)))
-    ev.append(ev_rand('tw.amb.arty', files('amb_arty', 4), 0.85, 2500, 6500, 4.0, 12.0, (0.92, 1.05)))
-    ev.append(ev_rand('tw.amb.shells', files('amb_shell', 3), 0.75, 1500, 4500, 5.0, 16.0, (0.93, 1.05)))     # closer and busier (round 2)
-    ev.append(ev_rand('tw.amb.mg', files('amb_mg', 3), 0.50, 1500, 4500, 4.0, 14.0, (0.95, 1.05)))
+    ev.append(ev_rand('tw.amb.guns', files('amb_guns', 4), 0.80, 3500, 7000, 5.0, 16.0, (0.92, 1.05), HEARD))
+    ev.append(ev_rand('tw.amb.arty', files('amb_arty', 4), 0.85, 2500, 6500, 4.0, 12.0, (0.92, 1.05), HEARD))
+    ev.append(ev_rand('tw.amb.shells', files('amb_shell', 3), 0.75, 1500, 4500, 5.0, 16.0, (0.93, 1.05), HEARD))     # closer and busier (round 2)
+    ev.append(ev_rand('tw.amb.mg', files('amb_mg', 3), 0.50, 1500, 4500, 4.0, 14.0, (0.95, 1.05), HEARD))
     ev.append(E._event('tw.amb.woods', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['	"%s",' % k for k in WOODS_KIDS] + [']']))
     ev.append(ev_loop('tw.amb.leaves', files('amb_wind'), 0.55))
-    ev.append(ev_rand('tw.amb.arty_far', files('amb_arty', 4), 0.50, 4000, 8000, 6.0, 18.0, (0.90, 1.0)))
+    ev.append(ev_rand('tw.amb.arty_far', files('amb_arty', 4), 0.50, 4000, 8000, 6.0, 18.0, (0.90, 1.0), HEARD))
     ev.append(E._event('tw.amb.gallery', ['base = "amb.soundscapeParent.base"', 'enable_child_events = true', 'soundevent_01 =', '['] +
                        ['	"%s",' % k for k in GALLERY_KIDS] + [']']))
     ev.append(ev_loop('tw.amb.gallery_bed', files('amb_gallery'), 0.70))
     ev.append(ev_rand('tw.amb.arty_earth', files('amb_arty', 4), 0.35, 300, 1200, 8.0, 24.0, (0.70, 0.82)))   # felt through the earth
     ev.append(ev_rand('tw.amb.whistles', files('amb_whistle', 3), 0.32, 2500, 5500, 40.0, 110.0, (0.97, 1.03)))
-    ev.append(ev_rand('tw.amb.planes', files('amb_plane', 2), 0.45, 2500, 6000, 35.0, 90.0, (0.95, 1.05)))
+    ev.append(ev_rand('tw.amb.planes', ['sounds/ambient/cbble/biplane_0%d.vsnd' % i for i in (1, 2, 3)], 1.0, 2500, 6000, 45.0, 110.0, (0.97, 1.03)))
     # stock files, as before (the game's pak01; not checked offline)
     ev.append(ev_rand('tw.amb.crows', ['sounds/ambient/common/animal/crows_%02d.vsnd' % i for i in range(1, 11)], 0.5, 800, 2000, 14.0, 40.0))
     ev.append(ev_rand('tw.amb.rifles', ['sounds/weapons/ssg08/ssg08_distant.vsnd', 'sounds/weapons/awp/awp_distant.vsnd',
-                                        'sounds/weapons/g3sg1/g3sg1_distant_01.vsnd', 'sounds/weapons/scar20/scar20_distant_02.vsnd'], 0.55, 1200, 4200, 0.5, 3.5))
+                                        'sounds/weapons/g3sg1/g3sg1_distant_01.vsnd', 'sounds/weapons/scar20/scar20_distant_02.vsnd'], 0.55, 1200, 4200, 0.5, 3.5, base=HEARD))
     ev.append(ev_rand('tw.amb.whiz', ['sounds/weapons/fx/nearmiss/bulletby_subsonic_0%d.vsnd' % i for i in range(1, 6)], 0.35, 60, 300, 9.0, 30.0))
     return ev
 
@@ -994,6 +956,10 @@ def check_events(text, shipped):
     names = set(E.event_names(E.body_of(text, TAG)))
     prob += ['contract event missing: %s' % w for w in CONTRACT if w not in names]
     prob += ['soundscape child not defined: %s' % k for k in AMB_KIDS + WOODS_KIDS + GALLERY_KIDS if k not in names]
+    ps = open(os.path.join(HERE, 'patch_sounds.py'), encoding='utf-8').read(); m = re.search(r'^RAIN_H = ([\d.]+)', ps, re.M)
+    if not m or float(m.group(1)) != RAIN_H: prob.append('RAIN_H is not the one in patch_sounds.py: the rain would be heard at the wrong height')
+    cf = open(os.path.join(HERE, '..', 'src', 'modules', '00_config.js'), encoding='utf-8').read(); m = re.search(r'INCOMING: \{ MORTAR: ([\d.]+), HEAVY: ([\d.]+)', cf)
+    if not m or (float(m.group(1)), float(m.group(2))) != (AIR.BOMB_LEAD, AIR.SHELL_LEAD): prob.append('CONFIG.INCOMING is not snd_air BOMB_LEAD / SHELL_LEAD: sound and burst would not meet')
     used = set(re.findall(r'%s/([^"]+)\.vsnd' % SUB, text))
     prob += ['sound shipped but used by no event: %s' % s for s in shipped if s not in used]
     for o, c in ('{}', '[]'):

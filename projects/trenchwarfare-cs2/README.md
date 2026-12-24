@@ -25,8 +25,8 @@ the server's shop and credits ([docs/SERVER_SHOP.md](docs/SERVER_SHOP.md)); with
 | Role | Chat | What you do |
 |---|---|---|
 | Infantry | `!infantry` / `!rifle` | Hold the fire trench. T: Gewehr 98 + Luger; CT: Lee-Enfield + Colt M1911. 3 kills without dying earns the Mondragón (T) or the Lewis gun (CT); SHIFT+E / `!swap` switches back. Dressing stations heal. |
-| Mortar crew | `!mortar` / `!artillery` | 5 crews of two per side. The plotter uses the map table (E, WASD to move the marker, MOUSE1 lock, SPACE fire). The loader fetches a bomb from the ammo box (E) and loads it. Shells fall with spread and flight time. The loader's share of a hit counts as an assist. |
-| Pilot | `!air` / `!pilot` | 5 aircraft per side (CT SPAD VII biplane, T Fokker Dr.I triplane). Mouse steers, W/S throttle, A/D roll, MOUSE1 guns, MOUSE2 bombs (2, re-armed after 18 s). Chase camera, brass cockpit dials. 2 lives per posting, then back to the ground. |
+| Mortar crew | `!mortar` / `!artillery` | 2 crews of two per side. The plotter uses the map table (E, WASD to move the marker, MOUSE1 lock, SPACE fire). The loader fetches a bomb from the ammo box (E) and loads it. A crew fires about every 6 to 7 seconds, a man alone every 10. Shells fall with spread; the loader shares the credit |
+| Pilot | `!air` / `!pilot` | 5 aircraft per side (CT SPAD VII biplane, T Fokker Dr.I triplane). Mouse steers, W/S throttle, A/D roll, MOUSE1 guns, MOUSE2 bombs (2, re-armed after 18 s). Chase camera, or the pilot's own view on E, brass cockpit dials. Aircraft that touch both crash. 2 lives per posting, then back to the ground. |
 
 ## How to play
 
@@ -42,11 +42,11 @@ the server's shop and credits ([docs/SERVER_SHOP.md](docs/SERVER_SHOP.md)); with
 - **Star shells** go up over no man's land every half minute or so and light it for about 11 seconds; a raid brings one up over the
   trench it is in.
 - **Barrage and push**: a side that falls well behind (15 % of the limit, at least 12 points) gets its guns: after a warning a creeping
-  barrage walks along the enemy's fire trench (get into a dugout), then the whistle blows and for 35 seconds that side's raids score
+  barrage walks along the enemy's fire trench, then the whistle blows and for 35 seconds that side's raids score
   double and its bots go over the top. The barrage itself scores nothing.
 - **Air spotting**: an aircraft flying over the enemy spots the men under it for 12 seconds. Its side's mortar crews get a grid
   reference and red diamonds on their sight, their AI crews aim at those men first, and a mortar kill on a spotted man is a point to the pilot.
-- **Gas shells**: every 2 minutes (the first 75 s in) each mortar has a gas bomb: take it from the ammo box with **R** instead of E. It
+- **Gas shells** are earned: two mortar kills in one life. Then every 2 minutes (the first 75 s in) take a gas bomb from the ammo box with **R** instead of E. It
   bursts small and leaves a yellow-green cloud that grows to about 300 u across, drifts with the wind for 22 s and hurts the other side
   8 a second (it fills the trench under it). Men near the burst hear the gas rattle; inside it your screen hazes over.
   AI crews fire theirs at groups.

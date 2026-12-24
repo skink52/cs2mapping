@@ -114,6 +114,7 @@ for c in d.root.get('world').get('children'):
             for st in md.get('vertexData').get('streams'):
                 if st.get('semanticName') == 'position': waters.append(np.array(st.get('data'), float)[:, :2] + o[:2])
 
+d = c = ep = md = st = names = mats = None; import gc; gc.collect()      # the parsed map is several GB and nothing below reads it (24 Dec 2026: out of memory under the 5 GB limit)
 layer = Image.new('RGBA', (M, M), (0, 0, 0, 0)); dr = ImageDraw.Draw(layer)
 
 def poly(P, fill=None, outline=None, width=1):
@@ -285,6 +286,7 @@ cr = np.asarray(crowns, np.float32)
 cr[..., 3] *= 0.93
 out = Image.alpha_composite(out, Image.fromarray(cr.astype(np.uint8)))
 
+g = cr = sh_np = nrm = None
 # ---------------------------------------------------------------- play space: what players can walk is bright, the rest is dimmed
 play = Image.new('L', (M, M), 0); dpl = ImageDraw.Draw(play)
 for s in (-1, 1):

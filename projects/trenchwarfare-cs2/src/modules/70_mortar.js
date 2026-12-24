@@ -1,6 +1,14 @@
 // 70_mortar: mortars: sight map, firing, shells, impacts and damage, crew stations, the targeting HUD
 
 // ------------------------------------------------------------------ mortars
+// the barrel is cleaned after each shot (CONFIG.TUBE_CLEAN): quicker when both men of the crew are alive at the tube
+function cleanSecs(team, k) {
+  const c = crews[team][k], K = CONFIG.TUBE_CLEAN, pit = pitPos(team, k);
+  const there = (s) => { const pw = s >= 0 ? pawnOf(s) : undefined; try { return !!pw && pw.IsAlive() && dist2(pw.GetAbsOrigin(), pit) < K.NEAR; } catch (e) { return false; } };
+  return pit && there(c.a) && there(c.b) ? K.CREW : K.SOLO;
+}
+function cleaning(c, t) { return t < c.cooldown ? "Cleaning tube  " + Math.ceil(c.cooldown - t) + "s" : ""; }
+function tubeNote(c, t) { return !c ? "" : c.loaded ? "Loaded" : cleaning(c, t) || "Empty"; }      // for the crew's card (90_main)
 function pitPos(team, k) { return points.pit[team][k] || (points.seatA[team][k] && points.seatA[team][k].pos); }
 function sightToWorld(team, u, v) {
   const E = CONFIG.TARGET_EXT;
@@ -17,7 +25,7 @@ function fireMortar(team, k, firerSlot) {
   const c = crews[team][k];
   if (!c.loaded || !c.target || now() < c.cooldown || now() < (c.spikedUntil || 0)) return false;
   const pit = pitPos(team, k); if (!pit) return false;
-  c.loaded = false; c.firedAt = now(); c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
+  c.loaded = false; c.firedAt = now(); c.cooldown = now() + cleanSecs(team, k);
   const tg = tagOf(team) + "_" + (k + 1);
   fire("tw_launch_snd_" + tg, "StartSound");
   const tube = live(points.mortar[team][k]);                             // the mortar prop_dynamic, when the map has one (fire animation)
@@ -29,7 +37,7 @@ function fireMortar(team, k, firerSlot) {
   const t = now() + CONFIG.FLIGHT_BASE + d * CONFIG.FLIGHT_PER_UNIT;
   const fp = players.get(firerSlot);
   const gas = !!c.gasLoaded;
-  shells.push({ team, k, firerSlot, firerGen: fp ? fp.gen : 0, loaderSlot: c.loader === undefined ? -1 : c.loader, loaderGen: c.loaderGen || 0,
+  shells.push({ team, k, firerSlot, firerGen: fp ? fp.gen : 0, firerLife: fp ? fp.deployedAt : 0, loaderSlot: c.loader === undefined ? -1 : c.loader, loaderGen: c.loaderGen || 0,
                 src: gas ? "gas" : "mortar", x, y, t, whistled: false, gas,
                 radius: gas ? CONFIG.GAS.BURST_R : undefined, damage: gas ? CONFIG.GAS.BURST_DMG : undefined });
   if (gas) { c.gasLoaded = false; c.gasAt = now() + CONFIG.GAS.EVERY; stats.gasShells++; }
@@ -49,12 +57,17 @@ function effects(pos, quiet) {
   fire("tw_boom_snd_" + i, "StartSound", undefined, 0.02);
   if (!quiet) fire("tw_shake_" + i, "StartShake", undefined, 0.02);
 }
+function shellSize() {   // a fuller server: more men per shell, so a smaller burst (CONFIG.SHELL_FULL)
+  const F = CONFIG.SHELL_FULL; let n = 0; for (const q of players.values()) if (q.team === T || q.team === CT) n++;
+  const f = Math.max(0, Math.min(1, (n - F.FROM) / (F.TO - F.FROM)));
+  return { R: CONFIG.SHELL_RADIUS + (F.RADIUS - CONFIG.SHELL_RADIUS) * f, DMG: CONFIG.SHELL_DAMAGE + (F.DAMAGE - CONFIG.SHELL_DAMAGE) * f };
+}
 function impact(sh) {
   const z = sh.z !== undefined ? sh.z : groundZ(sh.x, sh.y);
   const pos = v3(sh.x, sh.y, z + 8);
   if (sh.gas) { gasPop(pos); gasStart(sh, pos); } else effects(pos, false);
   if (sh.k >= 0) { const c = crews[sh.team][sh.k]; c.impacts.unshift({ x: sh.x, y: sh.y }); if (c.impacts.length > 3) c.impacts.length = 3; }
-  const R = sh.radius || CONFIG.SHELL_RADIUS, DMG = sh.damage || CONFIG.SHELL_DAMAGE, src = sh.src || "mortar";
+  const SZ = shellSize(), R = sh.radius || SZ.R, DMG = sh.damage || SZ.DMG, src = sh.src || "mortar";
   stats.impacts++;
   // damage: credited to whoever fired, while he is still that player on that side (creditOf); else nobody
   const firer = creditOf(sh.firerSlot, sh.firerTeam || sh.team, sh.firerGen);
@@ -70,7 +83,7 @@ function impact(sh) {
     if (d > R) continue;
     let k = Math.pow(1 - d / R, 1.2);
     const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
-    if (tr && tr.didHit && tr.fraction < 0.98) k *= CONFIG.TRENCH_COVER;
+    const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;
     let dmg = DMG * k;
     if (dmg < 1) continue;
     // the loader lands a non-lethal share first (an assist), the firer the rest (the kill). The share ignores armour: it is meant as
@@ -86,19 +99,23 @@ function impact(sh) {
     if (!pawn.IsAlive()) continue;
     const vp = players.get(s);
     if (vp) vp.loadedBy = loader ? { by: sh.loaderSlot, gen: sh.loaderGen, firer: sh.firerSlot, t: now() } : null;   // 80_score scoreKill: his "assist"
-    hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, attacker: firer, inflictor: firer }, src);
+    hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, damageFlags: sh.k >= 0 && !covered ? CSDamageFlags.IGNORE_ARMOR : 0, attacker: firer, inflictor: firer }, src, undefined, sh.k >= 0 ? sh.firerLife : undefined);   // a mortar bomb in the open: armour is no help (it halved a direct hit to a wound)
+    if (sh.k >= 0 && team !== sh.team && !pawn.IsAlive()) gasCount(sh);        // 79_gas: two such kills in one life earn gas shells
   }
 }
+// its sound before the burst: a mortar bomb flutters, a heavy shell (the barrage) rushes in. Each kind has emitters of its own, taken in turn: they used to be
+// picked by the burst's number, so shells close together shared one and only the last was heard
+const inTurn = { bomb: 0, heavy: 0 };
+function incoming(sh) {
+  const I = CONFIG.INCOMING, heavy = sh.src === "barrage", n = heavy ? CONFIG.POOL - I.SPLIT : I.SPLIT;
+  const w = heavy ? I.SPLIT + 1 + (inTurn.heavy++ % n) : 1 + (inTurn.bomb++ % n), e = byName("tw_whistle_snd_" + w);
+  if (e) { e.Teleport({ position: v3(sh.x, sh.y, groundZ(sh.x, sh.y) + 300) }); fire("tw_whistle_snd_" + w, "StartSound"); }
+}
 function tickShells() {
-  const t = now();
+  const t = now(), I = CONFIG.INCOMING;
   for (let i = shells.length - 1; i >= 0; i--) {
     const sh = shells[i];
-    if (!sh.whistled && t >= sh.t - 2.0) {
-      sh.whistled = true;
-      const w = (poolIdx % CONFIG.POOL) + 1;
-      const e = byName("tw_whistle_snd_" + w);
-      if (e) { e.Teleport({ position: v3(sh.x, sh.y, groundZ(sh.x, sh.y) + 300) }); fire("tw_whistle_snd_" + w, "StartSound"); }
-    }
+    if (!sh.whistled && t >= sh.t - (sh.src === "barrage" ? I.HEAVY : I.MORTAR)) { sh.whistled = true; incoming(sh); }
     if (t >= sh.t) { shells.splice(i, 1); impact(sh); }
   }
 }
@@ -149,7 +166,7 @@ function tickMortar(p, pawn, dt, pressed, held) {
     }
     if (pressed & CSInputs.JUMP) {
       if (now() < (c.spikedUntil || 0)) toast(p, "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s", 2);
-      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "No target") : "Tube empty", 2);
+      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? cleaning(c, now()) || "Tube not ready" : "No target") : cleaning(c, now()) || "Tube empty", 2);
     }
     if (pressed & (CSInputs.USE | CSInputs.ATTACK2)) leaveSight(p, pawn);
     return "";
@@ -175,13 +192,15 @@ function tickMortar(p, pawn, dt, pressed, held) {
   }
   if (at === "tube" && now() < (c.spikedUntil || 0)) return "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
+    const busy = cleaning(c, now());
+    if (busy && !c.loaded) return p.carrying ? busy : "Fetch round     " + busy;
     if (p.carrying && !c.loaded) {
       if (pressed & CSInputs.USE) { c.gasLoaded = p.carrying === "gas"; p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
       return p.carrying === "gas" ? "E  Load gas" : "E  Load";
     }
     if (c.loaded && c.target) {
       if (pressed & CSInputs.USE) { fireMortar(team, p.crew, p.slot); return ""; }
-      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "E  Fire gas" : "E  Fire";
+      return busy ? busy : c.gasLoaded ? "E  Fire gas" : "E  Fire";
     }
     if (c.loaded) return "Set target";
     return "Fetch round";
@@ -215,8 +234,8 @@ function drawSight(p) {
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
   hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   SET" : ""));
-  const gt = now() < (c.gasAt || 0) ? "GAS " + Math.ceil(c.gasAt - now()) + "s" : c.gasLoaded ? "" : "GAS READY";
-  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : "EMPTY") + (now() < c.cooldown ? " (clearing)" : "") + (gt ? "   " + gt : ""));
+  const gt = c.gasLoaded ? "" : gasState(c, now()).toUpperCase();
+  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : now() < c.cooldown ? "CLEANING " + Math.ceil(c.cooldown - now()) + "s" : "EMPTY") + (gt ? "   " + gt : ""));
   const spiked = now() < (c.spikedUntil || 0);
-  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : "LOAD TUBE"));
+  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : now() < c.cooldown ? "CLEANING TUBE" : "LOAD TUBE"));
 }

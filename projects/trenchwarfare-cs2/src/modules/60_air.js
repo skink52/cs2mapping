@@ -4,6 +4,7 @@
 const bombs = [];
 const tracers = [];
 function tickTracers(dt) {
+  try { tickRams(); } catch (e) { logErr("rams", e); }                   // aircraft against aircraft: once a tick, before the pilots' own ticks
   for (let i = tracers.length - 1; i >= 0; i--) {
     const r = tracers[i];
     const step = Math.min(r.left, CONFIG.AIR.TRACER_SPEED * dt);
@@ -54,8 +55,8 @@ function placeSight(p, id, pr, state) {
   hClass(p, id, "on", true);
 }
 // pilot sights, on the pilot's own HUD only (17 Nov 2026; until then world props every player on the ground could see): the gun pip at
-// the point the guns converge on (dim when they point at nothing inside GUN_RANGE), the bomb ring on the predicted landing point,
-// drawn at the bomb's blast radius on screen
+// the point the guns converge on (dim when they point at nothing inside GUN_RANGE), the bomb ring centred on the predicted landing point:
+// a small mark, smaller the farther away it lands (24 Dec 2026: until then as wide as the blast, up to a third of the screen)
 function drawSights(p, a) {
   const A = CONFIG.AIR, S = A.SIGHT_HUD, ac = a.ac;
   if (ac.gsight) park(ac, ac.gsight);                                   // old map props: never shown again (removed from the map later)
@@ -66,15 +67,8 @@ function drawSights(p, a) {
   placeSight(p, "tw_gpip", g ? sightProject(a, vadd(g.s, g.dir, g.dist)) : null, g && g.hit ? "" : "far");
   if (a.bombs > 0) {
     const pr = sightProject(a, a.land);
-    const S2 = CONFIG.AIR.SIGHT_HUD;
-    let size = "";                                                        // off screen: no size (the edge arrow is not scaled)
-    if (pr && pr.z > 1 && Math.abs(pr.x) <= S2.EDGE_X && Math.abs(pr.y) <= S2.EDGE_Y) {
-      const want = 2 * S.FOCAL * A.BOMB_RADIUS / pr.z / S.RING_ART;       // the ring's scale for the blast radius at that depth
-      let best = 0;
-      for (let k = 1; k < S.RING_SCALES.length; k++) if (Math.abs(Math.log(S.RING_SCALES[k] / want)) < Math.abs(Math.log(S.RING_SCALES[best] / want))) best = k;
-      size = "s" + best;
-    }
-    hSwap(p, "tw_bringa", "size", size);
+    const seen = pr && pr.z > 1 && Math.abs(pr.x) <= S.EDGE_X && Math.abs(pr.y) <= S.EDGE_Y;   // off screen: no size (the edge arrow is not scaled)
+    hSwap(p, "tw_bringa", "size", seen ? "s" + Math.max(0, S.RING_FAR.findIndex((d) => pr.z >= d)) : "");
     placeSight(p, "tw_bring", pr, "");
   }
   else hClass(p, "tw_bring", "on", false);
@@ -114,6 +108,15 @@ function capHeading(f, aim, maxRad, st) {
   const y = yf + side * maxRad, pz = clampN(aim.z, -1, 1), h = Math.sqrt(1 - pz * pz);
   return v3(Math.cos(y) * h, Math.sin(y) * h, pz);
 }
+// 0 to 1: how firmly the nose is held up so that an aircraft is FLOOR high when it leaves the map's own ground (CONFIG.AIR.EDGE). Free until the way
+// left to the edge (less LEAD) is just enough for a climb of CLIMB; whoever flies inward low is left alone
+function edgeClimb(a) {
+  const E = CONFIG.AIR.EDGE, up = E.FLOOR - a.pos.z; if (up <= 0) return 0;
+  const way = (q, f, e) => (Math.abs(q) > e ? 0 : f * Math.sign(q) > -0.3 ? (e - Math.abs(q)) / Math.max(0.2, f * Math.sign(q)) : 1e9);
+  const d = Math.min(way(a.pos.x, a.f.x, E.X), way(a.pos.y, a.f.y, E.Y)); if (d > 1e8) return 0;
+  return clampN(up / E.SOFT, 0, 1) * clampN(3 * up / (Math.max(1, d - E.LEAD) * E.CLIMB) - 2, 0, 1);
+}
+function pastGround(pos) { const E = CONFIG.AIR.EDGE; return Math.abs(pos.x) > E.X || Math.abs(pos.y) > E.Y; }
 function farOutside(pos) {
   const A = CONFIG.AIR, F = A.BOUNDS.FAR;
   return Math.abs(pos.x) > A.BOX_X + F || Math.abs(pos.y) > A.BOX_Y + F || pos.z > A.ALT_MAX + F;
@@ -179,6 +182,38 @@ function diveStop(a) {
   const b = diveBusy[i];
   if (b && b.ac === a.ac && b.until > now()) { b.until = 0; fire("tw_plane_dive_" + i, "StopSound"); }
 }
+// the engine and the wind: three emitters of the aircraft, tw_plane_eng_ (the engine from the cockpit), tw_plane_gun2_ (the engine from the ground) and
+// tw_plane_gun3_ (slipstream and wires, cockpit only), named so in the map from when they were guns. The loops of tools/sounds.py come in steps; a step is
+// changed by stopping the emitter, giving it the next event and starting it: the event's own curves fade one into the other
+const planeSuffix = (ac) => ac.ent.GetEntityName().slice("tw_plane_".length);
+function stepIn(x, steps, was, hyst) { let k = 0; while (k < steps.length && x > steps[k] + (was === undefined ? 0 : was > k ? -hyst : hyst)) k++; return k; }
+function engineStep(a, was) {
+  const A = CONFIG.AIR, E = A.ENGINE;
+  if (a.throttle < (was === 0 ? E.IDLE[1] : E.IDLE[0])) return 0;
+  const v = clampN((a.speed - A.V_MIN) / (A.V_MAX - A.V_MIN), 0, 1.3);
+  return 1 + stepIn(E.THROTTLE * a.throttle + (1 - E.THROTTLE) * v, E.STEPS, was ? was - 1 : undefined, E.HYST);
+}
+function planeSound(a, t) {
+  const A = CONFIG.AIR, E = A.ENGINE, s = a.snd || (a.snd = { eng: undefined, wind: undefined, at: -99, windAt: -99, engOn: -99, windOn: -99 });
+  const tg = planeSuffix(a.ac), side = tg.startsWith("ct") ? "ct" : "t";
+  const play = (em, ev, on) => { const n = "tw_plane_" + em + "_" + tg; if (on) fire(n, "StopSound"); fire(n, "SetSoundEventName", ev); fire(n, "StartSound"); };
+  if (t - s.at >= E.GAP) {
+    const k = engineStep(a, s.eng);
+    if (k !== s.eng || t - s.engOn >= E.RENEW) {
+      play("eng", "tw.plane_engine_" + side + "_" + k, s.eng !== undefined);
+      play("gun2", "tw.plane_engine_far_" + side + "_" + k, s.eng !== undefined);
+      s.eng = k; s.at = s.engOn = t;
+    }
+  }
+  if (t - s.windAt >= E.GAP) {
+    const k = stepIn((a.speed - A.V_MIN) / (A.V_MAX - A.V_MIN), E.WIND, s.wind, E.HYST);
+    if (k !== s.wind || t - s.windOn >= E.RENEW) { play("gun3", "tw.plane_wind_" + k, s.wind !== undefined); s.wind = k; s.windAt = s.windOn = t; }
+  }
+}
+function planeSoundStop(a) {
+  a.snd = undefined;
+  for (const k of ["eng", "gun2", "gun3"]) fire("tw_plane_" + k + "_" + planeSuffix(a.ac), "StopSound");
+}
 function planeOfEntity(e) {
   if (!e || !points) return undefined;
   let nm = ""; try { nm = e.GetEntityName(); } catch (err) { return undefined; }
@@ -194,13 +229,13 @@ function startFlight(p, pawn, dest) {
   if (!ac) { toast(p, "No aircraft free", 4); return false; }
   ac.pilot = p.slot;
   const A = CONFIG.AIR;
-  const base = dest ? dest.pos : ac.park;
+  const base = freeAirPoint(p, team, dest ? dest.pos : ac.park);
   const f = v3(team === CT ? -1 : 1, 0, 0);
-  p.air = { ac, pos: v3(base.x, base.y, base.z + A.SPAWN_ALT), f, speed: A.V_CRUISE * 0.9, throttle: 0.7, bank: 0, yawRate: 0,
+  p.air = { ac, born: now(), pos: v3(base.x, base.y, base.z + A.SPAWN_ALT), f, speed: A.V_CRUISE * 0.9, throttle: 0.7, bank: 0, yawRate: 0,
             phi: 0, stick: 0, roll: 0, angSent: undefined, propSent: undefined, camBack: -A.CAM_OFFSET.x, camSentBack: -A.CAM_OFFSET.x, camSentAt: -99,
             pullUp: false, tick: 0, aim: undefined,
             nextGun: 0, bombs: A.BOMBS, rearmAt: 0, lastHitBy: -1, lastHitGen: 0, lastHitAt: -99, warned: 0, ammo: A.GUN_AMMO, reloadAt: 0,
-            view: A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
+            view: p.airView || A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
   try { pawn.DestroyWeapons(); pawn.GiveNamedItem("weapon_knife", false); } catch (e) {}
   try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {}
   propBlur(ac, true);
@@ -210,7 +245,7 @@ function startFlight(p, pawn, dest) {
   if (!p.bot) setView(p, pawn);                         // a bot has no screen: no camera
   const nm = ac.ent.GetEntityName(), tg = nm.slice("tw_plane_".length);
   for (const k of ["eng", "gun", "gun2", "gun3"]) fire("tw_plane_" + k + "_" + tg, "SetSourceEntity", nm);
-  fire("tw_plane_eng_" + tg, "StartSound", undefined, 0.05);
+  fire("tw_plane_gun_" + tg, "SetSoundEventName", tg.startsWith("ct") ? "tw.plane_gun_ct" : "tw.plane_gun");
   p.sortie = true; p.lastActive = now(); stats.flights++;
   if (p.aiRole === "pilot") { stats.aiSorties++; p.aiFly = undefined; }
   return true;
@@ -226,7 +261,7 @@ function endFlight(p, pawn, crashed) {
   }
   if (live(a.ac.ent)) {
     diveStop(a);
-    fire("tw_plane_eng_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StopSound");
+    planeSoundStop(a);
     fire("tw_plane_smoke_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "Stop");
     a.ac.ent.Teleport({ position: a.ac.park, angles: a.ac.parkAng, velocity: v3(0, 0, 0) });
     propBlur(a.ac, false);
@@ -263,10 +298,15 @@ function placePlane(p, pawn, snap) {
   const hp = vadd(vadd(a.pos, f, -A.PILOT.back), B.u, A.PILOT.up);
   if (snap) pawn.Teleport({ position: hp, velocity: vel }); else pawn.Move({ position: hp, velocity: vel });
 }
-function crashPilot(p, pawn) {
+// who shot an aircraft up shortly before it came down
+function lastHitter(p) {
   const a = p.air;
-  const killer = a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
+  return a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
+}
+function crashPilot(p, pawn) {
+  const a = p.air; let killer = lastHitter(p);
   endFlight(p, pawn, true);
+  if (killer) killer = creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen);     // the wreck may just have come down on him: then by his controller
   p.crashing = true;
   hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self", a.lastHitSrc);
   p.crashing = false;
@@ -282,6 +322,95 @@ function hitPilot(ac, damage, attackerPawn, src) {
   const by = named(attackerPawn);                // (his last round may land in the tick he falls)
   hurt(vp, { damage, attacker: by, inflictor: by }, src || "shot_down");
 }
+// ---- aircraft are solid to each other (skink52, 24 Dec 2026). They are moved by the script, so the engine never lets them touch: every tick the
+// way each pair came since the last look is walked in steps of RAM.STEP u of closing, and their bodies (RAM.BODY, boxes in the aircraft's axes)
+// are tested. Both crash. Enemies: each gets the other's aircraft (a kill, as when he shot it down). Friends: nobody is blamed; whoever had shot
+// one of them up a moment before gets that one. An aircraft counts RAM.SAFE s after take-off and once it has been clear of all others.
+const flyers = [];                                     // who is up now: { p, pawn, a, d0: where he was at the last look }, for tickRams and the script pilots
+function freeAirPoint(p, team, first) {                // two pilots who go up in the same tick must not start inside each other
+  const near = (o) => { let m = 1e9; for (const q of players.values()) if (q !== p && q.air) m = Math.min(m, dist2(q.air.pos, o)); return m; };
+  let best = first, bd = near(first);
+  if (bd < 500) for (const s of points.plane[team] || []) { const d = near(s.pos); if (d > bd) { bd = d; best = s.pos; } }
+  return best;
+}
+function tickRams() {
+  const R = CONFIG.AIR.RAM, t = now();
+  flyers.length = 0;
+  for (const p of players.values()) {
+    if (!p.air || !p.air.pos || !finiteV(p.air.pos)) continue;
+    const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive()) continue;
+    flyers.push({ p, pawn, a: p.air });
+  }
+  if (!R.ON) return;
+  for (const q of flyers) { q.from = q.a.ramAt || q.a.pos; q.a.ramAt = q.a.pos; }
+  for (let i = 0; i < flyers.length; i++) for (let j = i + 1; j < flyers.length; j++) {
+    const A = flyers[i], B = flyers[j];
+    if (!A.p.air || !B.p.air) continue;                                  // one of them has just gone down in this same look
+    const r0 = vadd(B.from, A.from, -1), r1 = vadd(B.a.pos, A.a.pos, -1), way = vlen(vadd(r1, r0, -1));
+    if (Math.min(vlen(r0), vlen(r1)) > R.NEAR + way) continue;
+    if (!A.a.solid) A.crowd = true; if (!B.a.solid) B.crowd = true;      // still beside someone since take-off
+    if (!A.a.solid || !B.a.solid) continue;
+    const n = Math.max(1, Math.ceil(way / R.STEP));
+    for (let k = 1; k <= n; k++) {
+      const f = k / n;
+      if (!bodiesTouch(A.a, vadd(A.from, vadd(A.a.pos, A.from, -1), f), B.a, vadd(B.from, vadd(B.a.pos, B.from, -1), f))) continue;
+      ram(A, B); break;
+    }
+  }
+  for (const q of flyers) if (!q.a.solid && !q.crowd && t - q.a.born >= R.SAFE) q.a.solid = true;
+}
+// the boxes of an aircraft standing at pos in the pose it has now
+function bodyOf(a, pos) {
+  const B = planeBasis(a), ax = [B.f, vscale(B.r, -1), B.u];
+  return CONFIG.AIR.RAM.BODY[a.ac.team].map((b) => ({ ax, h: [(b[1] - b[0]) / 2, (b[3] - b[2]) / 2, (b[5] - b[4]) / 2],
+    c: vadd(vadd(vadd(pos, ax[0], (b[0] + b[1]) / 2), ax[1], (b[2] + b[3]) / 2), ax[2], (b[4] + b[5]) / 2) }));
+}
+function bodiesTouch(a, pa, b, pb) {
+  const A = bodyOf(a, pa), B = bodyOf(b, pb);
+  return A.some((x) => B.some((y) => boxesMeet(x, y)));
+}
+// two turned boxes overlap unless one of the 15 axes parts them
+function boxesMeet(x, y) {
+  const d = vadd(y.c, x.c, -1);
+  const parts = (n) => {
+    const l = vlen(n); if (l < 1e-6) return false;
+    let r = 0;
+    for (let i = 0; i < 3; i++) r += x.h[i] * Math.abs(vdot(x.ax[i], n)) + y.h[i] * Math.abs(vdot(y.ax[i], n));
+    return Math.abs(vdot(d, n)) > r;
+  };
+  for (let i = 0; i < 3; i++) if (parts(x.ax[i]) || parts(y.ax[i])) return false;
+  for (const u of x.ax) for (const v of y.ax) if (parts(v3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x))) return false;
+  return true;
+}
+function ram(A, B) {
+  const foes = A.p.team !== B.p.team;
+  stats.rams = (stats.rams || 0) + 1;
+  // both pilots first, still in their seats, then the two wrecks: a wreck's blast must not take the other pilot's death away from the ram
+  for (const [q, o] of [[A, B], [B, A]]) {
+    const by = (foes ? creditOf(o.p.slot, o.p.team, o.p.gen) : lastHitter(q.p)) || q.pawn;
+    q.p.crashing = true;
+    hurt(q.pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: by, inflictor: by }, by === q.pawn ? "crash_self" : foes ? "ram" : "shot_down", foes ? "crash" : q.a.lastHitSrc);
+    q.p.crashing = false;
+    toast(q.p, "Mid-air collision", 3);
+  }
+  for (const q of [A, B]) if (q.p.air) endFlight(q.p, q.pawn, true);
+}
+// a script pilot keeps clear: the nearest pass within AVOID_T s closer than AVOID u bends his aim away from it (never down when he is low)
+function steerClear(a, aim) {
+  const R = CONFIG.AIR.RAM; let out = aim;
+  for (const q of flyers) {
+    const b = q.a; if (b === a) continue;
+    const d = vadd(b.pos, a.pos, -1); if (vlen(d) > 6000) continue;
+    const v = vadd(vscale(b.f, b.speed), a.f, -a.speed), vv = vdot(v, v);
+    const m = vadd(d, v, vv > 1 ? clampN(-vdot(d, v) / vv, 0, R.AVOID_T) : 0), miss = vlen(m);
+    if (miss >= R.AVOID) continue;
+    // straight at each other: both go to their own right, as the rule of the air has it
+    const away = miss > 60 ? vscale(m, -1 / miss) : v3(a.f.y, -a.f.x, 0.3);
+    if (away.z < 0 && a.pos.z - (a.gz || 0) < 700) away.z = 0;
+    out = vadd(out, away, 2.5 * (1 - miss / R.AVOID));
+  }
+  return out === aim ? aim : vnorm(out);
+}
 // steer: a script pilot's inputs (85_ai aiSteer): { aim, held, pressed, gunAt } in place of the eye angles and the keys
 function tickAir(p, pawn, dt, pressed, held, steer) {
   const a = p.air, A = CONFIG.AIR, t = now();
@@ -292,8 +421,12 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   // aim: where the pilot looks (raw, every tick); near the walls / ceiling blended toward home, nose down in a stall
   let aim = steer ? steer.aim : dirOf(pawn.GetEyeAngles());
   if (!finiteV(aim)) aim = a.f;
+  if (steer) aim = steerClear(a, aim);
+  else if (pressed & CSInputs.USE) toggleView(p, pawn);
   let prompt = "";
   const bw = boundsWeight(a);
+  // at the hard wall the way home is chosen afresh: with the side of the pilot's own last turn still held it could lead the long way round, outward
+  if (bw.w >= 1) { if (!a.walled) { a.walled = true; a.revSide = 0; a.wallSide = 0; } } else a.walled = false;
   if (bw.w > 0) {
     const home = vnorm(v3(-a.pos.x, -a.pos.y, A.BOUNDS.HOME_Z - a.pos.z));
     // blended by heading and climb separately: a vector sum (or slerp) of two nearly opposite directions points straight up
@@ -307,6 +440,12 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     aim = v3(Math.cos(y) * hz, Math.sin(y) * hz, pz);
     prompt = bw.kind === "z" ? "TOO HIGH" : "TURN BACK";
   } else a.wallSide = 0;
+  const lift = edgeClimb(a);
+  if (lift > 0 && aim.z < A.EDGE.CLIMB * lift) {
+    const z = A.EDGE.CLIMB * lift, h = Math.hypot(aim.x, aim.y) || 1, k = Math.sqrt(1 - z * z) / h;
+    aim = v3(aim.x * k, aim.y * k, z);
+    if (!prompt || lift > 0.5) prompt = "PULL UP";
+  }
   if (a.speed < A.V_STALL) { aim = vnorm(v3(aim.x, aim.y, Math.min(aim.z, -0.5))); prompt = "STALL: NOSE DOWN"; }
   const gz = groundZ(a.pos.x, a.pos.y);
   a.gz = gz;
@@ -345,10 +484,10 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   if (!finiteV(np) || farOutside(np)) { crashPilot(p, pawn); return ""; }
   // collision with the world along the step (plus the nose), or the ground
   const tr = Instance.TraceLine({ start: a.pos, end: vadd(np, a.f, A.NOSE), ignoreEntity: planeEnts(), ignorePlayers: true });
-  if ((tr && tr.didHit) || np.z < gz + A.ALT_MIN * 0.25) { crashPilot(p, pawn); return ""; }
+  if ((tr && tr.didHit) || np.z < (pastGround(np) ? A.EDGE.CRASH : gz + A.ALT_MIN * 0.25)) { crashPilot(p, pawn); return ""; }
   a.pos = np;
   placePlane(p, pawn, false);
-  diveSound(a, t);
+  diveSound(a, t); planeSound(a, t);
   easeCamera(a, dt, t);
   a.aim = gunAim(a, pawn, steer);
   if (a.view === "cockpit") { const cam = a.cam; if (cam && live(cam)) { try { cam.Move({ position: cockpitPos(a) }); } catch (e) {} } }
@@ -357,10 +496,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   if ((held & CSInputs.ATTACK) && t >= a.nextGun && a.ammo > 0) {
     a.nextGun = t + A.GUN_INTERVAL; stats.gunRounds++; if (steer) stats.aiGunRounds++;
     if (--a.ammo <= 0) { a.reloadAt = t + A.GUN_RELOAD; toast(p, "Reloading", 2); }
-    if ((a.ammo % A.GUN_SOUND_EVERY) === 0) {
-      const gk = ["gun", "gun2", "gun3"][a.ac.si++ % 3];
-      fire("tw_plane_" + gk + "_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StartSound");
-    }
+    if ((a.ammo % A.GUN_SOUND_EVERY) === 0) fire("tw_plane_gun_" + planeSuffix(a.ac), "StartSound");      // one emitter: each round cuts the tail of the last (tools/sounds.py)
     const s = a.aim.s, d0 = a.aim.dir;
     const dir = vnorm(v3(d0.x + gauss() * A.GUN_SPREAD, d0.y + gauss() * A.GUN_SPREAD, d0.z + gauss() * A.GUN_SPREAD));
     const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
@@ -408,6 +544,15 @@ function planeBasis(a) {
 function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
   return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
+}
+// E in the air: chase view <-> the pilot's own eyes (kept for his next flights)
+function toggleView(p, pawn) {
+  const a = p.air;
+  a.view = p.airView = a.view === "cockpit" ? "chase" : "cockpit";
+  if (a.view === "chase" && a.cam && a.camParent) { try { a.cam.SetParent(a.camParent); } catch (e) {} }
+  if (a.view === "chase") a.camParent = undefined;
+  setView(p, pawn);
+  stats.views = (stats.views || 0) + 1;
 }
 function setView(p, pawn) {
   const a = p.air, A = CONFIG.AIR;
@@ -471,7 +616,8 @@ function tickBombs(dt) {
     if (tr && tr.didHit) {
       bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent);
       impact({ team: b.team, k: -1, firerSlot: b.slot, firerGen: b.gen, src: "bomb", x: tr.end.x, y: tr.end.y, z: tr.end.z, radius: A.BOMB_RADIUS, damage: A.BOMB_DAMAGE });
-    } else if (np.z < -2000) { bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent); }
+    } else if (np.z < (pastGround(np) ? 0 : -2000)) { bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent); }
     else { b.pos = np; if (b.ent) { try { b.ent.Teleport({ position: np, angles: angOf(vnorm(b.vel)) }); } catch (e) {} } }
   }
 }
+try { Object.assign(globalThis.__twDebug, { bodiesTouch, sightProject, flyers }); } catch (e) {}

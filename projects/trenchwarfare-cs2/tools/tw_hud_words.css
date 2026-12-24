@@ -1,6 +1,5 @@
 /* The end of the dressed mg_trenchwarfare.css, for reading and for the generator. Every property here is in the live stylesheets already. */
 /* WARFARE */
-#tw_banner_sub { margin-top: 66px; }
 #tw_brief_l1 { font-family: "Noto Mono", "Noto Sans", Arial; color: #2a231b; font-weight: normal; font-size: 18px; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_brief_l2 { font-family: "Noto Mono", "Noto Sans", Arial; color: #2a231b; font-weight: normal; font-size: 18px; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_brief_l3 { font-family: "Noto Mono", "Noto Sans", Arial; color: #2a231b; font-weight: normal; font-size: 18px; text-shadow: 0px 0px 0px 0.0 #00000000; }
@@ -12,15 +11,15 @@
 #tw_info_l5 { font-family: "Noto Mono", "Noto Sans", Arial; color: #2a231b; font-weight: normal; font-size: 17px; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_info_foot { font-family: "Noto Mono", "Noto Sans", Arial; color: #2a231b; font-weight: normal; font-size: 15px; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_t_state { font-family: "Noto Mono", "Noto Sans", Arial; }
-#tw_sc_text, #tw_st_role { color: #e8be6e; }
-#tw_sc_text { font-size: 25px; }
-#tw_toast_text { font-size: 20px; }
+#tw_st_role { color: #e8be6e; }
 /* a title with a picture: the script puts `pic` on the plate and `w_<name>` on the word panel; without `pic` the live label shows */
 .TwWord { opacity: 0; background-size: 100% 100%; background-repeat: no-repeat; }
 #tw_banner_title { color: #eed6a0;  }
 #tw_banner.pic #tw_banner_title { opacity: 0; }
 #tw_banner.pic #tw_banner_word { opacity: 1; }
-#tw_banner_word { width: 840px; height: 56px; margin-left: 20px; margin-top: 17px; }
+#tw_banner_word { width: 520px; height: 35px; margin-left: 20px; margin-top: 4px; }
+/* a headline without a second line stands in the middle of its board */
+#tw_banner.solo #tw_banner_word, #tw_banner.solo #tw_banner_title { transform: translatey(9px); }
 #tw_brief_role { color: #1c1813; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_brief.pic #tw_brief_role { opacity: 0; }
 #tw_brief.pic #tw_brief_word { opacity: 1; }
@@ -28,21 +27,19 @@
 #tw_st_role { color: #e8be6e;  }
 #tw_status.pic #tw_st_role { opacity: 0; }
 #tw_status.pic #tw_st_word { opacity: 1; }
-#tw_st_word { width: 360px; height: 32px; margin-left: 20px; margin-top: 11px; }
+#tw_st_word { width: 198px; height: 24px; margin-left: 10px; margin-top: 4px; }
 #tw_info_title { color: #1c1813; text-shadow: 0px 0px 0px 0.0 #00000000; }
 #tw_info.pic #tw_info_title { opacity: 0; }
 #tw_info.pic #tw_info_word { opacity: 1; }
 #tw_info_word { width: 470px; height: 42px; margin-left: 26px; margin-top: 19px; }
 #tw_banner_sub { color: #e8dcc0; text-shadow: 0px 1px 2px 2.0 #000000; }
 #tw_info_foot { font-family: "Noto Sans JP", "Noto Sans", Stratum2, Arial; font-size: 14px; font-weight: bold; }
-/* the script moves two panels out of each other's way: `aside` on the orders sheet while the roles card is up, `low` on the message while the plotting board is up */
+/* the script moves two panels out of each other's way: `aside` on the orders sheet while the roles card is up, `low` on the message while the plotting board is up (tw_hud.py) */
 #tw_brief.aside { transform: translatex(-222px); }
-#tw_toast.low { transform: translatey(230px); }
 #tw_fly_info, #tw_fly_help { background-image: url("file://{images}/custom_game/tw/fly_slat.png"); background-size: 100% 100%; background-repeat: no-repeat; text-shadow: 0px 1px 2px 2.0 #000000; }
-#tw_fly_info { width: 560px; }
+#tw_fly_info { width: 480px; }
 #tw_alt_drum { width: 34px; margin-left: 47px; background-color: #0c0a08; }
-#tw_toast_text { margin-top: 8px; }
-#tw_fly_help { width: 600px; font-size: 16px; text-align: center; font-weight: bold; }
+#tw_fly_help { width: 600px; font-size: 14px; text-align: center; font-weight: bold; }
 #tw_banner_word.w_rifleman { background-image: url("file://{images}/custom_game/tw/bw_rifleman.png"); }
 #tw_banner_word.w_mortar_crew { background-image: url("file://{images}/custom_game/tw/bw_mortar_crew.png"); }
 #tw_banner_word.w_pilot { background-image: url("file://{images}/custom_game/tw/bw_pilot.png"); }
@@ -61,6 +58,7 @@
 #tw_info_word.w_mortar_crew { background-image: url("file://{images}/custom_game/tw/iw_mortar_crew.png"); }
 #tw_info_word.w_pilot { background-image: url("file://{images}/custom_game/tw/iw_pilot.png"); }
 #tw_info_word.w_mortar_crew_log { background-image: url("file://{images}/custom_game/tw/iw_mortar_crew_log.png"); }
+#tw_info_word.w_trench_warfare { background-image: url("file://{images}/custom_game/tw/iw_trench_warfare.png"); }
 #tw_info_word.w_combat_roles { background-image: url("file://{images}/custom_game/tw/iw_combat_roles.png"); }
 #tw_brief_word.w_rifleman { background-image: url("file://{images}/custom_game/tw/rw_rifleman.png"); }
 #tw_brief_word.w_mortar_crew { background-image: url("file://{images}/custom_game/tw/rw_mortar_crew.png"); }

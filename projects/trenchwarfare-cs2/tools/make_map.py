@@ -24,6 +24,12 @@ SRC, OUTPATH, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 GROUP = 'tw_gen'
 NAME = 'mg_trenchwarfare'
 rng = np.random.RandomState(1916)
+# 24 Dec 2026: the communication trenches moved from the middle to both ends (layout.COMMS). Everything random is still drawn on the plan of before
+# (LY.plan 'middle'), so all that stands away from the change keeps its place: skink52's recorded edits and the later stages find things by their
+# place. Ground, sheets, walls and spawns are made on the new plan; prop() below leaves out what would stand in a new trench and lifts or lowers
+# what stands where the ground changed. TW_PLAN=middle makes the map of before (to test that nothing else changed).
+NEWPLAN = os.environ.get('TW_PLAN', 'ends'); OLDPLAN = 'middle'
+LY._PLAN = OLDPLAN
 
 d = dmx.DMX.load(SRC)
 root = d.root
@@ -176,7 +182,38 @@ def _plan_pools():
             wet = np.maximum(wet, near * np.clip((lvl + 3.0 - fl) / 3.0, 0, 1))
             made += 1
         WET[s_] = (wet, xs[0], ys[0], rs); WET_IN[s_] = inside; WET_FL[s_] = fl
+def _replan_pools():
+    """the standing water on the new plan: the old pools without the filled corridor (one that runs into a new mouth is carried in), one or two new ones per new trench"""
+    rs = 16.0; xs = np.arange(LY.RX0, LY.RX1, rs) + rs / 2; ys = np.arange(LY.RY0, LY.RY1, rs) + rs / 2; X, Y = np.meshgrid(xs, ys, indexing='ij')
+    with LY.plan(NEWPLAN):
+        d, _ = LY.raster().sample(X, Y); comm = [sg for sg in LY.segments() if sg[2] == 'comm']
+    inside = d < -1.0; prng = np.random.RandomState(2412); old = list(POOLS); POOLS.clear()
+    for s_ in (-1, 1):
+        fl = WET_FL[s_]; wet = np.zeros(X.shape); mine = []
+        def grown(reg0, lvl):
+            lab, n_ = _ndi.label(inside & (fl < lvl)); k = np.unique(lab[reg0 & inside]); return np.isin(lab, k[k > 0])
+        def take(reg, lvl):
+            nonlocal wet
+            if reg.sum() < 12 or lvl - fl[reg].min() > 5.0 or any((q & _ndi.binary_dilation(reg, iterations=3)).any() for q, _ in mine): return False
+            mine.append((reg, lvl)); wet = np.maximum(wet, _ndi.binary_dilation(reg, iterations=2) * np.clip((lvl + 3.0 - fl) / 3.0, 0, 1)); return True
+        for (sg_, reg, lvl) in sorted((q for q in old if q[0] == s_), key=lambda q: q[2]):
+            for k in range(12):                      # through a new mouth it may reach a lower floor and drown the duckboards there: then a little lower
+                r_ = grown(reg, lvl - .2 * k)
+                if r_.sum() <= 1.9 * reg.sum() and take(r_, lvl - .2 * k): break
+        n0 = len(mine)
+        for k in range(60):
+            if len(mine) - n0 >= 3: break
+            a_, b_, _k = comm[prng.randint(len(comm))]; q = prng.rand(); i, j = int((a_[0] + (b_[0] - a_[0]) * q - LY.RX0) / rs), int((a_[1] + (b_[1] - a_[1]) * q - LY.RY0) / rs)
+            lvl = fl[i, j] + prng.uniform(1.2, 2.8); reg0 = np.zeros(X.shape, bool); reg0[i, j] = True
+            for _ in range(12):
+                reg = grown(reg0, lvl); ii, jj = np.nonzero(reg)
+                if not len(ii) or max(np.ptp(ii), np.ptp(jj)) * rs < 420: break
+                lvl -= 0.4
+            if len(ii): take(reg, lvl)
+        print('pools side %d: %d kept, %d in the new trenches' % (s_, n0, len(mine) - n0))
+        POOLS.extend((s_, reg, lvl) for reg, lvl in mine); WET[s_] = (wet, xs[0], ys[0], rs); WET_IN[s_] = inside
 _plan_pools()
+if NEWPLAN != OLDPLAN: _replan_pools()
 
 # ---------------------------------------------------------------- mine tunnels (layout.tunnels): floor/ceiling heights, terrain cut
 TUN = LY.tunnels()
@@ -277,6 +314,7 @@ for tx in range(-LY.MAP_X, LY.MAP_X, TILE):
     for ty in range(-LY.MAP_Y, LY.MAP_Y, TILE):
         tiles[(tx, ty)] = tile_res(tx + TILE / 2, ty + TILE / 2)
 
+LY._PLAN = NEWPLAN                               # the ground and the sheets over the banks: the new plan
 nquads = 0
 for (tx, ty), r in tiles.items():
     n = TILE // r
@@ -368,6 +406,7 @@ for s in (-1, 1):
         vmesh.mesh_node(vmesh.polymesh_open(verts, faces, mats, paint=pa, tint=ti), GROUP)
         pq += len(faces)
 print('parapets: %d quads' % pq)
+LY._PLAN = OLDPLAN
 
 # ---------------------------------------------------------------- prop helper
 props_placed = {}
@@ -387,15 +426,31 @@ def probed(model, scale):
     if any(k in model for k in PROBED_KEYS): return True
     lo, hi = PL.bounds(model)
     return max((hi[i] - lo[i]) * abs(scale[i]) for i in range(3)) < 40.0
-def prop(name, x, y, z, yaw=0.0, pitch=0.0, roll=0.0, scale=(1, 1, 1), stock=None, solid='6', shadows='0', reg=True, check=False, pad=0.0, **kw):
-    """reg: record the footprint; check: only place if it touches nothing already recorded (returns None when skipped)"""
+GONE = 'gone'                                    # what prop() answers for a piece that is drawn but not placed (it no longer fits the new plan)
+FOLLOW = [True]                                  # prop() follows the new plan by itself (off while the trench lines its own walls)
+nfollow = dict(left_out=0, seated=0)
+def new_place(x, y, model):
+    """(False, 0) for a spot that a new trench needs, else (True, how much the visible ground rose there)"""
+    if not (1450 < abs(x) < 2750 and abs(y) < LY.FRONT_Y + 500): return True, 0.0
+    do = float(LY.trench_dist(np.array([x]), np.array([y]))[0][0]); zo = tsurf(x, y)
+    with LY.plan(NEWPLAN): dn = float(LY.trench_dist(np.array([x]), np.array([y]))[0][0]); zn = tsurf(x, y)
+    if dn < do - 4 and dn < (44 if any(k in model for k in ('weed', 'grass', 'leaves')) else 104): return False, 0.0
+    return True, zn - zo
+def prop(name, x, y, z, yaw=0.0, pitch=0.0, roll=0.0, scale=(1, 1, 1), stock=None, solid='6', shadows='0', reg=True, check=False, pad=0.0, mute=False, pl=None, **kw):
+    """reg: record the footprint; check: only place if it touches nothing already recorded (returns None when skipped); mute: record it, place nothing"""
     model = stock or 'models/tw/%s/%s.vmdl' % (name, name)
+    PL_ = PL if pl is None else pl
     if reg or check:
-        f = PL.footprint(model, x, y, z, yaw, scale, pad)
-        if check and PL.hits(f):
+        f = PL_.footprint(model, x, y, z, yaw, scale, pad)
+        if check and PL_.hits(f):
             skipped[model] = skipped.get(model, 0) + 1
             return None
-        if reg: PL.add(f)
+        f['mute'] = mute
+        if reg: PL_.add(f)
+    if not mute and FOLLOW[0] and LY._PLAN != NEWPLAN:
+        ok_, dz_ = new_place(x, y, model); mute = not ok_; z += dz_; nfollow['left_out'] += mute; nfollow['seated'] += abs(dz_) > 0.05
+        if mute: print('  left out for the new trenches: %s at (%.0f, %.0f)' % (model.split('/')[-1][:-5], x, y)); f_ = locals().get('f'); f_ and f_.update(mute=True)
+    if mute: return GONE
     # round 2 performance (18 Nov 2026): no dynamic sun shadow from small clutter, foliage and wire, nor from trees that are not pinned
     # to a near-play LOD (the far woods); small clutter also fades out past ~3,000 u (fewer draw calls; it is unreadable there anyway)
     # 2 Dec 2026 (skink52: the woods' bushes change noticeably in plain view): stock bushes swap to a much plainer LOD as you walk; pinned to
@@ -472,23 +527,36 @@ RECTS = LY.rects()
 _last = max((r_ for r_ in RECTS if r_[4] == 'fire'), key=lambda r_: (r_[3], -r_[0]))
 EXIT_Y = float(_last[3]); EXIT_X = float((_last[0] + _last[2]) / 2); EXIT_W = 55.0
 
-def kind_at(x, y):
+def kind_at(x, y, rects=None):
     """trench kind containing CT-side point"""
     best = None
-    for (x0, y0, x1, y1, k) in RECTS:
+    for (x0, y0, x1, y1, k) in (rects or RECTS):
         if x0 <= x <= x1 and y0 <= y <= y1:
             if k == 'step': return 'step'
             best = best or k
     return best
 
 # ---------------------------------------------------------------- trenches: revetments, fire-steps, duckboards, sandbags, clip
+with LY.plan(NEWPLAN): NEW = dict(R=LY.raster(), WALLS=LY.raster().walls(), RECTS=LY.rects(), SEGS=LY.segments())
+OLD = dict(R=R, WALLS=WALLS, RECTS=RECTS, SEGS=LY.segments())
+def dug(x, y, plan=None):
+    """is (x, y) (CT side) in the trench of the plan? on the 16-u raster the walls stand on"""
+    m_ = (plan or NEW)['R'].mask; i, j = int(math.floor((x - LY.RX0) / LY.RES)), int(math.floor((y - LY.RY0) / LY.RES)); return 0 <= i < m_.shape[0] and 0 <= j < m_.shape[1] and bool(m_[i, j])
+def fit_end(model, sc, t, L, open0, open1, past):
+    """(scale, middle) of a piece at t along a wall of length L whose own ends may not reach further than `past` over a free end of that wall. 24 Dec 2026: the corrugated
+    sheet's mesh is 82 u long on one side and 66 on the other, so at the end of a wall it stood up to 18 u into the walkway (skink52, setpos 1667 797). wall direction = the piece's own +x"""
+    lo, hi = PL.bounds(model); a0, a1 = t + lo[0] * sc, t + hi[0] * sc; b0, b1 = max(a0, -past) if open0 else a0, min(a1, L + past) if open1 else a1
+    if b0 == a0 and b1 == a1: return sc, t
+    sc2 = (b1 - b0) / (hi[0] - lo[0]); return sc2, b0 - lo[0] * sc2
 REVETS = ['revet_planks_a'] * 4 + ['revet_planks_b'] * 4 + ['revet_iron'] * 3 + ['revet_planks_broken'] * 2
-for s in (-1, 1):
-    for (p0, p1, n) in WALLS:
+def line_walls(s, walls, rng, muted, bags, rects=None):
+    """boards, sheets, sandbags and the player clip along the walls; muted(wall): only draw the random numbers; bags(kind, front) -> a chance: sandbags on the lip"""
+    for (p0, p1, n) in walls:
         L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
         if L < 1: continue
+        mute = muted((p0, p1, n))
         mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-        kin = kind_at(mid[0] + n[0] * 10, mid[1] + n[1] * 10) or 'fire'
+        kin = kind_at(mid[0] + n[0] * 10, mid[1] + n[1] * 10, rects) or 'fire'
         front = n[0] > 0.5            # CT: trench lies at +x of the wall -> earth toward no man's land
         g = float(LY.ground_low(np.array([s * mid[0]]), np.array([mid[1]]))[0])
         floor = g - LY.DEPTH
@@ -513,12 +581,19 @@ for s in (-1, 1):
             name = REVETS[rng.randint(len(REVETS))] + ('_128' if unit > 64 else '')
             if kin == 'niche': continue          # the shelter mound lines the niche
             if portal_wall: continue             # the mine sap opens here
-            prop(name, s * px, py, base, yaw, pitch=pk, scale=(sc * (1.0 + 0.01 * rng.rand()), 1, 1), shadows='0', reg=False)
+            sc_ = sc * (1.0 + 0.01 * rng.rand()); ux_, uy_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); fl = 1 if (ux_ * s * dx + uy_ * dy) > 0 else -1      # fl: the piece's own +x runs from p0 to p1, or back
+            open_ = [NEWPLAN != OLDPLAN and dug(q_[0] + e_ * dx * 9 - n[0] * 6, q_[1] + e_ * dy * 9 - n[1] * 6) for q_, e_ in ((p0, -1), (p1, 1))]      # the wall ends in the air there: trench beyond its end
+            def fitted(model_, sc1, past):
+                o0, o1 = open_ if fl > 0 else open_[::-1]; sc2, t2 = fit_end('models/tw/%s/%s.vmdl' % (model_, model_), sc1, t if fl > 0 else L - t, L, o0, o1, past); t2 = t2 if fl > 0 else L - t2
+                return sc2, p0[0] + dx * t2, p0[1] + dy * t2
+            sc1, qx, qy = fitted(name, sc_, 2.0)
+            prop(name, s * qx, qy, base, yaw, pitch=pk, scale=(sc1, 1, 1), shadows='0', reg=False, mute=mute)
             at_exit = abs(n[1]) > 0.5 and abs(p0[1] - EXIT_Y) < 8 and abs(px - EXIT_X) < unit / 2 + EXIT_W
-            if kin in ('fire', 'step') and L >= 40 and (front or rng.rand() < 0.85) and not at_exit:     # no sandbag scraps on corner stubs
+            if bags(kin, front) and L >= 40 and (front or rng.rand() < bags(kin, front)) and not at_exit:     # no sandbag scraps on corner stubs
                 if unit > 64: sb = 'sandbag_low_128' if front else 'sandbag_wall_128'
                 else: sb = 'sandbag_low' if front else ['sandbag_wall_a', 'sandbag_wall_b', 'sandbag_wall_c'][rng.randint(3)]
-                prop(sb, s * px - nx * 1.0, py - ny * 1.0, top + 0.5 - (1.5 if front else 0), yaw + rng.uniform(-1.5, 1.5), pitch=pk, scale=(sc, 1, 1), reg=False)   # bedded in layout.bank's flat
+                yb_ = yaw + rng.uniform(-1.5, 1.5); sc1, qx, qy = fitted(sb, sc, 7.0)
+                prop(sb, s * qx - nx * 1.0, qy - ny * 1.0, top + 0.5 - (1.5 if front else 0), yb_, pitch=pk, scale=(sc1, 1, 1), reg=False, mute=mute)   # bedded in layout.bank's flat
         # player clip: a 4-unit slab behind the wall face, from fire-step height up
         cx0, cy0, cx1, cy1 = sorted((p0[0], p1[0])) + sorted((p0[1], p1[1]))
         cx0, cx1 = sorted((p0[0], p1[0])); cy0, cy1 = sorted((p0[1], p1[1]))
@@ -528,12 +603,70 @@ for s in (-1, 1):
         else:
             ya = p0[1] - n[1] * 4 if n[1] > 0 else p0[1]; yb = p0[1] if n[1] > 0 else p0[1] - n[1] * 4
             box = (cx0, ya, cx1, yb)
-        boxes = [] if portal_wall else [box]
-        if abs(n[1]) > 0.5 and abs(p0[1] - EXIT_Y) < 8 and box[0] < EXIT_X < box[2]:      # gap over the skirmish ladder
+        boxes = [] if portal_wall or mute else [box]
+        if boxes and abs(n[1]) > 0.5 and abs(p0[1] - EXIT_Y) < 8 and box[0] < EXIT_X < box[2]:      # gap over the skirmish ladder
             boxes = [b_ for b_ in ((box[0], box[1], EXIT_X - EXIT_W, box[3]), (EXIT_X + EXIT_W, box[1], box[2], box[3])) if b_[2] - b_[0] > 1]
         for (bx0, by0, bx1, by1) in boxes:
             if s < 0: bx0, bx1 = -bx1, -bx0
             vmesh.mesh_node(vmesh.box_mesh(bx0, by0, floor + 38, bx1, by1, g + 110, PCLIP), GROUP, bake=False, shadows=False, visexclude=True)
+def new_trench(s):
+    """what the plan of 24 Dec 2026 adds on side s, with its own random numbers: walls, boards, bags, notices and stores of the two communication trenches, the wall and the
+    ground where the middle one was. Uses wall_sign / at_wall of the loop below; positions are the CT side's, mirrored for T, the stores differ per side and end"""
+    global WALLS, RECTS
+    CR = np.random.RandomState(24120 + (s > 0)); brit = s > 0
+    line_walls(s, [w for w in NEW['WALLS'] if w not in set(OLD['WALLS'])], CR, lambda w: False, lambda kin, front: 0.85 if kin in ('fire', 'step') else 0.86 if kin == 'comm' else 0, NEW['RECTS'])
+    with LY.plan(NEWPLAN):
+        for (a, b, kind) in NEW['SEGS']:
+            if kind != 'comm': continue
+            L = math.hypot(b[0] - a[0], b[1] - a[1]); dx, dy = (b[0] - a[0]) / L, (b[1] - a[1]) / L; yaw = math.degrees(math.atan2(dy, dx * s)); cnt = max(1, int(round(L / 128.0)))
+            for k in range(cnt):
+                x, y = a[0] + dx * (k + .5) * L / cnt, a[1] + dy * (k + .5) * L / cnt; hl_ = L / cnt / 2; ca_, sa_ = math.cos(math.radians(yaw)) * hl_, math.sin(math.radians(yaw)) * hl_
+                prop('duckboard_128', s * x, y, float(LY.ground_low(np.array([s * x]), np.array([y]))[0]) - LY.DEPTH - 0.5 + (0.15 if k % 2 else 0), yaw + CR.uniform(-2, 2), pitch=wall_pitch(s * x - ca_, y - sa_, s * x + ca_, y + sa_), scale=(L / (cnt * 128.0), 1, 1), reg=False)
+        PL2 = placer.Placer(bounds=PL.bounds, skip_degenerate=False)
+        for f in PL.items:
+            if not f.get('mute'): PL2.add(f)
+        keep = WALLS, RECTS; WALLS, RECTS = NEW['WALLS'], NEW['RECTS']
+        def board(name, x, y):
+            """a notice at the wall point nearest to (x, y)"""
+            best = min(((math.hypot(min(max(x, min(p0[0], p1[0]) + 24), max(p0[0], p1[0]) - 24) - x if n[1] else p0[0] - x, min(max(y, min(p0[1], p1[1]) + 24), max(p0[1], p1[1]) - 24) - y if n[0] else p0[1] - y), p0, p1, n)
+                        for (p0, p1, n) in WALLS if math.hypot(p1[0] - p0[0], p1[1] - p0[1]) >= 60), key=lambda r: r[0]); _, p0, p1, n = best
+            wx = p0[0] if n[0] else min(max(x, min(p0[0], p1[0]) + 24), max(p0[0], p1[0]) - 24); wy = p0[1] if n[1] else min(max(y, min(p0[1], p1[1]) + 24), max(p0[1], p1[1]) - 24)
+            px, py = wx + n[0] * 8.5, wy + n[1] * 8.5      # in front of the revetment's posts
+            if prop(name, s * px, py, float(LY.ground_low(np.array([s * px]), np.array([py]))[0]) - LY.DEPTH, math.degrees(math.atan2(n[1], n[0] * s)) + 90, check=True, pl=PL2) is None: print('  no room for %s at (%.0f, %.0f)' % (name, x, y))
+        front_, rear_ = ('sign_mortars_gb', 'sign_firetrench_gb') if brit else ('sign_mortars_de', 'sign_firetrench_de')
+        board(front_, 1866, 864); board(front_, 1850, -736); board(rear_, 2116, 574); board(rear_, 2116, -736)      # seen from the bay's end, and from the support trench beside the mouth
+        TW = lambda n: 'models/tw/%s/%s.vmdl' % (n, n)
+        CS = [sg for sg in NEW['SEGS'] if sg[2] == 'comm']                        # 0..2 north, 3..5 south; each: out of the passage, along the front, to the support trench
+        # (leg, distance along it, side of it (+1 = left walking to the rear, seen on the CT side), model): one thing at a time, 40 u or more stay free (review of 24 Dec: 33 to 39 at three of them; the reels went, the barrel stands in the dead corner of the bend)
+        STORES = {True: [(1, 12, 1, TW('tl_bench')), (1, 150, -1, TW('tl_brazier')), (1, 128, -1, TW('tl_bucket')), (1, 92, 1, TW('stretcher')), (2, 138, -1, TW('crate_shells')), (3, 168, 1, TW('tl_barrel')), (4, 84, -1, TW('crate_long')), (5, 70, -1, TW('tl_planks')), (5, 132, 1, EXT('petrol_can')), (5, 150, 1, EXT('petrol_can'))],
+                  False: [(1, 34, 1, TW('crate_german')), (1, 96, 1, TW('tl_tools')), (1, 160, -1, TW('tl_barrel')), (2, 66, -1, TW('tl_planks')), (2, 140, 1, TW('tl_bench')), (3, 144, 1, TW('tl_brazier')), (4, 94, -1, TW('tl_bench')), (4, 14, 1, TW('crate_shells')), (5, 128, -1, TW('tl_bagpile'))]}[brit]
+        for (leg, q, side, m) in STORES:
+            a, b, _k = CS[leg]; L = math.hypot(b[0] - a[0], b[1] - a[1]); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            if at_wall(m, a[0], a[1], ux, uy, -uy, ux, q, side, inset=5.5 if 'tl_tools' not in m else 3.0, pl=PL2) is None: print('  no room for %s in leg %d at %g (side %d)' % (m.split('/')[-1], leg, q, s))
+        for f in list(PL2.items):                                                 # a lantern on one crate of each trench
+            if any(f['model'] == TW(k) for k in ('crate_shells', 'crate_long', 'crate_german')) and 1850 < abs(f['c'][0]) < 2116 and f['c'][0] * s > 0 and dug(abs(f['c'][0]), f['c'][1]) and not dug(abs(f['c'][0]), f['c'][1], OLD):
+                prop('tl_lantern', f['c'][0] + CR.uniform(-3, 3), f['c'][1] + CR.uniform(-2, 2), f['z'][1], CR.uniform(0, 360), check=True, pl=PL2)
+        WALLS, RECTS = keep
+        # the filled trench: rough grass over it, a stump, a few planks and bags left lying; and rough grass on the new banks
+        weeds = ['models/props/de_nuke/hr_nuke/foliage/weed_cluster_01.vmdl', 'models/props/de_nuke/hr_nuke/foliage/weed_cluster_03.vmdl', 'models/foliage/weeds/ground_mid_grass_01a.vmdl', 'models/foliage/weeds/ground_tall_grass_01a.vmdl']
+        def lay(model, x, y, dz, reg=True, tilt=0.0, solid='0', sc=1.0):
+            yw = CR.uniform(0, 360); lo_, hi_, sl_, zm_ = bedded(model, s * x, y, yw, (sc, sc, sc)); prop(None, s * x, y, zm_ + dz, yw, pitch=-sl_ * tilt, scale=(sc, sc, sc), stock=model, solid=solid, check=reg, pad=4, reg=reg, pl=PL2)
+        for (m, x, y, dz, sol) in ((TW('stump_b' if brit else 'stump_a'), 2036, 88, -6, '6'), (TW('tl_planks'), 1932, 150, -1.0, '6'), (TW('tl_bagpile'), 2098, 186, -1.0, '6'), (TW('sandbag_wall_c'), 1878, 60, -2.0, '6')): lay(m, x + CR.uniform(-8, 8), y + CR.uniform(-8, 8), dz, True, 1.0, sol)
+        n_ = 0
+        for (x0, x1, y0, y1, want) in ((1850, 2150, 0, 230, 22), (1840, 2100, 560, 960, 22), (1840, 2100, -930, -600, 22)):
+            k = 0
+            for _ in range(want * 8):
+                if k >= want: break
+                x, y = CR.uniform(x0, x1), CR.uniform(y0, y1); d_ = float(LY.trench_dist(np.array([x]), np.array([y]))[0][0]); m = weeds[CR.choice(4, p=[.3, .25, .3, .15])]
+                if d_ < 44 or fbm(np.array([x / 140.0]), np.array([y / 140.0]), 9.1, 2, seed=43)[0] < -0.1: continue
+                lay(m, x, y, -1.5, False, 0, '0', CR.uniform(.65, 1.05)); k += 1; n_ += 1
+    print('new communication trenches (side %d): %d stores asked for, %d tufts' % (s, len(STORES), n_))
+
+
+for s in (-1, 1):
+    FOLLOW[0] = False
+    SAME = set(NEW['WALLS'])
+    line_walls(s, WALLS, rng, lambda w: w not in SAME, lambda kin, front: 0.85 if kin in ('fire', 'step') else 0)
     # fire-steps
     for (xw, ya, yb) in LY.firesteps():
         L = yb - ya; cnt = max(1, int(round(L / 64.0))); sc = L / (cnt * 64.0)
@@ -557,10 +690,10 @@ for s in (-1, 1):
             g = float(LY.ground_low(np.array([s * x]), np.array([y]))[0])
             hl_ = L / cnt / 2; ca_, sa_ = math.cos(math.radians(yaw)) * hl_, math.sin(math.radians(yaw)) * hl_
             prop('duckboard_128' if unit > 64 else 'duckboard', s * x, y, g - LY.DEPTH - 0.5, yaw + rng.uniform(-2, 2),
-                 pitch=wall_pitch(s * x - ca_, y - sa_, s * x + ca_, y + sa_), scale=(L / (cnt * unit), 1, 1), reg=False)
+                 pitch=wall_pitch(s * x - ca_, y - sa_, s * x + ca_, y + sa_), scale=(L / (cnt * unit), 1, 1), reg=False, mute=(a, b, kind) not in NEW['SEGS'])
     # corner bags: where the comm trench leaves the support trench the low and the high bank meet on one corner (a slit under the cap sheet,
     # check_seams), and at the support trench's first dog-leg
-    prop('sandbag_wall_a', s * 2132.0, 127.0, 8.0, 180.0, reg=False)
+    if NEWPLAN == OLDPLAN: prop('sandbag_wall_a', s * 2132.0, 127.0, 8.0, 180.0, reg=False)
     prop('tl_bagpile', s * 2194.0, -268.0, 18.5, 0.0, reg=False)
     # heal shelters (elephant iron) in the niches, with dressing station dressing
     for k, y in enumerate(LY.SHELTER_Y):
@@ -575,7 +708,7 @@ for s in (-1, 1):
         ent('light_omni2', (s * (xs_ + 10), y, g - LY.DEPTH + 34), (90, 0, 0), group=GROUP, brightness_units='1', brightness_lumens='700', brightness='1',
             color='255 176 96', range='260', directlight='3', castshadows='1', colormode='0', enabled='1', bouncescale='1.0', shape='0')
     # trench signs: posts set hard against the revetment, the painted face turned to the walkway
-    def wall_sign(name, x, y, reach=140.0):
+    def wall_sign(name, x, y, reach=140.0, mute=False):
         best = None
         for (p0, p1, n) in WALLS:
             L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
@@ -591,39 +724,45 @@ for s in (-1, 1):
         _, wx, wy, n = best
         px, py = wx + n[0] * 3.8, wy + n[1] * 3.8
         yaw = math.degrees(math.atan2(n[1], n[0] * s)) + 90
-        return prop(name, s * px, py, float(LY.ground_low(np.array([s * px]), np.array([py]))[0]) - LY.DEPTH, yaw, check=True)
+        return prop(name, s * px, py, float(LY.ground_low(np.array([s * px]), np.array([py]))[0]) - LY.DEPTH, yaw, check=True, mute=mute)
     for k, y in enumerate(LY.SHELTER_Y):
         wall_sign('sign_dressing_gb' if s > 0 else 'sign_dressing_de', LY.station_x(y) + 34, y + 60)
-    for k, y in enumerate(LY.COMM_Y):
-        wall_sign('sign_mortars_gb' if s > 0 else 'sign_mortars_de', LY.XB + 30, y + 40)
-        wall_sign('sign_firetrench_gb' if s > 0 else 'sign_firetrench_de', LY.XS - 30, y + 100)
+    # the middle communication trench's two boards (places of the plan before; the new trenches' own come below)
+    wall_sign('sign_mortars_gb' if s > 0 else 'sign_mortars_de', LY.XB + 30, 40.0, mute=NEWPLAN != OLDPLAN)
+    wall_sign('sign_firetrench_gb' if s > 0 else 'sign_firetrench_de', LY.XS - 30, 100.0, mute=NEWPLAN != OLDPLAN)
     wall_sign('sign_piccadilly' if s > 0 else 'sign_unter_den_linden', LY.XS - 30, -60)
     # ---- trench dressing: everything stands against a wall, leaves a clear walkway, touches nothing else
     def floor(x, y):
         return float(LY.ground_low(np.array([x]), np.array([y]))[0]) - LY.DEPTH
-    def at_wall(model, cx, cy, ux, uy, nx_, ny_, t, side, inset=5.0, yaw_off=0.0, lean=None, dz=0.0, z=None, pad=1.5):
+    def at_wall(model, cx, cy, ux, uy, nx_, ny_, t, side, inset=5.0, yaw_off=0.0, lean=None, dz=0.0, z=None, pad=1.5, pl=None):
         """place model with its long axis along the trench (u), its back `inset` off the wall on `side`"""
         lo, hi = PL.bounds(model)
         long_x = (hi[0] - lo[0]) >= (hi[1] - lo[1])
         depth = (hi[1] - lo[1]) if long_x else (hi[0] - lo[0])
-        off = LY.HW - inset - depth / 2
+        hw, clear = LY.HW, 50.0
+        if pl is not None:                          # the new trenches: from the wall as it stands (the raster puts it 32 to 42 u from the middle line), 40 u free
+            hw = next((h_ for h_ in range(28, 60) if not dug(cx + ux * t + nx_ * side * h_, cy + uy * t + ny_ * side * h_)), LY.HW); clear = 40.0
+        off = hw - inset - depth / 2
         px, py = cx + ux * t + nx_ * side * off, cy + uy * t + ny_ * side * off
         yaw = math.degrees(math.atan2(uy, ux * s)) + (0 if long_x else 90) + yaw_off
         # the back must be near a wall and the front well inside the trench (raster check in CT coords)
         # back corners: inside, and earth a few units further; front corners: well inside (exact rect test)
+        fits_new = True
         for e in (-1, 1):
             ex, ey = ux * e * half_len(model), uy * e * half_len(model)
             back = (px + ex + nx_ * side * (depth / 2), py + ey + ny_ * side * (depth / 2))
             wall = (px + ex + nx_ * side * (depth / 2 + inset + 3), py + ey + ny_ * side * (depth / 2 + inset + 3))
-            front = (px + ex - nx_ * side * (depth / 2 + 50), py + ey - ny_ * side * (depth / 2 + 50))   # 50 (was 30): a revetment opposite
+            front = (px + ex - nx_ * side * (depth / 2 + clear), py + ey - ny_ * side * (depth / 2 + clear))   # 50 (was 30): a revetment opposite
                                                                               # left < 32 u at a support-trench dog-leg (short front check_play)
-            if not (in_trench(*back) and not in_trench(*wall) and in_trench(*front)): return None
+            if pl is None and not (in_trench(*back) and not in_trench(*wall) and in_trench(*front)): return None
+            fits_new = fits_new and in_trench(*back, NEW['RECTS']) and not in_trench(*wall, NEW['RECTS']) and in_trench(*front, NEW['RECTS'])
+        if pl is not None and not all(dug(px + ux * e * half_len(model) - nx_ * side * k_, py + uy * e * half_len(model) - ny_ * side * k_) == g_ for e in (-1, 1) for k_, g_ in ((-depth / 2 + 1, True), (-depth / 2 - inset - 4, False), (depth / 2 + clear, True))): return None
         zz = floor(s * px, py) + dz if z is None else z
-        return prop(None, s * px, py, zz, yaw, *(lean or (0, 0)), stock=model, solid='6', check=True, pad=pad)
+        return prop(None, s * px, py, zz, yaw, *(lean or (0, 0)), stock=model, solid='6', check=True, pad=pad, pl=pl, mute=pl is None and NEWPLAN != OLDPLAN and not fits_new)
     TW = lambda n: 'models/tw/%s/%s.vmdl' % (n, n)
     RECTS_ = [r_ for r_ in LY.rects()]
-    def in_trench(x, y):
-        return any(x0 <= x <= x1 and y0 <= y <= y1 for (x0, y0, x1, y1, k) in RECTS_)
+    def in_trench(x, y, rects_=None):
+        return any(x0 <= x <= x1 and y0 <= y <= y1 for (x0, y0, x1, y1, k) in (rects_ or RECTS_))
     def half_len(model):
         lo, hi = PL.bounds(model)
         return max(hi[0] - lo[0], hi[1] - lo[1]) / 2
@@ -675,8 +814,10 @@ for s in (-1, 1):
     # lanterns on top of barrels / crates in the support trench
     for f in list(PL.items):
         if f['model'] in (TW('tl_barrel'), TW('crate_long'), TW('crate_german'), TW('crate_shells')) and rng.rand() < 0.3 and abs(f['c'][0]) > LY.XS - 120:
-            prop('tl_lantern', f['c'][0] + rng.uniform(-3, 3), f['c'][1] + rng.uniform(-3, 3), f['z'][1], rng.uniform(0, 360), check=True, reg=True)
+            prop('tl_lantern', f['c'][0] + rng.uniform(-3, 3), f['c'][1] + rng.uniform(-3, 3), f['z'][1], rng.uniform(0, 360), check=True, reg=True, mute=bool(f.get('mute')))
     print('trench dressing: %d pieces (side %d)' % (nb, s))
+    if NEWPLAN != OLDPLAN: new_trench(s)
+    FOLLOW[0] = True
 # standing water: flat sheets at each pool's level over its region (grown a little; the floor hides the shoreline)
 nwp = 0; nfloat = 0
 for (s_, reg, lvl) in POOLS:
@@ -1207,6 +1348,8 @@ for _ in range(30):
     if FOG_PARTICLES: ent('info_particle_system', (x, y, gz(x, y) + 8), group=GROUP, effect_name='particles/maps/gg_vietnam/vietnam_fog_ground.vpcf', start_active='1')
 
 # ---------------------------------------------------------------- infantry spawns (teleport destinations) and heal points
+LY._PLAN = NEWPLAN                               # from here on nothing random depends on the trench: the new plan for all that is left
+print('followed the new plan:', nfollow)
 for s in (-1, 1):
     tag = 'ct' if s > 0 else 't'
     for i, (x, y) in enumerate(LY.infantry_spawns(s)):
@@ -1342,35 +1485,8 @@ hint((-SX - 64, -SY - 64, LZ - 128, SX + 64, SY + 64, LY.SKY_Z1 + 64), 9)
 
 # ---------------------------------------------------------------- banner and material files
 def banner_png():
-    W, H = 2048, int(2048 * bh / bw)
-    im = Image.new('RGB', (W, H), (34, 31, 26))
-    dr = ImageDraw.Draw(im)
-    def _font(paths, size):                     # the Linux workspace's DejaVu, else Windows (the PC since Nov 2026)
-        for f in paths:
-            if os.path.exists(f): return ImageFont.truetype(f, size)
-        return ImageFont.load_default()
-    D = '/usr/share/fonts/truetype/dejavu/'
-    f1 = _font([D + 'DejaVuSerif-Bold.ttf', 'C:/Windows/Fonts/georgiab.ttf'], 80)
-    f2 = _font([D + 'DejaVuSansCondensed-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf'], 36)
-    f3 = _font([D + 'DejaVuSansCondensed-Bold.ttf', 'C:/Windows/Fonts/arialbd.ttf'], 30)
-    f4 = _font([D + 'DejaVuSansCondensed.ttf', 'C:/Windows/Fonts/arial.ttf'], 26)
-    dr.rectangle((14, 14, W - 15, H - 15), outline=(170, 150, 110), width=6)
-    def centre(t, y, f, col):
-        bb = dr.textbbox((0, 0), t, font=f); dr.text(((W - (bb[2] - bb[0])) / 2 - bb[0], y), t, fill=col, font=f)
-    centre('THE WESTERN FRONT', 26, f1, (224, 210, 176))
-    dr.line((W * 0.3, 128, W * 0.7, 128), fill=(170, 150, 110), width=3)
-    centre('HOLD THE LINE, PUSH YOUR OPPOSITION INTO THE DIRT', 150, f2, (214, 178, 96))
-    centre('EARN REWARDS AND GLORY FOR GOOD PERFORMANCE', 200, f2, (214, 178, 96))
-    centre('!ROLES  TO VIEW COMBAT ROLES', 268, f3, (214, 206, 188))
-    centre('!SWAP  TO SWITCH BETWEEN UNLOCKED PRIMARIES', 310, f3, (214, 206, 188))
-    centre('CREATED FOR SLIME SERVERS', 376, f4, (170, 160, 136))
-    centre('DISCORD.GG/SLIMESERVERS', 410, f4, (150, 200, 140))
-    arr = np.asarray(im, np.float32)
-    yy, xx = np.mgrid[0:H, 0:W]
-    grain = fbm(xx / 60.0, yy / 60.0, 1.0, 3, seed=4)[..., None]
-    arr = arr * (0.9 + 0.12 * grain)
     p = os.path.join(OUT, 'materials/tw'); os.makedirs(p, exist_ok=True)
-    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(os.path.join(p, 'briefing_banner_color.png'))
+    import room_board; room_board.picture().save(os.path.join(p, 'briefing_banner_color.png'))      # 24 Dec 2026: tools/room_board.py paints it
     open(os.path.join(p, 'briefing_banner.vmat'), 'w', newline='\n').write(
         '// mg_trenchwarfare briefing banner (generated)\nLayer0\n{\n\tshader "csgo_unlitgeneric.vfx"\n\tF_BLEND_MODE 0\n'
         '\tTextureColor "materials/tw/briefing_banner_color.png"\n\tg_vColorTint "[1.000000 1.000000 1.000000 0.000000]"\n}\n')

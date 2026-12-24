@@ -35,8 +35,11 @@ const CONFIG = {
   // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
   HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
-  LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
-  LOBBY_RESPAWN: 1.5,        // ... and after every respawn
+  // seconds in the briefing room: at the first spawn, as a round starts, after a death. They count only while CS2 lets people move (roundHold)
+  LOBBY_FIRST: 6.0, LOBBY_ROUND: 6.0, LOBBY_RESPAWN: 1.5,
+  // CS2 shows its team intro as a match starts (mp_restartgame starts one): hangar camera, stock agents, everybody frozen for 6.5 s. Off, and read
+  // back every EVERY s for LOAD_FOR s after the map start and ROUND_FOR s after a round start, because CS2's mode config is run after this script
+  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0 }, EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
@@ -56,10 +59,12 @@ const CONFIG = {
   TARGET_EXT: 3600,                    // targeting map covers x, y in [-EXT, EXT] (render_sight.py); the pits (x 3200) and the wood (to y 2500); was 4600
   TARGET_STEPS: 192,
   SIGHT_SPEED: 60, SIGHT_FINE: 14,     // steps per second
-  SHELL_RADIUS: 330, SHELL_DAMAGE: 170, TRENCH_COVER: 0.35,
+  SHELL_RADIUS: 220, SHELL_DAMAGE: 190, SHELL_FULL: { FROM: 32, TO: 64, RADIUS: 170, DAMAGE: 180 }, TRENCH_COVER: 0.35,   // up to FROM players on the two sides the first two; a fuller server has more men per shell, so the burst shrinks to SHELL_FULL at TO
   SPREAD_BASE: 70, SPREAD_PER_UNIT: 0.035,
   FLIGHT_BASE: 2.2, FLIGHT_PER_UNIT: 1 / 1500,
-  RELOAD_COOLDOWN: 2.0,
+  // after a shot the barrel is cleaned before the next round goes in: CREW s with two men at the tube, SOLO s for one alone (NEAR: how close
+  // the second man has to be, alive). skink52, 24 Dec 2026: "6 to 8 seconds for a good crew"; it was 2 s for everybody. Then load and fire.
+  TUBE_CLEAN: { CREW: 6, SOLO: 9.5, NEAR: 350 },
   MORTAR_FIRE_ANIM: "fire",
   FRIENDLY_SPLASH: false,
   POOL: 12,
@@ -76,13 +81,17 @@ const CONFIG = {
     STEER: { RATE: 62, REF_SPEED: 1150, MIN_SPEED: 300, MIN_RATE: 40, MAX_RATE: 75, GAIN: 4, PITCH_LIMIT: 75,
              BANK_GAIN: 0.8, BANK_MAX: 65, BANK_RATE: 150 },
     ROLL: { RATE: 120, IN: 0.15, OUT: 0.10 },
-    BOUNDS: { AHEAD: 1.5, HARD: 600, HARD_Z: 400, FAR: 1500, HOME_Z: 2000 },     // soft walls = BOX_X / BOX_Y / ALT_MAX
+    BOUNDS: { AHEAD: 1.5, HARD: 600, HARD_Z: 400, FAR: 1350, HOME_Z: 2000 },     // soft walls = BOX_X / BOX_Y / ALT_MAX
+    // past the main map's ground (X, Y) only the painted country of the 3D skybox lies below: an aircraft is held up to FLOOR out there. The climb (slope
+    // CLIMB) starts as late as it can to be up LEAD u before the edge, and eases off over the last SOFT u; below CRASH past the edge he is lost
+    EDGE: { X: 7168, Y: 6144, FLOOR: 1500, SOFT: 300, LEAD: 700, CLIMB: 0.5, CRASH: 250 },
     NOSE: 90, PULLUP_EVERY: 8, PULLUP_SECONDS: 1.5,
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // "cockpit" also supported: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
-    BOX_X: 6500, BOX_Y: 5500, ALT_MAX: 5000, ALT_MIN: 120,
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // E in the air changes to "cockpit" and back: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
+    // needs the larger sky brush of tools/patch_edge.py (+-10240, +-9472, to 7680). Without it: 6500, 5500, 5000 and BOUNDS.FAR 450 (24 Dec 2026)
+    BOX_X: 7500, BOX_Y: 6500, ALT_MAX: 5400, ALT_MIN: 120,
     GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
     // where the rounds and tracers start, in the aircraft's own axes [ahead, to port, up] (planes.json "muzzles"): the Dr.I's two guns fire turn about
     MUZZLES: { 2: [[109.4, 6.2, 86.3], [109.4, -6.2, 86.3]], 3: [[99.8, -3, 83]] },
@@ -94,14 +103,24 @@ const CONFIG = {
     // from the chase / cockpit camera: FOCAL px per unit of view tangent at 1080 high (CS2's 90 degrees across 4:3, as IRONFRAME; the
     // custom camera using that FOV is unverified in CS2), snapped to STEP px, NX / NY steps either side of the centre (must match
     // tools/tw_hud.py SIGHT_GRID). Past EDGE_X / EDGE_Y (a 16:9 screen less the mark, above CS2's health row) it becomes an edge arrow.
-    // The bomb ring is drawn at the bomb's real blast radius: RING_SCALES are the art's scale steps (art ring RING_ART px across).
-    SIGHT_HUD: { FOCAL: 720, STEP: 12, NX: 97, NY: 44, EDGE_X: 880, EDGE_Y: 384, RING_ART: 128,
-                 RING_SCALES: [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8] },
+    // The bomb ring marks where a bomb dropped now lands: RING_ART px across, smaller the farther away it lands (RING_SCALES[k] from RING_FAR[k] u on).
+    SIGHT_HUD: { FOCAL: 720, STEP: 12, NX: 97, NY: 44, EDGE_X: 880, EDGE_Y: 384, RING_ART: 72,
+                 RING_SCALES: [0.5, 0.65, 0.8, 1], RING_FAR: [3000, 2000, 1200, 0] },
+    // aircraft are solid to each other: bodies that touch both crash (60_air tickRams). BODY = boxes [x0, x1, y0, y1, z0, z1] in the aircraft's own axes
+    // [ahead, to port, up], from the models' hulls: fuselage, wings with their struts, tail. SAFE s after take-off nobody can be rammed;
+    // STEP u of closing between two looks inside a tick; script pilots steer clear of whoever comes within AVOID u of them in the next AVOID_T s
+    RAM: { ON: true, SAFE: 5, STEP: 12, NEAR: 420, AVOID: 520, AVOID_T: 2.5,
+           BODY: { 2: [[-76, 117, -16, 16, 45, 84], [46, 97, -140, 140, 42, 116], [-104, -26, -50, 50, 60, 80]],
+                   3: [[-97, 112, -16, 16, 40, 83], [31, 85, -152, 152, 44, 97], [-121, -52, -53, 53, 62, 92]] } },
     HIT_SCALE: 0.4, HIT_MIN: 12,                 // rifle bullets on a plane: weapon damage x scale (at least HIT_MIN) to the pilot
     CRASH_CREDIT: 10,                            // seconds a hit keeps kill credit for a crash
     CAM_FOLLOW: { x: 0, y: 0, z: 70 }, CAM_OFFSET: { x: -380, y: 0, z: 70 },
     PILOT: { back: -46, up: 30 },                // (hidden) pilot pawn relative to the plane origin: in the cockpit
-    TRACER_EVERY: 3, TRACER_SPEED: 9000, SIGHT_DIST: 1600, GUN_SOUND_EVERY: 2,   // effects: every Nth round a tracer / gun sound; gun-sight pip distance
+    TRACER_EVERY: 3, TRACER_SPEED: 9000, SIGHT_DIST: 1600, GUN_SOUND_EVERY: 1,   // effects: every Nth round a tracer / gun sound; gun-sight pip distance
+    // the engine and the wind (24 Dec 2026; tools/sounds.py BANDS, WINDS): the revs in steps, each a loop of its own that slides into the next. 0 = throttle
+    // shut (IDLE: below the first number, until above the second), 1..5 by STEPS of (THROTTLE x throttle + the rest x airspeed); HYST = how far past a step
+    // before it changes, GAP = the least seconds between two changes, RENEW = a loop is started again after this long (it dies by itself after 20 s)
+    ENGINE: { IDLE: [0.06, 0.14], STEPS: [0.25, 0.45, 0.65, 0.85], WIND: [0.2, 0.55, 0.95], THROTTLE: 0.55, HYST: 0.03, GAP: 0.4, RENEW: 14 },
     // dive sound (tw.plane_dive, 3 s): the nose PITCH degrees below the horizon at SPEED or more starts it on a free emitter of the pool
     // tw_plane_dive_1..EMITTERS (tools/patch_sounds.py), lent to the aircraft for LEN s; re-armed once the nose is back above REARM and
     // GAP s have passed. No free emitter (or a map without them): that dive is silent
@@ -147,12 +166,16 @@ const CONFIG = {
   // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
   // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
+  // what is heard of a shell before it bursts (24 Dec 2026; tools/snd_air.py SHELL_LEAD, BOMB_LEAD: the sounds are exactly this long): a mortar bomb's flutter
+  // from the emitters tw_whistle_snd_1..SPLIT, a heavy shell's rush from the rest of the POOL
+  INCOMING: { MORTAR: 1.35, HEAVY: 2.25, SPLIT: 6 },
   BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
              SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
   // gas shells (10 Dec 2026, 79_gas): a gas bomb per tube every EVERY s (FIRST s into the round), [R] at the ammo box; the cloud grows
   // R0 -> R1 over GROW s, drifts at WIND u/s, lasts LASTS s, hurts the other side DPS a second (from BELOW under the burst to ABOVE
   // over it); the burst itself BURST_DMG within BURST_R. AI crews load one when AI_CLUSTER men stand at their target. PARK_Z = tools/patch_gas.py
-  GAS: { EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
+  // UNLOCK: mortar kills one crewman needs in one life before his tube gets gas at all (skink52, 24 Dec 2026)
+  GAS: { UNLOCK: 2, EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
          BURST_DMG: 25, AI_CLUSTER: 2, PARK_Z: 2300 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
@@ -180,7 +203,7 @@ const CONFIG = {
   RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },
   // 8-minute rounds, at most 50 minutes on the map (skink52, 1 Dec 2026): CS2 finishes the round in play when mp_timelimit runs out,
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
-  CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
+  CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0", "mp_team_intro_time 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
           "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
   // ---- bots (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
@@ -192,7 +215,8 @@ const CONFIG = {
     // sent once the first bot is in the game. The nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's
     // bots refuse every path in the trenches and stand still (in game 23 Dec 2026, 38 bots: 1 of 24 walked with 1, 12 of 24 with 0, then 36 of 38)
     CVARS: ["bot_path_require_reachable_goal 0"],
-    LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
+    LEASH: 80, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
+    JAM: { MOVE: 40, MATE: 44, TIME: 20, HUMAN: 700 },   // bots wedged into each other: no step of MOVE for TIME s with a mate inside MATE, away from his own post, out of a fight and with no human within HUMAN: he goes to another post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks
     // the ladders up to the wood (CT; T mirrors x): CS2's bots walk on to them and hang there, several on one line. After LADDER_TIME: put into that area
@@ -307,12 +331,13 @@ function creditOf(slot, team, gen) {
 }
 // damage dealt by the script, with the source counted when it kills (stats.killsBy: the balance report's kills by source)
 // how = what to tell the server when it is not src itself (hurtSrc, 35_server srvKill): the gun that brought an aircraft down
+let hurtLife;            // the life (deployedAt) that shell or cloud was fired in, undefined = not known
 let hurtSrc = "";            // what the script is dealing damage with right now, "" = CS2's own weapons
-function hurt(victim, cfg, src, how) {
+function hurt(victim, cfg, src, how, life) {
   let was = false; try { was = victim.IsAlive(); } catch (e) { return; }
-  const up = hurtSrc; hurtSrc = how || src;
-  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; return; }
-  hurtSrc = up;
+  const up = hurtSrc, ul = hurtLife; hurtSrc = how || src; hurtLife = life;
+  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; hurtLife = ul; return; }
+  hurtSrc = up; hurtLife = ul;
   let dead = false; try { dead = !victim.IsAlive(); } catch (e) {}
   if (!(was && dead)) return;
   stats.killsBy[src] = (stats.killsBy[src] || 0) + 1;
@@ -408,13 +433,17 @@ function readUniforms() {
 }
 function loadPoints() {
   readUniforms();
-  points = { trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
+  points = { spawns: {}, trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
   for (const u of CONFIG.UNLOCKS) {
     points.locks[u.name] = [];
     for (const e of Entities.FindByName(u.name)) { try { if (e.IsValid()) points.locks[u.name].push(e.GetAbsOrigin()); } catch (err) {} }
   }
   for (const team of [T, CT]) {
     const tg = tagOf(team);
+    points.spawns[team] = [];                          // where CS2 puts this side in the briefing room (50_roles roomCheck puts a man back there)
+    for (const e of Entities.FindByClass(team === T ? "info_player_terrorist" : "info_player_counterterrorist") || []) {
+      try { const o = e.GetAbsOrigin(); if (o.z < CONFIG.BOTS.LOBBY_Z) points.spawns[team].push({ pos: o, ang: e.GetAbsAngles() }); } catch (err) {}
+    }
     points.trench[team] = findList("trench_" + tg + "_", 64).map(e => ({ pos: e.GetAbsOrigin(), ang: e.GetAbsAngles(), used: 0 }));
     points.heal[team] = findList("heal_" + tg + "_", 16).map(e => e.GetAbsOrigin());
     points.plane[team] = findList("plane_" + tg + "_", 16).map(e => ({ pos: e.GetAbsOrigin(), ang: e.GetAbsAngles() }));
@@ -508,6 +537,7 @@ function P(slot) {
           aiRole: "", aiFly: undefined, anchor: undefined, outT: 0, checkAt: 0, lastCombat: -99, lastFight: -99, roleSwapAt: -99, rifle: "", gunAt: 0,
           ctl: undefined, blockedLogAt: -99, blockedQuiet: 0,
           hc: -1, hudOn: 0, hudTxt: 0, rs: 0, rk: 0, rraid: 0, rmortar: 0, rair: 0, raiding: false, raidWarnAt: -99, spikeK: -1, spikeT: 0,
+          stay: CONFIG.LOBBY_FIRST, roomAt: now(), roomOk: false, strays: 0, usedCam: false, stowNades: undefined,      // 50_roles: his stay in the briefing room
           raidN: 0, raidHeld: false, fought: 0, foughtAt: 0,   // 35_server: raid ticks that count this round, inside since the last one; the side he fights for, since when
           wear: null, wearOk: false, wearAsks: 0, wearAt: -99, wearNo: new Set() };   // 36_shop: role -> item id (null = no answer yet); asked how often, when; told back   // this round's front score (80_score)   // ctl: whose record this is (90_main claim); the guard's console throttle
     players.set(slot, p);
@@ -529,7 +559,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 heals: 0, upgrades: 0, swaps: 0, gunRefused: 0, roleSwaps: 0, swapRefused: 0, leash: 0, ladder: 0, uniforms: 0, nadesKept: 0, ambient: 0, deferred: 0, afk: 0, sanitised: 0, reloads: 0, blocked: 0,
                 crewDeaths: 0, perfLines: 0, errors: 0, sightLocks: 0, loads: 0, planeHits: 0, teamLeft: 0, flights: 0, stows: 0, gunHits: 0, gunRounds: 0,
                 // bots (85_ai): where infantry bots were sent, why the out-of-play leash moved one, the script-run roles and hand-overs
-                botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0 },
+                botDeploys: { fire: 0, support: 0, area: 0 }, botLeash: { nml: 0, lobby: 0, far: 0, lock: 0, jam: 0 },
                 aiPilots: 0, aiSorties: 0, aiGunRounds: 0, aiBombs: 0, aiCrews: 0, aiShots: 0, aiReleased: { humans: 0, yield: 0, trim: 0, lives: 0, lost: 0 },
                 yields: { air: 0, seat: 0 },
                 whistles: 0, rains: 0, weather: { night: 0, dawn: 0, dusk: 0 }, weatherSets: 0, flaresHeld: 0, gunFlashes: 0, dives: 0, divesSilent: 0,     // sounds started by the script (tw_whistle_attack, the tw_plane_dive_N pool)
@@ -537,6 +567,7 @@ const stats = { killsBy: {}, killsByTeam: {}, deploys: { infantry: 0, mortar: 0,
                 srvEvents: {}, shopWear: 0, shopStale: 0, shopRefused: 0, shopNo: 0,   // 35_server: reports by name; 36_shop: answers, late ones, refused, announced items not taken
                 flares: 0, flaresRaid: 0, flareSounds: 0,            // 77_flares: star shells sent up, of them over raiders, launch pops played
                 barrages: 0, pushes: 0,                              // 78_barrage: barrages fired, pushes blown
+                roomIn: 0, strays: 0, disarmed: 0, roomBlocked: 0, cvarFix: 0,       // the briefing room: stays begun, men put back in, weapons taken, hits dropped; round settings set again
                 spots: 0, spotKills: 0, aiSpotShots: 0, hudHeld: 0, hudResets: 0, hudForced: 0, hudScrubs: 0, deployFails: 0, gasShells: 0, gasClouds: 0, gasHits: 0, gasKills: 0, gasSounds: 0, aiGas: 0 };            // 76_spot: men spotted, mortar kills on them, AI crew shots at them
 try { globalThis.__twDebug = { players, crews, shells, stats, CONFIG }; } catch (e) {}
 let poolIdx = 0;
@@ -862,11 +893,11 @@ try { globalThis.__twDebug.shop = shop; } catch (e) {}
 // Hidden panels carry no text: a text whose panel group is hidden is only remembered (w) and sent when the group's "show" goes on; the
 // group's texts are cleared when it goes off (texts were two thirds of the estimate).
 const HUD_KIDS = {
-  tw_banner: ["tw_banner_title", "tw_banner_sub"], tw_score: ["tw_sc_text", "tw_sc_sub"],
+  tw_banner: ["tw_banner_title", "tw_banner_sub"], tw_score: ["tw_sc_l", "tw_sc_r", "tw_sc_sub"],
   tw_brief: ["tw_brief_role", "tw_brief_l1", "tw_brief_l2", "tw_brief_l3", "tw_brief_count"],
   tw_status: ["tw_st_role", "tw_st_l1", "tw_st_l2", "tw_st_l3"],
   tw_info: ["tw_info_title", "tw_info_l1", "tw_info_l2", "tw_info_l3", "tw_info_l4", "tw_info_l5", "tw_info_foot"],
-  tw_prompt: ["tw_prompt_text"], tw_toast: ["tw_toast_text"], tw_target: ["tw_t_range", "tw_t_grid", "tw_t_tube", "tw_t_state"],
+  tw_prompt: ["tw_prompt_text"], tw_toast: ["tw_toast_text"], tw_target: ["tw_t_range", "tw_t_grid", "tw_t_tube", "tw_t_state", "tw_t_gas"],
   tw_fly: ["tw_fly_info", "tw_hdg_txt", "tw_alt_drum", "tw_ammo_txt"],
 };
 const HUD_GROUP = {};
@@ -917,9 +948,23 @@ function hSend(p, c, id, r, text) {
   hudNote(c, id, ""); c.bytes += add; p.hudTxt += add; r.t = text;
   return true;
 }
+// the slats of the prompt and the message come in fixed widths (tools/hud_sizes.py SLATS; none of the classes = the widest): the narrowest one
+// the text fits. No text is measured in the game: a width per kind of letter, a little on the wide side (tools/tw_hud.py checks it against the font)
+const HUD_SLAT = { tw_prompt_text: "tw_prompt", tw_toast_text: "tw_toast" };
+const SLAT = { W: [150, 230, 330], FONT: 17, PAD: 26 };
+function slatSize(text) {
+  let w = SLAT.PAD;
+  for (const ch of text) w += SLAT.FONT * (ch === " " ? 0.24 : "MWmw%@".includes(ch) ? 0.96 : "ijlftrI.,:;'!()|-/".includes(ch) ? 0.42 : ch >= "A" && ch <= "Z" ? 0.72 : 0.63);
+  for (let k = 0; k < SLAT.W.length; k++) if (w <= SLAT.W[k]) return "z" + (k + 1);
+  return "";
+}
 function hText(p, id, text) {
   if (p.bot) return;                  // bots have no screen (and it costs script time)
   text = String(text === undefined || text === null ? "" : text);
+  if (id === "tw_t_tube") {           // the plotting board: the tube and the gas shell on a line each ("TUBE  EMPTY   GAS 45s" ran over the card's edge)
+    const i = text.indexOf("   GAS"); hText(p, "tw_t_gas", i < 0 ? "" : text.slice(i + 3)); if (i >= 0) text = text.slice(0, i);
+  }
+  if (text && HUD_SLAT[id] && hrec(p, id).w !== text) hSwap(p, HUD_SLAT[id], "size", slatSize(text));
   const r = hrec(p, id);
   r.w = text;
   const g = HUD_GROUP[id];
@@ -1011,6 +1056,7 @@ function hudForceOff(p, id, cls, why) {
 function hudGuard(p, t, alive) {
   if (p.bot) return;
   const F = CONFIG.HUD_FAILSAFE;
+  if (alive) hudIntro(p, t);
   if (p.resyncAt && t >= p.resyncAt) { p.resyncAt = 0; hudReset(p); return; }
   if (hudShown(p, "tw_brief")) {
     const r = p.hud.get("tw_brief");
@@ -1030,6 +1076,19 @@ function hudGuard(p, t, alive) {
     stats.hudScrubs++;
   }
 }
+// the score plank: points left and right of the slot CS2's own clock and round score show through, British left as CS2 has them (the names are
+// in the picture); sub = the line under the slot
+function hudScore(p, brit, germ, sub, alarm) { hText(p, "tw_sc_l", brit); hText(p, "tw_sc_r", germ); hText(p, "tw_sc_sub", sub); hClass(p, "tw_sc_sub", "alarm", !!alarm); }
+// the first card a player sees while he waits in the briefing room: how the round is won and what kills earn (words: the room's board has the
+// same). Once per player; a role command replaces it with that role's card
+function hudIntro(p, t) {
+  if (p.introDone || p.bot || p.deployed || !p.first || (p.team !== T && p.team !== CT)) return;
+  if (t >= p.deployAt - 2) return;                              // about to move up: no card for a blink
+  p.introDone = true; if (t < (p.infoUntil || 0)) return;
+  const S = CONFIG.STREAK_UPGRADE, G = CONFIG.GAS && CONFIG.GAS.UNLOCK;
+  info(p, "TRENCH WARFARE", ["Victory points win the round: 1 a kill,", "more for holding the enemy trench", S + " kills in one life: self-loading rifle",
+    G ? "Mortar crew: " + G + " kills in one life: gas shell" : "", srv.on && srv.cred ? "Shop: kills and raids earn credits" : ""], "SHIFT+E swaps rifles     !roles: who is where", Math.max(6, p.deployAt - t + 3));
+}
 function toast(p, text, secs) { hText(p, "tw_toast_text", text); p.toastUntil = now() + (secs || 3); }
 // Which titles have a picture.  Call hudTitle() where the script now calls hText() for a title: it still sends the text, and the live label
 // shows by itself whenever a string has no picture.  Generated by design/warfare/src/handover.py; not run in CS2.
@@ -1038,7 +1097,7 @@ const HUD_WORDS = {   // label: [plate, word panel, names]
   tw_banner_title: ["tw_banner", "tw_banner_word", new Set(["rifleman", "mortar_crew", "pilot", "marksman", "the_wood_is_open", "the_mines_are_open", "stalemate", "our_barrage", "the_germans_take_the_front", "the_germans_hold_the_front", "the_british_take_the_front", "the_british_hold_the_front", "over_the_top", "barrage_incoming"])],
   tw_brief_role: ["tw_brief", "tw_brief_word", new Set(["rifleman", "mortar_crew", "pilot"])],
   tw_st_role: ["tw_status", "tw_st_word", new Set(["rifleman", "mortar_crew", "pilot"])],
-  tw_info_title: ["tw_info", "tw_info_word", new Set(["rifleman", "mortar_crew", "pilot", "mortar_crew_log", "combat_roles"])],
+  tw_info_title: ["tw_info", "tw_info_word", new Set(["rifleman", "mortar_crew", "pilot", "mortar_crew_log", "combat_roles", "trench_warfare"])],
 };
 function hudTitle(p, label, text, plain) {   // plain = true: keep the live label although a picture exists
   if (p.bot) return;
@@ -1062,10 +1121,10 @@ function roleCard(p, role) {
   const team = p.team === T || p.team === CT ? p.team : CT;
   if (role === "infantry") return info(p, "RIFLEMAN", [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], "SHIFT+E  Swap weapon"], "");
   if (role === "mortar") return info(p, "MORTAR CREW", ["Two to a tube", "TABLE  WASD Aim   MOUSE 1 Set   SPACE Fire", "AMMO BOX  E Take round", "TUBE  E Load"], "");
-  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb", "Two sorties"],
+  if (role === "air") return info(p, "PILOT", ["MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit", "Two sorties"],
     CONFIG.AIR_ENABLED ? "Next aircraft is yours" : "No aircraft yet");
 }
-function banner(p, title, sub, secs) { hudTitle(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub); p.bannerUntil = now() + (secs || 5); }
+function banner(p, title, sub, secs) { hudTitle(p, "tw_banner_title", title); hText(p, "tw_banner_sub", sub || ""); hClass(p, "tw_banner", "solo", !sub); p.bannerUntil = now() + (secs || 5); }
 // a front-wide headline ("THE WAY TO THE WOOD IS OPEN - ladder at the north end..."): the part before " - " is the title, the rest
 // (first letter raised) the line under it; bots are skipped by hText
 function headline(p, msg, secs) {
@@ -1073,7 +1132,7 @@ function headline(p, msg, secs) {
   const sub = i < 0 ? "" : msg.slice(i + 3);
   banner(p, i < 0 ? msg : msg.slice(0, i), sub.charAt(0).toUpperCase() + sub.slice(1), secs);
 }
-try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; } catch (e) {}
+try { globalThis.__twDebug.toast = toast; globalThis.__twDebug.hudGuard = hudGuard; globalThis.__twDebug.slatSize = slatSize; } catch (e) {}
 
 // ---- 50_roles.js
 // 50_roles: roles: crew seats, role choice and requests, loadouts, deploy, uniforms, the streak rifle swap
@@ -1115,6 +1174,7 @@ function leaveSeat(p) {
 function setRole(p, role, team) {
   if (p.role === "mortar" && role !== "mortar") leaveSeat(p);
   if (role === "mortar" && (p.role !== "mortar" || p.crew < 0)) { if (!takeSeat(p, team, !p.bot)) role = "infantry"; }
+  if (p.role !== role) p.mortarKills = 0;                        // they count for one life as a crewman
   p.role = role;
   if (role === "air") { p.lives = CONFIG.AIR_LIVES; p.flown++; }
 }
@@ -1207,6 +1267,52 @@ function leaveTeam(p, pawn) {
   stats.teamLeft++;
 }
 
+// ------------------------------------------------------------------ the briefing room
+// Everybody comes here at a spawn and at a round start, from wherever he was: in the air, at the plotting table, with a shell or a streak rifle in
+// his hands, dead. CS2 does not say what it leaves on a man who lives through a restart, so nothing is taken for granted: enterRoom clears the
+// record, roomCheck looks at the man himself until he stands in the room on his own feet with his own eyes, unarmed. He is armed as he is sent out.
+let roundHold = false;                   // CS2 holds everybody (its team intro, freeze time): nobody is sent out into that, and the countdown waits
+function readHold() { let h = false; for (const k of ["IsTeamIntroPeriod", "IsFreezePeriod"]) { try { h = h || !!GameRules[k](); } catch (e) {} } return h; }
+function enterRoom(p, stay) {
+  p.deployed = false; p.deployFails = 0; p.briefKill = false; p.sortie = false; p.carrying = false; p.inSight = false; p.stowFrom = undefined;
+  p.streak = 0; p.upgraded = false; p.mortarKills = 0; p.ammo = {}; p.rifle = ""; p.gunAt = 0; p.swapAt = 0; p.lastFight = -99; p.roleSwapAt = -99;
+  p.lastEye = undefined; p.placed = undefined; p.healing = false; p.hacc = 0; p.aacc = 0; p.spikeK = -1; p.spikeT = 0; p.loadedBy = null;
+  p.leashT = 0; p.outT = 0; p.ladT = 0; p.aiFly = undefined; p.anchor = undefined;
+  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
+  p.stay = stay; p.deployAt = now() + stay; p.roomAt = now(); p.roomOk = false; p.strays = 0;
+  stats.roomIn++;
+}
+// every tick until he is right, then four times a second: a server plugin may arm or move him later
+function roomCheck(p, pawn, team, t) {
+  if (t - p.roomAt < 0.1) return;                                // CS2 may still be placing him
+  if (p.roomOk && ((tickN + p.slot) & 15)) return;
+  sanitise(p, pawn);
+  const o = pawn.GetAbsOrigin(), list = (points && points.spawns[team]) || [];
+  if (list.length && p.strays < 5 && (o.z > CONFIG.BOTS.LOBBY_Z || o.z < list[0].pos.z - 150)) {      // left where he was, or fell out of the room
+    p.strays++; p.roomAt = t; p.roomOk = false; stats.strays++;
+    const busy = [];
+    for (const q of players.values()) { const qp = q !== p && !q.deployed ? pawnOf(q.slot) : undefined; if (qp && qp.IsAlive()) busy.push(standsAt(q, qp)); }
+    let s = list[p.slot % list.length];
+    for (let i = 0; i < list.length; i++) { const c = list[(p.slot + i) % list.length]; if (!busy.some((b) => dist2(b, c.pos) < 40)) { s = c; break; } }
+    p.placed = { t, pos: v3(s.pos.x, s.pos.y, s.pos.z + 1) };
+    pawn.Teleport({ position: p.placed.pos, angles: s.ang, velocity: v3(0, 0, 0) });
+    try { pawn.SetEyeAngles(s.ang); } catch (e) {}
+    return;
+  }
+  disarm(p, pawn);
+  if (!p.roomOk && list.length) {                                // the board before him
+    try { const a = list[0].ang, e = pawn.GetEyeAngles(); if (Math.abs(wrap180(e.yaw - a.yaw)) > 60 || Math.abs(e.pitch) > 45) pawn.SetEyeAngles(a); } catch (e) {}
+  }
+  p.roomOk = true;
+}
+// both sides share the room: no weapons in it. Earned grenades are kept for him (equip hands them out)
+function disarm(p, pawn) {
+  try {
+    if (![CSGearSlot.RIFLE, CSGearSlot.PISTOL, CSGearSlot.KNIFE, CSGearSlot.GRENADES].some((s) => pawn.FindWeaponBySlot(s))) return;
+    const held = heldGrenades(pawn); if (held.length) p.stowNades = [...new Set([...(p.stowNades || []), ...held])];
+    pawn.DestroyWeapons(); stats.disarmed++;
+  } catch (e) { logErr("disarm", e); }
+}
 // ------------------------------------------------------------------ deploy: loadout + teleport
 // grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
 // again after it, one of each. A pilot has no hands free: his wait (p.stowNades) until he is on foot again in the same life
@@ -1357,6 +1463,7 @@ function deploy(p, pawn, swap) {
     try { pawn.SetEyeAngles(dest.ang); } catch (e) {}
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
+  if (p.role === "air") p.usedCam = true;
   p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
@@ -1407,13 +1514,13 @@ function setModelSafe(pawn, m) {
   return true;
 }
 // a pawn the script may have left shrunk, frozen or on a camera (a script reload, a round restart in flight, a record lost with its
-// seat): back on its feet. The camera is only touched on a shrunk pawn (GetCustomCamera creates one on demand)
+// seat): back on its feet. The camera is only touched on a shrunk pawn and on a man who has flown (GetCustomCamera creates one on demand)
 function sanitise(p, pawn) {
   let shrunk = false, frozen = false;
   try { shrunk = pawn.GetModelScale() !== 1; } catch (e) {}
   try { frozen = pawn.GetMoveType() === CSMoveType.NONE; } catch (e) {}
-  if (shrunk) {
-    try { pawn.SetModelScale(1); } catch (e) {}
+  if (shrunk) { try { pawn.SetModelScale(1); } catch (e) {} }
+  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the chase camera
     try { const cam = pawn.GetCustomCamera(); if (cam && cam.GetMode() !== CustomCameraMode.DISABLED) cam.SetMode(CustomCameraMode.DISABLED); } catch (e) {}
   }
   if (frozen) { try { pawn.SetMoveType(CSMoveType.WALK); } catch (e) {} }
@@ -1451,6 +1558,7 @@ function swapRifle(p, pawn) {
 const bombs = [];
 const tracers = [];
 function tickTracers(dt) {
+  try { tickRams(); } catch (e) { logErr("rams", e); }                   // aircraft against aircraft: once a tick, before the pilots' own ticks
   for (let i = tracers.length - 1; i >= 0; i--) {
     const r = tracers[i];
     const step = Math.min(r.left, CONFIG.AIR.TRACER_SPEED * dt);
@@ -1501,8 +1609,8 @@ function placeSight(p, id, pr, state) {
   hClass(p, id, "on", true);
 }
 // pilot sights, on the pilot's own HUD only (17 Nov 2026; until then world props every player on the ground could see): the gun pip at
-// the point the guns converge on (dim when they point at nothing inside GUN_RANGE), the bomb ring on the predicted landing point,
-// drawn at the bomb's blast radius on screen
+// the point the guns converge on (dim when they point at nothing inside GUN_RANGE), the bomb ring centred on the predicted landing point:
+// a small mark, smaller the farther away it lands (24 Dec 2026: until then as wide as the blast, up to a third of the screen)
 function drawSights(p, a) {
   const A = CONFIG.AIR, S = A.SIGHT_HUD, ac = a.ac;
   if (ac.gsight) park(ac, ac.gsight);                                   // old map props: never shown again (removed from the map later)
@@ -1513,15 +1621,8 @@ function drawSights(p, a) {
   placeSight(p, "tw_gpip", g ? sightProject(a, vadd(g.s, g.dir, g.dist)) : null, g && g.hit ? "" : "far");
   if (a.bombs > 0) {
     const pr = sightProject(a, a.land);
-    const S2 = CONFIG.AIR.SIGHT_HUD;
-    let size = "";                                                        // off screen: no size (the edge arrow is not scaled)
-    if (pr && pr.z > 1 && Math.abs(pr.x) <= S2.EDGE_X && Math.abs(pr.y) <= S2.EDGE_Y) {
-      const want = 2 * S.FOCAL * A.BOMB_RADIUS / pr.z / S.RING_ART;       // the ring's scale for the blast radius at that depth
-      let best = 0;
-      for (let k = 1; k < S.RING_SCALES.length; k++) if (Math.abs(Math.log(S.RING_SCALES[k] / want)) < Math.abs(Math.log(S.RING_SCALES[best] / want))) best = k;
-      size = "s" + best;
-    }
-    hSwap(p, "tw_bringa", "size", size);
+    const seen = pr && pr.z > 1 && Math.abs(pr.x) <= S.EDGE_X && Math.abs(pr.y) <= S.EDGE_Y;   // off screen: no size (the edge arrow is not scaled)
+    hSwap(p, "tw_bringa", "size", seen ? "s" + Math.max(0, S.RING_FAR.findIndex((d) => pr.z >= d)) : "");
     placeSight(p, "tw_bring", pr, "");
   }
   else hClass(p, "tw_bring", "on", false);
@@ -1561,6 +1662,15 @@ function capHeading(f, aim, maxRad, st) {
   const y = yf + side * maxRad, pz = clampN(aim.z, -1, 1), h = Math.sqrt(1 - pz * pz);
   return v3(Math.cos(y) * h, Math.sin(y) * h, pz);
 }
+// 0 to 1: how firmly the nose is held up so that an aircraft is FLOOR high when it leaves the map's own ground (CONFIG.AIR.EDGE). Free until the way
+// left to the edge (less LEAD) is just enough for a climb of CLIMB; whoever flies inward low is left alone
+function edgeClimb(a) {
+  const E = CONFIG.AIR.EDGE, up = E.FLOOR - a.pos.z; if (up <= 0) return 0;
+  const way = (q, f, e) => (Math.abs(q) > e ? 0 : f * Math.sign(q) > -0.3 ? (e - Math.abs(q)) / Math.max(0.2, f * Math.sign(q)) : 1e9);
+  const d = Math.min(way(a.pos.x, a.f.x, E.X), way(a.pos.y, a.f.y, E.Y)); if (d > 1e8) return 0;
+  return clampN(up / E.SOFT, 0, 1) * clampN(3 * up / (Math.max(1, d - E.LEAD) * E.CLIMB) - 2, 0, 1);
+}
+function pastGround(pos) { const E = CONFIG.AIR.EDGE; return Math.abs(pos.x) > E.X || Math.abs(pos.y) > E.Y; }
 function farOutside(pos) {
   const A = CONFIG.AIR, F = A.BOUNDS.FAR;
   return Math.abs(pos.x) > A.BOX_X + F || Math.abs(pos.y) > A.BOX_Y + F || pos.z > A.ALT_MAX + F;
@@ -1626,6 +1736,38 @@ function diveStop(a) {
   const b = diveBusy[i];
   if (b && b.ac === a.ac && b.until > now()) { b.until = 0; fire("tw_plane_dive_" + i, "StopSound"); }
 }
+// the engine and the wind: three emitters of the aircraft, tw_plane_eng_ (the engine from the cockpit), tw_plane_gun2_ (the engine from the ground) and
+// tw_plane_gun3_ (slipstream and wires, cockpit only), named so in the map from when they were guns. The loops of tools/sounds.py come in steps; a step is
+// changed by stopping the emitter, giving it the next event and starting it: the event's own curves fade one into the other
+const planeSuffix = (ac) => ac.ent.GetEntityName().slice("tw_plane_".length);
+function stepIn(x, steps, was, hyst) { let k = 0; while (k < steps.length && x > steps[k] + (was === undefined ? 0 : was > k ? -hyst : hyst)) k++; return k; }
+function engineStep(a, was) {
+  const A = CONFIG.AIR, E = A.ENGINE;
+  if (a.throttle < (was === 0 ? E.IDLE[1] : E.IDLE[0])) return 0;
+  const v = clampN((a.speed - A.V_MIN) / (A.V_MAX - A.V_MIN), 0, 1.3);
+  return 1 + stepIn(E.THROTTLE * a.throttle + (1 - E.THROTTLE) * v, E.STEPS, was ? was - 1 : undefined, E.HYST);
+}
+function planeSound(a, t) {
+  const A = CONFIG.AIR, E = A.ENGINE, s = a.snd || (a.snd = { eng: undefined, wind: undefined, at: -99, windAt: -99, engOn: -99, windOn: -99 });
+  const tg = planeSuffix(a.ac), side = tg.startsWith("ct") ? "ct" : "t";
+  const play = (em, ev, on) => { const n = "tw_plane_" + em + "_" + tg; if (on) fire(n, "StopSound"); fire(n, "SetSoundEventName", ev); fire(n, "StartSound"); };
+  if (t - s.at >= E.GAP) {
+    const k = engineStep(a, s.eng);
+    if (k !== s.eng || t - s.engOn >= E.RENEW) {
+      play("eng", "tw.plane_engine_" + side + "_" + k, s.eng !== undefined);
+      play("gun2", "tw.plane_engine_far_" + side + "_" + k, s.eng !== undefined);
+      s.eng = k; s.at = s.engOn = t;
+    }
+  }
+  if (t - s.windAt >= E.GAP) {
+    const k = stepIn((a.speed - A.V_MIN) / (A.V_MAX - A.V_MIN), E.WIND, s.wind, E.HYST);
+    if (k !== s.wind || t - s.windOn >= E.RENEW) { play("gun3", "tw.plane_wind_" + k, s.wind !== undefined); s.wind = k; s.windAt = s.windOn = t; }
+  }
+}
+function planeSoundStop(a) {
+  a.snd = undefined;
+  for (const k of ["eng", "gun2", "gun3"]) fire("tw_plane_" + k + "_" + planeSuffix(a.ac), "StopSound");
+}
 function planeOfEntity(e) {
   if (!e || !points) return undefined;
   let nm = ""; try { nm = e.GetEntityName(); } catch (err) { return undefined; }
@@ -1641,13 +1783,13 @@ function startFlight(p, pawn, dest) {
   if (!ac) { toast(p, "No aircraft free", 4); return false; }
   ac.pilot = p.slot;
   const A = CONFIG.AIR;
-  const base = dest ? dest.pos : ac.park;
+  const base = freeAirPoint(p, team, dest ? dest.pos : ac.park);
   const f = v3(team === CT ? -1 : 1, 0, 0);
-  p.air = { ac, pos: v3(base.x, base.y, base.z + A.SPAWN_ALT), f, speed: A.V_CRUISE * 0.9, throttle: 0.7, bank: 0, yawRate: 0,
+  p.air = { ac, born: now(), pos: v3(base.x, base.y, base.z + A.SPAWN_ALT), f, speed: A.V_CRUISE * 0.9, throttle: 0.7, bank: 0, yawRate: 0,
             phi: 0, stick: 0, roll: 0, angSent: undefined, propSent: undefined, camBack: -A.CAM_OFFSET.x, camSentBack: -A.CAM_OFFSET.x, camSentAt: -99,
             pullUp: false, tick: 0, aim: undefined,
             nextGun: 0, bombs: A.BOMBS, rearmAt: 0, lastHitBy: -1, lastHitGen: 0, lastHitAt: -99, warned: 0, ammo: A.GUN_AMMO, reloadAt: 0,
-            view: A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
+            view: p.airView || A.VIEW_DEFAULT, cam: undefined, camParent: undefined };
   try { pawn.DestroyWeapons(); pawn.GiveNamedItem("weapon_knife", false); } catch (e) {}
   try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {}
   propBlur(ac, true);
@@ -1657,7 +1799,7 @@ function startFlight(p, pawn, dest) {
   if (!p.bot) setView(p, pawn);                         // a bot has no screen: no camera
   const nm = ac.ent.GetEntityName(), tg = nm.slice("tw_plane_".length);
   for (const k of ["eng", "gun", "gun2", "gun3"]) fire("tw_plane_" + k + "_" + tg, "SetSourceEntity", nm);
-  fire("tw_plane_eng_" + tg, "StartSound", undefined, 0.05);
+  fire("tw_plane_gun_" + tg, "SetSoundEventName", tg.startsWith("ct") ? "tw.plane_gun_ct" : "tw.plane_gun");
   p.sortie = true; p.lastActive = now(); stats.flights++;
   if (p.aiRole === "pilot") { stats.aiSorties++; p.aiFly = undefined; }
   return true;
@@ -1673,7 +1815,7 @@ function endFlight(p, pawn, crashed) {
   }
   if (live(a.ac.ent)) {
     diveStop(a);
-    fire("tw_plane_eng_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StopSound");
+    planeSoundStop(a);
     fire("tw_plane_smoke_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "Stop");
     a.ac.ent.Teleport({ position: a.ac.park, angles: a.ac.parkAng, velocity: v3(0, 0, 0) });
     propBlur(a.ac, false);
@@ -1710,10 +1852,15 @@ function placePlane(p, pawn, snap) {
   const hp = vadd(vadd(a.pos, f, -A.PILOT.back), B.u, A.PILOT.up);
   if (snap) pawn.Teleport({ position: hp, velocity: vel }); else pawn.Move({ position: hp, velocity: vel });
 }
-function crashPilot(p, pawn) {
+// who shot an aircraft up shortly before it came down
+function lastHitter(p) {
   const a = p.air;
-  const killer = a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
+  return a.lastHitBy >= 0 && now() - a.lastHitAt < CONFIG.AIR.CRASH_CREDIT ? creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen) : undefined;
+}
+function crashPilot(p, pawn) {
+  const a = p.air; let killer = lastHitter(p);
   endFlight(p, pawn, true);
+  if (killer) killer = creditOf(a.lastHitBy, enemyOf(p.team), a.lastHitGen);     // the wreck may just have come down on him: then by his controller
   p.crashing = true;
   hurt(pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: killer || pawn, inflictor: killer || pawn }, killer ? "shot_down" : "crash_self", a.lastHitSrc);
   p.crashing = false;
@@ -1729,6 +1876,95 @@ function hitPilot(ac, damage, attackerPawn, src) {
   const by = named(attackerPawn);                // (his last round may land in the tick he falls)
   hurt(vp, { damage, attacker: by, inflictor: by }, src || "shot_down");
 }
+// ---- aircraft are solid to each other (skink52, 24 Dec 2026). They are moved by the script, so the engine never lets them touch: every tick the
+// way each pair came since the last look is walked in steps of RAM.STEP u of closing, and their bodies (RAM.BODY, boxes in the aircraft's axes)
+// are tested. Both crash. Enemies: each gets the other's aircraft (a kill, as when he shot it down). Friends: nobody is blamed; whoever had shot
+// one of them up a moment before gets that one. An aircraft counts RAM.SAFE s after take-off and once it has been clear of all others.
+const flyers = [];                                     // who is up now: { p, pawn, a, d0: where he was at the last look }, for tickRams and the script pilots
+function freeAirPoint(p, team, first) {                // two pilots who go up in the same tick must not start inside each other
+  const near = (o) => { let m = 1e9; for (const q of players.values()) if (q !== p && q.air) m = Math.min(m, dist2(q.air.pos, o)); return m; };
+  let best = first, bd = near(first);
+  if (bd < 500) for (const s of points.plane[team] || []) { const d = near(s.pos); if (d > bd) { bd = d; best = s.pos; } }
+  return best;
+}
+function tickRams() {
+  const R = CONFIG.AIR.RAM, t = now();
+  flyers.length = 0;
+  for (const p of players.values()) {
+    if (!p.air || !p.air.pos || !finiteV(p.air.pos)) continue;
+    const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive()) continue;
+    flyers.push({ p, pawn, a: p.air });
+  }
+  if (!R.ON) return;
+  for (const q of flyers) { q.from = q.a.ramAt || q.a.pos; q.a.ramAt = q.a.pos; }
+  for (let i = 0; i < flyers.length; i++) for (let j = i + 1; j < flyers.length; j++) {
+    const A = flyers[i], B = flyers[j];
+    if (!A.p.air || !B.p.air) continue;                                  // one of them has just gone down in this same look
+    const r0 = vadd(B.from, A.from, -1), r1 = vadd(B.a.pos, A.a.pos, -1), way = vlen(vadd(r1, r0, -1));
+    if (Math.min(vlen(r0), vlen(r1)) > R.NEAR + way) continue;
+    if (!A.a.solid) A.crowd = true; if (!B.a.solid) B.crowd = true;      // still beside someone since take-off
+    if (!A.a.solid || !B.a.solid) continue;
+    const n = Math.max(1, Math.ceil(way / R.STEP));
+    for (let k = 1; k <= n; k++) {
+      const f = k / n;
+      if (!bodiesTouch(A.a, vadd(A.from, vadd(A.a.pos, A.from, -1), f), B.a, vadd(B.from, vadd(B.a.pos, B.from, -1), f))) continue;
+      ram(A, B); break;
+    }
+  }
+  for (const q of flyers) if (!q.a.solid && !q.crowd && t - q.a.born >= R.SAFE) q.a.solid = true;
+}
+// the boxes of an aircraft standing at pos in the pose it has now
+function bodyOf(a, pos) {
+  const B = planeBasis(a), ax = [B.f, vscale(B.r, -1), B.u];
+  return CONFIG.AIR.RAM.BODY[a.ac.team].map((b) => ({ ax, h: [(b[1] - b[0]) / 2, (b[3] - b[2]) / 2, (b[5] - b[4]) / 2],
+    c: vadd(vadd(vadd(pos, ax[0], (b[0] + b[1]) / 2), ax[1], (b[2] + b[3]) / 2), ax[2], (b[4] + b[5]) / 2) }));
+}
+function bodiesTouch(a, pa, b, pb) {
+  const A = bodyOf(a, pa), B = bodyOf(b, pb);
+  return A.some((x) => B.some((y) => boxesMeet(x, y)));
+}
+// two turned boxes overlap unless one of the 15 axes parts them
+function boxesMeet(x, y) {
+  const d = vadd(y.c, x.c, -1);
+  const parts = (n) => {
+    const l = vlen(n); if (l < 1e-6) return false;
+    let r = 0;
+    for (let i = 0; i < 3; i++) r += x.h[i] * Math.abs(vdot(x.ax[i], n)) + y.h[i] * Math.abs(vdot(y.ax[i], n));
+    return Math.abs(vdot(d, n)) > r;
+  };
+  for (let i = 0; i < 3; i++) if (parts(x.ax[i]) || parts(y.ax[i])) return false;
+  for (const u of x.ax) for (const v of y.ax) if (parts(v3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x))) return false;
+  return true;
+}
+function ram(A, B) {
+  const foes = A.p.team !== B.p.team;
+  stats.rams = (stats.rams || 0) + 1;
+  // both pilots first, still in their seats, then the two wrecks: a wreck's blast must not take the other pilot's death away from the ram
+  for (const [q, o] of [[A, B], [B, A]]) {
+    const by = (foes ? creditOf(o.p.slot, o.p.team, o.p.gen) : lastHitter(q.p)) || q.pawn;
+    q.p.crashing = true;
+    hurt(q.pawn, { damage: 1000, damageTypes: CSDamageTypes.BLAST, attacker: by, inflictor: by }, by === q.pawn ? "crash_self" : foes ? "ram" : "shot_down", foes ? "crash" : q.a.lastHitSrc);
+    q.p.crashing = false;
+    toast(q.p, "Mid-air collision", 3);
+  }
+  for (const q of [A, B]) if (q.p.air) endFlight(q.p, q.pawn, true);
+}
+// a script pilot keeps clear: the nearest pass within AVOID_T s closer than AVOID u bends his aim away from it (never down when he is low)
+function steerClear(a, aim) {
+  const R = CONFIG.AIR.RAM; let out = aim;
+  for (const q of flyers) {
+    const b = q.a; if (b === a) continue;
+    const d = vadd(b.pos, a.pos, -1); if (vlen(d) > 6000) continue;
+    const v = vadd(vscale(b.f, b.speed), a.f, -a.speed), vv = vdot(v, v);
+    const m = vadd(d, v, vv > 1 ? clampN(-vdot(d, v) / vv, 0, R.AVOID_T) : 0), miss = vlen(m);
+    if (miss >= R.AVOID) continue;
+    // straight at each other: both go to their own right, as the rule of the air has it
+    const away = miss > 60 ? vscale(m, -1 / miss) : v3(a.f.y, -a.f.x, 0.3);
+    if (away.z < 0 && a.pos.z - (a.gz || 0) < 700) away.z = 0;
+    out = vadd(out, away, 2.5 * (1 - miss / R.AVOID));
+  }
+  return out === aim ? aim : vnorm(out);
+}
 // steer: a script pilot's inputs (85_ai aiSteer): { aim, held, pressed, gunAt } in place of the eye angles and the keys
 function tickAir(p, pawn, dt, pressed, held, steer) {
   const a = p.air, A = CONFIG.AIR, t = now();
@@ -1739,8 +1975,12 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   // aim: where the pilot looks (raw, every tick); near the walls / ceiling blended toward home, nose down in a stall
   let aim = steer ? steer.aim : dirOf(pawn.GetEyeAngles());
   if (!finiteV(aim)) aim = a.f;
+  if (steer) aim = steerClear(a, aim);
+  else if (pressed & CSInputs.USE) toggleView(p, pawn);
   let prompt = "";
   const bw = boundsWeight(a);
+  // at the hard wall the way home is chosen afresh: with the side of the pilot's own last turn still held it could lead the long way round, outward
+  if (bw.w >= 1) { if (!a.walled) { a.walled = true; a.revSide = 0; a.wallSide = 0; } } else a.walled = false;
   if (bw.w > 0) {
     const home = vnorm(v3(-a.pos.x, -a.pos.y, A.BOUNDS.HOME_Z - a.pos.z));
     // blended by heading and climb separately: a vector sum (or slerp) of two nearly opposite directions points straight up
@@ -1754,6 +1994,12 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
     aim = v3(Math.cos(y) * hz, Math.sin(y) * hz, pz);
     prompt = bw.kind === "z" ? "TOO HIGH" : "TURN BACK";
   } else a.wallSide = 0;
+  const lift = edgeClimb(a);
+  if (lift > 0 && aim.z < A.EDGE.CLIMB * lift) {
+    const z = A.EDGE.CLIMB * lift, h = Math.hypot(aim.x, aim.y) || 1, k = Math.sqrt(1 - z * z) / h;
+    aim = v3(aim.x * k, aim.y * k, z);
+    if (!prompt || lift > 0.5) prompt = "PULL UP";
+  }
   if (a.speed < A.V_STALL) { aim = vnorm(v3(aim.x, aim.y, Math.min(aim.z, -0.5))); prompt = "STALL: NOSE DOWN"; }
   const gz = groundZ(a.pos.x, a.pos.y);
   a.gz = gz;
@@ -1792,10 +2038,10 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   if (!finiteV(np) || farOutside(np)) { crashPilot(p, pawn); return ""; }
   // collision with the world along the step (plus the nose), or the ground
   const tr = Instance.TraceLine({ start: a.pos, end: vadd(np, a.f, A.NOSE), ignoreEntity: planeEnts(), ignorePlayers: true });
-  if ((tr && tr.didHit) || np.z < gz + A.ALT_MIN * 0.25) { crashPilot(p, pawn); return ""; }
+  if ((tr && tr.didHit) || np.z < (pastGround(np) ? A.EDGE.CRASH : gz + A.ALT_MIN * 0.25)) { crashPilot(p, pawn); return ""; }
   a.pos = np;
   placePlane(p, pawn, false);
-  diveSound(a, t);
+  diveSound(a, t); planeSound(a, t);
   easeCamera(a, dt, t);
   a.aim = gunAim(a, pawn, steer);
   if (a.view === "cockpit") { const cam = a.cam; if (cam && live(cam)) { try { cam.Move({ position: cockpitPos(a) }); } catch (e) {} } }
@@ -1804,10 +2050,7 @@ function tickAir(p, pawn, dt, pressed, held, steer) {
   if ((held & CSInputs.ATTACK) && t >= a.nextGun && a.ammo > 0) {
     a.nextGun = t + A.GUN_INTERVAL; stats.gunRounds++; if (steer) stats.aiGunRounds++;
     if (--a.ammo <= 0) { a.reloadAt = t + A.GUN_RELOAD; toast(p, "Reloading", 2); }
-    if ((a.ammo % A.GUN_SOUND_EVERY) === 0) {
-      const gk = ["gun", "gun2", "gun3"][a.ac.si++ % 3];
-      fire("tw_plane_" + gk + "_" + a.ac.ent.GetEntityName().slice("tw_plane_".length), "StartSound");
-    }
+    if ((a.ammo % A.GUN_SOUND_EVERY) === 0) fire("tw_plane_gun_" + planeSuffix(a.ac), "StartSound");      // one emitter: each round cuts the tail of the last (tools/sounds.py)
     const s = a.aim.s, d0 = a.aim.dir;
     const dir = vnorm(v3(d0.x + gauss() * A.GUN_SPREAD, d0.y + gauss() * A.GUN_SPREAD, d0.z + gauss() * A.GUN_SPREAD));
     const g = Instance.TraceLine({ start: s, end: vadd(s, dir, A.GUN_RANGE), ignoreEntity: gunSkip(a, pawn), traceHitboxes: true });
@@ -1855,6 +2098,15 @@ function planeBasis(a) {
 function cockpitPos(a) {
   const B = planeBasis(a), C = CONFIG.AIR.COCKPIT;
   return vadd(vadd(a.pos, B.f, -C.back), B.u, C.up[a.ac.team]);
+}
+// E in the air: chase view <-> the pilot's own eyes (kept for his next flights)
+function toggleView(p, pawn) {
+  const a = p.air;
+  a.view = p.airView = a.view === "cockpit" ? "chase" : "cockpit";
+  if (a.view === "chase" && a.cam && a.camParent) { try { a.cam.SetParent(a.camParent); } catch (e) {} }
+  if (a.view === "chase") a.camParent = undefined;
+  setView(p, pawn);
+  stats.views = (stats.views || 0) + 1;
 }
 function setView(p, pawn) {
   const a = p.air, A = CONFIG.AIR;
@@ -1918,15 +2170,24 @@ function tickBombs(dt) {
     if (tr && tr.didHit) {
       bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent);
       impact({ team: b.team, k: -1, firerSlot: b.slot, firerGen: b.gen, src: "bomb", x: tr.end.x, y: tr.end.y, z: tr.end.z, radius: A.BOMB_RADIUS, damage: A.BOMB_DAMAGE });
-    } else if (np.z < -2000) { bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent); }
+    } else if (np.z < (pastGround(np) ? 0 : -2000)) { bombs.splice(i, 1); if (b.ent) park(b.ac, b.ent); }
     else { b.pos = np; if (b.ent) { try { b.ent.Teleport({ position: np, angles: angOf(vnorm(b.vel)) }); } catch (e) {} } }
   }
 }
+try { Object.assign(globalThis.__twDebug, { bodiesTouch, sightProject, flyers }); } catch (e) {}
 
 // ---- 70_mortar.js
 // 70_mortar: mortars: sight map, firing, shells, impacts and damage, crew stations, the targeting HUD
 
 // ------------------------------------------------------------------ mortars
+// the barrel is cleaned after each shot (CONFIG.TUBE_CLEAN): quicker when both men of the crew are alive at the tube
+function cleanSecs(team, k) {
+  const c = crews[team][k], K = CONFIG.TUBE_CLEAN, pit = pitPos(team, k);
+  const there = (s) => { const pw = s >= 0 ? pawnOf(s) : undefined; try { return !!pw && pw.IsAlive() && dist2(pw.GetAbsOrigin(), pit) < K.NEAR; } catch (e) { return false; } };
+  return pit && there(c.a) && there(c.b) ? K.CREW : K.SOLO;
+}
+function cleaning(c, t) { return t < c.cooldown ? "Cleaning tube  " + Math.ceil(c.cooldown - t) + "s" : ""; }
+function tubeNote(c, t) { return !c ? "" : c.loaded ? "Loaded" : cleaning(c, t) || "Empty"; }      // for the crew's card (90_main)
 function pitPos(team, k) { return points.pit[team][k] || (points.seatA[team][k] && points.seatA[team][k].pos); }
 function sightToWorld(team, u, v) {
   const E = CONFIG.TARGET_EXT;
@@ -1943,7 +2204,7 @@ function fireMortar(team, k, firerSlot) {
   const c = crews[team][k];
   if (!c.loaded || !c.target || now() < c.cooldown || now() < (c.spikedUntil || 0)) return false;
   const pit = pitPos(team, k); if (!pit) return false;
-  c.loaded = false; c.firedAt = now(); c.cooldown = now() + CONFIG.RELOAD_COOLDOWN;
+  c.loaded = false; c.firedAt = now(); c.cooldown = now() + cleanSecs(team, k);
   const tg = tagOf(team) + "_" + (k + 1);
   fire("tw_launch_snd_" + tg, "StartSound");
   const tube = live(points.mortar[team][k]);                             // the mortar prop_dynamic, when the map has one (fire animation)
@@ -1955,7 +2216,7 @@ function fireMortar(team, k, firerSlot) {
   const t = now() + CONFIG.FLIGHT_BASE + d * CONFIG.FLIGHT_PER_UNIT;
   const fp = players.get(firerSlot);
   const gas = !!c.gasLoaded;
-  shells.push({ team, k, firerSlot, firerGen: fp ? fp.gen : 0, loaderSlot: c.loader === undefined ? -1 : c.loader, loaderGen: c.loaderGen || 0,
+  shells.push({ team, k, firerSlot, firerGen: fp ? fp.gen : 0, firerLife: fp ? fp.deployedAt : 0, loaderSlot: c.loader === undefined ? -1 : c.loader, loaderGen: c.loaderGen || 0,
                 src: gas ? "gas" : "mortar", x, y, t, whistled: false, gas,
                 radius: gas ? CONFIG.GAS.BURST_R : undefined, damage: gas ? CONFIG.GAS.BURST_DMG : undefined });
   if (gas) { c.gasLoaded = false; c.gasAt = now() + CONFIG.GAS.EVERY; stats.gasShells++; }
@@ -1975,12 +2236,17 @@ function effects(pos, quiet) {
   fire("tw_boom_snd_" + i, "StartSound", undefined, 0.02);
   if (!quiet) fire("tw_shake_" + i, "StartShake", undefined, 0.02);
 }
+function shellSize() {   // a fuller server: more men per shell, so a smaller burst (CONFIG.SHELL_FULL)
+  const F = CONFIG.SHELL_FULL; let n = 0; for (const q of players.values()) if (q.team === T || q.team === CT) n++;
+  const f = Math.max(0, Math.min(1, (n - F.FROM) / (F.TO - F.FROM)));
+  return { R: CONFIG.SHELL_RADIUS + (F.RADIUS - CONFIG.SHELL_RADIUS) * f, DMG: CONFIG.SHELL_DAMAGE + (F.DAMAGE - CONFIG.SHELL_DAMAGE) * f };
+}
 function impact(sh) {
   const z = sh.z !== undefined ? sh.z : groundZ(sh.x, sh.y);
   const pos = v3(sh.x, sh.y, z + 8);
   if (sh.gas) { gasPop(pos); gasStart(sh, pos); } else effects(pos, false);
   if (sh.k >= 0) { const c = crews[sh.team][sh.k]; c.impacts.unshift({ x: sh.x, y: sh.y }); if (c.impacts.length > 3) c.impacts.length = 3; }
-  const R = sh.radius || CONFIG.SHELL_RADIUS, DMG = sh.damage || CONFIG.SHELL_DAMAGE, src = sh.src || "mortar";
+  const SZ = shellSize(), R = sh.radius || SZ.R, DMG = sh.damage || SZ.DMG, src = sh.src || "mortar";
   stats.impacts++;
   // damage: credited to whoever fired, while he is still that player on that side (creditOf); else nobody
   const firer = creditOf(sh.firerSlot, sh.firerTeam || sh.team, sh.firerGen);
@@ -1996,7 +2262,7 @@ function impact(sh) {
     if (d > R) continue;
     let k = Math.pow(1 - d / R, 1.2);
     const tr = Instance.TraceLine({ start: v3(pos.x, pos.y, pos.z + 16), end: chest, ignorePlayers: true });
-    if (tr && tr.didHit && tr.fraction < 0.98) k *= CONFIG.TRENCH_COVER;
+    const covered = !!(tr && tr.didHit && tr.fraction < 0.98); if (covered) k *= CONFIG.TRENCH_COVER;
     let dmg = DMG * k;
     if (dmg < 1) continue;
     // the loader lands a non-lethal share first (an assist), the firer the rest (the kill). The share ignores armour: it is meant as
@@ -2012,19 +2278,23 @@ function impact(sh) {
     if (!pawn.IsAlive()) continue;
     const vp = players.get(s);
     if (vp) vp.loadedBy = loader ? { by: sh.loaderSlot, gen: sh.loaderGen, firer: sh.firerSlot, t: now() } : null;   // 80_score scoreKill: his "assist"
-    hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, attacker: firer, inflictor: firer }, src);
+    hurt(pawn, { damage: dmg, damageTypes: CSDamageTypes.BLAST, damageFlags: sh.k >= 0 && !covered ? CSDamageFlags.IGNORE_ARMOR : 0, attacker: firer, inflictor: firer }, src, undefined, sh.k >= 0 ? sh.firerLife : undefined);   // a mortar bomb in the open: armour is no help (it halved a direct hit to a wound)
+    if (sh.k >= 0 && team !== sh.team && !pawn.IsAlive()) gasCount(sh);        // 79_gas: two such kills in one life earn gas shells
   }
 }
+// its sound before the burst: a mortar bomb flutters, a heavy shell (the barrage) rushes in. Each kind has emitters of its own, taken in turn: they used to be
+// picked by the burst's number, so shells close together shared one and only the last was heard
+const inTurn = { bomb: 0, heavy: 0 };
+function incoming(sh) {
+  const I = CONFIG.INCOMING, heavy = sh.src === "barrage", n = heavy ? CONFIG.POOL - I.SPLIT : I.SPLIT;
+  const w = heavy ? I.SPLIT + 1 + (inTurn.heavy++ % n) : 1 + (inTurn.bomb++ % n), e = byName("tw_whistle_snd_" + w);
+  if (e) { e.Teleport({ position: v3(sh.x, sh.y, groundZ(sh.x, sh.y) + 300) }); fire("tw_whistle_snd_" + w, "StartSound"); }
+}
 function tickShells() {
-  const t = now();
+  const t = now(), I = CONFIG.INCOMING;
   for (let i = shells.length - 1; i >= 0; i--) {
     const sh = shells[i];
-    if (!sh.whistled && t >= sh.t - 2.0) {
-      sh.whistled = true;
-      const w = (poolIdx % CONFIG.POOL) + 1;
-      const e = byName("tw_whistle_snd_" + w);
-      if (e) { e.Teleport({ position: v3(sh.x, sh.y, groundZ(sh.x, sh.y) + 300) }); fire("tw_whistle_snd_" + w, "StartSound"); }
-    }
+    if (!sh.whistled && t >= sh.t - (sh.src === "barrage" ? I.HEAVY : I.MORTAR)) { sh.whistled = true; incoming(sh); }
     if (t >= sh.t) { shells.splice(i, 1); impact(sh); }
   }
 }
@@ -2075,7 +2345,7 @@ function tickMortar(p, pawn, dt, pressed, held) {
     }
     if (pressed & CSInputs.JUMP) {
       if (now() < (c.spikedUntil || 0)) toast(p, "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s", 2);
-      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? "Tube clearing" : "No target") : "Tube empty", 2);
+      else if (!fireMortar(team, p.crew, p.slot)) toast(p, c.loaded ? (c.target ? cleaning(c, now()) || "Tube not ready" : "No target") : cleaning(c, now()) || "Tube empty", 2);
     }
     if (pressed & (CSInputs.USE | CSInputs.ATTACK2)) leaveSight(p, pawn);
     return "";
@@ -2101,13 +2371,15 @@ function tickMortar(p, pawn, dt, pressed, held) {
   }
   if (at === "tube" && now() < (c.spikedUntil || 0)) return "Sabotaged  " + Math.ceil(c.spikedUntil - now()) + "s";
   if (at === "tube") {
+    const busy = cleaning(c, now());
+    if (busy && !c.loaded) return p.carrying ? busy : "Fetch round     " + busy;
     if (p.carrying && !c.loaded) {
       if (pressed & CSInputs.USE) { c.gasLoaded = p.carrying === "gas"; p.carrying = false; c.loaded = true; c.loader = p.slot; c.loaderGen = p.gen; stats.loads++; for (const s of [c.a, c.b]) if (s >= 0) toast(P(s), "Loaded", 2); return ""; }
       return p.carrying === "gas" ? "E  Load gas" : "E  Load";
     }
     if (c.loaded && c.target) {
       if (pressed & CSInputs.USE) { fireMortar(team, p.crew, p.slot); return ""; }
-      return now() < c.cooldown ? "Tube clearing" : c.gasLoaded ? "E  Fire gas" : "E  Fire";
+      return busy ? busy : c.gasLoaded ? "E  Fire gas" : "E  Fire";
     }
     if (c.loaded) return "Set target";
     return "Fetch round";
@@ -2141,10 +2413,10 @@ function drawSight(p) {
   const range = pit ? dist2(pit, w) : 0;
   hText(p, "tw_t_range", "RANGE  " + Math.round(range * 0.0254) + " m");
   hText(p, "tw_t_grid", "GRID  " + gridRef(p.u, p.v) + (c.target ? "   SET" : ""));
-  const gt = now() < (c.gasAt || 0) ? "GAS " + Math.ceil(c.gasAt - now()) + "s" : c.gasLoaded ? "" : "GAS READY";
-  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : "EMPTY") + (now() < c.cooldown ? " (clearing)" : "") + (gt ? "   " + gt : ""));
+  const gt = c.gasLoaded ? "" : gasState(c, now()).toUpperCase();
+  hText(p, "tw_t_tube", "TUBE  " + (c.loaded ? (c.gasLoaded ? "LOADED: GAS" : "LOADED") : now() < c.cooldown ? "CLEANING " + Math.ceil(c.cooldown - now()) + "s" : "EMPTY") + (gt ? "   " + gt : ""));
   const spiked = now() < (c.spikedUntil || 0);
-  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : "LOAD TUBE"));
+  hText(p, "tw_t_state", spiked ? "SABOTAGED  " + Math.ceil(c.spikedUntil - now()) + "s" : c.loaded && c.target ? "SPACE  FIRE" : (!c.target ? "SET TARGET" : now() < c.cooldown ? "CLEANING TUBE" : "LOAD TUBE"));
 }
 
 // ---- 74_weather.js
@@ -2487,7 +2759,7 @@ function barrageStart(side, t) {
   const adj = SIDE_ADJ[foe];
   for (const p of players.values()) {
     if (p.team === side) headline(p, "OUR BARRAGE - raids x2 when it lifts", 6);
-    else if (p.team === foe) headline(p, "BARRAGE INCOMING - into the dugouts", 6);
+    else if (p.team === foe) headline(p, "BARRAGE INCOMING", 6);
   }
   say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
 }
@@ -2522,7 +2794,10 @@ function tickBarrage(t) {
 try { globalThis.__twDebug.barrage = barrage; } catch (e) {}
 
 // ---- 79_gas.js
-// 79_gas: gas shells (10 Dec 2026). Each mortar tube gets a gas bomb every GAS.EVERY seconds (the first GAS.FIRST s into the round):
+// 79_gas: gas shells (10 Dec 2026). They have to be earned (skink52, 24 Dec 2026: overpowered): a crewman whose own shells killed GAS.UNLOCK
+// men in this life gets gas for his tube until he dies, changes role or the round ends; his crewmate may fetch and load it for him, but the
+// loader's share of a kill does not count for the loader. A gas round already in the tube or in the mate's hands stays when he dies.
+// An earned tube gets a gas bomb every GAS.EVERY seconds (the first GAS.FIRST s into the round):
 // a crewman takes it from the ammo box with [R] instead of [E], loads and fires it as usual (70_mortar), and AI crews load one when
 // their target has company. It bursts with a small charge (BURST_R / BURST_DMG) and leaves a cloud: it grows from R0 to R1 over GROW s,
 // drifts with the round's wind and lasts LASTS s. Anyone of the other side inside it (2D radius; from BELOW under the burst to ABOVE
@@ -2556,7 +2831,33 @@ function gasPark(r) {
   try { fire(r.p.GetEntityName(), "Stop"); } catch (e) {}
   try { r.p.Teleport({ position: r.park }); if (r.snd) r.snd.Teleport({ position: v3(r.park.x, r.park.y + 24, r.park.z) }); } catch (e) {}
 }
-function gasReady(c, t) { return t >= (c.gasAt || 0); }
+// mortar kills of the life he is in: p.gasLife = { at: his deployment (p.deployedAt; every life, role change and round has its own), n }
+function gasKills(p) {
+  if (!p || !p.deployed || p.role !== "mortar" || !p.gasLife || p.gasLife.at !== p.deployedAt) return 0;
+  const pw = pawnOf(p.slot); try { return pw && pw.IsAlive() ? p.gasLife.n : 0; } catch (e) { return 0; }
+}
+function gasBest(c) { return Math.max(...[c.a, c.b].map((s) => (s >= 0 ? gasKills(players.get(s)) : 0))); }
+// 70_mortar impact: a shell of a mortar killed an enemy. It counts for the man who fired it, if he is still in the life he fired it in
+function gasCount(sh) {
+  const p = players.get(sh.firerSlot);
+  if (!p || p.gen !== sh.firerGen || p.deployedAt !== sh.firerLife || p.role !== "mortar") return;
+  if (!p.gasLife || p.gasLife.at !== p.deployedAt) p.gasLife = { at: p.deployedAt, n: 0 };
+  p.gasLife.n++;
+  const c = crews[p.team] && crews[p.team][p.crew];
+  if (p.gasLife.n !== CONFIG.GAS.UNLOCK || !c || !gasKills(p)) return;
+  stats.gasEarned = (stats.gasEarned || 0) + 1;
+  for (const s of [c.a, c.b]) if (s >= 0 && players.get(s)) toast(players.get(s), "Gas shells earned", 3);
+}
+function gasReady(c, t) { return t >= (c.gasAt || 0) && gasBest(c) >= CONFIG.GAS.UNLOCK; }
+// a few words for the crew's card and the plotting board: "Gas 1/2", "Gas 45s", "Gas ready"
+function gasState(c, t) {
+  const U = CONFIG.GAS.UNLOCK, n = gasBest(c);
+  return n < U ? "Gas " + n + "/" + U : t < (c.gasAt || 0) ? "Gas " + Math.ceil(c.gasAt - t) + "s" : "Gas ready";
+}
+function gasNote(p, t) {
+  const c = p && p.crew >= 0 && crews[p.team] ? crews[p.team][p.crew] : undefined;
+  return !c ? "" : p.carrying === "gas" ? "Carrying gas" : c.gasLoaded ? "Gas loaded" : gasState(c, t);
+}
 function gasRadius(cl, t) { const G = CONFIG.GAS; return G.R0 + (G.R1 - G.R0) * Math.min(1, (t - cl.t0) / G.GROW); }
 // the burst (70_mortar impact): a cloud where it landed
 function gasStart(sh, pos) {
@@ -2566,7 +2867,7 @@ function gasStart(sh, pos) {
   if (!rig && gasRigs.length) {                       // all rigs busy: the oldest cloud gives its rig up (it goes on, unseen)
     const old = clouds.find((q) => q.rig); if (old) { rig = old.rig; old.rig = undefined; }
   }
-  const cl = { x: pos.x, y: pos.y, z: pos.z, t0: t, team: sh.team, firerSlot: sh.firerSlot, firerGen: sh.firerGen, rig, next: t + 0.2 };
+  const cl = { x: pos.x, y: pos.y, z: pos.z, t0: t, team: sh.team, firerSlot: sh.firerSlot, firerGen: sh.firerGen, firerLife: sh.firerLife, rig, next: t + 0.2 };
   if (rig) {
     rig.on = true;
     try { rig.p.Teleport({ position: v3(cl.x, cl.y, cl.z) }); fire(rig.p.GetEntityName(), "Stop"); fire(rig.p.GetEntityName(), "Start", undefined, 0.02); } catch (e) {}
@@ -2596,7 +2897,7 @@ function tickGas(t) {
       if (dmgNow) {
         stats.gasHits++;
         const was = stats.killsBy.gas || 0;
-        hurt(pawn, { damage: G.DPS * G.TICK, damageTypes: CSDamageTypes.POISON, attacker: firer, inflictor: firer }, "gas");
+        hurt(pawn, { damage: G.DPS * G.TICK, damageTypes: CSDamageTypes.POISON, attacker: firer, inflictor: firer }, "gas", undefined, cl.firerLife);
         if ((stats.killsBy.gas || 0) > was) stats.gasKills++;
       }
     }
@@ -2606,7 +2907,7 @@ function tickGas(t) {
   for (const s of inside) { const q = players.get(s); gassed.add(s); if (q) hClass(q, "tw_gas", "show", true); }
   for (const s of gassed) if (!inside.has(s)) { gassed.delete(s); const q = players.get(s); if (q) hClass(q, "tw_gas", "show", false); }
 }
-try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }); globalThis.__twDebug.gasStart = gasStart; } catch (e) {}
+try { globalThis.__twDebug.gas = () => ({ rigs: gasRigs, clouds, wind: gasWind }); Object.assign(globalThis.__twDebug, { gasStart, gasKills, gasReady, gasNote }); } catch (e) {}
 
 // ---- 80_score.js
 // 80_score: the front score (10 Dec 2026): kills, aircraft brought down and trench raids score for the side; the first side to the
@@ -2713,7 +3014,7 @@ function tickSpike(p, o, t, dt, held) {
   p.spikeT += dt;
   if (p.spikeT < S.TIME) return "Sabotaging  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
   const served = crewServes(c, t);                               // before it is out of action: the server pays for a mortar in use only
-  c.spikedUntil = t + S.OUT; c.loaded = false; c.loader = -1; c.loaderGen = 0;
+  c.spikedUntil = t + S.OUT; c.loaded = false; c.gasLoaded = false; c.loader = -1; c.loaderGen = 0;
   p.spikeK = -1; p.spikeT = 0; stats.spikes++;
   addScore(p.team, S.POINTS, p, "spike"); if (served) srvEvent(p, "gun");
   toast(p, "Mortar sabotaged  +" + S.POINTS, 3);
@@ -2751,7 +3052,7 @@ function endRound(t, w, byLimit) {
   const F = CONFIG.FRONT, s = front.score;
   front.over = true; front.overAt = t; front.winner = w; stats.roundEnds[byLimit ? "limit" : "clock"]++;
   const title = !w ? "STALEMATE" : byLimit ? "THE " + SIDE_NAME[w].toUpperCase() + " TAKE THE FRONT" : "THE " + SIDE_NAME[w].toUpperCase() + " HOLD THE FRONT";
-  const sub = SIDE_NAME[T] + " " + s[T] + "  -  " + s[CT] + " " + SIDE_NAME[CT];
+  const sub = SIDE_NAME[CT] + " " + s[CT] + "  -  " + s[T] + " " + SIDE_NAME[T];     // the British left, as on the plank
   srvRoundWon(w, t);
   for (const p of players.values()) banner(p, title, sub, F.END_DELAY + 2);
   report(w, sub);
@@ -2778,21 +3079,19 @@ function report(w, sub) {
   if (best.raid) parts.push("Raider: " + nm(best.raid));
   say("[tw] " + (w ? SIDE_NAME[w] + " win" : "Stalemate") + ". " + sub + (parts.length ? ". " + parts.join(". ") : ""));
 }
-// the tally strip under CS2's team counter (hidden while a headline plate is up, which stands in the same place)
+// the tally strip under CS2's team counter; headlines stand below it, so it stays up
 function drawScore(p, t, team) {
   const s = front.score, us = team === T || team === CT ? team : 0;
-  hClass(p, "tw_score", "show", !!us && !warmup() && t >= (p.bannerUntil || 0));
+  hClass(p, "tw_score", "show", !!us && !warmup());
   if (!us) return;
-  hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
   const pushUs = pushOn(us, t);   // the pushed side sees no countdown (skink52, 11 Dec 2026)
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
-  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
+  hudScore(p, s[CT], s[T], theirs ? "ENEMY IN OUR TRENCH: " + theirs
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
     : pushUs ? "OVER THE TOP: raids x2  " + left(us)
     : barrage.side === us ? "Our barrage"
-    : ours ? ours + " in their trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
+    : ours ? ours + " in their trench" : "First to " + front.limit, !!theirs || barrage.side === enemyOf(us));      // 40_hud
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}
 
@@ -2956,7 +3255,7 @@ function tickAICrew(team, k, t) {
     st.cluster = g.n;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
-    c.loaded = true; c.loader = -1; c.loaderGen = 0;
+    c.loaded = true; c.gasLoaded = false; c.loader = -1; c.loaderGen = 0;
     if (st.cluster >= CONFIG.GAS.AI_CLUSTER && gasReady(c, t) && !crewCarriesGas(c)) { c.gasLoaded = true; stats.aiGas++; }   // 79_gas: a group: gas
     st.state = "fire"; st.at = t + 1;
   } else {
@@ -3094,6 +3393,22 @@ function leashBack(p, pawn, team, why) {
   p.anchor = { area: "", pos: dest.pos };
   stats.leash++; stats.botLeash[why]++;
 }
+// two bots wedged in a trench 72 u wide stood there for the rest of their lives (skink52, 24 Dec 2026: "pathfinding in the trench is a bit bad"). Only where no human stands near enough to see him go
+function jammed(p, pawn, team, o, t) {
+  const J = CONFIG.BOTS.JAM;
+  if (!p.jamPos || dist2(o, p.jamPos) > J.MOVE) { p.jamPos = v3(o.x, o.y, o.z); p.jamAt = t; return false; }
+  if (t - p.jamAt < J.TIME || t - (p.lastCombat ?? -999) < CONFIG.BOTS.COMBAT_GRACE) return false;
+  if (p.anchor && dist2(o, p.anchor.pos) < 160) return false;             // he is at his post
+  let mate = false;
+  for (const q of players.values()) {
+    if (q === p || !q.deployed) continue;
+    const w = pawnOf(q.slot); if (!w || !w.IsAlive()) continue;
+    const d = dist2(o, w.GetAbsOrigin());
+    if (!q.bot && d < J.HUMAN) return false;
+    if (q.team === team && d < J.MATE) mate = true;
+  }
+  return mate;
+}
 // every tick for a live deployed bot out of the air: the blocker leash (cheap, per tick) and, once a CHECK, the out-of-play leash
 function tickBot(p, pawn, team, dt) {
   if (p.role !== "infantry") { p.leashT = 0; p.outT = 0; return; }
@@ -3113,6 +3428,7 @@ function tickBot(p, pawn, team, dt) {
     placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
     return;
   }
+  if (jammed(p, pawn, team, o, t)) { p.jamAt = t; leashBack(p, pawn, team, "jam"); return; }
   const why = outOfPlay(p, o, t);
   if (!why) { p.outT = 0; return; }
   p.outT += B.CHECK;
@@ -3145,6 +3461,10 @@ function think() {
   Instance.SetNextThink(t);                 // scheduled first: an exception below can't stop the script for the rest of the round
   try {
     if (!points) loadPoints();
+    const heldBefore = roundHold; roundHold = readHold();
+    if (heldBefore && !roundHold) for (const p of players.values()) if (!p.deployed) { p.uniformDone = false; p.uniformAt = t + SPAWN_WAIT; }      // CS2's team intro puts its own agent on a man: the uniform again
+    if (roundHold && whistleAt) whistleAt = Math.max(whistleAt, t + CONFIG.LOBBY_ROUND);      // it blows as the room empties
+    try { tickCvars(t); } catch (e) { logErr("cvars", e); }
     try { srvTick(t); } catch (e) { logErr("server", e); }
     tickShells();
     tickBombs(dt);
@@ -3222,9 +3542,9 @@ function tickAfk(p, pawn, t, held) {
     stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
-    setRole(p, "infantry", p.team);
+    setRole(p, "infantry", p.team); deploy(p, pawn, true);       // with a rifle and off the tube (he was left there as a rifleman with a pistol)
     toast(p, "Inactive: mortar post lost", 6);
-    stats.afk++; p.lastActive = t;
+    stats.afk++; p.lastActive = t; p.lastEye = undefined;
   }
 }
 function thinkPlayer(s, t, dt) {
@@ -3237,7 +3557,7 @@ function thinkPlayer(s, t, dt) {
     // the side, read from the controller as well, so a dead or spectating player who switched also leaves his seat and aircraft
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
-    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
+    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; enterRoom(p, CONFIG.LOBBY_FIRST); shopSide(p); }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0)); hClass(p, "tw_brief", "aside", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
@@ -3245,21 +3565,23 @@ function thinkPlayer(s, t, dt) {
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
     if (team !== T && team !== CT) { hudIdle(p, t); return; }
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; enterRoom(p, CONFIG.LOBBY_FIRST); shopSide(p); }
+    if (!p.deployed) roomCheck(p, pawn, team, t);
     uniform(p, pawn, team, t);
     const held = p.bot ? 0 : keys(pawn); const pressed = held & ~p.prevKeys; p.prevKeys = held;
     if (p.deployed && !p.bot) tickAfk(p, pawn, t, held);
     let prompt = "";
     if (!p.deployed) {
       if (!p.role) chooseRole(p, pawn, team);
+      if (roundHold) { p.deployAt = Math.max(p.deployAt, t + p.stay); const r = p.hud.get("tw_brief"); if (r) r.since = t; }      // his seconds here start when he can move
       // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
-        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit"]
         : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
+      hText(p, "tw_brief_count", roundHold ? "Wait for the round      !infantry   !mortar   !air   !roles" : "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) {
@@ -3284,6 +3606,7 @@ function thinkPlayer(s, t, dt) {
       hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
       return;
     }
+    if (p.role === "air") { setRole(p, "infantry", team); deploy(p, pawn); return; }      // his aircraft is gone and he lives (cheats, a lost entity): not left in the air
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
     if (p.gunAt && t >= p.gunAt) gunCheck(p, pawn, team);
     if (p.bot) tickBot(p, pawn, team, dt);
@@ -3326,8 +3649,8 @@ function thinkPlayer(s, t, dt) {
       const mate = c ? (p.seat === "a" ? c.b : c.a) : -1;
       const mn = mate >= 0 ? nameOf(mate) : "No crewmate";
       hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   " + mn);
-      hText(p, "tw_st_l2", (c && c.loaded ? "Loaded" : "Empty") + "   " + (c && c.target ? "Target set" : "No target"));
-      hText(p, "tw_st_l3", "Kills " + p.mortarKills + (p.carrying ? "   Carrying round" : ""));
+      hText(p, "tw_st_l2", tubeNote(c, t) + "   " + (c && c.target ? "Target set" : "No target"));
+      hText(p, "tw_st_l3", "Kills " + p.mortarKills + "   " + (p.carrying && p.carrying !== "gas" ? "Carrying round" : gasNote(p, t)));
     } else {
       hText(p, "tw_st_l1", "Sorties left " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
     }
@@ -3352,45 +3675,76 @@ function botsAtStart() {
   Console.ServerCommand("bot_quota_mode normal"); Console.ServerCommand("bot_quota 0");
 }
 
+// ---- the round settings CS2's mode config puts back (CONFIG.ROUNDCFG): read again for a while after the map start and each round start
+let cvarAt = 0, cvarUntil = 0, cvarAgain = false;
+const cvarBlind = new Set();                   // no number came back: set once a round start, not asked again (each such call prints lines)
+function watchCvars(secs) { cvarBlind.clear(); cvarAt = now(); cvarUntil = Math.max(cvarUntil, now() + secs); tickCvars(now()); }
+function tickCvars(t) {
+  const R = CONFIG.ROUNDCFG; if (t < cvarAt || t > cvarUntil) return;
+  cvarAt = t + R.EVERY;
+  for (const k in R.ENFORCE) {
+    if (cvarBlind.has(k)) continue;
+    let v; try { v = Console.GetConvarNumber(k); } catch (e) {}
+    if (v === R.ENFORCE[k]) continue;
+    if (v === undefined) cvarBlind.add(k);
+    Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;
+    if (!cvarAgain && v !== undefined) { cvarAgain = true; for (const c of CONFIG.CVARS) Console.ServerCommand(c); }      // a mode config ran after the script: the whole list again, once a load
+    if (stats.cvarFix <= 10) Console.Log("[tw] " + k + " was " + v + ": set to " + R.ENFORCE[k]);
+  }
+}
+let thinking = false;                          // the think outlives a round restart: setting it again only prints a warning (seen in CS2's console, 24 Dec 2026)
+function startThink() { if (!thinking) { thinking = true; Instance.SetThink(think); } Instance.SetNextThink(now()); }
+
 // ------------------------------------------------------------------ events
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   lookForBots(); botsAtStart(); botCvars = false;
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
-  Instance.SetThink(think);
-  Instance.SetNextThink(now());
+  watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
+  startThink();
 });
+// the old round's entities are still there: the loops this script started end with it (CS2 plays a loop that is not stopped here on into the new round)
+Instance.OnBeginRoundRestart(() => {
+  for (const p of players.values()) if (p.air) { try { diveStop(p.air); planeSoundStop(p.air); } catch (e) { logErr("engine sound at the round end", e); } }
+  if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");
+});
+// A round start, also mp_restartgame: CS2 makes the map's entities new, puts everybody on a side back at his spawn point (OnPlayerReset, before or after
+// this) and keeps this script with all it knows. Whoever was doing something is brought out of it here, in both orders
 Instance.OnRoundStart(() => {
+  watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
   lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
-  whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
-  // pilots and plotters of the last round: the map's aircraft are new entities, so only the pawn is put right (scale, move type, camera)
+  whistleAt = now() + CONFIG.LOBBY_ROUND;        // over the top as the briefing room empties (deployAt below)
+  let newMatch = false; try { newMatch = GameRules.GetRoundsPlayed() === 0; } catch (e) {}      // mp_restartgame too: CS2's own scoreboard is empty again
   for (const p of players.values()) {
-    const pw = (p.air || p.inSight || p.hidden) ? pawnOf(p.slot) : undefined;
-    p.air = undefined; p.sortie = false;
+    const pw = pawnOf(p.slot);
+    try { if (p.air) endFlight(p, pw, false); } catch (e) { p.air = undefined; logErr("flight at the round start", e); }
+    try { if (p.inSight) leaveSight(p, pw); } catch (e) { logErr("sight at the round start", e); }
     if (pw) sanitise(p, pw);
+    enterRoom(p, CONFIG.LOBBY_ROUND);
+    if (p.role === "air") p.lives = CONFIG.AIR_LIVES;
+    if (newMatch) { p.kills = 0; p.merit = 0; p.flown = 0; }
+    if (p.first) p.introDone = false;            // the first card was up or still to come: again in the new round
+    p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0; p.resyncAt = 0;
   }
   for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; c.firedAt = -999; }
-  for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
-                                      p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
   for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
   srvRound();
-  Instance.SetThink(think); Instance.SetNextThink(now());
+  startThink();
 });
 Instance.OnPlayerReset(({ player }) => {
   const pawn = live(player); if (!pawn) return;
   const s = slotOfPawn(pawn); if (s < 0) return;
   const p = claim(s, ctlOfPawn(pawn));         // (a newcomer in a slot that changed hands may spawn before the next think sees him)
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
+  if (p.inSight) leaveSight(p, pawn);
   sanitise(p, pawn); p.sane = true;
-  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
-  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined; p.stowNades = undefined;
-  p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
-  p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
+  p.stowNades = undefined;
+  enterRoom(p, now() - roundStart < 0.5 ? CONFIG.LOBBY_ROUND : p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; shopSide(p); }
@@ -3412,10 +3766,11 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const victim = live(player); if (!victim) return;
   const vs = slotOfPawn(victim); const vp = vs >= 0 ? claim(vs, ctlOfPawn(victim)) : undefined;
+  const inRoom = !!vp && !vp.deployed && inBriefing(victim);  // no hit gets there (below); if one ever does, it earns nobody anything
   const downed = !!(vp && vp.role === "air" && vp.sortie);   // read before the sortie is closed below (80_score's aircraft bonus)
   if (vp) {
     if (vp.role === "mortar" && vp.crew >= 0) crewDeathLog(vp, victim, attacker, inflictor, weapon);
-    vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {};
+    vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {}; vp.mortarKills = 0;
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
@@ -3424,12 +3779,14 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
   const a = claim(as, ctlOfPawn(ap));
-  if (ap.GetTeamNumber() === victim.GetTeamNumber()) return;
+  if (inRoom || ap.GetTeamNumber() === victim.GetTeamNumber()) return;
   roundKills++;
   scoreKill(a, vp, ap.GetTeamNumber(), downed, weapon, inflictor);
-  a.kills++; a.streak++; a.merit++;
-  if (a.role === "mortar") { a.mortarKills++; toast(a, "Direct hit", 2); }
-  if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
+  a.kills++; a.merit++;
+  const living = a.deployed && ap.IsAlive() && (hurtLife === undefined || hurtLife === a.deployedAt);      // a shell or cloud of an earlier life earns this one nothing                   // his last shell or grenade may land when he is dead or waits for his next life: no streak from it
+  if (living) a.streak++;
+  if (a.role === "mortar" && (hurtSrc === "mortar" || hurtSrc === "gas")) { if (living) a.mortarKills++; toast(a, "Direct hit", 2); }
+  if (a.role === "infantry" && living && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
     const team = ap.GetTeamNumber();
     const w = CONFIG.UPGRADE[team];
     // his rifle, or whatever he picked up instead of it (the enemy's streak rifle too): the new one needs the place
@@ -3439,10 +3796,13 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
 });
-// damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
+// damage guard: nobody is hurt in the briefing room, whatever hits him: it is where he stands that counts, not what he is doing, so a man who has been
+// sent out is hurt like everybody else. (An admin's slay, `kill` and a change of side still work: a forced death or 1000 and more, with no enemy behind it.) Pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
 // Everything else (props pushing the hidden pilot, falls, world damage at the pit) is dropped and logged to the console.
 Instance.OnModifyPlayerDamage((ev) => {
-  const v = ev.player; const vs = slotOfPawn(v); if (vs < 0) return;
+  const v = ev.player;
+  if (inBriefing(v) && (!(((ev.damageFlags || 0) & CSDamageFlags.FORCE_DEATH) || ev.damage >= 1000) || (toPawn(ev.attacker) && toPawn(ev.attacker) !== v))) { stats.roomBlocked++; return { abort: true }; }
+  const vs = slotOfPawn(v); if (vs < 0) return;
   const p = players.get(vs); if (!p) return;
   const ap = toPawn(ev.attacker);
   let enemy = false; try { enemy = !!(ap && ap !== v && ap.GetTeamNumber() !== v.GetTeamNumber()); } catch (e) {}
@@ -3564,7 +3924,7 @@ if (typeof Instance.OnScriptReload === "function") {
       } else stats.reloads++;
       points = null; lastTick = now();
       srvInit("script reload");
-      Instance.SetThink(think); Instance.SetNextThink(now());
+      startThink();
     },
   });
 }

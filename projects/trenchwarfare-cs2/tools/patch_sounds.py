@@ -15,17 +15,18 @@ Adds (point_soundevent with make_map.py's key set, startOnSpawn 0, vis group tw_
                            sound (60_air diveSound: SetSourceEntity, StartSound; StopSound when the flight ends). A pool of 4 instead
                            of one per aircraft (10): the fewest map entities; a dive with all 4 busy is silent (CS2 has no script
                            sound call, so some emitter must exist; cs_script-notes "Sounds").
-  tw_rain_tin_<tg>_1..3    tw.amb.rain_tin (3D 600 loop) 88 u over each of the 6 dressing-station shelters (models/tw/shelter, the
+  tw_rain_tin_<tg>_1..3    tw.amb.rain_tin (loop) TIN_UP over each of the 6 dressing-station shelters (models/tw/shelter, the
                            elephant iron; numbered by y like heal_<tg>_N), all inside patch_terrain's rain tiles.
 Changes: the relay tw_rain (patch_terrain's rain switch: ent_fire tw_rain FireUser1 / FireUser2) gets OnUser1 -> StartSound and
   OnUser2 -> StopSound to each tw_rain_tin_* (field conns only), so the tin rings exactly while the rain tiles run. The script does
   not touch the rain. The prefix's per-class entity counts (map_subasset_reference_*) follow the new point_soundevents.
+24 Dec 2026: sets the soundName of tw_plane_eng / gun / gun2 / gun3_* and tw_whistle_snd_7.. (PLANE_SND, HEAVY_FROM), field soundName only.
 Every target is verified before anything is written: one logic_relay tw_rain in tw_gen whose outputs are exactly the 12 tiles' Start /
   Stop; the 6 shelters at the expected positions (within 2 u, tw_gen); one tw_ambience; none of the new names present (a re-run on its
   own output stops: TARGET MISMATCH, nothing written).
 Level: "simulated" (patch_guard --strict, check_contract --vmap); nothing compiled or heard.
 """
-import argparse, json, os, subprocess, sys, time, zlib
+import argparse, json, os, re, subprocess, sys, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)
@@ -47,7 +48,7 @@ SHELTER = 'models/tw/shelter/shelter.vmdl'
 sys.path.append(HERE)
 import layout as _LY      # noqa: E402
 SHELTERS = [(tg, n + 1, (sg * (_LY.station_x(y) + 88.0), y)) for tg, sg in (('t', -1), ('ct', 1)) for n, y in enumerate(_LY.SHELTER_Y)]
-TIN_UP = 88.0                 # under the shelter roof (check_play T4: >= 72 u headroom at the dressing station)
+TIN_UP = 600.0                # over the shelter: the event's distance curve is a curve of height from here, silent in the galleries below (tools/sounds.py)
 DIVE_EMITTERS = 4             # = CONFIG.AIR.DIVE.EMITTERS (tools/check_contract.py compares the two)
 RAIN_RELAY = 'tw_rain'      # the rain tile count is whatever patch_terrain made (each one Start / Stop; checked in plan())
 # make_map.py's point_soundevent keys (the order Hammer writes them)
@@ -56,8 +57,13 @@ SND_KEYS = [('startOnSpawn', '0'), ('toLocalPlayer', '0'), ('stopOnNew', '0'), (
             ('sourceEntityName', ''), ('sourceEntityAttachment', ''), ('entityIndexSelection', '0')]
 
 
-# the rain's bed (2 Dec 2026): tw.amb.rain 900 u over the field, so its falloff reaches the ground within ~900 u and hardly the mines
-BEDS = [(x, y, 900.0) for x in (-2500.0, -1500.0, -500.0, 500.0, 1500.0, 2500.0) for y in (-1000.0, 0.0, 1000.0)]
+# the rain's bed (24 Dec 2026): tw.amb.rain RAIN_H over the field: from there distance is height, so it is even over the ground and silent in the mines
+# (the 18 beds at 900 u of before were heard there at half level). 12 beds: ground level -8 to -14 dB over the field, computed
+RAIN_H = 15000.0
+BEDS = [(x, y, RAIN_H) for x in (-2700.0, -900.0, 900.0, 2700.0) for y in (-1000.0, 500.0, 2000.0)]
+# the aircraft's emitters in make_map.py were an engine and three guns; now engine near, gun, engine far, wind (60_air planeSound), each side its own
+PLANE_SND = {'eng': 'tw.plane_engine_%s_3', 'gun': {'t': 'tw.plane_gun', 'ct': 'tw.plane_gun_ct'}, 'gun2': 'tw.plane_engine_far_%s_3', 'gun3': 'tw.plane_wind_1'}
+HEAVY_FROM = 7                # tw_whistle_snd_7.. carry the heavy shell (CONFIG.INCOMING.SPLIT + 1), 1..6 the mortar bomb
 
 
 class Mismatch(Exception): pass
@@ -146,6 +152,14 @@ def main(argv=None):
         m.add_conn(relay, 'OnUser1', nm, 'StartSound')
         m.add_conn(relay, 'OnUser2', nm, 'StopSound')
     T['modify'][str(m.g(relay, b'nodeID'))] = dict(i=relay, fields=['conns'], why='rain relay also starts / stops the tin loops and the rain bed')
+    # which sound the emitters of make_map.py carry
+    for e in m.entities():
+        nm = m.name(e) or ''; g = re.match(r'tw_plane_(eng|gun|gun2|gun3)_(t|ct)_\d+$', nm); w = re.match(r'tw_whistle_snd_(\d+)$', nm)
+        if not (g or w) or m.cls(e) != 'point_soundevent': continue
+        if g: s = PLANE_SND[g.group(1)]; want = s[g.group(2)] if isinstance(s, dict) else s % g.group(2) if '%s' in s else s
+        else: want = 'tw.shell_incoming' if int(w.group(1)) >= HEAVY_FROM else 'tw.mortar_whistle'
+        if m.P(e, 'soundName', '') == want: continue
+        m.setp(e, 'soundName', want); T['modify'][str(m.g(e, b'nodeID'))] = dict(i=e, fields=['kv:soundName'], why='%s carries %s' % (nm, want))
     # the prefix's per-class entity counts
     counts = {}
     for e in m.entities(): counts[m.cls(e)] = counts.get(m.cls(e), 0) + 1

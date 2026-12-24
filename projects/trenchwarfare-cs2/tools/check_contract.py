@@ -149,9 +149,9 @@ def main():
             'not looked up by the script: the rain relay tw_rain (patch_terrain) OnUser1 StartSound / OnUser2 StopSound, one per dressing-station shelter'
             + ('; NOT WIRED from tw_rain: ' + ', '.join(unwired) if unwired else ''))
     if unwired: rows['entity'][-1]['status'] = 'MISSING'
-    beds = ['tw_rain_bed_%d' % k for k in range(1, 19)]
+    beds = ['tw_rain_bed_%d' % k for k in range(1, 13)]
     bunwired = [n for n in beds if n in by_name and not {('OnUser1', n, 'StartSound'), ('OnUser2', n, 'StopSound')} <= rconn]
-    ent_row('tw_rain_bed_1..18', [], 'point_soundevent', beds, 'patch_sounds.py',
+    ent_row('tw_rain_bed_1..12', [], 'point_soundevent', beds, 'patch_sounds.py',
             'not looked up by the script: tw.amb.rain over the field, the rain relay OnUser1 StartSound / OnUser2 StopSound'
             + ('; NOT WIRED from tw_rain: ' + ', '.join(bunwired) if bunwired else ''))
     if bunwired: rows['entity'][-1]['status'] = 'MISSING'
@@ -200,7 +200,7 @@ def main():
     # every literal a lookup starts with must be some row's token
     tokens = set()
     known_tok = set(re.findall(r'"([A-Za-z_0-9]+)"', ' '.join(
-        ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_prop_spin_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_"',
+        ['"trench_" "heal_" "plane_" "tw_plane_" "tw_prop_" "tw_prop_spin_" "tw_bomb_" "tw_tracer_" "tw_bombsight_" "tw_gunsight_" "tw_plane_eng_" "tw_plane_gun_"',
          '"tw_plane_smoke_" "mortarpit_" "mortar_" "mortarcrew_" "tw_launch_snd_" "tw_launch_fx_" "tw_boom_fx_" "tw_dirt_fx_"',
          '"tw_boom_snd_" "tw_whistle_snd_" "tw_shake_" "tw_hud" "tw_whistle_attack" "tw_plane_dive_" "tw_rain" "tw_flare_" "tw_flare_light_" "tw_flare_pop_" "tw_flare_burn_" "tw_gas_" "tw_gas_snd_" "tw_gunflash_" "tw_gunflash_snd_" "tw_mist" "tw_mist_low" "tw_uniform_"'])))
     for m in re.finditer(r'(?:FindEntityByName|FindEntitiesByName|FindByName|\bbyName|findList|\bent|\bfire)\(\s*"([^"]+)"', js):

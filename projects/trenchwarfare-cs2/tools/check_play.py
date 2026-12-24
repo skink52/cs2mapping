@@ -55,7 +55,7 @@ REVIEW = os.path.join(PROJ, 'out', 'review')
 XF, XB, XS, HW, STEP_D = 1641.0, 1791.0, 2150.0, 36.0, 30.0
 MORTAR_X, HANGAR_X = 3200.0, 6150.0
 NML_X, NML_Y, NML_ZMIN = 1450.0, 830.0, -150.0         # no man's land box (short front: the woods track runs north of y 830; 15 bays 2750), galleries under z -150
-SPAWN_ALT, NOSE, BOX_X, BOX_Y, ALT_MAX, HARD, HARD_Z = 1100.0, 90.0, 6500.0, 5500.0, 5000.0, 600.0, 400.0
+SPAWN_ALT, NOSE, BOX_X, BOX_Y, ALT_MAX, HARD, HARD_Z = 1100.0, 90.0, 7500.0, 6500.0, 5400.0, 600.0, 400.0
 GROUND_TRACE_Z = 3000.0
 NPITS = 2                                               # mortar pits a side (tools/layout.py MORTAR_Y; 15 bays: 5)
 WOODS = {'t': (-1210.0, 2010.0), 'ct': (1210.0, 2010.0)}       # short front: woods y - 1920
@@ -99,7 +99,7 @@ class Trench(CP.Adapter):
         # wheel and wire in the mud of no man's land; and the pit breastworks' sandbag courses bedded into the mound where it dips
         # (renders out/review3/views/before_clip_*.png and their share of vertices under the ground: docs/REVIEW_WORLD_3.md "Clipping")
         if '/log_fallen' in m: return 'bury'
-        if any(k in m for k in ('/shell_pile', '/casings')): return 'bury'          # a low heap: its box's corners stand in the slope it lies on
+        if any(k in m for k in ('/shell_pile', '/casings', '/wd_cable')): return 'bury'          # a low heap (or the telephone line, laid over the ground): its box's corners stand in the slope it lies on
         if abs(p['o'][0]) < NML_X + 50 and any(k in m for k in ('/wreck_wheel', '/crate_shells', '/wire_coil', '/wire_fence')): return 'bury'
         if '/sandbag_' in m and abs(abs(p['o'][0]) - MORTAR_X) < 260 and abs(p['o'][1]) < 1000: return 'bury'     # pits to |y| 560 (+ breastwork); 15 bays 1900
         if any(k in m for k in ('ladder', 'tl_lantern', '_prop.vmdl', 'tw_prop')): return 'float'   # leans on the wall / hangs from a frame / on the plane's nose

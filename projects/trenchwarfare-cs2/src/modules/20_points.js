@@ -25,13 +25,17 @@ function readUniforms() {
 }
 function loadPoints() {
   readUniforms();
-  points = { trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
+  points = { spawns: {}, trench: {}, heal: {}, plane: {}, pit: {}, seatA: {}, seatB: {}, aircraft: {}, locks: {}, mortar: {} };
   for (const u of CONFIG.UNLOCKS) {
     points.locks[u.name] = [];
     for (const e of Entities.FindByName(u.name)) { try { if (e.IsValid()) points.locks[u.name].push(e.GetAbsOrigin()); } catch (err) {} }
   }
   for (const team of [T, CT]) {
     const tg = tagOf(team);
+    points.spawns[team] = [];                          // where CS2 puts this side in the briefing room (50_roles roomCheck puts a man back there)
+    for (const e of Entities.FindByClass(team === T ? "info_player_terrorist" : "info_player_counterterrorist") || []) {
+      try { const o = e.GetAbsOrigin(); if (o.z < CONFIG.BOTS.LOBBY_Z) points.spawns[team].push({ pos: o, ang: e.GetAbsAngles() }); } catch (err) {}
+    }
     points.trench[team] = findList("trench_" + tg + "_", 64).map(e => ({ pos: e.GetAbsOrigin(), ang: e.GetAbsAngles(), used: 0 }));
     points.heal[team] = findList("heal_" + tg + "_", 16).map(e => e.GetAbsOrigin());
     points.plane[team] = findList("plane_" + tg + "_", 16).map(e => ({ pos: e.GetAbsOrigin(), ang: e.GetAbsAngles() }));

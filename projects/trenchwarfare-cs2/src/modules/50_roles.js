@@ -37,6 +37,7 @@ function leaveSeat(p) {
 function setRole(p, role, team) {
   if (p.role === "mortar" && role !== "mortar") leaveSeat(p);
   if (role === "mortar" && (p.role !== "mortar" || p.crew < 0)) { if (!takeSeat(p, team, !p.bot)) role = "infantry"; }
+  if (p.role !== role) p.mortarKills = 0;                        // they count for one life as a crewman
   p.role = role;
   if (role === "air") { p.lives = CONFIG.AIR_LIVES; p.flown++; }
 }
@@ -129,6 +130,52 @@ function leaveTeam(p, pawn) {
   stats.teamLeft++;
 }
 
+// ------------------------------------------------------------------ the briefing room
+// Everybody comes here at a spawn and at a round start, from wherever he was: in the air, at the plotting table, with a shell or a streak rifle in
+// his hands, dead. CS2 does not say what it leaves on a man who lives through a restart, so nothing is taken for granted: enterRoom clears the
+// record, roomCheck looks at the man himself until he stands in the room on his own feet with his own eyes, unarmed. He is armed as he is sent out.
+let roundHold = false;                   // CS2 holds everybody (its team intro, freeze time): nobody is sent out into that, and the countdown waits
+function readHold() { let h = false; for (const k of ["IsTeamIntroPeriod", "IsFreezePeriod"]) { try { h = h || !!GameRules[k](); } catch (e) {} } return h; }
+function enterRoom(p, stay) {
+  p.deployed = false; p.deployFails = 0; p.briefKill = false; p.sortie = false; p.carrying = false; p.inSight = false; p.stowFrom = undefined;
+  p.streak = 0; p.upgraded = false; p.mortarKills = 0; p.ammo = {}; p.rifle = ""; p.gunAt = 0; p.swapAt = 0; p.lastFight = -99; p.roleSwapAt = -99;
+  p.lastEye = undefined; p.placed = undefined; p.healing = false; p.hacc = 0; p.aacc = 0; p.spikeK = -1; p.spikeT = 0; p.loadedBy = null;
+  p.leashT = 0; p.outT = 0; p.ladT = 0; p.aiFly = undefined; p.anchor = undefined;
+  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
+  p.stay = stay; p.deployAt = now() + stay; p.roomAt = now(); p.roomOk = false; p.strays = 0;
+  stats.roomIn++;
+}
+// every tick until he is right, then four times a second: a server plugin may arm or move him later
+function roomCheck(p, pawn, team, t) {
+  if (t - p.roomAt < 0.1) return;                                // CS2 may still be placing him
+  if (p.roomOk && ((tickN + p.slot) & 15)) return;
+  sanitise(p, pawn);
+  const o = pawn.GetAbsOrigin(), list = (points && points.spawns[team]) || [];
+  if (list.length && p.strays < 5 && (o.z > CONFIG.BOTS.LOBBY_Z || o.z < list[0].pos.z - 150)) {      // left where he was, or fell out of the room
+    p.strays++; p.roomAt = t; p.roomOk = false; stats.strays++;
+    const busy = [];
+    for (const q of players.values()) { const qp = q !== p && !q.deployed ? pawnOf(q.slot) : undefined; if (qp && qp.IsAlive()) busy.push(standsAt(q, qp)); }
+    let s = list[p.slot % list.length];
+    for (let i = 0; i < list.length; i++) { const c = list[(p.slot + i) % list.length]; if (!busy.some((b) => dist2(b, c.pos) < 40)) { s = c; break; } }
+    p.placed = { t, pos: v3(s.pos.x, s.pos.y, s.pos.z + 1) };
+    pawn.Teleport({ position: p.placed.pos, angles: s.ang, velocity: v3(0, 0, 0) });
+    try { pawn.SetEyeAngles(s.ang); } catch (e) {}
+    return;
+  }
+  disarm(p, pawn);
+  if (!p.roomOk && list.length) {                                // the board before him
+    try { const a = list[0].ang, e = pawn.GetEyeAngles(); if (Math.abs(wrap180(e.yaw - a.yaw)) > 60 || Math.abs(e.pitch) > 45) pawn.SetEyeAngles(a); } catch (e) {}
+  }
+  p.roomOk = true;
+}
+// both sides share the room: no weapons in it. Earned grenades are kept for him (equip hands them out)
+function disarm(p, pawn) {
+  try {
+    if (![CSGearSlot.RIFLE, CSGearSlot.PISTOL, CSGearSlot.KNIFE, CSGearSlot.GRENADES].some((s) => pawn.FindWeaponBySlot(s))) return;
+    const held = heldGrenades(pawn); if (held.length) p.stowNades = [...new Set([...(p.stowNades || []), ...held])];
+    pawn.DestroyWeapons(); stats.disarmed++;
+  } catch (e) { logErr("disarm", e); }
+}
 // ------------------------------------------------------------------ deploy: loadout + teleport
 // grenades a server plugin gave him (earned in its shop; this map issues none): a new kit takes all weapons away, so they are handed out
 // again after it, one of each. A pilot has no hands free: his wait (p.stowNades) until he is on foot again in the same life
@@ -279,6 +326,7 @@ function deploy(p, pawn, swap) {
     try { pawn.SetEyeAngles(dest.ang); } catch (e) {}
   }
   if (p.aiRole === "crew") { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }   // the script runs the tube; the bot stays at the table
+  if (p.role === "air") p.usedCam = true;
   p.deployed = true; p.deployedAt = now(); p.lastActive = now(); p.outT = 0;
   foughtFor(p, team);
   if (p.role === "air" && !startFlight(p, pawn, dest)) { if (p.aiRole) aiDrop(p, pawn, "lost"); setRole(p, "infantry", team); deploy(p, pawn); return; }
@@ -329,13 +377,13 @@ function setModelSafe(pawn, m) {
   return true;
 }
 // a pawn the script may have left shrunk, frozen or on a camera (a script reload, a round restart in flight, a record lost with its
-// seat): back on its feet. The camera is only touched on a shrunk pawn (GetCustomCamera creates one on demand)
+// seat): back on its feet. The camera is only touched on a shrunk pawn and on a man who has flown (GetCustomCamera creates one on demand)
 function sanitise(p, pawn) {
   let shrunk = false, frozen = false;
   try { shrunk = pawn.GetModelScale() !== 1; } catch (e) {}
   try { frozen = pawn.GetMoveType() === CSMoveType.NONE; } catch (e) {}
-  if (shrunk) {
-    try { pawn.SetModelScale(1); } catch (e) {}
+  if (shrunk) { try { pawn.SetModelScale(1); } catch (e) {} }
+  if (shrunk || p.usedCam) {                                     // CS2 may have put the size right and left him on the chase camera
     try { const cam = pawn.GetCustomCamera(); if (cam && cam.GetMode() !== CustomCameraMode.DISABLED) cam.SetMode(CustomCameraMode.DISABLED); } catch (e) {}
   }
   if (frozen) { try { pawn.SetMoveType(CSMoveType.WALK); } catch (e) {} }

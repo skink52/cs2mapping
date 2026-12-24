@@ -292,22 +292,23 @@ SIGN_MOVES = os.path.join(STEP9, 'chain', '9s_signs.moves.json')   # chain stage
 
 
 def find(m, cand, d, _moves=[]):
-    def at(p_):
+    def at(p_, was=None):
         best = None
         for i in cand:
             p = props(m, i)
-            if p.get('classname', '') != d['cls'] or p.get('model', '') != d.get('model', '') or p.get('targetname', '') != d.get('name', ''): continue
+            if p.get('classname', '') != d['cls'] or p.get('model', '') != (was or d.get('model', '')) or p.get('targetname', '') != d.get('name', ''): continue
             dist = math.dist(m.origin(i), p_)
             if dist <= TOL and (best is None or dist < best[0]): best = (dist, i)
         return best[1] if best else None
     i = at(d['at'])
-    if i is None and '/sign_' in d.get('model', ''):
+    if i is None and 'sign_' in d.get('model', ''):
         # 2 Dec 2026: a sign moved in Hammer was recorded where 9s_signs (which runs after this stage) had put it: match it where the
         # chain has it here, the move's "old" end
         if not _moves and os.path.isfile(SIGN_MOVES): _moves.extend(json.load(open(SIGN_MOVES, encoding='utf-8')).get('moves', []))
         for mv in _moves:
             if mv['model'] == d.get('model') and math.dist(mv['new'], d['at']) <= TOL:
-                i = at(mv['old'])
+                # 24 Dec 2026: that stage also changes the board (arrow left or right, a second version): here the sign still has the model before it
+                i = at(mv['old'], mv.get('was'))
                 if i is not None: break
     if i is None and ('/plane_' in d.get('model', '') or d.get('name', '').startswith('tw_plane_smoke_')) and os.path.isfile(PLANE_MOVES):
         # 23 Dec 2026: the same for an aircraft, its propeller and its smoke, which 9v_planes (the last stage) parks on wheels and skid

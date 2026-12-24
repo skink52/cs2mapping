@@ -16,6 +16,7 @@ usage: python tools/check_world.py [map.vmap] [--json out.json] [--verbose] [--s
   .vmdl is listed as stale); stock ones as <path>_c in the game's pak01 VPK
 7b archetypes: a prop_dynamic of ours must name a .vmdl with model_archetype "" or "animated_model" (a static_prop_model on a
   prop_dynamic is deleted by the map compile)
+8 walls' ends (24 Dec 2026): no revetment (sheets, boards, hurdles) stands more than END_MAX u past a trench corner into the walkway (loose_ends)
 Each finding carries the entity's element id (mapdigest "i"), position and vis group (tw_user / ungrouped = the user's own objects).
 Exit code 1 when a check fails.
 """
@@ -101,12 +102,35 @@ def user_added():
     own whatever vis group they carry (a copy of a generated prop keeps tw_gen)"""
     p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'user_edits.json')
     if not os.path.isfile(p): return []
-    return [(e['keys'].get('model', ''), e['at']) for c in json.load(open(p, encoding='utf-8')).get('captures', []) for e in c['edits'] if e['op'] == 'add']
+    R = [(e['keys'].get('model', ''), e['at']) for c in json.load(open(p, encoding='utf-8')).get('captures', []) for e in c['edits'] if e['op'] == 'add']
+    # 24 Dec 2026: 9w_woods sets their fences on the new line of the way to the wood; they stay theirs. Its report: "wire_fence_a [x, y, z] -> [x, y, z]", rounded
+    q = os.path.join(PROJ, 'out', 'step9', 'chain', '9w_woods.report.json')
+    for t in (json.load(open(q, encoding='utf-8')).get('moved', []) if os.path.isfile(q) else []):
+        g = re.match(r'(\w+) (\[.*?\]) -> (\[.*?\])$', t)
+        if g and any(os.path.basename(um).split('.')[0] == g.group(1) and math.dist(at, json.loads(g.group(2))) <= 2.0 for um, at in R): R.append((g.group(1) + '.vmdl', json.loads(g.group(3))))
+    return R
 
 
 def is_user_added(ua, model, at, tol=2.0):
     m = model.replace('\\', '/').rsplit('/', 1)[-1]
     return any(um.rsplit('/', 1)[-1] in (m, m + '.vmdl') and math.dist(ua_at, at) <= tol for um, ua_at in ua)
+
+
+END_MAX = 5.5        # a corner post hides that much; the player hull and the sheet do not meet
+def loose_ends(m):
+    """[(how far, model, origin, where the end is)]: the piece's own wall line, walked along its length: earth on one side of it is a wall, trench on both sides is a free end"""
+    import look_lib as LL, layout as LY_, numpy as np
+    M = LY_.raster().mask; out = []
+    def dug(x, y): i, j = int(math.floor((abs(x) - LY_.RX0) / LY_.RES)), int(math.floor((y - LY_.RY0) / LY_.RES)); return 0 <= i < M.shape[0] and 0 <= j < M.shape[1] and bool(M[i, j])
+    for p in LL.prop_rows(m):
+        b = p['model'].split('/')[-1]
+        if not b.startswith('revet_') or max(abs(p['a'][0]), abs(p['a'][2])) > 12 or not 1500 < abs(p['o'][0]) < 2300 or not -992 < p['o'][1] < 1000: continue
+        lo, hi = LL.bounds(p['model']); R = LL.rot(p['a']); at = lambda t, o: (R @ np.array([t * p['s'][0], o, 40.0]) + np.array(p['o']))[:2]
+        free = [all(dug(*at(t, o)) for o in (-9.0, 9.0)) for t in np.linspace(lo[0], hi[0], 61)]; st = (hi[0] - lo[0]) * p['s'][0] / 60
+        for seq, e in ((free, lo[0]), (free[::-1], hi[0])):
+            n = next((i for i, f in enumerate(seq) if not f), 61)
+            if END_MAX < n * st and n < 61: out.append((round(n * st, 1), b, [round(v, 1) for v in p['o']], [round(float(v)) for v in at(e, 0)]))
+    return sorted(out, key=str)
 
 
 def main(path, out_json=None, verbose=False):
@@ -179,6 +203,7 @@ def main(path, out_json=None, verbose=False):
         if inbox(r['o'], sky) or inbox(r['o'], lobby, 2.0): continue
         if r['o'][2] < -3000 and (r['name'].startswith('tw_') or r['cls'] in ('prop_dynamic', 'info_particle_system', 'point_soundevent', 'env_shake')): continue     # script pools
         if r['cls'] in ('func_nav_markup',) and r['o'] == (0.0, 0.0, 0.0): continue
+        if r['cls'] == 'point_soundevent' and r['name'].startswith('tw_rain_bed_') and r['o'][2] < 16000: continue     # the rain beds hang above the sky on purpose (tools/patch_sounds.py)
         out_b.append(who(r))
     res['3'] = dict(sky=[list(map(round, sky[0])), list(map(round, sky[1]))] if sky else None, lobby=[list(map(round, lobby[0])), list(map(round, lobby[1]))] if lobby else None, outside=out_b)
     print('3 bounds: sky shell %s, lobby %s; %d entities outside both (pools under the lobby excepted)' % (res['3']['sky'], res['3']['lobby'], len(out_b)))
@@ -289,6 +314,10 @@ def main(path, out_json=None, verbose=False):
     for b in arch_user[:10]: print('     user:', b)
     if arch_user: warn.append('%d of the user\'s own prop_dynamic on a static_prop_model (kept as placed)' % len(arch_user))
     if arch_bad: fails.append('archetypes')
+    le = loose_ends(m); res['loose_ends'] = le
+    print('8 wall ends in a walkway: %d (over %g u past the corner)' % (len(le), END_MAX))
+    for q in le[:40]: print('   %5.1f u  %s at %s, end at %s' % q)
+    if le: fails.append('wall ends')
     res['fails'] = fails; res['warnings'] = warn; res['seconds'] = round(time.time() - t0, 1)
     for w in warn: print('WARNING ' + w)
     oj = out_json or os.path.join(REVIEW, 'check_world.json')

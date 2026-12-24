@@ -3,6 +3,7 @@
 World: x runs between the lines (T / German side west, x < 0; CT / British side east, x > 0), y along the front.
 Everything is generated for the CT side and mirrored (x -> -x) for T.
 """
+import contextlib
 import numpy as np
 from scipy import ndimage
 from noise import fbm, perlin, hash01
@@ -31,7 +32,11 @@ def fy(v):
     return v + (FRONT_DY if v > 0 else -FRONT_DY)
 
 DEPTH = 72.0                       # floor below local ground
-COMM_Y = [0.0]                     # communication trenches (15 bays: -1920, 0, 1920)
+# communication trenches: (y where it leaves the traverse passage, y where it runs into the support trench), one zig-zag each at |x| COMM_X.
+# 24 Dec 2026 (skink52: "one corridor either end of the trench to go from front to back"): one near each end instead of the one in the middle.
+COMM_X = 1930.0
+COMMS = [(832.0, 640.0), (-704.0, -800.0)]
+COMMS_MIDDLE = [(64.0, 160.0)]     # the one before that; plan('middle') below is only for make_map.py
 SHELTER_Y = [-576.0, 288.0]        # heal shelters off the support trench (15 bays: -1056, 576, 2304); niche at station_x(y)
 MORTAR_X = 3200.0
 MORTAR_Y = [-560.0, 560.0]         # 2 pits a side (15 bays: 5, -1600..1600 step 800); the user: "too many mortar stations"
@@ -58,6 +63,23 @@ def fire_centreline():
     return pts
 
 
+_PLAN = 'ends'
+
+
+@contextlib.contextmanager
+def plan(name):
+    """'ends' = the trench as it is; 'middle' = with the one communication trench of before 24 Dec 2026. make_map.py draws its scatter on the
+    old plan, so everything away from the changed trench keeps its place (skink52's edits and later stages name objects by their place)"""
+    global _PLAN
+    old, _PLAN = _PLAN, name
+    try: yield
+    finally: _PLAN = old
+
+
+def comms():
+    return COMMS if _PLAN == 'ends' else COMMS_MIDDLE
+
+
 def segments():
     """axis-aligned centre-line segments with a kind tag"""
     segs = []
@@ -76,10 +98,9 @@ def segments():
     for a, b in zip(sp[:-1], sp[1:]):
         if a != b: segs.append((a, b, 'support'))
     # communication trenches from the traverse passage back to the support trench, one zig-zag each
-    for y in COMM_Y:
-        y0 = y + 64
-        xs = [XB, 1930, 1930, XS]
-        yy = [y0, y0, y0 + 96, y0 + 96]
+    for (yf, yr) in comms():
+        xs = [XB, COMM_X, COMM_X, XS]
+        yy = [yf, yf, yr, yr]
         for k in range(3):
             segs.append(((xs[k], yy[k]), (xs[k + 1], yy[k + 1]), 'comm'))
     # shelter niches
@@ -206,11 +227,10 @@ def craters(seed=7):
 
 
 CRATERS = craters()
-_R = None
+_R = {}
 def raster():
-    global _R
-    if _R is None: _R = Raster()
-    return _R
+    if _PLAN not in _R: _R[_PLAN] = Raster()
+    return _R[_PLAN]
 
 
 def ground_low(x, y):
@@ -365,7 +385,7 @@ def infantry_spawns(s):
     for i in range(NBAY):
         y = Y0 + i * P + 128
         out.append((s * (XF + 8), y))
-    for y in (-704.0, 448.0, 600.0):                     # clear of the communication trench (y 0..160); the support trench ends at 672
+    for y in (-704.0, 448.0, 144.0):                     # clear of the communication trenches' mouths (y -836..-764 and 604..676)
         out.append((s * support_x_at(y), y))
     return out
 

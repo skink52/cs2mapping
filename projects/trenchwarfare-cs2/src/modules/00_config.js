@@ -30,8 +30,11 @@ const CONFIG = {
   // is hidden whatever happens, slack on timed panels, how often hidden panels are hidden again on every copy, the redraw after a first deploy
   HUD_FAILSAFE: { BRIEF_OVER: 3, BRIEF_MAX: 20, TIMED_OVER: 2, SCRUB: 10, RESYNC: 2 },
   RADAR: { x0: -3584, y0: 4096, span: 7168 },     // tools/make_radar.py region (overview pos_x/pos_y, 1024 px x scale 7.00; short front 18 Nov 2026)
-  LOBBY_FIRST: 4.0,          // seconds in the briefing room on first spawn
-  LOBBY_RESPAWN: 1.5,        // ... and after every respawn
+  // seconds in the briefing room: at the first spawn, as a round starts, after a death. They count only while CS2 lets people move (roundHold)
+  LOBBY_FIRST: 6.0, LOBBY_ROUND: 6.0, LOBBY_RESPAWN: 1.5,
+  // CS2 shows its team intro as a match starts (mp_restartgame starts one): hangar camera, stock agents, everybody frozen for 6.5 s. Off, and read
+  // back every EVERY s for LOAD_FOR s after the map start and ROUND_FOR s after a round start, because CS2's mode config is run after this script
+  ROUNDCFG: { ENFORCE: { mp_team_intro_time: 0, mp_freezetime: 0 }, EVERY: 2, LOAD_FOR: 45, ROUND_FOR: 6 },
   MORTAR_CHANCE: 0.4,        // chance a new player is put on a mortar crew (if a seat is free)
   ROTATE_CHANCE: 0.12,       // on respawn, chance to be moved to the other ground role ("a taste of everything")
   ROLE_SWAP: { COOLDOWN: 15, COMBAT: 5 },   // rifleman <-> mortar crew in the same life: seconds between swaps, seconds after a fight
@@ -51,10 +54,12 @@ const CONFIG = {
   TARGET_EXT: 3600,                    // targeting map covers x, y in [-EXT, EXT] (render_sight.py); the pits (x 3200) and the wood (to y 2500); was 4600
   TARGET_STEPS: 192,
   SIGHT_SPEED: 60, SIGHT_FINE: 14,     // steps per second
-  SHELL_RADIUS: 330, SHELL_DAMAGE: 170, TRENCH_COVER: 0.35,
+  SHELL_RADIUS: 220, SHELL_DAMAGE: 190, SHELL_FULL: { FROM: 32, TO: 64, RADIUS: 170, DAMAGE: 180 }, TRENCH_COVER: 0.35,   // up to FROM players on the two sides the first two; a fuller server has more men per shell, so the burst shrinks to SHELL_FULL at TO
   SPREAD_BASE: 70, SPREAD_PER_UNIT: 0.035,
   FLIGHT_BASE: 2.2, FLIGHT_PER_UNIT: 1 / 1500,
-  RELOAD_COOLDOWN: 2.0,
+  // after a shot the barrel is cleaned before the next round goes in: CREW s with two men at the tube, SOLO s for one alone (NEAR: how close
+  // the second man has to be, alive). skink52, 24 Dec 2026: "6 to 8 seconds for a good crew"; it was 2 s for everybody. Then load and fire.
+  TUBE_CLEAN: { CREW: 6, SOLO: 9.5, NEAR: 350 },
   MORTAR_FIRE_ANIM: "fire",
   FRIENDLY_SPLASH: false,
   POOL: 12,
@@ -71,13 +76,17 @@ const CONFIG = {
     STEER: { RATE: 62, REF_SPEED: 1150, MIN_SPEED: 300, MIN_RATE: 40, MAX_RATE: 75, GAIN: 4, PITCH_LIMIT: 75,
              BANK_GAIN: 0.8, BANK_MAX: 65, BANK_RATE: 150 },
     ROLL: { RATE: 120, IN: 0.15, OUT: 0.10 },
-    BOUNDS: { AHEAD: 1.5, HARD: 600, HARD_Z: 400, FAR: 1500, HOME_Z: 2000 },     // soft walls = BOX_X / BOX_Y / ALT_MAX
+    BOUNDS: { AHEAD: 1.5, HARD: 600, HARD_Z: 400, FAR: 1350, HOME_Z: 2000 },     // soft walls = BOX_X / BOX_Y / ALT_MAX
+    // past the main map's ground (X, Y) only the painted country of the 3D skybox lies below: an aircraft is held up to FLOOR out there. The climb (slope
+    // CLIMB) starts as late as it can to be up LEAD u before the edge, and eases off over the last SOFT u; below CRASH past the edge he is lost
+    EDGE: { X: 7168, Y: 6144, FLOOR: 1500, SOFT: 300, LEAD: 700, CLIMB: 0.5, CRASH: 250 },
     NOSE: 90, PULLUP_EVERY: 8, PULLUP_SECONDS: 1.5,
     GUN_GIMBAL: 3,                               // guns converge on the crosshair within this many degrees of the nose
     CAM_BACK_FAST: 440, CAM_TAU: 0.35, CAM_MIN_STEP: 4, CAM_EVERY: 2 / 64, CAM_SNAP: 6, CAM_RETURN: 0.3,   // camera eases back with speed
     GUN_AMMO: 500, GUN_RELOAD: 6, SMOKE_HP: 45,
-    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // "cockpit" also supported: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
-    BOX_X: 6500, BOX_Y: 5500, ALT_MAX: 5000, ALT_MIN: 120,
+    COCKPIT: { back: -40, up: { 2: 91.5, 3: 87.5 } }, VIEW_DEFAULT: "chase",   // E in the air changes to "cockpit" and back: the eye of each side's pilot (2 = T, Dr.I; 3 = CT, SPAD; planes.json "eye")
+    // needs the larger sky brush of tools/patch_edge.py (+-10240, +-9472, to 7680). Without it: 6500, 5500, 5000 and BOUNDS.FAR 450 (24 Dec 2026)
+    BOX_X: 7500, BOX_Y: 6500, ALT_MAX: 5400, ALT_MIN: 120,
     GUN_INTERVAL: 0.09, GUN_DAMAGE: 16, GUN_RANGE: 5200, GUN_SPREAD: 0.014,
     // where the rounds and tracers start, in the aircraft's own axes [ahead, to port, up] (planes.json "muzzles"): the Dr.I's two guns fire turn about
     MUZZLES: { 2: [[109.4, 6.2, 86.3], [109.4, -6.2, 86.3]], 3: [[99.8, -3, 83]] },
@@ -89,14 +98,24 @@ const CONFIG = {
     // from the chase / cockpit camera: FOCAL px per unit of view tangent at 1080 high (CS2's 90 degrees across 4:3, as IRONFRAME; the
     // custom camera using that FOV is unverified in CS2), snapped to STEP px, NX / NY steps either side of the centre (must match
     // tools/tw_hud.py SIGHT_GRID). Past EDGE_X / EDGE_Y (a 16:9 screen less the mark, above CS2's health row) it becomes an edge arrow.
-    // The bomb ring is drawn at the bomb's real blast radius: RING_SCALES are the art's scale steps (art ring RING_ART px across).
-    SIGHT_HUD: { FOCAL: 720, STEP: 12, NX: 97, NY: 44, EDGE_X: 880, EDGE_Y: 384, RING_ART: 128,
-                 RING_SCALES: [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8] },
+    // The bomb ring marks where a bomb dropped now lands: RING_ART px across, smaller the farther away it lands (RING_SCALES[k] from RING_FAR[k] u on).
+    SIGHT_HUD: { FOCAL: 720, STEP: 12, NX: 97, NY: 44, EDGE_X: 880, EDGE_Y: 384, RING_ART: 72,
+                 RING_SCALES: [0.5, 0.65, 0.8, 1], RING_FAR: [3000, 2000, 1200, 0] },
+    // aircraft are solid to each other: bodies that touch both crash (60_air tickRams). BODY = boxes [x0, x1, y0, y1, z0, z1] in the aircraft's own axes
+    // [ahead, to port, up], from the models' hulls: fuselage, wings with their struts, tail. SAFE s after take-off nobody can be rammed;
+    // STEP u of closing between two looks inside a tick; script pilots steer clear of whoever comes within AVOID u of them in the next AVOID_T s
+    RAM: { ON: true, SAFE: 5, STEP: 12, NEAR: 420, AVOID: 520, AVOID_T: 2.5,
+           BODY: { 2: [[-76, 117, -16, 16, 45, 84], [46, 97, -140, 140, 42, 116], [-104, -26, -50, 50, 60, 80]],
+                   3: [[-97, 112, -16, 16, 40, 83], [31, 85, -152, 152, 44, 97], [-121, -52, -53, 53, 62, 92]] } },
     HIT_SCALE: 0.4, HIT_MIN: 12,                 // rifle bullets on a plane: weapon damage x scale (at least HIT_MIN) to the pilot
     CRASH_CREDIT: 10,                            // seconds a hit keeps kill credit for a crash
     CAM_FOLLOW: { x: 0, y: 0, z: 70 }, CAM_OFFSET: { x: -380, y: 0, z: 70 },
     PILOT: { back: -46, up: 30 },                // (hidden) pilot pawn relative to the plane origin: in the cockpit
-    TRACER_EVERY: 3, TRACER_SPEED: 9000, SIGHT_DIST: 1600, GUN_SOUND_EVERY: 2,   // effects: every Nth round a tracer / gun sound; gun-sight pip distance
+    TRACER_EVERY: 3, TRACER_SPEED: 9000, SIGHT_DIST: 1600, GUN_SOUND_EVERY: 1,   // effects: every Nth round a tracer / gun sound; gun-sight pip distance
+    // the engine and the wind (24 Dec 2026; tools/sounds.py BANDS, WINDS): the revs in steps, each a loop of its own that slides into the next. 0 = throttle
+    // shut (IDLE: below the first number, until above the second), 1..5 by STEPS of (THROTTLE x throttle + the rest x airspeed); HYST = how far past a step
+    // before it changes, GAP = the least seconds between two changes, RENEW = a loop is started again after this long (it dies by itself after 20 s)
+    ENGINE: { IDLE: [0.06, 0.14], STEPS: [0.25, 0.45, 0.65, 0.85], WIND: [0.2, 0.55, 0.95], THROTTLE: 0.55, HYST: 0.03, GAP: 0.4, RENEW: 14 },
     // dive sound (tw.plane_dive, 3 s): the nose PITCH degrees below the horizon at SPEED or more starts it on a free emitter of the pool
     // tw_plane_dive_1..EMITTERS (tools/patch_sounds.py), lent to the aircraft for LEN s; re-armed once the nose is back above REARM and
     // GAP s have passed. No free emitter (or a map without them): that dive is silent
@@ -142,12 +161,16 @@ const CONFIG = {
   // 78_barrage: a side trailing by max(TRAIL_MIN, TRAIL_SHARE x limit) gets a creeping barrage on the enemy fire trench (WARN s warning,
   // SHELLS shells over LASTS s, FLIGHT s each), then a PUSH: its raids score RAID_MULT x and its bots may cross no man's land.
   // Not in the first AFTER s of a round or the last END_GUARD s; MAX a side a round, COOL s apart. Nobody is credited: it scores nothing
+  // what is heard of a shell before it bursts (24 Dec 2026; tools/snd_air.py SHELL_LEAD, BOMB_LEAD: the sounds are exactly this long): a mortar bomb's flutter
+  // from the emitters tw_whistle_snd_1..SPLIT, a heavy shell's rush from the rest of the POOL
+  INCOMING: { MORTAR: 1.35, HEAVY: 2.25, SPLIT: 6 },
   BARRAGE: { TRAIL_MIN: 12, TRAIL_SHARE: 0.15, AFTER: 60, COOL: 150, MAX: 2, END_GUARD: 45, WARN: 7, SHELLS: 16, LASTS: 12, FLIGHT: 2.6,
              SPREAD: 110, RADIUS: 280, DAMAGE: 120, PUSH: 35, RAID_MULT: 2, FLARE_OUT: 60 },
   // gas shells (10 Dec 2026, 79_gas): a gas bomb per tube every EVERY s (FIRST s into the round), [R] at the ammo box; the cloud grows
   // R0 -> R1 over GROW s, drifts at WIND u/s, lasts LASTS s, hurts the other side DPS a second (from BELOW under the burst to ABOVE
   // over it); the burst itself BURST_DMG within BURST_R. AI crews load one when AI_CLUSTER men stand at their target. PARK_Z = tools/patch_gas.py
-  GAS: { EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
+  // UNLOCK: mortar kills one crewman needs in one life before his tube gets gas at all (skink52, 24 Dec 2026)
+  GAS: { UNLOCK: 2, EVERY: 120, FIRST: 75, LASTS: 22, GROW: 5, R0: 110, R1: 300, WIND: 14, BELOW: 260, ABOVE: 150, DPS: 8, TICK: 0.5, BURST_R: 90,
          BURST_DMG: 25, AI_CLUSTER: 2, PARK_Z: 2300 },
   FLARES: { EVERY: [16, 38], FIRST: [20, 45], TRENCH_X: 1641, OUT: [300, 760], APEX: [560, 780], RISE: 1.4, IGNITE: 0.5, FLICKER: 0.12,
             FALL: 48, DRIFT: 26, BURN: 11, FADE: 1.8, RAID_SOON: 3, RAID_OUT: 140, RAID_COOL: 12, MAX_LIT: 2,
@@ -175,7 +198,7 @@ const CONFIG = {
   RAIN: { CHANCE: 0.5, START: [10, 150], LASTS: [120, 240] },
   // 8-minute rounds, at most 50 minutes on the map (skink52, 1 Dec 2026): CS2 finishes the round in play when mp_timelimit runs out,
   // so 42 + 8 = 50. A server that sets its own mp_timelimit after the map loads (slime-mg) keeps its own.
-  CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0",
+  CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_freezetime 0", "mp_team_intro_time 0",
           "mp_roundtime 8", "mp_timelimit 42", "mp_buy_anywhere 0", "mp_buytime 0", "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1",
           "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0"],
   // ---- bots (85_ai.js; docs/REVIEW_SCRIPT_1.md "Step 4"). CS2 bots are players: the script cannot steer their legs,
@@ -187,7 +210,8 @@ const CONFIG = {
     // sent once the first bot is in the game. The nav build starts at the player starts, which are in the closed briefing room: with this rule on, CS2's
     // bots refuse every path in the trenches and stand still (in game 23 Dec 2026, 38 bots: 1 of 24 walked with 1, 12 of 24 with 0, then 36 of 38)
     CVARS: ["bot_path_require_reachable_goal 0"],
-    LEASH: 170, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
+    LEASH: 80, LEASH_Z: 160, LEASH_TIME: 3,   // a bot this close (dz) to a still-closed area's blocker for LEASH_TIME goes back to a post
+    JAM: { MOVE: 40, MATE: 44, TIME: 20, HUMAN: 700 },   // bots wedged into each other: no step of MOVE for TIME s with a mate inside MATE, away from his own post, out of a fight and with no human within HUMAN: he goes to another post
     LEASH_AVOID: 400,          // the leash's post is at least this far from a closed blocker
     CHECK: 1.0,                // seconds between a bot's out-of-play checks
     // the ladders up to the wood (CT; T mirrors x): CS2's bots walk on to them and hang there, several on one line. After LADDER_TIME: put into that area

@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tw_cockpit
+import hud_sizes as Z                             # the small plates' sizes and places (24 Dec 2026), and where CS2's own clock and avatars stand
 
 ROOT = os.path.join(HERE, '..')
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -30,9 +31,10 @@ MK = 80              # every marker is an MK x MK square, its art centred
 SPOTS = 6            # spotted-from-the-air markers on the plotting map (= CONFIG.SPOT.MARKS, 76_spot)
 # pilot sights (17 Nov 2026): grid steps across the whole screen = src/modules/00_config.js AIR.SIGHT_HUD (checked in main())
 SIGHT_GRID = dict(STEP=12, NX=97, NY=44)
-PIP = 96             # gun pip art (px)
-RING = 128           # bomb ring art (px across the ring = SIGHT_HUD.RING_ART)
-RING_SCALES = [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8]
+SIGHT = 80           # every sight mark is a SIGHT x SIGHT square, drawn at SIGHT_SS times that (sharp on a 4K screen too), its art centred
+SIGHT_SS = 4
+RING = 72            # bomb ring, px across at its largest (= SIGHT_HUD.RING_ART); one picture per size, so the line is as thin on each
+RING_SCALES = [0.5, 0.65, 0.8, 1]
 LIVE = 'Stratum2, "Stratum2 Bold", Arial'
 SERIF = '"Noto Serif", Georgia, serif'
 MONO = '"Noto Mono", "Courier New", monospace'
@@ -128,19 +130,6 @@ def plate(w, h, seed=1, alpha=0.88, rules=(), base=(38, 37, 27)):
             fx = i / (w - 60); al = int(200 * min(1, fx * 5, (1 - fx) * 5))
             d.point((30 + i, ry), fill=col + (al,)); d.point((30 + i, ry + 1), fill=(0, 0, 0, al // 3))
     return im
-
-
-def band(w, h, seed=3):
-    """a dark band that fades out to both ends, brass hairlines along top and bottom (prompt, toast)"""
-    x = np.arange(w, dtype=np.float32) / (w - 1)
-    prof = np.clip(np.minimum(x, 1 - x) / 0.2, 0, 1) ** 1.3
-    a = np.zeros((h, w, 4), np.float32)
-    mott = smooth_noise(h, w, 18, seed) * 0.15
-    a[..., :3] = np.array([24, 23, 17], np.float32) * (0.9 + mott)[..., None]
-    a[..., 3] = 205 * prof[None, :]
-    for ry in (1, h - 3):
-        a[ry:ry + 2, :, :3] = (186, 152, 86); a[ry:ry + 2, :, 3] = 220 * prof[None, :]
-    return rgba(a)
 
 
 def paper(w, h, seed=7, tone=(224, 212, 178)):
@@ -312,57 +301,54 @@ def m_pit():
     return im
 
 
+def sight_art(shapes, col):
+    """a thin vector-like mark: shapes ('o', r) ring, ('l', x0, y0, x1, y1) line, ('.', r) dot, ('p', points) filled; px from the centre. A dark
+    edge under it holds it against the sky; drawn 3 x finer than the file and shrunk, so every line is smooth"""
+    k = SIGHT_SS * 3; S = SIGHT * k; c = S / 2; im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    for ink, w in (((16, 13, 10, 150), 3.4), (col, 1.5)):
+        lay = Image.new('RGBA', (S, S), ink[:3] + (0,)); d = ImageDraw.Draw(lay); W = int(round(w * k))
+        for q in shapes:
+            if q[0] == 'o': r = q[1] * k + W / 2; d.ellipse((c - r, c - r, c + r, c + r), outline=ink, width=W)
+            elif q[0] == 'l': d.line([(c + q[1] * k, c + q[2] * k), (c + q[3] * k, c + q[4] * k)], fill=ink, width=W)
+            elif q[0] == '.': r = (q[1] + (w - 1.5) / 2) * k; d.ellipse((c - r, c - r, c + r, c + r), fill=(q[2] + (255,)) if w < 2 and len(q) > 2 else ink)
+            elif q[0] == 'p': d.polygon([(c + x * k, c + y * k) for x, y in q[1]], fill=ink); d.line([(c + x * k, c + y * k) for x, y in q[1] + q[1][:2]], fill=ink, width=W if w > 2 else 1, joint='curve')
+        im.alpha_composite(lay)
+    return im.resize((SIGHT * SIGHT_SS,) * 2, Image.LANCZOS)
+
+
+GUN_COL, BOMB_COL = (246, 236, 204, 255), (250, 200, 96, 255)
+
+
 def m_pip():
-    """gun pip: a period ring-and-bead sight (cream with a dark edge so it reads on sky and on mud)"""
-    S = PIP; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); c = S / 2
-    for col, wd in (((20, 16, 12, 200), 5), ((244, 232, 196, 255), 2)):
-        d = ImageDraw.Draw(im)
-        d.ellipse((c - 30, c - 30, c + 30, c + 30), outline=col, width=wd)
-        for a, b in (((c, c - 44), (c, c - 18)), ((c, c + 18), (c, c + 44)), ((c - 44, c), (c - 18, c)), ((c + 18, c), (c + 44, c))):
-            d.line([a, b], fill=col, width=wd)
-    d = ImageDraw.Draw(im)
-    d.ellipse((c - 4, c - 4, c + 4, c + 4), fill=(20, 16, 12, 220)); d.ellipse((c - 2.5, c - 2.5, c + 2.5, c + 2.5), fill=(232, 70, 40, 255))
-    return im
+    """gun mark: a small ring with four ticks and a red bead"""
+    return sight_art([('o', 12)] + [('l', x * 12, y * 12, x * 19, y * 19) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1))] + [('.', 1.8, (238, 72, 42))], GUN_COL)
 
 
-def m_ring():
-    """bomb ring: the blast circle on the ground ahead, dashed amber with a centre cross (RING px across, on a RING + 8 canvas)"""
-    S = RING + 8; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); c = S / 2; r = RING / 2
-    for col, wd in (((20, 16, 12, 190), 6), ((246, 196, 92, 255), 3)):
-        d = ImageDraw.Draw(im)
-        for k in range(24):
-            a0 = k * 15 + 2; d.arc((c - r, c - r, c + r, c + r), a0, a0 + 10, fill=col, width=wd)
-        d.line([(c - 10, c), (c + 10, c)], fill=col, width=wd); d.line([(c, c - 10), (c, c + 10)], fill=col, width=wd)
-    return im
+def m_ring(k):
+    """bomb ring of size step k: the landing point is the bead in the middle"""
+    r = RING * RING_SCALES[k] / 2; t = 3 + r * .12
+    return sight_art([('o', r)] + [('l', x * r, y * r, x * (r - t), y * (r - t)) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1))] + [('.', 2.2)], BOMB_COL)
 
 
-def m_edge(col=(244, 232, 196, 255)):
+def m_edge(col=GUN_COL):
     """off-screen arrow: a chevron pointing right (turned in 45 degree steps by the css)"""
-    S = PIP; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); c = S / 2
-    pts = [(c - 14, c - 22), (c + 22, c), (c - 14, c + 22), (c - 4, c)]
-    d = ImageDraw.Draw(im)
-    d.polygon([(x + (x - c) * 0.18, y + (y - c) * 0.18) for x, y in pts], fill=(20, 16, 12, 200)); d.polygon(pts, fill=col)
-    return im
+    return sight_art([('p', [(-7, -11), (11, 0), (-7, 11), (-2, 0)])], col)
 
 
-MARKERS = {'reticle': m_reticle, 'locked': m_locked, 'impact': m_impact, 'spot': m_spot, 'pit': m_pit, 'pip': m_pip, 'ring': m_ring, 'edge': m_edge,
-           'edge_bomb': lambda: m_edge((246, 196, 92, 255))}
+MARKERS = {'reticle': m_reticle, 'locked': m_locked, 'impact': m_impact, 'spot': m_spot, 'pit': m_pit, 'pip': m_pip, 'edge': m_edge, 'edge_bomb': lambda: m_edge(BOMB_COL)}
+MARKERS.update({'ring%d' % k: (lambda k=k: m_ring(k)) for k in range(len(RING_SCALES))})
 
 
 def make_art():
     P = lambda n: os.path.join(IMGDIR, n)
-    plate(880, 120, 1, rules=((74, (150, 40, 30)),)).save(P('banner.png'))
     brief_sheet(760, 430).save(P('brief.png'))
-    plate(400, 150, 2, rules=((50, (186, 152, 86)),)).save(P('status.png'))
-    plate(560, 66, 6, rules=((38, (150, 40, 30)),)).save(P('score.png'))
     plate(520, 330, 3, rules=((68, (186, 152, 86)),)).save(P('info.png'))
-    band(700, 52, 4).save(P('prompt.png'))
-    band(760, 52, 5).save(P('toast.png'))
     gas_vignette().save(P('gas.png'))
     board(920, 690, (24, 24), TM, (684, 24), (216, 642)).save(P('board.png'))
     for k, f in MARKERS.items(): f().save(P('m_%s.png' % k))
     tw_cockpit.build(IMGDIR, GAUGE_CENTRES, 64, (DASH_W, DASH_H), (SIDE_W, SIDE_H), [('ROUNDS', 72), ('BOMBS', 156)])
-    for stale in ('panel.png', 'scan.png', 'reticle.png', 'locked.png', 'impact.png', 'pit.png'):   # the tw7-tw35 pictures
+    for stale in ('panel.png', 'scan.png', 'reticle.png', 'locked.png', 'impact.png', 'pit.png',      # the tw7-tw35 pictures
+                  'prompt.png', 'toast.png', 'm_ring.png'):                                        # one size for all, before 24 Dec 2026
         if os.path.exists(P(stale)): os.remove(P(stale))
 
 
@@ -428,17 +414,21 @@ def build_layout():
     parts.append(P('tw_gas'))
 
     # ---- headline banner
-    box('#tw_banner', 880, 120, center=True, y=84, **bg('banner.png')); fades('#tw_banner', '0.4s')
-    label('#tw_banner_title', 840, 56, 20, 12, 40, SERIF, '#f0d48a', 'center', letter_spacing='2px')
-    label('#tw_banner_sub', 820, 32, 30, 80, 21, LIVE, '#e8dcc0', 'center')
+    BW, BH = Z.BANNER
+    box('#tw_banner', BW, BH, center=True, y=Z.BANNER_Y, **bg('banner.png')); fades('#tw_banner', '0.4s')
+    label('#tw_banner_title', BW - 40, 34, 20, 8, 22, SERIF, '#f0d48a', 'center', letter_spacing='1px')
+    label('#tw_banner_sub', BW - 40, 22, 20, 37, 15, LIVE, '#e8dcc0', 'center')
     parts.append(P('tw_banner', '', P('tw_banner_title', tag='Label') + P('tw_banner_sub', tag='Label')))
 
-    # ---- front tally (10 Dec 2026, 80_score): under CS2's team counter, where the banner stands (the script hides it under a banner)
-    box('#tw_score', 560, 66, center=True, y=72, **bg('score.png')); fades('#tw_score', '0.3s')
-    label('#tw_sc_text', 520, 34, 20, 4, 26, SERIF, '#f0d48a', 'center', letter_spacing='2px')
-    label('#tw_sc_sub', 520, 22, 20, 41, 15, LIVE, '#e8dcc0', 'center')
-    rule('#tw_sc_sub.alarm', color='#ff6a4a')
-    parts.append(P('tw_score', '', P('tw_sc_text', tag='Label') + P('tw_sc_sub', tag='Label')))
+    # ---- front tally (80_score): one plank hung under CS2's own clock; the slot in its top edge leaves CS2's round score and "players alive"
+    # free (hud_sizes.py), the points stand left and right of it, the side names are in the picture (British left, as CS2's counter)
+    SW, SH = Z.SCORE; wing = (SW - Z.SLOT[0]) // 2
+    box('#tw_score', SW, SH, center=True, y=Z.SCORE_Y, **bg('score.png')); fades('#tw_score', '0.3s')
+    label('#tw_sc_l', 50, 30, wing - 58, 4, 20, LIVE, '#b5d4ee', 'right')
+    label('#tw_sc_r', 50, 30, SW - wing + 8, 4, 20, LIVE, '#ead18a', 'left')
+    label('#tw_sc_sub', SW - 40, 19, 20, 30, 13, LIVE, '#e8dcc0', 'center')
+    rule('#tw_sc_sub.alarm', color='#ff7a58')
+    parts.append(P('tw_score', '', P('tw_sc_l', tag='Label') + P('tw_sc_r', tag='Label') + P('tw_sc_sub', tag='Label')))
 
     # ---- orders sheet (briefing room)
     box('#tw_brief', 760, 430, center=True, y=214, **bg('brief.png')); fades('#tw_brief')
@@ -449,9 +439,10 @@ def build_layout():
     parts.append(P('tw_brief', '', ''.join(P(i, tag='Label') for i in ('tw_brief_role', 'tw_brief_l1', 'tw_brief_l2', 'tw_brief_l3', 'tw_brief_count'))))
 
     # ---- status card (under the radar)
-    box('#tw_status', 400, 150, x=18, y=330, **bg('status.png')); fades('#tw_status')
-    label('#tw_st_role', 360, 32, 22, 12, 22, SERIF, '#f0d48a', letter_spacing='1px')
-    for k in range(3): label('#tw_st_l%d' % (k + 1), 360, 26, 22, 58 + 28 * k, 18)
+    CW, CH = Z.STATUS
+    box('#tw_status', CW, CH, x=Z.STATUS_XY[0], y=Z.STATUS_XY[1], **bg('status.png')); fades('#tw_status')
+    label('#tw_st_role', CW - 22, 24, 11, 7, 16, SERIF, '#f0d48a')
+    for k in range(3): label('#tw_st_l%d' % (k + 1), CW - 22, 20, 11, Z.STATUS_RULE + 5 + 18 * k, 14, white_space='nowrap', text_overflow='ellipsis')
     parts.append(P('tw_status', '', ''.join(P(i, tag='Label') for i in ('tw_st_role', 'tw_st_l1', 'tw_st_l2', 'tw_st_l3'))))
 
     # ---- orders card (right)
@@ -461,13 +452,15 @@ def build_layout():
     label('#tw_info_foot', 470, 46, 26, 260, 16, LIVE, '#b9c48e')
     parts.append(P('tw_info', '', ''.join(P(i, tag='Label') for i in ['tw_info_title'] + ['tw_info_l%d' % k for k in range(1, 6)] + ['tw_info_foot'])))
 
-    # ---- prompt + toast
-    box('#tw_prompt', 700, 52, center=True, y=598, **bg('prompt.png')); fades('#tw_prompt', '0.15s')
-    label('#tw_prompt_text', 640, 32, 30, 11, 23, LIVE, '#ffffff', 'center')
-    box('#tw_toast', 760, 52, center=True, y=662, **bg('toast.png')); fades('#tw_toast', '0.25s')
-    label('#tw_toast_text', 720, 32, 20, 11, 22, LIVE, '#ffcf6a', 'center')
-    parts.append(P('tw_prompt', '', P('tw_prompt_text', tag='Label')))
-    parts.append(P('tw_toast', '', P('tw_toast_text', tag='Label')))
+    # ---- prompt + toast: one slat just wide enough for its text (class z1..zN, set by 40_hud slatSize; the widest without one)
+    for pid, tid, pic, y, col, dur in (('tw_prompt', 'tw_prompt_text', 'prompt', Z.PROMPT_Y, '#ffffff', '0.15s'), ('tw_toast', 'tw_toast_text', 'toast', Z.TOAST_Y, '#ffcf6a', '0.25s')):
+        W = Z.SLATS[-1]
+        box('#' + pid, W, Z.SLAT_H, center=True, y=y, **bg('%s_%d.png' % (pic, len(Z.SLATS)))); fades('#' + pid, dur)
+        label('#' + tid, W - 12, 25, 6, 5, Z.SLAT_FONT, LIVE, col, 'center', white_space='nowrap')
+        for k, w in enumerate(Z.SLATS[:-1]):
+            rule('#%s.z%d' % (pid, k + 1), width=px(w), background_image='url("%s%s_%d.png")' % (IMG, pic, k + 1)); rule('#%s.z%d #%s' % (pid, k + 1, tid), width=px(w - 12))
+        parts.append(P(pid, '', P(tid, tag='Label')))
+    rule('#tw_toast.low', transform='translatey(%dpx)' % (Z.TOAST_LOW - Z.TOAST_Y))      # under the plotting board
 
     # ---- mortar plotting board
     box('#tw_target', 920, 690, center=True, cx=80, y=196, **bg('board.png')); fades('#tw_target', '0.2s')
@@ -489,16 +482,17 @@ def build_layout():
         marker('tw_lock', 'Lock') + marker('tw_ret', 'Ret')
     rule('#tw_tside', width='216px', height='642px', margin_left='684px', margin_top='24px')
     for k, i in enumerate(('tw_t_range', 'tw_t_grid', 'tw_t_tube')):
-        label('#' + i, 196, 28, 12, 118 + 32 * k, 17, MONO, INK, text_shadow=NOSHADOW)
-    label('#tw_t_state', 200, 52, 10, 230, 15, SERIF, '#8a1f14', text_shadow=NOSHADOW)
-    side = P('tw_tside', '', ''.join(P(i, tag='Label') for i in ('tw_t_range', 'tw_t_grid', 'tw_t_tube', 'tw_t_state')))
+        label('#' + i, 200, 28, 12, 118 + 32 * k, 17, MONO, INK, text_shadow=NOSHADOW, white_space='nowrap')
+    label('#tw_t_state', 200, 24, 12, 226, 15, SERIF, '#8a1f14', text_shadow=NOSHADOW, white_space='nowrap')
+    label('#tw_t_gas', 200, 24, 12, 252, 15, MONO, '#56601c', text_shadow=NOSHADOW, white_space='nowrap')      # the gas shell, on its own line (24 Dec 2026)
+    side = P('tw_tside', '', ''.join(P(i, tag='Label') for i in ('tw_t_range', 'tw_t_grid', 'tw_t_tube', 'tw_t_state', 'tw_t_gas')))
     parts.append(P('tw_target', '', P('tw_tmap', '', marks) + side))
 
     # ---- flight
     rule('#tw_fly', width='100%', height='1080px', opacity='0', transition_property='opacity', transition_duration='0.3s')
     rule('#tw_fly.show', opacity='1')
     label('#tw_fly_help', 600, 26, 0, 724, 17, SERIF, '#e2d4ac', 'right', horizontal_align='right', margin_right='28px', font_weight='normal')
-    label('#tw_fly_info', 640, 30, 0, 764, 20, SERIF, '#f0d48a', 'center', horizontal_align='center', letter_spacing='1px')
+    label('#tw_fly_info', 640, 26, 0, Z.FLY_INFO_Y + 4, 16, SERIF, '#f0d48a', 'center', horizontal_align='center', letter_spacing='1px')
     box('#tw_dash', DASH_W, DASH_H, center=True, y=800)          # 18 Nov 2026 (user): the dials only, no wooden panel behind them
     rule('#tw_dashrow', width=px(5 * GS + 4 * GAP), height=px(GS), margin_left=px(ROW_X), margin_top=px(ROW_Y), flow_children='right')
     rule('.Gauge', width=px(GS), height=px(GS), margin_left=px(GAP))
@@ -530,7 +524,7 @@ def build_layout():
              P('tw_lamps', '', P('tw_bomb1', 'Lamp First') + P('tw_bomb2', 'Lamp')))
     # pilot sights (17 Nov 2026; were world props every player could see): three nested panels per mark, one transform each:
     # x step (.SCol gxN), y step (.SRow gyN), art (.SArt: state far / edge + dN arrow turn, ring size sN). 0.08 s linear ease
-    G = SIGHT_GRID; SB = RING + 8
+    G = SIGHT_GRID; SB = SIGHT
     rule('.SCol', width=px(SB), height='1080px', horizontal_align='center', opacity='0', overflow='noclip noclip',
          transition_property='transform', transition_duration='0.08s', transition_timing_function='linear')
     rule('.SCol.on', opacity='1')
@@ -539,18 +533,18 @@ def build_layout():
     for k in range(2 * G['NX'] + 1): rule('.SCol.gx%d' % k, transform='translatex(%dpx)' % ((k - G['NX']) * G['STEP']))
     for k in range(2 * G['NY'] + 1): rule('.SRow.gy%d' % k, transform='translatey(%dpx)' % ((k - G['NY']) * G['STEP']))
     rule('.SArt', width=px(SB), height=px(SB), background_size='100% 100%', background_repeat='no-repeat', background_position='50% 50%')
-    rule('.SArt.Pip', background_image='url("%sm_pip.png")' % IMG, background_size='%dpx %dpx' % (PIP, PIP))
-    rule('.SArt.Pip.far', opacity='0.45')
-    rule('.SArt.Ring', background_image='url("%sm_ring.png")' % IMG)
-    for k, f in enumerate(RING_SCALES): rule('.SArt.Ring.s%d' % k, transform='scale3d(%g, %g, 1)' % (f, f))
+    rule('.SArt.Pip', background_image='url("%sm_pip.png")' % IMG)
+    rule('.SArt.Pip.far', opacity='0.5')
+    rule('.SArt.Ring', background_image='url("%sm_ring%d.png")' % (IMG, len(RING_SCALES) - 1))
+    for k in range(len(RING_SCALES)): rule('.SArt.Ring.s%d' % k, background_image='url("%sm_ring%d.png")' % (IMG, k))      # its own picture: never stretched
     rule('.SArt.Pip.edge', background_image='url("%sm_edge.png")' % IMG)
-    rule('.SArt.Ring.edge', background_image='url("%sm_edge_bomb.png")' % IMG, background_size='%dpx %dpx' % (PIP, PIP))
+    rule('.SArt.Ring.edge', background_image='url("%sm_edge_bomb.png")' % IMG)
     for cls in ('Pip', 'Ring'):                 # 4 classes: beats a ring size step (the script also clears the size on an edge)
         for k in range(8): rule('.SArt.%s.edge.d%d' % (cls, k), transform='rotateZ(%ddeg)' % (k * 45))
 
     def sight(sid, cls):
         return P(sid, 'SCol', P(sid + 'y', 'SRow', P(sid + 'a', 'SArt ' + cls)))
-    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='MOUSE Steer    A/D Roll    W/S Throttle    MOUSE 1 Guns    MOUSE 2 Bomb') +
+    fly = P('tw_fly', '', P('tw_fly_help', tag='Label', text='MOUSE Steer    A/D Roll    W/S Throttle    MOUSE 1 Guns    MOUSE 2 Bomb    E Cockpit') +
             P('tw_fly_info', tag='Label') + P('tw_dash', '', P('tw_dashrow', '', row)) + side +
             sight('tw_bring', 'Ring') + sight('tw_gpip', 'Pip'))          # sights last: drawn over the dash
     parts.append(fly)
@@ -597,6 +591,46 @@ def check_contract(xml, css_text):
     return prob, con, xids
 
 
+SAID = ["Shop uniform changed for another role", "That shop uniform can't be worn here", "Back to the line after next death", "No aircraft free. You're next", "Role swap: wait 30s",
+        "Mondragon self-loader", "Gas impact in 12.6s", "Impact in 5.6s", "Sabotaged  20s", "Our mortar sabotaged  20s", "Raider stopped  +12", "In their trench. Stay to score",
+        "12 raiders in our trench", "Inactive: aircraft recalled", "E  Take round", "E  Take round     R  Take gas", "Fetch round     Cleaning tube  4s", "E (HOLD)  Sabotage",
+        "Sabotaging  100 %", "Treating wounds", "STALL: NOSE DOWN", "TURN BACK", "Enemy at H12", "MMMMMMMMMMMMMM"]      # what the script says on a slat (longest forms)
+
+
+def slat_js():
+    m = re.search(r'const SLAT = \{ W: \[([^\]]*)\], FONT: (\d+), PAD: (\d+) \}', open(os.path.join(ROOT, 'src/modules/40_hud.js'), encoding='utf-8').read())
+    return ([int(v) for v in m.group(1).split(',')], int(m.group(2)), int(m.group(3))) if m else None
+
+
+def slat_size(text):
+    """40_hud slatSize, the same estimate"""
+    W, F, pad = slat_js(); w = pad
+    for c in text: w += F * (.24 if c == ' ' else .96 if c in 'MWmw%@' else .42 if c in "ijlftrI.,:;'!()|-/" else .72 if 'A' <= c <= 'Z' else .63)
+    return next(('z%d' % (k + 1) for k, v in enumerate(W) if w <= v), '')
+
+
+def place_check():
+    """24 Dec 2026, against CS2's own block (hud_sizes.py): the plank under the avatars, its slot really open over the clock, scores and players
+    alive, nothing of the slats near the crosshair, every slat wide enough for its text in the real font"""
+    pr = []; g = slat_js()
+    if g != (Z.SLATS[:-1] and list(Z.SLATS[:-1]), Z.SLAT_FONT, Z.SLAT_PAD): pr.append('40_hud SLAT %s differs from hud_sizes.py' % (g,))
+    if Z.SCORE_Y < Z.CS2_AVATARS: pr.append('the score plank starts at y %d, on CS2\'s avatars (they end at %d)' % (Z.SCORE_Y, Z.CS2_AVATARS))
+    im = Image.open(os.path.join(IMGDIR, 'score.png')).convert('RGBA'); k = im.width / Z.SCORE[0]; a = np.asarray(im)[..., 3]; hw = Z.CS2_BLOCK[0] / 2
+    if im.size != (Z.SCORE[0] * 2, Z.SCORE[1] * 2): pr.append('score.png is %s' % (im.size,))
+    slot = a[0:int((Z.CS2_BLOCK[2] - Z.SCORE_Y) * k), int((Z.SCORE[0] / 2 - hw) * k):int((Z.SCORE[0] / 2 + hw) * k)]
+    if slot.max() > 0: pr.append('the score plank covers CS2\'s clock block (its slot is not open)')
+    if (a[8:-8, 12:int((Z.SCORE[0] / 2 - Z.SLOT[0] / 2) * k) - 6] < 250).any(): pr.append('the score plank is not opaque')
+    if Z.SCORE_Y + Z.SCORE[1] > Z.BANNER_Y or Z.BANNER_Y + Z.BANNER[1] > 190: pr.append('plank, headline and CS2\'s round-end panel (y 190) overlap')
+    if min(Z.PROMPT_Y, Z.TOAST_Y) < 654: pr.append('a prompt stands on the crosshair or CS2\'s player name (y 580 to 654)')
+    f = os.path.join(CS2FONTS, 'notosansjp-bold.ttf')
+    if os.path.exists(f):
+        ft = ImageFont.truetype(f, 100)
+        for t in SAID:
+            z = slat_size(t); w = Z.SLATS[int(z[1:]) - 1] if z else Z.SLATS[-1]; tw = ft.getlength(t) * Z.SLAT_FONT / 100
+            if tw > w - 14: pr.append('slat %s (%d px) is too narrow for "%s" (%d px)' % (z or 'widest', w, t, tw))
+    return pr
+
+
 def states():
     s = {}
     T = lambda **k: {n: {'text': t} for n, t in k.items()}
@@ -604,27 +638,27 @@ def states():
     s['lobby'] = {'_chat_top': 800, 'tw_brief': {'add': ['show', 'aside']}, **on('tw_info', 'tw_toast'),
                   **T(tw_brief_role='MORTAR CREW', tw_brief_l1='Tube 2 of 5', tw_brief_l2='Two to a tube', tw_brief_l3='Set target, fetch round, load, fire',
                       tw_brief_count='Up in 3s      !infantry   !mortar   !air   !roles', tw_info_title='COMBAT ROLES', tw_info_l1='!infantry   Riflemen      11',
-                      tw_info_l2='!mortar     Mortar crews  4 / 10', tw_info_l3='!air        Pilots        2 / 5', tw_info_l4='!swap       Swap weapon',
+                      tw_info_l2='!mortar     Mortar crews  4 / 4', tw_info_l3='!air        Pilots        2 / 5', tw_info_l4='!swap       Swap weapon',
                       tw_info_foot='Pilots: after next death', tw_toast_text="Mortars full. You're next")}
     s['infantry'] = {**on('tw_status', 'tw_prompt', 'tw_toast', 'tw_banner'),
                      **T(tw_st_role='RIFLEMAN', tw_st_l1='Lee-Enfield', tw_st_l2='Streak 2 / 3', tw_st_l3='Kills 7', tw_banner_title='MARKSMAN',
                          tw_banner_sub='Winchester 1907   SHIFT+E  Swap', tw_prompt_text='E (HOLD)  Sabotage', tw_toast_text='Raider in our trench')}
     s['gas'] = {'tw_gas': {'add': ['show']}}
-    s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'}, **on('tw_status', 'tw_toast'),
-                  **T(tw_sc_text='GERMANS  87   -   104  BRITISH', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 1 / 3', tw_st_l3='Kills 4', tw_toast_text='Mortar sabotaged  +5')}
+    s['score'] = {'tw_score': {'add': ['show']}, 'tw_sc_sub': {'add': ['alarm'], 'text': 'ENEMY IN OUR TRENCH: 3'}, **on('tw_status', 'tw_toast', 'tw_banner'),
+                  **T(tw_banner_title='THE BRITISH TAKE THE FRONT', tw_banner_sub='British 104  -  87  Germans', tw_sc_l='104', tw_sc_r='87', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 1 / 3', tw_st_l3='Kills 4', tw_toast_text='Mortar sabotaged  +5')}
     s['unlock'] = {**on('tw_status', 'tw_banner', 'tw_info', 'tw_prompt'),
-                   **T(tw_st_role='MORTAR CREW', tw_st_l1='Tube 3   Pte. Atkins', tw_st_l2='Loaded   Target set', tw_st_l3='Kills 4   Carrying round',
+                   **T(tw_st_role='MORTAR CREW', tw_st_l1='Tube 3   Pte. Atkins', tw_st_l2='Cleaning tube  4s   Target set', tw_st_l3='Kills 12   Carrying round',
                        tw_banner_title='THE WOOD IS OPEN', tw_banner_sub='North end of the fire trench', tw_info_title='PILOT', tw_info_l1='MOUSE Steer   W/S Throttle   A/D Roll',
-                       tw_info_l2='MOUSE 1 Guns   MOUSE 2 Bomb', tw_info_l3='Two sorties', tw_info_foot='Next aircraft is yours', tw_prompt_text='E  Take round     R  Take gas')}
-    s['barrage'] = {**on('tw_banner', 'tw_status'), **T(tw_banner_title='BARRAGE INCOMING', tw_banner_sub='Into the dugouts', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 0 / 3', tw_st_l3='Kills 2')}
-    s['over'] = {**on('tw_banner'), **T(tw_banner_title='THE BRITISH HOLD THE FRONT', tw_banner_sub='Germans 87  -  104  British')}
+                       tw_info_l2='MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit', tw_info_l3='Two sorties', tw_info_foot='Next aircraft is yours', tw_prompt_text='E  Take round     R  Take gas')}
+    s['barrage'] = {**on('tw_banner', 'tw_status'), **T(tw_banner_title='BARRAGE INCOMING', tw_st_role='RIFLEMAN', tw_st_l1='Gewehr 98', tw_st_l2='Streak 0 / 3', tw_st_l3='Kills 2')}
+    s['over'] = {**on('tw_banner'), **T(tw_banner_title='THE BRITISH HOLD THE FRONT', tw_banner_sub='British 104  -  87  Germans')}
     s['no_picture'] = {**on('tw_banner'), **T(tw_banner_title='A TITLE WITHOUT A PICTURE', tw_banner_sub='The live label takes over')}
     def mark(st, mid, x, y):
         st[mid] = {'add': ['on', 'x%d' % x]}; st[mid + 'y'] = {'add': ['y%d' % y]}
     for team, pic in (('sight_ct', 'mct'), ('sight_t', 'mt')):
         st = {'tw_target': {'add': ['show']}, 'tw_tmap': {'add': [pic]},
-              'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   SET'}, 'tw_t_tube': {'text': 'TUBE  LOADED'},
-              'tw_t_state': {'text': 'SPACE  FIRE'}, 'tw_toast': {'add': ['show', 'low']}, 'tw_toast_text': {'text': 'Target H6'}}
+              'tw_t_range': {'text': 'RANGE  118 m'}, 'tw_t_grid': {'text': 'GRID  H6   SET'}, 'tw_t_tube': {'text': 'TUBE  CLEANING 4s'}, 'tw_t_gas': {'text': 'GAS 1/2'},
+              'tw_t_state': {'text': 'CLEANING TUBE'}, 'tw_toast': {'add': ['show', 'low']}, 'tw_toast_text': {'text': 'Target H6'}}
         mark(st, 'tw_pit', 140, 176); mark(st, 'tw_spot0', 84, 74); mark(st, 'tw_spot1', 101, 69); mark(st, 'tw_spot2', 110, 90); mark(st, 'tw_imp0', 88, 70); mark(st, 'tw_imp1', 97, 64); mark(st, 'tw_lock', 92, 66); mark(st, 'tw_ret', 100, 58)
         s[team] = st
     s['fly'] = {'tw_fly': {'add': ['show']}, 'tw_n_asi': {'add': ['a14']}, 'tw_n_alt': {'add': ['a20']}, 'tw_n_rpm': {'add': ['a8']},
@@ -633,10 +667,21 @@ def states():
                 'tw_fly_info': {'text': 'SORTIES LEFT 2   KILLS 12   RE-ARMING 12   BOMB 18s'}, 'tw_toast': {'add': ['show']}, 'tw_toast_text': {'text': 'Bomb away'},
                 'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 3)]}, 'tw_gpipy': {'add': ['gy%d' % (SIGHT_GRID['NY'] - 2)]},
                 'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 6)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 14)]},
-                'tw_bringa': {'add': ['s3']}}
+                'tw_bringa': {'add': ['s2']}, 'tw_prompt': {'add': ['show']}, 'tw_prompt_text': {'text': 'STALL: NOSE DOWN'}}
     s['fly_edge'] = dict(s['fly'], **{'tw_gpip': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] + 73)]}, 'tw_gpipa': {'add': ['edge', 'd0']},
                                       'tw_bring': {'add': ['on', 'gx%d' % (SIGHT_GRID['NX'] - 20)]}, 'tw_bringy': {'add': ['gy%d' % (SIGHT_GRID['NY'] + 32)]},
                                       'tw_bringa': {'add': ['edge', 'd2']}})
+    s['intro'] = {'_chat_top': 800, 'tw_brief': {'add': ['show', 'aside']}, **on('tw_info'),
+                  **T(tw_brief_role='RIFLEMAN', tw_brief_l1='Lee-Enfield', tw_brief_l2='3 kills in one life: Winchester 1907', tw_brief_l3='Raid their trench to score',
+                      tw_brief_count='Up in 9s      !infantry   !mortar   !air   !roles', tw_info_title='TRENCH WARFARE', tw_info_l1='Victory points win the round: 1 a kill,',
+                      tw_info_l2='more for holding the enemy trench', tw_info_l3='3 kills in one life: self-loading rifle', tw_info_l4='Mortar crew: 2 kills in one life: gas shell',
+                      tw_info_l5='Shop: kills and raids earn credits', tw_info_foot='SHIFT+E swaps rifles     !roles: who is where')}
+    for n in ('infantry', 'unlock', 'barrage', 'fly', 'gas'): s[n].setdefault('tw_score', {'add': ['show']}); s[n].update({k: dict(text=v) for k, v in dict(tw_sc_l='12', tw_sc_r='8', tw_sc_sub='First to 65').items()})
+    for st in s.values():                                 # the slat width the script picks for a prompt or a message
+        for tid, pid in (('tw_prompt_text', 'tw_prompt'), ('tw_toast_text', 'tw_toast')):
+            z = slat_size(st.get(tid, {}).get('text', ''))
+            if tid in st and z: st[pid] = {'add': st[pid]['add'] + [z]}
+        if 'tw_banner' in st and not st.get('tw_banner_sub', {}).get('text'): st['tw_banner'] = {'add': st['tw_banner']['add'] + ['solo']}
     have = open(os.path.join(HERE, 'tw_hud_words.css'), encoding='utf-8').read()
     for st in s.values():                                 # what the script does in game: a title with a picture lights the picture
         for lab, pan, par in WORDS:
@@ -699,6 +744,7 @@ def main():
     elif (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))) != (SIGHT_GRID['STEP'], SIGHT_GRID['NX'], SIGHT_GRID['NY'], RING) or \
             [float(v) for v in m.group(5).split(',')] != RING_SCALES:
         prob.append('AIR.SIGHT_HUD in 00_config.js differs from tw_hud.py SIGHT_GRID / RING / RING_SCALES')
+    prob += place_check()
     # every picture the css names exists (target_t/ct come from render_sight.py; slides and icon from render_slides.py)
     for u in sorted(set(re.findall(r'\{images\}/([^"\')]+)', css_text))):
         if not os.path.exists(os.path.join(OUT, 'panorama/images', u)):
@@ -719,7 +765,7 @@ def main():
             path = os.path.join(CS2FONTS, f) if f else 'C:/Windows/Fonts/bahnschrift.ttf'
             if os.path.exists(path): lf += ['--label-font', '%s=%s' % (fam.strip('"'), path)]
         rc |= hud_check.main(['--addon', OUT, '--name', NAME, '--states', os.path.join(s8, 'hud_states.json'), '--out', os.path.join(s8, 'hud', 'hud'),
-                              '--bg', bgp] + lf)
+                              '--bg', bgp, '--text-fit', '--css-allow', 'white-space', '--css-allow', 'text-overflow'] + lf)      # both are in CS2's own hud css (playerid__name)
     sys.exit(rc)
 
 

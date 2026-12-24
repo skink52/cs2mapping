@@ -21,10 +21,10 @@ GROUPS = [
     ('de4 gas sentry', 'tk_gasmask_de', 'floor', (-1583.5, 338, -16, 84)), ('de4 gas sentry', 'tk_flare_de', 'floor', (-1583.5, 306, -16, 40)), ('de4 gas sentry', 'tk_bottle_de', 'foot', (-1650, 404, -44, -1, 0, 6)),
     ('de5 bombing post', 'tk_grenades_de', 'foot', (-1628, 580, -50, 1, 0, 0)), ('de5 bombing post', 'tk_club', 'floor', (-1583.5, 594, -8, 96)), ('de5 breakfast', 'tk_bottle_de', 'on', ('tl_bench', -1715.6, 806.3, -8, 0, 20)),
     # ---------------- boards: the wind board beside the gas gongs, "keep low" / "Kopf runter" where the wall is lowest (76 to 87 u over the floor, a man's eye is at 64)
-    ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1746, -704, 47, 0, 1, -20)), ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1743, 192, 47, 0, -1, -20)), ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1735, 576, 47, 0, -1, -20)),
+    ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1746, -704, 47, 0, 1, -20)), ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1733, 192, 47, 0, -1, -20)), ('gb gas alarm', 'tk_sign_gb_gas', 'hang', (1735, 576, 47, 0, -1, -20)),
     ('gb low wall', 'tk_sign_gb_low', 'hang', (2150, -388, 52, -1, 0, -20)), ('gb low wall', 'tk_sign_gb_low', 'hang', (2198, 76, 52, -1, 0, -20)), ('gb low wall', 'tk_sign_gb_low', 'hang', (1791, -650, 54, -1, 0, -20)),
-    ('de low wall', 'tk_sign_de_head', 'hang', (-2150, -388, 52, 1, 0, -20)), ('de low wall', 'tk_sign_de_head', 'hang', (-2198, 350, 52, 1, 0, -20)), ('de low wall', 'tk_sign_de_head', 'hang', (-1791, -262, 54, 1, 0, -20)),
-    ('de station 2', 'sign_dressing_de', 'post', (-2215.2, 378, -20, 90, 3.5)),      # the mirror of the British one: that dressing station had no board
+    ('de low wall', 'tk_sign_de_head', 'hang', (-2150, -388, 52, 1, 0, -20)), ('de low wall', 'tk_sign_de_head', 'hang', (-2198, 358, 52, 1, 0, -20)), ('de low wall', 'tk_sign_de_head', 'hang', (-1791, -262, 54, 1, 0, -20)),
+    ('de station 2', 'sign_dressing_de', 'post', (-2218.0, 378, -20, 90, 3.5)),      # the mirror of the British one: that dressing station had no board
     # ---------------- dressing stations: the wounded man's kit at the back wall, behind the medical crate, out of the way in
     ('gb station 1', 'tk_respirator_gb', 'on', ('ext/stretcher_ext', 2235, -547, 19, 0, 86)), ('gb station 1', 'tk_bottle_gb', 'on', ('crate_medical', 2268, -576, 12, -4, -15)),
     ('gb station 2', 'tk_rumjar', 'on', ('crate_medical', 2316, 288, -11, -1, 40)), ('gb station 2', 'tk_respirator_gb', 'on', ('stretcher', 2283, 258, 19, 0, 92)), ('gb station 2', 'tk_bottle_gb', 'on', ('crate_medical', 2316, 288, 11, 4, -25)),

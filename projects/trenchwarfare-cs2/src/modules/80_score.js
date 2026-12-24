@@ -102,7 +102,7 @@ function tickSpike(p, o, t, dt, held) {
   p.spikeT += dt;
   if (p.spikeT < S.TIME) return "Sabotaging  " + Math.floor(100 * p.spikeT / S.TIME) + " %";
   const served = crewServes(c, t);                               // before it is out of action: the server pays for a mortar in use only
-  c.spikedUntil = t + S.OUT; c.loaded = false; c.loader = -1; c.loaderGen = 0;
+  c.spikedUntil = t + S.OUT; c.loaded = false; c.gasLoaded = false; c.loader = -1; c.loaderGen = 0;
   p.spikeK = -1; p.spikeT = 0; stats.spikes++;
   addScore(p.team, S.POINTS, p, "spike"); if (served) srvEvent(p, "gun");
   toast(p, "Mortar sabotaged  +" + S.POINTS, 3);
@@ -140,7 +140,7 @@ function endRound(t, w, byLimit) {
   const F = CONFIG.FRONT, s = front.score;
   front.over = true; front.overAt = t; front.winner = w; stats.roundEnds[byLimit ? "limit" : "clock"]++;
   const title = !w ? "STALEMATE" : byLimit ? "THE " + SIDE_NAME[w].toUpperCase() + " TAKE THE FRONT" : "THE " + SIDE_NAME[w].toUpperCase() + " HOLD THE FRONT";
-  const sub = SIDE_NAME[T] + " " + s[T] + "  -  " + s[CT] + " " + SIDE_NAME[CT];
+  const sub = SIDE_NAME[CT] + " " + s[CT] + "  -  " + s[T] + " " + SIDE_NAME[T];     // the British left, as on the plank
   srvRoundWon(w, t);
   for (const p of players.values()) banner(p, title, sub, F.END_DELAY + 2);
   report(w, sub);
@@ -167,20 +167,18 @@ function report(w, sub) {
   if (best.raid) parts.push("Raider: " + nm(best.raid));
   say("[tw] " + (w ? SIDE_NAME[w] + " win" : "Stalemate") + ". " + sub + (parts.length ? ". " + parts.join(". ") : ""));
 }
-// the tally strip under CS2's team counter (hidden while a headline plate is up, which stands in the same place)
+// the tally strip under CS2's team counter; headlines stand below it, so it stays up
 function drawScore(p, t, team) {
   const s = front.score, us = team === T || team === CT ? team : 0;
-  hClass(p, "tw_score", "show", !!us && !warmup() && t >= (p.bannerUntil || 0));
+  hClass(p, "tw_score", "show", !!us && !warmup());
   if (!us) return;
-  hText(p, "tw_sc_text", SIDE_NAME[T].toUpperCase() + "  " + s[T] + "   -   " + s[CT] + "  " + SIDE_NAME[CT].toUpperCase());
   const ours = front.raiders[us], theirs = front.raiders[enemyOf(us)];
   const pushUs = pushOn(us, t);   // the pushed side sees no countdown (skink52, 11 Dec 2026)
   const left = (s2) => Math.ceil(barrage.pushUntil[s2] - t) + "s";
-  hText(p, "tw_sc_sub", theirs ? "ENEMY IN OUR TRENCH: " + theirs
+  hudScore(p, s[CT], s[T], theirs ? "ENEMY IN OUR TRENCH: " + theirs
     : barrage.side === enemyOf(us) ? "BARRAGE ON OUR TRENCH"
     : pushUs ? "OVER THE TOP: raids x2  " + left(us)
     : barrage.side === us ? "Our barrage"
-    : ours ? ours + " in their trench" : "First to " + front.limit);
-  hClass(p, "tw_sc_sub", "alarm", !!theirs || barrage.side === enemyOf(us));
+    : ours ? ours + " in their trench" : "First to " + front.limit, !!theirs || barrage.side === enemyOf(us));      // 40_hud
 }
 try { globalThis.__twDebug.front = front; globalThis.__twDebug.inEnemyWorks = inEnemyWorks; globalThis.__twDebug.fireMortar = fireMortar; } catch (e) {}

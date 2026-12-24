@@ -7,7 +7,9 @@ usage: render_slides.py [<addon content out>]          default ../out/addon
          <addon>/panorama/images/map_icons/map_icon_mg_trenchwarfare.svg                         (a Brodie helmet)
          ../out/step8/slides/*.png and *_cs2.png (CS2's loading column, 4:3 and 21:9 edges drawn on: loading.py overlay)
 Content stays inside CS2's safe area: x 252-1348 (4:3 cut + CS2's column), y 128-952 (21:9 cut). The HUD css preloads the
-three slides and the icon (tools/tw_hud.py) so they compile with the layout."""
+three slides and the icon (tools/tw_hud.py) so they compile with the layout.
+Run it after make_radar.py and render_sight.py: the ground, the trenches and the plotting map come from their pictures. Words: the room's board
+(24 Dec 2026); numbers are read from 00_config.js; every !command named here is looked up in the script. AI-generated (Claude) for skink52."""
 import os, sys, json, math, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -34,6 +36,7 @@ def font(size, kind='sans', weight='SemiBold'):
 
 cfg = open(os.path.join(ROOT, 'src', 'modules', '00_config.js'), encoding='utf-8').read()
 STREAK = int(re.search(r'STREAK_UPGRADE:\s*(\d+)', cfg).group(1))
+GAS = int(re.search(r'GAS: \{ UNLOCK: (\d+)', cfg).group(1))
 UNLOCK = re.findall(r'\{ name: "(\w+)", kills: (\d+), time: (\d+)', cfg)
 
 
@@ -126,11 +129,11 @@ def stamp(img, xy, text, rot=-8, col=(170, 40, 30), size=30):
 GALLERY_Y, WOOD_Y = -1448, 2010          # short front (18 Nov 2026): the galleries' and the wood's centres (make_map.py soundscapes)
 CREAM = (240, 232, 204, 255); BRASS = (196, 168, 104, 255); BLUE = (40, 80, 180); RED = (186, 40, 30)
 # 18 Nov 2026: the round-2 wording (docs/ROUND2_PLAN.md I): role names and [KEY] prompts as the HUD says them
-ROLES = [('RIFLEMAN', (236, 226, 192), '!infantry', ['Hold the fire trench. Rifle, pistol, knife.', '%d kills in one life earn the marksman rifle.' % STREAK,
-                                                     'Wounded? Dressing stations are in the support trench.']),
-         ('MORTAR CREW', (240, 176, 84), '!mortar', ['Two to a tube, in the pits behind the line.', 'Set a target, fetch a round, load, fire.',
-                                                     'Watch the fall of shot on the plotting board.']),
-         ('PILOT', (150, 200, 230), '!air', ['Dr.I against SPAD over the line.', '[MOUSE] steer, [W/S] throttle, [A/D] roll.',
+ROLES = [('RIFLEMAN', (236, 226, 192), '!infantry', ['Raid the enemy trench to score.', '%d kills in one life: self-loading rifle.' % STREAK,
+                                                     '[SHIFT+E] swaps rifles.', 'Dressing stations: support trench.']),
+         ('MORTAR CREW', (240, 176, 84), '!mortar', ['Two to a tube, behind the line.', 'Set a target, fetch, load, fire.',
+                                                     '%d kills in one life: gas shell.' % GAS, 'The board marks the fall of shot.']),
+         ('PILOT', (150, 200, 230), '!air', ['Dr.I against SPAD.', '[MOUSE] steer, [A/D] roll.', '[W/S] throttle, [E] cockpit.',
                                              '[MOUSE 1] guns, [MOUSE 2] bomb.'])]
 
 
@@ -141,22 +144,22 @@ def slide_title():
     im = table_light(topview(v))
     px = v.px
     # the attack plans: both sides going over (grease pencil)
-    grease(im, [px(LY.XS, 700), px(950, 640), px(-250, 520), px(-LY.XF + 140, 600)], BLUE, 9)       # short front (18 Nov 2026)
-    grease(im, [px(-LY.XS, 230), px(-900, 140), px(300, 200), px(LY.XF - 140, 110)], RED, 9)      # above the role plate
-    stamp(im, (1130, 300), 'SECRET', rot=-6, size=28)
+    grease(im, [px(LY.XF - 60, 700), px(700, 640), px(-350, 520), px(-LY.XF + 140, 600)], BLUE, 9)       # short front (18 Nov 2026)
+    grease(im, [px(-LY.XF + 60, 230), px(-800, 140), px(300, 200), px(LY.XF - 140, 110)], RED, 9)      # above the role plate
+    stamp(im, (1180, 240), 'SECRET', rot=-6, size=28)
     plate(im, (268, 116, 1060, 318))
     d = ImageDraw.Draw(im)
-    tracked(d, (300, 166), 'THE WESTERN FRONT  /  1917', font(22, 'sans'), BRASS, 0.20)
+    tracked(d, (300, 166), 'VICTORY POINTS WIN THE ROUND', font(22, 'sans'), BRASS, 0.20)
     tracked(d, (296, 252), 'TRENCH WARFARE', font(76, 'title'), CREAM, 0.03)
     d.line([(300, 270), (1028, 270)], fill=(196, 168, 104, 150), width=2)
-    tracked(d, (300, 298), 'RIFLEMEN   MORTAR CREWS   PILOTS   NEW GROUND OPENS AS THE FIGHT GOES ON', font(16, 'sans'), (170, 196, 150, 255), 0.10)
-    x0, y0, cw = 268, 716, 352
+    tracked(d, (300, 298), '1 A KILL, MORE FOR HOLDING THE ENEMY TRENCH', font(18, 'sans'), (170, 196, 150, 255), 0.10)
+    x0, y0, cw = 268, 736, 352
     plate(im, (x0, y0, x0 + cw * 3 + 24, 936))
     d = ImageDraw.Draw(im)
     for i, (name, col, cmd, lines) in enumerate(ROLES):
         x = x0 + 26 + i * cw
         if i: d.line([(x - 16, y0 + 22), (x - 16, 936 - 22)], fill=(196, 168, 104, 90), width=1)
-        tracked(d, (x, y0 + 52), name, font(30, 'title'), col + (255,), 0.10)
+        tracked(d, (x, y0 + 52), name, font(27, 'title'), col + (255,), 0.06)
         tracked(d, (x + cw - 46, y0 + 52), cmd, font(16, 'sans', 'Regular'), (160, 160, 136, 255), 0.04, 'r')
         y = y0 + 88
         for ln in lines:
@@ -183,23 +186,25 @@ def slide_mortar():
     red = (176, 30, 22, 235)
     d.line([c, g], fill=(30, 30, 30, 170), width=3)
     for r_ in (26, 54): d.ellipse([c[0] - r_, c[1] - r_, c[0] + r_, c[1] + r_], outline=red, width=5)
+    d.rectangle((c[0] + 74, c[1] - 48, c[0] + 312, c[1] - 6), fill=(226, 214, 180, 255), outline=(60, 50, 36, 255))
     d.text((c[0] + 84, c[1] - 40), 'TGT 1   GRID H4', font=font(24, 'type'), fill=(150, 30, 24, 255))
     plate(bg, (1010, 150, 1340, 300))
     d = ImageDraw.Draw(bg)
-    tracked(d, (1036, 216), 'MORTAR CREW', font(40, 'title'), CREAM, 0.04)
+    tracked(d, (1034, 216), 'MORTAR CREW', font(35, 'title'), CREAM, 0.04)
     tracked(d, (1038, 262), 'TWO TO A TUBE', font(17, 'sans'), (240, 176, 84, 255), 0.12)
     steps = [('1', 'PLOT', '[E] at the plotting table. [WASD] aims, [MOUSE 1] sets the target.'),
              ('2', 'FETCH', '[E] at the ammo box for a round.'),
              ('3', 'LOAD', '[E] at the tube. The board reads LOADED.'),
-             ('4', 'FIRE', '[SPACE] at the table. A whistle, then the burst.')]
+             ('4', 'FIRE', '[SPACE] at the table. Watch for the burst.'),
+             ('+', 'GAS', '%d kills in one life unlock it. [R] at the ammo box.' % GAS)]
     y = 340
-    plate(bg, (1010, 320, 1340, 900))
+    plate(bg, (1010, 320, 1340, 940))
     d = ImageDraw.Draw(bg)
     for n, name, txt in steps:
         d.ellipse((1034, y + 6, 1074, y + 46), outline=(240, 176, 84, 255), width=3)
         d.text((1054, y + 26), n, font=font(24, 'serif'), fill=(240, 176, 84, 255), anchor='mm')
         tracked(d, (1090, y + 38), name, font(28, 'title'), CREAM, 0.06)
-        y = wrap(d, (1036, y + 80), txt, font(17, 'sans', 'Regular'), (226, 220, 198, 255), 280) + 18
+        y = wrap(d, (1036, y + 72), txt, font(17, 'sans', 'Regular'), (226, 220, 198, 255), 284) + 4
     return bg.convert('RGB')
 
 
@@ -231,7 +236,7 @@ def slide_front():
         title, (x, y), where = names.get(nm, (nm.upper(), (0, 0), ''))
         c = px(x, y)
         f = font(30, 'title'); f2 = font(15, 'sans')
-        l1 = 'OPENS AT %s KILLS OR %d MINUTES' % (kills, int(secs) // 60); l2 = where.upper()
+        l1 = ('OPEN' if title.upper().endswith('S') else 'OPENS') + ' AT %s KILLS OR %d MINUTES' % (kills, int(secs) // 60); l2 = where.upper()
         wd = max(f.getlength(title), f2.getlength(l1) * 1.08, f2.getlength(l2) * 1.08) + 50
         cx, yb = (720, 340) if y < 0 else (1020, 640)
         tip = (c[0] + (40 if y < 0 else -40), c[1])
@@ -245,14 +250,15 @@ def slide_front():
     for (x, y, txt, col) in ((-1100, 900, 'GERMAN LINES', (222, 150, 140)), (1100, 900, 'BRITISH LINES', (160, 180, 230))):
         c = px(x, y); f = font(26, 'title')
         tracked(d, (c[0] + 2, c[1] + 2), txt, f, (0, 0, 0, 220), 0.12, 'm'); tracked(d, (c[0], c[1]), txt, f, col + (255,), 0.12, 'm')
-    plate(im, (268, 116, 830, 262))
+    plate(im, (268, 116, 830, 286))
     d = ImageDraw.Draw(im)
     tracked(d, (298, 196), 'THE FRONT MOVES', font(54, 'title'), CREAM, 0.03)
     tracked(d, (300, 236), 'NEW GROUND OPENS AS THE FIGHT GOES ON', font(17, 'sans'), (170, 196, 150, 255), 0.10)
+    tracked(d, (300, 264), {1: 'ONE PATH', 2: 'TWO PATHS'}.get(len(LY.COMMS), '%d PATHS' % len(LY.COMMS)) + ' TO THE SUPPORT TRENCH, NORTH AND SOUTH', font(17, 'sans'), (170, 196, 150, 255), 0.04)
     plate(im, (268, 838, 1316, 936))
     d = ImageDraw.Draw(im)
     x = 296
-    for key, txt in (('!roles', 'roles and numbers'), ('!swap', 'change weapon'), ('!pos', 'your grid square')):
+    for key, txt in (('!roles', 'roles and numbers'), ('!swap', 'change weapon'), ('!random', 'any role'), ('!pos', 'your grid square')):
         f = font(20, 'sans'); kw = f.getlength(key) + 22
         d.rounded_rectangle((x, 872, x + kw, 906), 5, outline=CREAM, width=2)
         d.text((x + kw / 2, 889), key, font=f, fill=CREAM, anchor='mm')
@@ -267,7 +273,15 @@ ICON = ('M3 39 C9 34 15 33 17 33 C18 22 24 16 32 16 C40 16 46 22 47 33 C49 33 55
         'M30 19 H34 V22 H30 Z')                                          # the crown rivet (cut)
 
 
+def check_words():
+    """the slides may only name chat commands the script answers (a dropped !uniform stood on slide 3 for three weeks)"""
+    said = set(re.findall(r"'(![a-z]+)", open(__file__, encoding='utf-8').read())); js = open(os.path.join(ROOT, 'src', 'modules', '90_main.js'), encoding='utf-8').read()
+    bad = [c for c in sorted(said) if '"%s"' % c not in js]
+    if bad: raise SystemExit('slides: the script does not know %s' % ' '.join(bad))
+
+
 def main():
+    check_words()
     ims = [slide_title(), slide_mortar(), slide_front()]
     names = loading.write_slides(OUT, MAP, ims, css_check=True)
     od = os.path.join(ROOT, 'out', 'step8', 'slides'); os.makedirs(od, exist_ok=True)

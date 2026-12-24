@@ -39,12 +39,13 @@ function creditOf(slot, team, gen) {
 }
 // damage dealt by the script, with the source counted when it kills (stats.killsBy: the balance report's kills by source)
 // how = what to tell the server when it is not src itself (hurtSrc, 35_server srvKill): the gun that brought an aircraft down
+let hurtLife;            // the life (deployedAt) that shell or cloud was fired in, undefined = not known
 let hurtSrc = "";            // what the script is dealing damage with right now, "" = CS2's own weapons
-function hurt(victim, cfg, src, how) {
+function hurt(victim, cfg, src, how, life) {
   let was = false; try { was = victim.IsAlive(); } catch (e) { return; }
-  const up = hurtSrc; hurtSrc = how || src;
-  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; return; }
-  hurtSrc = up;
+  const up = hurtSrc, ul = hurtLife; hurtSrc = how || src; hurtLife = life;
+  try { victim.TakeDamage(cfg); } catch (e) { hurtSrc = up; hurtLife = ul; return; }
+  hurtSrc = up; hurtLife = ul;
   let dead = false; try { dead = !victim.IsAlive(); } catch (e) {}
   if (!(was && dead)) return;
   stats.killsBy[src] = (stats.killsBy[src] || 0) + 1;

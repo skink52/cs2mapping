@@ -7,7 +7,11 @@ usage: python tools/patch_start.py [--in V] [--out V] [--targets T] [--report R]
 Why they floated: the four anchors stood at lobby floor + 64. Each is a point prefab (game/csgo/maps/prefabs/misc/<class>.vpk, entity lump read
 1 Dec 2026): team_select's characters stand 7 u UNDER its origin, the others' at their origin. Cameras: team_select (-24.75, -193.25, 55.6)
 looking +y; team intros in front (+x) looking back; end_of_match (32, -300, 32) looking +y, line-up along x at y -90.
-Where they are now:
+24 Dec 2026 (skink52: "possibly we could move the camera into the briefing room so players get to see the rules on the board behind them"):
+team_select and both team intros stand in the briefing room now. Team menu: the line-up at y 223..308 between spawns and sand table, the board with the
+rules behind it. Team intros: only a fallback (the script sets mp_team_intro_time 0); the line-up at the same place, seen from (-25, 132).
+room_plan.py keeps that floor free (check_room.py: CAMERA). The dressing and lights of the old places stay: men pass the chamber, end_of_match uses the hangar.
+Where they were (chamber, hangars) and where end_of_match is:
   team_select   the mine chamber where both sides' galleries meet (neutral, lit, flat floor): Germans left / west, British right / east, the
                 mine charge between them and the camera. Yaw and place from a search over the characters' feet (4.6 u clear of every
                 prop, bodies 26 u off the walls).
@@ -28,11 +32,12 @@ import dmx                # noqa: E402
 import safepath           # noqa: E402
 
 GROUP = 'tw_start'
+RZ = -2900.0                                    # the briefing room's floor
 CF = -266.0                                     # the chamber's floor
 CZ_T, CZ_CT = -5.4, 0.8                         # hangar ground under the line-ups (flat within 0.8 u there)
-ANCHORS = {'team_select': ((64.0, -1344.0, CF + 7.0), 344.0),
-           'terrorist_team_intro': ((-5880.0, -100.0, CZ_T), 0.0),
-           'counterterrorist_team_intro': ((5865.0, 20.0, CZ_CT), 180.0),
+ANCHORS = {'team_select': ((64.75, 323.25, RZ + 7.0), 0.0),                       # camera (40, 130), 55.6 up, looking at the big board (y 573)
+           'terrorist_team_intro': ((10.0, 250.0, RZ), 270.0),
+           'counterterrorist_team_intro': ((10.0, 250.0, RZ), 270.0),
            'end_of_match': ((5950.0, 32.0, CZ_CT), 270.0)}
 TW = 'models/tw/%s/%s_dyn.vmdl'
 WALL = -1280.0                                  # the chamber's north wall

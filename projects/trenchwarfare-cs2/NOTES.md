@@ -9,7 +9,28 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: first look at the 23 December build in CS2 (24 Dec 2026, 00:53 to 01:20, hidden desktop, one player)
+## Resume here: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)
+
+Every point of skink52's test of the 23 December build is worked off; an independent review went over each one before the build. What to test is in `docs/PLAYTEST_24DEC_EVENING.md` (short) and `docs/TESTING.md` (all); how each thing works is in the tools' own headers.
+
+- **Two ways to the support trench** instead of one: north at y 832 and south at y -704, 72 wide, with a bend (`layout.py`, `patch_ground`, `patch_kit`). The old middle passage is ground again. The playable trench keeps its size.
+  The south ends are closed by a fall of earth and timber (`patch_block.py`, `build_block.py`). Loose sheet ends, the one at (1667, 796) among them, are gone.
+- **Way to the wood** (`woods_plan.py`, `patch_woods.py`, `build_woods.py`): 110 to 615 wide instead of 110 all along; the wire that is seen is the wall that stops; pits filled; wreck, graves, shell holes.
+- **Beyond the edge** (`edge_plan.py`, `patch_edge.py`, `p_edge.py`, `patch_extend_sky.py`): one line of telegraph posts a side from edge to edge and on in the 3D skybox, debris that thins out, dirt runways, a higher barrier.
+- **Signs** (`p_signs.py`, `sign_paint.py`, `build_step41.py`): painted stroke by stroke on uneven, broken boards; one 2048 atlas a side.
+- **Briefing room** (`p_room*.py`, `build_room.py`, `room_board.py`): real racks with the map's own rifles, stores, men; the board says how points and upgrades are earned.
+- **HUD** (`tw_hud.py`, `hud_plates.py`): role card 220 x 90, score plank 364 x 48 with a slot for CS2's clock, British left as in CS2's own counter.
+- **Script**: a restart sends everyone to the briefing room, nobody is hurt there; gas after 2 mortar kills in ONE life; damage counts for the life that fired; a mortar takes 6 to 8 s with a good crew;
+  on a very full server (32 to 64 players) its burst shrinks a little; aircraft collide with each other; more room to fly: `BOX_X` 7500, `BOX_Y` 6500. The sky brush would take 8200 x 7400, but past the map's own ground the 3D skybox's trees are cut off in a straight line on the way home.
+- **Sound**: CS2 ADDS `pitch_random_min/max` to `pitch`; ours were factors, so every such sound ran at double speed (cs2-gotchas). New shell, mortar bomb, gun and engine sounds from `snd_air.py`.
+- **Rain** no longer falls inside the mine. **Soldiers and guns** have CS2's own hand and arm bones (team work, files outside this repo).
+- **Simulated**: 42 of 42 scenarios with two seeds. **Only CS2 can tell**: cockpit view on E, rain at the mine mouths, bots' way finding in the two new trenches, sound levels, bomb ring over the dials.
+- **Radars are lossless** (`make_radar.py`, `radarvtex.py`; the gate checks it). The HUD target maps `target_ct` / `target_t` follow in the next build.
+- **What the review found after everything had passed** (all fixed before the build): a barrel left 33 u of a corridor free (a player is 32 wide; the 16-u grid of `check_play` cannot see that), two fence sections stood inside the play area,
+  telephones hung over tables whose tops had come down, notices were half inside a wall, an old mud texture had won over the approved one in a deploy list.
+- **Left for later** (seen, not disturbing): trees and log works of the wood have no coarse far level; stage 9t_tint sets the small wood pieces' fades to 0; bare trench cuts beyond |y| 1500 from the air; the German strip's repair boards; water sheets under filled craters.
+
+## First look at the 23 December build in CS2 (24 Dec 2026, 00:53 to 01:20, hidden desktop, one player)
 
 - **In-game verified:** loads in 14 s, no script errors in 27 minutes, normal rounds last their 8 minutes (also after a warm-up and a restart), all six guns sit in the hand and reload with moving parts,
   hangars, trenches, wood, briefing room, crater water. Not looked at: other players or bots, sounds, frame rate, flying.

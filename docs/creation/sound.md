@@ -40,7 +40,7 @@ This page is how the original addons make, write and play their sounds.
 - Hellmatch: one base event `fdm.base` (`csgo_mega`, full volume 0–200 u, silent at 1400 u); each sound only sets `base = "fdm.base"` + `vsnd_files_track_01`.
 - Space Racer / `sndevents.event_3d`: curve `(0, 1)`, `(0.2·r, 1)`, `(r, 0)`. mg_trenchwarfare: `(0, 1)`, `(0.15·r, 1)`, `(r, 0)`, ranges 3000–9000 for guns and shells.
 - **Random variants:** `vsnd_files_track_01` as a list `[ "a.vsnd", "b.vsnd", ]`, plus `pitch_random_min/max` (mg_trenchwarfare's plane gun: stock
-  `m249_01..03`, pitch 0.96–1.04). Stock CS2 sounds can be referenced directly.
+  `m249_01..03`, pitch 0.96–1.04). The random values are ADDED to `pitch`: write -0.04 and 0.04, not 0.96 and 1.04 ([gotcha](../reference/cs2-gotchas.md#g-a779f3)). Stock CS2 sounds can be referenced directly.
 
 **Music** (plays to everyone, no fall-off). Hellmatch's final form, `sndevents.event_csgo_music`:
 

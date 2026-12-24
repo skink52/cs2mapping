@@ -19,6 +19,25 @@ spawns = lambda m: [[float(v) for v in m.origin(e)] for e in m.entities() if (m.
 cross = lambda a, b, p=.6: all(a[1][i] + p < b[2][i] and b[1][i] + p < a[2][i] for i in range(3))
 
 
+PAIRS = (('rk_pack_', 'rk_bench_'), ('rk_blanket', 'rk_stretcher'), ('rk_rifle_', 'rk_screen_'), ('rk_papers', 'tk_'), ('rk_papers', 'tl_lantern'))      # one of these may be in the other's box: under a bench, on canvas, leant on boards, laid on a map
+LINEUP, CAMERA = ("the team menu's line-up", [-106, 205, 1], [169, 313, 74]), (40.0, 130.0, 55.6)      # patch_start.py: where CS2 stands its figures, and its camera
+def pair(a, b): return any((a.startswith(x) and b.startswith(y)) or (b.startswith(x) and a.startswith(y)) for x, y in PAIRS)
+
+
+def apart(p, q, e=.6):
+    """two props seen from above: is there a line between their (turned) boxes? (the boxes along the axes of two turned things may overlap where the things do not)"""
+    a, b = L.Room.box(p), L.Room.box(q); d = np.array(b['c'][:2]) - np.array(a['c'][:2])
+    for ax in (a['ax'], a['ay'], b['ax'], b['ay']):
+        ax = np.array(ax[:2], float); r = sum(abs(np.dot(np.array(k[v][:2], float), ax)) * k['h'][i] for k in (a, b) for i, v in enumerate(('ax', 'ay')))
+        if abs(d @ ax) > r - e: return True
+    return False
+
+
+def swap(p):
+    """what an old prop of the room becomes (room_plan.swap): the row with its new model, place, angles and scale; None: it stays"""
+    q = R.swap(p['model'].split('/')[-1][:-5], [p['o'][0], p['o'][1], p['o'][2]]); return None if q is None else dict(p, model=R.m(q[0]), s=list(q[1]), o=[q[2][0], q[2][1], q[2][2] + R.Z], a=[0.0, q[3], 0.0] if q[3] is not None else list(p['a']))
+
+
 def own_bounds(m=None):
     """the staged models' own boxes for what the plan and the kit use (prop_bounds.json keeps old ones for the generators)"""
     names = {p[0] for p in R.props()} | ({q['model'] for q in L.prop_rows(m) if inside(q['o'])} if m else set())
@@ -48,15 +67,20 @@ def faults(B, new, old, sp, stats=None):
     F = []; N = [box(p) for p in new]; O = [box(p) for p in old]; A = list(B.b) + N; ft = lambda q: '%s x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f' % (q[0], q[1][0], q[2][0], q[1][1], q[2][1], q[1][2], q[2][2])
     if len(sp) != 64: return ['%d spawns (want 64)' % len(sp)]
     zones = [('spawn %d %d' % (x, y), [x - 16, y - 16, 0], [x + 16, y + 16, 72]) for x, y, _ in sp] + [('lane %s' % (l,), [l[0], l[1], 0], [l[2], l[3], 72]) for l in R.LANES]
+    zones += [LINEUP]; F += ['%s in %s' % (ft(o), LINEUP[0]) for o in O if o[0] not in FLAT and cross(o, LINEUP)]
     F += ['%s in %s' % (ft(q), z[0]) for z in zones for q in A if q[0] not in FLAT and cross(q, z)]
     OO = [o for o, p in zip(O, old) if not any(k in p['model'] for k in SOFT)]
-    F += ['%s in old %s' % (ft(q), ft(o)) for q in A if q[0] not in LOOSE for o in O if cross(q, o)]
-    F += ['%s in new %s' % (ft(q), ft(o)) for i, q in enumerate(N) for o in N[:i] if cross(q, o, 1.0)] + ['%s in timber %s' % (ft(q), ft(o)) for q in N for o in B.b if o[0] not in LOOSE and (o[0], q[0]) != ('rifle', 'tk_rifle_rack') and cross(q, o, .8)]
-    base = [('frame', [b[0], b[1], b[2] - R.Z], [b[3], b[4], b[5] - R.Z]) for b in RM.boxes() + RM.boxes3()]; eyes = [(x, y) for x, y, _ in sp]
+    P = [None] * len(B.b) + list(new)
+    F += ['%s in old %s' % (ft(q), ft(o)) for q, u in zip(A, P) if q[0] not in LOOSE for o, v in zip(O, old) if cross(q, o) and not pair(q[0], o[0]) and not (u and apart(u, v))]
+    F += ['%s in new %s' % (ft(q), ft(o)) for i, q in enumerate(N) for j, o in enumerate(N[:i]) if cross(q, o, 1.0) and not pair(q[0], o[0]) and not apart(new[i], new[j])] + ['%s in timber %s' % (ft(q), ft(o)) for q in N for o in B.b if o[0] not in LOOSE and True and cross(q, o, .8)]
+    base = [('frame', [b[0], b[1], b[2] - R.Z], [b[3], b[4], b[5] - R.Z]) for b in RM.boxes() + RM.boxes3()]; eyes = [(x, y) for x, y, _ in sp]; slim = lambda K: [(q[0], q[1], [*q[2][:2], min(q[2][2], 37.0)]) if q[0].startswith('rk_rack') else q for q in K if not q[0].startswith('rk_rifle')]      # single barrels, a finger wide, do not count as walls
     for ez in (64, 46):
-        h0, h1 = hidden(eyes, ez, OO + base), hidden(eyes, ez, A); k = h1 & ~h0
+        h0, h1 = hidden(eyes, ez, slim(OO) + base), hidden(eyes, ez, slim(A)); k = h1 & ~h0
         if stats is not None: stats['board hidden, eye %d' % ez] = dict(before=round(float(h0.mean()), 4), after=round(float((h0 | h1).mean()), 4), worst_before=round(float(h0.mean(1).max()), 3), worst_after=round(float((h0 | h1).mean(1).max()), 3))
         if k.any(): F.append('eye %d: %d points of the board newly hidden, from %d spawns' % (ez, k.sum(), k.any(1).sum()))
+    h = hidden([CAMERA[:2]], CAMERA[2], slim(A + OO) + base)
+    if stats is not None: stats['board hidden from the team menu, furniture only'] = round(float(h.mean()), 3)
+    if h.mean() > .12: F.append('%.0f %% of the board hidden from the team menu camera' % (100 * h.mean()))
     top = [q for q in A + OO if q[0] not in FLAT]
     for q in N:
         under = max([0.0] + [o[2][2] for o in top if o is not q and o[2][2] < q[1][2] + 1.5 and o[1][0] < q[2][0] and o[2][0] > q[1][0] and o[1][1] < q[2][1] and o[2][1] > q[1][1]])
@@ -120,7 +144,9 @@ def main():
         for i, r in was.items():
             if now.get(i) == r: continue
             t = {**R.LANTERNS, **R.LAMPS_FROM_TO}.get(key(r[1]))
+            w = swap(dict(model=r[2], o=r[1], a=[0, 0, 0])) if r[2] else None
             if t and i in now and key(now[i][1]) == tuple(round(v) for v in t): mv += 1
+            elif w and i in now and now[i][2] == w['model'] and all(abs(u - v) < .1 for u, v in zip(now[i][1], w['o'])): st['better models in old places'] = st.get('better models in old places', 0) + 1
             else: F.append('%s %s at %s changed or gone' % (r[0], r[2], r[1]))
         st['moved as planned'] = mv; st['entities in the room before / after'] = [len(was), len(now)]
     st.update(props=len(new), meshes=n, lamps=len(la), triangles=2 * sum(map(len, B.f.values()))); print(json.dumps(st)); print(*['skink52\'s, listed only: ' + x for x in note] + F[:40], sep='\n'); print('RESULT:', 'FAILED %d' % len(F) if F else 'clean')

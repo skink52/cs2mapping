@@ -8,6 +8,10 @@
 //   humans=<n>       how many players are human (default 2 x round(players / 3), split evenly between the sides; the rest bots)
 //   scenario=<name>  one bug class: round | churn | crew | air | reload | edge, or a bot case: bots | lopsided | full | yield |
 //                    threshold | botround | handover | nobots (none added) | addbots (an admin adds and removes some), or the server plugin: shop | server | events | farm | looks,
+//                    or cadence (shots of a crew of two and of one man) | gaslock (gas is earned) | ram (aircraft that touch) | sight (bomb ring, cockpit view),
+//                    or restart (mp_restartgame at any moment, CS2's team intro and freeze time) | room (no damage in the briefing room) | lethal (what a mortar shell kills),
+//                    or plates (the small HUD plates: points beside CS2's clock, slat widths, first card, headlines),
+//                    or sound (engine and wind follow the throttle, one gun report a round, each shell its own sound at the right moment),
 //                    or nades | library | rifles (both sides' streak rifles: earned, swapped, kept, side changed, not handed over)
 //                    (all = every one, each in its own process)
 //   fill=1           bots come and go through an admin's bot_quota / bot_quota_mode (CS2's "fill"): only humans are created, split
@@ -40,7 +44,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['round', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'spot', 'gas', 'weather', 'hudstuck', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles'];
+const SCENARIOS = ['round', 'restart', 'room', 'lethal', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'sound', 'spot', 'gas', 'weather', 'hudstuck', 'plates', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles', 'cadence', 'gaslock', 'sabgas', 'lives', 'ram', 'sight', 'limits'];
 // the bot scenarios: humans per side (T, CT); bots join through an admin's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2], addbots: [2, 2] };
 const ADMINFILL = 16;     // the map adds no bots by itself: in the fill runs an admin sets bot_quota_mode fill, bot_quota 16 before the first round
@@ -71,6 +75,10 @@ const piece = (k, n) => { stats.pieces[k] = (stats.pieces[k] || 0) + (n === unde
 
 // CS2's own game mode file has set these before the script starts (gamemode_casual.cfg)
 let quota = 10, quotaMode = 'fill', kickAll = false, fillTie = 2;
+// ... and these; mp_team_intro_time is the engine's own default. hold: everybody is frozen and sees CS2's own picture until then
+const CV = { mp_freezetime: 5, mp_team_intro_time: 6.5 };
+let hold = { intro: 0, freeze: 0 }, roundsPlayed = 0;
+const held = () => time < hold.intro || time < hold.freeze;
 
 // ------------------------------------------------------------------ the shipped script must be the build of the modules
 // script=<file> runs another build instead (no stale check): how docs/REVIEW_SCRIPT_1.md proved each scenario fails without its fix
@@ -166,7 +174,9 @@ const RADAR = JSON.parse(fs.readFileSync(path.join(root, 'out/radar_region.json'
 const ids = new Set([...xml.matchAll(/\bid="([^"]+)"/g)].map((x) => x[1]));
 const cssHas = new Map();
 const hasClass = (c) => { if (!cssHas.has(c)) cssHas.set(c, new RegExp('\\.' + c + '(?![\\w-])').test(css)); return cssHas.get(c); };
-const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity'], info_particle_system: ['Start', 'Stop'], env_shake: ['StartShake'],
+let soundEvents;           // the names in the staged sound event file (tools/sounds.py)
+const SOUND_EVENTS = () => soundEvents || (soundEvents = new Set([...fs.readFileSync(path.join(root, 'out/addon/soundevents/soundevents_addon.vsndevts'), 'utf8').matchAll(/^\t"?([\w.]+)"? =/gm)].map((x) => x[1])));
+const INPUTS = { point_soundevent: ['StartSound', 'StopSound', 'SetSourceEntity', 'SetSoundEventName'], info_particle_system: ['Start', 'Stop'], env_shake: ['StartShake'],
                  prop_dynamic: ['SetAnimation'], light_omni2: ['Enable', 'Disable', 'SetBrightnessScale'],
                  env_gradient_fog: ['SetFogColor', 'SetFogMaxOpacity', 'SetFogStartDistance', 'SetFogEndDistance', 'SetFogStartHeight', 'SetFogEndHeight', 'SetFogVerticalExponent'],
                  env_cubemap_fog: ['Enable', 'Disable'] };
@@ -195,6 +205,8 @@ function entInput(e, input, value) {
   const ok = INPUTS[e.cls];
   if (ok && !ok.includes(input)) fail('input ' + input + ' fired at ' + e.cls + ' ' + e.name);
   if (input === 'StopSound') e.playing = false; if (input === 'StartSound') e.playing = true;
+  if (e.cls === 'point_soundevent' && stats.sndLog) stats.sndLog.push({ t: time, n: e.name, i: input, v: input === 'StartSound' ? e.event : value, p: { ...e.pos } });
+  if (input === 'SetSoundEventName') { e.event = value; if (!SOUND_EVENTS().has(value)) fail('SetSoundEventName ' + value + ': no such event in the staged file'); }
   if (input === 'Start') e.running = true; if (input === 'Stop') e.running = false;
   if (input === 'Enable') e.lit = true; if (input === 'Disable') e.lit = false;
   if (e.cls === 'env_gradient_fog') {      // 74_weather: colour "r g b" 0-255, opacity 0-1, distances start < end
@@ -210,9 +222,9 @@ function entInput(e, input, value) {
   }
   if (input === 'SetBrightnessScale') { const v = +value; if (!(v >= 0 && v <= 1.5)) fail('SetBrightnessScale ' + value + ' at ' + e.name); e.bright = v; }
 }
-let byName = new Map(), skyHaze = [];
+let byName = new Map(), skyHaze = [], spawnEnts = {};      // spawnEnts: the spawn points have no name, found by class
 function buildWorld() {           // map entities are re-created every round
-  byName = new Map(); planeList = null;
+  byName = new Map(); planeList = null; spawnEnts = {};
   skyHaze = [new Ent('', 'env_cubemap_fog', { x: 128, y: 0, z: 2000 })];      // no name in the map: found by class (74_weather)
   for (const d of ENTS) if (d.name) {
     const e = new Ent(d.name, d.cls, { x: d.origin[0], y: d.origin[1], z: d.origin[2] }, { pitch: d.angles[0], yaw: d.angles[1], roll: d.angles[2] });
@@ -220,6 +232,8 @@ function buildWorld() {           // map entities are re-created every round
     if (!byName.has(d.name)) byName.set(d.name, []);
     byName.get(d.name).push(e);
   }
+  for (const h of hudList) h.valid = false;      // the old layouts die with the round: a text written to one of them must not count
+  hudState.clear();
   hudList = [];
   for (let k = 0; k < Math.max(1, +(opt.hudcopies ?? 12)); k++) {      // the map's layout copies (chain stage 8h_hud); hudcopies=1: a map without them
     const n = k ? 'tw_hud' + (k + 1) : 'tw_hud', h = new Hud(n, 'custom_hud_layout', { x: 0, y: 0, z: 0 });
@@ -400,7 +414,7 @@ function hurt(v, d) {
   hpLoss = Math.max(1, Math.round(hpLoss));
   stats.dmg++;
   const a = byWhom(d.attacker);
-  if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags) v.share = { by: a.ctl, gen: a.ctl.gen, t: time };   // only a mortar loader's share comes as blast with a flag
+  if (a && a !== v && (d.damageTypes & DT.BLAST) && d.damageFlags && Number.isInteger(d.damage) && hpLoss < v.hp) v.share = { by: a.ctl, gen: a.ctl.gen, t: time };   // a mortar loader's share: flagged blast in whole points that leaves him alive (the gunner's part is flagged too, but not whole)
   v.lastHp = v.hp;
   if (a && a !== v) v.dmgBy.set(a.ctl, (v.dmgBy.get(a.ctl) || 0) + Math.min(hpLoss, v.hp));
   v.hp -= hpLoss;
@@ -540,7 +554,7 @@ const worldEnt = new Ent('', 'worldent', { x: 0, y: 0, z: 0 });
 const Instance = strict('Instance', {
   _think: null, _next: undefined,
   GetGameTime: () => time, SetThink: (f) => { Instance._think = f; }, SetNextThink: (t) => { if (!Number.isFinite(t)) throw new Error('bad think time'); Instance._next = t; },
-  OnActivate: (f) => { hooks.activate = f; }, OnRoundStart: (f) => { hooks.round = f; }, OnPlayerReset: (f) => { hooks.reset = f; }, OnPlayerDisconnect: (f) => { hooks.disc = f; },
+  OnActivate: (f) => { hooks.activate = f; }, OnRoundStart: (f) => { hooks.round = f; }, OnBeginRoundRestart: (f) => { hooks.begin = f; }, OnPlayerReset: (f) => { hooks.reset = f; }, OnPlayerDisconnect: (f) => { hooks.disc = f; },
   OnPlayerActivate: (f) => { hooks.pact = f; }, OnPlayerTeamChanged: (f) => { hooks.team = f; },
   OnPlayerKill: (f) => { hooks.kill = f; }, OnPlayerChat: (f) => { hooks.chat = f; }, OnBulletImpact: (f) => { hooks.bullet = f; }, OnModifyPlayerDamage: (f) => { hooks.mod = f; },
   OnScriptReload: (c) => { hooks.reloadCfg = c; },
@@ -550,7 +564,7 @@ const Instance = strict('Instance', {
 });
 const Entities = strict('Entities', {
   FindByName: (n) => (byName.get(n) || []).filter((e) => e.valid),
-  FindByClass: (c) => c === 'info_target' ? (() => { for (const e of mailEnts) if (!e.valid) mailEnts.delete(e); return [...mailEnts]; })() : (c === 'env_cubemap_fog' ? skyHaze : [...byName.values()].flat().filter((e) => e.cls === c)).filter((e) => e.valid),
+  FindByClass: (c) => c === 'info_target' ? (() => { for (const e of mailEnts) if (!e.valid) mailEnts.delete(e); return [...mailEnts]; })() : (c === 'env_cubemap_fog' ? skyHaze : c === 'info_player_terrorist' || c === 'info_player_counterterrorist' ? (spawnEnts[c] || (spawnEnts[c] = ENTS.filter((e) => e.cls === c).map((d) => new Ent('', c, { x: d.origin[0], y: d.origin[1], z: d.origin[2] }, { pitch: d.angles[0], yaw: d.angles[1], roll: d.angles[2] })))) : [...byName.values()].flat().filter((e) => e.cls === c)).filter((e) => e.valid),
   FireInput: (o) => {
     const list = (byName.get(o.name) || []).filter((e) => e.valid);
     if (!list.length) { fail('Entities.FireInput at a missing entity ' + o.name); return; }
@@ -561,13 +575,14 @@ const Entities = strict('Entities', {
 const Console = strict('Console', {
   Log: (msg) => { const s = String(msg); stats.msgs.push(s); if (stats.msgs.length > 4000) stats.msgs.splice(0, 1000); if (process.env.MOCK_LOG) console.log(time.toFixed(2), s); },
   GetConvarString: (n) => (n === 'bot_quota_mode' ? quotaMode : n === 'bot_quota' ? (quota === undefined ? undefined : String(quota)) : fail('GetConvarString ' + n)),
-  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : n === 'mp_roundtime' ? ROUNDTIME / 60 : fail('GetConvarNumber ' + n)),
+  GetConvarNumber: (n) => (n === 'bot_quota' ? quota : n === 'mp_roundtime' ? ROUNDTIME / 60 : n in CV ? CV[n] : fail('GetConvarNumber ' + n)),
   ServerCommand: (c) => {
     const w = String(c).split(' ')[0]; stats.cmds[w] = (stats.cmds[w] || 0) + 1;
     if (w === 'echo') { echoLine(String(c)); return; }
     if (w === 'bot_path_require_reachable_goal' && c !== 'bot_path_require_reachable_goal 0') fail('the wrong value makes bots stand still: ' + c);
     if (w === 'bot_quota') quota = +String(c).split(' ')[1]; if (w === 'bot_quota_mode') quotaMode = String(c).split(' ')[1];
     if (w === 'bot_kick') kickAll = true;
+    if (w in CV) CV[w] = +String(c).split(' ')[1];
     if (w === 'mp_roundtime') ROUNDTIME = 60 * +String(c).split(' ')[1];
     if (!/^(mp_|bot_|say$)/.test(w)) fail('server command outside mp_ / bot_ / say / echo tw_evt: ' + c);
     if (/[;\n\r]/.test(c) || (w === 'say' && /"/.test(c))) fail('unsafe characters in a server command: ' + c);
@@ -579,7 +594,7 @@ const Console = strict('Console', {
 let ROUNDTIME = 480, roundT0 = 0, endPending = null, clockFault = null;   // clockFault: what the script reads instead (scenario clock)
 const teamScore = { 2: 0, 3: 0 };
 const GameRules = strict('GameRules', {
-  IsWarmupPeriod: () => warm,
+  IsWarmupPeriod: () => warm, IsTeamIntroPeriod: () => time < hold.intro, IsFreezePeriod: () => time < hold.freeze, GetRoundsPlayed: () => roundsPlayed,
   GetRoundRemainingTime: () => { const r = Math.max(0, ROUNDTIME - (time - roundT0)); return clockFault ? clockFault(r) : r; },
   SetRoundRemainingTime: (s) => { roundT0 = time - (ROUNDTIME - s); },
   GetTeamScore: (t) => teamScore[t] || 0,
@@ -663,18 +678,32 @@ function switchTeam(c, team) {                    // CS2: the pawn dies and the 
   if (c.pawn.hp > 0) { c.pawn.hp = 0; hooks.kill && hooks.kill({ player: c.pawn, attacker: undefined }); }
   const oldTeam = c.team; c.team = team; c.respawnAt = team >= 2 ? time + 1 : Infinity; if (hooks.team) hooks.team({ player: c.pawn, oldTeam }); stats.churn['team ' + team] = (stats.churn['team ' + team] || 0) + 1;
 }
-function roundRestart(order) {                     // map entities re-created, every pawn back at spawn, OnRoundStart (order alternates)
-  stats.restarts++; roundT0 = time; endPending = null;
+// restart: this is mp_restartgame. CS2 begins a new match with it: no rounds played, and first its team intro (hangar camera, stock agents, all frozen).
+// body(c): what CS2 leaves on a man who was alive (nobody has written that down, so scenario restart tries the kinds); '' = a clean spawn
+function roundRestart(order, restart, body) {      // map entities re-created, every pawn back at spawn, OnRoundStart (order alternates)
+  stats.restarts++; roundT0 = time; endPending = null; roundsPlayed = restart ? 0 : roundsPlayed + 1;
+  hold = { intro: restart && CV.mp_team_intro_time > 0 ? time + CV.mp_team_intro_time : 0, freeze: 0 };
+  if (CV.mp_freezetime > 0) hold.freeze = Math.max(time, hold.intro) + CV.mp_freezetime;
+  if (hooks.begin) hooks.begin();
   buildWorld();
-  const respawnAll = () => { for (const c of everyone()) if (c.team >= 2) spawn(c); };
+  const respawnAll = () => { for (const c of everyone()) if (c.team >= 2) { const b = body && c.pawn.hp > 0 ? body(c) : ''; if (b) keepBody(c, b); else spawn(c); } };
   if (order) { hooks.round(); respawnAll(); } else { respawnAll(); hooks.round(); }
   stats.rounds++;
   try { const F = globalThis.__twDebug && globalThis.__twDebug.front; if (F) stats.frontAtRestart = { score: { ...F.score }, over: F.over }; } catch (e) {}
 }
+// a man CS2 did not make new: health and place are put right, the rest of him (size, camera, move type, weapons, keys) is as it was. 'unmoved': he
+// stays where he was; 'silent': and the script is not told about him either
+function keepBody(c, kind) {
+  const p = c.pawn, sp = c.team === 2 ? lobbyT : lobbyCT, e = sp[c.slot % sp.length];
+  p.hp = 100; c.respawnAt = Infinity; p.spawnedAt = time;
+  if (kind === 'kept') p.pos = { x: e.origin[0], y: e.origin[1], z: e.origin[2] };
+  if (kind !== 'silent') hooks.reset && hooks.reset({ player: p });
+}
 // which of the enemies a test-driven human shoots / shells / bombs: a random live one on the ground
 function enemyOnGround(team) { const l = everyone().filter((c) => c.team !== team && c.team >= 2 && onGround(c) && Math.abs(c.pawn.pos.x) < 4000); return l.length ? l[Math.floor(rnd() * l.length)] : undefined; }
 
-// mortar crew driver: ammo box -> tube (load) -> table (sight: steer, lock on an enemy, fire) -> leave; per 0.125 s step
+// mortar crew driver: ammo box -> tube (load) -> table (sight: steer, lock on an enemy, fire) -> leave; per 0.125 s step, on foot at WALK u/s
+const WALK = 220;
 function driveCrew(c, pr) {
   const p = c.pawn, t = tagOf(c.team), k = pr.crew + 1;
   const A = one(`mortarcrew_${t}_${k}_a`), B = one(`mortarcrew_${t}_${k}_b`), pit = one(`mortarpit_${t}_${k}`);
@@ -696,14 +725,16 @@ function driveCrew(c, pr) {
     return;
   }
   const d2 = (q) => Math.hypot(p.pos.x - q.pos.x, p.pos.y - q.pos.y);
-  if (pr.carrying) { if (d2(pit) > 40) { p.pos = { ...pit.pos }; return; } p.keys = IN.USE; return; }
-  if (!crew.loaded && !pr.carrying && pr.seat === 'b') {
-    if (d2(B) > 30) { p.pos = { ...B.pos }; return; }
-    p.keys = time >= (crew.gasAt || 0) && !crew.gasLoaded && rnd() < 0.5 ? IN.RELOAD : IN.USE;   // half the time a ready gas bomb is taken ([R])
+  const walk = (q) => { const d = d2(q), k = d > 2000 ? 1 : Math.min(1, WALK * 0.125 / Math.max(1, d)); p.pos = { x: p.pos.x + (q.pos.x - p.pos.x) * k, y: p.pos.y + (q.pos.y - p.pos.y) * k, z: q.pos.z }; };
+  const gasOk = dbg().gasReady ? dbg().gasReady(crew, time) : time >= (crew.gasAt || 0);
+  const mate = crew.b >= 0 && ctls[crew.b] && alive(ctls[crew.b]), fetch = pr.seat === 'b' || !mate;      // the second man fetches; a man alone does both (24 Dec 2026)
+  if (pr.carrying) { if (d2(pit) > 60) { walk(pit); return; } p.keys = IN.USE; return; }
+  if (!crew.loaded && fetch) {
+    if (d2(B) > 30) { walk(B); return; }
+    p.keys = gasOk && !crew.gasLoaded && rnd() < 0.5 ? IN.RELOAD : IN.USE;   // half the time a ready gas bomb is taken ([R])
     return;
   }
-  if (pr.seat === 'a' || crew.loaded) { if (d2(A) > 30) { p.pos = { ...A.pos }; return; } p.keys = IN.USE; return; }
-  if (!crew.loaded && pr.seat === 'a') { if (d2(B) > 30) { p.pos = { ...B.pos }; return; } p.keys = IN.USE; }
+  if (pr.seat === 'a' || crew.loaded) { if (d2(A) > 30) { walk(A); return; } p.keys = IN.USE; return; }
 }
 // pilot driver: dive on an enemy on the ground, guns when lined up, a bomb when the sight's landing point is on him, climb when low
 function drivePilot(c, pr) {
@@ -756,7 +787,7 @@ function fightModel() {
     if (best && rnd() < 0.25 / Math.min(60, Math.max(5, FIGHT.TTK * bd / FIGHT.REF))) {
       curSrc = 'rifle'; best.pawn.TakeDamage({ damage: 200, damageTypes: DT.BULLET, attacker: c.pawn, inflictor: c.pawn, weapon: c.pawn.active }); curSrc = '';
     }
-    for (const f of flyers) if (f.team !== c.team && !(SCEN === 'air' && f.afk)) {   // the air scenario's AFK pilot must live long enough to be AFK
+    for (const f of flyers) if (f.team !== c.team && !((SCEN === 'air' || !SCEN) && f.afk)) {   // the AFK pilot (air scenario, default runs) must live long enough to be AFK
       const a = PR(f.slot).air; if (!a) continue;
       if (Math.hypot(a.pos.x - c.pawn.pos.x, a.pos.y - c.pawn.pos.y, a.pos.z - c.pawn.pos.z) < FIGHT.PLANE_R && rnd() < FIGHT.PLANE_P) {
         stats.planeHitsRifle++;
@@ -1118,7 +1149,7 @@ if (SCEN === 'front') {
     if (e.reason !== ENUMS.CSRoundEndReason.TERRORISTS_WIN) fail('front: limit end reason ' + e.reason + ' with the Germans at the limit');
     if (teamScore[2] !== 1) fail('front: the German round win was not added to the team score');
     if (!(dbg().stats.roundEnds.limit >= 1 && dbg().stats.roundEnds.clock >= 1)) fail('front: round ends not counted ' + JSON.stringify(dbg().stats.roundEnds));
-    if (!(stats.says || []).some((s) => /win\. Germans \d+/.test(s))) fail('front: no round report in chat'); else piece('round report in chat');
+    if (!(stats.says || []).some((s) => /win\. British \d+/.test(s))) fail('front: no round report in chat'); else piece('round report in chat');
     piece('round ended at the limit');
   });
   when(SECONDS - 1, () => { if (stats.clockEnds) fail('front: CS2 ended a round on its own clock'); });
@@ -1463,6 +1494,418 @@ if (SCEN === 'edge') {
   });
 }
 
+// ------------------------------------------------------------------ mortar pace, gas, aircraft against aircraft, pilot's view (24 Dec 2026)
+const hudText = (c, id) => { for (const h of hudList) { const x = h.pk.text.get(c.slot); if (x && x.get(id)) return x.get(id); } return ''; };
+const slay = (c) => { const e = everyone().find((q) => q.team === 5 - c.team && alive(q)); c.god = false; c.pawn.TakeDamage({ damage: 9999, damageTypes: DT.BULLET, attacker: e && e.pawn }); if (alive(c)) fail(SCEN + ': slot ' + c.slot + ' could not be killed'); };   // by an enemy: anything else is blocked at a tube and in the air
+// everybody a rifleman, then the men this scenario needs; nobody changes role by chance
+function sort(asks) {
+  for (const k of ['MORTAR_CHANCE', 'ROTATE_CHANCE', 'AIR_CHANCE']) CFG[k] = 0;
+  for (const c of humansOf()) say(c, '!infantry');
+  const h = { 2: humansOf(2), 3: humansOf(3) }, got = [];
+  for (const [team, role] of asks) { const c = h[team].shift(); say(c, '!' + role); c.god = true; got.push(c); }
+  return got;
+}
+if (SCEN === 'cadence') {
+  // how often a tube fires when its men are quick (0.3 s a key, 220 u/s on foot, target kept): a German alone, two British together
+  const D = dbg(), REACT = 0.3, posOf = (n) => one(n).pos, log = { one: [], two: [] }; let solo, pair;
+  when(1, () => { const g = sort([[2, 'mortar'], [3, 'mortar'], [3, 'mortar']]); solo = [g[0]]; pair = [g[1], g[2]]; });
+  const run = (men, out) => {
+    const team = men[0].team, k = PR(men[0].slot).crew, cr = D.crews[team][k], t = tagOf(team);
+    if (men.some((c) => PR(c.slot).crew !== k)) { fail('cadence: the two men are not at one tube'); return; }
+    const pit = posOf(`mortarpit_${t}_${k + 1}`), B = posOf(`mortarcrew_${t}_${k + 1}_b`), L = Math.hypot(B.x - pit.x, B.y - pit.y);
+    const P = (u) => ({ x: pit.x + (B.x - pit.x) * u / L, y: pit.y + (B.y - pit.y) * u / L, z: pit.z });
+    const tube = P(66), box = P(92); let last = cr.firedAt;
+    cr.target = { x: 0, y: 1200 };                                          // no man's land, where nobody stands
+    const press = (c) => { c.pawn.keys = IN.USE; c.free = time + REACT; };
+    const go = (c, q) => { const p = c.pawn.pos, d = Math.hypot(q.x - p.x, q.y - p.y), s = d > 500 ? d : WALK / 64; if (d <= s) { c.pawn.pos = { ...q }; return true; } c.pawn.pos = { x: p.x + (q.x - p.x) * s / d, y: p.y + (q.y - p.y) * s / d, z: q.z }; c.free = Math.max(c.free || 0, time); return false; };
+    const drive = (c, pr) => {
+      if (cr.firedAt !== last) { if (last > 0) out.push(+(cr.firedAt - last).toFixed(2)); last = cr.firedAt; for (const m of men) m.free = time + REACT; }
+      const pm = hudText(c, 'tw_prompt_text'); if (/Cleaning tube/.test(pm)) piece('the prompt says why: ' + (men.length > 1 ? 'crew' : 'one man'));
+      if (time < (c.free || 0)) return;
+      const gunner = c === men[0], alone = men.length === 1, may = time >= cr.cooldown;
+      if (cr.loaded) { if (gunner && go(c, tube) && may) press(c); else if (!gunner && !pr.carrying) go(c, box); if (!gunner) c.free = time; return; }
+      if (gunner && !alone) { go(c, tube); c.free = time + 0.05; return; }
+      if (!pr.carrying) { if (go(c, box)) press(c); return; }
+      if (!go(c, tube)) return;
+      if (CFG.TUBE_CLEAN && !may) { c.free = time + 0.02; c.waited = true; return; }      // he sees the count run out, then reacts
+      if (c.waited) { c.waited = false; c.free = time + REACT; return; }
+      press(c); for (const m of men) if (m !== c) m.free = time + REACT + 0.1;
+    };
+    for (const c of men) { c.drive = drive; c.free = 0; }
+  };
+  when(20, () => { try { run(solo, log.one); run(pair, log.two); } catch (e) { fail('cadence: ' + e.stack); } });
+  when(SECONDS - 3, () => {
+    const mean = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), m1 = mean(log.one), m2 = mean(log.two);
+    console.log('cadence: one man ' + log.one.length + ' intervals, mean ' + m1.toFixed(2) + ' s (' + (60 / m1).toFixed(1) + ' shots a minute); crew of two ' + log.two.length + ', mean ' + m2.toFixed(2) + ' s (' + (60 / m2).toFixed(1) + ' a minute)');
+    if (log.one.length < 5 || log.two.length < 5) fail('cadence: too few shots');
+    if (!(m2 >= 6 && m2 <= 8)) fail('cadence: a quick crew of two fires every ' + m2.toFixed(2) + ' s, wanted 6 to 8'); else piece('crew of two every ' + m2.toFixed(1) + ' s');
+    if (!(m1 >= 9 && m1 <= 12)) fail('cadence: a quick man alone fires every ' + m1.toFixed(2) + ' s, wanted 9 to 12'); else piece('one man every ' + m1.toFixed(1) + ' s');
+    // the second man is dead: the time of one man
+    const c = pair[1], k = PR(pair[0].slot).crew, cr = D.crews[3][k]; c.drive = undefined; slay(c);
+    cr.loaded = true; cr.cooldown = 0; if (!D.fireMortar(3, k, pair[0].slot)) fail('cadence: the tube refused');
+    if (!CFG.TUBE_CLEAN || Math.abs(cr.cooldown - time - CFG.TUBE_CLEAN.SOLO) > 0.01) fail('cadence: with a dead mate the tube is ready after ' + (cr.cooldown - time).toFixed(1) + ' s'); else piece('a dead mate does not help');
+  });
+}
+if (SCEN === 'gaslock') {
+  // gas needs GAS.UNLOCK kills by one man's shells in one life; the loader's share is not a kill for the loader; death, role change and a new round take it away
+  const D = dbg(), G = CFG.GAS; let gun, mate, crew0;
+  const crew = () => D.crews[2][PR(gun.slot).crew], note = (c) => (D.gasNote ? D.gasNote(PR(c.slot), time) : '?');
+  const atBox = (c) => { const b = D.points.seatB[2][PR(c.slot).crew].pos; c.pawn.pos = { ...b }; c.pawn.keys = 0; tickOnce(); return hudText(c, 'tw_prompt_text'); };
+  const press = (c, key) => { c.drive = () => { c.pawn.keys = key; }; tickOnce(); c.drive = (q) => { if (tick % 128 === 0) q.pawn.eye = { ...q.pawn.eye, yaw: q.pawn.eye.yaw + 3 }; }; tickOnce(); };
+  // a shell of `by`, loaded by `load`, on a British rifleman with little life left; keep: he has much left
+  const shell = (by, load) => {
+    const v = everyone().find((c) => c.team === 3 && onGround(c) && PR(c.slot) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !c.god), cr = crew(); if (!v) { fail('gaslock: no British rifleman'); return; }
+    v.pawn.hp = 60; v.pawn.armor = 0; v.pawn.pos = { x: 300, y: 900, z: groundAt(300, 900) };
+    cr.loaded = true; cr.cooldown = 0; cr.target = { x: 300, y: 900 }; cr.loader = load ? load.slot : by.slot; cr.loaderGen = PR(cr.loader).gen;
+    if (!D.fireMortar(2, PR(by.slot).crew, by.slot)) { fail('gaslock: the tube refused'); return; }
+    const sh = D.shells[D.shells.length - 1]; sh.x = 300; sh.y = 900; return { sh, v };
+  };
+  const land = (q) => { q.sh.t = time; tickOnce(); if (alive(q.v)) fail('gaslock: the shell did not kill'); };
+  when(1, () => { nofight = true; [gun, mate] = sort([[2, 'mortar'], [2, 'mortar']]); });
+  when(20, () => {
+    const idle = (c) => { if (tick % 128 === 0) c.pawn.eye = { ...c.pawn.eye, yaw: c.pawn.eye.yaw + 3 }; };      // awake
+    for (const c of [gun, mate]) { c.drive = idle; tickOnce(); if (PR(c.slot).inSight) press(c, IN.USE); PR(c.slot).carrying = false; PR(c.slot).gasLife = undefined; }
+    D.shells.length = 0; crew().gasAt = 0; crew().loaded = false;     // (what they fired before this does not count here)
+    if (!/^E  Take round$/.test(atBox(gun))) fail('gaslock: gas is offered to a man without a kill: "' + hudText(gun, 'tw_prompt_text') + '"'); else piece('no kill: no gas in the prompt');
+    press(gun, IN.RELOAD); if (PR(gun.slot).carrying) fail('gaslock: a man without a kill took a gas round');
+    if (note(gun) !== 'Gas 0/' + G.UNLOCK) fail('gaslock: the card says "' + note(gun) + '"');
+    land(shell(gun, mate));                                                 // the mate loaded it: his share is no kill
+    if (note(gun) !== 'Gas 1/' + G.UNLOCK || (D.gasKills && D.gasKills(PR(mate.slot)))) fail('gaslock: after one kill the card says "' + note(gun) + '", the loader has ' + (D.gasKills && D.gasKills(PR(mate.slot))));
+    if (!/^E  Take round$/.test(atBox(gun))) fail('gaslock: after one kill the prompt is "' + hudText(gun, 'tw_prompt_text') + '"'); else piece('one kill: no gas, the loader has none');
+    land(shell(gun, mate));
+    if (!/R  Take gas/.test(atBox(gun)) || note(gun) !== 'Gas ready') fail('gaslock: two kills and no gas: "' + hudText(gun, 'tw_prompt_text') + '", "' + note(gun) + '"'); else piece('two kills: gas in the prompt');
+    if (!/R  Take gas/.test(atBox(mate))) fail('gaslock: his crewmate cannot fetch it for him'); 
+    press(mate, IN.RELOAD); if (PR(mate.slot).carrying !== 'gas') fail('gaslock: the crewmate could not take the gas round'); else piece('the crewmate fetches it');
+    if (/gas/i.test(atBox(gun))) fail('gaslock: a second gas round while one is on its way');
+    // a shell in the air when he dies does not count for his next life; the round in the mate's hands stays, new ones are locked
+    const late = shell(gun, gun); slay(gun); tickOnce(); land(late);
+    if (PR(mate.slot).carrying !== 'gas') fail('gaslock: the gas round in the mate\'s hands was lost'); else piece('the round on its way stays');
+    crew0 = D.crews[2][PR(mate.slot).crew]; crew0.gasAt = 0; PR(mate.slot).carrying = false; crew0.loaded = false;
+    if (/gas/i.test(atBox(mate))) fail('gaslock: gas after the man who earned it died'); else piece('his death locks it');
+    poll(() => alive(gun) && PR(gun.slot).deployed && PR(gun.slot).role === 'mortar', 20, () => {
+      gun.god = true;
+      if (note(gun) !== 'Gas 0/' + G.UNLOCK) fail('gaslock: a new life starts with "' + note(gun) + '"'); else piece('a new life starts at 0');
+      land(shell(gun)); land(shell(gun)); crew().gasAt = 0; if (note(gun) !== 'Gas ready') fail('gaslock: two kills in the second life: "' + note(gun) + '"');
+      const q = PR(gun.slot); q.lastFight = q.roleSwapAt = -99; say(gun, '!infantry'); tickOnce(); q.lastFight = q.roleSwapAt = -99; say(gun, '!mortar'); tickOnce();
+      if (q.role !== 'mortar' || note(gun) !== 'Gas 0/' + G.UNLOCK) fail('gaslock: after a role change and back "' + note(gun) + '" (' + q.role + ')'); else piece('a role change starts at 0');
+      land(shell(gun)); land(shell(gun)); roundRestart(1);
+      poll(() => alive(gun) && q.deployed && q.role === 'mortar', 20, () => { if (note(gun) !== 'Gas 0/' + G.UNLOCK) fail('gaslock: a new round starts with "' + note(gun) + '"'); else piece('a new round starts at 0'); }, 'gaslock: he did not come back after the round start');
+    }, 'gaslock: he did not come back to the tube');
+  });
+  when(SECONDS - 2, () => { for (const k of ['two kills: gas in the prompt', 'his death locks it', 'a role change starts at 0', 'a new round starts at 0']) if (!stats.pieces[k]) fail('gaslock: never got to: ' + k); });
+}
+if (SCEN === 'ram') {
+  const D = dbg(), RM = CFG.AIR.RAM || { SAFE: 5 }; let P1, P2, P3, P4;
+  const air = (c) => PR(c.slot) && PR(c.slot).air, level = (yaw) => (c) => { c.pawn.eye = { pitch: 0, yaw, roll: 0 }; c.pawn.keys = 0; };
+  // sets a pilot on a straight level line: middle at pos, heading yaw
+  const line = (c, x, y, z, yaw, speed) => { const a = air(c), r = yaw * Math.PI / 180; c.fly = level(yaw); c.pawn.eye = { pitch: 0, yaw, roll: 0 };
+    Object.assign(a, { pos: { x, y, z }, f: { x: Math.cos(r), y: Math.sin(r), z: 0 }, speed, throttle: 1, bank: 0, roll: 0, phi: 0, angSent: undefined, propSent: undefined, ramAt: undefined, solid: true, lastHitBy: -1 }); };
+  const up = (l) => l.every((c) => alive(c) && air(c));
+  when(1, () => { nofight = true; CFG.AIR_LIVES = 9; [P1, P2, P3, P4] = sort([[2, 'air'], [2, 'air'], [3, 'air'], [3, 'air']]);
+    poll(() => up([P1, P2, P3, P4]), 15, () => {
+      // two of a side go up in one tick: not in one place; and nobody can be rammed so early
+      for (const [a, b] of [[P1, P2], [P3, P4]]) { const p = air(a).pos, q = air(b).pos, d = Math.hypot(p.x - q.x, p.y - q.y); if (d < 200) fail('ram: two aircraft of a side start ' + d.toFixed(0) + ' u apart'); else piece('two of a side start apart'); }
+      for (const [c, y, yaw] of [[P1, 0, 0], [P2, 0, 0], [P3, 60, 180], [P4, 60, 180]]) { line(c, (yaw ? 1 : -1) * 30, y, 1500, yaw, 1100); air(c).solid = false; }
+      for (let i = 0; i < 6; i++) tickOnce();
+      if (!up([P1, P2, P3, P4])) fail('ram: a crash in the first seconds after take-off'); else piece('safe after take-off');
+      line(P1, -4500, -2500, 1500, 0, 600); line(P2, -4500, 0, 1500, 0, 600); line(P3, 4500, 2500, 1500, 180, 600); line(P4, 4500, 3500, 1500, 180, 600); for (const c of [P1, P2, P3, P4]) air(c).solid = false;
+      when(time + RM.SAFE + 1, () => { if ([P1, P2, P3, P4].some((c) => !air(c) || !air(c).solid)) fail('ram: an aircraft in the clear is not solid ' + (RM.SAFE + 1) + ' s after take-off'); else { piece('solid once clear'); clear(); } });
+    }, 'ram: four pilots did not get up'); });
+  const dead = (c) => !alive(c);
+  function clear() {
+    if (!up([P1, P2, P3, P4])) { fail('ram: a pilot came down by himself'); return; }
+    // (a) near misses: 60 u over the top wing, 30 u past the wing tips: nothing happens
+    line(P1, -300, 0, 1500, 0, 1600); line(P3, 300, 0, 1680, 180, 1600); line(P2, -300, 800, 1500, 0, 1600); line(P4, 300, 1130, 1500, 180, 1600);
+    for (let i = 0; i < 40; i++) tickOnce();
+    if (!up([P1, P2, P3, P4])) { fail('ram: a near miss brought an aircraft down'); return; } piece('near misses pass');
+    // (b) head-on, enemies, 3,200 u/s of closing (50 u a tick): both dead, each the other's kill
+    const k0 = { 2: stats.killsTeam[2], 3: stats.killsTeam[3] }, s0 = { 2: D.front.score[2], 3: D.front.score[3] };
+    line(P1, -190, 0, 1500, 0, 1600); line(P3, 190, 20, 1510, 180, 1600); P1.god = P3.god = false; P1.pawn.killedBy = P3.pawn.killedBy = undefined;
+    for (let i = 0; i < 20; i++) tickOnce();
+    if (!dead(P1) || !dead(P3)) fail('ram: head-on, enemies: ' + [P1, P3].map((c) => (dead(c) ? 'dead' : 'alive')).join(' / ')); else {
+      piece('head-on: both crash');
+      if (P1.pawn.killedBy !== P3 || P3.pawn.killedBy !== P1 || stats.killsTeam[2] !== k0[2] + 1 || stats.killsTeam[3] !== k0[3] + 1) fail('ram: the two kills were not credited to each other'); else piece('each gets the other\'s aircraft');
+      if (D.front.score[2] - s0[2] !== CFG.FRONT.KILL + CFG.FRONT.PLANE || D.front.score[3] - s0[3] !== CFG.FRONT.KILL + CFG.FRONT.PLANE) fail('ram: front points ' + (D.front.score[2] - s0[2]) + ' / ' + (D.front.score[3] - s0[3])); else piece('points as for an aircraft brought down');
+      for (const c of [P1, P3]) if (air(c)) fail('ram: a dead pilot still flies'); for (const t of [2, 3]) for (const ac of D.points.aircraft[t]) if (ac.pilot === P1.slot || ac.pilot === P3.slot) fail('ram: an aircraft was not freed');
+    }
+    line(P2, -4000, 0, 1500, 0, 900); line(P4, 4000, 3500, 1500, 180, 900); for (const c of [P1, P2, P3, P4]) { c.fly = undefined; c.god = false; }      // (a god who is rammed later on lives, without his aircraft)
+  }
+  when(45, () => {
+    // (c) two friends, one flies into the other's side: both dead, nobody credited
+    poll(() => alive(P1) && air(P1) && alive(P2) && air(P2), 30, () => {
+      const k0 = stats.killsTeam[2] + stats.killsTeam[3], tk = stats.teamKills;
+      line(P1, -160, 0, 1500, 0, 1400); line(P2, 60, -120, 1500, 90, 600); P1.god = P2.god = false; P1.pawn.killedBy = P2.pawn.killedBy = undefined;
+      for (let i = 0; i < 20; i++) tickOnce();
+      if (!dead(P1) || !dead(P2)) { fail('ram: friends: ' + [P1, P2].map((c) => (dead(c) ? 'dead' : 'alive')).join(' / ')); return; } piece('friends crash too');
+      if (stats.killsTeam[2] + stats.killsTeam[3] !== k0 || stats.teamKills !== tk) fail('ram: a crash between friends was credited as a kill'); else piece('no team kill between friends');
+    }, 'ram: the two Germans did not fly again', 0.5);
+  });
+  when(SECONDS - 2, () => { for (const k of ['solid once clear', 'near misses pass', 'head-on: both crash', 'no team kill between friends']) if (!stats.pieces[k]) fail('ram: never got to: ' + k); });
+}
+if (SCEN === 'sound') {
+  // engine, wind, guns and shells as the script drives the map's emitters (24 Dec 2026)
+  const D = dbg(); let P1, P3; stats.sndLog = [];
+  const air = (c) => PR(c.slot) && PR(c.slot).air, tgOf = (c) => air(c).ac.ent.name.slice(9);
+  const fly = (keys) => (c) => { const a = air(c); if (a) { a.pos = { x: 0, y: 0, z: 2500 }; } c.pawn.eye = { pitch: 0, yaw: c.team === 2 ? 0 : 180, roll: 0 }; c.pawn.keys = keys; };
+  const last = (n) => { const l = stats.sndLog.filter((x) => x.n === n && x.i === 'StartSound'); return l.length ? l[l.length - 1].v || '' : ''; };
+  const loops = (tg) => ['eng', 'gun2', 'gun3'].map((k) => 'tw_plane_' + k + '_' + tg);
+  when(1, () => { nofight = true; [P1, P3] = sort([[2, 'air'], [3, 'air']]); for (const c of [P1, P3]) c.fly = fly(IN.BACK); });
+  poll(() => P1 && P3 && air(P1) && air(P3), 20, () => {
+    const t0 = time, tg1 = tgOf(P1), tg3 = tgOf(P3), step = (tg) => (/_(\d)$/.exec(last('tw_plane_eng_' + tg)) || [])[1];
+    when(t0 + 6, () => {
+      for (const tg of [tg1, tg3]) { if (step(tg) !== '0') fail('sound: throttle shut, the engine plays ' + last('tw_plane_eng_' + tg)); else piece('throttle shut: the idle loop'); }
+      for (const n of [...loops(tg1), ...loops(tg3)]) if (!one(n).playing) fail('sound: ' + n + ' is silent in flight');
+      if (last('tw_plane_eng_' + tg1) === last('tw_plane_eng_' + tg3)) fail('sound: both aircraft have the same engine'); else piece('each aircraft its own engine');
+      P1.fly = P3.fly = fly(IN.FORWARD); });
+    when(t0 + 14, () => {
+      for (const tg of [tg1, tg3]) if (step(tg) !== '5' || !/_3$/.test(last('tw_plane_gun3_' + tg)) || !/far.*_5$/.test(last('tw_plane_gun2_' + tg))) fail('sound: full throttle, but ' + loops(tg).map(last).join()); else piece('full throttle: top step and full wind');
+      const n = stats.sndLog.filter((x) => x.n === 'tw_plane_eng_' + tg1 && x.i === 'StartSound' && x.t > t0 + 6).map((x) => +x.v.slice(-1));
+      if (n.length < 4 || n.some((v, i) => i && v < n[i - 1])) fail('sound: throttle up went ' + n.join()); else piece('step by step up'); });
+    when(t0 + 40, () => {
+      for (const n of [...loops(tg1), ...loops(tg3)]) {
+        const l = stats.sndLog.filter((x) => x.n === n && x.i === 'StartSound').map((x) => x.t), gap = l.map((x, i) => (l[i + 1] || time) - x);
+        if (!l.length || Math.max(...gap) > 18) fail('sound: ' + n + ' was not renewed before it dies (20 s)'); else if (Math.min(...gap.slice(0, -1)) < 0.35) fail('sound: ' + n + ' changes every ' + Math.min(...gap).toFixed(2) + ' s'); else piece('loops renewed, no flutter'); }
+      stats.sndLog.length = 0; P1.fly = fly(IN.ATTACK); });
+    when(t0 + 42, () => {
+      const l = stats.sndLog.filter((x) => /^tw_plane_gun\d?_/.test(x.n) && x.i === 'StartSound' && !/engine|wind/.test(x.v || '')), names = new Set(l.map((x) => x.n));
+      if (names.size !== 1) fail('sound: the guns use ' + names.size + ' emitters (each keeps its own tail)'); else if (l.length < 18 || l.length > 24) fail('sound: ' + l.length + ' reports in 2 s of fire, want one a round (21)'); else piece('one report a round from one emitter');
+      P1.fly = fly(0); slay(P1); });
+    when(t0 + 43, () => { const on = loops(tg1).filter((n) => one(n).playing); if (on.length) fail('sound: after the crash still playing: ' + on.join()); else piece('silent after the crash'); });
+    // three heavy shells and three mortar bombs within a second of each other
+    when(t0 + 46, () => {
+      stats.sndLog.length = 0; const I = CFG.INCOMING || { MORTAR: 1.35, HEAVY: 2.25 }, sent = [];
+      for (let i = 0; i < 6; i++) { const heavy = i < 3, s = { team: 2, k: -1, firerSlot: -1, firerGen: 0, loaderSlot: -1, loaderGen: 0, src: heavy ? 'barrage' : 'mortar', x: 300 + 150 * i, y: 900, t: time + 4 + 0.3 * i, whistled: false, radius: 10, damage: 1 }; sent.push(s); D.shells.push(s); }
+      when(time + 8, () => {
+        const l = stats.sndLog.filter((x) => /^tw_whistle_snd_/.test(x.n) && x.i === 'StartSound'), used = new Set();
+        for (const s of sent) { const h = l.find((x) => Math.hypot(x.p.x - s.x, x.p.y - s.y) < 5), what = s.src === 'barrage' ? 'heavy shell' : 'mortar bomb', lead = s.src === 'barrage' ? I.HEAVY : I.MORTAR;
+          if (!h) { fail('sound: a ' + what + ' came in silence'); continue; }
+          if (Math.abs(s.t - h.t - lead) > 0.05) fail('sound: the ' + what + ' is heard ' + (s.t - h.t).toFixed(2) + ' s before the burst, its sound lasts ' + lead); else piece(what + ': sound and burst meet');
+          if (used.has(h.n)) fail('sound: two shells in the air share ' + h.n + ': the first is cut off'); used.add(h.n); }
+        if (used.size === 6) piece('six shells, six sounds'); }); });
+  }, 'sound: the two pilots did not get up');
+  when(SECONDS - 2, () => { if (!stats.pieces['six shells, six sounds']) fail('sound: never got to the shells'); });
+}
+if (SCEN === 'sight') {
+  // the bomb ring stands where a bomb dropped now lands, and is small; E changes to the pilot's own eyes and back, for the next flight too
+  const D = dbg(), S = CFG.AIR.SIGHT_HUD; let P1, P3;
+  const air = (c) => PR(c.slot) && PR(c.slot).air;
+  const hold = (pitch, keys) => (c, a) => { c.pawn.eye = { pitch, yaw: c.team === 2 ? 0 : 180, roll: 0 }; c.pawn.keys = keys || 0; };
+  when(1, () => { nofight = true; [P1, P3] = sort([[2, 'air'], [3, 'air']]); for (const c of [P1, P3]) c.fly = hold(0); });
+  const drop = (c, pitch, alt) => {
+    const a = air(c), sg = c.team === 2 ? 1 : -1; c.fly = hold(pitch); const r = pitch * Math.PI / 180;
+    Object.assign(a, { pos: { x: -sg * 2500, y: 300, z: alt }, f: { x: sg * Math.cos(r), y: 0, z: -Math.sin(r) }, speed: 1150, angSent: undefined, propSent: undefined, ramAt: undefined, bombs: 2 });
+    for (let i = 0; i < 4; i++) tickOnce();
+    const q = PR(c.slot).hud, st = q.get('tw_bringa').s, on = (q.get('tw_bring').c || {}).on, gx = /^gx(\d+)$/.exec(q.get('tw_bring').s.x), gy = /^gy(\d+)$/.exec(q.get('tw_bringy').s.y);
+    const cam = { camPos: { ...a.camPos }, camB: a.camB }, px = S.RING_ART * S.RING_SCALES[+(/^s(\d+)$/.exec(st.size || '') || [0, 0])[1]];
+    if (!on || !gx || st.st === 'edge') { fail('sight: no ring on the screen at pitch ' + pitch + ', ' + alt + ' u up'); return; }
+    let end; const b0 = D.stats.impacts, booms = () => [...byName.entries()].filter(([n]) => /^tw_boom_fx_\d+$/.test(n)).map(([n, l]) => [n, l[0].pos]), was = new Map(booms());
+    c.fly = hold(pitch, IN.ATTACK2); tickOnce(); c.fly = hold(-10);
+    for (let i = 0; i < 64 * 6 && D.stats.impacts === b0; i++) tickOnce();
+    for (const [n, p] of booms()) if (was.get(n) !== p) end = p;             // the burst stands where the bomb hit (the pool moves on by one)
+    if (!end) { fail('sight: the bomb was not seen'); return; }
+    const w = D.sightProject ? D.sightProject(cam, end) : null; if (!w) { fail('sight: no projection to compare with'); return; }
+    const dx = (gx[1] - S.NX) * S.STEP - w.x, dy = (gy[1] - S.NY) * S.STEP - w.y, d = Math.hypot(dx, dy);
+    if (d > 22) fail('sight: the bomb fell ' + d.toFixed(0) + ' px from the ring (pitch ' + pitch + ')'); else piece('bomb within 22 px of the ring');
+    if (!(px >= 30 && px <= 80)) fail('sight: the ring is ' + px.toFixed(0) + ' px across'); else piece('ring ' + px.toFixed(0) + ' px across');
+  };
+  poll(() => P1 && P3 && air(P1) && air(P3), 20, () => {
+    drop(P1, 12, 1400); drop(P1, 25, 1100); drop(P3, 20, 1500); drop(P3, 6, 1000);
+    // E: the pilot's eyes, E again: the chase view
+    const c = P1, a = air(c), P = PLANES.t, press = () => { c.fly = hold(0, IN.USE); tickOnce(); c.fly = hold(0); tickOnce(); };
+    Object.assign(a, { pos: { x: -2500, y: 300, z: 1500 }, f: { x: 1, y: 0, z: 0 }, angSent: undefined, propSent: undefined });
+    press();
+    if (a.view !== 'cockpit' || c.pawn.cam.mode !== CAM.CONTROLLED_POSITION) { fail('sight: E did not change to the pilot\'s view'); return; }
+    for (let i = 0; i < 8; i++) tickOnce();
+    const e = a.ac.ent, w = bodyPoint([e.pos.x, e.pos.y, e.pos.z], [e.ang.pitch, e.ang.yaw, e.ang.roll], P.eye), k = c.pawn.cam.pos, d = Math.hypot(k.x - w[0], k.y - w[1], k.z - w[2]);
+    if (d > 0.5) fail('sight: the camera stands ' + d.toFixed(1) + ' u from the pilot\'s eye'); else piece('E: the pilot\'s own eyes');
+    const g = D.sightProject(a, { x: a.aim.s.x + a.aim.dir.x * a.aim.dist, y: a.aim.s.y + a.aim.dir.y * a.aim.dist, z: a.aim.s.z + a.aim.dir.z * a.aim.dist });
+    if (Math.hypot(g.x, g.y) > 20) fail('sight: from the pilot\'s seat the guns meet ' + Math.hypot(g.x, g.y).toFixed(0) + ' px off the crosshair'); else piece('guns meet on the crosshair from his seat');
+    press(); if (a.view !== 'chase' || c.pawn.cam.mode !== CAM.FOLLOW_POSITION) fail('sight: E did not change back'); else piece('E again: the chase view');
+    press(); slay(c); c.fly = undefined;
+    poll(() => alive(c) && air(c), 25, () => { if (air(c).view !== 'cockpit') fail('sight: the view he chose was forgotten'); else piece('kept for his next flight'); }, 'sight: he did not fly again', 0.5);
+  }, 'sight: the two pilots did not get up');
+  when(SECONDS - 2, () => { if (!stats.pieces['kept for his next flight']) fail('sight: never got to the next flight'); });
+}
+// ------------------------------------------------------------------ restarts, the briefing room, what a shell does (24 Dec 2026)
+// everybody on a side must stand in the briefing room as he should, `what` = when it is looked at
+function roomLook(what, o = {}) {
+  let n = 0; const bad = new Map(), fail1 = (k, m) => { const b = bad.get(k); if (b) b.n++; else bad.set(k, { n: 1, m }); };      // one line for each kind of fault
+  for (const c of everyone()) {
+    if (c.team < 2 || !alive(c) || o.skip === c) continue;
+    const p = c.pawn, r = PR(c.slot), who = what + ': slot ' + c.slot + (c.was ? ' (was ' + c.was + ')' : '') + ' ', st = hudState.get(c.slot), on = (k) => !!(st && st.get(k + '.show'));
+    n++;
+    if (!r) { fail1('rec', who + 'has no record'); continue; }
+    if (r.deployed) fail1('out', who + 'is already sent out');
+    if (p.pos.z > -1500) fail1('pos', who + 'is not in the briefing room but at ' + [p.pos.x, p.pos.y, p.pos.z].map((v) => v.toFixed(0)).join(' '));
+    if (p.scale !== 1 || p.mt !== MT.WALK || (p.cam && p.cam.mode !== CAM.DISABLED)) fail1('body', who + 'is still ' + (p.scale !== 1 ? 'shrunk ' : '') + (p.mt !== MT.WALK ? 'held in place ' : '') + (p.cam && p.cam.mode !== CAM.DISABLED ? 'on the flight camera' : ''));
+    if (p.weapons.length) fail1('arms', who + 'holds ' + p.weapons.map((w) => w.n).join(', '));
+    if (r.air || r.inSight || r.carrying) fail1('job', who + 'still has his ' + (r.air ? 'aircraft' : r.inSight ? 'plotting table' : 'shell'));
+    if (r.streak || r.upgraded || r.mortarKills) fail1('life', who + 'kept ' + JSON.stringify({ streak: r.streak, upgraded: r.upgraded, mortarKills: r.mortarKills }));
+    if (Math.abs(((p.eye.yaw - 90) % 360 + 540) % 360 - 180) > 90) fail1('yaw', who + 'has his back to the board (yaw ' + p.eye.yaw.toFixed(0) + ')');
+    if (o.dressed && !/(\/|_)(de|german)_/.test(p.model) === (c.team === 2) || o.dressed && !/(\/|_)(gb|brit)_/.test(p.model) === (c.team === 3)) fail1('look', who + 'wears ' + path.basename(p.model));
+    if (!c.bot && c.ready) { if (o.dressed && !on('tw_brief')) fail1('sheet', who + 'sees no orders'); for (const k of ['tw_fly', 'tw_target', 'tw_prompt', 'tw_status']) if (on(k)) fail1('hud', who + 'still sees ' + k); }
+  }
+  for (const b of bad.values()) fail(b.m + (b.n > 1 ? ' (and ' + (b.n - 1) + ' more like him)' : ''));
+  return n;
+}
+if (SCEN === 'restart') {
+  // mp_restartgame with men in the air, at the table, with a shell, with the streak rifle, dead, in the briefing room and spectating; what CS2 leaves
+  // on the living is tried four ways, in both orders of its events; then once with CS2's intro and freeze time forced back on just before it
+  const D = dbg(), st = {}; let cast = [];
+  const KIND = [() => '', () => 'kept', () => 'unmoved', () => 'silent', () => ''];
+  const setUp = () => {
+    const h = { 2: humansOf(2), 3: humansOf(3) }, take = (t) => h[t].shift();
+    cast = [];
+    for (const [t, role, was] of [[2, 'air', 'flying'], [3, 'air', 'flying'], [2, 'mortar', 'at the table'], [3, 'mortar', 'carrying a shell'], [2, 'infantry', 'with the streak rifle'], [3, 'infantry', 'dead'], [2, 'infantry', 'in the briefing room'], [3, 'infantry', 'spectating']]) {
+      const c = take(t); c.was = was; c.god = true; c.drive = () => {}; if (was === 'flying') c.fly = (q) => { q.pawn.eye = { pitch: -5, yaw: c.team === 2 ? 0 : 180, roll: 0 }; q.pawn.keys = IN.FORWARD; };
+      const r = PR(c.slot); r.lastFight = r.roleSwapAt = -99; if (r.role !== role) say(c, '!' + role); cast.push([c, was]);
+      if (was === 'flying' && !r.air && alive(c)) { c.god = false; c.pawn.TakeDamage({ damage: 900, damageTypes: DT.GENERIC, damageFlags: DF.FORCE_DEATH }); c.god = true; }      // the role counts from his next life
+    }
+  };
+  const go = (n) => {
+    const by = (w) => cast.filter((q) => q[1] === w).map((q) => q[0]);
+    for (const [c, was] of cast) {
+      const r = PR(c.slot);
+      if (was === 'at the table' && r.deployed && r.crew >= 0) { c.pawn.pos = { ...one('mortarcrew_t_' + (r.crew + 1) + '_a').pos }; c.pawn.prev = 0; c.drive = () => { c.pawn.keys = time < st.use ? IN.USE : 0; }; }
+      if (was === 'carrying a shell' && r.deployed && r.crew >= 0) { r.carrying = true; r.mortarKills = 2; }
+      if (was === 'with the streak rifle' && r.deployed) { r.streak = 4; r.upgraded = true; r.kills = 4; c.oddGun = true; c.pawn.DestroyWeapons(); c.pawn.GiveNamedItem(CFG.UPGRADE[2], true); }
+    }
+    st.use = time + 0.05; for (let i = 0; i < 8; i++) tickOnce();
+    for (const c of by('dead')) { c.god = false; c.pawn.TakeDamage({ damage: 900, damageTypes: DT.GENERIC, attacker: c.pawn }); }
+    for (const c of by('in the briefing room')) { c.god = false; c.pawn.TakeDamage({ damage: 900, damageTypes: DT.GENERIC, attacker: c.pawn }); c.respawnAt = time + 0.2; }
+    for (const c of by('spectating')) { c.pawn.TakeDamage({ damage: 1 }); switchTeam(c, 1); }
+    for (let i = 0; i < 40; i++) tickOnce();
+    const now_ = by('flying').filter((c) => PR(c.slot).air).length, sat = by('at the table').filter((c) => PR(c.slot).inSight).length;
+    if (now_ < 1 && n < 3) fail('restart ' + n + ': nobody was in the air'); if (now_) piece('with ' + now_ + ' in the air'); if (sat) piece('with a man at the plotting table');
+    if (by('carrying a shell').some((c) => PR(c.slot).carrying)) piece('with a man who carries a shell'); if (by('dead').some((c) => !alive(c))) piece('with a dead man');
+    D.front.score[2] = 31; D.front.score[3] = 17;
+    if (n === 4) { CV.mp_team_intro_time = 6.5; CV.mp_freezetime = 5; }                                       // the server's mode config has put them back
+    roundRestart(n % 2, true, KIND[n]);
+    const t0 = time, D1 = 'restart ' + n + ' (' + (KIND[n]() || 'clean spawns') + ', ' + (n % 2 ? 'round start first' : 'spawns first') + ')';
+    if (D.front.score[2] || D.front.score[3]) fail(D1 + ': the score was not reset');
+    if (dbg().shells.length || [2, 3].some((t) => D.crews[t].some((c) => c.loaded || c.target))) fail(D1 + ': shells or targets are left');
+    // while CS2 holds them nobody may be sent out, and the seconds in the room count from its end
+    const wait = n === 4 ? 6.5 + 5 : 0, until = t0 + Math.max(wait, held() ? 11.5 : 0);
+    for (const dt of [0.6, 1.5, 3, 4.5]) when(t0 + dt, () => { if (!roomLook(D1 + ' after ' + dt + ' s', { dressed: dt > 1 })) fail(D1 + ': nobody there'); });
+    if (held()) { const w = () => { for (const c of everyone()) if (alive(c) && PR(c.slot).deployed) { fail(D1 + ': slot ' + c.slot + (c.was ? ' (was ' + c.was + ')' : '') + ' was sent out while CS2 still held everybody (its team intro)'); return; } if (held()) when(time + 0.25, w); }; w(); piece('CS2 plays its intro: ' + (n === 4 ? 'forced' : 'never switched off')); }
+    when(until + 4.5, () => roomLook(D1 + ', 4.5 s after everybody could move', { dressed: true }));
+    when(until + 8.5, () => { for (const c of everyone()) if (c.team >= 2 && alive(c) && !PR(c.slot).deployed && time - c.pawn.spawnedAt > 8) fail(D1 + ': slot ' + c.slot + ' was never sent out'); for (const [c] of cast) { c.was = ''; c.oddGun = false; c.god = false; c.fly = c.drive = undefined; } for (const c of by('spectating')) switchTeam(c, 3); piece(D1); });
+    for (const r of D.players.values()) if (r.kills || r.streak || r.upgraded || r.mortarKills) fail(D1 + ': slot ' + r.slot + ' kept ' + JSON.stringify({ kills: r.kills, streak: r.streak, upgraded: r.upgraded, mortarKills: r.mortarKills }));
+  };
+  when(0.5, () => sort([]));                                   // the aircraft are for this scenario's pilots
+  // the first join: 4 s in the room at least, with the orders on the screen
+  when(1.5, () => { nofight = true; roomLook('first join', { dressed: true }); });
+  when(3.9, () => { roomLook('first join, 3.9 s', { dressed: true }); piece('first join: in the briefing room'); });
+  // CS2 runs its mode config after the map start and puts both back (seen in CS2's console on another map)
+  when(6, () => { CV.mp_freezetime = 5; CV.mp_team_intro_time = 6.5; });
+  when(9, () => { if (CV.mp_freezetime || CV.mp_team_intro_time) fail('restart: freeze time ' + CV.mp_freezetime + ' and team intro ' + CV.mp_team_intro_time + ' s stay as the mode config set them'); else piece('round settings set again'); });
+  [12, 35, 58, 81, 104].forEach((t, n) => { when(t, setUp); when(t + 13, () => go(n), 'restart ' + n); });
+  when(SECONDS - 1, () => { if (stats.restarts < 5) fail('restart: only ' + stats.restarts + ' of 5 restarts'); });
+}
+if (SCEN === 'room') {
+  // nobody is hurt in the briefing room by anything; a man who was sent out is hurt like everybody else, wherever the shooter stands
+  const D = dbg(); let a, b;
+  const hit = (v, by, o) => { const h0 = v.pawn.hp; curSrc = 'rifle'; v.pawn.TakeDamage({ damage: 60, damageTypes: DT.BULLET, attacker: by && by.pawn, inflictor: by && by.pawn, ...o }); curSrc = ''; return h0 - v.pawn.hp; };
+  when(2, () => {
+    nofight = true; a = humansOf(2)[0]; b = humansOf(3)[0];
+    for (const c of everyone()) if (c.pawn.weapons.length) { fail('room: slot ' + c.slot + ' holds ' + c.pawn.weapons.map((w) => w.n).join(', ') + ' in the briefing room'); break; }
+    const kinds = { rifle: { damage: 200 }, knife: { damageTypes: DT.SLASH }, grenade: { damageTypes: DT.BLAST }, burn: { damageTypes: DT.BURN }, gas: { damageTypes: DT.POISON }, fall: { damageTypes: DT.FALL }, 'a flagged shell': { damage: 300, damageTypes: DT.BLAST, damageFlags: DF.IGNORE_ARMOR } };
+    for (const [k, o] of Object.entries(kinds)) { if (hit(b, a, o)) { fail('room: ' + k + ' hurt a man in the briefing room'); b.pawn.hp = 100; } else piece(k + ' stopped'); if (alive(b) && hit(b, undefined, o)) { fail('room: ' + k + ' with nobody behind it hurt a man in the briefing room'); b.pawn.hp = 100; } }
+    // shells and bombs from outside, right over the room and in it
+    for (const z of [undefined, b.pawn.pos.z]) { b.pawn.hp = 100; D.impact({ team: 2, k: -1, firerSlot: a.slot, firerGen: PR(a.slot).gen, loaderSlot: -1, src: 'bomb', x: b.pawn.pos.x, y: b.pawn.pos.y, z }); if (b.pawn.hp < 100) fail('room: a bomb hurt a man in the briefing room'); else piece('bomb stopped'); }
+    if (a.pawn.hp < 100) fail('room: the shooter was hurt');
+    // if CS2 kills him there all the same: no kill, no streak, no points
+    const r = PR(a.slot), s0 = [r.kills, r.streak, D.front.score[2]].join(), q = b.pawn.hp; b.pawn.hp = 0; die(b.pawn, a.pawn, a.pawn); if ([r.kills, r.streak, D.front.score[2]].join() !== s0) fail('room: a kill in the briefing room counted: ' + s0 + ' -> ' + [r.kills, r.streak, D.front.score[2]].join()); else piece('no kill, streak or point from the room');
+    // an admin's slay
+    const c = humansOf(3)[1]; c.pawn.TakeDamage({ damage: 1000, damageTypes: DT.GENERIC, damageFlags: DF.FORCE_DEATH }); if (alive(c)) fail('room: a slay without an attacker did not work'); else piece('slay still works');
+  });
+  when(3, () => { const c = humansOf(2)[2]; c.pawn.GiveNamedItem('weapon_ak47', true); c.pawn.GiveNamedItem('weapon_hegrenade'); c.pawn.issued = false; c.late = true; for (let i = 0; i < 40; i++) tickOnce(); if (!PR(c.slot).deployed && c.pawn.weapons.length) fail('room: a weapon a plugin gave him in the room was left'); else piece('late weapons taken'); });
+  when(14, () => {
+    const out = everyone().filter((c) => onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && !PR(c.slot).air), x = out.find((c) => c.team === 2), y = out.find((c) => c.team === 3);
+    if (!x || !y) { fail('room: no two riflemen in the field'); return; }
+    if (!(hit(y, x) > 0)) fail('room: a man in the trench is immune'); else piece('sent out: hurt again');
+    if (!x.pawn.weapons.length) fail('room: a rifleman was sent out without weapons');
+    // one who stands in the room shoots out / one outside shoots in
+    y.pawn.hp = 100; const p0 = { ...x.pawn.pos }; x.pawn.pos = { ...lobbyT[0], x: lobbyT[0].origin[0], y: lobbyT[0].origin[1], z: lobbyT[0].origin[2] };
+    if (!(hit(y, x) > 0)) fail('room: a hit from the room on a man in the trench was dropped'); if (hit(x, y)) fail('room: a hit from the trench into the room'); else piece('it is where he stands that counts');
+    x.pawn.pos = p0;
+  });
+}
+if (SCEN === 'lethal') {
+  // skink52, 24 Dec 2026: "doesnt look like it kills". A shell from the tube itself on a man and on a bot with the kit's armour: on him, near him, and in both
+  // cases with the gunner alive or dead when it lands: the kill is his. d0: how far out it still kills in the open
+  const D = dbg(); let g;
+  const shell = (v, off, dead) => {
+    const k = PR(g.slot).crew, cr = D.crews[2][k];
+    v.pawn.hp = 100; v.pawn.armor = CFG.ARMOR_INF ?? 50; v.god = false; v.pawn.pos = { x: 300, y: 900, z: groundAt(300, 900) }; v.pawn.killedBy = undefined;
+    cr.loaded = true; cr.gasLoaded = false; cr.cooldown = 0; cr.target = { x: 300, y: 900 }; cr.loader = g.slot; cr.loaderGen = PR(g.slot).gen;
+    if (!D.fireMortar(2, k, g.slot)) { fail('lethal: the tube refused'); return; }
+    const sh = D.shells[D.shells.length - 1]; sh.x = 300 + off; sh.y = 900; sh.t = time;
+    if (dead) { g.god = false; g.pawn.hp = 0; die(g.pawn, undefined); }
+    tickOnce(); return v.pawn.hp;
+  };
+  when(1, () => { nofight = true; [g] = sort([[2, 'mortar']]); });
+  poll(() => g && alive(g) && PR(g.slot).deployed && PR(g.slot).role === 'mortar', 30, () => {
+    g.drive = () => {};
+    const pick = (bot) => everyone().find((c) => c.team === 3 && c.bot === bot && onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry');
+    for (const bot of [false, true]) for (const [off, name] of [[0, 'a direct hit'], [80, 'a near hit (80 u)']]) {
+      const v = pick(bot); if (!v) { fail('lethal: nobody to shell'); continue; }
+      const k0 = PR(g.slot).kills, hp = shell(v, off), who = (bot ? 'a bot' : 'a man'); if (hp === undefined) continue;
+      if (hp > 0) fail('lethal: ' + name + ' leaves ' + who + ' with 50 armour ' + hp + ' health'); else if (v.pawn.killedBy !== g || PR(g.slot).kills !== k0 + 1) fail('lethal: ' + name + ' on ' + who + ' is not credited to the gunner'); else piece(name + ' kills ' + who);
+    }
+    const f = pick(false), far = shell(f, 200); if (!(far > 0 && far < 100)) fail('lethal: 200 u away leaves ' + far + ' health, want a wound'); else piece('200 u away: a wound (' + far + ' health left)');
+    let d0 = 0; for (let d = 40; d <= 200; d += 10) { const v = pick(true) || pick(false); if (v && shell(v, d) === 0) d0 = d; } piece('kills in the open up to ' + d0 + ' u');
+    const v = pick(false) || pick(true), m0 = PR(g.slot).kills; const hp = shell(v, 0, true); if (hp > 0 || v.pawn.killedBy !== g || PR(g.slot).kills !== m0 + 1) fail('lethal: a dead gunner\'s last shell is not his kill'); else piece('the dead gunner gets his kill');
+    if (PR(g.slot).mortarKills || PR(g.slot).streak) fail('lethal: it counted for his next life'); else piece('but nothing for his next life');
+  }, 'lethal: the crewman never got to his tube');
+}
+if (SCEN === 'limits') {
+  // ten pilots who keep looking out of the map, anew every 14 s: the turn home brings them back (inside what the sky brush holds), no
+  // snap of the nose, nobody low past the edge of the ground, and the box is as large as the sky brush allows
+  const D = dbg(), A = CFG.AIR, SKY = { x: 9790, y: 9020, z: 7200 }, GROUND = { x: 7168, y: 6144 }, FLOOR = 1100, SPOT = 1200; let men = [];
+  const res = { flights: 0, lost: 0, most: [0, 0, 0], low: 1e9, jerk: 0, back: 0, past: 0, under: 0 };
+  const air = (c) => PR(c.slot) && PR(c.slot).air, over = (q) => Math.max(Math.abs(q.x) - A.BOX_X, Math.abs(q.y) - A.BOX_Y);
+  if (A.BOX_X < 7400 || A.BOX_Y < 6400) fail('limits: the flight box is still ' + A.BOX_X + ' x ' + A.BOX_Y); else piece('the larger box');
+  when(1, () => { nofight = true; CFG.AIR_LIVES = 99; CFG.AIR_SLOTS = 5; men = sort([2, 2, 2, 2, 2, 3, 3, 3, 3, 3].map((t) => [t, 'air'])); if (A.RAM) A.RAM.ON = false; });
+  const begin = (c, a, i) => {
+    const kind = i % 3, yaw = rnd() * 360 - 180, r = yaw * Math.PI / 180;
+    let q = { x: (rnd() * 2 - 1) * A.BOX_X, y: (rnd() * 2 - 1) * A.BOX_Y, z: 700 + rnd() * (A.ALT_MAX - 900) };
+    if (kind === 2) q = rnd() < 0.5 ? { x: Math.sign(q.x) * (GROUND.x - 2500), y: q.y * 0.5, z: SPOT } : { x: q.x * 0.5, y: Math.sign(q.y) * (GROUND.y - 2500), z: SPOT };
+    else if (Math.abs(q.x) > GROUND.x - 2500 || Math.abs(q.y) > GROUND.y - 2500) q.z = Math.max(q.z, FLOOR + 600);      // (nobody can be low there to begin with)
+    const side = Math.abs(q.x) / A.BOX_X > Math.abs(q.y) / A.BOX_Y ? (q.x > 0 ? 0 : 180) : (q.y > 0 ? 90 : -90);
+    const look = { pitch: kind === 2 ? 5 + rnd() * 30 : (rnd() * 1.4 - 0.9) * 60, yaw: side + (rnd() * 120 - 60), roll: 0 };
+    c.fly = () => { c.pawn.eye = { ...look }; c.pawn.keys = 0; };
+    const f = kind === 2 ? { x: Math.cos(side * Math.PI / 180), y: Math.sin(side * Math.PI / 180), z: 0 } : { x: Math.cos(r), y: Math.sin(r), z: 0 };
+    Object.assign(a, { pos: q, f, speed: 600 + rnd() * 1000, throttle: rnd() < 0.7 ? 1 : 0.4, bank: 0, roll: 0, phi: 0, stick: 0, wallSide: rnd() < 0.5 ? 1 : -1, revSide: 0, angSent: undefined, propSent: undefined, ramAt: undefined });
+    c.run = { a, until: time + 14, f0: { ...f }, out: false }; res.flights++;
+  };
+  let n = 0;
+  const watch = () => {
+    for (const c of men) {
+      const a = air(c), r = c.run;
+      if (r && (!a || a !== r.a)) { if (r.pos && (over(r.pos) > 400 || r.pos.z > A.ALT_MAX + 300)) { res.lost++; } else if (r.pos && (Math.abs(r.pos.x) > GROUND.x || Math.abs(r.pos.y) > GROUND.y)) res.hit = (res.hit || 0) + 1; c.run = undefined; continue; }
+      if (!a || !alive(c)) continue;
+      if (!r || time > r.until) { if (r && r.out && over(a.pos) < 0) res.back++; begin(c, a, n++); continue; }
+      r.pos = { ...a.pos };
+      const o = over(a.pos); if (o > 0) r.out = true;
+      res.most = [Math.max(res.most[0], Math.abs(a.pos.x)), Math.max(res.most[1], Math.abs(a.pos.y)), Math.max(res.most[2], a.pos.z)];
+      if (Math.abs(a.pos.x) > GROUND.x || Math.abs(a.pos.y) > GROUND.y) { res.low = Math.min(res.low, a.pos.z); res.past++; if (a.pos.z < FLOOR) res.under++; }
+      const dot = Math.min(1, a.f.x * r.f0.x + a.f.y * r.f0.y + a.f.z * r.f0.z); res.jerk = Math.max(res.jerk, Math.acos(dot) * 180 / Math.PI); r.f0 = { ...a.f };
+    }
+    if (time < SECONDS - 3) when(time + 1 / 64, watch);
+  };
+  when(15, watch);
+  when(SECONDS - 2, () => {
+    console.log('limits: ' + res.flights + ' flights outward, came home ' + res.back + ', destroyed at the wall ' + res.lost + ', hit the painted country ' + (res.hit || 0) + '; farthest ' + res.most.map((v) => v.toFixed(0)).join(' / ') + '; lowest past the edge ' + res.low.toFixed(0) + ', under ' + FLOOR + ' there ' + (100 * res.under / Math.max(1, res.past)).toFixed(1) + ' % of the time; quickest turn ' + (res.jerk * 64).toFixed(0) + ' degrees a second');
+    if (res.flights < 15) fail(      // (who flies into the ground inside the map does not come back: 21 to 49 flights by the seed)
+      'limits: only ' + res.flights + ' flights');
+    if (res.most[0] > SKY.x || res.most[1] > SKY.y || res.most[2] > SKY.z) fail('limits: an aircraft came out of the sky brush'); else piece('inside the sky brush');
+    if (res.lost > res.flights * 0.03) fail('limits: ' + res.lost + ' of ' + res.flights + ' were destroyed at the wall'); else piece('the turn home holds');
+    if (res.hit) fail('limits: ' + res.hit + ' flew into the ground past the edge');
+    if (res.under > res.past * 0.05) fail('limits: past the edge of the ground under ' + FLOOR + ' u for ' + (100 * res.under / res.past).toFixed(0) + ' % of the time'); else piece('nobody low past the edge');
+    if (res.jerk * 64 > 80) fail('limits: the nose snaps'); else piece('no snap');
+  });
+}
 // ------------------------------------------------------------------ bot scenarios (85_ai)
 const aiBots = (team, role) => [...dbg().players.values()].filter((q) => q.team === team && q.aiRole === role && ctls[q.slot] && ctls[q.slot].bot);
 const aiFlying = (team) => aiBots(team, 'pilot').filter((q) => q.air);
@@ -1821,6 +2264,81 @@ if (SCEN === 'hudstuck') {
       }, 'hudstuck (d): toast never hidden');
     }, 'hudstuck (d): no quiet moment for the toast');
   }, 'hudstuck: no 4 deployed humans');
+}
+
+if (SCEN === 'sabgas') {
+  // a tube with a gas round in it is sabotaged: is the gas gone too?
+  const D = dbg(), G = CFG.GAS; let gun, ct;
+  const note = (c) => D.gasNote(PR(c.slot), time), crew = () => D.crews[2][PR(gun.slot).crew];
+  const atBox = (c) => { const b = D.points.seatB[2][PR(c.slot).crew].pos; c.pawn.pos = { ...b }; c.pawn.keys = 0; tickOnce(); return hudText(c, 'tw_prompt_text'); };
+  when(1, () => { nofight = true; [gun, ct] = sort([[2, 'mortar'], [3, 'infantry']]); });
+  when(20, () => {
+    gun.god = true; gun.drive = (c) => { if (tick % 128 === 0) c.pawn.eye = { ...c.pawn.eye, yaw: c.pawn.eye.yaw + 3 }; };
+    const c = crew(), pit = D.pitPos(2, PR(gun.slot).crew); PR(gun.slot).gasLife = { at: PR(gun.slot).deployedAt, n: G.UNLOCK }; c.gasAt = 0; D.shells.length = 0;
+    c.loaded = true; c.gasLoaded = true;                                     // what 70_mortar does when he puts the gas round in
+    ct.god = true; ct.pawn.pos = { x: pit.x + 30, y: pit.y, z: pit.z }; ct.spiking = time + 4;
+    when(time + 5, () => {
+      const box = atBox(gun); console.log('sabgas: spiked ' + (c.spikedUntil > time) + ', loaded ' + c.loaded + ', gasLoaded ' + c.gasLoaded + ', card "' + note(gun) + '", at the box "' + box + '"');
+      if (c.gasLoaded) fail('sabgas: the gas round outlived the sabotage'); else piece('gas gone');
+    });
+    // the same state on a crew run by the server
+    for (const tm of [2, 3]) for (const k of [0, 1]) { const q = D.crews[tm][k], pl = q.a >= 0 ? PR(q.a) : undefined; if (q !== c && pl && pl.bot && q.b < 0) { const n0 = D.stats.gasShells, a0 = D.stats.aiGas; q.loaded = false; q.gasLoaded = true; q.gasAt = time + 999; q.ai = { state: 'load', at: time, cluster: 0 }; q.target = { x: 0, y: 0 };
+      when(time + 6, () => { const n = D.stats.gasShells - n0, a = D.stats.aiGas - a0; console.log('sabgas: AI crew ' + tm + '/' + k + ': gas shells fired ' + n + ', of them chosen by it ' + a); if (n > a) fail('sabgas: an AI crew fired a gas round nobody chose'); }); return; } }
+    console.log('sabgas: no AI crew on a tube');
+  });
+}
+// ------------------------------------------------------------------ a shell and a cloud of an earlier life, bots wedged together (24 Dec 2026)
+if (SCEN === 'lives') {
+  const D = dbg(); let g, h;
+  const foes = (x) => { const v = everyone().filter((c) => c.team === 3 && onGround(c) && !c.used && PR(c.slot).deployed && PR(c.slot).role === 'infantry').slice(0, 3); v.forEach((c) => { c.used = true; c.hold = true; }); return v; };
+  when(1, () => { nofight = true; [g, h] = sort([[2, 'mortar'], [2, 'mortar']]); });
+  poll(() => g && [g, h].every((c) => alive(c) && PR(c.slot).deployed && PR(c.slot).role === 'mortar'), 40, () => {
+    g.drive = () => {}; h.drive = () => {}; const k = PR(g.slot).crew, cr = D.crews[2][k], z = groundAt(300, 900), vs = foes();
+    vs.forEach((v, i) => { v.god = false; v.pawn.pos = { x: 300 + i * 20, y: 900, z }; v.pawn.hp = 100; });
+    cr.loaded = true; cr.gasLoaded = false; cr.cooldown = 0; cr.target = { x: 300, y: 900 }; cr.loader = g.slot; cr.loaderGen = PR(g.slot).gen;
+    if (!D.fireMortar(2, k, g.slot)) { fail('lives: the tube refused'); return; }
+    const sh = D.shells[D.shells.length - 1], flight = sh.t - time; sh.x = 320; sh.y = 900;
+    g.god = false; g.pawn.hp = 0; say(g, '!infantry'); die(g.pawn, undefined);
+    when(time + flight + 0.2, () => { const r = PR(g.slot); if (vs.every(alive)) fail('lives: the shell killed nobody'); if (!r.deployed) fail('lives: he is not out again'); if (r.streak || r.upgraded) fail('lives: the old shell gave the new life a streak of ' + r.streak); else piece('shell of an earlier life: no streak'); });
+    D.gasStart({ team: 2, firerSlot: h.slot, firerGen: PR(h.slot).gen, firerLife: PR(h.slot).deployedAt }, { x: -300, y: 900, z: groundAt(-300, 900) + 8 });
+    say(h, '!infantry'); h.god = false; h.pawn.hp = 0; die(h.pawn, undefined); const ws = foes();
+    when(time + 5, () => { const q = D.gas().clouds.find((x) => x.firerSlot === h.slot); if (!q) { fail('lives: no cloud'); return; } ws.forEach((v, i) => { v.god = false; v.pawn.hp = 10; v.pawn.pos = { x: q.x + 20 * i, y: q.y, z: groundAt(q.x, q.y) }; }); });
+    when(time + 13, () => { const r = PR(h.slot); if (!D.stats.killsBy.gas) fail('lives: the cloud killed nobody'); if (r.streak || r.upgraded) fail('lives: the old cloud gave the new life a streak'); else piece('cloud of an earlier life: no streak'); });
+  }, 'lives: no gunners');
+  // two bots of one side wedged together away from their posts, no human near: one of them goes to a post
+  when(60, () => {
+    const l = everyone().filter((c) => c.bot && !c.used && c.team === 3 && onGround(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry').slice(0, 2); if (l.length < 2) { fail('lives: no two bots for the jam'); return; }
+    const J = CFG.BOTS.JAM, at = { x: 1791, y: -650, z: groundAt(1791, -650) }, n0 = D.stats.botLeash.jam, hold_ = time + J.TIME + 6;
+    for (const c of everyone()) if (!c.bot && alive(c) && Math.hypot(c.pawn.pos.x - at.x, c.pawn.pos.y - at.y) < J.HUMAN + 100) c.pawn.pos = { x: -1791, y: 0, z: groundAt(-1791, 0) };
+    l.forEach((c, i) => { c.used = true; c.god = true; const r = PR(c.slot); r.anchor = { area: '', pos: { x: 1791, y: 600, z: at.z } }; const pin = () => { if (D.stats.botLeash.jam > n0 || time > hold_) return; c.pawn.pos = { x: at.x + 30 * i, y: at.y, z: at.z }; when(time + 0.1, pin); }; pin(); });
+    when(hold_ + 1, () => { const n = D.stats.botLeash.jam - n0; if (n < 1) fail('lives: two wedged bots were left there'); else piece('wedged bots parted'); });
+  });
+}
+// ------------------------------------------------------------------ the small HUD plates (24 Dec 2026)
+if (SCEN === 'plates') {
+  const D = dbg(), st = (c, k) => { const s = hudState.get(c.slot); return !!(s && s.get(k)); }, seen = new Set();
+  poll(() => { for (const c of humansOf()) if (hudText(c, 'tw_info_title') === 'TRENCH WARFARE' && st(c, 'tw_info.show')) seen.add(c); return seen.size >= 4; }, 20, () => {
+    const c = [...seen][0], l = [1, 2, 3, 4, 5].map((k) => hudText(c, 'tw_info_l' + k)), all = l.join(' ');
+    if (!/Victory points win/.test(l[0]) || !new RegExp(CFG.STREAK_UPGRADE + ' kills in one life').test(all) || !new RegExp(CFG.GAS.UNLOCK + ' kills in one life: gas').test(all)) fail('plates: the first card says "' + l.join(' | ') + '"');
+    else if (l.some((x) => x.length > 46)) fail('plates: a line of the first card is too long for it'); else piece('first card: how to win, what kills earn');
+    if (/Shop/.test(all) !== !!(D.shop && D.shop.on)) fail('plates: the card names a shop this server does not have'); else piece('no shop line without a shop');
+  }, 'plates: nobody saw the first card');
+  // an empty CS2 server starts the match again just after the first man joined: the card must come back
+  if (!opt.norestart) when(3, () => { const had = humansOf().filter((c) => st(c, 'tw_info.show')).length; roundRestart(1, true, () => ''); when(time + 2, () => { const n = humansOf().filter((c) => st(c, 'tw_info.show') && hudText(c, 'tw_info_title') === 'TRENCH WARFARE').length; if (n < had) fail('plates: the first card stood on ' + had + ' screens, after a restart on ' + n); else piece('first card comes back after a restart'); }); });
+  const men = () => humansOf().filter((c) => alive(c) && c.ready && PR(c.slot) && PR(c.slot).deployed && !PR(c.slot).air);
+  poll(() => men().length >= 4 && time > 12, 40, () => {
+    const c = men()[0], pr = PR(c.slot); D.front.score[2] = 7; D.front.score[3] = 12;
+    when(time + 1.5, () => {
+      const L = +hudText(c, 'tw_sc_l'), R = +hudText(c, 'tw_sc_r'); if (L !== D.front.score[3] || R !== D.front.score[2] || L < 12) fail('plates: the plank says ' + L + ' and ' + R + ', want British ' + D.front.score[3] + ' left, Germans ' + D.front.score[2] + ' right, as CS2 has its sides'); else piece('points: British left, Germans right');
+      for (const [text, z] of [['Bomb away', 'z1'], ['Raider stopped  +12', 'z2'], ['Shop uniform changed for another role', '']]) {
+        for (let n = 0; n < 5; n++) { D.toast(pr, text, 2); for (let i = 0; i < 40; i++) tickOnce(); if (hudText(c, 'tw_toast_text') === text) break; }      // (a message of the battle may take its place: again)
+        const got = ['z1', 'z2', 'z3'].filter((k) => st(c, 'tw_toast.' + k)).join(' '); if (got !== z) fail('plates: "' + text + '" stands on slat "' + got + '", want "' + z + '"'); else piece('slat width follows the text');
+      }
+    });
+  }, 'plates: no 4 men at the front');
+  when(SECONDS - 1, () => { for (const c of humansOf()) if (/   GAS/.test(hudText(c, 'tw_t_tube'))) { fail('plates: the gas shell runs off the plotting board: "' + hudText(c, 'tw_t_tube') + '"'); break; } });
+  const said = new Set(); const watch = () => { for (const c of humansOf()) said.add(hudText(c, 'tw_banner_title') + ' / ' + hudText(c, 'tw_banner_sub')); if (time < SECONDS - 2) when(time + 1, watch); }; watch();
+  when(SECONDS - 1, () => { if ([...said].some((x) => /into the dugouts/i.test(x))) fail('plates: a headline still sends men into the dugouts'); });
 }
 
 // ------------------------------------------------------------------ the server plugin (35_server, 36_shop; docs/SERVER_SHOP.md)
@@ -2286,12 +2804,13 @@ if (SCEN === 'events') {
     one('kill small infantry', gun('weapon_ssg08')); one('killbot small infantry', gun('weapon_hkp2000'), b); one('kill knife infantry', gun('weapon_knife')); one('kill grenade infantry', gun('weapon_hegrenade'));
     one('kill grenade infantry', gun('', { inflictor: new Ent('', 'inferno', a.pawn.pos) })); one('kill other infantry', gun(''));
     for (const [src, how] of [['mortar', 'artillery mortar'], ['gas', 'gas mortar'], ['bomb', 'airbomb air'], ['crash', 'crash air']]) one('kill ' + how, boom(src));      // (he is an infantryman by now: the shell was the crew's)
-    v.pawn.hp = 0; when(time + 0.3, () => { const g = words(a, n); if (g.join() !== wantW.join()) fail('events: with what: "' + g.filter((x, i) => x !== wantW[i]).join(', ') + '", want "' + wantW.filter((x, i) => x !== g[i]).join(', ') + '"'); else piece('every kill says with what and as what'); });
+    const fight0 = nofight; nofight = true;       // his own rifle's next kill is none of these
+    v.pawn.hp = 0; when(time + 0.3, () => { nofight = fight0; const g = words(a, n); if (g.join() !== wantW.join()) fail('events: with what: "' + g.filter((x, i) => x !== wantW[i]).join(', ') + '", want "' + wantW.filter((x, i) => x !== g[i]).join(', ') + '"'); else piece('every kill says with what and as what'); });
   }, 'events: nobody for the weapon words');
   // an aircraft that falls after a rifle hit, and after another aircraft's gun: what brought it down is what he is told by
   for (const [by, w] of [['', 'kill small infantry'], ['plane_gun', 'kill airgun air']]) poll(() => time > 40 && flying().some((c) => !c.fell && !c.bot && man(5 - c.team)), 125, () => {
     const v = flying().find((c) => !c.fell && !c.bot && man(5 - c.team)), a = man(5 - v.team), air = PR(v.slot).air, n = mark(); v.fell = true; v.god = false; v.pawn.hp = 100; hooks.bullet({ weapon: new Weapon('weapon_awp', a.pawn), position: { ...air.pos }, hitEntity: air.ac.ent }); if (!alive(v)) { v.pawn.hp = 100; }
-    if (by) air.lastHitSrc = by; air.pos.z = -2500; when(time + 0.2, () => { const g = words(a, n).pop(); if (g !== w) fail('events: a crash after ' + (by || 'a rifle hit') + ': "' + g + '", want "' + w + '"'); else piece('a crash after ' + (by || 'a rifle hit') + ': ' + w); });
+    if (by) air.lastHitSrc = by; air.pos.z = -2500; when(time + 0.2, () => { const l = words(a, n), g = l.includes(w) ? w : l.pop(); if (g !== w) fail('events: a crash after ' + (by || 'a rifle hit') + ': "' + g + '", want "' + w + '"'); else piece('a crash after ' + (by || 'a rifle hit') + ': ' + w); });
   }, 'events: no aircraft for the crash after ' + (by || 'a rifle hit'));
   // a raid of 20 s: 5 ticks that score, none before; then he is stopped, which is the defender's deed
   poll(() => time > 20 && man(2), 24, () => {
@@ -2411,9 +2930,9 @@ if (SCEN === 'looks') {
   // moved to the other side alive and armed, as another plugin can do: with and without OnPlayerReset. He gets his new side's uniform with the new kit, unarmed
   for (const t of [26, 43]) when(t, () => { for (const c of humansOf(2)) if (!c.used) say(c, '!infantry'); });          // a small round may have no free rifleman otherwise
   for (const [t, reset] of [[30, false], [46, true]]) poll(() => time > t && rifleman(2), t + 13, () => {
-    const c = rifleman(2); stayPut(c); const m0 = c.pawn.model, z = c.pawn.pos.z; if (!c.pawn.issued) fail('looks: he has no kit');
+    const c = rifleman(2); stayPut(c); const m0 = c.pawn.model; if (!c.pawn.issued) fail('looks: he has no kit');
     const o = c.team; c.team = 3; if (hooks.team) hooks.team({ player: c.pawn, oldTeam: o }); if (reset) hooks.reset({ player: c.pawn });
-    when(time + 0.6, () => { if (c.pawn.model !== m0 && c.pawn.weapons.length) fail('looks: new uniform with the old kit in hand'); if (c.pawn.pos.z !== z) fail('looks: he was moved'); });
+    when(time + 0.6, () => { if (c.pawn.model !== m0 && c.pawn.weapons.length) fail('looks: new uniform with the old kit in hand'); if (!(c.pawn.pos.z < -1500)) fail('looks: a man who was moved to the other side in the field was not brought to the briefing room'); });
     poll(() => PR(c.slot).deployed && time > t + 1, CFG.LOBBY_FIRST + 3, () => { if (PR(c.slot).team !== 3) fail('looks: the side was not taken over'); if (!CFG.UNIFORMS[3].includes(c.pawn.model)) fail('looks: after the change' + (reset ? ' with a reset' : '') + ' he fights in ' + c.pawn.model); else piece('changed side alive' + (reset ? ', with a reset event' : '')); letGo(c); }, 'looks: never deployed for the new side');
   }, 'looks: no German rifleman');
   // the shop switched off in the script: the credits go on, and nothing is listed, asked or worn
@@ -2455,9 +2974,10 @@ function tickOnce() {
   const D = dbg();
   for (const c of everyone()) {
     const p = c.pawn; p.prev = p.keys; p.keys = 0;
-    if (c.bot || p.hp <= 0) continue;
+    if (c.bot || p.hp <= 0 || held()) continue;                 // (CS2 holds everybody: no key, no mouse)
     const pr = D.players.get(c.slot); if (!pr) continue;
-    if (pr.air) { if (pr.air.since === undefined) pr.air.since = time; drivePilot(c, pr); continue; }
+    if (pr.air) { if (pr.air.since === undefined) pr.air.since = time; if (c.fly) c.fly(c, pr.air); else drivePilot(c, pr); continue; }
+    if (c.drive) { c.drive(c, pr); continue; }                 // a set piece holds his keys
     if (c.afk) continue;
     if (pr.role === 'mortar' && pr.crew >= 0 && pr.deployed) { driveCrew(c, pr); continue; }
     if (SCEN === 'rifles') { p.keys = c.press || 0; c.press = 0; }
@@ -2541,6 +3061,7 @@ if (stats.hudBots) fail(stats.hudBots + ' HUD calls for bots');
 if (stats.clockEnds && !SCEN) fail('CS2 ended ' + stats.clockEnds + ' round(s) on its own clock: the script should end every round first');
 if (plugin && plugin.stats.bad) fail('the plugin got ' + plugin.stats.bad + ' bad line(s): ' + plugin.bads.slice(0, 4).join(' | '));
 if (!plugin && !SCEN && stats.echo.some((l) => l.split(' ')[3] !== 'hello')) fail('without a plugin the script said more than hello: ' + stats.echo.find((l) => l.split(' ')[3] !== 'hello'));
+if (CFG.GAS.UNLOCK && S.gasShells && !S.gasEarned && !S.reloads) fail(S.gasShells + ' gas shell(s) fired that nobody had earned');
 if (stats.termTwice) fail('TerminateRound called ' + stats.termTwice + ' more time(s) after the round had ended');
 for (const e of stats.terminations) { const s = e.score, w = e.reason === ENUMS.CSRoundEndReason.TERRORISTS_WIN ? 2 : e.reason === ENUMS.CSRoundEndReason.CTS_WIN ? 3 : 0;
   if (w !== (s[2] > s[3] ? 2 : s[3] > s[2] ? 3 : 0)) fail('round end reason ' + e.reason + ' does not match the score ' + JSON.stringify(s)); }

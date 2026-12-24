@@ -57,24 +57,24 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 <!-- HUD-CONTRACT-BEGIN -->
 | Panel id(s) | Kind | Classes / steps | Written by (module: function) | What it is |
 |---|---|---|---|---|
-| `tw_banner` | class | `show`, `pic` | 90_main: thinkPlayer (5 s after `banner()`) | headline plate, top centre: the role after a deploy, a front headline when an area opens |
+| `tw_banner` | class | `show`, `pic`, `solo` | 90_main: thinkPlayer (5 s after `banner()`); 40_hud: banner (`solo`: no second line) | headline board under the score plank: the role after a deploy, a front headline when an area opens |
 | `tw_banner_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot`, `w_marksman`, `w_the_wood_is_open`, `w_the_mines_are_open`, `w_stalemate`, `w_our_barrage`, `w_the_germans_take_the_front`, `w_the_germans_hold_the_front`, `w_the_british_take_the_front`, `w_the_british_hold_the_front`, `w_over_the_top`, `w_barrage_incoming` | 40_hud: hudTitle | the headline as a picture |
 | `tw_brief_word`, `tw_st_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot` | 40_hud: hudTitle | the role as a picture |
-| `tw_info_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot`, `w_mortar_crew_log`, `w_combat_roles` | 40_hud: hudTitle | the card title as a picture |
+| `tw_info_word` | swap | `w_rifleman`, `w_mortar_crew`, `w_pilot`, `w_mortar_crew_log`, `w_combat_roles`, `w_trench_warfare` | 40_hud: hudTitle | the card title as a picture |
 | `tw_banner_title`, `tw_banner_sub` | text | | 40_hud: banner, headline | headline and its second line |
-| `tw_score` | class | `show` | 80_score: drawScore | front tally under CS2's team counter (hidden while the banner is up) |
-| `tw_sc_text` | text | | 80_score: drawScore | the two sides' points |
-| `tw_sc_sub` | text + class | `alarm` | 80_score: drawScore | raid news or the limit; red (`alarm`) while enemy raiders are in our trench |
+| `tw_score` | class | `show` | 80_score: drawScore | the score plank hung under CS2's clock, a slot sawn out of its top edge for CS2's round score and players alive |
+| `tw_sc_l`, `tw_sc_r` | text | | 40_hud: hudScore (from 80_score: drawScore) | the points: British left, Germans right, as CS2's own counter; the names are in the picture |
+| `tw_sc_sub` | text + class | `alarm` | 80_score: drawScore | under the slot: raid news or the limit; red (`alarm`) while enemy raiders are in our trench |
 | `tw_brief` | class | `show`, `pic`, `aside` | 90_main: thinkPlayer (briefing room) | the orders sheet while waiting to move up |
 | `tw_brief_role`, `tw_brief_l1`, `tw_brief_l2`, `tw_brief_l3`, `tw_brief_count` | text | | 90_main: thinkPlayer | role, three lines of orders, the countdown |
 | `tw_status` | class | `show`, `pic` | 90_main: thinkPlayer; 60_air: drawFlight (hides it) | role card under the radar |
 | `tw_st_role`, `tw_st_l1`, `tw_st_l2`, `tw_st_l3` | text | | 90_main: thinkPlayer | role and three status lines (rifle / streak / kills, crew / tube / mortar kills, lives) |
-| `tw_toast` | class | `show`, `low` | 90_main: thinkPlayer | one-line message under the crosshair |
+| `tw_toast` | class + swap | `show`, `low`; `z1..z3` | 90_main: thinkPlayer; 40_hud: hText (the slat's width) | one-line message low in the screen; `low` = under the plotting board |
 | `tw_gas` | class | `show` | 79_gas: tickGas | yellow-green haze over the whole screen while the player is in a gas cloud (gas.png, drawn under every other panel) |
-| `tw_toast_text` | text | | 40_hud: toast | the message (up to two lines) |
+| `tw_toast_text` | text | | 40_hud: toast | the message (one line) |
 | `tw_info` | class | `show`, `pic` | 90_main: thinkPlayer | orders card, right (role commands, `!roles`) |
 | `tw_info_title`, `tw_info_l1`, `tw_info_l2`, `tw_info_l3`, `tw_info_l4`, `tw_info_l5`, `tw_info_foot` | text | | 40_hud: info, roleCard; 90_main: `!roles` | card title, five lines, footnote |
-| `tw_prompt` | class | `show` | 90_main: thinkPlayer | the context prompt (dressing station, ammunition box, table) |
+| `tw_prompt` | class + swap | `show`; `z1..z3` | 90_main: thinkPlayer; 40_hud: hText (the slat's width) | the context prompt (dressing station, ammunition box, table) |
 | `tw_prompt_text` | text | | 90_main: thinkPlayer (from tickMortar / tickAir) | the prompt |
 | `tw_target` | class | `show` | 70_mortar: drawSight; 90_main: thinkPlayer (hides it) | the mortar plotting board |
 | `tw_tmap` | swap | `mt`, `mct` | 70_mortar: enterSight | the team's trench map (enemy line at the top) |
@@ -83,13 +83,14 @@ four dial faces `tw_g_bank`, `tw_g_asi`, `tw_g_alt`, `tw_g_rpm`).
 | `tw_spot0`, `tw_spot1`, `tw_spot2`, `tw_spot3`, `tw_spot4`, `tw_spot5` | class + swap | `on`; `x0..x191` | 76_spot: drawSpots (placeMarker) | men an aircraft of the crew's side spotted (red diamond, cream edge), nearest the target first |
 | `tw_spot0y`, `tw_spot1y`, `tw_spot2y`, `tw_spot3y`, `tw_spot4y`, `tw_spot5y` | swap | `y0..y191` | 76_spot: drawSpots (placeMarker) | the spot marker inside its column |
 | `tw_t_range`, `tw_t_grid`, `tw_t_tube`, `tw_t_state` | text | | 70_mortar: drawSight | range, grid square, tube state, what to do next |
+| `tw_t_gas` | text | | 40_hud: hText (the GAS part of `tw_t_tube`) | the gas shell, on its own line |
 | `tw_fly` | class | `show` | 60_air: drawFlight, endFlight | the flight instruments |
 | `tw_n_asi`, `tw_n_alt`, `tw_n_rpm`, `tw_n_bank`, `tw_card` | swap | `a0..a71` | 60_air: drawFlight | needle / compass card turned by N x 5 degrees (`rotateZ`) |
 | `tw_alt_drum`, `tw_hdg_txt`, `tw_ammo_txt`, `tw_fly_info` | text | | 60_air: drawFlight | altitude drum, heading, rounds left, lives / kills / re-arm line |
 | `tw_bomb1`, `tw_bomb2` | class | `on` | 60_air: drawFlight | bomb lamps |
 | `tw_gpip`, `tw_bring` | class + swap | `on`; `gx0..gx194` | 60_air: placeSight, drawSights, endFlight | pilot sights (pilot's screen only): gun pip, bomb ring; shown, and the x step from the screen centre (12 px, 97 = centre) |
 | `tw_gpipy`, `tw_bringy` | swap | `gy0..gy88` | 60_air: placeSight | the sight's y step (12 px, 44 = centre) |
-| `tw_gpipa`, `tw_bringa` | swap | `far`, `edge`, `d0..d7`, `s0..s7` | 60_air: placeSight, drawSights | the sight's art: `far` (guns on nothing in range), `edge` + `d0..d7` (off screen: an arrow on the edge, turned N x 45 deg), ring size `s0..s7` (the bomb's blast radius on screen) |
+| `tw_gpipa`, `tw_bringa` | swap | `far`, `edge`, `d0..d7`, `s0..s3` | 60_air: placeSight, drawSights | the sight's art: `far` (guns on nothing in range), `edge` + `d0..d7` (off screen: an arrow on the edge, turned N x 45 deg), ring size `s0..s3` (72 px near, 36 px far: it marks where the bomb lands, not the blast) |
 <!-- HUD-CONTRACT-END -->
 
 56 ids, 4 groups of stepped classes (`x0..x191`, `y0..y191`, `a0..a71`, `mt` / `mct`), 2 toggles (`show`, `on`); the layout holds 67
@@ -101,14 +102,33 @@ panel ids in all (the 56, plus the 11 static ones above), far under CS2's 1024 p
 
 | Panel | Box | Notes |
 |---|---|---|
-| `tw_banner` | centre, y 84, 880 x 120 | under CS2's team counter (ends y 66), left of the kill feed (x 1490+) |
-| `tw_score` | centre, y 72, 560 x 66 | under the team counter; same place as the banner, so the script hides it while one is up |
+| `tw_score` | centre, y 80, 364 x 48, slot 90 x 28 in its top edge | hung under CS2's clock block, see below; opaque |
+| `tw_banner` | centre, y 130, 560 x 60 | right under the plank, ends where CS2's round-end panel starts (y 190) |
 | `tw_brief` | centre, y 214, 760 x 430 | a printed field-message form; 760 wide so it clears the chat box (x < 576) while someone types |
-| `tw_status` | left 18, y 330, 400 x 150 | under CS2's radar, above the chat |
+| `tw_status` | left 24, y 304, 220 x 90 | right under CS2's radar (square ends y 295, round 275), above the chat |
 | `tw_info` | right 22, y 214, 520 x 330 | under the kill feed (ends y 190) |
-| `tw_prompt` / `tw_toast` | centre, y 598 / 662, 700 x 52 / 760 x 70 | under the crosshair, inside the centre column the chat leaves free |
+| `tw_prompt` / `tw_toast` | centre, y 732 / 764, 28 high, 150 / 230 / 330 / 440 wide by the text (`z1`, `z2`, `z3`, none) | low in the screen, under CS2's player name (ends y 654); the message goes to y 892 while the plotting board is up |
 | `tw_target` | centre + 80, y 196, 920 x 690 | the plotting board: 640 px map, the ledger card right (x 580-1500 at 1920: clear of the chat and under the kill feed) |
-| `tw_fly` | full screen | help line right y 724, info line centre y 764, dash centre y 800 (760 x 196, five 128 px gauges), side plate (rounds, bomb lamps) at x W/2 + 390, y 812 |
+| `tw_fly` | full screen | help line right y 724, info line centre y 797 (24 high), dash centre y 800 (760 x 196, five 128 px gauges), side plate (rounds, bomb lamps) at x W/2 + 390, y 812 |
+
+## The score plank and CS2's own clock (24 Dec 2026)
+
+`tools/hud_sizes.py` holds the sizes; `tw_hud.py place_check` fails when a picture or a place leaves them. CS2's block, at 1080 high (from its
+compiled layout and style, checked against a 1920 x 1080 and a 1600 x 900 screenshot, right within 2 px):
+
+- clock y 4 to 36, both round scores y 37 to 67, players alive y 74 to 92; 84 wide, centred; its dark ground fades out by y 110;
+- avatars from 2 px beside the block outwards, y 4 to 45 or 58 (they shrink with their number), health bars under them, kill marks to y 79. British (CT) are
+  left, Germans (T) right. When they no longer fit, CS2 shows one number a side in their place.
+
+So there is no room beside the clock, and the plank hangs under it: everything of ours starts at y 80, and the players alive and the dark ground
+hang into a real hole in the plank. All of it is measured from the screen's height, so it is the same at 4:3, 16:9, 21:9 and 32:9.
+**Limit:** a map's HUD does not follow a player's own HUD size or safe zone. With a smaller HUD or a safe zone pulled in, CS2's block moves and the slot no longer
+fits it exactly (it leaves 14 px below the digits). We draw no clock of our own: CS2's cannot be hidden from a map, so there would be two.
+
+## The small plates' pictures
+
+`python tools/hud_plates.py --kit <folder with hudkit.py>` draws them at twice their size into `out/hud_art` (kept out of git), `tw_hud.py` takes them from there.
+The bomb ring and the gun mark come from `tw_hud.py sight_art`: one picture for each size, four times as large as shown, never scaled by a class.
 
 The checked widths are 1920 and 2333 (21:9); pictures are also drawn at 1440 (4:3). CS2's own HUD places (kill feed, team counter,
 money / health row, the chat box while typing) come from `hud_check.py`'s `cs2_zones()`.

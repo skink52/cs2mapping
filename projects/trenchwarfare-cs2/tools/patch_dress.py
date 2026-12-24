@@ -8,9 +8,9 @@ usage: python tools/patch_dress.py [--in V] [--out V] [--targets T] [--report R]
 1. Wattle and hurdle revetments: about a third of the generated plank revetments (vis group tw_gen, revet_planks_a / _b, 64 and 128 u)
    become woven ones (tools/p_trench.py revet_wattle*, revet_hurdle*: the same footprint and trench face). Chosen per 384-u stretch of
    trench and side, so a run of trench is lined one way, not a patchwork. Model swap only (kv:model); broken planks and iron stay.
-2. Telegraph line: field telegraph poles (tools/p_trenchlife.py tl_telepole, tl_telepole_end) behind each support trench, every ~256 u,
-   wires sagging pole to pole. A pole that would stand in a trench, a crater, a shelter or on a prop moves along the line (up to 48 u);
-   each pole is stretched along its wires (scale x) and pitched to meet the next pole's insulators.
+2. Telegraph line (laid anew 24 Dec 2026): field telegraph poles behind each support trench every 256 u, as ONE line from the terrain edge in the north to the one in the south; the skybox takes it on
+   (tools/edge_plan.py is the plan of both). Posts stand upright on their own ground, the wires are a model of their own (tools/p_edge.py te_wires) laid from insulator to insulator, so they meet the next
+   post on any slope. Some posts lean, a few are shot down, some spans are cut. The generated poles of 5x_extend are taken out; skink52's never. No collision outside play.
 3. Crater scorch: csgo_static_overlay meshes (tools/p_craters.py materials) lying 0.75 u over the final ground in the larger shell holes
    (layout.CRATERS that are real holes in the built ground, dry ones only), in vis group tw_craters: no physics, no shadows, lightmapped.
    Grouped into one mesh per 2048-u cell. 24 Dec 2026: cut from the ground's own faces (crater_patch), not an 18-u grid of its own: the
@@ -53,8 +53,6 @@ SND_KEYS = [('startOnSpawn', '0'), ('toLocalPlayer', '0'), ('stopOnNew', '0'), (
             ('sourceEntityName', ''), ('sourceEntityAttachment', ''), ('volume', '1'), ('pitch', '1')]
 SWAP_FROM = {'revet_planks_a': 64, 'revet_planks_b': 64, 'revet_planks_a_128': 128, 'revet_planks_b_128': 128}
 P_WATTLE, P_HURDLE = 0.20, 0.15
-POLE_SPAN = 256.0
-POLE_OFF = 150.0                     # behind the support trench's rear wall
 CRATER_R = 62.0                      # smaller holes get no scorch
 CRATER_MAX = 90
 CRATER_GAP = 0.75                    # the scorch over the ground, at right angles to it
@@ -108,39 +106,42 @@ def plan_revet(m):
     return out
 
 
-def plan_poles(ctx, water):
-    plans, skipped = [], []
-    for side in (1, -1):
-        y0, y1 = -LY.FRONT_Y + 64.0, LY.FRONT_Y - 64.0
-        line = []
-        y = y0
-        while y <= y1 + 1:
-            got = None
-            for dy in (0.0, 16.0, -16.0, 32.0, -32.0, 48.0, -48.0):
-                yy = y + dy
-                x = side * (LY.support_x_at(yy) + LY.HW + POLE_OFF)
-                d, _ = LY.trench_dist(np.array([abs(x)]), np.array([yy]))
-                if float(d[0]) < 60.0: continue
-                if any(math.hypot(x - c[0], yy - c[1]) < c[2] * 1.2 for c in LY.CRATERS): continue
-                if any(math.hypot(abs(x) - LY.station_x(sy), yy - sy) < 220 for sy in LY.SHELTER_Y): continue
-                if prop_near(ctx, x, yy, 56.0) is not None: continue
-                z = ground(ctx, x, yy)
-                if z is None or z < -40: continue
-                got = (x, yy, z); break
-            if got: line.append(got)
-            else: skipped.append(dict(side=side, y=round(y), why='no clear ground within 48 u'))
-            y += POLE_SPAN
-        for k, (x, y, z) in enumerate(line):
-            nxt = line[k + 1] if k + 1 < len(line) and abs(line[k + 1][1] - y) < POLE_SPAN * 1.5 else None
-            if nxt:
-                dx, dy, dz = nxt[0] - x, nxt[1] - y, nxt[2] - z
-                L = math.hypot(dx, dy)
-                yaw = math.degrees(math.atan2(dy, dx)); pitch = -math.degrees(math.atan2(dz, L))
-                plans.append(dict(model=MDL('tl_telepole'), origin=[x, y, z], angles=[pitch, yaw, 0.0], scale=[round(math.hypot(L, dz) / POLE_SPAN, 4), 1.0, 1.0],
-                                  why='telegraph pole and wires to the next (%.0f u)' % L))
-            else:
-                plans.append(dict(model=MDL('tl_telepole_end'), origin=[x, y, z], angles=[0.0, 90.0, 0.0], scale=[1.0, 1.0, 1.0], why='telegraph pole, end of the line'))
-    return plans, skipped
+def plan_poles(ctx, m):
+    """the whole telegraph line, from the terrain edge in the north to the one in the south (24 Dec 2026; it used to be two lines of posts with gaps, and nothing in the north). tools/edge_plan.py holds the
+    plan, patch_extend_sky.py takes it on in the 3D skybox. -> props to add, the generated poles of 5x_extend to take out, spots without a post"""
+    sys.path.append(HERE)                                        # taken off above; at the end, so the repo's vmapedit and dmx stay first
+    import edge_plan as EP
+    from ext2 import dist, trench_rects
+    from look_lib import Owner
+    own = Owner(); old = []
+    for e in m.entities():
+        mo = (m.P(e, 'model', '') or '') if m.cls(e) == 'prop_static' else ''
+        if '/tl_telepole' in mo and not own.users(mo, (m.g(e, b'customVisGroup') or b'').decode(), [float(v) for v in m.origin(e)]): old.append(e)
+    pr = [p for p in ctx['sc']['props'] if '/tl_telepole' not in p['model'] and '/ground/' not in p['model'] and 'weed' not in p['model'] and 'grass' not in p['model']]
+    XY = np.array([p['o'][:2] for p in pr], float); trunk = np.array(['tree' in p['model'] for p in pr]); south = {s: trench_rects(s, EP.EDGE - 700)[0] for s in (1, -1)}
+    out, skipped = [], []
+    for s in (1, -1):
+        ys = [y for y in EP.STATIONS if abs(y) <= 6272.0]
+
+        def free(x, y):
+            if abs(y) > 6144: return 0 if abs(x - s * EP.line_x(y, s)) < .01 else None                  # the skybox's first post
+            ax = abs(x); d = float(LY.trench_dist(np.array([ax]), np.array([y]))[0][0])
+            if y < -900: d = min(d, float(dist(south[s], np.array([ax]), np.array([y]))[0][0]))
+            if d < 52 or 2000 < ax < 2240 and -1470 < y < -850: return None                               # trenches, the mine mouths
+            if any(math.hypot(x - c[0], y - c[1]) < c[2] * 1.15 for c in LY.CRATERS) or any(math.hypot(ax - LY.station_x(sy), y - sy) < 200 for sy in LY.SHELTER_Y): return None
+            z = [ground(ctx, x + u, y + v) for u, v in ((0, 0), (22, 0), (-22, 0), (0, 22), (0, -22))]
+            if any(q is None for q in z) or max(z) - min(z) > 22 or z[0] < -40: return None
+            r = float(np.hypot(*(XY - (x, y)).T).min()); return None if r < 40 else 1 if r < 60 else 0
+
+        def cross(x0, y0, x1, y1):
+            a, d = np.array([x0, y0]), np.array([x1 - x0, y1 - y0]); t = np.clip(((XY - a) @ d) / (d @ d), 0, 1); return 25. * int((trunk & (np.hypot(*(XY - a - t[:, None] * d).T) < 20)).sum())
+        xs = EP.route(s, ys, free, cross)
+        posts = [(x, y, 0. if x is None else EP.Z_SKY[s, y > 0] if abs(y) > 6144 else ground(ctx, x, y)) for x, y in zip(xs, ys)]
+        skipped += [dict(side=s, y=round(y), why='no clear ground within 96 u') for x, y in zip(xs, ys) if x is None]
+        for mo, o, an, sc, why in EP.line_props(s, posts, lambda y: abs(y) <= 6144):
+            play = -1100 < o[1] < 2600; post = 'wires' not in mo
+            out.append(dict(model=EP.TW(mo), origin=list(o), angles=list(an), scale=list(sc), why=why, keys=dict(solid='6' if play and post else '0', bakelighting='1' if post and abs(o[1]) < 1000 else '0', disableshadows='0' if post and play else '1', rendertocubemaps='0')))
+    return out, old, skipped
 
 
 def plan_craters(ctx, water):
@@ -387,13 +388,14 @@ def main(argv=None):
         T['modify'][str(m.g(x['e'], b'nodeID'))] = dict(i=x['e'], fields=['kv:model'], why='%s -> %s (woven revetment run)' % (x['frm'], x['to']))
     rep['revetments'] = [dict(frm=x['frm'], to=x['to'], at=x['at']) for x in rv]
     # 2. telegraph line
-    poles, pskip = plan_poles(ctx, water)
+    poles, old, pskip = plan_poles(ctx, m)
+    for e in old: T['remove'][str(m.g(e, b'nodeID'))] = dict(i=e, why='telegraph pole of the south extension: the line is laid as one now'); m.remove_node(e)
     for p in poles:
-        e = m.new_entity('prop_static', p['origin'], dict(KEYS, model=p['model']), angles=p['angles'])
+        e = m.new_entity('prop_static', p['origin'], dict(KEYS, model=p['model'], **p['keys']), angles=p['angles'])
         setn(m, e, b'scales', dmx.T_V3, [float(v) for v in p['scale']])
         dmx.set_(m.E[e], b'customVisGroup', dmx.T_STR, GROUP_POLE.encode())
         T['add'].append(dict(type='CMapEntity', **{'class': 'prop_static'}, why=p['why']))
-    rep['poles'] = poles; rep['poles_skipped'] = pskip
+    rep['poles'] = poles; rep['poles_removed'] = len(old); rep['poles_skipped'] = pskip
     # 3. crater scorch
     picks, cskip = plan_craters(ctx, water)
     src = next(e for e in range(len(m.E)) if m.E[e]['type'] == b'CMapMesh' and (m.g(e, b'customVisGroup') or b'') == b'tw_gen')
@@ -450,6 +452,7 @@ def main(argv=None):
             pre[b'map_subasset_reference_counts'][2] = [counts[nm] for nm in names]
             T['prefix'] += ['map_subasset_reference_counts', 'map_subasset_reference_names', 'map_subasset_reference_types']
     os.makedirs(os.path.dirname(outp), exist_ok=True)
+    if T['remove']: m.prune()
     n = m.save(outp)
     T['output'] = outp
     json.dump(T, open(tp, 'w'), indent=1)
@@ -459,7 +462,7 @@ def main(argv=None):
     json.dump(dict(tool='tools/patch_dress.py', entities=ents), open(ej, 'w'), indent=1)
     nw = sum(1 for x in rv if 'wattle' in x['to'])
     print('  revetments: %d woven (%d wattle, %d hurdle)' % (len(rv), nw, len(rv) - nw))
-    print('  telegraph poles: %d (%d spots skipped)' % (len(poles), len(pskip)))
+    print('  telegraph line: %d posts, %d whole spans, %d shot through, %d old poles out (%d spots without a post)' % (sum('pole' in p['model'] for p in poles), sum('te_wires.' in p['model'] for p in poles), sum('te_wires_end' in p['model'] for p in poles), len(old), len(pskip)))
     print('  crater scorch: %d holes in %d meshes (%d skipped: %s)' % (len(rep['craters']), len(cells), len(cskip),
           ', '.join('%s %d' % (w, sum(1 for s in cskip if s['why'] == w)) for w in sorted({s['why'] for s in cskip}))))
     print('  gun flash rigs: %d' % len(ents))

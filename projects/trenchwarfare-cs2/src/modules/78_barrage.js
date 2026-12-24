@@ -37,7 +37,7 @@ function barrageStart(side, t) {
   const adj = SIDE_ADJ[foe];
   for (const p of players.values()) {
     if (p.team === side) headline(p, "OUR BARRAGE - raids x2 when it lifts", 6);
-    else if (p.team === foe) headline(p, "BARRAGE INCOMING - into the dugouts", 6);
+    else if (p.team === foe) headline(p, "BARRAGE INCOMING", 6);
   }
   say("[tw] " + SIDE_ADJ[side] + " guns open on the " + adj + " fire trench (" + SIDE_NAME[side] + " " + front.score[side] + ", " + SIDE_NAME[foe] + " " + front.score[foe] + ")");
 }

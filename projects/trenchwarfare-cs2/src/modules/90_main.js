@@ -21,6 +21,10 @@ function think() {
   Instance.SetNextThink(t);                 // scheduled first: an exception below can't stop the script for the rest of the round
   try {
     if (!points) loadPoints();
+    const heldBefore = roundHold; roundHold = readHold();
+    if (heldBefore && !roundHold) for (const p of players.values()) if (!p.deployed) { p.uniformDone = false; p.uniformAt = t + SPAWN_WAIT; }      // CS2's team intro puts its own agent on a man: the uniform again
+    if (roundHold && whistleAt) whistleAt = Math.max(whistleAt, t + CONFIG.LOBBY_ROUND);      // it blows as the room empties
+    try { tickCvars(t); } catch (e) { logErr("cvars", e); }
     try { srvTick(t); } catch (e) { logErr("server", e); }
     tickShells();
     tickBombs(dt);
@@ -98,9 +102,9 @@ function tickAfk(p, pawn, t, held) {
     stats.afk++; p.lastActive = t; p.lastEye = undefined;        // (the deployment turned his view, not he)
   } else if (p.role === "mortar" && p.crew >= 0 && idle >= CONFIG.AFK.CREW) {
     if (p.inSight) leaveSight(p, pawn);
-    setRole(p, "infantry", p.team);
+    setRole(p, "infantry", p.team); deploy(p, pawn, true);       // with a rifle and off the tube (he was left there as a rifleman with a pistol)
     toast(p, "Inactive: mortar post lost", 6);
-    stats.afk++; p.lastActive = t;
+    stats.afk++; p.lastActive = t; p.lastEye = undefined;
   }
 }
 function thinkPlayer(s, t, dt) {
@@ -113,7 +117,7 @@ function thinkPlayer(s, t, dt) {
     // the side, read from the controller as well, so a dead or spectating player who switched also leaves his seat and aircraft
     let side = 0; try { side = ctl.GetTeamNumber(); } catch (e) {}
     if (side !== T && side !== CT && pawn) { try { const pt = pawn.GetTeamNumber(); if (pt === T || pt === CT) side = pt; } catch (e) {} }
-    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
+    if (p.team && side !== p.team) { leaveTeam(p, pawn); p.team = side === T || side === CT ? side : 0; enterRoom(p, CONFIG.LOBBY_FIRST); shopSide(p); }
     hClass(p, "tw_info", "show", t < (p.infoUntil || 0)); hClass(p, "tw_brief", "aside", t < (p.infoUntil || 0));
     drawScore(p, t, side);
     { let alive = false; try { alive = !!pawn && pawn.IsAlive(); } catch (e) {} hudGuard(p, t, alive); }   // 40_hud failsafe
@@ -121,21 +125,23 @@ function thinkPlayer(s, t, dt) {
     if (!p.sane) { p.sane = true; if (!p.air && !p.inSight) sanitise(p, pawn); }   // first look at this pawn (map start, script reload)
     const team = pawn.GetTeamNumber();
     if (team !== T && team !== CT) { hudIdle(p, t); return; }
-    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; p.deployAt = t + CONFIG.LOBBY_FIRST; p.uniformDone = false; shopSide(p); }
+    if (p.team !== team) { leaveTeam(p, pawn); p.team = team; enterRoom(p, CONFIG.LOBBY_FIRST); shopSide(p); }
+    if (!p.deployed) roomCheck(p, pawn, team, t);
     uniform(p, pawn, team, t);
     const held = p.bot ? 0 : keys(pawn); const pressed = held & ~p.prevKeys; p.prevKeys = held;
     if (p.deployed && !p.bot) tickAfk(p, pawn, t, held);
     let prompt = "";
     if (!p.deployed) {
       if (!p.role) chooseRole(p, pawn, team);
+      if (roundHold) { p.deployAt = Math.max(p.deployAt, t + p.stay); const r = p.hud.get("tw_brief"); if (r) r.since = t; }      // his seconds here start when he can move
       // the sheet only while the countdown runs: not after hudGuard's hard stop, nor while a failed deploy is retried (below)
       hClass(p, "tw_brief", "show", !p.briefKill && !p.deployFails && t < p.deployAt + CONFIG.HUD_FAILSAFE.BRIEF_OVER);
       hudTitle(p, "tw_brief_role", ROLE_NAME[p.role]);
       const lines = p.role === "mortar" ? ["Tube " + (p.crew + 1) + " of " + CONFIG.CREWS, "Two to a tube", "Set target, fetch round, load, fire"]
-        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb"]
+        : p.role === "air" ? ["Two sorties", "MOUSE Steer   W/S Throttle   A/D Roll", "MOUSE 1 Guns   MOUSE 2 Bomb   E Cockpit"]
         : [CONFIG.RIFLE_NAME[team], CONFIG.STREAK_UPGRADE + " kills in one life: " + CONFIG.UPGRADE_NAME[team], BRIEF_TIPS[(p.tipK || 0) % BRIEF_TIPS.length]];
       hText(p, "tw_brief_l1", lines[0]); hText(p, "tw_brief_l2", lines[1]); hText(p, "tw_brief_l3", lines[2]);
-      hText(p, "tw_brief_count", "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
+      hText(p, "tw_brief_count", roundHold ? "Wait for the round      !infantry   !mortar   !air   !roles" : "Up in " + Math.max(0, p.deployAt - t).toFixed(0) + "s      !infantry   !mortar   !air   !roles");
       hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight);          // answers to role commands in the briefing room (were never shown)
       hClass(p, "tw_banner", "show", t < p.bannerUntil);        // a front headline reaches the briefing room too
       if (t >= p.deployAt) {
@@ -160,6 +166,7 @@ function thinkPlayer(s, t, dt) {
       hClass(p, "tw_toast", "show", t < p.toastUntil); hClass(p, "tw_toast", "low", !!p.inSight); hClass(p, "tw_banner", "show", t < p.bannerUntil);
       return;
     }
+    if (p.role === "air") { setRole(p, "infantry", team); deploy(p, pawn); return; }      // his aircraft is gone and he lives (cheats, a lost entity): not left in the air
     if (p.role === "infantry" && p.upgraded && (pressed & CSInputs.USE) && (held & CSInputs.WALK)) swapRifle(p, pawn);
     if (p.gunAt && t >= p.gunAt) gunCheck(p, pawn, team);
     if (p.bot) tickBot(p, pawn, team, dt);
@@ -202,8 +209,8 @@ function thinkPlayer(s, t, dt) {
       const mate = c ? (p.seat === "a" ? c.b : c.a) : -1;
       const mn = mate >= 0 ? nameOf(mate) : "No crewmate";
       hText(p, "tw_st_l1", "Tube " + (p.crew + 1) + "   " + mn);
-      hText(p, "tw_st_l2", (c && c.loaded ? "Loaded" : "Empty") + "   " + (c && c.target ? "Target set" : "No target"));
-      hText(p, "tw_st_l3", "Kills " + p.mortarKills + (p.carrying ? "   Carrying round" : ""));
+      hText(p, "tw_st_l2", tubeNote(c, t) + "   " + (c && c.target ? "Target set" : "No target"));
+      hText(p, "tw_st_l3", "Kills " + p.mortarKills + "   " + (p.carrying && p.carrying !== "gas" ? "Carrying round" : gasNote(p, t)));
     } else {
       hText(p, "tw_st_l1", "Sorties left " + p.lives); hText(p, "tw_st_l2", ""); hText(p, "tw_st_l3", "");
     }
@@ -228,45 +235,76 @@ function botsAtStart() {
   Console.ServerCommand("bot_quota_mode normal"); Console.ServerCommand("bot_quota 0");
 }
 
+// ---- the round settings CS2's mode config puts back (CONFIG.ROUNDCFG): read again for a while after the map start and each round start
+let cvarAt = 0, cvarUntil = 0, cvarAgain = false;
+const cvarBlind = new Set();                   // no number came back: set once a round start, not asked again (each such call prints lines)
+function watchCvars(secs) { cvarBlind.clear(); cvarAt = now(); cvarUntil = Math.max(cvarUntil, now() + secs); tickCvars(now()); }
+function tickCvars(t) {
+  const R = CONFIG.ROUNDCFG; if (t < cvarAt || t > cvarUntil) return;
+  cvarAt = t + R.EVERY;
+  for (const k in R.ENFORCE) {
+    if (cvarBlind.has(k)) continue;
+    let v; try { v = Console.GetConvarNumber(k); } catch (e) {}
+    if (v === R.ENFORCE[k]) continue;
+    if (v === undefined) cvarBlind.add(k);
+    Console.ServerCommand(k + " " + R.ENFORCE[k]); stats.cvarFix++;
+    if (!cvarAgain && v !== undefined) { cvarAgain = true; for (const c of CONFIG.CVARS) Console.ServerCommand(c); }      // a mode config ran after the script: the whole list again, once a load
+    if (stats.cvarFix <= 10) Console.Log("[tw] " + k + " was " + v + ": set to " + R.ENFORCE[k]);
+  }
+}
+let thinking = false;                          // the think outlives a round restart: setting it again only prints a warning (seen in CS2's console, 24 Dec 2026)
+function startThink() { if (!thinking) { thinking = true; Instance.SetThink(think); } Instance.SetNextThink(now()); }
+
 // ------------------------------------------------------------------ events
 Instance.OnActivate(() => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   lookForBots(); botsAtStart(); botCvars = false;
   points = null; lastTick = now(); if (!front.limit) scoreReset(now()); flareRigs = null; barrageReset(now()); gasReset(now()); weatherReset(now());   // a script reload has already carried the score in
   srvInit("map start");
-  Instance.SetThink(think);
-  Instance.SetNextThink(now());
+  watchCvars(CONFIG.ROUNDCFG.LOAD_FOR);
+  startThink();
 });
+// the old round's entities are still there: the loops this script started end with it (CS2 plays a loop that is not stopped here on into the new round)
+Instance.OnBeginRoundRestart(() => {
+  for (const p of players.values()) if (p.air) { try { diveStop(p.air); planeSoundStop(p.air); } catch (e) { logErr("engine sound at the round end", e); } }
+  if (rainOff && byName("tw_rain")) fire("tw_rain", "FireUser2");
+});
+// A round start, also mp_restartgame: CS2 makes the map's entities new, puts everybody on a side back at his spawn point (OnPlayerReset, before or after
+// this) and keeps this script with all it knows. Whoever was doing something is brought out of it here, in both orders
 Instance.OnRoundStart(() => {
+  watchCvars(CONFIG.ROUNDCFG.ROUND_FOR);
   lookForBots();
   roundStart = now(); roundKills = 0; unlocked.clear(); scoreReset(roundStart); flareRigs = null; barrageReset(roundStart); gasReset(roundStart); weatherReset(roundStart);
   points = null; shells.length = 0; bombs.length = 0; tracers.length = 0; diveBusy.length = 0;
   planRain(roundStart);
-  whistleAt = now() + CONFIG.LOBBY_RESPAWN;      // over the top as the briefing room empties (deployAt below)
-  // pilots and plotters of the last round: the map's aircraft are new entities, so only the pawn is put right (scale, move type, camera)
+  whistleAt = now() + CONFIG.LOBBY_ROUND;        // over the top as the briefing room empties (deployAt below)
+  let newMatch = false; try { newMatch = GameRules.GetRoundsPlayed() === 0; } catch (e) {}      // mp_restartgame too: CS2's own scoreboard is empty again
   for (const p of players.values()) {
-    const pw = (p.air || p.inSight || p.hidden) ? pawnOf(p.slot) : undefined;
-    p.air = undefined; p.sortie = false;
+    const pw = pawnOf(p.slot);
+    try { if (p.air) endFlight(p, pw, false); } catch (e) { p.air = undefined; logErr("flight at the round start", e); }
+    try { if (p.inSight) leaveSight(p, pw); } catch (e) { logErr("sight at the round start", e); }
     if (pw) sanitise(p, pw);
+    enterRoom(p, CONFIG.LOBBY_ROUND);
+    if (p.role === "air") p.lives = CONFIG.AIR_LIVES;
+    if (newMatch) { p.kills = 0; p.merit = 0; p.flown = 0; }
+    if (p.first) p.introDone = false;            // the first card was up or still to come: again in the new round
+    p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0; p.resyncAt = 0;
   }
   for (const team of [T, CT]) for (const c of crews[team]) { c.loaded = false; c.loader = -1; c.loaderGen = 0; c.target = null; c.impacts = []; c.cooldown = 0; c.ai = undefined; c.spikedUntil = 0; c.firedAt = -999; }
-  for (const p of players.values()) { p.deployed = false; p.deployAt = now() + CONFIG.LOBBY_RESPAWN; p.inSight = false; p.carrying = false; p.stowFrom = undefined; p.leashT = 0;
-                                      p.outT = 0; p.aiFly = undefined; p.anchor = undefined; }
   directorAt = 0;
   for (const p of players.values()) hudReset(p);   // (a new layout entity has none of the last round's classes; the same one keeps them)
   srvRound();
-  Instance.SetThink(think); Instance.SetNextThink(now());
+  startThink();
 });
 Instance.OnPlayerReset(({ player }) => {
   const pawn = live(player); if (!pawn) return;
   const s = slotOfPawn(pawn); if (s < 0) return;
   const p = claim(s, ctlOfPawn(pawn));         // (a newcomer in a slot that changed hands may spawn before the next think sees him)
   if (p.air) endFlight(p, pawn, false);        // a respawn while the record still flies (round restart, a missed death)
+  if (p.inSight) leaveSight(p, pawn);
   sanitise(p, pawn); p.sane = true;
-  p.uniformDone = false; p.lookFresh = true; p.uniformAt = now() + SPAWN_WAIT;
-  p.deployed = false; p.inSight = false; p.carrying = false; p.sortie = false; p.stowFrom = undefined; p.lastEye = undefined; p.stowNades = undefined;
-  p.deployAt = now() + (p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
-  p.briefKill = false; p.deployFails = 0;      // 40_hud hudGuard's latch and the deploy retry count start again each life
+  p.stowNades = undefined;
+  enterRoom(p, now() - roundStart < 0.5 ? CONFIG.LOBBY_ROUND : p.first ? CONFIG.LOBBY_FIRST : CONFIG.LOBBY_RESPAWN);
   const team = pawn.GetTeamNumber();
   if (team === T || team === CT) {
     if (p.team !== team) { leaveTeam(p, pawn); p.team = team; shopSide(p); }
@@ -288,10 +326,11 @@ Instance.OnPlayerDisconnect(({ playerSlot }) => {
 Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const victim = live(player); if (!victim) return;
   const vs = slotOfPawn(victim); const vp = vs >= 0 ? claim(vs, ctlOfPawn(victim)) : undefined;
+  const inRoom = !!vp && !vp.deployed && inBriefing(victim);  // no hit gets there (below); if one ever does, it earns nobody anything
   const downed = !!(vp && vp.role === "air" && vp.sortie);   // read before the sortie is closed below (80_score's aircraft bonus)
   if (vp) {
     if (vp.role === "mortar" && vp.crew >= 0) crewDeathLog(vp, victim, attacker, inflictor, weapon);
-    vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {};
+    vp.streak = 0; vp.upgraded = false; vp.carrying = false; vp.ammo = {}; vp.mortarKills = 0;
     vp.diedSpot = vp.spot; vp.spot = undefined;                 // 76_spot: a dead man is off the map; spotKill reads diedSpot
     if (vp.inSight) leaveSight(vp, victim);
     // a life is spent only by a death in this life's sortie (dying in the briefing room before take-off cost a life before)
@@ -300,12 +339,14 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
   const ap = toPawn(attacker); if (!ap || ap === victim) return;
   const as = slotOfPawn(ap); if (as < 0) return;
   const a = claim(as, ctlOfPawn(ap));
-  if (ap.GetTeamNumber() === victim.GetTeamNumber()) return;
+  if (inRoom || ap.GetTeamNumber() === victim.GetTeamNumber()) return;
   roundKills++;
   scoreKill(a, vp, ap.GetTeamNumber(), downed, weapon, inflictor);
-  a.kills++; a.streak++; a.merit++;
-  if (a.role === "mortar") { a.mortarKills++; toast(a, "Direct hit", 2); }
-  if (a.role === "infantry" && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
+  a.kills++; a.merit++;
+  const living = a.deployed && ap.IsAlive() && (hurtLife === undefined || hurtLife === a.deployedAt);      // a shell or cloud of an earlier life earns this one nothing                   // his last shell or grenade may land when he is dead or waits for his next life: no streak from it
+  if (living) a.streak++;
+  if (a.role === "mortar" && (hurtSrc === "mortar" || hurtSrc === "gas")) { if (living) a.mortarKills++; toast(a, "Direct hit", 2); }
+  if (a.role === "infantry" && living && !a.upgraded && a.streak >= CONFIG.STREAK_UPGRADE && ap.IsAlive()) {
     const team = ap.GetTeamNumber();
     const w = CONFIG.UPGRADE[team];
     // his rifle, or whatever he picked up instead of it (the enemy's streak rifle too): the new one needs the place
@@ -315,10 +356,13 @@ Instance.OnPlayerKill(({ player, attacker, inflictor, weapon }) => {
     banner(a, "MARKSMAN", CONFIG.UPGRADE_NAME[team] + "   SHIFT+E  Swap", 5);   // the streak reward is a headline
   }
 });
-// damage guard: pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
+// damage guard: nobody is hurt in the briefing room, whatever hits him: it is where he stands that counts, not what he is doing, so a man who has been
+// sent out is hurt like everybody else. (An admin's slay, `kill` and a change of side still work: a forced death or 1000 and more, with no enemy behind it.) Pilots in the air only take damage from the enemy (or their own crash), mortar crews in their pit only from enemy players.
 // Everything else (props pushing the hidden pilot, falls, world damage at the pit) is dropped and logged to the console.
 Instance.OnModifyPlayerDamage((ev) => {
-  const v = ev.player; const vs = slotOfPawn(v); if (vs < 0) return;
+  const v = ev.player;
+  if (inBriefing(v) && (!(((ev.damageFlags || 0) & CSDamageFlags.FORCE_DEATH) || ev.damage >= 1000) || (toPawn(ev.attacker) && toPawn(ev.attacker) !== v))) { stats.roomBlocked++; return { abort: true }; }
+  const vs = slotOfPawn(v); if (vs < 0) return;
   const p = players.get(vs); if (!p) return;
   const ap = toPawn(ev.attacker);
   let enemy = false; try { enemy = !!(ap && ap !== v && ap.GetTeamNumber() !== v.GetTeamNumber()); } catch (e) {}
@@ -440,7 +484,7 @@ if (typeof Instance.OnScriptReload === "function") {
       } else stats.reloads++;
       points = null; lastTick = now();
       srvInit("script reload");
-      Instance.SetThink(think); Instance.SetNextThink(now());
+      startThink();
     },
   });
 }

@@ -157,7 +157,7 @@ function tickAICrew(team, k, t) {
     st.cluster = g.n;
     st.state = c.loaded ? "fire" : "load"; st.at = t + (c.loaded ? 1 : A.CREW_LOAD * (0.8 + 0.4 * Math.random()));
   } else if (st.state === "load") {
-    c.loaded = true; c.loader = -1; c.loaderGen = 0;
+    c.loaded = true; c.gasLoaded = false; c.loader = -1; c.loaderGen = 0;
     if (st.cluster >= CONFIG.GAS.AI_CLUSTER && gasReady(c, t) && !crewCarriesGas(c)) { c.gasLoaded = true; stats.aiGas++; }   // 79_gas: a group: gas
     st.state = "fire"; st.at = t + 1;
   } else {
@@ -295,6 +295,22 @@ function leashBack(p, pawn, team, why) {
   p.anchor = { area: "", pos: dest.pos };
   stats.leash++; stats.botLeash[why]++;
 }
+// two bots wedged in a trench 72 u wide stood there for the rest of their lives (skink52, 24 Dec 2026: "pathfinding in the trench is a bit bad"). Only where no human stands near enough to see him go
+function jammed(p, pawn, team, o, t) {
+  const J = CONFIG.BOTS.JAM;
+  if (!p.jamPos || dist2(o, p.jamPos) > J.MOVE) { p.jamPos = v3(o.x, o.y, o.z); p.jamAt = t; return false; }
+  if (t - p.jamAt < J.TIME || t - (p.lastCombat ?? -999) < CONFIG.BOTS.COMBAT_GRACE) return false;
+  if (p.anchor && dist2(o, p.anchor.pos) < 160) return false;             // he is at his post
+  let mate = false;
+  for (const q of players.values()) {
+    if (q === p || !q.deployed) continue;
+    const w = pawnOf(q.slot); if (!w || !w.IsAlive()) continue;
+    const d = dist2(o, w.GetAbsOrigin());
+    if (!q.bot && d < J.HUMAN) return false;
+    if (q.team === team && d < J.MATE) mate = true;
+  }
+  return mate;
+}
 // every tick for a live deployed bot out of the air: the blocker leash (cheap, per tick) and, once a CHECK, the out-of-play leash
 function tickBot(p, pawn, team, dt) {
   if (p.role !== "infantry") { p.leashT = 0; p.outT = 0; return; }
@@ -314,6 +330,7 @@ function tickBot(p, pawn, team, dt) {
     placeAt(p, pawn, { pos, ang: { pitch: 0, yaw: o.x > 0 ? 180 : 0, roll: 0 } });
     return;
   }
+  if (jammed(p, pawn, team, o, t)) { p.jamAt = t; leashBack(p, pawn, team, "jam"); return; }
   const why = outOfPlay(p, o, t);
   if (!why) { p.outT = 0; return; }
   p.outT += B.CHECK;

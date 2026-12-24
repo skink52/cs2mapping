@@ -3,6 +3,23 @@
 AI-generated (Claude) for skink52. Remaster step 8 (12 Nov 2026). Status: **simulated** (a numeric listen-check of the files; nothing
 compiled or heard in CS2 yet). Overview of the presentation work: [PRESENTATION.md](PRESENTATION.md).
 
+## 24 Dec 2026: what changed after the playtest (computed and simulated, not heard in CS2)
+
+- **Everything with a random pitch played an octave up.** CS2 adds `pitch_random_min/max` to `pitch`; we wrote factors (0.95 .. 1.05), so the pitch was about 2:
+  whistles, aircraft guns, bursts, flares, the gas alarm and the soundscape's one-shots were twice as high and half as long as made. `ev3d` / `ev_rand` write
+  differences now (`spread()`). The distant front was judged good as heard, so it keeps the doubled pitch on purpose (`HEARD`); launch and burst sit in between (`BURST`).
+- **The ticking in flight** may have been the engine (not proven): its 4 s loop had one faint click 2.75 s in (in the recording it was cut from) and nothing above
+  2 kHz to hide it. If it still ticks in CS2, stop `tw_ambience` once: then it is the distant rifles. `clicks()` now fails a loop with such an instant (the old one stands at 30, the new ones at 1.7; limit 5).
+- **Aircraft** (`tools/snd_air.py`): the Dr.I's nine-cylinder rotary and the SPAD's V8, each as a cockpit loop, a loop for the ground and an idle loop (the Dr.I's
+  blip switch); six steps of revs by throttle and speed, four of wind (60_air `planeSound`, `CONFIG.AIR.ENGINE`). The four emitters of an aircraft are engine
+  near `eng`, gun `gun`, engine far `gun2`, wind `gun3` (names from when they were three guns). Loops die by themselves after 20 s and are renewed every 14.
+- **Aircraft guns** are CS2's own Negev (Dr.I) and M249 (SPAD) by reference: one event a round of the script (10.7 a second) that brings the second gun's round
+  47 / 36 ms later; `instance_limit 1`, so each round cuts the last one's tail. Near and far layers by distance.
+- **What comes down**: `tw.shell_incoming` (barrage, 2.25 s, tearing air) and `tw.mortar_whistle` (mortar bomb, 1.35 s, a soft flutter; the old name). Emitters
+  `tw_whistle_snd_1..6` bombs, `7..12` heavy shells, taken in turn (`CONFIG.INCOMING`).
+- **Rain** is not heard below ground: the beds hang 15000 u up, so their distance curve is a curve of height (12 beds instead of 18); the tin emitters 600 u up.
+- The table below is from before; where it differs, this list is right.
+
 ## Build
 
 ```
@@ -38,7 +55,6 @@ came out byte-identical).
 
 | Loop | Length | Seam step / kink (x the file's p99.9 step; < 1 / < 1.5 passes) | Level across the seam |
 |---|---|---|---|
-| `plane_engine` | 2.0 s mono | 0.20 / 0.01 | +0.41 dB |
 | `amb_wind` | 16 s stereo | 0.35 / 0.21 | +0.05 dB |
 | `amb_barrage` | 20 s stereo | 0.24 / 0.20 | +0.84 dB |
 | `rain_tin` | 12 s stereo | 0.15 / 0.17 | 0.00 dB |
@@ -48,10 +64,10 @@ came out byte-identical).
 | Event | Played by | Files (`sounds/tw/`) | What |
 |---|---|---|---|
 | `tw.mortar_launch` | `tw_launch_snd_<tg>_K` (script, on firing) | `mortar_launch_1..2` | cartridge cough, tube ring, the bomb tearing away; 3D to 4500 u |
-| `tw.mortar_whistle` | `tw_whistle_snd_1..12` (script, 2.0 s before the impact, 300 u over it) | `mortar_whistle_1..2` | 2.0 s falling whistle, loudest at the end; variant 2 tumbles |
+| `tw.mortar_whistle`, `tw.shell_incoming` | `tw_whistle_snd_1..12` (script, 1.35 s before a mortar burst, 2.25 s before a heavy shell; 300 u over it; `CONFIG.INCOMING`) | `bomb_in_1..4`, `shell_in_1..4` | the flutter of a mortar bomb, the rush of a heavy shell, loudest at the burst; no whistle (24 Dec 2026) |
 | `tw.mortar_impact` | `tw_boom_snd_1..12` (impacts, cosmetic no man's land bursts, unlock blasts) | `mortar_impact_1..3` | HE in wet ground: crack, boom, clods and mud, rolling tail; 3D to 9000 u |
-| `tw.plane_engine` | `tw_plane_eng_<tg>_N` (StartSound / StopSound, follows the aircraft) | `plane_engine` (loop) | 9-cylinder rotary at 1200 rpm: 90 Hz firing, 40 Hz prop beat, valve clatter, wind in the rigging |
-| `tw.plane_gun` | `tw_plane_gun / gun2 / gun3_<tg>_N` (every 2nd round, rotating) | `plane_gun_1..3` | twin synchronised MGs: two rounds 90 ms apart, the guns 14-22 ms out of step |
+| `tw.plane_engine*` | `tw_plane_eng_<tg>_N` near, `tw_plane_gun2_<tg>_N` far, `tw_plane_gun3_<tg>_N` wind (follow the aircraft; stop on the flight's end or by themselves after 20 s) | `engine_t`, `engine_ct` (+ `_far`, `_idle`), `plane_wind` (loops) | rotary engine by side and throttle, wind by speed (24 Dec 2026) |
+| `tw.plane_gun`, `tw.plane_gun_ct` | `tw_plane_gun_<tg>_N` (every round) | stock Negev / M249 shots (game pak01) | about 21 reports a second (24 Dec 2026) |
 | `tw.whistle_attack` | `tw_whistle_attack` (script, `CONFIG.LOBBY_RESPAWN` after each round start: as the briefing room empties) | `whistle_attack` | the company officer's whistle close by, over the top; flat (heard everywhere: csgo_mega, flat distance curve, unfiltered stereo), volume 0.6 |
 | `tw.flare_pop` | `tw_flare_pop_1..4` (script, 77_flares flareLaunch: moved to the trench, started at launch; 10 Dec 2026) | `flare_pop` | a Very pistol: a dull cartridge thump and crack, the star fizzing away upward and losing its top end as it climbs; 3D to 3500 u |
 | `tw.flare_burn` | `tw_flare_burn_1..4` (sourceEntityName `tw_flare_N`: follows the star; started at ignition, stopped when it burns out) | `flare_burn` | 11.6 s: the ignition puff, a magnesium fizz with crackles and a slow flutter, guttering out over the last 2 s; 3D to 2000 u (the star is 560-780 u up) |
@@ -66,7 +82,6 @@ came out byte-identical).
 | `tw.amb.shells` | soundscape | `amb_shell_1..3` | shells bursting down the line, one heard coming in (was stock HE) |
 | `tw.amb.mg` | soundscape | `amb_mg_1..3` | a Maxim / Vickers far off, 8 rounds a second (was stock m249 / negev) |
 | `tw.amb.whistles` | soundscape (**new child**) | `amb_whistle_1..3` | officers' pea whistles somewhere along the line (another company going over), rare |
-| `tw.amb.planes` | soundscape (**new child**) | `amb_plane_1..2` | an aircraft passing a few hundred metres off (doppler from the engine loop) |
 | `tw.amb.crows`, `tw.amb.rifles`, `tw.amb.whiz` | soundscape | stock (game pak01) | unchanged |
 
 New children only needed the soundscape parent the map already plays, so they need no map or script change.
