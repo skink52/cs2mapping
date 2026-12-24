@@ -47,6 +47,14 @@ try:
     put(T + '/one/materials/dev/gray_grid_8.vmat', VMAT % 'materials/cf/a_color.png'); put(T + '/one/materials/cf/x.vmdl', ''); source(T + '/one')
     put(T + '/one/models/cf/a.vmdl', (VMDL % ('skin.vmat', 'materials/cf/a.vmat', 'a.smd', 'a_lod0')).replace('to = "materials/cf/a.vmat"', 'to = "materials/dev/gray_grid_8.vmat"', 1)); os.remove(T + '/one/materials/cf/x.vmdl')
     rc, j, t = run(T + '/s4', {'one': T + '/one'}); ok(rc == 1 and any('hides the game' in e for e in j['errors']), 'a file that would hide one of the game', j['errors'])
+    # launchers and torch both bring weapons.vdata: the torch's is taken, and only while the rest of the two files says the same
+    V = '{\n\tweapon_mp9 = \n\t{\n\t\tm_iMaxClip1 = %d\n\t}\n\tweapon_taser = \n\t{\n\t\tm_nDamage = %d\n\t}\n}\n'; vd = '/scripts/weapons.vdata'
+    put(T + '/la' + vd, V % (1, 500)); put(T + '/to' + vd, V % (1, 0)); src = {'launchers': T + '/la', 'torch': T + '/to'}; rc, j, t = run(T + '/s5', src)
+    ok(rc == 0 and 'm_nDamage = 0' in open(T + '/s5/own_addon' + vd).read(), 'the weapons file with the torch wins', j['errors'])
+    rc, j, t = run(T + '/s5', dict(reversed(src.items()))); ok(rc == 0 and 'm_nDamage = 0' in open(T + '/s5/own_addon' + vd).read(), 'in either order', j['errors'])
+    rc, j, t = run(T + '/s5', src, '--skip', 'torch'); ok(rc == 0 and 'm_nDamage = 500' in open(T + '/s5/own_addon' + vd).read(), 'without the torch the launchers\' file is taken', j['errors'])
+    put(T + '/la' + vd, V % (2, 500)); rc, j, t = run(T + '/s5', src); ok(rc == 1 and any('build torch again' in e for e in j['errors']), 'launchers built after the torch are noticed', j['errors'])
+    put(T + '/la/materials/cf/z.png', 'a'); put(T + '/to/materials/cf/z.png', 'b'); put(T + '/la' + vd, V % (1, 500)); rc, j, t = run(T + '/s5', src); ok(rc == 1 and 'not the same file' in j['errors'][0], 'for any other file the old rule holds', j['errors'])
 finally: shutil.rmtree(T)
 # our rack is longer than the stand-in: it slides away from a man's spawn, and only then
 men = lambda *q: dict(bases=dict(w=dict(spawns=[list(v) for v in q])), flags=[]); r0 = dict(at=[0, 0], yaw=0)

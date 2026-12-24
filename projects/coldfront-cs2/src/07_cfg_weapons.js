@@ -38,8 +38,16 @@ CONFIG.MISSILE = {
 // laid with E held while he looks at the ground (LOOK deg down). GAP between two mines, PARK round a tank's start; PAD = u from the hull's box at which it goes
 // off, under a tank faster than SPEED. AFTER = s a mine outlives its owner. R0, R1, DMG, EDGE: men beside it
 CONFIG.MINE = { ALIVE: 2, LIFE: 120, AFTER: 30, SIDE_MAX: 10, HOLD: 1.5, AHEAD: 40, STEP: 40, LOOK: 50, GAP: 150, PARK: 260, PAD: 8, SPEED: 20, STOP: 3, R0: 40, R1: 150, DMG: 90, EDGE: 15, HIT_R: 16, CHAIN: 0.12 };
-// BACK = the work place, u behind the middle of the hull. 5 % a second, one man counts, half for SLOW s after a hit. PAY = share of the HP that makes one `repair` event, only for what enemies took
-CONFIG.REPAIR = { RATE: 0.05, SLOW: 5, SLOW_K: 0.5, R: 120, BACK: 110, MOVE: 30, FULL: 0.995, EVERY: 8, PAY: 0.25 };
+// by hand, every class. BACK = the work place, u behind the middle of the hull. 5 % a second, one man counts, nothing for PAUSE s after a hit (else a tank is repaired between two shells).
+// PAY = share of the HP that makes one `repair` event, only for what enemies took
+CONFIG.REPAIR = { RATE: 0.05, PAUSE: 10, R: 120, BACK: 110, MOVE: 30, FULL: 0.995, EVERY: 8, PAY: 0.25 };
+// SUPPORT's blowtorch (skink52, 24 Dec): the Zeus class with our model, in his hands only while he works. Knives are the players' own: never given, taken or changed for it.
+// The class decides the speed, not what he holds. RATE = share of the health a second; TRACK = s to free a stopped tank; SABOTAGE = share a second an empty enemy tank loses;
+// SAY = s between two words to the driver; BACK = s from the last work until his gun is back; LIGHT = s until the flame burns. LIT / OUT = rounds the weapon shows: the flame's
+// material reads them, and with 0 a click while it burns is an empty click, no shot. MOVE = u the work point must move before the sparks follow.
+// SHOT = s without work after a shot from his gun, and without the torch after one from the torch; TELL = u from a damaged own tank at which SUPPORT is told of it, once.
+// Switches: ON false = SUPPORT repairs like everyone; HANDS false = his speed, no weapon given; LIT 2 = should CS2 put an empty one away; FX, SOUND; TRACK 999 and SABOTAGE 0 = that part off
+CONFIG.TORCH = { ON: true, HANDS: true, WEAPON: "weapon_taser", RATE: 0.15, TRACK: 2, SABOTAGE: 0.08, SAY: 10, BACK: 0.6, LIGHT: 0.6, LIT: 0, OUT: 1, FX: true, SOUND: true, MOVE: 6, SHOT: 1.5, TELL: 450 };
 // the two neutral anti-air guns (DECISIONS): elevation 10 to 85 deg (no flag circle can be hit), 10 rounds a second, 6 HP a hit on the gunship, 12 on a man, hot after 4 s
 CONFIG.AA = {
   RANGE: 8500, UP: 85, DOWN: -10, ARC: 180, V: 5000, RPS: 10, HEAT: 4, COOL: 3, HIT_AIR: 6, HIT_MAN: 12, SPREAD: 0.004, MAN_RANGE: 3000,

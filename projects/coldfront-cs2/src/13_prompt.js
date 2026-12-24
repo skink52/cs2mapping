@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ 13_prompt: use points on a 256 u grid (plan section 7)
-// prAdd({ id, kind, pos, r, prio, can(p) -> "" | text | null, use(p, pawn), hold?: { secs, text, done(p, pawn), tick?(p, pawn, dt), tap?(p, pawn) }, z? })
+// prAdd({ id, kind, pos, r, prio, can(p) -> "" | text | null, use(p, pawn), hold?: { secs, text, done(p, pawn), tick?(p, pawn, dt), tap?(p, pawn), show?(p) -> [word, 0..1] }, z? })
 // tap: what a short press does at a point that is held; the hold's own work then starts after PR_TAP s
 // A man looks his point up every 8th tick by slot and at once on USE. No trace, but one line of sight just before `use` runs.
 const PR_TAP = 0.35;
@@ -44,6 +44,7 @@ function prFind(p, pawn, at) {
   return best;
 }
 function holdStop(p) { if (p.hold.kind) { p.hold.kind = ""; p.hold.t = 0; p.hold.pt = null; drawHold(p, "", 0); } }
+const holdDraw = (p, pt) => { const H = p.hold, w = pt.hold.show ? pt.hold.show(p) : null; drawHold(p, w ? w[0] : pt.hold.text, w ? w[1] : H.need > 0 ? H.t / H.need : H.t > 0 ? 1 : 0); };
 // step 9 for one man on foot, every tick only as far as his keys need it
 function prFoot(p, pawn, r, dt) {
   const use = inPressed(p, IN.USE), H = p.hold;
@@ -56,7 +57,7 @@ function prFoot(p, pawn, r, dt) {
     if (pt.hold.tick) pt.hold.tick(p, pawn, dt);
     if (!H.kind) return;                         // tick ended it
     if (H.need > 0 && H.t >= H.need) { holdStop(p); pt.hold.done(p, pawn); p.pt = null; return; }
-    if (((TICK + p.slot) & 3) === 0) drawHold(p, pt.hold.text, H.need > 0 ? H.t / H.need : 1);
+    if (((TICK + p.slot) & 3) === 0) holdDraw(p, pt);
     return;
   }
   const every = SHED >= 2 ? 15 : 7;
@@ -70,7 +71,7 @@ function prFoot(p, pawn, r, dt) {
     const tr = trace("use", { start: eye, end: to, ignoreEntity: pawn, ignorePlayers: true });
     if (tr && tr.didHit && tr.fraction * d < d - (pt.solid || 40)) { bump("promptWalls"); return; }
   }
-  if (pt.hold) { H.kind = pt.kind; H.pt = pt; H.t = 0; H.need = pt.hold.secs; H.at = r.pos; drawHold(p, pt.hold.text, 0); return; }
+  if (pt.hold) { H.kind = pt.kind; H.pt = pt; H.t = 0; H.need = pt.hold.secs; H.at = r.pos; holdDraw(p, pt); return; }
   bump("uses");
   try { pt.use(p, pawn); } catch (e) { logErr("use " + pt.id, e); }
   p.pt = null; p.ptText = "";

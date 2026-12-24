@@ -255,6 +255,7 @@ def pools(C, store):
     if C.own_fx:                                                                     # the tank gun's shot: one place a tank, West 1 and 2 before East 1 and 2. The script moves them
         for k, s in enumerate('we'):
             for i in (1, 2): C.fx('cf_fx_shot_%s_%d' % (s, i), 'shot_' + s, store()); C.fx('cf_fx_shotdust_%d' % (2 * k + i), 'shotdust', store()); C.fx('cf_fx_shotpave_%d' % (2 * k + i), 'shotpave', store())
+    for i in many('TORCH'): C.fx('cf_fx_torch_%d' % i, 'torch', store()); C.snd('cf_torch_%d_snd' % i, 'cf.torch_loop', store())      # SUPPORT's blowtorch at the hull, one place a tank in the same order
     for i in range(1, 9): C.dyn('cf_crate_%d' % i, 'crate', store())
     # cf_cache_<n>: one hidden prop for each model the script puts on later (uniforms, the other side's tubes). It believes only in what hangs here (20_players.js loadModels)
     keep = uniforms() if C.own else []

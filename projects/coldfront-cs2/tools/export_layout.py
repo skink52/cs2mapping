@@ -29,7 +29,7 @@ import own_addon
 
 MARGIN, NEED, HULL = 400, 77, 16
 SIDE = {'west': 'w', 'east': 'e', 'w': 'w', 'e': 'e', '': '', None: ''}
-POOLS = dict(boom=16, tracer=24, muzzle=8, shell=24, rocket=12, missile=4, pickup=6, mine=20, smoke=6)      # must equal CONFIG.POOL and the map
+POOLS = dict(boom=16, tracer=24, muzzle=8, shell=24, rocket=12, missile=4, pickup=6, mine=20, smoke=6, torch=4)      # must equal CONFIG.POOL and the map
 q4 = lambda v: round(float(v) * 4) / 4
 WRECK = (('tail', -330, 60, 40), ('wing', 120, 290, 100), ('engine', 260, -200, -30))      # piece, forward, left, yaw as wished: CONFIG.GUNSHIP.CRASH.WRECK
 OWN = ('gunships', 'aa', 'launchers', 'tanks')

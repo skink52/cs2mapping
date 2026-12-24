@@ -11,13 +11,12 @@ CONFIG.KITS = {
 };
 // max = men of this class a side; up = the kit of its better weapon (streak reward); crate = may put the ammunition crate down
 CONFIG.CLASSES = {
-  rifleman: { label: "INFANTRY", kit: "rifle", up: "ak", card: "" },
-  sniper:   { label: "SNIPER", kit: "scout", up: "awp", max: 5, card: "" },
-  support:  { label: "SUPPORT", kit: "mg", max: 4, crate: true, engineer: true, card: "CRATE, ROCKETS, MINES" },
+  rifleman: { label: "INFANTRY", kit: "rifle", up: "ak" },
+  sniper:   { label: "SNIPER", kit: "scout", up: "awp", max: 5 },
+  support:  { label: "SUPPORT", kit: "mg", max: 4, crate: true, engineer: true },
 };
 CONFIG.CLASS_ORDER = ["rifleman", "sniper", "support"];
 CONFIG.CLASS_WORDS = { rifleman: "rifleman", infantry: "rifleman", rifle: "rifleman", assault: "rifleman", sniper: "sniper", scout: "sniper", support: "support", mg: "support", engineer: "support" };
-CONFIG.CLASS_CARD = 6;          // s the class card stays up after a pick
 CONFIG.BIPOD = { ON: true, HOLD: 0.6, SPEED: 12, DAMAGE: 1.2, EVERY: 8 };
 // rewards for a streak (enemy kills since his last death; CAPTURE and VEHICLE count more, a defence DEFEND on top of its kill). The gunship seat: also for the
 // one man who stood longest in the circle when a flag was taken from the enemy. One a side at a time, none before SEAT_FROM s of the battle or when no

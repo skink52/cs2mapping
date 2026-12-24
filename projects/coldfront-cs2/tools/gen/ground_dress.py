@@ -97,14 +97,14 @@ def marks(C):
 
 
 def plants(C):
-    L = C.gl; d = C.d; r = C.rng('plants'); n, tris, full = {}, 0, 0; seen = {}; flags = [(f['at'], f['r']) for f in d['flags']]; spawns = [s['at'] for f in d['flags'] for s in f['spawns']]; bases = [b['poly'] for b in d['bases'].values()]
+    L = C.gl; d = C.d; r = C.rng('plants'); n, tris, full = {}, 0, 0; seen = {}; flags = [(f['at'], f['r']) for f in d['flags']]; spawns = [s['at'] for f in d['flags'] for s in f['spawns']]; bases = [b['poly'] for b in d['bases'].values()]; inn = [S.ccw(C.core.poly_of(b)) for b in d['buildings'] if b.get('state') != 'ruin']
     at = lambda A, x, y: float(L.at(A, x, y))
     def put(what, x, y, yaw, h, wall=False):
         """h = wanted height. A strip at a wall's foot lies along it; everything else is turned by chance"""
         nonlocal tris, full
         if sum(n.values()) >= PLANTS: full += 1; return
         if not S.inside(x, y, d['boundary']) or at(L.road, x, y) < 16 or at(L.foot, x, y) < 40 or at(L.track, x, y) < 105 or (not wall and at(L.solid, x, y) < 10) or any(math.dist((x, y), a) < q * .8 for a, q in flags): return
-        if any(math.dist((x, y), a) < 70 for a in spawns) or any(S.inside(x, y, p) for p in bases) or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 3: return
+        if any(math.dist((x, y), a) < 70 for a in spawns) or any(S.inside(x, y, p) for p in bases + inn) or C.R.water[int((y - C.R.y0) / 8), int((x - C.R.x0) / 8)] > C.surf(x, y) - 3: return
         c = (int(x // 40), int(y // 40))
         if any((c[0] + i, c[1] + j) in seen for i in (-1, 0, 1) for j in (-1, 0, 1)) and not wall: return
         m = what[r.randrange(len(what))]; s = min(PLANT_H, h) / m[1]; foot = S.rect((x, y), (12, max(12, .7 * m[2] * s)), yaw); t = C.may_dress(foot, 24)

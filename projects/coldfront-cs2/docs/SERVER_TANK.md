@@ -137,6 +137,17 @@ map -> plugin   7 refused up gun 9 5                                     once fo
 7. `refused` is a log line for the server owner, not a refund.
 8. At most 16 arguments in a line and 255 characters in a payload; all six upgrades need about 60.
 
+## SUPPORT's blowtorch: what a plugin must leave alone
+
+The map's script does all of it ([SCRIPT_WEAPONS.md](SCRIPT_WEAPONS.md), "Torch"). There is no new message, and it works the same without a plugin.
+
+- `weapon_taser` is the torch on this map. A shop must not sell or give it here: another class loses it within a second, SUPPORT at the first seat, mounted gun or new life, and it hurts nobody. Knives are the players' own; neither the map nor a plugin touches them for this.
+- The three settings `mp_taser_recharge_time 1000000`, `mp_death_drop_taser 0` and `mp_weapons_allow_zeus -1` are set by the map and set again when they change. A server's own files for this map should leave them out.
+- They stay on the server after this map (inferred). Put `mp_taser_recharge_time 30`, `mp_death_drop_taser 1` and the number of Zeus you want in `mp_weapons_allow_zeus` (1 is the default) into the files of the **other** maps or modes, or a Zeus there never charges again. To test: change from this map to a stock one and type `mp_taser_recharge_time` in the server console.
+- `repair` stays the same event (a quarter of a tank's health, enemy damage only, each new tank for itself). It comes sooner with the torch, so check the cap on it.
+- The upgrade `repair` also counts for the torch: 15 % a second becomes up to 18.75 %.
+- Optional, for a dedicated server that does not use the map's `weapons.vdata`: set for `weapon_taser` the torch's model, range 1, first clip 1, largest clip 2. Nothing else, and no repair numbers. Without it the tool looks like a Zeus.
+
 ## Limits kept by the map
 
 `CONFIG.TANK.UP.LIMIT`: damage taken 0.92 to 1, reload 0.9 to 1, turret 1 to 1.2, top speed 1 to 1.08, pulling away 1 to 1.25, stop after a mine 0.6 to 1, repair 1 to 1.3. They hold even when `TREE` is edited badly.

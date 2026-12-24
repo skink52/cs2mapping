@@ -15,7 +15,7 @@ const IN = { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32
 const DT = { GENERIC: 0, CRUSH: 1, BULLET: 2, SLASH: 4, BURN: 8, VEHICLE: 16, FALL: 32, BLAST: 64, CLUB: 128, SHOCK: 256 };
 const DF = { NONE: 0, SUPPRESS_HEALTH_CHANGES: 1, SUPPRESS_PHYSICS_FORCE: 2, SUPPRESS_EFFECTS: 4, PREVENT_DEATH: 8, FORCE_DEATH: 16, SUPPRESS_DAMAGE_MODIFICATION: 32, IGNORE_ARMOR: 64 };
 export const KEY = IN;
-const WEAPONS = new Set(["knife", "glock", "hkp2000", "p250", "galilar", "famas", "negev", "m249", "ssg08", "ak47", "m4a1", "m4a1_silencer", "awp", "g3sg1", "hegrenade", "smokegrenade", "molotov", "incgrenade", "healthshot", "nova", "xm1014", "sawedoff", "mag7", "ump45", "mp9", "sg556"].map((x) => "weapon_" + x));
+const WEAPONS = new Set(["knife", "glock", "hkp2000", "p250", "galilar", "famas", "negev", "m249", "ssg08", "ak47", "m4a1", "m4a1_silencer", "awp", "g3sg1", "hegrenade", "smokegrenade", "molotov", "incgrenade", "healthshot", "nova", "xm1014", "sawedoff", "mag7", "ump45", "mp9", "sg556", "taser"].map((x) => "weapon_" + x));
 // inputs the script may fire, by class. Checked by hand against the FGD notes of the repo's docs; an unknown one is a failure
 const INPUTS = {
   prop_dynamic: ["Skin", "SetBodyGroup", "TurnOn", "TurnOff", "SetIdleAnimationNotLooping", "SetAnimationNotLooping", "SetIdleAnimationLooping", "SetAnimationLooping", "SetPlaybackRate", "Enable", "Disable", "Color", "Alpha"],
@@ -34,7 +34,7 @@ const EXPORTS = ["CONFIG", "LAYOUT", "VERSION", "players", "roster", "rosterAt",
   "P", "inHeld", "inPressed", "hurt", "scriptKill", "safeFrom", "rifleFade", "vehHit", "vehSegBox", "vehEnter", "vehLeave", "vehSwap", "vehDamage", "vehKill", "vehRespawn", "pjFire", "prFind", "callGunship", "flagOpen", "ownTickets", "aiPickTarget", "trace", "hitscan", "modMs", "classKit", "deploy", "anglesFromBasis", "angleBasis", "toast", "resetRound", "endGame", "loseTicket", "mountTake", "hText", "hClass", "hSwap", "hqFlush", "skinItems", "stkAdd", "stkGrant", "stkTake", "hasToken", "drawVehicle", "stow", "unstow"];
 
 /** @param {any} o { players, humans, seed, layout, boxes, ground, plugin: opts | null, fake: { file: text }, config(CONFIG), slowclient, nohud, nogrid, driver, load: s } */
-const BOOLS = new Set(["mp_respawn_on_death_t", "mp_respawn_on_death_ct", "mp_ignore_round_win_conditions", "mp_halftime", "mp_match_can_clinch"]);      // CS2 said so, 23 Dec
+const BOOLS = new Set(["mp_respawn_on_death_t", "mp_respawn_on_death_ct", "mp_ignore_round_win_conditions", "mp_halftime", "mp_match_can_clinch", "mp_death_drop_taser"]);      // CS2 said so, 23 Dec
 export async function makeSim(o = {}) {
   const syn = o.layout ? { L: o.layout, boxes: o.boxes || [], ground: o.ground } : synth();
   const L = JSON.parse(JSON.stringify(syn.L)); if (o.nogrid) delete L.grid;
@@ -47,7 +47,7 @@ export async function makeSim(o = {}) {
   const C = (k) => { sim.tickCounts[k] = (sim.tickCounts[k] || 0) + 1; };
   const bad = (t) => { fail(t); throw new Error(t); };
   // cvars: what the server has. o.late = { at: s, every?: s, cvars } = a mode config that is executed after the map's script and again at every round
-  sim.cvars = { mp_freezetime: 15, mp_team_intro_time: 6.5, mp_maxrounds: 24, mp_timelimit: 0, mp_halftime: 1, mp_match_can_clinch: 1, mp_roundtime: 5, mp_respawn_on_death_t: 0, mp_respawn_on_death_ct: 0, mp_ignore_round_win_conditions: 0, mp_death_drop_gun: 1, mp_solid_teammates: 1, mp_free_armor: 0, mp_buytime: 20 };
+  sim.cvars = { mp_freezetime: 15, mp_team_intro_time: 6.5, mp_maxrounds: 24, mp_timelimit: 0, mp_halftime: 1, mp_match_can_clinch: 1, mp_roundtime: 5, mp_respawn_on_death_t: 0, mp_respawn_on_death_ct: 0, mp_ignore_round_win_conditions: 0, mp_death_drop_gun: 1, mp_solid_teammates: 1, mp_free_armor: 0, mp_buytime: 20, mp_taser_recharge_time: 30, mp_death_drop_taser: 1, mp_weapons_allow_zeus: 0 };
 
   // ------------------------------------------------------------ boxes: a grid of 96 u cells (a real town has over 1,000 boxes), and the traces against them
   const CELL = 96, cells = new Map(), all = syn.boxes.map((b) => { const a = b.yaw * DEG; return { ...b, c: Math.cos(a), s: Math.sin(a), hx: b.size[0] / 2, hy: b.size[1] / 2, R: Math.hypot(b.size[0], b.size[1]) / 2 }; });
@@ -125,11 +125,13 @@ export async function makeSim(o = {}) {
   sim.text = (slot, panel) => (sim.hud.get(slot) && sim.hud.get(slot).get(panel + "$")) || "";
   const cf = path.join(ROOT, "docs", "SCRIPT_HUD.md"); sim.contract = null;
   if (fs.existsSync(cf)) { const t = fs.readFileSync(cf, "utf8"), a = t.indexOf("HUD-CONTRACT-BEGIN"), b = t.indexOf("HUD-CONTRACT-END"); if (a >= 0 && b > a) sim.contract = new Set(t.slice(a, b).match(/cf_[a-z0-9_]+/g)); }
+  // one that was dropped stays a valid thing on the ground until something removes it (inferred)
   class Weapon {
     constructor(n, owner) { this.n = n; this.owner = owner; this.clip = n === "weapon_negev" || n === "weapon_m249" ? 100 : 30; this.max = 90; this.reserve = 90; }
-    GetClassName() { C("get"); return this.n; } GetOwner() { C("chk"); return this.owner; } IsValid() { C("chk"); return this.owner.weapons.includes(this); } GetData() { return { GetMaxReserveAmmo: () => this.max }; }
+    GetClassName() { C("get"); return this.n; } GetOwner() { C("chk"); return this.owner; } IsValid() { C("chk"); return !this.gone; } GetData() { return { GetMaxReserveAmmo: () => this.max }; }
     GetClipAmmo() { C("get"); return this.clip; } GetReserveAmmo() { C("get"); return this.reserve; }
     SetClipAmmo(v) { C("set"); if (!Number.isInteger(v) || v < 0) bad("bad clip " + v); this.clip = v; } SetReserveAmmo(v) { C("set"); if (!Number.isInteger(v) || v < 0) bad("bad reserve " + v); this.reserve = v; }
+    Remove() { C("set"); this.gone = true; const o = this.owner; o.weapons = o.weapons.filter((x) => x !== this); if (o.active === this) o.active = null; }
   }
   class Cam extends Ent {
     constructor(p) { super("", "camera", p.pos); this.p = p; this.mode = 0; }
@@ -146,7 +148,7 @@ export async function makeSim(o = {}) {
     SetModel(m) { this.use("set"); if (this.hp <= 0) fail("SetModel on a dead pawn"); if (!sim.pluginSets && sim.time - this.born < 0.2 - 1e-6) fail("SetModel in the first 0.2 s"); if (!sim.models.has(m)) fail("SetModel to a model that is not loaded: " + m); this.model = m; sim.setModels++; }
     IsScoped() { C("chk"); return !!this.scoped; }
     GetCustomCamera() { this.use("cam"); return this.cam || (this.cam = new Cam(this)); }
-    DestroyWeapons() { this.use("weapon"); this.weapons = []; this.active = null; } DestroyWeapon(w) { this.use("weapon"); this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0] || null; }
+    DestroyWeapons() { this.use("weapon"); for (const w of this.weapons) w.gone = true; this.weapons = []; this.active = null; } DestroyWeapon(w) { this.use("weapon"); if (this.weapons.includes(w)) w.gone = true; this.weapons = this.weapons.filter((x) => x !== w); if (this.active === w) this.active = this.weapons[0] || null; }
     GiveNamedItem(n, dep) { this.use("weapon"); if (!WEAPONS.has(n)) bad("unknown weapon " + n); if (this.weapons.some((w) => w.n === n)) bad("duplicate weapon " + n); const w = new Weapon(n, this); this.weapons.push(w); if (dep || !this.active) this.active = w; }
     FindWeapon(n) { this.use("weapon"); return this.weapons.find((w) => w.n === n); } GetActiveWeapon() { this.use("get"); return this.active || undefined; } SwitchToWeapon(w) { if (this.weapons.includes(w)) this.active = w; }
     TakeDamage(d) {
@@ -178,6 +180,7 @@ export async function makeSim(o = {}) {
     for (const r of L.racks || []) { add("cf_rack_" + r.id, "prop_dynamic", r.at, r.yaw); for (let i = 1; i <= 3; i++) add("cf_rack_" + r.id + "_t" + i, "prop_dynamic", r.at, r.yaw); }
     const K = L.pools; for (const [n, c, m] of [["shell", "prop_dynamic", K.shell], ["rocket", "prop_dynamic", K.rocket], ["missile", "prop_dynamic", K.missile], ["pickup", "prop_dynamic", K.pickup], ["mine", "prop_dynamic", K.mine], ["fx_boom", "info_particle_system", K.boom], ["fx_smoke", "info_particle_system", K.smoke], ["fx_muzzle", "info_particle_system", K.muzzle], ["fx_tracer", "prop_dynamic", K.tracer]]) for (let i = 1; i <= m; i++) { add("cf_" + n + "_" + i, c, park); if (n === "rocket" || n === "missile" || (n === "shell" && !o.noshotfx)) add("cf_" + n + "_" + i + "_trail", "info_particle_system", park); }
     if (!o.noshotfx) { for (const s of ["w", "e"]) for (let i = 1; i <= 2; i++) add("cf_fx_shot_" + s + "_" + i, "info_particle_system", park); for (let i = 1; i <= 4; i++) { add("cf_fx_shotdust_" + i, "info_particle_system", park); if (!o.nopave) add("cf_fx_shotpave_" + i, "info_particle_system", park); } }      // noshotfx: a map from before 24 Dec; nopave: without the paving dust
+    if (!o.notorch) for (let i = 1; i <= 4; i++) { add("cf_fx_torch_" + i, "info_particle_system", park); add("cf_torch_" + i + "_snd", "point_soundevent", park); }      // notorch: a map from before 24 Dec
     for (const e of ["prep", "go", "last", "cap_e", "cap_w", "win_e", "win_w", "draw"]) add("cf_snd_" + e, "point_soundevent", park);
     for (const [e, q] of Object.entries(SOUNDS)) { add("cf_snd_" + e, "point_soundevent", park); for (let i = 1; i <= q.pool; i++) add("cf_snd3d_" + e + "_" + i, "point_soundevent", park); }
     (o.cache || []).forEach((m, i) => add("cf_cache_" + (i + 1), "prop_dynamic", park, 0, { model: m }));

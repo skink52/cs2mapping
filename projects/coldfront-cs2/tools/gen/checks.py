@@ -46,6 +46,7 @@ def wanted(C):
             w['cf_%s_%d' % (name, k)] = cls
             if name in ('rocket', 'missile') or name == 'shell' and getattr(C, 'own_fx', False): w['cf_%s_%d_trail' % (name, k)] = FX
     if getattr(C, 'own_fx', False): w.update({'cf_fx_shot_%s_%d' % (s, i): FX for s in 'we' for i in (1, 2)}); w.update({'cf_fx_%s_%d' % (n, i): FX for n in ('shotdust', 'shotpave') for i in range(1, 5)})
+    for i in range(1, n['TORCH'] + 1): w.update({'cf_fx_torch_%d' % i: FX, 'cf_torch_%d_snd' % i: SND})
     for ev, k in play.sound_pools().items(): w['cf_snd_' + ev] = SND; w.update({'cf_snd3d_%s_%d' % (ev, i): SND for i in range(1, k + 1)})
     w.update({'cf_snd_' + e: SND for e in ('prep', 'go', 'last', 'cap_e', 'cap_w', 'win_e', 'win_w', 'draw')}); return w
 

@@ -52,7 +52,7 @@ If any of that is wrong: `OWN_XHAIR: 0`.
 - Wreck: 45 s, or 2 s of pressing by another tank. It is a wall for tanks.
 - Shells: 4,500 u/s, splash 110 to 260 u, weaker past 2,800 u, no more than 1,500 u out of the own base. Muzzle in a wall: it goes off there.
 - Wedged: only against a wall and after both directions were tried (0.8 s each, 4 s in all, under 20 u moved) it is set down at the nearest free place it can see, once in 30 s. Never out of a hole.
-- At the rear of a damaged tank a short E gets in, a held E repairs.
+- At the rear of a damaged tank a short E gets in, a held E repairs: 5 % a second, SUPPORT with the torch 15 %, nobody in the 10 s after a hit. The torch also frees a track in 2 s. An empty enemy tank outside its base: SUPPORT can burn it down ([SCRIPT_WEAPONS.md](SCRIPT_WEAPONS.md), "Torch").
 - Something solid the grid does not know stops it (sphere trace every 2nd tick) and is named once in the log: put it into the grid.
 - Men are pushed aside; an enemy at speed is run over, a friend or a man under deploy cover never.
 

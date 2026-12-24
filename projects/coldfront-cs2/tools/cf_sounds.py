@@ -14,7 +14,7 @@ ACT = dict(whistle=(A + 'thunder/thunder_close_02', .5, 1.6), lock=(W + 'c4/c4_b
     tankreload=(W + 'm249/m249_boxin', .9, .7), drone=('ambient/cbble/biplane_01', .5, .7), tankfire=(W + 'c4/c4_explode_close_01', .9, 1.35), mgfire=(W + 'm249/m249-1', .8, .85), boom=(W + 'hegrenade/hegrenade_detonate_02', .9, .85),
     bigboom=(W + 'c4/c4_explode1', 1, .9), bump=(A + 'materials/metal_shippingcontainer_impact_02', .8, .9), tankstart=(A + 'vehicles/truck_drive1', .7, .8), rocket=(W + 'hegrenade/hegrenade_distant_detonate_01', .9, 1.5),
     missile=(W + 'hegrenade/hegrenade_distant_detonate_02', .9, 1.3), aafire=(W + 'm249/m249-1-distant', .9, .8), g25=(W + 'm249/m249-1-distant', .8, .7), g40=(W + 'flashbang/flashbang_explode1_distant', .8, .8),
-    g105=(W + 'c4/c4_explode1', .9, .75), flare=(W + 'molotov/molotov_throw_fire_01', .7, 1))
+    g105=(W + 'c4/c4_explode1', .9, .75), flare=(W + 'molotov/molotov_throw_fire_01', .7, 1), weld=(A + 'energy/weld1', .7, 1))
 FLAT = dict(cap_w=(U + 'armsrace_level_up', .4), cap_e=(U + 'armsrace_level_up_e', .4), draw=(U + 'deathmatch_end', .4), go=(U + 'bonus_alert_start', .5), last=(U + 'counter_beep_done', .5), prep=(U + 'counter_beep', .4),
     win_w=(U + 'armsrace_become_leader_team', .5), win_e=(U + 'armsrace_become_leader_match', .5))
 # loops in the world -> (sound, volume, pitch, range)
@@ -38,6 +38,7 @@ def main():
     for k, (s, v, p, r) in AMB.items(): ev['cf.amb.' + k] = E.event_3d('cf.amb.' + k, f(s), r, v, p)
     for k, (s, v) in SCAPE.items(): ev['cf.amb.scape_' + k] = E.event_music_flat('cf.amb.scape_' + k, f(s), v)
     ev['cf.tank_loop'] = E.event_3d('cf.tank_loop', f(A + 'vehicles/tankidle2'), 2600, .8, .85)
+    ev['cf.torch_loop'] = E.event_3d('cf.torch_loop', f(A + 'gas/gas_loop_1'), 900, .5, 1)      # the gas of SUPPORT's torch; `weld` above crackles over it
     pak = ctx.pak_listing(); no = sorted(used - pak); need = json.load(open(a.need, encoding='utf8')); miss = sorted(set(need) - set(ev))
     if no or miss: sys.exit('stopped: not in the install: %s; asked for and not here: %s' % (no, miss))
     os.makedirs(os.path.dirname(a.out), exist_ok=True); open(a.out, 'w', encoding='utf8', newline='\n').write(E.wrap(list(ev.values()))); print('sounds: %d events, %d stock files; not asked for: %s' % (len(ev), len(used), ' '.join(sorted(set(ev) - set(need))) or 'none'))

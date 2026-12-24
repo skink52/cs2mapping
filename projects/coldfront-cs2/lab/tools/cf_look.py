@@ -1,6 +1,6 @@
 """cf_look.py: first look at mg_coldfront in a CS2 of our own: load it, read the console, a picture and frame times at each place, then bots and the script's perf lines.
 
-  python lab/tools/cf_look.py --launch --onscreen [--bots 20] [--bot-secs 90] [--stop-at HH:MM] [--only A,B]
+  python lab/tools/cf_look.py --launch --onscreen [--bots 20] [--bot-secs 90] [--stop-at HH:MM] [--only A,B] [--near]
 
 On screen only while skink52 allows it (off screen Windows caps the frame rate at about 30). Without --launch it prints its cameras. Runs in <--out>/<stamp>:
 console.log, shots/*.jpg, look.json. Needs a slot from the management session. AI-generated (Claude)."""
@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True; os.environ.setdefault('K4_ADDON', 'mg_coldfront'
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(os.path.dirname(HERE)); sys.path[:0] = [HERE, PROJ + '/tools']
 
 
-def cameras():
+def cameras(near=False):
     import layout_core as C
     d = json.load(open(PROJ + '/data/layout_blockout.json', encoding='utf8')); L = C.Layout(d) if hasattr(C, 'Layout') else None; R = None
     try: R = C.Raster(L)
@@ -25,13 +25,26 @@ def cameras():
         add(f['id'] + '_high', (x + u[0] * 900 - u[1] * 300, y + u[1] * 900 + u[0] * 300), (x, y), 520); add(f['id'] + '_street', (x + u[0] * 520 + u[1] * 90, y + u[1] * 520 - u[0] * 90), (x, y), 66)
     for k in ('west', 'east'):
         x, y = d['bases'][k]['at']; add('base_' + k, (x * .86, y * .86), (x, y), 260)
+    if near:      # close to walls, materials, models: a map can load without an error and still have black walls
+        def side(name, at, r, up, upto):      # from the side of the map's middle
+            x, y = at; n = math.hypot(x, y) or 1; add(name, (x - x / n * r + y / n * r * .5, y - y / n * r - x / n * r * .5), at, up, upto)
+        for h in d['buildings']:
+            if not h.get('doors'): continue
+            dx, dy = h['doors'][0][:2]; P = h.get('poly') or ([h['box'][:2], h['box'][2:]] if h.get('box') else [(dx, dy)]); cx, cy = h.get('at') or (sum(q[0] for q in P) / len(P), sum(q[1] for q in P) / len(P)); n = math.hypot(dx - cx, dy - cy) or 1; u = ((dx - cx) / n, (dy - cy) / n)
+            add('near_' + h['id'], (dx + u[0] * 190 + u[1] * 70, dy + u[1] * 190 - u[0] * 70), (dx, dy), 66, 90); add('in_' + h['id'], (dx - u[0] * 40, dy - u[1] * 40), (cx, cy), 62, 55)
+        for v in d['tank_parks']: side('park_' + v['id'], v['at'], 420, 120, 50)
+        for v in d['racks']: side('rack_' + v['id'], v['at'], 130, 60, 40)
+        for v in d['aa']: side('aa_' + v['id'], v['at'], 230, 80, 50)
+        for v in d['bridges']: p = v['line'][0]; q = v['line'][-1]; add('bridge_' + v['id'], (p[0] + (p[0] - q[0]) * .35, p[1] + (p[1] - q[1]) * .35), q, 90, 40)
+        for v in d['landmarks']:
+            if v.get('at'): side('mark_' + v['id'], v['at'], 700, 90, 200)
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--launch', action='store_true'); ap.add_argument('--onscreen', action='store_true'); ap.add_argument('--bots', type=int, default=20)
     ap.add_argument('--bot-secs', type=float, default=90); ap.add_argument('--stop-at', default=''); ap.add_argument('--only', default=''); ap.add_argument('--out', default='D:/work/warfare3/look'); ap.add_argument('--port', type=int, default=29311)
-    ap.add_argument('--fps', action='store_true', help='also frame times at each place'); ap.add_argument('--load-wait', type=float, default=240); b = ap.parse_args(); order = b.only.split(',') if b.only else None; cams = cameras(); cams = [c for k in order for c in cams if c['name'].split('_')[0] == k or c['name'] == k] if order else cams
+    ap.add_argument('--fps', action='store_true', help='also frame times at each place'); ap.add_argument('--near', action='store_true', help='also one picture close to every house, model and bridge'); ap.add_argument('--load-wait', type=float, default=240); b = ap.parse_args(); order = b.only.split(',') if b.only else None; cams = cameras(b.near); cams = [c for k in order for c in cams if c['name'].split('_')[0] == k or c['name'] == k] if order else cams
     print('\n'.join('%-10s eye %6.0f %6.0f %5.0f  pitch %4.0f yaw %5.0f' % (c['name'], *c['eye'], *c['ang']) for c in cams))
     if not b.launch: return 0
     if b.onscreen: os.environ['LAB_DESK'] = 'onscreen'

@@ -19,11 +19,11 @@ def main():
     parts = [p.replace('\\', '/') for q in ('maps/scripts/*.js', 'soundevents/*.vsndevts', 'panorama/styles/**/*.css', 'panorama/layout/**/*.xml', 'lighting/**/*.vpost', 'materials/coldfront/sky/*.vmat') for p in sorted(glob.glob(A + '/' + q, recursive=True))]
     lst = a.log + '/parts.txt'; open(lst, 'w', encoding='utf8').write('\n'.join(parts) + '\n'); rc = [sys.executable, REPO + '/tools/rcompile.py']
     want = [p for p in open(a.own, encoding='utf8').read().split('\n') if p] if os.path.exists(a.own) else []; mine = [A + '/' + p for p in want if os.path.exists(A + '/' + p)]
-    lots = [mine[i:i + 60] for i in range(0, len(mine), 60)]      # rcompile.py stops one call after 600 s
+    lots = [mine[i:i + 25] for i in range(0, len(mine), 25)]      # rcompile.py stops one call after 600 s; 2048 ground textures take 6 to 23 s each (24 Dec)
     for i, L in enumerate(lots): open('%s/own_%02d.txt' % (a.log, i), 'w', encoding='utf8').write('\n'.join(L) + '\n')
     print('own: %d of %d files are in the addon' % (len(mine), len(want)))
     m = lambda n, p, *x: rc + ['map', '%s/maps/%s.vmap' % (A, n), '--preset', p, '--log', '%s/%s_%s.log' % (a.log, n, st), *x]
-    steps = [('own', 2 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 3600 if a.preset == 'full' else 2400, m(NAME, a.preset, '--navcheck'))]
+    steps = [('own', 10 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 3600 if a.preset == 'full' else 2400, m(NAME, a.preset, '--navcheck'))]
     for n, t, c in steps:
         if a.only and n not in a.only.split(','): continue
         print('== %s, about %d s (guess): %s' % (n, t, ' '.join(c[1:4]) + ' …'), flush=True)

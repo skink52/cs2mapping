@@ -39,6 +39,7 @@ def plan(C):
         W.append(w); R += [S.ccw(S.strip(e, w['low'], 96, 48, 48)) for e in es if math.dist(e, w['low']) > 8]
     C.holes += [w['poly'] for w in W]
     for w in W: C.reserve(S.grow(w['poly'], 60), 'stair ' + w['id'])
+    C.reserve(S.rect((967.7, -309.1), (46, 46), -6), 'free corner of E1')      # a guest sits here later (entity compile): v12 had a counter on it
     for i, b in enumerate(C.d['buildings']):
         for d in b.get('doors') or []: C.reserve(S.rect(d[:2], (d[2] + 24, d[2] + 24), b.get('yaw', 0)), 'door ' + b['id'])
 

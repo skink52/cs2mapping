@@ -9,7 +9,7 @@ Forked from mg_monsoon as committed at repo HEAD `39209ce5` (last monsoon commit
 ## State
 
 All 39 files are written, no stubs are used. Five flags, tickets, waves, round end, classes, streak rewards, crate, spawn safety, tanks, gunship, AA guns,
-tubes, missiles, mines, repair, sound starts, HUD, bots, WarfareMode bridge 1.1, script reload.
+tubes, missiles, mines, repair, SUPPORT's blowtorch, sound starts, HUD, bots, WarfareMode bridge 1.1, script reload.
 No shop, points, prices or unlocks: the map reports events, the server decides what they are worth. It plays the same without the plugin.
 Empty until models exist: the uniform lists (CS2's own agents show). `CONFIG.TANK.AI.ON` is off: bots drive tanks only in tests until skink52 wants it.
 
@@ -27,7 +27,7 @@ node test/mock.mjs map=out/real/layout.json                  # the match on anot
 node test/test_review1.mjs [<number>...]                     # one scenario for each fault of the first review
 node test/bench.mjs [all] [secs=40]                          # all = tanks, gunship, tubes and AA guns in use; starts itself with --jitless
 node test/sim_balance.mjs map=out/real/layout.json fight=2 seeds=6 [players=10] [bots=32] [swap=1] [out=<file>] [in=<file>] [cfg.TICKETS.BLEED=0.5]
-node test/test_tank.mjs; node test/test_shot.mjs; node test/test_tank_core.mjs quick; node test/test_gunship.mjs; node test/test_weapons.mjs; node --jitless test/test_hud.mjs
+node test/test_tank.mjs; node test/test_shot.mjs; node test/test_tank_core.mjs quick; node test/test_gunship.mjs; node test/test_weapons.mjs; node test/test_torch.mjs; node --jitless test/test_hud.mjs
 python tools/cf_hud.py                                       # layout, css, pictures, docs/SCRIPT_HUD.md; brand files from WARFARE_BRAND
 ```
 
@@ -68,7 +68,7 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `30_vehicle`, `31`-`33` | seats, cameras, exits, damage; tank maths, placing, game |
 | `34_tank_up` | what a server's shop may change on a tank: paint, the driver's upgrades ([SERVER_TANK.md](SERVER_TANK.md)) |
 | `40_gunship`, `42_blast`, `43_proj` | aircraft and guns; explosions; one loop for all projectiles |
-| `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, mines, rockets; AA guns |
+| `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, torch, mines, rockets; AA guns |
 | `60_conquest`, `62_spawnsafe` | flags, tickets, waves; sanctuaries, cover, fade |
 | `70_hudq`, `71_hud`, `72_sight`, `75_sound` | write queue; panels; sight marks; sound starts |
 | `80`, `85`, `90` | ambience; bots; frame, events, chat, perf line |
@@ -116,9 +116,10 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 | HUD | eight `custom_hud_layout`, `cf_hud`, `cf_hud_2` to `cf_hud_8`, all with the layout `mg_coldfront` |
 | Trails | `cf_rocket_1..12_trail`, `cf_missile_1..4_trail`, `cf_shell_1..24_trail` (`cf_shell_trail.vpcf`): particle systems, parented to the prop, start off. A shell with a trail is not drawn itself |
 | Tank's shot | `cf_fx_shot_w_1..2`, `cf_fx_shot_e_1..2` (`cf_tank_shot_<side>.vpcf`): one a tank, no parent (the script hangs it on the barrel), fires along +X; `cf_fx_shotdust_1..4` (`cf_tank_shot_dust.vpcf`, field) and `cf_fx_shotpave_1..4` (`cf_tank_shot_dust_pave.vpcf`, street, road, yard and ford; missing: the field dust): 1-2 West, 3-4 East. Start off. Without them: the stock flash, and the shell in sight. Only together with the compiled effects |
+| Torch | `cf_fx_torch_1..4` (particle, start off, along +X away from the hull; `cf_torch_work.vpcf`, until it is there a small stock fire) and `cf_torch_1..4_snd` (event `cf.torch_loop`): 1-2 West, 3-4 East. No parent. Without them one log line each, the repair works |
 | Pick-ups, mines | `cf_pickup_n` with 4 material groups (AT west, AT east, AA west, AA east), `cf_mine_n` with 2; neither solid |
 | Sound | for each name in `CONFIG.SOUND.EVENTS`: one `cf_snd_<name>` and `pool` times `cf_snd3d_<name>_<n>`; also `cf_snd_` prep go last cap_e cap_w win_e win_w draw; `cf_tank_<id>_snd` is the engine loop |
-| `weapons.vdata` | ump45 (AT west), mp9 (AT east), xm1014 (AA west), sg556 (AA east): our models, 1 round, damage 0, speed 200, no reload, no zoom |
+| `weapons.vdata` | ump45 (AT west), mp9 (AT east), xm1014 (AA west), sg556 (AA east): our models, 1 round, damage 0, speed 200, no reload, no zoom. taser: our torch, range 1, first clip 1, largest clip 2. Not applied on a server: it looks like a Zeus and works the same |
 | `world.json` | the boxes of the houses, from the generator, or the mock's men walk through them |
 
 ## For the first tests in CS2
@@ -131,7 +132,8 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
 6. AA camera: with `clipCameraOffset` off, is the offset in the view's frame at 85 deg?
 7. HUD: does leaving out `hasClass` free the entry (`CONFIG.HUD.OFF_OMIT`)? What does a copy weigh with real clients? Do the sight marks stutter? Does the font load as `Noto Sans JP`?
 8. Sound: positioned events from a packed build on the server, else `LAB.SOUND_WARN = "flat"`.
-9. The real cost: script ms with 64 players, and of one `FireInput`, one `Move` with six parts, one HUD call.
+9. Torch, SUPPORT at a damaged tank: does it come again at the third hold of one round? Does the empty Zeus stay in the hands for 20 s (else `CONFIG.TORCH.LIT: 2`, then `HANDS: false`)? Is the same weapon back after letting go, and only their own knife on key 3? Does a click hurt anybody (also without our `weapons.vdata`, a bot 50 u ahead)? Hit while they work and clicked: one bang at most? Is nothing left on the ground after G and death? Does the hiss stop?
+10. The real cost: script ms with 64 players, and of one `FireInput`, one `Move` with six parts, one HUD call.
 
 ## Differences from the plan
 

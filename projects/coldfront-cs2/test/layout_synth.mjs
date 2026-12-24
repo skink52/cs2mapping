@@ -129,7 +129,7 @@ export function layout() {
       gunship_w: { eye: [60, -70, -10], guns: [[80, 60, -8], [20, 60, -8], [-90, 60, -8]], props: 4, engines: 4 }, gunship_e: { eye: [60, -70, -10], guns: [[80, 60, -8], [20, 60, -8], [-90, 60, -8]], props: 4, engines: 4 },
       aa_w: { trunnion: [0, 0, 60], muzzle: [84], seat: [-74, 0, 0], sight: [-30, 0, 24] }, aa_e: { trunnion: [0, 0, 60], muzzle: [88], seat: [-68, 0, 0], sight: [-30, 0, 24] },
     },
-    pools: { boom: 16, tracer: 24, muzzle: 8, shell: 24, rocket: 12, missile: 4, pickup: 6, mine: 20, smoke: 6 }, skins: {}, precache: [],
+    pools: { boom: 16, tracer: 24, muzzle: 8, shell: 24, rocket: 12, missile: 4, pickup: 6, mine: 20, smoke: 6, torch: 4 }, skins: {}, precache: [],
   };
 }
 export function grids() {

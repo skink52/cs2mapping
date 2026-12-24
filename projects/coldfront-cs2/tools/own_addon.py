@@ -18,8 +18,11 @@ CS2 = os.environ.get('CS2_ROOT', 'C:/Program Files (x86)/Steam/steamapps/common/
 SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/own/gunships/src/out', 'gunship'), 'aa': (WORK + '/own/aa/src/out', 'addons', ROOT + '/models/aa/out'), 'tubes': (ROOT + '/models/aa/out', 'addons'),      # tubes and rounds: the build whose picture layout the hand-held launchers use
            'tank_w': (WORK + '/models/tanks/out/cf_tank_w', 'addon'), 'tank_e': (WORK + '/models/tanks/out/cf_tank_e', 'addon'),      # the builds models/tanks/README.md names
            'soldiers': (WORK + '/soldiers/addon', 'addon'), 'launchers': (WORK + '/models/aa_hand/addon', 'addon'),
+           'torch': (WORK + '/repair/addon', 'addon'),                                       # the SUPPORT class's blowtorch: models/torch/build_torch.py writes it
            'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
+# a file two sources write on purpose: the first is the later build and holds the other's text too. Its own block (one weapon) apart, both must say the same
+LATER = {'scripts/weapons.vdata': ('torch', 'weapon_taser')}
 BUILT = {'gunships': WORK + '/own/gunships/src/parts.json', 'aa': WORK + '/own/aa/src/parts.json', 'tanks': WORK + '/models/tanks/out/parts.json'}
 KEEP = ('.vmdl', '.vmat', '.smd', '.dmx', '.fbx', '.obj', '.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex', '.vdata', '.vpcf', '.vsndevts', '.wav', '.mp3', '.vsurf', '.svg')
 IMAGE = ('.png', '.tga', '.jpg', '.psd', '.exr', '.tif', '.vtex'); TOP = ('models/', 'materials/', 'scripts/', 'particles/', 'sounds/', 'soundevents/', 'panorama/')
@@ -70,6 +73,13 @@ def listing(name, folder, form, newer=''):
     return out, [q for q, _ in left]
 
 
+def without(path, block):
+    """the lines of a vdata file without one weapon's block"""
+    L = open(path, encoding='utf8').read().splitlines(); a = next((i for i, x in enumerate(L) if x.startswith('\t%s = ' % block)), None)
+    if a is None: return L
+    b = next(i for i in range(a + 1, len(L)) if L[i].rstrip(',') == '\t}'); return L[:a] + L[b + 1:]
+
+
 def collect(src, out, say=print):
     """copies what changed, takes away what no source has any more. Returns (errors, {source: numbers})"""
     want, bad, info = {}, [], {}
@@ -81,7 +91,11 @@ def collect(src, out, say=print):
         for q, f in L:
             k = q.lower()
             if k not in want: want[k] = (q, f, name); continue
-            q0, f0, n0 = want[k]
+            q0, f0, n0 = want[k]; first, block = LATER.get(k, ('', ''))
+            if q == q0 and first in (name, n0):
+                if without(f, block) != without(f0, block): bad.append('%s of %s and of %s differ in more than %s: build %s again' % (q, n0, name, block, first))
+                if first == name: want[k] = (q, f, name)
+                continue
             if q != q0: bad.append('%s (%s) and %s (%s) differ only in capitals' % (q0, n0, q, name))
             elif not filecmp.cmp(f, f0, shallow=False): bad.append('%s comes from %s and from %s, not the same file' % (q, n0, name))
     if os.path.isdir(out):

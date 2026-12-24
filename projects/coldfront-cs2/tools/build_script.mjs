@@ -20,7 +20,7 @@ export const STUBS = {
   "42_blast.js": "function blast(o) { return []; }",
   "45_launcher.js": "/** @type {any[]} */\nconst laRacks = [], laMains = [];\nfunction laGive(p, pawn, kind, cls, rounds) { return false; }\nfunction laDrop(p, pawn, why) { p.held = null; }\nfunction laHeld(p) { return \"\"; }\nfunction laFireFor(p, pawn, dir) {}",
   "46_missile.js": "function msLock(p) { return { state: \"off\", frac: 0, pip: v3(0, 0, 0) }; }\nfunction msSteer(pj, dt) {}",
-  "47_engineer.js": "/** @type {any[]} */\nconst mines = [];\nfunction enMine(p, pawn) { return false; }\nfunction enRepairPoint(v) { return v.pose.pos; }",
+  "47_engineer.js": "/** @type {any[]} */\nconst mines = [];\nfunction enMine(p, pawn) { return false; }\nfunction enRepairPoint(v) { return v.pose.pos; }\nfunction toEnd(p, pawn) {}\nfunction toDropped(p, weapon, c) { return false; }",
   "72_sight.js": "function drawSight(p, s) {}\nfunction edgeArc(p, yawDeg, tone, secs) {}",
   "75_sound.js": "function sndAt(name, pos) {}\nfunction sndTo(p, name) {}\nfunction sndWarn(name, o) {}\nfunction sndLoop(id, name, on) {}",
 };

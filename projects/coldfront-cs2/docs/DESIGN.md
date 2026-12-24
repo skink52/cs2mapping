@@ -233,7 +233,7 @@ Source of truth is `src/00` to `09` (`CONFIG`); this is the readable copy. **Row
 |---|---|---|---|---|---|
 | Infantry | none | FAMAS | Galil | M4A4 / AK-47 | |
 | Sniper | 5 | SSG 08 | SSG 08 | AWP | |
-| Support | 4 | MG3 | PK | none, gets grenades again | ammo crate, 2 rockets, 2 mines, repair |
+| Support | 4 | MG3 | PK | none, gets grenades again | ammo crate, 2 rockets, 2 mines, blowtorch (repairs three times as fast) |
 
 Everybody: 50 armour, helmet, pistol, one medi-shot at each deploy. The ammo crate is free, one a man, 45 s cooldown, 12 refills. Anybody may drive, take a launcher from a rack or man a gun.
 
@@ -263,7 +263,7 @@ A toast names it, `F` takes it. It never swaps a gun by itself. Death, team chan
 | Seats | driver and gunner in one; a second man on the open roof gun |
 | Health 1000 | rack rocket: front 200, side and top 340, rear 500 (five, three, two hits). Tank shell: front 340, side 500, rear 1000. Mine 400. 105 mm from the air: 500 direct |
 | Men | pushed aside under 140 u/s, hurt from 140, killed from 200. Friends never |
-| Repair | 5 % a second, one man at the rear; or a repair bay: own base, or the neutral **forge** (-3430, -640) and **depot** (3430, 640) |
+| Repair | one man at the rear: 5 % a second by hand, 15 % with SUPPORT's blowtorch, nothing in the 10 s after a hit; or a repair bay: own base, or the neutral **forge** (-3430, -640) and **depot** (3430, 640) |
 | Giving the seat to others * | the driver is put out after 40 s in the own base or a repair bay at full health, or after 60 s without a shot, a hit taken or 600 u driven; no tank for him for 90 s. Two tanks lost in a row: he waits until somebody else has driven one |
 
 Hull form: players pass, bullets stop, the script glides men aside (`excl`). Never a plain solid hull: it trapped 20 of 24 men in the CS2 test yard. `solidpush` is the proven stand-in.

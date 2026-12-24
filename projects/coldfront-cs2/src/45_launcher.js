@@ -67,6 +67,7 @@ function laDueOf(p) { const i = laDue.findIndex((d) => d.p === p); return i < 0 
 function laGive(p, pawn, kind, cls, rounds, make) {
   if (p.held || p.seat || !p.deployed || !(rounds > 0) || !CONFIG.LAUNCHER.WEAPON[kind] || !isAlive(pawn)) return false;
   const m = make === "w" || make === "e" ? make : sideOf(p.team), weapon = CONFIG.LAUNCHER.WEAPON[kind][m], due = laDueOf(p);
+  toEnd(p, pawn);
   let stored = due && !laMainOf(pawn) ? due.gun : null;
   if (laT.SLOT !== "add") stored = laStore(pawn) || stored;
   for (const c of Object.keys(laClass)) laStrip(pawn, c);
@@ -301,6 +302,7 @@ Instance.OnWeaponDrop(({ weapon, dropper }) => {
   try {
     TNOW = now(); const c = classNameOf(weapon), pawn = live(dropper), p = pawn ? players.get(slotOfPawn(pawn)) : undefined;
     if (laClass[c]) { try { weapon.Remove(); } catch (e) {} if (p && p.held && p.held.weapon === c) laDrop(p, pawn, "key"); return; }
+    if (toDropped(p, weapon, c)) return;              // SUPPORT's torch
     if (p && tkOwnGunDrop(p, weapon, c)) return;      // the driver's pistol for show
     if (p && laDue.some((d) => d.p === p && d.given && d.gun.c === c)) laDueOf(p);
   } catch (e) { logErr("OnWeaponDrop", e); }

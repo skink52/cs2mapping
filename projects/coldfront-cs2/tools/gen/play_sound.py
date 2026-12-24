@@ -64,5 +64,5 @@ def build(C):
         if ev and ev.startswith('cf.'): ask.setdefault(ev, []).append(p.get('targetname'))
     why = {v[0]: v[4] for v in LOOPS.values()}; C.events = ask
     with open(C.out + '/sound_events.json', 'w', encoding='utf8') as f:
-        json.dump({k: dict(loop=k.startswith('cf.amb.') or k == 'cf.tank_loop', asked_by=len(v), first=v[0], what=why.get(k, '')) for k, v in sorted(ask.items())}, f, indent=1)
+        json.dump({k: dict(loop=k.startswith('cf.amb.') or k in ('cf.tank_loop', 'cf.torch_loop'), asked_by=len(v), first=v[0], what=why.get(k, '')) for k, v in sorted(ask.items())}, f, indent=1)
     C.note('sound: %d loops, %d soundscapes, %d event names -> sound_events.json' % (len(C.loops), len(C.scapes), len(ask)))

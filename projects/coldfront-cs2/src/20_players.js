@@ -13,7 +13,7 @@ function P(slot) {
   p = {
     slot, bot: false, team: 0, name: "", cls: "rifleman", clsNext: "", kit: "rifle",
     deployed: false, deployAt: 0, deployedAt: -99, spawnAt: -99, spawnSel: "base", scripted: false,
-    seat: null, held: null, hold: { kind: "", t: 0, need: 0, pt: null, at: null }, safe: { until: -1, inside: false, enemyT: 0, said: 0 },
+    seat: null, held: null, torch: null, hold: { kind: "", t: 0, need: 0, pt: null, at: null }, safe: { until: -1, inside: false, enemyT: 0, said: 0 },
     in: inRec(), hudp: hudRec(), pt: null, ptText: "", hidden: false, stowed: null,
     streak: 0, stk: stkRec(), dmgBy: new Map(), rsPaid: 0, rsSeen: new Map(),
     rk: 0, rdeaths: 0, caps: 0, defs: 0, teamAt: -99, here: "", hereT: 0, afkTry: 0, afkN: 0, crateNext: -99, refillMain: false,
@@ -128,6 +128,7 @@ function equip(p, pawn) {
 }
 // a seat reads MOUSE1, so his own weapons are put away; unstow brings them back with the rounds they had, no more
 function stow(p, pawn) {
+  toEnd(p, pawn);                                // the torch is never one of the things that come back
   if (p.stowed) return;
   /** @type {any[]} */
   const keep = [], [main, side] = gunsOf(p, p.team);
