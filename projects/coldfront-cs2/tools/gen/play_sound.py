@@ -16,7 +16,7 @@ LOOPS = {
     'phone': ('cf.amb.phone', 900, ('b', 'E_guard'), 50, 'a telephone nobody answers, ring and pause'), 'flood_hum': ('cf.amb.transformer', 700, ('b', 'E_hall'), 90, 'floodlight ballast'),
     'crows': ('cf.amb.crows', 1300, ('b', 'A_stable'), 200, 'crows over the yard'), 'radio_farm': ('cf.amb.radio', 520, ('b', 'A_house'), 50, 'radio in the kitchen, a voice in no real language'),
     'halyard': ('cf.amb.halyard', 700, ('f', 'C'), 140, 'rope against the flagpole'), 'clock': ('cf.amb.wind_tower', 800, ('b', 'church_tower'), 300, 'wind in the louvres'),
-    'oven': ('cf.amb.oven', 420, ('b', 'E1'), 40, 'the oven, still lit'), 'inn_tap': ('cf.amb.drip', 380, ('b', 'N1'), 50, 'a dripping tap'),
+    'oven': ('cf.amb.oven', 420, ('oven',), 0, 'the oven, still lit'), 'inn_tap': ('cf.amb.drip', 380, ('b', 'N1'), 50, 'a dripping tap'),
     'silo_wind': ('cf.amb.wind_metal', 900, ('b', 'depot'), 200, 'loose sheet metal in the wind'), 'forge': ('cf.amb.canvas', 700, ('b', 'forge'), 160, 'a tarpaulin in the wind')}
 IN = 'cf.amb.scape_indoor'
 OUTDOOR = (('field', 'cf.amb.scape_field', 9000, (0, 0), 1500), ('town', 'cf.amb.scape_town', 1500, (0, 0), 260), ('yard', 'cf.amb.scape_yard', 1100, ('f', 'D'), 260))
@@ -25,6 +25,9 @@ NEAR, MOST = 1.0, 8                       # share of its reach at which a loop c
 
 def place(C, p, up=0.0):
     if p[0] == 'at': return p[1], p[2], p[3] + up
+    if p[0] == 'oven':                                                      # before its mouth
+        import town_yard as Y
+        i = next(i for i, b in enumerate(C.d['buildings']) if b['id'] == Y.OVEN['house']); return Y.oven_spot(float(C.R.bz[i]) + 1)[0].P(0, Y.OVEN['size'][1] + 12, 38)
     if p[0] == 'f': f = next(f for f in C.d['flags'] if f['id'] == p[1]); return (*f['at'], C.surf(*f['at']) + up)
     if p[0] == 'river': w = C.R.water[int((p[2] - C.R.y0) / 8), int((p[1] - C.R.x0) / 8)]; return p[1], p[2], max(float(w), C.surf(p[1], p[2])) + up
     if p[0] == 'bridge':

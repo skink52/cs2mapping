@@ -18,6 +18,12 @@ def seeds(C):
     N = C.d['nav']; return [tuple(f['at']) for f in C.d['flags']] + [tuple(b['at']) for b in C.d['bases'].values()] + [tuple(s['line'][0][:2]) for s in N['strips'][::10]]
 
 
+def on_line(line, t):
+    """the points of a line nearest to t, one for each stretch"""
+    for a, b in zip(line, line[1:]):
+        a, b, p = (np.array(v[:2], float) for v in (a, b, t)); d = b - a; yield tuple(a + d * float(np.clip((p - a) @ d / max(1e-9, d @ d), 0, 1)))
+
+
 def opened():
     """cells tools/nav_flood.py opened round solids that stand in a strip"""
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'nav_open.json')
@@ -34,6 +40,8 @@ def grid(C, cell=CELL):
     for f in C.d['flags']:                                                         # every deploy point with a step round it: 18 of 80 were off the first compiled nav (23 Dec)
         for q in f['spawns']: keep |= (np.abs(GX - q['at'][0]) < 80) & (np.abs(GY - q['at'][1]) < 80)
     for a in N['areas']: p = np.array(a['poly'], float); keep |= C.core.inside(GX, GY, p) | (C.core.line_dist(GX, GY, p, True)[0] < h)
+    for p in C.d['portals']:                                                       # the drain stairs and a way from their top to the next strip: a box over a well cut its nav three steps up (v12)
+        t = p['top']; near = min((q for s in N['strips'] for q in on_line(s['line'], t)), key=lambda q: math.dist(q, t)); keep |= C.core.line_dist(GX, GY, [p['bottom'], t, near])[0] < 64
     for x, y in opened(): keep |= (np.abs(GX - x) < 1) & (np.abs(GY - y) < 1)
     play = C.core.inside(GX, GY, b) | (C.core.line_dist(GX, GY, b, True)[0] < cell * 2); return x0, y0, GX, GY, keep, play
 

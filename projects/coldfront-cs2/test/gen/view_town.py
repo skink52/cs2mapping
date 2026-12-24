@@ -89,7 +89,7 @@ def fast(only=None):
     X.vmesh.TEX_SIZE.update({k: tuple(v) for k, v in json.load(open(CACHE + '/size.json')).items()} if os.path.exists(CACHE + '/size.json') else {})
     def poly(v, f, m, scale=None, tex_axes=None, **kw): rec.append((v, f, m, scale, tex_axes))
     vmesh.polymesh_open, vmesh.mesh_node = poly, lambda *a, **k: None
-    props = []; C.prop = lambda model, at, yaw=0.0, scale=1.0, **kw: props.append((C.model(model) if model in X.MODELS else model, at, (0, yaw, 0), (scale,) * 3 if np.isscalar(scale) else scale))
+    props = []; C.prop = lambda model, at, yaw=0.0, scale=1.0, *a, **kw: props.append((C.model(model) if model in X.MODELS else model, at, (0, yaw, 0), (scale,) * 3 if np.isscalar(scale) else scale))
     for q in ('town', 'play', 'light', 'ground'): importlib.import_module(q).plan(C)
     importlib.import_module('town').build(C); json.dump({k: list(v) for k, v in vmesh.TEX_SIZE.items()}, open(CACHE + '/size.json', 'w')); out = {}
     for v, f, m, sc, ax in rec:

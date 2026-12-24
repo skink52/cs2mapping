@@ -203,3 +203,27 @@ def open_store(K, f, L, W, h, r, note, C):
         if k % 3 == 0: V.stack(K, q, c - 8, W - 18, g, r, 'border posts', C)
         elif k % 3 == 1: V.reels(K, q, c - 8, W - 18, g, r, 'wire coils', C)
         else: sawn(K, q, c - 8, W - 18, g, r)
+
+
+# ---------------------------------------------------------------- the bakery's oven
+# against the west wall of E1, between its door and the corner that stays free (town.plan); the south wall is the way onto the stair. AT = on the face of the wall, d points into the room
+OVEN = dict(house='E1', at=(960.1, -247.0), yaw=84.0, size=(56.0, 36.0), h=66.0)
+
+
+def oven_spot(z):
+    from town_cover import Fr                                                   # town_cover imports this module
+    f = Fr(OVEN['at'], OVEN['yaw'], z); return f, f.solid(-OVEN['size'][0] / 2, OVEN['size'][0] / 2, 0, OVEN['size'][1])
+
+
+def oven(C, i):
+    """brick baker's oven, still lit: ash hole, mouth with coals behind an open iron door, stone shelf, breast up to the boards. The light is a small one without shadows"""
+    b = C.d['buildings'][i]; z = float(C.R.bz[i]) + 1; f, foot = oven_spot(z); K = T.Kit(C, 'town/%s/oven' % b['id'], f.u); L, W, h = *OVEN['size'], OVEN['h']; e = L / 2; top = 130.0; r = C.rng('town/oven')
+    K.add('detail', f.box(-e, e, 0, W, 0, 24, 'brick_r', 'bu'), *[f.box(*sorted((s * e, s * 13)), 0, W, 24, 44, 'brick_r', 'btu') for s in (-1, 1)], f.box(-13, 13, 0, 12, 24, 44, 'soot', 'btulr'),
+        f.box(-e, e, 0, W, 44, h, 'brick_r', 'b'), f.box(-e - 2, e + 2, 0, W + 2, h, h + 4, 'sill', 'b'),
+        T.hull([f.P(s, d, y) for y, a, w in ((h + 4, e - 3, 26), (top, e - 12, 18)) for s, d in ((-a, 0), (a, 0), (a, w), (-a, w))], [[4, 5, 6, 7], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], ['brick_r'] * 4))
+    K.add('trim', f.box(-13, 13, 12, W - 5, 24, 26.5, 'ember', 'bu'), *[f.box(*sorted((s * 13, s * 16)), W, W + 1.6, 22, 47, 'iron', 'b') for s in (-1, 1)], f.box(-13, 13, W, W + 1.6, 44, 47, 'iron', 'b'),
+        f.box(-17, 17, W, W + 5, 20, 22.5, 'sill', 'b'), f.box(-9, 9, W, W + 1, 5, 14, 'soot', 'b'), f.box(-17.4, -16, W + 1, W + 25, 23, 45, 'iron', ''),          # shelf, ash hole, door leaf swung open
+        *[f.bag(s, 31 - abs(s) * .1, h + 4, 11, 8, 5, 'sack', r) for s in (-17, -5, 14)])                          # loaves
+    K.write(); C.solid(foot, z, z + h + 4, b['id'] + ' oven', 'detail'); C.solid(f.solid(-e + 3, e - 3, 0, 24), z + h + 4, z + top, b['id'] + ' oven', 'detail'); C._count('town/oven')
+    C.ent('light_omni2', f.P(0, W + 10, 38), (90, 0, 0), key='oven/light', brightness_units='1', brightness_lumens='900', brightness='2', color='255 138 62', range='230', directlight='3', castshadows='0',
+        colormode='0', enabled='1', bouncescale='1.0', shape='0')

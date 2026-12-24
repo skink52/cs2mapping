@@ -1,7 +1,9 @@
 """town_mats.py: materials of the town by short key, added to ctx.MATS as (stock CS2 path, units one picture covers, grey stand-in).
 Every picture was looked at on a contact sheet decoded from the install (not on a lit wall in CS2). Do not use MATS['plaster_b'] on houses:
 cbble_painted_plaster_1c is wallpaper with croissants. check(C) looks every path up in the pak listing. AI-generated (Claude) for skink52."""
+import os
 import ctx as X
+import ember                                             # the coals of the bakery's oven: ours when ember.py has written them
 import town_parts as T
 
 HC, HR, WD, OV = 'materials/concrete/hr_c/hr_concrete_wall_', 'materials/de_train/hr_train_s2/', 'materials/hr_massive/', 'materials/de_overpass/'
@@ -66,6 +68,7 @@ FIX = {'plaster_b': ('materials/cbble/plaster/cbble_plaster_04.vmat', 256, 'wall
     'dirt': (OV + 'nature/dirt_ground_2.vmat', 256, None)}                                                # was wet all over
 M.update(brick_r=(HR + 'brick/hrts2_brick_01.vmat', 192, 'wall'), r_red=('materials/de_cbble/rooftile02.vmat', 150, 'part'), r_slate=('materials/cbble/roof_tile_1/roof_tile_1a.vmat', 88, 'part'),
     r_scale=('materials/de_cbble/rooftile_a_01.vmat', 100, 'part'), mesh=(M['mesh'][0], 20, 'low'), earth=(OV + 'nature/dirt_ground_2.vmat', 256, 'road'))
+M['ember'] = X.MATS['glow']                              # check() puts ours over it
 X.MATS.update({k: v for k, v in M.items() if k not in X.MATS or k in ('iron',)})
 for k, v in FIX.items(): X.MATS[k] = tuple(a if a is not None else b for a, b in zip(v, X.MATS[k]))
 T.UPRIGHT |= {'timber', 'timber_r', 'fascia', 'barge', 'planks', 'planks_d', 'frame_d', 'sh_green', 'sh_red', 'sh_brown', 'boards', 'log'}
@@ -75,5 +78,6 @@ def check(C):
     """stops at the start of a run when a path is not in the install"""
     miss = sorted({v[0] for v in list(M.values()) + [X.MATS[k] for k in FIX] if v[0] not in C.pak and not v[0].startswith('materials/coldfront/')})
     if miss: raise SystemExit('town_mats, not in the install: ' + ', '.join(miss))
+    if C.own and C.look == 'full' and os.path.exists('%s/%s.vmat' % (ember.OUT, ember.NAME)): X.MATS['ember'] = (ember.NAME + '.vmat', 32, 'part'); X.vmesh.TEX_SIZE[ember.NAME + '.vmat'] = (256, 256)
     import ground_own
     if ground_own.use(C): C.note('own materials of ground_own.py are in')

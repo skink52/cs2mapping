@@ -92,6 +92,9 @@ POLE = 525.0                                              # height of the stock 
 def marks(C):
     for side, b in C.d['bases'].items():
         for i, (q, yaw) in enumerate(zip(b['spawns'], b['spawn_yaws'])): C.ent('info_target', (*q, C.stand(*q) + 4), (0, yaw, 0), 'cf_spawn_%s_%d' % (SIDES[side], i + 1))
+        # one real player start in the base, used last (priority 9, the 32 of the lobby have 0): the nav build marks what it reaches from a start, and bots at bot_path_require_reachable_goal 1 go
+        # nowhere else. At 0 they walk, but a bot command costs 30 to 45 ms (7 fps with 38 bots, v12, 24 Dec). Whether this start mends it: look in v13
+        q, yaw = b['spawns'][0], b['spawn_yaws'][0]; C.ent(CLS[SIDES[side]], (*q, C.stand(*q) + 4), (0, yaw, 0), key='base/%s/nav_start' % side, enabled='1', priority='9')
     for f in C.d['flags']:
         i = f['id'].lower(); C.ent('info_target', (*f['at'], C.surf(*f['at']) + 4), name='cf_flag_' + i); q = f.get('pole', f['at']); up = len(q) > 2; q, z = q[:2], q[2] if up else C.surf(*q[:2])      # a pole with a height of its own stands on a roof
         e = C.dyn('cf_pole_' + i, 'pole', (*q, z)); k = max(.55, min(1.0, f.get('pole_h', POLE) / POLE)); e.attr('scales')[2] = (k,) * 3      # on a roof smaller, but not so small that the cloth cannot be read

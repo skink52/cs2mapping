@@ -5,8 +5,9 @@ and everything under the ground of mg_coldfront (two storm drains, the Vault, tw
   build(C)  writes it all; every solid thing also goes into C.solid
 Simple first body in plain boxes. What the builder adds is listed in PLAN.md section 9. AI-generated (Claude) for skink52."""
 import math, re
+import numpy as np
 import shapes as S
-import town_parts as T, town_mats, town_own, town_house as H, town_marks as M, town_walls as W, town_cover as O
+import town_parts as T, town_mats, town_own, town_house as H, town_marks as M, town_walls as W, town_cover as O, town_yard as Y
 
 WALL, STOREY, SLAB = 12.0, 144.0, 12.0                   # wall of an open house, floor to floor, floor thickness
 SILL, HEAD, UP_SILL, UP_HEAD = 44.0, 92.0, 36.0, 96.0    # windows: ground floor as tools/layout_core sees them, upper floor over its own floor
@@ -30,18 +31,41 @@ def plan(C):
         if q['id'] == 'vault_hall': continue
         for k in range(len(ln) - 1):
             if z[k] == z[k + 1]: pad = [0.0 if S.inside(*ln[j], hall) else q['w'] / 2 for j in (k, k + 1)]; R.append(S.ccw(S.strip(ln[k], ln[k + 1], q['w'], *pad)))
-        for e in (ln[0], ln[-1]):
+        for e, before in ((ln[0], ln[1]), (ln[-1], ln[-2])):
             for i, b in enumerate(C.d['buildings']):
-                if b.get('enter') and S.inside(*e, house(C, i)[1]): ends.setdefault(i, []).append(tuple(e))
+                if b.get('enter') and S.inside(*e, house(C, i)[1]): ends.setdefault(i, []).append((tuple(e), tuple(before)))
     for i, es in sorted(ends.items()):
-        w = cellar_stair(C, i, es)
+        w = cellar_stair(C, i, [e for e, _ in es])
         if not w: C.note('RED no room for a cellar stair in ' + C.d['buildings'][i]['id']); continue
-        W.append(w); R += [S.ccw(S.strip(e, w['low'], 96, 48, 48)) for e in es if math.dist(e, w['low']) > 8]
+        W.append(w)
+        for e, before in es:
+            q = round_stair(e, before, w); C.cellar.setdefault('ways', []).append((b_id(C, i), q, w)); R += [S.ccw(S.strip(p, r, 96, 48, 48)) for p, r in zip(q, q[1:]) if math.dist(p, r) > 8]
+    for name, q, w in C.cellar.get('ways', []):                                              # a man (32 wide) gets from the passage to the first step
+        solid = S.grow(w['poly'], 6); foot = w['low']; tight = 0
+        for p, r in zip(q, q[1:]):
+            for t in np.linspace(0, 1, max(2, int(math.dist(p, r) / 8) + 1)):
+                c = [p[k] + (r[k] - p[k]) * t for k in (0, 1)]
+                if math.dist(c, q[0]) < 90 or math.dist(c, foot) < 40: continue
+                tight += any(S.inside(*v, solid) or not any(S.inside(*v, o) for o in R) for v in ((c[0] + 20 * math.cos(h), c[1] + 20 * math.sin(h)) for h in np.arange(0, 6.28, .785)))
+        if tight: C.note('RED cellar way in %s: %d places narrower than 40 u' % (name, tight))
     C.holes += [w['poly'] for w in W]
     for w in W: C.reserve(S.grow(w['poly'], 60), 'stair ' + w['id'])
     C.reserve(S.rect((967.7, -309.1), (46, 46), -6), 'free corner of E1')      # a guest sits here later (entity compile): v12 had a counter on it
+    C.reserve(Y.oven_spot(0)[1], 'oven of E1')
     for i, b in enumerate(C.d['buildings']):
         for d in b.get('doors') or []: C.reserve(S.rect(d[:2], (d[2] + 24, d[2] + 24), b.get('yaw', 0)), 'door ' + b['id'])
+
+
+def b_id(C, i): return C.d['buildings'][i]['id']
+
+
+def round_stair(e, before, w):
+    """the way from a passage's end to the foot of a cellar stair. An end beside or under the stair goes along its side to a place before the first step: straight to the foot
+    left 25 u between stair and wall in B1 (v12), and a man is 32 wide"""
+    lo, hi = np.array(w['low'], float), np.array(w['high'], float); u = (hi - lo) / np.hypot(*(hi - lo)); n = np.array((-u[1], u[0])); e = np.array(e, float); a = float((e - lo) @ u)
+    if a < -24: return [tuple(e), tuple(lo)]
+    s = math.copysign(1.0, float((np.array(before, float) - lo) @ n)); off = s * (w['w'] / 2 + 40); front = lo - 44 * u
+    return [tuple(map(float, q)) for q in (e, lo + a * u + off * n, front + off * n, front, lo)]
 
 
 def cellar_stair(C, i, ends):
@@ -119,5 +143,6 @@ def build(C):
     for r in C.d['rooms']: M.gate_room(C, r)
     for i, b in enumerate(C.d['buildings']):
         if 'sluice' in b.get('note', ''): M.wheel_at_mill(C, i)
+    Y.oven(C, next(i for i, b in enumerate(C.d['buildings']) if b['id'] == Y.OVEN['house']))
     W.walls(C); O.cover(C); O.railcars(C); O.booths(C); M.landmarks(C); M.canopies(C); W.posts(C); M.trees(C); W.edge(C)
     if C.own and not C.quick: town_own.finish(C)

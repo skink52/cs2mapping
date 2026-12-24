@@ -2,7 +2,7 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (24 Dec 2026, 19:30)
+## Resume here (24 Dec 2026, 20:00)
 **v12 is compiled and was looked at in CS2** (hidden desktop, preset nav, no baked light): 768 files, 0 failed, 26 min, 10,791 nav areas. About 70 places at full brightness (`cf_look.py --near --bright`), pictures in `D:/work/warfare3/look/20261224_182617`. No black walls or missing materials found.
 - Without baked light every shadow is pure black: not fit for a play test. `mat_fullbright 1` shows the river white; in normal light it is dark.
 - "Compute Approach areas" took 1,315 s (one core, no log line until it ends). It was 1.56 s before the lobbies had nav. Not a hang.
@@ -10,7 +10,10 @@ AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-
 - **Bots: 55 to 95 fps without, 7 to 10 with 38 bots** at `bot_path_require_reachable_goal 0` (30 to 45 ms a bot command). Fix to try in v13: one real start per side in the base (priority 9), then the setting back to 1. Set it to 1 by hand in the look first; the script still sets 0.
 - Real frame rate on screen, 64 people, first-person hands: not looked at.
 **Tank yard compiled and seen in CS2** (`mg_tanklab_own`, build 6307a7d9): own crosshair, no pistol or arms, red mark (under the green cross while the gun is on aim), flash and smoke, roof gun by hold E and back, three paints, getting out. Ready for skink52's drive: `lab/TRY_THE_TANK.cmd`.
-**v13 (source, not compiled):** torch, spare starts, a free corner in E1 for Pez, no plants in houses, bots on the drain stairs, and the west drain opened into B1's cellar: in v12 the gap beside the stair is about 25 u, a man is 32 wide, so that drain is a dead end.
+**v13 is generated and staged, not compiled** (`D:/work/warfare3/gen/v13/out`, 0 red, paths `cut off: none`, about 11,800 nav areas estimated): torch, spare starts, no plants in houses, bots on the drain stairs, the west drain opened into B1's cellar (in v12 the gap beside the stair was about 25 u, a man is 32 wide), and in the bakery E1 a brick oven with coals and a small light (`town_yard.oven`, `gen/ember.py`) beside the corner that stays free for a guest.
+- In the next slot, one command: `sh D:/work/warfare3/ready/go_v13.sh go` (`check` only looks). It expects v12's maps in the addon. Stage again without CS2: `ready/restage13.sh`.
+- Look at first: `bot_path_require_reachable_goal 1` by hand with 38 bots (do they walk, what fps), torch list in `models/torch/README.md`, the oven's glow, the drain stairs, nav area count.
+- Tests of 24 Dec, 20:00: green except the known `full10`. Old runs and tank stages (e to e3, w to w3, reviews, gen v3 to v10b, snap b2, critics) are in `F:/CS2Offload/warfare3_old`, same folders.
 
 ## State of 24 Dec 2026, 15:30
 **Tank after skink52's second drive: built and simulated, not compiled, not seen in CS2.** Falls into holes and off cliffs, dies on its roof, stuck until destroyed (`docs/SCRIPT_TANK.md`, "Holes and drops"); hold E 0.4 s = other seat, tap = out; own CS2 crosshair by an empty pistol in the seat (`TANK.OWN_XHAIR`, chat word `!xhair` for admins); small red crosshair where the shell lands; camouflage as the standard paint on both sides, two more paints a side, damaged look under half health (`models/tanks/PAINT.md`); six upgrades and the paints for the server plugin (`docs/SERVER_TANK.md`, a proposal: today's plugin does not know the upgrades).
