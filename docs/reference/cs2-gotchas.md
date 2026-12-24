@@ -633,3 +633,16 @@ to compare angles mod 360 with a 0.5 u / 0.5 deg tolerance and ignore filled-in 
 `hrts2_decal_floor_dirt_01` is a tiling texture whose alpha is still about 30% at its edges, so every overlay made with it
 reads as a square on the floor. Use a decal whose alpha reaches 0 well inside its border; Skylark generates its own
 (`bm_scuffs.py`, a csgo_static_overlay vmat with a TextureTranslucency mask).
+
+## The map compile moves uv islands by whole numbers (25 Dec 2026, mg_monsoon, measured in the compiled map)
+resourcecompiler shifts the texture coordinates of every connected uv island of a world mesh by integers until the island's middle is nearest to 0 (V 1.05..20.6 became -9.6..9.7, U likewise).
+A repeating picture does not mind. A second texture with its own scale (`F_TWOTEXTURE`, `g_vTex2CoordScale` 1/22) that is laid ONCE over a long strip as a mask lands somewhere else: the white water above a waterfall was invisible
+in the game and right in every preview. Put each island round 0 yourself (subtract `floor(middle + 0.5)`), and draw the mask for that place, with wrap-around.
+
+## radar_element: one at a time, never hidden from everybody, not spawnable (25 Dec 2026, mg_monsoon, seen in CS2)
+CS2 draws only ONE `radar_element` for a player, however many he may see. `SetVisibleToTeam(2, false)` and `(3, false)` together leave it visible to both sides; make a waiting one visible to team 1 (spectators) alone.
+One off the radar sticks to its edge. `Entities.Spawn` refuses the class ("bad classname"): it has to be in the map.
+
+## A big light bake loses the graphics device (24 Dec 2026, mg_monsoon, Arc B580)
+`VK_ERROR_DEVICE_LOST` in vrad3: one compute block takes longer than Windows' 2 s limit. `create/bake_blocks.py`, running beside the compile, cuts the blocks to 512 and rewrites the chart list in the new order (270,000 charts at 2048: 15 min, no crash).
+Without the new order walls come out black or striped and no log says so: look at pictures from the game after every bake.
