@@ -2,7 +2,18 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (24 Dec 2026, 20:00)
+## Resume here (25 Dec 2026, 10:15)
+**v13 is compiled with baked light and was looked at in CS2 (hidden); v14 is generated and staged, NOT compiled.** v14 = v13 + lamps in the rooms.
+- v13 build: 04:11 to 05:43 (map step 4,608 s), 0 failed files, 10,992 nav areas, vpk 49.7 MB. Pictures `D:/work/warfare3/look/v13_*.jpg`, `hv_*.jpg`.
+- **Rooms too dark to play in**: 30 rooms, no lamp but the bakery's oven. `mat_tonemap_force_max` 2.5 and 4 hardly helped. `tools/gen/town_lamps.py` hangs 49 lamps (baked `directlight 1`, plus a weak stationary one for weapons and men). Strength is worked out from the oven, not seen: draw the rooms first with `D:/work/warfare3/lamps_view.py` (not run yet: a game was open).
+- Build v14: `sh D:/work/warfare3/ready/go_v14.sh check`, then `go` (about 95 min, puts Pez in again). **Only with skink52's yes**; it stops when a game opens. The map in the addon (CRC 03628ad9) is our v13 + Pez. After it: rooms, HUD on a fresh load, cubemaps last (never built yet).
+- **HUD: showed nothing on a fresh map load.** `.Root` started at opacity 0 and needed the class `on`; the client lost that first class of the outer panel. Now visible from the start. Seen on a fresh load in the v13 addon. In our panels the prompts, tank panel, gunner's panel and flag bar work.
+- Seen on the real map: three smoke steps, explosion, burnt hull (stops a man, there at 68 s, gone at 80 s), gunner with his knife, torch with its flame (its light whited out the hull: now .22 instead of .9, the new value not seen), Pez on his blanket.
+- Frame rate without bots, 1280x720 window: streets and bases 92 to 172, whole map or gunship in view 50 to 64. Bots do not count (skink52, 25 Dec): "we only really care about fps when we dont have bots playing". Many real players: not measured.
+- `bot_path_require_reachable_goal` stays at CS2's 1 (no longer set by the script): with the start in the base 37 to 44 of 47 bots move on a dedicated server, 6.2 % of 12 cores.
+- Hidden look by hand: `ready/scene.sh on`, `ready/live.sh`, then lines into `look/live.txt` (`cfs ...`, `cam x y z pitch yaw`, `shot name`, `quit`); `ready/scene.sh off` puts the real script back.
+
+## Before that (24 Dec 2026, 20:00)
 **v12 is compiled and was looked at in CS2** (hidden desktop, preset nav, no baked light): 768 files, 0 failed, 26 min, 10,791 nav areas. About 70 places at full brightness (`cf_look.py --near --bright`), pictures in `D:/work/warfare3/look/20261224_182617`. No black walls or missing materials found.
 - Without baked light every shadow is pure black: not fit for a play test. `mat_fullbright 1` shows the river white; in normal light it is dark.
 - "Compute Approach areas" took 1,315 s (one core, no log line until it ends). It was 1.56 s before the lobbies had nav. Not a hang.

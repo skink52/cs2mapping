@@ -72,7 +72,7 @@ def lobby(C):
                 color='255 226 190', range='1000', directlight='3', castshadows='0', colormode='0', enabled='1', bouncescale='1.0', shape='0')
         C.lobbies = getattr(C, 'lobbies', []) + [(s, box)]
         # a nav seed: the engine's player starts are in here, and without nav under them "Early Occupy Times" took 1,502 s of the compile (1.7 s with it, 23 Dec). Nobody can walk out,
-        # so the script sets bot_path_require_reachable_goal 0 (src/00_cfg_core.js), or bots refuse every goal on the battlefield
+        # and bots walk because of the real start in the base (below): bot_path_require_reachable_goal stays at CS2's 1
         X.G.nav_seed((c[0] - 24, c[1] - 24, z + 2, c[0] + 24, c[1] + 24, z + 34), X.GROUP, key='nav/lobby_' + s)
         # picture places of the game, turned 0; the room each one needs round it is SCENE_ROOM (docs/reference/cs2-gotchas.md l. 538)
         for cls, at in ((('counterterrorist_team_intro', (x0 + 90, back + 110, z)), ('team_select', (x1 - 130, back + 300, z + 7))) if s == 'w' else

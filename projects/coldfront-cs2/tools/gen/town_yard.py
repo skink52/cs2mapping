@@ -225,5 +225,5 @@ def oven(C, i):
         f.box(-17, 17, W, W + 5, 20, 22.5, 'sill', 'b'), f.box(-9, 9, W, W + 1, 5, 14, 'soot', 'b'), f.box(-17.4, -16, W + 1, W + 25, 23, 45, 'iron', ''),          # shelf, ash hole, door leaf swung open
         *[f.bag(s, 31 - abs(s) * .1, h + 4, 11, 8, 5, 'sack', r) for s in (-17, -5, 14)])                          # loaves
     K.write(); C.solid(foot, z, z + h + 4, b['id'] + ' oven', 'detail'); C.solid(f.solid(-e + 3, e - 3, 0, 24), z + h + 4, z + top, b['id'] + ' oven', 'detail'); C._count('town/oven')
-    C.ent('light_omni2', f.P(0, W + 10, 38), (90, 0, 0), key='oven/light', brightness_units='1', brightness_lumens='900', brightness='2', color='255 138 62', range='230', directlight='3', castshadows='0',
+    C.ent('light_omni2', f.P(0, W + 30, 34), (90, 0, 0), key='oven/light', brightness_units='1', brightness_lumens='620', brightness='2', color='255 138 62', range='230', directlight='3', castshadows='0',
         colormode='0', enabled='1', bouncescale='1.0', shape='0')

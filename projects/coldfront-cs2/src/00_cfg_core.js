@@ -20,12 +20,12 @@ const CONFIG = /** @type {any} */ ({
   PARK_XY: { x: 0, y: 0 },
   CHAT: { SAY_GAP: 0.8, SAY_MAX: 6 },
   ADMINS: [],                   // player names that may type !bench; empty = the first human on a listen server only
-  // bot_path_require_reachable_goal 0: the player starts are in closed briefing rooms, and at 1 bots refuse every area the nav build did not reach from a start (0 of 47 walked, 23 Dec).
-  // At 0 all walked, but one build without nav in those rooms spent 30 to 45 ms a bot command. The rooms have a nav seed now: look at the frame time with bots once; if it stalls, back to 1
+  // bot_path_require_reachable_goal stays at CS2's own 1 (left alone here; CS2 refuses it from a Workshop map anyway). At 1 bots refuse every area the nav build did not reach from a player start: v13 has one start a side
+  // in the base for that, and 37 to 44 of 47 bots move at 1 as at 0 (dedicated server, 25 Dec 2026)
   CVARS: ["mp_respawn_on_death_t 1", "mp_respawn_on_death_ct 1", "mp_respawn_immunitytime 0", "mp_respawnwavetime_t 0", "mp_respawnwavetime_ct 0",
           "mp_freezetime 0", "mp_roundtime 31", "mp_ignore_round_win_conditions 1", "mp_buy_anywhere 0", "mp_buytime 0",
           "mp_death_drop_gun 0", "mp_weapons_allow_map_placed 1", "mp_free_armor 0", "mp_solid_teammates 1", "mp_give_player_c4 0",
           "mp_halftime 0", "mp_match_can_clinch 0", "mp_team_intro_time 0",
           // the torch (CONFIG.TORCH) is a Zeus: never charged again by itself (0 or more, or CS2 takes an empty one away), not left behind by the dead, and no limit to how many a man gets in a round (-1)
-          "mp_taser_recharge_time 1000000", "mp_death_drop_taser 0", "mp_weapons_allow_zeus -1", "mp_playercashawards 0", "mp_teamcashawards 0", "mp_startmoney 0", "mp_maxmoney 0", "mp_afterroundmoney 0", "mp_autoteambalance 1", "bot_path_require_reachable_goal 0"],
+          "mp_taser_recharge_time 1000000", "mp_death_drop_taser 0", "mp_weapons_allow_zeus -1", "mp_playercashawards 0", "mp_teamcashawards 0", "mp_startmoney 0", "mp_maxmoney 0", "mp_afterroundmoney 0", "mp_autoteambalance 1"],
 });

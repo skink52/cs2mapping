@@ -55,7 +55,7 @@ def seq(p, n, first=0): return [p + str(i) for i in range(first, n)]
 W20, FL = seq('w', 21), list(FLAGS)
 # id, kind (text = Label with the variable t), single classes, swap groups (at most one of a group is on), longest text
 PANELS = [
-    ('cf_root', 'panel', ['on'], [], None, 'everything; nothing shows without it'),
+    ('cf_root', 'panel', ['on'], [], None, 'everything (always visible; the class has no style)'),
     ('cf_obj', 'panel', ['show'], [['me_e', 'me_w']], None, 'strip; me = his side'),
     ('cf_flag_*', 'panel', ['contest', 'here'], [['own_e', 'own_w', 'own_n', 'locked'], seq('c', 11), ['by_e', 'by_w']], None, 'flags a to e: owner, capture in tenths, who captures'),
     ('cf_tk_e', 'text', ['bleed'], [], '854', 'tickets'), ('cf_tk_w', 'text', ['bleed'], [], '854', 'tickets'),
@@ -424,7 +424,7 @@ def build(out, do_art=True, slides=0):
         else: p['horizontal_align'] = 'right'; p['margin_right'] = '%gpx' % right
         R('.' + c, **p); return P(id_, (k + ' ' + cls).strip() + ' ' + c)
     BLINK = dict(animation_name='cfblink', animation_iteration_count='infinite')
-    R('.HudWrap', width='100%', height='100%'); R('.Root', width='100%', height='100%', opacity='0'); R('.Root.on', opacity='1')
+    R('.HudWrap', width='100%', height='100%'); R('.Root', width='100%', height='100%')      # visible from the start: on a fresh load the client loses the root panel's first class (CS2, 25 Dec 2026); every panel inside is hidden by itself
     R('.Screen', width='100%', height='1080px')
     R('.Screen Label', font_family=FONT, font_weight='bold')      # colour and shadow go on each label: this rule would outweigh them
     R('.Pic', background_size='100% 100%', background_repeat='no-repeat'); R('.Full', overflow='noclip noclip')

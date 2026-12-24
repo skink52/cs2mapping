@@ -44,7 +44,7 @@ Written by `tools/cf_hud.py`: 88 panels with an id, 403 class names.
 
 | Id | Kind | Classes | One of | Longest text | What |
 |---|---|---|---|---|---|
-| `cf_root` | panel | `on` |  |  | everything; nothing shows without it |
+| `cf_root` | panel | `on` |  |  | everything (always visible; the class has no style) |
 | `cf_obj` | panel | `show` | `me_e` `me_w` |  | strip; me = his side |
 | `cf_flag_a` `cf_flag_b` `cf_flag_c` `cf_flag_d` `cf_flag_e` | panel | `contest` `here` | `own_e` `own_w` `own_n` `locked`; `c0`-`c10`; `by_e` `by_w` |  | flags a to e: owner, capture in tenths, who captures |
 | `cf_tk_e` | text | `bleed` |  | 854 | tickets |

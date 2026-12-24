@@ -19,7 +19,7 @@ LAYERS = {
     # where the flame meets the steel: a new glow 20 times a second, each of another size
     'core': dict(rate=(20, 0), life=(.09, .10), at=((1.0, 0, 0), (1.6, 0, 0)), size=(5, 8, 1.25, .5), see=[(0, .5), (.3, 1), (1, 0)], colour=[(0, 'bfe0ff'), (1, '7ab0ff')], bright=2.2, own=1, sheet='glow', add=True, lock=True),
     # two lights always overlap, one growing while the other fades; their size differs a little: that is the flicker. No shadows
-    'light': dict(rate=(10, 0), life=(.20, .20), at=((7, 0, 0), (7, 0, 0)), size=(260, 330, 1, .5), see=[(0, 0), (.5, 1), (1, 0)], colour=[(0, 'a8ccff')], bright=.9, sheet='light')}
+    'light': dict(rate=(10, 0), life=(.20, .20), at=((7, 0, 0), (7, 0, 0)), size=(170, 210, 1, .5), see=[(0, 0), (.5, 1), (1, 0)], colour=[(0, 'a8ccff')], bright=.22, sheet='light')}
 MOST, DEAD = 50, 0.6          # sprites alive at most, s until the last one is gone after Stop
 
 

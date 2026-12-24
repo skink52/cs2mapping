@@ -145,4 +145,5 @@ def build(C):
         if 'sluice' in b.get('note', ''): M.wheel_at_mill(C, i)
     Y.oven(C, next(i for i, b in enumerate(C.d['buildings']) if b['id'] == Y.OVEN['house']))
     W.walls(C); O.cover(C); O.railcars(C); O.booths(C); M.landmarks(C); M.canopies(C); W.posts(C); M.trees(C); W.edge(C)
+    import town_lamps; town_lamps.light(C)      # last of the houses: it goes round furniture, stairs and cross walls
     if C.own and not C.quick: town_own.finish(C)
