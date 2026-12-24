@@ -1780,7 +1780,9 @@ if (SCEN === 'restart') {
     if (by('carrying a shell').some((c) => PR(c.slot).carrying)) piece('with a man who carries a shell'); if (by('dead').some((c) => !alive(c))) piece('with a dead man');
     D.front.score[2] = 31; D.front.score[3] = 17;
     if (n === 4) { CV.mp_team_intro_time = 6.5; CV.mp_freezetime = 5; }                                       // the server's mode config has put them back
+    const asks = by('with the streak rifle').find((c) => alive(c) && PR(c.slot).deployed); if (asks) say(asks, '!air');
     roundRestart(n % 2, true, KIND[n]);
+    if (asks && PR(asks.slot).role !== 'air') fail('restart ' + n + ': who asked for !air before it starts the round as ' + PR(asks.slot).role); else if (asks) piece('with a man who has asked for !air');
     const t0 = time, D1 = 'restart ' + n + ' (' + (KIND[n]() || 'clean spawns') + ', ' + (n % 2 ? 'round start first' : 'spawns first') + ')';
     if (D.front.score[2] || D.front.score[3]) fail(D1 + ': the score was not reset');
     if (dbg().shells.length || [2, 3].some((t) => D.crews[t].some((c) => c.loaded || c.target))) fail(D1 + ': shells or targets are left');

@@ -28,6 +28,10 @@ Every point of skink52's test of the 23 December build is worked off; an indepen
 - **Radars are lossless** (`make_radar.py`, `radarvtex.py`; the gate checks it). The HUD target maps `target_ct` / `target_t` follow in the next build.
 - **What the review found after everything had passed** (all fixed before the build): a barrel left 33 u of a corridor free (a player is 32 wide; the 16-u grid of `check_play` cannot see that), two fence sections stood inside the play area,
   telephones hung over tables whose tops had come down, notices were half inside a wall, an old mud texture had won over the approved one in a deploy list.
+- **What the look in CS2 found** (25 Dec 2026, 00:17 to 00:41, hidden desktop, one player): the sawn ends of the logs in the new cover shone white (now `materials/tw/log_end.vmat`, `build_woods.log_ends`; the material is baked into the map file, so the map was built again), the runways stood out orange with pale discs on them (`build_step43.grade`),
+  and a man who had asked for `!air` started the round after `mp_restartgame` as a rifleman: CS2 can reset the player before the new aircraft are known, so `OnRoundStart` now honours the wish too. The script fix is in-game verified; the `restart` scenario of `mock.mjs` does not reproduce the old fault.
+- **The build that is live** (main map 25 Dec 2026, 01:21, cubemaps 01:26; seen in CS2 to 01:32): log ends dark, runways brown, no script errors, 24 bots shoot and score, two AI aircraft up. **CS2 refuses `bot_path_require_reachable_goal` from the map's script** (`DISALLOWED WORKSHOP CONVAR`; it stayed 1),
+  so the server's config must set it to 0 when bots play. In the dawn mist the ground looks white from high up: a question for skink52, not changed.
 - **Left for later** (seen, not disturbing): trees and log works of the wood have no coarse far level; stage 9t_tint sets the small wood pieces' fades to 0; bare trench cuts beyond |y| 1500 from the air; the German strip's repair boards; water sheets under filled craters.
 
 ## First look at the 23 December build in CS2 (24 Dec 2026, 00:53 to 01:20, hidden desktop, one player)

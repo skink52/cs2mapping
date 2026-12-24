@@ -19,6 +19,18 @@ def smd_bounds(p):
     return [[round(x, 2) for x in lo], [round(x, 2) for x in hi]]
 
 
+def log_ends():
+    """25 Dec 2026, seen in CS2: the sawn ends of the logs shone white (Valve's wet boards at full brightness). They get the same boards in the brown of old wood; the trunk of step 28 too.
+    Returns the staged names"""
+    WET, END, STEP28 = 'materials/de_train/hr_train_s2/wood/hrts2_wood_floor_boards_02_wet.vmat', 'materials/tw/log_end.vmat', os.path.join(PROJ, 'out', 'step28', 'addon'); WARM = 'materials/models/tw/stock/boards_warm.vmat'
+    t = open(os.path.join(STEP28, *WARM.split('/')), encoding='utf-8').read(); t, n = re.subn(r'g_vColorTint "[^"]+"', 'g_vColorTint "[0.360 0.280 0.190 0.000000]"', t); assert n == 1; new = {END: t.replace('boards_warm:', 'log_end:')}
+    for m, root, old in [(m, A, WET) for m in ('wd_breastwork_a', 'wd_breastwork_b', 'wd_abatis_a', 'wd_abatis_b')] + [('log_fallen', STEP28, WARM.replace('warm', 'trench'))]:
+        f = 'models/tw/%s/%s.vmdl' % (m, m); t = open(os.path.join(root, *f.split('/')), encoding='utf-8').read(); assert old in t or END in t, f; new[f] = t.replace(old, END)
+    for f, t in new.items():
+        for root in (A, os.path.join(PROJ, 'out', 'addon')): q = os.path.join(root, *f.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); open(q, 'w', encoding='utf-8', newline='\n').write(t)
+    return set(new)
+
+
 def main():
     names = [a for a in sys.argv[1:] if not a.startswith('-')] or W.NAMES; run = lambda *a: subprocess.run([sys.executable, '-u'] + list(a)).returncode
     if run(os.path.join(HERE, 'build_all_props.py'), *names, '--no-preview'): sys.exit('build_woods: a prop did not build: nothing staged')
@@ -35,6 +47,7 @@ def main():
     stock = [r for r in rel if '/stock/' in r or '/tw/ground/' in r]; rel -= set(stock)      # the ground's mud has its own list (step 36); the stock copies are in the addon since the first props: not staged again
     for r in sorted(rel):
         for root in (A, os.path.join(PROJ, 'out', 'addon')): q = os.path.join(root, *r.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(os.path.join(B, *r.split('/')), q)
+    rel |= log_ends()
     json.dump(bounds, open(bj, 'w'), indent=0)
     open(os.path.join(S, 'deploy_files.txt'), 'w', encoding='utf-8', newline='\n').write('# 24 Dec 2026: the wood\'s new props; tools/build_woods.py. Compile every vmdl and vmat here\n' + ''.join('%s <- out/step42/addon/%s\n' % (r, r) for r in sorted(rel)))
     print('\n'.join(rep)); print('stock materials used, not staged: %s' % ' '.join(sorted(os.path.basename(x) for x in stock if x.endswith('.vmat')))); print('build_woods: %d files, %.1f MB -> out/step42/addon' % (len(rel), sum(os.path.getsize(os.path.join(A, *r.split('/'))) for r in rel) / 2 ** 20))

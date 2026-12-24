@@ -25,7 +25,7 @@ Bots are off. For targets: `bot_add` a few times.
 11. **Frame rate** from above, in the wood and in no man's land. Before: about 100, 140 and 150.
 
 ## D. Round, mortar and gas
-12. **`mp_restartgame 1`**, once on foot and once in the air: you start in the briefing room with your own soldier and can move after a moment.
+12. **`mp_restartgame 1`**, once on foot and once in the air: you start in the briefing room with your own soldier and can move after a moment. If you had typed `!air` before, you start as a pilot.
 13. **Briefing room:** nobody can hurt anybody. Read the board. Look at the gun racks. No rain in the mine. Bright enough to read by?
 14. **Mortar:** 6 to 8 seconds between shots with a crew, about 10 seconds alone. The bars are small and lower down.
 15. **Gas** needs two mortar kills in one life, and is lost when you die.
@@ -34,7 +34,7 @@ Bots are off. For targets: `bot_add` a few times.
 16. **First-person view:** press E in the air. Anything of your own body in the way?
 17. **Sounds:** engine without the ticking, and the new machine gun.
 18. **The bomb ring:** small and sharp enough?
-19. **More room:** you can fly farther before the turn back. The dirt runway runs south from the hangar: do the filled shell holes look right?
+19. **More room:** you can fly farther before the turn back. The dirt runway runs south from the hangar: is its brown right, and do the filled shell holes look right?
 20. **Two aircraft that touch** both crash. This needs a second player.
 
 ## F. Screen and sound
@@ -43,4 +43,4 @@ Bots are off. For targets: `bot_add` a few times.
 23. **After a restart or loading the map again:** does any sound go on that should not?
 
 ## G. Bots
-24. Do they find both ways to the front, or do they jam somewhere? The frame rate with many bots will still be low.
+24. Type `bot_path_require_reachable_goal 0` first (CS2 does not let the map set it itself), then `bot_add` or `bot_quota 24`, then `mp_restartgame 1`: only from the next round on do bots fly and man the mortars. Do they find both ways to the front, or do they jam somewhere? The frame rate with many bots will still be low.

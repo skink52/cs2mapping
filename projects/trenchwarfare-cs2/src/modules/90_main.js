@@ -286,6 +286,8 @@ Instance.OnRoundStart(() => {
     if (pw) sanitise(p, pw);
     enterRoom(p, CONFIG.LOBBY_ROUND);
     if (p.role === "air") p.lives = CONFIG.AIR_LIVES;
+    // CS2 may have put him back before this, when the last round's aircraft were gone and the new ones not known: his wish counts now (seen in CS2, 25 Dec 2026)
+    else if (p.pref === "air" && !p.bot && (p.team === T || p.team === CT) && airFree(p.team, true)) setRole(p, "air", p.team);
     if (newMatch) { p.kills = 0; p.merit = 0; p.flown = 0; }
     if (p.first) p.introDone = false;            // the first card was up or still to come: again in the new round
     p.toastUntil = 0; p.bannerUntil = 0; p.infoUntil = 0; p.resyncAt = 0;
