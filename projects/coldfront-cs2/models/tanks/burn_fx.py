@@ -4,7 +4,7 @@
   python -B burn_fx.py --check [--out <folder>]     only checks what is there
 
 thin, dark, burn: endless, the script starts and stops them (src/36_tank_burn.js) and hangs them on the hull, later on the wreck. death: once, 3 s of new sprites at most.
-The entity stands on the engine deck, z up. Sprites near a camera fade (`near`): the driver sits 420 u behind that smoke and must see where he aims.
+The entity stands on the engine deck's left edge, z up, y left: the smoke leans out to that side, or its column would stand in the driver's line of fire (preview of 24 Dec 2026). Sprites near a camera fade (`near`): the driver sits 420 u behind that smoke and must see where he aims.
 The text layout and the check are those of the tank gun's particles (tank_fx.py, fx_check.py; CF_FX says where). Never compiled, not seen in CS2: simulated only.
 No Valve file is copied: stock pictures are named by path. AI-generated (Claude) for skink52."""
 import glob, math, os, sys
@@ -17,10 +17,10 @@ OUT = 'D:/work/warfare3/fx/burn'; WIND = (0.0, -38.0, 95.0)      # the map's win
 FIRE = [(0, 'ffd890'), (.3, 'ff9632'), (.65, 'd8541a'), (1, '5c2a14')]
 LAYERS = {
     # 1. a grey thread: hit, no more than that
-    'thin_smoke': dict(rate=(8, 0), life=(1.8, 2.6), at=((-14, -14, 0), (14, 14, 6)), speed=((-10, -10, 80), (10, 10, 130)), drag=1.2, wind=WIND, size=(34, 48, 3.0, .6), see=[(0, 0), (.08, .46), (.4, .30), (1, 0)],
+    'thin_smoke': dict(rate=(8, 0), life=(1.8, 2.6), at=((-14, -14, 0), (14, 14, 6)), speed=((-10, 45, 80), (10, 80, 130)), drag=1.2, wind=WIND, size=(34, 48, 3.0, .6), see=[(0, 0), (.08, .46), (.4, .30), (1, 0)],
                        colour=[(0, '8c8a86'), (1, 'b4b4b2')], bright=1.0, own=.125, sheet='smoke', near=(.16, .42)),
     # 2. a black column about 400 u high: seen over the hedges, across the river
-    'dark_smoke': dict(rate=(12, 0), life=(3.2, 4.2), at=((-26, -22, 0), (26, 22, 10)), speed=((-18, -18, 110), (18, 18, 180)), drag=1.0, wind=WIND, size=(62, 86, 3.6, .6), see=[(0, 0), (.05, .84), (.5, .62), (1, 0)],
+    'dark_smoke': dict(rate=(12, 0), life=(3.2, 4.2), at=((-26, -22, 0), (26, 22, 10)), speed=((-18, 95, 110), (18, 150, 180)), drag=1.0, wind=WIND, size=(62, 86, 3.6, .6), see=[(0, 0), (.05, .84), (.5, .62), (1, 0)],
                        colour=[(0, '1e1b18'), (.5, '34312e'), (1, '55524e')], bright=1.0, own=.06, sheet='smoke', near=(.16, .42)),
     # 3. fire on the engine deck: body, tongues on top of it, embers, its glow and one light without shadows
     'burn_body': dict(rate=(16, 0), life=(.45, .75), at=((-36, -28, -4), (36, 28, 6)), speed=((-15, -15, 90), (15, 15, 190)), drag=1.0, size=(46, 70, 1.3, .6), see=[(0, 0), (.15, .62), (.6, .45), (1, 0)], colour=FIRE, bright=2.6, own=1, sheet='smoke', near=(.3, .8)),

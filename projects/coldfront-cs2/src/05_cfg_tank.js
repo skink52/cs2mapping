@@ -29,7 +29,7 @@ CONFIG.TANK = {
   LIMP: { STOP: 3, SECS: 8, K: 0.35 },   // mine: stands STOP s, crawls SECS s at K of the speed. Gun reloads as always
   // looks of a hit tank (36_tank_burn.js). STEP = share of its health from which it smokes thinly, smokes black, burns; BACK = that much over a limit until the step goes back; AT = where on the hull (engine deck), on the wreck.
   // Wreck: burns FLAME s, black smoke until BLACK s, thin until OUT s before it goes. COOK = s after the end at which rounds in it go off (looks only); FREE = when men who stand inside the solid wreck are set beside it
-  BURN: { STEP: [0.75, 0.5, 0.25], BACK: 0.05, AT: [-85, 0, 64], AT_WRECK: [-55, 0, 62], FLAME: 30, BLACK: 58, OUT: 4, COOK: [0.9, 1.7, 3.1], FREE: [0.05, 0.4, 1.2] },
+  BURN: { STEP: [0.75, 0.5, 0.25], BACK: 0.05, AT: [-95, 38, 64], AT_WRECK: [-55, 0, 62], FLAME: 30, BLACK: 58, OUT: 4, COOK: [0.9, 1.7, 3.1], FREE: [0.05, 0.4, 1.2] },
   RULE: { FIRST: 45, RESPAWN: 100, SECOND: 0.40, IDLE: 90, WRECK: 75, WRECK_PRESS: 2 },      // WRECK = s the burnt hull stays, solid; less than RESPAWN
   // men: CREEP = u/s under which nobody is crushed; CHAIN = men in a row that are pushed; TRIES = places tried for them by one tank in one tick; SQUEEZE = u one push moves at most beside the hull's own way;
   // EJECT = s pinned until he is set down beside it; RUN = s running away helps; HOLD = ticks the hull waits before a pinned enemy dies
