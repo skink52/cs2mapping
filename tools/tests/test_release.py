@@ -6,7 +6,9 @@ import os, shutil, sys, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cs2mcp_fixtures as F
 import release as R
-import fgdcat
+import fgdcat, radarvtex
+
+F_PNG = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' + (1024).to_bytes(4, 'big') * 2 + b'\x08\x06\0\0\0'      # the header of a 1024 px png
 
 # a cut-down gameinfo.gi: comments, a [$CONDITION] tag, other blocks around AddonConfig, and no "sounds" folder on purpose
 GAMEINFO = '''"GameInfo"
@@ -50,8 +52,8 @@ class Release(unittest.TestCase):
         F.write(os.path.join(c, 'sounds', 'test', 'a.wav'), 'wav')
         F.write(os.path.join(c, 'addoninfo.txt'), '"AddonInfo" { }')
         F.write(os.path.join(c, 'resource', 'overviews', 'test_map.txt'), '"test_map" { }')
-        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.png'), 'png')
-        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.vtex'), 'vtex')
+        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.png'), F_PNG, 'wb')
+        F.write(os.path.join(c, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.vtex'), radarvtex.text('panorama/images/overheadmaps/test_map_radar_psd.png', 1024))
         for rel in ('maps/test_map.vpk', 'models/test/crate.vmdl_c', 'materials/test/crate.vmat_c', 'soundevents/soundevents_addon.vsndevts_c'):
             F.write(os.path.join(g, *rel.split('/')), b'x' * 1000, 'wb')
         old = time.time() - 3600
@@ -102,6 +104,16 @@ class Release(unittest.TestCase):
         self.assertIn('## Before you upload', md)
         self.assertIn('mat_print_error_materials', md); self.assertIn('map_workshop test_map_release test_map', md)
         self.assertLess(md.index('## Before you upload'), md.index('## Upload (by hand)'))
+
+    def test_lossy_radar_stops_a_release(self):
+        p = os.path.join(self.plan.content, 'panorama', 'images', 'overheadmaps', 'test_map_radar_psd.vtex')
+        with open(p) as f: good = f.read()
+        self.assertEqual(self.s['radar_lossy'], []); self.addCleanup(F.write, p, good); F.write(p, good.replace('BGRA8888', 'BC7'))
+        s = R.Plan(self.vmap, 'test_map_release', cs2=self.root).build().summary()
+        self.assertEqual(len(s['radar_lossy']), 1); self.assertIn('The radar loses quality', s['publish_md'])
+        F.write(p, good); css = os.path.join(self.plan.content, 'panorama', 'styles', 'custom_game', 'hud.css')
+        F.write(css, '.p { background-image: url("file://{images}/overheadmaps/test_map_radar.psd"); }'); self.addCleanup(os.remove, css)
+        self.assertEqual(len(R.Plan(self.vmap, 'test_map_release', cs2=self.root).build().summary()['radar_lossy']), 1)      # the css would make DXT5 of it
 
     def test_kv1(self):
         t = R.kv1('"a" "1" // x\n b { c "2" d [$X] { e f } } "tail"')

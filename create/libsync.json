@@ -182,6 +182,14 @@
    "monsoon-cs2": "tools/weld_cracks.py",
    "trenchwarfare-cs2": "tools/weld_cracks.py"
   },
+  "tools/radarvtex.py": {
+   "cs21.6": "tools/radarvtex.py",
+   "hellmatch-cs2": "tools/radarvtex.py",
+   "hellmatch-ze-cs2": "tools/radarvtex.py",
+   "monsoon-cs2": "tools/radarvtex.py",
+   "space-racer-cs2": "tools/radarvtex.py",
+   "trenchwarfare-cs2": "tools/radarvtex.py"
+  },
   "tools/vpk.py": {
    "cs2-fighter": "tools/vpk.py",
    "cs21.6": "tools/vpk.py"
@@ -230,11 +238,11 @@
   },
   "create/loading.py": {
    "origin": "space-racer-cs2:tools/loading.py",
-   "seen": "a3aa1398cde475866882102e0d956d02d3f81470"
+   "seen": "436cbe51b5b58f1e71ce588e746a668f8317f7ee"
   },
   "create/panorama.py": {
    "origin": "space-racer-cs2:tools/hud.py",
-   "seen": "94b6a772ba03976f523ec66ca6879d5fe8c21738"
+   "seen": "2ef8240fecedb88b79351729a3478cf59fbfd698"
   },
   "create/patch_vmap.py": {
    "origin": "trenchwarfare-cs2:tools/patch_vmap.py",

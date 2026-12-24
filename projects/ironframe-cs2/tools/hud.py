@@ -1096,7 +1096,7 @@ for L in 'ABC':
 slides = [n for n in range(10) if os.path.exists(os.path.join(OUT, 'panorama/images/map_icons/screenshots/1080p/%s%s.png' % (MAP, '_%d' % n if n else '')))]
 pre = ''
 if len(slides) >= 1:
-    pre = h.preload(MAP, slides=len(slides), radar=os.path.exists(os.path.join(OUT, 'panorama/images/overheadmaps/%s_radar.psd' % MAP)),
+    pre = h.preload(MAP, slides=len(slides), radar=os.path.exists(os.path.join(OUT, 'panorama/images/overheadmaps/%s_radar_psd.vtex' % MAP)),
                     icon=os.path.exists(os.path.join(OUT, 'panorama/images/map_icons/map_icon_%s.svg' % MAP)))
 else:
     print('hud: no loading slides in %s yet; nothing preloaded (re-run hud.py after loading.py)' % OUT)

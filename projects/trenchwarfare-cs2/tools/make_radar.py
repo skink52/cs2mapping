@@ -449,7 +449,7 @@ open(os.path.join(dst, 'mg_trenchwarfare_radar_psd.vtex'), 'w', newline='\n').wr
         }
     ]
     "m_outputTypeString" "string" "2D"
-    "m_outputFormat" "string" "BC7"
+    "m_outputFormat" "string" "BGRA8888"
     "m_outputClearColor" "vector4" "0 0 0 0"
     "m_nOutputMinDimension" "int" "0"
     "m_nOutputMaxDimension" "int" "1024"
@@ -475,7 +475,7 @@ open(os.path.join(dst, 'mg_trenchwarfare_radar_psd.vtex'), 'w', newline='\n').wr
     "m_vClamp" "vector3" "0 0 0"
     "m_bNoLod" "bool" "1"
 }
-''')
+'''.replace('"int" "1024"', '"int" "%d"' % OUT_N))
 def frac(x, y): return (x - X0) / SPAN, (Y0 - y) / SPAN
 ctx, cty = frac(LY.XF + 100, 0); tx, ty = frac(-LY.XF - 100, 0)
 os.makedirs(os.path.join(GAME, 'resource/overviews'), exist_ok=True)

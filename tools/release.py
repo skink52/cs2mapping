@@ -15,6 +15,8 @@ Workshop VPK check: the upload packs only the game-folder paths listed in the in
 (include / exclude); planned files outside them are listed as not_in_workshop_vpk (the list is read from the install; the upload's
 behaviour is untested here). PUBLISH.md adds a "Before you upload" step (mat_print_error_materials, then map_workshop without -tools).
 
+Radar: radar_lossy lists what would cost the map's radar quality (radarvtex.py); exit code 1 while there is anything in it.
+
 Never uploads. PUBLISH.md has the Workshop Manager steps; skink52 uploads by hand.
 
 From release.py / releaserun.py in cs2-map-mcp by Rmgs123 (github.com/Rmgs123/cs2-map-mcp, MIT): map_build(name, "release") and PUBLISH.md.
@@ -22,7 +24,7 @@ Fresh code on skink52's vmapedit, fgdcheck asset lookup and rcompile path rules.
 """
 import argparse, glob, json, os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import vmapedit as V, fgdcheck, fgdcat
+import vmapedit as V, fgdcheck, fgdcat, radarvtex
 
 TEXT_EXT = ('.vmat', '.vmdl', '.vpcf', '.vsndevts', '.vpost', '.vsmart', '.vdata', '.xml', '.css', '.js', '.vsnap', '.txt', '.vmorf')
 REF = re.compile(r'''["'=\s]((?:[\w\-. ]+/)+[\w\-. ]+\.(?:vmat|vmdl|vpcf|vtex|vsnd|vsndevts|vpost|vsmart|vdata|vjs|vxml|vcss|png|tga|psd|jpg|jpeg|exr|'''
@@ -104,6 +106,7 @@ class Plan:
         s.raw_elsewhere = set()
         s.vpk_dirs = vpk_dirs(s.cs2)                     # None: no gameinfo.gi to check against
         s.outside_vpk = []
+        s.radar = []
 
     def rel(s, p): return os.path.relpath(p, s.content).replace('\\', '/')
 
@@ -184,6 +187,8 @@ class Plan:
                 s.compiled_missing.add(out)
         for extra in ['resource/overviews/%s.txt' % s.map, 'maps/%s.txt' % s.map]:
             if os.path.isfile(os.path.join(s.game, extra)): s.compiled.add(extra)
+        radar = re.compile(r'(?<![\w-])%s(_lower)?_radar' % re.escape(s.map), re.I)
+        s.radar = ['%s: %s' % x for x in radarvtex.check(s.content)[1] if radar.search('%s: %s' % x)]        # the .vtex, or a css that names the picture
         if s.vpk_dirs:
             s.outside_vpk = sorted(r for r in s.compiled | s.compiled_missing if not in_workshop_vpk(r, s.vpk_dirs))
         return s
@@ -195,7 +200,7 @@ class Plan:
         return {'map': s.map, 'from_addon': s.addon, 'new_addon': s.name, 'maps': sorted(s.maps), 'sources': sorted(s.sources),
                 'compiled': sorted(s.compiled), 'compiled_missing': sorted(s.compiled_missing), 'compiled_stale': sorted(s.stale),
                 'missing': sorted(s.missing), 'stock_refs': len(s.stock), 'raw_sources_elsewhere': len(s.raw_elsewhere),
-                'not_in_workshop_vpk': s.outside_vpk, 'vpk_dirs_checked': bool(s.vpk_dirs),
+                'not_in_workshop_vpk': s.outside_vpk, 'radar_lossy': s.radar, 'vpk_dirs_checked': bool(s.vpk_dirs),
                 'content_mb': round(s.size(s.content, list(s.sources) + s.maps) / 1e6, 2), 'upload_mb': round(s.size(s.game, s.compiled) / 1e6, 2),
                 'publish_md': s.publish_md()}
 
@@ -208,6 +213,9 @@ class Plan:
                          'or run `python tools/rcompile.py map <CS2>/content/csgo_addons/%s/maps/%s.vmap --preset final` (under the watchdog).'
                          % (len(s.compiled_missing), len(s.stale), s.name, s.map))
         if s.missing: lines.append('- **Missing**: %d referenced files exist nowhere (listed in the plan); fix or remove them first.' % len(s.missing))
+        if s.radar:
+            lines.append('- **The radar loses quality**: %s. Fix it first (`python tools/radarfix.py --only %s`; the rule: tools/radarvtex.py).'
+                         % ('; '.join(s.radar), s.addon))
         if s.outside_vpk:
             lines.append('- **Not in the Workshop VPK**: %d planned game-folder files are outside the folders gameinfo.gi lists under AddonConfig > '
                          'VpkDirectories (`not_in_workshop_vpk` in the plan), so the upload would leave them out. Move them under a listed folder; '
@@ -264,10 +272,10 @@ def main(argv=None):
     if a.json: print(json.dumps(out, indent=1))
     else:
         print(out['publish_md'])
-        for k in ('maps', 'sources', 'compiled_missing', 'compiled_stale', 'missing', 'not_in_workshop_vpk'):
+        for k in ('maps', 'sources', 'compiled_missing', 'compiled_stale', 'missing', 'not_in_workshop_vpk', 'radar_lossy'):
             for x in out[k]: print('%s\t%s' % (k, x))
         if 'applied' in out: print('applied\t%s' % json.dumps(out['applied']))
-    return 0
+    return 1 if out['radar_lossy'] else 0                    # a release never goes out with a lossy radar
 
 
 if __name__ == '__main__':

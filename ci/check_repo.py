@@ -20,6 +20,8 @@ Checks (all of them when none is named):
   gotchas   data/gotchas.json (every cs2-gotchas entry with its short id, built by ci/gotchas_index.py) is there and parses, and every
             `<a id="g-...">` row anchor in docs/reference/cs2-gotchas.md is the id of its row. Out of date is a note, as for index:
             refresh it with `python ci/gotchas_index.py`
+  radar     no tracked tool or .vtex makes a radar that loses quality (tools/radarvtex.py): lossy output format, a size limit under the
+            picture, mips, LOD; or a radar .psd, written or named by the HUD css. Installed addons: `python tools/radarvtex.py <content addon>`
 
 The result is one line per problem, a summary line per check, and with --json a machine-readable report:
   {"checks": [{"name", "status": "pass"|"fail"|"skipped", "checked": n, "problems": [...], "note"}], "ok": bool}
@@ -263,9 +265,44 @@ def check_gotchas(files):
     return 1, probs, note
 
 
+RADAR_TEXT = {'.py', '.mjs', '.js', '.ps1', '.sh', '.bat', '.vtex', '.md', '.txt'}
+
+
+def radar_text_problems(name: str, text: str) -> list[str]:
+    """Radars that would lose quality in one file: a radar .vtex written out in it (as a template or as the file itself), or code that writes
+    <map>_radar.psd or lets the HUD css name it."""
+    if str(ROOT / 'tools') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'tools'))
+    import radarvtex
+    probs = []
+    if 'CDmeVtex' in text:
+        for m in re.finditer(r'"CDmeVtex"\s*\{.*?(?:"m_bNoLod"[^\n]*|\'\'\'|"""|\Z)', text, re.S):
+            if 'overheadmaps' in m.group(0) or 'overheadmaps' in name:
+                line = text.count('\n', 0, m.start()) + 1
+                probs += ['%s:%d: radar .vtex: %s' % (name, line, p) for p in radarvtex.problems(m.group(0))]
+    if name.endswith(('.py', '.js', '.mjs')) and re.search(r'''write_psd\([^\n]*_radar\.psd|overheadmaps/(%s|\$?\{[^}\n]*\}|\w+)_radar\.(psd|png|tga)['")]''', text):
+        probs.append('%s: makes or names a radar picture the compiler turns into DXT5: radarvtex.save(...), and css names _radar_psd.vtex' % name)
+    if re.search(r'\bradar\.VTEX\b(?!\.replace\(.panorama/images/overheadmaps/)', text) and name.endswith('.py'):
+        probs.append('%s: the VTEX of radar.py is BC7, for small effect textures only; a radar uses radarvtex.save(...) or radarvtex.text(...)' % name)
+    return probs
+
+
+def check_radar(files):
+    probs, n = [], 0
+    for f in files:
+        if Path(f).suffix.lower() not in RADAR_TEXT or f.startswith('tools/tests/'):      # the tests hold the old state on purpose
+            continue
+        text = read(f)
+        if 'overheadmaps' not in text and 'overheadmaps' not in f:
+            continue
+        n += 1
+        probs += radar_text_problems(f, text)
+    return n, probs, 'radars are lossless: tools/radarvtex.py'
+
+
 CHECKS = {'python': check_python, 'node': check_node, 'json': check_json, 'hygiene': check_hygiene, 'private': check_private,
           'control': check_control, 'licence': check_licence, 'docs': check_docs,
-          'index': check_index, 'gotchas': check_gotchas}
+          'index': check_index, 'gotchas': check_gotchas, 'radar': check_radar}
 
 
 def main(argv=None) -> int:

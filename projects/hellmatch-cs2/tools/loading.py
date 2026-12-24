@@ -1,6 +1,6 @@
 # Loading screen picture, radar (overview) image, overview file and map icon.
 #   panorama/images/map_icons/screenshots/1080p/<map>.png, _1, _2   loading screens (CS2 asks for <map>_png)
-#   panorama/images/overheadmaps/<map>_radar.psd                     radar / overview (CS2 asks for <map>_radar_psd)
+#   panorama/images/overheadmaps/<map>_radar_psd.png + .vtex                     radar / overview (CS2 asks for <map>_radar_psd)
 #   panorama/images/map_icons/map_icon_<map>.svg                     map icon (CS2 asks for map_icon_<map>.vsvg)
 #   game/resource/overviews/<map>.txt                                where the radar sits in the world (GAME folder)
 # <map> is names.MAP (mg_hellmatch).
@@ -10,7 +10,7 @@ import json, os, struct, sys
 import numpy as np
 from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import assets, title, names
+import assets, title, names, radarvtex
 
 OUT = sys.argv[1]                      # out/addon (content)
 GAME_OUT = sys.argv[2]                 # out/game (files for the compiled addon folder)
@@ -104,18 +104,6 @@ def overview_screen(radar_img):
     base.convert('RGB').save(os.path.join(path, MAP + '_2.png'))
 
 # ---------------------------------------------------------------- radar: every level as a Doom automap
-def write_psd(path, img):
-    """Flat 8-bit RGB Photoshop file (no layers, raw data): what CS2's compiler reads for *_radar_psd."""
-    arr = np.array(img.convert('RGB'))
-    h, w = arr.shape[:2]
-    with open(path, 'wb') as f:
-        f.write(b'8BPS' + struct.pack('>H6xHIIHH', 1, 3, h, w, 8, 3))
-        f.write(struct.pack('>I', 0))     # colour mode data
-        f.write(struct.pack('>I', 0))     # image resources
-        f.write(struct.pack('>I', 0))     # layer and mask info
-        f.write(struct.pack('>H', 0))     # raw image data, planar
-        for c in range(3): f.write(arr[..., c].tobytes())
-
 def radar():
     levels = json.load(open(os.path.join(OUT, '_gen/levels.json')))
     xs, ys = [], []
@@ -150,9 +138,7 @@ def radar():
         px, py = to_px(off[0] + (bb[0] + bb[2]) / 2, off[1] + (bb[1] + bb[3]) / 2)
         t = text_image(L['title'], 2, (255, 255, 255))
         img.alpha_composite(t, (int(px / S - t.width / 2), int(py / S - t.height / 2)))
-    path = os.path.join(OUT, 'panorama/images/overheadmaps')
-    os.makedirs(path, exist_ok=True)
-    write_psd(os.path.join(path, MAP + '_radar.psd'), img)
+    radarvtex.save(OUT, MAP, img)      # <map>_radar_psd.png + .vtex, lossless
     img.convert('RGB').save(os.path.join(OUT, '_gen', 'radar_preview.png'))
     overview_screen(img)
     ov = os.path.join(GAME_OUT, 'resource/overviews')

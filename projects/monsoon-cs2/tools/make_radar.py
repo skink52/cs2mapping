@@ -949,7 +949,7 @@ VTEX = '''<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->
         }
     ]
     "m_outputTypeString" "string" "2D"
-    "m_outputFormat" "string" "BC7"
+    "m_outputFormat" "string" "BGRA8888"
     "m_outputClearColor" "vector4" "0 0 0 0"
     "m_nOutputMinDimension" "int" "0"
     "m_nOutputMaxDimension" "int" "1024"

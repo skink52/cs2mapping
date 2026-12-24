@@ -85,6 +85,9 @@ in the last column: `ci/docs_index.py` copies them into `docs/index.json`, and `
 - **No map content in git.** That means BSPs, VMFs, `.vmap`/`.vpk` files, and materials, models or sounds from the original maps. It also
   means no Valve scripts (`import_map_community.py`, `utils/`). `.gitignore` blocks the usual extensions. The two small template
   `.vmap` files in `tools/` (`box_template.vmap`, `laser_template.vmap`) are our own and are allowed. `tools/addon_template/` is Valve's and stays out of git.
+- **Radars are lossless** (skink52, 24 Dec 2026). `tools/radarvtex.py` (or a project's copy of it) writes a radar `.vtex`: `BGRA8888`, one mip, no LOD, size
+  limit never under the picture's own size. Never BC7 or DXT, never a radar picture without a `.vtex`. Checked by `python ci/check_repo.py radar` (our tools),
+  `python tools/radarvtex.py <content addon>` (an addon) and `tools/release.py` (before an upload). Why: [pipeline.md](docs/porting/pipeline.md#radar-pictures-lossless).
 - **No personal details.** Use the handle skink52, never a real name, email, or `C:\Users\...` path.
 - Keep the "AI-generated code" disclaimer in `README.md`.
 - When a port gets fixes: update `ports/<addon>/README.md` (what changed and why, what's still open), copy the new cleanup log and

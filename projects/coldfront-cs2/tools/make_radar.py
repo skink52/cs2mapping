@@ -101,7 +101,7 @@ def overview(d):
 
 
 def vtex():
-    t = open(REPO + '/projects/monsoon-cs2/tools/make_radar.py', encoding='utf8').read(); return t.split("VTEX = '''", 1)[1].split("'''", 1)[0] % dict(map=MAP)
+    sys.path.append(REPO + '/tools'); import radarvtex; return radarvtex.text('panorama/images/overheadmaps/%s_radar_psd.png' % MAP, N)      # lossless (repo rule)
 
 
 ICON = ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="#ffffff" fill-rule="evenodd" d="M32 2 60 12v20c0 15-12 25-28 30C16 57 4 47 4 32V12zM32 7 9 15v17c0 12 9 20 23 25 14-5 23-13 23-25V15z"/>'

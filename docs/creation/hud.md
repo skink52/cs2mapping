@@ -170,7 +170,7 @@ model Panorama's alignment rules.
   `mg_space_racer_png.vtex_c` … `_3_png.vtex_c`); they show from the second load after copying.
 - **Preload panel** (exact form, Space Racer/Hellmatch; `panorama.Hud.preload`): a 1 px collapsed parent with one child per picture,
   `width: 1px; height: 1px; opacity: 0; visibility: collapse; background-image: url("file://{images}/<path>")` for `map_icons/screenshots/1080p/<map>[_n].png`,
-  `overheadmaps/<map>_radar.psd`, `map_icons/map_icon_<map>.svg`. Pictures are only compiled if something references them.
+  `overheadmaps/<map>_radar_psd.vtex`, `map_icons/map_icon_<map>.svg`. Pictures are only compiled if something references them.
 - **Safe area** on a 1920×1080 slide: slides are scaled to cover the screen, so a 4:3 screen loses 240 px each side and 21:9 crops top and bottom (keep content in
   y 128–952); CS2 draws a 300 px column 20 px from the right (map name, icon, mode, the slide blurred behind it) and the loading bar. Keep content in
   x 252–1348, y 104–948 (Space Racer keeps a fixed logo + controls panel there and changes the panel below per slide).
@@ -181,9 +181,9 @@ model Panorama's alignment rules.
 
 ## Radar (minimap)
 
-- Image, two routes: a flat PSD `panorama/images/overheadmaps/<map>_radar.psd` (8-bit RGB, 3 channels, planar raw data, empty colour-mode/resources/layer
-  sections; compiles as `<map>_radar_psd` with no `.vtex`, when preloaded; `loading.py radar`), or the port pipeline's `<map>_radar_psd.png` + `.vtex`
-  (max 1024, `m_bNoLod 1`, `m_vClamp "0 0 0"`; `tools/radar.py`).
+- Image: `panorama/images/overheadmaps/<map>_radar_psd.png` + `.vtex`, **always lossless** (`BGRA8888`, one mip, no LOD, size limit = the picture's size), written by
+  `tools/radarvtex.py` (`loading.py radar`, `tools/radar.py` and the projects' own tools call it). Numbers and reasons: [pipeline.md](../porting/pipeline.md#radar-pictures-lossless).
+  Until 24 Dec 2026 the original addons used a flat `<map>_radar.psd` with no `.vtex`; the compiler makes DXT5 of that. In the preload css name the `.vtex`, never a `.psd`.
 - Overview: `resource/overviews/<map>.txt` in the **game** folder: `material`, `pos_x`/`pos_y` = world position of the image's top-left corner,
   `scale` = world units per pixel, `rotate`, `zoom`; `"verticalsections"` for stacked maps. CS2 ignores the `material` value (the image is always
   `panorama/images/overheadmaps/<map>_radar_psd`; [cs2-gotchas](../reference/cs2-gotchas.md#hud-radar-loading-screens-and-workshop)).

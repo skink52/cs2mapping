@@ -75,7 +75,7 @@ def same_content(a, b):
 def compiled_names(rel):
     base, ext = os.path.splitext(rel)
     ext = ext.lower()
-    if ext in ('.vmdl', '.vmat', '.vsndevts', '.vmap'): return [rel + '_c']
+    if ext in ('.vmdl', '.vmat', '.vsndevts', '.vmap', '.vtex'): return [rel + '_c']
     if ext in ('.wav', '.mp3'): return [base + '.vsnd_c']
     if ext == '.png' and rel.startswith('panorama/'): return [base + '_png.vtex_c']
     if ext == '.xml' and rel.startswith('panorama/'): return [base + '.vxml_c']

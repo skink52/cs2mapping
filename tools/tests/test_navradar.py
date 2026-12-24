@@ -182,6 +182,11 @@ class Render(unittest.TestCase):
         for k in ('"m"', '"material"\t"overviews/m_radar"', '"pos_x"', '"scale"', '"CTSpawn_x"'): self.assertIn(k, t)
         from PIL import Image
         with Image.open(png) as im: self.assertEqual(im.size, (1024, 1024))
+        self.assertEqual([f for f in os.listdir(self.tmp) if f.endswith('.vtex')], [])
+        import radarvtex                                                # named as the game's radar: a lossless .vtex of the same size beside it
+        self.assertEqual(N.main([p, os.path.join(self.tmp, 'm_radar_psd.png'), '--size', '2048', '--min-island', '2']), 0)
+        with open(os.path.join(self.tmp, 'm_radar_psd.vtex')) as f: v = f.read()
+        self.assertEqual(radarvtex.problems(v, 2048), []); self.assertIn('overheadmaps/m_radar_psd.png', v)
 
 
 if __name__ == '__main__':

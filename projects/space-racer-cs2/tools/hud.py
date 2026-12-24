@@ -548,7 +548,7 @@ centre = [
 # CS2 shows no slide at all when a map has only one, so tools/loading.py draws LOADING_SLIDES of them
 # (<map>.png, <map>_1.png ...) and checks that each one is in this list.
 LOADING_SLIDES = 4
-PRELOAD = [('SprPre2', 'overheadmaps/%s_radar.psd' % MAP), ('SprPre3', 'map_icons/map_icon_%s.svg' % MAP)]
+PRELOAD = [('SprPre2', 'overheadmaps/%s_radar_psd.vtex' % MAP), ('SprPre3', 'map_icons/map_icon_%s.svg' % MAP)]
 PRELOAD += [('SprPre%d' % (1 if n == 0 else 3 + n), 'map_icons/screenshots/1080p/%s%s.png' % (MAP, '_%d' % n if n else ''))
             for n in range(LOADING_SLIDES)]
 PRELOAD.sort()

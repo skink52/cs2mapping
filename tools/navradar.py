@@ -395,6 +395,9 @@ def main(argv=None):
     img, (px, py, scale, span), st = render(nav, a.size, expand_units=a.expand, hull=a.hull, min_island=a.min_island)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     img.save(a.out)
+    if a.out.lower().endswith('_radar_psd.png'):                              # named as the game's radar: its .vtex too, lossless (radarvtex.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import radarvtex
+        with open(a.out[:-4] + '.vtex', 'w', newline='\n') as f: f.write(radarvtex.text('%s/%s' % (radarvtex.DIR, os.path.basename(a.out)), a.size))
     print('radar %s: %d areas (hull %d), %d islands (%d dropped), pos %d %d, scale %.2f' % (a.out, st['areas'], st['hull'], st['islands'], st['islands_dropped'], px, py, scale))
     if a.overview:
         with open(a.overview, 'w', newline='\n') as f: f.write(overview(name, px, py, scale, span, xy(a.ct), xy(a.t)))

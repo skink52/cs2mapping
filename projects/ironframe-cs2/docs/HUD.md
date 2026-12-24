@@ -242,7 +242,7 @@ half first on alternating ticks; the harness checks the cap, the halves, change-
 - Pass `m` as the 5th argument of `ifrHudLock` (range, cone, threat directions). `m.threats` entries need a direction (`dir`,
   `angle` or `pos`), or only the MISSILE flag shows.
 - `ifrHudFeed` is unused until the kill / XP / bounty events are wired; `m.enOver` (generator over-drawn) is read if the core sets it.
-- Loading slides: hud.py preloads `map_icons/screenshots/1080p/<map>*.png`, the radar psd and the map icon only if they exist when
+- Loading slides: hud.py preloads `map_icons/screenshots/1080p/<map>*.png`, the radar `.vtex` and the map icon only if they exist when
   it runs (a missing url breaks the css compile): run it after `loading.py` in the build.
 - Unverified in CS2: `border-radius` on the radar dots, `scale3d` cone classes and the `transition` on grid moves (the HUD works
   without them), `text-shadow` on Labels.

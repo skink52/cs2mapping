@@ -23,7 +23,7 @@ Then the script gate in [SCRIPT.md](SCRIPT.md) (the mock reads the staged xml / 
 |---|---|---|---|
 | HUD layout | `tw_hud.py` (+ `tw_cockpit.py` dials) | xml, css (547 rules, 32 KB), 26 pictures in `panorama/images/custom_game/tw/` | contract table in HUD.md vs layout / css / `src/modules`; `hud_check.py`: 6 states at 1920 and 2333, pictures also at 1440: **0 problems** |
 | Plotting-board maps | `render_sight.py` | `target_t.png`, `target_ct.png` (1024 px, shown 640) | `out/step8/sight_check.png`: all 10 pits drawn through `worldToSight` sit on the printed pit rings (looked at) |
-| Radar | `make_radar.py` | `mg_trenchwarfare_radar_psd.png` + `.vtex` (1024 px, BC7), game `resource/overviews/mg_trenchwarfare.txt` | `check_radar.py`: **clean** |
+| Radar | `make_radar.py` | `mg_trenchwarfare_radar_psd.png` + `.vtex` (1024 px, lossless BGRA8888), game `resource/overviews/mg_trenchwarfare.txt` | `check_radar.py`: **clean** |
 | Loading screen | `render_slides.py` via `loading.py` | `map_icons/screenshots/1080p/mg_trenchwarfare.png`, `_1`, `_2`; `map_icon_mg_trenchwarfare.svg` | `out/step8/slides/*_cs2.png` (CS2's column, 4:3 / 21:9 cuts drawn; content inside the safe area, looked at); `--css-check` (the HUD css preloads all three and the icon) |
 | Sounds | `sounds.py` | 31 wavs + the events block (whistle_attack, plane_dive, rain_tin wired by `patch_sounds.py` + 60_air/75_front) | numeric listen-check: **clean** (SOUNDS.md) |
 

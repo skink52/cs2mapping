@@ -44,7 +44,7 @@ def decode(raw, max_px=256, rgba=False):
     comp = None
     for i in range(ecnt):
         q = ep + i * 12; typ, o, s = struct.unpack_from('<III', raw, q); dp = q + 4 + o
-        if typ == 3:                                                # COMPRESSED_MIP_SIZE: compressed flag, ?, count, then per-mip sizes
+        if typ == 4:                                                # COMPRESSED_MIP_SIZE (3 is metadata; read as 3 until 24 Dec 2026, so most LZ4 mips failed or came out as noise): compressed flag, ?, count, then per-mip sizes
             c1, _, n = struct.unpack_from('<III', raw, dp)
             comp = (c1 == 1, list(struct.unpack_from('<%dI' % n, raw, dp + 12)))
     level = 0
@@ -67,7 +67,7 @@ def decode(raw, max_px=256, rgba=False):
         mode = 'L' if fmt == 27 else 'RGBA'
         im = Image.frombytes(mode, (bw, bh), data, 'bcn', BCN[fmt][0]).crop((0, 0, mw, mh))
     a = np.asarray(im.convert('RGBA')).copy()
-    if fmt == 2 and b'YCoCg Conversion' in raw[:d]:                 # colour stored as YCoCg in a DXT5 (REDI/RED2 special dependency)
+    if fmt == 2 and b'YCoCg Conv' in raw[:d]:                       # (the rest of the word may be packed) colour stored as YCoCg in a DXT5 (REDI/RED2 special dependency)
         o = a.astype(np.int16); s = (o[..., 2] >> 3) + 1
         co = (o[..., 0] - 128) / s; cg = (o[..., 1] - 128) / s
         a = np.stack([o[..., 3] + co - cg, o[..., 3] + cg, o[..., 3] - co - cg], -1).clip(0, 255).astype(np.uint8)

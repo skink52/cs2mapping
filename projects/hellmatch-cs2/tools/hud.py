@@ -245,7 +245,7 @@ sbarbox = P('fdm_sbarbox', 'SBarBox', [P('fdm_team', 'Team'), P('fdm_sbar', 'SBa
 # never shown: these make CS2 compile the loading screen picture, the radar and the map icon with the HUD
 # (the game looks for map_icons/screenshots/1080p/<map>_png, overheadmaps/<map>_radar_psd, map_icon_<map>)
 M = names.MAP
-PRELOAD = (('FdmPre1', 'map_icons/screenshots/1080p/%s.png' % M), ('FdmPre2', 'overheadmaps/%s_radar.psd' % M),
+PRELOAD = (('FdmPre1', 'map_icons/screenshots/1080p/%s.png' % M), ('FdmPre2', 'overheadmaps/%s_radar_psd.vtex' % M),
            ('FdmPre3', 'map_icons/map_icon_%s.svg' % M), ('FdmPre4', 'map_icons/screenshots/1080p/%s_1.png' % M),
            ('FdmPre5', 'map_icons/screenshots/1080p/%s_2.png' % M))
 for cls, src in PRELOAD:

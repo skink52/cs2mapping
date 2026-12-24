@@ -1,6 +1,6 @@
 """Loading screen slides, radar (overview) image, overview file and map icon for the map.
   panorama/images/map_icons/screenshots/1080p/<map>.png, <map>_1.png ...   loading screen slides
-  panorama/images/overheadmaps/<map>_radar.psd             radar / overview
+  panorama/images/overheadmaps/<map>_radar_psd.png + .vtex             radar / overview
   panorama/images/map_icons/map_icon_<map>.svg             map icon
   resource/overviews/<map>.txt                             where the radar sits in the world (copy into the GAME addon folder)
 usage: loading.py <addon_out_dir> <map name> [preview_dir]
@@ -22,7 +22,7 @@ import os, sys, json, math, struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(__file__))
-import pixfont, skies
+import pixfont, skies, radarvtex
 from retro import *
 import retro
 from theme import NEON, DEPTH, TITLE, defs
@@ -382,13 +382,6 @@ def loading_slides():
     return names
 
 # ---------------------------------------------------------------- radar
-def write_psd(path, img):
-    arr = np.array(img.convert('RGB')); h, w = arr.shape[:2]
-    with open(path, 'wb') as f:
-        f.write(b'8BPS' + struct.pack('>H6xHIIHH', 1, 3, h, w, 8, 3))
-        f.write(struct.pack('>I', 0)); f.write(struct.pack('>I', 0)); f.write(struct.pack('>I', 0)); f.write(struct.pack('>H', 0))
-        for c in range(3): f.write(arr[..., c].tobytes())
-
 def radar():
     xs, ys = [], []
     for T in tracks:
@@ -419,8 +412,7 @@ def radar():
         x, y = px(ox, oy)
         for k, nm in enumerate(names):
             text(d, (x / S, y / S - 14 + k * 30), nm, font(22), (255, 255, 255), anchor='mm', stroke=3)
-    path = os.path.join(OUT, 'panorama/images/overheadmaps'); os.makedirs(path, exist_ok=True)
-    write_psd(os.path.join(path, MAP + '_radar.psd'), img)
+    radarvtex.save(OUT, MAP, img)      # <map>_radar_psd.png + .vtex, lossless
     img.save(os.path.join(OUT, '_gen', 'radar_preview.png'))
     ov = os.path.join(OUT, 'resource/overviews'); os.makedirs(ov, exist_ok=True)
     open(os.path.join(ov, MAP + '.txt'), 'w', newline='\n').write(

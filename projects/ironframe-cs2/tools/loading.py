@@ -1,4 +1,4 @@
-"""IRONFRAME loading screen, radar and icon: a thin wrapper over create/loading.py (slides, radar PSD + overview txt, map icon).
+"""IRONFRAME loading screen, radar and icon: a thin wrapper over create/loading.py (slides, lossless radar + overview txt, map icon).
 tools/vmap.py calls write_slides / write_radar / write_icon at the end of a map build; this CLI re-does the pictures from the
 saved relief + preview without rebuilding the map:
 

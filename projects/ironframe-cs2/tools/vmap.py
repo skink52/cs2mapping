@@ -4,7 +4,7 @@ Hammer save (IF_CURRENT_VMAP), everything in vis group ifr_gen so a re-run repla
 usage: vmap.py <template_or_current.vmap> <out.vmap> <addon out dir> [--no-pictures]
 
 Writes: the map, out/addon/_gen/arena.json (INTERFACES section 2, with the 56 x 56 nav grid), _gen/entities.json (the mock
-engine), the sky + moondome materials (tools/sky.py), loading slides, the radar PSD + resource/overviews/<map>.txt (out/game),
+engine), the sky + moondome materials (tools/sky.py), loading slides, the lossless radar + resource/overviews/<map>.txt (out/game),
 the map icon, and preview/arenas/<arena>.png (top-down + four corner views from tools/vmap_preview.py).
 The arena module (tools/arenas/<arena>.py) builds the world; arenas/common.py adds everything the script needs.
 """

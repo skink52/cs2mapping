@@ -178,10 +178,10 @@ class Hud:
     # ------------------------------------------------ loading screen / radar / icon
     def preload(self, map_name, slides=2, radar=True, icon=True, prefix='HudPre'):
         """never-shown 1-px panels whose background images make CS2 compile the loading-screen slides
-        (map_icons/screenshots/1080p/<map>.png, <map>_1.png ...), the radar (overheadmaps/<map>_radar.psd) and the
+        (map_icons/screenshots/1080p/<map>.png, <map>_1.png ...), the radar (overheadmaps/<map>_radar_psd.vtex) and the
         map icon (map_icons/map_icon_<map>.svg) along with the HUD. Returns the panel xml; loading.py writes the files."""
         srcs = ['map_icons/screenshots/1080p/%s%s.png' % (map_name, '_%d' % n if n else '') for n in range(slides)]
-        if radar: srcs.append('overheadmaps/%s_radar.psd' % map_name)
+        if radar: srcs.append('overheadmaps/%s_radar_psd.vtex' % map_name)
         if icon: srcs.append('map_icons/map_icon_%s.svg' % map_name)
         kids = []
         for i, src in enumerate(srcs):

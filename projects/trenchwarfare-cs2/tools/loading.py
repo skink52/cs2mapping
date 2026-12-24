@@ -2,10 +2,11 @@
 
 Where CS2 looks (content paths; CS2 asks for the compiled names in brackets):
   panorama/images/map_icons/screenshots/1080p/<map>.png, <map>_1.png ... <map>_9.png   slides  (<map>_png, <map>_1_png ...)
-  panorama/images/overheadmaps/<map>_radar.psd                                          radar   (<map>_radar_psd)
+  panorama/images/overheadmaps/<map>_radar_psd.png + .vtex                              radar   (<map>_radar_psd)
   panorama/images/map_icons/map_icon_<map>.svg                                          icon    (map_icon_<map>.vsvg)
   resource/overviews/<map>.txt   where the radar sits in the world (this one goes in the GAME addon folder)
-None of these needs a .vtex: they compile because the HUD css refers to them (panorama.Hud.preload()).
+The slides and the icon need no .vtex: they compile because the HUD css refers to them (panorama.Hud.preload()). The radar has
+one (tools/radarvtex.py), and the css names that .vtex: a picture named by css alone comes out as DXT5.
 
 The slideshow (panorama/scripts/loadingscreen.vts) shows the slides 4 s each from a random one, and shows nothing of
 yours when there is only one, so `slides` insists on at least 2. A slide is scaled to cover the screen: a 4:3 screen
@@ -19,7 +20,7 @@ usage:
   loading.py overlay <slide.png> <out.png>       the slide with CS2's column, loading bar and 4:3 / 21:9 edges drawn on
   loading.py radar <addon_out> <map> <image> <minx> <miny> <maxx> <maxy> [--game <game_out>]
                       the image is the top-down picture of that world box (it is fitted into a 1024 square radar);
-                      writes the PSD and resource/overviews/<map>.txt (into --game if given, else addon_out)
+                      writes the picture, its lossless .vtex and resource/overviews/<map>.txt (into --game if given, else addon_out)
   loading.py overview <out_dir> <map> <minx> <miny> <maxx> <maxy> [size_px]   only the overview txt
   loading.py icon <addon_out> <map> [svg path data]   a white 64x64 map icon (default: a simple diamond)
   loading.py workshop <in.png> <out.jpg> [WxH]   a Workshop picture (default 1920x1080; 1080x1080 for the thumbnail),
@@ -27,7 +28,9 @@ usage:
 
 From space-racer-cs2/tools/loading.py and hellmatch-cs2/tools/loading.py + workshop_art.py (MIT), made project-neutral.
 """
-import os, re, sys, struct
+import os, re, sys
+sys.path += [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools')]
+import radarvtex
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -100,18 +103,6 @@ def cs2_overlay(img):
 
 
 # ---------------------------------------------------------------- radar
-def write_psd(path, img):
-    """flat 8-bit RGB Photoshop file (3 channels, planar raw data, no layers): what CS2's compiler reads for *_radar_psd"""
-    arr = np.array(img.convert('RGB')); h, w = arr.shape[:2]
-    with open(path, 'wb') as f:
-        f.write(b'8BPS' + struct.pack('>H6xHIIHH', 1, 3, h, w, 8, 3))
-        f.write(struct.pack('>I', 0))     # colour mode data
-        f.write(struct.pack('>I', 0))     # image resources
-        f.write(struct.pack('>I', 0))     # layer and mask info
-        f.write(struct.pack('>H', 0))     # raw image data, planar
-        for c in range(3): f.write(arr[..., c].tobytes())
-
-
 def radar_frame(minx, miny, maxx, maxy, size_px=1024):
     """square radar frame round a world box: (pos_x, pos_y, scale) = top-left world corner and units per pixel"""
     size = max(maxx - minx, maxy - miny)
@@ -132,7 +123,7 @@ def write_overview(out_dir, map_name, pos_x, pos_y, scale, material=None):
 
 def write_radar(addon_out, map_name, img, box, game_out=None, size_px=1024):
     """img: a top-down picture of the world box (minx, miny, maxx, maxy), north up; it is fitted into a square
-    size_px radar (black border) so pos/scale match. Writes the PSD and the overview txt."""
+    size_px radar (black border) so pos/scale match. Writes the picture, its lossless .vtex and the overview txt."""
     minx, miny, maxx, maxy = box
     pos_x, pos_y, scale = radar_frame(minx, miny, maxx, maxy, size_px)
     img = Image.open(img) if isinstance(img, str) else img
@@ -140,8 +131,7 @@ def write_radar(addon_out, map_name, img, box, game_out=None, size_px=1024):
     pw, ph = int(round((maxx - minx) / scale)), int(round((maxy - miny) / scale))
     canvas.paste(img.convert('RGB').resize((max(1, pw), max(1, ph)), Image.LANCZOS),
                  (int(round((minx - pos_x) / scale)), int(round((pos_y - maxy) / scale))))
-    path = os.path.join(addon_out, 'panorama/images/overheadmaps'); os.makedirs(path, exist_ok=True)
-    write_psd(os.path.join(path, map_name + '_radar.psd'), canvas)
+    radarvtex.save(addon_out, map_name, canvas)      # lossless
     write_overview(game_out or addon_out, map_name, pos_x, pos_y, scale)
     return pos_x, pos_y, scale
 

@@ -2,7 +2,7 @@
 
 usage: python3 tools/loading.py <map.vmap> <addon out dir> <game out dir> [shot.png ...]
 
-  radar           panorama/images/overheadmaps/mg_cs16_radar.psd: the three maps from above (floors coloured by texture,
+  radar           panorama/images/overheadmaps/mg_cs16_radar_psd.png + .vtex: the three maps from above (floors coloured by texture,
                   lighter = higher), map names on them; game: resource/overviews/mg_cs16.txt places it in the world
   loading screens panorama/images/map_icons/screenshots/1080p/mg_cs16.png, _1, _2 ... from the shots given
                   (preview/shot.py renders of the converted maps) with a title line
@@ -13,7 +13,7 @@ import os, sys, re, json, struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dmx9
+import dmx9, radarvtex
 
 VMAP, OUT, GAME = sys.argv[1:4]
 SHOTS = sys.argv[4:]
@@ -21,16 +21,6 @@ MAP = os.path.splitext(os.path.basename(VMAP))[0]      # mg_cs16, cs16_dust2 ...
 FONT = next((f for f in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/DejaVuSans-Bold.ttf', 'C:/Windows/Fonts/verdanab.ttf',
              'C:/Windows/Fonts/arialbd.ttf') if os.path.exists(f)), None)
 maps = json.load(open(os.path.join(OUT, '_gen/maps.json')))['maps']
-
-
-def write_psd(path, img):
-    """flat 8-bit RGB Photoshop file (no layers): what CS2's compiler reads for *_radar_psd"""
-    arr = np.array(img.convert('RGB'))
-    h, w = arr.shape[:2]
-    with open(path, 'wb') as f:
-        f.write(b'8BPS' + struct.pack('>H6xHIIHH', 1, 3, h, w, 8, 3))
-        f.write(struct.pack('>I', 0) * 3 + struct.pack('>H', 0))
-        for c in range(3): f.write(arr[..., c].tobytes())
 
 
 # ---------------------------------------------------------------- radar from the vmap's floors
@@ -96,8 +86,7 @@ for m in maps:
     for s in m['sites']:
         sx, sy = px((s['mins'][0] + s['maxs'][0]) / 2, (s['mins'][1] + s['maxs'][1]) / 2)
         d.text((sx / SS, sy / SS), s['letter'], font=f, fill=(255, 80, 60), anchor='mm', stroke_width=2, stroke_fill=(0, 0, 0))
-path = os.path.join(OUT, 'panorama/images/overheadmaps'); os.makedirs(path, exist_ok=True)
-write_psd(os.path.join(path, MAP + '_radar.psd'), img)
+radarvtex.save(OUT, MAP, img)      # <map>_radar_psd.png + .vtex, lossless
 os.makedirs(os.path.join(OUT, '_gen'), exist_ok=True)
 img.save(os.path.join(OUT, '_gen/radar_preview.png'))
 ov = os.path.join(GAME, 'resource/overviews'); os.makedirs(ov, exist_ok=True)

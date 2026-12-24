@@ -55,7 +55,8 @@ These are the standing rules every port follows. The pipeline applies most of th
 - **Loading screen.** Every map gets background images (Workshop previews, at least two) in `panorama/images/map_icons/screenshots/<res>/<map>_png.png` + `.vtex`
   (naming rule: [pipeline.md](pipeline.md#loading-screen-background-images)).
 - **Radar.** Every map gets a minimap: `panorama/images/overheadmaps/<map>_radar_psd.png` + `.vtex`, and `resource/overviews/<map>.txt` in game.
-  Stacked maps (one spawn above another) get vertical sections, one image per level.
+  Stacked maps (one spawn above another) get vertical sections, one image per level. The picture is compiled lossless, always:
+  [pipeline.md](pipeline.md#radar-pictures-lossless).
 - **Sky.** Sky brushes the importer dropped come back as moondome boxes using the map's `env_sky` (rebuilt from the six CS:GO faces
   if CS2 doesn't have that sky).
 - **Vis hints.** One `visibility_hint` set to Lowest covering the whole map, including the void. Low where players stand (the walkable

@@ -7,52 +7,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import lighting
 import radartex
+import radarvtex
 import dmx
 
-VTEX = '''<!-- dmx encoding keyvalues2_noids 1 format vtex 1 -->
-"CDmeVtex"
-{
-    "m_inputTextureArray" "element_array"
-    [
-        "CDmeInputTexture"
-        {
-            "m_name" "string" "SheetTexture"
-            "m_fileName" "string" "panorama/images/overheadmaps/%(map)s_radar_psd.png"
-            "m_colorSpace" "string" "srgb"
-            "m_typeString" "string" "2D"
-            "m_imageProcessorArray" "element_array"
-            [
-            ]
-        }
-    ]
-    "m_outputTypeString" "string" "2D"
-    "m_outputFormat" "string" "BC7"
-    "m_outputClearColor" "vector4" "0 0 0 0"
-    "m_nOutputMinDimension" "int" "0"
-    "m_nOutputMaxDimension" "int" "1024"
-    "m_textureOutputChannelArray" "element_array"
-    [
-        "CDmeTextureOutputChannel"
-        {
-            "m_inputTextureArray" "string_array"
-            [
-                "SheetTexture"
-            ]
-            "m_srcChannels" "string" "rgba"
-            "m_dstChannels" "string" "rgba"
-            "m_mipAlgorithm" "CDmeImageProcessor"
-            {
-                "m_algorithm" "string" ""
-                "m_stringArg" "string" ""
-                "m_vFloat4Arg" "vector4" "0 0 0 0"
-            }
-            "m_outputColorSpace" "string" "srgb"
-        }
-    ]
-    "m_vClamp" "vector3" "0 0 0"
-    "m_bNoLod" "bool" "1"
-}
-'''
+VTEX = radarvtex.TEXT % dict(file='panorama/images/overheadmaps/%(map)s_radar_psd.png', format='BC7', size=1024)    # firefx, glowfix, steam and tesla make their small effect textures from this one; never a radar (radarvtex.py)
 OVERVIEW = '''// Overview (radar) description for %(map)s: rendered from the map geometry (floors shaded by height)
 // Radar image: content\\csgo_addons\\%(map)s\\panorama\\images\\overheadmaps\\%(map)s_radar_psd.png
 
@@ -396,7 +354,7 @@ def run(m, c, size=1024, ss=2, pct=0.5, tex=None, extra_polys=None, slopes=False
     def write_image(name, img):
         b = io.BytesIO(); img.save(b, 'PNG')
         c.write('panorama/images/overheadmaps/%s_radar_psd.png' % name, b.getvalue())
-        c.write('panorama/images/overheadmaps/%s_radar_psd.vtex' % name, VTEX.replace('"int" "1024"', '"int" "%d"' % max(1024, size)) % dict(map=name))
+        c.write('panorama/images/overheadmaps/%s_radar_psd.vtex' % name, radarvtex.text('panorama/images/overheadmaps/%s_radar_psd.png' % name, max(1024, size)))      # lossless
     if zsplit is None:
         img, wstat = render(floors, steep, walls, wfaces)
         write_image(c.addon, img)

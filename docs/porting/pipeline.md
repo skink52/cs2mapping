@@ -285,7 +285,7 @@ Step keys in run order (from `stage_c.run()`; `run_pass.py` takes these names): 
   height interpolated across each face (it was each face's average). A material whose own image has another name (CS:GO blend materials
   rebuilt as one layer, `blendsandgrass008a.vmat` → `sandfloor009a.png`) is painted with the `TextureColor` its `.vmat` names; a
   `blend<A><B>` name with no image is coloured as A (it was guessed as grass). Output:
-  `panorama/images/overheadmaps/<map>_radar_psd.png` + `.vtex`, plus game `resource/overviews/<map>.txt`.
+  `panorama/images/overheadmaps/<map>_radar_psd.png` + `.vtex` ([lossless](#radar-pictures-lossless)), plus game `resource/overviews/<map>.txt`.
   - Stacked maps (towers, one spawn directly above another): split into vertical sections like Nuke/Vertigo. `"verticalsections"` in the overview txt with
     `"default"` (image `<map>_radar_psd`) and `"lower"` (image `<map>_lower_radar_psd`), each with AltitudeMin/Max; all sections share pos_x/pos_y/scale.
     Done by hand for mg_smee_tower_cs2 (split at z 2560, 17 Oct 2026); `radar.py` itself still makes one image.
@@ -412,6 +412,34 @@ This is the canonical naming rule; [hud.md](../creation/hud.md#loading-screens) 
 - Not recorded per port: which ports' slides have been seen in game. Note it in `ports/<addon>/README.md` when the mapper confirms one.
 - Pictures: Steam's image CDN is blocked from Claude's workspace, so Workshop images have to be saved on the PC first (the mapper drops them in a linked
   folder); the 637x358 thumbnails Steam shows on the item page are upscaled, the full-size originals look better. Safe area and crop: [hud.md](../creation/hud.md#loading-screens).
+
+## Radar pictures: lossless
+Rule of skink52 for every map here, ports and originals (24 Dec 2026): a radar never loses quality between the picture and the game.
+
+- **How:** `<map>_radar_psd.png` + `<map>_radar_psd.vtex` from [`tools/radarvtex.py`](../../tools/radarvtex.py) (`save()`, or `text()` for a picture you wrote yourself):
+  output format `BGRA8888`, sRGB in and out, empty `m_algorithm` (one mip), `m_bNoLod` 1, `m_nOutputMaxDimension` = the picture's longer side.
+  Valve does the same: 19 of the game's 23 `*_radar_psd` pictures (de_dust2, de_mirage, de_nuke ...) are BGRA8888, 1024 px, one mip, no LOD; cs_italy and ar_shoots are DXT5.
+- **Measured** on made-up pictures with noise and alpha, compiled and decoded again (Compiled, not looked at in CS2):
+
+  | Source and settings | Result |
+  |---|---|
+  | `.png` or `.tga`, `BGRA8888` or `RGBA8888`, 1023, 1024, 2048 or 3000 px | identical, alpha and the colour under alpha 0 included |
+  | `BC7` (what we wrote until 24 Dec 2026), `DXT5` | lossy: on our own maps 1 to 99 % of the pixels changed, single ones by up to 192 of 255 |
+  | `m_nOutputMaxDimension` below the picture | shrunk to that size, no warning |
+  | `.psd` as the source | half of the values one step too high |
+  | a picture that only the HUD css names, no `.vtex` | the compiler decides: DXT5, or a PNG that is loaded as DXT5 |
+  | `m_colorSpace` linear | every pixel wrong |
+
+- **Mips and the texture quality setting:** with one mip there is no smaller version to fall back on, and `m_bNoLod` 1 sets the no-LOD flag in the compiled file.
+  The compiler's `-maxtextureres 256` of our map builds does not touch a radar.
+- **What it costs:** in video memory 4 MB for 1024 px (BC7: 1 MB) and 16 MB for 2048 px (BC7: 4 MB), once per map. On disk the file is LZ4 packed; a flat radar stays far
+  smaller, and only noise comes near the full size.
+- **The HUD css must name the `.vtex`**, `file://{images}/overheadmaps/<map>_radar_psd.vtex` (`panorama.Hud.preload()` does). Naming a `.psd` makes the compiler write its own
+  DXT5 file over the lossless one, because both have the same compiled name.
+- **What lossless cannot do:** the radar on the screen is still scaled from the picture (1024 px to about 487 at 1080p, [hud.md](../creation/hud.md#radar-minimap)).
+- **Checks:** `python tools/radarvtex.py <content addon>` (exit 1 on a problem), `tools/release.py` before an upload (`radar_lossy`, exit 1), `python ci/check_repo.py radar`
+  for the tools in this repo. `python tools/radarfix.py` lists the installed addons that are not lossless; `--apply --backup <folder>` corrects them and compares every
+  pixel afterwards. A Workshop item changes only with its next upload.
 
 ## Follow-up passes (after stage C, or on a map you've already edited in Hammer)
 
