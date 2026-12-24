@@ -15,11 +15,12 @@ const IN = { NONE: 0, FORWARD: 1, BACK: 2, LEFT: 4, RIGHT: 8, WALK: 16, DUCK: 32
 const DT = { GENERIC: 0, CRUSH: 1, BULLET: 2, SLASH: 4, BURN: 8, VEHICLE: 16, FALL: 32, BLAST: 64, CLUB: 128, SHOCK: 256 };
 const DF = { NONE: 0, SUPPRESS_HEALTH_CHANGES: 1, SUPPRESS_PHYSICS_FORCE: 2, SUPPRESS_EFFECTS: 4, PREVENT_DEATH: 8, FORCE_DEATH: 16, SUPPRESS_DAMAGE_MODIFICATION: 32, IGNORE_ARMOR: 64 };
 export const KEY = IN;
-const WEAPONS = new Set(["knife", "glock", "hkp2000", "galilar", "famas", "negev", "m249", "ssg08", "ak47", "m4a1", "m4a1_silencer", "awp", "g3sg1", "hegrenade", "smokegrenade", "molotov", "incgrenade", "healthshot", "nova", "xm1014", "sawedoff", "mag7", "ump45", "mp9", "sg556"].map((x) => "weapon_" + x));
+const WEAPONS = new Set(["knife", "glock", "hkp2000", "p250", "galilar", "famas", "negev", "m249", "ssg08", "ak47", "m4a1", "m4a1_silencer", "awp", "g3sg1", "hegrenade", "smokegrenade", "molotov", "incgrenade", "healthshot", "nova", "xm1014", "sawedoff", "mag7", "ump45", "mp9", "sg556"].map((x) => "weapon_" + x));
 // inputs the script may fire, by class. Checked by hand against the FGD notes of the repo's docs; an unknown one is a failure
 const INPUTS = {
   prop_dynamic: ["Skin", "SetBodyGroup", "TurnOn", "TurnOff", "SetIdleAnimationNotLooping", "SetAnimationNotLooping", "SetIdleAnimationLooping", "SetAnimationLooping", "SetPlaybackRate", "Enable", "Disable", "Color", "Alpha"],
   info_particle_system: ["Start", "Stop", "StopPlayEndCap", "DestroyImmediately", "SetControlPoint"], point_soundevent: ["StartSound", "StopSound", "PauseSound", "StartSoundOnSingleClient", "StopSoundOnSingleClient"],
+  prop_physics_override: ["Skin"],                // core/base.fgd: BasePropPhysics < BaseAnimGraph2 < Studiomodel, which has the input Skin; not seen in the game yet
   info_map_parameters: ["FireWinCondition"], light_omni2: ["Enable", "Disable"],
 };
 const fin = (v) => !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);

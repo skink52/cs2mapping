@@ -30,11 +30,16 @@ const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []
 {
   const s = await sim(); s.start(); s.fill(4, 4); s.run(8); const p = s.D.P(0), H = s.H; for (const c of s.men()) if (s.inLobby(c.slot)) console.log("note: slot " + c.slot + " still in the briefing room"); s.run(0.3);
   const every = (fn, n = 20) => { for (let i = 0; i < n; i++) { fn(i); s.run(1 / 32); } };
-  every(() => H.drawSight(p, { cam: cam(), xhair: "show", pips: { gun: { x: 720, y: -120, z: 60 }, want: { x: -10, y: 0, z: 0 }, lead: { x: 100, y: 900, z: 0 } } }), 6);
+  every(() => H.drawSight(p, { cam: cam(), xhair: "show", pips: { gun: { x: 720, y: -120, z: 60 }, lead: { x: 100, y: 900, z: 0 } } }), 6);
   ok(screen(s, 0, "cf_p_gun", /^x\d/) === "x67" && screen(s, 0, "cf_p_gun_y", /^y\d/) === "y26", "a mark 120 px right, 60 px up", [screen(s, 0, "cf_p_gun", /^x/), screen(s, 0, "cf_p_gun_y", /^y/)]);
-  ok(s.shows(0, "cf_xh") && s.shows(0, "cf_xh", "x_show"), "crosshair"); ok(!s.shows(0, "cf_p_want"), "a mark behind him is off"); ok(s.shows(0, "cf_p_lead") && screen(s, 0, "cf_p_lead_y", /^d/) === "d4", "a lead far left is an arrow at the left rim", screen(s, 0, "cf_p_lead_y", /^d/));
+  ok(s.shows(0, "cf_xh") && s.shows(0, "cf_xh", "x_show"), "crosshair"); ok(!s.shows(0, "cf_p_lock"), "a mark nobody gave is off"); ok(s.shows(0, "cf_p_lead") && screen(s, 0, "cf_p_lead_y", /^d/) === "d4", "a lead far left is an arrow at the left rim", screen(s, 0, "cf_p_lead_y", /^d/));
   every(() => H.drawSight(p, { cam: cam(), xhair: "limit", heat: 0.5, pips: { gun: { x: -300, y: 5, z: 0 } } }), 4); ok(s.shows(0, "cf_p_gun") && screen(s, 0, "cf_p_gun_y", /^d/) === "d4", "a bore behind him points left", screen(s, 0, "cf_p_gun_y", /^d/)); ok(!s.shows(0, "cf_p_lead"), "an unasked mark goes off");
   s.run(1); ok(!s.shows(0, "cf_xh") && !s.shows(0, "cf_p_gun"), "a sight nobody draws goes off by itself");
+  { // the red crosshair: its place to 1 px, over the whole of the 12 px grid; load = its other picture, not as an arrow; the middle is left to the player's own crosshair
+    const of = (re, id) => +screen(s, 0, id, re).slice(1), at = () => { const f = of(/^f\d/, "cf_p_gun_f"); return [(of(/^x\d/, "cf_p_gun") - 57) * 12 + (f % 6 - 3) * 2, (of(/^y\d/, "cf_p_gun_y") - 31) * 12 + (Math.floor(f / 6) - 3) * 2]; }, off = [];
+    for (let i = -26; i <= 26; i++) { const x = i * 3.7, y = 40 - i * 2.3; every(() => H.drawSight(p, { cam: cam(), xhair: "off", mark: i & 1 ? "load" : "ready", pips: { gun: { x: 720, y: -x, z: -y } } }), 2); const a = at(); off.push(Math.abs(a[0] - x), Math.abs(a[1] - y)); if (s.shows(0, "cf_p_gun_f", "load") !== !!(i & 1)) off.push(99); }
+    ok(Math.max(...off) <= 1.01, "the gun's mark sits within 1 px of its place", Math.max(...off)); ok(!s.shows(0, "cf_xh"), "nothing of ours in the middle"); every(() => H.drawSight(p, { cam: cam(), xhair: "plain", mark: "load", pips: { gun: { x: -720, y: 900, z: 0 } } }), 3); ok(s.shows(0, "cf_xh", "x_plain") && screen(s, 0, "cf_p_gun_y", /^d/) && !s.shows(0, "cf_p_gun_f", "load"), "plain mark; an arrow at the rim is never the loading picture"); H.drawSight(p, null); s.run(0.1);
+  }
   every((i) => H.drawSight(p, { cam: cam(), xhair: "tube", lock: { state: "seek", frac: i / 20, pip: { x: 1000, y: 0, z: 100 } }, pips: {} }), 12); ok(s.shows(0, "cf_ring", "l_seek") && /^q[56]$/.test(screen(s, 0, "cf_ring", /^q/)) && s.shows(0, "cf_p_lock"), "the ring closes", screen(s, 0, "cf_ring", /^q/));
   every(() => H.drawSight(p, { cam: cam(), xhair: "tube", lock: { state: "lock", frac: 1, pip: { x: 1000, y: 0, z: 100 } }, pips: {} }), 3); ok(s.shows(0, "cf_ring", "l_lock") && !s.shows(0, "cf_ring", "l_seek") && !screen(s, 0, "cf_ring", /^q/) && s.shows(0, "cf_p_lock_y", "l_lock"), "locked");
   H.drawSight(p, null); s.run(0.05); ok(!s.shows(0, "cf_ring") && !s.shows(0, "cf_p_lock"), "sight off");
@@ -53,7 +58,7 @@ const screen = (s, slot, id, re) => { for (const [k, v] of s.hud.get(slot) || []
     const a = performance.now();
     for (const p of D.players.values()) {
       const k = p.slot, q = (t >> 6) + k, m = q % 8, ph = t / 40 + k;
-      if (m < 3) H.drawSight(p, { cam: cam(), xhair: m ? "show" : "hot", heat: (q % 10) / 10, lock: m === 2 ? { state: q & 8 ? "lock" : "seek", frac: (t % 64) / 64, pip: { x: 1000, y: 900 * Math.sin(ph), z: 500 * Math.cos(ph * 1.3) } } : undefined, pips: { gun: { x: 1000, y: 900 * Math.sin(ph * 1.7), z: 400 * Math.cos(ph) }, want: { x: 1000, y: 800 * Math.cos(ph), z: 400 * Math.sin(ph) }, lead: { x: 1000, y: 1500 * Math.sin(ph * 0.7), z: 90 } } });
+      if (m < 3) H.drawSight(p, { cam: cam(), xhair: m ? (q & 8 ? "plain" : "show") : "hot", mark: q & 1 ? "load" : "", heat: (q % 10) / 10, lock: m === 2 ? { state: q & 8 ? "lock" : "seek", frac: (t % 64) / 64, pip: { x: 1000, y: 900 * Math.sin(ph), z: 500 * Math.cos(ph * 1.3) } } : undefined, pips: { gun: { x: 1000, y: 900 * Math.sin(ph * 1.7), z: 400 * Math.cos(ph) }, lead: { x: 1000, y: 1500 * Math.sin(ph * 0.7), z: 90 } } });
       if ((t + k * 9) % 128 === 0) { H.edgeArc(p, (t * 7) % 360, ["shell", "tank", "missile"][q % 3]); H.toast(p, "+ FRAG + SMOKE AS INFANTRY"); H.announce(p, "E TAKEN BY WEST", "EAST 12 : 10 WEST", ["good", "bad", "warn"][q % 3], 2); }
     }
     if (t % 40 === 0) H.feed("EAST: 100 TICKETS LEFT", t % 80 ? "e" : "w"); if (t % 7 === 0) for (const f of D.flags) f.prog = (t % 70) / 70;

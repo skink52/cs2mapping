@@ -79,7 +79,7 @@ def models(own=(), root=own_addon.OUT):
     T, G, A = [own_addon.parts(k) for k in ('tanks', 'gunships', 'aa')]; r1 = lambda p: [round(float(v), 1) for v in p]; M = {}; box = hit_boxes(root)
     for s in 'we':
         t, g, a = T['cf_tank_' + s], G['cf_gunship_' + s], A['cf_aa_' + s]; q = t['points']; p = g['parts']; e = g['points']; f = a['points']
-        M['tank_' + s] = dict(seats=dict(mg=r1(q['mg_seat'])), mg=r1(q['mg']), muzzle=r1(q['muzzle']), exits=len(q['exits']), exhaust=r1(q['exhaust'][0]), **(dict(skins=t['parts']['hull']['skins']) if 'tanks' in own else {}))
+        M['tank_' + s] = dict(seats=dict(mg=r1(q['mg_seat'])), mg=r1(q['mg']), muzzle=r1(q['muzzle']), exits=len(q['exits']), exhaust=r1(q['exhaust'][0]), **(dict(skins=t['parts']['hull']['skins'], paints=[{k: p_[k] for k in ('id', 'skins', 'tracks')} for p_ in t.get('paints', [])]) if 'tanks' in own else {}))
         gun = [[u + v for u, v in zip(p[k]['pivot'], rot(p[k]['rest_angles'], p[k]['muzzle']))] for k in ('gun_25', 'gun_40', 'gun_105')]
         M['gunship_' + s] = dict(eye=r1(e['gunner_eye']), guns=[r1(v) for v in gun], fire=r1(e['engine_fire']), fire2=r1(e['engine_fire_2']), smoke=r1(e['smoke']), flares=[r1(v) for v in e['flares']],
                                  **(dict(hit=box[s]) if box else {}), **(dict(skins=len(p['body']['skins']), wing='wing_l', prop='state', station=True) if 'gunships' in own else {}))
@@ -103,12 +103,22 @@ def apart(p, q):
     return False
 
 
+class Ground(C.Raster):
+    """C.Raster, which also keeps apart what is SOLID to a tank (houses, walls, cover, trees, parapets, low headroom, the rim) from what it may fall into or slide down
+    (holes, trenches, banks, quays, deep water): tank_solid is the first alone, tank_block both, as the roads, the wrecks and the checks want it"""
+    def _tank_ground(self):
+        dk = self.deck_tank & ~np.isnan(self.deck); head = np.where(np.isnan(self.deck) | dk, self.slo, np.minimum(self.slo, self.deck - self.dthick))
+        self.tank_solid = (self.tank_block & ~dk) | (dk & ~self.deck_foot) | (~dk & (head < 1e8) & (head - self.ground < C.TANK_HEAD)) | ~self.inb
+        super()._tank_ground()
+
+
 class Export:
     def __init__(self, src, own=(), far=None):
-        self.far = json.load(open(far, encoding='utf8')) if far else []; self.own = tuple(own); self.L = C.Layout(src); self.R = C.Raster(self.L); self.d = self.L.d; b = self.L.boundary
+        self.far = json.load(open(far, encoding='utf8')) if far else []; self.own = tuple(own); self.L = C.Layout(src); self.R = Ground(self.L); self.d = self.L.d; b = self.L.boundary
         self.bounds = [float(b[:, 0].min()), float(b[:, 1].min()), float(b[:, 0].max()), float(b[:, 1].max())]
         tb = self.R.tank_block; c = self.R.cell
-        self.dist = np.where(tb, -(ndi.distance_transform_edt(tb) - 0.5), ndi.distance_transform_edt(~tb) - 0.5) * c
+        edt = lambda q: np.where(q, -(ndi.distance_transform_edt(q) - 0.5), ndi.distance_transform_edt(~q) - 0.5) * c
+        self.dist = edt(tb); self.sdist = edt(self.R.tank_solid)                      # to the nearest thing a tank keeps off, and to the nearest solid one
         self.top = self.R.height(self.R.X, self.R.Y); self.boxes = []; self.bad = []; self.notes = []
         self.world()
 
@@ -190,16 +200,37 @@ class Export:
         x0, y0, x1, y1 = self.bounds; gx0, gy0 = math.floor((x0 - MARGIN) / 64) * 64, math.floor((y0 - MARGIN) / 64) * 64
         w, h = math.ceil((x1 + MARGIN - gx0) / 64) * 64, math.ceil((y1 + MARGIN - gy0) / 64) * 64
         X, Y = np.meshgrid(gx0 + np.arange(w // 32 + 1) * 32.0, gy0 + np.arange(h // 32 + 1) * 32.0); sh = X.shape
-        c = np.clip(np.round(self.smp(self.dist, X.ravel(), Y.ravel())), -64, 191).astype(int) + 64
+        c = np.clip(np.round(self.smp(self.sdist, X.ravel(), Y.ravel())), -64, 191).astype(int) + 64      # solid things only: a drop does not stop the hull (docs/SCRIPT_TANK.md "Holes and drops")
         c[((X < x0) | (X > x1) | (Y < y0) | (Y > y1)).ravel()] = 0
         X2, Y2 = X[::2, ::2], Y[::2, ::2]; qx, qy = np.clip(X2, x0, x1).ravel(), np.clip(Y2, y0, y1).ravel(); hz = self.smp(self.hgt, qx, qy); R = self.R
-        sp = R.at(R.surf, qx, qy); wet = R.at(R.water, qx, qy) > hz; blocked = R.at(R.tank_block, qx, qy); foot = R.at(R.foot_block, qx, qy)
-        s = np.where(sp >= 350, 2, np.where(sp > C.FIELD, 1, 0)); s = np.where(wet & ~blocked, 4, s); s = np.where(wet & blocked & ~foot, 5, s)
+        sp = R.at(R.surf, qx, qy); wet = R.at(R.water, qx, qy) > hz; blocked = R.at(R.tank_block, qx, qy); solid = R.at(R.tank_solid, qx, qy); foot = R.at(R.foot_block, qx, qy)
+        s = np.where(sp >= 350, 2, np.where(sp > C.FIELD, 1, 0)); s = np.where(wet & ~blocked, 4, s); s = np.where(wet & blocked & ~foot, np.where(solid, 5, 6), s)      # 6 = too deep to ford with dry feet: it wades, slowly
         for b in self.d['bases'].values(): s = np.where((s == 0) & C.inside(qx, qy, np.array(b['poly'], float)), 3, s)
         u = np.clip(np.round((hz + 4096) * 4), 0, 65535).astype('<u2'); B = lambda a: base64.b64encode(a.tobytes()).decode()
         return dict(clear=dict(cell=32, x0=gx0, y0=gy0, nx=sh[1], ny=sh[0], enc='u8', data=B(c.astype(np.uint8))),
                     height=dict(cell=64, x0=gx0, y0=gy0, nx=X2.shape[1], ny=X2.shape[0], enc='u16', base=-4096, step=0.25, data=B(u)),
-                    surf=dict(cell=64, x0=gx0, y0=gy0, nx=X2.shape[1], ny=X2.shape[0], enc='c1', data=''.join(map(str, s))))
+                    surf=dict(cell=64, x0=gx0, y0=gy0, nx=X2.shape[1], ny=X2.shape[0], enc='c1', data=''.join(map(str, s))),
+                    fine=self.fine(gx0, gy0, X2.shape[1], X2.shape[0], u.astype(float).reshape(X2.shape) / 4 - 4096))
+
+    def fine(self, gx0, gy0, nx, ny, K):
+        """the true ground at drops: for the 64 u cells at one, 5 x 5 heights 16 u apart in place of the four corners (K). 30 bytes a cell: u16 number of the cell, u16 lowest
+        height, u8 step (both 1/4 u), 25 x u8. Where the next cell has none the edge stays the straight line between the corners: no step between the two"""
+        x0, y0, x1, y1 = self.bounds; X, Y = np.meshgrid(gx0 + np.arange((nx - 1) * 4 + 1) * 16.0, gy0 + np.arange((ny - 1) * 4 + 1) * 16.0)
+        H = self.smp(self.hgt, np.clip(X, x0, x1).ravel(), np.clip(Y, y0, y1).ravel()).reshape(X.shape); S = self.smp(self.sdist, X.ravel(), Y.ravel()).reshape(X.shape); H[::4, ::4] = K
+        jj, ii = np.meshgrid(np.arange(X.shape[0]) / 4, np.arange(X.shape[1]) / 4, indexing='ij'); L = ndi.map_coordinates(K, [jj, ii], order=1, mode='nearest'); steep = np.zeros(X.shape, bool)
+        for ax in (0, 1):
+            a = [slice(None)] * 2; b = list(a); a[ax], b[ax] = slice(None, -4), slice(4, None); d = np.abs(H[tuple(b)] - H[tuple(a)]) > C.TANK_STEP      # over 64 u, along either axis: kerbs and small steps stay on the coarse lattice
+            for k in range(5): b = [slice(None)] * 2; b[ax] = slice(k, k + d.shape[ax]); steep[tuple(b)] |= d
+        cell = lambda A: np.max([A[j:j + (ny - 1) * 4, i:i + (nx - 1) * 4].reshape(ny - 1, 4, nx - 1, 4).max((1, 3)) for j in (0, 1) for i in (0, 1)], axis=0)
+        P = np.zeros((ny + 1, nx + 1), bool); P[1:-1, 1:-1] = ndi.binary_dilation(cell((steep & (S > -12)).astype(int)) > 0, np.ones((3, 3))) & (cell(np.abs(H - L)) > 2.5) & (cell(S) > 0); out = []
+        for j, i in zip(*np.nonzero(P[1:, 1:])):
+            q = H[j * 4:j * 4 + 5, i * 4:i * 4 + 5].copy(); l = L[j * 4:j * 4 + 5, i * 4:i * 4 + 5]
+            if not P[j, i + 1]: q[0] = l[0]
+            if not P[j + 2, i + 1]: q[4] = l[4]
+            if not P[j + 1, i]: q[:, 0] = l[:, 0]
+            if not P[j + 1, i + 2]: q[:, 4] = l[:, 4]
+            lo = math.floor(q.min() * 4); st = max(1, math.ceil((q.max() * 4 - lo) / 255)); out.append(np.array([j * nx + i, lo + 4096 * 4], '<u2').tobytes() + bytes([st]) + np.clip(np.round((q * 4 - lo) / st), 0, 255).astype(np.uint8).tobytes())
+        return dict(cell=16, n=len(out), enc='u8', data=base64.b64encode(b''.join(out)).decode())
 
     # ---- the tank roads as nodes and edges
     def roads(self):

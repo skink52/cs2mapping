@@ -219,7 +219,7 @@ PJ.kind.rocket = {
 };
 function laHitVeh(pj, h, q) {
   const v = h.v; stats["rk_" + h.face] = (stats["rk_" + h.face] || 0) + 1;
-  if (v.team === pj.team || !vehAlive(v) || safeFrom(v.pose.pos, "rocket", pj.team)) return;
+  if (!vehFoe(v, pj.team) || !vehAlive(v) || safeFrom(v.pose.pos, "rocket", pj.team)) return;
   const done = v.kind === "tank" ? tkHurtBy(v, pj.tag || "rack", h.face, pj.by) : vehDamage(v, CONFIG.LAUNCHER.AT.AIR, pj.by, "rocket", h.pos);
   if (q && done > 0) toast(q, h.face.toUpperCase(), 1.2);
 }
@@ -301,6 +301,7 @@ Instance.OnWeaponDrop(({ weapon, dropper }) => {
   try {
     TNOW = now(); const c = classNameOf(weapon), pawn = live(dropper), p = pawn ? players.get(slotOfPawn(pawn)) : undefined;
     if (laClass[c]) { try { weapon.Remove(); } catch (e) {} if (p && p.held && p.held.weapon === c) laDrop(p, pawn, "key"); return; }
+    if (p && tkOwnGunDrop(p, weapon, c)) return;      // the driver's pistol for show
     if (p && laDue.some((d) => d.p === p && d.given && d.gun.c === c)) laDueOf(p);
   } catch (e) { logErr("OnWeaponDrop", e); }
 });

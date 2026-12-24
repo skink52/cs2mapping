@@ -1,11 +1,13 @@
 W A S D  drive, S brakes     SHIFT  slow
 MOUSE  turret     MOUSE1  fire (loads 5 s)
+HOLD E  the roof machine gun, and back
 E  out and in     !home  if stuck
 
 1  Drive to the town.  Too slow?
 2  Turn in the streets.  Too slow in bends?
 3  Go over rubble.  Stuck anywhere?
 4  Aim, shoot.  Turret too slow?
+   See your own crosshair? No:  !cross
 5  Drive close to houses.  View good?
    !cam near   or   !cam far
 6  !rock  Brake, fire.  Better?

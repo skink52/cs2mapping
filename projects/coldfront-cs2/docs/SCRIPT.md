@@ -66,6 +66,7 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `20_players`, `25_streak`, `28_crate` | records, roster, classes, deploy; rewards; crate |
 | `27_server`, `29_skins` | plugin bridge 1.1; what a player wears |
 | `30_vehicle`, `31`-`33` | seats, cameras, exits, damage; tank maths, placing, game |
+| `34_tank_up` | what a server's shop may change on a tank: paint, the driver's upgrades ([SERVER_TANK.md](SERVER_TANK.md)) |
 | `40_gunship`, `42_blast`, `43_proj` | aircraft and guns; explosions; one loop for all projectiles |
 | `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, mines, rockets; AA guns |
 | `60_conquest`, `62_spawnsafe` | flags, tickets, waves; sanctuaries, cover, fade |
@@ -98,6 +99,7 @@ What cannot be had now never blocks what can. Death, side change, leaving and th
   map's own addon), the map lists back what it takes and asks what each man wears. A bought skin stays on through death, class change, side change, tank and gunship (`node test/mock.mjs wearing`). In a vehicle: the crew look he bought, else the
   look he bought for his class, else the crew uniform.
 - `hello` every 20 s (3 times), a ping every 10 s; no answer in 3 s = no skins and no events, nothing else changes. Lines about money are ignored.
+- The tank: a paint (kind `vehicle`, key `tank`) and upgrade levels (only when `on` names `upgrades`, which no plugin does yet): [SERVER_TANK.md](SERVER_TANK.md). The map keeps the limits.
 - Lines out: `echo cf_evt <slot> <op> ...`. Inputs in: `cf_srv_on`, `cf_srv`. The map sends facts, never amounts.
 - `CONFIG.SERVER.PACK` true: a model the plugin announces counts as loaded. False: only what the map itself loads.
 - One `[cf] perf:` line a minute; `!bench` (names in `CONFIG.ADMINS`) prints one at once. Chat shortcuts: `!class`, `!spawn`, `!crate`, `!gunship`; every other `!` word is left to the server's plugins, without an answer. No `!help`.

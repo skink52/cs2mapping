@@ -30,7 +30,7 @@ GROUP = 'tanklab_gen'
 SKY, CLIP = 'materials/tools/toolsskybox.vmat', 'materials/tools/toolsplayerclip.vmat'
 # yard material -> (stock material in core/pak01, texture pixels, grid cells across it): looked up in the pak and viewed, 22 Dec 2026
 MATS = {'floor': ('materials/dev/black_grid_8.vmat', 512, 8),            # dark: people and hulls stand out from above, and on a heat look
-        'ramp': ('materials/dev/gray_grid_8.vmat', 512, 8), 'pit': ('materials/dev/dev_measuregeneric01c.vmat', 128, 2),
+        'ramp': ('materials/dev/gray_grid_8.vmat', 512, 8), 'pit': ('materials/dev/dev_measuregeneric01c.vmat', 128, 2), 'crater': ('materials/dev/dev_measuregeneric01c.vmat', 128, 2), 'cliff': ('materials/dev/gray_grid_8.vmat', 512, 8),
         'wall': ('materials/dev/dev_measuregeneric01b.vmat', 128, 2), 'kerb': ('materials/dev/dev_measuregeneric01.vmat', 128, 2),
         'target': ('materials/dev/dev_measuregeneric01.vmat', 128, 2), 'clip': (CLIP, 64, 2)}
 METRE = 40.0

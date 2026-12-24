@@ -72,8 +72,8 @@ function whole(E, name, men) {
 {
     const E = makeEngine({ profile: 'ideal' }); E.run(2); const { labTank, lab } = E.api, B = E.players.filter((c) => c._bot), A = labTank('D3'), Z = labTank('D4'), put = (t, x, y, yaw) => t.ap.reset(t, { pos: { x, y, z: 0 }, yaw });
     // two hulls close in on four men standing between them
-    put(A, 1900, 2300, 0); put(Z, 2700, 2300, 180); for (const t of [A, Z]) { t.noCrush = true; t.ctl = () => ({ throttle: 0.5, steer: 0, brake: false, slow: false, aimPoint: null }); }
-    B.slice(0, 4).forEach((c, i) => { c._pawn._p = { x: 2300, y: 2246 + 36 * i, z: 2 }; c._pawn._v = { x: 0, y: 0, z: 0 }; }); let deep = 0;
+    put(A, 1900, 3200, 0); put(Z, 2700, 3200, 180); for (const t of [A, Z]) { t.noCrush = true; t.ctl = () => ({ throttle: 0.5, steer: 0, brake: false, slow: false, aimPoint: null }); }
+    B.slice(0, 4).forEach((c, i) => { c._pawn._p = { x: 2300, y: 3146 + 36 * i, z: 2 }; c._pawn._v = { x: 0, y: 0, z: 0 }; }); let deep = 0;
     const inside = (t, p) => { const q = E.api.TankCore.toLocal(t.out.pose.pos, t.out.pose.basis, p), H = t.cfg.hull; return Math.min(q.x + 16 - H.x0, H.x1 - q.x + 16, q.y + 16 + H.y, H.y - q.y + 16); };
     for (let i = 0; i < 64 * 6; i++) { E.step(); for (const c of B.slice(0, 4)) for (const t of [A, Z]) deep = Math.max(deep, inside(t, c._pawn._p)); }
     ok(deep < 6, 'two tanks closing on four men: nobody ends up inside a hull', deep); ok(A.pos.x < Z.pos.x - 250, 'and the hulls stay apart', A.pos.x + ' ' + Z.pos.x); ok(B.slice(0, 4).every((c) => c._pawn._hp > 0), 'nobody is crushed with crushing off');

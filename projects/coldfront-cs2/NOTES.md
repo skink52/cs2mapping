@@ -2,7 +2,14 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (24 Dec 2026, 06:00)
+## Resume here (24 Dec 2026, 15:30)
+**Tank after skink52's second drive: built and simulated, not compiled, not seen in CS2.** Falls into holes and off cliffs, dies on its roof, stuck until destroyed (`docs/SCRIPT_TANK.md`, "Holes and drops"); hold E 0.4 s = other seat, tap = out; own CS2 crosshair by an empty pistol in the seat (`TANK.OWN_XHAIR`, chat word `!xhair` for admins); small red crosshair where the shell lands; camouflage as the standard paint on both sides, two more paints a side, damaged look under half health (`models/tanks/PAINT.md`); six upgrades and the paints for the server plugin (`docs/SERVER_TANK.md`, a proposal: today's plugin does not know the upgrades).
+- One command each, only with the management session's go: `sh D:/work/warfare3/ready/go_tank.sh go` (test yard mg_tanklab, now with a crater and a 256 u cliff: `!crater`, `!cliff`, `!paint`, `!hurt`), `sh D:/work/warfare3/ready/go_v12.sh go` (the map). `check` instead of `go` only looks. `ready/restage.sh` stages everything again, `ready/tests.sh` runs all tests.
+- The tank builds the stage takes: `D:/work/warfare3/models/tanks/out` (camouflage of 24 Dec noon). The green ones: `out_24dec_green`. A last paint round is in the code and not built (needs the graphics card, 45 to 70 min: `D:/work/warfare3/drive2/paint/scratch/finish.sh`), then copy `w4/out` and `e4/out` there and restage. West build: one check red, LOD0 to LOD1 14 % (limit 12).
+- Look at first in the yard: does the player's own crosshair show, no pistol or arms in the picture; camera in a pit; how falls and tilts look; camouflage under the map's light.
+- `tankgl.py` refuses while `D:/work/GPU_RESERVED.txt` exists.
+
+## State of 24 Dec 2026, 06:00
 **Map v12 is ready to compile, never compiled:** `D:/work/warfare3/gen/v12/out`, 0 red checks, layout change 2, our own houses, gunships, AA guns, tanks (new wrecks), ground and radar. Commands in `docs/BUILD.md`; in a slot: `make_addon.py ... --apply` (step 5), one file of each kind by hand (step 8), `compile_addon.py --go`. 573 files of ours go through the compiler for the first time.
 **One file of each kind compiled in mg_coldfront, 24 Dec 06:18 to 06:22, 14 of 14, 0 failed** (six kinds of material, house, gunship body, AA base, launcher, soldier, East tank hull, radar picture, weapons.vdata). Not seen in CS2. Their sources lie in the addon now (`D:/work/warfare3/stage/one_each`); the maps there are still v7.
 Look at first: tank marks while driving (`models/tanks/MARKS.md`); the shot (`D:/work/warfare3/fx/final/HANDOVER.md`); nav areas in the compile log (estimate 11,700, stop 8,000); frame time with bots at `bot_path_require_reachable_goal 0`; flicker.

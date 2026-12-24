@@ -1,11 +1,12 @@
 // ------------------------------------------------------------------ 72_sight: marks on world points, crosshair, lock ring, threat arcs (plan section 5.9)
-// A mark is a 96 px square on a grid of 12 px: one panel moves it across, its child up and down. The client smooths the steps.
-const SIGHT_MARKS = ["gun", "want", "lead", "lock"], SIGHT_EDGE = { gun: true, lead: true, lock: true };      // these turn into an arrow at the rim; "want" just goes
+// A mark is a 96 px square on a grid of STEP px: one panel moves it across, its child up and down. The client smooths the steps. The gun's mark is a small crosshair and has a third
+// panel inside for the rest in steps of FINE px, across and down in one class; all three move at the same even speed, so their sum does too
+const SIGHT_MARKS = ["gun", "lead", "lock"], SIGHT_FINE = Math.round(CONFIG.HUD.SIGHT.STEP / CONFIG.HUD.SIGHT.FINE), SF = Array.from({ length: SIGHT_FINE * SIGHT_FINE }, (_, i) => "f" + i);      // at the rim a mark turns into an arrow
 const SX = Array.from({ length: 2 * CONFIG.HUD.SIGHT.NX + 1 }, (_, i) => "x" + i), SY = Array.from({ length: 2 * CONFIG.HUD.SIGHT.NY + 1 }, (_, i) => "y" + i);
 const ARC_N = Math.round(360 / CONFIG.HUD.ARC.STEP), ARC_TONES = { shell: "a_shell", tank: "a_tank", missile: "a_missile" };
 Object.assign(HUD_RULES, {
   cf_xh: (p) => p.hudp.sightOn && isUp(p), cf_ring: (p) => p.hudp.sightOn && isUp(p) && hqShown(p, "cf_ring"),
-  cf_p_gun: (p) => markUp(p, "gun"), cf_p_want: (p) => markUp(p, "want"), cf_p_lead: (p) => markUp(p, "lead"), cf_p_lock: (p) => markUp(p, "lock"),
+  cf_p_gun: (p) => markUp(p, "gun"), cf_p_lead: (p) => markUp(p, "lead"), cf_p_lock: (p) => markUp(p, "lock"),
   cf_arc_1: (p) => arcUp(p, 0), cf_arc_2: (p) => arcUp(p, 1), cf_arc_3: (p) => arcUp(p, 2),
 });
 // where a world point is on a 1080 high screen, px from its middle. null when it is behind the eye
@@ -14,20 +15,21 @@ function sightProject(cam, B, pos) {
   return { x: -l, y: -u, z: f };
 }
 const markUp = (p, k) => p.hudp.sightOn && hqShown(p, "cf_p_" + k);
-function sightMark(p, k, pt, cam, B, focal) {
+function sightMark(p, k, pt, cam, B, focal, load) {
   const S = CONFIG.HUD.SIGHT, id = "cf_p_" + k;
   if (!pt || !cam) { if (hqShown(p, id)) hClass(p, id, "show", false, 1); return; }
   const q = sightProject(cam, B, pt); let sx, sy, edge;
   if (q.z > 1) { sx = focal * q.x / q.z; sy = focal * q.y / q.z; edge = Math.abs(sx) > S.EDGE_X || Math.abs(sy) > S.EDGE_Y; }
   else { sx = q.x; sy = q.y; edge = true; if (!sx && !sy) sy = 1; }
-  if (edge && !SIGHT_EDGE[k]) { if (hqShown(p, id)) hClass(p, id, "show", false, 1); return; }
   let dir = "";
   if (edge) { const m = Math.min(S.EDGE_X / Math.max(1e-6, Math.abs(sx)), S.EDGE_Y / Math.max(1e-6, Math.abs(sy))); sx *= m; sy *= m; dir = "d" + (((Math.round(Math.atan2(sy, sx) * R2D / 45) % 8) + 8) % 8); }
   hClass(p, id, "show", true, 1);
-  hSwap(p, id, "x", SX[clampN(Math.round(sx / S.STEP) + S.NX, 0, 2 * S.NX)], 1); hSwap(p, id + "_y", "y", SY[clampN(Math.round(sy / S.STEP) + S.NY, 0, 2 * S.NY)], 1);
-  if (SIGHT_EDGE[k]) hSwap(p, id + "_y", "d", dir, 1);
+  const fine = k === "gun", F = SIGHT_FINE, h = F >> 1, tx = fine ? Math.round(sx / S.FINE) : 0, ty = fine ? Math.round(sy / S.FINE) : 0, ix = fine ? Math.floor((tx + h) / F) : Math.round(sx / S.STEP), iy = fine ? Math.floor((ty + h) / F) : Math.round(sy / S.STEP);
+  hSwap(p, id, "x", SX[clampN(ix + S.NX, 0, 2 * S.NX)], 1); hSwap(p, id + "_y", "y", SY[clampN(iy + S.NY, 0, 2 * S.NY)], 1);
+  if (fine) { hSwap(p, id + "_f", "f", SF[(ty - iy * F + h) * F + tx - ix * F + h], 1); hSwap(p, id + "_f", "ld", load && !dir ? "load" : "", 1); }
+  hSwap(p, id + "_y", "d", dir, 1);
 }
-// s = { cam: { pos, ang, focal }, xhair: "show" | "hot" | "limit" | "tube" | "off", pips: { gun, want, lead, lock: V }, heat 0..1,
+// s = { cam: { pos, ang, focal }, xhair: "show" | "hot" | "limit" | "tube" | "plain" | "off", pips: { gun, lead, lock: V }, mark: "load" = the gun's mark is broken and dim, heat 0..1,
 //       lock: what msLock(p) returns: { state: "off" | "seek" | "lock", frac, pip } } | null
 function drawSight(p, s) {
   const hp = p.hudp; if (p.bot) return;
@@ -38,9 +40,9 @@ function drawSight(p, s) {
   }
   hp.sightOn = true; hp.sightAt = TNOW;
   const cam = s.cam && s.cam.pos && s.cam.ang ? s.cam : null, B = cam ? angleBasis({ pitch: cam.ang.pitch, yaw: cam.ang.yaw, roll: cam.ang.roll || 0 }) : null, focal = (cam && cam.focal) || CONFIG.HUD.SIGHT.FOCAL, pips = s.pips || {}, L = s.lock;
-  const x = s.xhair && s.xhair !== "off" ? "x_" + s.xhair : ""; hClass(p, "cf_xh", "show", true, 1); hSwap(p, "cf_xh", "xh", x, 1);
+  const x = s.xhair && s.xhair !== "off" ? "x_" + s.xhair : ""; hClass(p, "cf_xh", "show", !!x || s.heat > 0, 1); hSwap(p, "cf_xh", "xh", x, 1);
   hSwap(p, "cf_xh_heat", "w", s.heat === undefined || s.heat <= 0 ? "" : barW(Math.max(0.05, s.heat)), 1);
-  for (const k of SIGHT_MARKS) sightMark(p, k, k === "lock" && L ? (L.state !== "off" ? L.pip : null) : pips[k], cam, B, focal);
+  for (const k of SIGHT_MARKS) sightMark(p, k, k === "lock" && L ? (L.state !== "off" ? L.pip : null) : pips[k], cam, B, focal, s.mark === "load");
   if (L || hqShown(p, "cf_ring")) {
     hClass(p, "cf_ring", "show", !!L, 1);
     if (L) { hSwap(p, "cf_ring", "lk", L.state === "lock" ? "l_lock" : L.state === "seek" ? "l_seek" : "l_off", 1); hSwap(p, "cf_ring", "q", L.state === "seek" ? "q" + clampN(Math.round((L.frac || 0) * 10), 0, 10) : "", 1); }

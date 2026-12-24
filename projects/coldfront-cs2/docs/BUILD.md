@@ -15,7 +15,7 @@ A="C:/source1/links/content_addons/mg_coldfront"
    - Ground and town materials: `python tools/gen/ground_own.py` -> `own/ground/out` (107 materials) and `own/ground/own.json`. Without that file the stock table stays.
    - House kit: its pictures by the kit's own `build.py`. The kit **with our changes** is `own/houses/src/projects/coldfront-cs2/models/houses`; `models/houses` in the repo wins when it is there, `COLDFRONT_HOUSES` over both.
      The 72 trim models and 113 materials themselves are written by step 2 into `own/houses/out`.
-   - Gunships, AA guns, tanks: `models/<kind>/build.py`. The stage takes the tanks from `D:/work/warfare3/models/tanks/w3/out` and `e3/out` (the builds `models/tanks/README.md` names); a newer build needs `SOURCES` in `tools/own_addon.py` changed. Soldiers: `docs/SOLDIERS.md`. Launchers: `docs/LAUNCHER_HANDS.md`.
+   - Gunships, AA guns, tanks: `models/<kind>/build.py`. The stage takes both tanks and their `parts.json` from `D:/work/warfare3/models/tanks/out`: copy a finished build (`w4/out/cf_tank_w`, `e4/out/cf_tank_e`) there. Soldiers: `docs/SOLDIERS.md`. Launchers: `docs/LAUNCHER_HANDS.md`.
    - Radar, after every change of the layout or of walls, houses, cover: `python tools/make_radar.py --fresh` -> `own/ui`.
 1. **Stage our models**: `python tools/own_addon.py` -> `D:/work/warfare3/stage/own_addon`. **Before** the generator: it takes a tank, gunship, gun or rack of ours only when all its parts are staged (else the stand-in, with a note), and soldiers only from there.
 2. **Map** (5.5 to 6 min measured, 13 on a busy PC; 2.1 GB):

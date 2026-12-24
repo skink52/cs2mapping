@@ -61,8 +61,8 @@ A newer tank later: `trial_map.py --tank w`, then steps 1, 2, 6, 7, 8. Until 6 a
 2. The picture is behind the tank, not inside it or under the floor. The small window lies over the game ("shown N of N" is only what Windows says; the picture decides).
 3. `memory: ... CS2 took N`: if N is over 15, raise `NEED` in `tools/try_tank.py` to N + 1.
 4. By hand, `python %L%\tools\try_tank.py --go`: W moves it. The turret stands on the hull and does not shake. In 8 the tracks run and sit under the hull.
-5. White ball where you aim, green one where the gun points. A shot: a flash at the muzzle that does not hide the target, `GUN LOADS 5` at the top left, the green ball red until it is ready.
-6. `!street`, `!kerbs`, `!range`, `!cam near`, `!rock`, `!bend`, `!fast`, `!numbers`, `!reset` answer, and the text at the left can be read. Hold E for a second: out, not on the roof. `!home`: back in.
+5. The player's own crosshair in the middle (if not: `!cross` gives a small white one of ours; write down which). A small red crosshair where the shell will land. Look for a pistol or arms in the picture and a click on MOUSE1: there should be none. A shot: a flash at the muzzle that does not hide the target, `GUN LOADS 5` at the top left, the red crosshair broken and dark until it is ready.
+6. `!street`, `!kerbs`, `!range`, `!cam near`, `!rock`, `!bend`, `!fast`, `!numbers`, `!reset` answer, and the text at the left can be read. Hold E for half a second: `ROOF GUN` and a bar at the left, then the roof gun, and MOUSE1 fires it. Hold again: back at the wheel. Tap E: out. `!home`: back in.
 7. Type in the chat, then W: CS2 has kept the keyboard.
 
 ## The afternoon
@@ -106,7 +106,7 @@ what its own deploy wrote, so the first one alone would leave a script of a late
 
 Alone or with `more`: up. With `less`: down. Each answers old and new, `TURRET  40 -> 50`. `!cam near`, `far`, `high`, `low`; `!rock` and `!reverse` (A and D swapped when it rolls backwards) on and off.
 `!fast` = a second set (speed x 1.25, turret 65, bends keep 65 %), `!fast` again = back to the first; each set keeps its changes. `!numbers` shows all, `!reset` brings back the real map's.
-`!home` puts the tank back and them into it, `!tank` puts them in where it stands. `!street` `!kerbs` `!ramps` `!range` go there (yard only). `!help` the sheet and all words. In the console: `tt speed less`.
+`!home` puts the tank back and them into it, `!tank` puts them in where it stands (at the roof gun when somebody else drives). `!street` `!kerbs` `!ramps` `!range` go there (yard only). `!help` the sheet and all words. In the console: `tt speed less`.
 Every change writes `TRIAL {...}` to the console and to the `.json` (first, last, changed; `FAST` = which set was on at the end).
 
 ## What they say, and which number changes
@@ -159,8 +159,9 @@ Until this is done the launcher says `The town is not ready for the tank test ye
 
 ## Limits of the yard
 
-No HUD (the balls and the text at the left stand in for it), no enemy, one tank, no roof gun: the seat is there in the code, so the yard lets a long E get out like a short one.
-The tank takes no damage. With the stand-in, turret and gun are one piece that tips as a whole, its sound is a lorry's, the muzzle flash is a small explosion, and it has no moving tracks.
+No HUD (thin lines and the text at the left stand in for it: `lab/debug/97_yard.js`), no enemy, one tank. Keys and seats are the real ones. `97_yard.js` leaves the drawing to the real HUD as soon as an entity `cf_hud` is on the map:
+for that `trial_map.py` would have to add `cf_hud` to `cf_hud_8` (`custom_hud_layout`, as `tools/gen/play.py`), the addon the compiled `panorama/` files of `tools/cf_hud.py`, and the yard be compiled again.
+The tank takes no damage; `!hurt` shows how it looks when badly hit, `!paint` the shop's paints one after the other. With the stand-in, turret and gun are one piece that tips as a whole, its sound is a lorry's, the muzzle flash is a small explosion, and it has no moving tracks.
 No reload sound for the driver, here and in the real map.
 
 ## Checks

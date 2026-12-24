@@ -188,7 +188,7 @@ function ignoreFor(a, b, own) {
 // ground height: the baked grid on tank ground, one trace elsewhere. zRef = a height at or above the floor that is meant
 function groundZ(x, y, zRef) {
   const g = grOk ? grHeight(x, y) : NaN;
-  if (Number.isFinite(g) && grSurf(x, y) !== 5 && (zRef === undefined || Math.abs(g - zRef) < 60)) return g;
+  if (Number.isFinite(g) && grSurf(x, y) < 5 && (zRef === undefined || Math.abs(g - zRef) < 60)) return g;
   const z0 = zRef === undefined ? SKY_Z - 50 : zRef + 40;
   const a = v3(x, y, z0), b = v3(x, y, z0 - 6000), tr = trace("gun", { start: a, end: b, ignoreEntity: ignoreFor(a, b), ignorePlayers: true });
   return tr && tr.didHit ? tr.end.z : DATUM;
@@ -239,7 +239,7 @@ function hitscan(o) {
   const end = vadd(o.pos, o.dir, o.range), tr = trace("gun", { start: o.pos, end, ignoreEntity: ignoreFor(o.pos, end, o.ignore), traceHitboxes: true });
   let d = tr && tr.didHit ? tr.fraction * o.range : o.range;
   const vh = vehHit(o.pos, vadd(o.pos, o.dir, d), { team: 0, skip: o.skip, r: 0 });
-  if (vh) { d *= vh.t; if (o.veh > 0 && vh.v.team !== o.team) vehDamage(vh.v, o.veh, o.by, o.src, vh.point); return d; }
+  if (vh) { d *= vh.t; if (o.veh > 0 && vehFoe(vh.v, o.team)) vehDamage(vh.v, o.veh, o.by, o.src, vh.point); return d; }
   const gh = gsHit(o.pos, vadd(o.pos, o.dir, d), TNOW, TNOW);
   if (gh) { if (o.air > 0) gsDamage(o.air, o.by, o.src); return d * gh.t; }
   if (tr && tr.didHit && tr.hitEntity) {

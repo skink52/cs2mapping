@@ -92,7 +92,7 @@ const gp = path.join(ROOT, 'out', 'grid.json');
 if (!fs.existsSync(gp)) console.log('SKIP out/grid.json');
 else {
     const raw = fs.readFileSync(gp, 'utf8'), g = JSON.parse(raw), h = unrle(g.h), c = unrle(g.c), n = g.nx * g.ny;
-    ok('grid.json shape and size', h.length === n && c.length === n && raw.length < 220 * 1024 && g.version === 2, `${(raw.length / 1024).toFixed(0)} KB`);
+    ok('grid.json shape and size', h.length === n && c.length === n && raw.length < 240 * 1024 && g.version === 2, `${(raw.length / 1024).toFixed(0)} KB`);
     let off = 0; for (let k = 0; k < n; k += 7) { const x = g.x0 + (k % g.nx + .5) * g.cell, y = g.y0 + (Math.floor(k / g.nx) + .5) * g.cell; if (Math.abs(h[k] - columnTop(yard, x, y)) > 0.5001) off++; }
     ok('grid heights = the yard at the cell centres', !off, `${off} off`);
     let near = 0, open = 0;                                  // exact distance to every rise over 34 (26 + half a cell of the 40 deg ramp)

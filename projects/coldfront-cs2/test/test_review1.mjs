@@ -66,7 +66,7 @@ const S = {
   },
   // 8: a gun picked up from the ground
   async "08_found_gun"() {
-    const s = await stand(6, { config: TK }), v = s.tank("w1"), w = s.pw(1); w.weapons = w.weapons.filter((q) => q.n !== "weapon_famas"); w.GiveNamedItem("weapon_ak47", true); w.weapons.find((q) => q.n === "weapon_ak47").clip = 11; ok(s.sit(1, v, 0) && !w.weapons.length, "aboard, empty hands"); s.D.vehLeave(s.P(1), w, "key"); s.run(0.4); const g = w.weapons.find((q) => q.n === "weapon_ak47"); ok(!s.P(1).seat && g && g.clip === 11, "the gun he found is still his", s.guns(1)); end(s);
+    const s = await stand(6, { config: TK }), v = s.tank("w1"), w = s.pw(1); w.weapons = w.weapons.filter((q) => q.n !== "weapon_famas"); w.GiveNamedItem("weapon_ak47", true); w.weapons.find((q) => q.n === "weapon_ak47").clip = 11; ok(s.sit(1, v, 0) && w.weapons.every((q) => q.n === s.D.CONFIG.TANK.XHAIR_GUN && !q.clip && !q.reserve), "aboard, nothing in the hands but the empty pistol for his crosshair"); s.D.vehLeave(s.P(1), w, "key"); s.run(0.4); const g = w.weapons.find((q) => q.n === "weapon_ak47"); ok(!s.P(1).seat && g && g.clip === 11, "the gun he found is still his", s.guns(1)); end(s);
   },
   // 9: taken tubes hang on the rack again, at the rack
   async "09_rack_tubes"() {

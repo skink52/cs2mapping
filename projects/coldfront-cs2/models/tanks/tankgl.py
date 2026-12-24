@@ -15,10 +15,12 @@ if CREATE not in sys.path: sys.path.insert(0, CREATE)
 import noise as _n
 
 _C = {}
+RESERVED = os.environ.get('CF_GPU_RESERVED', 'D:/work/GPU_RESERVED.txt')      # while this file exists another job needs the card alone
 
 
 def ctx():
     if 'c' not in _C:
+        if os.path.exists(RESERVED): sys.exit('tankgl: the graphics card is reserved (%s exists), nothing rendered. Do not retry before the file is gone, and do not fall back to the CPU.' % RESERVED)
         try:
             import moderngl
             _C['c'] = moderngl.create_standalone_context(require=430); _C['m'] = moderngl

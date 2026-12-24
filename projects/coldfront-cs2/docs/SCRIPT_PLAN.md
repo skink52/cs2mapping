@@ -621,7 +621,9 @@ Tank ground has no step of 24-44 u within 200 u; no drop over 24 u without a 44 
 - **`tank_block`** is the fine raster behind `clear`: 4 u cells, a cell is blocked when anything a tank cannot pass rises more than 24 u over the ground there (walls, houses, wagons, trunks, bollards, parapets, water deeper than 44 u, `blocked`, `flags.tank = none`, the outside). It stays in `out/` for pictures and tests and is not shipped.
 - `clear` = signed exact distance from the node to the edge of `tank_block`, rounded to 1 u, limited to -64..191, stored as value + 64 in one byte.
 - `height` = tank ground (road decks, not the stream under a bridge): little-endian 16 bit, z = base + step x value. Kerbs of 8-12 u stay in; nodes inside solids take the nearest free height.
-- `surf` = one character per node: 0 field, 1 street, 2 open road, 3 yard, 4 ford, 5 no-go for tanks but not for men.
+- `surf` = one character per node: 0 field, 1 street, 2 open road, 3 yard, 4 ford, 5 no-go for tanks but not for men, 6 water too deep to ford (a tank wades it slowly).
+- Since 24 Dec a drop is not in `tank_block` (holes, trenches, banks, quays: SCRIPT_TANK.md "Holes and drops"). `fine` = `{ cell: 16, n, enc: "u8", data }`, 30 bytes a patch: u16 index of its cell in `height`, u16 lowest height (as in
+  `height`), u8 step in 1/4 u, 5 x 5 values of one byte, row by row. A grids file without it works as before. About 40 bytes of text a patch.
 - Size: about 270 KB of text at 12,000 x 10,000 u, about 200 KB at 10,000 x 8,000 with the same margin. The largest shipping script that was playtested is 1.7 MB. The decoder is our own (no `atob` in cs_script) and runs once at load.
 - `groundZ(x, y, zRef)` uses `height` on tank ground and one trace elsewhere.
 

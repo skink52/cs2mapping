@@ -38,7 +38,7 @@ function blast(o) {
   }
   const K = o.vehicle;
   if (K && K.tank !== undefined) for (const v of vehs) {
-    if (v.kind !== "tank" || !vehAlive(v) || v.team === o.team || v === K.skip) continue;
+    if (v.kind !== "tank" || !vehAlive(v) || !vehFoe(v, o.team) || v === K.skip) continue;
     const R = K.r === undefined ? r0 : K.r; if (dist3(v.pose.pos, o.pos) > R + 260) continue;
     let d = 1e9; for (const b of vehBoxes(v)) d = Math.min(d, boxDist(b, o.pos)); if (d > R || safeFrom(v.pose.pos, o.src, o.team)) continue;
     hits.push({ v, done: typeof K.tank === "number" ? vehDamage(v, K.tank, o.by, o.src, o.pos) : tkHurtBy(v, K.tank, blastFace(v, o.pos), o.by) });

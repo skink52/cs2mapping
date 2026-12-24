@@ -12,6 +12,7 @@ const ok = (c, name, more) => { checks++; if (!c) { const t = cur + ": " + name 
 const near = (a, b, e) => Math.abs(a - b) <= e;
 
 const TANK = STUBS["33_tank.js"].replace(/function tk(Repair|Disable|HurtBy)\([^)]*\) \{[^}]*\}/g, "") + `
+function tkOwnGunDrop() { return false; }
 function tkRepair(v, amount) { if (!vehAlive(v) || v.hp >= v.hpMax) return false; v.hp = Math.min(v.hpMax, v.hp + amount); return true; }
 function tkDisable(v, secs, why) { v.disabled = TNOW + secs; bump("fkDisable"); }
 function tkHurtBy(v, weapon, face, by) { const D = CONFIG.TANK.DMG[weapon], n = typeof D === "number" ? D : D[face]; if (!(n > 0)) throw new Error("no damage for " + weapon + " " + face); stats.lastHurt = weapon + ":" + face; return vehDamage(v, n, by, weapon); }

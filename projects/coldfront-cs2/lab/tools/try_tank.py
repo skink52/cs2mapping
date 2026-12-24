@@ -24,7 +24,7 @@ ARGS = ['-tools', '-retail', '-novid', '-noassetbrowser', '+sv_steamauth_enforce
 NEED = 16      # GB of commit: one start took about 15 (lab/STATUS.md, second session of 22 Dec). The slot's check prints what it takes now
 BUILD = re.compile(rb'TR_BUILD = "\w+"'); OWN = 'mg_tanklab_own'; SEAT = r'trial seated at'; NUMBERS = re.compile(r'TRIAL (\{.*?\})')
 OLD_SHEET = """W A S D  drive     SPACE  brake    SHIFT  slow
-MOUSE  turret      MOUSE1  fire     hold E  out
+MOUSE  turret      MOUSE1  fire     hold E  roof gun, and back
 
 Type  !solo D1  to get in.   !home  if stuck
 

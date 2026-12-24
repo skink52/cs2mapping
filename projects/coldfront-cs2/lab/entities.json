@@ -4496,6 +4496,56 @@
  },
  {
   "cls": "point_worldtext",
+  "name": "bd_crater",
+  "origin": [
+   2296,
+   1040,
+   150
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_crater",
+   "message": "CRATER",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
+  "name": "bd_cliff",
+  "origin": [
+   2040,
+   2224,
+   170
+  ],
+  "angles": [
+   0,
+   180,
+   0
+  ],
+  "keys": {
+   "targetname": "bd_cliff",
+   "message": "CLIFF  256 HIGH",
+   "enabled": "1",
+   "fullbright": "1",
+   "color": "255 230 150 255",
+   "font_size": "60",
+   "world_units_per_pixel": "0.4",
+   "justify_horizontal": "1",
+   "justify_vertical": "1"
+  }
+ },
+ {
+  "cls": "point_worldtext",
   "name": "bd_result",
   "origin": [
    -2300,

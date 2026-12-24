@@ -14,7 +14,7 @@ Object.assign(HUD_RULES, {
   cf_obj: (p) => onSide(p) && !game.over,
   cf_cap: (p) => inFight(p) && !!capFlag(p),
   cf_prompt: (p) => isUp(p) && p.deployed && !p.seat && !!p.ptText && !p.hold.kind,
-  cf_hold: (p) => isUp(p) && (!!p.hold.kind || p.stk.fAt > 0),
+  cf_hold: (p) => isUp(p) && (!!p.hold.kind || p.stk.fAt > 0 || !!p.tkHold),
   cf_toast: (p) => TNOW < p.hudp.toastUntil,
   cf_ann: (p) => TNOW < p.hudp.annUntil,
   cf_brief: (p) => onSide(p) && isUp(p) && !p.deployed && !game.over,

@@ -10,7 +10,7 @@ CONFIG.HUD = {
   READY: 4, BACKOFF: 3, BACKOFF_MAX: 60,
   GUARD: 1.0, ROOT: 10,         // s between guard passes per player; s between repeats of the root state
   // FOCAL px per unit of view tangent at 90 degrees; marks sit on a grid of STEP px, NX columns and NY rows each way; past EDGE they become arrows; STALE s without a redraw = off
-  SIGHT: { FOCAL: 720, STEP: 12, NX: 57, NY: 31, EDGE_X: 672, EDGE_Y: 360, STALE: 0.6 },
+  SIGHT: { FOCAL: 720, STEP: 12, FINE: 2, NX: 57, NY: 31, EDGE_X: 672, EDGE_Y: 360, STALE: 0.6 },
   ARC: { SLOTS: 3, STEP: 15, SECS: 1.5, MERGE: 40 },      // threat arcs: at most SLOTS, STEP degrees apart; the same tone within MERGE degrees moves the old one
   TURRET: 7.5,                  // degrees a step of the turret picture
   SKIP: ["SourceTV", "CSTV", "GOTV", "Slime Demo Recorder"],      // names of recorders: they count as bots everywhere, so nothing is drawn or said for them

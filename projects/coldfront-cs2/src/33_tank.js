@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ 33_tank: the tank in play (docs/SCRIPT_PLAN.md section 5.5, docs/SCRIPT_TANK.md)
-// W A S D and the mouse drive and aim, MOUSE1 fires, Shift goes slowly, E gets out, E held changes the seat. The second man stands at the roof gun.
+// W A S D and the mouse drive and aim, MOUSE1 fires, Shift goes slowly, a tap of E gets out, E held changes the seat. The second man stands at the roof gun.
 // One tick: keys -> solve and fit -> hull against hull -> hulls against men -> turret (drive); parts, crew and pushed men (apply); guns (shoot).
 /** @type {any[]} */
 const tkAll = [];
@@ -26,33 +26,35 @@ vehKind({
     v.data = { n: tkAll.length, S: TC.make(tkSpec, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), V: null, ang: {}, still: 9, gunStill: 9, offT: 0, camZ: 0, sent: [0, 0, 0, 0], track: [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }],
       env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, rest: false, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
       open: false, openAt: 0, press: 0, emptyAt: 0, tried: { f: 0, b: 0, t: 0, hit: 0, x: 0, y: 0, yaw: 0 }, use0: 0, use1: 0, freedAt: -99, fresh: null, padAt: 0, hogT: 0, idleT: 0, dust: false, hum: false, ai: null };
-    v.data.kick = null; v.data.fxAt = -9; v.data.fxTill = 0; v.data.offAt = -9; v.data.blown = null; v.data.hung = false; v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.near = []; v.home0 = park; v.box0 = null;
+    v.data.str = tkStr(); v.data.overT = 0; v.data.sideT = 0; v.data.thudAt = -9; v.data.sink = 0; v.data.sinkA = null; tkClean(v.data); v.open = false; v.data.load = 0; v.data.up = null; tpNew(v);
+    v.data.kick = null; v.data.fxAt = -9; v.data.fxTill = 0; v.data.offAt = -9; v.data.blown = null; v.data.hung = false; v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.data.keys = [tkKeyNew(), tkKeyNew()]; v.data.mark = null; v.near = []; v.home0 = park; v.box0 = null;
     if (!taApply.bind(v)) return null;
     taApply.park(v, false); tkAll.push(v);
     return v;
   },
-  canEnter: (v, s, p) => (!tkBusy() ? "NO" : s.key === "driver" && tkBarred(p) ? "WAIT " + mmss(p.tkBar - TNOW) : ""),
+  canEnter: (v, s, p) => (!tkBusy() ? "NO" : tkLost(v) ? "TANK STUCK" : s.key === "driver" && tkBarred(p) ? "WAIT " + mmss(p.tkBar - TNOW) : ""),
   // new on its pad: nobody shoots a tank that had no chance to move
   spared(v) { const D = v.data, F = D.fresh, P = CONFIG.TANK.PAD; if (!F) return false; if (dist2(v.pose.pos, F.pos) > F.r || (F.at && TNOW - F.at > F.s)) { D.fresh = null; return false; } return P.SAFE_S > 0; },
   clear: (v, h) => tkPadClear(v, h),
   onEnter(v, s, p) {
-    const D = v.data; D.emptyAt = 0; D.use0 = D.use1 = 0; D.hogT = D.idleT = 0; if (D.fresh && !D.fresh.at) D.fresh.at = TNOW; if (s.key === "driver") { D.tried.t = 0; D.aimAt = -1; D.ai = null; } else { D.mg.ai = {}; D.mg.yaw = D.S.yaw + D.S.tyaw; }
-    if (!D.hum) { D.hum = true; sndLoop("tank_" + v.id, "engine", true); }
-    if (s.key === "driver" && !p.bot) hintOnce(p, "tankseat", "E (HOLD)  ROOF GUN");
+    const D = v.data; v.open = false; D.emptyAt = 0; tkKeysOff(D); D.hogT = D.idleT = 0; if (D.fresh && !D.fresh.at) D.fresh.at = TNOW; if (s.key === "driver") { D.tried.t = 0; D.aimAt = -1; D.ai = null; } else { D.mg.ai = {}; D.mg.yaw = D.S.yaw + D.S.tyaw; }
+    if (!D.hum) { D.hum = true; sndLoop("tank_" + v.id, "engine", true); } if (s.key === "driver") { tuSeat(v, p); tpSeat(v, p); }
+    if (p.bot) return; hintOnce(p, s.key === "driver" ? "tankseat" : "tankgun", "E (HOLD)  " + TK_SEAT[s.key === "driver" ? 1 : 0]); if (s.key === "driver") tkOwnGun(p, pawnOf(p.slot));
   },
-  onLeave(v, s, p, why) { const D = v.data; D.use0 = D.use1 = 0; if (s.key === "driver" && why !== "swap") tkLeft(v, p, why); if (!vehCrew(v)) { D.emptyAt = TNOW; tkHum(v, false); } },
+  onLeave(v, s, p, why) { const D = v.data; tkKeysOff(D); if (s.key === "driver") D.up = null; tkHoldBar(p, 0, 0); if (D.wish && D.wish.slot === p.slot) D.wish = null; tkOwnGunOff(p); tkHands(p, true); if (s.key === "driver" && why !== "swap") tkLeft(v, p, why); if (!vehCrew(v)) { D.emptyAt = TNOW; tkHum(v, false); } },
   boxes: (v) => tkBoxes(v),
   face: (h, b, dir) => TC.face({ axis: h.axis, sign: h.sign, B: b.B }, dir),
   exits: (v, s) => TC.exits(v.data.V, s, grHeight),
   home: (v) => ({ pos: v3(v.home0.at[0], v.home0.at[1], tkGround(v.home0.at)), ang: { pitch: 0, yaw: v.home0.yaw || 0, roll: 0 } }),
   onRespawn(v) {
     const D = v.data; taApply.reset(v, { x: v.pose.pos.x, y: v.pose.pos.y, z: v.pose.pos.z, yaw: v.pose.ang.yaw }); tkPose(v, 1);
-    Object.assign(D, { reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, press: 0, emptyAt: 0, aim: null, aimAt: -1, inp: TK_NONE, ai: null, envAt: -1, use0: 0, use1: 0, padAt: 0, hogT: 0, idleT: 0 }); D.mg.st = gunFresh(); D.S.ignore.length = 0;
+    Object.assign(D, { reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, press: 0, emptyAt: 0, aim: null, aimAt: -1, inp: TK_NONE, ai: null, envAt: -1, use0: 0, use1: 0, padAt: 0, hogT: 0, idleT: 0, str: tkStr(), overT: 0, sideT: 0, sink: 0, sinkA: null, load: 0, up: null }); tkClean(D); v.open = false; D.mg.st = gunFresh(); D.S.ignore.length = 0; tpNew(v); tpShow(v);
     const safe = v.home0.safe || {}; D.fresh = { pos: v.pose.pos, r: safe.r || CONFIG.TANK.PAD.SAFE_R, s: safe.s || CONFIG.TANK.PAD.SAFE_S, at: 0 };
     prAdd({ id: "tank" + v.id, kind: "tank", pos: v.pose.pos, r: CONFIG.TANK.USE.R, prio: 80, z: 120, solid: CONFIG.TANK.USE.SOLID, can: (p) => tkSeatFor(v, p, true), use: (p, pawn) => { const i = tkSeatFor(v, p, false); if (i !== "") vehEnter(p, pawn, v, +i); } });
   },
   onDeath(v) {
-    const D = v.data; prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); tkBlastOff(v); D.kick = null; D.clack = 0; D.press = 0; v.vel = v3(0, 0, 0); D.S.v = 0; D.S.w = 0;
+    const D = v.data; prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); tkBlastOff(v); D.kick = null; D.clack = 0; D.press = 0; v.vel = v3(0, 0, 0); D.S.v = 0; D.S.w = 0; v.open = false; if (D.S.rig) { D.S.R.sv = 0; D.sinkA = null; if (!D.S.settled) { D.sink = TNOW + 8; D.sinkA = taAng(D.V); } }      // shot in the air or on a slope: what is left of it comes down
+    const w = D.str.who >= 0 ? players.get(D.str.who) : undefined; if (w && !w.bot) w.tkBar = Math.max(w.tkBar || 0, TNOW + tkRules().RESPAWN + CONFIG.TANK.HOG.FAULT);      // it lay stuck for a while: he still waits for the one after it
     v.timers.spawnAt = TNOW + tkRules().RESPAWN; taApply.park(v, true); tkWreckBox(v); v.boxAt = -1;
     fxBoom(vadd(v.pose.pos, v.pose.B.u, 60)); sndAt("tankboom", v.pose.pos);
     for (const q of tkAll) q.data.envAt = -1;
@@ -64,7 +66,7 @@ function tkHum(v, on) { if (v.data.hum !== on) { v.data.hum = on; sndLoop("tank_
 function tkDust(v, on) { if (v.data.dust !== on) { v.data.dust = on; fireEnt(v.ent.dust, on ? "Start" : "Stop"); } }
 // which seat is there for him: the driver's first. text = the words of the prompt, else the number of the seat
 function tkSeatFor(v, p, text) {
-  if (!vehAlive(v) || v.team !== p.team || p.seat || !tkBusy()) return "";
+  if (!vehAlive(v) || v.team !== p.team || p.seat || !tkBusy() || tkLost(v)) return "";
   for (let i = 0; i < 2; i++) { const s = v.seats[i], q = s.slot >= 0 ? players.get(s.slot) : undefined; if (s.slot < 0 || (q && q.bot && !p.bot)) return text ? (i ? "GUN SEAT" : "TANK") : String(i); }
   return "";
 }
@@ -76,19 +78,19 @@ function tkNear(pos, r, enemyOf) {
   let best = null, bd = r; for (const v of tkAll) { if (!vehAlive(v) || (enemyOf && v.team === enemyOf)) continue; const d = dist3(v.pose.pos, pos); if (d < bd) { bd = d; best = v; } }
   return best;
 }
-function tkRepair(v, amount) { if (!vehAlive(v) || v.hp >= v.hpMax || !(amount > 0)) return false; v.hp = Math.min(v.hpMax, v.hp + amount); if (v.hp >= v.hpMax && TNOW >= v.data.stopTill) v.data.limpTill = 0; return true; }
+function tkRepair(v, amount) { if (!vehAlive(v) || v.hp >= v.hpMax || !(amount > 0)) return false; v.hp = Math.min(v.hpMax, v.hp + amount * tankUp(v, "repair")); if (v.hp >= v.hpMax && TNOW >= v.data.stopTill) v.data.limpTill = 0; return true; }
 /** it stands for secs, then crawls for LIMP.SECS. The turret and the guns go on working */
 function tkDisable(v, secs, why) {
-  if (!v || v.kind !== "tank" || !vehAlive(v)) return; const D = v.data; D.stopTill = Math.max(D.stopTill, TNOW + (secs || CONFIG.TANK.LIMP.STOP)); D.limpTill = D.stopTill + CONFIG.TANK.LIMP.SECS; bump("tankTracks");
+  if (!v || v.kind !== "tank" || !vehAlive(v)) return; const D = v.data, k = tankUp(v, "stop"); D.stopTill = Math.max(D.stopTill, TNOW + (secs || CONFIG.TANK.LIMP.STOP) * k); D.limpTill = D.stopTill + CONFIG.TANK.LIMP.SECS * k; bump("tankTracks");
   const p = tkMan(v, 0); if (p && !p.bot) toast(p, "TRACK HIT", 2);
 }
 const tkLimp = (v) => TNOW < v.data.limpTill;
-const tkReloadFrac = (v) => clampN(1 - (v.data.reload - TNOW) / tkGun().RELOAD, 0, 1);
+const tkReloadFrac = (v) => clampN(1 - (v.data.reload - TNOW) / (v.data.load || tkGun().RELOAD), 0, 1);
 const TK_SRC = { rack: "rocket", class: "rocket", shell: "tankshell", mine: "mine", g105: "g105", g105near: "g105", g40: "g40", he: "he", fire: "fire" };
 /** the table CONFIG.TANK.DMG[weapon][face]; by = slot. Returns the damage done */
 function tkHurtBy(v, weapon, face, by) {
   const K = CONFIG.TANK.DMG[weapon], n = typeof K === "number" ? K : K ? K[face] || K.side : 0; if (!n) { logOnce("tkdmg" + weapon, "no tank damage for " + weapon); return 0; }
-  const d = vehDamage(v, n, by, TK_SRC[weapon] || weapon); if (d > 0 && weapon !== "fire") bump("tankHit_" + weapon + (face ? "_" + face : ""));
+  const d = vehDamage(v, n * tankUp(v, typeof K === "number" ? "hit_" + weapon : "hit_" + weapon + "_" + face), by, TK_SRC[weapon] || weapon); if (d > 0 && weapon !== "fire") bump("tankHit_" + weapon + (face ? "_" + face : ""));
   return d;
 }
 
@@ -98,7 +100,12 @@ const tkRules = () => (game.small ? Object.assign({}, CONFIG.TANK.RULE, CONFIG.S
 const tkGun = () => (game.small ? Object.assign({}, CONFIG.TANK.GUN, CONFIG.SMALL.GUN) : CONFIG.TANK.GUN);
 // one man does not keep the tank: after two lost ones in a row, or when the seat was taken from him, others go first. Only while there are others
 const tkBarred = (p) => !p.bot && (p.tkBar || 0) > TNOW && sideCount(p.team, (q) => !q.bot && q !== p && !q.afk) > 0;
-function tkLeft(v, p, why) { if (!p) return; if ((why === "vehicle" || why === "death") && v.hp <= 0) { p.tkLost = (p.tkLost || 0) + 1; if (p.tkLost >= CONFIG.TANK.HOG.LOST) { p.tkLost = 0; p.tkBar = TNOW + CONFIG.TANK.HOG.PAUSE; } } else if (why === "key") p.tkLost = 0; }
+function tkLeft(v, p, why) { if (!p) return; if ((why === "vehicle" || why === "death") && v.hp <= 0) { p.tkLost = (p.tkLost || 0) + 1; if (p.tkLost >= CONFIG.TANK.HOG.LOST) { p.tkLost = 0; p.tkBar = Math.max(p.tkBar || 0, TNOW + CONFIG.TANK.HOG.PAUSE); } } else if (why === "key") p.tkLost = 0; }
+// he lost it by himself: over a cliff, onto its roof, into a hole it does not come out of. The next one goes to somebody else; longer each time, while others are there (tkBarred)
+function tkFault(v, slot) {
+  const p = slot >= 0 ? players.get(slot) : undefined, H = CONFIG.TANK.HOG, foe = v.last.slot >= 0 && TNOW - v.last.at <= 10 ? players.get(v.last.slot) : undefined; if (!p || p.bot || p.team !== v.team || (foe && foe.team !== v.team)) return false;
+  p.tkFaults = TNOW - (p.tkFaultAt === undefined ? -1e9 : p.tkFaultAt) < H.FORGET ? (p.tkFaults || 0) + 1 : 1; p.tkFaultAt = TNOW; p.tkBar = Math.max(p.tkBar || 0, TNOW + Math.min(H.FAULT_MAX, (tkRules().RESPAWN + H.FAULT) * 2 ** (p.tkFaults - 1))); bump("tankFaults"); return true;
+}
 // 4 times a second: a driver who stands about at home in a whole tank, or does nothing at all, gives the seat up
 function tkHog(v) {
   const D = v.data, H = CONFIG.TANK.HOG, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined; if (!p || p.bot || !r || !r.pawn) return;
@@ -140,8 +147,9 @@ function tkRule() {
     if (v.state === "wreck" && TNOW - v.timers.wreckAt >= R.WRECK) tkWreckGone(v);
     if (v.state === "none") { if (n <= CONFIG.LAB.TANKS && t >= R.FIRST && TNOW >= v.timers.spawnAt && (n === 1 || ownTickets(v.team) < R.SECOND) && vehRespawn(v)) sndAt("tankstart", v.pose.pos); continue; }
     if (!vehAlive(v)) continue;
-    // left alone far from its park: it goes back there as it is, once nobody is near
-    if (!vehCrew(v) && D.emptyAt && TNOW - D.emptyAt >= R.IDLE && !tkMenNear(v, 600)) {
+    // left alone far from its park: it goes back there as it is, once nobody is near. Not out of a hole: there it is stuck, for all to see (tkStrand)
+    if (vehCrew(v) || D.str.stuck || !D.emptyAt || TNOW - D.emptyAt < R.IDLE) continue; if (D.fall) { D.str.stuck = D.str.left = D.str.fault = true; bump("tankStuck"); continue; }      // down where it fell nobody carries it off either: given up, no one's fault
+    if (!tkMenNear(v, 600)) {
       if (dist2(v.pose.pos, tkAt(v)) < 400) { D.emptyAt = TNOW; continue; }
       const hp = v.hp; if (vehRespawn(v)) { v.hp = hp; bump("tankFetched"); } else D.emptyAt = TNOW - R.IDLE + 5;
     }
@@ -149,20 +157,25 @@ function tkRule() {
 }
 const tkAt = (v) => arr3(v.home0.at);
 function tkMenNear(v, r) { for (const q of roster) if (q.alive && q.p.deployed && dist3(q.pos, v.pose.pos) < r) return true; return false; }
-function tkWreckBox(v) { const S = v.data.V; v.box0 = { id: "wreck" + v.id, x: S.x, y: S.y, c: S.c, s: S.s, hl: tkSpec.HL, hw: tkSpec.HW, r: 0 }; }
+// what a wreck covers, seen from above: the hull as it stands, or the plan of it as it lies
+function tkWreckBox(v) {
+  const S = v.data.V; v.box0 = { id: "wreck" + v.id, x: S.x, y: S.y, c: S.c, s: S.s, hl: tkSpec.HL, hw: tkSpec.HW, r: 0 }; if (!v.data.S.rig) return; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+  for (let k = 0; k < 8; k++) { const q = local(S, S.B, [k & 1 ? tkSpec.HL : -tkSpec.HL, k & 2 ? tkSpec.HW : -tkSpec.HW, k & 4 ? tkSpec.DECK + 20 : 0]), dx = q.x - S.x, dy = q.y - S.y, a = dx * S.c + dy * S.s, b = dy * S.c - dx * S.s; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+  const a = (a0 + a1) / 2, b = (b0 + b1) / 2; Object.assign(v.box0, { x: S.x + a * S.c - b * S.s, y: S.y + a * S.s + b * S.c, hl: (a1 - a0) / 2, hw: (b1 - b0) / 2 });
+}
 function tkWreckGone(v) { v.state = "none"; v.box0 = null; taApply.park(v, false); for (const q of tkAll) q.data.envAt = -1; bump("wrecksGone"); }
 // wrecks near it, and the enemy's sanctuary
 function tkEnv(v) {
   const D = v.data; if (D.envAt >= 0 && TICK - D.envAt < 8) return D.env; D.envAt = TICK; const L = D.env.boxes, at = v.pose.pos; L.length = 0;
-  for (const q of tkAll) if (q.state === "wreck" && q.box0 && dist2(q.pose.pos, at) < 700) L.push(q.box0);
+  for (const q of tkAll) if (q.state === "wreck" && q.box0 && dist2(q.pose.pos, at) < 700 && Math.abs(q.pose.pos.z - at.z) < 110) L.push(q.box0);
   const s = safeSpot(otherTeam(v.team)); if (dist2(s.pos, at) < s.r + 600) L.push(D.no || (D.no = s.box ? { id: "home", x: s.pos.x, y: s.pos.y, c: 1, s: 0, hl: (s.box[2] - s.box[0]) / 2, hw: (s.box[3] - s.box[1]) / 2, r: 0 } : { id: "home", x: s.pos.x, y: s.pos.y, r: s.r }));
   return D.env;
 }
 
 // ------------------------------------------------------------------ the driver
-const tkIn = { fwd: 0, turn: 0, slow: false, stop: false, k: 1 };
+const tkIn = { fwd: 0, turn: 0, slow: false, stop: false, k: 1, acc: 1 };
 function tkKeys(v, p, pawn, dt) {
-  const D = v.data, S = D.S; let i = tkIn; i.fwd = 0; i.turn = 0; i.slow = false; i.stop = false; i.k = 1;
+  const D = v.data, S = D.S; let i = tkIn; i.fwd = 0; i.turn = 0; i.slow = false; i.stop = false; i.k = tankUp(v, "speed"); i.acc = tankUp(v, "acc");
   if (!p || !pawn || !tkBusy()) i.stop = !tkBusy();
   else if (p.bot) i = tkAiDrive(v, p, dt) || i;
   else {
@@ -174,28 +187,62 @@ function tkKeys(v, p, pawn, dt) {
   if (TNOW < D.guardTill && i.fwd * D.guardWay > 0) i.fwd = 0;
   return i;
 }
-// E: a short press gets out, a long one changes to the other seat when that is free. True when he did not stay
-function tkSeatKey(v, p, pawn, i) {
-  const s = v.seats[i], D = v.data, k = i ? "use1" : "use0"; if (TNOW <= s.since) { D[k] = 0; return false; }
-  if (inPressed(p, IN.USE)) D[k] = TNOW;
-  if (!D[k]) return false;
-  const other = v.seats[1 - i], q = other.slot >= 0 ? players.get(other.slot) : undefined, may = other.slot < 0 || (!!q && q.bot);
-  if (inHeld(p, IN.USE)) { if (TNOW - D[k] < 0.35) return false; D[k] = 0; return may ? vehSwap(p, pawn, v, 1 - i) : (toast(p, "TAKEN", 1.5), false); }
-  D[k] = 0; return vehLeave(p, pawn, "key");
+// E: a tap gets out, a hold changes to the other seat when that is free (CONFIG.TANK.KEY). True when he did not stay.
+// The E he got in with, or changed seats with, does nothing until it was let go; a key that flickers for a tick is still held. use0, use1 = when the press began.
+// A press that was held past TAP never ends in an exit, so a change of seats cannot either
+const TK_SEAT = ["DRIVER", "ROOF GUN"], tkKeyNew = () => ({ ready: false, up: 0, down: 0 });
+function tkKeysOff(D) { D.use0 = D.use1 = 0; for (const u of D.keys || []) { u.ready = false; u.up = 0; } }
+function tkHoldBar(p, i, f) {
+  if (f > 0) { p.tkHold = { text: TK_SEAT[1 - i], f: Math.min(1, f) }; if (((TICK + p.slot) & 1) === 0) drawHold(p, p.tkHold.text, p.tkHold.f); } else if (p.tkHold) { p.tkHold = null; drawHold(p, "", 0); }
 }
+function tkSeatKey(v, p, pawn, i) {
+  const s = v.seats[i], D = v.data, K = CONFIG.TANK.KEY, k = i ? "use1" : "use0", u = D.keys[i], W = D.wish; if (TNOW <= s.since) { D[k] = 0; return false; }
+  // the bot in the other seat was still looking for a way out when he had held E long enough: he gets the seat as soon as it is empty
+  if (W && W.slot === p.slot) { if (v.seats[1 - i].slot < 0) { D.wish = null; return vehSwap(p, pawn, v, 1 - i); } if (TNOW > W.till) { D.wish = null; toast(p, "BLOCKED", 1.5); } }
+  if (inHeld(p, IN.USE)) {
+    u.up = 0; if (!u.ready) return false; if (!D[k]) D[k] = TNOW; u.down = TNOW; const t = TNOW - D[k];
+    if (t < K.HOLD - 1e-6) { if (t >= K.SHOW) tkHoldBar(p, i, t / K.HOLD); return false; }
+    D[k] = 0; u.ready = false; tkHoldBar(p, i, 0); const other = v.seats[1 - i], q = other.slot >= 0 ? players.get(other.slot) : undefined;
+    if (other.slot >= 0 && !(q && q.bot)) { toast(p, "TAKEN", 1.5); return false; } if (vehSwap(p, pawn, v, 1 - i)) return true; if (other.slot >= 0) D.wish = { slot: p.slot, till: TNOW + 0.5 }; return false;
+  }
+  if (!u.up) u.up = TNOW; if (TNOW - u.up < K.LETGO) return false;
+  u.ready = true; if (!D[k]) return false; const t = u.down - D[k], gap = u.up - u.down; D[k] = 0; tkHoldBar(p, i, 0);
+  return t > K.TAP || (gap > 0.1 && t + gap > K.TAP) ? false : vehLeave(p, pawn, "key");      // gap: the server stood still, nobody knows how long he held it
+}
+// ------------------------------------------------------------------ the driver's own crosshair: CS2 draws it for the weapon in his hands (CONFIG.TANK.OWN_XHAIR)
+// An empty pistol, for show: nothing to fire or to load, its hits count for nothing (90_main.js seatGun), 45_launcher.js takes it out of the world when he drops it or dies with it
+function tkOwnGun(p, pawn) {
+  const C = CONFIG.TANK, c = C.XHAIR_GUN; if (p.bot || !isAlive(pawn)) return; if (!C.OWN_XHAIR || !c) { tkOwnGunOff(p); return; }
+  try {
+    let w = pawn.FindWeapon(c); const had = p.xhGun === c; if (!w && (!had || p.xhOk || TNOW - p.xhAt >= 1)) { if (had) bump("xhairRegive"); if (had && !p.xhOk) logOnce("xhgun", "no " + c + " for the driver: our own mark stands in for his crosshair"); p.xhGun = c; p.xhAt = TNOW; give(pawn, c, true); w = pawn.FindWeapon(c); }
+    p.xhOk = !!w; if (!w) return;                        // it may come some ticks later: tkShoot looks again each tick, our own mark is there until then
+    if (w.GetClipAmmo() > 0) w.SetClipAmmo(0); if (w.GetReserveAmmo() > 0) w.SetReserveAmmo(0); if (pawn.GetActiveWeapon() !== w) pawn.SwitchToWeapon(w);
+  } catch (e) { logErr("driver's crosshair", e); }
+}
+function tkOwnGunOff(p) { const c = p.xhGun; if (!c) return; p.xhGun = ""; p.xhLast = TNOW; if (!tkGunTake(p, c)) tkGunLate.push({ p, c, till: TNOW + 0.3 }); p.xhOk = false; }
+/** @type {{ p: any, c: string, till: number }[]} */ const tkGunLate = [];      // pistols that were given and had not come yet when he left the seat
+function tkGunTake(p, c) { try { const w = pawnOf(p.slot), g = w && w.FindWeapon(c); if (g) w.DestroyWeapon(g); return !!g; } catch (e) { return false; } }
+function tkGunLater() { for (let i = tkGunLate.length - 1; i >= 0; i--) { const q = tkGunLate[i]; if (q.p.xhGun || TNOW > q.till || tkGunTake(q.p, q.c)) tkGunLate.splice(i, 1); } }
+// his own weapons are put away while he sits (stow), so what else he has there CS2 picked up for him: gone, or he would have it twice. all = he leaves the seat: every one
+function tkHands(p, all) {
+  const pawn = p.bot && !all ? undefined : pawnOf(p.slot); if (!pawn || !isAlive(pawn)) return;
+  try { if (all) { pawn.DestroyWeapons(); return; } for (let i = 0; i < 4; i++) { const w = pawn.GetActiveWeapon(); if (!w || classNameOf(w) === p.xhGun) return; pawn.DestroyWeapon(w); } } catch (e) { logErr("weapons in a seat", e); }
+}
+/** a weapon fell: was it the pistol for show? Then it goes @param {any} p @param {any} weapon @param {string} c */
+function tkOwnGunDrop(p, weapon, c) { if (c !== CONFIG.TANK.XHAIR_GUN || !(p.xhGun === c || TNOW - (p.xhLast || -99) < 2)) return false; try { if (weapon.GetClipAmmo() + weapon.GetReserveAmmo() > 0) return false; weapon.Remove(); } catch (e) {} return true; }
 // something ahead that the baked ground does not know (a door, a prop): stop, and say once where
 function tkGuard(v) {
-  const D = v.data, S = D.S; if (!CONFIG.LAB.GRID_WATCH || Math.abs(S.v) < 30 || ((TICK + D.n) & 1)) return;
+  const D = v.data, S = D.S; if (S.rig || !CONFIG.LAB.GRID_WATCH || Math.abs(S.v) < 30 || ((TICK + D.n) & 1)) return;
   const w = S.v < 0 ? -1 : 1, from = local(S, S.B, [w * 80, 0, 58]), to = local(S, S.B, [w * (tkSpec.HL - 34 + Math.abs(S.v) * 0.05), 0, 58]);
   const tr = trace("guard", { start: from, end: to, radius: 38, ignoreEntity: ignoreFor(from, to, v.ent.hull), ignorePlayers: true }, "sphere"); if (!tr || !tr.didHit || tr.startedInSolid || (tr.normal && tr.normal.z > 0.6)) return;
-  const at = vadd(tr.end, S.B.f, w * 40); if (grClear(at.x, at.y) < 40) return;      // the wall it knows
+  const at = vadd(tr.end, S.B.f, w * 40); if (grClear(at.x, at.y) < 40 || Math.max(grHeight(at.x, at.y), grHeight(tr.end.x, tr.end.y)) > tr.end.z - 30) return;      // the wall it knows, or the ground
   let name = ""; try { name = tr.hitEntity ? tr.hitEntity.GetEntityName() : ""; } catch (e) {} if (name.startsWith(CONFIG.PREFIX)) return;      // our own props never stop a tank
   D.guardTill = TNOW + 0.6; D.guardWay = w; S.v = 0; bump("tankGuard"); logOnce("guard" + Math.round(at.x / 128) + "_" + Math.round(at.y / 128), "not in the tank grid: something at " + Math.round(at.x) + " " + Math.round(at.y) + " " + Math.round(at.z) + (name ? " (" + name + ")" : ""));
 }
 // both ways tried, a wall in the way for most of it and not moved: set down at the nearest free place it can see, once in a while. No short cut for a man who only sways
 function tkStuck(v, inp, dt) {
   const D = v.data, S = D.S, U = CONFIG.TANK.STUCK, q = D.tried;
-  if (!inp.fwd && !inp.turn) return; if (S.blocked === "man" || inp.stop || TNOW < D.guardTill) return;
+  if (S.rig || (!inp.fwd && !inp.turn)) return; if (S.blocked === "man" || inp.stop || TNOW < D.guardTill) return;
   if (!q.t || Math.hypot(S.x - q.x, S.y - q.y) > U.MOVE || Math.abs(wrap180(S.yaw - q.yaw)) > 25) { q.f = 0; q.b = 0; q.hit = 0; q.t = 1e-6; q.x = S.x; q.y = S.y; q.yaw = S.yaw; return; }
   q.t += dt; if (S.blocked || S.wallT > 0) q.hit += dt; if (inp.fwd > 0) q.f += dt; else if (inp.fwd < 0) q.b += dt;
   if (q.t < U.SECS || q.f < 0.8 || q.b < 0.8) return; const wall = q.hit >= q.t * U.SHARE;
@@ -208,9 +255,91 @@ function tkSees(S, x, y) { const d = Math.hypot(x - S.x, y - S.y), n = Math.ceil
 function tkFreeSpot(v) {
   const S = v.data.S, room = tkSpec.HL + 6; for (let r = 24; r <= CONFIG.TANK.STUCK.R; r += 30) for (let k = 0; k < 12; k++) {
     const a = (S.yaw + 180 + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * 30) * D2R, x = S.x + Math.cos(a) * r, y = S.y + Math.sin(a) * r;
-    if (grClear(x, y) < room || grSurf(x, y) === 5 || Math.abs(grHeight(x, y) - S.z) > 90) continue; const at = v3(x, y, grHeight(x, y)); if (tkSees(S, x, y) && vehPlaceFree(at, 190, v) && !inSafe(otherTeam(v.team), at)) return { x, y, yaw: S.yaw };
+    if (grSafe(x, y) < room || grSurf(x, y) >= 5 || Math.abs(grHeight(x, y) - S.z) > 90) continue; const at = v3(x, y, grHeight(x, y)); if (tkSees(S, x, y) && vehPlaceFree(at, 190, v) && !inSafe(otherTeam(v.team), at)) return { x, y, yaw: S.yaw };
   }
   return null;
+}
+
+// ------------------------------------------------------------------ holes, falls, roof down (docs/SCRIPT_TANK.md "Holes and drops")
+// v.data.str: x, y = where it was when it last got on; t = s the driver has worked the keys there; stuck; empty, sit = s stuck without and with a crew; said = when the driver was told; given = its crew was put out; left = abandoned in a hole;
+// low = it lies on ground no tank comes home from (grCut), way = where it was there; free = the last trial (1 it can drive off, -1 not, 0 none), made at fx fy fz fyaw, at = when
+const tkStr = () => ({ x: 1e9, y: 1e9, t: 0, stuck: false, empty: 0, sit: 0, said: -99, fault: false, who: -1, given: false, left: false, low: false, way: /** @type {number[][]} */ ([]), free: 0, fx: 1e9, fy: 0, fz: 0, fyaw: 0, at: -99 });
+// v.data: by = who drove it off its tracks (-1 nobody of its side, or an enemy's push); keyBy, keyAt = who last worked its keys; shove = the last push { by, at } of another tank's driver; ok = when and where it last stood on ground that leads home;
+// fall = where it came down more than 40 u and has not come up again: { x, y, z: the height it fell from }
+function tkClean(D) { D.by = -1; D.keyBy = -1; D.keyAt = -99; D.rigOn = false; D.rigAt = -99; D.shove = null; D.ok = null; D.fall = null; }
+/** given up: nobody gets in any more, it waits for its end */
+const tkLost = (v) => v.open || v.data.str.given;
+// it has just left its tracks: whose doing? A push of an enemy counts as his hit (v.last: his kill, nobody's fault), one of its own side as that driver's fault, else it was who worked the keys
+function tkFell(v) {
+  const D = v.data, h = D.shove, q = h && TNOW - h.at <= CONFIG.TANK.FALL.SHOVE ? players.get(h.by) : undefined;
+  if (q && q.team !== v.team) { D.by = -1; v.last = { slot: h.by, src: "run", at: TNOW }; } else D.by = q ? h.by : TNOW - D.keyAt <= 3 ? D.keyBy : v.seats[0].slot;
+}
+function tkShoved(v, w) { const q = tkMan(w, 0); if (q && (w.data.fwd || Math.abs(w.data.S.v) > 20)) v.data.shove = { by: q.slot, at: TNOW }; }
+// each tick for a hull that is no longer on its tracks: a hard landing, on its roof, on its side. True when that was its end
+function tkOver(v, dt) {
+  const D = v.data, S = D.S, L = CONFIG.TANK.FALL, R = S.R; if (!S.rig) { D.overT = D.sideT = 0; return false; }
+  if (R.hit > L.HURT[0] && !S.settled && TNOW - D.thudAt > 0.4) { bump("tankFallHurt"); vehDamage(v, (R.hit - L.HURT[0]) * L.HURT[1], -1, "fall"); if (!vehAlive(v)) return true; }
+  const a = TC.tilt(S); D.overT = a > L.ROOF && !R.air ? D.overT + dt : 0; D.sideT = a > L.SIDE && !R.air && R.vx * R.vx + R.vy * R.vy + R.vz * R.vz < 400 ? D.sideT + dt : 0; if (D.overT < L.ROOF_S && D.sideT < L.SIDE_S) return false;
+  tkFault(v, D.by); bump("tankOver"); vehKill(v, -1, "overturn"); return true;
+}
+// what was shot while it fell goes on falling, as a wreck
+function tkSink(v, dt) {
+  const D = v.data, S = D.S; if (S.settled || TNOW > D.sink) { D.sink = 0; tkWreckBox(v); for (const q of tkAll) q.data.envAt = -1; return; }
+  TC.step(S, TK_NONE, dt, tkEnv(v), grHeight, grFlat, grRough); if (D.V !== S) { const V = D.V; V.x = S.x; V.y = S.y; V.z = S.z; V.yaw = S.yaw; V.pitch = S.pitch; V.roll = S.roll; TC.rebase(V); }
+  v.pose = { pos: taPos(S), ang: taAng(S), B: S.B }; v.boxAt = -1; tkWreckBox(v); const e = v.ent.wreck; if (e) { const a = D.sinkA ? anglesNear(taAng(S), D.sinkA) : taAng(S); D.sinkA = a; try { e.Move({ position: taPos(S), angles: a }); } catch (err) {} }
+}
+// down on ground that no tank comes home from: a basin, a river between quays, a wide pit
+const tkLow = (S) => S.z < grHeight(S.x, S.y) + 30 && grCut(S.x, S.y);
+// Can it drive off? Its own physics answers, on a copy of the hull: keys worked in nine ways, TRIAL[0] s each, TRIAL[1] ticks a tick, one tank at a time. 1 = one of them brought it onto its tracks on good ground or MOVE u away, -1 = none did, 0 = not known yet
+const TK_WAYS = [[-1, 0, 0], [1, 0, 0], [1, 1, 0], [1, -1, 0], [-1, 1, 0], [-1, -1, 0], [1, 0, 1], [1, 1, 1], [1, -1, 1]], TK_TRY = { fwd: 0, turn: 0, slow: false, stop: false, k: 1, acc: 1 };      // forwards or back, turn, rocking
+/** @type {any} */ let tkTrial = null;
+function tkGhost(S) {
+  const G = TC.make(tkSpec, S); for (const k of ["x", "y", "z", "yaw", "pitch", "roll", "v", "w", "rig", "wallT", "wnx", "wny"]) G[k] = S[k];
+  G.R = S.R ? { ...S.R, l: S.R.l.slice() } : null; G.ignore = S.ignore.slice(); G.settled = false; TC.rebase(G); return G;
+}
+function tkJudge(v) {
+  const S = v.data.S, q = v.data.str; if (q.free && ((v.seats[0].slot >= 0 && TNOW - q.at < 1) || (Math.hypot(S.x - q.fx, S.y - q.fy, S.z - q.fz) < 10 && Math.abs(wrap180(S.yaw - q.fyaw)) < 6))) return q.free;
+  if (!tkTrial) { q.free = 0; q.fx = S.x; q.fy = S.y; q.fz = S.z; q.fyaw = S.yaw; tkTrial = { v, q, from: tkGhost(S), S: null, n: 0, k: 0, top: v.data.fall ? v.data.fall.z - 30 : -1e9 }; bump("tankTrials"); } return 0;
+}
+function tkTrialRun() {
+  const T = tkTrial, [SECS, N, ROCK] = CONFIG.TANK.FALL.TRIAL, v = T.v, q = T.q; if (!vehAlive(v) || v.data.str !== q) { tkTrial = null; return; }
+  const end = (free) => { q.free = free; q.at = TNOW; tkTrial = null; }, w = TK_WAYS[T.n], i = TK_TRY; if (!T.S) T.S = tkGhost(T.from);
+  for (let n = 0; n < N; n++) {
+    const G = T.S; i.fwd = w[2] && Math.floor(T.k / 64 / ROCK) & 1 ? -w[0] : w[0]; i.turn = w[1]; TC.step(G, i, 1 / 64, tkEnv(v), grHeight, grFlat, grRough); T.k++;
+    const a = TC.tilt(G); if (((!G.rig && a < CONFIG.TANK.FALL.TILT && !(G.z < T.top)) || (Math.hypot(G.x - T.from.x, G.y - T.from.y) > CONFIG.TANK.FALL.MOVE && a < CONFIG.TANK.FALL.SIDE)) && !tkLow(G)) { end(1); return; }
+    if (T.k >= SECS * 64) { T.S = null; T.k = 0; if (++T.n >= TK_WAYS.length) end(-1); return; }
+  }
+}
+// 4 times a second. Stuck = it lies where no tank comes home from (tkLow) and its driver has worked the keys there for TRY s or nobody drives it; or it is off its tracks (in a hole, over an edge, leaning), the driver has
+// pushed on for TRY s without coming MOVE u away or nobody drives it, it is still, and the trial says it cannot drive off. The same where it stands level on the floor of a hole it fell into (D.fall): it may have no room to turn there. Then: the driver is told to get out; empty for OPEN s its own side may destroy it
+// (v.open, vehFoe: full damage, nothing for it) and nobody gets in again; after BOOM s empty it goes up by itself. It is never carried home (tkRule)
+function tkStrand(v) {
+  const D = v.data, S = D.S, L = CONFIG.TANK.FALL, p = tkMan(v, 0), crew = vehCrew(v), a = TC.tilt(S), low = tkLow(S), flat = !S.rig && a < L.TILT, here = { at: TNOW, x: S.x, y: S.y, z: S.z }; let q = D.str;
+  if (flat && !D.fall && D.ok && D.ok.z - S.z > 40 && D.rigAt > D.ok.at) D.fall = { x: S.x, y: S.y, z: D.ok.z }; else if (D.fall && ((flat && S.z > D.fall.z - 30) || Math.hypot(S.x - D.fall.x, S.y - D.fall.y) > 1000)) D.fall = null;
+  const anew = () => { if (q.stuck) bump("tankUnstuck"); q = D.str = tkStr(); q.x = S.x; q.y = S.y; v.open = false; };
+  if (low && !q.low) {
+    if (flat && D.ok && D.rigAt < D.ok.at && Math.hypot(S.x - D.ok.x, S.y - D.ok.y) < 200) { grGotOut([[S.x, S.y]]); D.ok = here; return; }      // it rolled in on its tracks: so it rolls out again, the map of the ground was wrong
+    anew(); q.low = true;
+  }
+  if (q.low) {
+    const w = q.way, e = w[w.length - 1]; if (low && w.length < 400 && (!e || Math.hypot(e[0] - S.x, e[1] - S.y) > 40)) w.push([S.x, S.y]);
+    if (!low && flat) { if (!D.shove || TNOW - D.shove.at > 5) grGotOut(w); anew(); D.ok = here; return; }                                         // out of it by itself: good ground from now on
+  } else { if (flat) D.ok = here; if ((flat && !D.fall) || Math.hypot(S.x - q.x, S.y - q.y) > L.MOVE) { anew(); return; } }
+  if (p && (p.bot || D.fwd || (q.low && D.keyed))) q.t += 0.25;
+  if (!q.stuck) {
+    if (p ? q.t < L.TRY : S.v || vlen(v.vel) >= 5) return; const j = q.low ? -1 : tkJudge(v); if (j > 0) q.t = 0; if (j >= 0) return; q.stuck = true; bump("tankStuck");
+  }
+  if (crew) {
+    v.open = false; q.sit += 0.25; if (p && !p.bot && TNOW - q.said > 12) { q.said = TNOW; toast(p, "TANK STUCK  E  GET OUT", 4); }
+    if (q.sit < L.STAY) return; q.sit = L.STAY - 10;                         // he keeps his side from a new one
+    for (const s of v.seats) { const m = s.slot >= 0 ? players.get(s.slot) : undefined, r = m ? rosterAt[m.slot] : undefined; if (m && r && r.pawn && (m.bot || sideCount(m.team, (o) => !o.bot && o !== m && !o.afk) > 0) && vehLeave(m, r.pawn, "yield")) { q.given = true; if (!m.bot) toast(m, "SEAT GIVEN UP", 3); bump("tankSeatFreed"); } }
+    return;
+  }
+  q.empty += 0.25; const j = q.low || q.left || v.open ? -1 : tkJudge(v); if (j > 0) { q.stuck = q.given = false; q.t = q.empty = 0; return; }      // as it lies now, not as it lay when the driver gave up
+  if (!v.open && q.empty >= L.OPEN && j < 0) {
+    v.open = true; if (!q.fault) { q.fault = true; q.who = tkFault(v, D.by) ? D.by : -1; } bump("tankOpen"); for (const m of players.values()) if (!m.bot && m.team === v.team && m.deployed && !m.seat) toast(m, "TANK STUCK  DESTROY IT", 4);
+  }
+  if (q.empty >= L.BOOM) { bump("tankBoom"); vehKill(v, -1, "stuck"); }
 }
 
 // ------------------------------------------------------------------ hulls against men
@@ -220,7 +349,7 @@ const TK_FAR = 460, TK_R = 300, TK_X = new Float64Array(16), TK_Y = new Float64A
 const tkVel = (slot) => { const r = rosterAt[slot]; let w; try { w = r && r.pawn && r.pawn.GetAbsVelocity(); } catch (e) {} return finiteV(w) ? w : r ? r.vel : v3(0, 0, 0); };
 /** @type {any[]} */ const tkMen = [], tkUp = [];
 function tkMenList() {
-  const V = tkUp, out = tkMen; V.length = 0; out.length = 0; for (let i = 0; i < tkAll.length; i++) { const v = tkAll[i]; if (vehAlive(v)) { V.push(v); v.near.length = 0; } } const nv = V.length;
+  const V = tkUp, out = tkMen; V.length = 0; out.length = 0; for (let i = 0; i < tkAll.length; i++) { const v = tkAll[i]; if (vehAlive(v) || (v.data.sink && v.state === "wreck")) { V.push(v); v.near.length = 0; } } const nv = V.length;
   if ((TICK & 3) === 1) {
     tkNearMen.length = 0; for (let k = 0; k < nv; k++) { const c = V[k].pose.pos; TK_X[k] = c.x; TK_Y[k] = c.y; }
     for (let i = 0, n = roster.length; i < n; i++) {
@@ -251,7 +380,7 @@ const MAN_LO = v3(-16, -16, 0), MAN_HI = v3(16, 16, 72), ROOM_LO = v3(-28, -28, 
 let tkPushing = null;
 function tkFree(x, y, z, slot) {
   for (let i = 0; i < tkAll.length; i++) { const q = tkAll[i]; if (q === tkPushing) continue; const c = q.pose.pos, dx = c.x - x; if (dx < 200 && dx > -200 && Math.abs(c.y - y) < 200 && (vehAlive(q) || q.state === "wreck") && TC.inHull(q.data.S, x, y, z, 0)) return false; }
-  if (grClear(x, y) > 30 && Math.abs(z - grHeight(x, y)) < 14) return true;
+  if (grClear(x, y) > 30 && Math.abs(z - grHeight(x, y)) < 14 && (!grFine || grEven(x, y, 18))) return true;
   const r = rosterAt[slot]; if (!r || !r.pawn) return false; const deck = grClear(x, y) > 44, k = tkRoom[slot];
   if (deck && k && TICK - k.t < 16 && TICK >= k.t && Math.abs(x - k.x) <= 12 && Math.abs(y - k.y) <= 12 && Math.abs(z - k.z) <= 4) return true;      // inside the room found free a moment ago
   const a = v3(x, y, z + 2), b = v3(x, y, z + 3);
@@ -259,12 +388,13 @@ function tkFree(x, y, z, slot) {
   const tr = trace("guard", { start: a, end: b, mins: MAN_LO, maxs: MAN_HI, ignoreEntity: ignoreFor(a, b), ignorePlayers: true }, "box"); return !!tr && !tr.startedInSolid && !tr.didHit;
 }
 /** @type {any[]} */ const tkHulls = [];
+const tkRoomFor = (x, y, z, slot) => !takenAt(x, y, z, slot) && tkFree(x, y, z, slot);      // a falling hull sets men down further off, where others stand who are not in its list
 function tkPush() {
   const O = tkActs; O.acts.length = 0; O.now = TNOW; O.halts = 0; O.both = 0; const men = tkMenList(); if (!men.length) return;
   const S = tkHulls; S.length = 0; O.all = men;
   for (let k = 0; k < tkUp.length; k++) {
     const v = tkUp[k], L = v.near; S.push(v.data.S); if (!L.length) continue; tkPushing = v; const n = O.acts.length;
-    TC.push(v.data.S.old, v.data.S, L, v.team, tkFree, O); for (let i = n; i < O.acts.length; i++) O.acts[i].v = v;
+    if (v.data.S.rig) TC.fall(v.data.S, L, v.team, tkRoomFor, O, grHeight); else TC.push(v.data.S.old, v.data.S, L, v.team, tkFree, O); for (let i = n; i < O.acts.length; i++) O.acts[i].v = v;
   }
   tkPushing = null; TC.settle(S, men, O);
   if (O.halts) bump("tankHalts", O.halts); if (O.both) bump("tankBoth", O.both);
@@ -293,24 +423,26 @@ function tkPose(v, dt) {
 // a tank with nobody in it that stands settled on ground it knows sleeps: it is not solved, posed, aimed or sent. The men who touch it are still pushed out.
 // Awake in the same tick when somebody takes a seat, a hull or the push moves it, it is set anew, or a wreck comes or goes (envAt = -1)
 function tkNap(v) {
-  const D = v.data, S = D.S; if (!S.settled || S.moved || S.v || S.w || D.envAt < 0 || v.seats[0].slot >= 0 || v.seats[1].slot >= 0) return (D.nap = false);
+  const D = v.data, S = D.S; if (!S.settled || S.moved || S.v || S.w || D.envAt < 0 || (S.rig && TC.tilt(S) > CONFIG.TANK.FALL.SIDE) || v.seats[0].slot >= 0 || v.seats[1].slot >= 0) return (D.nap = false);
   if (D.nap) return true; const u = v.vel;
-  return (D.nap = D.V === S && S.wallT <= 0 && !S.gun && !D.press && !D.dust && !u.x && !u.y && !u.z && D.still > TA_QUIET && D.still > 1.1 && D.gunStill > TA_QUIET && Math.abs(D.camZ - S.z) <= 0.05);
+  return (D.nap = D.V === S && S.wallT <= 0 && !S.gun && !D.press && !D.dust && !u.x && !u.y && !u.z && D.still > TA_QUIET && D.still > 1.1 && D.gunStill > TA_QUIET && Math.abs(D.camZ - (D.camT === undefined ? S.z : D.camT)) <= 0.05);
 }
 function tkDrive(dt) {
   if (!tkAll.length) return;
   if ((TICK & 15) === 9 && tkBusy()) tkRule();
   let n = 0;
   for (let k = 0; k < tkAll.length; k++) {
-    const v = tkAll[k]; if (!vehAlive(v)) continue; n++; if (tkNap(v)) continue; const D = v.data, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined, i = tkKeys(v, p, r && r.alive ? r.pawn : undefined, dt);
-    taApply.drive(v, i, dt, tkEnv(v)); D.fwd = i.fwd; tkGuard(v); if (p) tkStuck(v, i, dt);
-    if (D.S.impact > 60) { sndAt("tankbump", v.pose.pos); bump("tankBumps"); }
+    const v = tkAll[k]; if (!vehAlive(v)) { if (v.data.sink && v.state === "wreck") { tkSink(v, dt); n++; } continue; } n++; if (tkNap(v)) continue; const D = v.data, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined, i = tkKeys(v, p, r && r.alive ? r.pawn : undefined, dt);
+    taApply.drive(v, i, dt, tkEnv(v)); D.fwd = i.fwd; D.keyed = !!(i.fwd || i.turn); if (p && D.keyed) { D.keyBy = p.slot; D.keyAt = TNOW; }
+    if (D.S.rig) { D.rigAt = TNOW; if (!D.rigOn) tkFell(v); else if (p && i.fwd && Math.abs(D.S.v) > 60 && !D.str.stuck && !(D.shove && TNOW - D.shove.at <= CONFIG.TANK.FALL.SHOVE)) D.by = p.slot; } D.rigOn = D.S.rig;
+    if ((D.S.rig || D.overT || D.sideT) && tkOver(v, dt)) continue; tkGuard(v); if (p) tkStuck(v, i, dt);
+    if (D.S.impact > 60 && (!D.S.rig || TNOW - D.thudAt > 0.25)) { D.thudAt = TNOW; sndAt("tankbump", v.pose.pos); bump("tankBumps"); }
     if (D.S.hitBox && i.fwd && D.S.wallT > 0) { D.press += dt; if (D.press >= CONFIG.TANK.RULE.WRECK_PRESS) { D.press = 0; const w = tkAll.find((q) => q.box0 && q.box0.id === D.S.hitBox); if (w) { fxBoom(w.pose.pos); sndAt("wreckbreak", w.pose.pos); tkWreckGone(w); } } } else D.press = Math.max(0, D.press - dt * 0.5);
   }
   if (!n) return;
   for (let a = 0; a < tkAll.length; a++) for (let b = a + 1; b < tkAll.length; b++) {
     const A = tkAll[a], B = tkAll[b]; if ((A.data.nap && B.data.nap) || !vehAlive(A) || !vehAlive(B) || Math.abs(A.data.S.x - B.data.S.x) > 340 || Math.abs(A.data.S.y - B.data.S.y) > 340) continue;
-    const k = CONFIG.TANK.PAIR.PARKED, rel = TC.pair(A.data.S, B.data.S, A.data.env, vehCrew(A) ? 1 : k, vehCrew(B) ? 1 : k); if (rel > 80) sndAt("tankbump", A.pose.pos);
+    const k = CONFIG.TANK.PAIR.PARKED, rel = TC.pair(A.data.S, B.data.S, A.data.env, vehCrew(A) ? 1 : k, vehCrew(B) ? 1 : k); if (rel > 80) sndAt("tankbump", A.pose.pos); if (rel > 0) { tkShoved(A, B); tkShoved(B, A); }
   }
   tkPush();
   for (let k = 0; k < tkAll.length; k++) { const v = tkAll[k]; if (!vehAlive(v) || (v.data.nap && tkNap(v))) continue; tkPose(v, dt); tkAim(v, dt); tkMgRest(v, dt); v.boxAt = -1; }
@@ -332,19 +464,36 @@ function tkZoom(v, dt) {
   c.back += clampN(to[0] - c.back, -step, step); c.lift = C.TOWN[1] + (C.OPEN[1] - C.TOWN[1]) * (c.back - C.TOWN[0]) / ((C.OPEN[0] - C.TOWN[0]) || 1);
   try { p.cam.SetFollowConfig({ followEntity: vehAnchor(v), followOffset: c.pivot, cameraOffset: v3(-c.back, 0, c.lift), clipCameraOffset: true, cameraOffsetReturnStrength: c.ret }); } catch (e) {}
 }
+// the share of the camera's way back that is free: CS2 pulls it in at a wall behind the tank (clipCameraOffset) at once and lets it out again at the seat's `ret` a tick
+function tkClip(v, c, B) {
+  const D = v.data; if (!CONFIG.TANK.CAM.CLIP) return 1; if (D.clip === undefined) D.clip = D.clipTo = 1;
+  if (((TICK + D.n) & 3) === 0) { const from = v3(D.camX, D.camY, D.camZ + c.pivot.z), end = vadd(vadd(from, B.f, -c.back), B.u, c.lift), tr = trace("cam", { start: from, end, ignoreEntity: ignoreFor(from, end, v.ent.hull), ignorePlayers: true }); D.clipTo = tr && tr.didHit && !tr.startedInSolid ? Math.max(0.05, tr.fraction) : 1; }
+  D.clip = D.clipTo < D.clip ? D.clipTo : D.clip + (D.clipTo - D.clip) * c.ret; if (D.clip > 0.999) D.clip = 1; return D.clip;
+}
 // what lies under the crosshair: one line every 2nd tick, from beside the turret on, so nothing behind the tank counts
 function tkAim(v, dt) {
   const D = v.data, S = D.S, V = D.V, p = tkMan(v, 0), r = p ? rosterAt[p.slot] : undefined; let aim = null;
   if (p && r && r.pawn && tkBusy()) {
     if (p.bot) aim = D.ai && D.ai.aim; else {
       const e = eyeOf(r.pawn), c = v.seats[0].cam; if (!D.eB || e.pitch !== D.eP || e.yaw !== D.eY) { D.eP = e.pitch; D.eY = e.yaw; D.eB = angleBasis({ pitch: e.pitch, yaw: e.yaw, roll: 0 }); }
-      const B = D.eB, dir = B.f, u = B.u, back = c.back, lift = c.lift, cam = v3(V.x - dir.x * back + u.x * lift, V.y - dir.y * back + u.y * lift, D.camZ + c.pivot.z - dir.z * back + u.z * lift), from = vadd(cam, dir, back); D.eye = e; D.cam = cam; afkLook(p, e);
+      const B = D.eB, dir = B.f, u = B.u, q = tkClip(v, c, B), back = c.back * q, lift = c.lift * q, cam = v3(D.camX - dir.x * back + u.x * lift, D.camY - dir.y * back + u.y * lift, D.camZ + c.pivot.z - dir.z * back + u.z * lift), from = vadd(cam, dir, back); D.eye = e; D.cam = cam; afkLook(p, e);
       if (D.aimAt < 0 || ((TICK + D.n) & 1) === 0) { D.aimAt = TICK; const end = vadd(from, dir, 7000), tr = trace("gun", { start: from, end, ignoreEntity: ignoreFor(from, end, v.ent.hull), ignorePlayers: true }); let d = tr && tr.didHit ? tr.fraction * 7000 : 7000; const h = vehHit(from, vadd(from, dir, d), { team: 0, skip: v, r: 0 }); if (h) d *= h.t; D.aimD = d; }
       aim = vadd(from, dir, D.aimD);
     }
   }
-  if (V !== S) { V.tyaw = S.tyaw; V.gpitch = S.gpitch; V.gun = S.gun; V.moved = true; TC.turret(V, dt, aim); S.tyaw = V.tyaw; S.gpitch = V.gpitch; S.gun = V.gun; S.onAim = V.onAim; } else TC.turret(S, dt, aim);
+  if (V !== S) { V.tyaw = S.tyaw; V.gpitch = S.gpitch; V.gun = S.gun; V.moved = true; TC.turret(V, dt * tankUp(v, "turret"), aim); S.tyaw = V.tyaw; S.gpitch = V.gpitch; S.gun = V.gun; S.onAim = V.onAim; } else TC.turret(S, dt * tankUp(v, "turret"), aim);
   D.aim = aim;
+}
+// how far a round falls on d u. TC.turret lays the gun that much higher, so on aim the round lands under his crosshair
+function tkDrop(d) { const G = CONFIG.TANK.GUN, t = d / G.V; return 0.5 * G.G * t * t; }
+// the red crosshair: where a round fired now would end, no farther than what he looks at once the gun is on it, as far as it flies while the turret still turns. Along its fall, wall and hull on the way included: the gun sits lower than the camera and does not see over everything it sees over
+function tkMark(v) {
+  const D = v.data, m = TC.muzzle(D.V), d = clampN(!D.aim ? 2000 : D.S.onAim ? dist3(m.pos, D.aim) : 7000, 400, 7000), n = SHED < 4 ? Math.min(4, Math.ceil(d / 1600)) : 0, at = (x) => { const q = vadd(m.pos, m.dir, x); q.z -= tkDrop(x); return q; };
+  let a = m.trunnion; for (let k = 0; k <= n && n; k++) {
+    const b = k ? at(d * k / n) : m.pos, tr = trace("gun", { start: a, end: b, ignoreEntity: ignoreFor(a, b, v.ent.hull), ignorePlayers: true }), h = vehHit(a, b, { team: 0, skip: v, r: 0 }), t = Math.min(tr && tr.didHit ? tr.fraction : 2, h ? h.t : 2);
+    if (t <= 1) return vadd(a, vsub(b, a), t); a = b;
+  }
+  return at(d);
 }
 
 // ------------------------------------------------------------------ the guns
@@ -362,7 +511,7 @@ function tkFire(v, p) {
   // the barrel is long: with its end inside a wall or another hull the round goes off there
   const tr = trace("gun", { start: B[0], end: B[1], ignoreEntity: ignoreFor(B[0], B[1], v.ent.hull), ignorePlayers: true }); if ((tr && tr.didHit) || vehHit(B[0], B[1], { team: 0, skip: v, r: 0 })) from = m.trunnion;
   const inB = inBase(p, v.pose.pos), pj = pjFire({ kind: "shell", pos: from, dir: m.dir, by: p.slot, team: v.team, owner: v, show: m.pos, tag: { from: v.pose.pos, base: inB } }); if (!pj) return false;
-  D.reload = TNOW + G.RELOAD; D.clack = D.reload - 1; p.safe.until = -1; p.fightAt = TNOW; bump("tankShots");
+  D.load = G.RELOAD * tankUp(v, "reload"); D.reload = TNOW + D.load; D.clack = D.reload - 1; p.safe.until = -1; p.fightAt = TNOW; bump("tankShots");
   if (CONFIG.TANK.FX.KICK > 0 && SHED < 4) D.kick = { at: TNOW, dir: m.dir, lean: !tkMenBy(v) };
   if (from === m.pos) tkBlast(v, m); sndAt("tankfire", m.pos); return true;      // a muzzle in a wall: the burst is all that is seen, no fire on the wall's other side
 }
@@ -384,7 +533,7 @@ function tkBlastOff(v) {
 // where the blast meets the ground: a little ahead of the muzzle, else right under it, by the tanks' own ground; null = too high, too steep, or ground it does not know
 function tkBlown(m, a) {
   const F = CONFIG.TANK.FX; if (!F.GROUND || -a.pitch > F.UP) return null; const c = Math.cos(a.yaw * D2R), s = Math.sin(a.yaw * D2R);
-  for (const d of [F.AHEAD, 0]) { const x = m.pos.x + c * d, y = m.pos.y + s * d, z = grHeight(x, y), h = m.pos.z - z; if (!(h > 8) || grSurf(x, y) === 5) continue; return h > F.TOP ? null : v3(x, y, z); }
+  for (const d of [F.AHEAD, 0]) { const x = m.pos.x + c * d, y = m.pos.y + s * d, z = grHeight(x, y), h = m.pos.z - z; if (!(h > 8) || grSurf(x, y) >= 5) continue; return h > F.TOP ? null : v3(x, y, z); }
   return null;
 }
 // a man close enough to touch the hull before the kick is over: then it does not lean, for he may stand on it
@@ -420,13 +569,15 @@ function tkShoot(dt) {
     if (D.clack && TNOW >= D.clack) { D.clack = 0; sndWarn("tankreload", { pos: v.pose.pos, r: CONFIG.TANK.NEARBY.RELOAD, team: otherTeam(v.team), id: v.id }); }
     if (p && tkBusy()) {
       const want = p.bot ? !!D.ai && D.ai.fire : inHeld(p, IN.ATTACK); if (want && TNOW >= D.reload) tkFire(v, p);
-      if (!p.bot && D.cam && ((TICK + p.slot) & 3) === 0) {            // the crosshair is where he aims, the mark is where the bore points
-        const m = TC.muzzle(D.V), d = Math.max(400, D.aim ? dist3(m.pos, D.aim) : 2000), lim = D.S.gpitch > CONFIG.TANK.TURRET.UP - 0.1 || D.S.gpitch < 0.1 - CONFIG.TANK.TURRET.DOWN;
-        drawSight(p, { cam: { pos: D.cam, ang: D.eye, focal: CONFIG.HUD.SIGHT.FOCAL }, xhair: lim && !D.S.onAim ? "limit" : "show", pips: { gun: vadd(m.pos, m.dir, d) } });
+      const own = !p.bot && (p.xhGun || CONFIG.TANK.OWN_XHAIR); if (own && (((TICK + p.slot) & 15) === 0 || !p.xhOk)) { tkHands(p); tkOwnGun(p, pawnOf(p.slot)); }      // G drops it, CS2 may put it away
+      // his own crosshair is where he aims, the red one is where the round lands. Every 4 ticks, every 2 while he turns fast or the turret still follows
+      if (!p.bot && D.cam && (((TICK + p.slot) & 3) === 0 || (((TICK + p.slot) & 1) === 0 && (!D.S.onAim || !D.seen || Math.abs(wrap180(D.eye.yaw - D.seen.yaw)) + Math.abs(wrap180(D.eye.pitch - D.seen.pitch)) > 1)))) {
+        D.seen = D.eye; D.mark = tkMark(v); drawSight(p, { cam: { pos: D.cam, ang: D.eye, focal: CONFIG.HUD.SIGHT.FOCAL }, xhair: p.xhOk ? "off" : "plain", mark: TNOW < D.reload ? "load" : "ready", pips: { gun: D.mark } });
       }
     }
-    tkMg(v, dt);
+    const g = tkMan(v, 1); if (g && !g.bot && ((TICK + g.slot) & 15) === 0) tkHands(g); tkMg(v, dt);
   }
+  if (tkGunLate.length) tkGunLater();
 }
 
 // ------------------------------------------------------------------ warnings, bay
@@ -458,13 +609,13 @@ function tkRoadNet() {
   }
   if (lost.length) logOnce("tankroads", "tank roads with no way through: " + lost.join(" ")); return (tkRoads = N);
 }
-// the drivable line along a road: straight, or round what stands on it, up to 240 u to either side. [] = straight, null = no way
+// the drivable line along a road, clear of drops as well (grSafe): straight, or round what stands on it, up to 240 u to either side. [] = straight, null = no way
 function tkRoadVia(a, b) {
   const l = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(2, Math.ceil(l / 60)), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, W = 13, M = 6, need = 76, at = (i, k) => [a.x + ux * l * i / n - uy * (k - M) * 40, a.y + uy * l * i / n + ux * (k - M) * 40];
   /** @type {number[][]} */ const P = []; let C = new Array(W).fill(1e9); C[M] = 0;
   for (let i = 1; i <= n; i++) {
     const D = new Array(W).fill(1e9), from = new Array(W).fill(-1);
-    for (let k = 0; k < W; k++) { const q = at(i, k), c = grClear(q[0], q[1]); if (c < need && i < n) continue; for (let j = Math.max(0, k - 1); j <= Math.min(W - 1, k + 1); j++) { const d = C[j] + Math.abs(k - M) * 0.2 + Math.abs(k - j) + Math.max(0, 120 - c) * 0.05; if (C[j] < 1e9 && d < D[k]) { D[k] = d; from[k] = j; } } }
+    for (let k = 0; k < W; k++) { const q = at(i, k), c = grSafe(q[0], q[1]); if (c < need && i < n) continue; for (let j = Math.max(0, k - 1); j <= Math.min(W - 1, k + 1); j++) { const d = C[j] + Math.abs(k - M) * 0.2 + Math.abs(k - j) + Math.max(0, 120 - c) * 0.05; if (C[j] < 1e9 && d < D[k]) { D[k] = d; from[k] = j; } } }
     C = D; P.push(from);
   }
   if (C[M] >= 1e9) return null; const K = [M]; for (let i = n - 1, k = M; i >= 0; i--) K.unshift(k = P[i][k]);
@@ -515,8 +666,8 @@ function tkAiShoot(v, p, A) {
 
 mod({
   name: "tank", order: 6, drive: tkDrive, apply: tkApply, shoot: tkShoot,
-  load() { tkRoads = null; if (CONFIG.TANK.AI.ON && grOk) tkRoadNet(); tkHeard.clear(); tkNearMen = []; tkRoom.length = 0; },
-  tick() { tkWarn(); if ((TICK & 15) === 3) tkBays(); if ((TICK & 15) === 11) for (const v of tkAll) if (vehAlive(v)) tkHog(v); },
+  load() { tkRoads = null; tkTrial = null; if (CONFIG.TANK.AI.ON && grOk) tkRoadNet(); if (grOk) for (const t of LAYOUT.tanks || []) grHomeSeed(t.at[0], t.at[1]); tkHeard.clear(); tkNearMen = []; tkRoom.length = 0; },
+  tick() { if (grOk) grHomeRun(40); if (tkTrial) tkTrialRun(); tkWarn(); if ((TICK & 15) === 3) tkBays(); if ((TICK & 15) === 11) for (const v of tkAll) if (vehAlive(v)) tkHog(v); if ((TICK & 15) === 7 && tkBusy()) for (const v of tkAll) if (vehAlive(v)) tkStrand(v); },
   hud(p) {
     const S = p.seat, v = S && S.v; if (!v || v.kind !== "tank") return; const D = v.data, mate = tkMan(v, 1 - S.i);
     drawVehicle(p, { hp: v.hp / v.hpMax, reload: S.i ? undefined : tkReloadFrac(v), heat: S.i ? D.mg.st.heat : undefined, limp: tkLimp(v), turret: wrap180(D.S.tyaw), ammo: CONFIG.TANK.GUN.AMMO, seats: [S.i, mate ? mate.name || 1 : 0] });
@@ -528,7 +679,7 @@ mod({
     for (const v of tkAll) { if (v.team !== team || !vehAlive(v)) continue; const q = tkMan(v, 0), key = "tank" + v.id; L.push({ key, need: !q || q.aiRole === key ? 1 : 0, near: v.pose.pos, take: (p, pawn) => vehEnter(p, pawn, v, 0), release: (p) => { if (p.seat && p.seat.v === v) vehLeave(p, pawnOf(p.slot), "key"); } }); }
     return L;
   },
-  save() { return tkAll.map((v) => ({ id: v.id, st: v.state, x: v.data.S.x, y: v.data.S.y, yaw: v.data.S.yaw, hp: v.hp, wait: Math.max(0, v.timers.spawnAt - TNOW) })); },
-  restore(L) { for (const o of L || []) { const v = tkAll.find((q) => q.id === o.id); if (!v) continue; v.timers.spawnAt = TNOW + (+o.wait || 0); if ((o.st === "ready" || o.st === "live") && vehRespawn(v, true)) { v.data.fresh = null; v.hp = clampN(+o.hp || v.hpMax, 1, v.hpMax); if (grClear(o.x, o.y) > tkSpec.HW) { v.pose.pos = v3(o.x, o.y, tkGround([o.x, o.y, 0])); taApply.reset(v, { x: o.x, y: o.y, z: v.pose.pos.z, yaw: +o.yaw || 0 }); tkPose(v, 1); } } } },
+  save() { return tkAll.map((v) => ({ id: v.id, st: v.state, x: v.data.S.x, y: v.data.S.y, yaw: v.data.S.yaw, hp: v.hp, wait: Math.max(0, v.timers.spawnAt - TNOW), pt: tpSave(v) })); },
+  restore(L) { for (const o of L || []) { const v = tkAll.find((q) => q.id === o.id); if (!v) continue; v.timers.spawnAt = TNOW + (+o.wait || 0); if ((o.st === "ready" || o.st === "live") && vehRespawn(v, true)) { v.data.fresh = null; v.hp = clampN(+o.hp || v.hpMax, 1, v.hpMax); if (grClear(o.x, o.y) > tkSpec.HW) { v.pose.pos = v3(o.x, o.y, tkGround([o.x, o.y, 0])); taApply.reset(v, { x: o.x, y: o.y, z: v.pose.pos.z, yaw: +o.yaw || 0 }); tkPose(v, 1); } tpRestore(v, o.pt); } } },
   counts() { return { tanks: tkAll.filter(vehAlive).length, crew: tkAll.reduce((n, v) => n + vehCrew(v), 0) }; },
 });

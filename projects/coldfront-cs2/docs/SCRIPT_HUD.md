@@ -14,17 +14,20 @@ node --jitless test/test_hud.mjs                              names, packed size
 |---|---|---|
 | `drawVehicle(p, d or null)` | at 8 Hz while seated; it goes off by itself 1 s after the last call | `hp` 0..1, `reload` 0..1 (1 = ready) or `heat` 0..1 for the roof gun, `limp`, `turret` = degrees LEFT of the hull's nose, `seats` = [my seat 0 driver / 1 roof gun, the other seat: 0, 1 or a name], `ammo` |
 | `drawGunner(p, d or null)` | the same | `gun` 0..2, `left` s, `flares`, `hp` 0..1, `bars` = [25, 40, 105 mm] each 0..1 (1 = ready), `warn` = a missile comes, `limit` = out of arc |
-| `drawSight(p, s or null)` | every 2nd tick while aiming; off after 0.6 s without a call | `cam` { pos, ang, focal }, `xhair` "show" "hot" "limit" "tube" or none, `heat` 0..1, `pips` { gun, want, lead, lock: world points }, `lock` = what `msLock(p)` returns. The gunner's reticle is part of `drawGunner`: give no `xhair` there |
+| `drawSight(p, s or null)` | every 2nd tick while aiming; off after 0.6 s without a call | `cam` { pos, ang, focal }, `xhair` "show" "hot" "limit" "tube" "plain" or none ("off": the player's own is there), `mark` "load" = the gun loads, `heat` 0..1, `pips` { gun, lead, lock: world points }, `lock` = what `msLock(p)` returns. The gunner's reticle is part of `drawGunner`: give no `xhair` there |
 | `edgeArc(p, yawDeg, tone, secs)` | once a threat | degrees LEFT of his view; tone "shell" "tank" "missile". The same tone within 40 degrees moves the arc that is there |
 | `edgeArcAt(p, pos, tone, secs)` | once a threat | the arc keeps pointing at the place while he turns |
 
 `focal` is px per unit of view tangent on a 1080 high screen: 540 / tan(half the vertical field of view). `CONFIG.HUD.SIGHT.FOCAL` 720 is CS2's normal view.
 
+Marks lie on a grid of 12 px (`SIGHT.STEP`). The gun's mark is a small crosshair, so a third panel inside it (`cf_p_gun_f`, 36 classes) adds the rest in steps of 2 px (`SIGHT.FINE`): it is within 1 px of its
+place, and coarse and fine step glide at the same even speed (0.06 s, sent 16 times a second).
+
 ## How full is a layout copy
 
 One `custom_hud_layout` is packed into about 16 KB for all its players (IRONFRAME's box, 24 Nov 2026); past that the server crashes. Eight copies, `slot % 8`, so 8 people a copy.
 The estimate: each id and class name once (length + 2), 4 B a class entry, each text (length + 6). Valve's text says a class call overrides until `hasClass` is left out, so a
-class that is off again is counted too. Measured with 64 people (simulated): a match 5.5 KB; everybody through every panel and the whole sight grid 10.7 KB (4.9 KB if only classes
+class that is off again is counted too. Measured with 64 people (simulated): a match 5.5 KB; everybody through every panel and the whole sight grid 10.5 KB (4.9 KB if only classes
 that are on count); limit 12.5 KB. Past 60 % hidden panels lose their texts and a man in the briefing room starts afresh (`ResetForPlayer`, then what is on his screen); past 80 % anybody
 with more than 120 entries does; at the limit only warnings and shrinking writes go out.
 
@@ -37,7 +40,7 @@ The HUD hides under the scoreboard, the team menu and CS2's end screen.
 ## Panels
 
 <!-- HUD-CONTRACT-BEGIN -->
-Written by `tools/cf_hud.py`: 89 panels with an id, 368 class names.
+Written by `tools/cf_hud.py`: 88 panels with an id, 403 class names.
 
 | Id | Kind | Classes | One of | Longest text | What |
 |---|---|---|---|---|---|
@@ -58,7 +61,7 @@ Written by `tools/cf_hud.py`: 89 panels with an id, 368 class names.
 | `cf_prompt_key` | text |  |  | E |  |
 | `cf_prompt_text` | text |  |  | (HOLD)  REPAIR |  |
 | `cf_hold` | panel | `show` |  |  | key held |
-| `cf_hold_text` | text |  |  | REPAIR |  |
+| `cf_hold_text` | text |  |  | ROOF GUN |  |
 | `cf_hold_bar` | panel |  | `w0`-`w20` |  |  |
 | `cf_toast` | panel | `show` |  |  | short message |
 | `cf_toast_text` | text |  |  | F  GALIL SNIPER RIFLE |  |
@@ -89,13 +92,12 @@ Written by `tools/cf_hud.py`: 89 panels with an id, 368 class names.
 | `cf_gun_b0` | panel |  | `w0`-`w20` |  | 25 mm ready |
 | `cf_gun_b1` | panel |  | `w0`-`w20` |  | 40 mm ready |
 | `cf_gun_b2` | panel |  | `w0`-`w20` |  | 105 mm ready |
-| `cf_xh` | panel | `show` | `x_show` `x_hot` `x_limit` `x_tube` |  | crosshair of a fixed gun, roof gun, tank, launcher |
+| `cf_xh` | panel | `show` | `x_show` `x_hot` `x_limit` `x_tube` `x_plain` |  | crosshair of a fixed gun, roof gun, launcher; x_plain: the tank's driver when his own does not show |
 | `cf_xh_heat` | panel |  | `w0`-`w20` |  | heat under it |
 | `cf_ring` | panel | `show` | `l_off` `l_seek` `l_lock`; `q0`-`q10` |  | launcher lock ring |
-| `cf_p_gun` | panel | `show` | `x0`-`x114` |  | mark: where the bore points |
+| `cf_p_gun` | panel | `show` | `x0`-`x114` |  | red crosshair: where the round lands |
 | `cf_p_gun_y` | panel |  | `y0`-`y62`; `d0`-`d7` |  |  |
-| `cf_p_want` | panel | `show` | `x0`-`x114` |  | mark: where he aims while the turret follows |
-| `cf_p_want_y` | panel |  | `y0`-`y62` |  |  |
+| `cf_p_gun_f` | panel |  | `f0`-`f35`; `load` |  | the rest of its place, 2 px steps; load = the gun loads |
 | `cf_p_lead` | panel | `show` | `x0`-`x114` |  | mark: aim here |
 | `cf_p_lead_y` | panel |  | `y0`-`y62`; `d0`-`d7` |  |  |
 | `cf_p_lock` | panel | `show` | `x0`-`x114` |  | mark: the missile's target |

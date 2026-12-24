@@ -23,14 +23,17 @@ function taTracks(v) {
   const D = v.data, S = D.S, F = CONFIG.TANK.FX; if (CONFIG.LAB.TRACK_ANIM !== "skin" || ((TICK + D.n) % F.TRACK_EVERY) !== 0) return;
   taBelt(v, "track_l", S.distL, D.track[0], F); taBelt(v, "track_r", S.distR, D.track[1], F);
 }
+const TA_BELT = { base: 0, blur: 8 };               // belt skins of a model that names none; a paint may bring its own (34_tank_up.js)
 function taBelt(v, part, dist, T0, F) {
   const run = dist - T0.at; if (Math.abs(run) < 0.2) return; T0.at = dist;
   const speed = Math.abs(run) / (F.TRACK_EVERY / 64); T0.p = (((T0.p + clampN(Math.round(run / F.LINK * 8), -3, 3)) % 8) + 8) % 8;
-  const skin = speed > (T0.skin === 8 ? TA_SHARP : TA_BLUR) ? 8 : T0.p; if (skin !== T0.skin) { T0.skin = skin; fireEnt(v.ent[part], "Skin", skin); }
+  const K = v.data.belt || TA_BELT, skin = speed > (T0.skin === K.blur ? TA_SHARP : TA_BLUR) ? K.blur : K.base + T0.p; if (skin !== T0.skin) { T0.skin = skin; fireEnt(v.ent[part], "Skin", skin); }
 }
+// the hull's middle on the ground: a hull on its side or its roof has its origin up in the air. The pose of the hull while it stands
+const taMid = (v) => TC.mid(v.data.V, v.data.S.rig);
 // the camera's anchor follows at once in the plane, softly in height, so a kerb does not shake the picture
 let taCamDt = -1, taCamK = 0; const TA_LEVEL = { pitch: 0, yaw: 0, roll: 0 };
-function taCam(v, dt, snap, k) { const D = v.data, S = D.V; if (dt !== taCamDt) { taCamDt = dt; taCamK = 1 - Math.exp(-dt / 0.15); } D.camZ = snap ? S.z : D.camZ + (S.z - D.camZ) * taCamK; if (CONFIG.LAB.CAM_ANCHOR === "hull") return;
+function taCam(v, dt, snap, k) { const D = v.data, S = taMid(v); D.camX = S.x; D.camY = S.y; D.camT = S.z; if (dt !== taCamDt) { taCamDt = dt; taCamK = 1 - Math.exp(-dt / 0.15); } D.camZ = snap ? S.z : D.camZ + (S.z - D.camZ) * taCamK; if (CONFIG.LAB.CAM_ANCHOR === "hull") return;
   let at = v3(S.x, S.y, D.camZ); const e = v.ent.cam; if (k && k.cam && D.eB && v.seats[0].slot >= 0) at = vadd(at, D.eB.f, -k.cam); if (snap) taPut(v, "cam", at, TA_LEVEL); else if (e) try { e.Move({ position: at, angles: TA_LEVEL }); } catch (err) {} }
 
 // hull and belts have one pose: it is worked out and written down once, then sent to each of them. first = 0 with the hull, 1 = the belts only
@@ -59,11 +62,11 @@ function taLean(v, dt, k, q, on) {
 const taKinds = {
   A: {
     name: "A",
-    drive(v, inp, dt, env) { const S = v.data.S; TC.solve(S, inp, dt, env); if (!S.settled) TC.fit(S, dt, grHeight, grFlat); },
+    drive(v, inp, dt, env) { TC.step(v.data.S, inp, dt, env, grHeight, grFlat, grRough); },
     apply(v, dt) {
       const D = v.data, S = D.S;
       D.still = S.moved ? 0 : D.still + dt; const q = D.kick, k = q ? taKick(v) : null, on = D.still < TA_QUIET;
-      if (on || k || Math.abs(D.camZ - S.z) > 0.05) taCam(v, dt, false, k);
+      if (on || k || Math.abs(D.camZ - D.camT) > 0.05) taCam(v, dt, false, k);
       if (k && q.lean) { taLean(v, dt, k, q, on); return; }
       if (on) taBody(v, S, 0);
       taGun(v, dt, (on && CONFIG.LAB.TURRET_MOUNT !== "parent") || !!k, k);
@@ -75,7 +78,7 @@ const taKinds = {
     drive(v, inp, dt, env) {
       const D = v.data, S = D.S; taReal(v);
       if (D.real) { const off = Math.hypot(D.V.x - S.x, D.V.y - S.y, D.V.z - S.z); D.offT = off > TA_OFF ? D.offT + dt : 0; if (D.offT > TA_OFF_SECS) { const sp = S.v, w = S.w; TC.put(S, { x: D.V.x, y: D.V.y, z: D.V.z, yaw: D.V.yaw, pitch: D.V.pitch, roll: D.V.roll }); S.v = sp * 0.5; S.w = w * 0.5; D.offT = 0; bump("tankAdopted"); } }
-      TC.solve(S, inp, dt, env); TC.fit(S, dt, grHeight, grFlat);
+      TC.step(S, inp, dt, env, grHeight, grFlat, grRough);
     },
     apply(v, dt) {
       const D = v.data, S = D.S, V = D.V, o = S.old, e = v.ent.hull;
@@ -103,7 +106,7 @@ function taReal(v) {
   const D = v.data, e = v.ent.hull, V = D.V; D.real = false; if (!e) return;
   try {
     const p = e.GetAbsOrigin(), a = e.GetAbsAngles(); if (!finiteV(p) || !Number.isFinite(a.pitch + a.yaw + a.roll)) return;
-    V.x = p.x; V.y = p.y; V.z = p.z; V.yaw = wrap180(a.yaw); V.pitch = wrap180(a.pitch); V.roll = wrap180(a.roll); TC.rebase(V); D.real = true;
+    V.x = p.x; V.y = p.y; V.z = p.z; V.yaw = wrap180(a.yaw); V.pitch = wrap180(a.pitch); V.roll = wrap180(a.roll); V.rig = D.S.rig; V.R = D.S.R; TC.rebase(V); D.real = true;
   } catch (err) {}
 }
 // the effect of the shot hangs on the barrel at the muzzle, +X out of the bore: it goes along by itself, so the bore still smokes at its end while the turret turns.

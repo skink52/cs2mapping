@@ -1,11 +1,12 @@
 // ------------------------------------------------------------------ 27_server: WarfareMode plugin bridge, contract 1.1 (plan section 10)
 // map -> plugin `echo cf_evt <slot> <op> [args]`; plugin -> map inputs cf_srv_on / cf_srv, the payload is the name of the caller entity.
-// The map does three things only (DECISIONS): it reports what happened, asks what a man wears, puts on skins the plugin announces. No plugin = class
+// The map does three things only (DECISIONS): it reports what happened, asks what a man wears, puts on skins the plugin announces. For the tank also paint and
+// a driver's upgrade levels (34_tank_up.js, docs/SERVER_TANK.md; those only when `on` names `upgrades`). No plugin = class
 // uniforms, everything else is the same. It knows no amount, price, balance or SteamID. Based on monsoon's 27_server.js (39209ce5).
 /** @type {any} */
-const srv = { on: false, wear: false, skins: false, credits: false, ver: "", helloAt: -99, hellos: 0, sent: 0, got: 0, bad: 0, lost: 0,
+const srv = { on: false, wear: false, skins: false, credits: false, ups: false, ver: "", helloAt: -99, hellos: 0, sent: 0, got: 0, bad: 0, lost: 0,
   queue: [], mailEnt: undefined, pingAt: -99, asked: 0, seq: 0, stale: 0, noMailAt: -99, evs: 0, as: "" };
-const SRV_OFF = { on: false, wear: false, skins: false, credits: false, asked: 0 };
+const SRV_OFF = { on: false, wear: false, skins: false, credits: false, ups: false, asked: 0 };
 const srvWord = (x) => String(x).replace(/[^A-Za-z0-9_./-]/g, "").slice(0, 160) || "0";
 function srvSend(slot, op, args) {
   if (!CONFIG.SERVER.ON) return;
@@ -32,7 +33,7 @@ function srvTick() {
 }
 function srvLost() {
   Object.assign(srv, SRV_OFF, { helloAt: TNOW }); srv.lost++; srv.hellos = srv.lost >= CONFIG.SERVER.LOST_MAX ? CONFIG.SERVER.HELLO_MAX : 0; srv.queue.length = 0;
-  log("server plugin lost (no answer to a ping): class uniforms, no events"); skinsForget();
+  log("server plugin lost (no answer to a ping): class uniforms, no events"); skinsForget(); tuForget();
 }
 // something happened that a server may pay credits for; n = how often (1 to 20). Dropped when nobody asked for it. how, cls: only a kill has them (srvKill)
 function srvEvent(p, name, n, how, cls) {
@@ -104,7 +105,8 @@ function srvOn(f) {
   srv.skins = ((+f[3] || 0) & 1) !== 0; srv.wear = fe.includes("shop"); srv.credits = fe.includes("credits");
   if (!was) { log("server plugin " + srv.ver + " is here: " + (fe.join(" ") || "old version")); srv.pingAt = TNOW; if (TNOW - srv.helloAt > 5) srvHello(); }
   if (srv.credits) { srvList("events", CONFIG.SERVER.EVENTS); srvSend(-1, "round", [stats.rounds]); }
-  if (srv.wear) skinsHello(); else if (had) skinsForget();
+  if (srv.wear) { skinsHello(); tpHello(); } else if (had) skinsForget();
+  srv.ups = CONFIG.TANK.UP.ON && fe.includes("upgrades"); if (srv.ups) tuHello(); else tuForget();      // a tank driver's levels: docs/SERVER_TANK.md
   for (const p of players.values()) { p.skinDone = false; srvJoin(p); }
 }
 function srvMail(pl) {
@@ -113,10 +115,11 @@ function srvMail(pl) {
   if (!srv.on) return;
   if (kind === "p1") { srv.asked = 0; return; }
   if (kind === "i1") { skinItem(f); return; }
+  if (kind === "u1") { tuMail(f); return; }
   if (kind !== "m1" && kind !== "w1") return;      // lines of an economy, or newer than this script (contract: ignore them)
-  const p = players.get(+f[1]); if (!p) return;
+  const p = tuMan(f[1]); if (!p) return;      // an empty or odd field is nobody, not slot 0
   if (kind === "m1") { if (f[2] === "1") { const w = pawnOf(p.slot); if (w) skinRestore(p, w); bump("skinSets"); } return; }
-  if (!p.bot) skinWear(p, f);
+  if (f[3] === "vehicle") tpMail(p, f); else if (!p.bot) skinWear(p, f);
 }
 function srvSkin(p, m) { if (p.skinAsk === m && TNOW - p.skinAskAt < CONFIG.SERVER.SKIN_RESEND) return; p.skinAsk = m; p.skinAskAt = TNOW; srvSend(p.slot, "skin", [m]); }
 

@@ -37,7 +37,12 @@ box('floor_s', -W, -W, FLOOR0, W, PY0, 0, 'floor'); box('floor_n', -W, PY1, FLOO
 xs = [-W, -3200, -3104, -2560, -2304, W]
 box('floor_m0', xs[0], PY0, FLOOR0, xs[1], PY1, 0, 'floor'); box('pit_t1', xs[1], PY0, FLOOR0, xs[2], PY1, -72, 'pit')
 box('floor_m1', xs[2], PY0, FLOOR0, xs[3], PY1, 0, 'floor'); box('pit_t2', xs[3], PY0, FLOOR0, xs[4], PY1, -96, 'pit')
-box('floor_m2', xs[4], PY0, FLOOR0, xs[5], PY1, 0, 'floor')
+box('floor_m2', xs[4], PY0, FLOOR0, 2304, PY1, 0, 'floor'); box('floor_m3', 2944, PY0, FLOOR0, xs[5], PY1, 0, 'floor')
+# a shell crater as a trough, 96 deep (skink52, 24 Dec: a tank must be able to drive into holes)
+box('crater_u0', 2304, PY0, FLOOR0, 2544, PY1, -96, 'crater'); wedge('crater_dn', 2304, PY0, -96, 2544, PY1, 0, '-x', 'crater'); box('crater_mid', 2544, PY0, FLOOR0, 2704, PY1, -96, 'crater')
+box('crater_u1', 2704, PY0, FLOOR0, 2944, PY1, -96, 'crater'); wedge('crater_up', 2704, PY0, -96, 2944, PY1, 0, '+x', 'crater'); pt('crater', 2056, 1216)
+# a cliff, 256 high: up by the ramp, down on three sides
+wedge('cliff_up', 2048, 2240, 0, 2816, 2560, 256, '+x', 'cliff'); box('cliff_top', 2816, 2240, 0, 3200, 2560, 256, 'cliff'); pt('cliff', 1800, 2400)
 # ---- perimeter: 192 high wall + sky shell written by the map builder from bounds
 for n, a in dict(w=(-W, -W, -W + 32, W), e=(W - 32, -W, W, W), s=(-W + 32, -W, W - 32, -W + 32), n=(-W + 32, W - 32, W - 32, W)).items():
     box('rim_' + n, a[0], a[1], 0, a[2], a[3], 192, 'wall')
@@ -186,7 +191,7 @@ for i in range(32):
 for id, x, y in PADS: board('pad_' + id, x + 396, y, 160, 180, 'E2 %s\n%s' % (id, T[id]['form']))
 for n, x, y, z, yaw, t in (('lanes', -3700, -1024, 128, 180, 'E1 lanes\nA south / E north'), ('ramps', -3650, 640, 128, 180, 'ramps\n10 20 30 40'), ('trench', -3650, 1216, 128, 180, 'trench 72 / pit 96 / dock 64'),
     ('alley', -3650, 1856, 200, 180, 'alley + door 190'), ('sbend', -1580, 1856, 200, 180, 'street 260'), ('pen', 210, 2176, 180, 180, 'E10 crowd'), ('range', 2100, -2304, 180, 180, 'E3 range'),
-    ('tvt', 2048, 640, 160, 180, 'tank v tank'), ('gear', -1900, 3100, 200, 270, 'E8  8/s   16/s   anim')): board(n, x, y, z, yaw, t)
+    ('tvt', 2048, 640, 160, 180, 'tank v tank'), ('gear', -1900, 3100, 200, 270, 'E8  8/s   16/s   anim'), ('crater', 2296, 1040, 150, 180, 'CRATER'), ('cliff', 2040, 2224, 170, 180, 'CLIFF  256 HIGH')): board(n, x, y, z, yaw, t)
 for b in B:
     ent('point_worldtext', b['name'], *b['origin'], yaw=b['yaw'], message=b['text'], enabled='1', fullbright='1', color='255 230 150 255', font_size='60', world_units_per_pixel='0.4', justify_horizontal='1', justify_vertical='1')
 ent('point_worldtext', 'bd_result', -2300, -80, 150, yaw=180, message='!help', enabled='1', fullbright='1', color='200 255 200 255', font_size='48', world_units_per_pixel='0.3', justify_horizontal='1', justify_vertical='1')

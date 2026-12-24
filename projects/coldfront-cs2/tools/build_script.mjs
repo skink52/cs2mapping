@@ -57,5 +57,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const b = buildScript({ layout: readLayout(lay, path.resolve(arg("grids", path.join(path.dirname(lay), "grids.json")))), hud: fs.existsSync(hf) ? JSON.parse(fs.readFileSync(hf, "utf8")) : {}, stubs: !process.argv.includes("--no-stubs") });
   const to = path.resolve(arg("out", path.join(ROOT, "out", "addon", "maps", "scripts", "mg_coldfront.js")));
   fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, b.text);
+  for (const [k, m] of Object.entries((JSON.parse(fs.readFileSync(lay, "utf8")).models) || {})) if (/^tank_/.test(k) && !(Array.isArray(m.paints) && m.paints.length)) console.error("warning: the layout names no paints for " + k + ": no shop paint and no damaged look (run tools/export_layout.py again)");
   if (!process.argv.includes("--quiet")) console.log("built " + to + " (" + Math.round(b.text.length / 1024) + " KB, " + b.files.length + " parts)\nstubs: " + (b.stubbed.join(" ") || "none"));
 }

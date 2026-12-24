@@ -10,7 +10,7 @@ const sideWord = (team) => (team === T ? "t" : "ct");
 // also after a second "on": what men wore is asked again, or an id not announced yet would be refused for the rest of the map
 function skinsHello() { skinsForget(); srvSend(-1, "items", ["skin", 0]); }      // "I can show skins and have none of my own"
 function skinsForget() { skinItems.clear(); skinRefused.clear(); skinInbox.length = 0; for (const p of players.values()) wearClear(p); }
-function wearClear(p) { p.wear = {}; p.wearGot = false; p.wearAskAt = -99; p.wearAsks = 0; p.skinDone = false; }
+function wearClear(p) { p.wear = {}; p.paint = ""; p.wearGot = false; p.wearAskAt = -99; p.wearAsks = 0; p.skinDone = false; }
 function wearAsk(p, fresh) {
   if (!srv.on || !srv.wear || p.bot || !onSide(p)) return;
   if (fresh) p.wearAsks = 0;

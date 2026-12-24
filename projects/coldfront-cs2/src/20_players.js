@@ -18,7 +18,7 @@ function P(slot) {
     streak: 0, stk: stkRec(), dmgBy: new Map(), rsPaid: 0, rsSeen: new Map(),
     rk: 0, rdeaths: 0, caps: 0, defs: 0, teamAt: -99, here: "", hereT: 0, afkTry: 0, afkN: 0, crateNext: -99, refillMain: false,
     afkAt: 0, afkPos: null, afkYaw: 999, afk: false, aidAt: -99, aidLook: 0,
-    skinKey: "", skinBase: "", skinModel: "", skinDone: false, skinPend: "", skinAt: 0, skinAsk: "", skinAskAt: -99, wear: {}, wearGot: false, wearAskAt: -99, wearAsks: 0,
+    skinKey: "", skinBase: "", skinModel: "", skinDone: false, skinPend: "", skinAt: 0, skinAsk: "", skinAskAt: -99, wear: {}, wearGot: false, wearAskAt: -99, wearAsks: 0, paint: "", up: null, upGot: false, upAskAt: -99, upAsks: 0,
     aiRole: "", aiMod: null, aiAt: 0, leashPos: null, leashMoved: 0, fightAt: -99, bipodSince: 0, bipod: false, tkBar: 0, tkLost: 0,
     goal: "", lobbyAt: 0, readyAt: 0, deployDue: false, diedAt: 0, cam: null, camMode: "",
   };

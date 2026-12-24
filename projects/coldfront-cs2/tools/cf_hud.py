@@ -26,7 +26,7 @@ FONT = '"Noto Sans JP", "Noto Sans", Stratum2, Arial'      # CS2 ships Noto; the
 BRAND = os.environ.get('WARFARE_BRAND', 'D:/work/warfare-cloud/design/warfare')
 LIVE_TTF = os.path.join(BRAND, 'fonts', 'NotoSansJP-Bold-latin.ttf'); WORD_OTF = os.path.join(BRAND, 'fonts', 'WARFAREDisplay-Regular.otf')
 # ---- numbers shared with src/08_cfg_hud.js (checked in cfg_problems)
-SIGHT = dict(FOCAL=720, STEP=12, NX=57, NY=31, EDGE_X=672, EDGE_Y=360)
+SIGHT = dict(FOCAL=720, STEP=12, FINE=2, NX=57, NY=31, EDGE_X=672, EDGE_Y=360)
 ARC_STEP, TURRET_STEP = 15, 7.5
 ARC_N, TUR_N = int(360 / ARC_STEP), int(360 / TURRET_STEP)
 # ---- palette: paint, stencil ink, two sides, one alarm colour
@@ -44,7 +44,7 @@ WARN_W, WARN_H, WARN_Y = 300, 48, 396
 LOW_W = 288
 VEH_H, VEH_Y, GUN_H, GUN_Y = 112, 872, 122, 864
 END_W, END_H, END_Y = 640, 384, 216
-SB, RING, RET, ARC = 96, 240, 520, 680
+SB, RING, RET, ARC = 96, 240, 520, 680; FINE = SIGHT['STEP'] // SIGHT['FINE']; RED = (255, 52, 40)
 FLAGS = 'abcde'
 CLS = [('INFANTRY', 'inf'), ('SNIPER', 'snp'), ('SUPPORT', 'sup')]
 
@@ -66,7 +66,7 @@ PANELS = [
     ('cf_cap_bar', 'panel', [], [W20], None, 'capture'),
     ('cf_tag', 'text', [], [], 'INFANTRY', 'his class'), ('cf_streak', 'text', ['on'], [], '12', 'kills since his last death'),
     ('cf_prompt', 'panel', ['show'], [], None, 'use point'), ('cf_prompt_key', 'text', [], [], 'E', ''), ('cf_prompt_text', 'text', [], [], '(HOLD)  REPAIR', ''),
-    ('cf_hold', 'panel', ['show'], [], None, 'key held'), ('cf_hold_text', 'text', [], [], 'REPAIR', ''), ('cf_hold_bar', 'panel', [], [W20], None, ''),
+    ('cf_hold', 'panel', ['show'], [], None, 'key held'), ('cf_hold_text', 'text', [], [], 'ROOF GUN', ''), ('cf_hold_bar', 'panel', [], [W20], None, ''),
     ('cf_toast', 'panel', ['show'], [], None, 'short message'), ('cf_toast_text', 'text', [], [], 'F  GALIL SNIPER RIFLE', ''),
     ('cf_ann', 'panel', ['show'], [['k_round', 'k_good', 'k_bad', 'k_warn']], None, 'announcement'),
     ('cf_ann_title', 'text', [], [], 'E TAKEN BY WEST', ''), ('cf_ann_sub', 'text', [], [], 'EAST 12 : 10 WEST', ''),
@@ -83,11 +83,11 @@ PANELS = [
     ('cf_gun', 'panel', ['show', 'warn', 'limit', 'short'], [seq('g', 3), seq('f', 3)], None, 'gunship sight: gun, flares left; warn = missile, limit = out of arc, short = under 10 s'),
     ('cf_gun_left', 'text', [], [], '1:00', 'time on station'), ('cf_gun_hp', 'panel', [], [W20], None, 'aircraft'),
     ('cf_gun_b0', 'panel', [], [W20], None, '25 mm ready'), ('cf_gun_b1', 'panel', [], [W20], None, '40 mm ready'), ('cf_gun_b2', 'panel', [], [W20], None, '105 mm ready'),
-    ('cf_xh', 'panel', ['show'], [['x_show', 'x_hot', 'x_limit', 'x_tube']], None, 'crosshair of a fixed gun, roof gun, tank, launcher'), ('cf_xh_heat', 'panel', [], [W20], None, 'heat under it'),
+    ('cf_xh', 'panel', ['show'], [['x_show', 'x_hot', 'x_limit', 'x_tube', 'x_plain']], None, 'crosshair of a fixed gun, roof gun, launcher; x_plain: the tank\'s driver when his own does not show'), ('cf_xh_heat', 'panel', [], [W20], None, 'heat under it'),
     ('cf_ring', 'panel', ['show'], [['l_off', 'l_seek', 'l_lock'], seq('q', 11)], None, 'launcher lock ring'),
 ] + sum([[('cf_p_' + k, 'panel', ['show'], [seq('x', 2 * SIGHT['NX'] + 1)], None, note),
-          ('cf_p_' + k + '_y', 'panel', [], [seq('y', 2 * SIGHT['NY'] + 1)] + ([seq('d', 8)] if k != 'want' else []) + ([['l_seek', 'l_lock']] if k == 'lock' else []), None, '')]
-         for k, note in (('gun', 'mark: where the bore points'), ('want', 'mark: where he aims while the turret follows'), ('lead', 'mark: aim here'), ('lock', 'mark: the missile\'s target'))], []) + [
+          ('cf_p_' + k + '_y', 'panel', [], [seq('y', 2 * SIGHT['NY'] + 1), seq('d', 8)] + ([['l_seek', 'l_lock']] if k == 'lock' else []), None, '')] + ([('cf_p_gun_f', 'panel', [], [seq('f', FINE * FINE), ['load']], None, 'the rest of its place, 2 px steps; load = the gun loads')] if k == 'gun' else [])
+         for k, note in (('gun', 'red crosshair: where the round lands'), ('lead', 'mark: aim here'), ('lock', 'mark: the missile\'s target'))], []) + [
     ('cf_arc_%d' % i, 'panel', ['show'], [seq('a', ARC_N), ['a_shell', 'a_tank', 'a_missile']], None, 'threat arc; a%d = ahead, %d degrees a step clockwise' % (ARC_N // 2, ARC_STEP) if i == 1 else '') for i in (1, 2, 3)] + [
     ('cf_end', 'panel', ['show'], [['win_e', 'win_w']], None, 'end of a round'), ('cf_end_title', 'text', [], [], 'EAST WINS', ''), ('cf_end_sub', 'text', [], [], 'EAST 854 : 854 WEST', ''),
     ('cf_end_me', 'text', [], [], 'YOU  38 KILLS  12 FLAGS', '')] + sum([[
@@ -344,19 +344,19 @@ def art_sight(D):
     b = Art(SB, SB); b.circ(c, c, 30, outline=BONE + (235,), width=2); b.circ(c, c, 1.8, fill=BONE + (255,))
     for y in (10, 18): b.line([(c - 6 + y / 6, c + y), (c + 6 - y / 6, c + y)], BONE + (235,), 2)
     b.under(1.4, 170).save(D, 'x_tube')
-    b = Art(SB, SB); b.circ(c, c, 13, outline=BONE + (255,), width=2.4)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.line([(c + 13 * dx, c + 13 * dy), (c + 20 * dx, c + 20 * dy)], BONE + (255,), 2.4)
-    b.under(1.4, 190).save(D, 'p_gun')
-    b = Art(SB, SB)
-    for q in range(4): b.arc(c, c, 8, q * 90 + 15, q * 90 + 75, BONE + (200,), 2)
-    b.under(1.2, 150).save(D, 'p_want')
+    # the gun's mark: a small red crosshair, 22 px, open in the middle. While the gun loads only the ends of the strokes are left, and those are dim: the shape says it without the colour
+    # x_plain: ours in the middle of the screen, for a driver whose own crosshair does not show (CONFIG.TANK.OWN_XHAIR 0)
+    for nm, a0, a1, col in (('p_gun', 4, 11, RED + (255,)), ('p_gun_load', 8, 11, RED + (175,)), ('x_plain', 3, 8, BONE + (240,))):
+        b = Art(SB, SB)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.rect(*[c + v for v in ((min(a0 * dx, a1 * dx) if dx else -1), (min(a0 * dy, a1 * dy) if dy else -1), (max(a0 * dx, a1 * dx) if dx else 1), (max(a0 * dy, a1 * dy) if dy else 1))], fill=col)
+        b.under(0.9, 225, 3.2).save(D, nm)
     b = Art(SB, SB); b.poly([(c, c - 19), (c + 19, c), (c, c + 19), (c - 19, c)], outline=AMBER + (255,), width=2.8); b.circ(c, c, 2.4, fill=AMBER + (255,)); b.under(1.4, 190).save(D, 'p_lead')
     for nm, col, L, w in (('seek', AMBER, 10, 2.6), ('lock', WARN, 16, 4)):
         b = Art(SB, SB)
         for sx in (-1, 1):
             for sy in (-1, 1): b.line([(c + sx * 30, c + sy * (30 - L)), (c + sx * 30, c + sy * 30), (c + sx * (30 - L), c + sy * 30)], col + (255,), w)
         b.under(1.4, 190).save(D, 'p_lock_' + nm)
-    for nm, col in (('b', BONE), ('a', AMBER), ('r', WARN)):
+    for nm, col in (('g', RED), ('a', AMBER), ('r', WARN)):
         b = Art(SB, SB); b.poly([(c + 22, c), (c - 6, c - 18), (c + 3, c), (c - 6, c + 18)], fill=col + (255,)); b.under(1.4, 190).save(D, 'edge_' + nm)
     c = RING / 2
     b = Art(RING, RING); b.circ(c, c, 106, outline=GREY + (190,), width=1.6); b.under(1.4, 130).save(D, 'ring_off')
@@ -440,13 +440,15 @@ def build(out, do_art=True, slides=0):
     for k in range(2 * S['NX'] + 1): R('.SCol.x%d' % k, transform='translatex(%dpx)' % ((k - S['NX']) * S['STEP']))
     for k in range(2 * S['NY'] + 1): R('.SRow.y%d' % k, transform='translatey(%dpx)' % ((k - S['NY']) * S['STEP']))
     R('.SArt', width='%dpx' % SB, height='%dpx' % SB, background_size='100% 100%', background_repeat='no-repeat')
-    for k in ('gun', 'want', 'lead'): R('.SArt.S_' + k, background_image=url('p_' + k))
+    for k in ('gun', 'lead'): R('.SArt.S_' + k, background_image=url('p_' + k))
+    R('.SFine', width='%dpx' % SB, height='%dpx' % SB, overflow='noclip noclip', transition_property='transform', transition_duration='0.06s', transition_timing_function='linear'); R('.SFine.load .SArt.S_gun', background_image=url('p_gun_load'))
+    for k in range(FINE * FINE): R('.SFine.f%d' % k, transform='translate3d(%dpx, %dpx, 0px)' % ((k % FINE - FINE // 2) * S['FINE'], (k // FINE - FINE // 2) * S['FINE']))
     for k in ('seek', 'lock'): R('.SRow.l_%s .S_lock' % k, background_image=url('p_lock_' + k))
     for k in range(8):
         R('.SRow.d%d .SArt' % k, transform='rotateZ(%ddeg)' % (k * 45))
-        for m, e in (('gun', 'b'), ('lead', 'a'), ('lock', 'r')): R('.SRow.d%d .SArt.S_%s' % (k, m), background_image=url('edge_' + e))
-    sight = [P('cf_p_' + k, 'SCol', [P('cf_p_' + k + '_y', 'SRow', [P(None, 'Full SArt S_' + k)])]) for k in ('want', 'gun', 'lead', 'lock')]
-    for k in ('show', 'hot', 'limit', 'tube'): R('.Xh.x_' + k + ' .XhP', background_image=url('x_' + k))
+        for m, e in (('gun', 'g'), ('lead', 'a'), ('lock', 'r')): R('.SRow.d%d .SArt.S_%s' % (k, m), background_image=url('edge_' + e))
+    sight = [P('cf_p_' + k, 'SCol', [P('cf_p_' + k + '_y', 'SRow', [P('cf_p_gun_f', 'SFine', [P(None, 'Full SArt S_gun')]) if k == 'gun' else P(None, 'Full SArt S_' + k)])]) for k in ('gun', 'lead', 'lock')]
+    for k in ('show', 'hot', 'limit', 'tube', 'plain'): R('.Xh.x_' + k + ' .XhP', background_image=url('x_' + k))
     sight.append(P('cf_xh', 'Box Xh ' + pin(None, 540 - 48, 96, 112, center=True), [img('', 0, 0, 96, 96, 'XhP'), bar('cf_xh_heat', 64, 16, 100, 5, AMBER)]))
     R('.Ring.l_off .RingP', background_image=url('ring_off')); R('.Ring.l_seek .RingP', background_image=url('ring_seek')); R('.Ring.l_lock .RingP', background_image=url('ring_lock'))
     R('.Ring.q0 .RingQ', opacity='0')
@@ -610,7 +612,8 @@ def states():
     feed = {'cf_feed_1': tx('EAST: 100 TICKETS LEFT', 'show', 't_e'), 'cf_feed_2': tx('WEST: 100 TICKETS LEFT', 'show', 't_w')}
     foot = {'cf_tag': tx('INFANTRY'), 'cf_streak': tx('4', 'on')}
     pair = lambda *a: {'_no_overlap': [list(x) for x in a]}
-    tank = {'cf_veh': on('show', 'ready'), 'cf_veh_hp': on('w16'), 'cf_veh_reload': on('w20'), 'cf_veh_turret': on('r29'), 'cf_veh_seats': on('s0f'), 'cf_veh_mate': tx('Wolfgang1987'), 'cf_veh_ammo': tx(''), 'cf_xh': on('show', 'x_show')}
+    tank = {'cf_veh': on('show', 'ready'), 'cf_veh_hp': on('w16'), 'cf_veh_reload': on('w20'), 'cf_veh_turret': on('r29'), 'cf_veh_seats': on('s0f'), 'cf_veh_mate': tx('Wolfgang1987'), 'cf_veh_ammo': tx('')}
+    def gm(x, y, *c): F = SIGHT['FINE']; a, b = round(x / F), round(y / F); i, j = (a + FINE // 2) // FINE, (b + FINE // 2) // FINE; return {'cf_p_gun': on('show', 'x%d' % (i + SIGHT['NX'])), 'cf_p_gun_y': on('y%d' % (j + SIGHT['NY'])), 'cf_p_gun_f': on('f%d' % ((b - j * FINE + FINE // 2) * FINE + a - i * FINE + FINE // 2), *c)}      # as 72_sight.js does it
     gun = {'cf_gun': on('show', 'g0', 'f2'), 'cf_gun_left': tx('0:43'), 'cf_gun_hp': on('w15'), 'cf_gun_b0': on('w14'), 'cf_gun_b1': on('w20'), 'cf_gun_b2': on('w8')}
     return {
         'briefing': st({'cf_clock': tx('0:12'), 'cf_brief': on('show', 'k0', 'at_b'), 'cf_brief_class': tx('INFANTRY'), 'cf_brief_gun': tx('FAMAS'), 'cf_brief_count': tx('12'), 'cf_brief_n1': tx(''), 'cf_brief_n2': tx('5/5', 'full'), 'cf_brief_n3': tx('2/4'),
@@ -622,7 +625,11 @@ def states():
         'contested': st(dict(foot, **{'cf_flag_c': on('own_e', 'c3', 'by_w', 'here', 'contest'), 'cf_cap': on('show', 'lc', 'own_e', 'by_w', 'contest'), 'cf_cap_bar': on('w6'), 'cf_ann': on('show', 'k_warn'), 'cf_ann_title': tx('LOSING TICKETS'), 'cf_ann_sub': tx(''),
                                       'cf_tk_w': tx('412', 'bleed'), 'cf_hold': on('show'), 'cf_hold_text': tx('REPAIR'), 'cf_hold_bar': on('w13'), 'cf_air': on('air_e', 'call'), 'cf_arc_1': on('show', 'a_shell', 'a8')}), **pair(('cf_ann', 'cf_cap'), ('cf_hold', 'cf_ann'))),
         'small_battle': st(dict(foot, **{'cf_flag_a': on('locked'), 'cf_flag_e': on('locked'), 'cf_ann': on('show', 'k_good'), 'cf_ann_title': tx('C TAKEN'), 'cf_flag_c': on('own_w', 'c0', 'here')})),
-        'tank_driver': st(dict(tank, **{'cf_p_gun': on('show', gx(96)), 'cf_p_gun_y': on(gy(24)), 'cf_arc_1': on('show', 'a_tank', 'a16')}), **pair(('cf_veh', 'cf_toast'),)),
+        'tank_driver': st(dict(tank, **gm(94, 22), **{'cf_arc_1': on('show', 'a_tank', 'a16')}), **pair(('cf_veh', 'cf_toast'),)),
+        'tank_on_aim': st(dict(tank, **gm(2, 0))),
+        'tank_loads': st(dict(tank, **gm(38, -10, 'load'), **{'cf_veh': on('show'), 'cf_veh_reload': on('w7')})),
+        'tank_plain': st(dict(tank, **gm(62, 8), **{'cf_xh': on('show', 'x_plain')})),
+        'tank_key': st(dict(tank, **gm(2, 2), **{'cf_hold': on('show'), 'cf_hold_text': tx('ROOF GUN'), 'cf_hold_bar': on('w13')}), **pair(('cf_hold', 'cf_veh'),)),
         'tank_hurt': st(dict(tank, **{'cf_veh': on('show', 'limp', 'low'), 'cf_veh_hp': on('w5'), 'cf_veh_reload': on('w7'), 'cf_veh_turret': on('r10'), 'cf_veh_seats': on('s0e'), 'cf_veh_mate': tx(''), 'cf_p_gun': on('show', gx(-SIGHT['EDGE_X'])), 'cf_p_gun_y': on(gy(60), 'd4'),
                                       'cf_arc_1': on('show', 'a_shell', 'a6'), 'cf_arc_2': on('show', 'a_tank', 'a12')})),
         'tank_roof': st(dict(tank, **{'cf_veh_seats': on('s1f'), 'cf_veh_ammo': tx('140'), 'cf_veh_reload': on('w9'), 'cf_veh': on('show'), 'cf_xh': on('show', 'x_hot'), 'cf_xh_heat': on('w15')})),

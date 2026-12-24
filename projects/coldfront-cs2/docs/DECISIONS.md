@@ -41,11 +41,14 @@ Sides look different, stats and travel times are equal.
 - Street 300, open road 400, field 240, reverse 150 u/s; turn 45 deg/s standing, 36 at speed. Turret 50 deg/s (was 40; skink52 drove it on 23 Dec), gun +18 / -8 deg, reload 5 s.
 - One man drives and fires the main gun; seat 2 is an exposed roof MG. Any infantryman may crew.
 - skink52's first drive (23 Dec): speed, bends and kerbs good; the far view (420 back, 100 up; 520 on open ground) stays. It climbs 34 u and spans a hole up to 110 u wide. The empty roof gun turns with the turret.
+- skink52's second drive (24 Dec): no invisible walls at holes, trenches, banks and cliffs. A tank may fall, get stuck or turn over: turned over it dies, stuck it stays until either side destroys it (or 60 s after it was left). Built and simulated: `docs/SCRIPT_TANK.md`, "Holes and drops". Water deeper than a ford does not stop it either (our choice: it wades slowly and cannot get out between quays).
+- Same drive: the white aim dot goes, the player keeps their own CS2 crosshair; a small red crosshair shows where the cannon points. Hold E must reach the roof gun (the fault was in the test yard's own key helper). The tank needs at least a subtle camouflage; barrel smoke and shell are liked. Paint is to be a shop cosmetic, and tank upgrades are to exist: the map only takes names and levels from the server (`docs/SERVER_TANK.md`), no prices.
+- Ours, to be confirmed by skink52: a driver who loses his tank by his own fault waits 30 s longer for the driver's seat than others (130 s, at most 390 s); his own side can destroy a stuck empty tank, for no reward; the first driver at the pad decides the paint; damaged look from half health.
 - Fixed damage per face: about 5 rockets front, 3 side, 2 rear. Rifles do nothing. One repairer counts.
 - One a side from 0:45, respawn 100 s; the second when the side's own tickets fall under 40 % (skink52's second-helicopter rule).
 - Lanes (clear): straight 260+, 90 deg corner 440 (520 house to house), sharper than 90 deg 520, gate 260, wagon gap 300, bridge 440, corner to gate 400.
 - Infantry-only ways 145 u or less, or bollards. Kerbs 8-12 u, blockers 44+; no heights of 24-44 u near tank ground. No tank lane under another.
-- No drop over 24 u beside tank ground without a 44 u parapet. Slopes 20 deg, 30 at most. Headroom 260 (135 minimum).
+- No drop over 24 u beside a tank LANE without a 44 u parapet (a rule for the map's roads; since 24 Dec the script no longer stops a tank at one). Slopes 20 deg, 30 at most. Headroom 260 (135 minimum).
 - Men: pushed under 140 u/s, hurt 140-200, killed from 200; friends never hurt.
 
 ## Gunship

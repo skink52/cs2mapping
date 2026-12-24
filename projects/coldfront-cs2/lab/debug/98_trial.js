@@ -29,8 +29,8 @@ const TR_WORDS = {
 const TR_CAM = { D: [240, 720, 40], UP: [40, 280, 20] };                                    // lowest, highest, one step
 const TR_LESS = ["less", "down", "slow", "slower", "lower", "-"], TR_MORE = ["more", "up", "fast", "faster", "higher", "+"];
 const TR_ROCK = { on: false, W: 9, ZETA: 0.35, ACC: 2, BRAKE: 2.5, TURN: 1.2, MAX: 4, RECOIL: 22 };      // body rock of the first test tank; the real map has none yet
-const TR_HELP = ["speed, start = how hard it pulls away, brake = S", "roll = how far it rolls without a key, turn = how fast it turns", "bend = speed it keeps in a bend, turret, reload", "each with  more  or  less  or a number:   !turret 70", "!fast = a quicker set of numbers, again = back     !reverse = A and D swapped backwards", "!numbers  !reset  !home  !tank"];
-/** @type {any} */ const trS = { auto: true, lines: [], until: 0, p: 0, r: 0, pv: 0, rv: 0, v: 0, reload: 0, touch: 0, hits: 0, at: -99, team: 0, side: 0, sheet: true, foot: 0, fast: false, other: null };
+const TR_HELP = ["speed, start = how hard it pulls away, brake = S", "roll = how far it rolls without a key, turn = how fast it turns", "bend = speed it keeps in a bend, turret, reload", "each with  more  or  less  or a number:   !turret 70", "!fast = a quicker set of numbers, again = back     !reverse = A and D swapped backwards", "!cross = your own crosshair or a small white one of ours", "!paint = the next paint     !hurt = how it looks when it is badly hit", "!numbers  !reset  !home  !tank"];
+/** @type {any} */ const trS = { auto: true, lines: [], until: 0, p: 0, r: 0, pv: 0, rv: 0, v: 0, reload: 0, touch: 0, hits: 0, at: -99, team: 0, side: 0, sheet: true, foot: 0, fast: false, other: null, hurt: false };
 
 // the player's first tank; where the map has only one, it is theirs whatever side they are on
 function trMine(team) { const q = tkAll.find((t) => t.id === sideOf(team) + 1); if (q) return q; const o = tkAll[0]; if (o && !vehCrew(o)) o.team = team; return o; }
@@ -42,8 +42,9 @@ function trSay(p, text, more) { trS.lines = [text].concat(more || []); trS.until
 function trPut(v, x, y, yaw) { v.pose.pos = v3(x, y, tkGround([x, y, 0])); taApply.reset(v, { x, y, z: v.pose.pos.z, yaw }); tkPose(v, 1); v.boxAt = -1; for (const q of tkAll) q.data.envAt = -1; }
 function trIn(p, pawn) {
   const v = trMine(p.team); if (!v || !pawn || !isAlive(pawn) || !p.deployed) return false; if (p.seat && p.seat.v === v && p.seat.i === 0) return true;
-  if (p.seat) vehLeave(p, pawn, "deploy"); if (!vehAlive(v)) { if (v.state === "wreck") tkWreckGone(v); vehRespawn(v, true); }
-  const q = tkMan(v, 0); if (q && q !== p) vehLeave(q, pawnOf(q.slot), "deploy"); return vehEnter(p, pawn, v, 0);
+  if (p.seat && p.seat.v !== v) vehLeave(p, pawn, "vehicle"); if (!vehAlive(v)) { if (v.state === "wreck") tkWreckGone(v); vehRespawn(v, true); }      // "vehicle": out at once, with his weapons
+  const q = tkMan(v, 0); if (q && q !== p && !q.bot) return p.seat ? true : !tkMan(v, 1) && vehEnter(p, pawn, v, 1);      // somebody else drives: nobody is thrown out, the roof gun is left
+  return p.seat ? vehSwap(p, pawn, v, 0) : vehEnter(p, pawn, v, 0);
 }
 function trCam() {
   for (const v of tkAll) {
@@ -75,6 +76,10 @@ function trWord(p, c, a) {
     if (both) { trSay(p, "ONE AT A TIME:   !cam near"); return; } if (!n) { trSay(p, "!cam near    !cam far    !cam high    !cam low"); return; }
     const was = trC.TOWN.slice(); trView(d, u); trLog(); trSay(p, "VIEW  " + was[0] + " -> " + trC.TOWN[0] + " back   " + was[1] + " -> " + trC.TOWN[1] + " up" + (was[0] === trC.TOWN[0] && was[1] === trC.TOWN[1] ? "   (the limit)" : ""));
   } else if (c === "rock") { TR_ROCK.on = a[0] === "on" ? true : a[0] === "off" ? false : !TR_ROCK.on; trLog(); trSay(p, "ROCK " + (TR_ROCK.on ? "ON" : "OFF")); }
+  else if (c === "cross") { const T1 = CONFIG.TANK; T1.OWN_XHAIR = T1.OWN_XHAIR ? 0 : 1; log("trial cross " + T1.OWN_XHAIR); trSay(p, T1.OWN_XHAIR ? "CROSSHAIR: YOURS" : "CROSSHAIR: OURS, WHITE"); }
+  else if (c === "paint") {                                                                  // the shop's paints one after the other
+    const L = v && vehAlive(v) ? tpList(v.team) : []; if (L.length < 2) { trSay(p, L.length ? "ONLY ONE PAINT HERE" : "NO PAINTS IN THIS BUILD"); return; } const i = (L.indexOf(tpOf(v)) + 1) % L.length; v.data.paint = L[i].id; tpShow(v); log("trial paint " + L[i].id); trSay(p, "PAINT " + L[i].id.toUpperCase() + "  (" + (i + 1) + " of " + L.length + ")");
+  } else if (c === "hurt") { trS.hurt = !trS.hurt; if (v && vehAlive(v)) { v.hp = trHp(v); tpShow(v); } trSay(p, trS.hurt ? "BADLY HIT: HOW IT LOOKS THEN.   !hurt = whole again" : "WHOLE AGAIN"); }
   else if (c === "reverse") { const T1 = CONFIG.TANK; T1.REV_STEER = !T1.REV_STEER; trLog(); trSay(p, "BACKWARDS: A AND D " + (T1.REV_STEER ? "SWAPPED" : "NORMAL")); }
   else if (c === "fast") { const now1 = trAll(), to = trS.other || TR_FAST(); trS.other = now1; trS.fast = !trS.fast; for (const w of Object.keys(to)) trScale(w, to[w]); trLog(); trSay(p, trS.fast ? "FAST SET.   !fast again = back" : "BACK TO THE FIRST SET"); }
   else if (c === "numbers" || c === "number") { trLog(); trSay(p, "NUMBERS", trShown()); for (const s of trShown()) sayLater(s); }
@@ -86,6 +91,7 @@ function trWord(p, c, a) {
   else if (c === "sheet") { trS.sheet = !trS.sheet; log("trial sheet " + (trS.sheet ? "on" : "off")); }      // the window beside the game listens for this line
   else trSay(p, "NO SUCH WORD. !help shows them");
 }
+const trHp = (v) => (trS.hurt ? Math.round(v.hpMax * 0.35) : v.hpMax);                   // nothing here destroys it: its health is set anew all the time
 function trLook(p, pawn, yaw) { try { pawn.SetEyeAngles({ pitch: 8, yaw, roll: 0 }); } catch (e) {} }
 /** the chat handler of 90_main.js asks this first */
 function trChat(p, c, a) { if (c === "bench") return false; try { trWord(p, c, a); } catch (e) { logErr("trial word", e); } return true; }
@@ -118,11 +124,12 @@ mod({ name: "trial", order: 98, reset() { trS.auto = true; trS.v = 0; }, tick() 
     const p = r.p; if (p.bot) continue; if (!r.alive || !r.pawn || !p.deployed) { trS.foot = 0; if (onSide(p)) trS.auto = true; continue; }      // dead or in the briefing room: into the tank again after it
     if (p.team !== trS.team) { trS.team = p.team; trS.auto = true; }                          // changed sides: into the tank again
     if (p.seat && p.seat.v) {
-      const v = p.seat.v, S = v.data.S; trS.foot = 0; v.hp = v.hpMax; if (S.touch && !trS.touch) trS.hits++; trS.touch = S.touch;
+      const v = p.seat.v, S = v.data.S; trS.foot = 0; v.hp = trHp(v); if (S.touch && !trS.touch) trS.hits++; trS.touch = S.touch;
       if (TNOW - trS.at >= 5 && (S.v || S.w)) { trS.at = TNOW; log("trial at " + Math.round(S.x) + " " + Math.round(S.y) + " yaw " + Math.round(S.yaw) + " " + trGround(v)[0] + " speed " + Math.round(S.v) + " walls touched " + trS.hits); }
       continue;
     }
     if (!trS.foot) trS.foot = TNOW;
+    if (trS.auto && TNOW - p.deployedAt > 0.3) { const t = trMine(p.team), q = t && vehAlive(t) ? tkMan(t, 0) : null; if (q && q !== p && !q.bot) { trS.auto = false; if (!tkMan(t, 1)) vehEnter(p, r.pawn, t, 1); continue; } }      // somebody drives already: a second player gets the roof gun and throws nobody out
     if (trS.auto && TNOW - p.deployedAt > 0.3 && trIn(p, r.pawn)) { trS.auto = false; trS.foot = 0; const v = trMine(p.team); trLook(p, r.pawn, v.home0.yaw || 0); trLog(); trSay(p, "TRY", TR_SHEET); log("trial seated at " + TNOW.toFixed(1) + ", build " + TR_BUILD); }
   }
 } });

@@ -39,6 +39,12 @@ class T(unittest.TestCase):
     def test_men_in_houses_are_found(c): c.assertEqual(c.X.stands(600, 500, 0), 'house'); c.assertEqual(c.X.stands(-600, 500, 0), ''); c.assertEqual(c.X.stands(-740, 500, 0), 'wall'); c.assertEqual(c.X.stands(-600, 400, 0), '')      # inside a closed one, in an open one, in its wall, in its door
     def test_roads_are_one_net(c):
         R = c.L['roads']; c.assertGreaterEqual(len(R['nodes']), 6); c.assertTrue(all(c.X.clear(*q[:2]) >= 77 for q in R['nodes'])); c.assertTrue(any(math.dist(q[:2], (0, 0)) < 130 for q in R['nodes']))
+    def test_a_hole_is_ground_and_no_wall(c):
+        m = json.loads(json.dumps(MINI)); m['terrain']['hills'].append(dict(at=[-1000, -900], r=130, h=-110, top=0.6)); f = os.path.join(c.out, 'hole.json')
+        with open(f, 'w') as o: json.dump(m, o)
+        X, _, G = E.export(f); g, h, p = G['clear'], G['height'], G['fine']; n = np.frombuffer(base64.b64decode(g['data']), np.uint8).reshape(g['ny'], g['nx']).astype(int) - 64; b = np.frombuffer(base64.b64decode(p['data']), np.uint8).reshape(p['n'], 30).astype(int)
+        c.assertGreater(n[round((-900 - g['y0']) / 32), round((-1000 - g['x0']) / 32)], 100); c.assertGreater(p['n'], 3); c.assertLess(p['n'], 130); at = b[:, 0] + 256 * b[:, 1]; low = (b[:, 2] + 256 * b[:, 3]) / 4 - 4096; c.assertAlmostEqual(low.min(), -110, delta=4)
+        k = int(at[low.argmin()]); x, y = h['x0'] + 64 * (k % h['nx']), h['y0'] + 64 * (k // h['nx']); c.assertLess(math.hypot(x + 32 + 1000, y + 32 + 900), 160)
     def test_names(c):
         L = c.L; c.assertEqual([f['id'] for f in L['flags']], ['a', 'b']); c.assertEqual(L['mirror'], {'a': 'b'}); c.assertEqual(L['links'], [['a', 'b']]); c.assertEqual([t['id'] for t in L['tanks']], ['w1', 'e1'])
         c.assertEqual([b['side'] for b in L['bays']], ['w', '']); c.assertEqual((L['racks'][0]['flag'], L['racks'][0]['kind']), ('a', 'at')); c.assertEqual(L['flags'][0]['spawns'][0][4:], ['w', 1]); c.assertEqual(L['bases']['w']['zone']['gaps'], [[-1200, -800, 230]]); c.assertEqual(L['lamps'][0]['id'], 'x')

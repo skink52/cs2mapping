@@ -286,6 +286,7 @@ on("OnPlayerChat", ({ player, text }) => {
   const s = player ? player.GetPlayerSlot() : -1, w = String(text || "").trim().toLowerCase().split(/\s+/); if (s < 0 || w[0][0] !== "!") return;
   const p = P(s), c = w[0].slice(1), arg = w[1] || "";
   if (c === "bench") { if (admin(p)) perfLine(); return; }
+  if (c === "xhair") { if (admin(p)) { const T1 = CONFIG.TANK; T1.OWN_XHAIR = T1.OWN_XHAIR ? 0 : 1; log("driver's crosshair " + T1.OWN_XHAIR); toast(p, T1.OWN_XHAIR ? "DRIVERS: THEIR OWN CROSSHAIR" : "DRIVERS: OUR WHITE MARK", 4); } return; }      // if CS2 shows none for the pistol
   if (!onSide(p)) return;
   const cls = CONFIG.CLASS_WORDS[c === "class" ? arg : c];
   if (cls) changeClass(p, cls);

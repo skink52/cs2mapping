@@ -152,7 +152,7 @@ function exitStep(x) {
   const drop = () => { const i = vehExits.indexOf(x); if (i >= 0) vehExits.splice(i, 1); };
   if (!x.p.seat || x.p.seat.v !== x.v) { drop(); return; }
   for (let n = 0; n < 2 && x.k < x.pts.length; n++) {
-    const q = x.pts[x.k], at = v3(q.x, q.y, q.z + 3), top = v3(x.v.pose.pos.x, x.v.pose.pos.y, x.v.pose.pos.z + 70);
+    const q = x.pts[x.k], at = v3(q.x, q.y, q.z + 3), P = x.v.pose, lies = x.v.data && x.v.data.S && x.v.data.S.rig, top = lies ? vadd(P.pos, P.B.u, 95) : v3(P.pos.x, P.pos.y, P.pos.z + 70);      // out of the hatch, wherever that is now
     if (!vehHit(v3(q.x, q.y, q.z + 8), v3(q.x, q.y, q.z + 64), { team: 0, r: 17 })) {
       const a = trace("exit", { start: at, player: x.pawn }, "player"); if (!a) return;      // the traces are used up: on the next tick
       if (!a.startedInSolid) {
@@ -172,6 +172,7 @@ function vehPut(p, pawn, at, v) {
 function vehSwap(p, pawn, v, i) {
   const S = p.seat, s = v.seats[i]; if (!S || S.v !== v || S.i === i || !s || !vehAlive(v)) return false;
   if (s.slot >= 0) { const q = players.get(s.slot); if (!q || !q.bot || p.bot) { toast(p, "TAKEN", 1.5); return false; } if (!vehLeave(q, pawnOf(q.slot), "yield")) return false; }
+  for (let k = vehExits.length - 1; k >= 0; k--) if (vehExits[k].p === p) vehExits.splice(k, 1);      // a way out still being looked for ends here: a change of seats never puts him out
   const old = v.seats[S.i]; old.slot = -1; camStop(p, pawn); drawSight(p, null);
   if (vehDef(v).onLeave) vehDef(v).onLeave(v, old, p, "swap");
   seatSet(p, pawn, v, i); bump("seatSwaps");
@@ -197,9 +198,11 @@ function vehBody(v) {
 }
 
 // ------------------------------------------------------------------ damage, death, coming back
+// may this side hurt it? The other side's always; its own only while it is stuck and empty (v.open, set by its kind: tkStrand). Whoever destroys his own gets nothing for it
+const vehFoe = (v, team) => v.team !== team || (v.open === true && !vehCrew(v));
 function vehDamage(v, amount, by, src, at) {
   if (!vehAlive(v) || !(amount > 0)) return 0;
-  const q = by >= 0 ? players.get(by) : undefined; if (q && q.team === v.team) return 0;
+  const q = by >= 0 ? players.get(by) : undefined; if (q && !vehFoe(v, q.team)) return 0;
   const K = vehDef(v); if (K.spared && K.spared(v)) { bump("spared"); return 0; }
   const done = Math.min(v.hp, amount); v.hp -= done; v.hitAt = TNOW; if (at) v.hitFrom = at;
   if (q) { v.dmgBy.set(by, (v.dmgBy.get(by) || 0) + done); v.last = { slot: by, src, at: TNOW }; const r = rosterAt[by]; if (r && r.alive) v.hitFrom = r.pos; }

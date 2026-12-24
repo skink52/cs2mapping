@@ -45,6 +45,7 @@ function mineBoom(m, v) {
   const M = CONFIG.MINE; if (!mines.includes(m)) return;
   mineEnd(m); fxBoom(m.pos); sndAt("boomat", m.pos); bump(v ? "minesHit" : "minesShot");
   if (v) { tkHurtBy(v, "mine", "", m.by); if (vehAlive(v)) tkDisable(v, M.STOP, "mine"); }
+  else for (const q of vehs) if (q.open && q.kind === "tank" && vehAlive(q) && vehFoe(q, m.team) && Math.min(...vehBoxes(q).map((b) => boxDist(b, m.pos))) < M.R0) tkHurtBy(q, "mine", "", m.by);      // one set off beside a tank that is stuck and given up
   blast({ pos: m.pos, r0: M.R0, r1: M.R1, dmg: M.DMG, edge: M.EDGE, by: m.by, team: m.team, src: "mine" });
 }
 // a blast sets off the mines inside its core, a moment later: a chain, never a pile of calls in one tick
@@ -60,8 +61,8 @@ function tickMines() {
     if (m.due && TNOW >= m.due) { mineBoom(m, null); continue; }
     if (TNOW >= m.until) { mineEnd(m); continue; }
     for (const v of vehs) {
-      if (v.kind !== "tank" || v.team === m.team || !vehAlive(v)) continue;
-      const dx = v.pose.pos.x - m.pos.x, dy = v.pose.pos.y - m.pos.y; if (dx * dx + dy * dy > 40000 || v.vel.x * v.vel.x + v.vel.y * v.vel.y < CONFIG.MINE.SPEED ** 2 || !mineUnder(m, v)) continue;
+      if (v.kind !== "tank" || !vehFoe(v, m.team) || !vehAlive(v)) continue;
+      const dx = v.pose.pos.x - m.pos.x, dy = v.pose.pos.y - m.pos.y; if (dx * dx + dy * dy > 40000 || (!v.open && v.vel.x * v.vel.x + v.vel.y * v.vel.y < CONFIG.MINE.SPEED ** 2) || !mineUnder(m, v)) continue;
       mineBoom(m, v); break;
     }
   }

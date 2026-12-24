@@ -71,7 +71,29 @@ export function bake(o) {
     const x = x0 + i * c2, y = y0 + j * c2, qx = Math.min(bx1, Math.max(bx0, x)), qy = Math.min(by1, Math.max(by0, y));
     hb.writeUInt16LE(Math.max(0, Math.min(65535, Math.round((o.height(qx, qy) + 4096) * 4))), (j * mx + i) * 2); s += o.surf(qx, qy);
   }
-  return { clear: { cell, x0, y0, nx, ny, enc: "u8", data: c.toString("base64") }, height: { cell: c2, x0, y0, nx: mx, ny: my, enc: "u16", base: -4096, step: 0.25, data: hb.toString("base64") }, surf: { cell: c2, x0, y0, nx: mx, ny: my, enc: "c1", data: s } };
+  const fine = o.fine ? bakeFine(o, x0, y0, mx, my, hb, at) : undefined;
+  return { ...(fine ? { fine } : {}), clear: { cell, x0, y0, nx, ny, enc: "u8", data: c.toString("base64") }, height: { cell: c2, x0, y0, nx: mx, ny: my, enc: "u16", base: -4096, step: 0.25, data: hb.toString("base64") }, surf: { cell: c2, x0, y0, nx: mx, ny: my, enc: "c1", data: s } };
+}
+// Export.fine of tools/export_layout.py: 5 x 5 heights 16 u apart for the 64 u cells at a drop; room(x, y) = distance to what is solid
+function bakeFine(o, x0, y0, mx, my, hb, room) {
+  const [bx0, by0, bx1, by1] = o.bounds, nx = (mx - 1) * 4 + 1, ny = (my - 1) * 4 + 1, H = new Float64Array(nx * ny), L = new Float64Array(nx * ny), st = new Uint8Array(nx * ny), K = (i, j) => hb.readUInt16LE((j * mx + i) * 2) / 4 - 4096;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = Math.min(mx - 2, i >> 2), b = Math.min(my - 2, j >> 2), u = i / 4 - a, v = j / 4 - b; L[j * nx + i] = (K(a, b) * (1 - u) + K(a + 1, b) * u) * (1 - v) + (K(a, b + 1) * (1 - u) + K(a + 1, b + 1) * u) * v;
+    H[j * nx + i] = i & 3 || j & 3 ? o.height(Math.min(bx1, Math.max(bx0, x0 + i * 16)), Math.min(by1, Math.max(by0, y0 + j * 16))) : L[j * nx + i];
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; for (const [d, ok] of [[1, i + 4 < nx], [nx, j + 4 < ny]]) if (ok && Math.abs(H[k + 4 * d] - H[k]) > 34) for (let q = 0; q < 5; q++) st[k + q * d] = 1; }
+  const far = (i, j) => Math.min(room(x0 + i * 16, y0 + j * 16), 1e6), S = new Uint8Array(mx * my), P = new Uint8Array((mx + 1) * (my + 1)), W = mx + 1, out = [];
+  for (let j = 0; j < my - 1; j++) for (let i = 0; i < mx - 1; i++) for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) if (st[(j * 4 + b) * nx + i * 4 + a] && far(i * 4 + a, j * 4 + b) > -12) S[j * mx + i] = 1;
+  for (let j = 0; j < my - 1; j++) for (let i = 0; i < mx - 1; i++) {
+    let near = false, dev = 0, room1 = -1e9; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && j + b >= 0 && S[(j + b) * mx + i + a]) near = true; if (!near) continue;
+    for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) { const k = (j * 4 + b) * nx + i * 4 + a; dev = Math.max(dev, Math.abs(H[k] - L[k])); room1 = Math.max(room1, far(i * 4 + a, j * 4 + b)); } if (dev > 2.5 && room1 > 0) P[(j + 1) * W + i + 1] = 1;
+  }
+  for (let j = 0; j < my - 1; j++) for (let i = 0; i < mx - 1; i++) {
+    const p = (j + 1) * W + i + 1; if (!P[p]) continue; const q = []; let lo = 1e9, hi = -1e9;
+    for (let b = 0; b < 5; b++) for (let a = 0; a < 5; a++) { const k = (j * 4 + b) * nx + i * 4 + a, edge = (b === 0 && !P[p - W]) || (b === 4 && !P[p + W]) || (a === 0 && !P[p - 1]) || (a === 4 && !P[p + 1]), z = (edge ? L : H)[k] * 4; q.push(z); lo = Math.min(lo, z); hi = Math.max(hi, z); }
+    lo = Math.floor(lo); const s = Math.max(1, Math.ceil((hi - lo) / 255)), B = Buffer.alloc(30); B.writeUInt16LE(j * mx + i, 0); B.writeUInt16LE(lo + 16384, 2); B[4] = s; q.forEach((z, n) => (B[5 + n] = Math.max(0, Math.min(255, Math.round((z - lo) / s))))); out.push(B);
+  }
+  return { cell: 16, n: out.length, enc: "u8", data: Buffer.concat(out).toString("base64") };
 }
 
 // ---------------------------------------------------------------- the layout (section 12.1)

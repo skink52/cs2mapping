@@ -277,7 +277,7 @@ function gsBurst(g, pj, at) {
   blast({ pos, r0: K.R_FULL, r1: K.R_EDGE, dmg: K.DAMAGE, edge: K.EDGE, by: pj.by, team: pj.team, src: g, cover: 0.4 });
   if (!K.TANK) return;
   for (const v of tkAll) {                       // armour by the tank's own table: on the hull, or for the 105 close to it
-    if (!vehAlive(v) || v.team === pj.team || dist2(v.pose.pos, at) > 420 || safeFrom(v.pose.pos, g, pj.team)) continue;
+    if (!vehAlive(v) || !vehFoe(v, pj.team) || dist2(v.pose.pos, at) > 420 || safeFrom(v.pose.pos, g, pj.team)) continue;
     let d = 1e9; for (const b of vehBoxes(v)) d = Math.min(d, boxDist(b, at));
     if (d <= K.TANK) tkHurtBy(v, g, "top", pj.by); else if (d <= (K.TANK_NEAR || 0)) tkHurtBy(v, "g105near", "top", pj.by);
   }
