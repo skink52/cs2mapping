@@ -11,6 +11,11 @@ Read this first when resuming. Newest state at the top.
 
 ## Resume here: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)
 
+**State on 25 Dec 2026, 01:35:** the build is live in the addon on skink52's PC, cubemaps baked, looked at in CS2 with one player and 24 bots; committed locally, not pushed (skink52 sees it first). Not checked: sounds, frame rate, a fired mortar shot, the bomb ring, anything with two players.
+**Next:** 1. faults from skink52's test. 2. The next build: the mines (`apply_project.py <project> --early`; skink52: the 12 benches and timbers may move, open at 20 kills or 150 s: "20/150 sounds good") and the charge rooms (small charge first; the big mine only behind a switch that is off).
+In the same build: the pale peg ends of the field telephone line (`wd_cable` still uses Valve's bright wet boards), 6 wire pieces past the edge, `target_ct` / `target_t` lossless. The Luger stays as it is (skink52). Pez only on skink52's yes.
+**Way to the wood, measured on the live map** (collision shapes, 25 Dec): a body 150 wide gets from the trench to the wood's edge on both sides, 99 (British) and 120 (German) on to the middle; a player is 32. The log breastwork in the lane leaves 164 on the inner side and 33 to 36 on the outer.
+
 Every point of skink52's test of the 23 December build is worked off; an independent review went over each one before the build. What to test is in `docs/PLAYTEST_24DEC_EVENING.md` (short) and `docs/TESTING.md` (all); how each thing works is in the tools' own headers.
 
 - **Two ways to the support trench** instead of one: north at y 832 and south at y -704, 72 wide, with a bend (`layout.py`, `patch_ground`, `patch_kit`). The old middle passage is ground again. The playable trench keeps its size.
