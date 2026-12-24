@@ -12,9 +12,11 @@ A, W, U = 'ambient/common/', 'weapons/', 'ui/'
 # event -> (sound, volume, pitch); range from the script's table
 ACT = dict(whistle=(A + 'thunder/thunder_close_02', .5, 1.6), lock=(W + 'c4/c4_beep2', .7, 1.3), siren=('ambient/inferno/siren_01', .5, 1), gsdown=(A + 'thunder/thunder_close_03', .8, .8), tanknear=(A + 'vehicles/tankidle2', .8, .9),
     tankreload=(W + 'm249/m249_boxin', .9, .7), drone=('ambient/cbble/biplane_01', .5, .7), tankfire=(W + 'c4/c4_explode_close_01', .9, 1.35), mgfire=(W + 'm249/m249-1', .8, .85), boom=(W + 'hegrenade/hegrenade_detonate_02', .9, .85),
-    bigboom=(W + 'c4/c4_explode1', 1, .9), bump=(A + 'materials/metal_shippingcontainer_impact_02', .8, .9), tankstart=(A + 'vehicles/truck_drive1', .7, .8), rocket=(W + 'hegrenade/hegrenade_distant_detonate_01', .9, 1.5),
+    bigboom=(W + 'c4/c4_explode1', 1, .9), tankboom=(W + 'c4/c4_explode1', 1, .7), bump=(A + 'materials/metal_shippingcontainer_impact_02', .8, .9), tankstart=(A + 'vehicles/truck_drive1', .7, .8), rocket=(W + 'hegrenade/hegrenade_distant_detonate_01', .9, 1.5),
     missile=(W + 'hegrenade/hegrenade_distant_detonate_02', .9, 1.3), aafire=(W + 'm249/m249-1-distant', .9, .8), g25=(W + 'm249/m249-1-distant', .8, .7), g40=(W + 'flashbang/flashbang_explode1_distant', .8, .8),
     g105=(W + 'c4/c4_explode1', .9, .75), flare=(W + 'molotov/molotov_throw_fire_01', .7, 1), weld=(A + 'energy/weld1', .7, 1))
+# which slider of CS2 an event hangs on, as Valve's own weapon sounds do; without it Monsoon's helicopter guns were silent (24 Dec 2026)
+MIX = dict.fromkeys(('tankfire', 'mgfire', 'aafire', 'g25', 'g40', 'g105', 'rocket', 'missile'), 'Weapons') | dict.fromkeys(('boom', 'bigboom', 'tankboom'), 'Explosions')
 FLAT = dict(cap_w=(U + 'armsrace_level_up', .4), cap_e=(U + 'armsrace_level_up_e', .4), draw=(U + 'deathmatch_end', .4), go=(U + 'bonus_alert_start', .5), last=(U + 'counter_beep_done', .5), prep=(U + 'counter_beep', .4),
     win_w=(U + 'armsrace_become_leader_team', .5), win_e=(U + 'armsrace_become_leader_match', .5))
 # loops in the world -> (sound, volume, pitch, range)
@@ -33,11 +35,12 @@ def main():
     if set(tab) != set(ACT): sys.exit('stopped: script and list differ: %s' % sorted(set(tab) ^ set(ACT)))
     for k, (s, v, p) in ACT.items():
         ev['cf.%s.flat' % k] = E.event_music_flat('cf.%s.flat' % k, f(s), v * .6).replace('pitch = 1.0', 'pitch = %.2f' % p)
-        if tab[k][0]: ev['cf.' + k] = E.event_3d('cf.' + k, f(s), tab[k][1], v, p)
+        if tab[k][0]: ev['cf.' + k] = E.event_3d('cf.' + k, f(s), tab[k][1], v, p, extra=['mixgroup = "%s"' % MIX[k]] if k in MIX else ())
     for k, (s, v) in FLAT.items(): ev['cf.' + k] = E.event_music_flat('cf.' + k, f(s), v)
     for k, (s, v, p, r) in AMB.items(): ev['cf.amb.' + k] = E.event_3d('cf.amb.' + k, f(s), r, v, p)
     for k, (s, v) in SCAPE.items(): ev['cf.amb.scape_' + k] = E.event_music_flat('cf.amb.scape_' + k, f(s), v)
     ev['cf.tank_loop'] = E.event_3d('cf.tank_loop', f(A + 'vehicles/tankidle2'), 2600, .8, .85)
+    ev['cf.tank_burn'] = E.event_3d('cf.tank_burn', f(W + 'molotov/fire_loop_1'), 1600, .7, .8)      # a burning tank or wreck
     ev['cf.torch_loop'] = E.event_3d('cf.torch_loop', f(A + 'gas/gas_loop_1'), 900, .5, 1)      # the gas of SUPPORT's torch; `weld` above crackles over it
     pak = ctx.pak_listing(); no = sorted(used - pak); need = json.load(open(a.need, encoding='utf8')); miss = sorted(set(need) - set(ev))
     if no or miss: sys.exit('stopped: not in the install: %s; asked for and not here: %s' % (no, miss))

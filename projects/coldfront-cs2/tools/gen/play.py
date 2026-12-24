@@ -137,7 +137,9 @@ def machines(C, store):
         # no FGD lists it; Hammer writes it
         arch = kw.pop('model_archetype'); e = C.dyn(n + 'hull', 'tank_%s_hull' % s, at(0, 0, 0), a, **kw); X.G.props_of(e).set('model_archetype', X.dmx.T_STRING, arch)
         for q, o in TANK[s].items(): C.dyn(n + q, 'tank_%s_%s' % (s, q), at(*o), a)
-        C.dyn(n + 'wreck', 'tank_%s_wreck' % s, store.large()); C.ent('info_target', at(-60, 0, 170), a, n + 'cam', spawnflags='2'); C.fx(n + 'dust', 'dust', at(-140, 0, 4), parentname=n + 'hull')
+        C.dyn(n + 'wreck', 'tank_%s_wreck' % s, store.large(), solid='6');      # cover for men and stops bullets
+        for q in ('thin', 'dark', 'burn', 'death'): C.fx(n + q, 'tank' + q, store())
+        C.snd(n + 'fire', 'cf.tank_burn', store()); C.ent('info_target', at(-60, 0, 170), a, n + 'cam', spawnflags='2'); C.fx(n + 'dust', 'dust', at(-140, 0, 4), parentname=n + 'hull')
         C.snd(n + 'snd', 'cf.tank_loop', at(0, 0, 60))
     for s in 'we':
         o = store.large(); C.dyn('cf_gunship_%s_body' % s, 'gunship_%s_body' % s, o)

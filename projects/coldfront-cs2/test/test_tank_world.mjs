@@ -13,7 +13,7 @@ export function rng(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t 
 export function loadCore(L) {
   const files = ["00_cfg_core.js", "01_cfg_lab.js", "05_cfg_tank.js", "10_util.js", "11_grid.js", "30_vehicle.js", "31_tank_core.js"];
   const text = files.map((f) => fs.readFileSync(path.join(ROOT, "src", f), "utf8")).join("\n");
-  const none = "const Instance = {}, Entities = {}, Console = { Log() {} }, CSInputs = {}, CSDamageTypes = {}, CSDamageFlags = {}, CSMoveType = {}, CustomCameraMode = {}, players = new Map(), roster = [], rosterAt = [], botCtl = new Map(); const IN = CSInputs;\n";
+  const none = "const Instance = {}, Entities = {}, Console = { Log() {} }, CSInputs = {}, CSDamageTypes = {}, CSDamageFlags = {}, CSGearSlot = {}, CSMoveType = {}, CustomCameraMode = {}, players = new Map(), roster = [], rosterAt = [], botCtl = new Map(); const IN = CSInputs;\n";
   return new Function("LAYOUT", none + text + "\nreturn { CONFIG, TC, grOk, grClear, grHeight, grSurf, grTankFree, grFlat, grRough, grHomeSeed, grHomeRun, grCut, grGotOut, grSafe, grEven, vehSegBox, angleBasis, anglesFromBasis, toLocal, local, v3 };")(L || synth().L);
 }
 

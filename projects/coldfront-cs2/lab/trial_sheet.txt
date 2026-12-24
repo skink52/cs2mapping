@@ -15,7 +15,9 @@ E  out and in     !home  if stuck
    See your own crosshair? No:  !cross
 5  !cam near   or   !cam far   Better?
 6  !rock  Brake, fire.  Better?
-7  !paint  The next paint.  !hurt  Damaged
+7  !paint  The next paint.
+8  !hurt  Three times: hit, worse, on fire
+   !boom  It blows up. Get a new one: !home
 
 Change it, in the chat:
 !speed  !start  !brake  !roll

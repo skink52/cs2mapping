@@ -64,7 +64,7 @@ function tickDirector() {
 }
 // a bot that stands about or left the map goes back to a deploy point
 function tickBot(r) {
-  const D = CONFIG.DIRECTOR, p = r.p; if (p.aiRole || p.seat || TNOW - p.aiAt < D.LEASH_CHECK) return; p.aiAt = TNOW;
+  const D = CONFIG.DIRECTOR, p = r.p; if (p.aiRole || p.seat || TNOW - p.aiAt < D.LEASH_CHECK || r.shoveAt === TICK) return;      // a tank pushes him in this very tick: Move is done after a Teleport and would win p.aiAt = TNOW;
   if (!p.leashPos || dist2(r.pos, p.leashPos) > D.LEASH_MOVE) { p.leashPos = r.pos; p.leashMoved = TNOW; }
   const out = outOfMap(r.pos.x, r.pos.y, D.OUT_MARGIN), f = p.here ? flagById(p.here) : null;
   const busy = TNOW - p.fightAt < D.COMBAT_GRACE || (!!f && (f.owner !== p.team || f.prog > 0 || f.state === "contested"));

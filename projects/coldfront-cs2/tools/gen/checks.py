@@ -30,7 +30,7 @@ def wanted(C):
         for i in range(len(b['lobby'])): w['cf_lobby_%s_%d' % (s, i + 1)] = TGT
         for i in (1, 2):
             t = 'cf_tank_%s%d_' % (s, i); w.update({t + q: DYN for q in ('hull', 'turret', 'barrel', 'roof_mg', 'track_l', 'track_r', 'wreck')})
-            w.update({t + 'cam': TGT, t + 'dust': FX, t + 'snd': SND})
+            w.update({t + 'cam': TGT, t + 'dust': FX, t + 'snd': SND, t + 'fire': SND}); w.update({t + q: FX for q in ('thin', 'dark', 'burn', 'death')})
         w.update({'cf_gunship_%s_%s' % (s, q): DYN for q in ('body', 'prop1', 'prop2', 'prop3', 'prop4', 'guns', 'wreck_tail', 'wreck_wing', 'wreck_engine')})
     w.update({'cf_gunship_cam': TGT, 'cf_gunship_smoke': FX, 'cf_gunship_fire': FX}); w.update({'cf_gunship_flare_%d' % i: FX for i in range(1, 7)})
     for f in d['flags']:

@@ -2,7 +2,7 @@
 // CONFIG.LAB.ARCH decides, read at every call: "A" = every part is moved to the solved pose, one Move a part and tick, none once it stands still.
 // "E" = the hull is a physics body that gets speeds; the parts and the men hang on the pose it really has.
 // v.data: S = the solved state, V = the shown one (the same object in A), ang[part] = angles sent last, still / stillT = s without change, camZ, track.
-const TA_PARTS = ["hull", "turret", "barrel", "roof_mg", "track_l", "track_r", "wreck", "cam", "dust", "snd"];
+const TA_PARTS = ["hull", "turret", "barrel", "roof_mg", "track_l", "track_r", "wreck", "cam", "dust", "snd", "thin", "dark", "burn", "fire", "death"];
 const TA_QUIET = 0.5, TA_OFF = 24, TA_OFF_SECS = 0.3, TA_K = 6, TA_PULL = 150, TA_BLUR = 55, TA_SHARP = 45;
 const taTag = (v) => "cf_tank_" + v.id;
 // angles continuous from tick to tick: a jump from 180 to -180 would spin the part round

@@ -126,21 +126,30 @@ function equip(p, pawn) {
   if (CONFIG.AID.ON) give(pawn, CONFIG.AID.ITEM, false);
   try { pawn.SetArmor(CONFIG.ARMOR); pawn.SetHasHelmet(CONFIG.HELMET); } catch (e) {}
 }
-// a seat reads MOUSE1, so his own weapons are put away; unstow brings them back with the rounds they had, no more
-function stow(p, pawn) {
+// his own knife, whatever its class is called. The script never takes it for another one
+function knifeOf(pawn) { try { for (const w of [pawn.FindWeapon("weapon_knife"), pawn.FindWeaponBySlot(CSGearSlot.KNIFE)]) if (w && /knife|bayonet/.test(classNameOf(w))) return w; } catch (e) {} return undefined; }
+// everything out of his hands; knife = all but his own knife, and that one in them
+function bareHands(pawn, knife) {
+  try {
+    if (!knife || !knifeOf(pawn)) { pawn.DestroyWeapons(); if (knife) give(pawn, "weapon_knife", true); return; }
+    for (const s of [CSGearSlot.RIFLE, CSGearSlot.PISTOL, CSGearSlot.GRENADES, CSGearSlot.BOOSTS]) for (let i = 0; i < 6; i++) { const w = pawn.FindWeaponBySlot(s); if (!w) break; pawn.DestroyWeapon(w); }
+    const z = pawn.FindWeapon("weapon_taser"); if (z) pawn.DestroyWeapon(z); const k = knifeOf(pawn); if (k && pawn.GetActiveWeapon() !== k) pawn.SwitchToWeapon(k);
+  } catch (e) { logErr("bare hands", e); }
+}
+// a seat reads MOUSE1, so his own weapons are put away; unstow brings them back with the rounds they had, no more. knife = he keeps that one, in his hands
+function stow(p, pawn, knife) {
   toEnd(p, pawn);                                // the torch is never one of the things that come back
-  if (p.stowed) return;
+  if (p.stowed) { if (knife) bareHands(pawn, true); return; }
   /** @type {any[]} */
   const keep = [], [main, side] = gunsOf(p, p.team);
   const look = (c, full) => { try { const w = pawn.FindWeapon(c); if (!w) return false; const k = full ? { c, clip: w.GetClipAmmo(), res: w.GetReserveAmmo() } : { c }; if (full && c !== main && c !== side && !(k.clip + k.res > 0)) return false; keep.push(k); return true; } catch (e) { return false; } };
   if (!look(main, true)) for (const c of laMains) if (c !== main && look(c, true)) break;      // a main gun he picked up from the ground is his as well
   look(side, true); for (const c of NADES) look(c, false);
-  p.stowed = keep;
-  try { pawn.DestroyWeapons(); } catch (e) {}
+  p.stowed = keep; bareHands(pawn, knife);
 }
 function unstow(p, pawn) {
   const keep = p.stowed; p.stowed = null; if (!keep) return;
-  give(pawn, "weapon_knife", false);
+  if (!knifeOf(pawn)) give(pawn, "weapon_knife", false);
   for (let i = 0; i < keep.length; i++) {
     const k = keep[i]; give(pawn, k.c, i === 0);
     if (k.clip === undefined) continue;
@@ -278,7 +287,7 @@ function place(p, pawn, dest) {
   if (!dest) return;
   const at = v3(dest.pos.x, dest.pos.y, dest.pos.z + 4);
   try { pawn.Teleport({ position: at, angles: dest.ang, velocity: v3(0, 0, 0) }); if (dest.ang) pawn.SetEyeAngles(dest.ang); } catch (e) {}
-  const r = rosterAt[p.slot]; if (r) { r.pos = at; r.vel = v3(0, 0, 0); r.posAt = TNOW; }
+  const r = rosterAt[p.slot]; if (r) { r.pos = at; r.vel = v3(0, 0, 0); r.posAt = TNOW; r.putAt = TICK; }
 }
 function spawnChoices(p) { return ["base"].concat(flags.filter((f) => flagOpen(f, p.team)).map((f) => f.id)); }
 // the briefing room has a place for each man of a side: his own by slot, or the next free one

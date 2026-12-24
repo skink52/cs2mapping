@@ -67,6 +67,7 @@ Balance on the real layout: [SCRIPT_REVIEW_1.md](SCRIPT_REVIEW_1.md), "Balance".
 | `27_server`, `29_skins` | plugin bridge 1.1; what a player wears |
 | `30_vehicle`, `31`-`33` | seats, cameras, exits, damage; tank maths, placing, game |
 | `34_tank_up` | what a server's shop may change on a tank: paint, the driver's upgrades ([SERVER_TANK.md](SERVER_TANK.md)) |
+| `36_tank_burn` | what a hit tank shows: smoke, fire, explosion, the solid burnt hull |
 | `40_gunship`, `42_blast`, `43_proj` | aircraft and guns; explosions; one loop for all projectiles |
 | `45_launcher`, `46_missile`, `47_engineer`, `50_mounted` | tubes and racks; lock and flight; repair, torch, mines, rockets; AA guns |
 | `60_conquest`, `62_spawnsafe` | flags, tickets, waves; sanctuaries, cover, fade |

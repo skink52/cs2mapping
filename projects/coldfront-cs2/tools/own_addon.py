@@ -21,6 +21,7 @@ SOURCES = {'houses': (WORK + '/own/houses/out', 'addon'), 'gunships': (WORK + '/
            'torch': (WORK + '/repair/addon', 'addon'),                                       # the SUPPORT class's blowtorch: models/torch/build_torch.py writes it
            'ember': (WORK + '/own/ember/out', 'addon'),                                     # the coals in the bakery's oven: tools/gen/ember.py paints them
            'fx': (WORK + '/fx/final', 'addon'),                                              # the tank gun's particles: fx/final/tank_fx.py writes them
+           'burn': (WORK + '/fx/burn', 'addon'),                                             # smoke, fire and explosion of a hit tank: models/tanks/burn_fx.py writes them
            'ground': (WORK + '/own/ground/out', 'addon'), 'ui': (WORK + '/own/ui/addon', 'addon')}
 # a file two sources write on purpose: the first is the later build and holds the other's text too. Its own block (one weapon) apart, both must say the same
 LATER = {'scripts/weapons.vdata': ('torch', 'weapon_taser')}

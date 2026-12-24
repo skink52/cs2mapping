@@ -77,6 +77,8 @@ FX = {'boom': 'particles/explosions_fx/explosion_basic.vpcf', 'smoke': 'particle
       'torch': 'particles/burning_fx/env_fire_tiny.vpcf'}
 # our own particles (tools/own_addon.py source fx). They go in all together or not at all: without their entities the script plays cf_fx_muzzle, as before
 FX_OWN = {'shot_w': 'particles/coldfront/cf_tank_shot_w.vpcf', 'shot_e': 'particles/coldfront/cf_tank_shot_e.vpcf', 'shotdust': 'particles/coldfront/cf_tank_shot_dust.vpcf', 'shotpave': 'particles/coldfront/cf_tank_shot_dust_pave.vpcf', 'shelltrail': 'particles/coldfront/cf_shell_trail.vpcf'}
+# a hit tank (models/tanks/burn_fx.py), each with the stock effect that stands in for it
+FX_BURN = {'tankthin': ('particles/coldfront/cf_tank_thin.vpcf', 'smoke'), 'tankdark': ('particles/coldfront/cf_tank_dark.vpcf', 'smoke'), 'tankburn': ('particles/coldfront/cf_tank_burn.vpcf', 'fire'), 'tankdeath': ('particles/coldfront/cf_tank_death.vpcf', 'boom')}
 # SUPPORT's blowtorch, endless until the script stops it. Not one of FX_OWN: were it missing there, the tank gun's effects would go too. Not staged: the small stock fire in FX
 FX_TORCH = 'particles/coldfront/cf_torch_work.vpcf'
 # what a layer means: baked = lightmapped, visexclude = does not hide anything (detail), physics none = nothing touches it
@@ -147,7 +149,7 @@ class Ctx:
         for k in TOOL.values(): vmesh.TEX_SIZE[k] = (64, 64)
         vmesh.TEX_SIZE[TOOL['sky']] = (128, 128); self.T = None; self.holes, self.solids, self.floors, self.keep, self.notes, self.bad = [], [], [], [], [], []
         self.stats, self.names, self._hash, self._khash, self._tiles, self._n = {}, {}, {}, {}, {}, {}; self.ours = self._ours() if own else set()
-        miss = sorted(set(FX_OWN.values()) - own_addon.staged()) if own else ['no --own']; self.own_fx = not miss; self.own_torch = own and FX_TORCH in own_addon.staged()
+        miss = sorted(set(FX_OWN.values()) - own_addon.staged()) if own else ['no --own']; self.own_fx = not miss; self.own_torch = own and FX_TORCH in own_addon.staged(); self.own_burn = own and {q for q, _ in FX_BURN.values()} <= set(own_addon.staged())
         if own and miss: self.notes.append('stock muzzle flash for the tanks: %s not in %s' % (miss[0].split('/')[-1], own_addon.OUT))
         if own and not self.own_torch: self.notes.append('small stock fire for the blowtorch: %s not in %s' % (FX_TORCH.split('/')[-1], own_addon.OUT))
 
@@ -318,7 +320,9 @@ class Ctx:
         kw = dict(solid=solid, disableshadows='0', rendercolor='255 255 255', skin='default'); kw.update(kv)
         return self.ent(cls, at, ang, name, model=self.model(role) if role in MODELS else role, **kw)
 
-    def fx(self, name, role, at, start='0', **kv): return self.ent('info_particle_system', at, (0, 0, 0), name, effect_name=FX_TORCH if role == 'torch' and self.own_torch else FX.get(role) or FX_OWN[role], start_active=start, **kv)
+    def fx(self, name, role, at, start='0', **kv):
+        if role in FX_BURN: own, role = FX_BURN[role]; kv = dict(kv, effect_name=own if self.own_burn else FX[role])
+        return self.ent('info_particle_system', at, (0, 0, 0), name, **{'effect_name': FX_TORCH if role == 'torch' and self.own_torch else FX.get(role) or FX_OWN[role], 'start_active': start, **kv})
 
     def snd(self, name, event, at):
         return self.ent('point_soundevent', at, (0, 0, 0), name, soundName=event, startOnSpawn='0', toLocalPlayer='0', stopOnNew='0', saveAndRestore='0')

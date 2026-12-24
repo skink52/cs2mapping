@@ -161,8 +161,8 @@ Until this is done the launcher says `The town is not ready for the tank test ye
 
 No HUD (thin lines and the text at the left stand in for it: `lab/debug/97_yard.js`), no enemy, one tank. Keys and seats are the real ones. `97_yard.js` leaves the drawing to the real HUD as soon as an entity `cf_hud` is on the map:
 for that `trial_map.py` would have to add `cf_hud` to `cf_hud_8` (`custom_hud_layout`, as `tools/gen/play.py`), the addon the compiled `panorama/` files of `tools/cf_hud.py`, and the yard be compiled again.
-The tank takes no damage; `!hurt` shows how it looks when badly hit, `!paint` the shop's paints one after the other. With the stand-in, turret and gun are one piece that tips as a whole, its sound is a lorry's, the muzzle flash is a small explosion, and it has no moving tracks.
-No reload sound for the driver, here and in the real map.
+The tank takes no damage; `!hurt` shows the three steps of damage one after the other, `!boom` blows it up (`!home` = a new one), `!paint` the shop's paints one after the other. With the stand-in, turret and gun are one piece that tips as a whole, its sound is a lorry's, the muzzle flash is a small explosion, and it has no moving tracks.
+No reload sound for the driver, here and in the real map. Until 24 Dec 2026 the yard had none of the script's sound entities and no `soundevents` file, so guns and explosions were silent there; `trial_map.py` adds both now.
 
 ## Checks
 

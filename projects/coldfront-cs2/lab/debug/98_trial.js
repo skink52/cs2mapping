@@ -29,8 +29,8 @@ const TR_WORDS = {
 const TR_CAM = { D: [240, 720, 40], UP: [40, 280, 20] };                                    // lowest, highest, one step
 const TR_LESS = ["less", "down", "slow", "slower", "lower", "-"], TR_MORE = ["more", "up", "fast", "faster", "higher", "+"];
 const TR_ROCK = { on: false, W: 9, ZETA: 0.35, ACC: 2, BRAKE: 2.5, TURN: 1.2, MAX: 4, RECOIL: 22 };      // body rock of the first test tank; the real map has none yet
-const TR_HELP = ["speed, start = how hard it pulls away, brake = S", "roll = how far it rolls without a key, turn = how fast it turns", "bend = speed it keeps in a bend, turret, reload", "each with  more  or  less  or a number:   !turret 70", "!fast = a quicker set of numbers, again = back     !reverse = A and D swapped backwards", "!cross = your own crosshair or a small white one of ours", "!paint = the next paint     !hurt = how it looks when it is badly hit", "!numbers  !reset  !home  !tank"];
-/** @type {any} */ const trS = { auto: true, lines: [], until: 0, p: 0, r: 0, pv: 0, rv: 0, v: 0, reload: 0, touch: 0, hits: 0, at: -99, team: 0, side: 0, sheet: true, foot: 0, fast: false, other: null, hurt: false };
+const TR_HELP = ["speed, start = how hard it pulls away, brake = S", "roll = how far it rolls without a key, turn = how fast it turns", "bend = speed it keeps in a bend, turret, reload", "each with  more  or  less  or a number:   !turret 70", "!fast = a quicker set of numbers, again = back     !reverse = A and D swapped backwards", "!cross = your own crosshair or a small white one of ours", "!paint = the next paint     !hurt = hit, hit worse, on fire, whole     !boom = it blows up, watch from outside, !home = a new one", "!numbers  !reset  !home  !tank"];
+/** @type {any} */ const trS = { auto: true, lines: [], until: 0, p: 0, r: 0, pv: 0, rv: 0, v: 0, reload: 0, touch: 0, hits: 0, at: -99, team: 0, side: 0, sheet: true, foot: 0, fast: false, other: null, hurt: 0, boom: 0 };
 
 // the player's first tank; where the map has only one, it is theirs whatever side they are on
 function trMine(team) { const q = tkAll.find((t) => t.id === sideOf(team) + 1); if (q) return q; const o = tkAll[0]; if (o && !vehCrew(o)) o.team = team; return o; }
@@ -79,7 +79,8 @@ function trWord(p, c, a) {
   else if (c === "cross") { const T1 = CONFIG.TANK; T1.OWN_XHAIR = T1.OWN_XHAIR ? 0 : 1; log("trial cross " + T1.OWN_XHAIR); trSay(p, T1.OWN_XHAIR ? "CROSSHAIR: YOURS" : "CROSSHAIR: OURS, WHITE"); }
   else if (c === "paint") {                                                                  // the shop's paints one after the other
     const L = v && vehAlive(v) ? tpList(v.team) : []; if (L.length < 2) { trSay(p, L.length ? "ONLY ONE PAINT HERE" : "NO PAINTS IN THIS BUILD"); return; } const i = (L.indexOf(tpOf(v)) + 1) % L.length; v.data.paint = L[i].id; tpShow(v); log("trial paint " + L[i].id); trSay(p, "PAINT " + L[i].id.toUpperCase() + "  (" + (i + 1) + " of " + L.length + ")");
-  } else if (c === "hurt") { trS.hurt = !trS.hurt; if (v && vehAlive(v)) { v.hp = trHp(v); tpShow(v); } trSay(p, trS.hurt ? "BADLY HIT: HOW IT LOOKS THEN.   !hurt = whole again" : "WHOLE AGAIN"); }
+  } else if (c === "hurt") { trS.hurt = (trS.hurt + 1) % 4; if (v && vehAlive(v)) { v.hp = trHp(v); tpShow(v); } trSay(p, ["WHOLE AGAIN", "HIT: THIN SMOKE.   !hurt = worse", "HIT WORSE: BLACK SMOKE.   !hurt = worse", "ON FIRE.   !hurt = whole again"][trS.hurt]); }
+  else if (c === "boom") { if (!v || !vehAlive(v)) { trSay(p, "NO TANK.   !home = a new one"); return; } if (p.seat && pawn) vehLeave(p, pawn, "key"); trS.hurt = 0; trS.boom = TNOW + 3; trSay(p, "IT BLOWS UP IN 3 SECONDS.   !home = a new one"); }      // from outside: the crew would die with it
   else if (c === "reverse") { const T1 = CONFIG.TANK; T1.REV_STEER = !T1.REV_STEER; trLog(); trSay(p, "BACKWARDS: A AND D " + (T1.REV_STEER ? "SWAPPED" : "NORMAL")); }
   else if (c === "fast") { const now1 = trAll(), to = trS.other || TR_FAST(); trS.other = now1; trS.fast = !trS.fast; for (const w of Object.keys(to)) trScale(w, to[w]); trLog(); trSay(p, trS.fast ? "FAST SET.   !fast again = back" : "BACK TO THE FIRST SET"); }
   else if (c === "numbers" || c === "number") { trLog(); trSay(p, "NUMBERS", trShown()); for (const s of trShown()) sayLater(s); }
@@ -91,7 +92,7 @@ function trWord(p, c, a) {
   else if (c === "sheet") { trS.sheet = !trS.sheet; log("trial sheet " + (trS.sheet ? "on" : "off")); }      // the window beside the game listens for this line
   else trSay(p, "NO SUCH WORD. !help shows them");
 }
-const trHp = (v) => (trS.hurt ? Math.round(v.hpMax * 0.35) : v.hpMax);                   // nothing here destroys it: its health is set anew all the time
+const trHp = (v) => Math.round(v.hpMax * [1, 0.7, 0.45, 0.2][trS.hurt]);                   // nothing here destroys it: its health is set anew all the time
 function trLook(p, pawn, yaw) { try { pawn.SetEyeAngles({ pitch: 8, yaw, roll: 0 }); } catch (e) {} }
 /** the chat handler of 90_main.js asks this first */
 function trChat(p, c, a) { if (c === "bench") return false; try { trWord(p, c, a); } catch (e) { logErr("trial word", e); } return true; }
@@ -120,6 +121,7 @@ mod({ name: "trial", order: 98, reset() { trS.auto = true; trS.v = 0; }, tick() 
   if ((TICK & 7) === 3 && trS.foot && TNOW - trS.foot > 3) trText("YOU ARE ON FOOT.   E beside the tank = in      !home = back in the tank", 40, 236, { r: 255, g: 170, b: 90 });
   if ((TICK & 15) === 7) for (const p of players.values()) if (!p.bot && p.team !== trS.side) { trS.side = p.team; if (onSide(p)) log("trial side " + p.team); }      // the launcher does not ask for a team then
   if (game.phase !== "battle" || (TICK & 15) !== 7) return;
+  if (trS.boom && TNOW >= trS.boom) { trS.boom = 0; const v = tkAll[0]; if (v && vehAlive(v)) { for (const s of v.seats) { const q = s.slot >= 0 ? players.get(s.slot) : undefined; if (q) vehLeave(q, pawnOf(q.slot), "vehicle"); } vehKill(v, -1, "trial"); } }
   for (const r of roster) {
     const p = r.p; if (p.bot) continue; if (!r.alive || !r.pawn || !p.deployed) { trS.foot = 0; if (onSide(p)) trS.auto = true; continue; }      // dead or in the briefing room: into the tank again after it
     if (p.team !== trS.team) { trS.team = p.team; trS.auto = true; }                          // changed sides: into the tank again

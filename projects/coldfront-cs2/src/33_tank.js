@@ -22,14 +22,14 @@ vehKind({
     const M = (LAYOUT.models || {})["tank_" + sideOf(team)] || {}, seat = (M.seats && M.seats.mg) || [-10, 18, 60], R = C.RING, stand = [seat[0] - R[0], seat[1], seat[2] - R[2]];
     const v = vehNew("tank", id, team, C.HP, [
       { key: "driver", exposed: false, cam: { mode: "chase", pivot: v3(0, 0, C.CAM.PIVOT), back: C.CAM.TOWN[0], lift: C.CAM.TOWN[1], ret: C.CAM.RET }, body: (q) => ({ pos: q.pose.pos, ang: { pitch: 0, yaw: q.pose.ang.yaw + (q.data.S.tyaw || 0), roll: 0 } }) },
-      { key: "mg", exposed: true, cam: { mode: "eye", at: (q) => tkGunEye(q) }, body: (q) => { const t = TC.turretPose(q.data.V); return { pos: local(t.pos, t.B, stand), ang: { pitch: 0, yaw: t.ang.yaw, roll: 0 } }; } }]);
+      { key: "mg", exposed: true, knife: C.MG.KNIFE, cam: { mode: "eye", at: (q) => tkGunEye(q) }, body: (q) => { const t = TC.turretPose(q.data.V); return { pos: local(t.pos, t.B, stand), ang: { pitch: 0, yaw: t.ang.yaw, roll: 0 } }; } }]);
     v.data = { n: tkAll.length, S: TC.make(tkSpec, { x: park.at[0], y: park.at[1], z: PARK_Z, yaw: park.yaw || 0 }), V: null, ang: {}, still: 9, gunStill: 9, offT: 0, camZ: 0, sent: [0, 0, 0, 0], track: [{ at: 0, p: 0, skin: -1 }, { at: 0, p: 0, skin: -1 }],
       env: { clear: grClear, surf: grSurf, boxes: /** @type {any[]} */ ([]) }, envAt: -1, inp: TK_NONE, mg: { yaw: 0, pitch: 0, rest: false, st: gunFresh(), ai: {} }, reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, guardWay: 0, aim: null, aimD: 3000, aimAt: -1,
       open: false, openAt: 0, press: 0, emptyAt: 0, tried: { f: 0, b: 0, t: 0, hit: 0, x: 0, y: 0, yaw: 0 }, use0: 0, use1: 0, freedAt: -99, fresh: null, padAt: 0, hogT: 0, idleT: 0, dust: false, hum: false, ai: null };
     v.data.str = tkStr(); v.data.overT = 0; v.data.sideT = 0; v.data.thudAt = -9; v.data.sink = 0; v.data.sinkA = null; tkClean(v.data); v.open = false; v.data.load = 0; v.data.up = null; tpNew(v);
     v.data.kick = null; v.data.fxAt = -9; v.data.fxTill = 0; v.data.offAt = -9; v.data.blown = null; v.data.hung = false; v.data.nap = false; v.data.pr = "tank" + v.id; v.data.eB = null; v.data.eP = 0; v.data.eY = 0; v.data.keys = [tkKeyNew(), tkKeyNew()]; v.data.mark = null; v.near = []; v.home0 = park; v.box0 = null;
     if (!taApply.bind(v)) return null;
-    taApply.park(v, false); tkAll.push(v);
+    tbClear(v); taApply.park(v, false); tkAll.push(v);
     return v;
   },
   canEnter: (v, s, p) => (!tkBusy() ? "NO" : tkLost(v) ? "TANK STUCK" : s.key === "driver" && tkBarred(p) ? "WAIT " + mmss(p.tkBar - TNOW) : ""),
@@ -41,14 +41,14 @@ vehKind({
     if (!D.hum) { D.hum = true; sndLoop("tank_" + v.id, "engine", true); } if (s.key === "driver") { tuSeat(v, p); tpSeat(v, p); }
     if (p.bot) return; hintOnce(p, s.key === "driver" ? "tankseat" : "tankgun", "E (HOLD)  " + TK_SEAT[s.key === "driver" ? 1 : 0]); if (s.key === "driver") tkOwnGun(p, pawnOf(p.slot));
   },
-  onLeave(v, s, p, why) { const D = v.data; tkKeysOff(D); if (s.key === "driver") D.up = null; tkHoldBar(p, 0, 0); if (D.wish && D.wish.slot === p.slot) D.wish = null; tkOwnGunOff(p); tkHands(p, true); if (s.key === "driver" && why !== "swap") tkLeft(v, p, why); if (!vehCrew(v)) { D.emptyAt = TNOW; tkHum(v, false); } },
+  onLeave(v, s, p, why) { const D = v.data; tkKeysOff(D); if (s.key === "driver") D.up = null; tkHoldBar(p, 0, 0); if (D.wish && D.wish.slot === p.slot) D.wish = null; tkOwnGunOff(p); tkHands(p, true, s.knife && why !== "swap"); if (s.key === "driver" && why !== "swap") tkLeft(v, p, why); if (!vehCrew(v)) { D.emptyAt = TNOW; tkHum(v, false); } },
   boxes: (v) => tkBoxes(v),
   face: (h, b, dir) => TC.face({ axis: h.axis, sign: h.sign, B: b.B }, dir),
   exits: (v, s) => TC.exits(v.data.V, s, grHeight),
   home: (v) => ({ pos: v3(v.home0.at[0], v.home0.at[1], tkGround(v.home0.at)), ang: { pitch: 0, yaw: v.home0.yaw || 0, roll: 0 } }),
   onRespawn(v) {
     const D = v.data; taApply.reset(v, { x: v.pose.pos.x, y: v.pose.pos.y, z: v.pose.pos.z, yaw: v.pose.ang.yaw }); tkPose(v, 1);
-    Object.assign(D, { reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, press: 0, emptyAt: 0, aim: null, aimAt: -1, inp: TK_NONE, ai: null, envAt: -1, use0: 0, use1: 0, padAt: 0, hogT: 0, idleT: 0, str: tkStr(), overT: 0, sideT: 0, sink: 0, sinkA: null, load: 0, up: null }); tkClean(D); v.open = false; D.mg.st = gunFresh(); D.S.ignore.length = 0; tpNew(v); tpShow(v);
+    Object.assign(D, { reload: 0, clack: 0, stopTill: 0, limpTill: 0, guardTill: 0, press: 0, emptyAt: 0, aim: null, aimAt: -1, inp: TK_NONE, ai: null, envAt: -1, use0: 0, use1: 0, padAt: 0, hogT: 0, idleT: 0, str: tkStr(), overT: 0, sideT: 0, sink: 0, sinkA: null, load: 0, up: null }); tkClean(D); tbClear(v); v.open = false; D.mg.st = gunFresh(); D.S.ignore.length = 0; tpNew(v); tpShow(v);
     const safe = v.home0.safe || {}; D.fresh = { pos: v.pose.pos, r: safe.r || CONFIG.TANK.PAD.SAFE_R, s: safe.s || CONFIG.TANK.PAD.SAFE_S, at: 0 };
     prAdd({ id: "tank" + v.id, kind: "tank", pos: v.pose.pos, r: CONFIG.TANK.USE.R, prio: 80, z: 120, solid: CONFIG.TANK.USE.SOLID, can: (p) => tkSeatFor(v, p, true), use: (p, pawn) => { const i = tkSeatFor(v, p, false); if (i !== "") vehEnter(p, pawn, v, +i); } });
   },
@@ -56,7 +56,7 @@ vehKind({
     const D = v.data; prDrop("tank" + v.id); tkHum(v, false); tkDust(v, false); tkBlastOff(v); D.kick = null; D.clack = 0; D.press = 0; v.vel = v3(0, 0, 0); D.S.v = 0; D.S.w = 0; v.open = false; if (D.S.rig) { D.S.R.sv = 0; D.sinkA = null; if (!D.S.settled) { D.sink = TNOW + 8; D.sinkA = taAng(D.V); } }      // shot in the air or on a slope: what is left of it comes down
     const w = D.str.who >= 0 ? players.get(D.str.who) : undefined; if (w && !w.bot) w.tkBar = Math.max(w.tkBar || 0, TNOW + tkRules().RESPAWN + CONFIG.TANK.HOG.FAULT);      // it lay stuck for a while: he still waits for the one after it
     v.timers.spawnAt = TNOW + tkRules().RESPAWN; taApply.park(v, true); tkWreckBox(v); v.boxAt = -1;
-    fxBoom(vadd(v.pose.pos, v.pose.B.u, 60)); sndAt("tankboom", v.pose.pos);
+    tbDeath(v);
     for (const q of tkAll) q.data.envAt = -1;
   },
 });
@@ -163,7 +163,7 @@ function tkWreckBox(v) {
   for (let k = 0; k < 8; k++) { const q = local(S, S.B, [k & 1 ? tkSpec.HL : -tkSpec.HL, k & 2 ? tkSpec.HW : -tkSpec.HW, k & 4 ? tkSpec.DECK + 20 : 0]), dx = q.x - S.x, dy = q.y - S.y, a = dx * S.c + dy * S.s, b = dy * S.c - dx * S.s; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
   const a = (a0 + a1) / 2, b = (b0 + b1) / 2; Object.assign(v.box0, { x: S.x + a * S.c - b * S.s, y: S.y + a * S.s + b * S.c, hl: (a1 - a0) / 2, hw: (b1 - b0) / 2 });
 }
-function tkWreckGone(v) { v.state = "none"; v.box0 = null; taApply.park(v, false); for (const q of tkAll) q.data.envAt = -1; bump("wrecksGone"); }
+function tkWreckGone(v) { v.state = "none"; v.box0 = null; tbShow(v, 0); taApply.park(v, false); for (const q of tkAll) q.data.envAt = -1; bump("wrecksGone"); }
 // wrecks near it, and the enemy's sanctuary
 function tkEnv(v) {
   const D = v.data; if (D.envAt >= 0 && TICK - D.envAt < 8) return D.env; D.envAt = TICK; const L = D.env.boxes, at = v.pose.pos; L.length = 0;
@@ -223,10 +223,10 @@ function tkOwnGunOff(p) { const c = p.xhGun; if (!c) return; p.xhGun = ""; p.xhL
 /** @type {{ p: any, c: string, till: number }[]} */ const tkGunLate = [];      // pistols that were given and had not come yet when he left the seat
 function tkGunTake(p, c) { try { const w = pawnOf(p.slot), g = w && w.FindWeapon(c); if (g) w.DestroyWeapon(g); return !!g; } catch (e) { return false; } }
 function tkGunLater() { for (let i = tkGunLate.length - 1; i >= 0; i--) { const q = tkGunLate[i]; if (q.p.xhGun || TNOW > q.till || tkGunTake(q.p, q.c)) tkGunLate.splice(i, 1); } }
-// his own weapons are put away while he sits (stow), so what else he has there CS2 picked up for him: gone, or he would have it twice. all = he leaves the seat: every one
-function tkHands(p, all) {
+// his own weapons are put away while he sits (stow), so what else he has there CS2 picked up for him: gone, or he would have it twice. all = he leaves the seat: every one; knife = but his own knife, which the man at the roof gun holds
+function tkHands(p, all, knife) {
   const pawn = p.bot && !all ? undefined : pawnOf(p.slot); if (!pawn || !isAlive(pawn)) return;
-  try { if (all) { pawn.DestroyWeapons(); return; } for (let i = 0; i < 4; i++) { const w = pawn.GetActiveWeapon(); if (!w || classNameOf(w) === p.xhGun) return; pawn.DestroyWeapon(w); } } catch (e) { logErr("weapons in a seat", e); }
+  try { if (all || knife) { if (all || !/knife|bayonet/.test(classNameOf(pawn.GetActiveWeapon()))) bareHands(pawn, knife); return; } for (let i = 0; i < 4; i++) { const w = pawn.GetActiveWeapon(); if (!w || classNameOf(w) === p.xhGun) return; pawn.DestroyWeapon(w); } } catch (e) { logErr("weapons in a seat", e); }
 }
 /** a weapon fell: was it the pistol for show? Then it goes @param {any} p @param {any} weapon @param {string} c */
 function tkOwnGunDrop(p, weapon, c) { if (c !== CONFIG.TANK.XHAIR_GUN || !(p.xhGun === c || TNOW - (p.xhLast || -99) < 2)) return false; try { if (weapon.GetClipAmmo() + weapon.GetReserveAmmo() > 0) return false; weapon.Remove(); } catch (e) {} return true; }
@@ -402,15 +402,15 @@ function tkPush() {
 const TK_COUNT = { move: "tankPush_move", glide: "tankPush_glide", deck: "tankPush_deck" };
 function tkMoveMen() {
   const L = tkActs.acts; for (let i = 0; i < L.length; i++) {
-    const a = L[i], r = rosterAt[a.slot]; if (!r || !r.pawn || !r.alive) continue;
+    const a = L[i], r = rosterAt[a.slot]; if (!r || !r.pawn || !r.alive || r.putAt === TICK) continue;      // set down elsewhere in this tick: the push was meant for where he stood
     if (a.kind === "hurt" || a.kind === "kill") {
       const p = tkMan(a.v, 0), by = p ? creditOf(p.slot, p.team) : undefined; bump(a.kind === "kill" ? "runOver" : "runHurt");
       if (a.kind === "kill") scriptKill(r.pawn, by, "run"); else hurt(r.pawn, a.dmg, by, CSDamageTypes.VEHICLE, "run"); continue;
     }
-    const vel = v3(a.vx, a.vy, a.vz); bump(TK_COUNT[a.kind]); if (a.kind === "glide") { try { r.pawn.Move({ velocity: vel }); } catch (e) {} continue; }
+    const vel = v3(a.vx, a.vy, a.vz); bump(TK_COUNT[a.kind]); if (a.kind === "glide") { r.shoveAt = TICK; try { r.pawn.Move({ velocity: vel }); } catch (e) {} continue; }
     const to = v3(a.x, a.y, a.z), o = { position: to, velocity: vel };      // as measured in the lab: Move, a Teleport only for a step of 8 u or more
     try { if (dist3(to, r.pos) >= 8) r.pawn.Teleport(o); else r.pawn.Move(o); } catch (e) { continue; }
-    r.pos = to; r.vel = vel; r.posAt = TNOW;
+    r.pos = to; r.vel = vel; r.posAt = TNOW; r.shoveAt = TICK;
   }
   tkActs.acts.length = 0;
 }
@@ -561,7 +561,7 @@ function tkMg(v, dt) {
   if (!gunTick(g.st, G, firing, dt)) return;
   const m = TC.mgPose(D.V, g.yaw, g.pitch), eye = local(m.pos, m.B, [-34, 0, 15]), dir = spreadDir(m.B.f, G.CONE); p.safe.until = -1; p.fightAt = TNOW; bump("mgRounds");
   const far = hitscan({ pos: eye, dir, range: G.RANGE, by: p.slot, team: p.team, dmg: G.DMG, src: "roofmg", ignore: r.pawn, veh: 0, air: G.DMG * G.GUNSHIP, skip: v });
-  if (g.st.shots & 1) { const mz = local(m.pos, m.B, [52, 0, 4]); fxMuzzle(mz, m.ang); tracer(mz, dir, far); } if (g.st.shots % 3 === 1) sndAt("mgfire", m.pos);
+  if (g.st.shots & 1) { const mz = local(m.pos, m.B, [52, 0, 4]); fxMuzzle(mz, m.ang); tracer(mz, dir, far); } sndAt("mgfire", m.pos);
 }
 function tkShoot(dt) {
   for (let k = 0; k < tkAll.length; k++) {
@@ -575,7 +575,7 @@ function tkShoot(dt) {
         D.seen = D.eye; D.mark = tkMark(v); drawSight(p, { cam: { pos: D.cam, ang: D.eye, focal: CONFIG.HUD.SIGHT.FOCAL }, xhair: p.xhOk ? "off" : "plain", mark: TNOW < D.reload ? "load" : "ready", pips: { gun: D.mark } });
       }
     }
-    const g = tkMan(v, 1); if (g && !g.bot && ((TICK + g.slot) & 15) === 0) tkHands(g); tkMg(v, dt);
+    const g = tkMan(v, 1); if (g && !g.bot && ((TICK + g.slot) & 15) === 0) tkHands(g, false, v.seats[1].knife); tkMg(v, dt);
   }
   if (tkGunLate.length) tkGunLater();
 }

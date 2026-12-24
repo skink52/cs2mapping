@@ -106,7 +106,7 @@ function vehRefuse(p, v, i) {
 function seatSet(p, pawn, v, i) {
   const s = v.seats[i], d = vehDef(v);
   s.slot = p.slot; s.since = TNOW; s.at = null; s.camAt = null; p.seat = { v, i }; v.crewedAt = TNOW; v.state = "live";
-  stow(p, pawn); setHidden(p, pawn, !s.exposed);
+  stow(p, pawn, s.knife); setHidden(p, pawn, !s.exposed);
   if (s.exposed) { try { pawn.SetMoveType(CSMoveType.NONE); } catch (e) {} }
   const b = s.body(v); try { pawn.Teleport({ position: s.exposed ? b.pos : vadd(b.pos, v3(0, 0, 1), -FLOOR_UNDER), angles: b.ang, velocity: v3(0, 0, 0) }); pawn.SetEyeAngles({ pitch: b.ang.pitch, yaw: b.ang.yaw, roll: 0 }); } catch (e) {}
   vehCamera(p, pawn, v, s);

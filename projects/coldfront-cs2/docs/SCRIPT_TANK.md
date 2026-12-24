@@ -124,3 +124,23 @@ is left out and named in the log. Goal = the flag the director's plan is short o
 
 `node test/test_tank_core.mjs [seed] [quick]` (g3 set, lab set, fuzz of men against hulls), `node test/test_tank.mjs [scenario]`, both with
 `node --jitless ... time` for timings. `node test/test_tank_fall.mjs [scenario] [grids=<grids.json>]`: holes and drops; with `grids=` (layout.json beside it) also the rim and the drops of the real map. One seed of the core takes 30 s, the whole of `test_tank` 6 s. `node test/test_tank_up.mjs [scenario]`: paint and upgrades from a server.
+
+## Hit, burning, burnt out (`src/36_tank_burn.js`, 24 Dec 2026, simulated)
+
+Asked for by skink52 after the second drive. Numbers: `CONFIG.TANK.BURN`, `RULE.WRECK`. Looks only: fire costs no health.
+
+| Health | Shows |
+|---|---|
+| over 75 % | nothing |
+| 75 % | thin grey smoke from the engine deck |
+| 50 % | black column, about 400 u high; the damaged paint starts here too |
+| 25 % | the same, and fire with its light and sound |
+| 0 | explosion with sound, three more at 0.9, 1.7 and 3.1 s (its rounds), then the burnt hull |
+
+The wreck burns 30 s, smokes black until 58 s, thinly until 71 s, and goes after 75 s (`RESPAWN` is 100, so its entities are free again). It is solid (map: `solid 6`): cover from CS2's bullets too, and men cannot walk through it.
+A man who stands where it comes to lie is set beside it (`tbFree`, asked at 0.05, 0.4 and 1.2 s). A tank that presses for 2 s still breaks it up.
+Map: `cf_tank_<id>_thin`, `_dark`, `_burn`, `_death` (particles of `models/tanks/burn_fx.py`; without them the stock smoke and fire) and `_fire` (sound). At most 185 sprites a tank. Sprites near a camera fade, so the driver can aim.
+Not known until seen in CS2: whether the smoke hides too much from the driver, whether bots walk against the wreck (it makes no nav obstacle).
+
+The man at the roof gun holds his own knife (`MG.KNIFE`): it is never taken or replaced, his guns are away and come back with their rounds. MOUSE1 fires the gun and therefore **also swings the knife**; cs_script has no call that stops this
+(Monsoon had the same and saw sparks when the swing met the hull). `MG.KNIFE: false` = empty hands. Look at it in CS2 first.

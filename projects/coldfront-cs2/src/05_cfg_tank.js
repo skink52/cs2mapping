@@ -22,12 +22,15 @@ CONFIG.TANK = {
   TURRET: { YAW: 50, UP: 18, DOWN: 8, PITCH: 37.5, ON: 0.7, REST: 120 },      // YAW and PITCH: skink52's drive of 23 Dec. REST = deg/s the roof gun without a gunner turns back to the front of the turret
   GUN: { RELOAD: 5, V: 4500, G: 300, R0: 110, R1: 260, DMG: 110, EDGE: 20, FAR: [2800, 4500, 0.4], BASE_MAX: 1500, LIFE: 3, AMMO: "" },
   COAX: { ON: false, DMG: 20, RPS: 10, CONE: 0.014, HEAT: 4, COOL: 3 },
-  MG: { DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12, YAW: 110 },      // YAW = deg to either side of the turret's front: further round the gun would go through the man (parts.json limits.mg_yaw). DMG on a man; GUNSHIP on the gunship, a hit
+  MG: { KNIFE: true, DMG: 24, RPS: 10, CONE: 0.012, HEAT: 5, COOL: 3, GUNSHIP: 0.5, RANGE: 6000, UP: 60, DOWN: 12, YAW: 110 },      // KNIFE = he holds his own knife there (skink52: it looks as if his hands were on the gun), his guns are away. YAW = deg to either side of the turret's front: further round the gun would go through the man (parts.json limits.mg_yaw). DMG on a man; GUNSHIP on the gunship, a hit
   HP: 1000,
   DMG: { rack: { front: 200, side: 340, rear: 500, top: 340 }, class: { front: 250, side: 340, rear: 500, top: 340 }, shell: { front: 340, side: 500, rear: 1000, top: 500 },
          mine: 400, g105: 500, g105near: 200, g40: 60, he: { front: 40, side: 40, rear: 60, top: 60 }, fire: 15 },
-  LIMP: { STOP: 3, SECS: 8, K: 0.35, UNDER: 0.5 },   // mine: stands STOP s, crawls SECS s at K of the speed. Gun reloads as always. UNDER = share of HP from which smoke shows
-  RULE: { FIRST: 45, RESPAWN: 100, SECOND: 0.40, IDLE: 90, WRECK: 45, WRECK_PRESS: 2 },
+  LIMP: { STOP: 3, SECS: 8, K: 0.35 },   // mine: stands STOP s, crawls SECS s at K of the speed. Gun reloads as always
+  // looks of a hit tank (36_tank_burn.js). STEP = share of its health from which it smokes thinly, smokes black, burns; BACK = that much over a limit until the step goes back; AT = where on the hull (engine deck), on the wreck.
+  // Wreck: burns FLAME s, black smoke until BLACK s, thin until OUT s before it goes. COOK = s after the end at which rounds in it go off (looks only); FREE = when men who stand inside the solid wreck are set beside it
+  BURN: { STEP: [0.75, 0.5, 0.25], BACK: 0.05, AT: [-85, 0, 64], AT_WRECK: [-55, 0, 62], FLAME: 30, BLACK: 58, OUT: 4, COOK: [0.9, 1.7, 3.1], FREE: [0.05, 0.4, 1.2] },
+  RULE: { FIRST: 45, RESPAWN: 100, SECOND: 0.40, IDLE: 90, WRECK: 75, WRECK_PRESS: 2 },      // WRECK = s the burnt hull stays, solid; less than RESPAWN
   // men: CREEP = u/s under which nobody is crushed; CHAIN = men in a row that are pushed; TRIES = places tried for them by one tank in one tick; SQUEEZE = u one push moves at most beside the hull's own way;
   // EJECT = s pinned until he is set down beside it; RUN = s running away helps; HOLD = ticks the hull waits before a pinned enemy dies
   MEN: { HURT: 140, KILL: 200, CREEP: 20, CHAIN: 6, TRIES: 80, SQUEEZE: 8, EJECT: 2, RUN: 0.4, SKIN: 2, NEAR: 260, COOL: 0.8, SHOVE: 1, SLIDE: 160, HOLD: 3,

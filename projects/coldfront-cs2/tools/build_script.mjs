@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const IMPORTS = ["Instance", "Entities", "Console", "GameRules", "CSInputs", "CSMoveType", "CSDamageTypes", "CSDamageFlags", "CSRoundEndReason", "CustomCameraMode"];
+export const IMPORTS = ["Instance", "Entities", "Console", "GameRules", "CSInputs", "CSMoveType", "CSDamageTypes", "CSDamageFlags", "CSGearSlot", "CSRoundEndReason", "CustomCameraMode"];
 // file -> what stands in for it. Deleting an entry is never needed: a real file always wins
 export const STUBS = {
   "05_cfg_tank.js": "CONFIG.TANK = { DMG: {} };",
