@@ -21,6 +21,7 @@ import tankgl as GL
 from tankgl import fbm, ridged
 import bake as B
 from noise import hash01, smoothstep
+import tankpaint as TP
 
 
 def c_(*v): return np.array(v, np.float32)
@@ -61,7 +62,7 @@ def rusty(s, amount): return mix(RUST_D * (1 + 0.25 * s.hi)[:, None], RUST_L, np
 
 
 def paint(s, base=None, ripple=False, gloss=0.0):
-    base = GREEN[s.side] if base is None else base; w = s.p('wear', 1.0); ru = s.p('rust', 0.5); cast = s.p('cast'); scuff = s.p('scuff')
+    base = TP.tone(s, GREEN[s.side]) if base is None else base; w = s.p('wear', 1.0); ru = s.p('rust', 0.5); cast = s.p('cast'); scuff = s.p('scuff')
     col = base * (1 + 0.035 * s.tone() + 0.10 * s.lo + 0.07 * s.mid + 0.035 * s.hi + 0.02 * s.fine)[:, None]
     fade = np.clip(0.55 * s.up + 0.8 * smoothstep(-0.15, 0.45, s.lo), 0, 1); col = mix(col, col * 1.10 + c_(0.030, 0.030, 0.022), fade * 0.7)
     rough = 0.60 - gloss + 0.08 * s.lo + 0.06 * s.mid + 0.03 * s.fine; h = 0.010 * s.f(1.6, 2, 410) + 0.10 * cast * (s.f(1.05, 3, 411) + 0.5 * s.f(0.30, 2, 412))
@@ -236,7 +237,7 @@ def dots(o, s):
 def weather(o, s, lo_z=0.0):
     """dust, oil, mud, grime in this order, on top of every skin"""
     ao = np.clip(s.ao, 0, 1); col, rough, metal, h = o['color'], o['rough'], o['metal'], o['height']
-    k = s.p('dust', 1.0) * (0.35 if 'keep' in o else 1.0) * (0.5 if 'burnt' in o else 1.0); z = np.maximum(s.z - lo_z, 0)
+    k = s.p('dust', 1.0) * (0.35 if 'keep' in o else 1.0) * (0.5 if 'burnt' in o else 1.0) * getattr(s, 'clean', 1.0); z = np.maximum(s.z - lo_z, 0)
     oil = s.p('oil')
     if (oil > 0).any():
         q = np.clip(oil * (smoothstep(2.4, 0.2, s.cv + 0.9 * s.mid) * 0.8 + smoothstep(0.05, 0.4, s.f(0.10, 3, 500) + 0.2 * s.hi) * 0.8), 0, 0.9)
@@ -245,12 +246,12 @@ def weather(o, s, lo_z=0.0):
     low = smoothstep(75, 12, z + 14 * s.lo + 8 * s.mid)
     d = np.clip(k * (smoothstep(1.5, 0.1, s.cv + 0.5 * s.mid) * 0.38 + s.up * smoothstep(-0.25, 0.5, s.lo + 0.4 * s.mid) * 0.42 + low * (0.20 + 0.45 * smoothstep(-0.2, 0.4,
         s.mid + 0.3 * s.hi))) * (1 - 0.8 * np.asarray(q)), 0, 0.78)
-    col = mix(col, DUST * (0.92 + 0.12 * s.mid + 0.10 * s.hi)[:, None], d); rough += (0.92 - rough) * d; metal *= 1 - d; g = smoothstep(0.70, 0.25, ao) * 0.55; col = col * (1 - g * 0.5)[:, None]
+    col = mix(col, DUST * (0.92 + 0.12 * s.mid + 0.10 * s.hi)[:, None], d); rough += (0.92 - rough) * smoothstep(0.10, 0.62, d); metal *= 1 - d; g = smoothstep(0.70, 0.25, ao) * 0.55; col = col * (1 - g * 0.5)[:, None]
     top = s.p('mud')
     if (top > 0).any():
         t = np.maximum(top, 1e-3); sp = s.f(0.75, 3, 501)
         m = smoothstep(1.15, 0.45, z / t + 0.55 * s.f(0.045, 3, 502) + 0.40 * s.mid) + smoothstep(0.32, 0.42, sp) * smoothstep(2.4, 0.7, z / t + 0.3 * s.lo) * 0.85
-        m = np.clip(m, 0, 1) * (top > 0) * (0.70 + 0.30 * smoothstep(-0.4, 0.3, s.hi)); wet = smoothstep(0.55, 0.0, z / t + 0.5 * s.mid) * 0.8
+        m = np.clip(m, 0, 1) * (top > 0) * (0.4 + 0.6 * getattr(s, 'clean', 1.0)) * (0.70 + 0.30 * smoothstep(-0.4, 0.3, s.hi)); wet = smoothstep(0.55, 0.0, z / t + 0.5 * s.mid) * 0.8
         col = mix(col, mix(MUD * (1 + 0.16 * s.hi + 0.12 * s.mid)[:, None], MUD_W, wet), m); rough = rough * (1 - m) + m * (0.94 - 0.42 * wet); metal *= 1 - m
         h = h * (1 - 0.6 * m) + m * (0.10 + 0.10 * s.mid + 0.05 * s.hi)
     return dict(color=np.clip(col * (0.70 + 0.30 * ao)[:, None], 0.008, 0.90), rough=np.clip(rough, 0.08, 1), metal=np.clip(metal, 0, 1), height=h)
@@ -429,7 +430,8 @@ def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, s
     tr = trees(None if states is None else ~states[0]); tr2 = trees(~states[1]) if states is not None and states[0].any() else None
     many = np.bincount(np.unique(m.FC.astype(np.int64) * 10 ** 7 + m.ID) // 10 ** 7, minlength=len(m.charts)) > 1          # charts several pieces share: a mark of one place would show on all
     mats = np.array([c['mat'] for c in m.charts]); n = len(P)
-    buf = {k: dict(color=np.zeros((n, 3), np.float32), rough=np.zeros(n, np.float32), metal=np.zeros(n, np.float32), height=np.zeros(n, np.float32)) for k in skins}; mt = mats[ch]
+    like = {k: TP.base_of(side, k, skins) for k in skins}          # further paints: only their colour is kept, the rest is that of the first paint
+    buf = {k: dict(color=np.zeros((n, 3), np.float32), **({} if like[k] else dict(rough=np.zeros(n, np.float32), metal=np.zeros(n, np.float32), height=np.zeros(n, np.float32)))) for k in skins}; mt = mats[ch]
     for name in np.unique(mats):
         I = np.flatnonzero(mt == name); fn = MATS[name]
         for a in range(0, len(I), 700000):
@@ -437,9 +439,10 @@ def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, s
             if tr2 is not None:
                 x = states[0][fi[q]]
                 if x.any(): s.ed[x], s.cv[x] = [np.minimum(t.query(P[q][x], distance_upper_bound=4.0, workers=2)[0], 9).astype(np.float32) if t is not None else 9.0 for t in tr2]
-            base = lay_stencils(dots(fn(s), s), s, stencils) if name in ('paint', 'skirt', 'sleeve') else fn(s)
-            for k in skins:
-                o = {x: v.copy() if hasattr(v, 'copy') else v for x, v in base.items()}
+            ed_ = s.ed.copy(), s.cv.copy(), s.z.copy()          # a material may change them for the weather: every paint starts from the same ones
+            for k in sorted(skins, key=TP.scheme):
+                if TP.scheme(k) != getattr(s, 'scheme', None): s.scheme = TP.scheme(k); s.ed, s.cv, s.z = [v.copy() for v in ed_]; base = lay_stencils(dots(fn(s), s), s, stencils) if name in ('paint', 'skirt', 'sleeve') else fn(s)
+                s.clean = TP.of(side, k).get('clean', 1.0); o = {x: v.copy() if hasattr(v, 'copy') else v for x, v in base.items()}
                 if 'winter' in k:
                     o = winter(o, s); wn = [{**q, 'color': q['winter'], 'alpha': 1.0} for q in stencils if q.get('winter')] if name in ('paint', 'skirt', 'sleeve') else ()          # numbers painted anew over the wash (stencil key winter = colour)
                     if wn: o = lay_stencils(o, s, wn)
@@ -451,8 +454,9 @@ def bake_atlas(m, side, size=2048, skins=('green',), ao_tris=None, ground=0.0, s
     def img(v): im = np.zeros((size, size) + v.shape[1:], np.float32); im[mask] = v; return im[iy, ix]
     A = B_(img(ao));
     for k in skins:
-        q = buf.pop(k); nm = B.height_to_normal(ndimage.gaussian_filter(img(q['height']), 0.55), d, normal_strength)
-        out[k] = dict(color=B_(img(q['color'])), rough=B_(img(q['rough'])), metal=B_(img(q['metal'])), normal=B_(nm * 0.5 + 0.5), ao=A, density=d, rects=rects)
+        q = buf.pop(k)
+        if like[k]: out[k] = dict(out[like[k]], color=B_(img(q['color']))); continue
+        out[k] = dict(color=B_(img(q['color'])), rough=B_(img(q['rough'])), metal=B_(img(q['metal'])), normal=B_(B.height_to_normal(ndimage.gaussian_filter(img(q['height']), 0.55), d, normal_strength) * 0.5 + 0.5), ao=A, density=d, rects=rects)
     if verbose:
         print('  atlas %d: %d charts, %.2f px/u, %.0f %% used, %d k texels; %.0f s (raster %.0f)' % (size, len(m.charts), d, 100 * mask.mean(), n // 1000, time.time() - t0,
             t1 - t0), flush=True)

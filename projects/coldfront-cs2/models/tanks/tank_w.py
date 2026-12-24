@@ -10,6 +10,7 @@ import numpy as np
 from scipy import ndimage
 import tankkit as K
 import tankmat as M
+import tankpaint as TP
 from tankkit import rect, ring, rounded, R, S, finer
 from noise import smoothstep
 
@@ -1204,12 +1205,13 @@ def DETAIL(m):
         n = 512; g = np.random.RandomState(19); f = np.hypot(*np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n))) * n
         band = lambda a, b, s=1.0: (lambda q: q / q.std())(np.fft.ifft2(np.fft.fft2(g.randn(n, n)) * np.exp(-(f / b) ** 2) * (1 - np.exp(-(f / a) ** 2))).real)
         q = 0.012 * band(12, 60) + 0.020 * band(60, 170); q -= 0.10 * (band(20, 70) > 2.6); q += 0.10 * (band(24, 90) > 2.75); _GRAIN['d'] = M.B_(np.clip(0.5 + q - q.mean(), 0, 1))
-    r = m['rough'].astype(np.float32) / 255; return dict(detail=_GRAIN['d'], dmask=M.B_(smoothstep(0.28, 0.42, r)), dscale=11.0, dname='cf_tank_w_grain')
+    r = m['rough'].astype(np.float32) / 255; return dict(detail=_GRAIN['d'], dmask=M.B_(smoothstep(0.22, 0.34, r)), dscale=11.0, dname='cf_tank_w_grain')
 
 
 DMG_EDGE = True                                                # wear and grime of the clean tank measure to its own edges only: no ghosts of craters and torn skirts
 DMG_OCC = True                                                 # pieces only the damaged state has are shaded by the damaged tank (build.bake_own)
 MATCH = True                                                   # LOD1..3 get the brightness of the level before them
+FAR_ROUGH = 0.11                             # LOD1 and further: this much rougher where the paint is satin, or the turret's shoulder flashes up when the level switches (0: 14 %, limit 12)
 MATCH_WRECK = True                                             # the wreck's coarse levels too
 TRIM, TRIM_KEEP = ('hull', 'turret', 'gear'), ('armour', 'shell', 'ring', 'applique', 'sights')          # build.trim: LOD0 and 1 without the triangles nobody can ever see
 TRIM_WRECK = True                                              # build.trim_wreck: the wreck without the triangles nobody can ever see: they pay for its round wheels
@@ -1265,10 +1267,10 @@ _kit = dict(M.MATS); _weather, _winter = M.weather, M.winter
 
 def paint(s, base=None, ripple=False, gloss=0.0):
     """West: thick matt olive. Edges first rub pale, bare metal only where boots, tools and branches reach; rain draws streaks, seams hold grime"""
-    base = OLIVE if base is None else base; w = np.clip(s.p('wear', 1.0), 0, 3); ru = s.p('rust', 0.5); cast = s.p('cast'); scuff = s.p('scuff'); side_ = 1 - s.up; vf = s.f(5.5, 1, 431)
+    base = TP.tone(s, OLIVE) if base is None else base; w = np.clip(s.p('wear', 1.0), 0, 3); ru = s.p('rust', 0.5); cast = s.p('cast'); scuff = s.p('scuff'); side_ = 1 - s.up; vf = s.f(5.5, 1, 431)
     col = base * (1 + 0.06 * s.tone() + 0.06 * s.lo + 0.04 * s.mid + 0.03 * s.hi + 0.045 * s.fine + 0.05 * vf)[:, None]; pale = col * 1.22 + M.c_(0.030, 0.030, 0.024)
     col = M.mix(col, pale, np.clip(0.22 * s.up + 0.26 * smoothstep(0.0, 0.5, s.lo + 0.3 * s.mid) * (0.4 + 0.6 * s.up), 0, 0.5))
-    rough = 0.66 - gloss + 0.05 * s.lo + 0.05 * s.mid + 0.03 * s.fine; h = 0.012 * s.f(1.9, 2, 410) + 0.008 * vf + cast * (0.09 * s.f(1.05, 3, 411) + 0.05 * s.f(0.30, 2, 412) - 0.10 * smoothstep(0.30, 0.42, s.f(1.7, 2, 419)))
+    rough = 0.45 - gloss + 0.09 * s.lo + 0.06 * s.mid + 0.03 * s.fine; h = 0.012 * s.f(1.9, 2, 410) + 0.008 * vf + cast * (0.09 * s.f(1.05, 3, 411) + 0.05 * s.f(0.30, 2, 412) - 0.10 * smoothstep(0.30, 0.42, s.f(1.7, 2, 419)))
     if ripple:
         v = s.S[:, 1] / 0.62; u = np.abs(s.S[:, 0] / s.wh()[:, 0] - 0.5) * 2; r = np.abs(np.sin(np.pi * (v + 0.35 * u * u + 0.25 * s.mid))); h = h + 0.12 * r * (1 - 0.6 * u); col = col * (0.84 + 0.18 * r)[:, None]
     run2 = M.fbm(s.x * 0.9, s.y * 0.9, s.z * 0.05, 2, seed=521); col = col * (1 - 0.20 * smoothstep(0.14, 0.42, s.run) * side_)[:, None]; col = M.mix(col, pale, 0.26 * smoothstep(0.18, 0.42, run2) * side_)
@@ -1296,7 +1298,7 @@ def skirt(s):
     o['paint'] *= 1 - q; o['soft'] = 1; return o
 
 
-def sleeve(s): o = paint(s, OLIVE * M.c_(0.93, 0.95, 0.97)); o['height'] += 0.10 * s.f(0.16, 2, 460); return o
+def sleeve(s): o = paint(s, TP.tone(s, OLIVE) * M.c_(0.93, 0.95, 0.97)); o['height'] += 0.10 * s.f(0.16, 2, 460); return o
 
 
 def _frac(s): return np.clip(s.S / np.maximum(s.wh(), 1e-6), 0, 1)
@@ -1417,11 +1419,11 @@ def weather(o, s, lo_z=0.0):
     if s.side != 'w': return _weather(o, s, lo_z)
     ao = np.clip(s.ao, 0, 1); col, rough, metal, h = o['color'], o['rough'], o['metal'], o['height']; z = np.maximum(s.z - lo_z, 0); spin, oil, top = s.p('spin'), s.p('oil'), s.p('mud')
     if 'burnt' in o: return dict(color=np.clip(col * (0.55 + 0.45 * ao)[:, None], 0.008, 0.90), rough=np.clip(rough, 0.08, 1), metal=np.clip(metal, 0, 1), height=h)          # the fire took dust, oil and mud with it
-    k = s.p('dust', 1.0) * (0.35 if 'keep' in o else 1.0); cv = s.cv
+    k = s.p('dust', 1.0) * (0.35 if 'keep' in o else 1.0) * getattr(s, 'clean', 1.0); cv = s.cv
     q = np.clip(oil * (smoothstep(2.0, 0.2, cv + 0.9 * s.mid) * 0.7 + smoothstep(0.16, 0.36, s.f(0.10, 3, 500) + 0.2 * s.hi) * 0.75), 0, 0.88); col = M.mix(col, col * 0.32 + M.c_(0.008, 0.006, 0.004), q); rough += (0.32 - rough) * q
     low = smoothstep(70, 14, z + 12 * s.lo + 7 * s.mid); speck = smoothstep(0.0, 0.5, s.f(0.9, 2, 522) + 0.3 * s.fine)
     d = s.up * (0.16 + 0.26 * smoothstep(-0.1, 0.5, s.lo + 0.5 * s.mid) + 0.10 * speck) + smoothstep(2.2, 0.2, cv + 0.6 * s.mid) * 0.26 * (0.3 + 0.7 * s.up) + low * (1 - 0.45 * spin) * (0.14 + 0.30 * smoothstep(-0.1, 0.5, s.mid + 0.5 * s.hi))
-    d = np.clip(k * d * (1 - 0.8 * q), 0, 0.72); col = M.mix(col, DUST * (0.94 + 0.10 * s.mid + 0.08 * s.hi + 0.06 * s.fine)[:, None], d); rough += (0.92 - rough) * d; metal *= 1 - d
+    d = np.clip(k * d * (1 - 0.8 * q), 0, 0.72); col = M.mix(col, DUST * (0.94 + 0.10 * s.mid + 0.08 * s.hi + 0.06 * s.fine)[:, None], d); rough += (0.92 - rough) * smoothstep(0.10, 0.60, d); metal *= 1 - d
     col = col * (1 - 0.30 * smoothstep(0.65, 0.2, ao))[:, None]; t = np.maximum(top, 1e-3); sp = s.f(0.75, 3, 501)
     m = smoothstep(0.92, 0.50, z / t + 0.55 * s.f(0.06, 3, 502) + 0.45 * s.mid + 0.24 * s.hi + 0.08 * s.fine) + smoothstep(0.35, 0.40, sp) * smoothstep(1.9, 0.6, z / t + 0.3 * s.lo) * 0.8; m *= top > 0
     r = smoothstep(0.02, 0.42, 0.9 * s.f(0.13, 3, 503) + 0.35 * s.hi + 0.55 * smoothstep(1.6, 0.2, s.cv) - 0.25 * smoothstep(0.9, 0.2, s.ed)); m = np.where(spin > 0, r * 0.75 * spin, m)

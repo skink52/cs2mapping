@@ -21,6 +21,7 @@ The loop while drawing (with your own folder):
          winter='keep', dmg='keep', gloss=0.25, repaint=(r,g,b), wear=0.25, over=0)
 
 - `at`, `n`, `up`: part's own frame. They may be 3 u and some 20 degrees off: the mark snaps to the surface there. `n` outward. Right side = its own entry, never mirrored.
+- Paint: `tankpaint.guard` keeps the pattern's edges off the marks; further paints wear the overlay of `camo` ([PAINT.md](PAINT.md)).
 - `hug=1`: the green field of `winter='keep'` follows the outline of the paint (round signs). `brush`, `fresh`, `field`: that field's edge, tone and far colour. `soot=(right, up, strength)`: smear on the damaged skins.
 - `art(px_w, px_h)` -> float RGBA 0..1, row 0 = top, colours in sRGB as in the tank's own colour map. It is called at twice the size and averaged. Clean paint only: chips, soot, dust and wash are added.
 - `px`: 30 for letters of 2 u and more, 36 for letters of 1.2 u. Letters under 1 u high are not readable at 60 u; draw them for the gunner's roof only.
@@ -71,7 +72,7 @@ Builds run: both tanks `--quick` with wreck (62 s West), East with all four skin
 **Not chosen**: the second layer of the tank's own material (`F_DECAL_TEXTURE` + `F_SECONDARY_UV`, on nuke's crates). No second draw call and it cannot flicker, but it needs a second uv set, and our SMD path writes one.
 
 ## Look at this first in CS2
-1. One tank, green, 60 u: are the marks there, blended, lit like the plate? Opaque squares = the mask was not read.
+1. One tank, standard paint, 60 u: are the marks there, blended, lit like the plate? Opaque squares = the mask was not read.
 2. Drive away to 1,700 u, looking along the side plates: flicker? Then the change to LOD2: does the number stay, does anything double?
 3. Turn turret and gun, drive: do marks swim or lag?
 4. Skins 0 to 3 and the damaged body group: do the marks change with them, is the torn skirt clean?

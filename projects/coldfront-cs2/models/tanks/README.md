@@ -14,23 +14,24 @@ AI-generated code (Claude) for skink52. Everything here is computed: no download
 | `build.py`, `check.py`, `shots.py` | build, test, look |
 | [MARKS.md](MARKS.md), `decalkit.py` | painted marks: thin overlays with texels of their own; how to add one, what CS2 may do with them |
 | `marks_w.py`, `marks_e.py` | the marks of each tank (numbers, stencils, chalk, plates, boot prints) |
+| `tankpaint.py` | the paints: camouflage of both sides, plain, city, parade; their skin numbers ([PAINT.md](PAINT.md)) |
 | `parts.json` | written by build.py: pivots, bounds, triangles, wheels, belt, points, skins, collision pieces |
 | `renders/` | contact sheets |
 
 ## cf_tank_e: build, test, look
 
 ```
-python build.py e --out D:/work/warfare3/models/tanks/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 15 to 30 when others compile (under watchdog.py)
-python check.py e --out D:/work/warfare3/models/tanks/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
-python shots.py e --out D:/work/warfare3/models/tanks/out        the cf_tank_e_* sheets in renders/
+python build.py e --out D:/work/warfare3/models/tanks/e4/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 15 to 30 when others compile (under watchdog.py)
+python check.py e --out D:/work/warfare3/models/tanks/e4/out        no failures on 24 Dec 2026 with the camouflage; the warnings are listed under "Open points"
+python shots.py e --out D:/work/warfare3/models/tanks/e4/out        the cf_tank_e_* sheets in renders/
 ```
 
 ## cf_tank_w: build, test, look
 
 ```
-python build.py w --out D:/work/warfare3/models/tanks/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 20 when others compile (under watchdog.py)
-python check.py w --out D:/work/warfare3/models/tanks/out        no failures on 23 Dec 2026; the warnings are listed under "Open points"
-python shots.py w --out D:/work/warfare3/models/tanks/out        the cf_tank_w_* sheets in renders/
+python build.py w --out D:/work/warfare3/models/tanks/w4/out        all skins and the wreck, 3 to 4 minutes on a quiet PC, 20 when others compile (under watchdog.py)
+python check.py w --out D:/work/warfare3/models/tanks/w4/out        24 Dec 2026, 12:07 build: 1 failure (LOD0 to LOD1, 14 % of 12); `FAR_ROUGH` is meant to cure it, not built yet; the warnings are listed under "Open points"
+python shots.py w --out D:/work/warfare3/models/tanks/w4/out        the cf_tank_w_* sheets in renders/
 ```
 
 ## For the map script
@@ -45,7 +46,7 @@ python shots.py w --out D:/work/warfare3/models/tanks/out        the cf_tank_w_*
 - Blur skins: on from 55 u/s, back below 45 (`TA_BLUR` in `src/32_tank_apply.js`, since 23 Dec 2026); the belt's phases can only follow the ground up to about 38 u/s.
 - `parts.json` has the numbers `LAYOUT.models.tank_w` / `tank_e` want: `points.mg_seat` -> `seats.mg`, `points.muzzle`, `points.mg`, `points.exhaust`, `points.exits`.
 - Link pitch: W 6.84 u, E 6.34 u; the script's `CONFIG.TANK.FX.LINK` is 6 for both. With 6 the belt runs 14 % (W) or 6 % (E) ahead of the ground.
-- Track skins: 0..7 phases, 8 blur, 9..17 the same with winter wheels. On both tanks skins 8 and 17 have blurred wheels too (`cf_tank_e_a_<skin>_spin`, `cf_tank_w_a_<skin>_spin`). Hull, turret, barrel, roof gun: 0 green, 1 winter, 2 green damaged, 3 winter damaged.
+- Track skins: 0..7 phases, 8 blur, 9..17 the same with winter wheels. On both tanks skins 8 and 17 have blurred wheels too (`cf_tank_e_a_<skin>_spin`, `cf_tank_w_a_<skin>_spin`). Hull, turret, barrel, roof gun: 0 camo, 1 winter, 2 camo damaged, 3 winter damaged, then the shop paints in pairs; `paints` in `parts.json` has all numbers, [PAINT.md](PAINT.md) the rest.
 - Damage is geometry and texture: hull and turret of a tank with `LOD_BLOCKS` carry a body group `damage` (0 clean, 1 damaged; see `bodygroup` in `parts.json`): missing and torn
   skirts, a burst fuel cell or bin, craters. Switch it together with skin 2 or 3.
 - cf_tank_e: the roof gun's pivot is (11, -18, 121) since 23 Dec 2026 (was 117), so that its grips clear the roof at +60 all round; read it from `parts.json`.

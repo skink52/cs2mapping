@@ -1256,6 +1256,7 @@ def bare_sprocket(k):
 
 # ---------------------------------------------------------------- materials this tank adds or paints in its own way (the shared ones stay as they are for the other tank)
 from tankmat import mix, c_, raw
+import tankpaint as TP
 M.MATS.setdefault('brass', lambda s: M.raw(np.tile(M.c_(0.60, 0.47, 0.24), (s.n, 1)) * (1 + 0.15 * s.mid[:, None]), 0.34, 0.9, None, 0))
 M.MATS.setdefault('copper', lambda s: M.raw(np.tile(M.c_(0.50, 0.30, 0.20), (s.n, 1)), 0.38, 0.9, None, 0))
 
@@ -1280,17 +1281,18 @@ def piece_tones(s):
 
 def aged(s, col):
     """tone of the piece, sun and dust on what looks up, dirt that stays in the corners"""
-    t, q = piece_tones(s); g = (col @ c_(0.30, 0.59, 0.11))[:, None]; col = (g + (col - g) * q[:, None]) * t[:, None]; n = s.f(0.045, 3, 630)
+    t, q = piece_tones(s); k_ = 1.0 if getattr(s, 'scheme', 'plain') in ('plain', None) else 0.45; t, q = 1 + (t - 1) * k_, 1 + (q - 1) * k_          # the pattern was sprayed over all of them in one go
+    g = (col @ c_(0.30, 0.59, 0.11))[:, None]; col = (g + (col - g) * q[:, None]) * t[:, None]; n = s.f(0.045, 3, 630)
     col = mix(col, c_(0.415, 0.395, 0.310) * (1 + 0.08 * s.hi)[:, None], (0.13 + 0.30 * smoothstep(-0.25, 0.45, n + 0.45 * s.mid)) * smoothstep(0.35, 0.95, s.up))
     return mix(col, c_(0.150, 0.130, 0.095), np.clip(0.42 * smoothstep(2.6, 0.2, s.cv + 1.3 * s.mid + 0.5 * s.hi) + 0.16 * smoothstep(0.15, 0.55, -n + 0.5 * s.mid) * (1 - s.up), 0, 0.5))
 
 
 def paint_e(s, base=None, ripple=False, gloss=0.0):
     """Soviet protective green, brushed on and sun-bleached. Chips are small and hard-edged: they sit on edges and where boots and hands go, not in clouds over closed lids"""
-    base = M.GREEN['e'] if base is None else base; w = np.clip(s.p('wear', 1.0), 0, 3); ru = s.p('rust', 0.5); cast = s.p('cast'); sf = s.p('scuff')
+    base = TP.tone(s, M.GREEN['e']) if base is None else base; w = np.clip(s.p('wear', 1.0), 0, 3); ru = s.p('rust', 0.5); cast = s.p('cast'); sf = s.p('scuff')
     col = base * (1 + 0.030 * s.tone() + 0.09 * s.lo + 0.06 * s.mid + 0.03 * s.hi + 0.02 * s.fine)[:, None]; fade = np.clip(0.55 * s.up + 0.8 * smoothstep(-0.15, 0.45, s.lo), 0, 1); col = mix(col, col * 1.06 + c_(0.024, 0.022, 0.020), fade * 0.5)
     if base is not None and base is not CREAM: col = aged(s, col)
-    rough = 0.60 - gloss + 0.08 * s.lo + 0.06 * s.mid + 0.03 * s.fine; h = 0.010 * s.f(1.6, 2, 410) + 0.10 * cast * (s.f(1.05, 3, 411) + 0.5 * s.f(0.30, 2, 412))
+    rough = 0.42 - gloss + 0.09 * s.lo + 0.06 * s.mid + 0.03 * s.fine; h = 0.010 * s.f(1.6, 2, 410) + 0.10 * cast * (s.f(1.05, 3, 411) + 0.5 * s.f(0.30, 2, 412))
     if ripple:
         v = s.S[:, 1] / 0.62; u = np.abs(s.S[:, 0] / s.wh()[:, 0] - 0.5) * 2; q = np.abs(np.sin(np.pi * (v + 0.35 * u * u + 0.25 * s.mid))); h = h + 0.10 * q * (1 - 0.6 * u); col = col * (0.88 + 0.13 * q)[:, None]
     n1, n2 = s.f(0.95, 2, 600), s.f(2.3, 2, 601); pat = smoothstep(-0.12, 0.40, s.f(0.10, 3, 602) + 0.15 * s.mid + 0.10 * (w - 1))
@@ -1306,7 +1308,7 @@ def paint_e(s, base=None, ripple=False, gloss=0.0):
 
 def skirt_e(s):
     """rubber sheet with fabric in it, painted once: the coat has gone along folds and the lower edge, grey scuffs, frayed threads; no rust, no bare metal"""
-    z = s.z; low = smoothstep(37, 29.5, z + 2.5 * s.mid + 1.2 * s.hi); f = s.f(0.10, 3, 432); n1 = s.f(1.1, 2, 605); col = aged(s, M.GREEN['e'] * c_(0.93, 0.93, 0.92) * (1 + 0.10 * s.lo + 0.08 * s.mid + 0.03 * s.fine)[:, None]); rb = c_(0.135, 0.132, 0.124) * (1 + 0.22 * s.mid + 0.1 * s.fine)[:, None]
+    z = s.z; low = smoothstep(37, 29.5, z + 2.5 * s.mid + 1.2 * s.hi); f = s.f(0.10, 3, 432); n1 = s.f(1.1, 2, 605); col = aged(s, TP.tone(s, M.GREEN['e']) * c_(0.93, 0.93, 0.92) * (1 + 0.10 * s.lo + 0.08 * s.mid + 0.03 * s.fine)[:, None]); rb = c_(0.135, 0.132, 0.124) * (1 + 0.22 * s.mid + 0.1 * s.fine)[:, None]
     ver = M.fbm(s.x * 0.9, s.y, s.z * 0.05, 3, seed=606); c = 0.62 * low + 0.75 * f + 0.35 * ver + 0.28 * n1 + 0.25 * smoothstep(1.6, 0.2, s.ed); off = smoothstep(0.40, 0.52, c); thin = smoothstep(0.12, 0.40, c)
     col = mix(mix(col, mix(col, rb, 0.5), thin * 0.6), rb, off); sc = smoothstep(0.30, 0.55, M.fbm(s.x * 0.05 + s.z * 0.02, s.y, s.z * 1.1, 3, seed=607)) * smoothstep(-0.2, 0.3, s.lo); col = mix(col, col * 0.7 + 0.13, sc * 0.45)
     weave = 0.5 + 0.5 * np.sin(s.S[:, 0] * 7) * np.sin(s.S[:, 1] * 7); return raw(col, 0.78 + 0.10 * off, 0, 0.16 * s.f(0.13, 2, 433) + 0.02 * weave * off + 0.015 * s.fine, 1 - off)
@@ -1324,7 +1326,8 @@ def wheel_e(s):
     s.z = np.full(s.n, 48.0, np.float32); o = paint_e(s); o['color'] = o['color'] * c_(0.90, 0.88, 0.90); arm = smoothstep(19, 11, aa) * smoothstep(0.80, 0.74, q) + smoothstep(0.36, 0.33, q); arm = np.clip(arm + smoothstep(0.76, 0.80, q), 0, 1); d = (np.abs((q - 0.556) / 0.150) ** 3 + np.abs((36 - aa) / (17.0 - 6 * np.clip((0.50 - q) / 0.1, 0, 1))) ** 3) ** (1 / 3)          # openings: triangles with round corners that fill the pockets
     hole = smoothstep(1.06, 0.94, d) * outer; lip = np.exp(-((d - 1.2) / 0.13) ** 2) * outer * (wf < 1); far = np.clip(wf, 0, 1)
     o['color'] = o['color'] * (0.80 - (0.36 * far + 0.12) * (1 - arm) * outer)[:, None]; o['color'] = mix(o['color'], o['color'] * 1.18 + 0.03, lip * 0.7)
-    gn = s.f(2.0, 2, 621); dirt = np.clip(smoothstep(0.60, 0.95, q + 0.10 * s.mid + 0.05 * gn) * (0.14 + 0.34 * smoothstep(-0.1, 0.4, s.mid + 0.4 * s.hi + 0.5 * gn)) + (1 - arm) * 0.24 * smoothstep(-0.2, 0.3, s.mid + 0.4 * gn), 0, 0.6); o['color'] = mix(o['color'], M.MUD * (0.68 + 0.15 * s.hi)[:, None], dirt); o['rough'] += (0.93 - o['rough']) * dirt; o['metal'] *= 1 - dirt
+    if getattr(s, 'scheme', None) == 'parade': r_ = np.where((wf > 0.5) & (wf < 1.5), wr - 2.4, wh - 0.6); o['color'] = mix(o['color'], TP.COL['e']['white'], 0.95 * smoothstep(-0.12, 0.12, np.minimum(rho - r_ + 1.7, r_ - rho)) * outer)          # white rims for the march past
+    gn = s.f(2.0, 2, 621); dirt = np.clip(smoothstep(0.60, 0.95, q + 0.10 * s.mid + 0.05 * gn) * (0.14 + 0.34 * smoothstep(-0.1, 0.4, s.mid + 0.4 * s.hi + 0.5 * gn)) + (1 - arm) * 0.24 * smoothstep(-0.2, 0.3, s.mid + 0.4 * gn), 0, 0.6) * (0.3 + 0.7 * getattr(s, 'clean', 1.0)); o['color'] = mix(o['color'], M.MUD * (0.68 + 0.15 * s.hi)[:, None], dirt); o['rough'] += (0.93 - o['rough']) * dirt; o['metal'] *= 1 - dirt
     b = np.radians((a + 18) % 36 - 18) * rho; e = np.hypot(rho - 0.252 * wr, b) / 0.62; bolt = smoothstep(1.05, 0.8, e) * outer * (wf < 1); rg = smoothstep(1.8, 1.1, e) * (1 - bolt) * outer * (wf < 1); o['height'] += 0.38 * bolt + 0.22 * lip - 0.5 * hole; o['color'] = mix(o['color'] * (1 - 0.45 * rg)[:, None], c_(0.36, 0.35, 0.33), bolt * 0.45)
     gr = smoothstep(0.34, 0.18, q + 0.06 * s.mid) * smoothstep(-0.2, 0.3, M.fbm(np.cos(np.radians(a)) * 2, np.sin(np.radians(a)) * 2, q * 1.5, 2, seed=608)) * outer * (rho > 0.18 * wr); o['color'] = mix(o['color'], c_(0.07, 0.062, 0.052), gr * 0.55); o['rough'] += (0.35 - o['rough']) * gr * 0.5
     o['color'] = mix(o['color'], c_(0.016, 0.015, 0.014), hole); o['metal'] *= 1 - hole; o['paint'] *= 0.6 * (1 - hole); o['hole'] = hole; o['rim'] = np.where(wh > 0, wr - rho, 4.6)          # for the fire: openings stay black, ash of the tyre lies towards the rim (u inside the tyre's tread; the bare rim ends at 1.9)
@@ -1352,7 +1355,7 @@ def ash_m(s): v = smoothstep(-0.25, 0.30, s.f(0.10, 4, 610) + 0.3 * s.hi); retur
 
 OLD = {n: M.MATS[n] for n in ('paint', 'weld', 'skirt', 'rubber', 'sleeve', 'inner')}
 def own(name, f): old = OLD[name]; M.MATS[name] = lambda s: f(s) if s.side == 'e' else old(s)
-def sleeve_e(s): o = paint_e(s, M.GREEN['e'] * c_(0.90, 0.92, 0.93)); o['height'] += 0.10 * s.f(0.16, 2, 460); return o
+def sleeve_e(s): o = paint_e(s, TP.tone(s, M.GREEN['e']) * c_(0.90, 0.92, 0.93)); o['height'] += 0.10 * s.f(0.16, 2, 460); return o
 def pad_e(s): return M.canvas(s, c_(0.235, 0.185, 0.145))          # leathercloth round the hatch and on the seat
 def zinc_e(s):
     """galvanised sheet that has carried oil, sand and mortar: dull grey, white bloom, brown runs, rust at rim and dents"""
@@ -1470,7 +1473,7 @@ def DETAIL(m):
         n = 512; g = np.random.RandomState(37); fx, fy = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)
         def band(a, b, st=1.0): f = np.hypot(fx * st, fy / st); q = np.fft.ifft2(np.fft.fft2(g.randn(n, n)) * np.exp(-(f / b) ** 2) * (1 - np.exp(-(f / a) ** 2))).real; return q / q.std()
         q = 0.016 * band(14, 60) + 0.016 * band(50, 160) + 0.014 * band(30, 120, 1.7); q -= 0.11 * (band(24, 80) > 2.7); q += 0.09 * (band(24, 90) > 2.8); _GRAIN['d'] = M.B_(np.clip(0.5 + q - q.mean(), 0, 1))
-    return dict(detail=_GRAIN['d'], dmask=M.B_(smoothstep(0.28, 0.42, m['rough'].astype(np.float32) / 255)), dscale=11.0, dname='cf_tank_e_grain')
+    return dict(detail=_GRAIN['d'], dmask=M.B_(smoothstep(0.22, 0.34, m['rough'].astype(np.float32) / 255)), dscale=11.0, dname='cf_tank_e_grain')
 
 
 def burnt_belt(m):

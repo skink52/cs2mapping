@@ -2,9 +2,10 @@
 
     python build.py                      both tanks, everything (run it under watchdog.py)
     python build.py w --mesh             geometry and parts.json only, 2 s: the loop while modelling (shots.py then draws in plain colours)
-    python build.py e --quick            1024 textures, skin green only
+    python build.py e --quick            1024 textures, first skin only
     python build.py w --only turret      builds one part's budget table and stops: what costs the triangles
-    --out DIR (default D:/work/warfare3/models/tanks/out, or $CF_TANK_OUT), --skins green,winter, --no-wreck
+    CF_TANK_PARTS=file                   writes parts.json there instead of beside this file: for a trial build while others read it
+    --out DIR (default D:/work/warfare3/models/tanks/out, or $CF_TANK_OUT), --skins camo,plain, --no-wreck
 
 Output: <out>/<model>/ models/coldfront/<model>/*.smd *.vmdl and materials/models/coldfront/<model>/*.png *.vmat (addon content layout), and
 <out>/<side>.pkl, the meshes that check.py and shots.py read. Rendered with our own renderer only, never compiled here. AI-generated (Claude) for skink52.
@@ -14,11 +15,13 @@ import numpy as np
 from PIL import Image
 import tankkit as K
 import tankmat as M
+import tankpaint as TP
 import modelio
 import decalkit as DK
 
 OUT = os.environ.get('CF_TANK_OUT', 'D:/work/warfare3/models/tanks/out'); PREFIX = 'coldfront'
-SKINS = ('green', 'winter', 'green_dmg', 'winter_dmg')          # skin 0..3 of hull, turret, barrel, roof_mg; tracks: 0..7 phases, 8 blur, then 9..17 the same with the winter gear
+# skins of hull, turret, barrel, roof_mg: tankpaint.skins(side) = 0 camo, 1 winter, 2 camo damaged, 3 winter damaged, then a pair for each further paint. Tracks: 0..7 phases, 8 blur, 9..17 the
+# same with the winter gear, then nine more for a paint with wheels of its own
 BUDGET = {'hull': (10500, 3000, 1150, 400), 'turret': (8000, 2700, 1050, 320), 'barrel': (2500, 900, 350, 120), 'roof_mg': (2500, 500, 150, 40),
           'track': (5250, 2450, 1150, 310), 'wreck': (14000, 6000, 2000)}
 TOTAL_MAX = (34000, 12000, 5000, 1500)          # MODEL_SPEC: 28,000, up to 34,000 if it shows
@@ -86,10 +89,13 @@ def bake_own(T, side, P, piv, names, size, skins, occ, stencils, where, swap=Non
         t = M.bake_atlas(m, side, z * k, skins, occ(l), stencils=[q for q in stencils if q.get('first', 0) <= l <= q.get('last', 3)], hits=T.HITS, rects=(dens[l] * size / 2048 * k, [(x * k, y * k, w * k, h * k, tn) for x, y, w, h, tn in r]), alone=al, states=own if getattr(T, 'DMG_EDGE', False) else None, share=getattr(T, 'SHARE_AO', False))
         if not l: out = t; continue
         for sk in skins:
-            q = M.shrink(t[sk], k)
+            q = M.shrink(t[sk], k); r_ = q['rough'].astype(np.float32) / 255; q['rough'] = np.clip(255 * (r_ + getattr(T, 'FAR_ROUGH', 0.0) * np.clip((0.65 - r_) / 0.2, 0, 1)) + 0.5, 0, 255).astype(np.uint8)          # smoother shapes shine in one piece: their satin paint is made duller
             for c in ('color', 'rough', 'metal', 'normal', 'ao'): out[sk][c][:z, at[l - 1]:at[l - 1] + z] = q[c]
     a0 = out[skins[0]]['ao']
     for sk in skins: out[sk]['ao'] = a0
+    for sk in skins:          # one array for what further paints share: less memory, one entry in the pickle
+        r = TP.base_of(side, sk, skins)
+        if r: out[sk] = dict(out[r], color=out[sk]['color'])
     return out, UV, dens
 
 
@@ -268,12 +274,12 @@ def detail(d, rel, name, m):
 
 
 def build(side, args):
-    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); piv = pivots(T); trim(T, P, piv) if getattr(T, 'TRIM', ()) else None; trim_wreck(T, P) if getattr(T, 'TRIM_WRECK', False) and 'wreck' in P else None; c, tot = counts(P)
+    t0 = time.time(); T = load(side); P = meshes(T, not args.no_wreck); piv = pivots(T); trim(T, P, piv) if getattr(T, 'TRIM', ()) else None; trim_wreck(T, P) if getattr(T, 'TRIM_WRECK', False) and 'wreck' in P else None; TP.split_charts(P) if getattr(T, 'LOD_BLOCKS', False) else None; TP.guard(side, T.MARKS, piv, DK.picture); [q.update(solid=1) for m in P['gear'] for q in m.parts]; c, tot = counts(P)          # wheels turn and share texels: one colour
     print('\n%s: meshes in %.1f s, belt %.1f u, %d links, pitch %.3f u' % (T.NAME, time.time() - t0, T.BELT.L, T.BELT.n, T.BELT.pitch)); table(P, c, tot, T=T)
     if getattr(T, 'LOD_BLOCKS', False): return build_own(T, side, args, P, c, tot, piv, t0)
     out = os.path.join(args.out, T.NAME); mr, rr = 'models/%s/%s' % (PREFIX, T.NAME), 'materials/models/%s/%s' % (PREFIX, T.NAME); os.makedirs(os.path.join(out, mr), exist_ok=True)
     A = M.join([P['hull'][0], P['gear'][0]]); Bm = M.join([moved(P[n][0], piv[n]) for n in ('turret', 'barrel', 'roof_mg')]); size = 1024 if args.quick else 2048
-    skins = tuple(args.skins.split(',')) if args.skins else ('green',) if args.quick else SKINS
+    skins = tuple(args.skins.split(',')) if args.skins else TP.skins(side)[:1] if args.quick else TP.skins(side)
     tx = {}; dens = {}; rects = {}; atl = {'a': A, 'b': Bm}
     for a, m in atl.items(): rects[a] = M.pack(m.charts, size); dens[a] = rects[a][0] * (2048 / size)
     nh = len(P['hull'][0].charts); nt, nb = len(P['turret'][0].charts), len(P['barrel'][0].charts)
@@ -307,7 +313,7 @@ def build(side, args):
 def build_own(T, side, args, P, c, tot, piv, t0):
     """build() of a tank with LOD_BLOCKS: two atlases with a square for each LOD, damaged hull and turret as a body group, a burnt belt for the wreck"""
     out = os.path.join(args.out, T.NAME); mr, rr = 'models/%s/%s' % (PREFIX, T.NAME), 'materials/models/%s/%s' % (PREFIX, T.NAME); size = 1024 if args.quick else 2048; os.makedirs(os.path.join(out, mr), exist_ok=True)
-    skins = tuple(args.skins.split(',')) if args.skins else ('green',) if args.quick else SKINS; tx = {}; UV = {}; dens = {}; go = not args.mesh; fl = K.mirrored
+    skins = tuple(args.skins.split(',')) if args.skins else TP.skins(side)[:1] if args.quick else TP.skins(side); tx = {}; UV = {}; dens = {}; go = not args.mesh; fl = K.mirrored
     st = {a: [M.number(q.pop('text'), **q) for q in [dict(x) for x in T.STENCILS.get(a, [])]] for a in 'ab'}; g = lambda l: [tri3(P['gear'][l]), tri3(fl(P['gear'][l])), tri3(P['belt'][3]), tri3(fl(P['belt'][3]))]
     occ = {'a': lambda l, Q=P: np.vstack([tri3(Q['hull'][l]), tri3(Q['turret'][max(l, 1)], piv['turret'])] + g(l)),
            'b': lambda l, Q=P: np.vstack([tri3(Q[n][l], piv[n]) for n in ('turret', 'barrel')] + [tri3(Q['hull'][max(l, 1)])])}
@@ -320,22 +326,23 @@ def build_own(T, side, args, P, c, tot, piv, t0):
         t, u, d = bake_own(T, side, P, {**piv, 'gear': np.zeros(3)}, names, size, (('burnt',) if a == 'w' else skins) if go else None, occ[a], st.get(a, ()), getattr(T, 'BLOCK', BLOCK) if a != 'w' else getattr(T, 'BLOCK_W', (448, 224)))
         UV.update(u); dens[a] = d[0]; print('atlas %s: texels per unit at 2048, LOD by LOD: %s' % (a, ' '.join('%.2f' % x for x in d)), flush=True)
         if go: tx[a] = t; [m.update(T.DETAIL(m)) for m in t.values() if hasattr(T, 'DETAIL')]
-        if go and a == 'a' and getattr(T, 'FLAT', ()): [M.flatten(list(t.values()), P['gear'][l], UV['gear'][l], T.FLAT, size, getattr(T, 'FLAT_GAIN', 1.0)) for l in (0, 1)]          # tank_x.FLAT = materials of the wheels whose relief moves into the normal map
+        if go and a == 'a' and getattr(T, 'FLAT', ()): [M.flatten([q for sk, q in t.items() if not TP.base_of(side, sk, t)], P['gear'][l], UV['gear'][l], T.FLAT, size, getattr(T, 'FLAT_GAIN', 1.0)) for l in (0, 1)]          # tank_x.FLAT = materials of the wheels whose relief moves into the normal map
     bm = M.belt_maps(T.SIDE, T.TW, T.BELT.pitch); belt = M.phases(bm); wb = T.burnt_belt(bm); vm = {}
     if go and getattr(T, 'MATCH', False): match_lods(T, P, UV, tx, piv, belt, size)
     if go and getattr(T, 'MATCH_WRECK', False) and 'wreck' in P: match_lods(T, P, UV, tx, piv, belt, size, wb)
-    mk = DK.build(T.MARKS, P, UV, tx if go else None, piv, skins) if T.MARKS else None; print('marks: %s' % mk['info']) if mk else None
+    mk = DK.build(T.MARKS, P, UV, tx if go else None, piv, [s for s in skins if not TP.base_of(side, s, skins)]) if T.MARKS else None; print('marks: %s' % mk['info']) if mk else None
     spin = spin_sets(T, P, UV, tx['a'], size) if go and getattr(T, 'SPIN', ()) else {}
     if go:
         for a in tx:
-            first = dm_ = None
+            first = dm_ = None; mine = {}
             for sk, m in tx[a].items():
                 sh = {k: first[k] for k in (('normal', 'ao') if 'dmg' not in sk else ('ao',))} if first else None
                 if 'dmg' in sk and getattr(T, 'DMG_AO', False): sh = dict(ao=dm_['ao']) if dm_ else None
-                vm[(a, sk)], t = write_set(out, rr, '%s_%s_%s' % (T.NAME, a, sk), m, sh); first = first or t; dm_ = dm_ or (t if 'dmg' in sk else None)
+                if TP.base_of(side, sk, tx[a]): sh = {k: v for k, v in mine[TP.base_of(side, sk, tx[a])].items() if k != 'color'}          # only the colour is new
+                vm[(a, sk)], t = write_set(out, rr, '%s_%s_%s' % (T.NAME, a, sk), m, sh); first = first or t; dm_ = dm_ or (t if 'dmg' in sk else None); mine[sk] = t
         first = None
         for sk, m in (mk['tex'] if mk else {}).items(): vm[('marks', sk)], t = DK.write_vmat(out, rr, '%s_marks_%s' % (T.NAME, sk), m, first); first = first or t
-        for sk, m in spin.items(): vm[('spin', sk)], _ = write_set(out, rr, '%s_a_%s_spin' % (T.NAME, sk), m)
+        for sk, m in spin.items(): r = TP.base_of(side, sk, spin); vm[('spin', sk)], mine[sk] = write_set(out, rr, '%s_a_%s_spin' % (T.NAME, sk), m, {k: v for k, v in mine[r].items() if k != 'color'} if r else None)
         for i, m in enumerate(belt + [wb]): vm[('belt', i)], _ = write_set(out, rr, '%s_belt_%s' % (T.NAME, 'blur' if i == 8 else 'burnt' if i == 9 else 'phase%d' % i), m, alpha=True)
         write_models(T, P, UV, vm, out, mr, skins, mk)
     info = parts_json(T, P, c, tot, piv, dens, skins); print('%s done in %.0f s -> %s' % (T.NAME, time.time() - t0, out))
@@ -345,7 +352,7 @@ def build_own(T, side, args, P, c, tot, piv, t0):
 def spin_sets(T, P, UV, tx, size):
     """tank_x.SPIN = tags of the running gear that turn: atlas a at half size with those wheels blurred round their hubs, for the tracks' blur skins (8 and 17). {skin: maps}"""
     out = {}; hub = [(x, T.WZ) for x in T.WX] + [(x, z) for x, z in getattr(T, 'ROLL', [])] + [T.IDLER[:2], T.SPROCKET[:2]]
-    for sk in [s for s in tx if 'dmg' not in s]:
+    for sk in [s for s in tx if 'dmg' not in s and (not TP.base_of(T.SIDE, s, tx) or TP.of(T.SIDE, s).get('wheels'))]:          # a paint that leaves the wheels alone needs none
         m = {k: (v.copy() if hasattr(v, 'copy') else v) for k, v in tx[sk].items()}
         for g, uv in zip(P['gear'], UV['gear']): M.spun(m, g, uv, np.isin(g.ID, [i for i, t in g.idtag.items() if t in T.SPIN]), hub, size, getattr(T, 'SPIN_SOFT', 0.0))
         det = {k: m.pop(k) for k in ('detail', 'dmask', 'dscale', 'dname') if k in m}; m = M.shrink(m, 2)
@@ -377,16 +384,17 @@ def write_models(T, P, UV, vm, out, mr, skins, mk=None):
             dn = ['%s_dmg_lod%d' % (nm, l) for l in range(len(dmg))]; txt = body_group(txt, nm, ms, dn, mr)
             for d_, s in zip(dn, dmg): smd(os.path.join(out, mr, d_ + '.smd'), s)
         open(os.path.join(out, mr, nm + '.vmdl'), 'w', newline='\n').write(groups(txt, remaps, gr))
-    k0 = skins[0]
+    k0 = skins[0]; mark = lambda s_: vm[('marks', s_)] if ('marks', s_) in vm else vm[('marks', TP.base_of(T.SIDE, s_, skins))]          # further paints wear the first one's marks
     for part, a in (('hull', 'a'), ('turret', 'b'), ('barrel', 'b'), ('roof_mg', 'b')):
         mt = '%s_%s' % (n0, a); mn = '%s_marks' % n0; on = mk and part in mk['mesh']          # marks: a second material in the same mesh, LOD0 and 1, with the same skins
-        ov = lambda p, l: [S(q, q.UV, mn) for q in (mk['mesh'].get(p, []) if on else [])[l:l + 1] if len(q.F)]; v = lambda s_: {vm[(a, k0)]: vm[(a, s_)], **({vm[('marks', k0)]: vm[('marks', s_)]} if on else {})}
+        ov = lambda p, l: [S(q, q.UV, mn) for q in (mk['mesh'].get(p, []) if on else [])[l:l + 1] if len(q.F)]; v = lambda s_: {vm[(a, k0)]: vm[(a, s_)], **({vm[('marks', k0)]: mark(s_)} if on else {})}
         model(part, [[S(m, uv, mt)] + ov(part, l) for l, (m, uv) in enumerate(zip(P[part], UV[part]))], {mt: vm[(a, k0)], **({mn: vm[('marks', k0)]} if on else {})}, [(s_, v(s_)) for s_ in skins[1:]], T.HULLS.get(part, []),
             dmg=[[S(m, uv, mt)] + ov(part + '_dmg', l) for l, (m, uv) in enumerate(zip(P[part + '_dmg'], UV[part + '_dmg']))] if part + '_dmg' in P else ())
     gm = '%s_a' % n0; mir = K.mirrored; ph = [('phase%d' % i if i < 8 else 'blur', {vm[('belt', 0)]: vm[('belt', i)]}) for i in range(1, 9)]
     if 'winter' in skins: ph += [(('phase%d_w' % i if i < 8 else 'blur_w'), {vm[('belt', 0)]: vm[('belt', i)], vm[('a', k0)]: vm[('a', 'winter')]}) for i in range(9)]
+    for q in [q['id'] for q in TP.PAINTS[T.SIDE] if q.get('wheels') and q['id'] in skins]: ph += [('phase%d_%s' % (i, q) if i < 8 else 'blur_' + q, {vm[('belt', 0)]: vm[('belt', i)], vm[('a', k0)]: vm[('a', q)]}) for i in range(9)]
     for n_, mp in ph:          # a fast belt runs over blurred wheels
-        w_ = 'winter' if n_.endswith('_w') else k0
+        w_ = 'winter' if n_.endswith('_w') else next((q for q in skins if n_.endswith('_' + q)), k0)
         if n_.startswith('blur') and ('spin', w_) in vm: mp[vm[('a', k0)]] = vm[('spin', w_)]
     for part, f in (('track_l', lambda m: m), ('track_r', mir)):
         model(part, [[S(f(g), uv, gm), Bv(f(b))] for g, uv, b in zip(P['gear'], UV['gear'], P['belt'])], {gm: vm[('a', k0)], bn: vm[('belt', 0)]}, ph,
@@ -407,7 +415,7 @@ def parts_json(T, P, c, tot, piv, dens, skins):
         parts[n] = dict(model='models/%s/%s/%s_%s.vmdl' % (PREFIX, T.NAME, T.NAME, n), parent=p, pivot_hull=r(piv[n]),
                         pivot_parent=r(piv[n] - (piv[p] if p else 0)), tris=c[n], bounds=[r(V.min(0)), r(V.max(0))],
                         materials=['a', 'belt'] if n.startswith('track') else ['w', 'belt'] if n == 'wreck' else ['a'] if n == 'hull' else ['b'],
-                        skins=['phase%d' % i for i in range(8)] + ['blur'] + (['phase%d_w' % i for i in range(8)] + ['blur_w']) * ('winter' in skins)
+                        skins=['phase%d' % i for i in range(8)] + ['blur'] + (['phase%d_w' % i for i in range(8)] + ['blur_w']) * ('winter' in skins) + [('phase%d_' % i if i < 8 else 'blur_') + q['id'] for q in TP.PAINTS[T.SIDE] if q.get('wheels') and q['id'] in skins for i in range(9)]
                         if n.startswith('track') else ['burnt'] if n == 'wreck' else list(skins), hulls=[[r(q) for q in h] for h in T.HULLS.get(n, [])])
         if n + '_dmg' in P: parts[n]['bodygroup'] = dict(name='damage', choices=['clean', 'damaged'], tris_damaged=c[n + '_dmg'])
     b = T.BELT
@@ -417,8 +425,8 @@ def parts_json(T, P, c, tot, piv, dens, skins):
     d = dict(name=T.NAME, units='Source units, +x forward, +y left, +z up; points and pivots in the hull frame unless _parent', box=list(K.BOX),
              ring=list(K.RING), trunnion=list(K.TRUNNION), muzzle=K.MUZZLE, elevation=[-8, 18], tris_total=tot, texels_per_unit={k: round(v, 2) for k, v in dens.items()},
              belt=dict(links=b.n, length=round(b.L, 2), pitch=round(b.pitch, 4), width=T.TW, y=T.TY, phase_step=round(b.pitch / 8, 4),
-             forward='phase + 1 = belt pitch / 8 further on with the tank driving forward, both sides'), wheels=w, points=pts, parts=parts, lod_at=list(LOD_AT), **({'limits': T.LIMITS} if hasattr(T, 'LIMITS') else {}))
-    f = os.path.join(K.HERE, 'parts.json'); o = json.load(open(f)) if os.path.exists(f) else {}; o[T.NAME] = d; txt = json.dumps(o, indent=1); import re
+             forward='phase + 1 = belt pitch / 8 further on with the tank driving forward, both sides'), wheels=w, points=pts, paints=TP.listing(T.SIDE, skins), parts=parts, lod_at=list(LOD_AT), **({'limits': T.LIMITS} if hasattr(T, 'LIMITS') else {}))
+    f = os.environ.get('CF_TANK_PARTS', os.path.join(K.HERE, 'parts.json')); o = json.load(open(f)) if os.path.exists(f) else {}; o[T.NAME] = d; txt = json.dumps(o, indent=1); import re
     txt = re.sub(r'\[\s+(-?[\d.]+(?:,\s+-?[\d.]+)*)\s+\]', lambda m: '[' + re.sub(r'\s+', ' ', m.group(1)) + ']', txt)
     open(f, 'w', newline='\n').write(txt + '\n'); return d
 

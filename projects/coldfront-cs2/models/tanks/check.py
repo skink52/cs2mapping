@@ -1,7 +1,7 @@
 """Checks of the built tanks (reads <out>/<side>.pkl from build.py). Prints one line per check, FAIL lines last, exit code 1 when anything failed.
 
     python check.py                 both tanks, all checks, about a minute
-    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, jump, ghost, belt, shade, seat, marks
+    python check.py w --only move   one group: box, mesh, uv, move, faces, budget, open, jump, ghost, belt, shade, seat, marks, paint
 
 box     shared box, ground, nothing solid under z 20 but the tracks, muzzle and bores on their pivots, hull collision pieces small and closed
 mesh    degenerate, doubled and inside-out triangles, normals against the winding, broken numbers
@@ -16,6 +16,7 @@ belt    links, pitch, wheels touching the belt, 8 phases that differ
 shade   tanks with DMG_AO: no face of the damaged state that stands open to the outside may be black in its occlusion map
 seat    tanks with LIMITS: how near the roof gun comes to the gunner's body (a column round points.mg_seat) within limits.mg_yaw; his hands on the grips do not count
 marks   painted marks (decalkit.py): paint without metal under it, stretch, floating or sunk, one on another, numbers mirrored in the far LODs, triangles
+paint   skins in the order parts.json tells the script, a further paint shares all maps but the colour, lightness of the paints on the hull (two sides alike at a distance would be a mistake)
 Geometry only: nothing here was seen by CS2. AI-generated (Claude) for skink52.
 """
 import argparse, importlib, os, sys
@@ -188,9 +189,9 @@ def ghost(t, L, T):
     ao = M.GL.ao; M.GL.ao = lambda P, *q: np.full(len(P), 0.8, np.float32)          # its rays are turned by the texel's number: noise between the two bakes
     M.bake_atlas = twice
     try:
-        for n, names, occ in (('a', ('hull', 'gear'), lambda l, Q=P: BD.tri3(Q['hull'][0])), ('b', ('turret', 'barrel', 'roof_mg'), lambda l, Q=P: BD.tri3(Q['turret'][0], piv['turret']))): BD.bake_own(T, t.side, P, piv, names, 1024, ('green', 'winter'), occ, (), T.BLOCK)
+        for n, names, occ in (('a', ('hull', 'gear'), lambda l, Q=P: BD.tri3(Q['hull'][0])), ('b', ('turret', 'barrel', 'roof_mg'), lambda l, Q=P: BD.tri3(Q['turret'][0], piv['turret']))): BD.bake_own(T, t.side, P, piv, names, 1024, ('camo', 'winter'), occ, (), T.BLOCK)
     finally: M.bake_atlas = real; M.GL.ao = ao
-    for r, n in zip(res, ('a green', 'a winter', 'b green', 'b winter')): L.test((r > 3).mean() < 2e-4, 'atlas %s: %.3f %% of the clean texels change when the damaged pieces are left out, by %d of 255 at most' % (n, 100 * (r > 3).mean(), r.max()))
+    for r, n in zip(res, ('a camo', 'a winter', 'b camo', 'b winter')): L.test((r > 3).mean() < 2e-4, 'atlas %s: %.3f %% of the clean texels change when the damaged pieces are left out, by %d of 255 at most' % (n, 100 * (r > 3).mean(), r.max()))
 
 
 def faces(t, L, T):
@@ -255,8 +256,8 @@ def shade(t, L, T):
         for l in range(len(t.P[n + '_dmg'])):
             it = [dict(q, F=q['F'][:, ::-1]) for q in t.items(l, clay=True, dmg=True)]; seen = dict(zip([q['name'] for q in it], G.backfaces(it, 60, 1400, 0.0)[0]))[n]          # turned round, so that the faces counted are those one sees
             m = t.P[n + '_dmg'][l]; at = 'a' if n == 'hull' else 'b'
-            if 'green_dmg' not in t.maps[at]: return L.ok('damaged skins were not baked')
-            tx = t.maps[at]['green_dmg']['ao']; z = tx.shape[0]; V = m.V[m.F]; b = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float); b /= b.sum(1, keepdims=True); ar = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2
+            if 'camo_dmg' not in t.maps[at]: return L.ok('damaged skins were not baked')
+            tx = t.maps[at]['camo_dmg']['ao']; z = tx.shape[0]; V = m.V[m.F]; b = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)], float); b /= b.sum(1, keepdims=True); ar = np.linalg.norm(np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]), axis=1) / 2
             u = np.clip((np.einsum('kj,fjc->fkc', b, t.UV[n + '_dmg'][l][m.F]) * z).astype(int), 0, z - 1); a = tx[u[..., 1], u[..., 0]].mean(1) / 255; n_ = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]) / 2; i = np.arange(60) + 0.5; z_ = 1 - i / 30; h_ = np.sqrt(1 - z_ * z_); w_ = np.pi * (1 + 5 ** 0.5) * i; D = np.stack([h_ * np.cos(w_), h_ * np.sin(w_), z_], 1)[z_ > -0.05]
             free = np.maximum(n_ @ D.T, 0).sum(1); r_ = seen / np.maximum(free, 1e-6); big = ar > 1.0; r_ /= np.percentile(r_[big], 98); bad = (a < 0.10) & (r_ > 0.5) & (n_[:, 2] > -0.55 * ar); tg = [m.idtag.get(i, '') for i in m.ID[bad]]          # r_: how much of what a lone face would show is really in sight
             L.test(not bad.any(), '%s_dmg LOD%d: %d open faces are black in the occlusion map (%.1f u2)%s' % (n, l, bad.sum(), ar[bad].sum(), '; ' + ', '.join('%s %d' % (q, tg.count(q)) for q in sorted(set(tg))) if tg else ''))
@@ -282,12 +283,29 @@ def marks(t, L, T):
     L.ok('%d marks looked at, %d remarks' % (len(BD.load(t.side).MARKS), bad))
 
 
-CHECKS = dict(marks=marks, box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, jump=jump, ghost=ghost, belt=belt, shade=shade, seat=seat)
+def paint(t, L, T):
+    import json, tankpaint as TP
+    if not t.maps: return L.ok('no textures')
+    sk = list(t.maps['a']); want = TP.skins(t.side)
+    if set(sk) != set(want): return L.ok('trial build with %s only' % ', '.join(sk))
+    f = os.path.join(t.out, 'parts.json'); f = f if os.path.exists(f) else os.path.join(K.HERE, 'parts.json'); q = json.load(open(f))[t.name]; ls = q['paints']; L.test(ls == TP.listing(t.side, want), 'parts.json lists %s' % ', '.join('%s %d/%d' % (p['id'], p['skins']['clean'], p['skins']['dmg']) for p in ls))
+    for n in ('hull', 'turret', 'barrel', 'roof_mg'): L.test(tuple(q['parts'][n]['skins']) == want, '%s: %d skins in the paints\' order' % (n, len(q['parts'][n]['skins'])))
+    top = max(p['tracks']['blur'] for p in ls); L.test(len(q['parts']['track_l']['skins']) == top + 1, 'tracks: %d skins, last blur %d' % (len(q['parts']['track_l']['skins']), top))
+    import re
+    for n in ('hull', 'turret'):          # the order the game sees: skin 0 is the bare model, the groups follow
+        f = os.path.join(t.out, t.name, q['parts'][n]['model']); x = open(f).read(); g = re.findall(r'_class = "(?:Default)?MaterialGroup"\s*(?:name = "(\w+)")?', x); L.test(tuple(g[-len(want) + 1:]) == want[1:], '%s: material groups %s' % (n, ', '.join(q or '(default)' for q in g)))
+    for a in [q for q in t.maps if want[0] in t.maps[q]]:
+        for s in want:
+            b = TP.base_of(t.side, s, want)
+            if b: L.test(all(np.array_equal(t.maps[a][s][k], t.maps[a][b][k]) for k in ('normal', 'rough', 'metal', 'ao')), 'atlas %s: %s shares normal, roughness, metal, occlusion of %s' % (a, s, b))
+
+
+CHECKS = dict(paint=paint, marks=marks, box=box, mesh=mesh, uv=uv, move=move, faces=faces, budget=budget, open=open_, jump=jump, ghost=ghost, belt=belt, shade=shade, seat=seat)
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('side', nargs='?', choices=('w', 'e'))
     ap.add_argument('--only'); ap.add_argument('--out', default=OUT); a = ap.parse_args(); bad = 0
     for s in a.side or 'we':
-        t = Tank(s, a.out); T = importlib.import_module('tank_' + s); L = Log(t.name); print(t.name)
+        t = Tank(s, a.out); t.out = a.out; T = importlib.import_module('tank_' + s); L = Log(t.name); print(t.name)
         for n in (a.only.split(',') if a.only else CHECKS): print(' ' + n); CHECKS[n](t, L, T)
         print('%s: %d failed, %d warnings' % (t.name, len(L.bad), len(L.warn))); [print('  FAIL ' + x) for x in L.bad]; bad += len(L.bad)
     sys.exit(bool(bad))

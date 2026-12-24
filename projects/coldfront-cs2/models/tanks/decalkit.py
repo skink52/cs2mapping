@@ -119,9 +119,9 @@ def picture(q, w, h): a = np.asarray(q['art'](w * 2, h * 2), np.float32); a = a.
 def weathered(q, im, get, skins, seed):
     """the mark in every skin. get(skin) = the tank's maps under each texel. winter: keep = the crew washed round it, faint, gone, repaint; dmg: keep, burnt, gone"""
     c0, a0 = im[..., :3], im[..., 3]; h, w = a0.shape; rs = np.random.RandomState(seed); px = w / q['size'][0]; out = {}; g = get(skins[0]); lum = lambda x: x.mean(2)
-    nz = sum(k * ndimage.zoom(rs.rand(*(max(2, int(np.ceil(s / px / f)) + 2) for s in (h, w))), px * f, order=1)[:h, :w] for k, f in ((0.6, 1.6), (0.4, 0.45))); dust = np.clip(lum(g['color']) / max(np.median(lum(g['color'])), 0.02) - 1, 0, 0.8)[..., None]
+    nz = sum(k * ndimage.zoom(rs.rand(*(max(2, int(np.ceil(s / px / f)) + 2) for s in (h, w))), px * f, order=1)[:h, :w] for k, f in ((0.6, 1.6), (0.4, 0.45))); gp = get('plain'); dust = np.clip(lum(gp['color']) / max(np.median(lum(gp['color'])), 0.02) - 1, 0, 0.8)[..., None]          # dust is read from the plain paint: on a pattern every paler patch would pass for it
     for sk in skins:
-        x = get(sk); c = c0 * (1 - 0.08) + 0.08 * g['color']; c = c + (g['color'] - c) * 0.6 * dust; a = a0 * (1 - 0.95 * step(0.20, 0.55, x['metal'])) * (1 - 0.85 * step(0.80 - 0.45 * q.get('wear', 0.25), 0.95 - 0.45 * q.get('wear', 0.25), nz)) * (1 - 0.35 * q.get('wear', 0.25) * nz); wi = q.get('winter', 'keep'); new = np.broadcast_to(np.array(q.get('repaint', 0.0)), c0.shape) if 'repaint' in q else c0; a1 = a0
+        x = get(sk); c = c0 * (1 - 0.08) + 0.08 * gp['color']; c = c + (gp['color'] - c) * 0.6 * dust; a = a0 * (1 - 0.95 * step(0.20, 0.55, x['metal'])) * (1 - 0.85 * step(0.80 - 0.45 * q.get('wear', 0.25), 0.95 - 0.45 * q.get('wear', 0.25), nz)) * (1 - 0.35 * q.get('wear', 0.25) * nz); wi = q.get('winter', 'keep'); new = np.broadcast_to(np.array(q.get('repaint', 0.0)), c0.shape) if 'repaint' in q else c0; a1 = a0
         if 'dmg' in sk:          # how much the fight darkened the plate under each texel: that much the paint of the mark suffers too, and no more
             ref = get(sk.replace('_dmg', '')) if sk.replace('_dmg', '') in skins else g; k = np.clip(ndimage.gaussian_filter(lum(x['color']), 1) / np.maximum(ndimage.gaussian_filter(lum(ref['color']), 1), 0.02), 0.12, 1.1); hot = np.clip((0.92 - k) / 0.6, 0, 1)
             if 'soot' in q:          # (right, up, strength): smoke blown over the mark from the nearest hit, which lies that way
@@ -187,6 +187,7 @@ def build(marks, P, UV, maps, piv, skins, sizes=((512, 512), (1024, 512), (1024,
             if (i, q['part'], 0) not in cuts: continue
             w, h = dims[i]; T, B = cuts[(i, q['part'], 0)].src; uv, hit = raster(T, B, w, h); j = ndimage.distance_transform_edt(~hit, return_indices=True)[1]; uv = uv[j[0], j[1]]; at_ = maps[ATLAS.get(q['part'], 'b')]
             def get(sk, uv=uv, at_=at_, c={}):
+                sk = sk if sk in at_ else skins[0]
                 if (i, sk) not in c: z = at_[sk]['ao'].shape[0]; yx = [uv[..., 1] * z - 0.5, uv[..., 0] * z - 0.5]; s = lambda a: ndimage.map_coordinates(a.astype(np.float32) / 255, yx, order=1, mode='nearest'); c[(i, sk)] = {n: np.dstack([s(at_[sk][n][..., e]) for e in range(3)]) if n == 'color' else s(at_[sk][n]) for n in ('color', 'metal', 'ao')}
                 return c[(i, sk)]
             for s, m in weathered(q, picture(q, w, h), get, skins, i).items():

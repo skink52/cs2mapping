@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import tankkit as K
 import tankgl as G
+import tankpaint as TP
 from tankkit import R
 from build import OUT, LOD_AT
 
@@ -22,11 +23,11 @@ class Tank:
 
     def tex(s, a, skin):
         if not s.maps: return None
-        t = s.maps[a]; k = skin if skin in t else next(iter(t)); q = s.bx.get((a, k)); s.bx[(a, k)] = q = q or G.pack_tex(t[k]); return q
+        t = s.maps[a]; k = next((q for q in (skin, skin.replace('camo', 'green')) if q in t), next(iter(t))); q = s.bx.get((a, k)); s.bx[(a, k)] = q = q or G.pack_tex(t[k]); return q
 
     def belt_tex(s, i): q = s.bx.get(('belt', i)); s.bx[('belt', i)] = q = q or G.pack_tex(s.belt[i]); return q
 
-    def items(s, lod=0, skin='green', yaw=0.0, elev=0.0, mg=(0.0, 0.0), phase=0, at=(0, 0, 0), rot=None, clay=False, only=None, tint=None, dmg=None):
+    def items(s, lod=0, skin='camo', yaw=0.0, elev=0.0, mg=(0.0, 0.0), phase=0, at=(0, 0, 0), rot=None, clay=False, only=None, tint=None, dmg=None):
         """draw list of the assembled tank: turret yaw, gun elevation up, roof gun (yaw, pitch up), track phase 0..8, placed at `at`; dmg: the damaged body group where the tank has one (default: with the *_dmg skins)"""
         dmg = 'dmg' in skin if dmg is None else dmg; pn = lambda n: n + '_dmg' if dmg and n + '_dmg' in s.P else n
         r0, at = (np.eye(3) if rot is None else rot), np.asarray(at, float); T = R('z', yaw); rg, tr, pm = np.array(K.RING), np.array(K.TRUNNION), s.piv['roof_mg']
@@ -39,11 +40,11 @@ class Tank:
         mk = getattr(s, 'marks', None)
         for n in ('hull', 'turret', 'barrel', 'roof_mg') if mk and mk['tex'] and lod < 2 and not clay else ():          # painted marks (decalkit.py): LOD0 and 1 only
             if (not only or n in only) and pn(n) in mk['mesh']:
-                k = skin if skin in mk['tex'] else next(iter(mk['tex'])); x = mk['tex'][k]; m = mk['mesh'][pn(n)][lod]; s.bx[('marks', k)] = q = s.bx.get(('marks', k)) or G.pack_tex(dict(x, metal=x['rough'] * 0, normal=np.full(x['color'].shape, (128, 128, 255), np.uint8)))
+                d_ = '_dmg' * ('dmg' in skin); k = next((q for q in (skin, 'camo' + d_, 'green' + d_) if q in mk['tex']), next(iter(mk['tex']))); x = mk['tex'][k]; m = mk['mesh'][pn(n)][lod]; s.bx[('marks', k)] = q = s.bx.get(('marks', k)) or G.pack_tex(dict(x, metal=x['rough'] * 0, normal=np.full(x['color'].shape, (128, 128, 255), np.uint8)))
                 if len(m.F): add(n + '_marks', m, m.UV, q, pose[n]); out[-1]['blend'] = True
         for n, f in (('track_l', lambda m: m), ('track_r', K.mirrored)):
             if not only or n in only:
-                w_ = 'winter' if skin.startswith('winter') else 'green'; sp = getattr(s, 'spin', None) or {}; sp = sp.get(w_) if phase == 8 else None
+                w_ = skin.replace('_dmg', ''); w_ = w_ if w_ == 'winter' or TP.of(getattr(s, 'side', ''), w_).get('wheels') else 'camo'; sp = getattr(s, 'spin', None) or {}; sp = sp.get(w_) if phase == 8 else None
                 if sp and not clay: s.bx[('spin', w_)] = s.bx.get(('spin', w_)) or G.pack_tex(sp)          # the blur skin of the tracks
                 add(n, f(s.P['gear'][lod]), s.UV['gear'][lod], None if clay else s.bx[('spin', w_)] if sp else s.tex('a', w_)); b = f(s.P['belt'][lod]); add(n + '_belt', b, b.UV, s.belt_tex(phase))
         return out
@@ -152,13 +153,13 @@ def far(t, clay):
             q = np.radians(a); e = (np.cos(q) * d, np.sin(q) * d, 64 + 0.12 * d)
             for k in (l - 1, l): r.append(label(np.asarray(Image.fromarray(G.render(t.items(k, clay=clay), e, (10, 0, 52), w, w * 9 // 16, fov, ground=True)).resize((448, 252), Image.NEAREST)), 'LOD%d at %d u%s' % (k, d, ', x%d' % (448 // w) if w < 448 else '')))
         rows.append(r)
-    up = [('green', t.items(1, clay=clay, yaw=25)), ('winter', t.items(1, clay=clay, yaw=25, skin='winter') if 'winter' in t.maps.get('a', {}) else None), ('damaged', t.items(1, clay=clay, yaw=25, skin='green_dmg') if 'green_dmg' in t.maps.get('a', {}) else None), ('wreck', t.wreck(1, clay=clay) if wr else None)]
+    up = [('camo', t.items(1, clay=clay, yaw=25)), ('winter', t.items(1, clay=clay, yaw=25, skin='winter') if 'winter' in t.maps.get('a', {}) else None), ('damaged', t.items(1, clay=clay, yaw=25, skin='camo_dmg') if 'camo_dmg' in t.maps.get('a', {}) else None), ('wreck', t.wreck(1, clay=clay) if wr else None)]
     rows.append([label(G.render(i, (900, 500, 3200), (10, 0, 50), 448, 336, 7.5, ground=True), 'from 3,200 u above: ' + n) for n, i in up if i]); sheet(rows, t.name + '_far', t.name + ': before and after each LOD switch, and from the gunship')
 
 
 def skins(t, clay):
     rows = []
-    for s in [k for k in t.maps.get('a', {'green': 0})]:
+    for s in [k for k in t.maps.get('a', {'camo': 0})]:
         i = t.items(skin=s, clay=clay, yaw=15)
         rows.append([label(G.render(i, (200, 165, 64), (25, 5, 58), 700, 394, 70, ground=True), s), label(G.render(i, (-190, -150, 90), (-20, 0, 58), 700, 394, 70,
             ground=True), s)])

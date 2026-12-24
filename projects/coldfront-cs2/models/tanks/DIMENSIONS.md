@@ -4,6 +4,8 @@ AI-generated (Claude) for skink52. Units: 43.5 u to the metre. The box and the p
 proportions; both tanks share them, so the script needs one set of numbers. A number without a source is marked *estimate*. The sources
 were read as text on public pages; no drawing or photograph was saved or traced.
 
+Colours and camouflage have their own page with sources: [PAINT.md](PAINT.md).
+
 ## Shared frame
 
 | | u | where it comes from |

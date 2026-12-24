@@ -9,7 +9,7 @@ need a new shape, write it as a function in your own file first and say so in yo
 python build.py w --mesh                 5 s: geometry, budget table, parts.json
 python shots.py w --sheet eye,close      5 s: draws in plain grey after --mesh, in colour after a full build
 python check.py w                        5 s: everything that can be tested without CS2
-python build.py w --quick                17 s: 1024 textures, green only
+python build.py w --quick                17 s: 1024 textures, camo only
 python build.py w                        all skins at 2048: 65 s on a quiet PC, 7 minutes on a full one (watchdog.py --expect 200 --max 900)
 python build.py w --only turret          triangles per tag of one part
 ```
@@ -89,7 +89,7 @@ green, `e` lighter Soviet green) comes from the tank. Parameters for `k.use`:
 | `polish` | 0 | 0..1 bright metal instead of rust (sprocket teeth) |
 | `heat` | 0.6 | soot in an `exhaust` |
 
-Skins of hull, turret, barrel, roof_mg: 0 green, 1 winter, 2 green damaged, 3 winter damaged, all from one bake. `HITS = [((x, y, z), r)]` in the assembled
+Skins of hull, turret, barrel, roof_mg: 0 camo, 1 winter, 2 camo damaged, 3 winter damaged, then a pair for each further paint ([PAINT.md](PAINT.md)). `paint()` takes its colour from `tankpaint.tone(s, base)`. `HITS = [((x, y, z), r)]` in the assembled
 frame sets the scars; `STENCILS` the numbers. Tracks: skin 0..7 = belt phases, 8 = blur, 9..17 the same with winter wheels. The next phase is the
 belt 1/8 link further with the tank driving forward, on both sides. The wreck has its own burnt set.
 
@@ -114,6 +114,7 @@ a 1080p screen shows about 7 px/u at 100 u. build.py prints what you got. What e
 | `SHARE_AO = True` | texels that copies of a piece share (`k.inst`, `k.mirror`) get the occlusion of the most open copy |
 | `DMG_EDGE = True` | wear and grime measured to the edges of the state that draws them; nothing of the damaged state leaves a mark on the clean tank (`check.py --only ghost`) |
 | `TIGHT = True` | charts packed into free rectangles instead of shelves: 8 % more texels a unit, 6 s |
+| `FAR_ROUGH = 0.11` | satin paint of LOD1 and further gets this much rougher: their smoother shapes would flash where LOD0 breaks the light up |
 | `SPIN = ('wheels', ...)` | tags of the running gear that turn: a half-size copy of atlas a with those wheels blurred round their hubs, used by the tracks' blur skins (8, 17) |
 | `LOOK_DOWN = True` | `check.py --only jump` also looks from 40 degrees above (deck grilles; tank_w) |
 | `WRECK_JUMP = True` | `check.py --only jump` takes the wreck's LOD pairs too and measures what a colour average misses: pieces that hang in the air after the switch (the wreck fails, the living tank warns) and the biggest single patch of outline that comes or goes |

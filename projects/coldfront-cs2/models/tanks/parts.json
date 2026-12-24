@@ -9,8 +9,8 @@
   "elevation": [-8, 18],
   "tris_total": [33505, 11498, 4753, 1273],
   "texels_per_unit": {
-   "a": 4.62,
-   "b": 5.25,
+   "a": 4.39,
+   "b": 5.17,
    "w": 3.51
   },
   "belt": {
@@ -124,6 +124,56 @@
    "muzzle": [285.0, 0.0, 80.0],
    "mg": [11.0, 18.0, 118.0]
   },
+  "paints": [
+   {
+    "id": "camo",
+    "name": "Three-colour",
+    "skins": {
+     "clean": 0,
+     "dmg": 2
+    },
+    "tracks": {
+     "base": 0,
+     "blur": 8
+    }
+   },
+   {
+    "id": "winter",
+    "name": "Winter wash",
+    "skins": {
+     "clean": 1,
+     "dmg": 3
+    },
+    "tracks": {
+     "base": 9,
+     "blur": 17
+    }
+   },
+   {
+    "id": "plain",
+    "name": "Plain olive",
+    "skins": {
+     "clean": 4,
+     "dmg": 5
+    },
+    "tracks": {
+     "base": 0,
+     "blur": 8
+    }
+   },
+   {
+    "id": "city",
+    "name": "City blocks",
+    "skins": {
+     "clean": 6,
+     "dmg": 7
+    },
+    "tracks": {
+     "base": 0,
+     "blur": 8
+    }
+   }
+  ],
   "parts": {
    "hull": {
     "model": "models/coldfront/cf_tank_w/cf_tank_w_hull.vmdl",
@@ -139,10 +189,14 @@
      "a"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "city",
+     "city_dmg"
     ],
     "hulls": [
      [
@@ -189,10 +243,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "city",
+     "city_dmg"
     ],
     "hulls": [
      [
@@ -283,10 +341,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "city",
+     "city_dmg"
     ],
     "hulls": [
      [
@@ -329,10 +391,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "city",
+     "city_dmg"
     ],
     "hulls": [
      [
@@ -677,8 +743,8 @@
   "elevation": [-8, 18],
   "tris_total": [33969, 11719, 4175, 1466],
   "texels_per_unit": {
-   "a": 5.07,
-   "b": 6.33,
+   "a": 4.76,
+   "b": 6.24,
    "w": 4.3
   },
   "belt": {
@@ -762,6 +828,56 @@
    "muzzle": [285.0, 0.0, 80.0],
    "mg": [11.0, -18.0, 121.0]
   },
+  "paints": [
+   {
+    "id": "camo",
+    "name": "Three-colour",
+    "skins": {
+     "clean": 0,
+     "dmg": 2
+    },
+    "tracks": {
+     "base": 0,
+     "blur": 8
+    }
+   },
+   {
+    "id": "winter",
+    "name": "Winter wash",
+    "skins": {
+     "clean": 1,
+     "dmg": 3
+    },
+    "tracks": {
+     "base": 9,
+     "blur": 17
+    }
+   },
+   {
+    "id": "plain",
+    "name": "Plain green",
+    "skins": {
+     "clean": 4,
+     "dmg": 5
+    },
+    "tracks": {
+     "base": 0,
+     "blur": 8
+    }
+   },
+   {
+    "id": "parade",
+    "name": "Parade green",
+    "skins": {
+     "clean": 6,
+     "dmg": 7
+    },
+    "tracks": {
+     "base": 18,
+     "blur": 26
+    }
+   }
+  ],
   "parts": {
    "hull": {
     "model": "models/coldfront/cf_tank_e/cf_tank_e_hull.vmdl",
@@ -777,10 +893,14 @@
      "a"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "parade",
+     "parade_dmg"
     ],
     "hulls": [
      [
@@ -871,10 +991,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "parade",
+     "parade_dmg"
     ],
     "hulls": [
      [
@@ -969,10 +1093,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "parade",
+     "parade_dmg"
     ],
     "hulls": [
      [
@@ -1011,10 +1139,14 @@
      "b"
     ],
     "skins": [
-     "green",
+     "camo",
      "winter",
-     "green_dmg",
-     "winter_dmg"
+     "camo_dmg",
+     "winter_dmg",
+     "plain",
+     "plain_dmg",
+     "parade",
+     "parade_dmg"
     ],
     "hulls": [
      [
@@ -1061,7 +1193,16 @@
      "phase5_w",
      "phase6_w",
      "phase7_w",
-     "blur_w"
+     "blur_w",
+     "phase0_parade",
+     "phase1_parade",
+     "phase2_parade",
+     "phase3_parade",
+     "phase4_parade",
+     "phase5_parade",
+     "phase6_parade",
+     "phase7_parade",
+     "blur_parade"
     ],
     "hulls": [
      [
@@ -1116,7 +1257,16 @@
      "phase5_w",
      "phase6_w",
      "phase7_w",
-     "blur_w"
+     "blur_w",
+     "phase0_parade",
+     "phase1_parade",
+     "phase2_parade",
+     "phase3_parade",
+     "phase4_parade",
+     "phase5_parade",
+     "phase6_parade",
+     "phase7_parade",
+     "blur_parade"
     ],
     "hulls": [
      [
