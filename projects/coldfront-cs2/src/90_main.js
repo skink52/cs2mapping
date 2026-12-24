@@ -193,7 +193,8 @@ function tickRoundCfg() {
     try { if (GameRules.IsWarmupPeriod()) { if (warmupTries++ < CONFIG.ROUNDCFG.WARMUP_TRIES) { if (warmupTries < 3) log("warmup ended, try " + warmupTries); GameRules.EndWarmup(); warmupAt = TNOW + CONFIG.ROUNDCFG.WARMUP_AGAIN; } } else warmupTries = 0; } catch (e) { logErr("warmup", e); }
   }
 }
-function wake() { Instance.SetThink(think); Instance.SetNextThink(now()); }
+let thinkSet = false;      // CS2 answers a second SetThink with 'Callback "Think" already registered' and a stack trace each round (v12 look, 24 Dec): set once
+function wake() { if (!thinkSet) { thinkSet = true; Instance.SetThink(think); } Instance.SetNextThink(now()); }
 on("OnActivate", () => {
   for (const c of CONFIG.CVARS) Console.ServerCommand(c);
   log(CONFIG.NAME + " script " + VERSION + ", " + LAYOUT.flags.length + " flags, parts: " + mods.map((m) => m.name).join(" "));

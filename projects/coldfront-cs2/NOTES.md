@@ -2,7 +2,17 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (24 Dec 2026, 15:30)
+## Resume here (24 Dec 2026, 19:30)
+**v12 is compiled and was looked at in CS2** (hidden desktop, preset nav, no baked light): 768 files, 0 failed, 26 min, 10,791 nav areas. About 70 places at full brightness (`cf_look.py --near --bright`), pictures in `D:/work/warfare3/look/20261224_182617`. No black walls or missing materials found.
+- Without baked light every shadow is pure black: not fit for a play test. `mat_fullbright 1` shows the river white; in normal light it is dark.
+- "Compute Approach areas" took 1,315 s (one core, no log line until it ends). It was 1.56 s before the lobbies had nav. Not a hang.
+- Script: 0 errors, 0.5 ms a tick with 38 bots, EAST took D. `Callback "Think" already registered` each round: fixed (set once), the mock fails on a second one.
+- **Bots: 55 to 95 fps without, 7 to 10 with 38 bots** at `bot_path_require_reachable_goal 0` (30 to 45 ms a bot command). Fix to try in v13: one real start per side in the base (priority 9), then the setting back to 1. Set it to 1 by hand in the look first; the script still sets 0.
+- Real frame rate on screen, 64 people, first-person hands: not looked at.
+**Tank yard compiled and seen in CS2** (`mg_tanklab_own`, build 6307a7d9): own crosshair, no pistol or arms, red mark (under the green cross while the gun is on aim), flash and smoke, roof gun by hold E and back, three paints, getting out. Ready for skink52's drive: `lab/TRY_THE_TANK.cmd`.
+**v13 (source, not compiled):** torch, spare starts, a free corner in E1 for Pez, no plants in houses, bots on the drain stairs, and the west drain opened into B1's cellar: in v12 the gap beside the stair is about 25 u, a man is 32 wide, so that drain is a dead end.
+
+## State of 24 Dec 2026, 15:30
 **Tank after skink52's second drive: built and simulated, not compiled, not seen in CS2.** Falls into holes and off cliffs, dies on its roof, stuck until destroyed (`docs/SCRIPT_TANK.md`, "Holes and drops"); hold E 0.4 s = other seat, tap = out; own CS2 crosshair by an empty pistol in the seat (`TANK.OWN_XHAIR`, chat word `!xhair` for admins); small red crosshair where the shell lands; camouflage as the standard paint on both sides, two more paints a side, damaged look under half health (`models/tanks/PAINT.md`); six upgrades and the paints for the server plugin (`docs/SERVER_TANK.md`, a proposal: today's plugin does not know the upgrades).
 - One command each, only with the management session's go: `sh D:/work/warfare3/ready/go_tank.sh go` (test yard mg_tanklab, now with a crater and a 256 u cliff: `!crater`, `!cliff`, `!paint`, `!hurt`), `sh D:/work/warfare3/ready/go_v12.sh go` (the map). `check` instead of `go` only looks. `ready/restage.sh` stages everything again, `ready/tests.sh` runs all tests.
 - The tank builds the stage takes: `D:/work/warfare3/models/tanks/out` (camouflage of 24 Dec noon). The green ones: `out_24dec_green`. A last paint round is in the code and not built (needs the graphics card, 45 to 70 min: `D:/work/warfare3/drive2/paint/scratch/finish.sh`), then copy `w4/out` and `e4/out` there and restage. West build: one check red, LOD0 to LOD1 14 % (limit 12).

@@ -23,7 +23,7 @@ def main():
     for i, L in enumerate(lots): open('%s/own_%02d.txt' % (a.log, i), 'w', encoding='utf8').write('\n'.join(L) + '\n')
     print('own: %d of %d files are in the addon' % (len(mine), len(want)))
     m = lambda n, p, *x: rc + ['map', '%s/maps/%s.vmap' % (A, n), '--preset', p, '--log', '%s/%s_%s.log' % (a.log, n, st), *x]
-    steps = [('own', 10 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 3600 if a.preset == 'full' else 2400, m(NAME, a.preset, '--navcheck'))]
+    steps = [('own', 10 * len(L) + 20, rc + ['asset', '--list', '%s/own_%02d.txt' % (a.log, i), '--log', '%s/own_%02d_%s.log' % (a.log, i, st)]) for i, L in enumerate(lots)] + [('parts', 60, rc + ['asset', '--list', lst, '--force', '--log', '%s/parts_%s.log' % (a.log, st)]), ('sky', 120, m(NAME + '_3dskybox', 'full' if a.preset == 'full' else 'fast')), ('map', 3600 if a.preset == 'full' else 2400, m(NAME, a.preset))]
     for n, t, c in steps:
         if a.only and n not in a.only.split(','): continue
         print('== %s, about %d s (guess): %s' % (n, t, ' '.join(c[1:4]) + ' …'), flush=True)
@@ -33,6 +33,10 @@ def main():
         t0 = time.time(); r = subprocess.run([sys.executable, WD, '--label', 'coldfront ' + n, '--expect', str(t), '--heartbeat', '60', '--stall', '600', '--max', str(max(900, 3 * t)), '--log', '%s/wd_%s_%s.log' % (a.log, n, st), '--', sys.executable, 'C:/source1/cs2port/autoport/memgate.py', '--need', '4', '--label', 'coldfront ' + n, '--'] + c, cwd='D:/work/warfare3').returncode
         print('== %s: exit %d after %.0f s' % (n, r, time.time() - t0), flush=True)
         if r: return r
+        if n == 'map':      # --lobby: the 64 starts stand in closed rooms on purpose; plain --navcheck called that an error and ended v12 with exit 1
+            q = subprocess.run([sys.executable, REPO + '/tools/navcheck.py', '%s/maps/%s.vpk' % (A.replace('/content/', '/game/', 1), NAME), '--vmap', '%s/maps/%s.vmap' % (A, NAME), '--lobby', '--min-areas', '5000'], capture_output=True, text=True)
+            print('== navcheck: exit %d' % q.returncode); print('\n'.join([l for l in (q.stdout + q.stderr).split('\n') if l and 'off_island_lobby' not in l][:25]), flush=True)
+            if q.returncode: return q.returncode
     print('%d parts' % len(parts)); return 0
 
 
