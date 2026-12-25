@@ -11,7 +11,7 @@ import shapes as S
 import town_parts as T
 from town import WALL, STOREY, SLAB, DEEP, LID
 
-WARM, COLD = '255 206 150', '226 234 255'      # filament bulb in the houses, tube light in the drains
+WARM, COLD = '255 220 180', '226 234 255'      # bulb in the houses (150 blue in v15 made every pale wall yellow), tube light in the drains
 REACH, STEP, WANT, MOST = 215.0, 24.0, .94, 9          # u on the floor one lamp lights well, grid of the test points, share of them that has to be reached, lamps a room at most
 
 
@@ -54,16 +54,21 @@ def fixture(K, x, y, top, drop, kind):
 
 
 def light(C):
-    n, bad = 0, []; C.room_lamps = []
+    n, bad, close = 0, [], []; C.room_lamps = []
     for key, polys, z0, z1, kind in rooms(C):
-        high = z1 - z0; drain = kind == 'drain'; at, share = places(C, polys, z0, z1, *((200.0, 40, 40.0) if drain else (REACH, MOST)))      # 40: clear of the haunches and ribs of ground_vault.py
+        high = z1 - z0; drain = kind == 'drain'
+        for gap in ((40.0,) if drain else (46.0, 30.0, 13.0)):      # 40: clear of the haunches and ribs of ground_vault.py; 46: a lamp close to a wall burns a white spot on it (v15, the pharmacy's back room)
+            at, share = places(C, polys, z0, z1, *((200.0, 40) if drain else (REACH, MOST)), gap)
+            if share >= WANT - .06: break
         K = T.Kit(C, 'town/%s/lamps' % key); drop = 5.0 if drain else min(26.0 if high < 190 else 60.0, high - 100)
         if share < WANT - .06: bad.append('%s %.0f %%' % (key, 100 * share))
         for j, (x, y) in enumerate(at):
             fixture(K, x, y, z1, drop, kind); z = z1 - drop - (6 if not drain else 5); r = z - z0 - 40      # r = to a table under it
-            lm = min(3400.0, max(1400.0, .0115 * 4 * math.pi * max(r, 78.0) ** 2)); kw = dict(brightness_units='1', brightness='2', color=COLD if drain else WARM, colormode='0', enabled='1', shape='0')
+            lm = min(3400.0, max(1400.0, .0115 * 4 * math.pi * max(r, 78.0) ** 2)); wall = next((d for d in range(10, 60, 2) if C.hit(x, y, z - 8, z + 2, d)), 60)
+            if not drain: lm = max(700.0, min(lm, .045 * 4 * math.pi * wall ** 2)); close.append((round(wall), key, round(lm)))
+            kw = dict(brightness_units='1', brightness='2', color=COLD if drain else WARM, colormode='0', enabled='1', shape='0')
             C.ent('light_omni2', (x, y, z), (90, 0, 0), key='lamp/%s/%d' % (key, j), brightness_lumens='%d' % lm, range='640', directlight='1', castshadows='1', bouncescale='1.6', **kw)
             C.ent('light_omni2', (x, y, z), (90, 0, 0), key='lamp/%s/%d live' % (key, j), brightness_lumens='%d' % (lm * .3), range='%d' % (REACH + 25), directlight='3', castshadows='0', bouncescale='0', **kw)
             C.room_lamps.append((key, x, y, z, lm)); n += 1
         K.write()
-    C._count('town/room lamps', n); C.note('room lamps: %d in %d rooms%s' % (n, len(rooms(C)), '; not lit well: ' + ', '.join(bad) if bad else ''))
+    C._count('town/room lamps', n); C.note('lamps nearest to a wall (u, room, lm): ' + ', '.join('%d %s %d' % q for q in sorted(close)[:8])); C.note('room lamps: %d in %d rooms%s' % (n, len(rooms(C)), '; not lit well: ' + ', '.join(bad) if bad else ''))

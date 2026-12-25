@@ -2,7 +2,15 @@
 
 AI-generated (Claude) for skink52. Third warfare map: 64 players, five flags, 1-2 tanks a side, a gunship with a gunner that can be shot down.
 
-## Resume here (25 Dec 2026, evening)
+## Resume here (26 Dec 2026, 00:45)
+**v14 stands in the addon (put back and checked). v15 was built, seen and taken out again: pink and black radiators and a pink TV set. The mended v15 is generated and staged (vmap 1a21a0e1, 0 red, paths whole, town tests 36 of 36, `test_props.py` ok), not compiled, not seen in CS2.**
+- First v15: second start exit 0 in 102 min (map 89 min), 11,342 nav areas, 40 cubemaps, 143 + 78 pictures. All rooms read as what they are, papers readable, coals dark, Pez there. Kept: `F:/CS2Offload/coldfront_v15_first_20261225` (maps, sheets), `D:/work/warfare3/look/first`.
+- **Frame rate of v15, one player, no bots:** outdoors 151 to 558, gunship 178, rooms 119 to 276 when measured twice for 3 s. The first pass showed 12 to 68 in five rooms; measured again they had 136 to 276 (`look/v15b.log`), so nothing in those rooms is slow. One 31 s hitch in the second pass, at the second view, not explained.
+- **Cause of the pink: CS2 ships models whose textures are gone** (`radiator01a`, `tv_monitor01_static`, `book_shelf_a`). `test/gen/test_props.py [<.vmap> ...]` finds them in seconds, in the rooms' list and in a whole map. Run it after each generation.
+- Mended: cast-iron radiators from the game's parts (`room_sets.radiator`), another TV set, no glass case; hay bales lie on each other (the straws were taken for the bale, 24 instead of 14.6 a layer); lamps keep 46 u from walls where the room allows, weaker when nearer (the pharmacy's back room had a burnt-out wall), bulbs less yellow.
+- Next build: same start as below, in a slot the management session gives. `night_v15.py` has a DEADLINE (26 Dec 02:00) to move first. Look at first: radiators, TV, bales, pharmacy's back room, wall colour. All rooms from inside: `rooms/cams_in.py`, then `LOOK_TAG=v15b LOOK_CAMS=cams_b.txt ... look_v15.py --no-cubes`.
+
+## Before that (25 Dec 2026, evening)
 **v15 = v14 + furnished rooms. Generated and staged: 0 red, paths `cut off: none`, about 11,800 nav areas, town tests 36 of 36, `go_v15.sh check` says ready (vmap d10ec51e, `D:/work/warfare3/gen/v15/out`). Not compiled, not seen in CS2. v14 stays in the addon for skink52's test.**
 - Every place men can enter has a job, walls of its own and things that belong there: inn, bakery, pharmacy with surgery, bailiff's house, customs hall with barracks, garage, guard room with cell doors, farmhouse, barn, stable, mill with the border across its floor, tannery, roundhouse, goods shed, gate towers, tower porch, salt cellar. `tools/gen/town_rooms.py` (places things and checks them), `tools/gen/room_sets.py` (props, sets, what each room gets), `tools/gen/notices.py` (16 papers, painted by us).
 - 469 stock props, 476,000 triangles over the whole town, no fade (DESIGN 13). Our own: tile stove, wardrobe, cots, counters, filled shelves, vat, mill stones, mangers, hide frames.

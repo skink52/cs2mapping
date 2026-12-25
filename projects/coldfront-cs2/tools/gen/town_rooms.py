@@ -190,12 +190,13 @@ class Room:
 
     def radiators(self, n=9):
         """under the windows, 10 u deep"""
+        import room_sets as Q
         for k, sd, (s, w, lo, hi, _) in self.windows():
             if n <= 0 or lo < 37 or not self.runs[k][0] + 26 < s < self.runs[k][1] - 26: continue
             P = Spot(self, sd, s); q = P.area(-25, 25, 1, 11)
             if self.C.hits(q, self.z + 2, self.z + 38) or any(S.touch(q, h) for h in self.F.holes) or any(o[0] == k and o[1] < s + 25 and o[2] > s - 25 and o[3] < 38 for o in self.on): continue
             t = self.F.walk.tried([q])
-            if t: self.F.walk.d, self.F.walk.now = t; self.C.solid(q, self.z, self.z + 38, self.F.id + ' furniture', 'detail'); P.prop('radiator', 0, 6.5, 2, 0, True); self.on.append((k, s - 25, s + 25, 0, 38)); n -= 1
+            if t: self.F.walk.d, self.F.walk.now = t; self.C.solid(q, self.z, self.z + 38, self.F.id + ' furniture', 'detail'); Q.radiator(P); self.on.append((k, s - 25, s + 25, 0, 38)); n -= 1
 
     # -------------------------------- walls and floor
     def line(self, low, mid, up=None, rail='timber', foot='timber', top=None):

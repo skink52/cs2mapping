@@ -4,7 +4,7 @@
   SETS    name -> (width, depth, height, builder[, dict(parts=[(x0, x1, d0, d1, height)] men run into, mid=1 stands free in the room)])
   JOBS    room -> function that lines its walls and furnishes it, the most telling things first: what finds no place is left out
 AI-generated (Claude) for skink52."""
-import json, os
+import json, math, os
 import shapes as S, town_parts as T
 
 FACTS = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/') + '/../../../../data/stock_prop_facts.jsonl'
@@ -23,10 +23,10 @@ PROPS = {'mattress': (IT + 'interior/bedroom/interior_bed_mattress_1', 0), 'pill
     'ladder': (GE + 'ladder_01/ladder_01_closed', 90), 'bottle1': (GE + 'winebottle_kit_01/wine_bottle_02_a', 0), 'bottle2': (GE + 'winebottle_kit_01/wine_bottle_02_c', 0), 'plate': (GE + 'tableware_kit_01/tablewarekit01_tableplate_01', 0),
     'worktable': (P_ + 'coop_cementplant/furniture/coop_wooden_table', 0), 'woodradio': (P_ + 'cs_italy/radio_wooden', 0), 'bookshelf': (P_ + 'cs_office/bookshelf1', 0), 'filecab': (P_ + 'cs_office/file_cabinet1', 0),
     'filecabs': (P_ + 'de_nuke/file_cabinet1_group', 0), 'filebox': (P_ + 'cs_office/file_box', 0), 'cork': (P_ + 'cs_office/offcorkboarda', 90), 'mug': (P_ + 'cs_office/coffee_mug', 0),
-    'metalshelf1': (P_ + 'cs_office/shelves_metal1', 0), 'metalshelf2': (P_ + 'cs_office/shelves_metal2', 0), 'haybale': (HI + 'hay_bale/hay_bale_a', 90), 'glasscase': (HI + 'book_shelf_a/book_shelf_a', 0),
+    'metalshelf1': (P_ + 'cs_office/shelves_metal1', 0), 'metalshelf2': (P_ + 'cs_office/shelves_metal2', 0), 'haybale': (HI + 'hay_bale/hay_bale_a', 90),
     'goodchair': (HI + 'inferno_chair/inferno_chair', 0), 'tallclock': (HI + 'inferno_clock/inferno_clock', 0), 'painting_a': (HI + 'inferno_paintings/inferno_paintings_02', 0), 'painting_b': (HI + 'inferno_paintings/inferno_paintings_03', 0),
     'gramophone': (HI + 'inferno_vintage_radio/inferno_vintage_radio', 0), 'boiler': (HI + 'inferno_water_heater/inferno_water_heater', 0), 'rug': (HI + 'rug_set/rug_set_a', 0), 'goodtable': (HI + 'table_a/table_a', 0),
-    'winebarrel': (P_ + 'de_inferno/wine_barrel_static', 0), 'radiator': (P_ + 'de_inferno/radiator01a', 0), 'tv': (P_ + 'de_inferno/tv_monitor01_static', 0), 'clock': (P_ + 'de_nuke/clock', 0), 'lockers': (P_ + 'de_train/lockers001a', 0),
+    'winebarrel': (P_ + 'de_inferno/wine_barrel_static', 0), 'rad_start': (GE + 'radiator_01/radiator_start_01_a', 0), 'rad_rib': (GE + 'radiator_01/radiator_tiling_01_a', 0), 'rad_end': (GE + 'radiator_01/radiator_end_01_a', 0), 'rad_foot1': (GE + 'radiator_01/radiator_start_01_a_feet', 0), 'rad_foot2': (GE + 'radiator_01/radiator_end_01_a_feet', 0), 'tv': (GE + 'tv_crt_01/tv_crt_01', 0), 'clock': (P_ + 'de_nuke/clock', 0), 'lockers': (P_ + 'de_train/lockers001a', 0),
     'coathooks': (P_ + 'de_train/hr_train_s2/train_stairs/train_stair_old_wood_coat_hooks_02', 90), 'timeclock': (P_ + 'de_train/hr_train_s2/train_electronics/train_electronics_punch_card_clock_01', 90),
     'flour': (P_ + 'de_dust/hr_dust/dust_flour_sack/dust_flour_sack', 90), 'flourstack': (P_ + 'de_dust/hr_dust/dust_flour_sack/dust_flour_sack_stack_02', 0), 'cooker': ('props_c17/furniturestove001a', 0), 'pot': ('props_c17/metalpot001a', 0),
     'dresser': ('props_interiors/dresser_short', 0), 'tablelamp': ('props_interiors/lamp_table02', 0), 'telephone': ('props_interiors/phone_motel_new', 90), 'clipboards': ('props_interiors/clipboardholder01', 0), 'smalltable': ('props_interiors/table_end', 0),
@@ -144,14 +144,20 @@ def flour(P): P.prop('flourstack', 0, 17, 0, 0, True); P.prop('flourstack', -6, 
 def sofa(P): P.prop('couch', 0, 18, 0, 0, True)
 def easy(P): P.prop('armchair', 0, 18, 0, 0, True); P.prop('cushion', 0, 20, 12)
 def radio_table(P): P.prop('sidetable', 0, 13, 0, 0, True); P.prop('woodradio', -3, 11, 30); P.prop('mug', 8, 18, 30, 40)
-def tv_table(P): P.prop('smalltable', 0, 17, 0, 0, True); P.prop('tv', 0, 15, 29, 0, scale=1.25)
+def tv_table(P): P.prop('smalltable', 0, 17, 0, 0, True); P.prop('tv', 0, 17, 29, 0, scale=.85)
+def radiator(P, d=6.5, ribs=7, k=.8):
+    """cast iron, put together from the game's parts (its one-piece radiators have lost their textures). They grow along their own +y, which is one or the other way along the wall"""
+    a, b = P.xy(0, 0), P.xy(1, 0); y = math.radians(P.yaw + 90); g = 1 if (b[0] - a[0]) * math.cos(y) + (b[1] - a[1]) * math.sin(y) > 0 else -1; L = 6.5 * k * ribs; mid = lambda n: (facts()[n][0][1] + facts()[n][1][1]) / 2 * k
+    for n, y0, z in [('rad_start', 0, 4 * k), ('rad_end', L, 4 * k), ('rad_foot1', 0, 0), ('rad_foot2', L, 0)] + [('rad_rib', 6.5 * k * i, 4 * k) for i in range(ribs)]:
+        P.prop(n, g * (y0 + mid(n) - L / 2 - .5), d, z, 0, n == 'rad_rib', scale=k, small=False)
+
+
 def dresser(P): P.prop('dresser', 0, 16, 0, 0, True); P.prop('tablelamp', -20, 13, 44); P.prop('bookpile', 18, 14, 44, 20)
 def files(P): P.prop('filecabs', 0, 14.5, 0, 0, True); P.prop('filebox', -14, 14, 63); P.prop('folders', 16, 14, 63, 10)
 def filecab(P): P.prop('filecab', 0, 14.5, 0, 0, True)
 def archive(P): P.prop('metalshelf1', 0, 17, 0, 0, True)
 def stores(P): P.prop('metalshelf2', 0, 15.5, 0, 0, True)
 def lockers(P): P.prop('lockers', 0, 9.5, 0, 0, True)
-def glasscase(P): P.prop('glasscase', 0, 14, 0, 0, True)
 def buffet(P): P.prop('buffet', 0, 12, 0, 0, True)
 def bookshelf(P): P.prop('bookshelf', 0, 7.5, 0, 0, True)
 def tallclock(P): P.prop('tallclock', 0, 11, 0, 0, True)
@@ -165,8 +171,9 @@ def fruit(P): [P.prop('fruitbox', x + k * .6, 12, 8.4 * k, 3 * k - 4, not k) for
 def barrels(P): P.prop('winebarrel', -20, 20, 0, 0, True); P.prop('winebarrel', 20, 21, 0, 70, True)
 def keg(P): P.prop('winebarrel', 0, 20, 0, 0, True); P.prop('mug', -5, 20, 47.5, 20); P.prop('bottle2', 6, 16, 47.5)
 def drums(P): P.prop('drum', -17, 17, 0, 0, True); P.prop('drum', 17, 18, 0, 90, True)
-def hay(P): P.prop('haybale', 0, 17, 0, 2, True); P.prop('haybale', -1, 17, 24, -3, True); P.box(-34, 34, 2, 44, 0, .8, 'straw', 'u')
-def haystack(P): [P.prop('haybale', x, d, z, t, True) for x, d, z, t in ((-27, 17, 0, 2), (27, 18, 0, -3), (-26, 17, 24, 3), (26, 17, 24, 0), (2, 18, 48, -4))]; P.box(-58, 58, 2, 50, 0, .8, 'straw', 'u')
+# a bale is 14.4 high; straws stick out 5.8 below it, so the lowest stands at -5 and each next one 14.6 higher (v15 took the straws for the bale: gaps)
+def hay(P): [P.prop('haybale', x, 17, 14.6 * k - 5, t, True) for k, (x, t) in enumerate(((0, 2), (-1, -3), (1, 2)))]; P.box(-34, 34, 2, 44, 0, .8, 'straw', 'u')
+def haystack(P): [P.prop('haybale', x, d, z, t, True) for x, d, z, t in ((-27, 17, -5, 2), (27, 18, -5, -3), (-26, 17, 9.6, 3), (26, 17, 9.6, 0), (-27, 18, 24.2, -2), (25, 17, 24.2, 2), (2, 18, 38.8, -4))]; P.box(-58, 58, 2, 50, 0, .8, 'straw', 'u')
 def tyres(P): [P.prop('tyre', (k % 2) * 1.5, 18, 10.2 * k, 50 * k, True, tilt=(90.0, 0.0), small=False) for k in range(4)]
 def cement(P): P.prop('cement', 0, 28, 0, 0, True); P.prop('cement', 1, 27, 12, 180, True, scale=.9)
 def barrow(P): P.prop('barrow', 0, 16, 0, 0, True)
@@ -245,10 +252,10 @@ SETS = {'bed': (80, 94, 46, bed), 'cot': (40, 84, 30, cot), 'bunk': (54, 84, 64,
     'table2': (48, 70, 36, table_for_two, dict(mid=1, parts=TWO)), 'table2w': (48, 70, 36, table_for_two, dict(parts=TWO)), 'bigtable': (82, 82, 40, big_table, dict(mid=1, parts=FOUR)),
     'messtable': (82, 82, 40, lambda P: big_table(P, ('mug', 'plate', 'mug', 'papers')), dict(mid=1, parts=FOUR)), 'dining': (98, 90, 44, dining, dict(mid=1)), 'desk': (90, 64, 48, writing_desk, dict(parts=[(-45, 45, 0, 37, 38), (-10, 14, 39, 64, 40)])),
     'workbench': (80, 38, 50, workbench), 'doughtable': (80, 38, 46, dough_table), 'flour': (96, 33, 36, flour), 'couch': (76, 36, 41, sofa), 'armchair': (47, 36, 34, easy), 'radio': (26, 26, 50, radio_table), 'tv': (34, 34, 50, tv_table),
-    'dresser': (66, 32, 74, dresser), 'files': (64, 29, 78, files), 'filecab': (21, 29, 63, filecab), 'archive': (66, 34, 90, archive), 'stores': (67, 31, 90, stores), 'lockers': (49, 19, 71, lockers), 'glasscase': (52, 28, 94, glasscase),
+    'dresser': (66, 32, 74, dresser), 'files': (64, 29, 78, files), 'filecab': (21, 29, 63, filecab), 'archive': (66, 34, 90, archive), 'stores': (67, 31, 90, stores), 'lockers': (49, 19, 71, lockers), 
     'buffet': (50, 25, 100, buffet), 'bookshelf': (53, 15, 87, bookshelf), 'tallclock': (27, 22, 88, tallclock), 'chest': (87, 45, 68, chest), 'boiler': (50, 33, 88, boiler), 'pew': (69, 20, 23, pews), 'chairs3': (70, 22, 37, chairs3),
-    'crates': (92, 46, 52, crates), 'crates_s': (46, 25, 56, smallcrates), 'fruit': (68, 24, 34, fruit), 'barrels': (80, 41, 48, barrels), 'keg': (40, 40, 60, keg), 'drums': (68, 36, 47, drums), 'hay': (56, 45, 50, hay, dict(parts=[(-28, 28, 0, 34, 50)])),
-    'haystack': (116, 50, 73, haystack, dict(parts=[(-55, 55, 0, 36, 73)])), 'tyres': (36, 36, 42, tyres), 'cement': (54, 56, 24, cement), 'barrow': (70, 32, 29, barrow), 'ladder': (28, 11, 78, ladder, dict(parts=[])),
+    'crates': (92, 46, 52, crates), 'crates_s': (46, 25, 56, smallcrates), 'fruit': (68, 24, 34, fruit), 'barrels': (80, 41, 48, barrels), 'keg': (40, 40, 60, keg), 'drums': (68, 36, 47, drums), 'hay': (56, 45, 45, hay, dict(parts=[(-28, 28, 0, 34, 45)])),
+    'haystack': (116, 50, 60, haystack, dict(parts=[(-55, 55, 0, 36, 60)])), 'tyres': (36, 36, 42, tyres), 'cement': (54, 56, 24, cement), 'barrow': (70, 32, 29, barrow), 'ladder': (28, 11, 78, ladder, dict(parts=[])),
     'broom': (36, 20, 68, broom, dict(parts=[])), 'shovels': (44, 8, 76, shovels, dict(parts=[])), 'milk': (27, 21, 46, milk), 'console': (68, 18, 52, console), 'manger': (82, 22, 40, manger), 'vat': (54, 54, 38, vat), 'vat_mid': (54, 54, 38, vat, dict(mid=1)),
     'stool': (24, 24, 37, stool), 'lampstand': (34, 34, 60, lampstand), 'onecrate': (27, 26, 34, onecrate), 'sacks': (44, 24, 17, sacks, dict(low=1)), 'trunk': (40, 22, 18, trunk, dict(low=1)), 'bench': (66, 15, 18, bench, dict(low=1)),
     'lowbooks': (62, 15, 35, lowshelf, dict(low=1)), 'lowjars': (62, 15, 35, lambda P: lowshelf(P, 'jars'), dict(low=1)), 'lowtins': (62, 15, 35, lambda P: lowshelf(P, 'tins'), dict(low=1)), 'lowtools': (62, 15, 35, lowbench, dict(low=1)), 'millstones': (44, 44, 20, millstones), 'table_side': (92, 34, 37, table_side), 'table_wall': (74, 34, 37, table_wall), 'table_corner': (50, 34, 40, table_corner),
@@ -325,10 +332,10 @@ def surgery(R):
     R.line('e_olive', 52, 'w_white', 'sill'); R.lay('lino_g'); many(R, 'desk', 'exam', 'medicine', 'files', 'chairs3', 'medicine', 'sink', 'exam', 'filecab', 'lockers', 'lowjars', 'bench', 'stool', 'stool'); R.curtains()
     hangs(R, 'eyes', 'doctor', 'frame3', 'evacuate'); R.radiators()
 def bailiff(R):
-    R.line('planks_d', 46, 'wp_tulip'); many(R, ('dining', 'bigtable', 'table2'), 'tallclock', 'glasscase', 'tilestove', 'console', 'desk', 'fileshelf', 'chest', 'armchair', 'bookshelf', 'armchair', 'files', *HOME); R.curtains('170 70 60'); R.rug()
+    R.line('planks_d', 46, 'wp_tulip'); many(R, ('dining', 'bigtable', 'table2'), 'tallclock', 'tilestove', 'console', 'desk', 'fileshelf', 'chest', 'armchair', 'bookshelf', 'armchair', 'files', *HOME); R.curtains('170 70 60'); R.rug()
     hangs(R, 'painting_a', 'painting_b', 'frame1', 'plan', 'coathooks')
 def bailiff_up(R):
-    R.line('wp_torn', 0, 'wp_torn'); many(R, 'bed', 'wardrobe', 'bookshelf', 'dresser', 'desk', 'tilestove', 'glasscase', 'couch', ('dining', 'table2'), 'fileshelf', 'chest', 'armchair', *HOME); R.rug(); hangs(R, 'painting1', 'painting_b', 'frame1'); R.radiators(3)
+    R.line('wp_torn', 0, 'wp_torn'); many(R, 'bed', 'wardrobe', 'bookshelf', 'dresser', 'desk', 'tilestove', 'couch', ('dining', 'table2'), 'fileshelf', 'chest', 'armchair', *HOME); R.rug(); hangs(R, 'painting1', 'painting_b', 'frame1'); R.radiators(3)
 def customs(R):
     R.line('e_blue', 54, 'w_white', 'sill'); R.lay('lino_g'); many(R, 'customs_counter', 'files', 'customs_counter', 'desk', 'pew', 'chairs3', 'crates', 'pew', 'filecab', 'lockers', 'lowbooks', 'bench', 'onecrate', 'stool'); R.curtains()
     hangs(R, 'customs', ('clock', 98), 'border', 'plan', 'cork', 'evacuate'); R.radiators()
@@ -340,7 +347,7 @@ def garage(R):
 def guard(R):
     R.line('e_olive', 54, 'w_cream', 'sill'); R.lay('lino_g'); [cell_door(R) for _ in range(2)]; many(R, 'desk', 'cot', 'lockers', 'files', 'pew', 'radio', 'filecab', 'stool', 'bench', 'broom'); hangs(R, 'border', 'roster', 'plan', ('clock', 98, .7)); R.radiators()
 def manor(R):
-    R.line('sh_brown', 48, 'wp_crown'); many(R, ('dining', 'bigtable', 'table2', 'table_side', 'table_wall'), 'tilestove', 'cooker', 'sink', 'glasscase', 'tallclock', 'armchair', 'console', 'buffet', 'tins', 'milk', *HOME); R.curtains('190 170 130'); R.rug(); wallshelf(R, ('pot', 'mug', 'mug', 'kettle')); hangs(R, 'painting_a', 'farm', 'painting_b', 'calendar')
+    R.line('sh_brown', 48, 'wp_crown'); many(R, ('dining', 'bigtable', 'table2', 'table_side', 'table_wall'), 'tilestove', 'cooker', 'sink', 'tallclock', 'armchair', 'console', 'buffet', 'tins', 'milk', *HOME); R.curtains('190 170 130'); R.rug(); wallshelf(R, ('pot', 'mug', 'mug', 'kettle')); hangs(R, 'painting_a', 'farm', 'painting_b', 'calendar')
 def manor_up(R):
     R.line('wp_tulip', 0, 'wp_tulip'); many(R, 'bed', 'wardrobe', 'dresser', 'tilestove', 'cot', 'armchair', 'wardrobe', 'bookshelf', 'chest', 'radio', *HOME); R.curtains('150 160 140'); R.rug(); hangs(R, 'painting_b', 'frame1', 'frame3', 'painting3')
 def barn(R): many(R, 'haystack', 'haystack', 'barrow', 'haystack', 'ladder', 'workbench', 'crates', 'hay', 'shovels', 'fruit', 'barrels', 'hay', 'haystack', 'sacks', 'lowtools'); hangs(R, 'farm', 'tools'); harness(R)
