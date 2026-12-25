@@ -5,6 +5,8 @@ AI-generated (Claude) for skink52. New: the mines, the charge rooms, the minimap
 **Start:** CS2 with the Workshop Tools on `mg_trenchwarfare`, wait a few seconds, then in the console `map mg_trenchwarfare`, `sv_cheats 1`.
 Bots are off. For targets: `bot_add` a few times. The mines open after 20 kills or two and a half minutes.
 
+**Look at first:** the hall under no man's land (3), then blow the charge (6). Already checked in CS2 with one player: the ways in, closed and open, and the charge with its sign and points. Not checked: sound, the blast seen from above, anything with two players.
+
 ## A. The new mines
 1. **Two ways down on each side:** at the south end of the support trench and from the south communication trench. Boards close both until the mines open. Do they go, and can you walk in without a snag?
 2. **Three ways across:** the high drive onto the balcony of the hall, the haulage way through the hall's floor, and the listening gallery round it. Do you find your way, and is any place too narrow?

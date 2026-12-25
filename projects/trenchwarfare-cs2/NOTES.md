@@ -9,7 +9,19 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)
+## Resume here: the mines are in the map (25 Dec 2026, 20:30)
+
+**State:** built, compiled (map 20:01, cubemaps 20:03, script 20:22) and live in the addon on skink52's PC; committed locally, **not pushed: skink52 has not seen it yet**. Sheet for the test: `docs/PLAYTEST_25DEC_NIGHT.md`.
+The map before it (both .vpk, content, scripts) is in `F:/CS2Offload/trench_before_mines_20261225`: keep it until skink52 has seen the mines. The skybox map was not rebuilt (unchanged).
+- **New:** the mines instead of the old tunnels (`mine_plan.py` and the `build_mine*`, `check_mine.py` tools; 23 benches and 31 timber sets of skink52's went, 12 things moved, agreed by skink52), the charge rooms (`81_mine.js`, `CONFIG.MINE`), wire that runs out, field cable in a dull wood, minimap with letters only, lossless target maps.
+- **In-game verified** (hidden desktop, one player): the four closed mouths stop walking and crouch jumping, the shaft cannot be fallen into, after opening one can walk in at all four mouths, the charge goes off after 10 s with sign, 5 points and the 150 s wait, aid post heals, 24 bots without script errors.
+  Frames per second with 24 bots, 1080p: hall 82, balcony 79, haulage way 100, fire step 84, trench 108, middle of the field 112, from the air 91; without bots hall 338, field 215.
+- **Found in that look and fixed:** the charge's 5 points can put the enemy far enough behind to call his barrage, whose sign wiped the charge's sign at once. The barrage now waits 6 s after a charge (`mineSmall`; in-game verified).
+- **Simulated only:** the enemy mortars being out, the warning to the enemy, cutting the leads, the big mine (`FINISH.ON` is false until skink52 has seen the small charge). **Not seen:** the blast on the ground above the charge room, a mortar shell at the crater (928, -1248), sounds, anything with two players.
+- **Looks to watch:** the outer end of the high drive has a black floor; the break-in and the listening gallery are dark.
+- **Open for skink52:** does the man who blows the charge earn shop credits, as for sabotage by hand (now 5 points, no credits)? Pez only on skink52's yes.
+
+## Before that: skink52's notes of 24 December, all in one build (24 Dec 2026; computed and simulated)
 
 **State on 25 Dec 2026, 01:35:** the build is live in the addon on skink52's PC, cubemaps baked, looked at in CS2 with one player and 24 bots; committed locally, not pushed (skink52 sees it first). Not checked: sounds, frame rate, a fired mortar shot, the bomb ring, anything with two players.
 **After skink52's test (25 Dec 2026, "nearly everything good"), live since 11:21:** the stocks of the four rifles are bent into CS2's right hand (`tools/bend_wrist.py`, run by `build_step33.py`; the straight ones are in `out/step33/straight`):

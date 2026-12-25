@@ -3182,6 +3182,7 @@ function mineSmall(own, t, by) {
     c.loaded = false; c.gasLoaded = false; c.loader = -1; c.loaderGen = 0;
   }
   addScore(own, M.POINTS, by, "mine");
+  barrage.nextOk[foe] = Math.max(barrage.nextOk[foe], t + 6);      // these points may call up the enemy's barrage: its sign must not wipe this one (seen in CS2, 25 Dec)
   // earth and smoke on the ground over the room; it hurts nobody
   const b = M.ROOM, x = mineSide(own) * (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; try { effects(v3(x, y, groundZ(x, y) + 8), false); } catch (e) { logErr("mine fx", e); }
   mineSay(own, "CHARGE BLOWN - their mortars are out for " + M.OUT + "s", foe, "CHARGE UNDER OUR LINE - our mortars are out for " + M.OUT + "s");
