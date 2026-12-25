@@ -63,8 +63,8 @@ const CONFIG = {
   SPREAD_BASE: 70, SPREAD_PER_UNIT: 0.035,
   FLIGHT_BASE: 2.2, FLIGHT_PER_UNIT: 1 / 1500,
   // after a shot the barrel is cleaned before the next round goes in: CREW s with two men at the tube, SOLO s for one alone (NEAR: how close
-  // the second man has to be, alive). skink52, 24 Dec 2026: "6 to 8 seconds for a good crew"; it was 2 s for everybody. Then load and fire.
-  TUBE_CLEAN: { CREW: 6, SOLO: 9.5, NEAR: 350 },
+  // the second man has to be, alive). skink52, 24 Dec 2026: "6 to 8 seconds for a good crew"; 25 Dec: alone "a little shorter maybe 8" (was 10). Then load and fire.
+  TUBE_CLEAN: { CREW: 6, SOLO: 7.5, NEAR: 350 },
   MORTAR_FIRE_ANIM: "fire",
   FRIENDLY_SPLASH: false,
   POOL: 12,

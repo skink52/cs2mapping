@@ -1539,7 +1539,7 @@ if (SCEN === 'cadence') {
     console.log('cadence: one man ' + log.one.length + ' intervals, mean ' + m1.toFixed(2) + ' s (' + (60 / m1).toFixed(1) + ' shots a minute); crew of two ' + log.two.length + ', mean ' + m2.toFixed(2) + ' s (' + (60 / m2).toFixed(1) + ' a minute)');
     if (log.one.length < 5 || log.two.length < 5) fail('cadence: too few shots');
     if (!(m2 >= 6 && m2 <= 8)) fail('cadence: a quick crew of two fires every ' + m2.toFixed(2) + ' s, wanted 6 to 8'); else piece('crew of two every ' + m2.toFixed(1) + ' s');
-    if (!(m1 >= 9 && m1 <= 12)) fail('cadence: a quick man alone fires every ' + m1.toFixed(2) + ' s, wanted 9 to 12'); else piece('one man every ' + m1.toFixed(1) + ' s');
+    if (!(m1 >= 7.5 && m1 <= 9.5)) fail('cadence: a quick man alone fires every ' + m1.toFixed(2) + ' s, wanted 7.5 to 9.5'); else piece('one man every ' + m1.toFixed(1) + ' s');
     // the second man is dead: the time of one man
     const c = pair[1], k = PR(pair[0].slot).crew, cr = D.crews[3][k]; c.drive = undefined; slay(c);
     cr.loaded = true; cr.cooldown = 0; if (!D.fireMortar(3, k, pair[0].slot)) fail('cadence: the tube refused');

@@ -84,7 +84,8 @@ Modules: `fbxparse.py`/`fbxmesh.py` (binary FBX 7.4), `glbmesh.py`, `dmx.py` (bi
 - **CS2 draws many of its guns larger than life:** Glock 108 %, P2000 109 %, SSG 08 119 %, AWP 115 %, SCAR-20 100 %, G3SG1 99 % (lengths measured in the compiled models, 24 Dec 2026; the real lengths are from general knowledge, not looked up). A pistol at its
   true size looks about a tenth too small beside them; one was called too small after a game.
 - **A straight wooden wrist in a pistol-grip hand:** even with the wrist at the right height, palm and thumb root sink about 0.7 u into it and the last two fingers close on air below it (four rifles in the stock glove, rendered offline). It hardly shows at idle, but it
-  does when the weapon is inspected. A slimmer wrist or a little more wood under it would help; not tried. Judge the fit with a **stock** hand first, so a fault of the hand is not taken for one of the gun.
+  does when the weapon is inspected. What helped (25 Dec 2026, in-game verified): bend the wrist itself, lower, slimmer and a little to the thumb's side, and let the stock rise again behind the hand; 0.7 u became 0.2 to 0.4
+  (`projects/trenchwarfare-cs2/tools/bend_wrist.py`: a smooth bend fitted against a distance field of the hand, on all LODs). Let screws, tangs and the butt plate move with the wood, and hold the wood still where it carries the receiver. Judge the fit with a **stock** hand first, so a fault of the hand is not taken for one of the gun.
 - **Lathe winding**: `scope2.lathe` faces outward only when the profile runs along +x; a profile written backwards (as the rear lens lip
   was until 2 Dec 2026) is inside out and invisible from outside.
 - **Iron-sight zoom** (Lewis/Mondragón, mg_trenchwarfare plan): 1 zoom level, FOV ~55, `m_bHideViewModelWhenZoomed false` (no scope overlay). Once vdata sets the

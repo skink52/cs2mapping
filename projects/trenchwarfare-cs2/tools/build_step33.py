@@ -6,7 +6,7 @@ usage: python tools/build_step33.py --guns <folder> [--vdata <weapons.vdata to s
   --guns   an addon folder as tools/weapons/build_weapon.py leaves it: models/weapons/ww1/<gun>/ and materials/models/weapons/ww1/<gun>/ for all six; the Lewis gun and everything else in it is left out
   --vdata  default: the one in the content addon. Only the values in EDITS change (stock file otherwise, too large and not ours to keep in the repo); running it on a changed file is harmless
 CREDITS.txt and the description are the code blocks of docs/WORKSHOP.md: change them there. Ends with tools/check_guns.py on the result. Level: files only, nothing compiled. AI-generated (Claude) for skink52."""
-import argparse, hashlib, os, re, shutil, sys
+import argparse, hashlib, os, re, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); sys.path.insert(0, HERE)
 import check_guns as CG            # noqa: E402
 OUT = os.path.join(PROJ, 'out'); S = os.path.join(OUT, 'step33'); ADD = os.path.join(S, 'addon')
@@ -54,6 +54,11 @@ def main():
             if data is None: shutil.copyfile(src[rel], q)
             else: open(q, 'w', encoding='utf-8', newline='').write(data)
     for r in src: put(r)
+    st = os.path.join(S, 'straight'); shutil.rmtree(st, ignore_errors=True)      # 25 Dec 2026: the wrists of the four rifles are bent into CS2's hand afterwards; the straight ones stay here
+    for r in [r for r in src if re.search(r'(lee_enfield|gewehr98|mondragon_m1908|winchester_1907)_body(_lod\d)?\.dmx$', r)]: q = os.path.join(st, *r.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(src[r], q); src[r] = os.path.join(ADD, *r.split('/'))
+    subprocess.run([sys.executable, os.path.join(HERE, 'bend_wrist.py')], check=True)
+    for r in src:
+        if src[r].startswith(ADD): shutil.copyfile(src[r], os.path.join(OUT, 'addon', *r.split('/')))
     put(CG.VDATA, new); put('CREDITS.txt', credits); put(CG.DESC, desc)
     L = ['# step 33 (tools/build_step33.py): the six guns made in code, weapons.vdata, credits. All of it or nothing; deploy_tw.py drops the older weapon files'] + ['%s <- out/step33/addon/%s' % (r, r) for r in sorted(src) + [CG.VDATA, 'CREDITS.txt']]
     L += ['%s <- "out/step33/addon/%s"' % (CG.DESC, CG.DESC), 'game:CREDITS.txt <- out/step33/addon/CREDITS.txt']

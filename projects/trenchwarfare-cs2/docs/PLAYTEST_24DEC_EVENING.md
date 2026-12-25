@@ -27,7 +27,7 @@ Bots are off. For targets: `bot_add` a few times.
 ## D. Round, mortar and gas
 12. **`mp_restartgame 1`**, once on foot and once in the air: you start in the briefing room with your own soldier and can move after a moment. If you had typed `!air` before, you start as a pilot.
 13. **Briefing room:** nobody can hurt anybody. Read the board. Look at the gun racks. No rain in the mine. Bright enough to read by?
-14. **Mortar:** 6 to 8 seconds between shots with a crew, about 10 seconds alone. The bars are small and lower down.
+14. **Mortar:** 6 to 8 seconds between shots with a crew, about 8 seconds alone. The bars are small and lower down.
 15. **Gas** needs two mortar kills in one life, and is lost when you die.
 
 ## E. Aircraft (`!air`)

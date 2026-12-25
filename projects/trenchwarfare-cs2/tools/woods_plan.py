@@ -148,6 +148,22 @@ def on_line(c, off, z):
     return [float(m[0]), float(m[1]), (h[0] + h[1]) / 2 + up - .5], [-math.degrees(math.atan((h[1] - h[0]) / c['L'])), c['yaw'], 0.0]
 
 
+TAILS = {      # where the way's wire begins, at the end of the fire trench, it runs out (skink52, 25 Dec 2026: "stops a bit abruptly"): (line, sides) -> pieces from .. to (|x|, y), lean, sunk, scale of depth and height, how far the far end drops into the ground
+    ('in', (1, -1)): [('wire_fence_a', (1627, 998), (1529, 1012), 7, 2, 1, .95, 12), ('wire_fence_b', (1531, 1011), (1424, 1003), 24, 3, 1, .82, 10)],          # side 1: its end meets the belt in front of the trench at x 1401
+    ('in', (-1,)): [('wire_coil', (1436, 1004), (1340, 990), 12, 7, 1.1, .62, 8)],
+    ('out', (1, -1)): [('wire_fence_b', (1801, 1011), (1897, 990), -8, 1, 1, .93, 24), ('wire_fence_a', (1895, 991), (1994, 1003), -31, 3, 1, .8, 34), ('wire_coil', (1990, 1000), (2084, 984), -10, 8, 1.15, .55, 8)]}
+
+
+def tails(z):
+    R = []
+    for (line, sides), P in TAILS.items():
+        for s in sides:
+            for n, a, b, lean, sunk, sy, sz, drop in P:
+                a, b = np.array(a, float) * (s, 1), np.array(b, float) * (s, 1); d = b - a; q = float(np.linalg.norm(d)); o, g = on_line(dict(a=a, b=b, mid=(a + b) / 2, out=np.zeros(2), L=q, yaw=math.degrees(math.atan2(d[1], d[0]))), 0.0, z)
+                R.append(dict(model=MDL(n), o=[o[0], o[1], o[2] - sunk - drop / 2], a=[g[0] + math.degrees(math.atan(drop / q)), g[1], float(lean * s)], s=[q / 128 * 1.01, sy, sz], solid='0', why='the wire runs out at the trench end', vg='tw_gen'))
+    return R
+
+
 def user_wire(props, z):
     """skink52's fences and rolls of wire along the way and the wood: ([(row, row at its place on the new line)], {kind: chords left for ours})"""
     free = {k: list(range(len(CH))) for k in ('fence', 'coil')}; moved = []; free['coil'] = [j for j in free['coil'] if CH[j]['i']]
@@ -177,6 +193,7 @@ def plan(L, props, z, users):
     for j in free['coil']:
         c = CH[j]
         if c['i'] and (c['i'] * 5 + (c['line'] == 'in') * 2) % 7 < (4 if c['lane'] and c['line'] == 'in' else 3 if c['lane'] else 2): o, a = pose(c, COIL); add.append(dict(model=MDL('wire_coil'), o=o, a=a, s=[1, 1, 1], solid='0', why='roll of wire at the fence', vg='tw_gen'))
+    add += tails(z)
     # ---- behind the wire
     for c in CH:
         n = None
