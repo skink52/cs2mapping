@@ -48,6 +48,12 @@ const CONFIG = {
   STREAK_UPGRADE: 3,                   // kills without dying -> upgrade
   UPGRADE: { 2: "weapon_scar20", 3: "weapon_g3sg1" },
   RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Winchester 1907" },
+  // the server's switch "CS2's own guns" (mail g1.0, plugin CONTRACT.md section 21): these take the place of the five above for the whole map. Stock numbers count then, so both
+  // sides get the same bolt rifle: the AWP under the Gewehr 98 would kill with one shot (ours does 88, as the SSG 08). The streak rifles are equal in stock (80, 20 rounds)
+  GUNS_CS2: {
+    INF_RIFLE: { 2: "weapon_ssg08", 3: "weapon_ssg08" }, INF_PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" }, UPGRADE: { 2: "weapon_g3sg1", 3: "weapon_scar20" },
+    RIFLE_NAME: { 2: "SSG 08", 3: "SSG 08" }, UPGRADE_NAME: { 2: "G3SG1", 3: "SCAR-20" },
+  },
   INF_ARMOR: 50,
   HEAL_RADIUS: 120, HEAL_HP_PER_S: 12, HEAL_ARMOR_PER_S: 25,
   STATION_RADIUS: 72,

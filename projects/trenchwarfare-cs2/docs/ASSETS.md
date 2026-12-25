@@ -248,7 +248,8 @@ All six are modelled in code for this map and fitted to the stock hand animation
   G3SG1's left hand pulls a handle at the front left. The Winchester's cocking sleeve is near there; its small side handle is invented for that hand.
 - **A model fits only the class it was built on.** `python tools/check_guns.py` checks script, vdata, models and credits against each other (in the deploy gate with `--list`; `--game` after the build, on the compiled files).
 - The old guns are told from the new by their materials: all but the Lewis use `materials/models/weapons/ww1/scope/`. No new gun may use that folder.
-- Staging: `python tools/build_step33.py --guns <folder>`, deploy list 33.
+- Staging: `python tools/build_step33.py --guns <folder>`, deploy list 33. It takes the rifles' first necks from `out/step33/original` (CS2's hand is moved instead: `tools/hand_pose.py`, `tools/hand_clips.py`) and adds the skins `camo` and `gold`
+  (`tools/gun_skins.py`: `source`, `paint`, `look`, `stage`; the paint tool itself is in the private repo; the server plugin switches with the input `Skin`).
 - `python tools/check_guns.py --balance`: damage, rate, range, armour and how much a hit slows a man are the same on both streak rifles (80, 0.25 s; two chest shots at any range on the map; the SCAR-20 has the G3SG1's flinch values). The stock reload is not:
   3.07 s Mondragon, 4.67 s Winchester, so the Mondragon puts out about a fifth more in a long fight. The bolt rifles lean the other way (10 rounds against 5).
 

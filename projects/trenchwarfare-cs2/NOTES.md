@@ -9,7 +9,24 @@ Read this first when resuming. Newest state at the top.
 > The shop script is staged in `out/ov_warfare/shop/`; `docs/SERVER_SHOP.md` is rewritten there and is committed with it, not before. `!uniform` goes away with it.
 > **Resume here (phase 2, building since 22 Dec):** `out/ov_warfare/RESUME.md` (not in git) says what runs, what comes next and what skink52 approved.
 
-## Resume here: the mines are in the map (25 Dec 2026, 20:30)
+## Resume here: first stocks with CS2's hand moved onto them, gun skins, gun switch (26 Dec 2026)
+
+**Nothing of this is in the addon, compiled or seen in CS2.** The installed build is still the one below, for skink52's test. Tonight the PC was reserved for other maps (`D:/work/GPU_RESERVED.txt`).
+- **Stocks** (skink52: "the thin wood used as the gun handle looks so silly", then "the original, history-accurate stocks prior to the thinning, and ... the hand ... positioned to use it correctly without clipping"): the four rifles have the necks they were first made with.
+  They had been changed twice: slimmed on 24 Dec (`out/step33/straight` is that state, NOT the first one) and bent on 25 Dec (installed now). The first ones: `out/step33/original` (from `D:/work/twbig/guns_out/addon`; same corners, joints and uvs, only the neck differs).
+  `build_step33.py` takes them; `--bend` gives the bent ones. The state before: `D:/work/trench_pt25/step33_before`. The Mondragon was drawn with a slight half pistol grip from the start.
+- **The hand:** `tools/hand_pose.py` finds the grip (hand, fingers, elbow by least squares on the distance to the gun), `tools/hand_clips.py` carries it into all of CS2's first-person clips of ssg08, awp, scar20 and g3sg1 (`check`, `look`, `write`). It writes compiled `.vnmclip_c` files
+  (Valve's clips with only the right arm's tracks new; read back and compared). They are Valve's data: never in a repository. Work folder and pictures: `D:/work/trench_pt25/hand` (private, Valve's hand model).
+  **The open question, first thing to test in CS2:** does a clip in the addon's `game` folder (`animation/anims/viewmodel/rifle/...`) win over the one in pak01, and does CS2 read the plain old KV3 form? Test with one idle clip on one rifle. If not: compile `.vnmclip` sources (resourcecompiler knows `CNmClipDocument`),
+  or a graph of our own. If nothing works, the fallback is the thicker bent neck: `bend_wrist.py` as it is now (real thickness kept), pictures in `D:/work/trench_pt25/wrist`.
+  Checked over all 27 clips: the hand 0.65 to 0.87 u in the wood before, about 0.1 after (glove thickness), up to 0.45 for a few frames while it lets go of or takes the neck. The files are written to `out/step51/game` (not in git).
+  Consequences: with `g1.0` CS2's own SSG 08, SCAR-20 and G3SG1 get the moved hand too. Other players' view of the gun (third person) is unchanged.
+- **Skins `camo` (1) and `gold` (2)** of all six guns: `tools/gun_skins.py` (work folder `D:/work/trench_pt25/skins`, pictures in `look/`), painted on the first stocks. Staged in `out/step50/addon`; `build_step33.py` puts them into list 33 by itself. No wear from hands (the paint tool has no data for our guns), no engraving on the pistols.
+  Wait for skink52's or the coordinator's word on the pictures before the build.
+- **Server switch `g1.0` / `g1.1`:** `srvGuns` in `35_server.js`, `CONFIG.GUNS_CS2`; scenarios `guns0`, `guns1` (simulated, 45 of 45 scenarios with seeds 7 and 23). The SSG 08 and not the AWP for both sides: our rifles do its damage, an AWP would kill with one shot. The map script never sends the input `Skin`.
+- **Next build:** run `build_step33.py` with the same `--guns` folder as before (it adds skins and first stocks), add the clips as `game:` lines once the test above says yes, then `deploy_tw.py --chain --no-gate --resume` and `--apply`.
+
+## Before that: the mines are in the map (25 Dec 2026, 20:30)
 
 **State:** built, compiled (map 20:01, cubemaps 20:03, script 20:22) and live in the addon on skink52's PC; committed locally, **not pushed: skink52 has not seen it yet**. Sheet for the test: `docs/PLAYTEST_25DEC_NIGHT.md`.
 The map before it (both .vpk, content, scripts) is in `F:/CS2Offload/trench_before_mines_20261225`: keep it until skink52 has seen the mines. The skybox map was not rebuilt (unchanged).

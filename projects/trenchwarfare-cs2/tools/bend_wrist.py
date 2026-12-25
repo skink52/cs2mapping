@@ -1,6 +1,7 @@
 """The wooden wrist of the four rifles, bent into the hand (25 Dec 2026, skink52: "hand intersects ... significantly" on both bolt rifles, the Mondragon and the Winchester). CS2's right hand holds a
 pistol grip: the web and the ball of the thumb lie where a straight wrist passes. There is room lower down and a little to the left, so the stock dips into it and rises again behind the hand, as on a
 half pistol grip. Bends the finished meshes (all four levels, normals with them); uvs, parts, bones, the metal in front of the trigger and everything above the wood stay as they are.
+NOT used since 26 Dec 2026 (the hand is moved instead, hand_pose.py); kept as the fallback.
 usage: python tools/bend_wrist.py [--src out/step33/straight] [--out out/step33/addon] [gun ..]      build_step33.py runs it at its end
   --src  the straight guns as they were built; build_step33.py keeps them there. Never bend a bent one again
 PC only: the hand comes out of CS2's own clips (out/ov_warfare/gunfit/work). Level: computed; first person only in CS2. AI-generated (Claude) for skink52."""
@@ -15,9 +16,10 @@ from scipy.sparse.csgraph import connected_components
 HERE = os.path.dirname(os.path.abspath(__file__)); PROJ = os.path.dirname(HERE); sys.path[:0] = ['D:/work/twbig/guns/pc', os.path.join(PROJ, '..', '..', 'tools', 'weapons')]
 GUNS = ('lee_enfield', 'gewehr98', 'mondragon_m1908', 'winchester_1907'); LOD = ('', '_lod1', '_lod2', '_lod3')
 X0 = dict(lee_enfield=-1.9, gewehr98=-2.0, mondragon_m1908=-2.0, winchester_1907=-2.6)      # in front of this nothing moves
-KN = np.array([0, -.6, -1.1, -1.6, -2.1, -2.6, -3.1, -3.6, -4.2, -5.0, -6.2, -8.0, -12.5])          # knots behind X0; the last two hold the butt
+KN = np.array([0, -.5, -1.1, -1.7, -2.3, -3.0, -3.7, -4.5, -5.3, -6.1, -7.0, -8.0, -9.2, -12.5])          # knots behind X0; the last two hold the butt
 HOLD = dict(mondragon_m1908=(-1.05, -3.5, -4.5))      # z above which the wood stays, from x .. to x
-SLOPE = 4.0; DOWN = dict(lee_enfield=1.3, gewehr98=1.35, mondragon_m1908=1.4, winchester_1907=1.3); BUTT = dict(lee_enfield=0., gewehr98=.45, mondragon_m1908=.6, winchester_1907=.5)      # u: the deepest dip, and how far the butt comes down with it
+BUTT = dict(lee_enfield=1.3, gewehr98=2.2, mondragon_m1908=2.0, winchester_1907=1.25)      # u: how far the butt comes down with it
+THICK, WIDE, HIDE = .95, .66, .12      # half height across the wood, half width, and how deep the skin may lie in the wood (unseen). 25 Dec 2026, skink52: "the thin wood used as the gun handle looks so silly"; before it was as little as .42
 G = .08; LO = np.array([-9.6, -2.2, -7.2]); HI = np.array([-1.2, 2.6, .4])
 
 
@@ -85,19 +87,22 @@ class Bend:
 
 
 def solve(S, sec, x0, n):
+    """the wrist keeps its real thickness, measured across the wood and not straight down: the top line passes under the web of the hand, the bottom line fills the hollow the pistol grip leaves"""
     xs = np.arange(-9, x0 - .05, .15); r = np.sqrt((np.arange(6) + .5) / 6); t = np.linspace(0, 2 * np.pi, 24, endpoint=False); e = 2 / 2.6; sg = lambda a: np.sign(a) * np.abs(a) ** e
-    U = np.stack([(r[:, None] * sg(np.cos(t))).ravel(), (r[:, None] * sg(np.sin(t))).ravel()], -1); C = sec(xs); m = len(KN) - 1; area = C[:, 2] * C[:, 3]; X = np.repeat(xs, len(U)); xx = np.linspace(x0 - 13, x0, 90); CC = sec(xx)
+    U = np.stack([(r[:, None] * sg(np.cos(t))).ravel(), (r[:, None] * sg(np.sin(t))).ravel()], -1); C = sec(xs); m = len(KN) - 1; X = np.repeat(xs, len(U)); xx = np.linspace(x0 - 13, x0, 90); CC = sec(xx); g = lambda a: np.gradient(a, xx)
+    k = (S > 0).any(1)[int((-6.5 - LO[0]) / G):int((-4 - LO[0]) / G)].any(0); FLOOR = LO[2] + G * np.argmax(k) + .1      # the lower edge of the hand
     def cost(v, full=False):
-        b = Bend(x0, sec, v).at(xs); y = (C[:, 0] + b[:, 0])[:, None] + U[None, :, 0] * (C[:, 2] * b[:, 2])[:, None]; z = (C[:, 1] + b[:, 1])[:, None] + U[None, :, 1] * (C[:, 3] * b[:, 3])[:, None]
-        d = np.maximum(depth(S, np.stack([X, y.ravel(), z.ravel()], -1)) - .04, 0).reshape(y.shape)
-        if full: return d.max(1)
-        a = Bend(x0, sec, v).at(xx); line = np.gradient(np.gradient(CC[:, 1] + a[:, 1], xx), xx); top = np.gradient(np.gradient(CC[:, 1] + a[:, 1] + CC[:, 3] * a[:, 3], xx), xx); side = np.gradient(np.gradient(CC[:, 0] + a[:, 0], xx), xx)
-        w, h = CC[:, 2] * a[:, 2], CC[:, 3] * a[:, 3]; thin = np.maximum(.54 - w, 0) ** 2 + np.maximum(.68 - h, 0) ** 2
-        return 9 * (d ** 1.5 * (area * b[:, 2] * b[:, 3])[:, None]).mean() * 10 + .03 * (line ** 2 + 1. * top ** 2).mean() + .02 * (side ** 2).mean() + 60 * thin.mean() + .05 * ((a[:, 2] - 1) ** 2 + (a[:, 3] - 1) ** 2).mean() + .0015 * (a[:, 1] ** 2).mean() + .06 * (a[:, 0] ** 2).mean() + SLOPE * (np.maximum(np.abs(np.gradient(a[:, 1], xx)) - .75, 0) ** 2).mean() + SLOPE * (np.maximum(np.abs(np.gradient(CC[:, 1] + a[:, 1] + CC[:, 3] * a[:, 3], xx)[xx < x0 - 4]) - .32, 0) ** 2).mean()
-    z0 = BUTT[n]; z = np.r_[np.zeros(m), np.interp(KN[1:], [-12.5, -5, -3, -1, 0], [-z0, -.9, -1.0, -.4, 0]), np.ones(2 * m)]; z[m - 2:m] = 0
-    bd = [(-.45, .45)] * (m - 2) + [(0, 0)] * 2 + [(-DOWN[n], .1)] * (m - 2) + [(-1.0, .1), (-z0 - .05, -z0 + .05)] + [(.8, 1.05)] * m + [(.78, 1.05)] * m
-    q = minimize(cost, z, method='L-BFGS-B', bounds=bd, options=dict(maxiter=250, maxfun=30000)); f0 = cost(np.r_[np.zeros(2 * m), np.ones(2 * m)], True); f1 = cost(q.x, True)
-    print('  %s: hand in the wood at most %.2f -> %.2f (section model), cost %.4f' % (n, f0.max(), f1.max(), q.fun)); return q.x
+        b = Bend(x0, sec, v).at(xs); w, h = C[:, 2] * b[:, 2], C[:, 3] * b[:, 3]; y = (C[:, 0] + b[:, 0])[:, None] + U[None, :, 0] * w[:, None]; z = (C[:, 1] + b[:, 1])[:, None] + U[None, :, 1] * h[:, None]
+        d = np.maximum(depth(S, np.stack([X, y.ravel(), z.ravel()], -1)) - HIDE, 0).reshape(y.shape)
+        if full: return d.max(1) + HIDE * (d.max(1) > 0)
+        a = Bend(x0, sec, v).at(xx); w, h = CC[:, 2] * a[:, 2], CC[:, 3] * a[:, 3]; mid = CC[:, 1] + a[:, 1]; top, low = mid + h, mid - h; real = h / np.sqrt(1 + g(mid) ** 2)
+        return (100 * (d ** 1.5 * (C[:, 2] * C[:, 3])[:, None]).mean() + ((.02 + .25 * (xx < x0 - 3)) * (g(g(top)) ** 2 + g(g(low)) ** 2)).mean() + .02 * (g(g(CC[:, 0] + a[:, 0])) ** 2).mean() + 60 * (np.maximum(WIDE - w, 0) ** 2).mean() + 40 * (np.maximum(THICK - real, 0) ** 2).mean()
+                + 1.5 * (np.maximum(g(top) - 1.1, 0) ** 2).mean() + 3 * (np.maximum(np.abs(g(mid)) - 1.25, 0) ** 2).mean() + .03 * (np.maximum(real - 1.35 * np.maximum(CC[:, 3], THICK), 0) ** 2).mean() + .06 * (a[:, 0] ** 2).mean() + .02 * ((a[:, 2] - 1) ** 2).mean()
+                + 60 * (np.maximum(top - CC[:, 1] - CC[:, 3], 0) ** 2).mean() + .3 * ((a[:, 3] - 1) ** 2 * (xx < x0 - 6)).mean() + 8 * (np.maximum(FLOOR - low, 0) ** 2 * (xx > x0 - 6)).mean() + 3 * (np.maximum(-g(low), 0) ** 2 * (xx > x0 - 10)).mean() + 6 * (np.maximum(-g(top) - .06, 0) ** 2).mean())      # not above the old line, not below the hand, no belly and no hump behind it
+    z0 = BUTT[n]; z = np.r_[np.zeros(m), np.interp(KN[1:], [-12.5, -5, -3, -1, 0], [-z0, -1.2, -1.3, -.5, 0]), np.ones(m), np.interp(KN[1:], [-12.5, -5, -3, -1, 0], [1, 1.1, 1.4, 1.1, 1])]; z[m - 2:m] = 0
+    bd = [(-.5, .5)] * (m - 2) + [(0, 0)] * 2 + [(-3.0, .1)] * (m - 2) + [(-z0 - .9, -z0 * .85), (-z0 - .02, -z0 + .02)] + [(.8, 1.3)] * m + [(.8, 2.2)] * (m - 2) + [(.95, 1.05)] * 2
+    q = minimize(cost, z, method='L-BFGS-B', bounds=bd, options=dict(maxiter=900, maxfun=150000)); f0 = cost(np.r_[np.zeros(2 * m), np.ones(2 * m)], True); f1 = cost(q.x, True)
+    a = Bend(x0, sec, q.x).at(xx); h = CC[:, 3] * a[:, 3] / np.sqrt(1 + g(CC[:, 1] + a[:, 1]) ** 2); print('  %s: hand in the wood at most %.2f -> %.2f (section model), wrist %.2f high (at x %.1f), %.2f wide at its thinnest, cost %.4f' % (n, f0.max(), f1.max(), 2 * h.min(), xx[h.argmin()], 2 * (CC[:, 2] * a[:, 2]).min(), q.fun)); return q.x
 
 
 def bend_file(src, dst, B, x0, wo):

@@ -44,7 +44,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), posArgs = argv.filter((a) => !a.includes('=')), opt = Object.fromEntries(argv.filter((a) => a.includes('=')).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
 const N = Math.min(64, +(posArgs[0] || 32)), SECONDS = +(posArgs[1] || 120);
 const SCEN = opt.scenario || '', BAL = opt.mode === 'balance', JSONONLY = opt.json === '1';
-const SCENARIOS = ['mine', 'round', 'restart', 'room', 'lethal', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'sound', 'spot', 'gas', 'weather', 'hudstuck', 'plates', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles', 'cadence', 'gaslock', 'sabgas', 'lives', 'ram', 'sight', 'limits'];
+const SCENARIOS = ['mine', 'round', 'restart', 'room', 'lethal', 'clock', 'churn', 'crew', 'air', 'reload', 'edge', 'bots', 'lopsided', 'full', 'yield', 'threshold', 'botround', 'handover', 'nobots', 'addbots', 'front', 'barrage', 'sound', 'spot', 'gas', 'weather', 'hudstuck', 'plates', 'shop', 'server', 'events', 'farm', 'looks', 'nades', 'library', 'rifles', 'guns0', 'guns1', 'cadence', 'gaslock', 'sabgas', 'lives', 'ram', 'sight', 'limits'];
 // the bot scenarios: humans per side (T, CT); bots join through an admin's bot_quota (fill)
 const FILLSCEN = { bots: [2, 2], lopsided: [4, 0], full: [32, 32], yield: [2, 2], threshold: [2, 2], botround: [2, 2], handover: [2, 2], nobots: [2, 2], addbots: [2, 2] };
 const ADMINFILL = 16;     // the map adds no bots by itself: in the fill runs an admin sets bot_quota_mode fill, bot_quota 16 before the first round
@@ -2782,6 +2782,29 @@ if (SCEN === 'shop') {
       if (PR(c.slot) && PR(c.slot).air) fail('shop: a pilot in the air wears ' + it[0]);
     }
   });
+}
+if (SCEN === 'guns0' || SCEN === 'guns1') {
+  // the server's switch for the guns (mail g1.<0|1>, the plugin's CONTRACT.md section 21). guns0: CS2's own, sent while men already hold ours; guns1: ours, and everything that must change nothing
+  const OWN = { 2: ['weapon_awp', 'weapon_scar20'], 3: ['weapon_ssg08', 'weapon_g3sg1'] }, CS = CFG.GUNS_CS2, off = SCEN === 'guns0'; let set = false, n0 = 0;
+  const allowed = (t) => (set && off ? [CS.INF_RIFLE[t], CS.UPGRADE[t]] : OWN[t]);
+  const look = () => { for (const c of everyone()) { const r = PR(c.slot); if (!alive(c) || !r || !r.deployed || r.role !== 'infantry' || c.team < 2) continue; const g = longGuns(c); if (g.length > 1) fail(SCEN + ': two rifles, slot ' + c.slot);
+    for (const w of g) if (!allowed(c.team).includes(w.n)) fail(SCEN + ': slot ' + c.slot + ' of ' + tagOf(c.team) + ' holds ' + w.n); else n0++; } };
+  poll(() => [2, 3].every((t) => humansOf(t).some((c) => alive(c) && PR(c.slot).deployed && PR(c.slot).role === 'infantry' && longGuns(c).length)), 40, () => {
+    look(); newPlugin({ features: '' }); tickOnce(); plugin.send('g1.2'); plugin.send('g1'); plugin.send('g1.x'); if (dbg().srv.guns !== undefined) fail(SCEN + ': a broken line decided'); else piece('broken lines: as if nothing had come');
+    const hp0 = new Map(everyone().map((c) => [c, c.pawn.armor])); if (dbg().srv.round > 1) fail(SCEN + ': the second round already');
+    plugin.send('g1.' + (off ? 0 : 1)); set = true; look(); if (!n0) fail(SCEN + ': nobody holds a rifle'); else piece(off ? 'men with our rifles hold CS2\'s at once' : 'ours stay');
+    if (everyone().some((c) => c.pawn.armor > hp0.get(c))) fail(SCEN + ': the change gave armour');
+    plugin.send('g1.' + (off ? 1 : 0)); if (dbg().srv.guns !== (off ? '0' : '1')) fail(SCEN + ': a later line changed it'); look(); piece('a later line that says something else is only logged');
+    const T0 = time; for (let k = 1; k < 80; k++) when(T0 + k, look);
+    // the third kill gives the streak rifle of this kind, with its name
+    const c = humansOf(2).find((q) => alive(q) && PR(q.slot).deployed && PR(q.slot).role === 'infantry' && longGuns(q).length), p = PR(c.slot); c.god = c.used = true; p.streak = CFG.STREAK_UPGRADE - 1;
+    let v; poll(() => alive(c) && PR(c.slot).deployed && (v = everyone().find((q) => q.team === 3 && alive(q) && onGround(q) && !q.god && PR(q.slot).deployed)), 30, () => {
+      p.streak = Math.max(p.streak, CFG.STREAK_UPGRADE - 1); curSrc = 'rifle'; v.pawn.TakeDamage({ damage: 900, damageTypes: DT.BULLET, attacker: c.pawn, inflictor: c.pawn, weapon: c.pawn.active }); curSrc = '';
+      const want = off ? 'weapon_g3sg1' : 'weapon_scar20', nm = off ? 'G3SG1' : 'Mondragon'; if (!longGuns(c).some((w) => w.n === want)) fail(SCEN + ': the third kill gave ' + longGuns(c).map((w) => w.n)); else piece('third kill: ' + want);
+      when(time + 1, () => { const h = p.hud.get('tw_st_l1'); if (alive(c) && p.upgraded && !(h && h.t.startsWith(nm))) fail(SCEN + ': the card says ' + (h && h.t)); else piece('the card names it'); });
+    }, SCEN + ': no enemy to shoot');
+    when(T0 + 40, () => { newPlugin({ features: '' }); plugin.send('g1.' + (off ? 1 : 0)); if (dbg().srv.guns !== (off ? '0' : '1')) fail(SCEN + ': a reloaded plugin changed it'); else piece('a reloaded plugin changes nothing'); look(); });
+  }, SCEN + ': no riflemen in the field');
 }
 if (SCEN === 'server') {
   // today's map (four uniforms) against every kind of plugin: none, an old one, one with the shop, one that can't be read, one that keeps dying

@@ -53,6 +53,12 @@ const CONFIG = {
   STREAK_UPGRADE: 3,                   // kills without dying -> upgrade
   UPGRADE: { 2: "weapon_scar20", 3: "weapon_g3sg1" },
   RIFLE_NAME: { 2: "Gewehr 98", 3: "Lee-Enfield" }, UPGRADE_NAME: { 2: "Mondragon self-loader", 3: "Winchester 1907" },
+  // the server's switch "CS2's own guns" (mail g1.0, plugin CONTRACT.md section 21): these take the place of the five above for the whole map. Stock numbers count then, so both
+  // sides get the same bolt rifle: the AWP under the Gewehr 98 would kill with one shot (ours does 88, as the SSG 08). The streak rifles are equal in stock (80, 20 rounds)
+  GUNS_CS2: {
+    INF_RIFLE: { 2: "weapon_ssg08", 3: "weapon_ssg08" }, INF_PISTOL: { 2: "weapon_glock", 3: "weapon_hkp2000" }, UPGRADE: { 2: "weapon_g3sg1", 3: "weapon_scar20" },
+    RIFLE_NAME: { 2: "SSG 08", 3: "SSG 08" }, UPGRADE_NAME: { 2: "G3SG1", 3: "SCAR-20" },
+  },
   INF_ARMOR: 50,
   HEAL_RADIUS: 120, HEAL_HP_PER_S: 12, HEAL_ARMOR_PER_S: 25,
   STATION_RADIUS: 72,
@@ -759,11 +765,29 @@ function srvMail(pl) {
   const f = String(pl).split("."), kind = f[0];
   srv.got++;
   if (kind === "on") { srvOn(f); return; }
+  if (kind === "g1") { srvGuns(f[1]); return; }
   if (!srv.on) return;
   if (kind === "p1") srv.asked = -1;
   else if (kind === "i1") { if (shop.on) shop.mail.set(f[1], f); }
   else if (kind === "w1") shopWear(players.get(+f[1]), f);
   else srv.unknown++;
+}
+// g1.1 / g1.0: the map's own guns, or CS2's (the server's manager decides; WarWeapons). The first one of a map load counts, over rounds and a lost plugin, and only
+// until the second round starts: a plugin loaded later counts from the next map on. None at all = our own. Whoever holds a rifle already gets the right one at once
+function srvGuns(v) {
+  if (!CONFIG.SERVER.ON || (v !== "0" && v !== "1")) return;
+  if (srv.guns !== undefined) { if (srv.guns !== v) Console.Log("[tw] server: guns " + v + " asked for, but " + srv.guns + " stays until the next map"); return; }
+  if (srv.round > 1) { srv.guns = "1"; if (v === "0") Console.Log("[tw] server: CS2's guns asked for too late, they count from the next map on"); return; }
+  srv.guns = v; if (v === "1") return;
+  const own = [...Object.values(CONFIG.INF_RIFLE), ...Object.values(CONFIG.UPGRADE)];
+  Object.assign(CONFIG, CONFIG.GUNS_CS2);
+  Console.Log("[tw] server: CS2's own guns on this map");
+  for (const p of players.values()) {
+    p.ammo = {}; p.rifle = undefined;                                // kept by class: the old ones mean nothing now
+    if (!p.deployed || p.role !== "infantry") continue;              // no weapons in the briefing room; a mortar crew's pistol is the same class in both
+    const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive() || !own.some((n) => pawn.FindWeapon(n))) continue;
+    try { equip(p, pawn, true); } catch (e) { logErr("guns", e); }
+  }
 }
 // on.<protocol>.<version>.<flags>.<features joined by ->: each one is the whole truth: a feature it no longer names stops. No such field = an
 // old plugin that knows only the round economy: nothing for this map. The flag and the word "skins" (the plugin sets the models) are not used

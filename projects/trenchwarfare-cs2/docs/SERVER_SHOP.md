@@ -42,6 +42,7 @@ with the payload in the name of an `info_target`, `tw_mail.<seq>.<payload>`.
 | `-1 items skin <ids>` | the answer: the announced uniforms **this build can show**. One answer for all that came in the same tick (9 ids an argument, 2 arguments a line). The plugin sells and names no others. With the present map no such line comes |
 | `-1 events kill-killbot-assist-mortar-aircraft-defend-spotter-raid-gun roundwon` | what this build reports |
 | `<slot> wear t`, `w1.<slot>.t.skin.infantry-gerstoss.mortar-gerstoss` | the question at a join or side change, and after each `on` (once the list was answered, or after 1 s without one), and the answer. Also sent unasked after a purchase |
+| `g1.0`, `g1.1` | which guns: `0` = CS2's own names and classes (`CONFIG.GUNS_CS2`: SSG 08 for both sides, streak rifles G3SG1 and SCAR-20, Glock and P2000), `1` or no line = this map's six guns. The first one of a map load decides, only in the first round; a later different one is only logged. Contract section 21 |
 | `<slot> refused skin <class> <id> <code>` | it can't be worn: 1 unknown id, 2 wrong side, 3 wrong class. Once per class and item. Code 4 of the protocol (model not loaded) is not sent: such an item is never taken |
 | `<slot> ev <name>` | it happened. No answer |
 | `-1 round <n>`, `-1 ping`, `p1`, `-1 nomail` | the round's number, at its start and again after every `on` that names `credits` (it may have begun while nobody listened); still there?; yes; your payload can't be read |

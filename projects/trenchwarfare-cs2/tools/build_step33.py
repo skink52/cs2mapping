@@ -37,6 +37,7 @@ def block(head):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument('--guns', required=True); ap.add_argument('--vdata', default=os.path.join(CG.CONTENT, *CG.VDATA.split('/')))
+    ap.add_argument('--bend', action='store_true', help='the stocks bent into the hand, as in the build of 25 Dec 2026')
     a = ap.parse_args(); sha = lambda b: hashlib.sha256(b.replace(b'\r\n', b'\n')).hexdigest(); credits, desc = block('CREDITS.txt'), block('Description (BBCode)')
     live, before = os.path.join(CG.CONTENT, CG.DESC), os.path.join(OUT, 'step10', 'addon', CG.DESC)
     if os.path.isfile(live) and os.path.isfile(before) and sha(CG.raw(live)) not in (sha(CG.raw(before)), sha(desc.encode('utf-8'))):
@@ -56,7 +57,16 @@ def main():
     for r in src: put(r)
     st = os.path.join(S, 'straight'); shutil.rmtree(st, ignore_errors=True)      # 25 Dec 2026: the wrists of the four rifles are bent into CS2's hand afterwards; the straight ones stay here
     for r in [r for r in src if re.search(r'(lee_enfield|gewehr98|mondragon_m1908|winchester_1907)_body(_lod\d)?\.dmx$', r)]: q = os.path.join(st, *r.split('/')); os.makedirs(os.path.dirname(q), exist_ok=True); shutil.copyfile(src[r], q); src[r] = os.path.join(ADD, *r.split('/'))
-    subprocess.run([sys.executable, os.path.join(HERE, 'bend_wrist.py')], check=True)
+    og = os.path.join(S, 'original')      # the necks as they were first made: the guns' folder since 24 Dec holds them slimmed for CS2's hand
+    if not a.bend:
+        if not os.path.isdir(og): sys.exit('build_step33: out/step33/original (the four rifles with their first necks) is missing')
+        for d, _, fs in os.walk(og):
+            for f in fs: shutil.copyfile(os.path.join(d, f), os.path.join(ADD, os.path.relpath(os.path.join(d, f), og)))
+    if a.bend: subprocess.run([sys.executable, os.path.join(HERE, 'bend_wrist.py')], check=True)      # off since 26 Dec 2026 (skink52: the original, history-accurate stocks; the hand is moved instead)
+    # 25 Dec 2026: the skins camo and gold (tools/gun_skins.py): material groups in the .vmdl files, two materials a gun. Painted on the bent guns: after a change of shape run source, paint and look again first
+    sk = os.path.join(S, 'skins'); shutil.rmtree(sk, ignore_errors=True); subprocess.run([sys.executable, os.path.join(HERE, 'gun_skins.py'), 'stage', '--out', sk.replace('\\', '/')], check=True)
+    for d, _, fs in os.walk(sk):
+        for f in fs: q = os.path.join(d, f); r = os.path.relpath(q, sk).replace(os.sep, '/'); src[r] = os.path.join(ADD, *r.split('/')); os.makedirs(os.path.dirname(src[r]), exist_ok=True); shutil.copyfile(q, src[r])
     for r in src:
         if src[r].startswith(ADD): shutil.copyfile(src[r], os.path.join(OUT, 'addon', *r.split('/')))
     put(CG.VDATA, new); put('CREDITS.txt', credits); put(CG.DESC, desc)

@@ -170,11 +170,29 @@ function srvMail(pl) {
   const f = String(pl).split("."), kind = f[0];
   srv.got++;
   if (kind === "on") { srvOn(f); return; }
+  if (kind === "g1") { srvGuns(f[1]); return; }
   if (!srv.on) return;
   if (kind === "p1") srv.asked = -1;
   else if (kind === "i1") { if (shop.on) shop.mail.set(f[1], f); }
   else if (kind === "w1") shopWear(players.get(+f[1]), f);
   else srv.unknown++;
+}
+// g1.1 / g1.0: the map's own guns, or CS2's (the server's manager decides; WarWeapons). The first one of a map load counts, over rounds and a lost plugin, and only
+// until the second round starts: a plugin loaded later counts from the next map on. None at all = our own. Whoever holds a rifle already gets the right one at once
+function srvGuns(v) {
+  if (!CONFIG.SERVER.ON || (v !== "0" && v !== "1")) return;
+  if (srv.guns !== undefined) { if (srv.guns !== v) Console.Log("[tw] server: guns " + v + " asked for, but " + srv.guns + " stays until the next map"); return; }
+  if (srv.round > 1) { srv.guns = "1"; if (v === "0") Console.Log("[tw] server: CS2's guns asked for too late, they count from the next map on"); return; }
+  srv.guns = v; if (v === "1") return;
+  const own = [...Object.values(CONFIG.INF_RIFLE), ...Object.values(CONFIG.UPGRADE)];
+  Object.assign(CONFIG, CONFIG.GUNS_CS2);
+  Console.Log("[tw] server: CS2's own guns on this map");
+  for (const p of players.values()) {
+    p.ammo = {}; p.rifle = undefined;                                // kept by class: the old ones mean nothing now
+    if (!p.deployed || p.role !== "infantry") continue;              // no weapons in the briefing room; a mortar crew's pistol is the same class in both
+    const pawn = pawnOf(p.slot); if (!pawn || !pawn.IsAlive() || !own.some((n) => pawn.FindWeapon(n))) continue;
+    try { equip(p, pawn, true); } catch (e) { logErr("guns", e); }
+  }
 }
 // on.<protocol>.<version>.<flags>.<features joined by ->: each one is the whole truth: a feature it no longer names stops. No such field = an
 // old plugin that knows only the round economy: nothing for this map. The flag and the word "skins" (the plugin sets the models) are not used
